@@ -37,10 +37,19 @@ public class KeyboardLandscapeTest {
                 assertTrue("Keyboard exceeds half screen: " + toolbar + " display=" + device.getDisplayHeight(), toolbar.top >= device.getDisplayHeight() / 2);
                 assertTrue("App editor remains visible", device.findObject(By.res(context.getPackageName(), "practice_field")) != null);
                 assertNotNull(device.findObject(By.text("space")));
-                if (key.equals("q")) device.findObject(By.desc("Switch Tamil and English")).click();
+                if (key.equals("q")) {
+                    device.findObject(By.desc("Switch Tamil and English")).click();
+                    Thread.sleep(500);
+                }
             }
             device.findObject(By.text("?123")).click();
-            assertNotNull(device.wait(Until.findObject(By.text("ஃ")), 5000));
+            Thread.sleep(500);
+            UiObject2 tamilSymbol = device.wait(Until.findObject(By.text("ஃ")), 5000);
+            if (tamilSymbol == null) {
+                java.io.ByteArrayOutputStream dump = new java.io.ByteArrayOutputStream();
+                device.dumpWindowHierarchy(dump);
+                fail("Tamil symbol row missing: " + dump.toString("UTF-8"));
+            }
             assertTrue(device.findObject(By.desc("Keyboard settings")).getVisibleBounds().top >= device.getDisplayHeight() / 2);
             assertEquals("Landscape cap must not overwrite saved size", 76, prefs.getInt("height_dp", -1));
         } finally {
