@@ -40,6 +40,8 @@ jobs:
           apk="${apks[0]}"
           "$tools/aapt" dump badging "$apk" | tee /tmp/keyboard-badging.txt
           grep -F "name='com.universalrp.tamilkeyboard.experimental'" /tmp/keyboard-badging.txt
+          grep -F "versionCode='3'" /tmp/keyboard-badging.txt
+          grep -F "application-label:'Tamilan Keyboard'" /tmp/keyboard-badging.txt
           if grep -E 'uses-permission: name=.android.permission.(INTERNET|RECORD_AUDIO|READ_CONTACTS)' /tmp/keyboard-badging.txt; then exit 1; fi
           "$tools/apksigner" verify --print-certs "$apk" > /tmp/keyboard-signature.txt
           grep -iF '7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d' /tmp/keyboard-signature.txt
