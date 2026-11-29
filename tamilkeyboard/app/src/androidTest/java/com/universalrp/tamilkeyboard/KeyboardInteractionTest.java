@@ -52,7 +52,13 @@ public class KeyboardInteractionTest {
         tap("வ"); typed("கிசிவ");
         for (String s : new String[]{"வ்", "வா", "வி", "வௌ"}) text(s);
         tap("வு"); typed("கிசிவு");
-        tap("⌫"); typed("கிசி"); text("அ");
+        String backspaceBounds = text("⌫").getVisibleBounds().toString();
+        String globeBounds = text("🌐").getVisibleBounds().toString();
+        tap("⌫");
+        if (device.hasObject(By.text("Choose input method"))) {
+            fail("Backspace opened picker; backspace bounds=" + backspaceBounds + ", globe=" + globeBounds);
+        }
+        typed("கிசி"); text("அ");
         tap("க"); tap("space"); typed("கிசிக "); text("அ");
         tap("தமிழ்"); tap("h"); typed("கிசிக h");
     }
