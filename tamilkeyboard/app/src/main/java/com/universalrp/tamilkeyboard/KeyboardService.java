@@ -22,6 +22,7 @@ import java.util.List;
 public final class KeyboardService extends InputMethodService {
     private boolean tamil, symbols, shifted, restricted = true, numericField;
     private int selectionStart = -1, selectionEnd = -1;
+    private String composingTamilBase;
     private SuggestionEngine engine;
     private LinearLayout root, suggestionRow;
     private final int background = Color.rgb(225, 230, 238);
@@ -50,6 +51,7 @@ public final class KeyboardService extends InputMethodService {
     }
     @Override public void onStartInput(EditorInfo info, boolean restarting) {
         super.onStartInput(info, restarting);
+        composingTamilBase = null;
         restricted = restricted(info);
         int cls = info == null ? 0 : info.inputType & InputType.TYPE_MASK_CLASS;
         numericField = cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE || cls == InputType.TYPE_CLASS_DATETIME;
@@ -63,13 +65,20 @@ public final class KeyboardService extends InputMethodService {
         render(); return root;
     }
     @Override public void onFinishInput() {
+        composingTamilBase = null;
         selectionStart = selectionEnd = -1;
         if (suggestionRow != null) suggestionRow.removeAllViews();
         super.onFinishInput();
     }
     @Override public void onUpdateSelection(int oldStart, int oldEnd, int newStart, int newEnd, int candidatesStart, int candidatesEnd) {
         super.onUpdateSelection(oldStart, oldEnd, newStart, newEnd, candidatesStart, candidatesEnd);
-        selectionStart = newStart; selectionEnd = newEnd; updateSuggestions();
+        selectionStart = newStart; selectionEnd = newEnd;
+        // Only keep the active forms while the editor reports our composing span
+        // and the insertion point is at its end. A cursor move or selection ends it.
+        if (composingTamilBase != null && (candidatesStart < 0 || candidatesEnd != newEnd || newStart != newEnd)) {
+            finishTamilComposition();
+            render();
+        } else updateSuggestions();
     }
     private Button button(String label, Runnable action) {
         Button b = new Button(this); b.setText(label); b.setTextSize(15); b.setAllCaps(false); b.setPadding(0,0,0,0); b.setMinWidth(0); b.setMinimumWidth(0); b.setMinHeight(0); b.setMinimumHeight(0);
@@ -95,40 +104,85 @@ public final class KeyboardService extends InputMethodService {
             keyRow(new String[]{"1","2","3","4","5","6","7","8","9","0"});
             keyRow(new String[]{"@","#","₹","%","&","-","+","(",")","/"});
             keyRow(new String[]{"*","\"","'",":",";","!","?","_","=","\\"});
+            if (tamil) keyRow(new String[]{"ஃ", "ௐ"});
         } else if (tamil) {
-            keyRow(new String[]{"அ","ஆ","இ","ஈ","உ","ஊ","எ","ஏ","ஐ","ஔ"});
-            keyRow(new String[]{"க","ங","ச","ஞ","ட","ண","த","ந","ப","ம"});
-            keyRow(new String[]{"ய","ர","ல","வ","ழ","ள","ற","ன","ஜ","ஷ"});
-            keyRow(new String[]{"ா","ி","ீ","ு","ூ","ெ","ே","ை","ொ","ோ","ௌ","்"});
-            keyRow(new String[]{"ஒ","ஓ","ஃ","ஸ","ஹ","ஶ","ௐ"});
+            String[] left = TamilLayout.leftKeys(composingTamilBase);
+            for (int i = 0; i < 4; i++) {
+                LinearLayout tamilRow = row();
+                for (int j = 0; j < 3; j++) {
+                    final int index = i * 3 + j;
+                    add(tamilRow, left[index], 1, () -> tamilVowel(index));
+                }
+                for (String consonant : TamilLayout.CONSONANTS[i]) {
+                    add(tamilRow, consonant, 1, () -> tamilConsonant(consonant));
+                }
+            }
         } else {
             keyRow((shifted ? "Q W E R T Y U I O P" : "q w e r t y u i o p").split(" "));
             keyRow((shifted ? "A S D F G H J K L" : "a s d f g h j k l").split(" "));
             keyRow((shifted ? "Z X C V B N M" : "z x c v b n m").split(" "));
         }
         LinearLayout r = row();
-        add(r, symbols ? "ABC" : "?123", 1.1f, () -> { symbols = !symbols; render(); });
-        add(r, "🌐", .8f, () -> ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker());
+        add(r, symbols ? "ABC" : "?123", 1.1f, () -> { finishTamilComposition(); symbols = !symbols; render(); });
+        add(r, "🌐", .8f, () -> { finishTamilComposition(); ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker(); });
         if (!symbols && !tamil) add(r,"⇧", .8f, () -> { shifted = !shifted; render(); });
-        add(r, tamil ? "தமிழ்" : "EN", 1.2f, () -> { tamil = !tamil; symbols = false; render(); });
+        add(r, tamil ? "தமிழ்" : "EN", 1.2f, () -> { finishTamilComposition(); tamil = !tamil; symbols = false; render(); });
         add(r, ",", .7f, () -> type(","));
         add(r, "space", 3, () -> type(" "));
         add(r, ".", .7f, () -> type("."));
-        add(r, "⌫", 1, () -> { sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL); updateSuggestions(); });
+        add(r, "⌫", 1, this::backspace);
         add(r, "↵", 1, this::enter);
         updateSuggestions();
     }
+    private void finishTamilComposition() {
+        if (composingTamilBase == null) return;
+        InputConnection ic = getCurrentInputConnection();
+        composingTamilBase = null;
+        if (ic != null) ic.finishComposingText();
+    }
+    private void tamilConsonant(String consonant) {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        finishTamilComposition();
+        // Composing text lets the editor replace only the syllable it owns, without
+        // reading surrounding text, including in sensitive fields.
+        if (ic.setComposingText(consonant, 1)) composingTamilBase = consonant;
+        else ic.commitText(consonant, 1);
+        render();
+    }
+    private void tamilVowel(int index) {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        if (composingTamilBase == null) {
+            ic.commitText(TamilLayout.VOWELS[index], 1);
+        } else {
+            String form = TamilLayout.leftKeys(composingTamilBase)[index];
+            if (!ic.setComposingText(form, 1)) finishTamilComposition();
+        }
+        render();
+    }
+    private void backspace() {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic != null && composingTamilBase != null) {
+            ic.setComposingText("", 1); finishTamilComposition();
+        } else sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
+        render();
+    }
     private void type(String s) {
+        finishTamilComposition();
         InputConnection ic = getCurrentInputConnection();
         if (ic != null) ic.commitText(s, 1);
-        if (shifted && !s.equals(" ")) { shifted = false; render(); } else updateSuggestions();
+        if (shifted && !s.equals(" ")) shifted = false;
+        render();
     }
     private void enter() {
+        finishTamilComposition();
         InputConnection ic = getCurrentInputConnection(); EditorInfo info = getCurrentInputEditorInfo();
         if (ic == null || info == null) return;
         int action = info.imeOptions & EditorInfo.IME_MASK_ACTION;
         if ((info.imeOptions & EditorInfo.IME_FLAG_NO_ENTER_ACTION) == 0 && action != EditorInfo.IME_ACTION_NONE && action != EditorInfo.IME_ACTION_UNSPECIFIED) ic.performEditorAction(action);
         else ic.commitText("\n", 1);
+        render();
     }
     private void updateSuggestions() {
         if (suggestionRow == null) return;
@@ -154,9 +208,10 @@ public final class KeyboardService extends InputMethodService {
         if (selected != null && selected.length() != 0) { updateSuggestions(); return; }
         CharSequence current = ic.getTextBeforeCursor(s.oldText.length(), 0);
         if (current == null || !current.toString().equals(s.oldText)) { updateSuggestions(); return; }
+        finishTamilComposition();
         ic.beginBatchEdit();
         try { if (ic.deleteSurroundingText(s.oldText.length(),0)) ic.commitText(s.replacement,1); }
         finally { ic.endBatchEdit(); }
-        updateSuggestions();
+        render();
     }
 }

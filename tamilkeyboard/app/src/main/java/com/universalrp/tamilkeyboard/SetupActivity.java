@@ -21,14 +21,15 @@ public final class SetupActivity extends Activity {
         LinearLayout layout = new LinearLayout(this); layout.setOrientation(LinearLayout.VERTICAL);
         int pad = (int)(20 * getResources().getDisplayMetrics().density); layout.setPadding(pad,pad,pad,pad);
         TextView info = new TextView(this); info.setTextSize(17);
-        info.setText("தமிழ் & English keyboard · Experimental\n\n1. Enable the keyboard in Android settings.\n2. Select it as your keyboard.\n\nTap EN / தமிழ் to change language, ?123 for numbers, and 🌐 to switch to another keyboard such as Google voice typing.\n\nSuggestions are offline and never inserted automatically. This app has no internet permission and does not save or learn your typing. Suggestions are disabled in sensitive or restricted fields. Android's general keyboard warning still applies.\n\nTamil and English dictionaries are frequency lists, not complete spellcheckers. Grammar hints are limited to possible repeated words and may be wrong. No online service is included yet.\n\nWord lists: Robyn Speer's wordfreq; source attribution and licence information are in the project README.");
-        layout.addView(info);
+        info.setText("தமிழ் & English keyboard · Experimental\n\n1. Enable the keyboard in Android settings.\n2. Select it as your keyboard.\n\nTap EN / தமிழ் to change language. In Tamil, tap a consonant to see its forms on the left. ?123 shows numbers and symbols; 🌐 switches to another keyboard such as Google voice typing.\n\nSuggestions are offline and never inserted automatically. This app has no internet permission and does not save or learn your typing. Suggestions are disabled in sensitive or restricted fields. Android's general keyboard warning still applies.\n\nTamil and English dictionaries are frequency lists, not complete spellcheckers. Grammar hints are limited to possible repeated words and may be wrong. No online service is included yet.\n\nWord lists: Robyn Speer's wordfreq; source attribution and licence information are in the project README.");
+        layout.setFocusableInTouchMode(true);
         Button enable = new Button(this); enable.setText("1 · Enable keyboard");
         enable.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))); layout.addView(enable);
         Button select = new Button(this); select.setText("2 · Choose keyboard");
         select.setOnClickListener(v -> ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker()); layout.addView(select);
         EditText practice = new EditText(this); practice.setHint("Try typing here · இங்கே தட்டச்சு செய்க");
         practice.setSingleLine(false); layout.addView(practice);
+        layout.addView(info);
         Button notices = new Button(this); notices.setText("Dictionary sources and licences");
         notices.setOnClickListener(v -> {
             StringBuilder text = new StringBuilder("Modified word lists from wordfreq 3.1.1 by Robyn Speer. Data: CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/\nSource: https://github.com/rspeer/wordfreq\n\n");
