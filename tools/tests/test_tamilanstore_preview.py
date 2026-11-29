@@ -130,7 +130,7 @@ class StoreGalleryAndSelfUpdateTest(unittest.TestCase):
                          {'smsguard':6,'liveguard':13,'radio':8,'oorarivippu':5,'pulseeq':4,
                           'vocalremover':5,'podcast':4,'expensetracker':3,'launcher':3,
                           'vasanthi':5,'voicenotes':3,'secretmessage':5,'dailyvault':7,
-                          'appdisabler':4,'animalvoice':6,'kurippu':2,'tamilkeyboard':5})
+                          'appdisabler':4,'animalvoice':6,'kurippu':2,'tamilkeyboard':6,'tvguard':3})
         for app,files in index.items():
             self.assertGreaterEqual(len(files),2 if app == "kurippu" else 3)
             for name in files:
@@ -142,18 +142,18 @@ class StoreGalleryAndSelfUpdateTest(unittest.TestCase):
         self.assertIn('AlertDialog(',gallery)
     def test_keyboard_gallery_and_public_release_pins(self):
         index=json.loads((STORE/'src/main/assets/screenshots/index.json').read_text())
-        names=['tamil','english','symbols','settings','picker']
-        self.assertEqual(index['tamilkeyboard'], [f'tamilkeyboard-{name}.png' for name in names])
+        names=['tamil','english','emoji','calculator','settings','landscape']
+        self.assertEqual(index['tamilkeyboard'], [f'tamilkeyboard-owner-1.0-{name}.png' for name in names])
         for name in names:
-            self.assertEqual((STORE/f'src/main/assets/screenshots/tamilkeyboard-{name}.png').read_bytes(),
-                             (ROOT/f'site/images/tamilan-keyboard/{name}.png').read_bytes())
+            self.assertEqual((STORE/f'src/main/assets/screenshots/tamilkeyboard-owner-1.0-{name}.png').read_bytes(),
+                             (ROOT/f'site/images/tamilan-keyboard/owner-1.0-{name}.png').read_bytes())
         catalog=json.loads((STORE/'src/main/assets/catalog.json').read_text())
         app=next(app for app in catalog['apps'] if app['id']=='tamilkeyboard')
         self.assertEqual(app['sha256'], 'd4d74573a1ae661338a231781ed869044a49a0cc4b1d48fa67fa450c9b0941a8')
         self.assertEqual(app['size'], 165184)
         self.assertEqual(app['packageName'], 'com.universalrp.tamilkeyboard.experimental')
         gallery=(STORE/'src/main/java/com/universalrp/tamilanstore/AppScreenshots.kt').read_text()
-        self.assertIn('Owner-supplied 0.5 test screens', gallery)
+        self.assertIn('Owner-supplied keyboard screens', gallery)
 
     def test_sms_owner_gallery_matches_privacy_reviewed_web_images(self):
         index=json.loads((STORE/'src/main/assets/screenshots/index.json').read_text())

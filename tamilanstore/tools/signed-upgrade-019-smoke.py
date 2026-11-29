@@ -302,12 +302,12 @@ def run(out):
     wait_text('Tamilan Keyboard')
     scroll_until_text('Screenshots')
     click('Screenshots')
-    wait_text('Owner-supplied 0.5 test screens · tap to enlarge')
+    wait_text('Owner-supplied keyboard screens · tap to enlarge')
     click('Hide screenshots')
     click('Download')
     wait_text(VERIFIED_TEXT, 240)
     copied = f'/data/user/0/{PKG}/cache/verified-apks/tamilkeyboard.apk'
-    assert adb('shell', 'sha256sum', copied).split()[0] == 'd4d74573a1ae661338a231781ed869044a49a0cc4b1d48fa67fa450c9b0941a8'
+    assert adb('shell', 'sha256sum', copied).split()[0] == 'ae99d430bdd8b89121bf3111ed93404223ec217a4bf645bbf493df5e617e66f2'
     snap(out, '03b-keyboard-verified-not-installed')
     scroll_until_text('Remove downloaded file')
     click('Remove downloaded file')
