@@ -7,8 +7,8 @@ permissions: {contents: write, actions: read}
 concurrency: {group: publish-tamilan-keyboard-1-0, cancel-in-progress: false}
 jobs:
   publish:
-    # Owner requested publication after the requested changes; pinned candidate only.
-    if: ${{ github.repository == 'universalrp2003/RP-Android-Apps' }}
+    # Published by run 46272258812; never republish or replace its assets.
+    if: ${{ false }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
