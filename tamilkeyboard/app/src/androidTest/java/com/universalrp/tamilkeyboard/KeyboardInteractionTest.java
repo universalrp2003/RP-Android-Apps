@@ -172,6 +172,7 @@ public class KeyboardInteractionTest {
         // Two quick taps must lock capitals until Shift is tapped again.
         Rect shiftBounds = text("⇧").getVisibleBounds();
         device.click(shiftBounds.centerX(), shiftBounds.centerY());
+        Thread.sleep(120); // The first tap rebuilds the key row; allow its next layout frame.
         device.click(shiftBounds.centerX(), shiftBounds.centerY());
         text("⇪");
         tap("I"); tap("J"); typed("கா HIJ");
