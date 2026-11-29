@@ -6,8 +6,8 @@ android {
         applicationId = "com.universalrp.tamilkeyboard.experimental"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.5-experimental"
+        versionCode = 6
+        versionName = "0.6-preview"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // CI uses the owner-managed signer so experimental updates can be installed
@@ -19,7 +19,10 @@ android {
             storeFile = key; storePassword = password; keyAlias = "cleansweep"; keyPassword = password; storeType = "PKCS12"
         }
     }
-    buildTypes { getByName("debug") { signingConfig = signingConfigs.findByName("ownerPreview") ?: signingConfigs.getByName("debug") } }
+    buildTypes {
+        getByName("debug") { signingConfig = signingConfigs.findByName("ownerPreview") ?: signingConfigs.getByName("debug") }
+        getByName("release") { signingConfig = signingConfigs.findByName("ownerPreview") }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

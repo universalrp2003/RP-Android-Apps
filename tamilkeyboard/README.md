@@ -1,4 +1,4 @@
-# Tamilan Keyboard — 0.5 experimental
+# Tamilan Keyboard — 0.6 preview candidate
 
 An independent, non-published Android input method for Android 8+. Enable it in Android's keyboard settings, then select it. A system warning appears for all third-party keyboards; install only software you trust. Use the globe to choose another installed input method, including Google voice typing if available. No voice service is included.
 
@@ -12,7 +12,7 @@ An independent, non-published Android input method for Android 8+. Enable it in 
 
 ## Build and test
 
-`./gradlew :tamilkeyboard:testDebugUnitTest :tamilkeyboard:assembleDebug` (Android SDK 36 and JDK 17). This is a debuggable experimental build, not a public release. CI candidates now use the owner-backed signer for future candidate updates; older CI debug-signed candidates must be uninstalled first. Local builds use their local debug key unless owner signing is configured. Real device/editor testing is needed, including Tamil text composition and accessibility. No automatic release or site integration.
+`./gradlew :tamilkeyboard:testDebugUnitTest :tamilkeyboard:assembleDebug :tamilkeyboard:assembleRelease` (Android SDK 36 and JDK 17). The debug build is experimental; the separate release candidate uses the owner-backed signer in CI and is not automatically published. CI candidates use the same signer as recent experimental builds for in-place updates; older CI debug-signed candidates must be uninstalled first. Local debug builds use their local debug key unless owner signing is configured. The 0.6 guide changes and non-debug release build need real device/editor testing, including Tamil text composition and accessibility. No automatic release or site integration.
 
 ## Dictionary attribution and data provenance
 
