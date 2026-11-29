@@ -14,6 +14,9 @@ final class FittingKeyButton extends Button {
         super(context);
         this.maxSp = maxSp;
         setSingleLine(true);
+        // setSingleLine enables horizontal scrolling; on some Android versions
+        // that creates a million-pixel layout and centres the text off-screen.
+        setHorizontallyScrolling(false);
         setIncludeFontPadding(false);
         setGravity(Gravity.CENTER);
         setAllCaps(false);
