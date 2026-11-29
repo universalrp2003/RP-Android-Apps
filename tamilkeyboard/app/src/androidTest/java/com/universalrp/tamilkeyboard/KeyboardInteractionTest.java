@@ -48,7 +48,10 @@ public class KeyboardInteractionTest {
         UiObject2 obj = null;
         for (int attempt = 0; attempt < 30 && obj == null; attempt++) {
             for (UiObject2 candidate : device.findObjects(By.desc(description))) {
-                if (candidate.getVisibleBounds().centerY() > device.getDisplayHeight() / 2) obj = candidate;
+                boolean heightControl = description.contains("keyboard height");
+                if (!heightControl || candidate.getVisibleBounds().centerY() > device.getDisplayHeight() / 3) {
+                    if (obj == null || candidate.getVisibleBounds().centerY() > obj.getVisibleBounds().centerY()) obj = candidate;
+                }
             }
             if (obj == null) Thread.sleep(200);
         }
