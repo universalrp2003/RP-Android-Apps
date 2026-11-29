@@ -57,6 +57,15 @@ public class KeyboardHoldAndSuggestionTest {
         String after = contents();
         assertTrue("Hold must delete more than one: " + after, after.length() < 18);
         Thread.sleep(650); assertEquals("Repeat must stop on release", after, contents());
+        editor(InputType.TYPE_CLASS_TEXT, "", EditorInfo.IME_ACTION_DONE);
+        UiObject2 language = device.wait(Until.findObject(By.desc("Switch Tamil and English")), 5000); assertNotNull(language); language.click();
+        for (String consonant : new String[]{"க", "ச", "வ"}) { text(consonant).click(); Thread.sleep(300); }
+        assertEquals("கசவ", contents());
+        key = text("⌫").getVisibleBounds();
+        device.swipe(key.centerX(), key.centerY(), key.centerX(), key.centerY(), 220);
+        Thread.sleep(500); assertEquals("Tamil hold clears composed and preceding characters", "", contents());
+        Thread.sleep(500); assertEquals("Tamil repeat stops on release", "", contents());
+        language = device.wait(Until.findObject(By.desc("Switch Tamil and English")), 5000); assertNotNull(language); language.click();
         editor(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS, "", EditorInfo.IME_ACTION_DONE);
         assertNotNull(device.wait(Until.findObject(By.text("Suggestions off for this field")), 5000));
         UiObject2 settings = device.wait(Until.findObject(By.desc("Keyboard settings")), 5000); assertNotNull(settings); settings.click();
