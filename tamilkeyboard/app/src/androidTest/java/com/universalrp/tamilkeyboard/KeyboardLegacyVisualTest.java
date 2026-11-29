@@ -39,8 +39,24 @@ public class KeyboardLegacyVisualTest {
                     int r = Color.red(pixel), g = Color.green(pixel), b = Color.blue(pixel);
                     if (dark ? r > 190 && g > 190 && b > 190 : r < 90 && g < 90 && b < 90) ink++;
                 }
-                String diagnostic = " size=" + key.getTextSize() + " layout=" + key.getLayout() + " color=" + Integer.toHexString(key.getCurrentTextColor()) + " scroll=" + key.getScrollX() + "," + key.getScrollY() + " bounds=" + w + "x" + h + " pixel=" + Integer.toHexString(image.getPixel(w/2, h/2));
+                int allInk = 0;
+                for (int yy = 0; yy < h; yy++) for (int xx = 0; xx < w; xx++) {
+                    int p = image.getPixel(xx, yy);
+                    if (Color.alpha(p) > 0 && Color.red(p) < 90 && Color.green(p) < 90 && Color.blue(p) < 90) allInk++;
+                }
+                String diagnostic = " size=" + key.getTextSize() + " layout=" + key.getLayout() + " layoutSize=" + (key.getLayout() == null ? "null" : key.getLayout().getWidth() + "x" + key.getLayout().getHeight()) + " padding=" + key.getCompoundPaddingLeft() + "," + key.getCompoundPaddingTop() + "," + key.getCompoundPaddingRight() + "," + key.getCompoundPaddingBottom() + " alpha=" + key.getPaint().getAlpha() + " color=" + Integer.toHexString(key.getCurrentTextColor()) + " scroll=" + key.getScrollX() + "," + key.getScrollY() + " bounds=" + w + "x" + h + " pixel=" + Integer.toHexString(image.getPixel(w/2, h/2)) + " allDark=" + allInk;
                 image.recycle();
+                if (ink < 6) {
+                    key.setClipBounds(null);
+                    Bitmap retry = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+                    key.draw(new Canvas(retry));
+                    int retryInk = 0;
+                    for (int y = h/4; y < h*3/4; y++) for (int x = w/5; x < w*4/5; x++) {
+                        int p = retry.getPixel(x, y);
+                        if (dark ? Color.red(p) > 190 && Color.green(p) > 190 && Color.blue(p) > 190 : Color.red(p) < 90 && Color.green(p) < 90 && Color.blue(p) < 90) retryInk++;
+                    }
+                    retry.recycle(); diagnostic += " noClipInk=" + retryInk;
+                }
                 assertTrue("Invisible " + label + " in " + (dark ? "dark" : "light") + " theme: " + ink + diagnostic, ink >= 6);
             }
         });
