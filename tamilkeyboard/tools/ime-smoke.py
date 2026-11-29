@@ -11,6 +11,13 @@ import xml.etree.ElementTree as ET
 
 def report_failure(kind, value, tb):
     detail = ''.join(traceback.format_exception(kind, value, tb))
+    try:
+        ime_state = subprocess.check_output(['adb', 'shell', 'dumpsys', 'input_method'], text=True)
+        detail += '\nIME state: ' + '\n'.join(line for line in ime_state.splitlines() if any(s in line for s in ['mCurMethodId', 'mInputShown', 'mShowRequested', 'mServedView', 'mCurFocusedWindow']))
+        errors = subprocess.check_output(['adb', 'logcat', '-d', '-s', 'AndroidRuntime:E'], text=True)
+        detail += '\nAndroid runtime: ' + errors[-3500:]
+    except Exception as diagnostic_error:
+        detail += '\nDiagnostic failed: ' + str(diagnostic_error)
     escaped = detail.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
     print('::error title=Keyboard emulator smoke::' + escaped, flush=True)
     sys.__excepthook__(kind, value, tb)
@@ -54,6 +61,7 @@ adb('install', '-r', apk)
 ime = 'com.universalrp.tamilkeyboard.experimental/com.universalrp.tamilkeyboard.KeyboardService'
 adb('shell', 'ime', 'enable', ime)
 adb('shell', 'ime', 'set', ime)
+adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1')
 adb('shell', 'am', 'start', '-n', 'com.universalrp.tamilkeyboard.experimental/com.universalrp.tamilkeyboard.SetupActivity')
 time.sleep(3)
 tap('Try typing here · இங்கே தட்டச்சு செய்க')
