@@ -20,14 +20,14 @@ public class KeyboardLandscapeTest {
         Context context = inst.getTargetContext();
         var prefs = context.getSharedPreferences("keyboard_appearance", 0);
         prefs.edit().clear().putInt("height_dp", 76).commit();
-        context.getSharedPreferences("keyboard_setup", 0).edit().putInt("selection_prompt_version", 10).commit();
+        context.getSharedPreferences("keyboard_setup", 0).edit().putInt("selection_prompt_version", 11).commit();
         UiDevice device = UiDevice.getInstance(inst);
         try {
             device.setOrientationLeft();
             Intent intent = new Intent(context, SetupActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-            context.startActivity(intent);
+            inst.startActivitySync(intent);
             UiObject2 edit = device.wait(Until.findObject(By.res(context.getPackageName(), "practice_field")), 10000);
-            assertNotNull(edit); edit.click();
+            assertNotNull(edit); edit.click(); TestKeyboard.show();
             UiObject2 settings = device.wait(Until.findObject(By.desc("Keyboard settings")), 10000);
             assertNotNull(settings);
             int originalKeyHeight = device.wait(Until.findObject(By.text("q")), 5000).getVisibleBounds().height();

@@ -136,12 +136,12 @@ public class KeyboardInteractionTest {
     @Test public void showsAndAppliesContextualTamilForms() throws Exception {
         checkKeyTextFit();
         InstrumentationRegistry.getInstrumentation().getTargetContext().getSharedPreferences("keyboard_appearance", 0).edit().clear().commit();
-        InstrumentationRegistry.getInstrumentation().getTargetContext().getSharedPreferences("keyboard_setup", 0).edit().putInt("selection_prompt_version", 10).commit();
+        InstrumentationRegistry.getInstrumentation().getTargetContext().getSharedPreferences("keyboard_setup", 0).edit().putInt("selection_prompt_version", 11).commit();
         Intent intent = new Intent(InstrumentationRegistry.getInstrumentation().getTargetContext(), SetupActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-        InstrumentationRegistry.getInstrumentation().getTargetContext().startActivity(intent);
+        InstrumentationRegistry.getInstrumentation().startActivitySync(intent);
         UiObject2 edit = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 10000);
-        assertNotNull(edit); edit.click();
+        assertNotNull(edit); edit.click(); TestKeyboard.show();
         assertVisibleInk("q", false);
         int firstKeyTop = text("q").getVisibleBounds().top;
         for (String desc : new String[]{"Switch keyboard", "Switch Tamil and English", "Keyboard settings"}) {
@@ -209,7 +209,7 @@ public class KeyboardInteractionTest {
         InstrumentationRegistry.getInstrumentation().getTargetContext().getSharedPreferences("keyboard_appearance", 0)
             .edit().putInt("height_dp", 64).putInt("letters", 2).putInt("theme", 1).commit();
         edit = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 5000);
-        assertNotNull(edit); edit.click();
+        assertNotNull(edit); edit.click(); TestKeyboard.show();
         assertTrue("large keyboard keys are taller", text("h").getVisibleBounds().height() > originalHeight);
         assertEquals(1, InstrumentationRegistry.getInstrumentation().getTargetContext().getSharedPreferences("keyboard_appearance", 0).getInt("theme", -1));
         // Enable the optional typing helpers using the real keyboard settings UI.

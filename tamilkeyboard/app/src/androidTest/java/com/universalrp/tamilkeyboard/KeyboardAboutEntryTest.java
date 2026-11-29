@@ -17,13 +17,13 @@ public class KeyboardAboutEntryTest {
     @Test public void settingsInfoOpensAboutAndNewColoursCycle() throws Exception {
         var inst = InstrumentationRegistry.getInstrumentation();
         Context context = inst.getTargetContext();
-        context.getSharedPreferences("keyboard_setup", 0).edit().putInt("selection_prompt_version", 10).commit();
+        context.getSharedPreferences("keyboard_setup", 0).edit().putInt("selection_prompt_version", 11).commit();
         context.getSharedPreferences("keyboard_appearance", 0).edit().clear().commit();
         Intent intent = new Intent(context, SetupActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-        context.startActivity(intent);
+        inst.startActivitySync(intent);
         UiDevice device = UiDevice.getInstance(inst);
         UiObject2 edit = device.wait(Until.findObject(By.res(context.getPackageName(), "practice_field")), 10000);
-        assertNotNull(edit); edit.click();
+        assertNotNull(edit); edit.click(); TestKeyboard.show();
         UiObject2 settings = device.wait(Until.findObject(By.desc("Keyboard settings")), 10000);
         assertNotNull(settings); settings.click();
         for (String name : new String[]{"Light", "Dark", "Blue", "Green", "Purple", "Rose", "Amber"}) {

@@ -1,6 +1,5 @@
 """Check catalog-to-website and bundled Store screenshot coverage.
 
-Weekly Money is deliberately listed as pending until the owner supplies safe photos.
 An icon is not a screenshot. Store itself is on the website but not in its own catalog.
 """
 import json
@@ -22,7 +21,7 @@ APP_CARDS = {
     'weeklymoney': 'weekly-money', 'animalvoice': 'animal-sounds', 'kurippu': 'kurippu',
     'tamilkeyboard': 'tamilan-keyboard',
 }
-PENDING = {'weeklymoney'}
+PENDING = set()
 
 class Cards(HTMLParser):
     def __init__(self):
@@ -72,6 +71,14 @@ class PictureCoverage(unittest.TestCase):
                 self.assertGreater((ASSETS / image).stat().st_size, 0, image)
         self.assertTrue(any(s.endswith(('.png', '.jpg', '.jpeg', '.webp')) and (SITE / s).is_file()
                             for s in cards.cards['tamilan-store']))
+
+    def test_weekly_money_uses_only_redacted_owner_photos(self):
+        index = json.loads((ASSETS / 'index.json').read_text())
+        names = ('home', 'new-loan', 'settings')
+        self.assertEqual(index['weeklymoney'], [f'weeklymoney-owner-{n}.jpg' for n in names])
+        for n in names:
+            self.assertEqual((ASSETS / f'weeklymoney-owner-{n}.jpg').read_bytes(),
+                             (SITE / f'images/weekly-money/owner-{n}.jpg').read_bytes())
 
     def test_tv_images_are_public_owner_photos(self):
         index = json.loads((ASSETS / 'index.json').read_text())

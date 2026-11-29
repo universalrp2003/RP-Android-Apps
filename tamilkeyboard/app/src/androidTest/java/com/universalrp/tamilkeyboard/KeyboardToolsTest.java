@@ -30,12 +30,12 @@ public class KeyboardToolsTest {
     @Test public void suggestionsGetFullToolbarAndCalculatorOnlyInsertsOnRequest() throws Exception {
         var inst = InstrumentationRegistry.getInstrumentation();
         Context context = inst.getTargetContext();
-        context.getSharedPreferences("keyboard_setup", 0).edit().putInt("selection_prompt_version", 10).commit();
+        context.getSharedPreferences("keyboard_setup", 0).edit().putInt("selection_prompt_version", 11).commit();
         context.getSharedPreferences("keyboard_appearance", 0).edit().clear().commit();
-        context.startActivity(new Intent(context, SetupActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        inst.startActivitySync(new Intent(context, SetupActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         UiDevice device = UiDevice.getInstance(inst);
         UiObject2 edit = device.wait(Until.findObject(By.res(context.getPackageName(), "practice_field")), 10000);
-        assertNotNull(edit); edit.click();
+        assertNotNull(edit); edit.click(); TestKeyboard.show();
         assertNotNull(device.wait(Until.findObject(By.desc("Calculator / கணிப்பான்")), 10000));
         inst.runOnMainSync(() -> {
             Activity activity = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).iterator().next();

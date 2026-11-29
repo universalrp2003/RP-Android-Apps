@@ -25,7 +25,7 @@ public class SetupOnboardingTest {
         boolean enabled = ((InputMethodManager)context.getSystemService(Context.INPUT_METHOD_SERVICE))
             .getEnabledInputMethodList().stream().anyMatch(ime -> context.getPackageName().equals(ime.getPackageName()) && KeyboardService.class.getName().equals(ime.getServiceName()));
         UiDevice device = UiDevice.getInstance(inst);
-        for (int previous : new int[]{0, 9}) {
+        for (int previous : new int[]{0, 10}) {
             setup.edit().putInt("selection_prompt_version", previous).commit();
             Intent intent = new Intent(context, SetupActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
             Activity activity = inst.startActivitySync(intent);
@@ -34,8 +34,8 @@ public class SetupOnboardingTest {
             assertNotNull("Correct Android selection step", device.wait(Until.findObject(By.text(action)), 5000));
             device.wait(Until.findObject(By.text("Later / பின்னர்")), 5000).click();
             inst.waitForIdleSync();
-            for (int attempt = 0; attempt < 40 && setup.getInt("selection_prompt_version", 0) != 10; attempt++) Thread.sleep(100);
-            assertEquals(10, setup.getInt("selection_prompt_version", 0));
+            for (int attempt = 0; attempt < 40 && setup.getInt("selection_prompt_version", 0) != 11; attempt++) Thread.sleep(100);
+            assertEquals(11, setup.getInt("selection_prompt_version", 0));
             assertEquals("Existing appearance is preserved", 4, appearance.getInt("theme", -1));
             inst.runOnMainSync(activity::finish);
             inst.waitForIdleSync();
@@ -45,7 +45,7 @@ public class SetupOnboardingTest {
             inst.runOnMainSync(again::finish);
             inst.waitForIdleSync();
         }
-        setup.edit().putInt("selection_prompt_version", 9).commit();
+        setup.edit().putInt("selection_prompt_version", 10).commit();
         Intent intent = new Intent(context, SetupActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         Activity activity = inst.startActivitySync(intent);
         android.content.IntentFilter filter = new android.content.IntentFilter(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS);
