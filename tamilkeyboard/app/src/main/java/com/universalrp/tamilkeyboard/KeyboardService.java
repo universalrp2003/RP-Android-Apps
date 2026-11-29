@@ -143,11 +143,15 @@ public final class KeyboardService extends InputMethodService {
     private void tamilConsonant(String consonant) {
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
-        finishTamilComposition();
-        // Composing text lets the editor replace only the syllable it owns, without
-        // reading surrounding text, including in sensitive fields.
-        if (ic.setComposingText(consonant, 1)) composingTamilBase = consonant;
-        else ic.commitText(consonant, 1);
+        // Batch the old span finishing and the new one starting so an intermediate
+        // selection notification cannot clear the freshly started composition.
+        ic.beginBatchEdit();
+        try {
+            finishTamilComposition();
+            // No surrounding text is read, including in sensitive fields.
+            if (ic.setComposingText(consonant, 1)) composingTamilBase = consonant;
+            else ic.commitText(consonant, 1);
+        } finally { ic.endBatchEdit(); }
         render();
     }
     private void tamilVowel(int index) {
