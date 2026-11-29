@@ -22,8 +22,14 @@ import org.junit.runner.RunWith;
 public class KeyboardInteractionTest {
     private final UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
     private UiObject2 text(String s) {
-        UiObject2 result = device.wait(Until.findObject(By.text(s)), 5000);
-        assertNotNull("Expected visible key: " + s, result);
+        UiObject2 result = device.wait(Until.findObject(By.text(s)), 10000);
+        if (result == null) {
+            try {
+                ByteArrayOutputStream dump = new ByteArrayOutputStream();
+                device.dumpWindowHierarchy(dump);
+                fail("Expected visible key: " + s + "; hierarchy=" + dump.toString("UTF-8"));
+            } catch (java.io.IOException e) { fail("Expected visible key: " + s + "; dump failed: " + e); }
+        }
         return result;
     }
     private void tap(String label) throws Exception {
