@@ -32,6 +32,30 @@ public class SetupLayoutTest {
         assertTrue(scroll.getPaddingBottom() >= safe.bottom);
         assertVisibleInside(instrumentation, scroll, activity.findViewById(R.id.setup_enable), View.FOCUS_UP, safe.top, height - safe.bottom);
         assertVisibleInside(instrumentation, scroll, activity.findViewById(R.id.setup_notices), View.FOCUS_DOWN, safe.top, height - safe.bottom);
+        instrumentation.runOnMainSync(() -> scroll.fullScroll(View.FOCUS_UP));
+        instrumentation.waitForIdleSync();
+        android.app.Instrumentation.ActivityMonitor monitor = instrumentation.addMonitor(AboutActivity.class.getName(), null, false);
+        instrumentation.runOnMainSync(() -> activity.findViewById(R.id.setup_about).performClick());
+        Activity about = instrumentation.waitForMonitorWithTimeout(monitor, 5000);
+        assertNotNull("About icon should open the About page", about);
+        instrumentation.waitForIdleSync();
+        Thread.sleep(500);
+        ScrollView aboutScroll = about.findViewById(R.id.about_scroll);
+        WindowInsets aboutInsets = aboutScroll.getRootWindowInsets();
+        assertNotNull(aboutInsets);
+        var aboutSafe = aboutInsets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+        int aboutHeight = about.getWindow().getDecorView().getHeight();
+        assertVisibleInside(instrumentation, aboutScroll, about.findViewById(R.id.about_back), View.FOCUS_UP, aboutSafe.top, aboutHeight - aboutSafe.bottom);
+        // The final app is reachable and scrollable even with a large font.
+        View last = about.findViewById(R.id.about_last_app);
+        instrumentation.runOnMainSync(() -> last.requestFocus());
+        instrumentation.waitForIdleSync();
+        Thread.sleep(500);
+        Rect appBounds = new Rect();
+        assertTrue(last.getGlobalVisibleRect(appBounds));
+        assertEquals(last.getHeight(), appBounds.height());
+        assertTrue(appBounds.top >= aboutSafe.top && appBounds.bottom <= aboutHeight - aboutSafe.bottom);
+        instrumentation.runOnMainSync(about::finish);
         instrumentation.runOnMainSync(activity::finish);
     }
     private static void assertVisibleInside(android.app.Instrumentation instrumentation, ScrollView scroll,

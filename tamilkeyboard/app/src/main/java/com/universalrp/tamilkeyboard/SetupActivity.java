@@ -29,10 +29,21 @@ public final class SetupActivity extends Activity {
         super.onCreate(state);
         LinearLayout layout = new LinearLayout(this); layout.setOrientation(LinearLayout.VERTICAL);
         int pad = (int)(20 * getResources().getDisplayMetrics().density); layout.setPadding(pad,pad,pad,pad);
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(android.view.Gravity.CENTER_VERTICAL);
         TextView title = new TextView(this);
         title.setTextSize(20);
         title.setText("தமிழன் விசைப்பலகை · Tamilan Keyboard");
-        layout.addView(title);
+        header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        Button aboutIcon = new Button(this);
+        aboutIcon.setId(R.id.setup_about);
+        aboutIcon.setText("ⓘ");
+        aboutIcon.setTextSize(22);
+        aboutIcon.setContentDescription("About and guide / அறிமுகம் மற்றும் வழிகாட்டி");
+        int target = (int)(56 * getResources().getDisplayMetrics().density);
+        header.addView(aboutIcon, new LinearLayout.LayoutParams(target, target));
+        aboutIcon.setOnClickListener(v -> openAbout());
+        layout.addView(header);
         layout.setFocusableInTouchMode(true);
         Button enable = new Button(this); enable.setId(R.id.setup_enable); enable.setText("1 · Enable keyboard");
         enable.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))); layout.addView(enable);
@@ -50,9 +61,7 @@ public final class SetupActivity extends Activity {
         privacy.setText("Offline suggestions are inserted only when tapped. No internet permission or typing-history storage. Suggestions can be inaccurate; see About & guide for privacy and limitations.");
         layout.addView(privacy);
         Button guide = new Button(this); guide.setText("About & guide / அறிமுகம் மற்றும் வழிகாட்டி");
-        guide.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("தமிழன் விசைப்பலகை · Tamilan Keyboard 0.7")
-            .setMessage("GET STARTED / தொடங்குவது\nEnable Tamilan Keyboard in Android settings, then select it. Android displays a standard warning for third-party keyboards. Use only a keyboard you trust.\nAndroid அமைப்புகளில் விசைப்பலகையை இயக்கி, தேர்ந்தெடுக்கவும்.\n\nTAMIL / தமிழ்\nTap EN / தமிழ் on the top bar. Tap a consonant such as க; its forms appear in the three left columns. Tap கா to replace க. Backspace tries to restore the previous consonant forms. Independent vowels appear when no consonant is active. This is direct Tamil typing, not transliteration.\nதமிழில் ஒரு மெய் எழுத்தைத் தொட்டால் அதன் வடிவங்கள் இடது பக்கத்தில் தோன்றும்.\n\nENGLISH & SYMBOLS\nTap ⇧ once for the next capital; double-tap or long-press for caps lock. Tap again to unlock. ?123 opens symbols; tap the page key to see more. 🌐 opens Android's keyboard chooser, including Google voice typing if installed.\n\nSETTINGS / அமைப்புகள்\nTap ⚙ above the keys. Change height, letter size and colour. Auto caps and auto space are optional and initially off. Auto caps applies to English sentence starts. Auto space may add a space after . ! ? at the end of ordinary text; it skips numbers, address-like text and restricted fields. It is a heuristic and will not suit every situation.\n\nPRIVACY & LIMITS\nThe keyboard has no internet permission and does not save or learn your typing. Suggestions are offline, must be tapped and are disabled in restricted fields. Android still sends what you type to the selected keyboard. Suggestions use uncurated frequency lists and can be wrong or inappropriate; the only grammar hint is a possible repeated word. Review suggestions before using them. No online help or built-in voice typing is included. Some editors limit cursor context and composition.\n\nWord lists are modified selections from wordfreq 3.1.1 by Robyn Speer; see Dictionary sources and licences for attribution and terms.")
-            .setPositiveButton("Close / மூடு", null).show());
+        guide.setOnClickListener(v -> openAbout());
         layout.addView(guide);
         Button notices = new Button(this); notices.setId(R.id.setup_notices); notices.setText("Dictionary sources and licences");
         notices.setOnClickListener(v -> {
@@ -81,6 +90,9 @@ public final class SetupActivity extends Activity {
         }
         setContentView(scroll);
         scroll.requestApplyInsets();
+    }
+    private void openAbout() {
+        startActivity(new Intent(this, AboutActivity.class));
     }
     private void addToggle(LinearLayout layout, String label, String key) {
         SharedPreferences prefs = KeyboardPreferences.get(this);
