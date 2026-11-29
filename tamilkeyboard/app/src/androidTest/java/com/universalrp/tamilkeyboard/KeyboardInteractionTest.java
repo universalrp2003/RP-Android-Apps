@@ -105,6 +105,10 @@ public class KeyboardInteractionTest {
             EditText edit = activity.findViewById(R.id.practice_field);
             edit.setInputType(password ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
             edit.setText(value); edit.setSelection(value.length()); edit.requestFocus();
+            // The synthetic test swaps input types and text behind an already-open IME.
+            // Explicitly restart the editor session so its selection and input type
+            // are delivered together before we assert sentence-start behavior.
+            ((android.view.inputmethod.InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE)).restartInput(edit);
         });
     }
     private String fieldText() {
