@@ -20,6 +20,7 @@ import androidx.test.runner.lifecycle.Stage;
 import androidx.test.uiautomator.By;
 import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
+import androidx.test.uiautomator.StaleObjectException;
 import androidx.test.uiautomator.Until;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -45,18 +46,23 @@ public class KeyboardInteractionTest {
     private void tapDescription(String description) throws Exception {
         // The setup screen can expose identically named controls underneath the
         // IME. Wait for and select the keyboard's lower control, not the app's.
-        UiObject2 obj = null;
-        for (int attempt = 0; attempt < 30 && obj == null; attempt++) {
-            for (UiObject2 candidate : device.findObjects(By.desc(description))) {
-                boolean heightControl = description.contains("keyboard height");
-                if (!heightControl || candidate.getVisibleBounds().centerY() > device.getDisplayHeight() / 3) {
-                    if (obj == null || candidate.getVisibleBounds().centerY() > obj.getVisibleBounds().centerY()) obj = candidate;
+        boolean clicked = false;
+        for (int attempt = 0; attempt < 30 && !clicked; attempt++) {
+            try {
+                int x = -1, y = -1;
+                for (UiObject2 candidate : device.findObjects(By.desc(description))) {
+                    Rect bounds = candidate.getVisibleBounds();
+                    boolean heightControl = description.contains("keyboard height");
+                    if ((!heightControl || bounds.centerY() > device.getDisplayHeight() / 3) && bounds.centerY() > y) {
+                        x = bounds.centerX(); y = bounds.centerY();
+                    }
                 }
-            }
-            if (obj == null) Thread.sleep(200);
+                if (x >= 0) { device.click(x, y); clicked = true; }
+            } catch (StaleObjectException ignored) { /* IME can redraw during lookup; retry. */ }
+            if (!clicked) Thread.sleep(200);
         }
-        assertNotNull("Expected keyboard control: " + description, obj);
-        obj.click(); Thread.sleep(300);
+        assertTrue("Expected keyboard control: " + description, clicked);
+        Thread.sleep(300);
     }
     private void assertVisibleInk(String label, boolean darkTheme) {
         Rect bounds = text(label).getVisibleBounds();
@@ -99,6 +105,10 @@ public class KeyboardInteractionTest {
             EditText edit = activity.findViewById(R.id.practice_field);
             edit.setInputType(password ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
             edit.setText(value); edit.setSelection(value.length()); edit.requestFocus();
+            // The synthetic test swaps input types and text behind an already-open IME.
+            // Explicitly restart the editor session so its selection and input type
+            // are delivered together before we assert sentence-start behavior.
+            ((android.view.inputmethod.InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE)).restartInput(edit);
         });
     }
     private String fieldText() {

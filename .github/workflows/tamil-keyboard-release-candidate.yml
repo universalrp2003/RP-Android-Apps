@@ -41,7 +41,7 @@ jobs:
           apk="${apks[0]}"
           "$tools/aapt" dump badging "$apk" | tee /tmp/keyboard-badging.txt
           grep -F "name='com.universalrp.tamilkeyboard.experimental'" /tmp/keyboard-badging.txt
-          grep -F "versionCode='6' versionName='0.6'" /tmp/keyboard-badging.txt
+          grep -F "versionCode='7' versionName='0.7'" /tmp/keyboard-badging.txt
           ! grep -Fq "application-debuggable" /tmp/keyboard-badging.txt
           grep -F "application-label:'தமிழன் விசைப்பலகை · Tamilan Keyboard'" /tmp/keyboard-badging.txt
           if grep -E 'uses-permission: name=.android.permission.(INTERNET|RECORD_AUDIO|READ_CONTACTS)' /tmp/keyboard-badging.txt; then exit 1; fi
@@ -89,7 +89,7 @@ jobs:
           script: python3 tamilkeyboard/tools/ime-smoke.py --release
       - uses: actions/upload-artifact@v4
         with:
-          name: tamilan-keyboard-0.6-signed-release-candidate
+          name: tamilan-keyboard-0.7-signed-release-candidate
           path: tamilkeyboard/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14

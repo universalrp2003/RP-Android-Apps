@@ -1,0 +1,92 @@
+package com.universalrp.tamilkeyboard;
+
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.graphics.Insets;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.WindowInsets;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+/** Offline About and guide. External links are opened only on a user's tap. */
+public final class AboutActivity extends Activity {
+    private static final String WEBSITE = "https://universalrp2003.github.io/RP-Android-Apps/";
+    private static final String GITHUB = "https://github.com/universalrp2003/RP-Android-Apps";
+    private static final String[][] APPS = {
+        {"Ramesh Radio · தமிழன் வானொலி", "ramesh-radio"},
+        {"Live Guard · கைபேசி காவலன்", "live-guard"},
+        {"System App Disabler · சிஸ்டம் செயலி முடக்கி", "system-app-disabler"},
+        {"Kurippu Note · குறிப்பு", "kurippu"},
+        {"Weekly Money · வார வசூல்", "weekly-money"},
+        {"Android TV Guard · டிவி காவலன்", "tv-guard"},
+        {"SMS Guard · குறுஞ்செய்தி காவலன்", "sms-guard"},
+        {"Vasanthi AI · என்னைச் சுற்றி", "vasanthi-ai"},
+        {"Animal Sounds · விலங்கு ஒலிகள்", "animal-sounds"},
+        {"Elderly Launcher · முதியவர் திரை", "elderly-launcher"},
+        {"Oor Arivippu · ஊர் அறிவிப்பு", "oor-arivippu"},
+        {"Voice Notes · குரல் குறிப்பு", "voice-notes"},
+        {"DailyVault · தினக்கணக்கு", "daily-vault"},
+        {"RP Vocal Remover Studio · இசை மட்டும் வேண்டும்", "rp-vocal-remover-studio"},
+        {"PulseEQ · ஒலி சமநிலையாக்கி", "pulseeq"},
+        {"Expense Tracker · செலவு கண்காணிப்பு", "expense-tracker"},
+        {"Tamil Podcast Player · கதை சொல்லி", "tamil-podcast"},
+        {"Secret Message · இரகசிய செய்தி", "secret-message"},
+        {"Tamilan Store · தமிழன்", "tamilan-store"}
+    };
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int)(20 * getResources().getDisplayMetrics().density);
+        content.setPadding(pad, pad, pad, pad);
+        TextView heading = label("அறிமுகம் · About", 22);
+        content.addView(heading);
+        Button back = new Button(this); back.setId(R.id.about_back);
+        back.setText("Back / பின்செல்"); back.setOnClickListener(v -> finish()); content.addView(back);
+        content.addView(label("தமிழன் விசைப்பலகை · Tamilan Keyboard 0.7", 18));
+        content.addView(label("உருவாக்கம்: ரமேஷ்பிரதாப் R · RP Ideas\nCreated by Rameshprathap R · RP Ideas\nமென்பொருள் உதவி / Software assistance: Arena.ai Agent Mode.", 16));
+        content.addView(label("Free, no ads or tracking. Updates require your confirmation.\nஇலவசம்; விளம்பரமும் கண்காணிப்பும் இல்லை.", 16));
+        content.addView(label("Official links open in your browser only when tapped; the browser has its own privacy practices.\nஇணைப்புகள் நீங்கள் அழுத்தினால் மட்டும் உலாவியில் திறக்கும்.", 16));
+        link(content, "Official website / அதிகாரப்பூர்வ இணையதளம்", WEBSITE, false);
+        link(content, "GitHub / மூல நிரல்", GITHUB, false);
+        link(content, "Keyboard guide and pictures / வழிகாட்டி", WEBSITE + "tamilan-keyboard-guide.html", false);
+        content.addView(label("Other RP Ideas apps / எங்கள் பிற செயலிகள்", 20));
+        content.addView(label("Tap an app to see its official website listing. This list is bundled and may not include future releases.\nசெயலியைத் தொட்டால் அதன் இணையப் பக்கம் திறக்கும்.", 16));
+        for (int i = 0; i < APPS.length; i++) {
+            link(content, APPS[i][0], WEBSITE + "#app-" + APPS[i][1], i == APPS.length - 1);
+        }
+        content.addView(label("Guide / வழிகாட்டி", 20));
+        content.addView(label("GET STARTED / தொடங்குவது\nEnable Tamilan Keyboard in Android settings, then select it. Android displays a standard warning for third-party keyboards. Use only a keyboard you trust.\nAndroid அமைப்புகளில் விசைப்பலகையை இயக்கி, தேர்ந்தெடுக்கவும்.\n\nTAMIL / தமிழ்\nTap EN / தமிழ் on the top bar. Tap a consonant such as க; its forms appear in the three left columns. Tap கா to replace க. Backspace tries to restore the previous consonant forms. Independent vowels appear when no consonant is active. This is direct Tamil typing, not transliteration.\nதமிழில் ஒரு மெய் எழுத்தைத் தொட்டால் அதன் வடிவங்கள் இடது பக்கத்தில் தோன்றும்.\n\nENGLISH & SYMBOLS\nTap ⇧ once for the next capital; double-tap or long-press for caps lock. Tap again to unlock. ?123 opens symbols; tap the page key to see more. 🌐 opens Android's keyboard chooser, including Google voice typing if installed.\n\nSETTINGS / அமைப்புகள்\nTap ⚙ above the keys. Change height, letter size and colour. Auto caps and auto space are optional and initially off. Auto caps applies to English sentence starts. Auto space may add a space after . ! ? at the end of ordinary text; it skips numbers, address-like text and restricted fields. It is a heuristic and will not suit every situation.\n\nPRIVACY & LIMITS\nThe keyboard has no internet permission and does not save or learn your typing. Suggestions are offline, must be tapped and are disabled in restricted fields. Android still sends what you type to the selected keyboard. Suggestions use uncurated frequency lists and can be wrong or inappropriate; the only grammar hint is a possible repeated word. Review suggestions before using them. No built-in online grammar service or voice typing is included. Some editors limit cursor context and composition.\n\nWord lists are modified selections from wordfreq 3.1.1 by Robyn Speer; see Dictionary sources and licences for attribution and terms.", 16));
+        ScrollView scroll = new ScrollView(this);
+        scroll.setId(R.id.about_scroll); scroll.setFillViewport(true); scroll.setClipToPadding(false); scroll.addView(content);
+        if (Build.VERSION.SDK_INT >= 35) {
+            scroll.setOnApplyWindowInsetsListener((view, insets) -> {
+                Insets safe = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+                return insets;
+            });
+        }
+        setContentView(scroll); scroll.requestApplyInsets();
+    }
+    private TextView label(String value, int size) {
+        TextView text = new TextView(this); text.setText(value); text.setTextSize(size);
+        int gap = (int)(8 * getResources().getDisplayMetrics().density);
+        text.setPadding(0, gap, 0, gap); return text;
+    }
+    private void link(LinearLayout content, String title, String url, boolean last) {
+        Button button = new Button(this); button.setAllCaps(false); button.setText(title);
+        if (last) button.setId(R.id.about_last_app);
+        button.setOnClickListener(v -> {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)); }
+            catch (ActivityNotFoundException e) { Toast.makeText(this, "No browser available / உலாவி இல்லை", Toast.LENGTH_LONG).show(); }
+        });
+        content.addView(button);
+    }
+}
