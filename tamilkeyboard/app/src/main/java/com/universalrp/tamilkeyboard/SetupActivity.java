@@ -85,7 +85,7 @@ public final class SetupActivity extends Activity {
         if (state != null) returningFromEnable = state.getBoolean("returning_from_enable", false);
         promptForSelectionAfterInstallOrUpdate();
     }
-    private static final int SETUP_PROMPT_VERSION = 9;
+    private static final int SETUP_PROMPT_VERSION = 10;
     private boolean returningFromEnable;
     private boolean keyboardEnabled() {
         InputMethodManager manager = (InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);

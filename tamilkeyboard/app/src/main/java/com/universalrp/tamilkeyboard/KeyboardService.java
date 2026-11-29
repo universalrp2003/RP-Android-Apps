@@ -199,23 +199,14 @@ public final class KeyboardService extends InputMethodService {
         suggestionScroll.addView(suggestionRow, new android.widget.FrameLayout.LayoutParams(-2, -1));
         toolbar.addView(suggestionScroll, new LinearLayout.LayoutParams(0, dp(toolbarHeight), 1));
         if (symbols) {
-            if (symbolPage == 0) {
-                keyRow(new String[]{"1","2","3","4","5","6","7","8","9","0"});
-                keyRow(new String[]{"@","#","₹","_","&","-","+","(",")","/"});
-            } else if (symbolPage == 1) {
-                keyRow(new String[]{"~","`","|","•","√","π","÷","×","§","Δ"});
-                keyRow(new String[]{"€","¥","$","¢","^","°","=","{","}","\\"});
-            } else {
-                keyRow(new String[]{"<",">","≤","≥","≠","±","∞","µ","£","₩"});
-                keyRow(new String[]{"«","»","…","—","•","★","♫","→","←","↑"});
-            }
+            String[][] page = SymbolLayout.PAGES[symbolPage];
+            for (int i = 0; i < page.length - 1; i++) keyRow(page[i]);
             LinearLayout sr = row();
-            add(sr, symbolPage == 0 ? "=\\<" : symbolPage == 1 ? "2/3" : "3/3", 1.4f, () -> { symbolPage = (symbolPage + 1) % 3; render(); });
-            String[] marks = symbolPage == 0 ? new String[]{"*", "\"", "'", ":", ";", "!", "?"}
-                : symbolPage == 1 ? new String[]{"%", "©", "®", "™", "✓", "[", "]"} : new String[]{"♥", "✓", "°", "§", "↓", "×", "÷"};
-            for (String mark : marks) add(sr, mark, 1, () -> type(mark));
+            Button nextPage = add(sr, SymbolLayout.PAGE_LABELS[symbolPage], 1.4f, () -> { symbolPage = (symbolPage + 1) % SymbolLayout.PAGES.length; render(); });
+            nextPage.setContentDescription("Next symbols or emoji page");
+            for (String mark : page[page.length - 1]) add(sr, mark, 1, () -> type(mark));
             add(sr, "⌫", 1.4f, this::backspace);
-            if (tamil) keyRow(new String[]{"ஃ", "ௐ", "ஶ"});
+            if (tamil && symbolPage != 3) keyRow(new String[]{"ஃ", "ௐ", "ஶ"});
         } else if (tamil) {
             String[] left = TamilLayout.leftKeys(composingTamilBase);
             for (int i = 0; i < 4; i++) {
@@ -298,18 +289,25 @@ public final class KeyboardService extends InputMethodService {
         LinearLayout header = new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL);
         root.addView(header, new LinearLayout.LayoutParams(-1, dp(toolbarHeight)));
         TextView display = new TextView(this); display.setId(R.id.calculator_display);
-        display.setText((calculator.approximate ? "≈ " : "") + calculator.display);
+        display.setText(calculator.fullText());
         display.setTextColor(textColor); display.setTextSize(landscape ? 16 : 20);
-        display.setSingleLine(true); display.setEllipsize(android.text.TextUtils.TruncateAt.START);
-        display.setContentDescription("Calculator result " + calculator.display);
-        header.addView(display, new LinearLayout.LayoutParams(0, -2, 3));
+        display.setSingleLine(true);
+        display.setContentDescription("Calculator calculation " + calculator.fullText());
+        HorizontalScrollView calculationScroll = new HorizontalScrollView(this);
+        calculationScroll.setHorizontalScrollBarEnabled(false);
+        calculationScroll.addView(display, new android.widget.FrameLayout.LayoutParams(-2, -2));
+        header.addView(calculationScroll, new LinearLayout.LayoutParams(0, -2, 3));
+        calculationScroll.post(() -> calculationScroll.fullScroll(View.FOCUS_RIGHT));
         Button insert = button("Insert", () -> {
             if (!calculator.error && getCurrentInputConnection() != null) {
-                getCurrentInputConnection().commitText(calculator.display, 1);
-                calculator.clear(); calculatorOpen = false; render();
+                String result = calculator.insertion();
+                if (result != null) {
+                    getCurrentInputConnection().commitText(result, 1);
+                    calculator.clear(); calculatorOpen = false; render();
+                }
             }
         });
-        insert.setEnabled(!calculator.error); header.addView(insert, new LinearLayout.LayoutParams(0, -1, 1));
+        insert.setEnabled(!calculator.error && !calculator.waiting); header.addView(insert, new LinearLayout.LayoutParams(0, -1, 1));
         Button done = button("Done", () -> { calculator.clear(); calculatorOpen = false; render(); });
         header.addView(done, new LinearLayout.LayoutParams(0, -1, 1));
         for (String[] keys : new String[][]{{"C", "⌫", "±", "÷"}, {"7", "8", "9", "×"},

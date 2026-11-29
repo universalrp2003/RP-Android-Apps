@@ -3,12 +3,24 @@ package com.universalrp.tamilkeyboard;
 import java.math.BigDecimal;
 import java.math.MathContext;
 
-/** Offline calculator, modelled on Kurippu's left-to-right arithmetic. No history is stored. */
+/** Offline, left-to-right arithmetic. The expression exists only in memory. */
 final class CompactCalculator {
-    String display = "0", operator;
+    String display = "0", operator, expression = "";
     BigDecimal left;
     boolean waiting, error, approximate, leftApproximate, finished;
-    void clear() { display = "0"; operator = null; left = null; waiting = error = approximate = leftApproximate = finished = false; }
+    void clear() { display = "0"; operator = null; expression = ""; left = null; waiting = error = approximate = leftApproximate = finished = false; }
+    private String operand() { return !expression.isEmpty() && display.startsWith("-") ? "(" + display + ")" : display; }
+    String fullText() {
+        if (error) return expression.isEmpty() ? display : expression + "=" + display;
+        if (finished) return expression + (approximate ? "≈" : "=") + display;
+        if (operator != null) return expression + (waiting ? "" : operand());
+        return display;
+    }
+    String insertion() {
+        if (error || waiting) return null;
+        if (operator != null) press("=");
+        return error ? null : fullText();
+    }
     void press(String key) {
         if (key.equals("C")) { clear(); return; }
         boolean digit = key.length() == 1 && key.charAt(0) >= '0' && key.charAt(0) <= '9';
@@ -23,7 +35,7 @@ final class CompactCalculator {
             waiting = false; approximate = false; finished = false; return;
         }
         if (key.equals("±")) {
-            if (waiting || finished) display = "0";
+            if (waiting || finished) { display = "0"; if (finished) { expression = ""; operator = null; approximate = leftApproximate = false; } }
             display = display.startsWith("-") ? display.substring(1) : "-" + display;
             waiting = finished = false; return;
         }
@@ -33,11 +45,19 @@ final class CompactCalculator {
             return;
         }
         if (key.equals("+") || key.equals("−") || key.equals("×") || key.equals("÷")) {
-            if (operator != null && waiting) { operator = key; return; }
+            if (operator != null && waiting) { operator = key; expression = expression.substring(0, expression.length()-1) + key; return; }
+            if (finished) { expression = ""; finished = false; }
+            String next = expression + operand();
+            if (next.length() > 2048) { error = true; display = "Error: calculation too long"; return; }
+            expression = next;
             if (operator != null && !calculate()) return;
-            left = new BigDecimal(display); operator = key; leftApproximate = approximate; waiting = true; finished = false; return;
+            left = new BigDecimal(display); operator = key; expression += key;
+            leftApproximate = approximate; waiting = true; return;
         }
         if (key.equals("=") && operator != null && !waiting) {
+            String next = expression + operand();
+            if (next.length() > 2048) { error = true; display = "Error: calculation too long"; return; }
+            expression = next;
             if (!calculate()) return;
             left = null; operator = null; waiting = false; finished = true;
         }

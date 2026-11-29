@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Run the actual IME interaction test on an Android emulator."""
 import glob
+import re
 import subprocess
 import sys
 
@@ -12,8 +13,28 @@ def run(*args):
 try:
     apk, = glob.glob('tamilkeyboard/app/build/outputs/apk/' + ('release' if '--release' in sys.argv else 'debug') + '/*.apk')
     test_apk, = glob.glob('tamilkeyboard/app/build/outputs/apk/androidTest/debug/*.apk')
-    run('adb', 'install', '-r', apk)
-    run('adb', 'install', '-r', test_apk)
+    if '--release' in sys.argv:
+        # Real signed 0.6 -> 1.0 in-place upgrade, using synthetic settings only.
+        run('adb', 'install', '-r', '/tmp/Tamilan-Keyboard-v0.6.apk')
+        run('adb', 'install', '-r', test_apk)
+        target = 'com.universalrp.tamilkeyboard.experimental.test/androidx.test.runner.AndroidJUnitRunner'
+        def upgrade_test(method):
+            result = run('adb', 'shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
+                         'com.universalrp.tamilkeyboard.KeyboardUpgradeTest#' + method, target)
+            print(result)
+            if 'OK (1 test)' not in result: raise RuntimeError('Signed upgrade ' + method + ' failed: ' + result)
+        upgrade_test('preparePublic06Settings')
+        package = 'com.universalrp.tamilkeyboard.experimental'
+        before = run('adb', 'shell', 'cmd', 'package', 'list', 'packages', '-U', package)
+        uid = re.search(r'uid:(\d+)', before)
+        if uid is None: raise RuntimeError('Could not read original keyboard UID: ' + before)
+        run('adb', 'install', '-r', apk)
+        after = run('adb', 'shell', 'cmd', 'package', 'list', 'packages', '-U', package)
+        if not re.search(r'uid:' + uid.group(1) + r'\b', after): raise RuntimeError('Upgrade changed the app UID: ' + after)
+        upgrade_test('verifyUpgradePreservesSettings')
+    else:
+        run('adb', 'install', '-r', apk)
+        run('adb', 'install', '-r', test_apk)
     ime = 'com.universalrp.tamilkeyboard.experimental/com.universalrp.tamilkeyboard.KeyboardService'
     if '--legacy' not in sys.argv:
         # First launch before enabling: Android must offer the enable step.

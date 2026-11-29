@@ -25,4 +25,21 @@ public class CompactCalculatorTest {
         CompactCalculator c = calc("8", "+", "2", "="); c.press("7"); assertEquals("7", c.display);
         c.clear(); assertEquals("0", c.display);
     }
+    @Test public void showsAndInsertsTheFullExpression() {
+        CompactCalculator c = calc("4", "+", "8", "+", "5", "+", "3", "=");
+        assertEquals("4+8+5+3=20", c.fullText());
+        assertEquals("4+8+5+3=20", c.insertion());
+        CompactCalculator pending = calc("4", "+", "8");
+        assertEquals("4+8", pending.fullText());
+        assertEquals("4+8=12", pending.insertion());
+        assertNull(calc("4", "+").insertion());
+        assertEquals("2+(-3)=-1", calc("2", "+", "3", "±", "=").fullText());
+        assertTrue(calc("1", "÷", "3", "=").fullText().startsWith("1÷3≈0.333"));
+        CompactCalculator fresh = calc("1", "÷", "3", "=", "±", "2", "+", "1", "=");
+        assertEquals("-2+1=-1", fresh.fullText());
+        assertNull(calc("1", "÷", "0", "=").insertion());
+        assertEquals("1×6=6", calc("1", "2", "⌫", "+", "×", "6", "=").fullText());
+        c.press("+"); c.press("1"); c.press("="); assertEquals("20+1=21", c.fullText());
+        c.clear(); assertEquals("0", c.fullText());
+    }
 }
