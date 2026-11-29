@@ -61,7 +61,9 @@ public final class KeyboardService extends InputMethodService {
         if (root != null) render();
     }
     @Override public View onCreateInputView() {
-        root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(dp(3),dp(3),dp(3),dp(4)); root.setBackgroundColor(background);
+        root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
+        // Keep the bottom key row clear of system navigation / keyboard-picker controls.
+        root.setPadding(dp(3),dp(3),dp(3),dp(52)); root.setBackgroundColor(background);
         render(); return root;
     }
     @Override public void onFinishInput() {
