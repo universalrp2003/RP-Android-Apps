@@ -23,7 +23,7 @@ public class KeyboardAboutEntryTest {
         context.startActivity(intent);
         UiDevice device = UiDevice.getInstance(inst);
         UiObject2 edit = device.wait(Until.findObject(By.res(context.getPackageName(), "practice_field")), 10000);
-        assertNotNull(edit); edit.click();
+        assertNotNull(edit); edit.click(); TestKeyboard.show();
         UiObject2 settings = device.wait(Until.findObject(By.desc("Keyboard settings")), 10000);
         assertNotNull(settings); settings.click();
         for (String name : new String[]{"Light", "Dark", "Blue", "Green", "Purple", "Rose", "Amber"}) {

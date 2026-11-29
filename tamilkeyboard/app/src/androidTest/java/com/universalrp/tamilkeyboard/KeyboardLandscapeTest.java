@@ -27,7 +27,7 @@ public class KeyboardLandscapeTest {
             Intent intent = new Intent(context, SetupActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
             context.startActivity(intent);
             UiObject2 edit = device.wait(Until.findObject(By.res(context.getPackageName(), "practice_field")), 10000);
-            assertNotNull(edit); edit.click();
+            assertNotNull(edit); edit.click(); TestKeyboard.show();
             UiObject2 settings = device.wait(Until.findObject(By.desc("Keyboard settings")), 10000);
             assertNotNull(settings);
             int originalKeyHeight = device.wait(Until.findObject(By.text("q")), 5000).getVisibleBounds().height();
