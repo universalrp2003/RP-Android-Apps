@@ -131,6 +131,7 @@ public class KeyboardInteractionTest {
     @Test public void showsAndAppliesContextualTamilForms() throws Exception {
         checkKeyTextFit();
         InstrumentationRegistry.getInstrumentation().getTargetContext().getSharedPreferences("keyboard_appearance", 0).edit().clear().commit();
+        InstrumentationRegistry.getInstrumentation().getTargetContext().getSharedPreferences("keyboard_setup", 0).edit().putInt("selection_prompt_version", 8).commit();
         Intent intent = new Intent(InstrumentationRegistry.getInstrumentation().getTargetContext(), SetupActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         InstrumentationRegistry.getInstrumentation().getTargetContext().startActivity(intent);

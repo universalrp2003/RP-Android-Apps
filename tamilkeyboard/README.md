@@ -10,9 +10,9 @@ An independent Android input method for Android 8+. Enable it in Android's keybo
 - No internet permission, networking, telemetry, typing-history storage, clipboard collection, or backups. Appearance settings are saved locally. Suggestions are turned off for password, email, URI, numeric, autocomplete, no-suggestions and no-personalized-learning fields. Some editors may not expose cursor context or honor edits. Android still sends keystrokes to the selected IME so it can type; a keyboard cannot independently prove a host app's field classifications.
 - Optional online grammar help is **not implemented**. No provider has been chosen; any future implementation requires separate explicit opt-in and disclosure of provider, transmitted text and policy. Google's voice typing is another keyboard, not a service embedded here.
 
-## 0.7 candidate (not published)
+## 0.8 candidate (not published)
 
-The setup screen respects Android 15 system bars and offers an ⓘ About button. The offline About page gives the owner and software-assistance credits, guide and links to the official website, GitHub and the other current RP Ideas app cards. Links launch a separate browser only when tapped; the keyboard still has no internet permission. The bundled app list can become stale. Public downloads remain 0.6 until a separate release is approved and promoted.
+The setup screen respects Android 15 system bars; the keyboard settings include an ⓘ About button. On the first launch after install or update, Android offers to enable or select the keyboard (never silently). Additional keyboard colour themes are available. The offline About page gives the owner and software-assistance credits, guide and links to the official website, GitHub and the other current RP Ideas app cards. Links, including the manual update/version check, launch a separate browser only when tapped; the keyboard still has no internet permission and cannot automatically report or verify a newer version. The bundled app list can become stale. Public downloads remain 0.6 until a separate release is approved and promoted.
 
 ## Build and test
 

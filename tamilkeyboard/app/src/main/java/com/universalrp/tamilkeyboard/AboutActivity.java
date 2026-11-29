@@ -37,7 +37,7 @@ public final class AboutActivity extends Activity {
         {"Expense Tracker · செலவு கண்காணிப்பு", "expense-tracker"},
         {"Tamil Podcast Player · கதை சொல்லி", "tamil-podcast"},
         {"Secret Message · இரகசிய செய்தி", "secret-message"},
-        {"Tamilan Store · தமிழன்", "tamilan-store"}
+        {"Tamilan Store · தமிழன் செயலி அங்காடி", "tamilan-store"}
     };
 
     @Override public void onCreate(Bundle state) {
@@ -50,10 +50,12 @@ public final class AboutActivity extends Activity {
         content.addView(heading);
         Button back = new Button(this); back.setId(R.id.about_back);
         back.setText("Back / பின்செல்"); back.setOnClickListener(v -> finish()); content.addView(back);
-        content.addView(label("தமிழன் விசைப்பலகை · Tamilan Keyboard 0.7", 18));
-        content.addView(label("உருவாக்கம்: ரமேஷ்பிரதாப் R · RP Ideas\nCreated by Rameshprathap R · RP Ideas\nமென்பொருள் உதவி / Software assistance: Arena.ai Agent Mode.", 16));
+        content.addView(label("தமிழன் விசைப்பலகை · Tamilan Keyboard 0.8", 18));
+        content.addView(label("உருவாக்கம் / Created by: Rameshprathap R · RP Ideas\nமென்பொருள் உதவி / Software assistance: Arena.ai Agent Mode.", 16));
         content.addView(label("Free, no ads or tracking. Updates require your confirmation.\nஇலவசம்; விளம்பரமும் கண்காணிப்பும் இல்லை.", 16));
         content.addView(label("Official links open in your browser only when tapped; the browser has its own privacy practices.\nஇணைப்புகள் நீங்கள் அழுத்தினால் மட்டும் உலாவியில் திறக்கும்.", 16));
+        content.addView(label("Check for updates / புதுப்பிப்பைப் பாருங்கள்\nInstalled version: 0.8. Open the official page and compare versions yourself. This app cannot automatically check or verify whether an update is available.", 16));
+        link(content, "Check version on official website / புதிய பதிப்பைப் பார்", WEBSITE + "#app-tamilan-keyboard", false);
         link(content, "Official website / அதிகாரப்பூர்வ இணையதளம்", WEBSITE, false);
         link(content, "GitHub / மூல நிரல்", GITHUB, false);
         link(content, "Keyboard guide and pictures / வழிகாட்டி", WEBSITE + "tamilan-keyboard-guide.html", false);
@@ -73,6 +75,9 @@ public final class AboutActivity extends Activity {
                 return insets;
             });
         }
+        ScreenStyle.apply(content);
+        heading.setTextColor(0xff512da8);
+        scroll.setBackgroundColor(0xfff3f7ff);
         setContentView(scroll); scroll.requestApplyInsets();
     }
     private TextView label(String value, int size) {

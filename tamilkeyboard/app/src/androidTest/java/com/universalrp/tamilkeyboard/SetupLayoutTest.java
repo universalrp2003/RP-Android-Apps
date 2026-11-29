@@ -18,6 +18,7 @@ public class SetupLayoutTest {
     @Test public void firstAndLastControlsStayInsideSystemBarsAtLargeFont() throws Exception {
         assertTrue("Run on Android 15+", Build.VERSION.SDK_INT >= 35);
         var instrumentation = InstrumentationRegistry.getInstrumentation();
+        instrumentation.getTargetContext().getSharedPreferences("keyboard_setup", 0).edit().putInt("selection_prompt_version", 8).commit();
         Intent intent = new Intent(instrumentation.getTargetContext(), SetupActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         Activity activity = instrumentation.startActivitySync(intent);
@@ -35,9 +36,9 @@ public class SetupLayoutTest {
         instrumentation.runOnMainSync(() -> scroll.fullScroll(View.FOCUS_UP));
         instrumentation.waitForIdleSync();
         android.app.Instrumentation.ActivityMonitor monitor = instrumentation.addMonitor(AboutActivity.class.getName(), null, false);
-        instrumentation.runOnMainSync(() -> activity.findViewById(R.id.setup_about).performClick());
+        instrumentation.runOnMainSync(() -> activity.findViewById(R.id.setup_guide).performClick());
         Activity about = instrumentation.waitForMonitorWithTimeout(monitor, 5000);
-        assertNotNull("About icon should open the About page", about);
+        assertNotNull("About button should open the About page", about);
         instrumentation.waitForIdleSync();
         Thread.sleep(500);
         ScrollView aboutScroll = about.findViewById(R.id.about_scroll);

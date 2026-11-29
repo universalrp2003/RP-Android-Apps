@@ -3,6 +3,7 @@ package com.universalrp.tamilkeyboard;
 import android.graphics.Color;
 import android.content.res.ColorStateList;
 import android.content.SharedPreferences;
+import android.content.Intent;
 import android.graphics.Typeface;
 import android.os.SystemClock;
 import android.inputmethodservice.InputMethodService;
@@ -91,10 +92,10 @@ public final class KeyboardService extends InputMethodService {
         int maxVisible = Math.max(26, (int)((screenDp * .72f - 94) / 5));
         keyHeight = Math.min(requested, maxVisible);
         fontSize = KeyboardPreferences.LETTERS[KeyboardPreferences.index(prefs, "letters", KeyboardPreferences.LETTERS.length, 1)];
-        int theme = KeyboardPreferences.index(prefs, "theme", 3, 0);
-        keyboardColor = theme == 1 ? Color.rgb(30,32,40) : theme == 2 ? Color.rgb(214,228,245) : Color.rgb(225,230,238);
-        keyColor = theme == 1 ? Color.rgb(65,68,80) : theme == 2 ? Color.rgb(239,246,255) : Color.WHITE;
-        textColor = theme == 1 ? Color.WHITE : Color.BLACK;
+        int theme = KeyboardPreferences.index(prefs, "theme", KeyboardThemes.NAMES.length, 0);
+        keyboardColor = KeyboardThemes.BACKGROUNDS[theme];
+        keyColor = KeyboardThemes.KEYS[theme];
+        textColor = KeyboardThemes.TEXT[theme];
         if (root != null) root.setBackgroundColor(keyboardColor);
     }
     @Override public void onFinishInput() {
@@ -211,6 +212,11 @@ public final class KeyboardService extends InputMethodService {
         suggestionRow = null;
         LinearLayout header = row();
         add(header, "Keyboard settings", 3, () -> {});
+        Button about = add(header, "ⓘ", 1, () -> {
+            Intent intent = new Intent(this, AboutActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        });
+        about.setContentDescription("About and guide / அறிமுகம் மற்றும் வழிகாட்டி");
         add(header, "Done", 1, () -> { settingsOpen = false; manualShiftOverride = false; refreshAutoShift(); render(); });
         LinearLayout height = row();
         add(height, "−", 1, () -> changeHeight(-KeyboardPreferences.HEIGHT_STEP)).setContentDescription("Decrease keyboard height");
@@ -221,7 +227,7 @@ public final class KeyboardService extends InputMethodService {
         add(letters, "Letter size " + fontSize, 3, () -> {});
         add(letters, "A+", 1, () -> changeLetters(1));
         LinearLayout theme = row();
-        String[] names = {"Light", "Dark", "Blue"};
+        String[] names = KeyboardThemes.NAMES;
         int index = KeyboardPreferences.index(KeyboardPreferences.get(this), "theme", names.length, 0);
         add(theme, "Colour: " + names[index], 1, () -> {
             KeyboardPreferences.get(this).edit().putInt("theme", (index + 1) % names.length).apply();

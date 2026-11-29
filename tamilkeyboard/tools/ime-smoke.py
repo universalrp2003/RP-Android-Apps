@@ -15,9 +15,26 @@ try:
     run('adb', 'install', '-r', apk)
     run('adb', 'install', '-r', test_apk)
     ime = 'com.universalrp.tamilkeyboard.experimental/com.universalrp.tamilkeyboard.KeyboardService'
+    if '--legacy' not in sys.argv:
+        # First launch before enabling: Android must offer the enable step.
+        run('adb', 'shell', 'ime', 'disable', ime)
+        result = run('adb', 'shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
+                     'com.universalrp.tamilkeyboard.SetupOnboardingTest',
+                     'com.universalrp.tamilkeyboard.experimental.test/androidx.test.runner.AndroidJUnitRunner')
+        print(result)
+        if 'OK (1 test)' not in result:
+            raise RuntimeError('Disabled-keyboard onboarding failed: ' + result)
     run('adb', 'shell', 'ime', 'enable', ime)
     run('adb', 'shell', 'ime', 'set', ime)
     run('adb', 'shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1')
+    if '--legacy' not in sys.argv:
+        for extra in ('SetupOnboardingTest', 'KeyboardAboutEntryTest'):
+            result = run('adb', 'shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
+                         'com.universalrp.tamilkeyboard.' + extra,
+                         'com.universalrp.tamilkeyboard.experimental.test/androidx.test.runner.AndroidJUnitRunner')
+            print(result)
+            if 'OK (1 test)' not in result:
+                raise RuntimeError(extra + ' failed: ' + result)
     test_class = 'com.universalrp.tamilkeyboard.KeyboardLegacyVisualTest' if '--legacy' in sys.argv else 'com.universalrp.tamilkeyboard.KeyboardInteractionTest'
     result = run('adb', 'shell', 'am', 'instrument', '-w', '-r', '-e', 'class', test_class, 'com.universalrp.tamilkeyboard.experimental.test/androidx.test.runner.AndroidJUnitRunner')
     print(result)
