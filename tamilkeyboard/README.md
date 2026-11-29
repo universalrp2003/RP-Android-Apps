@@ -1,4 +1,4 @@
-# Tamilan Keyboard — 0.3 experimental
+# Tamilan Keyboard — 0.4 experimental
 
 An independent, non-published Android input method for Android 8+. Enable it in Android's keyboard settings, then select it. A system warning appears for all third-party keyboards; install only software you trust. Use the globe to choose another installed input method, including Google voice typing if available. No voice service is included.
 

@@ -1,7 +1,6 @@
 package com.universalrp.tamilkeyboard;
 
 import android.content.Context;
-import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.util.TypedValue;
@@ -22,13 +21,16 @@ final class FittingKeyButton extends Button {
         setMinWidth(0); setMinimumWidth(0); setMinHeight(0); setMinimumHeight(0);
         setTextSize(TypedValue.COMPLEX_UNIT_SP, maxSp);
     }
+    @Override protected void onMeasure(int widthSpec, int heightSpec) {
+        // TextView creates its text layout during measurement. Fit before that,
+        // not in onSizeChanged after the text layout has already been built.
+        fit(MeasureSpec.getSize(widthSpec), MeasureSpec.getSize(heightSpec));
+        super.onMeasure(widthSpec, heightSpec);
+    }
     @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
-        fit(w, h);
-    }
-    @Override protected void onTextChanged(CharSequence text, int start, int before, int count) {
-        super.onTextChanged(text, start, before, count);
-        if (maxSp > 0 && getWidth() > 0) fit(getWidth(), getHeight());
+        // Confine glyph overhang to this key without overriding TextView drawing.
+        setClipBounds(new Rect(0, 0, w, h));
     }
     private void fit(int width, int height) {
         if (maxSp <= 0 || width <= 0 || height <= 0 || getText() == null) return;
@@ -47,12 +49,7 @@ final class FittingKeyButton extends Button {
             if (ink <= availableWidth && fm.bottom - fm.top <= availableHeight) break;
             size *= 0.90f;
         }
-        setTextSize(TypedValue.COMPLEX_UNIT_PX, Math.max(1, size));
-    }
-    @Override protected void onDraw(Canvas canvas) {
-        int save = canvas.save();
-        canvas.clipRect(0, 0, getWidth(), getHeight());
-        super.onDraw(canvas);
-        canvas.restoreToCount(save);
+        float fitted = Math.max(1, size);
+        if (Math.abs(getTextSize() - fitted) > 0.5f) setTextSize(TypedValue.COMPLEX_UNIT_PX, fitted);
     }
 }

@@ -5,6 +5,8 @@ import android.content.Intent;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.Rect;
+import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.view.View;
 import java.io.ByteArrayOutputStream;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -32,6 +34,22 @@ public class KeyboardInteractionTest {
         UiObject2 obj = device.wait(Until.findObject(By.desc(description)), 5000);
         assertNotNull("Expected control: " + description, obj);
         obj.click(); Thread.sleep(300);
+    }
+    private void assertVisibleInk(String label, boolean darkTheme) {
+        Rect bounds = text(label).getVisibleBounds();
+        Bitmap screenshot = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
+        assertNotNull("Could not capture the IME for visual verification", screenshot);
+        int count = 0;
+        // Stay away from key edges, shadows and neighbouring keys.
+        for (int y = bounds.top + bounds.height()/4; y < bounds.bottom - bounds.height()/4; y++) {
+            for (int x = bounds.left + bounds.width()/5; x < bounds.right - bounds.width()/5; x++) {
+                int c = screenshot.getPixel(x, y);
+                int r = Color.red(c), g = Color.green(c), b = Color.blue(c);
+                if (darkTheme ? (r > 190 && g > 190 && b > 190) : (r < 90 && g < 90 && b < 90)) count++;
+            }
+        }
+        screenshot.recycle();
+        assertTrue("Key '" + label + "' has no visible " + (darkTheme ? "light" : "dark") + " lettering, pixels=" + count + " bounds=" + bounds, count >= 6);
     }
     private void checkKeyTextFit() {
         Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
@@ -69,11 +87,13 @@ public class KeyboardInteractionTest {
         InstrumentationRegistry.getInstrumentation().getTargetContext().startActivity(intent);
         UiObject2 edit = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 10000);
         assertNotNull(edit); edit.click();
+        assertVisibleInk("q", false);
         tapDescription("Increase keyboard height");
         assertEquals(50, InstrumentationRegistry.getInstrumentation().getTargetContext().getSharedPreferences("keyboard_appearance", 0).getInt("height_dp", 0));
         tapDescription("Decrease keyboard height");
         tap("EN");
         text("அ"); text("ஔ");
+        assertVisibleInk("க", false);
         tap("க");
         for (String s : new String[]{"க்", "கா", "கி", "கூ", "கௌ"}) text(s);
         typed("க");
@@ -108,6 +128,8 @@ public class KeyboardInteractionTest {
         tapDescription("Keyboard settings"); text("Keyboard settings");
         tap("A+"); tap("Colour: Light"); text("Colour: Dark");
         tapDescription("Increase keyboard height"); tap("Done"); text("h");
+        assertVisibleInk("h", true);
+        tap("EN"); assertVisibleInk("க", true); tap("தமிழ்");
         // Appearance settings survive keyboard close/reopen, and height changes key geometry.
         int originalHeight = text("h").getVisibleBounds().height();
         device.pressBack();
