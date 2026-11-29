@@ -42,7 +42,10 @@ public class KeyboardLandscapeTest {
                     Thread.sleep(500);
                 }
             }
-            device.findObject(By.text("?123")).click();
+            UiObject2 symbolsKey = device.findObject(By.text("?123"));
+            Rect symbolsBounds = symbolsKey.getVisibleBounds();
+            Rect beforeToolbar = device.findObject(By.desc("Keyboard settings")).getVisibleBounds();
+            symbolsKey.click();
             Thread.sleep(500);
             UiObject2 tamilSymbol = device.wait(Until.findObject(By.text("ஃ")), 5000);
             if (tamilSymbol == null) {
@@ -50,7 +53,8 @@ public class KeyboardLandscapeTest {
                 for (UiObject2 button : device.findObjects(By.clazz("android.widget.Button"))) {
                     buttons.append(button.getText()).append('@').append(button.getVisibleBounds()).append(' ');
                 }
-                fail("Tamil symbol row missing. Buttons: " + buttons);
+                for (UiObject2 button : device.findObjects(By.clazz("com.universalrp.tamilkeyboard.FittingKeyButton"))) buttons.append(button.getText()).append('@').append(button.getVisibleBounds()).append(' ');
+                fail("Tamil symbol row missing. Before: " + symbolsBounds + " toolbar=" + beforeToolbar + " display=" + device.getDisplayHeight() + " Buttons: " + buttons);
             }
             assertTrue(device.findObject(By.desc("Keyboard settings")).getVisibleBounds().top >= device.getDisplayHeight() / 2);
             assertEquals("Landscape cap must not overwrite saved size", 76, prefs.getInt("height_dp", -1));
