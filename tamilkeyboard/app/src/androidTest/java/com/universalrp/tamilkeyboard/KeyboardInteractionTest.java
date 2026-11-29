@@ -2,6 +2,7 @@ package com.universalrp.tamilkeyboard;
 
 import static org.junit.Assert.*;
 import android.content.Intent;
+import java.io.ByteArrayOutputStream;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.By;
@@ -23,9 +24,13 @@ public class KeyboardInteractionTest {
         text(label).click();
         Thread.sleep(300); // Allow IME/editor selection callbacks to settle.
     }
-    private void typed(String expected) {
+    private void typed(String expected) throws Exception {
         UiObject2 edit = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 5000);
-        assertNotNull(edit);
+        if (edit == null) {
+            ByteArrayOutputStream dump = new ByteArrayOutputStream();
+            device.dumpWindowHierarchy(dump);
+            fail("Editor missing; expected " + expected + "; hierarchy=" + dump.toString("UTF-8"));
+        }
         assertEquals(expected, edit.getText());
     }
     @Test public void showsAndAppliesContextualTamilForms() throws Exception {
