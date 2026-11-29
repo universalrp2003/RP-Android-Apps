@@ -49,6 +49,9 @@ public class KeyboardHoldAndSuggestionTest {
             Activity a = activity(); EditText field = a.findViewById(R.id.practice_field);
             field.requestFocus(); ((InputMethodManager)a.getSystemService(Context.INPUT_METHOD_SERVICE)).showSoftInput(field, InputMethodManager.SHOW_IMPLICIT);
         });
+        // A previous test can leave restored text in the practice editor; clear it so the
+        // full-width suggestion bar does not legitimately hide the language controls.
+        editor(InputType.TYPE_CLASS_TEXT, "", EditorInfo.IME_ACTION_DONE);
         UiObject2 switchLanguage = device.wait(Until.findObject(By.desc("Switch Tamil and English")), 10000);
         assertNotNull("IME controls should be visible", switchLanguage);
         if (device.hasObject(By.text("அ"))) { switchLanguage.click(); Thread.sleep(300); }
