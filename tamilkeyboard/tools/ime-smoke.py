@@ -10,7 +10,7 @@ def run(*args):
 
 
 try:
-    apk, = glob.glob('tamilkeyboard/app/build/outputs/apk/debug/*.apk')
+    apk, = glob.glob('tamilkeyboard/app/build/outputs/apk/' + ('release' if '--release' in sys.argv else 'debug') + '/*.apk')
     test_apk, = glob.glob('tamilkeyboard/app/build/outputs/apk/androidTest/debug/*.apk')
     run('adb', 'install', '-r', apk)
     run('adb', 'install', '-r', test_apk)
