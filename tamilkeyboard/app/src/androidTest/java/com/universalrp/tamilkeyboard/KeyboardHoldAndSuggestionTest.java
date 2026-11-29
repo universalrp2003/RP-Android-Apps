@@ -43,7 +43,7 @@ public class KeyboardHoldAndSuggestionTest {
         Context c = inst.getTargetContext();
         c.getSharedPreferences("keyboard_setup", 0).edit().putInt("selection_prompt_version", 11).commit();
         c.getSharedPreferences("keyboard_appearance", 0).edit().clear().commit();
-        c.startActivity(new Intent(c, SetupActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        inst.startActivitySync(new Intent(c, SetupActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         UiObject2 edit = device.wait(Until.findObject(By.res(c.getPackageName(), "practice_field")), 10000); assertNotNull(edit); edit.click();
         inst.runOnMainSync(() -> {
             Activity a = activity(); EditText field = a.findViewById(R.id.practice_field);

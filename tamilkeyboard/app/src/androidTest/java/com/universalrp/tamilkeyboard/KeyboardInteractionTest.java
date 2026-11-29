@@ -139,7 +139,7 @@ public class KeyboardInteractionTest {
         InstrumentationRegistry.getInstrumentation().getTargetContext().getSharedPreferences("keyboard_setup", 0).edit().putInt("selection_prompt_version", 11).commit();
         Intent intent = new Intent(InstrumentationRegistry.getInstrumentation().getTargetContext(), SetupActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-        InstrumentationRegistry.getInstrumentation().getTargetContext().startActivity(intent);
+        InstrumentationRegistry.getInstrumentation().startActivitySync(intent);
         UiObject2 edit = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 10000);
         assertNotNull(edit); edit.click(); TestKeyboard.show();
         assertVisibleInk("q", false);
