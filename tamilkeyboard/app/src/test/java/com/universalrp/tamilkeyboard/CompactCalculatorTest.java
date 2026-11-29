@@ -35,6 +35,8 @@ public class CompactCalculatorTest {
         assertNull(calc("4", "+").insertion());
         assertEquals("2+(-3)=-1", calc("2", "+", "3", "±", "=").fullText());
         assertTrue(calc("1", "÷", "3", "=").fullText().startsWith("1÷3≈0.333"));
+        CompactCalculator fresh = calc("1", "÷", "3", "=", "±", "2", "+", "1", "=");
+        assertEquals("-2+1=-1", fresh.fullText());
         assertNull(calc("1", "÷", "0", "=").insertion());
         assertEquals("1×6=6", calc("1", "2", "⌫", "+", "×", "6", "=").fullText());
         c.press("+"); c.press("1"); c.press("="); assertEquals("20+1=21", c.fullText());

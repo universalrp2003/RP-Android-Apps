@@ -35,7 +35,7 @@ final class CompactCalculator {
             waiting = false; approximate = false; finished = false; return;
         }
         if (key.equals("±")) {
-            if (waiting || finished) { display = "0"; if (finished) { expression = ""; operator = null; } }
+            if (waiting || finished) { display = "0"; if (finished) { expression = ""; operator = null; approximate = leftApproximate = false; } }
             display = display.startsWith("-") ? display.substring(1) : "-" + display;
             waiting = finished = false; return;
         }

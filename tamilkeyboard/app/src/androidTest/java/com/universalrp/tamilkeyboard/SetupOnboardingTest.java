@@ -34,6 +34,7 @@ public class SetupOnboardingTest {
             assertNotNull("Correct Android selection step", device.wait(Until.findObject(By.text(action)), 5000));
             device.wait(Until.findObject(By.text("Later / பின்னர்")), 5000).click();
             inst.waitForIdleSync();
+            for (int attempt = 0; attempt < 40 && setup.getInt("selection_prompt_version", 0) != 10; attempt++) Thread.sleep(100);
             assertEquals(10, setup.getInt("selection_prompt_version", 0));
             assertEquals("Existing appearance is preserved", 4, appearance.getInt("theme", -1));
             inst.runOnMainSync(activity::finish);
