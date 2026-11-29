@@ -45,7 +45,14 @@ public class KeyboardHoldAndSuggestionTest {
         c.getSharedPreferences("keyboard_appearance", 0).edit().clear().commit();
         c.startActivity(new Intent(c, SetupActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         UiObject2 edit = device.wait(Until.findObject(By.res(c.getPackageName(), "practice_field")), 10000); assertNotNull(edit); edit.click();
-        text("q");
+        inst.runOnMainSync(() -> {
+            Activity a = activity(); EditText field = a.findViewById(R.id.practice_field);
+            field.requestFocus(); ((InputMethodManager)a.getSystemService(Context.INPUT_METHOD_SERVICE)).showSoftInput(field, InputMethodManager.SHOW_IMPLICIT);
+        });
+        UiObject2 switchLanguage = device.wait(Until.findObject(By.desc("Switch Tamil and English")), 10000);
+        assertNotNull("IME controls should be visible", switchLanguage);
+        if (device.hasObject(By.text("அ"))) { switchLanguage.click(); Thread.sleep(300); }
+        assertTrue("English keyboard visible", device.hasObject(By.text("q")) || device.hasObject(By.text("Q")));
         editor(InputType.TYPE_CLASS_TEXT, "abcdefghijklmnopqrst", EditorInfo.IME_ACTION_DONE);
         Thread.sleep(500);
         Rect key = text("⌫").getVisibleBounds();
