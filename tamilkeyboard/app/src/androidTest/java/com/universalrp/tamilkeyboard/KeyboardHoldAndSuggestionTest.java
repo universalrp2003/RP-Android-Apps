@@ -53,7 +53,11 @@ public class KeyboardHoldAndSuggestionTest {
         // full-width suggestion bar does not legitimately hide the language controls.
         editor(InputType.TYPE_CLASS_TEXT, "", EditorInfo.IME_ACTION_DONE);
         UiObject2 switchLanguage = device.wait(Until.findObject(By.desc("Switch Tamil and English")), 10000);
-        assertNotNull("IME controls should be visible", switchLanguage);
+        if (switchLanguage == null) {
+            java.io.ByteArrayOutputStream dump = new java.io.ByteArrayOutputStream();
+            device.dumpWindowHierarchy(dump);
+            fail("IME controls should be visible: " + dump.toString("UTF-8"));
+        }
         if (device.hasObject(By.text("அ"))) { switchLanguage.click(); Thread.sleep(300); }
         assertTrue("English keyboard visible", device.hasObject(By.text("q")) || device.hasObject(By.text("Q")));
         editor(InputType.TYPE_CLASS_TEXT, "abcdefghijklmnopqrst", EditorInfo.IME_ACTION_DONE);
