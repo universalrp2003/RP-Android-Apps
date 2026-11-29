@@ -28,7 +28,7 @@ try:
     run('adb', 'shell', 'ime', 'set', ime)
     run('adb', 'shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1')
     if '--legacy' not in sys.argv:
-        for extra in ('SetupOnboardingTest', 'KeyboardAboutEntryTest'):
+        for extra in ('SetupOnboardingTest', 'KeyboardAboutEntryTest', 'KeyboardLandscapeTest'):
             result = run('adb', 'shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
                          'com.universalrp.tamilkeyboard.' + extra,
                          'com.universalrp.tamilkeyboard.experimental.test/androidx.test.runner.AndroidJUnitRunner')

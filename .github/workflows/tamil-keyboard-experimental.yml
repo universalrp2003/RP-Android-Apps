@@ -27,7 +27,7 @@ jobs:
         run: |
           set -o pipefail
           gradle :tamilkeyboard:testDebugUnitTest :tamilkeyboard:assembleDebug :tamilkeyboard:assembleDebugAndroidTest --no-daemon --stacktrace 2>&1 | tee /tmp/keyboard-build.log || {
-            python3 -c 'from pathlib import Path; s=Path("/tmp/keyboard-build.log").read_text(errors="replace")[-11000:]; print("::error title=Keyboard build::" + s.replace("%","%25").replace("\n","%0A"))'
+            python3 -c 'from pathlib import Path; s="\n".join(x for x in Path("/tmp/keyboard-build.log").read_text(errors="replace").splitlines() if any(k in x.lower() for k in ("error", "failed", "what went wrong", "exception", "could not")))[:11000]; print("::error title=Keyboard build::" + s.replace("%","%25").replace("\n","%0A"))'
             exit 1
           }
       - name: Verify package and permissions
