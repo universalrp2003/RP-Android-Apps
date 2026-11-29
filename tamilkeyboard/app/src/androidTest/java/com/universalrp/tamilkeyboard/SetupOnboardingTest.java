@@ -45,10 +45,10 @@ public class SetupOnboardingTest {
             inst.waitForIdleSync();
         }
         setup.edit().putInt("selection_prompt_version", 7).commit();
-        android.content.IntentFilter filter = new android.content.IntentFilter(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS);
-        android.app.Instrumentation.ActivityMonitor monitor = inst.addMonitor(filter, new android.app.Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null), true);
         Intent intent = new Intent(context, SetupActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         Activity activity = inst.startActivitySync(intent);
+        android.content.IntentFilter filter = new android.content.IntentFilter(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS);
+        android.app.Instrumentation.ActivityMonitor monitor = inst.addMonitor(filter, new android.app.Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null), true);
         String action = enabled ? "Choose keyboard / தேர்வு" : "Enable keyboard / இயக்கு";
         UiDevice.getInstance(inst).wait(Until.findObject(By.text(action)), 5000).click();
         if (enabled) {
