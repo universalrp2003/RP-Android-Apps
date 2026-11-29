@@ -3,8 +3,20 @@
 import glob
 import re
 import subprocess
+import sys
 import time
+import traceback
 import xml.etree.ElementTree as ET
+
+
+def report_failure(kind, value, tb):
+    detail = ''.join(traceback.format_exception(kind, value, tb))
+    escaped = detail.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+    print('::error title=Keyboard emulator smoke::' + escaped, flush=True)
+    sys.__excepthook__(kind, value, tb)
+
+
+sys.excepthook = report_failure
 
 
 def adb(*args):
