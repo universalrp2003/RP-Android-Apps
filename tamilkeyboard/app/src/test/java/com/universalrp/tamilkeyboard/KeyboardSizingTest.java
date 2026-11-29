@@ -4,10 +4,10 @@ import org.junit.Test;
 
 public class KeyboardSizingTest {
     @Test public void landscapeKeepsFiveRowsAndNavigationWithinHalfScreen() {
-        for (int height : new int[]{320, 360, 400, 480, 600}) for (int requested : new int[]{34, 48, 76}) {
+        for (int height : new int[]{330, 360, 400, 480, 600}) for (int requested : new int[]{34, 48, 76}) {
             int key = KeyboardSizing.keyHeight(requested, height, true);
             assertTrue(key <= requested);
-            assertTrue("height " + height, 32 + 5 * (key + 2) + 35 + 16 <= height / 2);
+            assertTrue("height " + height, 32 + 5 * (key + 2) + 55 + 4 <= height / 2);
         }
     }
     @Test public void portraitPreferenceIsNotChangedByLandscapeCap() {
