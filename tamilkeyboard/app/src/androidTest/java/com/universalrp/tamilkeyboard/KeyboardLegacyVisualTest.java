@@ -39,8 +39,9 @@ public class KeyboardLegacyVisualTest {
                     int r = Color.red(pixel), g = Color.green(pixel), b = Color.blue(pixel);
                     if (dark ? r > 190 && g > 190 && b > 190 : r < 90 && g < 90 && b < 90) ink++;
                 }
+                String diagnostic = " size=" + key.getTextSize() + " layout=" + key.getLayout() + " color=" + Integer.toHexString(key.getCurrentTextColor()) + " scroll=" + key.getScrollX() + "," + key.getScrollY() + " bounds=" + w + "x" + h + " pixel=" + Integer.toHexString(image.getPixel(w/2, h/2));
                 image.recycle();
-                assertTrue("Invisible " + label + " in " + (dark ? "dark" : "light") + " theme: " + ink, ink >= 6);
+                assertTrue("Invisible " + label + " in " + (dark ? "dark" : "light") + " theme: " + ink + diagnostic, ink >= 6);
             }
         });
     }

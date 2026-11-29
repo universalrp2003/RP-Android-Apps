@@ -48,18 +48,6 @@ jobs:
           sha256sum "$apk"
       - name: Enable emulator acceleration
         run: sudo chmod a+rw /dev/kvm && gradle --stop
-      - name: Exercise Tamil input in an actual Android editor
-        uses: reactivecircus/android-emulator-runner@v2
-        timeout-minutes: 15
-        with:
-          emulator-boot-timeout: 180
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          disable-animations: true
-          emulator-options: -no-window -memory 1536 -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: python3 tamilkeyboard/tools/ime-smoke.py
       - name: Check key rendering on Android 10
         uses: reactivecircus/android-emulator-runner@v2
         timeout-minutes: 15
@@ -72,6 +60,18 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -memory 1536 -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: python3 tamilkeyboard/tools/ime-smoke.py --legacy
+      - name: Exercise Tamil input in an actual Android editor
+        uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 15
+        with:
+          emulator-boot-timeout: 180
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -memory 1536 -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: python3 tamilkeyboard/tools/ime-smoke.py
       - uses: actions/upload-artifact@v4
         with:
           name: tamil-english-keyboard-debug-experimental
