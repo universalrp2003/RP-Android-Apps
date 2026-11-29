@@ -79,7 +79,7 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         # timestamps are independently recorded in release-dates.json.
         self.assertEqual(snapshot['updated'],served_current['updated'])
         self.assertEqual(served_legacy,dict(served_current,apps=[a for a in served_current['apps'] if a['id'] not in ('dailyvault','tvguard','appdisabler')]))
-        self.assertEqual({a['id'] for a in snapshot['apps'] if a['id'] not in ('weeklymoney','animalvoice','kurippu')},{a['id'] for a in served_current['apps']})
+        self.assertEqual({a['id'] for a in snapshot['apps'] if a['id'] not in ('weeklymoney','animalvoice','kurippu','tamilkeyboard')},{a['id'] for a in served_current['apps']})
         bundled={a['id']:a for a in snapshot['apps']}
         for app in served_current['apps']:
             before=bundled[app['id']]
@@ -89,7 +89,7 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
             self.assertGreaterEqual(numeric(app['version']),numeric(before['version']))
         source=(ROOT/'tamilanstore/src/main/java/com/universalrp/tamilanstore/LiveCatalog.kt').read_text()
         # This build's bounded fallback is the frozen sixteen-entry endpoint older Stores read.
-        self.assertIn('"catalog-v4.json", false',source)
+        self.assertIn('"catalog-v5.json", false',source)
 
     def test_new_store_v3_adds_owner_notebook_without_changing_old_id_sets(self):
         snapshot=json.loads((ROOT/'tamilanstore/src/main/assets/catalog.json').read_text())
@@ -101,7 +101,7 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         self.assertEqual('Weekly Money',preview['name'])
         self.assertEqual('com.universalrp.weeklymoney.preview.notebook',preview['packageName'])
         source=(ROOT/'tamilanstore/src/main/java/com/universalrp/tamilanstore/LiveCatalog.kt').read_text()
-        self.assertIn('"catalog-v4.json", false',source)
+        self.assertIn('"catalog-v5.json", false',source)
         self.assertIn('connection.responseCode == 404 && allowLegacy',source)
 
     def test_new_store_v4_adds_animal_sounds_without_changing_old_id_sets(self):
@@ -115,7 +115,7 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         self.assertEqual('Animal Sounds',sounds['name'])
         self.assertEqual('com.universalrp.animalvoice.experimental',sounds['packageName'])
         # The Store 0.18 fallback is frozen at Radio 1.31; the live feed may safely advance.
-        self.assertEqual([a for a in bundled if a['id'] not in ('kurippu', 'radio')],
+        self.assertEqual([a for a in bundled if a['id'] not in ('kurippu', 'radio', 'tamilkeyboard')],
                          [a for a in current['apps'] if a['id'] != 'radio'])
         bundled_radio = next(a for a in bundled if a['id'] == 'radio')
         live_radio = next(a for a in current['apps'] if a['id'] == 'radio')
@@ -123,8 +123,8 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         for key in ('id', 'name', 'tamilName', 'packageName'):
             self.assertEqual(bundled_radio[key], live_radio[key])
         source=(ROOT/'tamilanstore/src/main/java/com/universalrp/tamilanstore/LiveCatalog.kt').read_text()
-        self.assertIn('const val URL = Catalog.WEBSITE + "catalog-v5.json"',source)
-        self.assertIn('"catalog-v4.json", false',source)
+        self.assertIn('const val URL = Catalog.WEBSITE + "catalog-v6.json"',source)
+        self.assertIn('"catalog-v5.json", false',source)
 
     def test_store_v5_adds_kurippu_and_keeps_old_feed_frozen(self):
         import tempfile
@@ -136,7 +136,22 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         self.assertEqual(17, len(v4['apps']))
         self.assertEqual(18, len(v5['apps']))
         self.assertEqual({a['id'] for a in v4['apps']} | {'kurippu'}, {a['id'] for a in v5['apps']})
-        self.assertEqual(snapshot, v5)
+        self.assertEqual([a for a in snapshot['apps'] if a['id'] != 'tamilkeyboard'], v5['apps'])
+
+    def test_store_v6_adds_verified_keyboard_without_changing_v5_identity_set(self):
+        import tempfile
+        snapshot = json.loads((ROOT/'tamilanstore/src/main/assets/catalog.json').read_text())
+        with tempfile.TemporaryDirectory() as directory:
+            module.write_catalogs(snapshot, directory)
+            v5 = json.loads((Path(directory)/'catalog-v5.json').read_text())
+            v6 = json.loads((Path(directory)/'catalog-v6.json').read_text())
+        self.assertEqual(len(v5['apps']), 18)
+        self.assertEqual(len(v6['apps']), 19)
+        self.assertEqual({a['id'] for a in v5['apps']} | {'tamilkeyboard'}, {a['id'] for a in v6['apps']})
+        self.assertEqual(v6, snapshot)
+        keyboard = next(a for a in v6['apps'] if a['id'] == 'tamilkeyboard')
+        self.assertEqual((keyboard['packageName'], keyboard['version'], keyboard['size'], keyboard['sha256']),
+                         ('com.universalrp.tamilkeyboard.experimental', '0.6', 165184, 'd4d74573a1ae661338a231781ed869044a49a0cc4b1d48fa67fa450c9b0941a8'))
 
     def test_served_catalog_uses_exact_website_and_mirror_receipts(self):
         current=json.loads((ROOT/'site/catalog-v2.json').read_text())

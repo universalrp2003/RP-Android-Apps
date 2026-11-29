@@ -24,7 +24,7 @@ class FreshInstallMigrationTest(unittest.TestCase):
             ('oor-arivippu-v1.1.26', 'Oor-Arivippu-v1.1.26.apk', '1.1.26', 12941104, '96ff45915749f5f1a851ff246ee9ddcd0b83886b3d1017e6ab5f22661d17d22c'),
             ('tamil-podcast-v1.6', 'Tamil-Podcast-Player-v1.6.apk', '1.6', 11967239, 'f654c5966d59daf5ff1489e503f97db53e20e202c93eacee91cb5b12597e04ec'),
             ('daily-vault-v0.5', 'DailyVault-v0.5.apk', '0.5', 11712552, '8842606659442a1e2b8c7d28fd2affac56bb40c0bc679acf86785f3167903d55'),
-            ('tamilan-store-v0.18', 'Tamilan-Store-v0.18.apk', '0.18', 21304916, 'e7e84269975c2aa0aa3e5e05d01c424c4dc6d515e40deb910231f7ecf06468b4'),
+            ('tamilan-store-v0.19', 'Tamilan-Store-v0.19.apk', '0.19', 21716972, '90f6d1a914e5e8180da4f8b4aad93cc65d6db5d0b3ccd35d68cccca046336100'),
             ('expense-tracker-v1.2', 'Expense-Tracker-v1.2.apk', '1.2', 11564299, '286ea8027042b014fb2f8a28198ee01b569eb270577993189c2f5d7be3277108'),
             ('elderly-launcher-v1.8', 'Elderly-Launcher-v1.8.apk', '1.8', 11538139, '6f633cd543dee244a0a231efe9a8ac71ec6c891ae258867c6307f0e938f3f46c'),
             ('voice-notes-v1.3.4', 'Voice-Notes-v1.3.4.apk', '1.3.4', 13135195, '1aa2ea8eb1037098881ce4a0a4329b6164f77a77e0ab31112610fa2d03f8094a'),
@@ -87,7 +87,7 @@ class FreshInstallMigrationTest(unittest.TestCase):
             'launcher': ('1.8', '9', 'elderly-launcher-v1.8'),
             'dailyvault': ('0.5', '5', 'daily-vault-v0.5'),
             # Store0.17 is public (24 Nov 2026): 17-app catalog, same stable key.
-            'tamilanstore': ('0.18', '20', 'tamilan-store-v0.18'),
+            'tamilanstore': ('0.19', '21', 'tamilan-store-v0.18'),
         }
         seen_codes = {}
         for module, (expected_version, expected_code, slug) in modules.items():

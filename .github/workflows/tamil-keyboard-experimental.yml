@@ -1,0 +1,80 @@
+name: Tamil keyboard experimental (no publication)
+on:
+  workflow_dispatch:
+  push:
+    branches: ["arena/30198928-rp-android-apps"]
+    paths: ["tamilkeyboard/**", ".github/workflows/tamil-keyboard-experimental.yml"]
+permissions: {contents: read}
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      RP_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - name: Prepare owner-backed experimental signer
+        uses: ./.github/actions/prepare-release-signing
+        with:
+          keystore-base64: ${{ secrets.RP_RELEASE_KEYSTORE_BASE64 }}
+          keystore-password: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.14.3'}
+      - name: Test and build debug candidate
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle :tamilkeyboard:testDebugUnitTest :tamilkeyboard:assembleDebug :tamilkeyboard:assembleDebugAndroidTest --no-daemon --stacktrace 2>&1 | tee /tmp/keyboard-build.log || {
+            python3 -c 'from pathlib import Path; s=Path("/tmp/keyboard-build.log").read_text(errors="replace")[-11000:]; print("::error title=Keyboard build::" + s.replace("%","%25").replace("\n","%0A"))'
+            exit 1
+          }
+      - name: Verify package and permissions
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          mapfile -t apks < <(find tamilkeyboard/app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -type f)
+          test "${#apks[@]}" -eq 1
+          apk="${apks[0]}"
+          "$tools/aapt" dump badging "$apk" | tee /tmp/keyboard-badging.txt
+          grep -F "name='com.universalrp.tamilkeyboard.experimental'" /tmp/keyboard-badging.txt
+          grep -F "versionCode='6'" /tmp/keyboard-badging.txt
+          grep -F "application-label:'தமிழன் விசைப்பலகை · Tamilan Keyboard'" /tmp/keyboard-badging.txt
+          if grep -E 'uses-permission: name=.android.permission.(INTERNET|RECORD_AUDIO|READ_CONTACTS)' /tmp/keyboard-badging.txt; then exit 1; fi
+          "$tools/apksigner" verify --print-certs "$apk" > /tmp/keyboard-signature.txt
+          grep -iF '7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d' /tmp/keyboard-signature.txt
+          sha256sum "$apk"
+      - name: Enable emulator acceleration
+        run: sudo chmod a+rw /dev/kvm && gradle --stop
+      - name: Check key rendering on Android 10
+        uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 15
+        with:
+          emulator-boot-timeout: 180
+          api-level: 29
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -memory 1536 -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: python3 tamilkeyboard/tools/ime-smoke.py --legacy
+      - name: Exercise Tamil input in an actual Android editor
+        uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 15
+        with:
+          emulator-boot-timeout: 180
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -memory 1536 -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: python3 tamilkeyboard/tools/ime-smoke.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tamil-english-keyboard-debug-experimental
+          path: tamilkeyboard/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14

@@ -59,6 +59,9 @@ class StoreRedesignTest {
             shot("redesign-batch-consent")
             tap("Not now")
             waitState { model.batch.stage == BatchStage.IDLE }
+            // The live catalogue can advance beyond the bundled Radio version. Pin the
+            // reviewed target before starting the queue, rather than assuming 1.31.
+            val radioTarget = model.apps.single { it.id == "radio" }.version
             tap("Update all (2)"); tap("Start updates")
             val confirmation = device.wait(Until.findObject(By.text("Update").enabled(true)), 180_000)
                 ?: device.wait(Until.findObject(By.text("Install").enabled(true)), 5_000)
@@ -85,8 +88,9 @@ class StoreRedesignTest {
             waitState { model.batch.stage == BatchStage.INSTALLING && model.batch.index == 1 }
             val radio = model.installed(model.apps.single { it.id == "radio" })!!
             assertTrue(radio.trustedSigner)
-            assertEquals("1.31", radio.version)
-            assertEquals(31L, radio.versionCode)
+            assertEquals(radioTarget, radio.version)
+            assertNotNull("Installed Radio version code must be readable", radio.versionCode)
+            assertTrue("Radio must actually update from the 1.29 fixture", radio.versionCode!! > 29L)
             assertEquals("0.4", model.installed(model.apps.single { it.id == "dailyvault" })!!.version)
             shot("redesign-batch-second-confirmation")
             third!!.click()

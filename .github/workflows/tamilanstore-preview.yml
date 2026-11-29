@@ -61,7 +61,11 @@ jobs:
           assert len(data) == 15141600 and hashlib.sha256(data).hexdigest() == '11cdb90c4919a13ca23247cf9ba505a13b63b3185f78afa2a5568c79a1af210d'
           PYFIXTURE
           cp "$RUNNER_TEMP/store-fixtures/DailyVault-v0.5.apk" tamilanstore/src/androidTest/assets/
-          gradle :tamilanstore:assembleDebugAndroidTest --no-daemon --stacktrace
+          set -o pipefail
+          gradle :tamilanstore:assembleDebugAndroidTest --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/store-instrumentation-build.log" || {
+            python3 -c 'import os,pathlib; lines=pathlib.Path(os.environ["RUNNER_TEMP"],"store-instrumentation-build.log").read_text(errors="replace").splitlines(); s="\n".join(x for x in lines if x.startswith("e: ") or "What went wrong" in x or "Execution failed" in x or "Caused by:" in x)[-9000:] or "\n".join(lines[-50:]); print("::error title=Store instrumentation build::" + s.replace("%","%25").replace("\n","%0A"))'
+            exit 1
+          }
       - name: Enable emulator acceleration
         run: sudo chmod a+rw /dev/kvm
       - name: Verify real archives and Android installer handoff on Android 15
