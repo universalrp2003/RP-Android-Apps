@@ -34,7 +34,12 @@ public class KeyboardInteractionTest {
             try {
                 ByteArrayOutputStream dump = new ByteArrayOutputStream();
                 device.dumpWindowHierarchy(dump);
-                fail("Expected visible key: " + s + "; hierarchy=" + dump.toString("UTF-8"));
+                String hierarchy = dump.toString("UTF-8");
+                StringBuilder visible = new StringBuilder();
+                for (UiObject2 node : device.findObjects(By.clazz("android.widget.Button"))) {
+                    if (node.getText() != null) visible.append(node.getText()).append(' ');
+                }
+                fail("Expected visible key: " + s + "; buttons=" + visible + "; hierarchy=" + hierarchy.substring(0, Math.min(500, hierarchy.length())));
             } catch (java.io.IOException e) { fail("Expected visible key: " + s + "; dump failed: " + e); }
         }
         return result;

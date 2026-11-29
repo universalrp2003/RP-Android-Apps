@@ -24,12 +24,13 @@ try:
             print(result)
             if 'OK (1 test)' not in result: raise RuntimeError('Signed upgrade ' + method + ' failed: ' + result)
         upgrade_test('preparePublic06Settings')
-        before = run('adb', 'shell', 'dumpsys', 'package', 'com.universalrp.tamilkeyboard.experimental')
-        uid = re.search(r'userId=(\d+)', before)
-        if uid is None: raise RuntimeError('Could not read original keyboard UID')
+        package = 'com.universalrp.tamilkeyboard.experimental'
+        before = run('adb', 'shell', 'cmd', 'package', 'list', 'packages', '-U', package)
+        uid = re.search(r'uid:(\d+)', before)
+        if uid is None: raise RuntimeError('Could not read original keyboard UID: ' + before)
         run('adb', 'install', '-r', apk)
-        after = run('adb', 'shell', 'dumpsys', 'package', 'com.universalrp.tamilkeyboard.experimental')
-        if not re.search(r'userId=' + uid.group(1) + r'\b', after): raise RuntimeError('Upgrade changed the app UID')
+        after = run('adb', 'shell', 'cmd', 'package', 'list', 'packages', '-U', package)
+        if not re.search(r'uid:' + uid.group(1) + r'\b', after): raise RuntimeError('Upgrade changed the app UID: ' + after)
         upgrade_test('verifyUpgradePreservesSettings')
     else:
         run('adb', 'install', '-r', apk)

@@ -71,6 +71,7 @@ public class KeyboardToolsTest {
         device.findObject(By.text("⌫")).click(); Thread.sleep(400);
         assertEquals("Emoji backspace", "Welc 4+8+5+3=20", fieldText(inst));
         assertNotNull(device.wait(Until.findObject(By.text("4/4")), 5000));
+        device.findObject(By.text("ABC")).click(); Thread.sleep(300);
         device.pressBack();
     }
 }
