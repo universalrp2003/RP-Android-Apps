@@ -11,6 +11,15 @@ public class TamilLayoutTest {
         assertEquals("வௌ", TamilLayout.leftKeys("வ")[11]);
         assertEquals("க்ஷா", TamilLayout.leftKeys("க்ஷ")[1]);
     }
+    @Test public void restoresKnownConsonantFormsOnly() {
+        assertEquals("வ", TamilLayout.lastSyllable("வா").base);
+        assertEquals("வா", TamilLayout.lastSyllable("வா").text);
+        assertEquals("ழ்", TamilLayout.lastSyllable("வாழ்").text);
+        assertEquals("க்ஷ", TamilLayout.lastSyllable("க்ஷா").base);
+        assertEquals("கொ", TamilLayout.lastSyllable("கொ").text);
+        assertNull(TamilLayout.lastSyllable("word "));
+        assertNull(TamilLayout.lastSyllable(null));
+    }
     @Test public void returnedArraysDoNotChangeConstants() {
         String[] vowels = TamilLayout.leftKeys(null);
         vowels[0] = "x";

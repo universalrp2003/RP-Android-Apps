@@ -6,10 +6,20 @@ android {
         applicationId = "com.universalrp.tamilkeyboard.experimental"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1-experimental"
+        versionCode = 2
+        versionName = "0.2-experimental"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    // CI uses the owner-managed signer so experimental updates can be installed
+    // over one another. Local builds fall back to the standard debug key.
+    signingConfigs {
+        val password = System.getenv("RP_RELEASE_KEYSTORE_PASSWORD")
+        val key = rootProject.file("ci-keystore/release.p12")
+        if (key.exists() && !password.isNullOrBlank()) create("ownerPreview") {
+            storeFile = key; storePassword = password; keyAlias = "cleansweep"; keyPassword = password; storeType = "PKCS12"
+        }
+    }
+    buildTypes { getByName("debug") { signingConfig = signingConfigs.findByName("ownerPreview") ?: signingConfigs.getByName("debug") } }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

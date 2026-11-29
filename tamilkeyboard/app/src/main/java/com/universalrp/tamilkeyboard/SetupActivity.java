@@ -3,6 +3,11 @@ package com.universalrp.tamilkeyboard;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.view.View;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
+import android.widget.Spinner;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.inputmethod.InputMethodManager;
@@ -21,7 +26,7 @@ public final class SetupActivity extends Activity {
         LinearLayout layout = new LinearLayout(this); layout.setOrientation(LinearLayout.VERTICAL);
         int pad = (int)(20 * getResources().getDisplayMetrics().density); layout.setPadding(pad,pad,pad,pad);
         TextView info = new TextView(this); info.setTextSize(17);
-        info.setText("தமிழ் & English keyboard · Experimental\n\n1. Enable the keyboard in Android settings.\n2. Select it as your keyboard.\n\nTap EN / தமிழ் to change language. In Tamil, tap a consonant to see its forms on the left. ?123 shows numbers and symbols; 🌐 switches to another keyboard such as Google voice typing.\n\nSuggestions are offline and never inserted automatically. This app has no internet permission and does not save or learn your typing. Suggestions are disabled in sensitive or restricted fields. Android's general keyboard warning still applies.\n\nTamil and English dictionaries are frequency lists, not complete spellcheckers. Grammar hints are limited to possible repeated words and may be wrong. No online service is included yet.\n\nWord lists: Robyn Speer's wordfreq; source attribution and licence information are in the project README.");
+        info.setText("தமிழ் & English keyboard · Experimental\n\n1. Enable the keyboard in Android settings.\n2. Select it as your keyboard.\n\nTap EN / தமிழ் to change language. In English, tap ⇧ for the next capital letter; long-press it for caps lock. In Tamil, tap a consonant to see its forms on the left. ?123 shows numbers and symbols; 🌐 switches to another keyboard such as Google voice typing.\n\nSuggestions are offline and never inserted automatically. This app has no internet permission and does not save or learn your typing. Suggestions are disabled in sensitive or restricted fields. Android's general keyboard warning still applies.\n\nTamil and English dictionaries are frequency lists, not complete spellcheckers. Grammar hints are limited to possible repeated words and may be wrong. No online service is included yet.\n\nWord lists: Robyn Speer's wordfreq; source attribution and licence information are in the project README.");
         layout.setFocusableInTouchMode(true);
         Button enable = new Button(this); enable.setText("1 · Enable keyboard");
         enable.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))); layout.addView(enable);
@@ -29,6 +34,10 @@ public final class SetupActivity extends Activity {
         select.setOnClickListener(v -> ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker()); layout.addView(select);
         EditText practice = new EditText(this); practice.setHint("Try typing here · இங்கே தட்டச்சு செய்க");
         practice.setSingleLine(false); layout.addView(practice);
+        addChoice(layout, "Keyboard height / விசைப்பலகை உயரம்", "height", new String[]{"Compact", "Normal", "Large", "Extra large"}, 1);
+        addChoice(layout, "Letter size / எழுத்தின் அளவு", "letters", new String[]{"Small", "Normal", "Large", "Extra large"}, 1);
+        addChoice(layout, "Keyboard colour / விசைப்பலகை நிறம்", "theme", new String[]{"Light", "Dark", "Blue"}, 0);
+        TextView settingsNote = new TextView(this); settingsNote.setText("Changes apply when the keyboard is next opened. Bigger letters shrink if needed to fit a key."); layout.addView(settingsNote);
         layout.addView(info);
         Button notices = new Button(this); notices.setText("Dictionary sources and licences");
         notices.setOnClickListener(v -> {
@@ -40,5 +49,19 @@ public final class SetupActivity extends Activity {
         });
         layout.addView(notices);
         ScrollView scroll = new ScrollView(this); scroll.addView(layout); setContentView(scroll);
+    }
+    private void addChoice(LinearLayout layout, String label, String key, String[] values, int fallback) {
+        TextView title = new TextView(this); title.setText(label); title.setTextSize(16); layout.addView(title);
+        Spinner spinner = new Spinner(this);
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, values);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinner.setAdapter(adapter);
+        SharedPreferences prefs = KeyboardPreferences.get(this);
+        spinner.setSelection(KeyboardPreferences.index(prefs, key, values.length, fallback));
+        spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) { prefs.edit().putInt(key, position).apply(); }
+            @Override public void onNothingSelected(AdapterView<?> parent) { }
+        });
+        layout.addView(spinner);
     }
 }

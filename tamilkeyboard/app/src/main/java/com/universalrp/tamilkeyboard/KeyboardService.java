@@ -1,6 +1,9 @@
 package com.universalrp.tamilkeyboard;
 
 import android.graphics.Color;
+import android.content.res.ColorStateList;
+import android.content.SharedPreferences;
+import android.util.TypedValue;
 import android.graphics.Typeface;
 import android.inputmethodservice.InputMethodService;
 import android.text.InputType;
@@ -20,12 +23,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class KeyboardService extends InputMethodService {
-    private boolean tamil, symbols, shifted, restricted = true, numericField;
+    private boolean tamil, symbols, shifted, capsLock, restricted = true, numericField, restoreAfterDelete;
+    private int symbolPage, deleteFrom = -1, keyHeight = 48, fontSize = 18;
+    private int keyboardColor = Color.rgb(225, 230, 238), keyColor = Color.WHITE, textColor = Color.BLACK;
     private int selectionStart = -1, selectionEnd = -1;
     private String composingTamilBase;
     private SuggestionEngine engine;
     private LinearLayout root, suggestionRow;
-    private final int background = Color.rgb(225, 230, 238);
     private int dp(int n) { return (int)(getResources().getDisplayMetrics().density * n + .5f); }
     @Override public void onCreate() {
         super.onCreate();
@@ -51,11 +55,11 @@ public final class KeyboardService extends InputMethodService {
     }
     @Override public void onStartInput(EditorInfo info, boolean restarting) {
         super.onStartInput(info, restarting);
-        composingTamilBase = null;
+        composingTamilBase = null; restoreAfterDelete = false;
         restricted = restricted(info);
         int cls = info == null ? 0 : info.inputType & InputType.TYPE_MASK_CLASS;
         numericField = cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE || cls == InputType.TYPE_CLASS_DATETIME;
-        symbols = numericField;
+        symbols = numericField; symbolPage = 0;
         selectionStart = info == null ? -1 : info.initialSelStart;
         selectionEnd = info == null ? -1 : info.initialSelEnd;
         if (root != null) render();
@@ -63,11 +67,27 @@ public final class KeyboardService extends InputMethodService {
     @Override public View onCreateInputView() {
         root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
         // Keep the bottom key row clear of system navigation / keyboard-picker controls.
-        root.setPadding(dp(3),dp(3),dp(3),dp(52)); root.setBackgroundColor(background);
+        root.setPadding(dp(3),dp(3),dp(3),dp(52));
+        loadAppearance();
         render(); return root;
     }
+    @Override public void onStartInputView(EditorInfo info, boolean restarting) {
+        super.onStartInputView(info, restarting);
+        loadAppearance();
+        if (root != null) render();
+    }
+    private void loadAppearance() {
+        SharedPreferences prefs = KeyboardPreferences.get(this);
+        keyHeight = KeyboardPreferences.HEIGHTS[KeyboardPreferences.index(prefs, "height", KeyboardPreferences.HEIGHTS.length, 1)];
+        fontSize = KeyboardPreferences.LETTERS[KeyboardPreferences.index(prefs, "letters", KeyboardPreferences.LETTERS.length, 1)];
+        int theme = KeyboardPreferences.index(prefs, "theme", 3, 0);
+        keyboardColor = theme == 1 ? Color.rgb(30,32,40) : theme == 2 ? Color.rgb(214,228,245) : Color.rgb(225,230,238);
+        keyColor = theme == 1 ? Color.rgb(65,68,80) : theme == 2 ? Color.rgb(239,246,255) : Color.WHITE;
+        textColor = theme == 1 ? Color.WHITE : Color.BLACK;
+        if (root != null) root.setBackgroundColor(keyboardColor);
+    }
     @Override public void onFinishInput() {
-        composingTamilBase = null;
+        composingTamilBase = null; restoreAfterDelete = false;
         selectionStart = selectionEnd = -1;
         if (suggestionRow != null) suggestionRow.removeAllViews();
         super.onFinishInput();
@@ -75,6 +95,10 @@ public final class KeyboardService extends InputMethodService {
     @Override public void onUpdateSelection(int oldStart, int oldEnd, int newStart, int newEnd, int candidatesStart, int candidatesEnd) {
         super.onUpdateSelection(oldStart, oldEnd, newStart, newEnd, candidatesStart, candidatesEnd);
         selectionStart = newStart; selectionEnd = newEnd;
+        if (restoreAfterDelete && newStart == newEnd && newStart >= 0 && newStart < deleteFrom) {
+            restoreAfterDelete = false;
+            if (restorePreviousTamil(newStart)) { render(); return; }
+        }
         // Only keep the active forms while the editor reports our composing span
         // and the insertion point is at its end. A cursor move or selection ends it.
         if (composingTamilBase != null && (candidatesStart < 0 || candidatesEnd != newEnd || newStart != newEnd)) {
@@ -83,12 +107,12 @@ public final class KeyboardService extends InputMethodService {
         } else updateSuggestions();
     }
     private Button button(String label, Runnable action) {
-        Button b = new Button(this); b.setText(label); b.setTextSize(15); b.setAllCaps(false); b.setPadding(0,0,0,0); b.setMinWidth(0); b.setMinimumWidth(0); b.setMinHeight(0); b.setMinimumHeight(0);
+        Button b = new Button(this); b.setText(label); b.setTextColor(textColor); b.setBackgroundTintList(ColorStateList.valueOf(keyColor)); b.setAutoSizeTextTypeUniformWithConfiguration(10, fontSize, 1, TypedValue.COMPLEX_UNIT_SP); b.setAllCaps(false); b.setPadding(0,0,0,0); b.setMinWidth(0); b.setMinimumWidth(0); b.setMinHeight(0); b.setMinimumHeight(0);
         b.setOnClickListener(v -> action.run()); return b;
     }
-    private void add(LinearLayout row, String label, float weight, Runnable action) {
+    private Button add(LinearLayout row, String label, float weight, Runnable action) {
         Button b = button(label, action);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(48), weight); p.setMargins(dp(1),dp(1),dp(1),dp(1)); row.addView(b,p);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(keyHeight), weight); p.setMargins(dp(1),dp(1),dp(1),dp(1)); row.addView(b,p); return b;
     }
     private LinearLayout row() {
         LinearLayout r = new LinearLayout(this); r.setOrientation(LinearLayout.HORIZONTAL); root.addView(r); return r;
@@ -103,10 +127,19 @@ public final class KeyboardService extends InputMethodService {
         suggestionRow = new LinearLayout(this); suggestionRow.setGravity(Gravity.CENTER); suggestionRow.setOrientation(LinearLayout.HORIZONTAL);
         root.addView(suggestionRow, new LinearLayout.LayoutParams(-1,dp(42)));
         if (symbols) {
-            keyRow(new String[]{"1","2","3","4","5","6","7","8","9","0"});
-            keyRow(new String[]{"@","#","₹","%","&","-","+","(",")","/"});
-            keyRow(new String[]{"*","\"","'",":",";","!","?","_","=","\\"});
-            if (tamil) keyRow(new String[]{"ஃ", "ௐ"});
+            if (symbolPage == 0) {
+                keyRow(new String[]{"1","2","3","4","5","6","7","8","9","0"});
+                keyRow(new String[]{"@","#","₹","_","&","-","+","(",")","/"});
+            } else {
+                keyRow(new String[]{"~","`","|","•","√","π","÷","×","§","Δ"});
+                keyRow(new String[]{"€","¥","$","¢","^","°","=","{","}","\\"});
+            }
+            LinearLayout sr = row();
+            add(sr, symbolPage == 0 ? "=\\<" : "?123", 1.4f, () -> { symbolPage = 1-symbolPage; render(); });
+            String[] marks = symbolPage == 0 ? new String[]{"*", "\"", "'", ":", ";", "!", "?"} : new String[]{"%", "©", "®", "™", "✓", "[", "]"};
+            for (String mark : marks) add(sr, mark, 1, () -> type(mark));
+            add(sr, "⌫", 1.4f, this::backspace);
+            if (tamil) keyRow(new String[]{"ஃ", "ௐ", "ஶ"});
         } else if (tamil) {
             String[] left = TamilLayout.leftKeys(composingTamilBase);
             for (int i = 0; i < 4; i++) {
@@ -115,24 +148,30 @@ public final class KeyboardService extends InputMethodService {
                     final int index = i * 3 + j;
                     add(tamilRow, left[index], 1, () -> tamilVowel(index));
                 }
-                for (String consonant : TamilLayout.CONSONANTS[i]) {
-                    add(tamilRow, consonant, 1, () -> tamilConsonant(consonant));
+                for (int j = 0; j < TamilLayout.CONSONANTS[i].length; j++) {
+                    String consonant = TamilLayout.CONSONANTS[i][j];
+                    if (i == 3 && j == 5) add(tamilRow, "⌫", 1, this::backspace);
+                    else add(tamilRow, consonant, 1, () -> tamilConsonant(consonant));
                 }
             }
         } else {
-            keyRow((shifted ? "Q W E R T Y U I O P" : "q w e r t y u i o p").split(" "));
-            keyRow((shifted ? "A S D F G H J K L" : "a s d f g h j k l").split(" "));
-            keyRow((shifted ? "Z X C V B N M" : "z x c v b n m").split(" "));
+            keyRow(new String[]{"1","2","3","4","5","6","7","8","9","0"});
+            keyRow((shifted || capsLock ? "Q W E R T Y U I O P" : "q w e r t y u i o p").split(" "));
+            keyRow((shifted || capsLock ? "A S D F G H J K L" : "a s d f g h j k l").split(" "));
+            LinearLayout letters = row();
+            Button shift = add(letters, capsLock ? "⇪" : "⇧", 1.4f, () -> { if (capsLock) { capsLock = false; shifted = false; } else shifted = !shifted; render(); });
+            shift.setContentDescription(capsLock ? "Caps lock on; tap to turn off" : "Shift; tap for one capital, long press for caps lock");
+            shift.setOnLongClickListener(v -> { capsLock = true; shifted = false; render(); return true; });
+            for (String letter : (shifted || capsLock ? "Z X C V B N M" : "z x c v b n m").split(" ")) add(letters, letter, 1, () -> type(letter));
+            add(letters, "⌫", 1.4f, this::backspace);
         }
         LinearLayout r = row();
-        add(r, symbols ? "ABC" : "?123", 1.1f, () -> { finishTamilComposition(); symbols = !symbols; render(); });
-        add(r, "🌐", .8f, () -> { finishTamilComposition(); ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker(); });
-        if (!symbols && !tamil) add(r,"⇧", .8f, () -> { shifted = !shifted; render(); });
-        add(r, tamil ? "தமிழ்" : "EN", 1.2f, () -> { finishTamilComposition(); tamil = !tamil; symbols = false; render(); });
+        add(r, symbols ? "ABC" : "?123", 1.1f, () -> { restoreAfterDelete = false; finishTamilComposition(); symbols = !symbols; symbolPage = 0; render(); });
+        add(r, "🌐", .8f, () -> { restoreAfterDelete = false; finishTamilComposition(); ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker(); });
+        add(r, tamil ? "தமிழ்" : "EN", 1.2f, () -> { restoreAfterDelete = false; finishTamilComposition(); tamil = !tamil; symbols = false; render(); });
         add(r, ",", .7f, () -> type(","));
         add(r, "space", 3, () -> type(" "));
         add(r, ".", .7f, () -> type("."));
-        add(r, "⌫", 1, this::backspace);
         add(r, "↵", 1, this::enter);
         updateSuggestions();
     }
@@ -143,6 +182,7 @@ public final class KeyboardService extends InputMethodService {
         if (ic != null) ic.finishComposingText();
     }
     private void tamilConsonant(String consonant) {
+        restoreAfterDelete = false;
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
         // Batch the old span finishing and the new one starting so an intermediate
@@ -157,6 +197,7 @@ public final class KeyboardService extends InputMethodService {
         render();
     }
     private void tamilVowel(int index) {
+        restoreAfterDelete = false;
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
         if (composingTamilBase == null) {
@@ -169,19 +210,39 @@ public final class KeyboardService extends InputMethodService {
     }
     private void backspace() {
         InputConnection ic = getCurrentInputConnection();
+        // Only use editor context in ordinary text fields. Passwords and other
+        // restricted fields keep the independent-vowel view after deletion.
+        restoreAfterDelete = tamil && !restricted && !symbols && selectionStart >= 0 && selectionStart == selectionEnd;
+        deleteFrom = selectionStart;
         if (ic != null && composingTamilBase != null) {
-            ic.setComposingText("", 1); finishTamilComposition();
+            ic.beginBatchEdit();
+            try { ic.setComposingText("", 1); finishTamilComposition(); }
+            finally { ic.endBatchEdit(); }
         } else sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
         render();
     }
+    private boolean restorePreviousTamil(int cursor) {
+        InputConnection ic = getCurrentInputConnection();
+        if (restricted || !tamil || symbols || ic == null || cursor <= 0) return false;
+        CharSequence selected = ic.getSelectedText(0);
+        if (selected != null && selected.length() != 0) return false;
+        CharSequence before = ic.getTextBeforeCursor(16, 0);
+        TamilLayout.Syllable syllable = TamilLayout.lastSyllable(before == null ? null : before.toString());
+        if (syllable == null || syllable.text.length() > cursor) return false;
+        if (!ic.setComposingRegion(cursor - syllable.text.length(), cursor)) return false;
+        composingTamilBase = syllable.base;
+        return true;
+    }
     private void type(String s) {
+        restoreAfterDelete = false;
         finishTamilComposition();
         InputConnection ic = getCurrentInputConnection();
         if (ic != null) ic.commitText(s, 1);
-        if (shifted && !s.equals(" ")) shifted = false;
+        if (shifted && s.matches("[A-Z]")) shifted = false;
         render();
     }
     private void enter() {
+        restoreAfterDelete = false;
         finishTamilComposition();
         InputConnection ic = getCurrentInputConnection(); EditorInfo info = getCurrentInputEditorInfo();
         if (ic == null || info == null) return;
@@ -205,7 +266,7 @@ public final class KeyboardService extends InputMethodService {
         }
     }
     private void hint(String text) {
-        TextView t = new TextView(this); t.setText(text); t.setTextColor(Color.DKGRAY); t.setGravity(Gravity.CENTER); t.setTypeface(null,Typeface.NORMAL); suggestionRow.addView(t);
+        TextView t = new TextView(this); t.setText(text); t.setTextColor(textColor); t.setGravity(Gravity.CENTER); t.setTypeface(null,Typeface.NORMAL); suggestionRow.addView(t);
     }
     private void apply(SuggestionEngine.Suggestion s) {
         InputConnection ic = getCurrentInputConnection();
@@ -214,6 +275,7 @@ public final class KeyboardService extends InputMethodService {
         if (selected != null && selected.length() != 0) { updateSuggestions(); return; }
         CharSequence current = ic.getTextBeforeCursor(s.oldText.length(), 0);
         if (current == null || !current.toString().equals(s.oldText)) { updateSuggestions(); return; }
+        restoreAfterDelete = false;
         finishTamilComposition();
         ic.beginBatchEdit();
         try { if (ic.deleteSurroundingText(s.oldText.length(),0)) ic.commitText(s.replacement,1); }

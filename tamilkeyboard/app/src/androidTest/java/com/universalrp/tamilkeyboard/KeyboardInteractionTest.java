@@ -58,8 +58,27 @@ public class KeyboardInteractionTest {
         if (device.hasObject(By.text("Choose input method"))) {
             fail("Backspace opened picker; backspace bounds=" + backspaceBounds + ", globe=" + globeBounds);
         }
-        typed("கிசி"); text("அ");
-        tap("க"); tap("space"); typed("கிசிக "); text("அ");
-        tap("தமிழ்"); tap("h"); typed("கிசிக h");
+        typed("கிசி"); text("சா");
+        tap("சா"); typed("கிசா");
+        tap("⌫"); typed("கி"); text("கா");
+        tap("கா"); typed("கா");
+        tap("space"); typed("கா "); text("அ");
+        tap("தமிழ்");
+        assertTrue("Shift belongs left of z", text("⇧").getVisibleBounds().centerX() < text("z").getVisibleBounds().centerX());
+        assertTrue("Backspace belongs right of m", text("⌫").getVisibleBounds().centerX() > text("m").getVisibleBounds().centerX());
+        tap("⇧"); tap("H"); typed("கா H"); text("h");
+        text("⇧").longClick(); Thread.sleep(300); text("⇪");
+        tap("I"); tap("J"); typed("கா HIJ");
+        tap("⇪"); text("h");
+        tap("?123"); text("₹"); tap("=\\<"); text("€"); text("["); tap("ABC");
+        // Appearance settings survive keyboard close/reopen, and height changes key geometry.
+        int originalHeight = text("h").getVisibleBounds().height();
+        device.pressBack();
+        InstrumentationRegistry.getInstrumentation().getTargetContext().getSharedPreferences("keyboard_appearance", 0)
+            .edit().putInt("height", 3).putInt("letters", 2).putInt("theme", 1).commit();
+        edit = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 5000);
+        assertNotNull(edit); edit.click();
+        assertTrue("large keyboard keys are taller", text("h").getVisibleBounds().height() > originalHeight);
+        assertEquals(1, InstrumentationRegistry.getInstrumentation().getTargetContext().getSharedPreferences("keyboard_appearance", 0).getInt("theme", -1));
     }
 }
