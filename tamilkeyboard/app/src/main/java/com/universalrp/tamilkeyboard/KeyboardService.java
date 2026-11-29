@@ -92,7 +92,7 @@ public final class KeyboardService extends InputMethodService {
         boolean landscape = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
         toolbarHeight = landscape ? 32 : 42;
         keyHeight = KeyboardSizing.keyHeight(requested, screenDp, landscape);
-        if (root != null) root.setPadding(dp(3), dp(3), dp(3), dp(landscape ? 3 : 52));
+        if (root != null) root.setPadding(dp(3), dp(3), dp(3), dp(landscape ? 32 : 52));
         fontSize = KeyboardPreferences.LETTERS[KeyboardPreferences.index(prefs, "letters", KeyboardPreferences.LETTERS.length, 1)];
         int theme = KeyboardPreferences.index(prefs, "theme", KeyboardThemes.NAMES.length, 0);
         keyboardColor = KeyboardThemes.BACKGROUNDS[theme];
