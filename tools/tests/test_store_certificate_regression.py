@@ -15,7 +15,7 @@ class StoreCertificateRegression(unittest.TestCase):
 
     def test_bundled_fallback_uses_verified_current_release_receipts(self):
         bundled = json.loads((ROOT/"tamilanstore/src/main/assets/catalog.json").read_text())
-        published = json.loads((ROOT/"site/catalog-v5.json").read_text())
+        published = json.loads((ROOT/"site/catalog-v6.json").read_text())
         # Store 0.18's shipped fallback is frozen; the live feed can advance after a sibling release.
         old = {a['id']: a for a in bundled['apps']}
         live = {a['id']: a for a in published['apps']}

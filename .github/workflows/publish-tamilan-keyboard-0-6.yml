@@ -7,6 +7,8 @@ permissions: {contents: write, actions: read}
 concurrency: {group: publish-tamilan-keyboard-0-6, cancel-in-progress: false}
 jobs:
   publish:
+    # 0.6 was published by run 46247648782; never republish or replace its assets.
+    if: ${{ false }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -22,6 +24,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          python3 tools/verify_release_signing_policy.py --fresh-install
           git merge-base --is-ancestor "$SOURCE" HEAD
           test -z "$(git ls-remote --tags origin refs/tags/tamilan-keyboard-v0.6)"
           python3 - <<'PY'

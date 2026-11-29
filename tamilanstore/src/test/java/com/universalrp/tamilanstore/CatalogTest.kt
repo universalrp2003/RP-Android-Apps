@@ -25,9 +25,9 @@ class CatalogTest {
         }
         assertTrue(TransferFailure.INSTALLED_SIGNER.message(false).contains("Do not uninstall"))
     }
-    @Test fun eighteenOfficialEntries() {
+    @Test fun nineteenOfficialEntries() {
         val apps = Catalog.parse(catalog())
-        assertEquals(18, apps.size)
+        assertEquals(19, apps.size)
         assertTrue(apps.all { it.url.startsWith("https://github.com/universalrp2003/RP-Android-Apps/releases/download/") })
     }
     @Test fun foreignDownloadRejected() {

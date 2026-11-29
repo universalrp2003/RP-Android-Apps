@@ -64,7 +64,7 @@ class RetainedTransferTest {
         val managed = ManagedApkDownload(context)
         managed.cancel()
         val bundled = Catalog.parse(context.assets.open("catalog.json").bufferedReader().use { it.readText() })
-        assertEquals(18, bundled.size)
+        assertEquals(19, bundled.size)
         val kept = bundled.take(15) // a live feed that has not yet caught up with the bundled contract
         val targetId = kept.last().id
         assertEquals("a shorter feed, not the full contract", 15, kept.size)

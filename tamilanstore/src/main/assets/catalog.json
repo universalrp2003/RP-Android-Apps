@@ -199,6 +199,17 @@
       "size": 7302471,
       "sha256": "aae84788572f1c1f9dbf6862f83236006846d3c9551046e63246b0bcc05f537d",
       "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/kurippu-v1.3"
+    },
+    {
+      "id": "tamilkeyboard",
+      "name": "Tamilan Keyboard",
+      "tamilName": "தமிழன் விசைப்பலகை",
+      "packageName": "com.universalrp.tamilkeyboard.experimental",
+      "version": "0.6",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v0.6/Tamilan-Keyboard-v0.6.apk",
+      "size": 165184,
+      "sha256": "d4d74573a1ae661338a231781ed869044a49a0cc4b1d48fa67fa450c9b0941a8",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v0.6"
     }
   ]
 }

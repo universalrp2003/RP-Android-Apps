@@ -9,8 +9,8 @@ STORE = ROOT / 'tamilanstore'
 class TamilanStorePreviewTest(unittest.TestCase):
     def test_catalog_has_fifteen_unique_official_pinned_releases(self):
         apps = json.loads((STORE / 'src/main/assets/catalog.json').read_text())['apps']
-        self.assertEqual(len(apps), 18)
-        self.assertEqual(len({a['packageName'] for a in apps}), 18)
+        self.assertEqual(len(apps), 19)
+        self.assertEqual(len({a['packageName'] for a in apps}), 19)
         for app in apps:
             self.assertRegex(app['sha256'], r'^[a-f0-9]{64}$')
             self.assertTrue(app['url'].startswith('https://github.com/universalrp2003/RP-Android-Apps/releases/download/'))
@@ -37,7 +37,7 @@ class TamilanStorePreviewTest(unittest.TestCase):
         ns = '{http://schemas.android.com/apk/res/android}'
         self.assertEqual({e.attrib[ns+'name'] for e in root.findall('uses-permission')}, {
             'android.permission.INTERNET', 'android.permission.REQUEST_INSTALL_PACKAGES', 'android.permission.POST_NOTIFICATIONS'})
-        self.assertEqual(len(root.findall('queries/package')), 18)
+        self.assertEqual(len(root.findall('queries/package')), 19)
         self.assertEqual({e.attrib[ns+'name'] for e in root.findall('queries/package')}, {a['packageName'] for a in json.loads((STORE / 'src/main/assets/catalog.json').read_text())['apps']})
         self.assertEqual(root.find('application/provider').attrib[ns+'exported'], 'false')
         paths = ET.parse(STORE / 'src/main/res/xml/apk_paths.xml').getroot()
@@ -140,7 +140,7 @@ class StoreGalleryAndSelfUpdateTest(unittest.TestCase):
         self.assertIn('Screenshots pending',gallery)
         self.assertIn('Earlier app screens',gallery)
         self.assertIn('AlertDialog(',gallery)
-    def test_keyboard_gallery_matches_cropped_owner_images_and_is_not_a_fake_release(self):
+    def test_keyboard_gallery_and_public_release_pins(self):
         index=json.loads((STORE/'src/main/assets/screenshots/index.json').read_text())
         names=['tamil','english','symbols','settings','picker']
         self.assertEqual(index['tamilkeyboard'], [f'tamilkeyboard-{name}.png' for name in names])
@@ -148,7 +148,10 @@ class StoreGalleryAndSelfUpdateTest(unittest.TestCase):
             self.assertEqual((STORE/f'src/main/assets/screenshots/tamilkeyboard-{name}.png').read_bytes(),
                              (ROOT/f'site/images/tamilan-keyboard/{name}.png').read_bytes())
         catalog=json.loads((STORE/'src/main/assets/catalog.json').read_text())
-        self.assertNotIn('tamilkeyboard', [app['id'] for app in catalog['apps']])
+        app=next(app for app in catalog['apps'] if app['id']=='tamilkeyboard')
+        self.assertEqual(app['sha256'], 'd4d74573a1ae661338a231781ed869044a49a0cc4b1d48fa67fa450c9b0941a8')
+        self.assertEqual(app['size'], 165184)
+        self.assertEqual(app['packageName'], 'com.universalrp.tamilkeyboard.experimental')
         gallery=(STORE/'src/main/java/com/universalrp/tamilanstore/AppScreenshots.kt').read_text()
         self.assertIn('Owner-supplied 0.5 test screens', gallery)
 
