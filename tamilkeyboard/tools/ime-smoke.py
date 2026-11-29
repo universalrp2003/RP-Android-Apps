@@ -14,8 +14,8 @@ try:
     apk, = glob.glob('tamilkeyboard/app/build/outputs/apk/' + ('release' if '--release' in sys.argv else 'debug') + '/*.apk')
     test_apk, = glob.glob('tamilkeyboard/app/build/outputs/apk/androidTest/debug/*.apk')
     if '--release' in sys.argv:
-        # Real signed 0.6 -> 1.0 in-place upgrade, using synthetic settings only.
-        run('adb', 'install', '-r', '/tmp/Tamilan-Keyboard-v0.6.apk')
+        # Real signed 1.0 -> 1.1 in-place upgrade, using synthetic settings only.
+        run('adb', 'install', '-r', '/tmp/Tamilan-Keyboard-v1.0.apk')
         run('adb', 'install', '-r', test_apk)
         target = 'com.universalrp.tamilkeyboard.experimental.test/androidx.test.runner.AndroidJUnitRunner'
         def upgrade_test(method):
@@ -23,7 +23,7 @@ try:
                          'com.universalrp.tamilkeyboard.KeyboardUpgradeTest#' + method, target)
             print(result)
             if 'OK (1 test)' not in result: raise RuntimeError('Signed upgrade ' + method + ' failed: ' + result)
-        upgrade_test('preparePublic06Settings')
+        upgrade_test('preparePublic10Settings')
         package = 'com.universalrp.tamilkeyboard.experimental'
         before = run('adb', 'shell', 'cmd', 'package', 'list', 'packages', '-U', package)
         uid = re.search(r'uid:(\d+)', before)
@@ -49,7 +49,7 @@ try:
     run('adb', 'shell', 'ime', 'set', ime)
     run('adb', 'shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1')
     if '--legacy' not in sys.argv:
-        for extra in ('SetupOnboardingTest', 'KeyboardAboutEntryTest', 'KeyboardLandscapeTest', 'KeyboardToolsTest'):
+        for extra in ('SetupOnboardingTest', 'KeyboardAboutEntryTest', 'KeyboardLandscapeTest', 'KeyboardToolsTest', 'KeyboardHoldAndSuggestionTest'):
             result = run('adb', 'shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
                          'com.universalrp.tamilkeyboard.' + extra,
                          'com.universalrp.tamilkeyboard.experimental.test/androidx.test.runner.AndroidJUnitRunner')

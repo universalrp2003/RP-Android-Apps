@@ -17,7 +17,7 @@ public class KeyboardAboutEntryTest {
     @Test public void settingsInfoOpensAboutAndNewColoursCycle() throws Exception {
         var inst = InstrumentationRegistry.getInstrumentation();
         Context context = inst.getTargetContext();
-        context.getSharedPreferences("keyboard_setup", 0).edit().putInt("selection_prompt_version", 10).commit();
+        context.getSharedPreferences("keyboard_setup", 0).edit().putInt("selection_prompt_version", 11).commit();
         context.getSharedPreferences("keyboard_appearance", 0).edit().clear().commit();
         Intent intent = new Intent(context, SetupActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         context.startActivity(intent);

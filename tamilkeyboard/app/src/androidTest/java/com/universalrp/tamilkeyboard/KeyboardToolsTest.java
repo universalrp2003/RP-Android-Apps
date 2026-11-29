@@ -30,7 +30,7 @@ public class KeyboardToolsTest {
     @Test public void suggestionsGetFullToolbarAndCalculatorOnlyInsertsOnRequest() throws Exception {
         var inst = InstrumentationRegistry.getInstrumentation();
         Context context = inst.getTargetContext();
-        context.getSharedPreferences("keyboard_setup", 0).edit().putInt("selection_prompt_version", 10).commit();
+        context.getSharedPreferences("keyboard_setup", 0).edit().putInt("selection_prompt_version", 11).commit();
         context.getSharedPreferences("keyboard_appearance", 0).edit().clear().commit();
         context.startActivity(new Intent(context, SetupActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         UiDevice device = UiDevice.getInstance(inst);

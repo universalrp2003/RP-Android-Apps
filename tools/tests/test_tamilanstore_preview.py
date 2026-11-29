@@ -130,7 +130,7 @@ class StoreGalleryAndSelfUpdateTest(unittest.TestCase):
                          {'smsguard':6,'liveguard':13,'radio':8,'oorarivippu':5,'pulseeq':4,
                           'vocalremover':5,'podcast':4,'expensetracker':3,'launcher':3,
                           'vasanthi':5,'voicenotes':3,'secretmessage':5,'dailyvault':7,
-                          'appdisabler':4,'animalvoice':6,'kurippu':2,'tamilkeyboard':6,'tvguard':3})
+                          'appdisabler':4,'animalvoice':6,'kurippu':2,'tamilkeyboard':6,'tvguard':3,'weeklymoney':3})
         for app,files in index.items():
             self.assertGreaterEqual(len(files),2 if app == "kurippu" else 3)
             for name in files:

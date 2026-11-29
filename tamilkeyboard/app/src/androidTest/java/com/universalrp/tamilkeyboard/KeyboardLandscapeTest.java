@@ -20,7 +20,7 @@ public class KeyboardLandscapeTest {
         Context context = inst.getTargetContext();
         var prefs = context.getSharedPreferences("keyboard_appearance", 0);
         prefs.edit().clear().putInt("height_dp", 76).commit();
-        context.getSharedPreferences("keyboard_setup", 0).edit().putInt("selection_prompt_version", 10).commit();
+        context.getSharedPreferences("keyboard_setup", 0).edit().putInt("selection_prompt_version", 11).commit();
         UiDevice device = UiDevice.getInstance(inst);
         try {
             device.setOrientationLeft();
