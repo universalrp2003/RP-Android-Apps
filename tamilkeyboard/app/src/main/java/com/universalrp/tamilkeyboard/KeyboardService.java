@@ -2,7 +2,6 @@ package com.universalrp.tamilkeyboard;
 
 import android.graphics.Color;
 import android.graphics.Point;
-import android.graphics.Insets;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.os.Build;
@@ -117,7 +116,7 @@ public final class KeyboardService extends InputMethodService {
     private boolean navigationOnSide() {
         WindowManager wm = (WindowManager)getSystemService(WINDOW_SERVICE);
         if (Build.VERSION.SDK_INT >= 30) {
-            Insets nav = wm.getMaximumWindowMetrics().getWindowInsets().getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars());
+            android.graphics.Insets nav = wm.getMaximumWindowMetrics().getWindowInsets().getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars());
             return nav.bottom == 0 && (nav.left > 0 || nav.right > 0);
         }
         Point real = new Point(), usable = new Point();
