@@ -37,8 +37,14 @@ public class KeyboardInteractionTest {
         Thread.sleep(300); // Allow IME/editor selection callbacks to settle.
     }
     private void tapDescription(String description) throws Exception {
-        UiObject2 obj = device.wait(Until.findObject(By.desc(description)), 5000);
-        assertNotNull("Expected control: " + description, obj);
+        UiObject2 first = device.wait(Until.findObject(By.desc(description)), 5000);
+        assertNotNull("Expected control: " + description, first);
+        UiObject2 obj = first;
+        // The setup screen can expose an identically named control underneath
+        // the IME. Pick the lower control, which belongs to the keyboard.
+        for (UiObject2 candidate : device.findObjects(By.desc(description))) {
+            if (candidate.getVisibleBounds().centerY() > obj.getVisibleBounds().centerY()) obj = candidate;
+        }
         obj.click(); Thread.sleep(300);
     }
     private void assertVisibleInk(String label, boolean darkTheme) {
