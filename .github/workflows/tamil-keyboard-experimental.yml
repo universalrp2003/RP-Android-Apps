@@ -16,7 +16,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: {gradle-version: '8.14.3'}
       - name: Test and build debug candidate
-        run: gradle :tamilkeyboard:testDebugUnitTest :tamilkeyboard:assembleDebug --no-daemon --stacktrace
+        run: gradle :tamilkeyboard:testDebugUnitTest :tamilkeyboard:assembleDebug :tamilkeyboard:assembleDebugAndroidTest --no-daemon --stacktrace
       - name: Verify package and permissions
         shell: bash
         run: |
