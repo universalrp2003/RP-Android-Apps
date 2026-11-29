@@ -18,7 +18,7 @@ public class SetupLayoutTest {
     @Test public void firstAndLastControlsStayInsideSystemBarsAtLargeFont() throws Exception {
         assertTrue("Run on Android 15+", Build.VERSION.SDK_INT >= 35);
         var instrumentation = InstrumentationRegistry.getInstrumentation();
-        instrumentation.getTargetContext().getSharedPreferences("keyboard_setup", 0).edit().putInt("selection_prompt_version", 8).commit();
+        instrumentation.getTargetContext().getSharedPreferences("keyboard_setup", 0).edit().putInt("selection_prompt_version", 9).commit();
         Intent intent = new Intent(instrumentation.getTargetContext(), SetupActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         Activity activity = instrumentation.startActivitySync(intent);

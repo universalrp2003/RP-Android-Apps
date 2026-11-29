@@ -20,7 +20,7 @@ public class KeyboardLandscapeTest {
         Context context = inst.getTargetContext();
         var prefs = context.getSharedPreferences("keyboard_appearance", 0);
         prefs.edit().clear().putInt("height_dp", 76).commit();
-        context.getSharedPreferences("keyboard_setup", 0).edit().putInt("selection_prompt_version", 8).commit();
+        context.getSharedPreferences("keyboard_setup", 0).edit().putInt("selection_prompt_version", 9).commit();
         UiDevice device = UiDevice.getInstance(inst);
         try {
             device.setOrientationLeft();
@@ -30,11 +30,41 @@ public class KeyboardLandscapeTest {
             assertNotNull(edit); edit.click();
             UiObject2 settings = device.wait(Until.findObject(By.desc("Keyboard settings")), 10000);
             assertNotNull(settings);
+            int originalKeyHeight = device.wait(Until.findObject(By.text("q")), 5000).getVisibleBounds().height();
+            assertTrue("Default landscape keyboard should not exceed half the screen", settings.getVisibleBounds().top >= device.getDisplayHeight() / 2);
+            assertTrue("Compact keys retain a real touch area", originalKeyHeight >= 12 * context.getResources().getDisplayMetrics().density);
+            // Pick the IME's + by toolbar height (the setup app also has a + underneath).
+            Rect bar = settings.getVisibleBounds();
+            UiObject2 increase = null;
+            for (UiObject2 candidate : device.findObjects(By.desc("Increase keyboard height"))) {
+                if (Math.abs(candidate.getVisibleBounds().centerY() - bar.centerY()) < bar.height()) increase = candidate;
+            }
+            assertNotNull("Landscape resize control", increase); increase.click(); Thread.sleep(500);
+            int resized = device.findObject(By.text("q")).getVisibleBounds().height();
+            assertTrue("Landscape + should visibly increase key height", resized > originalKeyHeight);
+            assertTrue(prefs.getInt("landscape_height_dp", 0) > 0);
+            settings = device.findObject(By.desc("Keyboard settings")); settings.click(); Thread.sleep(300);
+            assertNotNull("Settings work in landscape", device.wait(Until.findObject(By.text("Keyboard settings")), 5000));
+            int savedHeight = prefs.getInt("landscape_height_dp", 0);
+            device.findObject(By.desc("Decrease landscape height in settings")).click(); Thread.sleep(300);
+            assertEquals("Settings minus changes the landscape height", savedHeight - 2, prefs.getInt("landscape_height_dp", 0));
+            device.findObject(By.text("Done")).click(); Thread.sleep(300);
             for (String key : new String[]{"q", "க"}) {
                 UiObject2 visible = device.wait(Until.findObject(By.text(key)), 5000);
                 assertNotNull("Key visible: " + key, visible);
+                Rect bounds = visible.getVisibleBounds();
+                android.graphics.Bitmap shot = inst.getUiAutomation().takeScreenshot();
+                int ink = 0;
+                for (int y = bounds.top + bounds.height()/4; y < bounds.bottom - bounds.height()/4; y++)
+                    for (int x = bounds.left + bounds.width()/4; x < bounds.right - bounds.width()/4; x++) {
+                        int pixel = shot.getPixel(x, y);
+                        if (android.graphics.Color.red(pixel) < 90 && android.graphics.Color.green(pixel) < 90 && android.graphics.Color.blue(pixel) < 90) ink++;
+                    }
+                shot.recycle();
+                assertTrue("Landscape letter should be visible: " + key + " pixels=" + ink, ink >= 6);
                 Rect toolbar = device.findObject(By.desc("Keyboard settings")).getVisibleBounds();
-                assertTrue("Keyboard exceeds half screen: " + toolbar + " display=" + device.getDisplayHeight(), toolbar.top >= device.getDisplayHeight() / 2);
+                // Explicitly increasing height may go beyond the default half-screen cap.
+                assertTrue("Keyboard must leave some editor visible: " + toolbar, toolbar.top > device.getDisplayHeight() / 4);
                 assertTrue("App editor remains visible", device.findObject(By.res(context.getPackageName(), "practice_field")) != null);
                 assertNotNull(device.findObject(By.text("space")));
                 if (key.equals("q")) {
@@ -56,7 +86,7 @@ public class KeyboardLandscapeTest {
                 for (UiObject2 button : device.findObjects(By.clazz("com.universalrp.tamilkeyboard.FittingKeyButton"))) buttons.append(button.getText()).append('@').append(button.getVisibleBounds()).append(' ');
                 fail("Tamil symbol row missing. Before: " + symbolsBounds + " toolbar=" + beforeToolbar + " display=" + device.getDisplayHeight() + " Buttons: " + buttons);
             }
-            assertTrue(device.findObject(By.desc("Keyboard settings")).getVisibleBounds().top >= device.getDisplayHeight() / 2);
+            assertTrue(device.findObject(By.desc("Keyboard settings")).getVisibleBounds().top > device.getDisplayHeight() / 4);
             assertEquals("Landscape cap must not overwrite saved size", 76, prefs.getInt("height_dp", -1));
         } finally {
             device.unfreezeRotation();

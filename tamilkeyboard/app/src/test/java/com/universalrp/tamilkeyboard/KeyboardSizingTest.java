@@ -3,16 +3,17 @@ import static org.junit.Assert.*;
 import org.junit.Test;
 
 public class KeyboardSizingTest {
-    @Test public void landscapeKeepsFiveRowsAndNavigationWithinHalfScreen() {
-        for (int height : new int[]{330, 360, 400, 480, 600}) for (int requested : new int[]{34, 48, 76}) {
-            int key = KeyboardSizing.keyHeight(requested, height, true);
-            assertTrue(key <= requested);
-            assertTrue("height " + height, 32 + 5 * (key + 2) + 55 + 4 <= height / 2);
+    @Test public void sideNavigationReclaimsSpaceAndDefaultFitsHalfScreen() {
+        for (int height : new int[]{330, 360, 400, 480, 600}) for (int bottom : new int[]{4, 52}) {
+            int key = KeyboardSizing.initialLandscapeHeight(76, height, bottom);
+            assertTrue("height " + height, 32 + 5 * (key + 2) + 3 + bottom + 4 <= height / 2);
         }
+        assertTrue(KeyboardSizing.initialLandscapeHeight(76, 400, 4) > KeyboardSizing.initialLandscapeHeight(76, 400, 52));
     }
-    @Test public void portraitPreferenceIsNotChangedByLandscapeCap() {
-        int saved = 64;
-        assertTrue(KeyboardSizing.keyHeight(saved, 360, true) < saved);
-        assertEquals(saved, KeyboardSizing.keyHeight(saved, 900, false));
+    @Test public void landscapeAdjustmentIsIndependentAndCanGrowBeyondDefault() {
+        int portrait = 64, initial = KeyboardSizing.landscapeHeight(0, portrait, 400, 4);
+        assertEquals(initial + 2, KeyboardSizing.landscapeHeight(initial + 2, portrait, 400, 4));
+        assertEquals(KeyboardSizing.landscapeMax(400, 4), KeyboardSizing.landscapeHeight(999, portrait, 400, 4));
+        assertEquals(portrait, KeyboardSizing.portraitHeight(portrait, 900));
     }
 }

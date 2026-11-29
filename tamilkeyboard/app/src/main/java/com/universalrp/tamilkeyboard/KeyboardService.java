@@ -1,6 +1,14 @@
 package com.universalrp.tamilkeyboard;
 
 import android.graphics.Color;
+import android.graphics.Point;
+import android.graphics.Insets;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
+import android.os.Build;
+import android.view.WindowInsets;
+import android.view.WindowManager;
+import android.widget.HorizontalScrollView;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.content.SharedPreferences;
@@ -26,14 +34,16 @@ import java.util.List;
 
 public final class KeyboardService extends InputMethodService {
     private boolean tamil, symbols, shifted, capsLock, autoShift, manualShiftOverride;
-    private boolean autoCapEnabled, autoSpaceEnabled, restricted = true, numericField, restoreAfterDelete, settingsOpen;
+    private boolean autoCapEnabled, autoSpaceEnabled, restricted = true, numericField, restoreAfterDelete, settingsOpen, calculatorOpen, landscape;
     private long lastShiftTap;
-    private int symbolPage, deleteFrom = -1, keyHeight = 48, fontSize = 18, toolbarHeight = 42;
+    private int symbolPage, deleteFrom = -1, keyHeight = 48, fontSize = 18, toolbarHeight = 42, screenDp, bottomPaddingDp;
     private int keyboardColor = Color.rgb(225, 230, 238), keyColor = Color.WHITE, textColor = Color.BLACK;
     private int selectionStart = -1, selectionEnd = -1;
     private String composingTamilBase;
     private SuggestionEngine engine;
-    private LinearLayout root, suggestionRow;
+    private LinearLayout root, suggestionRow, toolbarControls;
+    private HorizontalScrollView suggestionScroll;
+    private final CompactCalculator calculator = new CompactCalculator();
     private int dp(int n) { return (int)(getResources().getDisplayMetrics().density * n + .5f); }
     @Override public void onCreate() {
         super.onCreate();
@@ -59,7 +69,7 @@ public final class KeyboardService extends InputMethodService {
     }
     @Override public void onStartInput(EditorInfo info, boolean restarting) {
         super.onStartInput(info, restarting);
-        composingTamilBase = null; restoreAfterDelete = false; settingsOpen = false;
+        composingTamilBase = null; restoreAfterDelete = false; settingsOpen = false; calculatorOpen = false; calculator.clear();
         shifted = capsLock = autoShift = manualShiftOverride = false; lastShiftTap = 0;
         restricted = restricted(info);
         int cls = info == null ? 0 : info.inputType & InputType.TYPE_MASK_CLASS;
@@ -88,11 +98,13 @@ public final class KeyboardService extends InputMethodService {
         autoCapEnabled = prefs.getBoolean("auto_caps", false);
         autoSpaceEnabled = prefs.getBoolean("auto_space_punctuation", false);
         int requested = KeyboardPreferences.height(prefs);
-        int screenDp = (int)(getResources().getDisplayMetrics().heightPixels / getResources().getDisplayMetrics().density);
-        boolean landscape = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+        screenDp = (int)(getResources().getDisplayMetrics().heightPixels / getResources().getDisplayMetrics().density);
+        landscape = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+        bottomPaddingDp = landscape && navigationOnSide() ? 4 : 52;
         toolbarHeight = landscape ? 32 : 42;
-        keyHeight = KeyboardSizing.keyHeight(requested, screenDp, landscape);
-        if (root != null) root.setPadding(dp(3), dp(3), dp(3), dp(52));
+        keyHeight = landscape ? KeyboardSizing.landscapeHeight(prefs.getInt("landscape_height_dp", 0), requested, screenDp, bottomPaddingDp)
+            : KeyboardSizing.portraitHeight(requested, screenDp);
+        if (root != null) root.setPadding(dp(3), dp(3), dp(3), dp(bottomPaddingDp));
         fontSize = KeyboardPreferences.LETTERS[KeyboardPreferences.index(prefs, "letters", KeyboardPreferences.LETTERS.length, 1)];
         int theme = KeyboardPreferences.index(prefs, "theme", KeyboardThemes.NAMES.length, 0);
         keyboardColor = KeyboardThemes.BACKGROUNDS[theme];
@@ -100,8 +112,25 @@ public final class KeyboardService extends InputMethodService {
         textColor = KeyboardThemes.TEXT[theme];
         if (root != null) root.setBackgroundColor(keyboardColor);
     }
+    /** Only reclaim the bottom when Android reports navigation on a side edge. */
+    @SuppressWarnings("deprecation")
+    private boolean navigationOnSide() {
+        WindowManager wm = (WindowManager)getSystemService(WINDOW_SERVICE);
+        if (Build.VERSION.SDK_INT >= 30) {
+            Insets nav = wm.getMaximumWindowMetrics().getWindowInsets().getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars());
+            return nav.bottom == 0 && (nav.left > 0 || nav.right > 0);
+        }
+        Point real = new Point(), usable = new Point();
+        wm.getDefaultDisplay().getRealSize(real);
+        wm.getDefaultDisplay().getSize(usable);
+        return real.x - usable.x > dp(12) && real.y - usable.y < dp(8);
+    }
+    @Override public void onFinishInputView(boolean finishingInput) {
+        calculator.clear(); calculatorOpen = false;
+        super.onFinishInputView(finishingInput);
+    }
     @Override public void onFinishInput() {
-        composingTamilBase = null; restoreAfterDelete = false; settingsOpen = false;
+        composingTamilBase = null; restoreAfterDelete = false; settingsOpen = false; calculatorOpen = false; calculator.clear();
         selectionStart = selectionEnd = -1;
         if (suggestionRow != null) suggestionRow.removeAllViews();
         super.onFinishInput();
@@ -123,7 +152,16 @@ public final class KeyboardService extends InputMethodService {
         else updateSuggestions();
     }
     private Button button(String label, Runnable action) {
-        Button b = new FittingKeyButton(this, fontSize); b.setText(label); b.setTextColor(textColor); b.setBackgroundTintList(ColorStateList.valueOf(keyColor));
+        Button b = new FittingKeyButton(this, fontSize, landscape); b.setText(label); b.setTextColor(textColor);
+        if (landscape) {
+            // Android's default Button background has large internal vertical insets,
+            // leaving tiny slivers in compact rows. Draw a full-height key instead.
+            GradientDrawable normal = new GradientDrawable(); normal.setColor(keyColor); normal.setCornerRadius(dp(5));
+            GradientDrawable pressed = new GradientDrawable(); pressed.setColor(keyboardColor); pressed.setCornerRadius(dp(5));
+            StateListDrawable states = new StateListDrawable();
+            states.addState(new int[]{android.R.attr.state_pressed}, pressed);
+            states.addState(new int[]{}, normal); b.setBackground(states);
+        } else b.setBackgroundTintList(ColorStateList.valueOf(keyColor));
         b.setOnClickListener(v -> action.run()); return b;
     }
     private Button add(LinearLayout row, String label, float weight, Runnable action) {
@@ -141,19 +179,26 @@ public final class KeyboardService extends InputMethodService {
         if (root == null) return;
         root.removeAllViews();
         if (settingsOpen) { renderSettings(); return; }
+        if (calculatorOpen) { renderCalculator(); return; }
         LinearLayout toolbar = new LinearLayout(this); toolbar.setGravity(Gravity.CENTER_VERTICAL);
         root.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(toolbarHeight)));
+        toolbarControls = new LinearLayout(this); toolbarControls.setOrientation(LinearLayout.HORIZONTAL);
+        toolbar.addView(toolbarControls, new LinearLayout.LayoutParams(-2, -1));
         Button globe = button("🌐", () -> { restoreAfterDelete = false; finishTamilComposition(); ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker(); });
-        globe.setContentDescription("Switch keyboard"); toolbar.addView(globe, new LinearLayout.LayoutParams(dp(38), dp(toolbarHeight - 2)));
+        globe.setContentDescription("Switch keyboard"); toolbarControls.addView(globe, new LinearLayout.LayoutParams(dp(38), dp(toolbarHeight - 2)));
         Button language = button(tamil ? "தமிழ்" : "EN", () -> {
             restoreAfterDelete = false; finishTamilComposition(); tamil = !tamil; symbols = false;
             shifted = autoShift = manualShiftOverride = false; lastShiftTap = 0; refreshAutoShift(); render();
         });
-        language.setContentDescription("Switch Tamil and English"); toolbar.addView(language, new LinearLayout.LayoutParams(dp(44), dp(toolbarHeight - 2)));
+        language.setContentDescription("Switch Tamil and English"); toolbarControls.addView(language, new LinearLayout.LayoutParams(dp(44), dp(toolbarHeight - 2)));
+        Button calc = button("▦", () -> { finishTamilComposition(); restoreAfterDelete = false; calculator.clear(); calculatorOpen = true; render(); });
+        calc.setContentDescription("Calculator / கணிப்பான்"); toolbarControls.addView(calc, new LinearLayout.LayoutParams(dp(38), dp(toolbarHeight - 2)));
         Button settings = button("⚙", () -> { finishTamilComposition(); restoreAfterDelete = false; settingsOpen = true; render(); });
-        settings.setContentDescription("Keyboard settings"); toolbar.addView(settings, new LinearLayout.LayoutParams(dp(38), dp(toolbarHeight - 2)));
+        settings.setContentDescription("Keyboard settings"); toolbarControls.addView(settings, new LinearLayout.LayoutParams(dp(38), dp(toolbarHeight - 2)));
         suggestionRow = new LinearLayout(this); suggestionRow.setGravity(Gravity.CENTER); suggestionRow.setOrientation(LinearLayout.HORIZONTAL);
-        toolbar.addView(suggestionRow, new LinearLayout.LayoutParams(0, dp(toolbarHeight), 1));
+        suggestionScroll = new HorizontalScrollView(this); suggestionScroll.setHorizontalScrollBarEnabled(false); suggestionScroll.setFillViewport(true);
+        suggestionScroll.addView(suggestionRow, new android.widget.FrameLayout.LayoutParams(-2, -1));
+        toolbar.addView(suggestionScroll, new LinearLayout.LayoutParams(0, dp(toolbarHeight), 1));
         if (symbols) {
             if (symbolPage == 0) {
                 keyRow(new String[]{"1","2","3","4","5","6","7","8","9","0"});
@@ -207,7 +252,11 @@ public final class KeyboardService extends InputMethodService {
         updateSuggestions();
     }
     private void changeHeight(int amount) {
-        KeyboardPreferences.changeHeight(KeyboardPreferences.get(this), amount);
+        SharedPreferences prefs = KeyboardPreferences.get(this);
+        if (landscape) {
+            int value = Math.max(12, Math.min(KeyboardSizing.landscapeMax(screenDp, bottomPaddingDp), keyHeight + amount));
+            prefs.edit().putInt("landscape_height_dp", value).apply();
+        } else KeyboardPreferences.changeHeight(prefs, amount);
         loadAppearance(); render();
     }
     private void renderSettings() {
@@ -221,8 +270,8 @@ public final class KeyboardService extends InputMethodService {
         about.setContentDescription("About and guide / அறிமுகம் மற்றும் வழிகாட்டி");
         add(header, "Done", 1, () -> { settingsOpen = false; manualShiftOverride = false; refreshAutoShift(); render(); });
         LinearLayout height = row();
-        add(height, "−", 1, () -> changeHeight(-KeyboardPreferences.HEIGHT_STEP)).setContentDescription("Decrease keyboard height");
-        add(height, "Height " + KeyboardPreferences.height(KeyboardPreferences.get(this)), 3, () -> {});
+        add(height, "−", 1, () -> changeHeight(-KeyboardPreferences.HEIGHT_STEP)).setContentDescription(landscape ? "Decrease landscape height in settings" : "Decrease keyboard height");
+        add(height, "Height " + (landscape ? keyHeight : KeyboardPreferences.height(KeyboardPreferences.get(this))), 3, () -> {});
         add(height, "+", 1, () -> changeHeight(KeyboardPreferences.HEIGHT_STEP)).setContentDescription("Increase keyboard height");
         LinearLayout letters = row();
         add(letters, "A−", 1, () -> changeLetters(-1));
@@ -244,6 +293,31 @@ public final class KeyboardService extends InputMethodService {
             KeyboardPreferences.get(this).edit().putBoolean("auto_space_punctuation", !autoSpaceEnabled).apply();
             loadAppearance(); render();
         });
+    }
+    private void renderCalculator() {
+        suggestionRow = null; toolbarControls = null;
+        LinearLayout header = new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL);
+        root.addView(header, new LinearLayout.LayoutParams(-1, dp(toolbarHeight)));
+        TextView display = new TextView(this); display.setId(R.id.calculator_display);
+        display.setText((calculator.approximate ? "≈ " : "") + calculator.display);
+        display.setTextColor(textColor); display.setTextSize(landscape ? 16 : 20);
+        display.setSingleLine(true); display.setEllipsize(android.text.TextUtils.TruncateAt.START);
+        display.setContentDescription("Calculator result " + calculator.display);
+        header.addView(display, new LinearLayout.LayoutParams(0, -2, 3));
+        Button insert = button("Insert", () -> {
+            if (!calculator.error && getCurrentInputConnection() != null) {
+                getCurrentInputConnection().commitText(calculator.display, 1);
+                calculator.clear(); calculatorOpen = false; render();
+            }
+        });
+        insert.setEnabled(!calculator.error); header.addView(insert, new LinearLayout.LayoutParams(0, -1, 1));
+        Button done = button("Done", () -> { calculator.clear(); calculatorOpen = false; render(); });
+        header.addView(done, new LinearLayout.LayoutParams(0, -1, 1));
+        for (String[] keys : new String[][]{{"C", "⌫", "±", "÷"}, {"7", "8", "9", "×"},
+                {"4", "5", "6", "−"}, {"1", "2", "3", "+"}, {"0", ".", "="}}) {
+            LinearLayout line = row();
+            for (String key : keys) add(line, key, key.equals("=") ? 2 : 1, () -> { calculator.press(key); render(); });
+        }
     }
     private void changeLetters(int step) {
         SharedPreferences prefs = KeyboardPreferences.get(this);
@@ -368,20 +442,28 @@ public final class KeyboardService extends InputMethodService {
         render();
     }
     private void updateSuggestions() {
-        if (suggestionRow == null || settingsOpen) return;
+        if (suggestionRow == null || settingsOpen || calculatorOpen) return;
         suggestionRow.removeAllViews();
         InputConnection ic = getCurrentInputConnection();
-        if (restricted || ic == null || selectionStart < 0 || selectionStart != selectionEnd) { hint("Suggestions off for this field"); return; }
-        CharSequence context = ic.getTextBeforeCursor(128, 0);
-        if (context == null) { hint("Suggestions unavailable"); return; }
-        if (SuggestionEngine.lastWord(context.toString()).isEmpty()) {
-            quickHeightControls(); return;
+        if (restricted || ic == null || selectionStart < 0 || selectionStart != selectionEnd) {
+            toolbarControls.setVisibility(View.VISIBLE); hint("Suggestions off for this field"); return;
         }
+        CharSequence context = ic.getTextBeforeCursor(128, 0);
+        if (context == null) { toolbarControls.setVisibility(View.VISIBLE); hint("Suggestions unavailable"); return; }
+        if (SuggestionEngine.lastWord(context.toString()).isEmpty()) {
+            toolbarControls.setVisibility(View.VISIBLE); quickHeightControls(); return;
+        }
+        // While a word is active, give suggestions the entire bar. Restricted fields
+        // never read context and retain the controls instead.
+        toolbarControls.setVisibility(View.GONE);
+        suggestionScroll.scrollTo(0, 0);
         List<SuggestionEngine.Suggestion> suggestions = engine.suggest(context.toString(), tamil);
         if (suggestions.isEmpty()) { hint(tamil ? "தமிழ் · offline" : "English · offline"); return; }
         for (SuggestionEngine.Suggestion s : suggestions) {
             Button b = button(s.label, () -> apply(s));
-            suggestionRow.addView(b, new LinearLayout.LayoutParams(0, dp(toolbarHeight - 2), 1));
+            b.setContentDescription(s.label);
+            int width = Math.max(dp(100), (int)Math.ceil(b.getPaint().measureText(s.label)) + dp(24));
+            suggestionRow.addView(b, new LinearLayout.LayoutParams(width, dp(toolbarHeight - 2)));
         }
     }
     private void quickHeightControls() {
@@ -390,7 +472,7 @@ public final class KeyboardService extends InputMethodService {
         Button more = button("+", () -> changeHeight(KeyboardPreferences.HEIGHT_STEP));
         more.setContentDescription("Increase keyboard height");
         suggestionRow.addView(less, new LinearLayout.LayoutParams(dp(34), dp(toolbarHeight - 2)));
-        TextView label = new TextView(this); label.setText("Height"); label.setTextColor(textColor); label.setGravity(Gravity.CENTER);
+        TextView label = new TextView(this); label.setText(landscape ? "Height " + keyHeight : "Height"); label.setTextColor(textColor); label.setGravity(Gravity.CENTER);
         suggestionRow.addView(label, new LinearLayout.LayoutParams(0, dp(toolbarHeight - 2), 1));
         suggestionRow.addView(more, new LinearLayout.LayoutParams(dp(34), dp(toolbarHeight - 2)));
     }

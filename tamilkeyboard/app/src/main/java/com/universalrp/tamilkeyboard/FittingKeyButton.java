@@ -10,9 +10,14 @@ import android.widget.Button;
 /** Fit and clip every label inside its own key, including Tamil glyph overhangs. */
 final class FittingKeyButton extends Button {
     private int maxSp;
+    private final int verticalAllowanceDp;
     FittingKeyButton(Context context, int maxSp) {
+        this(context, maxSp, false);
+    }
+    FittingKeyButton(Context context, int maxSp, boolean compact) {
         super(context);
         this.maxSp = maxSp;
+        this.verticalAllowanceDp = compact ? 2 : 8;
         setSingleLine(true);
         // setSingleLine enables horizontal scrolling; on some Android versions
         // that creates a million-pixel layout and centres the text off-screen.
@@ -39,7 +44,7 @@ final class FittingKeyButton extends Button {
         if (maxSp <= 0 || width <= 0 || height <= 0 || getText() == null) return;
         float density = getResources().getDisplayMetrics().density;
         float availableWidth = Math.max(1, width - 10 * density);
-        float availableHeight = Math.max(1, height - 8 * density);
+        float availableHeight = Math.max(1, height - verticalAllowanceDp * density);
         float size = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, maxSp, getResources().getDisplayMetrics());
         String value = getText().toString();
         Paint paint = new Paint(getPaint());
