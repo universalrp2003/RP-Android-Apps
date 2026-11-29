@@ -315,7 +315,8 @@ public final class KeyboardService extends InputMethodService {
         for (String[] keys : new String[][]{{"C", "⌫", "±", "÷"}, {"7", "8", "9", "×"},
                 {"4", "5", "6", "−"}, {"1", "2", "3", "+"}, {"0", ".", "="}}) {
             LinearLayout line = row();
-            for (String key : keys) add(line, key, key.equals("=") ? 2 : 1, () -> { calculator.press(key); render(); });
+            for (String key : keys) add(line, key, key.equals("=") ? 2 : 1, () -> { calculator.press(key); render(); })
+                .setContentDescription("Calculator key " + key);
         }
     }
     private void changeLetters(int step) {

@@ -45,7 +45,7 @@ public class KeyboardToolsTest {
         UiObject2 calculator = device.wait(Until.findObject(By.desc("Calculator / கணிப்பான்")), 5000);
         assertNotNull("Controls return after space", calculator); calculator.click();
         for (String key : new String[]{"2", "+", "3", "×", "4", "="}) {
-            UiObject2 button = device.wait(Until.findObject(By.text(key)), 5000); assertNotNull(button); button.click(); Thread.sleep(200);
+            UiObject2 button = device.wait(Until.findObject(By.desc("Calculator key " + key)), 5000); assertNotNull("Calculator key " + key, button); button.click(); Thread.sleep(200);
         }
         assertNotNull(device.wait(Until.findObject(By.desc("Calculator result 20")), 5000));
         assertEquals("Calculator must not edit until Insert", "Welc ", device.findObject(By.res(context.getPackageName(), "practice_field")).getText());
