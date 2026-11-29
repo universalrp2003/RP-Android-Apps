@@ -4,6 +4,7 @@ import android.graphics.Color;
 import android.content.res.ColorStateList;
 import android.content.SharedPreferences;
 import android.graphics.Typeface;
+import android.os.SystemClock;
 import android.inputmethodservice.InputMethodService;
 import android.text.InputType;
 import android.view.Gravity;
@@ -22,7 +23,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class KeyboardService extends InputMethodService {
-    private boolean tamil, symbols, shifted, capsLock, restricted = true, numericField, restoreAfterDelete, settingsOpen;
+    private boolean tamil, symbols, shifted, capsLock, autoShift, manualShiftOverride;
+    private boolean autoCapEnabled, autoSpaceEnabled, restricted = true, numericField, restoreAfterDelete, settingsOpen;
+    private long lastShiftTap;
     private int symbolPage, deleteFrom = -1, keyHeight = 48, fontSize = 18;
     private int keyboardColor = Color.rgb(225, 230, 238), keyColor = Color.WHITE, textColor = Color.BLACK;
     private int selectionStart = -1, selectionEnd = -1;
@@ -55,12 +58,14 @@ public final class KeyboardService extends InputMethodService {
     @Override public void onStartInput(EditorInfo info, boolean restarting) {
         super.onStartInput(info, restarting);
         composingTamilBase = null; restoreAfterDelete = false; settingsOpen = false;
+        shifted = capsLock = autoShift = manualShiftOverride = false; lastShiftTap = 0;
         restricted = restricted(info);
         int cls = info == null ? 0 : info.inputType & InputType.TYPE_MASK_CLASS;
         numericField = cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE || cls == InputType.TYPE_CLASS_DATETIME;
         symbols = numericField; symbolPage = 0;
         selectionStart = info == null ? -1 : info.initialSelStart;
         selectionEnd = info == null ? -1 : info.initialSelEnd;
+        refreshAutoShift();
         if (root != null) render();
     }
     @Override public View onCreateInputView() {
@@ -73,10 +78,13 @@ public final class KeyboardService extends InputMethodService {
     @Override public void onStartInputView(EditorInfo info, boolean restarting) {
         super.onStartInputView(info, restarting);
         loadAppearance();
+        refreshAutoShift();
         if (root != null) render();
     }
     private void loadAppearance() {
         SharedPreferences prefs = KeyboardPreferences.get(this);
+        autoCapEnabled = prefs.getBoolean("auto_caps", false);
+        autoSpaceEnabled = prefs.getBoolean("auto_space_punctuation", false);
         int requested = KeyboardPreferences.height(prefs);
         // Keep all five rows usable in landscape or on a short display.
         int screenDp = (int)(getResources().getDisplayMetrics().heightPixels / getResources().getDisplayMetrics().density);
@@ -98,6 +106,7 @@ public final class KeyboardService extends InputMethodService {
     @Override public void onUpdateSelection(int oldStart, int oldEnd, int newStart, int newEnd, int candidatesStart, int candidatesEnd) {
         super.onUpdateSelection(oldStart, oldEnd, newStart, newEnd, candidatesStart, candidatesEnd);
         selectionStart = newStart; selectionEnd = newEnd;
+        boolean shiftChanged = refreshAutoShift();
         if (restoreAfterDelete && newStart == newEnd && newStart >= 0 && newStart < deleteFrom) {
             restoreAfterDelete = false;
             if (restorePreviousTamil(newStart)) { render(); return; }
@@ -107,7 +116,8 @@ public final class KeyboardService extends InputMethodService {
         if (composingTamilBase != null && (candidatesStart < 0 || candidatesEnd != newEnd || newStart != newEnd)) {
             finishTamilComposition();
             render();
-        } else updateSuggestions();
+        } else if (shiftChanged && !settingsOpen) render();
+        else updateSuggestions();
     }
     private Button button(String label, Runnable action) {
         Button b = new FittingKeyButton(this, fontSize); b.setText(label); b.setTextColor(textColor); b.setBackgroundTintList(ColorStateList.valueOf(keyColor));
@@ -128,8 +138,19 @@ public final class KeyboardService extends InputMethodService {
         if (root == null) return;
         root.removeAllViews();
         if (settingsOpen) { renderSettings(); return; }
+        LinearLayout toolbar = new LinearLayout(this); toolbar.setGravity(Gravity.CENTER_VERTICAL);
+        root.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(42)));
+        Button globe = button("🌐", () -> { restoreAfterDelete = false; finishTamilComposition(); ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker(); });
+        globe.setContentDescription("Switch keyboard"); toolbar.addView(globe, new LinearLayout.LayoutParams(dp(38), dp(40)));
+        Button language = button(tamil ? "தமிழ்" : "EN", () -> {
+            restoreAfterDelete = false; finishTamilComposition(); tamil = !tamil; symbols = false;
+            shifted = autoShift = manualShiftOverride = false; lastShiftTap = 0; refreshAutoShift(); render();
+        });
+        language.setContentDescription("Switch Tamil and English"); toolbar.addView(language, new LinearLayout.LayoutParams(dp(44), dp(40)));
+        Button settings = button("⚙", () -> { finishTamilComposition(); restoreAfterDelete = false; settingsOpen = true; render(); });
+        settings.setContentDescription("Keyboard settings"); toolbar.addView(settings, new LinearLayout.LayoutParams(dp(38), dp(40)));
         suggestionRow = new LinearLayout(this); suggestionRow.setGravity(Gravity.CENTER); suggestionRow.setOrientation(LinearLayout.HORIZONTAL);
-        root.addView(suggestionRow, new LinearLayout.LayoutParams(-1,dp(42)));
+        toolbar.addView(suggestionRow, new LinearLayout.LayoutParams(0, dp(42), 1));
         if (symbols) {
             if (symbolPage == 0) {
                 keyRow(new String[]{"1","2","3","4","5","6","7","8","9","0"});
@@ -164,25 +185,22 @@ public final class KeyboardService extends InputMethodService {
             }
         } else {
             keyRow(new String[]{"1","2","3","4","5","6","7","8","9","0"});
-            keyRow((shifted || capsLock ? "Q W E R T Y U I O P" : "q w e r t y u i o p").split(" "));
-            keyRow((shifted || capsLock ? "A S D F G H J K L" : "a s d f g h j k l").split(" "));
+            keyRow((upperCase() ? "Q W E R T Y U I O P" : "q w e r t y u i o p").split(" "));
+            keyRow((upperCase() ? "A S D F G H J K L" : "a s d f g h j k l").split(" "));
             LinearLayout letters = row();
-            Button shift = add(letters, capsLock ? "⇪" : "⇧", 1.4f, () -> { if (capsLock) { capsLock = false; shifted = false; } else shifted = !shifted; render(); });
-            shift.setContentDescription(capsLock ? "Caps lock on; tap to turn off" : "Shift; tap for one capital, long press for caps lock");
-            shift.setOnLongClickListener(v -> { capsLock = true; shifted = false; render(); return true; });
-            for (String letter : (shifted || capsLock ? "Z X C V B N M" : "z x c v b n m").split(" ")) add(letters, letter, 1, () -> type(letter));
+            Button shift = add(letters, capsLock ? "⇪" : "⇧", 1.4f, this::pressShift);
+            shift.setContentDescription(capsLock ? "Caps lock on; tap to turn off" : "Shift; tap for one capital, double tap or long press for caps lock");
+            shift.setOnLongClickListener(v -> { capsLock = true; shifted = autoShift = false; manualShiftOverride = true; lastShiftTap = 0; render(); return true; });
+            for (String letter : (upperCase() ? "Z X C V B N M" : "z x c v b n m").split(" ")) add(letters, letter, 1, () -> type(letter));
             add(letters, "⌫", 1.4f, this::backspace);
         }
         LinearLayout r = row();
-        add(r, symbols ? "ABC" : "?123", 1.1f, () -> { restoreAfterDelete = false; finishTamilComposition(); symbols = !symbols; symbolPage = 0; render(); });
-        add(r, "🌐", .8f, () -> { restoreAfterDelete = false; finishTamilComposition(); ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker(); });
-        add(r, tamil ? "தமிழ்" : "EN", 1.2f, () -> { restoreAfterDelete = false; finishTamilComposition(); tamil = !tamil; symbols = false; render(); });
-        add(r, ",", .7f, () -> type(","));
-        Button settings = add(r, "⚙", .85f, () -> { finishTamilComposition(); restoreAfterDelete = false; settingsOpen = true; render(); });
-        settings.setContentDescription("Keyboard settings");
-        add(r, "space", 3, () -> type(" "));
-        add(r, ".", .7f, () -> type("."));
-        add(r, "↵", 1, this::enter);
+        add(r, symbols ? "ABC" : "?123", 1.1f, () -> { restoreAfterDelete = false; finishTamilComposition(); symbols = !symbols; symbolPage = 0; lastShiftTap = 0; refreshAutoShift(); render(); });
+        add(r, ",", .75f, () -> type(","));
+        add(r, "space", 5.2f, () -> type(" "));
+        add(r, ".", .75f, () -> type("."));
+        Button enterKey = add(r, "↵", 1.8f, this::enter);
+        enterKey.setContentDescription("Enter");
         updateSuggestions();
     }
     private void changeHeight(int amount) {
@@ -193,7 +211,7 @@ public final class KeyboardService extends InputMethodService {
         suggestionRow = null;
         LinearLayout header = row();
         add(header, "Keyboard settings", 3, () -> {});
-        add(header, "Done", 1, () -> { settingsOpen = false; render(); });
+        add(header, "Done", 1, () -> { settingsOpen = false; manualShiftOverride = false; refreshAutoShift(); render(); });
         LinearLayout height = row();
         add(height, "−", 1, () -> changeHeight(-KeyboardPreferences.HEIGHT_STEP)).setContentDescription("Decrease keyboard height");
         add(height, "Height " + KeyboardPreferences.height(KeyboardPreferences.get(this)), 3, () -> {});
@@ -209,6 +227,15 @@ public final class KeyboardService extends InputMethodService {
             KeyboardPreferences.get(this).edit().putInt("theme", (index + 1) % names.length).apply();
             loadAppearance(); render();
         });
+        LinearLayout typing = row();
+        add(typing, "Auto caps: " + (autoCapEnabled ? "On" : "Off"), 1, () -> {
+            KeyboardPreferences.get(this).edit().putBoolean("auto_caps", !autoCapEnabled).apply();
+            loadAppearance(); render();
+        });
+        add(typing, "Auto space: " + (autoSpaceEnabled ? "On" : "Off"), 1, () -> {
+            KeyboardPreferences.get(this).edit().putBoolean("auto_space_punctuation", !autoSpaceEnabled).apply();
+            loadAppearance(); render();
+        });
     }
     private void changeLetters(int step) {
         SharedPreferences prefs = KeyboardPreferences.get(this);
@@ -217,6 +244,31 @@ public final class KeyboardService extends InputMethodService {
         prefs.edit().putInt("letters", value).apply();
         loadAppearance(); render();
     }
+    private boolean upperCase() { return shifted || capsLock || autoShift; }
+    private boolean refreshAutoShift() {
+        boolean previous = autoShift;
+        autoShift = false;
+        if (autoCapEnabled && !tamil && !symbols && !restricted && !manualShiftOverride && !capsLock
+                && selectionStart >= 0 && selectionStart == selectionEnd) {
+            InputConnection ic = getCurrentInputConnection();
+            if (ic != null) autoShift = TypingPolicy.sentenceStart(ic.getTextBeforeCursor(128, 0));
+        }
+        return previous != autoShift;
+    }
+    private void pressShift() {
+        long now = SystemClock.uptimeMillis();
+        if (capsLock) {
+            capsLock = shifted = autoShift = false;
+            manualShiftOverride = true; lastShiftTap = 0;
+        } else if (lastShiftTap != 0 && now - lastShiftTap <= 600) {
+            capsLock = true; shifted = autoShift = false;
+            manualShiftOverride = true; lastShiftTap = 0;
+        } else {
+            shifted = !upperCase(); autoShift = false;
+            manualShiftOverride = true; lastShiftTap = now;
+        }
+        render();
+    }
     private void finishTamilComposition() {
         if (composingTamilBase == null) return;
         InputConnection ic = getCurrentInputConnection();
@@ -224,6 +276,7 @@ public final class KeyboardService extends InputMethodService {
         if (ic != null) ic.finishComposingText();
     }
     private void tamilConsonant(String consonant) {
+        lastShiftTap = 0;
         restoreAfterDelete = false;
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
@@ -239,6 +292,7 @@ public final class KeyboardService extends InputMethodService {
         render();
     }
     private void tamilVowel(int index) {
+        lastShiftTap = 0;
         restoreAfterDelete = false;
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
@@ -251,6 +305,7 @@ public final class KeyboardService extends InputMethodService {
         render();
     }
     private void backspace() {
+        lastShiftTap = 0; manualShiftOverride = false; shifted = false;
         InputConnection ic = getCurrentInputConnection();
         // Only use editor context in ordinary text fields. Passwords and other
         // restricted fields keep the independent-vowel view after deletion.
@@ -276,15 +331,26 @@ public final class KeyboardService extends InputMethodService {
         return true;
     }
     private void type(String s) {
-        restoreAfterDelete = false;
+        restoreAfterDelete = false; lastShiftTap = 0;
         finishTamilComposition();
         InputConnection ic = getCurrentInputConnection();
-        if (ic != null) ic.commitText(s, 1);
+        if (ic == null) return;
+        boolean addSpace = false;
+        if (autoSpaceEnabled && !restricted && selectionStart >= 0 && selectionStart == selectionEnd
+                && (".".equals(s) || "!".equals(s) || "?".equals(s))) {
+            CharSequence selected = ic.getSelectedText(0);
+            if (selected == null || selected.length() == 0) {
+                addSpace = TypingPolicy.spaceAfterPunctuation(s, ic.getTextBeforeCursor(128, 0), ic.getTextAfterCursor(1, 0));
+            }
+        }
+        ic.commitText(addSpace ? s + " " : s, 1);
         if (shifted && s.matches("[A-Z]")) shifted = false;
+        manualShiftOverride = false;
+        refreshAutoShift();
         render();
     }
     private void enter() {
-        restoreAfterDelete = false;
+        restoreAfterDelete = false; lastShiftTap = 0; manualShiftOverride = false;
         finishTamilComposition();
         InputConnection ic = getCurrentInputConnection(); EditorInfo info = getCurrentInputEditorInfo();
         if (ic == null || info == null) return;
@@ -315,10 +381,10 @@ public final class KeyboardService extends InputMethodService {
         less.setContentDescription("Decrease keyboard height");
         Button more = button("+", () -> changeHeight(KeyboardPreferences.HEIGHT_STEP));
         more.setContentDescription("Increase keyboard height");
-        suggestionRow.addView(less, new LinearLayout.LayoutParams(dp(44), dp(40)));
-        TextView label = new TextView(this); label.setText("Keyboard height"); label.setTextColor(textColor); label.setGravity(Gravity.CENTER);
+        suggestionRow.addView(less, new LinearLayout.LayoutParams(dp(34), dp(40)));
+        TextView label = new TextView(this); label.setText("Height"); label.setTextColor(textColor); label.setGravity(Gravity.CENTER);
         suggestionRow.addView(label, new LinearLayout.LayoutParams(0, dp(40), 1));
-        suggestionRow.addView(more, new LinearLayout.LayoutParams(dp(44), dp(40)));
+        suggestionRow.addView(more, new LinearLayout.LayoutParams(dp(34), dp(40)));
     }
     private void hint(String text) {
         TextView t = new TextView(this); t.setText(text); t.setTextColor(textColor); t.setGravity(Gravity.CENTER); t.setTypeface(null,Typeface.NORMAL); suggestionRow.addView(t);
@@ -330,11 +396,12 @@ public final class KeyboardService extends InputMethodService {
         if (selected != null && selected.length() != 0) { updateSuggestions(); return; }
         CharSequence current = ic.getTextBeforeCursor(s.oldText.length(), 0);
         if (current == null || !current.toString().equals(s.oldText)) { updateSuggestions(); return; }
-        restoreAfterDelete = false;
+        restoreAfterDelete = false; lastShiftTap = 0; manualShiftOverride = false;
         finishTamilComposition();
         ic.beginBatchEdit();
         try { if (ic.deleteSurroundingText(s.oldText.length(),0)) ic.commitText(s.replacement,1); }
         finally { ic.endBatchEdit(); }
+        refreshAutoShift();
         render();
     }
 }

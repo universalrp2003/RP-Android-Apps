@@ -8,6 +8,7 @@ import android.view.View;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Spinner;
+import android.widget.Switch;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.inputmethod.InputMethodManager;
@@ -26,18 +27,20 @@ public final class SetupActivity extends Activity {
         LinearLayout layout = new LinearLayout(this); layout.setOrientation(LinearLayout.VERTICAL);
         int pad = (int)(20 * getResources().getDisplayMetrics().density); layout.setPadding(pad,pad,pad,pad);
         TextView info = new TextView(this); info.setTextSize(17);
-        info.setText("Tamilan Keyboard · Experimental\n\n1. Enable the keyboard in Android settings.\n2. Select it as your keyboard.\n\nTap EN / தமிழ் to change language. Tap ⚙ beside space for settings; use − and + above the keys when the suggestion row is empty to resize. In English, tap ⇧ for the next capital letter; long-press it for caps lock. In Tamil, tap a consonant to see its forms on the left. ?123 shows numbers and symbols; 🌐 switches to another keyboard such as Google voice typing.\n\nSuggestions are offline and never inserted automatically. This app has no internet permission and does not save or learn your typing. Suggestions are disabled in sensitive or restricted fields. Android's general keyboard warning still applies.\n\nTamil and English dictionaries are frequency lists, not complete spellcheckers. Grammar hints are limited to possible repeated words and may be wrong. No online service is included yet.\n\nWord lists: Robyn Speer's wordfreq; source attribution and licence information are in the project README.");
+        info.setText("Tamilan Keyboard · Experimental\n\n1. Enable the keyboard in Android settings.\n2. Select it as your keyboard.\n\nUse EN / தமிழ் and ⚙ in the top bar for language and settings; use − and + above the keys when the suggestion row is empty to resize. In English, tap ⇧ for the next capital letter; double-tap or long-press for caps lock. In Tamil, tap a consonant to see its forms on the left. ?123 shows numbers and symbols; 🌐 switches to another keyboard such as Google voice typing.\n\nSuggestions are offline and never inserted automatically. This app has no internet permission and does not save or learn your typing. Suggestions are disabled in sensitive or restricted fields. Android's general keyboard warning still applies.\n\nTamil and English dictionaries are frequency lists, not complete spellcheckers. Grammar hints are limited to possible repeated words and may be wrong. No online service is included yet.\n\nWord lists: Robyn Speer's wordfreq; source attribution and licence information are in the project README.");
         layout.setFocusableInTouchMode(true);
         Button enable = new Button(this); enable.setText("1 · Enable keyboard");
         enable.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))); layout.addView(enable);
         Button select = new Button(this); select.setText("2 · Choose keyboard");
         select.setOnClickListener(v -> ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker()); layout.addView(select);
         EditText practice = new EditText(this); practice.setHint("Try typing here · இங்கே தட்டச்சு செய்க");
-        practice.setSingleLine(false); layout.addView(practice);
+        practice.setId(R.id.practice_field); practice.setSingleLine(false); layout.addView(practice);
         addHeightControl(layout);
         addChoice(layout, "Letter size / எழுத்தின் அளவு", "letters", new String[]{"Small", "Normal", "Large", "Extra large"}, 1);
         addChoice(layout, "Keyboard colour / விசைப்பலகை நிறம்", "theme", new String[]{"Light", "Dark", "Blue"}, 0);
-        TextView settingsNote = new TextView(this); settingsNote.setText("Changes apply when the keyboard is next opened. Bigger letters shrink if needed to fit a key."); layout.addView(settingsNote);
+        addToggle(layout, "Auto-capitalise English sentence starts", "auto_caps");
+        addToggle(layout, "Auto-space after . ! ? at the end of text", "auto_space_punctuation");
+        TextView settingsNote = new TextView(this); settingsNote.setText("Changes apply when the keyboard is next opened. Auto-spacing skips numbers and common address-like text; it may not suit every situation. Both typing options are off by default. Bigger letters shrink to fit."); layout.addView(settingsNote);
         layout.addView(info);
         Button notices = new Button(this); notices.setText("Dictionary sources and licences");
         notices.setOnClickListener(v -> {
@@ -49,6 +52,12 @@ public final class SetupActivity extends Activity {
         });
         layout.addView(notices);
         ScrollView scroll = new ScrollView(this); scroll.addView(layout); setContentView(scroll);
+    }
+    private void addToggle(LinearLayout layout, String label, String key) {
+        SharedPreferences prefs = KeyboardPreferences.get(this);
+        Switch option = new Switch(this); option.setText(label); option.setChecked(prefs.getBoolean(key, false));
+        option.setOnCheckedChangeListener((button, checked) -> prefs.edit().putBoolean(key, checked).apply());
+        layout.addView(option);
     }
     private void addHeightControl(LinearLayout layout) {
         TextView title = new TextView(this); title.setText("Keyboard height / விசைப்பலகை உயரம்"); title.setTextSize(16); layout.addView(title);
