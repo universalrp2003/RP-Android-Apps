@@ -33,6 +33,7 @@ public class SetupOnboardingTest {
             String action = enabled ? "Choose keyboard / தேர்வு" : "Enable keyboard / இயக்கு";
             assertNotNull("Correct Android selection step", device.wait(Until.findObject(By.text(action)), 5000));
             device.wait(Until.findObject(By.text("Later / பின்னர்")), 5000).click();
+            inst.waitForIdleSync();
             assertEquals(8, setup.getInt("selection_prompt_version", 0));
             assertEquals("Existing appearance is preserved", 4, appearance.getInt("theme", -1));
             inst.runOnMainSync(activity::finish);
