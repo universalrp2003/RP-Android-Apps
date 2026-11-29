@@ -49,7 +49,7 @@ try:
     run('adb', 'shell', 'ime', 'set', ime)
     run('adb', 'shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1')
     if '--legacy' not in sys.argv:
-        for extra in ('SetupOnboardingTest', 'KeyboardAboutEntryTest', 'KeyboardLandscapeTest', 'KeyboardToolsTest', 'KeyboardHoldAndSuggestionTest'):
+        for extra in ('SetupOnboardingTest', 'KeyboardAboutEntryTest', 'KeyboardLandscapeTest', 'KeyboardToolsTest'):
             result = run('adb', 'shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
                          'com.universalrp.tamilkeyboard.' + extra,
                          'com.universalrp.tamilkeyboard.experimental.test/androidx.test.runner.AndroidJUnitRunner')
@@ -64,6 +64,15 @@ try:
         activity = run('adb', 'shell', 'dumpsys', 'activity', 'activities')
         lines = '\n'.join(line for line in activity.splitlines() if 'ResumedActivity' in line or 'topResumedActivity' in line)
         raise RuntimeError(result + '\nRuntime errors:\n' + crash[-5000:] + '\n' + lines)
+    if '--legacy' not in sys.argv:
+        # Run the hold/suggestion test last among editor tests: it switches input
+        # types and dismisses the IME, so it must not seed a following editor test.
+        result = run('adb', 'shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
+                     'com.universalrp.tamilkeyboard.KeyboardHoldAndSuggestionTest',
+                     'com.universalrp.tamilkeyboard.experimental.test/androidx.test.runner.AndroidJUnitRunner')
+        print(result)
+        if 'OK (1 test)' not in result:
+            raise RuntimeError('KeyboardHoldAndSuggestionTest failed: ' + result)
     if '--legacy' not in sys.argv:
         # Exercise the settings viewport with the large system font that exposed
         # edge-to-edge clipping on the owner's phone; always restore the emulator.
