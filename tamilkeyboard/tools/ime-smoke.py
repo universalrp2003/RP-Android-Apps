@@ -21,7 +21,10 @@ try:
     result = run('adb', 'shell', 'am', 'instrument', '-w', '-r', 'com.universalrp.tamilkeyboard.experimental.test/androidx.test.runner.AndroidJUnitRunner')
     print(result)
     if 'OK (1 test)' not in result:
-        raise RuntimeError(result)
+        crash = run('adb', 'logcat', '-d', '-s', 'AndroidRuntime:E')
+        activity = run('adb', 'shell', 'dumpsys', 'activity', 'activities')
+        lines = '\n'.join(line for line in activity.splitlines() if 'ResumedActivity' in line or 'topResumedActivity' in line)
+        raise RuntimeError(result + '\nRuntime errors:\n' + crash[-5000:] + '\n' + lines)
 except Exception as exc:
     detail = str(exc).replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
     print('::error title=Keyboard emulator smoke::' + detail, flush=True)
