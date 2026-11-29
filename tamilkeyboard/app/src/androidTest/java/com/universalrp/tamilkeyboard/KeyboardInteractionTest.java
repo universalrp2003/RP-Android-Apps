@@ -167,8 +167,9 @@ public class KeyboardInteractionTest {
         assertTrue("Backspace belongs right of m", text("⌫").getVisibleBounds().centerX() > text("m").getVisibleBounds().centerX());
         tap("⇧"); tap("H"); typed("கா H"); text("h");
         // Two quick taps must lock capitals until Shift is tapped again.
-        text("⇧").click();
-        text("⇧").click();
+        Rect shiftBounds = text("⇧").getVisibleBounds();
+        device.click(shiftBounds.centerX(), shiftBounds.centerY());
+        device.click(shiftBounds.centerX(), shiftBounds.centerY());
         text("⇪");
         tap("I"); tap("J"); typed("கா HIJ");
         tap("⇪"); text("h");

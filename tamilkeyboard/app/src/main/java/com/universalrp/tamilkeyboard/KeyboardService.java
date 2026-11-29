@@ -260,7 +260,7 @@ public final class KeyboardService extends InputMethodService {
         if (capsLock) {
             capsLock = shifted = autoShift = false;
             manualShiftOverride = true; lastShiftTap = 0;
-        } else if (lastShiftTap != 0 && now - lastShiftTap <= 600) {
+        } else if (lastShiftTap != 0 && now - lastShiftTap <= 1000) {
             capsLock = true; shifted = autoShift = false;
             manualShiftOverride = true; lastShiftTap = 0;
         } else {
