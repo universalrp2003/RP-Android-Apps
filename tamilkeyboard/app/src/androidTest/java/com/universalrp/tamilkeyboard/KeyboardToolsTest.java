@@ -18,6 +18,15 @@ import org.junit.runner.RunWith;
 
 @RunWith(AndroidJUnit4.class)
 public class KeyboardToolsTest {
+    private String fieldText(android.app.Instrumentation inst) {
+        java.util.concurrent.atomic.AtomicReference<String> result = new java.util.concurrent.atomic.AtomicReference<>();
+        inst.runOnMainSync(() -> {
+            Activity activity = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).iterator().next();
+            EditText field = activity.findViewById(R.id.practice_field);
+            result.set(field.getText().toString());
+        });
+        return result.get();
+    }
     @Test public void suggestionsGetFullToolbarAndCalculatorOnlyInsertsOnRequest() throws Exception {
         var inst = InstrumentationRegistry.getInstrumentation();
         Context context = inst.getTargetContext();
@@ -48,9 +57,10 @@ public class KeyboardToolsTest {
             UiObject2 button = device.wait(Until.findObject(By.desc("Calculator key " + key)), 5000); assertNotNull("Calculator key " + key, button); button.click(); Thread.sleep(200);
         }
         assertNotNull(device.wait(Until.findObject(By.desc("Calculator result 20")), 5000));
-        assertEquals("Calculator must not edit until Insert", "Welc ", device.findObject(By.res(context.getPackageName(), "practice_field")).getText());
+        assertEquals("Calculator must not edit until Insert", "Welc ", fieldText(inst));
         device.findObject(By.text("Insert")).click();
-        assertEquals("Welc 20", device.wait(Until.findObject(By.res(context.getPackageName(), "practice_field")), 5000).getText());
+        inst.waitForIdleSync();
+        assertEquals("Welc 20", fieldText(inst));
         device.pressBack();
     }
 }
