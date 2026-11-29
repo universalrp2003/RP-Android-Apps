@@ -5,6 +5,9 @@ import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.view.View;
+import android.view.WindowInsets;
+import android.graphics.Insets;
+import android.os.Build;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Spinner;
@@ -26,10 +29,12 @@ public final class SetupActivity extends Activity {
         super.onCreate(state);
         LinearLayout layout = new LinearLayout(this); layout.setOrientation(LinearLayout.VERTICAL);
         int pad = (int)(20 * getResources().getDisplayMetrics().density); layout.setPadding(pad,pad,pad,pad);
-        TextView info = new TextView(this); info.setTextSize(17);
-        info.setText("தமிழன் விசைப்பலகை · Tamilan Keyboard 0.6\n\n1. Enable the keyboard in Android settings.\n2. Select it as your keyboard.\n\nUse EN / தமிழ் and ⚙ in the top bar for language and settings; use − and + above the keys when the suggestion row is empty to resize. In English, tap ⇧ for the next capital letter; double-tap or long-press for caps lock. In Tamil, tap a consonant to see its forms on the left. ?123 shows numbers and symbols; 🌐 switches to another keyboard such as Google voice typing.\n\nSuggestions are offline and never inserted automatically. This app has no internet permission and does not save or learn your typing. Suggestions are disabled in sensitive or restricted fields. Android's general keyboard warning still applies.\n\nTamil and English dictionaries are frequency lists, not complete spellcheckers. Grammar hints are limited to possible repeated words and may be wrong. No online service is included yet.\n\nWord lists: Robyn Speer's wordfreq; source attribution and licence information are in the project README.");
+        TextView title = new TextView(this);
+        title.setTextSize(20);
+        title.setText("தமிழன் விசைப்பலகை · Tamilan Keyboard");
+        layout.addView(title);
         layout.setFocusableInTouchMode(true);
-        Button enable = new Button(this); enable.setText("1 · Enable keyboard");
+        Button enable = new Button(this); enable.setId(R.id.setup_enable); enable.setText("1 · Enable keyboard");
         enable.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))); layout.addView(enable);
         Button select = new Button(this); select.setText("2 · Choose keyboard");
         select.setOnClickListener(v -> ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker()); layout.addView(select);
@@ -41,13 +46,15 @@ public final class SetupActivity extends Activity {
         addToggle(layout, "Auto-capitalise English sentence starts", "auto_caps");
         addToggle(layout, "Auto-space after . ! ? at the end of text", "auto_space_punctuation");
         TextView settingsNote = new TextView(this); settingsNote.setText("Changes apply when the keyboard is next opened. Auto-spacing skips numbers and common address-like text; it may not suit every situation. Both typing options are off by default. Bigger letters shrink to fit."); layout.addView(settingsNote);
-        layout.addView(info);
+        TextView privacy = new TextView(this);
+        privacy.setText("Offline suggestions are inserted only when tapped. No internet permission or typing-history storage. Suggestions can be inaccurate; see About & guide for privacy and limitations.");
+        layout.addView(privacy);
         Button guide = new Button(this); guide.setText("About & guide / அறிமுகம் மற்றும் வழிகாட்டி");
-        guide.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("தமிழன் விசைப்பலகை · Tamilan Keyboard 0.6")
+        guide.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("தமிழன் விசைப்பலகை · Tamilan Keyboard 0.7")
             .setMessage("GET STARTED / தொடங்குவது\nEnable Tamilan Keyboard in Android settings, then select it. Android displays a standard warning for third-party keyboards. Use only a keyboard you trust.\nAndroid அமைப்புகளில் விசைப்பலகையை இயக்கி, தேர்ந்தெடுக்கவும்.\n\nTAMIL / தமிழ்\nTap EN / தமிழ் on the top bar. Tap a consonant such as க; its forms appear in the three left columns. Tap கா to replace க. Backspace tries to restore the previous consonant forms. Independent vowels appear when no consonant is active. This is direct Tamil typing, not transliteration.\nதமிழில் ஒரு மெய் எழுத்தைத் தொட்டால் அதன் வடிவங்கள் இடது பக்கத்தில் தோன்றும்.\n\nENGLISH & SYMBOLS\nTap ⇧ once for the next capital; double-tap or long-press for caps lock. Tap again to unlock. ?123 opens symbols; tap the page key to see more. 🌐 opens Android's keyboard chooser, including Google voice typing if installed.\n\nSETTINGS / அமைப்புகள்\nTap ⚙ above the keys. Change height, letter size and colour. Auto caps and auto space are optional and initially off. Auto caps applies to English sentence starts. Auto space may add a space after . ! ? at the end of ordinary text; it skips numbers, address-like text and restricted fields. It is a heuristic and will not suit every situation.\n\nPRIVACY & LIMITS\nThe keyboard has no internet permission and does not save or learn your typing. Suggestions are offline, must be tapped and are disabled in restricted fields. Android still sends what you type to the selected keyboard. Suggestions use uncurated frequency lists and can be wrong or inappropriate; the only grammar hint is a possible repeated word. Review suggestions before using them. No online help or built-in voice typing is included. Some editors limit cursor context and composition.\n\nWord lists are modified selections from wordfreq 3.1.1 by Robyn Speer; see Dictionary sources and licences for attribution and terms.")
             .setPositiveButton("Close / மூடு", null).show());
         layout.addView(guide);
-        Button notices = new Button(this); notices.setText("Dictionary sources and licences");
+        Button notices = new Button(this); notices.setId(R.id.setup_notices); notices.setText("Dictionary sources and licences");
         notices.setOnClickListener(v -> {
             StringBuilder text = new StringBuilder("Modified word lists from wordfreq 3.1.1 by Robyn Speer. Data: CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/\nSource: https://github.com/rspeer/wordfreq\n\n");
             try (BufferedReader r = new BufferedReader(new InputStreamReader(getAssets().open("wordfreq-notices.txt"), StandardCharsets.UTF_8))) {
@@ -56,11 +63,28 @@ public final class SetupActivity extends Activity {
             new AlertDialog.Builder(this).setTitle("Dictionary attribution").setMessage(text.toString()).setPositiveButton("Close", null).show();
         });
         layout.addView(notices);
-        ScrollView scroll = new ScrollView(this); scroll.addView(layout); setContentView(scroll);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setId(R.id.setup_scroll);
+        scroll.setFillViewport(true);
+        scroll.setClipToPadding(false);
+        scroll.addView(layout);
+        // Android 15 enforces edge-to-edge for target SDK 35+. Keep the entire
+        // scrollable page, including its first and last controls, out of system
+        // bars, cutouts and the IME. Older Android already fits the decor view.
+        if (Build.VERSION.SDK_INT >= 35) {
+            scroll.setOnApplyWindowInsetsListener((view, insets) -> {
+                Insets safe = insets.getInsets(WindowInsets.Type.systemBars()
+                    | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+                return insets;
+            });
+        }
+        setContentView(scroll);
+        scroll.requestApplyInsets();
     }
     private void addToggle(LinearLayout layout, String label, String key) {
         SharedPreferences prefs = KeyboardPreferences.get(this);
-        Switch option = new Switch(this); option.setText(label); option.setChecked(prefs.getBoolean(key, false));
+        Switch option = new Switch(this); option.setText(label); option.setShowText(false); option.setMinHeight((int)(48 * getResources().getDisplayMetrics().density)); option.setChecked(prefs.getBoolean(key, false));
         option.setOnCheckedChangeListener((button, checked) -> prefs.edit().putBoolean(key, checked).apply());
         layout.addView(option);
     }

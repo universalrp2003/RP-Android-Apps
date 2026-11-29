@@ -26,6 +26,19 @@ try:
         activity = run('adb', 'shell', 'dumpsys', 'activity', 'activities')
         lines = '\n'.join(line for line in activity.splitlines() if 'ResumedActivity' in line or 'topResumedActivity' in line)
         raise RuntimeError(result + '\nRuntime errors:\n' + crash[-5000:] + '\n' + lines)
+    if '--legacy' not in sys.argv:
+        # Exercise the settings viewport with the large system font that exposed
+        # edge-to-edge clipping on the owner's phone; always restore the emulator.
+        try:
+            run('adb', 'shell', 'settings', 'put', 'system', 'font_scale', '2.0')
+            result = run('adb', 'shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
+                         'com.universalrp.tamilkeyboard.SetupLayoutTest',
+                         'com.universalrp.tamilkeyboard.experimental.test/androidx.test.runner.AndroidJUnitRunner')
+            print(result)
+            if 'OK (1 test)' not in result:
+                raise RuntimeError('Large-font setup layout failed: ' + result)
+        finally:
+            run('adb', 'shell', 'settings', 'put', 'system', 'font_scale', '1.0')
 except Exception as exc:
     detail = str(exc).replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
     print('::error title=Keyboard emulator smoke::' + detail, flush=True)

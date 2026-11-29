@@ -1,1 +1,6 @@
-<resources><item name="practice_field" type="id" /></resources>
+<resources>
+    <item name="practice_field" type="id" />
+    <item name="setup_scroll" type="id" />
+    <item name="setup_enable" type="id" />
+    <item name="setup_notices" type="id" />
+</resources>

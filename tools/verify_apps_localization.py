@@ -1222,7 +1222,7 @@ def verify_site_versions_match_downloads() -> int:
     # Use its release identities plus the separately listed optional Store for website parity.
     sister_source = (ROOT / "shared" / "src" / "main" / "java" / "com" / "universalrp" / "updates" / "SisterApps.kt").read_text(encoding="utf-8")
     sister_count = len(re.findall(r'^\s+SisterApp\(', sister_source, re.M))
-    catalog_apps = json.loads((ROOT / "site/catalog-v5.json").read_text(encoding="utf-8"))["apps"]
+    catalog_apps = json.loads((ROOT / "site/catalog-v6.json").read_text(encoding="utf-8"))["apps"]
     expected_apps = len(catalog_apps) + 1
     if len(rows) != expected_apps:
         raise ValueError(

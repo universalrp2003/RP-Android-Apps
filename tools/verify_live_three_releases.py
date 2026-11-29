@@ -52,7 +52,7 @@ def validate_zip(data, name, size, digest):
 
 
 def check_metadata():
-    for name in ('index.html', 'oor-arivippu-guide.html', 'tv-guard-guide.html', 'tamilan-keyboard-guide.html', 'release-dates.json', 'catalog.json', 'catalog-v2.json', 'catalog-v3.json', 'catalog-v4.json', 'catalog-v5.json', 'catalog-v6.json', 'weekly-money-guide.html', 'live-guard-guide.html', 'animal-sounds-guide.html', 'images/social-preview-v19.png', 'images/tamilan-keyboard/tamil.png', 'images/tamilan-keyboard/english.png', 'images/tamilan-keyboard/symbols.png', 'images/tamilan-keyboard/settings.png', 'images/tamilan-keyboard/picker.png'):
+    for name in ('index.html', 'oor-arivippu-guide.html', 'tv-guard-guide.html', 'tamilan-keyboard-guide.html', 'release-dates.json', 'catalog.json', 'catalog-v2.json', 'catalog-v3.json', 'catalog-v4.json', 'catalog-v5.json', 'catalog-v6.json', 'weekly-money-guide.html', 'live-guard-guide.html', 'animal-sounds-guide.html', 'images/social-preview-v20.png', 'images/tamilan-keyboard/tamil.png', 'images/tamilan-keyboard/english.png', 'images/tamilan-keyboard/symbols.png', 'images/tamilan-keyboard/settings.png', 'images/tamilan-keyboard/picker.png'):
         data = get_bounded(name, 2_000_000)
         local = (ROOT / 'site' / name).read_bytes()
         matches = data == local if name.endswith(('.html', '.png')) else json.loads(data) == json.loads(local)
@@ -105,6 +105,7 @@ def main():
     checks.append(('Tamilan-Store-v0.16.apk', json.loads((ROOT/'docs/tamilan-store-0.16-publication-receipt.json').read_text())))
     current_names.add('Tamilan-Store-v0.19.apk')
     checks.append(('Tamilan-Store-v0.19.apk', json.loads((ROOT/'docs/tamilan-store-0.19-publication-receipt.json').read_text())))
+    current_names.add('Tamilan-Keyboard-v0.6.apk')
     checks.append(('Tamilan-Keyboard-v0.6.apk', json.loads((ROOT/'docs/tamilan-keyboard-0.6-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Store-v0.18.apk', json.loads((ROOT/'docs/tamilan-store-0.18-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Store-v0.17.apk', json.loads((ROOT/'docs/tamilan-store-0.17-publication-receipt.json').read_text())))
