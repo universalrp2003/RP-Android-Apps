@@ -32,7 +32,7 @@ fun AppScreenshots(appId: String, tamil: Boolean) {
     Text(if(appId == "kurippu") {
         if(tamil) "உரிமையாளர் அளித்த 1.1 சோதனைத் திரைகள் · பெரிதாக்கத் தொடவும்" else "Owner-supplied 1.1 test screens · tap to enlarge"
     } else if(appId == "tamilkeyboard") {
-        if(tamil) "உரிமையாளர் அளித்த 0.5 சோதனைத் திரைகள் · பெரிதாக்கத் தொடவும்" else "Owner-supplied 0.5 test screens · tap to enlarge"
+        if(tamil) "உரிமையாளர் அளித்த விசைப்பலகைத் திரைகள் · பெரிதாக்கத் தொடவும்" else "Owner-supplied keyboard screens · tap to enlarge"
     } else if(appId == "smsguard" || appId == "dailyvault") {
         if(tamil) "உரிமையாளர் அளித்த திரைகள் · பெரிதாக்கத் தொடவும்" else "Owner-supplied app screens · tap to enlarge"
     } else {

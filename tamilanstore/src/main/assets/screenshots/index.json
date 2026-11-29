@@ -115,10 +115,16 @@
     "kurippu-1.1-page-menu.jpg"
   ],
   "tamilkeyboard": [
-    "tamilkeyboard-tamil.png",
-    "tamilkeyboard-english.png",
-    "tamilkeyboard-symbols.png",
-    "tamilkeyboard-settings.png",
-    "tamilkeyboard-picker.png"
+    "tamilkeyboard-owner-1.0-tamil.png",
+    "tamilkeyboard-owner-1.0-english.png",
+    "tamilkeyboard-owner-1.0-emoji.png",
+    "tamilkeyboard-owner-1.0-calculator.png",
+    "tamilkeyboard-owner-1.0-settings.png",
+    "tamilkeyboard-owner-1.0-landscape.png"
+  ],
+  "tvguard": [
+    "tvguard-1.5-5.png",
+    "tvguard-1.5-1.png",
+    "tvguard-1.5-9.png"
   ]
 }
