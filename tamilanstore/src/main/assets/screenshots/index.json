@@ -113,5 +113,12 @@
   "kurippu": [
     "kurippu-1.1-calculator.jpg",
     "kurippu-1.1-page-menu.jpg"
+  ],
+  "tamilkeyboard": [
+    "tamilkeyboard-tamil.png",
+    "tamilkeyboard-english.png",
+    "tamilkeyboard-symbols.png",
+    "tamilkeyboard-settings.png",
+    "tamilkeyboard-picker.png"
   ]
 }

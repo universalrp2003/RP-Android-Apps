@@ -130,7 +130,7 @@ class StoreGalleryAndSelfUpdateTest(unittest.TestCase):
                          {'smsguard':6,'liveguard':13,'radio':8,'oorarivippu':5,'pulseeq':4,
                           'vocalremover':5,'podcast':4,'expensetracker':3,'launcher':3,
                           'vasanthi':5,'voicenotes':3,'secretmessage':5,'dailyvault':7,
-                          'appdisabler':4,'animalvoice':6,'kurippu':2})
+                          'appdisabler':4,'animalvoice':6,'kurippu':2,'tamilkeyboard':5})
         for app,files in index.items():
             self.assertGreaterEqual(len(files),2 if app == "kurippu" else 3)
             for name in files:
@@ -140,6 +140,18 @@ class StoreGalleryAndSelfUpdateTest(unittest.TestCase):
         self.assertIn('Screenshots pending',gallery)
         self.assertIn('Earlier app screens',gallery)
         self.assertIn('AlertDialog(',gallery)
+    def test_keyboard_gallery_matches_cropped_owner_images_and_is_not_a_fake_release(self):
+        index=json.loads((STORE/'src/main/assets/screenshots/index.json').read_text())
+        names=['tamil','english','symbols','settings','picker']
+        self.assertEqual(index['tamilkeyboard'], [f'tamilkeyboard-{name}.png' for name in names])
+        for name in names:
+            self.assertEqual((STORE/f'src/main/assets/screenshots/tamilkeyboard-{name}.png').read_bytes(),
+                             (ROOT/f'site/images/tamilan-keyboard/{name}.png').read_bytes())
+        catalog=json.loads((STORE/'src/main/assets/catalog.json').read_text())
+        self.assertNotIn('tamilkeyboard', [app['id'] for app in catalog['apps']])
+        gallery=(STORE/'src/main/java/com/universalrp/tamilanstore/AppScreenshots.kt').read_text()
+        self.assertIn('Owner-supplied 0.5 test screens', gallery)
+
     def test_sms_owner_gallery_matches_privacy_reviewed_web_images(self):
         index=json.loads((STORE/'src/main/assets/screenshots/index.json').read_text())
         web=[ROOT/'site/images/sms-guard.jpg']+[ROOT/f'site/images/sms-guard/{i}.jpg' for i in range(1,6)]
@@ -179,7 +191,6 @@ class StoreGalleryAndSelfUpdateTest(unittest.TestCase):
     def test_dailyvault_owner_images_are_shared_and_no_vault_binary_changes(self):
         index=json.loads((STORE/'src/main/assets/screenshots/index.json').read_text())
         web=[ROOT/'site/images/daily-vault.jpg']+[ROOT/f'site/images/daily-vault/{i}.jpg' for i in range(1,7)]
-        self.assertEqual(len(index),16)
         self.assertEqual(len(index['dailyvault']),7)
         for name,path in zip(index['dailyvault'],web):
             self.assertEqual((STORE/'src/main/assets/screenshots'/name).read_bytes(),path.read_bytes())
