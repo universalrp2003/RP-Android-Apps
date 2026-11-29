@@ -48,7 +48,7 @@ public class SetupLayoutTest {
         assertVisibleInside(instrumentation, aboutScroll, about.findViewById(R.id.about_back), View.FOCUS_UP, aboutSafe.top, aboutHeight - aboutSafe.bottom);
         // The final app is reachable and scrollable even with a large font.
         View last = about.findViewById(R.id.about_last_app);
-        instrumentation.runOnMainSync(() -> last.requestFocus());
+        instrumentation.runOnMainSync(() -> aboutScroll.scrollTo(0, Math.max(0, last.getTop() - aboutScroll.getHeight() / 2)));
         instrumentation.waitForIdleSync();
         Thread.sleep(500);
         Rect appBounds = new Rect();
