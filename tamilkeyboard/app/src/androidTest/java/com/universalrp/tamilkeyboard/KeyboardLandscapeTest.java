@@ -46,9 +46,11 @@ public class KeyboardLandscapeTest {
             Thread.sleep(500);
             UiObject2 tamilSymbol = device.wait(Until.findObject(By.text("ஃ")), 5000);
             if (tamilSymbol == null) {
-                java.io.ByteArrayOutputStream dump = new java.io.ByteArrayOutputStream();
-                device.dumpWindowHierarchy(dump);
-                fail("Tamil symbol row missing: " + dump.toString("UTF-8"));
+                StringBuilder buttons = new StringBuilder();
+                for (UiObject2 button : device.findObjects(By.clazz("android.widget.Button"))) {
+                    buttons.append(button.getText()).append('@').append(button.getVisibleBounds()).append(' ');
+                }
+                fail("Tamil symbol row missing. Buttons: " + buttons);
             }
             assertTrue(device.findObject(By.desc("Keyboard settings")).getVisibleBounds().top >= device.getDisplayHeight() / 2);
             assertEquals("Landscape cap must not overwrite saved size", 76, prefs.getInt("height_dp", -1));
