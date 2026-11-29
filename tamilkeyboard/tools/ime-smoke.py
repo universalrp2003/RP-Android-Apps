@@ -18,7 +18,8 @@ try:
     run('adb', 'shell', 'ime', 'enable', ime)
     run('adb', 'shell', 'ime', 'set', ime)
     run('adb', 'shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1')
-    result = run('adb', 'shell', 'am', 'instrument', '-w', '-r', 'com.universalrp.tamilkeyboard.experimental.test/androidx.test.runner.AndroidJUnitRunner')
+    test_class = 'com.universalrp.tamilkeyboard.KeyboardLegacyVisualTest' if '--legacy' in sys.argv else 'com.universalrp.tamilkeyboard.KeyboardInteractionTest'
+    result = run('adb', 'shell', 'am', 'instrument', '-w', '-r', '-e', 'class', test_class, 'com.universalrp.tamilkeyboard.experimental.test/androidx.test.runner.AndroidJUnitRunner')
     print(result)
     if 'OK (1 test)' not in result:
         crash = run('adb', 'logcat', '-d', '-s', 'AndroidRuntime:E')
