@@ -89,7 +89,8 @@ class StoreRedesignTest {
             val radio = model.installed(model.apps.single { it.id == "radio" })!!
             assertTrue(radio.trustedSigner)
             assertEquals(radioTarget, radio.version)
-            assertTrue("Radio must actually update from the 1.29 fixture", radio.versionCode > 29L)
+            assertNotNull("Installed Radio version code must be readable", radio.versionCode)
+            assertTrue("Radio must actually update from the 1.29 fixture", radio.versionCode!! > 29L)
             assertEquals("0.4", model.installed(model.apps.single { it.id == "dailyvault" })!!.version)
             shot("redesign-batch-second-confirmation")
             third!!.click()
