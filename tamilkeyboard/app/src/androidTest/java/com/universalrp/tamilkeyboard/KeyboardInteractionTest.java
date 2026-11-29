@@ -131,7 +131,7 @@ public class KeyboardInteractionTest {
     @Test public void showsAndAppliesContextualTamilForms() throws Exception {
         checkKeyTextFit();
         InstrumentationRegistry.getInstrumentation().getTargetContext().getSharedPreferences("keyboard_appearance", 0).edit().clear().commit();
-        InstrumentationRegistry.getInstrumentation().getTargetContext().getSharedPreferences("keyboard_setup", 0).edit().putInt("selection_prompt_version", 9).commit();
+        InstrumentationRegistry.getInstrumentation().getTargetContext().getSharedPreferences("keyboard_setup", 0).edit().putInt("selection_prompt_version", 10).commit();
         Intent intent = new Intent(InstrumentationRegistry.getInstrumentation().getTargetContext(), SetupActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         InstrumentationRegistry.getInstrumentation().getTargetContext().startActivity(intent);
@@ -191,7 +191,7 @@ public class KeyboardInteractionTest {
         text("⇧").longClick(); Thread.sleep(300); text("⇪");
         tap("⇪"); text("h");
         tap("?123"); text("₹"); tap("=\\<"); text("€"); text("[");
-        tap("2/3"); text("£"); text("→"); text("♥"); tap("ABC");
+        tap("2/4"); text("£"); text("→"); text("♥"); tap("3/4"); text("😀"); text("👍"); tap("4/4"); text("₹"); tap("ABC");
         tap("space");
         tapDescription("Keyboard settings"); text("Keyboard settings");
         tap("A+"); tap("Colour: Light"); text("Colour: Dark");

@@ -30,7 +30,7 @@ public class KeyboardToolsTest {
     @Test public void suggestionsGetFullToolbarAndCalculatorOnlyInsertsOnRequest() throws Exception {
         var inst = InstrumentationRegistry.getInstrumentation();
         Context context = inst.getTargetContext();
-        context.getSharedPreferences("keyboard_setup", 0).edit().putInt("selection_prompt_version", 9).commit();
+        context.getSharedPreferences("keyboard_setup", 0).edit().putInt("selection_prompt_version", 10).commit();
         context.getSharedPreferences("keyboard_appearance", 0).edit().clear().commit();
         context.startActivity(new Intent(context, SetupActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         UiDevice device = UiDevice.getInstance(inst);
@@ -53,14 +53,24 @@ public class KeyboardToolsTest {
         device.findObject(By.text("space")).click();
         UiObject2 calculator = device.wait(Until.findObject(By.desc("Calculator / கணிப்பான்")), 5000);
         assertNotNull("Controls return after space", calculator); calculator.click();
-        for (String key : new String[]{"2", "+", "3", "×", "4", "="}) {
+        for (String key : new String[]{"4", "+", "8", "+", "5", "+", "3", "="}) {
             UiObject2 button = device.wait(Until.findObject(By.desc("Calculator key " + key)), 5000); assertNotNull("Calculator key " + key, button); button.click(); Thread.sleep(200);
         }
-        assertNotNull(device.wait(Until.findObject(By.desc("Calculator result 20")), 5000));
+        assertNotNull(device.wait(Until.findObject(By.desc("Calculator calculation 4+8+5+3=20")), 5000));
         assertEquals("Calculator must not edit until Insert", "Welc ", fieldText(inst));
         device.findObject(By.text("Insert")).click();
         inst.waitForIdleSync();
-        assertEquals("Welc 20", fieldText(inst));
+        assertEquals("Welc 4+8+5+3=20", fieldText(inst));
+        UiObject2 symbols = device.wait(Until.findObject(By.text("?123")), 5000); assertNotNull(symbols); symbols.click();
+        for (String page : new String[]{"=\\<", "2/4", "3/4"}) {
+            UiObject2 next = device.wait(Until.findObject(By.text(page)), 5000);
+            assertNotNull("Page key " + page, next); next.click(); Thread.sleep(300);
+        }
+        UiObject2 emoji = device.wait(Until.findObject(By.text("😀")), 5000); assertNotNull("Emoji page", emoji); emoji.click();
+        Thread.sleep(400); assertEquals("Welc 4+8+5+3=20😀", fieldText(inst));
+        device.findObject(By.text("⌫")).click(); Thread.sleep(400);
+        assertEquals("Emoji backspace", "Welc 4+8+5+3=20", fieldText(inst));
+        assertNotNull(device.wait(Until.findObject(By.text("4/4")), 5000));
         device.pressBack();
     }
 }

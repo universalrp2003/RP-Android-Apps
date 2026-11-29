@@ -41,7 +41,7 @@ jobs:
           apk="${apks[0]}"
           "$tools/aapt" dump badging "$apk" | tee /tmp/keyboard-badging.txt
           grep -F "name='com.universalrp.tamilkeyboard.experimental'" /tmp/keyboard-badging.txt
-          grep -F "versionCode='9' versionName='0.9'" /tmp/keyboard-badging.txt
+          grep -F "versionCode='10' versionName='1.0'" /tmp/keyboard-badging.txt
           ! grep -Fq "application-debuggable" /tmp/keyboard-badging.txt
           grep -F "application-label:'தமிழன் விசைப்பலகை · Tamilan Keyboard'" /tmp/keyboard-badging.txt
           if grep -E 'uses-permission: name=.android.permission.(INTERNET|RECORD_AUDIO|READ_CONTACTS)' /tmp/keyboard-badging.txt; then exit 1; fi
@@ -75,6 +75,12 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -memory 1536 -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: python3 tamilkeyboard/tools/ime-smoke.py
+      - name: Download and verify existing public keyboard for upgrade test
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download tamilan-keyboard-v0.6 --pattern Tamilan-Keyboard-v0.6.apk --dir /tmp --repo "$GITHUB_REPOSITORY"
+          echo 'd4d74573a1ae661338a231781ed869044a49a0cc4b1d48fa67fa450c9b0941a8  /tmp/Tamilan-Keyboard-v0.6.apk' | sha256sum -c
       - name: Exercise signed release APK in an Android editor
         uses: reactivecircus/android-emulator-runner@v2
         timeout-minutes: 15
@@ -89,7 +95,7 @@ jobs:
           script: python3 tamilkeyboard/tools/ime-smoke.py --release
       - uses: actions/upload-artifact@v4
         with:
-          name: tamilan-keyboard-0.9-signed-release-candidate
+          name: tamilan-keyboard-1.0-signed-release-candidate
           path: tamilkeyboard/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
