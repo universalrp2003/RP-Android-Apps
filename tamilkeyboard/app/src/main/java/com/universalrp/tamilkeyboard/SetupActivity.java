@@ -1,0 +1,43 @@
+package com.universalrp.tamilkeyboard;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.os.Bundle;
+import android.provider.Settings;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.EditText;
+import android.widget.TextView;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+
+public final class SetupActivity extends Activity {
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        LinearLayout layout = new LinearLayout(this); layout.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int)(20 * getResources().getDisplayMetrics().density); layout.setPadding(pad,pad,pad,pad);
+        TextView info = new TextView(this); info.setTextSize(17);
+        info.setText("தமிழ் & English keyboard · Experimental\n\n1. Enable the keyboard in Android settings.\n2. Select it as your keyboard.\n\nTap EN / தமிழ் to change language, ?123 for numbers, and 🌐 to switch to another keyboard such as Google voice typing.\n\nSuggestions are offline and never inserted automatically. This app has no internet permission and does not save or learn your typing. Suggestions are disabled in sensitive or restricted fields. Android's general keyboard warning still applies.\n\nTamil and English dictionaries are frequency lists, not complete spellcheckers. Grammar hints are limited to possible repeated words and may be wrong. No online service is included yet.\n\nWord lists: Robyn Speer's wordfreq; source attribution and licence information are in the project README.");
+        layout.addView(info);
+        Button enable = new Button(this); enable.setText("1 · Enable keyboard");
+        enable.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))); layout.addView(enable);
+        Button select = new Button(this); select.setText("2 · Choose keyboard");
+        select.setOnClickListener(v -> ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker()); layout.addView(select);
+        EditText practice = new EditText(this); practice.setHint("Try typing here · இங்கே தட்டச்சு செய்க");
+        practice.setSingleLine(false); layout.addView(practice);
+        Button notices = new Button(this); notices.setText("Dictionary sources and licences");
+        notices.setOnClickListener(v -> {
+            StringBuilder text = new StringBuilder("Modified word lists from wordfreq 3.1.1 by Robyn Speer. Data: CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/\nSource: https://github.com/rspeer/wordfreq\n\n");
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(getAssets().open("wordfreq-notices.txt"), StandardCharsets.UTF_8))) {
+                String line; while ((line = r.readLine()) != null) text.append(line).append('\n');
+            } catch (Exception ignored) { text.append("See project third-party notices."); }
+            new AlertDialog.Builder(this).setTitle("Dictionary attribution").setMessage(text.toString()).setPositiveButton("Close", null).show();
+        });
+        layout.addView(notices);
+        ScrollView scroll = new ScrollView(this); scroll.addView(layout); setContentView(scroll);
+    }
+}

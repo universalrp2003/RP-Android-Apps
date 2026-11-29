@@ -1,0 +1,35 @@
+name: Tamil keyboard experimental (no publication)
+on:
+  workflow_dispatch:
+  push:
+    branches: ["arena/30198928-rp-android-apps"]
+    paths: ["tamilkeyboard/**", ".github/workflows/tamil-keyboard-experimental.yml"]
+permissions: {contents: read}
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.14.3'}
+      - name: Test and build debug candidate
+        run: gradle :tamilkeyboard:testDebugUnitTest :tamilkeyboard:assembleDebug --no-daemon --stacktrace
+      - name: Verify package and permissions
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          apk=tamilkeyboard/app/build/outputs/apk/debug/app-debug.apk
+          "$tools/aapt" dump badging "$apk" | tee /tmp/keyboard-badging.txt
+          grep -F "name='com.universalrp.tamilkeyboard.experimental'" /tmp/keyboard-badging.txt
+          if grep -E 'uses-permission: name=.android.permission.(INTERNET|RECORD_AUDIO|READ_CONTACTS)' /tmp/keyboard-badging.txt; then exit 1; fi
+          sha256sum "$apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tamil-english-keyboard-debug-experimental
+          path: tamilkeyboard/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
