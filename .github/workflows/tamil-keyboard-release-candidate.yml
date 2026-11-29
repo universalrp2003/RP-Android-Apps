@@ -28,7 +28,7 @@ jobs:
           set -o pipefail
           python3 tamilkeyboard/tools/check_wordlists.py
           gradle :tamilkeyboard:testDebugUnitTest :tamilkeyboard:assembleDebug :tamilkeyboard:assembleDebugAndroidTest :tamilkeyboard:assembleRelease :tamilkeyboard:lintRelease --no-daemon --stacktrace 2>&1 | tee /tmp/keyboard-build.log || {
-            python3 -c 'from pathlib import Path; s=Path("/tmp/keyboard-build.log").read_text(errors="replace")[-11000:]; print("::error title=Keyboard build::" + s.replace("%","%25").replace("\n","%0A"))'
+            python3 -c 'from pathlib import Path; s="\n".join(x for x in Path("/tmp/keyboard-build.log").read_text(errors="replace").splitlines() if any(k in x.lower() for k in ("error", "failed", "what went wrong", "exception", "could not")))[:11000]; print("::error title=Keyboard build::" + s.replace("%","%25").replace("\n","%0A"))'
             exit 1
           }
       - name: Verify package and permissions
@@ -41,7 +41,7 @@ jobs:
           apk="${apks[0]}"
           "$tools/aapt" dump badging "$apk" | tee /tmp/keyboard-badging.txt
           grep -F "name='com.universalrp.tamilkeyboard.experimental'" /tmp/keyboard-badging.txt
-          grep -F "versionCode='7' versionName='0.7'" /tmp/keyboard-badging.txt
+          grep -F "versionCode='9' versionName='0.9'" /tmp/keyboard-badging.txt
           ! grep -Fq "application-debuggable" /tmp/keyboard-badging.txt
           grep -F "application-label:'தமிழன் விசைப்பலகை · Tamilan Keyboard'" /tmp/keyboard-badging.txt
           if grep -E 'uses-permission: name=.android.permission.(INTERNET|RECORD_AUDIO|READ_CONTACTS)' /tmp/keyboard-badging.txt; then exit 1; fi
@@ -89,7 +89,7 @@ jobs:
           script: python3 tamilkeyboard/tools/ime-smoke.py --release
       - uses: actions/upload-artifact@v4
         with:
-          name: tamilan-keyboard-0.7-signed-release-candidate
+          name: tamilan-keyboard-0.9-signed-release-candidate
           path: tamilkeyboard/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14

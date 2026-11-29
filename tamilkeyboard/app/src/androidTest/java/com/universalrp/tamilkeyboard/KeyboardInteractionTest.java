@@ -131,6 +131,7 @@ public class KeyboardInteractionTest {
     @Test public void showsAndAppliesContextualTamilForms() throws Exception {
         checkKeyTextFit();
         InstrumentationRegistry.getInstrumentation().getTargetContext().getSharedPreferences("keyboard_appearance", 0).edit().clear().commit();
+        InstrumentationRegistry.getInstrumentation().getTargetContext().getSharedPreferences("keyboard_setup", 0).edit().putInt("selection_prompt_version", 9).commit();
         Intent intent = new Intent(InstrumentationRegistry.getInstrumentation().getTargetContext(), SetupActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         InstrumentationRegistry.getInstrumentation().getTargetContext().startActivity(intent);
@@ -165,10 +166,10 @@ public class KeyboardInteractionTest {
         for (String s : new String[]{"வ்", "வா", "வி", "வௌ"}) text(s);
         tap("வு"); typed("கிசிவு");
         String backspaceBounds = text("⌫").getVisibleBounds().toString();
-        String globeBounds = device.wait(Until.findObject(By.desc("Switch keyboard")), 5000).getVisibleBounds().toString();
+        assertFalse("Toolbar controls give suggestions the space while typing", device.hasObject(By.desc("Switch keyboard")));
         tap("⌫");
         if (device.hasObject(By.text("Choose input method"))) {
-            fail("Backspace opened picker; backspace bounds=" + backspaceBounds + ", globe=" + globeBounds);
+            fail("Backspace opened picker; backspace bounds=" + backspaceBounds + "");
         }
         typed("கிசி"); text("சா");
         tap("சா"); typed("கிசா");
@@ -191,6 +192,7 @@ public class KeyboardInteractionTest {
         tap("⇪"); text("h");
         tap("?123"); text("₹"); tap("=\\<"); text("€"); text("[");
         tap("2/3"); text("£"); text("→"); text("♥"); tap("ABC");
+        tap("space");
         tapDescription("Keyboard settings"); text("Keyboard settings");
         tap("A+"); tap("Colour: Light"); text("Colour: Dark");
         tapDescription("Increase keyboard height"); tap("Done"); text("h");

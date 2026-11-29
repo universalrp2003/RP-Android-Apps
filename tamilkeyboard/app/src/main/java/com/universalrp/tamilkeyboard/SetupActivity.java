@@ -29,21 +29,10 @@ public final class SetupActivity extends Activity {
         super.onCreate(state);
         LinearLayout layout = new LinearLayout(this); layout.setOrientation(LinearLayout.VERTICAL);
         int pad = (int)(20 * getResources().getDisplayMetrics().density); layout.setPadding(pad,pad,pad,pad);
-        LinearLayout header = new LinearLayout(this);
-        header.setGravity(android.view.Gravity.CENTER_VERTICAL);
         TextView title = new TextView(this);
         title.setTextSize(20);
         title.setText("தமிழன் விசைப்பலகை · Tamilan Keyboard");
-        header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        Button aboutIcon = new Button(this);
-        aboutIcon.setId(R.id.setup_about);
-        aboutIcon.setText("ⓘ");
-        aboutIcon.setTextSize(22);
-        aboutIcon.setContentDescription("About and guide / அறிமுகம் மற்றும் வழிகாட்டி");
-        int target = (int)(56 * getResources().getDisplayMetrics().density);
-        header.addView(aboutIcon, new LinearLayout.LayoutParams(target, target));
-        aboutIcon.setOnClickListener(v -> openAbout());
-        layout.addView(header);
+        layout.addView(title);
         layout.setFocusableInTouchMode(true);
         Button enable = new Button(this); enable.setId(R.id.setup_enable); enable.setText("1 · Enable keyboard");
         enable.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))); layout.addView(enable);
@@ -53,14 +42,14 @@ public final class SetupActivity extends Activity {
         practice.setId(R.id.practice_field); practice.setSingleLine(false); layout.addView(practice);
         addHeightControl(layout);
         addChoice(layout, "Letter size / எழுத்தின் அளவு", "letters", new String[]{"Small", "Normal", "Large", "Extra large"}, 1);
-        addChoice(layout, "Keyboard colour / விசைப்பலகை நிறம்", "theme", new String[]{"Light", "Dark", "Blue"}, 0);
+        addChoice(layout, "Keyboard colour / விசைப்பலகை நிறம்", "theme", KeyboardThemes.NAMES, 0);
         addToggle(layout, "Auto-capitalise English sentence starts", "auto_caps");
         addToggle(layout, "Auto-space after . ! ? at the end of text", "auto_space_punctuation");
         TextView settingsNote = new TextView(this); settingsNote.setText("Changes apply when the keyboard is next opened. Auto-spacing skips numbers and common address-like text; it may not suit every situation. Both typing options are off by default. Bigger letters shrink to fit."); layout.addView(settingsNote);
         TextView privacy = new TextView(this);
         privacy.setText("Offline suggestions are inserted only when tapped. No internet permission or typing-history storage. Suggestions can be inaccurate; see About & guide for privacy and limitations.");
         layout.addView(privacy);
-        Button guide = new Button(this); guide.setText("About & guide / அறிமுகம் மற்றும் வழிகாட்டி");
+        Button guide = new Button(this); guide.setId(R.id.setup_guide); guide.setText("About & guide / அறிமுகம் மற்றும் வழிகாட்டி");
         guide.setOnClickListener(v -> openAbout());
         layout.addView(guide);
         Button notices = new Button(this); notices.setId(R.id.setup_notices); notices.setText("Dictionary sources and licences");
@@ -88,8 +77,58 @@ public final class SetupActivity extends Activity {
                 return insets;
             });
         }
+        ScreenStyle.apply(layout);
+        title.setTextColor(0xff512da8);
+        scroll.setBackgroundColor(0xfff3f7ff);
         setContentView(scroll);
         scroll.requestApplyInsets();
+        if (state != null) returningFromEnable = state.getBoolean("returning_from_enable", false);
+        promptForSelectionAfterInstallOrUpdate();
+    }
+    private static final int SETUP_PROMPT_VERSION = 9;
+    private boolean returningFromEnable;
+    private boolean keyboardEnabled() {
+        InputMethodManager manager = (InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
+        for (android.view.inputmethod.InputMethodInfo method : manager.getEnabledInputMethodList()) {
+            if (getPackageName().equals(method.getPackageName()) && KeyboardService.class.getName().equals(method.getServiceName())) return true;
+        }
+        return false;
+    }
+    private void promptForSelectionAfterInstallOrUpdate() {
+        SharedPreferences state = getSharedPreferences("keyboard_setup", MODE_PRIVATE);
+        if (state.getInt("selection_prompt_version", 0) >= SETUP_PROMPT_VERSION) return;
+        boolean enabled = keyboardEnabled();
+        AlertDialog prompt = new AlertDialog.Builder(this).setTitle("Choose Tamilan Keyboard / விசைப்பலகையைத் தேர்ந்தெடுக்கவும்")
+            .setMessage(enabled
+                ? "Would you like to select Tamilan Keyboard? Android lets you choose your default keyboard.\nவிசைப்பலகையைத் தேர்ந்தெடுக்க விரும்புகிறீர்களா?"
+                : "First enable Tamilan Keyboard in Android settings, then choose it. Android will display its standard keyboard warning.\nமுதலில் Android அமைப்பில் இயக்கி, பின்னர் தேர்ந்தெடுக்கவும்.")
+            .setPositiveButton(enabled ? "Choose keyboard / தேர்வு" : "Enable keyboard / இயக்கு", (dialog, which) -> {
+                state.edit().putInt("selection_prompt_version", SETUP_PROMPT_VERSION).apply();
+                if (enabled) ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker();
+                else {
+                    returningFromEnable = true;
+                    try { startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)); }
+                    catch (android.content.ActivityNotFoundException ex) {
+                        returningFromEnable = false;
+                        android.widget.Toast.makeText(this, "Keyboard settings unavailable", android.widget.Toast.LENGTH_LONG).show();
+                    }
+                }
+            })
+            .setNegativeButton("Later / பின்னர்", (dialog, which) -> state.edit().putInt("selection_prompt_version", SETUP_PROMPT_VERSION).apply())
+            .setOnCancelListener(dialog -> state.edit().putInt("selection_prompt_version", SETUP_PROMPT_VERSION).apply()).show();
+        prompt.getButton(AlertDialog.BUTTON_POSITIVE).setAllCaps(false);
+        prompt.getButton(AlertDialog.BUTTON_NEGATIVE).setAllCaps(false);
+    }
+    @Override protected void onResume() {
+        super.onResume();
+        if (returningFromEnable) {
+            returningFromEnable = false;
+            if (keyboardEnabled()) ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker();
+        }
+    }
+    @Override protected void onSaveInstanceState(Bundle state) {
+        state.putBoolean("returning_from_enable", returningFromEnable);
+        super.onSaveInstanceState(state);
     }
     private void openAbout() {
         startActivity(new Intent(this, AboutActivity.class));
