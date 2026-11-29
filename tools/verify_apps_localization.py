@@ -284,7 +284,7 @@ RELEASE_TAG_PREFIX = {
 # The Store's current public version. Bump it in the same commit that publishes new Store bytes so
 # the module, the shared directory and every catalog move together.
 STORE_CANDIDATE_VERSION = "0.19"
-STORE_PUBLISHED_VERSION = "0.18"
+STORE_PUBLISHED_VERSION = "0.19"
 
 
 def module_version(module: str) -> str:

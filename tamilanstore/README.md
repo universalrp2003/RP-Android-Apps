@@ -1,6 +1,8 @@
-# தமிழன் / Tamilan Store — 0.18
+# தமிழன் / Tamilan Store — 0.19
 
-**Current stable: 0.18/code20.** [Download the exact verified APK](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.18/Tamilan-Store-v0.18.apk). [Verification and limits](../docs/tamilan-store-0.18-publication-receipt.json). It adds குறிப்பு and two owner-supplied 1.1 test screenshots. Tested on an Android emulator, not yet on the owner’s phone.
+**Current stable: 0.19/code21.** [Download the verified 0.19 APK](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.19/Tamilan-Store-v0.19.apk). It adds Tamilan Keyboard 0.6 and its owner-provided screenshots. The signed APK passed Android 15 same-key upgrade testing from 0.18; the keyboard download hash was verified, but its installer confirmation and physical-phone use were not tested. [Receipt](../docs/tamilan-store-0.19-publication-receipt.json).
+
+**Historical 0.18/code20.** [Download the exact verified APK](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.18/Tamilan-Store-v0.18.apk). [Verification and limits](../docs/tamilan-store-0.18-publication-receipt.json). It adds குறிப்பு and two owner-supplied 1.1 test screenshots. Tested on an Android emulator, not yet on the owner’s phone.
 
 Use **Refresh catalog** to retry official metadata with a fresh, cache-safe request. Checking, success, unavailable and rejected responses are distinct; the last good list survives a failure. Refresh never starts an APK download or installation. Package/URL, no-rollback, same-version immutability, hash, signer and explicit Android approval safeguards remain mandatory.
 

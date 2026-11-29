@@ -1,6 +1,6 @@
-# Tamilan Keyboard → Tamilan Store: 0.19 candidate
+# Tamilan Keyboard → Tamilan Store: 0.19 published
 
-The owner requested that Tamilan Store also be updated to include Tamilan Keyboard. The five owner-supplied 0.5 phone screenshots, cropped to exclude surrounding WhatsApp content and stripped of metadata, have been staged in the Store gallery. Keyboard 0.6 has since been published as the exact verified APK. Its metadata is now staged in the Store 0.19 candidate and the new v6 feed; public Store 0.18 and its v5 feed remain unchanged. No Store 0.19 update has been published yet.
+The owner requested that Tamilan Store also be updated to include Tamilan Keyboard. The five owner-supplied 0.5 phone screenshots, cropped to exclude surrounding WhatsApp content and stripped of metadata, have been staged in the Store gallery. Keyboard 0.6 has since been published as the exact verified APK. Its metadata is now staged in the Store 0.19 candidate and the new v6 feed; public Store 0.18 and its v5 feed remain unchanged. Store 0.19 was published as the exact signed candidate on 29 November; see `tamilan-store-0.19-publication-receipt.json`.
 
 ## Release prerequisites
 
@@ -12,4 +12,4 @@ The owner requested that Tamilan Store also be updated to include Tamilan Keyboa
 
 ## Screenshot provenance
 
-Images `tamilkeyboard-{tamil,english,symbols,settings,picker}.png` in `tamilanstore/src/main/assets/screenshots/` exactly match the reviewed crops in `site/images/tamilan-keyboard/`. They are owner-provided 0.5 experimental screenshots, not proof of the precise APK hash installed on the phone. The picker image shows Android's input-method chooser, not a built-in voice service. The gallery index and bilingual caption are used by the staged 0.19 keyboard catalog entry; tests pin its public release identity and bytes. The installed Store 0.18 does not yet show it.
+Images `tamilkeyboard-{tamil,english,symbols,settings,picker}.png` in `tamilanstore/src/main/assets/screenshots/` exactly match the reviewed crops in `site/images/tamilan-keyboard/`. They are owner-provided 0.5 experimental screenshots, not proof of the precise APK hash installed on the phone. The picker image shows Android's input-method chooser, not a built-in voice service. The gallery index and bilingual caption are used by the staged 0.19 keyboard catalog entry; tests pin its public release identity and bytes. The older Store 0.18 does not show it; update to Store 0.19 to see the listing.

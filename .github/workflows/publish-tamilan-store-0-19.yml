@@ -7,6 +7,8 @@ permissions: {contents: write, actions: read}
 concurrency: {group: publish-tamilan-store-0-19, cancel-in-progress: false}
 jobs:
   publish:
+    # Already published by run 46248642483; never replace its assets.
+    if: ${{ false }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
