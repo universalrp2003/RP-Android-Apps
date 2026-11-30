@@ -7,6 +7,8 @@ permissions: {contents: write, actions: read}
 concurrency: {group: publish-tamilan-keyboard-1-1, cancel-in-progress: false}
 jobs:
   publish:
+    # Published by run 46331982074; immutable release, never rerun.
+    if: ${{ false }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:

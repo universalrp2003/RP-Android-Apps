@@ -1,0 +1,23 @@
+{
+  "source": "b918a3272ffa50c90770a3ad444fa11cf9f62489",
+  "run_id": 46287860693,
+  "artifact_id": 15320727997,
+  "artifact_sha256": "9988ecd14ef9285c2ffd9f6a8f16f7ff3b7d34bc3ee377257923f5a04b0502ce",
+  "apk_sha256": "264e1f8b5d513066609dc467d0bd35950aac137300be5ef9ebec8fc71c396c5a",
+  "bytes": 178088,
+  "package": "com.universalrp.tamilkeyboard.experimental",
+  "version": "1.1",
+  "version_code": 11,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "tag": "tamilan-keyboard-v1.1",
+  "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.1/Tamilan-Keyboard-v1.1.apk",
+  "release_id": 462794801,
+  "asset_id": 810530800,
+  "publisher_run": 46331982074,
+  "published_at": "2026-11-30T00:58:00Z",
+  "rebuilt": false,
+  "release_emulator_tested": true,
+  "upgrade_from_1_0_emulator_tested": true,
+  "owner_reports_working": true,
+  "physical_phone_hash_matched": false
+}

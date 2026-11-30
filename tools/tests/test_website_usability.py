@@ -160,7 +160,8 @@ class WebsiteUsabilityTest(unittest.TestCase):
 
     def test_current_release_disclosures_are_not_hidden_as_technical_history(self):
         self.assertEqual(self.source.count('class="release-brief"'), 20)
-        self.assertEqual(self.source.count('class="testing-status"'), 20)
+        self.assertEqual(self.source.count('class="testing-status"'), 19)
+        self.assertEqual(self.source.count('class="keyboard-features"'), 1)
         self.assertIn('Earlier feature history', self.source)
         self.assertIn('this exact APK was not phone-tested before publication', self.source)
         self.assertIn('same-key', self.source)
