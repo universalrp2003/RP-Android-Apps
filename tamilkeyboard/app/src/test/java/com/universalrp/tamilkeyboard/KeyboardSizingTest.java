@@ -10,6 +10,12 @@ public class KeyboardSizingTest {
         }
         assertTrue(KeyboardSizing.initialLandscapeHeight(76, 400, 4) > KeyboardSizing.initialLandscapeHeight(76, 400, 52));
     }
+    @Test public void bottomGapIsSmallAndPortraitLimitAccountsForIt() {
+        assertEquals(4, KeyboardSizing.BOTTOM_GAP_DP);
+        assertEquals(48, KeyboardSizing.portraitHeight(48, 800));
+        int h = 400, key = KeyboardSizing.portraitHeight(76, h);
+        assertTrue(42 + 3 + KeyboardSizing.BOTTOM_GAP_DP + 5 * (key + 2) <= h * .72f);
+    }
     @Test public void landscapeAdjustmentIsIndependentAndCanGrowBeyondDefault() {
         int portrait = 64, initial = KeyboardSizing.landscapeHeight(0, portrait, 400, 4);
         assertEquals(initial + 2, KeyboardSizing.landscapeHeight(initial + 2, portrait, 400, 4));

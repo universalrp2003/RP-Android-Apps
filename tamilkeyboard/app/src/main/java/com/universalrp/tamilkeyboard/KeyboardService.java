@@ -1,12 +1,9 @@
 package com.universalrp.tamilkeyboard;
 
 import android.graphics.Color;
-import android.graphics.Point;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.os.Build;
-import android.view.WindowInsets;
-import android.view.WindowManager;
 import android.widget.HorizontalScrollView;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
@@ -98,6 +95,7 @@ public final class KeyboardService extends InputMethodService {
     }
     @Override public View onCreateInputView() {
         root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
+        root.setId(R.id.keyboard_root); root.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         loadAppearance();
         render(); return root;
     }
@@ -132,7 +130,9 @@ public final class KeyboardService extends InputMethodService {
         int requested = KeyboardPreferences.height(prefs);
         screenDp = (int)(getResources().getDisplayMetrics().heightPixels / getResources().getDisplayMetrics().density);
         landscape = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
-        bottomPaddingDp = landscape && navigationOnSide() ? 4 : 52;
+        // The IME window is inset by Android for system navigation. Extra fixed navigation
+        // padding here duplicated that reservation, especially on older three-button phones.
+        bottomPaddingDp = KeyboardSizing.BOTTOM_GAP_DP;
         toolbarHeight = landscape ? 32 : 42;
         keyHeight = landscape ? KeyboardSizing.landscapeHeight(prefs.getInt("landscape_height_dp", 0), requested, screenDp, bottomPaddingDp)
             : KeyboardSizing.portraitHeight(requested, screenDp);
@@ -143,19 +143,6 @@ public final class KeyboardService extends InputMethodService {
         keyColor = KeyboardThemes.KEYS[theme];
         textColor = KeyboardThemes.TEXT[theme];
         if (root != null) root.setBackgroundColor(keyboardColor);
-    }
-    /** Only reclaim the bottom when Android reports navigation on a side edge. */
-    @SuppressWarnings("deprecation")
-    private boolean navigationOnSide() {
-        WindowManager wm = (WindowManager)getSystemService(WINDOW_SERVICE);
-        if (Build.VERSION.SDK_INT >= 30) {
-            android.graphics.Insets nav = wm.getMaximumWindowMetrics().getWindowInsets().getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars());
-            return nav.bottom == 0 && (nav.left > 0 || nav.right > 0);
-        }
-        Point real = new Point(), usable = new Point();
-        wm.getDefaultDisplay().getRealSize(real);
-        wm.getDefaultDisplay().getSize(usable);
-        return real.x - usable.x > dp(12) && real.y - usable.y < dp(8);
     }
     @Override public void onFinishInputView(boolean finishingInput) {
         stopBackspace(false);
