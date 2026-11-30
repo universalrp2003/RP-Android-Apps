@@ -17,6 +17,14 @@ jobs:
           python3 - <<'PY'
           import os,pathlib,zipfile
           with zipfile.ZipFile(pathlib.Path(os.environ['RUNNER_TEMP'])/'tv-logs.zip') as z:
+              setups=[n for n in z.namelist() if n.endswith('Set up job.txt')]
+              assert len(setups)==1, setups
+              setup=z.read(setups[0]).decode(errors='replace').splitlines()
+              for i,line in enumerate(setup):
+                  if 'GITHUB_TOKEN Permissions' in line:
+                      for entry in setup[i:i+12]:
+                          if any(k in entry for k in ('GITHUB_TOKEN Permissions', 'Contents:', 'Actions:', 'Metadata:')):
+                              print('::notice title=TV workflow effective permissions::'+entry[-500:].replace('%','%25'))
               names=[n for n in z.namelist() if 'Publish only the exact tested APK' in n]
               assert len(names)==1, names
               lines=z.read(names[0]).decode(errors='replace').splitlines()
