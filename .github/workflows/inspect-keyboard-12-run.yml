@@ -13,17 +13,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          gh api "repos/$GH_REPO/actions/runs/46343465721/logs" > "$RUNNER_TEMP/logs.zip"
+          gh api "repos/$GH_REPO/actions/runs/46356096286/logs" > "$RUNNER_TEMP/logs.zip"
           python3 - <<'PY'
           import os,pathlib,zipfile
           p=pathlib.Path(os.environ['RUNNER_TEMP'])/'logs.zip'
           with zipfile.ZipFile(p) as z:
               for name in z.namelist():
-                  if 'Signed 1.1 upgrade, interactions and Android 15 navigation modes' not in name: continue
+                  if 'Android 8.1 signed upgrade and bottom-row test' not in name: continue
                   text=z.read(name).decode(errors='replace').splitlines()
-                  cues=('AndroidRuntime', 'FATAL EXCEPTION', 'Caused by:', 'Process: com.universalrp', 'KeyboardService.java:', 'NullPointerException')
-                  selected=[line for line in text if any(c.lower() in line.lower() for c in cues)]
+                  selected=[]
+                  for i,line in enumerate(text):
+                      if 'INSTRUMENTATION_STATUS: stack=' in line:
+                          selected.extend(text[i:i+14])
                   if not selected: selected=text[-20:]
-                  for line in selected[-15:]:
+                  for line in selected[:20]:
                       print('::error title=Keyboard emulator diagnostic::'+line[-1000:].replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
           PY
