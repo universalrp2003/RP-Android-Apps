@@ -1,8 +1,6 @@
 name: Tamilan Keyboard 1.4 bottom-gap signed candidate (no publication)
+# Historical 1.4-only workflow. Do not run automatically for newer versions.
 on:
-  push:
-    branches: ["arena/2d1f8f54-rp-android-apps"]
-    paths: ["tamilkeyboard/**", ".github/workflows/tamil-keyboard-12-candidate.yml"]
   workflow_dispatch:
 permissions: {contents: read}
 concurrency: {group: "keyboard-12-candidate-${{ github.ref }}", cancel-in-progress: true}
