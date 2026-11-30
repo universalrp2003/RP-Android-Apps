@@ -151,7 +151,7 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         self.assertEqual(v6, snapshot)
         keyboard = next(a for a in v6['apps'] if a['id'] == 'tamilkeyboard')
         self.assertEqual((keyboard['packageName'], keyboard['version'], keyboard['size'], keyboard['sha256']),
-                         ('com.universalrp.tamilkeyboard.experimental', '0.6', 165184, 'd4d74573a1ae661338a231781ed869044a49a0cc4b1d48fa67fa450c9b0941a8'))
+                         ('com.universalrp.tamilkeyboard.experimental', '1.1', 178088, '264e1f8b5d513066609dc467d0bd35950aac137300be5ef9ebec8fc71c396c5a'))
 
     def test_served_catalog_uses_exact_website_and_mirror_receipts(self):
         current=json.loads((ROOT/'site/catalog-v2.json').read_text())

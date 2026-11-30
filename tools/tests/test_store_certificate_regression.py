@@ -16,7 +16,7 @@ class StoreCertificateRegression(unittest.TestCase):
     def test_bundled_fallback_uses_verified_current_release_receipts(self):
         bundled = json.loads((ROOT/"tamilanstore/src/main/assets/catalog.json").read_text())
         published = json.loads((ROOT/"site/catalog-v6.json").read_text())
-        # Store 0.18's shipped fallback is frozen; the live feed can advance after a sibling release.
+        # Candidate fallback uses Keyboard 1.1; the live feed can advance separately.
         old = {a['id']: a for a in bundled['apps']}
         live = {a['id']: a for a in published['apps']}
         self.assertEqual(set(old), set(live))
@@ -27,7 +27,7 @@ class StoreCertificateRegression(unittest.TestCase):
         keyboard_new = json.loads((ROOT/'docs/tamilan-keyboard-1.1-publication-receipt.json').read_text())
         for key in ('id', 'name', 'tamilName', 'packageName'):
             self.assertEqual(old['tamilkeyboard'][key], live['tamilkeyboard'][key])
-        for entry, receipt in ((old['tamilkeyboard'], keyboard_old), (live['tamilkeyboard'], keyboard_new)):
+        for entry, receipt in ((old['tamilkeyboard'], keyboard_new), (live['tamilkeyboard'], keyboard_new)):
             for key, field in [('version','version'), ('sha256','apk_sha256'), ('size','bytes'), ('url','url')]:
                 self.assertEqual(entry[key], receipt[field])
         self.assertEqual((keyboard_old['version'], keyboard_new['version']), ('0.6', '1.1'))
