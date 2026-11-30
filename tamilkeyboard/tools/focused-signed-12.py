@@ -20,7 +20,7 @@ assert os.environ.get('CI') == 'true' and os.environ.get('GITHUB_ACTIONS') == 't
 assert run('adb', 'get-serialno').strip().startswith('emulator-')
 assert run('adb', 'shell', 'getprop', 'ro.kernel.qemu').strip() == '1'
 old = Path('/tmp/Tamilan-Keyboard-v1.1.apk')
-new = Path(os.environ['RUNNER_TEMP']) / 'keyboard-candidate/Tamilan-Keyboard-v1.2.apk'
+new = Path(os.environ['RUNNER_TEMP']) / 'keyboard-candidate/Tamilan-Keyboard-v1.3.apk'
 test, = Path('tamilkeyboard/app/build/outputs/apk/androidTest/debug').glob('*.apk')
 assert hashlib.sha256(old.read_bytes()).hexdigest() == '264e1f8b5d513066609dc467d0bd35950aac137300be5ef9ebec8fc71c396c5a'
 sha = hashlib.sha256(new.read_bytes()).hexdigest()
@@ -42,6 +42,18 @@ run('adb', 'install', '-r', str(new))
 after = run('adb', 'shell', 'cmd', 'package', 'list', 'packages', '-U', pkg)
 assert re.search(r'uid:' + uid.group(1) + r'\b', after), after
 instrument('KeyboardUpgrade12Test#verifyUpgradePreservesSettings')
+# Separately verify upgrade from the exact previously offered 1.2 artifact.
+run('adb', 'uninstall', pkg)
+prior = Path(os.environ['RUNNER_TEMP']) / 'keyboard-12-baseline/Tamilan-Keyboard-v1.2.apk'
+assert hashlib.sha256(prior.read_bytes()).hexdigest() == '97069983a70a837e42d74b3949c9776684cba67e661b824b09e8b2db7b098bd5'
+run('adb', 'install', str(prior)); run('adb', 'install', '-r', str(test))
+instrument('KeyboardUpgrade12Test#prepareCandidate12Settings')
+before = run('adb', 'shell', 'cmd', 'package', 'list', 'packages', '-U', pkg)
+uid = re.search(r'uid:(\d+)', before); assert uid, before
+run('adb', 'install', '-r', str(new))
+after = run('adb', 'shell', 'cmd', 'package', 'list', 'packages', '-U', pkg)
+assert re.search(r'uid:' + uid.group(1) + r'\b', after), after
+instrument('KeyboardUpgrade12Test#verifyUpgradePreservesSettings')
 ime = pkg + '/com.universalrp.tamilkeyboard.KeyboardService'
 run('adb', 'shell', 'ime', 'enable', ime); run('adb', 'shell', 'ime', 'set', ime)
 assert run('adb', 'shell', 'settings', 'get', 'secure', 'default_input_method').strip() == ime
@@ -52,6 +64,7 @@ if '--modes' in sys.argv:
     run('python3', 'tamilkeyboard/tools/bottom-spacing-smoke.py', '--modes')
 else:
     instrument('KeyboardBottomSpacingTest')
+    instrument('KeyboardWordSpaceTest')
 paths = run('adb', 'shell', 'pm', 'path', pkg).splitlines()
 assert len(paths) == 1 and paths[0].startswith('package:')
 installed = run('adb', 'shell', 'sha256sum', paths[0][len('package:'):]).split()[0]
