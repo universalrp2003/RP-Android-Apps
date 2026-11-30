@@ -86,6 +86,11 @@ public class KeyboardWordSpaceTest {
         type("text"); pause(); assertEquals("text", fieldText()); // default off
         setField("", ordinary, 0);
         tapDescription("Keyboard settings"); tapDescription("Word space after pause: Off"); tap("Done");
+        // Enter the last character with the real keyboard: UI automation on older
+        // emulators can pause longer than a second between individual taps.
+        setField("tex", ordinary, 3); tap("t"); Thread.sleep(1800); assertEquals("text ", fieldText());
+        setField("", ordinary, 0);
+        tapDescription("Keyboard settings"); tapDescription("Word space delay: 1.0 seconds; tap to change"); tap("Done");
         type("text"); pause(); assertEquals("text ", fieldText());
         type("and"); pause(); assertEquals("text and ", fieldText());
         type("zzqx"); pause(); assertEquals("text and zzqx", fieldText()); // unknown
@@ -107,7 +112,6 @@ public class KeyboardWordSpaceTest {
         type("text"); pause(); assertEquals("text", fieldText());
         setField("", ordinary, 0);
         tapDescription("Keyboard settings");
-        tapDescription("Word space delay: 1.0 seconds; tap to change");
         tapDescription("Word space delay: 1.8 seconds; tap to change");
         assertEquals(3, context().getSharedPreferences("keyboard_appearance", 0).getInt("word_space_delay_index", -1));
         tap("Done"); type("text"); Thread.sleep(1000);
@@ -116,10 +120,11 @@ public class KeyboardWordSpaceTest {
         setField("", ordinary, 0);
         tapDescription("Keyboard settings");
         tapDescription("Word space delay: 3.0 seconds; tap to change"); tap("Done");
-        type("text"); Thread.sleep(1300); assertEquals("The half-second setting must trigger promptly", "text ", fieldText());
+        setField("tex", ordinary, 3); tap("t"); Thread.sleep(1300); assertEquals("The half-second setting must trigger promptly", "text ", fieldText());
         setField("", ordinary, 0);
         tapDescription("Keyboard settings");
-        tapDescription("Word space delay: 0.5 seconds; tap to change"); tap("Done");
+        tapDescription("Word space delay: 0.5 seconds; tap to change");
+        tapDescription("Word space delay: 1.0 seconds; tap to change"); tap("Done");
         setField("", ordinary, 0);
         tapDescription("Switch Tamil and English");
         tap("அ"); tap("த"); tap("து"); pause(); assertEquals("அது ", fieldText());
