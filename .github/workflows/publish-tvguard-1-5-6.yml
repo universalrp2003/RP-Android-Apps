@@ -1,0 +1,98 @@
+name: Publish exact tested TV Guard 1.5.6
+on:
+  push:
+    branches: ["arena/2d1f8f54-rp-android-apps"]
+    # Deliberately not present yet: enable only after repository Actions release-write
+    # permission is restored and the immutable pins are rechecked.
+    paths: ["docs/tvguard-1.5.6-publication-enable.json"]
+  workflow_dispatch:
+
+permissions: {contents: write, actions: read}
+concurrency: {group: publish-exact-tvguard-1-5-6, cancel-in-progress: false}
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/arena/2d1f8f54-rp-android-apps'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SOURCE: 600769d99f9ad45c19e5911749396a7930783ec7
+      APK_SHA: e0594a4e8f921e913a1cd73c63028ab164fd1842e3e68271617565e3d8abb633
+      ZIP_SHA: 660f384ae74ce1db740e9cef4ca02da5dd560b2e2d53dd8cb615d0a59a12788e
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - name: Guard authorization, provenance and existing public release
+        run: |
+          set -euo pipefail
+          test "$GH_REPO" = universalrp2003/RP-Android-Apps
+          git merge-base --is-ancestor "$SOURCE" HEAD
+          python3 tools/verify_release_signing_policy.py --fresh-install
+          python3 - <<'PY'
+          import json,os,subprocess
+          from pathlib import Path
+          repo=os.environ['GH_REPO']
+          enable=json.loads(Path('docs/tvguard-1.5.6-publication-enable.json').read_text())
+          assert enable=={'approved': True, 'candidate_sha256': os.environ['APK_SHA'], 'permissions_rechecked': True}
+          def api(path): return json.loads(subprocess.check_output(['gh','api',f'repos/{repo}/{path}'],text=True))
+          run=api('actions/runs/46350933858')
+          assert (run['head_sha'],run['status'],run['conclusion'],run['path'])==(os.environ['SOURCE'],'completed','success','.github/workflows/tvguard-candidate.yml')
+          job=api('actions/jobs/141624055793')
+          assert job['run_id']==46350933858 and job['conclusion']=='success'
+          for n in ['Build the synthetic old version and the signed candidate','Verify release unit tests and exact APK identities','Exact signed APK, mismatch, same-key upgrade and TV navigation','Record the exact verified candidate','Offer only the exact tested candidate']:
+              assert any(x['name']==n and x['conclusion']=='success' for x in job['steps']),n
+          a=api('actions/artifacts/15346441863')
+          assert a['workflow_run']['id']==46350933858 and a['workflow_run']['head_sha']==os.environ['SOURCE'] and not a['expired']
+          assert a['name']=='tvguard-1.5.6-stable-signed-tested-candidate' and a['digest']=='sha256:'+os.environ['ZIP_SHA']
+          old=api('releases/tags/tvguard-v1.5.3')
+          assets=[x for x in old['assets'] if x['name']=='Android-TV-Guard-v1.5.3.apk']
+          assert not old['draft'] and len(assets)==1 and assets[0]['size']==11900631 and assets[0]['digest']=='sha256:1d7452ce651551c1e1fd5c4a4dcc73764a6f317ac58a1d69cb71bd9e719ac3c1'
+          PY
+          test -z "$(git ls-remote --tags origin refs/tags/tvguard-v1.5.6)"
+          if gh release view tvguard-v1.5.6 --json id >/dev/null 2>&1; then echo 'Release already exists; refusing to overwrite.' >&2; exit 1; fi
+      - name: Verify exact candidate archive, APK, version and signer
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/actions/artifacts/15346441863/zip" > "$RUNNER_TEMP/tv.zip"
+          echo "$ZIP_SHA  $RUNNER_TEMP/tv.zip" | sha256sum -c -
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib,zipfile
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])
+          with zipfile.ZipFile(root/'tv.zip') as z:
+              data=z.read('Android-TV-Guard-1.5.6-signed-candidate.apk')
+              receipt=json.loads(z.read('verification.json'))
+              listed=z.read('Android-TV-Guard-1.5.6-signed-candidate.sha256').decode().split()[0]
+          sha=hashlib.sha256(data).hexdigest()
+          assert sha==listed==receipt['apkSha256']==os.environ['APK_SHA']
+          assert len(data)==receipt['apkBytes'] and receipt['sourceCommit']==os.environ['SOURCE']
+          assert receipt['package']=='com.universalrp.tvguard' and receipt['versionName']=='1.5.6' and receipt['versionCode']==13
+          assert receipt['exactCandidateInstalledAndTested'] and not receipt['published']
+          (root/'Android-TV-Guard-v1.5.6.apk').write_bytes(data)
+          PY
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          apk="$RUNNER_TEMP/Android-TV-Guard-v1.5.6.apk"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
+          grep -F "package: name='com.universalrp.tvguard' versionCode='13' versionName='1.5.6'" "$RUNNER_TEMP/badging"
+          ! grep -q application-debuggable "$RUNNER_TEMP/badging"
+          "$tools/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/signer"
+          signer="$(sed -n 's/^.*certificate SHA-256 digest:[[:space:]]*//p' "$RUNNER_TEMP/signer" | tr -d ' :\r' | tr A-F a-f | sort -u)"
+          test "$signer" = 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d
+      - name: Publish only the exact tested APK
+        run: |
+          set -euo pipefail
+          printf '%s  Android-TV-Guard-v1.5.6.apk\n' "$APK_SHA" > "$RUNNER_TEMP/Android-TV-Guard-v1.5.6.sha256"
+          gh release create tvguard-v1.5.6 "$RUNNER_TEMP/Android-TV-Guard-v1.5.6.apk" "$RUNNER_TEMP/Android-TV-Guard-v1.5.6.sha256" --draft --latest=false --target "$SOURCE" --title 'Android TV Guard 1.5.6' --notes-file releases/tvguard-v1.5.6.md
+          mkdir "$RUNNER_TEMP/public-check"
+          gh release download tvguard-v1.5.6 --pattern Android-TV-Guard-v1.5.6.apk --dir "$RUNNER_TEMP/public-check"
+          echo "$APK_SHA  $RUNNER_TEMP/public-check/Android-TV-Guard-v1.5.6.apk" | sha256sum -c -
+          gh release edit tvguard-v1.5.6 --draft=false --latest=false
+          python3 - <<'PY'
+          import json,os,subprocess
+          r=json.loads(subprocess.check_output(['gh','api',f"repos/{os.environ['GH_REPO']}/releases/tags/tvguard-v1.5.6"],text=True))
+          a=[x for x in r['assets'] if x['name']=='Android-TV-Guard-v1.5.6.apk']
+          assert not r['draft'] and not r['prerelease'] and len(a)==1 and a[0]['digest']=='sha256:'+os.environ['APK_SHA']
+          print(f"::notice title=Published TV Guard 1.5.6::release={r['id']} asset={a[0]['id']} sha256={os.environ['APK_SHA']}")
+          PY

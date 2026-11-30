@@ -14,6 +14,7 @@ import androidx.test.runner.lifecycle.Stage;
 import androidx.test.uiautomator.By;
 import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
+import androidx.test.uiautomator.StaleObjectException;
 import androidx.test.uiautomator.Until;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.Test;
@@ -30,12 +31,25 @@ public class KeyboardWordSpaceTest {
         assertNotNull("Missing key or control: " + text, item);
         return item;
     }
-    private void tap(String text) { find(text).click(); }
-    private void tapDescription(String description) {
-        UiObject2 item = device.wait(Until.findObject(By.desc(description)), 10000);
-        assertNotNull("Missing control: " + description, item); item.click();
+    private void tap(String text) throws Exception {
+        for (int i = 0; i < 20; i++) {
+            try { UiObject2 item = device.findObject(By.text(text));
+                if (item != null) { android.graphics.Rect r = item.getVisibleBounds(); device.click(r.centerX(), r.centerY()); Thread.sleep(150); return; }
+            } catch (StaleObjectException ignored) { }
+            Thread.sleep(100);
+        }
+        fail("Missing key or control: " + text);
     }
-    private void type(String text) {
+    private void tapDescription(String description) throws Exception {
+        for (int i = 0; i < 20; i++) {
+            try { UiObject2 item = device.findObject(By.desc(description));
+                if (item != null) { android.graphics.Rect r = item.getVisibleBounds(); device.click(r.centerX(), r.centerY()); Thread.sleep(150); return; }
+            } catch (StaleObjectException ignored) { }
+            Thread.sleep(100);
+        }
+        fail("Missing control: " + description);
+    }
+    private void type(String text) throws Exception {
         for (char c : text.toCharArray()) tap(String.valueOf(c));
     }
     private void pause() throws Exception { Thread.sleep(2600); }
@@ -91,5 +105,8 @@ public class KeyboardWordSpaceTest {
         type("text"); pause(); assertEquals("text", fieldText());
         setField("", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS, 0);
         type("text"); pause(); assertEquals("text", fieldText());
+        setField("", ordinary, 0);
+        tapDescription("Switch Tamil and English");
+        tap("அ"); tap("த"); tap("து"); pause(); assertEquals("அது ", fieldText());
     }
 }
