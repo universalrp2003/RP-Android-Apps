@@ -35,8 +35,9 @@ jobs:
           profile: pixel_2
           disable-animations: true
           emulator-options: -no-window -memory 1536 -gpu swiftshader_indirect -no-snapshot -no-boot-anim
-          script: python3 noisemasker/tools/smoke.py
+          script: bash noisemasker/tools/run-smoke.sh
       - uses: actions/upload-artifact@v7
+        if: always()
         with:
           name: NoiseMasker-debug-preview-not-for-release
           path: noisemasker/app/build/outputs/apk/debug/*.apk

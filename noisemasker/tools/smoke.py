@@ -1,5 +1,5 @@
 """Minimal UI/service smoke on an emulator. Not a listening or safety test."""
-import subprocess, time, xml.etree.ElementTree as ET
+import glob, subprocess, time, xml.etree.ElementTree as ET
 
 def adb(*args):
     return subprocess.check_output(['adb', *args], text=True, stderr=subprocess.STDOUT)
@@ -20,7 +20,9 @@ def tap(node):
     x1,y1,x2,y2 = map(int,re.findall(r'\d+',node.attrib['bounds']))
     adb('shell','input','tap',str((x1+x2)//2),str((y1+y2)//2))
 
-apk = 'noisemasker/app/build/outputs/apk/debug/app-debug.apk'
+apks = glob.glob('noisemasker/app/build/outputs/apk/debug/*.apk')
+assert len(apks) == 1, apks
+apk = apks[0]
 package = 'com.universalrp.noisemasker.experimental'
 adb('install','-r',apk)
 adb('shell','pm','grant',package,'android.permission.POST_NOTIFICATIONS')
