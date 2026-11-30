@@ -53,7 +53,11 @@ public class KeyboardBottomSpacingTest {
             inst.startActivitySync(new Intent(context, SetupActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
             UiObject2 edit = device.wait(Until.findObject(By.res(context.getPackageName(), "practice_field")), 10000);
             assertNotNull(edit); edit.click(); TestKeyboard.show();
-            UiObject2 root = device.wait(Until.findObject(By.res(context.getPackageName(), "keyboard_root")), 10000);
+            UiObject2 root = device.wait(Until.findObject(By.res(context.getPackageName(), "keyboard_root")), 3000);
+            if (root == null) {
+                edit.click(); TestKeyboard.show();
+                root = device.wait(Until.findObject(By.res(context.getPackageName(), "keyboard_root")), 10000);
+            }
             assertNotNull("IME root must be visible", root);
             float density = context.getResources().getDisplayMetrics().density;
             for (String layout : new String[]{"English", "Tamil", "symbols"}) {

@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import time
 
 
 def run(*args):
@@ -43,6 +44,8 @@ assert re.search(r'uid:' + uid.group(1) + r'\b', after), after
 instrument('KeyboardUpgrade12Test#verifyUpgradePreservesSettings')
 ime = pkg + '/com.universalrp.tamilkeyboard.KeyboardService'
 run('adb', 'shell', 'ime', 'enable', ime); run('adb', 'shell', 'ime', 'set', ime)
+assert run('adb', 'shell', 'settings', 'get', 'secure', 'default_input_method').strip() == ime
+time.sleep(2)
 run('adb', 'shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1')
 if '--modes' in sys.argv:
     instrument('KeyboardLandscapeTest')
