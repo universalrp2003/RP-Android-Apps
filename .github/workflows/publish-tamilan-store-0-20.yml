@@ -7,6 +7,9 @@ permissions: {contents: write, actions: read}
 concurrency: {group: publish-exact-tamilan-store-020, cancel-in-progress: false}
 jobs:
   publish:
+    # Disabled after the GitHub Actions token was denied release creation. Do not
+    # re-enable without resolving repository permissions and rechecking all pinned evidence.
+    if: ${{ false }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
