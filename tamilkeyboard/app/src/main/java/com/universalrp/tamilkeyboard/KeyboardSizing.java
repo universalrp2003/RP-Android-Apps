@@ -15,7 +15,7 @@ final class KeyboardSizing {
         return saved <= 0 ? initial : Math.max(12, Math.min(landscapeMax(screenDp, bottom), saved));
     }
     static int portraitHeight(int requested, int screenDp) {
-        return Math.min(requested, Math.max(26, (int)((screenDp * .72f - 42 - BOTTOM_GAP_DP - 10 - 3) / 5)));
+        return Math.min(requested, Math.max(26, (int)((screenDp * .72f - 94) / 5)));
     }
     private KeyboardSizing() { }
 }

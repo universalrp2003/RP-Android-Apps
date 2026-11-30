@@ -142,6 +142,11 @@ public class KeyboardInteractionTest {
         InstrumentationRegistry.getInstrumentation().startActivitySync(intent);
         UiObject2 edit = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 10000);
         assertNotNull(edit); edit.click(); TestKeyboard.show();
+        // The preceding tools test explicitly hides the IME; refocus the new editor once if
+        // Android has not yet shown it. Do not continue unless the real key is visible.
+        if (device.wait(Until.findObject(By.text("q")), 3000) == null) {
+            edit.click(); TestKeyboard.show();
+        }
         assertVisibleInk("q", false);
         int firstKeyTop = text("q").getVisibleBounds().top;
         for (String desc : new String[]{"Switch keyboard", "Switch Tamil and English", "Keyboard settings"}) {
