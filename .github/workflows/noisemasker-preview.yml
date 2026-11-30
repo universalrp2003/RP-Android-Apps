@@ -37,6 +37,17 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -memory 1536 -gpu swiftshader_indirect -no-snapshot -no-boot-anim
           script: bash noisemasker/tools/run-smoke.sh
+      - name: Android 8.1 lifecycle smoke (Oppo-era compatibility)
+        uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 15
+        with:
+          api-level: 27
+          target: google_apis
+          arch: x86
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -memory 1536 -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash noisemasker/tools/run-smoke.sh
       - uses: actions/upload-artifact@v7
         if: always()
         with:

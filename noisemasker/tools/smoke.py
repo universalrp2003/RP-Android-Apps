@@ -25,7 +25,8 @@ assert len(apks) == 1, apks
 apk = apks[0]
 package = 'com.universalrp.noisemasker.experimental'
 adb('install','-r',apk)
-adb('shell','pm','grant',package,'android.permission.POST_NOTIFICATIONS')
+if int(adb('shell', 'getprop', 'ro.build.version.sdk').strip()) >= 33:
+    adb('shell','pm','grant',package,'android.permission.POST_NOTIFICATIONS')
 adb('shell','pm','grant',package,'android.permission.RECORD_AUDIO')
 adb('shell','am','start','-n',package+'/com.universalrp.noisemasker.MainActivity')
 tap(wait_text('Start sound'))
