@@ -1,0 +1,31 @@
+name: Inspect keyboard candidate CI diagnostics
+on:
+  push:
+    branches: ["arena/2d1f8f54-rp-android-apps"]
+    paths: [".github/workflows/inspect-keyboard-12-run.yml"]
+permissions: {contents: read, actions: read}
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    env: {GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}"}
+    steps:
+      - name: Read bounded failure details
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/actions/runs/46356096286/logs" > "$RUNNER_TEMP/logs.zip"
+          python3 - <<'PY'
+          import os,pathlib,zipfile
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])/'logs.zip'
+          with zipfile.ZipFile(p) as z:
+              for name in z.namelist():
+                  if 'Android 8.1 signed upgrade and bottom-row test' not in name: continue
+                  text=z.read(name).decode(errors='replace').splitlines()
+                  selected=[]
+                  for i,line in enumerate(text):
+                      if 'INSTRUMENTATION_STATUS: stack=' in line:
+                          selected.extend(text[i:i+14])
+                  if not selected: selected=text[-20:]
+                  for line in selected[:20]:
+                      print('::error title=Keyboard emulator diagnostic::'+line[-1000:].replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
+          PY

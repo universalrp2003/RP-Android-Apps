@@ -1,0 +1,65 @@
+name: Verify three published APK downloads
+on:
+  push:
+    branches: ["arena/2d1f8f54-rp-android-apps"]
+    paths: [".github/workflows/verify-published-three-20261130.yml"]
+permissions: {contents: read}
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - tag: tvguard-v1.5.6
+            file: Android-TV-Guard-v1.5.6.apk
+            size: '11899863'
+            sha: e0594a4e8f921e913a1cd73c63028ab164fd1842e3e68271617565e3d8abb633
+            package: com.universalrp.tvguard
+            version: '1.5.6'
+            code: '13'
+          - tag: tamilan-keyboard-v1.4
+            file: Tamilan-Keyboard-v1.4.apk
+            size: '180256'
+            sha: 33cea40ce3c7dd312839c8c7641699981669c523c3ba99ae9ec69f21e7990ac3
+            package: com.universalrp.tamilkeyboard.experimental
+            version: '1.4'
+            code: '14'
+          - tag: tamilan-store-v0.20
+            file: Tamilan-Store-v0.20.apk
+            size: '23159237'
+            sha: 78785e881b62eedc4be20a6c48200d892840a301e8e247815914c8a95373f0e0
+            package: com.universalrp.tamilanstore
+            version: '0.20'
+            code: '22'
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ matrix.tag }}
+      FILE: ${{ matrix.file }}
+      SIZE: ${{ matrix.size }}
+      SHA: ${{ matrix.sha }}
+      PACKAGE: ${{ matrix.package }}
+      VERSION: ${{ matrix.version }}
+      CODE: ${{ matrix.code }}
+    steps:
+      - name: Read back published GitHub metadata and download public APK
+        run: |
+          set -euo pipefail
+          gh api "repos/universalrp2003/RP-Android-Apps/releases/tags/$TAG" > "$RUNNER_TEMP/release.json"
+          python3 - <<'PY'
+          import json,os,pathlib
+          e=os.environ;r=json.loads(pathlib.Path(e['RUNNER_TEMP'],'release.json').read_text())
+          assert not r['draft'] and not r['prerelease'] and r['tag_name']==e['TAG'] and r['published_at']
+          a=r['assets'];assert len(a)==1 and (a[0]['name'],a[0]['size'],a[0]['digest'],a[0]['state'])==(e['FILE'],int(e['SIZE']),'sha256:'+e['SHA'],'uploaded')
+          PY
+          curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' "https://github.com/universalrp2003/RP-Android-Apps/releases/download/$TAG/$FILE" -o "$RUNNER_TEMP/$FILE"
+          test "$(stat -c %s "$RUNNER_TEMP/$FILE")" = "$SIZE"
+          echo "$SHA  $RUNNER_TEMP/$FILE" | sha256sum -c -
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$tools/aapt" dump badging "$RUNNER_TEMP/$FILE" > "$RUNNER_TEMP/badging"
+          grep -F "package: name='$PACKAGE' versionCode='$CODE' versionName='$VERSION'" "$RUNNER_TEMP/badging"
+          ! grep -q application-debuggable "$RUNNER_TEMP/badging"
+          "$tools/apksigner" verify --print-certs "$RUNNER_TEMP/$FILE" > "$RUNNER_TEMP/signer"
+          signer="$(sed -n 's/^.*certificate SHA-256 digest:[[:space:]]*//p' "$RUNNER_TEMP/signer" | tr -d ' :\r' | tr A-F a-f | sort -u)"
+          test "$signer" = 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d

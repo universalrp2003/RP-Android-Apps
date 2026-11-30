@@ -52,7 +52,12 @@ public class KeyboardHoldAndSuggestionTest {
         // A previous test can leave restored text in the practice editor; clear it so the
         // full-width suggestion bar does not legitimately hide the language controls.
         editor(InputType.TYPE_CLASS_TEXT, "", EditorInfo.IME_ACTION_DONE);
-        UiObject2 switchLanguage = device.wait(Until.findObject(By.desc("Switch Tamil and English")), 10000);
+        TestKeyboard.show();
+        UiObject2 switchLanguage = device.wait(Until.findObject(By.desc("Switch Tamil and English")), 3000);
+        if (switchLanguage == null) {
+            edit.click(); TestKeyboard.show();
+            switchLanguage = device.wait(Until.findObject(By.desc("Switch Tamil and English")), 10000);
+        }
         if (switchLanguage == null) {
             java.io.ByteArrayOutputStream dump = new java.io.ByteArrayOutputStream();
             device.dumpWindowHierarchy(dump);

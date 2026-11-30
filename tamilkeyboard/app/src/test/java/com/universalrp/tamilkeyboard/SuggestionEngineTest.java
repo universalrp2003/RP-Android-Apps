@@ -9,6 +9,14 @@ public class SuggestionEngineTest {
     private final SuggestionEngine engine = new SuggestionEngine(
         Arrays.asList("welcome", "well", "world", "hello", "there"),
         Arrays.asList("வணக்கம்", "வாழ்க்கை", "தமிழ்", "தமிழகம்"));
+    @Test public void wordSpacingAcceptsOnlyExactDictionaryWords() {
+        assertTrue(engine.isCompleteWord("HELLO", false));
+        assertTrue(engine.isCompleteWord("தமிழ்", true));
+        assertFalse(engine.isCompleteWord("hel", false));
+        assertFalse(engine.isCompleteWord("helo", false));
+        assertFalse(engine.isCompleteWord("hello", true));
+        assertFalse(engine.isCompleteWord("", false));
+    }
     @Test public void englishCompletionPreservesCase() {
         List<SuggestionEngine.Suggestion> s = engine.suggest("Welc", false);
         assertEquals("Welcome", s.get(0).replacement);

@@ -2,6 +2,8 @@ package com.universalrp.tamilkeyboard;
 
 /** dp-based sizing; landscape has an independent, user-adjustable preference. */
 final class KeyboardSizing {
+    // Small visual gap only; system navigation is managed by the IME window.
+    static final int BOTTOM_GAP_DP = 4;
     static int initialLandscapeHeight(int portrait, int screenDp, int bottom) {
         return Math.min(portrait, Math.max(12, (screenDp / 2 - 32 - 10 - 3 - bottom - 4) / 5));
     }

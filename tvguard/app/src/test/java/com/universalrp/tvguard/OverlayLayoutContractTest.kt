@@ -27,14 +27,14 @@ class OverlayLayoutContractTest {
         // one-character-per-line column when another reading gets longer.
         assertTrue("cells must be single line", source.contains("maxLines = 1"))
         assertTrue("cells must not wrap", source.contains("isSingleLine = true"))
-        assertTrue("cells must share the width by weight", source.contains("LinearLayout.LayoutParams(0, rowHeight, 1f)"))
+        assertTrue("cells must share the width by weight", source.contains("LinearLayout.LayoutParams(0, rowHeight, if (key == \"storage\") 2.5f else 1f)"))
         // The service must use that builder and give the window the same fixed height.
         assertTrue("the service must use the shared builder", source.contains("val (container, rowHeight) = buildPill(this)"))
         assertTrue("the window height must be the row height", source.contains("            rowHeight,\n            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY"))
         // The window must have an explicit width: WRAP_CONTENT is what collapsed the first cells.
         assertTrue(
             "the window needs an explicit width",
-            source.contains("(resources.displayMetrics.widthPixels * 6 / 10)")
+            source.contains("(resources.displayMetrics.widthPixels * 8 / 10)")
         )
     }
 

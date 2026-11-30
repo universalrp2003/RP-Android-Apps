@@ -283,8 +283,8 @@ RELEASE_TAG_PREFIX = {
 
 # The Store's current public version. Bump it in the same commit that publishes new Store bytes so
 # the module, the shared directory and every catalog move together.
-STORE_CANDIDATE_VERSION = "0.19"
-STORE_PUBLISHED_VERSION = "0.19"
+STORE_CANDIDATE_VERSION = "0.20"
+STORE_PUBLISHED_VERSION = "0.20"
 
 
 def module_version(module: str) -> str:
@@ -991,7 +991,9 @@ def verify_readme_app_table() -> int:
         raise ValueError("README must list the Android TV Guard among the regular apps.")
     if not any("System App Disabler" in n for n in names):
         raise ValueError("README must list the System App Disabler among the regular apps.")
-    expected = len(RELEASE_TAG_PREFIX) + 4
+    if not any("Tamilan Keyboard" in n for n in names) or not any("Kurippu" in n for n in names):
+        raise ValueError("README must include the published Keyboard and Kurippu entries.")
+    expected = len(RELEASE_TAG_PREFIX) + 6
     if len(names) != expected:
         raise ValueError(
             "README.md release table has %d rows but %d apps have published releases. A missing row "
@@ -1064,7 +1066,7 @@ def verify_module_versions_match_sister_apps() -> int:
             continue
         # Published directory versions must match exact promoted releases.
         if gradle.parent.name == "tamilanstore":
-            # The module and directory both point to the verified public 0.18 release.
+            # Candidate version may advance independently of the verified public directory pin.
             if pkg.group(1) != "com.universalrp.tamilanstore" or ver.group(1) != STORE_CANDIDATE_VERSION:
                 raise ValueError("Tamilan stable candidate identity/version changed; review publication gates")
             if by_package.get(pkg.group(1)) != STORE_PUBLISHED_VERSION:

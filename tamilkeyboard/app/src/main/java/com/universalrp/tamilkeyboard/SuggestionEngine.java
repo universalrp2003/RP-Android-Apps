@@ -38,6 +38,11 @@ public final class SuggestionEngine {
         }
         return word;
     }
+    /** Exact offline dictionary match, never a guessed completion or spelling correction. */
+    boolean isCompleteWord(String word, boolean ta) {
+        if (word == null || word.isEmpty() || word.codePointCount(0, word.length()) > 32) return false;
+        return (ta ? tamil : english).contains(normalized(word));
+    }
     // True for a single insert/delete/replace or adjacent transposition, measured in code points.
     static boolean oneEdit(String a, String b) {
         int[] x = a.codePoints().toArray(), y = b.codePoints().toArray();

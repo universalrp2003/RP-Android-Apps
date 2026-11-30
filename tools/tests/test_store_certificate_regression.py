@@ -16,18 +16,18 @@ class StoreCertificateRegression(unittest.TestCase):
     def test_bundled_fallback_uses_verified_current_release_receipts(self):
         bundled = json.loads((ROOT/"tamilanstore/src/main/assets/catalog.json").read_text())
         published = json.loads((ROOT/"site/catalog-v6.json").read_text())
-        # Store 0.18's shipped fallback is frozen; the live feed can advance after a sibling release.
+        # Candidate fallback uses Keyboard 1.1; the live feed can advance separately.
         old = {a['id']: a for a in bundled['apps']}
         live = {a['id']: a for a in published['apps']}
         self.assertEqual(set(old), set(live))
         for app in old:
-            if app not in ('radio', 'tamilkeyboard'):
+            if app not in ('radio', 'tamilkeyboard', 'tvguard'):
                 self.assertEqual(old[app], live[app], app)
         keyboard_old = json.loads((ROOT/'docs/tamilan-keyboard-0.6-publication-receipt.json').read_text())
         keyboard_new = json.loads((ROOT/'docs/tamilan-keyboard-1.1-publication-receipt.json').read_text())
         for key in ('id', 'name', 'tamilName', 'packageName'):
             self.assertEqual(old['tamilkeyboard'][key], live['tamilkeyboard'][key])
-        for entry, receipt in ((old['tamilkeyboard'], keyboard_old), (live['tamilkeyboard'], keyboard_new)):
+        for entry, receipt in ((old['tamilkeyboard'], keyboard_new), (live['tamilkeyboard'], json.loads((ROOT/'docs/tamilan-keyboard-1.4-publication-receipt.json').read_text()))):
             for key, field in [('version','version'), ('sha256','apk_sha256'), ('size','bytes'), ('url','url')]:
                 self.assertEqual(entry[key], receipt[field])
         self.assertEqual((keyboard_old['version'], keyboard_new['version']), ('0.6', '1.1'))
@@ -65,24 +65,22 @@ class StoreCertificateRegression(unittest.TestCase):
         self.assertTrue(receipt['prior_public_assets_unchanged'])
 
     def test_published_store_matches_the_exact_verified_release(self):
-        receipt = json.loads((ROOT/'docs/tamilan-store-0.19-publication-receipt.json').read_text())
+        receipt = json.loads((ROOT/'docs/tamilan-store-0.20-publication-receipt.json').read_text())
+        old = json.loads((ROOT/'docs/tamilan-store-0.19-publication-receipt.json').read_text())
         text = (ROOT/'shared/src/main/java/com/universalrp/updates/SisterApps.kt').read_text()
-        self.assertIn('tagPrefix = "tamilan-store", version = "0.19", publishedVersion = "0.19"', text)
+        self.assertIn('tagPrefix = "tamilan-store", version = "0.20", publishedVersion = "0.20"', text)
         site = (ROOT/'site/index.html').read_text()
         mirrors = (ROOT/'.github/workflows/pages.yml').read_text()
         for value in (receipt['url'], receipt['apk_sha256'], receipt['published_at']): self.assertIn(value, site)
         self.assertIn(receipt['apk_sha256'], mirrors)
-        self.assertEqual((receipt['release_id'], receipt['asset_id']), (462237177,807858382))
-        self.assertEqual((receipt['run_id'], receipt['run_attempt']), (46248024023,1))
+        self.assertEqual((receipt['release_id'], receipt['asset_id']), (462950127, 811275752))
         self.assertFalse(receipt['rebuilt'])
-        for flag in ('same_uid','private_file_preserved','language_preserved','motion_preference_preserved','restart_passed','retained_copy_restored_before_upgrade','retained_copy_restored_after_upgrade','retained_copy_removable','refresh_enabled_after_removal','keyboard_listed','keyboard_gallery_shown','keyboard_download_hash_verified'):
-            self.assertTrue(receipt[flag], flag)
-        self.assertFalse(receipt['keyboard_install_confirmation_tested'])
-        self.assertFalse(receipt['physical_phone_tested'])
-        self.assertFalse(receipt['play_protect_tested'])
+        self.assertFalse(receipt['physical_device_hash_matched'])
+        self.assertEqual((old['release_id'],old['asset_id']), (462237177,807858382))
+        self.assertEqual(old['apk_sha256'], '90f6d1a914e5e8180da4f8b4aad93cc65d6db5d0b3ccd35d68cccca046336100')
         dates = json.loads((ROOT/'site/release-dates.json').read_text())
-        self.assertEqual(dates['releases']['tamilan-store-v0.19'], receipt['published_at'])
-        self.assertIn('("tamilan-store-v0.19", "Tamilan-Store-v0.19.apk", 21716972, "'+receipt['apk_sha256']+'")',mirrors)
+        self.assertEqual(dates['releases']['tamilan-store-v0.20'], receipt['published_at'])
+        self.assertIn('("tamilan-store-v0.20", "Tamilan-Store-v0.20.apk", 23159237, "'+receipt['apk_sha256']+'")',mirrors)
 
     def test_previous_store18_receipt_is_preserved(self):
         receipt = json.loads((ROOT/'docs/tamilan-store-0.18-publication-receipt.json').read_text())

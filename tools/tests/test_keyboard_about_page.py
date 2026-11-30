@@ -23,7 +23,7 @@ class KeyboardAboutTest(unittest.TestCase):
         self.assertIn('தமிழன் செயலி அங்காடி', source)
         self.assertIn('cannot automatically check or verify', source)
         self.assertIn('WEBSITE + "#app-tamilan-keyboard"', source)
-        self.assertIn('Latest public version: v1.1', site)
+        self.assertIn('Latest public version: v1.4', site)
         self.assertIn('test build can be newer', source)
         self.assertIn('CATEGORY_BROWSABLE', source)
         self.assertIn('only when tapped', source)

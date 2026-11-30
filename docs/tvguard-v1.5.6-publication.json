@@ -1,0 +1,19 @@
+{
+  "tag": "tvguard-v1.5.6",
+  "version": "1.5.6",
+  "version_code": 13,
+  "source": "600769d99f9ad45c19e5911749396a7930783ec7",
+  "release_id": 462949193,
+  "asset_id": 811269699,
+  "published_at": "2026-11-30T05:26:05Z",
+  "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tvguard-v1.5.6/Android-TV-Guard-v1.5.6.apk",
+  "bytes": 11899863,
+  "apk_sha256": "e0594a4e8f921e913a1cd73c63028ab164fd1842e3e68271617565e3d8abb633",
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "candidate_run": 46350933858,
+  "artifact_id": 15346441863,
+  "draft_upload_run": 46359491619,
+  "rebuilt": false,
+  "owner_reports_working": true,
+  "physical_device_hash_matched": false
+}

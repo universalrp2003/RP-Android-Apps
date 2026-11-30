@@ -1,4 +1,5 @@
 <resources>
+    <item name="keyboard_root" type="id" />
     <item name="calculator_display" type="id" />
     <item name="practice_field" type="id" />
     <item name="setup_scroll" type="id" />

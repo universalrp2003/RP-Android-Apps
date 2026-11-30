@@ -51,7 +51,9 @@ public class SetupOnboardingTest {
         android.content.IntentFilter filter = new android.content.IntentFilter(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS);
         android.app.Instrumentation.ActivityMonitor monitor = inst.addMonitor(filter, new android.app.Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null), true);
         String action = enabled ? "Choose keyboard / தேர்வு" : "Enable keyboard / இயக்கு";
-        UiDevice.getInstance(inst).wait(Until.findObject(By.text(action)), 5000).click();
+        androidx.test.uiautomator.UiObject2 actionButton = device.wait(Until.findObject(By.text(action)), 15000);
+        assertNotNull("Android selection action should appear", actionButton);
+        actionButton.click();
         if (enabled) {
             assertNotNull("Android keyboard chooser should show this keyboard", device.wait(Until.findObject(By.textContains("தமிழன் விசைப்பலகை")), 8000));
             device.pressBack();

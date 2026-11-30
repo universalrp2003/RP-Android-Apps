@@ -75,8 +75,8 @@ class WebsiteUsabilityTest(unittest.TestCase):
     def test_a_card_naming_an_unknown_release_is_rejected(self):
         """A card's own date cannot be invented: it must come from a pinned release."""
         stale = self.source.replace(
-            '<time class="card-date" datetime="2026-11-25T06:39:17Z" data-release-tag="tvguard-v1.5.3">',
-            '<time class="card-date" datetime="2026-11-25T06:39:17Z" data-release-tag="not-a-release">',
+            '<time class="card-date" datetime="2026-11-30T05:26:05Z" data-release-tag="tvguard-v1.5.6">',
+            '<time class="card-date" datetime="2026-11-30T05:26:05Z" data-release-tag="not-a-release">',
             1,
         )
         self.assertNotEqual(stale, self.source)
@@ -113,7 +113,7 @@ class WebsiteUsabilityTest(unittest.TestCase):
         ids = re.findall(r'<h2 id="(app-[^"]+)"', regular)
         self.assertEqual(len(ids), 19)
         localization.verify_newest_first(site, ids)
-        self.assertEqual(ids[:7], ['app-tamilan-keyboard', 'app-ramesh-radio', 'app-live-guard', 'app-system-app-disabler', 'app-kurippu', 'app-weekly-money', 'app-tv-guard'])
+        self.assertEqual(ids[:7], ['app-tamilan-keyboard', 'app-tv-guard', 'app-ramesh-radio', 'app-live-guard', 'app-system-app-disabler', 'app-kurippu', 'app-weekly-money'])
 
         # Moving the oldest card to the front must be rejected.
         oldest = site.index('        <!-- Secret Message -->')

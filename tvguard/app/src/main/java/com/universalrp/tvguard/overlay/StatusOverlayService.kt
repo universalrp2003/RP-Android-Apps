@@ -127,7 +127,7 @@ class StatusOverlayService : Service() {
         val saved = OverlayPosition.load(this)
         val params = WindowManager.LayoutParams(
             // Explicit pixel width so no cell can be squeezed to nothing.
-            (resources.displayMetrics.widthPixels * 6 / 10).coerceAtMost(resources.displayMetrics.widthPixels),
+            (resources.displayMetrics.widthPixels * 8 / 10).coerceAtMost(resources.displayMetrics.widthPixels),
             rowHeight,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
@@ -408,7 +408,7 @@ internal fun buildPill(context: Context): Pair<LinearLayout, Int> {
             ellipsize = android.text.TextUtils.TruncateAt.END
             gravity = Gravity.CENTER
             setPadding(px(8), 0, px(8), 0)
-            layoutParams = LinearLayout.LayoutParams(0, rowHeight, 1f)
+            layoutParams = LinearLayout.LayoutParams(0, rowHeight, if (key == "storage") 2.5f else 1f)
             // A shadow keeps it readable over bright video without a background panel.
             setShadowLayer(6f, 0f, 1f, Color.argb(255, 0, 0, 0))
         }
