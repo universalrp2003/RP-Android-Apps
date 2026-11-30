@@ -66,11 +66,11 @@ jobs:
           emulator-boot-timeout: 180
           api-level: 27
           target: google_apis
-          arch: x86_64
+          arch: x86
           profile: pixel_2
           disable-animations: true
           emulator-options: -no-window -memory 1536 -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: python3 tamilkeyboard/tools/ime-smoke-12.py --legacy && python3 tamilkeyboard/tools/bottom-spacing-smoke.py
+          script: bash -o pipefail -c '(python3 tamilkeyboard/tools/ime-smoke-12.py --legacy && python3 tamilkeyboard/tools/bottom-spacing-smoke.py) 2>&1 | tee "$RUNNER_TEMP/keyboard-legacy.log"'
       - name: Signed 1.1 upgrade, interactions and Android 15 navigation modes
         uses: reactivecircus/android-emulator-runner@v2
         timeout-minutes: 20
@@ -110,10 +110,11 @@ jobs:
         shell: python
         run: |
           import os,pathlib
-          p=pathlib.Path(os.environ['RUNNER_TEMP'])/'keyboard-build.log'
-          if p.exists():
-              lines=[x for x in p.read_text(errors='replace').splitlines() if any(s in x.lower() for s in ('error','failed','exception','what went wrong'))]
-              for line in lines[-20:]: print('::error title=Keyboard build::'+line[-700:].replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
+          for name in ['keyboard-build.log', 'keyboard-legacy.log']:
+              p=pathlib.Path(os.environ['RUNNER_TEMP'])/name
+              if p.exists():
+                  lines=[x for x in p.read_text(errors='replace').splitlines() if any(s in x.lower() for s in ('error','failed','exception','what went wrong','assertion'))]
+                  for line in lines[-20:]: print('::error title=Keyboard test::'+line[-700:].replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
       - name: Remove signing material
         if: always()
         run: rm -f ci-keystore/release.p12
