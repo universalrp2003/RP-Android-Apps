@@ -55,7 +55,8 @@ try:
                          'com.universalrp.tamilkeyboard.experimental.test/androidx.test.runner.AndroidJUnitRunner')
             print(result)
             if 'OK (1 test)' not in result:
-                raise RuntimeError(extra + ' failed: ' + result)
+                crash = run('adb', 'logcat', '-d', '-s', 'AndroidRuntime:E')
+                raise RuntimeError(extra + ' failed: ' + result + '\nAndroidRuntime:\n' + crash[-10000:])
     test_class = 'com.universalrp.tamilkeyboard.KeyboardLegacyVisualTest' if '--legacy' in sys.argv else 'com.universalrp.tamilkeyboard.KeyboardInteractionTest'
     result = run('adb', 'shell', 'am', 'instrument', '-w', '-r', '-e', 'class', test_class, 'com.universalrp.tamilkeyboard.experimental.test/androidx.test.runner.AndroidJUnitRunner')
     print(result)
