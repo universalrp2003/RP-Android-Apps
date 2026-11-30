@@ -5,7 +5,7 @@ on:
     paths: ["tamilkeyboard/**", ".github/workflows/tamil-keyboard-12-candidate.yml"]
   workflow_dispatch:
 permissions: {contents: read}
-concurrency: {group: keyboard-12-candidate-${{ github.ref }}, cancel-in-progress: true}
+concurrency: {group: "keyboard-12-candidate-${{ github.ref }}", cancel-in-progress: true}
 jobs:
   build:
     runs-on: ubuntu-24.04
