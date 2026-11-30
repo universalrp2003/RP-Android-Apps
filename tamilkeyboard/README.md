@@ -1,4 +1,4 @@
-# தமிழன் விசைப்பலகை · Tamilan Keyboard — 1.4
+# தமிழன் விசைப்பலகை · Tamilan Keyboard — 1.5
 
 An independent Android input method for Android 8+. Enable it in Android's keyboard settings, then select it. A system warning appears for all third-party keyboards; install only software you trust. Use the globe to choose another installed input method, including Google voice typing if available. No voice service is included.
 
@@ -16,7 +16,7 @@ The setup screen respects Android 15 system bars; the keyboard settings include 
 
 ## Build and test
 
-`./gradlew :tamilkeyboard:testDebugUnitTest :tamilkeyboard:assembleDebug :tamilkeyboard:assembleRelease` (Android SDK 36 and JDK 17). The debug build is experimental; the separate release candidate uses the owner-backed signer in CI and is not automatically published. CI candidates use the same signer as recent experimental builds for in-place updates; older CI debug-signed candidates must be uninstalled first. Local debug builds use their local debug key unless owner signing is configured. Version 1.4 is published at https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.4. The owner reported the candidate working on a phone and approved publication; the installed-phone hash was not independently checked. The exact signed APK passed focused emulator timing and same-key upgrades from 1.1, 1.2 and 1.3. A separate broader test run failed to find the settings control; it is not counted as passing.
+`./gradlew :tamilkeyboard:testDebugUnitTest :tamilkeyboard:assembleDebug :tamilkeyboard:assembleRelease` (Android SDK 36 and JDK 17). The debug build is experimental; the separate release candidate uses the owner-backed signer in CI and is not automatically published. CI candidates use the same signer as recent experimental builds for in-place updates; older CI debug-signed candidates must be uninstalled first. Local debug builds use their local debug key unless owner signing is configured. Version 1.5 is published at https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.5. The About screen incorrectly shows 1.4; Android App info shows 1.5 / code 15. The owner approved the touch-area candidate, which passed signed upgrades from 1.4 and edge-touch tests on Android 8.1 and 15 emulators. The owner reported the candidate working on a phone and approved publication; the installed-phone hash was not independently checked. The exact signed APK passed focused emulator timing and same-key upgrades from 1.1, 1.2 and 1.3. A separate broader test run failed to find the settings control; it is not counted as passing.
 
 ## Dictionary attribution and data provenance
 

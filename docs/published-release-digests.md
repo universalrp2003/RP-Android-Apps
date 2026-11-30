@@ -1,5 +1,6 @@
 ## Owner-authorized releases — 30 November 2026
 
+- [Tamilan Keyboard 1.5](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.5): 180,284 bytes; SHA-256 `ed319798467416e3930cb25920b1d159d93283e24ca60c514bafc5d748b690b5`. [Receipt](tamilan-keyboard-1.5-publication-receipt.json).
 - [Tamilan Keyboard 1.4](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.4): 180,256 bytes; SHA-256 `33cea40ce3c7dd312839c8c7641699981669c523c3ba99ae9ec69f21e7990ac3`. [Receipt](tamilan-keyboard-1.4-publication-receipt.json).
 - [Android TV Guard 1.5.6](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tvguard-v1.5.6): 11,899,863 bytes; SHA-256 `e0594a4e8f921e913a1cd73c63028ab164fd1842e3e68271617565e3d8abb633`. [Receipt](tvguard-v1.5.6-publication.json).
 - [Tamilan Store 0.20](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.20): 23,159,237 bytes; SHA-256 `78785e881b62eedc4be20a6c48200d892840a301e8e247815914c8a95373f0e0`. [Receipt](tamilan-store-0.20-publication-receipt.json).

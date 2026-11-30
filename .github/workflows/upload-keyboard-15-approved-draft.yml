@@ -1,0 +1,85 @@
+name: Upload approved exact Tamilan Keyboard 1.5 candidate to draft
+on:
+  push:
+    branches: ["arena/2d1f8f54-rp-android-apps"]
+    paths: [".github/workflows/upload-keyboard-15-approved-draft.yml"]
+permissions: {contents: write, actions: read}
+concurrency: {group: upload-approved-keyboard-15, cancel-in-progress: false}
+jobs:
+  upload:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: tamilan-keyboard-v1.5
+      RELEASE_ID: '463508234'
+      SOURCE: a65dd767431c5137438360797064c8644311fade
+      RUN_ID: '46438669353'
+      ARTIFACT_ID: '15389605575'
+      ARTIFACT: Tamilan-Keyboard-1.5-touch-signed-candidate
+      ARCHIVE_SHA: 6b1e7e1c895e209255456d25725b1fd8d5303f05136e30d6fea5856c561182ee
+      APK_SHA: ed319798467416e3930cb25920b1d159d93283e24ca60c514bafc5d748b690b5
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - name: Verify candidate provenance and empty draft
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor "$SOURCE" HEAD
+          python3 - <<'PY'
+          import json,os,subprocess
+          e=os.environ; repo=e['GH_REPO']; assert repo=='universalrp2003/RP-Android-Apps'
+          def api(path): return json.loads(subprocess.check_output(['gh','api',f'repos/{repo}/{path}'],text=True))
+          r=api('releases/'+e['RELEASE_ID'])
+          assert r['draft'] and not r['prerelease'] and r['tag_name']==e['TAG'] and r['target_commitish']==e['SOURCE'] and not r['assets']
+          run=api('actions/runs/'+e['RUN_ID'])
+          assert (run['status'],run['conclusion'],run['head_sha'],run['path'])==('completed','success',e['SOURCE'],'.github/workflows/tamil-keyboard-15-touch-candidate.yml')
+          a=api('actions/artifacts/'+e['ARTIFACT_ID'])
+          assert not a['expired'] and a['name']==e['ARTIFACT'] and str(a['workflow_run']['id'])==e['RUN_ID'] and a['workflow_run']['head_sha']==e['SOURCE']
+          assert a['digest']=='sha256:'+e['ARCHIVE_SHA']
+          job=api('actions/jobs/141917456173'); assert job['conclusion']=='success'
+          for n in ['Test and build keyboard','Verify signed candidate and exact public 1.4 baseline','Android 8.1 signed upgrade and touch checks','Android 15 signed upgrade, touch and orientation checks','Verify tested artifact']:
+              assert any(s['name']==n and s['conclusion']=='success' for s in job['steps']),n
+          old=api('releases/tags/tamilan-keyboard-v1.4')
+          assert not old['draft'] and not old['prerelease']
+          assert any(x['name']=='Tamilan-Keyboard-v1.4.apk' and x['digest']=='sha256:33cea40ce3c7dd312839c8c7641699981669c523c3ba99ae9ec69f21e7990ac3' for x in old['assets'])
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          name: Tamilan-Keyboard-1.5-touch-signed-candidate
+          run-id: '46438669353'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/candidate
+      - name: Verify exact APK and signer
+        run: |
+          set -euo pipefail
+          apk="$RUNNER_TEMP/candidate/Tamilan-Keyboard-v1.5.apk"
+          echo "$APK_SHA  $apk" | sha256sum -c -
+          python3 - <<'PY'
+          import json,os,pathlib
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])/'candidate'
+          a=json.loads((p/'verification.json').read_text())
+          assert (a['source'],a['version'],a['version_code'],a['sha256'],a['bytes'])==(os.environ['SOURCE'],'1.5',15,os.environ['APK_SHA'],180284)
+          assert a['android_8_1_emulator'] and a['android_15_emulator'] and not a['published']
+          PY
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
+          grep -F "package: name='com.universalrp.tamilkeyboard.experimental' versionCode='15' versionName='1.5'" "$RUNNER_TEMP/badging"
+          ! grep -Fq application-debuggable "$RUNNER_TEMP/badging"
+          ! grep -E 'uses-permission: name=.android.permission.(INTERNET|RECORD_AUDIO|READ_CONTACTS)' "$RUNNER_TEMP/badging"
+          "$tools/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/signer"
+          signer="$(sed -n 's/.*certificate SHA-256 digest:[[:space:]]*//p' "$RUNNER_TEMP/signer" | tr -d ' :\r' | tr A-F a-f | sort -u)"
+          test "$signer" = 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d
+      - name: Upload exact verified APK to draft
+        run: |
+          set -euo pipefail
+          gh release upload "$TAG" "$RUNNER_TEMP/candidate/Tamilan-Keyboard-v1.5.apk" --repo "$GH_REPO"
+          gh api "repos/$GH_REPO/releases/$RELEASE_ID" > "$RUNNER_TEMP/release.json"
+          python3 - <<'PY'
+          import json,os,pathlib
+          e=os.environ; r=json.loads(pathlib.Path(e['RUNNER_TEMP'],'release.json').read_text())
+          assert r['draft'] and r['tag_name']==e['TAG'] and len(r['assets'])==1
+          a=r['assets'][0]
+          assert a['name']=='Tamilan-Keyboard-v1.5.apk' and a['size']==180284 and a['state']=='uploaded' and a['digest']=='sha256:'+e['APK_SHA']
+          PY

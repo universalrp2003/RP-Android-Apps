@@ -1,0 +1,34 @@
+package com.universalrp.tamilkeyboard;
+
+import static org.junit.Assert.*;
+import android.content.Context;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+@RunWith(AndroidJUnit4.class)
+public class KeyboardUpgrade15Test {
+    private Context context() { return InstrumentationRegistry.getInstrumentation().getTargetContext(); }
+    @Test public void prepare14Settings() throws Exception {
+        Context c = context();
+        assertEquals("1.4", c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName);
+        assertTrue(c.getSharedPreferences("keyboard_appearance", 0).edit()
+            .putInt("theme", 2).putInt("height_dp", 56).putBoolean("auto_caps", true)
+            .putBoolean("auto_space_word_pause", true).putInt("word_space_delay_index", 2).commit());
+        assertTrue(c.getSharedPreferences("upgrade_smoke", 0).edit().putString("marker", "preserve-me").commit());
+    }
+    @Test public void verify15Settings() throws Exception {
+        Context c = context();
+        assertEquals("1.5", c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName);
+        var p = c.getSharedPreferences("keyboard_appearance", 0);
+        assertEquals(2, p.getInt("theme", -1));
+        assertEquals(56, p.getInt("height_dp", -1));
+        assertTrue(p.getBoolean("auto_caps", false));
+        assertTrue(p.getBoolean("auto_space_word_pause", false));
+        assertEquals(2, p.getInt("word_space_delay_index", -1));
+        assertEquals("preserve-me", c.getSharedPreferences("upgrade_smoke", 0).getString("marker", ""));
+        p.edit().clear().commit();
+        c.getSharedPreferences("upgrade_smoke", 0).edit().clear().commit();
+    }
+}

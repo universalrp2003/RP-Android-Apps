@@ -23,7 +23,9 @@ class KeyboardAboutTest(unittest.TestCase):
         self.assertIn('தமிழன் செயலி அங்காடி', source)
         self.assertIn('cannot automatically check or verify', source)
         self.assertIn('WEBSITE + "#app-tamilan-keyboard"', source)
-        self.assertIn('Latest public version: v1.4', site)
+        self.assertIn('Latest public version: v1.5', site)
+        # The immutable 1.5 APK's About heading accidentally retains 1.4.
+        self.assertIn('Tamilan Keyboard 1.4', source)
         self.assertIn('test build can be newer', source)
         self.assertIn('CATEGORY_BROWSABLE', source)
         self.assertIn('only when tapped', source)

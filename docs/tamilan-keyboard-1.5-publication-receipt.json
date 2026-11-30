@@ -1,0 +1,20 @@
+{
+  "tag": "tamilan-keyboard-v1.5",
+  "version": "1.5",
+  "version_code": 15,
+  "source": "a65dd767431c5137438360797064c8644311fade",
+  "release_id": 463508234,
+  "asset_id": 813097394,
+  "published_at": "2026-11-30T14:46:39Z",
+  "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.5/Tamilan-Keyboard-v1.5.apk",
+  "bytes": 180284,
+  "apk_sha256": "ed319798467416e3930cb25920b1d159d93283e24ca60c514bafc5d748b690b5",
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "candidate_run": 46438669353,
+  "artifact_id": 15389605575,
+  "draft_upload_run": 46442593837,
+  "rebuilt": false,
+  "owner_reports_working": true,
+  "physical_device_hash_matched": false,
+  "known_issue": "About screen still displays 1.4; Android package version is 1.5 code 15."
+}

@@ -213,7 +213,19 @@ public final class KeyboardService extends InputMethodService {
     }
     private Button add(LinearLayout row, String label, float weight, Runnable action) {
         Button b = button(label, action);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(keyHeight), weight); p.setMargins(dp(1),dp(1),dp(1),dp(1)); row.addView(b,p); return b;
+        // Keep the existing total row height, but give the key the former margin area
+        // as well. Adjacent key views now meet without overlapping, so touches in the
+        // visual gaps land on the nearest cell instead of disappearing. The normal
+        // Button background still draws its own inset; no extra keyboard height is used.
+        LinearLayout.LayoutParams p;
+        if (settingsOpen || calculatorOpen) {
+            p = new LinearLayout.LayoutParams(0, dp(keyHeight), weight);
+            p.setMargins(dp(1), dp(1), dp(1), dp(1));
+        } else {
+            p = new LinearLayout.LayoutParams(0, dp(keyHeight) + 2 * dp(1), weight);
+        }
+        row.addView(b, p);
+        return b;
     }
     private void addBackspace(LinearLayout row, float weight) {
         Button key = add(row, "⌫", weight, this::backspace);
