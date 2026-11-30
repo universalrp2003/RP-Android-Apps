@@ -6,7 +6,7 @@ Live Guard **3.05** expands abbreviated month names in spoken news dates. [Signe
 Animal Sounds **0.22** fixes what the owner saw on a phone: Tamil text now reads at the English visual size (no more two-line title), Settings shows every detail without dropdowns, About keeps only the website and GitHub links with the apps as a plain list, and reference photos are on by default. [Signed update](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/animal-sounds-v0.22) installs over 0.21 in place. Emulator-verified only; not phone-tested before publication.
 
 
-**Tamilan Store 0.19** is the [current public Store release](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.19). Store 0.20, with the Keyboard, TV Guard and Weekly Money galleries, has been tested by the owner but is **not yet published**: release creation was blocked by GitHub Actions permissions. [Candidate and status](docs/store-020-tv-storage-candidate.md).
+**Tamilan Store 0.19** is the [current public Store release](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.19). The owner reports that the Store 0.20 candidate works; it includes Keyboard, TV Guard and Weekly Money galleries but is **not yet published**: release creation was blocked by GitHub Actions permissions. [Candidate and status](docs/store-020-tv-storage-candidate.md).
 
 
 **Tamilan Keyboard 1.1** is the [current public keyboard](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.1); **Kurippu 1.3** is the [current public note app](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/kurippu-v1.3).
