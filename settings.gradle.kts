@@ -56,3 +56,7 @@ project(":kurippu").projectDir = file("kurippu/app")
 // Offline-first Tamil and English keyboard experiment; no publication integration.
 include(":tamilkeyboard")
 project(":tamilkeyboard").projectDir = file("tamilkeyboard/app")
+
+// Unpublished, offline sound-masking experiment; no Store integration.
+include(":noisemasker")
+project(":noisemasker").projectDir = file("noisemasker/app")

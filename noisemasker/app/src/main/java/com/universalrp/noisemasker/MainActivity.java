@@ -1,0 +1,79 @@
+package com.universalrp.noisemasker;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.*;
+
+public final class MainActivity extends Activity {
+    private Spinner sounds, timer;
+    private SeekBar level;
+    private TextView state, levelLabel;
+    private Button toggle;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable refresh = new Runnable() { public void run() { updateState(); handler.postDelayed(this, 500); } };
+    private final String[] colors = {"Pink", "Brown", "White"};
+    private final int[] minutes = {15, 30, 60, 120, 240, 480};
+    private int dp(float n) { return (int)(n * getResources().getDisplayMetrics().density + .5f); }
+    private TextView text(String s, int size, int color) {
+        TextView v = new TextView(this); v.setText(s); v.setTextSize(size); v.setTextColor(color); v.setPadding(0, dp(8), 0, dp(8)); return v;
+    }
+    private void add(LinearLayout root, View v) { root.addView(v, new LinearLayout.LayoutParams(-1, -2)); }
+    @Override public void onCreate(Bundle b) {
+        super.onCreate(b);
+        setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(dp(24), dp(24), dp(24), dp(32));
+        scroll.addView(root); setContentView(scroll);
+        add(root, text("NOISEMASKER  ·  PREVIEW", 14, Color.rgb(97,211,194)));
+        add(root, text("Make room for quiet.", 30, Color.WHITE));
+        add(root, text("Play a gentle background sound through your phone, wired headphones, or a connected speaker.", 16, 0xffc7d3dd));
+        state = text("Ready", 16, 0xff61d3c2); add(root, state);
+        toggle = new Button(this); toggle.setText("Start sound"); toggle.setMinHeight(dp(56)); add(root, toggle);
+        add(root, text("Sound", 18, Color.WHITE));
+        sounds = new Spinner(this); sounds.setContentDescription("Sound color");
+        ArrayAdapter<String> soundsAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, colors); sounds.setAdapter(soundsAdapter); if (MaskService.active) sounds.setSelection(MaskService.uiColor.ordinal()); add(root, sounds);
+        add(root, text("Pink: balanced  ·  Brown: deeper  ·  White: brighter\nTry each at a low volume; results vary by speaker and room.", 14, 0xffc7d3dd));
+        levelLabel = text("App level: " + (MaskService.active ? MaskService.uiLevel : 10) + "%", 18, Color.WHITE); add(root, levelLabel);
+        level = new SeekBar(this); level.setMax(100); level.setProgress(MaskService.active ? MaskService.uiLevel : 10); level.setContentDescription("App sound level"); add(root, level);
+        add(root, text("This is not a sound-pressure or power meter. Device and speaker volume are separate.", 14, 0xffc7d3dd));
+        add(root, text("Stop timer", 18, Color.WHITE));
+        timer = new Spinner(this); timer.setContentDescription("Stop timer");
+        timer.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, new String[]{"15 minutes", "30 minutes", "1 hour", "2 hours", "4 hours", "8 hours"})); int timerChoice = 1; if (MaskService.active) for (int i=0;i<minutes.length;i++) if (minutes[i]==MaskService.uiMinutes) timerChoice=i; timer.setSelection(timerChoice); add(root, timer);
+        add(root, text("Timer is set when playback starts. To change it, stop and start again.", 14, 0xffc7d3dd));
+        add(root, text("Listen safely", 20, Color.WHITE));
+        add(root, text("Start with phone and amplifier volume low. Increase only as needed. Stop if sound is uncomfortable or distorted. A percentage cannot guarantee hearing or speaker safety. Keep alarms and important sounds audible.", 15, 0xffffd18b));
+        add(root, text("This adds sound; it does not cancel or block noise. No microphone or internet is used. Sleep benefits are not guaranteed.", 15, 0xffc7d3dd));
+        toggle.setOnClickListener(v -> {
+            if (MaskService.active) { startService(new Intent(this, MaskService.class).setAction(MaskService.STOP)); updateState(); }
+            else {
+                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 10);
+                startForegroundService(settings(MaskService.START));
+                state.setText("Starting…");
+            }
+        });
+        level.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onStartTrackingTouch(SeekBar b) {} public void onStopTrackingTouch(SeekBar b) {}
+            public void onProgressChanged(SeekBar b, int progress, boolean user) { levelLabel.setText("App level: " + progress + "%"); if (user) updatePlayback(); }
+        });
+        sounds.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            public void onItemSelected(android.widget.AdapterView<?> parent, View v, int pos, long id) { updatePlayback(); }
+            public void onNothingSelected(android.widget.AdapterView<?> parent) {}
+        });
+    }
+    private Intent settings(String action) { return new Intent(this, MaskService.class).setAction(action)
+        .putExtra("color", colors[sounds.getSelectedItemPosition()].toUpperCase(java.util.Locale.ROOT))
+        .putExtra("level", level.getProgress()).putExtra("minutes", minutes[timer.getSelectedItemPosition()]); }
+    private void updatePlayback() { if (MaskService.active) startService(settings(MaskService.UPDATE)); }
+    private void updateState() { if (state == null) return; state.setText(MaskService.status); toggle.setText(MaskService.active ? "Stop sound" : "Start sound"); timer.setEnabled(!MaskService.active); }
+    @Override protected void onResume() { super.onResume(); handler.post(refresh); }
+    @Override protected void onPause() { handler.removeCallbacks(refresh); super.onPause(); }
+}
