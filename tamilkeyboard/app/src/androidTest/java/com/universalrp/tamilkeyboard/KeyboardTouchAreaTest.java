@@ -67,9 +67,16 @@ public class KeyboardTouchAreaTest {
         UiObject2 field = device.wait(Until.findObject(By.res(context.getPackageName(), "practice_field")), 10000);
         assertNotNull(field);
         field.click(); editor(""); TestKeyboard.show();
-        UiObject2 language = device.wait(Until.findObject(By.desc("Switch Tamil and English")), 10000);
-        assertNotNull("Keyboard controls should be visible", language);
-        if (device.hasObject(By.text("அ"))) { language.click(); Thread.sleep(300); }
+        // An earlier upgrade test may leave the IME hidden. Refocus as the other
+        // keyboard UI tests do, and wait for the real typing view, not just the editor.
+        if (device.wait(Until.findObject(By.text("q")), 4000) == null
+                && !device.hasObject(By.text("அ"))) {
+            field.click(); TestKeyboard.show();
+        }
+        if (device.hasObject(By.text("அ"))) {
+            UiObject2 language = device.wait(Until.findObject(By.desc("Switch Tamil and English")), 10000);
+            assertNotNull("Language control", language); language.click(); Thread.sleep(300);
+        }
 
         Rect q = key("q").getVisibleBounds();
         Rect w = key("w").getVisibleBounds();
@@ -86,7 +93,7 @@ public class KeyboardTouchAreaTest {
         Rect space = key("space").getVisibleBounds();
         tap(space.left, space.centerY(), "qwa ");
         editor(""); Thread.sleep(300);
-        language = device.wait(Until.findObject(By.desc("Switch Tamil and English")), 10000);
+        UiObject2 language = device.wait(Until.findObject(By.desc("Switch Tamil and English")), 10000);
         assertNotNull(language); language.click();
         Rect tamil = key("க").getVisibleBounds();
         tap(tamil.right - 1, tamil.centerY(), "க");
