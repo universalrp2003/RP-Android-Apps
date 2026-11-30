@@ -42,7 +42,7 @@ public final class KeyboardService extends InputMethodService {
     private boolean backspaceHeld, autoWordSpaceEnabled;
     private final Handler wordSpaceHandler = new Handler(Looper.getMainLooper());
     private Runnable pendingWordSpace;
-    private static final long WORD_SPACE_DELAY_MS = 1800;
+    private int wordSpaceDelayIndex = WordSpaceTiming.DEFAULT_INDEX;
     private final Handler repeatHandler = new Handler(Looper.getMainLooper());
     private final Runnable repeatDelete = new Runnable() {
         @Override public void run() {
@@ -134,6 +134,7 @@ public final class KeyboardService extends InputMethodService {
         autoCapEnabled = prefs.getBoolean("auto_caps", false);
         autoSpaceEnabled = prefs.getBoolean("auto_space_punctuation", false);
         autoWordSpaceEnabled = prefs.getBoolean("auto_space_word_pause", false);
+        wordSpaceDelayIndex = WordSpaceTiming.safeIndex(prefs.getInt("word_space_delay_index", WordSpaceTiming.DEFAULT_INDEX));
         int requested = KeyboardPreferences.height(prefs);
         screenDp = (int)(getResources().getDisplayMetrics().heightPixels / getResources().getDisplayMetrics().density);
         landscape = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
@@ -360,12 +361,19 @@ public final class KeyboardService extends InputMethodService {
             loadAppearance(); render();
         });
         LinearLayout wordSpacing = row();
-        Button wordSpace = add(wordSpacing, "Word space after pause: " + (autoWordSpaceEnabled ? "On" : "Off"), 1, () -> {
+        Button wordSpace = add(wordSpacing, "Word space: " + (autoWordSpaceEnabled ? "On" : "Off"), 3, () -> {
             cancelWordSpace();
             KeyboardPreferences.get(this).edit().putBoolean("auto_space_word_pause", !autoWordSpaceEnabled).apply();
             loadAppearance(); render();
         });
         wordSpace.setContentDescription("Word space after pause: " + (autoWordSpaceEnabled ? "On" : "Off"));
+        Button wordDelay = add(wordSpacing, "Delay: " + WordSpaceTiming.label(wordSpaceDelayIndex) + "s", 2, () -> {
+            cancelWordSpace();
+            int next = WordSpaceTiming.nextIndex(wordSpaceDelayIndex);
+            KeyboardPreferences.get(this).edit().putInt("word_space_delay_index", next).apply();
+            loadAppearance(); render();
+        });
+        wordDelay.setContentDescription("Word space delay: " + WordSpaceTiming.label(wordSpaceDelayIndex) + " seconds; tap to change");
         boolean more = KeyboardPreferences.get(this).getBoolean("more_suggestions", false);
         Button moreSuggestions = add(typing, "More suggestions: " + (more ? "On" : "Off"), 1, () -> {
             KeyboardPreferences.get(this).edit().putBoolean("more_suggestions", !more).apply();
@@ -556,7 +564,7 @@ public final class KeyboardService extends InputMethodService {
             ic.commitText(" ", 1);
             refreshAutoShift(); render();
         };
-        wordSpaceHandler.postDelayed(pendingWordSpace, WORD_SPACE_DELAY_MS);
+        wordSpaceHandler.postDelayed(pendingWordSpace, WordSpaceTiming.delayMs(wordSpaceDelayIndex));
     }
     private void enter() {
         cancelWordSpace();

@@ -20,7 +20,7 @@ assert os.environ.get('CI') == 'true' and os.environ.get('GITHUB_ACTIONS') == 't
 assert run('adb', 'get-serialno').strip().startswith('emulator-')
 assert run('adb', 'shell', 'getprop', 'ro.kernel.qemu').strip() == '1'
 old = Path('/tmp/Tamilan-Keyboard-v1.1.apk')
-new = Path(os.environ['RUNNER_TEMP']) / 'keyboard-candidate/Tamilan-Keyboard-v1.3.apk'
+new = Path(os.environ['RUNNER_TEMP']) / 'keyboard-candidate/Tamilan-Keyboard-v1.4.apk'
 test, = Path('tamilkeyboard/app/build/outputs/apk/androidTest/debug').glob('*.apk')
 assert hashlib.sha256(old.read_bytes()).hexdigest() == '264e1f8b5d513066609dc467d0bd35950aac137300be5ef9ebec8fc71c396c5a'
 sha = hashlib.sha256(new.read_bytes()).hexdigest()
@@ -54,6 +54,18 @@ run('adb', 'install', '-r', str(new))
 after = run('adb', 'shell', 'cmd', 'package', 'list', 'packages', '-U', pkg)
 assert re.search(r'uid:' + uid.group(1) + r'\b', after), after
 instrument('KeyboardUpgrade12Test#verifyUpgradePreservesSettings')
+# Verify an in-place upgrade from the exact 1.3 candidate offered to the owner.
+run('adb', 'uninstall', pkg)
+prior13 = Path(os.environ['RUNNER_TEMP']) / 'keyboard-13-baseline/Tamilan-Keyboard-v1.3.apk'
+assert hashlib.sha256(prior13.read_bytes()).hexdigest() == '50b62f0d0870e5a7c1236c69363c6d651867adfad79e8962b40d051db215bc23'
+run('adb', 'install', str(prior13)); run('adb', 'install', '-r', str(test))
+instrument('KeyboardUpgrade12Test#prepareCandidate13Settings')
+before = run('adb', 'shell', 'cmd', 'package', 'list', 'packages', '-U', pkg)
+uid = re.search(r'uid:(\d+)', before); assert uid, before
+run('adb', 'install', '-r', str(new))
+after = run('adb', 'shell', 'cmd', 'package', 'list', 'packages', '-U', pkg)
+assert re.search(r'uid:' + uid.group(1) + r'\b', after), after
+instrument('KeyboardUpgrade12Test#verifyUpgradeFrom13')
 ime = pkg + '/com.universalrp.tamilkeyboard.KeyboardService'
 run('adb', 'shell', 'ime', 'enable', ime); run('adb', 'shell', 'ime', 'set', ime)
 assert run('adb', 'shell', 'settings', 'get', 'secure', 'default_input_method').strip() == ime

@@ -106,6 +106,21 @@ public class KeyboardWordSpaceTest {
         setField("", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS, 0);
         type("text"); pause(); assertEquals("text", fieldText());
         setField("", ordinary, 0);
+        tapDescription("Keyboard settings");
+        tapDescription("Word space delay: 1.0 seconds; tap to change");
+        tapDescription("Word space delay: 1.8 seconds; tap to change");
+        assertEquals(3, context().getSharedPreferences("keyboard_appearance", 0).getInt("word_space_delay_index", -1));
+        tap("Done"); type("text"); Thread.sleep(1000);
+        assertEquals("The three-second setting must not trigger early", "text", fieldText());
+        Thread.sleep(2600); assertEquals("text ", fieldText());
+        setField("", ordinary, 0);
+        tapDescription("Keyboard settings");
+        tapDescription("Word space delay: 3.0 seconds; tap to change"); tap("Done");
+        type("text"); Thread.sleep(1300); assertEquals("The half-second setting must trigger promptly", "text ", fieldText());
+        setField("", ordinary, 0);
+        tapDescription("Keyboard settings");
+        tapDescription("Word space delay: 0.5 seconds; tap to change"); tap("Done");
+        setField("", ordinary, 0);
         tapDescription("Switch Tamil and English");
         tap("அ"); tap("த"); tap("து"); pause(); assertEquals("அது ", fieldText());
     }
