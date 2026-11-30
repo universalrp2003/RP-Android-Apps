@@ -4,8 +4,9 @@ import glob, subprocess, time, xml.etree.ElementTree as ET
 def adb(*args):
     return subprocess.check_output(['adb', *args], text=True, stderr=subprocess.STDOUT)
 def screen():
-    adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml')
-    return ET.fromstring(adb('shell', 'cat', '/sdcard/ui.xml'))
+    output = adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml')
+    if 'dumped to' not in output: raise RuntimeError('uiautomator: ' + output.strip())
+    return ET.fromstring(adb('exec-out', 'cat', '/sdcard/ui.xml'))
 def wait_text(label, seconds=45):
     until = time.monotonic() + seconds
     root = ET.Element('empty')
@@ -13,7 +14,7 @@ def wait_text(label, seconds=45):
     while time.monotonic() < until:
         try:
             root = screen()
-        except (subprocess.CalledProcessError, ET.ParseError) as error:
+        except (subprocess.CalledProcessError, ET.ParseError, RuntimeError) as error:
             last_error = error
             time.sleep(1)
             continue
