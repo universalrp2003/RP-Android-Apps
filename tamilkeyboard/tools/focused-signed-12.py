@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+"""Focused exact-signed in-place upgrade and geometry on disposable emulators."""
+import hashlib
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+
+def run(*args):
+    return subprocess.check_output(args, text=True, stderr=subprocess.STDOUT)
+
+assert os.environ.get('CI') == 'true' and os.environ.get('GITHUB_ACTIONS') == 'true'
+assert run('adb', 'get-serialno').strip().startswith('emulator-')
+assert run('adb', 'shell', 'getprop', 'ro.kernel.qemu').strip() == '1'
+old = Path('/tmp/Tamilan-Keyboard-v1.1.apk')
+new = Path(os.environ['RUNNER_TEMP']) / 'keyboard-candidate/Tamilan-Keyboard-v1.2.apk'
+test = Path('tamilkeyboard/app/build/outputs/apk/androidTest/debug/tamilkeyboard-debug-androidTest.apk')
+assert hashlib.sha256(old.read_bytes()).hexdigest() == '264e1f8b5d513066609dc467d0bd35950aac137300be5ef9ebec8fc71c396c5a'
+sha = hashlib.sha256(new.read_bytes()).hexdigest()
+pkg = 'com.universalrp.tamilkeyboard.experimental'
+target = pkg + '.test/androidx.test.runner.AndroidJUnitRunner'
+
+def instrument(name):
+    result = run('adb', 'shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
+                 'com.universalrp.tamilkeyboard.' + name, target)
+    print(result, flush=True)
+    if 'OK (1 test)' not in result:
+        raise RuntimeError(name + ' failed: ' + result)
+
+run('adb', 'install', str(old)); run('adb', 'install', '-r', str(test))
+instrument('KeyboardUpgrade12Test#preparePublic11Settings')
+before = run('adb', 'shell', 'cmd', 'package', 'list', 'packages', '-U', pkg)
+uid = re.search(r'uid:(\d+)', before); assert uid, before
+run('adb', 'install', '-r', str(new))
+after = run('adb', 'shell', 'cmd', 'package', 'list', 'packages', '-U', pkg)
+assert re.search(r'uid:' + uid.group(1) + r'\b', after), after
+instrument('KeyboardUpgrade12Test#verifyUpgradePreservesSettings')
+ime = pkg + '/com.universalrp.tamilkeyboard.KeyboardService'
+run('adb', 'shell', 'ime', 'enable', ime); run('adb', 'shell', 'ime', 'set', ime)
+run('adb', 'shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1')
+if '--modes' in sys.argv:
+    instrument('KeyboardLandscapeTest')
+    run('python3', 'tamilkeyboard/tools/bottom-spacing-smoke.py', '--modes')
+else:
+    instrument('KeyboardBottomSpacingTest')
+paths = run('adb', 'shell', 'pm', 'path', pkg).splitlines()
+assert len(paths) == 1 and paths[0].startswith('package:')
+installed = run('adb', 'shell', 'sha256sum', paths[0][len('package:'):]).split()[0]
+assert installed == sha == hashlib.sha256(new.read_bytes()).hexdigest()
+print('Focused signed upgrade and installed APK hash passed: ' + sha, flush=True)
