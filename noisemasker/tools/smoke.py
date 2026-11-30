@@ -11,10 +11,10 @@ def wait_text(label, seconds=20):
     while time.monotonic() < until:
         root = screen()
         for node in root.iter('node'):
-            if label in node.attrib.get('text', ''):
+            if label.casefold() in node.attrib.get('text', '').casefold():
                 return node
         time.sleep(1)
-    raise AssertionError('Missing UI text: ' + label)
+    raise AssertionError('Missing UI text: ' + label + '; observed: ' + repr([n.attrib.get('text') for n in root.iter('node') if n.attrib.get('text')]))
 def tap(node):
     import re
     x1,y1,x2,y2 = map(int,re.findall(r'\d+',node.attrib['bounds']))
