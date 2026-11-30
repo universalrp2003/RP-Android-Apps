@@ -90,20 +90,16 @@ object OverlaySampler {
         )
     }
 
-    /** Free space on the data filesystem, as reported by StatFs. */
+    /** Android-reported availability on the built-in internal volume, not a hardware estimate. */
     fun storage(context: Context): OverlayMetric {
-        // Two layers of honesty, because this TV defeated the first one:
-        //  - /data is a partition, not the drive, so reading it alone produced 26 GB on a 16 GB set;
-        //  - the filesystem itself overstates its size (32 GiB on a 14.68 GiB chip), so comparing
-        //    free space against the volume's own capacity also passes.
-        // StorageTruth therefore caps the figure by the physical disk size.
-        val free = com.universalrp.tvguard.hardware.StorageTruth.honestFreeSpace(context)
-            ?: return OverlayMetric("Storage", "-- GB", Band.UNAVAILABLE, false)
+        val volume = com.universalrp.tvguard.hardware.StorageTruth.internalAvailable(context)
+        val value = volume?.let { android.text.format.Formatter.formatFileSize(context, it.availableBytes) }
+            ?: context.getString(com.universalrp.tvguard.R.string.evidence_unavailable)
         return OverlayMetric(
             "Storage",
-            String.format(Locale.US, "%.1f GB", free.freeGb),
-            StatusThresholds.storage(free.percentFree),
-            true,
+            context.getString(com.universalrp.tvguard.R.string.overlay_internal_available, value),
+            volume?.let { StatusThresholds.storage(it.percentFree) } ?: Band.UNAVAILABLE,
+            volume != null,
         )
     }
 

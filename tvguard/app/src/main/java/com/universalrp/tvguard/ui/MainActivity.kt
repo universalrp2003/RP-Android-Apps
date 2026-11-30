@@ -2018,22 +2018,12 @@ fun TvToolsView(
                             stringResource(R.string.storage_gib_value, gib(storage.dataTotalBytes - storage.dataFreeBytes))
                         } else stringResource(R.string.evidence_unavailable)
                     )
-                    // The figure the pill shows: free space after the physical-disk check. Stated
-                    // separately so a filesystem that overstates its own size is visible here
-                    // rather than silently capped in one place and not the other.
-                    val honest = com.universalrp.tvguard.hardware.StorageTruth.honestFreeSpace(context)
-                    val honestText: String = if (honest == null) {
-                        stringResource(R.string.evidence_unavailable)
-                    } else {
-                        val note = if (honest.capped) stringResource(R.string.storage_capped_note) else ""
-                        stringResource(
-                            R.string.storage_honest_free_value,
-                            gib(honest.freeBytes),
-                            gib(honest.totalBytes),
-                            note
-                        )
-                    }
-                    DetailRow(stringResource(R.string.storage_honest_free), honestText)
+                    // Same Android internal-volume API as the overlay; not a physical measurement.
+                    val internal = com.universalrp.tvguard.hardware.StorageTruth.internalAvailable(context)
+                    val internalText = internal?.let {
+                        android.text.format.Formatter.formatFileSize(context, it.availableBytes)
+                    } ?: unavailable
+                    DetailRow(stringResource(R.string.storage_honest_free), internalText)
                     DetailRow(stringResource(R.string.storage_system), capacity(storage.systemTotalBytes))
                     DetailRow(stringResource(R.string.storage_vendor), capacity(storage.vendorTotalBytes))
                     DetailRow(stringResource(R.string.storage_cache), capacity(storage.cacheTotalBytes))

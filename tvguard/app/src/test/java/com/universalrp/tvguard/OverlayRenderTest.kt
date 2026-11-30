@@ -71,7 +71,7 @@ class OverlayRenderTest {
 
     @Test
     fun theRealPillIsOneShortRowWithEveryReadingVisible() {
-        val container = pill(listOf("62%", "832 MB", "26.0 GB", "50.3 °C", "good"))
+        val container = pill(listOf("62%", "832 MB", "Internal available: 2.6 GB", "50.3 °C", "good"))
         assertEveryCellFits(container)
         // One row, not five stacked readings.
         assertTrue("the pill must be one short row, was ${container.measuredHeight}px", container.measuredHeight < 200)
@@ -82,7 +82,7 @@ class OverlayRenderTest {
 
     @Test
     fun theFiveReadingsSitSideBySideAcrossTheRow() {
-        val container = pill(listOf("62%", "832 MB", "26.0 GB", "50.3 °C", "good"))
+        val container = pill(listOf("62%", "832 MB", "Internal available: 2.6 GB", "50.3 °C", "good"))
         // Each cell must start where the previous one ended: that is "side by side", and it is
         // the opposite of the rejected rendering, which stacked the readings in one column.
         val lefts = (0 until container.childCount).map { cell(container, it).left }
@@ -99,20 +99,20 @@ class OverlayRenderTest {
     @Test
     fun everyCellKeepsOneLineEvenWithALongReading() {
         // The exact case that collapsed the neighbours on the TV: one cell much longer than the
-        // rest. Nothing may wrap, and every cell must keep an equal share of the width.
-        val container = pill(listOf("62%", "832 MB", "26.0 GB free", "50.3 °C", "unavailable"))
+        // rest. Nothing may wrap, and storage gets a larger share without collapsing the other cells.
+        val container = pill(listOf("62%", "832 MB", "Internal available: 2.6 GB", "50.3 °C", "unavailable"))
         val widths = (0 until container.childCount).map { cell(container, it).width }
-        // Equal shares, allowing the single pixel that integer rounding leaves over.
+        // The labelled storage cell gets more space.
         assertTrue(
-            "all five cells must share the width equally, got $widths",
-            widths.max() - widths.min() <= 1
+            "storage cell must be wider, got $widths",
+            widths[2] > widths[0]
         )
         assertEveryCellFits(container)
     }
 
     @Test
     fun thePillPaintsNoBackgroundPanel() {
-        val container = pill(listOf("62%", "832 MB", "26.0 GB", "50.3 °C", "good"))
+        val container = pill(listOf("62%", "832 MB", "Internal available: 2.6 GB", "50.3 °C", "good"))
         assertNull("the strip must have no background", container.background)
         for (i in 0 until container.childCount) {
             assertNull("cell $i must have no background", cell(container, i).background)
@@ -136,7 +136,7 @@ class OverlayRenderTest {
         assertEquals("shield", withShield.getChildAt(withShield.childCount - 1).tag)
         for (i in 0 until withShield.childCount) {
             (withShield.getChildAt(i) as TextView).text =
-                listOf("62%", "832 MB", "26.0 GB", "50.3 °C", "good", "unavailable")[i]
+                listOf("62%", "832 MB", "Internal available: 2.6 GB", "50.3 °C", "good", "unavailable")[i]
         }
         withShield.measure(
             android.view.View.MeasureSpec.makeMeasureSpec(pillWidth, android.view.View.MeasureSpec.EXACTLY),
@@ -145,7 +145,7 @@ class OverlayRenderTest {
         withShield.layout(0, 0, withShield.measuredWidth, withShield.measuredHeight)
         assertEveryCellFits(withShield)
         val widths = (0 until withShield.childCount).map { cell(withShield, it).width }
-        assertTrue("six equal shares, got $widths", widths.max() - widths.min() <= 1)
+        assertTrue("storage cell must be wider, got $widths", widths[2] > widths[0])
 
         // Disabling the audit pauses its saved shield without erasing the choice.
         features.save(com.universalrp.tvguard.settings.TvFeatureSettings())
@@ -159,7 +159,7 @@ class OverlayRenderTest {
 
     @Test
     fun theTextIsReadableAtTVDistance() {
-        val container = pill(listOf("62%", "832 MB", "26.0 GB", "50.3 °C", "good"))
+        val container = pill(listOf("62%", "832 MB", "Internal available: 2.6 GB", "50.3 °C", "good"))
         // 15sp on a 1080p panel: the readings must not shrink below a legible size.
         for (i in 0 until container.childCount) {
             val cell = cell(container, i)

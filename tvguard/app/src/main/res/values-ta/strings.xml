@@ -235,9 +235,8 @@
     <string name="btn_close">மூடு</string>
     <string name="btn_install">நிறுவு</string>
     <string name="btn_delete">நீக்கு</string>
-    <string name="storage_honest_free">பில்லில் காட்டப்படும் இடம்</string>
-    <string name="storage_honest_free_value">%2$s GiB இல் %1$s GiB இலவசம் %3$s</string>
-    <string name="storage_capped_note"> (இயற்பியல் வட்டுக்கு வரம்பிடப்பட்டது; கோப்பு முறைமை அதிகமாகக் கூறுகிறது)</string>
+    <string name="overlay_internal_available">உள் இருப்பு: %1$s</string>
+    <string name="storage_honest_free">உள் சேமிப்பு இருப்பு (Android)</string>
     <string name="running_recent">சமீபத்திய பயன்பாடு</string>
     <string name="shizuku_title">ஷிசுகு விவரங்கள்</string>
     <string name="shizuku_subtitle">விருப்பமான, படிக்க மட்டும் செயலி மற்றும் நினைவக விவரங்கள்</string>
