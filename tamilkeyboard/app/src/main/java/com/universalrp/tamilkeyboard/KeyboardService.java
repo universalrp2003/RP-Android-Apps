@@ -4,6 +4,8 @@ import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.os.Build;
+import android.view.WindowInsets;
+import android.view.WindowManager;
 import android.widget.HorizontalScrollView;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
@@ -46,7 +48,7 @@ public final class KeyboardService extends InputMethodService {
         }
     };
     private long lastShiftTap;
-    private int symbolPage, deleteFrom = -1, keyHeight = 48, fontSize = 18, toolbarHeight = 42, screenDp, bottomPaddingDp;
+    private int symbolPage, deleteFrom = -1, keyHeight = 48, fontSize = 18, toolbarHeight = 42, screenDp, bottomPaddingDp, navigationOverlapDp;
     private int keyboardColor = Color.rgb(225, 230, 238), keyColor = Color.WHITE, textColor = Color.BLACK;
     private int selectionStart = -1, selectionEnd = -1;
     private String composingTamilBase;
@@ -96,6 +98,10 @@ public final class KeyboardService extends InputMethodService {
     @Override public View onCreateInputView() {
         root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
         root.setId(R.id.keyboard_root); root.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        navigationOverlapDp = 0;
+        // Some edge-to-edge IME windows include the navigation area; others end above it.
+        // Measure actual overlap after layout rather than always reserving the nav bar twice.
+        root.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> adjustNavigationOverlap());
         loadAppearance();
         render(); return root;
     }
@@ -130,9 +136,8 @@ public final class KeyboardService extends InputMethodService {
         int requested = KeyboardPreferences.height(prefs);
         screenDp = (int)(getResources().getDisplayMetrics().heightPixels / getResources().getDisplayMetrics().density);
         landscape = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
-        // The IME window is inset by Android for system navigation. Extra fixed navigation
-        // padding here duplicated that reservation, especially on older three-button phones.
-        bottomPaddingDp = KeyboardSizing.BOTTOM_GAP_DP;
+        // Reserve only the portion of the system navigation area that overlaps this IME view.
+        bottomPaddingDp = KeyboardSizing.BOTTOM_GAP_DP + navigationOverlapDp;
         toolbarHeight = landscape ? 32 : 42;
         keyHeight = landscape ? KeyboardSizing.landscapeHeight(prefs.getInt("landscape_height_dp", 0), requested, screenDp, bottomPaddingDp)
             : KeyboardSizing.portraitHeight(requested, screenDp);
@@ -143,6 +148,26 @@ public final class KeyboardService extends InputMethodService {
         keyColor = KeyboardThemes.KEYS[theme];
         textColor = KeyboardThemes.TEXT[theme];
         if (root != null) root.setBackgroundColor(keyboardColor);
+    }
+    private void adjustNavigationOverlap() {
+        if (Build.VERSION.SDK_INT < 30 || root == null || root.getHeight() == 0 || !root.isAttachedToWindow()) return;
+        WindowManager wm = (WindowManager)getSystemService(WINDOW_SERVICE);
+        if (wm == null) return;
+        android.view.WindowMetrics metrics = wm.getMaximumWindowMetrics();
+        int navBottom = metrics.getWindowInsets().getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom;
+        if (navBottom <= 0) return;
+        int[] position = new int[2];
+        root.getLocationOnScreen(position);
+        int navTop = metrics.getBounds().bottom - navBottom;
+        int overlap = Math.max(0, Math.min(navBottom, position[1] + root.getHeight() - navTop));
+        int overlapDp = (int)Math.ceil(overlap / getResources().getDisplayMetrics().density);
+        // Only grow during this input view's lifetime, preventing an inset/layout oscillation.
+        // A newly created input view recalculates from zero on rotation or recreation.
+        if (overlapDp > navigationOverlapDp) {
+            navigationOverlapDp = overlapDp;
+            loadAppearance();
+            render();
+        }
     }
     @Override public void onFinishInputView(boolean finishingInput) {
         stopBackspace(false);

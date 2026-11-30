@@ -62,8 +62,11 @@ public class KeyboardBottomSpacingTest {
                 Rect key = space.getVisibleBounds();
                 Rect ime = device.findObject(By.res(context.getPackageName(), "keyboard_root")).getVisibleBounds();
                 int gap = ime.bottom - key.bottom;
-                assertTrue("Bottom app gap must be small for " + layout + ": " + gap, gap >= 0 && gap <= 10 * density + 2);
                 int nav = navigationBottom(context);
+                int screenBottom = device.getDisplayHeight();
+                int overlap = Math.max(0, Math.min(nav, ime.bottom - (screenBottom - nav)));
+                assertTrue("Gap may contain only actual nav overlap plus small margin for " + layout + ": " + gap + " overlap=" + overlap,
+                    gap >= 0 && gap <= overlap + 10 * density + 2);
                 assertTrue("Bottom key must not overlap Android navigation: " + key + " nav=" + nav,
                     key.bottom <= device.getDisplayHeight() - nav + 2 * density);
                 String before = text();
