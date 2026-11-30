@@ -34,8 +34,8 @@ class OverlayRenderTest {
 
     private val screenWidth = 1920
 
-    /** The width the overlay service asks for: six tenths of the screen. */
-    private val pillWidth = screenWidth * 6 / 10
+    /** The width the overlay service asks for: eight tenths of the screen. */
+    private val pillWidth = screenWidth * 8 / 10
 
     private fun pill(values: List<String>): LinearLayout {
         val (container, _) = buildPill(ApplicationProvider.getApplicationContext())

@@ -127,7 +127,7 @@ class StatusOverlayService : Service() {
         val saved = OverlayPosition.load(this)
         val params = WindowManager.LayoutParams(
             // Explicit pixel width so no cell can be squeezed to nothing.
-            (resources.displayMetrics.widthPixels * 6 / 10).coerceAtMost(resources.displayMetrics.widthPixels),
+            (resources.displayMetrics.widthPixels * 8 / 10).coerceAtMost(resources.displayMetrics.widthPixels),
             rowHeight,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or

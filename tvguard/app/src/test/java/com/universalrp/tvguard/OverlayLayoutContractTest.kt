@@ -34,7 +34,7 @@ class OverlayLayoutContractTest {
         // The window must have an explicit width: WRAP_CONTENT is what collapsed the first cells.
         assertTrue(
             "the window needs an explicit width",
-            source.contains("(resources.displayMetrics.widthPixels * 6 / 10)")
+            source.contains("(resources.displayMetrics.widthPixels * 8 / 10)")
         )
     }
 
