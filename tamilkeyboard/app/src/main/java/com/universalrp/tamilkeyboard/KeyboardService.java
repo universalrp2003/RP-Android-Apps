@@ -1,6 +1,7 @@
 package com.universalrp.tamilkeyboard;
 
 import android.graphics.Color;
+import android.graphics.Point;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.os.Build;
@@ -136,8 +137,10 @@ public final class KeyboardService extends InputMethodService {
         int requested = KeyboardPreferences.height(prefs);
         screenDp = (int)(getResources().getDisplayMetrics().heightPixels / getResources().getDisplayMetrics().density);
         landscape = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
-        // Reserve only the portion of the system navigation area that overlaps this IME view.
-        bottomPaddingDp = KeyboardSizing.BOTTOM_GAP_DP + navigationOverlapDp;
+        // Preserve the previously tested landscape layout; reclaim only the unwanted
+        // portrait gap, adding back actual overlap on edge-to-edge windows.
+        bottomPaddingDp = landscape ? (navigationOnSide() ? 4 : 52)
+            : KeyboardSizing.BOTTOM_GAP_DP + navigationOverlapDp;
         toolbarHeight = landscape ? 32 : 42;
         keyHeight = landscape ? KeyboardSizing.landscapeHeight(prefs.getInt("landscape_height_dp", 0), requested, screenDp, bottomPaddingDp)
             : KeyboardSizing.portraitHeight(requested, screenDp);
@@ -149,8 +152,20 @@ public final class KeyboardService extends InputMethodService {
         textColor = KeyboardThemes.TEXT[theme];
         if (root != null) root.setBackgroundColor(keyboardColor);
     }
+    @SuppressWarnings("deprecation")
+    private boolean navigationOnSide() {
+        WindowManager wm = (WindowManager)getSystemService(WINDOW_SERVICE);
+        if (wm == null) return false;
+        if (Build.VERSION.SDK_INT >= 30) {
+            android.graphics.Insets nav = wm.getMaximumWindowMetrics().getWindowInsets().getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars());
+            return nav.bottom == 0 && (nav.left > 0 || nav.right > 0);
+        }
+        Point real = new Point(), usable = new Point();
+        wm.getDefaultDisplay().getRealSize(real); wm.getDefaultDisplay().getSize(usable);
+        return real.x - usable.x > dp(12) && real.y - usable.y < dp(8);
+    }
     private void adjustNavigationOverlap() {
-        if (Build.VERSION.SDK_INT < 30 || root == null || root.getHeight() == 0 || !root.isAttachedToWindow()) return;
+        if (landscape || Build.VERSION.SDK_INT < 30 || root == null || root.getHeight() == 0 || !root.isAttachedToWindow()) return;
         WindowManager wm = (WindowManager)getSystemService(WINDOW_SERVICE);
         if (wm == null) return;
         android.view.WindowMetrics metrics = wm.getMaximumWindowMetrics();
