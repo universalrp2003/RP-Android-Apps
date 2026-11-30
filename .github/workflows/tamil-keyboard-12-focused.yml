@@ -70,7 +70,7 @@ jobs:
           profile: pixel_2
           disable-animations: true
           emulator-options: -no-window -memory 1536 -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: python3 tamilkeyboard/tools/focused-signed-12.py
+          script: bash -o pipefail -c 'python3 tamilkeyboard/tools/focused-signed-12.py 2>&1 | tee "$RUNNER_TEMP/keyboard-focused.log"'
       - name: Android 15 signed upgrade, landscape and navigation modes
         uses: reactivecircus/android-emulator-runner@v2
         timeout-minutes: 20
@@ -82,7 +82,7 @@ jobs:
           profile: pixel_2
           disable-animations: true
           emulator-options: -no-window -memory 1536 -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: python3 tamilkeyboard/tools/focused-signed-12.py --modes
+          script: bash -o pipefail -c 'python3 tamilkeyboard/tools/focused-signed-12.py --modes 2>&1 | tee "$RUNNER_TEMP/keyboard-focused.log"'
       - name: Verify tested APK hash and record limits
         shell: bash
         run: |
@@ -107,7 +107,7 @@ jobs:
         shell: python
         run: |
           import os,pathlib
-          for name in ['keyboard-build.log', 'keyboard-legacy.log']:
+          for name in ['keyboard-build.log', 'keyboard-focused.log']:
               p=pathlib.Path(os.environ['RUNNER_TEMP'])/name
               if p.exists():
                   lines=[x for x in p.read_text(errors='replace').splitlines() if any(s in x.lower() for s in ('error','failed','exception','what went wrong','assertion'))]

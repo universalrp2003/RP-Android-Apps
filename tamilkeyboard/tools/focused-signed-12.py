@@ -9,14 +9,18 @@ import sys
 
 
 def run(*args):
-    return subprocess.check_output(args, text=True, stderr=subprocess.STDOUT)
+    try:
+        return subprocess.check_output(args, text=True, stderr=subprocess.STDOUT)
+    except subprocess.CalledProcessError as e:
+        print('::error title=Keyboard focused test::' + e.output[-6000:].replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'), flush=True)
+        raise
 
 assert os.environ.get('CI') == 'true' and os.environ.get('GITHUB_ACTIONS') == 'true'
 assert run('adb', 'get-serialno').strip().startswith('emulator-')
 assert run('adb', 'shell', 'getprop', 'ro.kernel.qemu').strip() == '1'
 old = Path('/tmp/Tamilan-Keyboard-v1.1.apk')
 new = Path(os.environ['RUNNER_TEMP']) / 'keyboard-candidate/Tamilan-Keyboard-v1.2.apk'
-test = Path('tamilkeyboard/app/build/outputs/apk/androidTest/debug/tamilkeyboard-debug-androidTest.apk')
+test, = Path('tamilkeyboard/app/build/outputs/apk/androidTest/debug').glob('*.apk')
 assert hashlib.sha256(old.read_bytes()).hexdigest() == '264e1f8b5d513066609dc467d0bd35950aac137300be5ef9ebec8fc71c396c5a'
 sha = hashlib.sha256(new.read_bytes()).hexdigest()
 pkg = 'com.universalrp.tamilkeyboard.experimental'
