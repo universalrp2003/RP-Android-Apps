@@ -6,8 +6,8 @@ set -euo pipefail
 work="$RUNNER_TEMP/tvguard-signed-candidate"
 old="$RUNNER_TEMP/tvguard-old-debug/tvguard-debug.apk"
 fixture="$work/synthetic-older-same-key.apk"
-candidate="$work/Android-TV-Guard-1.5.3-signed-candidate.apk"
-public="$RUNNER_TEMP/tvguard-public-baseline/Android-TV-Guard-v1.5.2.apk"
+candidate="$work/Android-TV-Guard-1.5.4-signed-candidate.apk"
+public="$RUNNER_TEMP/tvguard-public-baseline/Android-TV-Guard-v1.5.3.apk"
 test_apk="$work/tvguard-release-androidTest.apk"
 package=com.universalrp.tvguard
 runner=com.universalrp.tvguard.test/androidx.test.runner.AndroidJUnitRunner
@@ -66,10 +66,17 @@ python3 tvguard/tools/verify_instrumentation.py "$work/tv-focus.log" \
   --test securityAuditOpensFromToolsAndDpadReachesActions \
   --test shizukuDiagnosticsSwitchWorksWithoutServiceUsingRemote
 
+# Check the platform internal storage API against the running exact candidate.
+adb shell am instrument -w -r -e class com.universalrp.tvguard.InternalStorageInstrumentationTest "$runner" |
+  tr -d '\r' | tee "$work/internal-storage.log"
+python3 tvguard/tools/verify_instrumentation.py "$work/internal-storage.log" \
+  --class-name com.universalrp.tvguard.InternalStorageInstrumentationTest \
+  --test builtInVolumeReportedAndClearlyLabelled
+
 # Also check that the focus tests restored the synthetic choices.
 run_probe verify
 
-# Also upgrade the real public 1.5.2 bytes in place; only this disposable emulator is reset.
+# Also upgrade the real public 1.5.3 bytes in place; only this disposable emulator is reset.
 adb uninstall "$package"
 adb install "$public"
 adb install -r -t "$test_apk"
@@ -87,4 +94,4 @@ test "${#installed_paths[@]}" -eq 1
 installed_sha="$(adb shell sha256sum "${installed_paths[0]}" | tr -d '\r' | awk '{print $1}')"
 candidate_sha="$(sha256sum "$candidate" | awk '{print $1}')"
 test "$installed_sha" = "$candidate_sha"
-echo "::notice title=Signed TV Guard emulator checks::Different-signature replacement rejected; synthetic and public 1.5.2 same-key updates preserved synthetic favorites, hidden apps, feature choices and a private file; seven TV focus tests passed on the exact candidate APK, with the tile options opened by the Menu key now that the held-OK long press has been removed."
+echo "::notice title=Signed TV Guard emulator checks::Different-signature replacement rejected; synthetic and public 1.5.3 same-key updates preserved synthetic favorites, hidden apps, feature choices and a private file; seven TV focus tests passed on the exact candidate APK, with the tile options opened by the Menu key now that the held-OK long press has been removed."
