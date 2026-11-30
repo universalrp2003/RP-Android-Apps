@@ -6,15 +6,22 @@ def adb(*args):
 def screen():
     adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml')
     return ET.fromstring(adb('shell', 'cat', '/sdcard/ui.xml'))
-def wait_text(label, seconds=20):
+def wait_text(label, seconds=45):
     until = time.monotonic() + seconds
+    root = ET.Element('empty')
+    last_error = None
     while time.monotonic() < until:
-        root = screen()
+        try:
+            root = screen()
+        except (subprocess.CalledProcessError, ET.ParseError) as error:
+            last_error = error
+            time.sleep(1)
+            continue
         for node in root.iter('node'):
             if label.casefold() in node.attrib.get('text', '').casefold():
                 return node
         time.sleep(1)
-    raise AssertionError('Missing UI text: ' + label + '; observed: ' + repr([n.attrib.get('text') for n in root.iter('node') if n.attrib.get('text')]))
+    raise AssertionError('Missing UI text: ' + label + '; observed: ' + repr([n.attrib.get('text') for n in root.iter('node') if n.attrib.get('text')]) + '; dump error: ' + repr(last_error))
 def tap(node):
     import re
     x1,y1,x2,y2 = map(int,re.findall(r'\d+',node.attrib['bounds']))
