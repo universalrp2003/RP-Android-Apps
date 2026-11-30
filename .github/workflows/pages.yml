@@ -49,7 +49,7 @@ jobs:
           import hashlib, pathlib, urllib.request, zipfile
 
           RELEASES = [
-              ("tamilan-keyboard-v1.0", "Tamilan-Keyboard-v1.0.apk", 176368, "ae99d430bdd8b89121bf3111ed93404223ec217a4bf645bbf493df5e617e66f2"),
+              ("tamilan-keyboard-v1.1", "Tamilan-Keyboard-v1.1.apk", 178088, "264e1f8b5d513066609dc467d0bd35950aac137300be5ef9ebec8fc71c396c5a"),
               ("kurippu-v1.3", "Kurippu-v1.3.apk", 7302471, "aae84788572f1c1f9dbf6862f83236006846d3c9551046e63246b0bcc05f537d"),
               ("animal-sounds-v0.22", "Animal-Sounds-v0.22.apk", 52813729, "dcabd2d99a922b2634b76af5f4fa26db250a0122c527c68bb00716c985cdb708"),
               ("weekly-money-v1.7", "Weekly-Money-v1.7.apk", 7499595, "0dac276f391fb4099fe13ac45d67adfade6fe245b644d634a87a6b6af1cbc81a"),
@@ -105,8 +105,8 @@ jobs:
           test -f site/google07eb97f28234915c.html
           test -f site/sitemap.xml
           test -f site/robots.txt
-          test -s site/apks/Tamilan-Keyboard-v1.0.apk
-          test -s site/apks/Tamilan-Keyboard-v1.0.zip
+          test -s site/apks/Tamilan-Keyboard-v1.1.apk
+          test -s site/apks/Tamilan-Keyboard-v1.1.zip
           test -s site/apks/Kurippu-v1.3.apk
           test -s site/apks/Kurippu-v1.3.zip
           test -s site/apks/CleanSweep-v3.05.apk

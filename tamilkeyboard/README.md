@@ -1,4 +1,4 @@
-# தமிழன் விசைப்பலகை · Tamilan Keyboard — 1.0
+# தமிழன் விசைப்பலகை · Tamilan Keyboard — 1.1
 
 An independent Android input method for Android 8+. Enable it in Android's keyboard settings, then select it. A system warning appears for all third-party keyboards; install only software you trust. Use the globe to choose another installed input method, including Google voice typing if available. No voice service is included.
 
@@ -7,7 +7,7 @@ An independent Android input method for Android 8+. Enable it in Android's keybo
 - Offline English/Tamil prefix suggestions and simple one-edit spelling candidates use the top 12,000 single-script words from each language's wordfreq frequency list. These are uncurated corpus frequencies, not verified dictionaries; they may omit valid words or contain undesirable/inaccurate entries. There is no context prediction, personal learning, morphological analysis, comprehensive spellchecker or full grammar engine.
 - Offline grammar is a single possible repeated-word hint in either language; repetition can be correct, especially in Tamil. It is not a diagnosis. Review before tapping.
 - Backspace attempts to restore the previous Tamil consonant forms using only nearby editor text in ordinary fields; editors that do not support composing may fall back to independent vowels. In restricted fields it does not inspect surrounding text.
-- No internet permission, networking, telemetry, typing-history storage, clipboard collection, or backups. Appearance settings are saved locally. Suggestions are turned off for password, email, URI, numeric, autocomplete, no-suggestions and no-personalized-learning fields. Some editors may not expose cursor context or honor edits. Android still sends keystrokes to the selected IME so it can type; a keyboard cannot independently prove a host app's field classifications.
+- No internet permission, networking, telemetry, typing-history storage, clipboard collection, or backups. Appearance settings are saved locally. Suggestions are off for password, email, URI, numeric and no-personalized-learning fields. The optional More suggestions setting is off by default; if enabled, suggestions can appear in ordinary fields marked autocomplete or no-suggestions, subject to the app exposing context. Some editors may not expose cursor context or honor edits. Android still sends keystrokes to the selected IME so it can type; a keyboard cannot independently prove a host app's field classifications.
 - Optional online grammar help is **not implemented**. No provider has been chosen; any future implementation requires separate explicit opt-in and disclosure of provider, transmitted text and policy. Google's voice typing is another keyboard, not a service embedded here.
 
 ## 1.0 release
@@ -16,7 +16,7 @@ The setup screen respects Android 15 system bars; the keyboard settings include 
 
 ## Build and test
 
-`./gradlew :tamilkeyboard:testDebugUnitTest :tamilkeyboard:assembleDebug :tamilkeyboard:assembleRelease` (Android SDK 36 and JDK 17). The debug build is experimental; the separate release candidate uses the owner-backed signer in CI and is not automatically published. CI candidates use the same signer as recent experimental builds for in-place updates; older CI debug-signed candidates must be uninstalled first. Local debug builds use their local debug key unless owner signing is configured. Version 1.0 is published at https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.0; the owner tested the earlier 0.9 candidate on a phone. The final 1.0 symbol, emoji and calculator changes and the exact release APK passed emulator tests, but have not yet been phone-tested or independently hash-matched on a phone.
+`./gradlew :tamilkeyboard:testDebugUnitTest :tamilkeyboard:assembleDebug :tamilkeyboard:assembleRelease` (Android SDK 36 and JDK 17). The debug build is experimental; the separate release candidate uses the owner-backed signer in CI and is not automatically published. CI candidates use the same signer as recent experimental builds for in-place updates; older CI debug-signed candidates must be uninstalled first. Local debug builds use their local debug key unless owner signing is configured. Version 1.1 is published at https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.1. The owner reported the candidate working on a phone and approved publication; the installed-phone hash was not independently checked. The exact signed APK and an in-place upgrade from 1.0 passed emulator checks.
 
 ## Dictionary attribution and data provenance
 

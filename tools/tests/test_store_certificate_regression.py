@@ -24,13 +24,13 @@ class StoreCertificateRegression(unittest.TestCase):
             if app not in ('radio', 'tamilkeyboard'):
                 self.assertEqual(old[app], live[app], app)
         keyboard_old = json.loads((ROOT/'docs/tamilan-keyboard-0.6-publication-receipt.json').read_text())
-        keyboard_new = json.loads((ROOT/'docs/tamilan-keyboard-1.0-publication-receipt.json').read_text())
+        keyboard_new = json.loads((ROOT/'docs/tamilan-keyboard-1.1-publication-receipt.json').read_text())
         for key in ('id', 'name', 'tamilName', 'packageName'):
             self.assertEqual(old['tamilkeyboard'][key], live['tamilkeyboard'][key])
         for entry, receipt in ((old['tamilkeyboard'], keyboard_old), (live['tamilkeyboard'], keyboard_new)):
             for key, field in [('version','version'), ('sha256','apk_sha256'), ('size','bytes'), ('url','url')]:
                 self.assertEqual(entry[key], receipt[field])
-        self.assertEqual((keyboard_old['version'], keyboard_new['version']), ('0.6', '1.0'))
+        self.assertEqual((keyboard_old['version'], keyboard_new['version']), ('0.6', '1.1'))
         self.assertEqual((old['radio']['version'], old['radio']['sha256']),
                          ('1.31', 'fceac7c50758990eaa33228a3ec375f38fb9a307bca8452566eb84d037a5dc22'))
         self.assertEqual((live['radio']['version'], live['radio']['sha256']),
