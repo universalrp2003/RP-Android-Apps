@@ -90,11 +90,14 @@ public final class MainActivity extends Activity {
     private void updatePlayback() { if (MaskService.active) startService(settings(MaskService.UPDATE)); }
     private void updateState() {
         if (state == null) return;
-        state.setText(MaskService.starting ? "Starting…" : MaskService.status);
-        toggle.setText(MaskService.active ? "Stop sound" : "Start sound");
+        String statusText = MaskService.starting ? "Starting…" : MaskService.status;
+        if (!statusText.contentEquals(state.getText())) state.setText(statusText);
+        String toggleText = MaskService.active ? "Stop sound" : "Start sound";
+        if (!toggleText.contentEquals(toggle.getText())) toggle.setText(toggleText);
         toggle.setEnabled(scan == null && !MaskService.starting);
         scanButton.setEnabled(!MaskService.starting && (!MaskService.active || scan != null));
-        scanButton.setText(scan == null ? "Scan room (5 seconds)" : "Stop scan");
+        String scanText = scan == null ? "Scan room (5 seconds)" : "Stop scan";
+        if (!scanText.contentEquals(scanButton.getText())) scanButton.setText(scanText);
         timer.setEnabled(!MaskService.active);
     }
     private void stopScan() { if (scan != null) { scan.cancel(); scanStatus.setText("Stopping microphone…"); scanButton.setEnabled(false); } }
