@@ -36,7 +36,13 @@ public class KeyboardToolsTest {
         UiDevice device = UiDevice.getInstance(inst);
         UiObject2 edit = device.wait(Until.findObject(By.res(context.getPackageName(), "practice_field")), 10000);
         assertNotNull(edit); edit.click(); TestKeyboard.show();
-        assertNotNull(device.wait(Until.findObject(By.desc("Calculator / கணிப்பான்")), 10000));
+        UiObject2 firstCalculator = device.wait(Until.findObject(By.desc("Calculator / கணிப்பான்")), 3000);
+        if (firstCalculator == null) {
+            edit = device.wait(Until.findObject(By.res(context.getPackageName(), "practice_field")), 5000);
+            assertNotNull(edit); edit.click(); TestKeyboard.show();
+            firstCalculator = device.wait(Until.findObject(By.desc("Calculator / கணிப்பான்")), 10000);
+        }
+        assertNotNull("IME must show its calculator control", firstCalculator);
         inst.runOnMainSync(() -> {
             Activity activity = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).iterator().next();
             EditText field = activity.findViewById(R.id.practice_field);
