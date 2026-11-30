@@ -51,8 +51,15 @@ jobs:
           assets=[x for x in old['assets'] if x['name']=='Android-TV-Guard-v1.5.3.apk']
           assert not old['draft'] and len(assets)==1 and assets[0]['size']==11900631 and assets[0]['digest']=='sha256:1d7452ce651551c1e1fd5c4a4dcc73764a6f317ac58a1d69cb71bd9e719ac3c1'
           PY
-          test -z "$(git ls-remote --tags origin refs/tags/tvguard-v1.5.6)"
-          if gh release view tvguard-v1.5.6 --json id >/dev/null 2>&1; then echo 'Release already exists; refusing to overwrite.' >&2; exit 1; fi
+          tags="$(git ls-remote --tags origin refs/tags/tvguard-v1.5.6)"
+          test -z "$tags"
+          gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          pages=json.loads(Path(os.environ['RUNNER_TEMP'],'releases.json').read_text())
+          assert not any(r['tag_name']=='tvguard-v1.5.6' for page in pages for r in page), 'Release or draft already exists; refusing to overwrite'
+          PY
       - name: Verify exact candidate archive, APK, version and signer
         run: |
           set -euo pipefail
