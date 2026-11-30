@@ -169,6 +169,10 @@ public final class KeyboardService extends InputMethodService {
         calculator.clear(); calculatorOpen = false;
         super.onFinishInputView(finishingInput);
     }
+    @Override public void onDestroy() {
+        cancelWordSpace(); stopBackspace(false);
+        super.onDestroy();
+    }
     @Override public void onFinishInput() {
         stopBackspace(false); cancelWordSpace();
         composingTamilBase = null; restoreAfterDelete = false; settingsOpen = false; calculatorOpen = false; calculator.clear();

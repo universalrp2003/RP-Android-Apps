@@ -64,7 +64,7 @@ if '--modes' in sys.argv:
     run('python3', 'tamilkeyboard/tools/bottom-spacing-smoke.py', '--modes')
 else:
     instrument('KeyboardBottomSpacingTest')
-    instrument('KeyboardWordSpaceTest')
+instrument('KeyboardWordSpaceTest')
 paths = run('adb', 'shell', 'pm', 'path', pkg).splitlines()
 assert len(paths) == 1 and paths[0].startswith('package:')
 installed = run('adb', 'shell', 'sha256sum', paths[0][len('package:'):]).split()[0]
