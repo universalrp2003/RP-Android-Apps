@@ -29,4 +29,4 @@ class RegularVaultGroupingTest(unittest.TestCase):
         self.assertEqual(len(re.findall(r'<article class="card"[^>]*>', optional)), 1)
         self.assertIn('8842606659442a1e2b8c7d28fd2affac56bb40c0bc679acf86785f3167903d55', regular)
         readme = (ROOT/'README.md').read_text()
-        self.assertEqual(len(re.findall(r'^\| \[\*\*', readme, re.M)), 17)
+        self.assertEqual(len(re.findall(r'^\| \[\*\*', readme, re.M)), 19)
