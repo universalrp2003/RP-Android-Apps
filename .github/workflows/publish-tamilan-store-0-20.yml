@@ -79,6 +79,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          log="$RUNNER_TEMP/store-publish.log"
+          exec > >(tee "$log") 2>&1
+          trap 'status=$?; echo "::error title=Store publication diagnostic::$(tail -15 "$log" | tr "\n" " " | cut -c1-3000)"; exit "$status"' ERR
           printf '%s  Tamilan-Store-v0.20.apk\n' "$APK_SHA" > "$RUNNER_TEMP/Tamilan-Store-v0.20.sha256"
           gh release create tamilan-store-v0.20 "$RUNNER_TEMP/Tamilan-Store-v0.20.apk" "$RUNNER_TEMP/Tamilan-Store-v0.20.sha256" --draft --latest=false --target "$SOURCE" --title 'தமிழன் · Tamilan Store 0.20' --notes-file releases/tamilan-store-v0.20.md
           mkdir "$RUNNER_TEMP/public-check"
