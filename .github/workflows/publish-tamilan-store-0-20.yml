@@ -1,0 +1,94 @@
+name: Publish exact tested Tamilan Store 0.20
+on:
+  push:
+    branches: ["arena/2d1f8f54-rp-android-apps"]
+    paths: [".github/workflows/publish-tamilan-store-0-20.yml"]
+permissions: {contents: write, actions: read}
+concurrency: {group: publish-exact-tamilan-store-020, cancel-in-progress: false}
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SOURCE: 2bd1c4dccc47235045493bbbb4532db0ca3bc6ed
+      APK_SHA: 78785e881b62eedc4be20a6c48200d892840a301e8e247815914c8a95373f0e0
+      ZIP_SHA: b8654a2b33a29dca98772fd311d31bcf0268242163665f887cd5f4acff3bd083
+    steps:
+      - uses: actions/checkout@v7
+        with: {fetch-depth: 0}
+      - name: Guard release provenance and immutable 0.19
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/verify_release_signing_policy.py --fresh-install
+          test "$GH_REPO" = universalrp2003/RP-Android-Apps
+          git merge-base --is-ancestor "$SOURCE" HEAD
+          test -z "$(git ls-remote --tags origin refs/tags/tamilan-store-v0.20)"
+          python3 - <<'PY'
+          import json,os,subprocess
+          repo=os.environ['GH_REPO']
+          def api(path): return json.loads(subprocess.check_output(['gh','api',f'repos/{repo}/{path}'],text=True))
+          run=api('actions/runs/46337637634')
+          assert (run['head_sha'],run['status'],run['conclusion'],run['path'])==(os.environ['SOURCE'],'completed','success','.github/workflows/store-020-candidate.yml')
+          job=api('actions/jobs/141581559140')
+          assert job['run_id']==46337637634 and job['conclusion']=='success'
+          for name in ['Test, lint and build signed Store','Verify APK identity, signer, gallery payload, and public 0.19 fixture','Upgrade and exercise all three galleries on Android 15','Recheck exact APK hash after testing']:
+              assert any(s['name']==name and s['conclusion']=='success' for s in job['steps']),name
+          inspect=api('actions/runs/46338505489')
+          assert inspect['status']=='completed' and inspect['conclusion']=='success' and inspect['path']=='.github/workflows/inspect-store-020-candidate.yml'
+          artifact=api('actions/artifacts/15340483923')
+          assert artifact['workflow_run']['id']==46337637634 and artifact['workflow_run']['head_sha']==os.environ['SOURCE'] and not artifact['expired']
+          assert artifact['name']=='Tamilan-Store-0.20-signed-tested-candidate' and artifact['digest']=='sha256:'+os.environ['ZIP_SHA']
+          old=api('releases/tags/tamilan-store-v0.19')
+          assets=[a for a in old['assets'] if a['name']=='Tamilan-Store-v0.19.apk']
+          assert not old['draft'] and len(assets)==1 and assets[0]['size']==21716972 and assets[0]['digest']=='sha256:90f6d1a914e5e8180da4f8b4aad93cc65d6db5d0b3ccd35d68cccca046336100'
+          PY
+      - name: Verify exact tested APK and signer
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/actions/artifacts/15340483923/zip" > "$RUNNER_TEMP/store.zip"
+          echo "$ZIP_SHA  $RUNNER_TEMP/store.zip" | sha256sum -c
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib,zipfile
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])
+          with zipfile.ZipFile(root/'store.zip') as z:
+              data=z.read('Tamilan-Store-v0.20.apk'); receipt=json.loads(z.read('verification.json'))
+              listed=z.read('Tamilan-Store-v0.20.sha256').decode().split()[0]
+          assert len(data)==23159237 and hashlib.sha256(data).hexdigest()==listed==receipt['apk_sha256']==os.environ['APK_SHA']
+          assert receipt['from_version']=='0.19' and receipt['to_version']=='0.20'
+          for k in ['same_uid','private_file_preserved','language_preserved','motion_preference_preserved']: assert receipt[k] is True,k
+          assert receipt['gallery_first_thumbnail_enlarged']==['tamilkeyboard','tvguard','weeklymoney']
+          (root/'Tamilan-Store-v0.20.apk').write_bytes(data)
+          with zipfile.ZipFile(root/'Tamilan-Store-v0.20.apk') as z:
+              catalog=json.loads(z.read('assets/catalog.json'))
+              keyboard=next(a for a in catalog['apps'] if a['id']=='tamilkeyboard')
+              assert keyboard['version']=='1.1' and keyboard['sha256']=='264e1f8b5d513066609dc467d0bd35950aac137300be5ef9ebec8fc71c396c5a'
+          PY
+          python3 tamilanstore/tools/verify-gallery-apk.py "$RUNNER_TEMP/Tamilan-Store-v0.20.apk"
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$tools/aapt" dump badging "$RUNNER_TEMP/Tamilan-Store-v0.20.apk" > "$RUNNER_TEMP/badging"
+          grep -F "package: name='com.universalrp.tamilanstore' versionCode='22' versionName='0.20'" "$RUNNER_TEMP/badging"
+          ! grep -q application-debuggable "$RUNNER_TEMP/badging"
+          "$tools/apksigner" verify --print-certs "$RUNNER_TEMP/Tamilan-Store-v0.20.apk" > "$RUNNER_TEMP/signer"
+          signer="$(sed -n 's/.*certificate SHA-256 digest:[[:space:]]*//p' "$RUNNER_TEMP/signer" | tr -d ' :\r' | tr A-F a-f | sort -u)"
+          test "$signer" = 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d
+      - name: Publish only the exact tested Store APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s  Tamilan-Store-v0.20.apk\n' "$APK_SHA" > "$RUNNER_TEMP/Tamilan-Store-v0.20.sha256"
+          gh release create tamilan-store-v0.20 "$RUNNER_TEMP/Tamilan-Store-v0.20.apk" "$RUNNER_TEMP/Tamilan-Store-v0.20.sha256" --draft --latest=false --target "$SOURCE" --title 'தமிழன் · Tamilan Store 0.20' --notes-file releases/tamilan-store-v0.20.md
+          mkdir "$RUNNER_TEMP/public-check"
+          gh release download tamilan-store-v0.20 --pattern Tamilan-Store-v0.20.apk --dir "$RUNNER_TEMP/public-check"
+          echo "$APK_SHA  $RUNNER_TEMP/public-check/Tamilan-Store-v0.20.apk" | sha256sum -c
+          gh release edit tamilan-store-v0.20 --draft=false --latest=false
+          python3 - <<'PY'
+          import json,os,subprocess
+          r=json.loads(subprocess.check_output(['gh','api',f"repos/{os.environ['GH_REPO']}/releases/tags/tamilan-store-v0.20"],text=True))
+          a=[a for a in r['assets'] if a['name']=='Tamilan-Store-v0.20.apk']
+          assert not r['draft'] and not r['prerelease'] and len(a)==1 and a[0]['size']==23159237 and a[0]['digest']=='sha256:'+os.environ['APK_SHA']
+          print(f"::notice title=Published Store 0.20::release={r['id']} asset={a[0]['id']} sha256={os.environ['APK_SHA']} published_at={r['published_at']}")
+          PY
