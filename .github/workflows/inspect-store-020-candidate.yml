@@ -20,15 +20,15 @@ jobs:
           import json,os,subprocess
           repo=os.environ['GH_REPO']
           def api(p): return json.loads(subprocess.check_output(['gh','api',f'repos/{repo}/{p}'],text=True))
-          run=api('actions/runs/46336675975')
-          assert (run['head_sha'],run['status'],run['conclusion'],run['path']) == ('66874f007a5eea6521825693fce061b9afe39f55','completed','success','.github/workflows/store-020-candidate.yml')
-          artifact=api('actions/artifacts/15340183523')
-          assert artifact['workflow_run']['id']==46336675975 and not artifact['expired']
+          run=api('actions/runs/46337637634')
+          assert (run['head_sha'],run['status'],run['conclusion'],run['path']) == ('2bd1c4dccc47235045493bbbb4532db0ca3bc6ed','completed','success','.github/workflows/store-020-candidate.yml')
+          artifact=api('actions/artifacts/15340483923')
+          assert artifact['workflow_run']['id']==46337637634 and not artifact['expired']
           assert artifact['name']=='Tamilan-Store-0.20-signed-tested-candidate'
-          assert artifact['digest']=='sha256:64492d2392eae21366e1d854337853d502f7c54ce25eea0a293d9457612e5d8f'
+          assert artifact['digest']=='sha256:b8654a2b33a29dca98772fd311d31bcf0268242163665f887cd5f4acff3bd083'
           PY
-          gh api "repos/$GH_REPO/actions/artifacts/15340183523/zip" > "$RUNNER_TEMP/store.zip"
-          echo '64492d2392eae21366e1d854337853d502f7c54ce25eea0a293d9457612e5d8f  '"$RUNNER_TEMP/store.zip" | sha256sum -c
+          gh api "repos/$GH_REPO/actions/artifacts/15340483923/zip" > "$RUNNER_TEMP/store.zip"
+          echo 'b8654a2b33a29dca98772fd311d31bcf0268242163665f887cd5f4acff3bd083  '"$RUNNER_TEMP/store.zip" | sha256sum -c
           python3 - <<'PY'
           import hashlib,json,os,pathlib,zipfile
           root=pathlib.Path(os.environ['RUNNER_TEMP'])
@@ -40,5 +40,5 @@ jobs:
           for k in ['same_uid','private_file_preserved','language_preserved','motion_preference_preserved']: assert receipt[k] is True
           assert receipt['from_version']=='0.19' and receipt['to_version']=='0.20'
           assert receipt['gallery_first_thumbnail_enlarged']==['tamilkeyboard','tvguard','weeklymoney']
-          print(f'::notice title=Exact tested Store 0.20 APK::sha256={digest} bytes={len(data)} source=66874f007a5eea6521825693fce061b9afe39f55')
+          print(f'::notice title=Exact tested Store 0.20 APK::sha256={digest} bytes={len(data)} source=2bd1c4dccc47235045493bbbb4532db0ca3bc6ed')
           PY
