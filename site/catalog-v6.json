@@ -150,11 +150,11 @@
       "name": "Android TV Guard",
       "tamilName": "டிவி காவலன்",
       "packageName": "com.universalrp.tvguard",
-      "version": "1.5.3",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tvguard-v1.5.3/Android-TV-Guard-v1.5.3.apk",
-      "size": 11900631,
-      "sha256": "1d7452ce651551c1e1fd5c4a4dcc73764a6f317ac58a1d69cb71bd9e719ac3c1",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tvguard-v1.5.3"
+      "version": "1.5.6",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tvguard-v1.5.6/Android-TV-Guard-v1.5.6.apk",
+      "size": 11899863,
+      "sha256": "e0594a4e8f921e913a1cd73c63028ab164fd1842e3e68271617565e3d8abb633",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tvguard-v1.5.6"
     },
     {
       "id": "appdisabler",
@@ -205,11 +205,11 @@
       "name": "Tamilan Keyboard",
       "tamilName": "தமிழன் விசைப்பலகை",
       "packageName": "com.universalrp.tamilkeyboard.experimental",
-      "version": "1.1",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.1/Tamilan-Keyboard-v1.1.apk",
-      "size": 178088,
-      "sha256": "264e1f8b5d513066609dc467d0bd35950aac137300be5ef9ebec8fc71c396c5a",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.1"
+      "version": "1.4",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.4/Tamilan-Keyboard-v1.4.apk",
+      "size": 180256,
+      "sha256": "33cea40ce3c7dd312839c8c7641699981669c523c3ba99ae9ec69f21e7990ac3",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.4"
     }
   ]
 }

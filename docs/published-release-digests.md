@@ -1,3 +1,11 @@
+## Owner-authorized releases — 30 November 2026
+
+- [Tamilan Keyboard 1.4](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.4): 180,256 bytes; SHA-256 `33cea40ce3c7dd312839c8c7641699981669c523c3ba99ae9ec69f21e7990ac3`. [Receipt](tamilan-keyboard-1.4-publication-receipt.json).
+- [Android TV Guard 1.5.6](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tvguard-v1.5.6): 11,899,863 bytes; SHA-256 `e0594a4e8f921e913a1cd73c63028ab164fd1842e3e68271617565e3d8abb633`. [Receipt](tvguard-v1.5.6-publication.json).
+- [Tamilan Store 0.20](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.20): 23,159,237 bytes; SHA-256 `78785e881b62eedc4be20a6c48200d892840a301e8e247815914c8a95373f0e0`. [Receipt](tamilan-store-0.20-publication-receipt.json).
+
+Each public asset matches the exact signed, emulator-tested candidate, without a rebuild. The owner reports the candidates work; installed-device hashes were not independently checked. The separate broad keyboard test failed to find its settings control. Store's bundled fallback still pins Keyboard 1.1; the live catalog advances independently after deployment.
+
 ## Live Guard 3.05 — owner-authorized signed release
 
 Ramesh Radio 1.33 / code 33: [public release](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/ramesh-radio-v1.33), asset `Ramesh-Radio-v1.33.apk`, 15,231,296 bytes, SHA-256 `2be7401b03f054fd985a39d791713c09fa56b207dcbd6747b0a604148c574290`; release 461507946, asset 804315871. [Promotion run 46139916692](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/46139916692) published the exact signed candidate from source `ed65d011eeea1ad94433a4fcade519f27847e38c`. The weather-off setting persisted across emulator restart; these release bytes were not tested on a physical phone.

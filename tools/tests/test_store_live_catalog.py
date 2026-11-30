@@ -115,8 +115,8 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         self.assertEqual('Animal Sounds',sounds['name'])
         self.assertEqual('com.universalrp.animalvoice.experimental',sounds['packageName'])
         # The Store 0.18 fallback is frozen at Radio 1.31; the live feed may safely advance.
-        self.assertEqual([a for a in bundled if a['id'] not in ('kurippu', 'radio', 'tamilkeyboard')],
-                         [a for a in current['apps'] if a['id'] != 'radio'])
+        self.assertEqual([a for a in bundled if a['id'] not in ('kurippu', 'radio', 'tamilkeyboard', 'tvguard')],
+                         [a for a in current['apps'] if a['id'] not in ('radio', 'tvguard')])
         bundled_radio = next(a for a in bundled if a['id'] == 'radio')
         live_radio = next(a for a in current['apps'] if a['id'] == 'radio')
         self.assertEqual((bundled_radio['version'], live_radio['version']), ('1.31', '1.33'))

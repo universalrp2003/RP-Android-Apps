@@ -150,11 +150,11 @@
       "name": "Android TV Guard",
       "tamilName": "டிவி காவலன்",
       "packageName": "com.universalrp.tvguard",
-      "version": "1.5.3",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tvguard-v1.5.3/Android-TV-Guard-v1.5.3.apk",
-      "size": 11900631,
-      "sha256": "1d7452ce651551c1e1fd5c4a4dcc73764a6f317ac58a1d69cb71bd9e719ac3c1",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tvguard-v1.5.3"
+      "version": "1.5.6",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tvguard-v1.5.6/Android-TV-Guard-v1.5.6.apk",
+      "size": 11899863,
+      "sha256": "e0594a4e8f921e913a1cd73c63028ab164fd1842e3e68271617565e3d8abb633",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tvguard-v1.5.6"
     },
     {
       "id": "appdisabler",
