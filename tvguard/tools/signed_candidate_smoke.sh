@@ -6,9 +6,10 @@ set -euo pipefail
 work="$RUNNER_TEMP/tvguard-signed-candidate"
 old="$RUNNER_TEMP/tvguard-old-debug/tvguard-debug.apk"
 fixture="$work/synthetic-older-same-key.apk"
-candidate="$work/Android-TV-Guard-1.5.5-signed-candidate.apk"
+candidate="$work/Android-TV-Guard-1.5.6-signed-candidate.apk"
 public="$RUNNER_TEMP/tvguard-public-baseline/Android-TV-Guard-v1.5.3.apk"
 prior="$RUNNER_TEMP/tvguard-154-baseline/Android-TV-Guard-1.5.4-signed-candidate.apk"
+prior155="$RUNNER_TEMP/tvguard-155-baseline/Android-TV-Guard-1.5.5-signed-candidate.apk"
 test_apk="$work/tvguard-release-androidTest.apk"
 package=com.universalrp.tvguard
 runner=com.universalrp.tvguard.test/androidx.test.runner.AndroidJUnitRunner
@@ -102,10 +103,22 @@ uid_after="$(adb shell pm list packages -U "$package" | tr -d '\r' | sed -n 's/.
 test "$uid_before" = "$uid_after"
 run_probe verify
 
+# Also test an in-place update from the 1.5.5 candidate offered to the owner.
+adb uninstall "$package"
+adb install "$prior155"
+adb install -r -t "$test_apk"
+run_probe seed
+uid_before="$(adb shell pm list packages -U "$package" | tr -d '\r' | sed -n 's/.*uid://p')"
+test -n "$uid_before"
+adb install -r "$candidate"
+uid_after="$(adb shell pm list packages -U "$package" | tr -d '\r' | sed -n 's/.*uid://p')"
+test "$uid_before" = "$uid_after"
+run_probe verify
+
 # Verify the APK exercised by the emulator is exactly the candidate to be offered.
 mapfile -t installed_paths < <(adb shell pm path "$package" | tr -d '\r' | sed -n 's/^package://p')
 test "${#installed_paths[@]}" -eq 1
 installed_sha="$(adb shell sha256sum "${installed_paths[0]}" | tr -d '\r' | awk '{print $1}')"
 candidate_sha="$(sha256sum "$candidate" | awk '{print $1}')"
 test "$installed_sha" = "$candidate_sha"
-echo "::notice title=Signed TV Guard emulator checks::Different-signature replacement rejected; synthetic, public 1.5.3 and candidate 1.5.4 same-key updates preserved synthetic favorites, hidden apps, feature choices and a private file; seven TV focus tests passed on the exact candidate APK, with the tile options opened by the Menu key now that the held-OK long press has been removed."
+echo "::notice title=Signed TV Guard emulator checks::Different-signature replacement rejected; synthetic, public 1.5.3 and candidates 1.5.4 and 1.5.5 same-key updates preserved synthetic favorites, hidden apps, feature choices and a private file; seven TV focus tests passed on the exact candidate APK, with the tile options opened by the Menu key now that the held-OK long press has been removed."

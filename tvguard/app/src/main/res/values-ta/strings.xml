@@ -235,7 +235,7 @@
     <string name="btn_close">மூடு</string>
     <string name="btn_install">நிறுவு</string>
     <string name="btn_delete">நீக்கு</string>
-    <string name="overlay_internal_available">உள் காலி: %1$s</string>
+    <string name="overlay_internal_available">%1$s</string>
     <string name="storage_honest_free">உள் சேமிப்பு இருப்பு (Android)</string>
     <string name="running_recent">சமீபத்திய பயன்பாடு</string>
     <string name="shizuku_title">ஷிசுகு விவரங்கள்</string>

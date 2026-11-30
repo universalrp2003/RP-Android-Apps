@@ -70,14 +70,14 @@ class OverlayRenderTest {
     }
 
     @Test
-    fun storageLabelIsShortAndStillIdentifiesTheInternalVolume() {
+    fun storageValueHasNoLabel() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        assertEquals("Internal free: 3.03 GB", context.getString(R.string.overlay_internal_available, "3.03 GB"))
+        assertEquals("3.03 GB", context.getString(R.string.overlay_internal_available, "3.03 GB"))
     }
 
     @Test
     fun theRealPillIsOneShortRowWithEveryReadingVisible() {
-        val container = pill(listOf("62%", "832 MB", "Internal free: 2.6 GB", "50.3 °C", "good"))
+        val container = pill(listOf("62%", "832 MB", "2.6 GB", "50.3 °C", "good"))
         assertEveryCellFits(container)
         // One row, not five stacked readings.
         assertTrue("the pill must be one short row, was ${container.measuredHeight}px", container.measuredHeight < 200)
@@ -88,7 +88,7 @@ class OverlayRenderTest {
 
     @Test
     fun theFiveReadingsSitSideBySideAcrossTheRow() {
-        val container = pill(listOf("62%", "832 MB", "Internal free: 2.6 GB", "50.3 °C", "good"))
+        val container = pill(listOf("62%", "832 MB", "2.6 GB", "50.3 °C", "good"))
         // Each cell must start where the previous one ended: that is "side by side", and it is
         // the opposite of the rejected rendering, which stacked the readings in one column.
         val lefts = (0 until container.childCount).map { cell(container, it).left }
@@ -106,7 +106,7 @@ class OverlayRenderTest {
     fun everyCellKeepsOneLineEvenWithALongReading() {
         // The exact case that collapsed the neighbours on the TV: one cell much longer than the
         // rest. Nothing may wrap, and storage gets a larger share without collapsing the other cells.
-        val container = pill(listOf("62%", "832 MB", "Internal free: 2.6 GB", "50.3 °C", "unavailable"))
+        val container = pill(listOf("62%", "832 MB", "2.6 GB", "50.3 °C", "unavailable"))
         val widths = (0 until container.childCount).map { cell(container, it).width }
         // The labelled storage cell gets more space.
         assertTrue(
@@ -118,7 +118,7 @@ class OverlayRenderTest {
 
     @Test
     fun thePillPaintsNoBackgroundPanel() {
-        val container = pill(listOf("62%", "832 MB", "Internal free: 2.6 GB", "50.3 °C", "good"))
+        val container = pill(listOf("62%", "832 MB", "2.6 GB", "50.3 °C", "good"))
         assertNull("the strip must have no background", container.background)
         for (i in 0 until container.childCount) {
             assertNull("cell $i must have no background", cell(container, i).background)
@@ -142,7 +142,7 @@ class OverlayRenderTest {
         assertEquals("shield", withShield.getChildAt(withShield.childCount - 1).tag)
         for (i in 0 until withShield.childCount) {
             (withShield.getChildAt(i) as TextView).text =
-                listOf("62%", "832 MB", "Internal free: 2.6 GB", "50.3 °C", "good", "unavailable")[i]
+                listOf("62%", "832 MB", "2.6 GB", "50.3 °C", "good", "unavailable")[i]
         }
         withShield.measure(
             android.view.View.MeasureSpec.makeMeasureSpec(pillWidth, android.view.View.MeasureSpec.EXACTLY),
@@ -165,7 +165,7 @@ class OverlayRenderTest {
 
     @Test
     fun theTextIsReadableAtTVDistance() {
-        val container = pill(listOf("62%", "832 MB", "Internal free: 2.6 GB", "50.3 °C", "good"))
+        val container = pill(listOf("62%", "832 MB", "2.6 GB", "50.3 °C", "good"))
         // 15sp on a 1080p panel: the readings must not shrink below a legible size.
         for (i in 0 until container.childCount) {
             val cell = cell(container, i)

@@ -27,6 +27,8 @@ class InternalStorageInstrumentationTest {
         assertTrue(reading.totalBytes > 0)
         val metric = OverlaySampler.storage(context)
         assertTrue(metric.available)
-        assertTrue(metric.value.startsWith(context.getString(R.string.overlay_internal_available, "").trim()))
+        assertEquals(metric.value, context.getString(R.string.overlay_internal_available, metric.value))
+        assertTrue("available storage must start with a number", metric.value.first().isDigit())
+        assertFalse(metric.value.contains(":"))
     }
 }

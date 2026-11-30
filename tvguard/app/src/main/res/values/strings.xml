@@ -235,7 +235,7 @@
     <string name="btn_close">Close</string>
     <string name="btn_install">Install</string>
     <string name="btn_delete">Delete</string>
-    <string name="overlay_internal_available">Internal free: %1$s</string>
+    <string name="overlay_internal_available">%1$s</string>
     <string name="storage_honest_free">Internal available (Android)</string>
     <string name="running_recent">Recent activity</string>
     <string name="shizuku_title">Shizuku diagnostics</string>
