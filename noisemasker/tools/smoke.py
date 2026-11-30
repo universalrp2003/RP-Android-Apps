@@ -26,6 +26,7 @@ apk = apks[0]
 package = 'com.universalrp.noisemasker.experimental'
 adb('install','-r',apk)
 adb('shell','pm','grant',package,'android.permission.POST_NOTIFICATIONS')
+adb('shell','pm','grant',package,'android.permission.RECORD_AUDIO')
 adb('shell','am','start','-n',package+'/com.universalrp.noisemasker.MainActivity')
 tap(wait_text('Start sound'))
 wait_text('Stop sound')
@@ -40,4 +41,12 @@ adb('shell', 'wm', 'dismiss-keyguard')
 wait_text('Stop sound')
 tap(wait_text('Stop sound'))
 wait_text('Start sound')
-print('PASS: start, screen-off service, stop; no audio or physical route verification')
+# The emulator's virtual microphone may be silent or unavailable. Exercise the
+# explicitly started scan and its nonplaying completion/error path, not SPL.
+tap(wait_text('Scan room'))
+time.sleep(7)
+root = screen()
+texts = ' '.join(n.attrib.get('text', '') for n in root.iter('node'))
+assert any(x in texts for x in ['No clear input', 'Scan stopped', 'Strongest bin']), texts
+assert not any('Stop sound' in n.attrib.get('text', '') for n in root.iter('node')), texts
+print('PASS: playback screen-off/stop and scan completion/error UI; no actual sound or physical route verification')

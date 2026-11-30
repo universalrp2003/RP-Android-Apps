@@ -8,7 +8,7 @@ import android.os.*;
 /** Explicitly started playback session: never starts on boot or restarts after process death. */
 public final class MaskService extends Service {
     static final String START = "com.universalrp.noisemasker.START", STOP = "com.universalrp.noisemasker.STOP", UPDATE = "com.universalrp.noisemasker.UPDATE";
-    static volatile boolean active;
+    static volatile boolean active, starting;
     static volatile String status = "Ready";
     static volatile int uiLevel = 10, uiMinutes = 30;
     static volatile NoiseGenerator.Color uiColor = NoiseGenerator.Color.PINK;
@@ -32,6 +32,7 @@ public final class MaskService extends Service {
     }
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent == null ? null : intent.getAction();
+        if (START.equals(action)) starting = false;
         if (STOP.equals(action)) { end("Stopped"); return START_NOT_STICKY; }
         if (UPDATE.equals(action)) { if (session != null) readSettings(intent); return START_NOT_STICKY; }
         if (!START.equals(action) || session != null) return START_NOT_STICKY;

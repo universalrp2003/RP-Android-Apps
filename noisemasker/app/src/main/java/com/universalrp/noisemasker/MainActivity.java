@@ -9,7 +9,6 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.view.Gravity;
 import android.view.View;
 import android.widget.*;
 
@@ -17,7 +16,9 @@ public final class MainActivity extends Activity {
     private Spinner sounds, timer;
     private SeekBar level;
     private TextView state, levelLabel;
-    private Button toggle;
+    private Button toggle, scanButton;
+    private TextView scanStatus;
+    private MicScan scan;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable refresh = new Runnable() { public void run() { updateState(); handler.postDelayed(this, 500); } };
     private final String[] colors = {"Pink", "Brown", "White"};
@@ -38,6 +39,10 @@ public final class MainActivity extends Activity {
         add(root, text("Play a gentle background sound through your phone, wired headphones, or a connected speaker.", 16, 0xffc7d3dd));
         state = text("Ready", 16, 0xff61d3c2); add(root, state);
         toggle = new Button(this); toggle.setText("Start sound"); toggle.setMinHeight(dp(56)); add(root, toggle);
+        add(root, text("Listen to the room", 18, Color.WHITE));
+        add(root, text("Optional 5-second phone-mic scan. Stop masking and other sound you control first. No audio is saved or sent. Scan ends if you leave the app.", 14, 0xffc7d3dd));
+        scanButton = new Button(this); scanButton.setText("Scan room (5 seconds)"); scanButton.setMinHeight(dp(56)); add(root, scanButton);
+        scanStatus = text("No scan yet. This cannot measure dB SPL or cancel sound.", 14, 0xffc7d3dd); add(root, scanStatus);
         add(root, text("Sound", 18, Color.WHITE));
         sounds = new Spinner(this); sounds.setContentDescription("Sound color");
         ArrayAdapter<String> soundsAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, colors); sounds.setAdapter(soundsAdapter); if (MaskService.active) sounds.setSelection(MaskService.uiColor.ordinal()); add(root, sounds);
@@ -51,13 +56,23 @@ public final class MainActivity extends Activity {
         add(root, text("Timer is set when playback starts. To change it, stop and start again.", 14, 0xffc7d3dd));
         add(root, text("Listen safely", 20, Color.WHITE));
         add(root, text("Start with phone and amplifier volume low. Increase only as needed. Stop if sound is uncomfortable or distorted. A percentage cannot guarantee hearing or speaker safety. Keep alarms and important sounds audible.", 15, 0xffffd18b));
-        add(root, text("This adds sound; it does not cancel or block noise. No microphone or internet is used. Sleep benefits are not guaranteed.", 15, 0xffc7d3dd));
+        add(root, text("This adds sound; it does not cancel or block noise. The optional scan uses the microphone only while the app is open. No internet is used. Sleep benefits are not guaranteed.", 15, 0xffc7d3dd));
+        scanButton.setOnClickListener(v -> {
+            if (scan != null) { stopScan(); return; }
+            if (MaskService.active || MaskService.starting) { scanStatus.setText("Stop the masking sound before scanning."); return; }
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 20); return; }
+            scanStatus.setText("Listening for 5 seconds…");
+            scan = new MicScan(this, (finished, result) -> { if (scan == finished) { scan = null; if (!isFinishing() && !isDestroyed()) { scanStatus.setText(result); updateState(); } } });
+            scan.start(); updateState();
+        });
         toggle.setOnClickListener(v -> {
+            if (scan != null || MaskService.starting) return;
             if (MaskService.active) { startService(new Intent(this, MaskService.class).setAction(MaskService.STOP)); updateState(); }
             else {
                 if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 10);
-                startForegroundService(settings(MaskService.START));
-                state.setText("Starting…");
+                MaskService.starting = true;
+                try { startForegroundService(settings(MaskService.START)); state.setText("Starting…"); updateState(); }
+                catch (RuntimeException e) { MaskService.starting = false; state.setText("Could not start playback."); updateState(); }
             }
         });
         level.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -73,7 +88,21 @@ public final class MainActivity extends Activity {
         .putExtra("color", colors[sounds.getSelectedItemPosition()].toUpperCase(java.util.Locale.ROOT))
         .putExtra("level", level.getProgress()).putExtra("minutes", minutes[timer.getSelectedItemPosition()]); }
     private void updatePlayback() { if (MaskService.active) startService(settings(MaskService.UPDATE)); }
-    private void updateState() { if (state == null) return; state.setText(MaskService.status); toggle.setText(MaskService.active ? "Stop sound" : "Start sound"); timer.setEnabled(!MaskService.active); }
+    private void updateState() {
+        if (state == null) return;
+        state.setText(MaskService.starting ? "Starting…" : MaskService.status);
+        toggle.setText(MaskService.active ? "Stop sound" : "Start sound");
+        toggle.setEnabled(scan == null && !MaskService.starting);
+        scanButton.setEnabled(!MaskService.starting && (!MaskService.active || scan != null));
+        scanButton.setText(scan == null ? "Scan room (5 seconds)" : "Stop scan");
+        timer.setEnabled(!MaskService.active);
+    }
+    private void stopScan() { if (scan != null) { scan.cancel(); scanStatus.setText("Stopping microphone…"); scanButton.setEnabled(false); } }
+    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code == 20) scanStatus.setText(results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED
+            ? "Microphone allowed. Tap Scan room to start." : "Microphone permission denied. Playback still works without it.");
+    }
     @Override protected void onResume() { super.onResume(); handler.post(refresh); }
-    @Override protected void onPause() { handler.removeCallbacks(refresh); super.onPause(); }
+    @Override protected void onPause() { handler.removeCallbacks(refresh); stopScan(); super.onPause(); }
 }
