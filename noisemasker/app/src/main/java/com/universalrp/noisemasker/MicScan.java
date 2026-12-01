@@ -58,9 +58,13 @@ final class MicScan {
                 if (position == frame.length) { summary.add(frame); position = 0; }
             }
             SpectrumSummary.Result s = summary.result();
-            if (!s.signal) result = "No clear input. Check microphone access and try again.";
-            else result = String.format(java.util.Locale.getDefault(),
-                "Strongest bin: about %.0f Hz\nRelative bands: low %.0f%% · mid %.0f%% · high %.0f%%\nApproximate digital spectrum, not dB SPL or source identification.", s.peak, s.low, s.mid, s.high);
+            String spectrum = !s.signal ? "No clear input. Check microphone access and try again." : String.format(java.util.Locale.getDefault(),
+                "Strongest bin: about %.0f Hz\nRelative bands: low %.0f%% · mid %.0f%% · high %.0f%%", s.peak, s.low, s.mid, s.high);
+            String bandLevel = Double.isInfinite(s.testDbfs) ? "below digital reporting floor (-100 dBFS)" :
+                String.format(java.util.Locale.getDefault(), "%.1f dBFS", s.testDbfs);
+            result = spectrum + "\n400–600 Hz digital level: " + bandLevel +
+                "\n" + (s.nearClipping ? "Near digital clipping; reduce the source and repeat.\n" : "") +
+                "Approximate digital input, not dB SPL. Microphone processing may change between scans.";
         } catch (Exception ignored) { result = "Scan stopped: microphone unavailable or access was interrupted."; }
         finally {
             if (record != null) { try { if (record.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) record.stop(); } catch (Exception ignored) {} record.release(); }

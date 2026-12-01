@@ -57,6 +57,8 @@ time.sleep(7)
 root = screen()
 texts = ' '.join(n.attrib.get('text', '') for n in root.iter('node'))
 assert any(x in texts for x in ['No clear input', 'Scan stopped', 'Strongest bin']), texts
+if 'Scan stopped' not in texts:
+    assert '400–600 Hz digital level' in texts, texts
 assert not any('Stop sound' in n.attrib.get('text', '') for n in root.iter('node')), texts
 # The tone button may sit below the scan on smaller emulator screens.
 adb('shell', 'input', 'swipe', '400', '850', '400', '300', '400')
