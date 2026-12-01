@@ -48,6 +48,11 @@ public final class MainActivity extends Activity {
             if (scan != null || MaskService.active || MaskService.starting) { Toast.makeText(this, "Stop the scan and masking first.", Toast.LENGTH_LONG).show(); return; }
             startActivity(new Intent(this, ToneActivity.class));
         });
+        Button experiment = new Button(this); experiment.setText("Experimental 500 Hz cancellation"); experiment.setMinHeight(dp(56)); add(root, experiment);
+        experiment.setOnClickListener(v -> {
+            if (scan != null || MaskService.active || MaskService.starting) { Toast.makeText(this, "Stop the scan and masking first.", Toast.LENGTH_LONG).show(); return; }
+            startActivity(new Intent(this, CancelActivity.class));
+        });
         add(root, text("Sound", 18, Color.WHITE));
         sounds = new Spinner(this); sounds.setContentDescription("Sound color");
         ArrayAdapter<String> soundsAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, colors); sounds.setAdapter(soundsAdapter); if (MaskService.active) sounds.setSelection(MaskService.uiColor.ordinal()); add(root, sounds);

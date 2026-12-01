@@ -72,6 +72,16 @@ root = screen()
 texts = ' '.join(n.attrib.get('text', '') for n in root.iter('node'))
 assert any(x.casefold() in texts.casefold() for x in ['Stop test tone', 'speaker unavailable', 'output unavailable', 'route not confirmed', 'Audio is busy', 'Test tone finished']), texts
 adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
+adb('shell', 'input', 'swipe', '400', '850', '400', '300', '400')
+tap(wait_text('Experimental 500 Hz cancellation'))
+# Explicit start with granted microphone permission; emulator may have no
+# usable microphone or speaker, so an orderly error is also acceptable.
+tap(wait_text('Start experiment'))
+time.sleep(2)
+root = screen()
+texts = ' '.join(n.attrib.get('text', '') for n in root.iter('node'))
+assert any(x.casefold() in texts.casefold() for x in ['Stop experiment', 'Stopped:', 'No clear steady', 'Inconclusive:', 'Finished.', 'Audio is busy']), texts
+adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
 adb('shell', 'input', 'swipe', '400', '300', '400', '850', '400')
 wait_text('Start sound')
-print('PASS: playback, scan, test tone UI and exit; no acoustic or physical route verification')
+print('PASS: playback, scan, tone, experiment UI and exit; no acoustic or physical route verification')
