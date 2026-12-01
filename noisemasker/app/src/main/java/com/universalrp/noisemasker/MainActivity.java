@@ -39,6 +39,11 @@ public final class MainActivity extends Activity {
         add(root, text("Play a gentle background sound through your phone, wired headphones, or a connected speaker.", 16, 0xffc7d3dd));
         state = text("Ready", 16, 0xff61d3c2); add(root, state);
         toggle = new Button(this); toggle.setText("Start sound"); toggle.setMinHeight(dp(56)); add(root, toggle);
+        Button testTone = new Button(this); testTone.setText("Controlled test tone"); testTone.setMinHeight(dp(56)); add(root, testTone);
+        testTone.setOnClickListener(v -> {
+            if (scan != null || MaskService.active || MaskService.starting) { Toast.makeText(this, "Stop the scan and masking first.", Toast.LENGTH_LONG).show(); return; }
+            startActivity(new Intent(this, ToneActivity.class));
+        });
         add(root, text("Listen to the room", 18, Color.WHITE));
         add(root, text("Optional 5-second phone-mic scan. Stop masking and other sound you control first. No audio is saved or sent. Scan ends if you leave the app.", 14, 0xffc7d3dd));
         scanButton = new Button(this); scanButton.setText("Scan room (5 seconds)"); scanButton.setMinHeight(dp(56)); add(root, scanButton);

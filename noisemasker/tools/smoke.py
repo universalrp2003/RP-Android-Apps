@@ -58,4 +58,15 @@ root = screen()
 texts = ' '.join(n.attrib.get('text', '') for n in root.iter('node'))
 assert any(x in texts for x in ['No clear input', 'Scan stopped', 'Strongest bin']), texts
 assert not any('Stop sound' in n.attrib.get('text', '') for n in root.iter('node')), texts
-print('PASS: playback screen-off/stop and scan completion/error UI; no actual sound or physical route verification')
+tap(wait_text('Controlled test tone'))
+wait_text('Play test tone')
+tap(wait_text('Play test tone'))
+# Emulator may not expose a built-in speaker; either an active session or a
+# clean output-unavailable result is acceptable. No acoustic claim is made.
+time.sleep(2)
+root = screen()
+texts = ' '.join(n.attrib.get('text', '') for n in root.iter('node'))
+assert any(x.casefold() in texts.casefold() for x in ['Stop test tone', 'speaker unavailable', 'output unavailable', 'route not confirmed', 'Audio is busy', 'Test tone finished']), texts
+adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
+wait_text('Start sound')
+print('PASS: playback, scan, test tone UI and exit; no acoustic or physical route verification')

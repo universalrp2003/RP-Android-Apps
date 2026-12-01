@@ -13,3 +13,7 @@ Pink, brown and white are approximate digitally synthesized colors, not calibrat
 ## Research and source review
 
 See [review.md](review.md). The provided Drive screenshots and Android ZIP stay private and are not included in this repository.
+
+## Controlled test-tone source
+
+The optional test screen generates a 500 Hz test tone for up to 15 seconds, with a low digital amplitude and stop button; it stops when leaving the screen or on an audio interruption. Use on a separate phone's built-in speaker; disconnect headphones and Bluetooth audio and set system volume low first. A digital limit is not a calibrated SPL or speaker protection. The app requests and checks the built-in output route but device routing behaviour still needs physical testing. This is a test signal, not an opposite sound or ANC. The user's Redmi scan and Oppo source must be tested in a real room; no cancellation has been implemented.
