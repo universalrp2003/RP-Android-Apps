@@ -45,14 +45,16 @@ public final class ToneActivity extends Activity {
             if (d.getType() == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) { speaker = d; break; }
         }
         if (speaker == null) { status.setText("Phone speaker unavailable."); return; }
+        Session current = new Session();
         AudioFocusRequest request = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
             .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
-            .setOnAudioFocusChangeListener(change -> { if (change != AudioManager.AUDIOFOCUS_GAIN) stop("Stopped: audio interrupted"); }, handler).build();
+            .setOnAudioFocusChangeListener(change -> { if (session == current && change != AudioManager.AUDIOFOCUS_GAIN) stop("Stopped: audio interrupted"); }, handler).build();
         if (audio.requestAudioFocus(request) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) { status.setText("Audio is busy. Try again later."); return; }
         focus = request;
-        Session current = new Session(); session = current;
+        session = current;
         button.setText("Stop test tone"); status.setText("Starting phone speaker…");
         AudioDeviceInfo output = speaker;
+        handler.postDelayed(() -> { if (session == current) stop("Test tone finished."); }, 15000);
         new Thread(() -> play(current, output), "test-tone").start();
     }
     private void play(Session current, AudioDeviceInfo output) {
@@ -65,8 +67,11 @@ public final class ToneActivity extends Activity {
                 .setBufferSizeInBytes(Math.max(min,4096)).setTransferMode(AudioTrack.MODE_STREAM).build();
             if (track.getState() != AudioTrack.STATE_INITIALIZED || !track.setPreferredDevice(output)) throw new IllegalStateException();
             if (!current.running) return;
+            // Queue silence only, so the route can become active before any tone is sent.
+            short[] silence = new short[2048];
+            if (track.write(silence, 0, silence.length, AudioTrack.WRITE_NON_BLOCKING) <= 0) throw new IllegalStateException();
             track.play();
-            long routeLimit = SystemClock.elapsedRealtime() + 500;
+            long routeLimit = SystemClock.elapsedRealtime() + 1000;
             while (current.running && track.getRoutedDevice() == null && SystemClock.elapsedRealtime() < routeLimit) SystemClock.sleep(20);
             if (!current.running) return;
             AudioDeviceInfo route = track.getRoutedDevice();
@@ -90,13 +95,25 @@ public final class ToneActivity extends Activity {
         finally {
             if (track != null) { try { track.pause(); track.flush(); track.release(); } catch (Exception ignored) {} }
             final String result = end;
-            handler.post(() -> { if (session == current) stop(result); });
+            handler.post(() -> finish(current, result));
         }
     }
     private void stop(String message) {
-        Session old = session; session = null; if (old != null) old.running = false;
+        if (session == null) return;
+        session.running = false;
+        button.setEnabled(false);
+        button.setText("Stopping…");
+        status.setText(message);
+    }
+    private void finish(Session current, String result) {
+        if (session != current) return;
+        boolean wasRunning = current.running;
+        current.running = false;
+        session = null;
         if (focus != null) { audio.abandonAudioFocusRequest(focus); focus = null; }
-        button.setText("Play test tone"); status.setText(message);
+        button.setEnabled(true);
+        button.setText("Play test tone");
+        if (wasRunning) status.setText(result);
     }
     @Override protected void onPause() { if (session != null) stop("Stopped when screen closed."); super.onPause(); }
 }

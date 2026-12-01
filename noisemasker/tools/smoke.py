@@ -58,6 +58,8 @@ root = screen()
 texts = ' '.join(n.attrib.get('text', '') for n in root.iter('node'))
 assert any(x in texts for x in ['No clear input', 'Scan stopped', 'Strongest bin']), texts
 assert not any('Stop sound' in n.attrib.get('text', '') for n in root.iter('node')), texts
+# The tone button may sit below the scan on smaller emulator screens.
+adb('shell', 'input', 'swipe', '400', '850', '400', '300', '400')
 tap(wait_text('Controlled test tone'))
 wait_text('Play test tone')
 tap(wait_text('Play test tone'))
@@ -68,5 +70,6 @@ root = screen()
 texts = ' '.join(n.attrib.get('text', '') for n in root.iter('node'))
 assert any(x.casefold() in texts.casefold() for x in ['Stop test tone', 'speaker unavailable', 'output unavailable', 'route not confirmed', 'Audio is busy', 'Test tone finished']), texts
 adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
+adb('shell', 'input', 'swipe', '400', '300', '400', '850', '400')
 wait_text('Start sound')
 print('PASS: playback, scan, test tone UI and exit; no acoustic or physical route verification')
