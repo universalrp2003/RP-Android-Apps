@@ -43,3 +43,7 @@ The existing Worker forwards an anonymous, paired WebSocket byte stream and does
 Consent to use Cloudflare is not proof that a TURN key, appropriate API access, billing protection or a safely authenticated credential broker has been configured. Deploying and connecting those pieces remains unfinished.
 
 The candidate now contains an internal call coordinator that joins the verified signaling channel, consent handshake and WebRTC adapter, with session/call IDs, media timeouts, mute and teardown gates. It remains unattached to the app's screens and has no TURN credential provider. The manifest still removes microphone permission; consequently there is still no user-accessible or testable phone call. Unit fakes are not evidence of audio, network reliability or security.
+
+An in-memory ICE policy now accepts only the chosen Cloudflare TURN endpoint allowlist, requires both UDP and TLS-on-443 fallback, limits credential lifetime and redacts credential objects. It does not contact Cloudflare, mint credentials, authenticate clients or set up a TURN service. Those deployment and billing-abuse gates remain open.
+
+The upstream WebRTC `IceServer.toString()` includes the username and password. Any future integration must never log those objects or configuration dumps and must review native SDK logging as well as application logs.
