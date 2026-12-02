@@ -17,9 +17,14 @@
     <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
         android:clipChildren="true" android:clipToPadding="true">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+            <LinearLayout android:id="@+id/widget_rain_ranges" android:layout_width="match_parent" android:layout_height="40dp" android:visibility="gone" android:orientation="horizontal">
+                <TextView android:id="@+id/widget_rain_1h" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center" android:text="1h" android:textColor="#67E8F9" />
+                <TextView android:id="@+id/widget_rain_3h" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center" android:text="3h" android:textColor="#67E8F9" />
+                <TextView android:id="@+id/widget_rain_6h" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center" android:text="6h" android:textColor="#67E8F9" />
+            </LinearLayout>
             <TextView android:id="@+id/widget_rain_summary" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:textColor="#E2E8F0" android:textSize="10sp" android:maxLines="4" android:visibility="gone" />
-            <ImageView android:id="@+id/widget_rain_chart" android:layout_width="match_parent" android:layout_height="72dp"
+            <ImageView android:id="@+id/widget_rain_chart" android:layout_width="match_parent" android:layout_height="55dp"
                 android:scaleType="fitXY" android:visibility="gone" />
             <TextView android:id="@+id/widget_disaster" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginTop="4dp" android:textColor="#E2E8F0" android:textSize="10sp" android:maxLines="5"

@@ -1,8 +1,5 @@
 name: Live Guard 3.06 rain candidate (not published)
 on:
-  push:
-    branches: ["arena/2d1f8f54-rp-android-apps"]
-    paths: ["cleaner/**", "tools/run_liveguard_306_rain_native.py", ".github/workflows/liveguard-306-rain-candidate.yml"]
   workflow_dispatch:
 permissions: {contents: read}
 concurrency:

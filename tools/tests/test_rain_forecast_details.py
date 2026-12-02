@@ -7,7 +7,7 @@ class RainDetailsBoundaries(unittest.TestCase):
         policy=(ROOT/'cleaner/src/main/java/com/universalrp/cleansweep/data/RainForecastDetails.kt').read_text()
         for forbidden in ('HttpURLConnection','SharedPreferences','notify(', 'startService', 'shouldAnnounce ='):
             self.assertNotIn(forbidden,policy)
-        for required in ('SimpleWeatherPolicy.FRESH_MS','isFinite()', '.take(5)', 'elapsed..120'):
+        for required in ('SimpleWeatherPolicy.FRESH_MS','isFinite()', '.take(13)', 'elapsed..360'):
             self.assertIn(required,policy)
     def test_official_and_forecast_are_not_conflated(self):
         ui=(ROOT/'cleaner/src/main/java/com/universalrp/cleansweep/ui/SimpleWeatherScreen.kt').read_text()

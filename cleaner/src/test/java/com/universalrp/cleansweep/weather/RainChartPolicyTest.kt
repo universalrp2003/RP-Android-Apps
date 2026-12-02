@@ -21,9 +21,18 @@ class RainChartPolicyTest {
             MinuteRainSample(60, 9.0), MinuteRainSample(120, 8.9), MinuteRainSample(30, Double.NaN),
             MinuteRainSample(130, 2.0), MinuteRainSample(80, -1.0)))
         val c = RainChartPolicy.chart(s, at + 60_000)!!
-        assertEquals(listOf(at + 60 * 60_000L, at + 120 * 60_000L), c.points.map { it.atMs })
-        assertEquals(listOf(2.5, 8.9), c.points.map { it.rate })
-        assertEquals(at + 120 * 60_000L, c.endMs)
+        assertEquals(listOf(at + 60 * 60_000L, at + 120 * 60_000L, at + 130 * 60_000L), c.points.map { it.atMs })
+        assertEquals(listOf(2.5, 8.9, 2.0), c.points.map { it.rate })
+        assertEquals(at + 60_000L + 360 * 60_000L, c.endMs)
+    }
+    @Test fun defaultSixAndSelectedRangesContainOnlyAvailableSamples() {
+        val base = snapshot(listOf(MinuteRainSample(0,0.0), MinuteRainSample(60,1.0)))
+        val s = base.copy(outlookTimeline = listOf(MinuteRainSample(60,9.0), MinuteRainSample(195,4.0), MinuteRainSample(355,7.0)))
+        assertEquals(listOf(0.0,1.0,4.0,7.0), RainChartPolicy.chart(s,at)!!.points.map { it.rate })
+        assertEquals(listOf(0.0,1.0), RainChartPolicy.chart(s,at,1)!!.points.map { it.rate })
+        assertEquals(listOf(0.0,1.0), RainChartPolicy.chart(s,at,3)!!.points.map { it.rate })
+        assertEquals(360L*60_000L, RainChartPolicy.chart(s,at,99)!!.endMs-at)
+        assertEquals(base.timeline, s.timeline) // longer outlook never mutates alert inputs
     }
     @Test fun zeroIsARealSampleAndNoOtherPointsAreCreated() {
         val c = RainChartPolicy.chart(snapshot(listOf(MinuteRainSample(70, 0.0))), at)!!

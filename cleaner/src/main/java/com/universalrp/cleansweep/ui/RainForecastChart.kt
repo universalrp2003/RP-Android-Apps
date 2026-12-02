@@ -21,14 +21,14 @@ internal fun rainChartTime(ms: Long): String = Instant.ofEpochMilli(ms).atZone(Z
     .format(DateTimeFormatter.ofPattern("h:mm a"))
 
 @Composable
-internal fun RainForecastChart(chart: RainChartPolicy.Chart) {
+internal fun RainForecastChart(chart: RainChartPolicy.Chart, hours: Int = 6) {
     val peak = chart.points.maxByOrNull { it.rate } ?: return
     val maximum = maxOf(1.0, peak.rate)
     val summary = watchWords("Highest available sample", "கிடைத்த அதிகபட்ச மாதிரி") + ": " +
         String.format(Locale.US, "%.1f mm/h", peak.rate) + " · " + rainChartTime(peak.atMs)
     val description = watchWords("Rain forecast samples, not a continuous measurement. ", "மழை முன்னறிவிப்பு மாதிரிகள்; தொடர்ச்சியான அளவீடு அல்ல. ") + summary
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(watchWords("Rain forecast · up to 2 hours", "மழை முன்னறிவிப்பு · 2 மணி நேரம் வரை"), style = MaterialTheme.typography.titleMedium)
+        Text(watchWords("Rain forecast · $hours-hour window", "மழை முன்னறிவிப்பு · $hours மணி நேரம்"), style = MaterialTheme.typography.titleMedium)
         Text(summary, style = MaterialTheme.typography.bodyMedium)
         Text(watchWords("Scale: 0 to ", "அளவு: 0 முதல் ") + String.format(Locale.US, "%.1f mm/h", maximum), style = MaterialTheme.typography.bodySmall)
         Text(watchWords("Rain rate (mm/h) · individual forecast samples", "மழை வீதம் (mm/h) · தனித்தனி முன்னறிவிப்பு மாதிரிகள்"), style = MaterialTheme.typography.bodySmall)
@@ -51,7 +51,7 @@ internal fun RainForecastChart(chart: RainChartPolicy.Chart) {
             Text(rainChartTime(chart.startMs), style=MaterialTheme.typography.labelSmall)
             Text(rainChartTime(chart.endMs), style=MaterialTheme.typography.labelSmall)
         }
-        Text(watchWords("Lines are available samples, not continuous rain. Gaps are unknown; times use this phone's time zone. Forecasts may change.",
-            "கோடுகள் கிடைத்த மாதிரிகள்; தொடர்ச்சியான மழை அல்ல. இடைவெளிகள் தெரியாது; நேரம் இந்தப் போனின் நேர மண்டலத்தில். முன்னறிவிப்பு மாறலாம்."), style=MaterialTheme.typography.bodySmall)
+        Text(watchWords("Samples only; hourly outlook may be sparse or hourly averages. Gaps are unknown, not dry. Times use this phone's time zone. Forecasts may change.",
+            "கிடைக்கும் மாதிரிகள் மட்டும்; மணிநேர சராசரி தரவு குறைவாக இருக்கலாம். இடைவெளிகள் தெரியாது; மழை இல்லை என்பதல்ல. போனின் நேர மண்டலத்தில் நேரம். முன்னறிவிப்பு மாறலாம்."), style=MaterialTheme.typography.bodySmall)
     }
 }

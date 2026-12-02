@@ -33,6 +33,9 @@ object SimpleWeatherStore {
             minuteHorizonMinutes = p.optInt("horizon", -1), tomorrowStatus = p.optString("access"),
             timeline = p.getJSONArray("timeline").let { a -> (0 until a.length()).map { i ->
                 val t = a.getJSONObject(i); MinuteRainSample(t.getInt("min"), t.getDouble("rain"), t.optDouble("gust", 0.0), t.optInt("code"))
+            } },
+            outlookTimeline = (p.optJSONArray("outlook") ?: JSONArray()).let { a -> (0 until minOf(a.length(), 12)).map { i ->
+                val t = a.getJSONObject(i); MinuteRainSample(t.getInt("min"), t.getDouble("rain"), t.optDouble("gust", 0.0), t.optInt("code"))
             } })
         Result(place, snapshot, p.optBoolean("error"))
     }.getOrNull()
@@ -54,6 +57,9 @@ object SimpleWeatherStore {
         snapshot?.let { s ->
             val timeline = JSONArray()
             s.timeline.take(150).forEach { t -> timeline.put(JSONObject().put("min", t.minutesAhead).put("rain", t.precipMmPerHour).put("gust", t.windGustKmh).put("code", t.weatherCode)) }
+            val outlook = JSONArray()
+            s.outlookTimeline.take(12).forEach { t -> outlook.put(JSONObject().put("min", t.minutesAhead).put("rain", t.precipMmPerHour).put("gust", t.windGustKmh).put("code", t.weatherCode)) }
+            p.put("outlook", outlook)
             p.put("at", s.fetchedAtMs).put("source", s.source.name).put("temp", s.temperatureC ?: JSONObject.NULL)
                 .put("cloud", s.cloudCoverPercent ?: -1).put("rain", s.currentPrecipMmPerHour).put("gust", s.currentWindGustKmh)
                 .put("code", s.currentWeatherCode).put("timeline", timeline).put("horizon", s.minuteHorizonMinutes).put("access", s.tomorrowStatus)

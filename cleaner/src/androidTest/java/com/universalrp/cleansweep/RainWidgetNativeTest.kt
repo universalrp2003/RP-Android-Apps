@@ -29,6 +29,7 @@ class RainWidgetNativeTest : ExactCandidateNativeTest() {
         val old=keys.associateWith { weatherPrefs.getString(it,null) }
         val oldResult=resultPrefs.getString("result_home",null); val oldMemory=resultPrefs.getString("memory_home",null)
         val oldProfile=widgetPrefs.getString("profile_987654",null)
+        val hadRange=widgetPrefs.contains("rain_range_987654"); val oldRange=widgetPrefs.getInt("rain_range_987654",6)
         val at=System.currentTimeMillis()
         val place=WeatherPlaceCandidate("Synthetic Town","","",10.0,78.0)
         val snapshot=WeatherNowcastSnapshot(at,WeatherSourceKind.TOMORROW_FORECAST,28.0,null,0.0,0.0,0,
@@ -54,6 +55,15 @@ class RainWidgetNativeTest : ExactCandidateNativeTest() {
                 val tall=inflate(400,at)
                 assertEquals(View.VISIBLE,tall.findViewById<ImageView>(R.id.widget_rain_chart).visibility)
                 assertTrue(tall.findViewById<TextView>(R.id.widget_rain_summary).text.contains("8.9 mm/h"))
+                assertTrue(tall.findViewById<TextView>(R.id.widget_rain_6h).text.contains("•"))
+                widgetPrefs.edit().putInt("rain_range_987654",1).commit()
+                val one=inflate(400,at)
+                assertTrue(one.findViewById<TextView>(R.id.widget_rain_1h).text.contains("•"))
+                assertFalse(one.findViewById<TextView>(R.id.widget_rain_summary).text.contains("8.9 mm/h"))
+                widgetPrefs.edit().putInt("rain_range_987654",3).commit()
+                val three=inflate(400,at)
+                assertTrue(three.findViewById<TextView>(R.id.widget_rain_3h).text.contains("•"))
+                assertTrue(three.findViewById<TextView>(R.id.widget_rain_summary).text.contains("8.9 mm/h"))
                 val frame=tall.findViewById<View>(R.id.widget_disaster).parent.parent as View
                 val controls=tall.findViewById<View>(R.id.widget_mode).parent as View
                 assertTrue("Chart area must not overlap controls",frame.bottom<=controls.top)
@@ -65,7 +75,7 @@ class RainWidgetNativeTest : ExactCandidateNativeTest() {
         } finally {
             weatherPrefs.edit().apply { old.forEach { (k,v) -> if(v==null) remove(k) else putString(k,v) } }.commit()
             resultPrefs.edit().apply { if(oldResult==null) remove("result_home") else putString("result_home",oldResult); if(oldMemory==null) remove("memory_home") else putString("memory_home",oldMemory) }.commit()
-            widgetPrefs.edit().apply { if(oldProfile==null) remove("profile_987654") else putString("profile_987654",oldProfile) }.commit()
+            widgetPrefs.edit().apply { if(oldProfile==null) remove("profile_987654") else putString("profile_987654",oldProfile); if(hadRange) putInt("rain_range_987654",oldRange) else remove("rain_range_987654") }.commit()
         }
     }
 }
