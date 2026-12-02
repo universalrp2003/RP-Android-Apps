@@ -224,6 +224,20 @@ tap() {
   sleep 1
 }
 
+STEP="WebRTC native startup and audio-only SDP (no microphone)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DEBUG_APK="$ROOT/app/build/outputs/apk/debug/app-debug.apk"
+TEST_APK="$ROOT/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+[[ -s "$DEBUG_APK" && -s "$TEST_APK" ]] || fail "Missing debug app or WebRTC instrumentation APK"
+"$ADB" install -r "$DEBUG_APK" > "$WORK/voice-install.log" 2>&1 || fail "$(cat "$WORK/voice-install.log")"
+"$ADB" install -r "$TEST_APK" >> "$WORK/voice-install.log" 2>&1 || fail "$(cat "$WORK/voice-install.log")"
+"$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VoiceMediaNativeTest \
+  com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/voice-test.log" 2>&1 \
+  || fail "$(cat "$WORK/voice-test.log")"
+grep -q 'OK (2 tests)' "$WORK/voice-test.log" || fail "$(cat "$WORK/voice-test.log")"
+"$ADB" uninstall com.rpideas.secretmessage.debug.test >/dev/null
+"$ADB" uninstall com.rpideas.secretmessage.debug >/dev/null
+
 STEP="install and launch"
 "$ADB" install -r "$APK" > "$WORK/install.log" 2>&1 || fail "$(cat "$WORK/install.log")"
 # Grant the notification permission up front so its system dialog does not cover the screen.
