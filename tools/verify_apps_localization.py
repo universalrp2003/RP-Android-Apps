@@ -724,7 +724,7 @@ def verify_about_links() -> None:
     if shared_links:
         expected_sister_tags = (
             'tagPrefix = "sms-guard"', 'version = "1.1.18"',
-            'tagPrefix = "live-guard"', 'publishedVersion = "3.05"',
+            'tagPrefix = "live-guard"', 'publishedVersion = "3.12"',
             'tagPrefix = "ramesh-radio"', 'version = "1.33"',
             'tagPrefix = "pulseeq"', 'version = "1.11"',
             'tagPrefix = "rp-vocal-remover-studio"', 'version = "0.1.16"',
@@ -1060,7 +1060,7 @@ def verify_module_versions_match_sister_apps() -> int:
             continue
         if gradle.parent.name == "cleaner":
             # The module and shared directory both identify the exact promoted public release.
-            if pkg.group(1) != "com.universalrp.cleansweep" or ver.group(1) != "3.05" or by_package.get(pkg.group(1)) != "3.05":
+            if pkg.group(1) != "com.universalrp.cleansweep" or ver.group(1) != "3.12" or by_package.get(pkg.group(1)) != "3.12":
                 raise ValueError("Live Guard candidate/public versions need review")
             checked += 1
             continue

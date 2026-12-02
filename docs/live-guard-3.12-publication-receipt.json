@@ -1,0 +1,25 @@
+{
+  "source": "e5571779de9afe67d3602a05dcde516380acc039",
+  "run_id": 46838512665,
+  "artifact_id": 15583871811,
+  "artifact_sha256": "7d9e6e167db2834bc652225f5446d030948e80ae2cdaa36e0bd3a33f024f8bac",
+  "apk_sha256": "b863a278811ed268d429877619ec73d62a2838669e53e89dfe9570123f7fc511",
+  "bytes": 14842795,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "package": "com.universalrp.cleansweep",
+  "version": "3.12",
+  "version_code": 117,
+  "release_id": 465994433,
+  "asset_id": 821286551,
+  "publisher_run": 46839788518,
+  "published_at": "2026-12-02T08:16:47Z",
+  "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.12/CleanSweep-v3.12.apk",
+  "rebuilt": false,
+  "physical_phone_tested": false,
+  "installed_phone_hash_matched": false,
+  "emulator_upgrade_tested": true,
+  "baselines": [
+    "public 3.05 and candidate 3.11"
+  ],
+  "note": "Owner confirmed an earlier 3.12 candidate on one Xiaomi phone. About and guide text changed after that test; this exact released APK was not separately phone-tested or hash-matched. CI validated 3.05 and 3.11 emulator upgrades, unchanged permissions versus 3.05, synthetic widget/notification/pill tests, signing, build and lint."
+}

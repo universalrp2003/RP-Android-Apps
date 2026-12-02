@@ -1,8 +1,5 @@
 name: Live Guard 3.12 pill candidate (not published)
 on:
-  push:
-    branches: ["arena/2d1f8f54-rp-android-apps"]
-    paths: ["cleaner/**", "shared/**", "tools/run_liveguard_312_pill_native.py", ".github/workflows/liveguard-312-pill-candidate.yml"]
   workflow_dispatch:
 permissions: {contents: read, actions: read}
 concurrency:

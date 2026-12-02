@@ -37,10 +37,11 @@ class StoreCertificateRegression(unittest.TestCase):
                          ('1.33', '2be7401b03f054fd985a39d791713c09fa56b207dcbd6747b0a604148c574290'))
         for key in ('id', 'name', 'tamilName', 'packageName'):
             self.assertEqual(old['radio'][key], live['radio'][key])
-        self.assertEqual((old['liveguard']['version'], old['liveguard']['sha256']),
+        historical = json.loads((ROOT/'docs/live-guard-3.05-publication-receipt.json').read_text())
+        self.assertEqual((historical['version'], historical['apk_sha256']),
             ('3.05', '304c31b778b4020b136dbb24ba2c96fb6f6172c921ba0da268a69585e4e2c42b'))
-        receipt = json.loads((ROOT/'docs/live-guard-3.05-publication-receipt.json').read_text())
-        self.assertEqual(live['liveguard']['version'], '3.05')
+        receipt = json.loads((ROOT/'docs/live-guard-3.12-publication-receipt.json').read_text())
+        self.assertEqual(live['liveguard']['version'], '3.12')
         self.assertEqual(live['liveguard']['sha256'], receipt['apk_sha256'])
         self.assertEqual(live['liveguard']['size'], receipt['bytes'])
         self.assertEqual(live['liveguard']['url'], receipt['url'])

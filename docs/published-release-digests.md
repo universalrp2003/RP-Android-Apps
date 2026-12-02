@@ -1,3 +1,8 @@
+## Live Guard 3.12 — owner-authorized signed release
+
+- [CleanSweep-v3.12.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.12/CleanSweep-v3.12.apk): 14,842,795 bytes; SHA-256 `b863a278811ed268d429877619ec73d62a2838669e53e89dfe9570123f7fc511`.
+- Published without rebuilding from verified candidate run 46838512665 by run 46839788518. The owner confirmed an earlier 3.12 candidate on one phone; About/guide text changed afterwards, and the final installed hash was not independently checked. Android 15 public 3.05 and candidate 3.11 upgrade and synthetic feature checks passed. [Receipt](live-guard-3.12-publication-receipt.json).
+
 ## Owner-authorized releases — 30 November 2026
 
 - [Tamilan Keyboard 1.5](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.5): 180,284 bytes; SHA-256 `ed319798467416e3930cb25920b1d159d93283e24ca60c514bafc5d748b690b5`. [Receipt](tamilan-keyboard-1.5-publication-receipt.json).

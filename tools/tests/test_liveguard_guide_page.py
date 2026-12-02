@@ -13,7 +13,7 @@ class LiveGuardGuidePage(unittest.TestCase):
     def setUp(self):
         self.guide = GUIDE.read_text()
         self.site = (ROOT / 'site/index.html').read_text()
-        self.receipt = json.loads((ROOT / 'docs/live-guard-3.05-publication-receipt.json').read_text())
+        self.receipt = json.loads((ROOT / 'docs/live-guard-3.12-publication-receipt.json').read_text())
 
     def test_guide_exists_and_is_linked_from_the_live_guard_card(self):
         self.assertIn('href="live-guard-guide.html"', self.site)
@@ -22,7 +22,7 @@ class LiveGuardGuidePage(unittest.TestCase):
 
     def test_guide_downloads_the_published_bytes(self):
         self.assertEqual(self.receipt['apk_sha256'],
-                         '304c31b778b4020b136dbb24ba2c96fb6f6172c921ba0da268a69585e4e2c42b')
+                         'b863a278811ed268d429877619ec73d62a2838669e53e89dfe9570123f7fc511')
         self.assertIn(self.receipt['apk_sha256'], self.guide)
         self.assertIn(f"{self.receipt['bytes']:,} bytes", self.guide)
         self.assertIn(self.receipt['url'], self.guide)
