@@ -26,7 +26,7 @@ class CompactWidgetPolicyTest {
         assertFalse(calmTa.details.contains("Tomorrow.io"));assertTrue(calmTa.details.contains("முன்னறிவிப்பு"))
         assertEquals("மழை & புயல்", calmTa.title)
         assertEquals("28°C", calmTa.hero)
-        assertTrue(calmTa.state.contains("ஆலங்குடி") && calmTa.state.contains("மழை அறிகுறி இல்லை"))
+        assertTrue(calmTa.state.contains("ஆலங்குடி") && calmTa.state.contains("உடனடி மழை எச்சரிக்கை இல்லை"))
         assertTrue(calmTa.details.contains("காற்று 7 km/h") && calmTa.details.contains("8:20 PM"))
 
         val rainEn = CompactWidgetPolicy.formatWeatherCard(

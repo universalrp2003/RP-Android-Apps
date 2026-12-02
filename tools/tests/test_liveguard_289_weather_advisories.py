@@ -16,6 +16,7 @@ class WeatherAdvisorySourceTest(unittest.TestCase):
         s=(JAVA/'ui/SimpleWeatherScreen.kt').read_text()
         self.assertIn('Forecast estimate, not a local rain measurement.',s)
         self.assertIn('No rain indicated in forecast',s)
+        self.assertIn('No immediate rain alert', (ROOT/'cleaner/src/main/java/com/universalrp/cleansweep/widget/CompactWidgetPolicy.kt').read_text())
         self.assertNotIn('No rain reported',s)
 
     def test_cyclone_fetch_requires_verified_timeline_or_direct_dated_official_bulletin(self):
@@ -50,7 +51,7 @@ class WeatherAdvisorySourceTest(unittest.TestCase):
         self.assertNotIn('latitude=',client)
         self.assertNotIn('pdfbox',(ROOT/'cleaner/build.gradle.kts').read_text().lower())
 
-    def test_shared_card_keeps_foreground_ownership_and_owner_restored_three_segments(self):
+    def test_shared_card_keeps_foreground_ownership_and_resource_meter(self):
         status=(JAVA/'notify/RoutineStatus.kt').read_text()
         self.assertIn('generation == token',status)
         self.assertIn('if (owner !in owners) return',status)
@@ -60,10 +61,10 @@ class WeatherAdvisorySourceTest(unittest.TestCase):
             self.assertIn('STOP_FOREGROUND_DETACH',text)
             self.assertIn('RoutineStatus.release',text)
         pill=(JAVA/'notify/StatusPill.kt').read_text()
-        self.assertIn('val numSegments = 3',pill)
+        self.assertIn('val numSegments = 4',pill)
         self.assertIn('width = (dp(context, 34)',pill)
-        self.assertIn('meter.isDownloadActive = reading.rxSpeed > 200L',pill)
-        self.assertIn('meter.isUploadActive = reading.txSpeed > 200L',pill)
+        self.assertIn('meter.cpuPercent = reading.cpuPercent',pill)
+        self.assertIn('meter.ramPercent = reading.ramPercent',pill)
         notifier=(JAVA/'notify/ChargeNotifier.kt').read_text()
         post=notifier.split('fun post(context:',1)[1].split('fun clear(context:',1)[0]
         guarded=post.split('synchronized(RoutineStatus)',1)[1]

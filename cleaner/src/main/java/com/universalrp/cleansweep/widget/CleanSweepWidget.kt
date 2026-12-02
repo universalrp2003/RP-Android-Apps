@@ -22,11 +22,11 @@ open class CleanSweepWidget : AppWidgetProvider() {
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) { refresh(context) }
     override fun onDeleted(context: Context, ids: IntArray) {
         val edit = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-        ids.forEach { edit.remove("mode_$it"); edit.remove("profile_$it") }; edit.apply()
+        ids.forEach { edit.remove("mode_$it"); edit.remove("profile_$it"); edit.remove("rain_range_$it") }; edit.apply()
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action in setOf(ACTION_REFRESH_WIDGET, ACTION_MODE, AppWidgetManager.ACTION_APPWIDGET_UPDATE, AppWidgetManager.ACTION_APPWIDGET_OPTIONS_CHANGED)) {
+        if (intent.action in setOf(ACTION_REFRESH_WIDGET, ACTION_MODE, ACTION_RAIN_1H, ACTION_RAIN_3H, ACTION_RAIN_6H, AppWidgetManager.ACTION_APPWIDGET_UPDATE, AppWidgetManager.ACTION_APPWIDGET_OPTIONS_CHANGED)) {
             val manualWeatherRefresh = intent.action == ACTION_REFRESH_WIDGET
             if (intent.action == ACTION_MODE) {
                 val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1)
@@ -34,6 +34,12 @@ open class CleanSweepWidget : AppWidgetProvider() {
                 val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 val profile = profile(context, id).next()
                 prefs.edit().putString("profile_$id", profile.name).apply()
+            }
+            val selectedHours = when (intent.action) { ACTION_RAIN_1H -> 1; ACTION_RAIN_3H -> 3; ACTION_RAIN_6H -> 6; else -> null }
+            if (selectedHours != null) {
+                val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1)
+                if (id !in ownedIds(context).toSet() || profile(context, id) != CompactWidgetPolicy.Profile.WEATHER) return
+                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt("rain_range_$id", selectedHours).apply()
             }
             val pending = goAsync()
             val finished = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -66,6 +72,9 @@ open class CleanSweepWidget : AppWidgetProvider() {
         const val ACTION_DETAILS = "com.universalrp.cleansweep.WIDGET_DETAILS"
         const val ACTION_REFRESH_WIDGET = "com.universalrp.cleansweep.WIDGET_REFRESH"
         const val ACTION_MODE = "com.universalrp.cleansweep.WIDGET_MODE"
+        const val ACTION_RAIN_1H = "com.universalrp.cleansweep.WIDGET_RAIN_1H"
+        const val ACTION_RAIN_3H = "com.universalrp.cleansweep.WIDGET_RAIN_3H"
+        const val ACTION_RAIN_6H = "com.universalrp.cleansweep.WIDGET_RAIN_6H"
         const val EXTRA_TARGET_SCREEN = "widget_target_screen"
         private const val PREFS = "cleansweep_widget_views"
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -141,8 +150,14 @@ open class CleanSweepWidget : AppWidgetProvider() {
             val tamil = Lang.languageIn(context) == AppLang.TA
             fun label(en: String, ta: String) = if (tamil) ta else en
             val profile = profile(context, id)
-            val views = RemoteViews(context.packageName, R.layout.widget_cleansweep_compact)
+            val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 165)
+            val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 156)
+            val compactGraph = profile == CompactWidgetPolicy.Profile.WEATHER && height in 165..349 && width >= 240
+            val views = RemoteViews(context.packageName, if (compactGraph) R.layout.widget_cleansweep_weather_graph else R.layout.widget_cleansweep_compact)
             views.setViewVisibility(R.id.widget_disaster, View.GONE)
+            views.setViewVisibility(R.id.widget_rain_summary, View.GONE)
+            views.setViewVisibility(R.id.widget_rain_chart, View.GONE)
+            views.setViewVisibility(R.id.widget_rain_ranges, View.GONE)
             val percent = WidgetReadingPolicy.percent(battery?.percent, battery?.reportedLevel, battery?.reportedScale)
             val plan = runCatching { PlanStore.load(context) }.getOrNull()
             val planSet = plan != null && (plan.mode == PlanDataMode.TOTAL || plan.mode == PlanDataMode.DAILY) && plan.startDay != null
@@ -252,16 +267,54 @@ open class CleanSweepWidget : AppWidgetProvider() {
                     views.setTextViewText(R.id.widget_state, card.state)
                     views.setTextViewText(R.id.widget_data, card.details)
                     views.setTextViewText(R.id.widget_brief, card.brief)
-                    val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 165)
+                    if ((compactGraph || (height >= 350 && width >= 250)) && weather?.enabled == true) {
+                        val hours = RainChartPolicy.range(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("rain_range_$id", 6))
+                        views.setViewVisibility(R.id.widget_rain_ranges, View.VISIBLE)
+                        listOf(Triple(R.id.widget_rain_1h, 1, ACTION_RAIN_1H), Triple(R.id.widget_rain_3h, 3, ACTION_RAIN_3H), Triple(R.id.widget_rain_6h, 6, ACTION_RAIN_6H)).forEach { (viewId, value, actionName) ->
+                            views.setTextViewText(viewId, if (value == hours) "• ${value}h" else "${value}h")
+                            views.setContentDescription(viewId, label("$value hour forecast", "$value மணி நேர முன்னறிவிப்பு") + if (value == hours) label(", selected", ", தேர்ந்தது") else "")
+                            views.setOnClickPendingIntent(viewId, action(context, id, actionName, false, null))
+                        }
+                        val home = WeatherAlertStore.savedPlace(context)?.takeIf { NamedWeatherPlace.usable(it) }
+                        val idForResult = if (home != null) SimpleWeatherStore.HOME else SimpleWeatherStore.GPS
+                        val result = SimpleWeatherStore.read(context, idForResult)
+                        val selected = home ?: result?.place?.takeIf { SimpleWeatherStore.gpsStillAt(context, it) }
+                        val chart = RainWidgetPolicy.chart(true, result, selected, weather.placeName, weather.lastCheckedAtMs, checked, hours)
+                        if (chart != null) {
+                            val peak = chart.points.maxByOrNull { it.rate }!!
+                            val expires = weather.lastCheckedAtMs + SimpleWeatherPolicy.FRESH_MS
+                            val peakText = String.format(java.util.Locale.US, "%.1f mm/h", peak.rate) + " · " + RainWidgetImage.time(peak.atMs)
+                            val summary = label("Peak sample ", "அதிகபட்ச மாதிரி ") + peakText + "\n" +
+                                label("Checked ", "சரிபார்த்தது ") + RainWidgetImage.datedTime(weather.lastCheckedAtMs) +
+                                label(" · 10 min window", " · 10 நிமிட வரம்பு") + "\n" +
+                                label("Samples only; gaps unknown", "மாதிரிகள் மட்டும்; இடைவெளி தெரியாது")
+                            runCatching {
+                                if (compactGraph) {
+                                    views.setTextViewText(R.id.widget_data, label("Checked ", "சரிபார்த்தது ") + RainWidgetImage.datedTime(weather.lastCheckedAtMs) + label(" · 10 min", " · 10 நிமி"))
+                                    views.setTextViewText(R.id.widget_chart_note, label("mm/h · samples · gaps unknown", "mm/h · மாதிரிகள் · இடைவெளி தெரியாது"))
+                                    views.setViewVisibility(R.id.widget_chart_note, View.VISIBLE)
+                                }
+                                views.setImageViewBitmap(R.id.widget_rain_chart, RainWidgetImage.render(chart, compactGraph))
+                                views.setContentDescription(R.id.widget_rain_chart, summary)
+                                views.setTextViewText(R.id.widget_rain_summary, summary)
+                                views.setViewVisibility(R.id.widget_rain_summary, if (compactGraph) View.GONE else View.VISIBLE)
+                                views.setViewVisibility(R.id.widget_rain_chart, View.VISIBLE)
+                                RainWidgetExpiryWorker.schedule(context, expires, checked)
+                            }
+                        } else {
+                            views.setTextViewText(R.id.widget_rain_summary, label("Chart unavailable or expired · Refresh", "வரைபடம் இல்லை அல்லது காலாவதி · புதுப்பி"))
+                            views.setViewVisibility(R.id.widget_rain_summary, View.VISIBLE)
+                        }
+                    }
                     val disaster = if (weather?.enabled == true) DisasterWidgetCache.display(context, tamil, checked) else null
                     if (disaster != null) {
                         views.setTextViewText(R.id.widget_disaster, disaster)
-                        views.setInt(R.id.widget_disaster, "setMaxLines", if (height >= 230) 5 else 3)
+                        views.setInt(R.id.widget_disaster, "setMaxLines", if (compactGraph) 1 else if (height >= 230) 5 else 3)
                         views.setViewVisibility(R.id.widget_disaster, View.VISIBLE)
                     }
                 }
             }
-            views.setViewVisibility(R.id.widget_brief, if (options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 165) < 145) View.GONE else View.VISIBLE)
+            views.setViewVisibility(R.id.widget_brief, if (compactGraph || height < 145) View.GONE else View.VISIBLE)
             views.setTextViewText(R.id.widget_mode, label("View", "காட்சி"))
             views.setTextViewText(R.id.widget_details, label("Open", "திற"))
             views.setTextViewText(R.id.widget_refresh, label("Refresh", "புதுப்பி"))

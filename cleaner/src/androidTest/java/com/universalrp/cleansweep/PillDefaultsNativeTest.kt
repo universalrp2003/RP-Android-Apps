@@ -63,17 +63,24 @@ class PillDefaultsNativeTest : ExactCandidateNativeTest() {
                 assertFalse(text.toString().contains("≈"))
                 assertFalse(text.toString().contains("S1"))
                 assertFalse(text.toString().contains("S2"))
-                // 3.00: the owner asked for "no warning red color on pill just show count only".
-                // The two SIM readings must still be rendered as independent numbers, but they
-                // are no longer amber/green verdicts: every span uses the one steady colour.
-                // This still fails if the values are dropped or merged, which is the point.
-                val colors=text.getSpans(0,text.length,ForegroundColorSpan::class.java).map { it.foregroundColor }
-                assertFalse("the pill must not colour a SIM reading amber",colors.contains(Color.parseColor("#FFD600")))
-                assertFalse("the pill must not colour a SIM reading green",colors.contains(Color.parseColor("#00E676")))
-                assertFalse("the pill must not colour a SIM reading red",colors.contains(Color.parseColor("#FF5252")))
-                assertTrue("both readings must use the steady count colour",
-                    colors.isNotEmpty() && colors.all { it==Color.parseColor("#E8FBFF") })
+                // SIM colours now follow dBm-derived percentage; data remains neutral.
+                fun colorAt(value: String): Int {
+                    val pos = text.toString().indexOf(value)
+                    return text.getSpans(pos,pos+value.length,ForegroundColorSpan::class.java)
+                        .single { text.getSpanStart(it) <= pos && text.getSpanEnd(it) >= pos+value.length }.foregroundColor
+                }
+                assertEquals(Color.parseColor("#E8FBFF"),colorAt("12 MB"))
+                assertEquals(Color.parseColor("#FFD600"),colorAt("47%"))
+                assertEquals(Color.parseColor("#00E676"),colorAt("73%"))
                 assertEquals(android.view.View.VISIBLE,root.getChildAt(1).visibility)
+            }
+            StatusPill.update(c,"12 MB",simSignals=listOf(PillSignalPolicy.Sample(1,-130,"LTE_RSRP")))
+            i.waitForIdleSync()
+            i.runOnMainSync {
+                val field=StatusPill::class.java.getDeclaredField("dataTextView").apply { isAccessible=true }
+                val text=(field.get(StatusPill) as TextView).text as Spanned
+                assertTrue("Weak measured SIM signal is red",text.getSpans(0,text.length,ForegroundColorSpan::class.java)
+                    .any { it.foregroundColor==Color.parseColor("#FF5252") })
             }
             StatusPill.setSignalMode(c,PillSignalPolicy.Mode.OFF)
             i.waitForIdleSync()

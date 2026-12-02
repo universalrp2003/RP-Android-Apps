@@ -98,7 +98,12 @@ fun HealthScreen(state: UiState, vm: MainViewModel) {
     val owner = LocalLifecycleOwner.current
     LaunchedEffect(owner) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (isActive) { vm.refreshHealth(); delay(2000) }
+            com.universalrp.cleansweep.notify.StatusPill.setHealthScreenVisible(true)
+            try {
+                while (isActive) { vm.refreshHealth(); delay(2000) }
+            } finally {
+                com.universalrp.cleansweep.notify.StatusPill.setHealthScreenVisible(false)
+            }
         }
     }
 
@@ -182,7 +187,7 @@ private fun StatusBarPillCard(state: UiState, vm: MainViewModel) {
             Text(
                 when {
                     state.statusPill && state.statusPillAllowed ->
-                        tr("Charger connected: watts only. Unplugged: data and D/U lights return with background monitoring. — W means the phone did not report power.")
+                        tr("Charging: watts only. Unplugged: top LEDs show the fastest CPU clock relative to its maximum, not CPU usage; bottom LEDs show RAM used. Each 25% band fills from left to right: dark green, green, amber, red. Unavailable rows are hidden. G/M/B indicate internet response quality; N means no validated internet, ? means unknown.")
                     state.statusPill ->
                         watchWords("Switched on, but Android still needs Display over other apps before the overlay can appear.",
                             "இயக்கப்பட்டுள்ளது; மிதக்கும் காட்சி தெரிய Android-ல் பிற செயலிகளுக்கு மேல் காட்டும் அனுமதி தேவை.")

@@ -1888,6 +1888,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         healthReadingJob = viewModelScope.launch {
             val snapshot = withContext(Dispatchers.IO) { runCatching { DeviceHealthReader.read(ctx).also { ChargeHistoryRepo.record(ctx, it.battery) } }.getOrNull() } ?: return@launch
             mutate { it.copy(health = snapshot, storage = snapshot.storage) }
+            // The open Health screen and pill must display the very same snapshot.
+            StatusPill.updateHealthResources(snapshot.cpuCurrentMhz, snapshot.cpuMaxMhz,
+                snapshot.device.totalRamBytes, snapshot.device.availableRamBytes)
             rebuildChecklist()
             ChargeMonitorService.sync(ctx, _state.value.chargeMonitor)
         }

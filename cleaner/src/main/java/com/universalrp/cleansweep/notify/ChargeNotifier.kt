@@ -346,7 +346,7 @@ object ChargeNotifier {
         StatusPill.remove()
     }
 
-    /** Charger connected = watts only; unplugged = restore the configured data + D/U view. */
+    /** Charger connected = watts only; unplugged = restore the configured data + resource view. */
     fun updatePill(context: Context, battery: BatteryReading, stillCurrent: () -> Boolean = { true }) {
         val wanted = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getBoolean(ChargeMonitorService.PILL_KEY, com.universalrp.cleansweep.data.MonitorDefaultsPolicy.STATUS_PILL)
@@ -401,8 +401,7 @@ object ChargeNotifier {
             content.text,
             content.packPercent,
             netQuality?.grade,
-            netQuality?.takeIf { it.throughputMeasured }?.rxSpeedBytesPerSec ?: -1L,
-            netQuality?.takeIf { it.throughputMeasured }?.txSpeedBytesPerSec ?: -1L,
+            networkAvailable = PillResourceReader.validatedInternet(context),
             showNetworkMeter = content.showNetworkMeter,
             simSignals = if (StatusPill.signalMode(context) == PillSignalPolicy.Mode.OFF) emptyList() else PillSignalReader.read(context),
             stillCurrent = stillCurrent,

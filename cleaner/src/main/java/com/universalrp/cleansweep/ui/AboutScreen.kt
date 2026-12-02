@@ -279,17 +279,12 @@ fun AboutScreen(state: com.universalrp.cleansweep.UiState, vm: MainViewModel) {
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "A privacy-friendly cleaner for every Android phone — Redmi and other Xiaomi " +
-                            "phones (HyperOS / MIUI), Samsung One UI, Oppo, Vivo, Realme, OnePlus, " +
-                            "Motorola, Nokia, Tecno and stock Android 8+. It finds residual temp files, " +
-                            "thumbnail caches, duplicate files, leftover APK installers, empty folders, " +
-                            "old downloads and large files — then removes only what you confirm.\n\n" +
-                            "New in 2.0: live battery, temperature, voltage, charging current and watt " +
-                            "readings; an installed-app list with usage records, package and permission details" +
-                            "; a security review of permissions and system settings; a Wi-Fi scanner " +
-                            "that shows how many devices share your network; and optional AI analysis " +
-                            "with your own key (or a free keyless option). The Accessibility service " +
-                            "stays gone, and nothing is uploaded unless you tap Analyse.",
+                        watchWords(
+                            "Live Guard combines user-confirmed cleanup with phone health, data, news and optional weather monitoring. Availability and background behavior depend on the phone and Android settings.\n\n" +
+                                "New in 3.12: rain charts in the app and suitable weather widgets with 1, 3 and 6 hour views; fresh alert charts in expandable notifications; an optional Tom Orrow shortcut; and a colored CPU-clock, RAM and internet-quality pill. The CPU row shows clock speed relative to maximum, not processor workload. Forecast gaps and unavailable readings are not zero; forecasts are not official warnings.",
+                            "Live Guard உங்கள் உறுதிப்படுத்தலுடன் கோப்பு சுத்தம், கைபேசி ஆரோக்கியம், தரவு, செய்தி மற்றும் விருப்ப வானிலை கண்காணிப்பை வழங்குகிறது. வசதிகளும் பின்னணி செயல்பாடும் கைபேசி மற்றும் Android அமைப்புகளைப் பொறுத்தவை.\n\n" +
+                                "3.12-ல் செயலியிலும் ஏற்ற வானிலை விட்ஜெட்டிலும் 1, 3, 6 மணி மழை வரைபடம்; விரிவாக்கும் மழை அறிவிப்பில் புதிய வரைபடம்; விருப்ப Tom Orrow இணைப்பு; CPU கடிகார வேகம், RAM மற்றும் இணைய தரத்திற்கான நிறப் பட்டி உள்ளன. CPU வரி அதிகபட்சத்துடன் ஒப்பிட்ட கடிகார வேகம்; செயலியின் வேலைச்சுமை அல்ல. கிடைக்காத அளவுகள் பூஜ்ஜியம் அல்ல; முன்னறிவிப்புகள் அதிகாரப்பூர்வ எச்சரிக்கைகள் அல்ல."
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary,
                     )

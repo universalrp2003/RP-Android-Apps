@@ -131,7 +131,7 @@ object CompactWidgetPolicy {
             }
             else -> {
                 hero = tempLabel ?: label("Clear", "அமைதி")
-                statusLabel = label("No rain indicated in forecast", "முன்னறிவிப்பில் மழை அறிகுறி இல்லை")
+                statusLabel = label("No immediate rain alert", "உடனடி மழை எச்சரிக்கை இல்லை")
                 brief = label("Forecast snapshot · not live monitoring", "முன்னறிவிப்பு நிலை · நேரலை கண்காணிப்பு அல்ல")
             }
         }

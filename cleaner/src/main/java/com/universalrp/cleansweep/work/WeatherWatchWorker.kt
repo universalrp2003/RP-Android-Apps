@@ -166,6 +166,9 @@ class WeatherWatchWorker(
             }
             var homeDecision: WeatherAlertDecision? = null
             val fetched = mutableListOf<Pair<com.universalrp.weather.WeatherPlaceCandidate, com.universalrp.weather.WeatherNowcastSnapshot>>()
+            data class OutlookRequest(val id: String, val place: com.universalrp.weather.WeatherPlaceCandidate,
+                val snapshot: com.universalrp.weather.WeatherNowcastSnapshot, val key: String?, val decision: WeatherAlertDecision, val notified: Boolean)
+            val pendingOutlooks = mutableListOf<OutlookRequest>()
             for ((id, place) in targets) {
                 if (!com.universalrp.cleansweep.data.NamedWeatherPlace.usable(place)) continue
                 fun stillSelected(): Boolean = when (id) {
@@ -188,17 +191,22 @@ class WeatherWatchWorker(
                         com.universalrp.cleansweep.data.SimpleWeatherPolicy.precise(snapshot) }
                     if (!com.universalrp.cleansweep.data.SimpleWeatherPolicy.precise(snapshot) || !decision.shouldAnnounce) cancelPlaceAlert(ctx, id)
                     // Co-located home/GPS/saved watches share one fetch and never speak twice in this check.
+                    var notified = false
                     if (shared == null && speakIfTriggered && decision.shouldAnnounce && relevant() &&
                         (decision.bypassQuietHours || !Announcer.inQuietHours(ctx))) {
                         synchronized(WeatherAlertStore) {
-                            if (relevant()) postAlertNotification(ctx, decision, tamil, NOTIF_ID_WEATHER + kotlin.math.abs(id.hashCode() % 100_000))
+                            if (relevant()) {
+                                postAlertNotification(ctx, decision, tamil, NOTIF_ID_WEATHER + kotlin.math.abs(id.hashCode() % 100_000), snapshot, place.name)
+                                notified = true
+                            }
                         }
                         if (Announcer.speakWeatherAndWait(ctx, decision.englishSpeech, decision.tamilSpeech,
                                 decision.bypassQuietHours, stillRelevant = relevant)) memory = decision.updatedMemory
                     }
                     synchronized(WeatherAlertStore) {
-                        if (stillSelected()) {
+                        if (stillSelected() && WeatherAlertStore.readTomorrowKey(ctx) == requestedKey) {
                             com.universalrp.cleansweep.data.SimpleWeatherStore.save(ctx, id, place, snapshot, memory)
+                            pendingOutlooks.add(OutlookRequest(id, place, snapshot, requestedKey, decision, notified))
                             if (id == com.universalrp.cleansweep.data.SimpleWeatherStore.HOME ||
                                 (id == com.universalrp.cleansweep.data.SimpleWeatherStore.GPS && WeatherAlertStore.savedPlace(ctx) == null)) {
                                 // The primary snapshot is always HOME; moving GPS cannot overwrite its label or history.
@@ -217,6 +225,34 @@ class WeatherWatchWorker(
                     synchronized(WeatherAlertStore) {
                         if (stillSelected()) com.universalrp.cleansweep.data.SimpleWeatherStore.save(ctx, id, place, null, before)
                     }
+                    com.universalrp.cleansweep.widget.CleanSweepWidget.refresh(ctx)
+                }
+            }
+            // All places have already had their short-range decisions and voice handling.
+            // Extended fetches are presentation-only, best effort, and never delay another alert.
+            val outlookCache = mutableMapOf<com.universalrp.weather.WeatherNowcastSnapshot, List<com.universalrp.weather.MinuteRainSample>>()
+            for (request in pendingOutlooks) {
+                val outlook = outlookCache.getOrPut(request.snapshot) {
+                    WeatherForecastClient.fetchExtendedOutlook(request.place.latitude, request.place.longitude, request.key, request.snapshot)
+                }
+                synchronized(WeatherAlertStore) {
+                    val latest = com.universalrp.cleansweep.data.SimpleWeatherStore.read(ctx, request.id)
+                    val selected = when (request.id) {
+                        com.universalrp.cleansweep.data.SimpleWeatherStore.HOME -> WeatherAlertStore.savedPlace(ctx) == request.place
+                        com.universalrp.cleansweep.data.SimpleWeatherStore.GPS -> (SavedRainWatches.currentEnabled(ctx) || WeatherAlertStore.savedPlace(ctx) == null) && com.universalrp.cleansweep.data.SimpleWeatherStore.gpsStillAt(ctx, request.place)
+                        else -> SavedRainWatches.read(ctx).any { it.id == request.id && it.enabled && it.place == request.place }
+                    }
+                    if (selected && WeatherAlertStore.enabled(ctx) && WeatherAlertStore.readTomorrowKey(ctx) == request.key &&
+                        latest?.snapshot == request.snapshot && (System.currentTimeMillis() - request.snapshot.fetchedAtMs in 0..com.universalrp.cleansweep.data.SimpleWeatherPolicy.FRESH_MS)) {
+                        val presentation = request.snapshot.copy(outlookTimeline = outlook)
+                        val currentMemory = com.universalrp.cleansweep.data.SimpleWeatherStore.memory(ctx, request.id, request.place)
+                        com.universalrp.cleansweep.data.SimpleWeatherStore.save(ctx, request.id, request.place, presentation, currentMemory)
+                        val notifId = NOTIF_ID_WEATHER + kotlin.math.abs(request.id.hashCode() % 100_000)
+                        val active = ctx.getSystemService(NotificationManager::class.java)?.activeNotifications?.any { it.id == notifId } == true
+                        if (request.notified && active && com.universalrp.cleansweep.data.SimpleWeatherPolicy.precise(request.snapshot))
+                            postAlertNotification(ctx, request.decision, tamil, notifId, presentation, request.place.name)
+                        com.universalrp.cleansweep.widget.CleanSweepWidget.refresh(ctx)
+                    }
                 }
             }
             return homeDecision
@@ -227,6 +263,8 @@ class WeatherWatchWorker(
             decision: WeatherAlertDecision,
             tamil: Boolean,
             notificationId: Int = NOTIF_ID_WEATHER,
+            snapshot: com.universalrp.weather.WeatherNowcastSnapshot,
+            placeName: String,
         ) {
             val nm = context.getSystemService(NotificationManager::class.java) ?: return
             val severe = decision.severity.bypassQuietHours
@@ -256,12 +294,22 @@ class WeatherWatchWorker(
             }
             val body = if (tamil) decision.tamilSpeech else decision.englishSpeech
 
+            val chart = com.universalrp.cleansweep.data.RainChartPolicy.chart(snapshot, System.currentTimeMillis())
+            val image = chart?.let { runCatching { RainChartImage.render(it, placeName, snapshot.fetchedAtMs, tamil) }.getOrNull() }
+            val pictureStyle = image?.let { bitmap ->
+                val picture = NotificationCompat.BigPictureStyle()
+                picture.bigPicture(bitmap)
+                picture.setSummaryText(body)
+                if (android.os.Build.VERSION.SDK_INT >= 31) picture.showBigPictureWhenCollapsed(true)
+                picture
+            }
             val notif = NotificationCompat.Builder(context, channelId)
                 .setSmallIcon(R.drawable.ic_stat_battery)
                 .setContentTitle(title)
                 .setContentText(body)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setStyle(pictureStyle ?: NotificationCompat.BigTextStyle().bigText(body))
                 .setPriority(if (severe) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
+                .setOnlyAlertOnce(true)
                 .setAutoCancel(true)
                 .setContentIntent(openIntent)
                 .build()

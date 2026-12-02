@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
  * The status-bar charging card the user asked for: while the charger is connected, an
  * ongoing notification shows the real numbers — watts, current, temperature, percentage and
  * an estimated time to full in the expanded card. The compact pill shows watts only.
- * On unplug it restores data/D/U monitoring if the user enabled persistent monitoring;
+ * On unplug it restores data/resource monitoring if the user enabled persistent monitoring;
  * otherwise the charging-only service stops.
  *
  * v2.6 note: this service is now only *one* of the two ways CleanSweep watches a charger.
@@ -67,6 +67,18 @@ class ChargeMonitorService : Service() {
             while (isActive) {
                 delay(5_000)
                 update()
+            }
+        }
+        // Light resource-only sampling is independent of slow data queries and TCP probes.
+        // It runs only for the visible unplugged pill while the screen is interactive.
+        scope.launch {
+            while (isActive) {
+                if (StatusPill.shouldSampleResources() &&
+                    (getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager)?.isInteractive == true) {
+                    val reading = PillResourceReader.read(applicationContext)
+                    StatusPill.updateResources(reading, stillCurrent = { isActive })
+                }
+                delay(2_000)
             }
         }
     }

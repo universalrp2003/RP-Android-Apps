@@ -1,6 +1,9 @@
 package com.universalrp.cleansweep.ui
 
 import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -63,6 +66,7 @@ fun WeatherAlertScreen(state: UiState, vm: MainViewModel) {
             Text(watchWords("Rain & safety", "மழை & பாதுகாப்பு"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            TomOrrowShortcut()
             HomePlaceActions(home, onSave = { vm.selectWeatherPlace(it); revision++ },
                 onRemove = { vm.clearWeatherPlace(); editingHome = false; revision++ })
             if (home == null || !NamedWeatherPlace.usable(home)) {
@@ -140,6 +144,24 @@ fun WeatherAlertScreen(state: UiState, vm: MainViewModel) {
 }
 
 @Composable
+internal fun TomOrrowShortcut() {
+    val context = LocalContext.current
+    var unavailable by remember { mutableStateOf(false) }
+    PanelCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(watchWords("Ask Tom Orrow on WhatsApp", "WhatsApp-இல் Tom Orrow-விடம் கேளுங்கள்"), style = MaterialTheme.typography.titleMedium)
+            OutlinedButton(onClick = {
+                unavailable = false
+                try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(TomOrrowLink.OFFICIAL_PAGE))) }
+                catch (_: ActivityNotFoundException) { unavailable = true }
+                catch (_: SecurityException) { unavailable = true }
+            }) { Text(watchWords("Open Tom Orrow · WhatsApp", "Tom Orrow · WhatsApp திற")) }
+            if (unavailable) Text(watchWords("No browser available to open this link.", "இந்த இணைப்பைத் திறக்க உலாவி இல்லை."))
+        }
+    }
+}
+
+@Composable
 private fun PlaceSearch(onSelect: (WeatherPlaceCandidate) -> Unit) {
     val context = LocalContext.current; val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }
@@ -164,6 +186,7 @@ private fun PlaceForecastCard(id: String, expected: WeatherPlaceCandidate?, revi
     val result = remember(id, revision) { SimpleWeatherStore.read(context, id) }
     val snapshot = result?.snapshot
     var showDetails by rememberSaveable(id) { mutableStateOf(false) }
+    var rangeHours by rememberSaveable(id) { mutableIntStateOf(6) }
     val gpsValid = id != SimpleWeatherStore.GPS || (result != null && SimpleWeatherStore.gpsStillAt(context, result.place))
     val matches = expected == null || (result != null && WeatherForecastClient.haversineKm(expected.latitude, expected.longitude, result.place.latitude, result.place.longitude) < .1)
     PanelCard(Modifier.fillMaxWidth()) {
@@ -210,11 +233,21 @@ private fun PlaceForecastCard(id: String, expected: WeatherPlaceCandidate?, revi
                             Text(reason, color = if (snapshot.tomorrowStatus == "NO_KEY") MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
                             Text(watchWords("General forecast available. Precise 15/30/60-minute rain alerts need fresh Tomorrow.io minute data with authorized access; a key alone does not guarantee it.", "பொதுவான முன்னறிவிப்பு கிடைக்கிறது. துல்லியமான 15/30/60 நிமிட மழை அறிவிப்புகளுக்கு அனுமதியுடன் புதிய Tomorrow.io நிமிடத் தரவு தேவை; விசை மட்டும் இருந்தால் போதாது."))
                         }
+                        Text(watchWords("Rain forecast range", "மழை முன்னறிவிப்பு காலம்"), style = MaterialTheme.typography.titleMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            RainChartPolicy.ranges.forEach { h ->
+                                FilterChip(selected = rangeHours == h, onClick = { rangeHours = h },
+                                    label = { Text(if (Lang.isTamil) "$h மணி" else "${h}h") })
+                            }
+                        }
+                        val chart = RainChartPolicy.chart(snapshot, System.currentTimeMillis(), rangeHours)
+                        if (chart == null) Text(watchWords("No samples in this range; not a dry-weather result.", "இந்தக் காலத்தில் தரவு இல்லை; மழை இல்லை என்பதல்ல."))
+                        else RainForecastChart(chart, rangeHours)
                         TextButton(onClick = { showDetails = !showDetails }) {
                             Text(if (showDetails) watchWords("Hide rain details", "மழை விவரங்களை மறை")
                                 else watchWords("View forecast", "முன்னறிவிப்பைப் பார்"))
                         }
-                        if (showDetails) RainForecastDetailPanel(snapshot, System.currentTimeMillis(), id)
+                        if (showDetails) RainForecastDetailPanel(snapshot, System.currentTimeMillis(), id, rangeHours)
                         // A model's zero precipitation is not zero probability. No invented chance labels.
                         val later = snapshot.timeline.filter { it.minutesAhead > if (precise) snapshot.minuteHorizonMinutes else 0 }
                         if (later.isNotEmpty()) Text(if (later.any { it.precipMmPerHour > 0.0 }) watchWords("Later outlook: rain indicated in the available forecast.", "பிந்தைய முன்னறிவிப்பு: கிடைத்த தரவில் மழை காட்டப்படுகிறது.")
@@ -227,15 +260,15 @@ private fun PlaceForecastCard(id: String, expected: WeatherPlaceCandidate?, revi
 }
 
 @Composable
-internal fun RainForecastDetailPanel(snapshot: WeatherNowcastSnapshot, now: Long, id: String) {
-    val points = RainForecastDetails.points(snapshot, now)
+internal fun RainForecastDetailPanel(snapshot: WeatherNowcastSnapshot, now: Long, id: String, hours: Int = 6) {
+    val points = RainForecastDetails.points(snapshot, now, hours)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         HorizontalDivider()
         Text(watchWords("Rain forecast details", "மழை முன்னறிவிப்பு விவரங்கள்"), style = MaterialTheme.typography.titleMedium)
         Text(if (id == SimpleWeatherStore.GPS) watchWords("Forecast for the last validated current location", "கடைசியாக உறுதிசெய்த தற்போதைய இடத்திற்கான முன்னறிவிப்பு")
             else if (id == SimpleWeatherStore.HOME) watchWords("Forecast for saved home—not your phone's current position", "சேமித்த வழக்கமான இடத்திற்கான முன்னறிவிப்பு; போனின் தற்போதைய இடம் அல்ல")
             else watchWords("Forecast for this saved place", "இந்தச் சேமித்த இடத்திற்கான முன்னறிவிப்பு"), style = MaterialTheme.typography.bodySmall)
-        Text(watchWords("Available forecast samples · up to 2 hours", "கிடைக்கும் முன்னறிவிப்பு மாதிரிகள் · 2 மணிநேரம் வரை"))
+        Text(watchWords("Available samples in selected $hours-hour window", "தேர்ந்த $hours மணி நேரத்தில் கிடைக்கும் மாதிரிகள்"))
         Text(watchWords("Approximate local times · ", "தோராய உள்ளூர் நேரம் · ") + ZoneId.systemDefault().id,
             style = MaterialTheme.typography.bodySmall)
         if (points.isEmpty()) Text(watchWords("No upcoming samples available. This is not a dry-weather result.", "வரவிருக்கும் மாதிரிகள் கிடைக்கவில்லை. மழை இல்லை என்பதல்ல."))

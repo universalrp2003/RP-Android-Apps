@@ -82,6 +82,8 @@ data class WeatherNowcastSnapshot(
     val minuteHorizonMinutes: Int = -1,
     /** Safe diagnostic code only: never a URL, API key or raw provider response. */
     val tomorrowStatus: String = "",
+    /** Optional presentation-only longer-range hourly/model samples. Never used to trigger alerts. */
+    val outlookTimeline: List<MinuteRainSample> = emptyList(),
 
 )
 

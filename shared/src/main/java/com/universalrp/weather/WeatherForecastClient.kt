@@ -95,11 +95,33 @@ object WeatherForecastClient {
         return parseOpenMeteoResponse(openMeteoRaw, nowMs, advisory).copy(tomorrowStatus = tomorrowStatus)
     }
 
+    /** Best-effort separate model outlook, fetched after rain alert processing. Failure is not dry weather. */
+    fun fetchExtendedOutlook(latitude: Double, longitude: Double, key: String?, snapshot: WeatherNowcastSnapshot): List<MinuteRainSample> = runCatching {
+        when (snapshot.source) {
+            WeatherSourceKind.TOMORROW_IO_1M, WeatherSourceKind.TOMORROW_FORECAST -> {
+                val clean = key?.trim().orEmpty()
+                if (clean.isEmpty()) emptyList() else parseTomorrowOutlook(httpRequest(
+                    "https://api.tomorrow.io/v4/timelines", mapOf("apikey" to clean, "accept" to "application/json"),
+                    tomorrowHourlyOutlookBody(latitude, longitude)), snapshot.fetchedAtMs)
+            }
+            WeatherSourceKind.MET_NORWAY_MODEL -> parseMetOutlook(httpGet(buildMetNorwayUrl(latitude, longitude), mapOf("accept" to "application/json")), snapshot.fetchedAtMs)
+            WeatherSourceKind.OPEN_METEO_DEFAULT -> parseOpenMeteoOutlook(httpGet(buildOpenMeteoUrl(latitude, longitude, true), mapOf("accept" to "application/json")), snapshot.fetchedAtMs)
+        }
+    }.getOrDefault(emptyList())
+
     internal fun tomorrowTimelineBody(latitude: Double, longitude: Double): String {
         require(latitude.isFinite() && longitude.isFinite() && latitude in -90.0..90.0 && longitude in -180.0..180.0)
         return JSONObject().put("location", String.format(Locale.US, "%.4f,%.4f", latitude, longitude))
             .put("fields", JSONArray(listOf("precipitationIntensity", "weatherCode", "windSpeed", "windGust", "temperature", "cloudCover")))
             .put("timesteps", JSONArray(listOf("1m", "1h"))).put("startTime", "now").put("endTime", "nowPlus2h")
+            .put("units", "metric").toString()
+    }
+
+    internal fun tomorrowHourlyOutlookBody(latitude: Double, longitude: Double): String {
+        require(latitude.isFinite() && longitude.isFinite() && latitude in -90.0..90.0 && longitude in -180.0..180.0)
+        return JSONObject().put("location", String.format(Locale.US, "%.4f,%.4f", latitude, longitude))
+            .put("fields", JSONArray(listOf("precipitationIntensity", "windGust")))
+            .put("timesteps", JSONArray(listOf("1h"))).put("startTime", "now").put("endTime", "nowPlus6h")
             .put("units", "metric").toString()
     }
 
@@ -123,13 +145,14 @@ object WeatherForecastClient {
             longitude,
         )
 
-    internal fun buildOpenMeteoUrl(latitude: Double, longitude: Double): String =
+    internal fun buildOpenMeteoUrl(latitude: Double, longitude: Double, extended: Boolean = false): String =
         String.format(
             Locale.US,
             "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f" +
                 "&current=temperature_2m,precipitation,rain,showers,weather_code,cloud_cover,wind_speed_10m,wind_gusts_10m" +
                 "&minutely_15=precipitation,rain,showers,weather_code,wind_gusts_10m" +
-                "&forecast_minutely_15=12&wind_speed_unit=kmh&timezone=GMT&timeformat=unixtime",
+                "&forecast_minutely_15=12&wind_speed_unit=kmh&timezone=GMT&timeformat=unixtime" +
+                (if (extended) "&hourly=precipitation,wind_gusts_10m&forecast_days=2" else ""),
             latitude,
             longitude,
         )
@@ -459,6 +482,60 @@ object WeatherForecastClient {
             timeline = samples.sortedBy { it.minutesAhead },
             activeCyclone = cyclone,
         )
+    }
+
+    /** Forecast samples only. Hourly amounts are 1-hour totals, equivalent to an average mm/h
+     * over that hour, not an instant or a minute-precision start time. Never used for alerts. */
+    internal fun parseTomorrowOutlook(raw: String, now: Long): List<MinuteRainSample> {
+        val root = JSONObject(raw)
+        val items = if (root.has("data")) {
+            val all = root.getJSONObject("data").getJSONArray("timelines")
+            (0 until all.length()).asSequence().mapNotNull { all.optJSONObject(it) }
+                .firstOrNull { it.optString("timestep") == "1h" }?.optJSONArray("intervals") ?: JSONArray()
+        } else root.optJSONObject("timelines")?.optJSONArray("hourly") ?: JSONArray()
+        return (0 until items.length()).mapNotNull { i ->
+            val item = items.optJSONObject(i) ?: return@mapNotNull null
+            val ms = parseTimestampMs(item.opt("startTime") ?: item.opt("time")) ?: return@mapNotNull null
+            val minute = ((ms-now)/60_000.0).toInt()
+            val v = item.optJSONObject("values") ?: return@mapNotNull null
+            val rate = v.optDouble("precipitationIntensity", v.optDouble("rainIntensity", Double.NaN))
+            if (ms < now || minute !in 0..360 || !rate.isFinite() || rate !in 0.0..1000.0) return@mapNotNull null
+            MinuteRainSample(minute, rate, v.optDouble("windGust",0.0).takeIf { it.isFinite() && it in 0.0..140.0 }?.times(3.6) ?: 0.0)
+        }.sortedBy { it.minutesAhead }.distinctBy { it.minutesAhead }
+    }
+
+    internal fun parseMetOutlook(raw: String, now: Long): List<MinuteRainSample> {
+        val properties = JSONObject(raw).getJSONObject("properties")
+        val issued = parseTimestampMs(properties.optJSONObject("meta")?.opt("updated_at"))
+        require(issued != null && now-issued in -300_000L..43_200_000L) { "Stale or undated MET outlook" }
+        val items = properties.getJSONArray("timeseries")
+        return (0 until items.length()).mapNotNull { i ->
+            val item = items.optJSONObject(i) ?: return@mapNotNull null
+            val ms = parseTimestampMs(item.opt("time")) ?: return@mapNotNull null
+            val minute = ((ms-now)/60_000.0).toInt()
+            val data = item.optJSONObject("data") ?: return@mapNotNull null
+            val rate = data.optJSONObject("next_1_hours")?.optJSONObject("details")?.optDouble("precipitation_amount",Double.NaN) ?: Double.NaN
+            if (ms < now || minute !in 0..360 || !rate.isFinite() || rate !in 0.0..1000.0) return@mapNotNull null
+            val gust = data.optJSONObject("instant")?.optJSONObject("details")?.optDouble("wind_speed_of_gust",0.0) ?: 0.0
+            MinuteRainSample(minute,rate,gust.takeIf { it.isFinite() && it in 0.0..140.0 }?.times(3.6) ?: 0.0)
+        }.sortedBy { it.minutesAhead }.distinctBy { it.minutesAhead }
+    }
+
+    internal fun parseOpenMeteoOutlook(raw: String, now: Long): List<MinuteRainSample> {
+        val root = JSONObject(raw)
+        val currentAt = parseTimestampMs(root.optJSONObject("current")?.opt("time"))
+        require(currentAt != null && now-currentAt in -15L*60_000..30L*60_000) { "Stale or undated Open-Meteo outlook" }
+        val hourly = root.optJSONObject("hourly") ?: return emptyList()
+        val times = hourly.optJSONArray("time") ?: return emptyList()
+        val rain = hourly.optJSONArray("precipitation") ?: return emptyList()
+        val gust = hourly.optJSONArray("wind_gusts_10m")
+        return (0 until times.length()).mapNotNull { i ->
+            val ms = parseTimestampMs(times.opt(i)) ?: return@mapNotNull null
+            val minute = ((ms-now)/60_000.0).toInt()
+            val rate = rain.optDouble(i,Double.NaN)
+            if (ms < now || minute !in 0..360 || !rate.isFinite() || rate !in 0.0..1000.0) return@mapNotNull null
+            MinuteRainSample(minute,rate,gust?.optDouble(i,0.0)?.takeIf { it.isFinite() && it in 0.0..500.0 } ?: 0.0)
+        }.sortedBy { it.minutesAhead }.distinctBy { it.minutesAhead }
     }
 
     /** Parses GDACS GeoJSON Tropical Cyclone list (`eventtype = TC`, Orange/Red alert near coordinates). */
