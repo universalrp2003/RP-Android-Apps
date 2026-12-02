@@ -143,6 +143,8 @@ open class CleanSweepWidget : AppWidgetProvider() {
             val profile = profile(context, id)
             val views = RemoteViews(context.packageName, R.layout.widget_cleansweep_compact)
             views.setViewVisibility(R.id.widget_disaster, View.GONE)
+            views.setViewVisibility(R.id.widget_rain_summary, View.GONE)
+            views.setViewVisibility(R.id.widget_rain_chart, View.GONE)
             val percent = WidgetReadingPolicy.percent(battery?.percent, battery?.reportedLevel, battery?.reportedScale)
             val plan = runCatching { PlanStore.load(context) }.getOrNull()
             val planSet = plan != null && (plan.mode == PlanDataMode.TOTAL || plan.mode == PlanDataMode.DAILY) && plan.startDay != null
@@ -253,6 +255,34 @@ open class CleanSweepWidget : AppWidgetProvider() {
                     views.setTextViewText(R.id.widget_data, card.details)
                     views.setTextViewText(R.id.widget_brief, card.brief)
                     val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 165)
+                    val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 156)
+                    if (height >= 380 && width >= 250 && weather?.enabled == true) {
+                        val home = WeatherAlertStore.savedPlace(context)?.takeIf { NamedWeatherPlace.usable(it) }
+                        val idForResult = if (home != null) SimpleWeatherStore.HOME else SimpleWeatherStore.GPS
+                        val result = SimpleWeatherStore.read(context, idForResult)
+                        val selected = home ?: result?.place?.takeIf { SimpleWeatherStore.gpsStillAt(context, it) }
+                        val chart = RainWidgetPolicy.chart(true, result, selected, weather.placeName, weather.lastCheckedAtMs, checked)
+                        if (chart != null) {
+                            val peak = chart.points.maxByOrNull { it.rate }!!
+                            val expires = weather.lastCheckedAtMs + SimpleWeatherPolicy.FRESH_MS
+                            val peakText = String.format(java.util.Locale.US, "%.1f mm/h", peak.rate) + " · " + RainWidgetImage.time(peak.atMs)
+                            val summary = label("Peak sample ", "அதிகபட்ச மாதிரி ") + peakText + "\n" +
+                                label("Checked ", "சரிபார்த்தது ") + RainWidgetImage.datedTime(weather.lastCheckedAtMs) +
+                                label(" · 10 min window", " · 10 நிமிட வரம்பு") + "\n" +
+                                label("Samples only; gaps unknown", "மாதிரிகள் மட்டும்; இடைவெளி தெரியாது")
+                            runCatching {
+                                views.setImageViewBitmap(R.id.widget_rain_chart, RainWidgetImage.render(chart))
+                                views.setContentDescription(R.id.widget_rain_chart, summary)
+                                views.setTextViewText(R.id.widget_rain_summary, summary)
+                                views.setViewVisibility(R.id.widget_rain_summary, View.VISIBLE)
+                                views.setViewVisibility(R.id.widget_rain_chart, View.VISIBLE)
+                                RainWidgetExpiryWorker.schedule(context, expires, checked)
+                            }
+                        } else {
+                            views.setTextViewText(R.id.widget_rain_summary, label("Chart unavailable or expired · Refresh", "வரைபடம் இல்லை அல்லது காலாவதி · புதுப்பி"))
+                            views.setViewVisibility(R.id.widget_rain_summary, View.VISIBLE)
+                        }
+                    }
                     val disaster = if (weather?.enabled == true) DisasterWidgetCache.display(context, tamil, checked) else null
                     if (disaster != null) {
                         views.setTextViewText(R.id.widget_disaster, disaster)

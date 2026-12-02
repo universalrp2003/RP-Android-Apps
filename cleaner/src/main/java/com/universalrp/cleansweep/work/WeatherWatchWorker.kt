@@ -217,6 +217,7 @@ class WeatherWatchWorker(
                     synchronized(WeatherAlertStore) {
                         if (stillSelected()) com.universalrp.cleansweep.data.SimpleWeatherStore.save(ctx, id, place, null, before)
                     }
+                    com.universalrp.cleansweep.widget.CleanSweepWidget.refresh(ctx)
                 }
             }
             return homeDecision

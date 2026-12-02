@@ -1,0 +1,71 @@
+package com.universalrp.cleansweep
+
+import android.appwidget.AppWidgetManager
+import android.content.Context
+import android.os.Bundle
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.RemoteViews
+import android.widget.TextView
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.universalrp.cleansweep.data.*
+import com.universalrp.cleansweep.widget.CleanSweepWidget
+import com.universalrp.weather.*
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Actual RemoteViews inflation with synthetic, locally stored forecast data. */
+@RunWith(AndroidJUnit4::class)
+class RainWidgetNativeTest : ExactCandidateNativeTest() {
+    @Test fun resizedWeatherWidgetShowsOnlyFreshMatchingChartWithoutCoveringControls() {
+        val i=InstrumentationRegistry.getInstrumentation(); val c=i.targetContext
+        val weatherPrefs=c.getSharedPreferences(WeatherAlertStore.PREFS, Context.MODE_PRIVATE)
+        val widgetPrefs=c.getSharedPreferences("cleansweep_widget_views", Context.MODE_PRIVATE)
+        val resultPrefs=c.getSharedPreferences("simple_weather_283", Context.MODE_PRIVATE)
+        val keys=listOf("saved_place_name","saved_place_details","saved_place_pin","saved_place_lat","saved_place_lon")
+        val old=keys.associateWith { weatherPrefs.getString(it,null) }
+        val oldResult=resultPrefs.getString("result_home",null); val oldMemory=resultPrefs.getString("memory_home",null)
+        val oldProfile=widgetPrefs.getString("profile_987654",null)
+        val at=System.currentTimeMillis()
+        val place=WeatherPlaceCandidate("Synthetic Town","","",10.0,78.0)
+        val snapshot=WeatherNowcastSnapshot(at,WeatherSourceKind.TOMORROW_FORECAST,28.0,null,0.0,0.0,0,
+            listOf(MinuteRainSample(30,0.0),MinuteRainSample(90,8.9)))
+        try {
+            weatherPrefs.edit().putString("saved_place_name",place.name).putString("saved_place_details","")
+                .putString("saved_place_pin","").putString("saved_place_lat","10.0").putString("saved_place_lon","78.0").commit()
+            widgetPrefs.edit().putString("profile_987654","WEATHER").commit()
+            SimpleWeatherStore.save(c,SimpleWeatherStore.HOME,place,snapshot,WeatherEpisodeMemory())
+            val weather=WeatherAlertStore.CachedWidgetWeather(true,place.name,"CLEAR_OR_NORMAL",null,28.0,0.0,"TOMORROW_FORECAST",at)
+            val method=CleanSweepWidget.Companion.javaClass.declaredMethods.single { it.name=="build" && it.parameterTypes.size==8 }.apply { isAccessible=true }
+            fun inflate(height:Int, now:Long):View {
+                val options=Bundle().apply { putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,height); putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,300) }
+                val remote=method.invoke(CleanSweepWidget.Companion,c,987654,options,null,null,null,weather,now) as RemoteViews
+                return remote.apply(c,FrameLayout(c)).also { view ->
+                    val density=c.resources.displayMetrics.density
+                    view.measure(View.MeasureSpec.makeMeasureSpec((300*density).toInt(),View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec((height*density).toInt(),View.MeasureSpec.EXACTLY))
+                    view.layout(0,0,view.measuredWidth,view.measuredHeight)
+                }
+            }
+            i.runOnMainSync {
+                val tall=inflate(400,at)
+                assertEquals(View.VISIBLE,tall.findViewById<ImageView>(R.id.widget_rain_chart).visibility)
+                assertTrue(tall.findViewById<TextView>(R.id.widget_rain_summary).text.contains("8.9 mm/h"))
+                val frame=tall.findViewById<View>(R.id.widget_disaster).parent.parent as View
+                val controls=tall.findViewById<View>(R.id.widget_mode).parent as View
+                assertTrue("Chart area must not overlap controls",frame.bottom<=controls.top)
+                val small=inflate(165,at)
+                assertEquals(View.GONE,small.findViewById<ImageView>(R.id.widget_rain_chart).visibility)
+                val stale=inflate(400,at+SimpleWeatherPolicy.FRESH_MS+1)
+                assertEquals(View.GONE,stale.findViewById<ImageView>(R.id.widget_rain_chart).visibility)
+            }
+        } finally {
+            weatherPrefs.edit().apply { old.forEach { (k,v) -> if(v==null) remove(k) else putString(k,v) } }.commit()
+            resultPrefs.edit().apply { if(oldResult==null) remove("result_home") else putString("result_home",oldResult); if(oldMemory==null) remove("memory_home") else putString("memory_home",oldMemory) }.commit()
+            widgetPrefs.edit().apply { if(oldProfile==null) remove("profile_987654") else putString("profile_987654",oldProfile) }.commit()
+        }
+    }
+}
