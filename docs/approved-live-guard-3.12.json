@@ -1,0 +1,11 @@
+{
+  "owner_authorized": true,
+  "authorization": "Owner confirmed previous 3.12 candidate on one phone and requested publish everywhere; About/guide updated after that test.",
+  "source": "e5571779de9afe67d3602a05dcde516380acc039",
+  "run_id": 46838512665,
+  "run_attempt": 1,
+  "artifact_id": 15583871811,
+  "artifact_digest": "sha256:7d9e6e167db2834bc652225f5446d030948e80ae2cdaa36e0bd3a33f024f8bac",
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "draft_release_id": 465994433
+}
