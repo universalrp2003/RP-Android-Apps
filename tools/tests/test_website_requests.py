@@ -164,7 +164,7 @@ class WebsiteRequestsTest(unittest.TestCase):
                                              'data-apk="apks/Tamilan-Store-v0.16.apk"', 1)
         self.assert_site_rejected(duplicate_card)
         stale_sha = self.source.replace(
-            'SHA-256: b863a278811ed268d429877619ec73d62a2838669e53e89dfe9570123f7fc511',
+            'SHA-256: 925d5ee1019d31249ff7be8bfd8043d5ee084e91b31809d4d84746151393cece',
             'SHA-256: ' + '0' * 64,
         )
         self.assertNotEqual(stale_sha, self.source)
