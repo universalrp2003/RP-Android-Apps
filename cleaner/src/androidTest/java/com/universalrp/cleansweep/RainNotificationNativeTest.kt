@@ -34,7 +34,17 @@ class RainNotificationNativeTest : ExactCandidateNativeTest() {
             val notification=nm.activeNotifications.single { it.id==id }.notification
             assertEquals(body,notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
             assertTrue("Fresh rain notification includes the actual picture",notification.extras.containsKey(Notification.EXTRA_PICTURE) || notification.extras.containsKey("android.pictureIcon"))
-            assertNotNull(notification.bigContentView)
+            // Android can strip generated RemoteViews when a notification is posted;
+            // recover the system template and inflate its expanded form instead.
+            val expanded = Notification.Builder.recoverBuilder(c, notification).createBigContentView()
+            assertNotNull("System can render the expanded chart template", expanded)
+            i.runOnMainSync {
+                val view = expanded.apply(c, android.widget.FrameLayout(c))
+                val density = c.resources.displayMetrics.density
+                view.measure(android.view.View.MeasureSpec.makeMeasureSpec((320*density).toInt(),android.view.View.MeasureSpec.EXACTLY),
+                    android.view.View.MeasureSpec.makeMeasureSpec(0,android.view.View.MeasureSpec.UNSPECIFIED))
+                assertTrue("Expanded notification has visible height",view.measuredHeight>0)
+            }
             assertTrue(notification.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)
             method.invoke(WeatherWatchWorker.Companion,c,decision,false,id,snapshot.copy(fetchedAtMs=now-11*60_000L),"Synthetic Town")
             val stale=nm.activeNotifications.single { it.id==id }.notification
