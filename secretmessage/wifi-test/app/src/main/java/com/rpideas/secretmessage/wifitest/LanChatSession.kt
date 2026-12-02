@@ -109,6 +109,11 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
     private var queuedAnswer: IncomingRing? = null
     private val contacts = Contacts.book(app)
     private val lock = Any()
+    // Internal voice signaling only; never transports media or bypasses native MLS verification.
+    val voiceSignals = VerifiedVoiceChannel { encoded ->
+        if (status.value != MlsSessionStatus.CONNECTED_MLS_VERIFIED) false
+        else runCatching { NativeBridge.nativeChatSend(encoded).startsWith("OK|") }.getOrDefault(false)
+    }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /** Starts hosting a chat through the Internet relay; returns a message for the screen if it could not start. */
@@ -294,6 +299,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
     fun endChat() {
         synchronized(lock) {
             if (mutableConnection.value !is ConnectionState.Connected) return
+            voiceSignals.close()
             runCatching { NativeBridge.nativeChatEnd() }
             mutableConnection.value = ConnectionState.Ending("Ending the chat on both phones…")
             status.value = MlsSessionStatus.DISCONNECTED
@@ -456,6 +462,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                 openDoorbell(prompt.peerDevice.ifEmpty { verifiedPeer.substringBefore(' ') })
                 mutableConnection.value = ConnectionState.Connected(prompt)
                 status.value = MlsSessionStatus.CONNECTED_MLS_VERIFIED
+                voiceSignals.openVerified(verifiedPeer)
                 description.value = connectedDescription(prompt)
                 report.connected()
                 ChatConnectionService.update(app, "Chat open")
@@ -469,6 +476,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                     if (device == null) pendingCard = card else contacts.saveCard(device, card)
                     return
                 }
+                if (voiceSignals.receive(text)) return
                 val payload = PayloadCodec.decode(text)
                 if (payload != null && PayloadValidator.isValidPayload(payload)) {
                     report.received(payload)
@@ -479,6 +487,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
             }
             "DELIVERED" -> report.engineAcknowledged()
             "ENDED" -> {
+                voiceSignals.close()
                 report.chatEnded(rest)
                 mutableConnection.value = ConnectionState.Ending(SessionText.chatEnd(rest))
                 status.value = MlsSessionStatus.DISCONNECTED
@@ -491,6 +500,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
     private fun finish(result: String) {
         val answer = synchronized(lock) {
             drainEvents()
+            voiceSignals.close()
             running.set(false)
             stopRequested = false
             if (result.startsWith("PASS")) {
