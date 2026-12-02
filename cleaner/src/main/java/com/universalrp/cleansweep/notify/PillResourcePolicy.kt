@@ -15,4 +15,10 @@ object PillResourcePolicy {
 
     /** Each lit segment represents an occupied 25% band; 0% has none. */
     fun segments(percent: Int?): Int? = percent?.takeIf { it in 0..100 }?.let { (it + 24) / 25 }
+
+    /** Fraction of each 25% band filled, with no artificial animation or guessed readings. */
+    fun segmentFill(percent: Int?, index: Int): Float? {
+        if (percent == null || percent !in 0..100 || index !in 0..3) return null
+        return ((percent - index * 25) / 25f).coerceIn(0f, 1f)
+    }
 }

@@ -33,8 +33,12 @@ class PillResourceNativeTest : ExactCandidateNativeTest() {
                 val start=10.2f*d; val gap=1.2f*d; val segment=(w-start-3*gap)/4
                 for (n in 0..3) {
                     val color=bitmap.getPixel((start+n*(segment+gap)+segment/2).toInt(),(h*(row+.5f)/2).toInt())
-                    if (n < expected) assertTrue("lit row $row segment $n",Color.blue(color)>150)
-                    else assertTrue("unlit row $row segment $n",Color.blue(color)<100)
+                    if (n < expected) when (n) {
+                        0 -> assertTrue("first LED dark green",Color.green(color) in 100..180 && Color.red(color)<60)
+                        1 -> assertTrue("second LED green",Color.green(color)>200 && Color.red(color)<60)
+                        2 -> assertTrue("third LED amber",Color.red(color)>200 && Color.green(color)>100 && Color.blue(color)<80)
+                        3 -> assertTrue("fourth LED red",Color.red(color)>200 && Color.green(color)<100)
+                    } else assertTrue("unlit row $row segment $n",Color.red(color)<100 && Color.green(color)<100 && Color.blue(color)<100)
                 }
             }
             fun findColor(color: Int): Boolean {
@@ -44,6 +48,21 @@ class PillResourceNativeTest : ExactCandidateNativeTest() {
                 return false
             }
             draw();checkRow(0,2);checkRow(1,3);assertTrue(findColor(Color.parseColor("#00E676")))
+            view.cpuPercent=100;view.ramPercent=100;draw();checkRow(0,4);checkRow(1,4)
+            // At higher rendering scale the third band is partially filled, not a fake whole LED.
+            val wide = NetworkLedMeterView(c).apply {
+                scaleFactor=2f;cpuPercent=62;ramPercent=62;networkAvailable=true
+                layout(0,0,w*2,h*2)
+            }
+            val large=Bitmap.createBitmap(w*2,h*2,Bitmap.Config.ARGB_8888)
+            large.eraseColor(Color.BLACK);wide.draw(Canvas(large))
+            val start=10.2f*d*2; val gap=1.2f*d*2; val segment=(w*2-start-3*gap)/4
+            val y=(h*2*.25f).toInt()
+            val left=large.getPixel((start+2*(segment+gap)+segment*.25f).toInt(),y)
+            val right=large.getPixel((start+2*(segment+gap)+segment*.8f).toInt(),y)
+            assertTrue("62% partly fills amber",Color.red(left)>200 && Color.green(left)>100)
+            assertTrue("rest of 3rd LED is unlit",Color.red(right)<100 && Color.green(right)<100)
+            large.recycle()
             view.qualityGrade=LiveNetworkQuality.QualityGrade.MEDIUM_QUALITY;draw();assertTrue(findColor(Color.parseColor("#FFD600")))
             view.qualityGrade=LiveNetworkQuality.QualityGrade.BAD_QUALITY;draw();assertTrue(findColor(Color.parseColor("#FF3B30")))
             view.networkAvailable=false

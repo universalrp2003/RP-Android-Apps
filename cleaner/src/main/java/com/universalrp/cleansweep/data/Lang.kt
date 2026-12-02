@@ -689,8 +689,8 @@ object Lang {
         "Status-bar data and watts" to "நிலைப் பட்டை டேட்டா மற்றும் வாட்ஸ்",
         "Watts only while connected; CPU, RAM and internet quality return when unplugged" to
             "சார்ஜர் இணைந்தால் வாட்ஸ் மட்டும்; அகற்றியதும் CPU, RAM மற்றும் இணைய தரம் திரும்பும்",
-        "Charging: watts only. Unplugged: top LEDs show the fastest CPU clock relative to its maximum, not CPU usage; bottom LEDs show RAM used. Unavailable rows are hidden. G/M/B indicate internet response quality; N means no validated internet, ? means unknown." to
-            "சார்ஜ் செய்யும்போது வாட்ஸ் மட்டும். அகற்றியதும் மேல் விளக்குகள் அதிகபட்சத்துடன் ஒப்பிட்ட வேகமான CPU கடிகார வேகத்தையும், கீழ் விளக்குகள் பயன்படுத்திய RAM அளவையும் காட்டும்; இது CPU பயன்பாடு அல்ல. கிடைக்காத வரி மறைக்கப்படும். G/M/B இணைய பதில் தரம்; N சரிபார்க்கப்பட்ட இணையம் இல்லை, ? தெரியவில்லை.",
+        "Charging: watts only. Unplugged: top LEDs show the fastest CPU clock relative to its maximum, not CPU usage; bottom LEDs show RAM used. Each 25% band fills from left to right: dark green, green, amber, red. Unavailable rows are hidden. G/M/B indicate internet response quality; N means no validated internet, ? means unknown." to
+            "சார்ஜ் செய்யும்போது வாட்ஸ் மட்டும். அகற்றியதும் மேல் விளக்குகள் அதிகபட்சத்துடன் ஒப்பிட்ட வேகமான CPU கடிகார வேகத்தையும், கீழ் விளக்குகள் பயன்படுத்திய RAM அளவையும் காட்டும்; இது CPU பயன்பாடு அல்ல. ஒவ்வொரு 25% பகுதியும் இடமிருந்து வலமாக அடர் பச்சை, பச்சை, மஞ்சள், சிவப்பு நிறத்தில் நிரம்பும். கிடைக்காத வரி மறைக்கப்படும். G/M/B இணைய பதில் தரம்; N சரிபார்க்கப்பட்ட இணையம் இல்லை, ? தெரியவில்லை.",
         "Ready. Watts only while connected; data, CPU, RAM and internet quality return after unplugging when background monitoring is enabled. Touch-through except while positioning it." to
             "தயார். சார்ஜர் இணைந்தால் வாட்ஸ் மட்டும்; அகற்றியதும் பின்னணி கண்காணிப்பில் டேட்டா, CPU, RAM மற்றும் இணைய தரம் திரும்பும். இடத்தை மாற்றும் நேரம் தவிர தொடுதல்களை மறிக்காது.",
         "The position is remembered in both charging and normal monitor views." to

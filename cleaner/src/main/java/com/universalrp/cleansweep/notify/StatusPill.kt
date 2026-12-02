@@ -36,6 +36,10 @@ class NetworkLedMeterView(context: Context) : View(context) {
     var animStep: Int = 0
     var scaleFactor: Float = 1.0f
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val segmentColors = intArrayOf(
+        Color.rgb(0, 136, 68), Color.rgb(0, 230, 118),
+        Color.rgb(255, 179, 0), Color.rgb(255, 59, 48),
+    )
     private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER }
     private fun dp(v: Float) = v * resources.displayMetrics.density
 
@@ -51,12 +55,20 @@ class NetworkLedMeterView(context: Context) : View(context) {
         val barHeight = dp(2.8f) * scaleFactor
         for ((row, value) in listOf(cpuPercent, ramPercent).withIndex()) {
             val y = h * (row + 0.5f) / 2f
-            val count = PillResourcePolicy.segments(value)
-            if (count == null) continue
+            if (PillResourcePolicy.segments(value) == null) continue
             for (i in 0 until numSegments) {
                 val left = barStart + i * (segWidth + gap)
-                paint.color = if (i < count) Color.parseColor("#38BDF8") else Color.parseColor("#33FFFFFF")
-                canvas.drawRoundRect(RectF(left, y-barHeight/2, left+segWidth, y+barHeight/2), dp(1.2f), dp(1.2f), paint)
+                val rect = RectF(left, y-barHeight/2, left+segWidth, y+barHeight/2)
+                paint.color = Color.parseColor("#33FFFFFF")
+                canvas.drawRoundRect(rect, dp(1.2f), dp(1.2f), paint)
+                val fill = PillResourcePolicy.segmentFill(value, i) ?: continue
+                if (fill > 0f) {
+                    val save = canvas.save()
+                    canvas.clipRect(left, y-barHeight/2, left+segWidth*fill, y+barHeight/2)
+                    paint.color = segmentColors[i]
+                    canvas.drawRoundRect(rect, dp(1.2f), dp(1.2f), paint)
+                    canvas.restoreToCount(save)
+                }
             }
         }
         val symbol = when {
