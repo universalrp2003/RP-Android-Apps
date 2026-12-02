@@ -45,6 +45,8 @@ instrument('CandidateUpgradeSeedNativeTest')
 adb('install','-r',str(candidate))
 assert uid() == before
 instrument('CandidateUpgradeVerifyNativeTest')
+adb('shell','input','keyevent','KEYCODE_WAKEUP')
+adb('shell','wm','dismiss-keyguard')
 instrument('RainChartNativeTest')
 instrument('RainWidgetNativeTest')
 print('PASS: same UID, selected saved preferences, exact candidate hash and synthetic chart/shortcut UI.')
