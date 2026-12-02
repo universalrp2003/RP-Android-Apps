@@ -191,7 +191,7 @@ class WeatherWatchWorker(
                     if (shared == null && speakIfTriggered && decision.shouldAnnounce && relevant() &&
                         (decision.bypassQuietHours || !Announcer.inQuietHours(ctx))) {
                         synchronized(WeatherAlertStore) {
-                            if (relevant()) postAlertNotification(ctx, decision, tamil, NOTIF_ID_WEATHER + kotlin.math.abs(id.hashCode() % 100_000))
+                            if (relevant()) postAlertNotification(ctx, decision, tamil, NOTIF_ID_WEATHER + kotlin.math.abs(id.hashCode() % 100_000), snapshot, place.name)
                         }
                         if (Announcer.speakWeatherAndWait(ctx, decision.englishSpeech, decision.tamilSpeech,
                                 decision.bypassQuietHours, stillRelevant = relevant)) memory = decision.updatedMemory
@@ -227,6 +227,8 @@ class WeatherWatchWorker(
             decision: WeatherAlertDecision,
             tamil: Boolean,
             notificationId: Int = NOTIF_ID_WEATHER,
+            snapshot: com.universalrp.weather.WeatherNowcastSnapshot,
+            placeName: String,
         ) {
             val nm = context.getSystemService(NotificationManager::class.java) ?: return
             val severe = decision.severity.bypassQuietHours
@@ -256,11 +258,14 @@ class WeatherWatchWorker(
             }
             val body = if (tamil) decision.tamilSpeech else decision.englishSpeech
 
+            val chart = com.universalrp.cleansweep.data.RainChartPolicy.chart(snapshot, System.currentTimeMillis())
+            val image = chart?.let { runCatching { RainChartImage.render(it, placeName, snapshot.fetchedAtMs, tamil) }.getOrNull() }
             val notif = NotificationCompat.Builder(context, channelId)
                 .setSmallIcon(R.drawable.ic_stat_battery)
                 .setContentTitle(title)
                 .setContentText(body)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setStyle(if (image != null) NotificationCompat.BigPictureStyle().bigPicture(image).setSummaryText(body)
+                    else NotificationCompat.BigTextStyle().bigText(body))
                 .setPriority(if (severe) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
                 .setAutoCancel(true)
                 .setContentIntent(openIntent)

@@ -1,6 +1,9 @@
 package com.universalrp.cleansweep.ui
 
 import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -63,6 +66,7 @@ fun WeatherAlertScreen(state: UiState, vm: MainViewModel) {
             Text(watchWords("Rain & safety", "மழை & பாதுகாப்பு"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            TomOrrowShortcut()
             HomePlaceActions(home, onSave = { vm.selectWeatherPlace(it); revision++ },
                 onRemove = { vm.clearWeatherPlace(); editingHome = false; revision++ })
             if (home == null || !NamedWeatherPlace.usable(home)) {
@@ -140,6 +144,28 @@ fun WeatherAlertScreen(state: UiState, vm: MainViewModel) {
 }
 
 @Composable
+internal fun TomOrrowShortcut() {
+    val context = LocalContext.current
+    var unavailable by remember { mutableStateOf(false) }
+    PanelCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(watchWords("Ask Tom Orrow on WhatsApp", "WhatsApp-இல் Tom Orrow-விடம் கேளுங்கள்"), style = MaterialTheme.typography.titleMedium)
+            Text(watchWords("Optional external AI service for adults 18+. You choose what to share. No location or message is sent by Live Guard. Forecasts can be wrong; use official warnings for safety.",
+                "18 வயதுக்கு மேற்பட்டவர்களுக்கான விருப்ப வெளிப்புற AI சேவை. எதைப் பகிர்வது என்பதை நீங்களே தேர்வு செய்கிறீர்கள். Live Guard இடத்தையோ செய்தியையோ அனுப்பாது. முன்னறிவிப்பு தவறலாம்; பாதுகாப்பிற்கு அதிகாரப்பூர்வ எச்சரிக்கைகளைப் பார்க்கவும்."), style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = {
+                unavailable = false
+                try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(TomOrrowLink.OFFICIAL_PAGE))) }
+                catch (_: ActivityNotFoundException) { unavailable = true }
+                catch (_: SecurityException) { unavailable = true }
+            }) { Text(watchWords("Open Tom Orrow · WhatsApp", "Tom Orrow · WhatsApp திற")) }
+            Text(watchWords("Opens Tomorrow.io's page in your browser; choose Chat on WhatsApp there. Their terms, privacy policy and limits apply.",
+                "Tomorrow.io பக்கம் உலாவியில் திறக்கும்; அங்கு Chat on WhatsApp என்பதைத் தேர்வு செய்யவும். அவர்களின் விதிகள், தனியுரிமை மற்றும் வரம்புகள் பொருந்தும்."), style = MaterialTheme.typography.bodySmall)
+            if (unavailable) Text(watchWords("No browser available to open this link.", "இந்த இணைப்பைத் திறக்க உலாவி இல்லை."))
+        }
+    }
+}
+
+@Composable
 private fun PlaceSearch(onSelect: (WeatherPlaceCandidate) -> Unit) {
     val context = LocalContext.current; val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }
@@ -210,6 +236,7 @@ private fun PlaceForecastCard(id: String, expected: WeatherPlaceCandidate?, revi
                             Text(reason, color = if (snapshot.tomorrowStatus == "NO_KEY") MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
                             Text(watchWords("General forecast available. Precise 15/30/60-minute rain alerts need fresh Tomorrow.io minute data with authorized access; a key alone does not guarantee it.", "பொதுவான முன்னறிவிப்பு கிடைக்கிறது. துல்லியமான 15/30/60 நிமிட மழை அறிவிப்புகளுக்கு அனுமதியுடன் புதிய Tomorrow.io நிமிடத் தரவு தேவை; விசை மட்டும் இருந்தால் போதாது."))
                         }
+                        RainChartPolicy.chart(snapshot, System.currentTimeMillis())?.let { RainForecastChart(it) }
                         TextButton(onClick = { showDetails = !showDetails }) {
                             Text(if (showDetails) watchWords("Hide rain details", "மழை விவரங்களை மறை")
                                 else watchWords("View forecast", "முன்னறிவிப்பைப் பார்"))
