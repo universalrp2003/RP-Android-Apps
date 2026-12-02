@@ -842,7 +842,7 @@
       .trust-ticker__viewport { order: 3; flex-basis: 100%; }
     }
   </style>
-  <link rel="stylesheet" href="site-controls.css?v=20261101-versions" />
+  <link rel="stylesheet" href="site-controls.css?v=20261202-sponsors" />
 </head>
 <body>
   <div class="container">
@@ -875,6 +875,7 @@
         <a class="btn btn-outline" href="https://github.com/universalrp2003/RP-Android-Apps/releases">All Signed APK Releases</a>
         <a class="btn btn-outline" href="https://github.com/universalrp2003/RP-Android-Apps/blob/main/docs/published-release-digests.md">Verified SHA-256 Hashes</a>
         <a class="btn btn-outline" href="https://github.com/universalrp2003/RP-Android-Apps/blob/main/PRIVACY.md">Privacy Policy</a>
+        <a class="btn btn-outline" href="#support">♡ Sponsor · ஆதரவு</a>
       </div>
     </header>
 
@@ -898,6 +899,25 @@
         <p data-content-lang="ta" lang="ta">மொழித் தேர்வு இருமொழிச் சுருக்கங்களுக்கும் பாதுகாப்பு வழிகாட்டலுக்கும் பொருந்தும். செயலிப் பெயர்கள் இருமொழியிலும் இருக்கும்; இணைத்த தொழில்நுட்ப ஆதாரங்கள் மூல மொழியில் இருக்கும்.</p>
         <p id="filter-status" role="status" aria-live="polite"></p>
       </nav>
+
+      <section class="sponsor-section" id="support" aria-labelledby="sponsor-heading">
+        <div>
+          <p class="sponsor-eyebrow">GITHUB SPONSORS · விருப்பமான ஆதரவு</p>
+          <h2 id="sponsor-heading">Support open-source work <span lang="ta">· திறந்த மூலப் பணிக்கு ஆதரவு</span></h2>
+          <p>These apps are free. If you would like to support their development, you can sponsor Rameshprathap R on GitHub. Sponsorship is entirely optional.</p>
+          <p lang="ta">செயலிகள் இலவசம். விருப்பமிருந்தால் GitHub Sponsors மூலம் வளர்ச்சிக்கு ஆதரவளிக்கலாம்.</p>
+          <a class="btn sponsor-link" href="https://github.com/sponsors/universalrp2003">♡ Sponsor on GitHub · ஆதரவளிக்க</a>
+        </div>
+        <details id="sponsor-embeds">
+          <summary>Show GitHub sponsor button and card · GitHub அட்டையைக் காட்டு</summary>
+          <p>Opening this loads content from GitHub; GitHub receives the request. The link above works without the embedded content.</p>
+          <div class="sponsor-frames">
+            <iframe data-sponsor-src="https://github.com/sponsors/universalrp2003/button" title="GitHub Sponsors button for universalrp2003" height="32" width="114" style="border:0;border-radius:6px" loading="lazy"></iframe>
+            <iframe data-sponsor-src="https://github.com/sponsors/universalrp2003/card" title="GitHub Sponsors card for universalrp2003" height="225" width="600" style="border:0;max-width:100%" loading="lazy"></iframe>
+          </div>
+          <noscript>Embedded content requires JavaScript. Use the Sponsor on GitHub link above.</noscript>
+        </details>
+      </section>
 
       <section class="latest" aria-label="Latest releases">
         <h2>🆕 Latest releases in the catalogue · பட்டியலில் உள்ள சமீபத்திய வெளியீடுகள்</h2>
@@ -2313,6 +2333,15 @@
   </div>
 
   <script>
+    // Load third-party sponsor embeds only when the visitor opens them.
+    var sponsorEmbeds = document.getElementById('sponsor-embeds');
+    sponsorEmbeds.addEventListener('toggle', function () {
+      if (!sponsorEmbeds.open) return;
+      sponsorEmbeds.querySelectorAll('iframe[data-sponsor-src]').forEach(function (frame) {
+        if (!frame.hasAttribute('src')) frame.src = frame.dataset.sponsorSrc;
+      });
+    });
+
     // Promise ticker: pause switches from motion to a fully wrapped, readable notice.
     document.querySelectorAll('[data-trust-ticker]').forEach(function (ticker) {
       var button = ticker.querySelector('[data-trust-pause]');
