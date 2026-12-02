@@ -12,8 +12,15 @@ assert sha(old) == (root/'baseline_sha256.txt').read_text().strip()
 expected = (root/'sha256.txt').read_text().strip()
 assert re.fullmatch('[a-f0-9]{64}', expected) and sha(candidate) == expected
 
+def annotate(message):
+    print('::error::' + message[-6000:].replace('%','%25').replace('\r','%0D').replace('\n','%0A'), flush=True)
+
 def adb(*args):
-    return subprocess.check_output(['adb', *args], text=True, stderr=subprocess.STDOUT)
+    try:
+        return subprocess.check_output(['adb', *args], text=True, stderr=subprocess.STDOUT)
+    except subprocess.CalledProcessError as error:
+        annotate('adb failed: ' + ' '.join(args) + '\n' + (error.output or ''))
+        raise
 
 def instrument(cls):
     result = adb('shell','am','instrument','-w','-r','-e','expectedCandidateSha256', expected,
@@ -21,7 +28,9 @@ def instrument(cls):
                  '-e','class', 'com.universalrp.cleansweep.'+cls,
                  pkg+'.test/androidx.test.runner.AndroidJUnitRunner')
     print(result, flush=True)
-    assert 'OK (1 test)' in result and 'FAILURES!!!' not in result, cls
+    if 'OK (1 test)' not in result or 'FAILURES!!!' in result:
+        annotate('Instrumentation ' + cls + ':\n' + result)
+        raise AssertionError(cls)
 
 def uid():
     output = adb('shell','pm','list','packages','-U','--user','0',pkg)
