@@ -41,8 +41,13 @@ jobs:
               for line in picked[-35:]:
                   print('::error::' + line.replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
           for lint in Path('cleaner/build/reports').rglob('lint-results*.txt'):
-              content = lint.read_text(errors='replace')[:12000]
-              print('::error::Lint report: ' + content.replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
+              lines = lint.read_text(errors='replace').splitlines()
+              errors = []
+              for index, line in enumerate(lines):
+                  if ': Error:' in line:
+                      errors.extend(lines[max(0,index-1):index+4])
+              content = '\n'.join(errors) or '\n'.join(lines[-30:])
+              print('::error::Lint report: ' + content[:12000].replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
           import xml.etree.ElementTree as ET
           for result in Path('cleaner/build/test-results').rglob('TEST-*.xml'):
               root = ET.parse(result).getroot()
