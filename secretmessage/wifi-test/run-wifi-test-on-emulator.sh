@@ -240,9 +240,17 @@ grep -q 'OK (3 tests)' "$WORK/voice-test.log" || fail "$(cat "$WORK/voice-test.l
 STEP="two native voice coordinators, emulator only"
 # First the no-permission smoke above, then temporarily grant the debug app microphone for this
 # in-process two-peer integration. Revoking from inside instrumentation can kill its process.
-"$ADB" shell pm grant com.rpideas.secretmessage.debug android.permission.RECORD_AUDIO   || fail "Could not grant the debug app microphone permission"
-"$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VoiceCallIntegrationNativeTest   com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/voice-integration.log" 2>&1   || fail "$(cat "$WORK/voice-integration.log")"
-grep -q 'OK (1 test)' "$WORK/voice-integration.log" || fail "$(cat "$WORK/voice-integration.log")"
+"$ADB" shell pm grant com.rpideas.secretmessage.debug android.permission.RECORD_AUDIO \
+  || fail "Could not grant the debug app microphone permission"
+# Repeat in fresh instrumentation processes to catch native startup races, not only one lucky run.
+for attempt in 1 2 3; do
+  STEP="two native voice coordinators, emulator only (attempt $attempt)"
+  log="$WORK/voice-integration-$attempt.log"
+  "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VoiceCallIntegrationNativeTest \
+    com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$log" 2>&1 \
+    || fail "$(cat "$log")"
+  grep -q 'OK (1 test)' "$log" || fail "$(cat "$log")"
+done
 "$ADB" shell pm revoke com.rpideas.secretmessage.debug android.permission.RECORD_AUDIO
 "$ADB" uninstall com.rpideas.secretmessage.debug.test >/dev/null
 "$ADB" uninstall com.rpideas.secretmessage.debug >/dev/null
