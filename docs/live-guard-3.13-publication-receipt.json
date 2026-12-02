@@ -1,0 +1,23 @@
+{
+  "source": "52bfd5961014eb4690a96719dd6dc4fd275fdc35",
+  "run_id": 46862933677,
+  "artifact_id": 15595735281,
+  "artifact_sha256": "295c4a5f296e83e99750374b440b467656df2bdd86be811ad771c4abda28617e",
+  "apk_sha256": "925d5ee1019d31249ff7be8bfd8043d5ee084e91b31809d4d84746151393cece",
+  "bytes": 14849199,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "package": "com.universalrp.cleansweep",
+  "version": "3.13",
+  "version_code": 118,
+  "release_id": 466158898,
+  "asset_id": 821801256,
+  "published_at": "2026-12-02T10:47:29Z",
+  "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.13/CleanSweep-v3.13.apk",
+  "rebuilt": false,
+  "physical_phone_tested": false,
+  "emulator_upgrade_tested": true,
+  "baselines": [
+    "public 3.12 and candidate 3.12"
+  ],
+  "note": "Synthetic emulator tests passed; this APK and automatic real-world weather updates have not been tested on a physical phone."
+}

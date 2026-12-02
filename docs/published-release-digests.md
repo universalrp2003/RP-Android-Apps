@@ -1,3 +1,8 @@
+## Live Guard 3.13 — owner-authorized signed release
+
+- [CleanSweep-v3.13.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.13/CleanSweep-v3.13.apk): 14,849,199 bytes; SHA-256 `925d5ee1019d31249ff7be8bfd8043d5ee084e91b31809d4d84746151393cece`.
+- Exact signed candidate published without rebuilding; synthetic Android 15 and in-place upgrade tests passed. Automatic real-world refresh and this APK have not been physically tested. [Receipt](live-guard-3.13-publication-receipt.json).
+
 ## Live Guard 3.12 — owner-authorized signed release
 
 - [CleanSweep-v3.12.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.12/CleanSweep-v3.12.apk): 14,842,795 bytes; SHA-256 `b863a278811ed268d429877619ec73d62a2838669e53e89dfe9570123f7fc511`.
