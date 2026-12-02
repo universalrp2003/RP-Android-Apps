@@ -19,3 +19,7 @@ Microphone capture begins **only after explicit call acceptance and Android runt
 ### Voice lifecycle groundwork
 
 An isolated, in-memory lifecycle gate and unit tests now model invitation, explicit acceptance, microphone permission, authenticated media verification and teardown. It is not connected to chat, a microphone, a media stack or UI and does not itself verify identity. Its flags must only be driven by verified authenticated signaling and a media adapter, and the adapter must stop capture/close resources whenever the gate closes. This groundwork is not a working call, has not been security-audited, and does not change the existing chat or request additional permissions. Glare handling, timeout, process death, notification behavior and actual transport remain to be designed and tested.
+
+### Voice control protocol groundwork
+
+A bounded, versioned codec now defines capability probes, invitation/acceptance/decline, offer/answer, ICE and hangup control messages. It rejects oversized or malformed inputs, invalid call IDs, unknown versions and trailing bytes. It is not wired into the chat or a media engine and cannot make a call. Future integration must carry these messages only after the existing MLS peer verification, bind them to the current peer and session, implement a capability timeout for older apps, and authenticate the WebRTC DTLS fingerprint through the verified SDP. Do not send microphone audio through the MLS text queue.
