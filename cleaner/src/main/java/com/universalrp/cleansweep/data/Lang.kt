@@ -687,12 +687,12 @@ object Lang {
         "Mobile data is ON." to "மொபைல் டேட்டா ஆன்.",
         // ---------------------------------------------------------------- v2.34 bug fixes
         "Status-bar data and watts" to "நிலைப் பட்டை டேட்டா மற்றும் வாட்ஸ்",
-        "Watts only while connected; data and D/U lights return with background monitoring" to
-            "சார்ஜர் இணைந்தால் வாட்ஸ் மட்டும்; பின்னணி கண்காணிப்பில் அகற்றியதும் டேட்டா மற்றும் D/U விளக்குகள் திரும்பும்",
-        "Charger connected: watts only. Unplugged: data and D/U lights return with background monitoring. — W means the phone did not report power." to
-            "சார்ஜர் இணைந்தால் வாட்ஸ் மட்டும். அகற்றியதும் பின்னணி கண்காணிப்பில் டேட்டா மற்றும் D/U விளக்குகள் திரும்பும். — W என்றால் மின்சக்தி அளவை போன் தெரிவிக்கவில்லை.",
-        "Ready. Watts only while connected; normal data and D/U lights return after unplugging when background monitoring is enabled. Touch-through except while positioning it." to
-            "தயார். சார்ஜர் இணைந்தால் வாட்ஸ் மட்டும்; அகற்றியதும் பின்னணி கண்காணிப்பில் வழக்கமான டேட்டா மற்றும் D/U விளக்குகள் திரும்பும். இடத்தை மாற்றும் நேரம் தவிர தொடுதல்களை மறிக்காது.",
+        "Watts only while connected; CPU, RAM and internet quality return when unplugged" to
+            "சார்ஜர் இணைந்தால் வாட்ஸ் மட்டும்; அகற்றியதும் CPU, RAM மற்றும் இணைய தரம் திரும்பும்",
+        "Charging: watts only. Unplugged: top LEDs are CPU, bottom LEDs RAM; G/M/B show response quality, N means no validated internet, ? means unknown. A dash means a reading is unavailable. CPU may be blocked by Android." to
+            "சார்ஜ் செய்யும்போது வாட்ஸ் மட்டும். அகற்றியதும் மேல் விளக்குகள் CPU, கீழ் விளக்குகள் RAM; G/M/B இணைய பதில் தரம், N சரிபார்க்கப்பட்ட இணையம் இல்லை, ? தெரியவில்லை. — அளவு கிடைக்கவில்லை. Android CPU அளவைத் தடுக்கலாம்.",
+        "Ready. Watts only while connected; data, CPU, RAM and internet quality return after unplugging when background monitoring is enabled. Touch-through except while positioning it." to
+            "தயார். சார்ஜர் இணைந்தால் வாட்ஸ் மட்டும்; அகற்றியதும் பின்னணி கண்காணிப்பில் டேட்டா, CPU, RAM மற்றும் இணைய தரம் திரும்பும். இடத்தை மாற்றும் நேரம் தவிர தொடுதல்களை மறிக்காது.",
         "The position is remembered in both charging and normal monitor views." to
             "சார்ஜ் மற்றும் வழக்கமான கண்காணிப்பு காட்சிகள் இரண்டிலும் இடம் நினைவில் இருக்கும்.",
         "Phone-specific security guide" to "இந்த போனுக்கான பாதுகாப்பு வழிகாட்டி",
@@ -1140,7 +1140,7 @@ object Lang {
         "Usage Access" to "பயன்பாட்டு அணுகல்",
         "Required for strictly separate Mobile Data vs Wi-Fi usage tracking per app" to "ஆப் வாரியாக மொபைல் தரவு மற்றும் Wi-Fi பயன்பாட்டைத் தனித்தனியாகப் பெறத் தேவை",
         "Display Over Other Apps" to "மற்ற ஆப்களின் மேல் காட்டு",
-        "Draws the status bar pill and live illuminated D & U LED meter" to "நிலைப் பட்டை மிதக்கும் குறியையும் D & U ஒளிக் காட்டியையும் காட்டும்",
+        "Draws the status bar pill and CPU, RAM and internet quality meter" to "நிலைப் பட்டை மிதக்கும் குறியையும் CPU, RAM மற்றும் இணைய தரத்தையும் காட்டும்",
         "All Files Storage Access" to "அனைத்துக் கோப்புகள் அணுகல்",
         "Scans for residual cache, temp files, and bloatware junk" to "அணுகக்கூடிய கேச் எச்சங்கள், தற்காலிகக் கோப்புகள் மற்றும் தேவையற்ற மீதிகளை ஆய்வு செய்யும்",
         "App Notifications" to "ஆப் அறிவிப்புகள்",
@@ -1218,7 +1218,7 @@ object Lang {
         "Keeps low-priority background monitoring active with a persistent notification and an instant Stop button. Note: OEM power savers may restrict background execution, and no app survives an Android force-stop." to "நிலையான அறிவிப்பு மற்றும் உடனடி நிறுத்து பொத்தானுடன் குறைந்த முன்னுரிமைப் பின்னணிக் கண்காணிப்பை இயக்கும். தயாரிப்பாளரின் மின் சேமிப்பு கட்டுப்படுத்தலாம்; Android கட்டாய நிறுத்தத்தை எந்த ஆப்பும் மீற முடியாது.",
         "Status Bar Pill & LED Meter" to "நிலைப் பட்டை மிதக்கும் குறி & ஒளிக் காட்டி",
         "Hide mobile data when on Wi-Fi" to "Wi-Fi இணைப்பில் மொபைல் தரவைக் காட்டாதே",
-        "Keeps only the animated D & U lights to save space" to "இடத்தைச் சேமிக்க D & U அசையும் ஒளிகளை மட்டும் காட்டும்",
+        "Keeps the CPU, RAM and internet quality meter to save space" to "இடத்தைச் சேமிக்க CPU, RAM மற்றும் இணைய தரத்தைக் காட்டும்",
         "Pill Size: %d%%" to "மிதக்கும் குறியின் அளவு: %d%%",
         "Nudge or drag to position beside camera cutout or status bar icons." to "கேமரா திறப்பு அல்லது நிலைப் பட்டை குறிகளுக்கு அருகில் வைக்க நகர்த்தவும் அல்லது இழுக்கவும்.",
         "Daily security warnings" to "தினசரி பாதுகாப்பு எச்சரிக்கைகள்",

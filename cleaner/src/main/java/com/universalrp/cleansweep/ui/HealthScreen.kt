@@ -182,7 +182,7 @@ private fun StatusBarPillCard(state: UiState, vm: MainViewModel) {
             Text(
                 when {
                     state.statusPill && state.statusPillAllowed ->
-                        tr("Charger connected: watts only. Unplugged: data and D/U lights return with background monitoring. — W means the phone did not report power.")
+                        tr("Charging: watts only. Unplugged: top LEDs are CPU, bottom LEDs RAM; G/M/B show response quality, N means no validated internet, ? means unknown. A dash means a reading is unavailable. CPU may be blocked by Android.")
                     state.statusPill ->
                         watchWords("Switched on, but Android still needs Display over other apps before the overlay can appear.",
                             "இயக்கப்பட்டுள்ளது; மிதக்கும் காட்சி தெரிய Android-ல் பிற செயலிகளுக்கு மேல் காட்டும் அனுமதி தேவை.")

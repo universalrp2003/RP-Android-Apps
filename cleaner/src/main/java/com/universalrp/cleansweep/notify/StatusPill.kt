@@ -27,86 +27,59 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.universalrp.cleansweep.data.LiveNetworkQuality
 
-/**
- * Animated dual-channel network activity LED meter:
- * - [D] Download: lights left-to-right (0 -> 1 -> 2)
- * - [U] Upload: lights right-to-left (2 -> 1 -> 0)
- * Illuminated in Gold (top quality), Emerald Green (good), Red (poor) with smooth background track.
- */
+/** Top row is device CPU, bottom is RAM. A dash means unavailable, not zero. */
 class NetworkLedMeterView(context: Context) : View(context) {
-    var isDownloadActive: Boolean = true
-    var isUploadActive: Boolean = true
+    var cpuPercent: Int? = null
+    var ramPercent: Int? = null
+    var networkAvailable: Boolean? = null
     var qualityGrade: LiveNetworkQuality.QualityGrade? = null
     var animStep: Int = 0
     var scaleFactor: Float = 1.0f
-
-    private val litPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = Typeface.DEFAULT_BOLD
-    }
-
-    private fun dp(v: Float): Float = v * resources.displayMetrics.density
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER }
+    private fun dp(v: Float) = v * resources.displayMetrics.density
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val w = width.toFloat()
-        val h = height.toFloat()
-        if (w <= 0 || h <= 0) return
-
-        val rowH = h / 2f
-        textPaint.textSize = (rowH * 0.72f).coerceAtLeast(dp(6f))
-        val tagW = dp(8f) * scaleFactor
-        val barStartX = tagW + dp(2.5f)
-        val barW = (w - barStartX).coerceAtLeast(dp(18f) * scaleFactor)
-        val barH = dp(2.8f) * scaleFactor
-        val numSegments = 3
-        val segGap = dp(1.5f) * scaleFactor
-        val totalGaps = (numSegments - 1) * segGap
-        val segW = (barW - totalGaps) / numSegments
-
-        val baseColor = when (qualityGrade) {
-            LiveNetworkQuality.QualityGrade.TOP_QUALITY -> Color.parseColor("#00E676")    // Very Good = Green
-            LiveNetworkQuality.QualityGrade.MEDIUM_QUALITY -> Color.parseColor("#FFD600") // Medium = Yellow
-            LiveNetworkQuality.QualityGrade.BAD_QUALITY -> Color.parseColor("#FF3B30")    // Bad = Red
-            LiveNetworkQuality.QualityGrade.UNKNOWN, null -> Color.parseColor("#38BDF8")
-        }
-
-        // Row 1: Download [D] (lights left to right)
-        val dCenterY = rowH * 0.5f
-        textPaint.color = if (isDownloadActive) baseColor else Color.parseColor("#66FFFFFF")
-        canvas.drawText("D", 0f, dCenterY + textPaint.textSize * 0.35f, textPaint)
-        for (i in 0 until numSegments) {
-            val left = barStartX + i * (segW + segGap)
-            val top = dCenterY - barH / 2f
-            val rect = RectF(left, top, left + segW, top + barH)
-            val isLit = isDownloadActive && ((animStep % numSegments) >= i)
-            if (isLit) {
-                litPaint.color = baseColor
-                litPaint.alpha = 255
-            } else {
-                litPaint.color = Color.parseColor("#33FFFFFF")
+        val w = width.toFloat(); val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return
+        val numSegments = 4
+        val labelWidth = dp(9f) * scaleFactor
+        val gap = dp(1.2f) * scaleFactor
+        val barStart = labelWidth + gap
+        val segWidth = ((w - barStart - gap * (numSegments - 1)) / numSegments).coerceAtLeast(0f)
+        val barHeight = dp(2.8f) * scaleFactor
+        for ((row, value) in listOf(cpuPercent, ramPercent).withIndex()) {
+            val y = h * (row + 0.5f) / 2f
+            val count = PillResourcePolicy.segments(value)
+            for (i in 0 until numSegments) {
+                val left = barStart + i * (segWidth + gap)
+                paint.color = if (count != null && i < count) Color.parseColor("#38BDF8") else Color.parseColor("#33FFFFFF")
+                canvas.drawRoundRect(RectF(left, y-barHeight/2, left+segWidth, y+barHeight/2), dp(1.2f), dp(1.2f), paint)
             }
-            canvas.drawRoundRect(rect, dp(1.2f), dp(1.2f), litPaint)
-        }
-
-        // Row 2: Upload [U] (lights right to left: from mobile data count inwards)
-        val uCenterY = rowH * 1.5f
-        textPaint.color = if (isUploadActive) baseColor else Color.parseColor("#66FFFFFF")
-        canvas.drawText("U", 0f, uCenterY + textPaint.textSize * 0.35f, textPaint)
-        for (i in 0 until numSegments) {
-            val left = barStartX + i * (segW + segGap)
-            val top = uCenterY - barH / 2f
-            val rect = RectF(left, top, left + segW, top + barH)
-            val revIndex = (numSegments - 1) - i
-            val isLit = isUploadActive && ((animStep % numSegments) >= revIndex)
-            if (isLit) {
-                litPaint.color = baseColor
-                litPaint.alpha = 255
-            } else {
-                litPaint.color = Color.parseColor("#33FFFFFF")
+            if (count == null) {
+                label.textSize = h * 0.36f
+                label.color = Color.WHITE
+                canvas.drawText("–", (barStart+w)/2, y+label.textSize*0.35f, label)
             }
-            canvas.drawRoundRect(rect, dp(1.2f), dp(1.2f), litPaint)
         }
+        val symbol = when {
+            networkAvailable == false -> "N"
+            networkAvailable != true -> "?"
+            qualityGrade == LiveNetworkQuality.QualityGrade.TOP_QUALITY -> "G"
+            qualityGrade == LiveNetworkQuality.QualityGrade.MEDIUM_QUALITY -> "M"
+            qualityGrade == LiveNetworkQuality.QualityGrade.BAD_QUALITY -> "B"
+            else -> "?"
+        }
+        label.color = when (symbol) {
+            "G" -> Color.parseColor("#00E676")
+            "M" -> Color.parseColor("#FFD600")
+            "B" -> Color.parseColor("#FF3B30")
+            "N" -> listOf(Color.parseColor("#00E676"), Color.parseColor("#FFD600"), Color.parseColor("#FF3B30"))[Math.floorMod(animStep, 3)]
+            else -> Color.LTGRAY
+        }
+        label.textSize = h * 0.65f
+        canvas.drawText(symbol, labelWidth/2, h/2 - (label.ascent()+label.descent())/2, label)
     }
 }
 
@@ -115,8 +88,8 @@ class NetworkLedMeterView(context: Context) : View(context) {
  * Clean, compact, customizable floating pill.
  * Features:
  * - Real-time mobile data (cleanly hidden if on Wi-Fi / Unlimited 5G per user choice)
- * - Watts ONLY while a charger is connected; data and D/U meter automatically return on unplug
- * - Restored three-segment D & U LED meter bars while unplugged
+ * - Watts ONLY while a charger is connected; data and resource meter automatically return on unplug
+ * - CPU and RAM four-segment meters, and internet quality while unplugged
  * - Move, drag, and resize controls
  * - Landscape transparent touch-through behavior
  */
@@ -140,8 +113,9 @@ object StatusPill {
         val text: String,
         val packPercent: Int?,
         val qualityGrade: LiveNetworkQuality.QualityGrade?,
-        val rxSpeed: Long,
-        val txSpeed: Long,
+        val cpuPercent: Int?,
+        val ramPercent: Int?,
+        val networkAvailable: Boolean?,
         val showNetworkMeter: Boolean,
         val simSignals: List<PillSignalPolicy.Sample>,
     )
@@ -349,14 +323,21 @@ object StatusPill {
 
         root.background = gd
         meter.scaleFactor = currentScale
-        meter.isDownloadActive = reading.rxSpeed > 200L
-        meter.isUploadActive = reading.txSpeed > 200L
+        meter.cpuPercent = reading.cpuPercent
+        meter.ramPercent = reading.ramPercent
+        meter.networkAvailable = reading.networkAvailable
         meter.qualityGrade = reading.qualityGrade
         meter.animStep = animCounter
-        fun rate(value: Long) = if (value < 0) {
-            if (com.universalrp.cleansweep.data.Lang.languageIn(context) == com.universalrp.cleansweep.data.AppLang.TA) "கிடைக்கவில்லை" else "unavailable"
-        } else "$value B/s"
-        meter.contentDescription = "D: ${rate(reading.rxSpeed)}; U: ${rate(reading.txSpeed)}"
+        fun percent(value: Int?) = value?.let { "$it%" } ?: "unavailable"
+        val quality = when {
+            reading.networkAvailable == false -> "no validated internet"
+            reading.networkAvailable != true -> "internet status unavailable"
+            reading.qualityGrade == LiveNetworkQuality.QualityGrade.TOP_QUALITY -> "good response"
+            reading.qualityGrade == LiveNetworkQuality.QualityGrade.MEDIUM_QUALITY -> "medium response"
+            reading.qualityGrade == LiveNetworkQuality.QualityGrade.BAD_QUALITY -> "poor response"
+            else -> "response quality not measured"
+        }
+        meter.contentDescription = "CPU: ${percent(reading.cpuPercent)}; RAM: ${percent(reading.ramPercent)}; $quality"
         if (reading.showNetworkMeter) meter.invalidate()
         root.requestLayout()
     }
@@ -366,8 +347,9 @@ object StatusPill {
         text: String?,
         packPercent: Int? = null,
         qualityGrade: LiveNetworkQuality.QualityGrade? = null,
-        rxSpeed: Long = 0L,
-        txSpeed: Long = 0L,
+        cpuPercent: Int? = null,
+        ramPercent: Int? = null,
+        networkAvailable: Boolean? = null,
         showNetworkMeter: Boolean = true,
         simSignals: List<PillSignalPolicy.Sample> = emptyList(),
         stillCurrent: () -> Boolean = { true },
@@ -377,7 +359,7 @@ object StatusPill {
             return
         }
         val app = context.applicationContext
-        val reading = Reading(text.orEmpty(), packPercent, qualityGrade, rxSpeed, txSpeed, showNetworkMeter, simSignals)
+        val reading = Reading(text.orEmpty(), packPercent, qualityGrade, cpuPercent, ramPercent, networkAvailable, showNetworkMeter, simSignals)
         main.post {
             // The service can be stopped or a newer plug event can arrive BETWEEN the
             // worker's last check and this UI frame. Never resurrect a cancelled refresh.

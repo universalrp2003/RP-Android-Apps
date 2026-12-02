@@ -60,7 +60,7 @@ fun StatusPillHomeControls(state: UiState, vm: MainViewModel) {
             if (state.statusPill) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    tr("Charger connected: watts only. Unplugged: data and D/U lights return with background monitoring. — W means the phone did not report power."),
+                    tr("Charging: watts only. Unplugged: top LEDs are CPU, bottom LEDs RAM; G/M/B show response quality, N means no validated internet, ? means unknown. A dash means a reading is unavailable. CPU may be blocked by Android."),
                     style = MaterialTheme.typography.labelSmall,
                     color = TextSecondary,
                 )
@@ -85,7 +85,7 @@ fun StatusPillHomeControls(state: UiState, vm: MainViewModel) {
                             color = TextPrimary,
                         )
                         Text(
-                            watchWords("Hides data text; SIM signal and D/U activity remain", "தரவு உரை மறையும்; சிம் சிக்னல் மற்றும் D/U தொடரும்"),
+                            watchWords("Hides data text; SIM signal, CPU, RAM and internet quality remain", "தரவு உரை மறையும்; சிம் சிக்னல், CPU, RAM மற்றும் இணைய தரம் தொடரும்"),
                             style = MaterialTheme.typography.labelSmall,
                             color = TextSecondary,
                         )

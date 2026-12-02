@@ -438,7 +438,7 @@ fun SettingsScreen(state: UiState, vm: MainViewModel) {
                 Column {
                     SettingSwitch(
                         title = tr("Status-bar data and watts"),
-                        subtitle = tr("Watts only while connected; data and D/U lights return with background monitoring"),
+                        subtitle = tr("Watts only while connected; CPU, RAM and internet quality return when unplugged"),
                         checked = state.statusPill,
                         onCheckedChange = { vm.setStatusPill(it) },
                     )
