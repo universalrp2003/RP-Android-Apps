@@ -1,9 +1,9 @@
-name: Live Guard 3.12 pill candidate (not published)
+name: Live Guard 3.13 rain candidate (not published)
 on:
   workflow_dispatch:
 permissions: {contents: read, actions: read}
 concurrency:
-  group: liveguard-312-pill-${{ github.ref }}
+  group: liveguard-313-rain-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   candidate:
@@ -25,13 +25,13 @@ jobs:
       - name: Unit tests, lint, and signed candidate
         run: |
           set -o pipefail
-          gradle :cleaner:testReleaseUnitTest :cleaner:lintRelease :cleaner:assembleRelease :cleaner:assembleReleaseAndroidTest --no-daemon --stacktrace 2>&1 | tee /tmp/liveguard312-build.log
+          gradle :cleaner:testReleaseUnitTest :cleaner:lintRelease :cleaner:assembleRelease :cleaner:assembleReleaseAndroidTest --no-daemon --stacktrace 2>&1 | tee /tmp/liveguard313-build.log
       - name: Report build errors
         if: failure()
         run: |
           python3 - <<'PYTHON'
           from pathlib import Path
-          p = Path('/tmp/liveguard312-build.log')
+          p = Path('/tmp/liveguard313-build.log')
           if p.exists():
               lines = p.read_text(errors='replace').splitlines()
               picked = [line for line in lines if any(x in line for x in (' e: ', 'e: file:', 'error:', ' FAILED', 'What went wrong:', 'Execution failed', 'FAILURE:', 'Exception:', 'out of memory'))]
@@ -57,39 +57,39 @@ jobs:
       - name: Check identity, signer, permissions and baseline
         run: |
           set -euo pipefail
-          mkdir -p /tmp/liveguard312 /tmp/liveguard312-old
+          mkdir -p /tmp/liveguard313 /tmp/liveguard313-old
           shopt -s nullglob
           apks=(cleaner/build/outputs/apk/release/*.apk)
           tests=(cleaner/build/outputs/apk/androidTest/release/*.apk)
           test "${#apks[@]}" = 1 && test "${#tests[@]}" = 1
-          cp "${apks[0]}" /tmp/liveguard312/candidate.apk
-          cp "${tests[0]}" /tmp/liveguard312/test.apk
-          sha256sum /tmp/liveguard312/candidate.apk | awk '{print $1}' > /tmp/liveguard312/sha256.txt
+          cp "${apks[0]}" /tmp/liveguard313/candidate.apk
+          cp "${tests[0]}" /tmp/liveguard313/test.apk
+          sha256sum /tmp/liveguard313/candidate.apk | awk '{print $1}' > /tmp/liveguard313/sha256.txt
           tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
-          "$tools/aapt" dump badging /tmp/liveguard312/candidate.apk > /tmp/liveguard312/badging.txt
-          grep -q "package: name='com.universalrp.cleansweep' versionCode='117' versionName='3.12'" /tmp/liveguard312/badging.txt
-          ! grep -q application-debuggable /tmp/liveguard312/badging.txt
-          "$tools/apksigner" verify --print-certs /tmp/liveguard312/candidate.apk > /tmp/liveguard312/signer.txt
-          grep -qi 'certificate SHA-256 digest: 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d' /tmp/liveguard312/signer.txt
-          gh run download 46828881174 --name Live-Guard-3.11-pill-signed-candidate-not-release --dir /tmp/liveguard312-old
-          cp /tmp/liveguard312-old/candidate.apk /tmp/liveguard312-baseline.apk
-          cp /tmp/liveguard312-old/sha256.txt /tmp/liveguard312/baseline_sha256.txt
-          echo "$(cat /tmp/liveguard312/baseline_sha256.txt)  /tmp/liveguard312-baseline.apk" | sha256sum -c -
-          "$tools/apksigner" verify --print-certs /tmp/liveguard312-baseline.apk | grep -qi 'certificate SHA-256 digest: 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d'
-          "$tools/aapt" dump badging /tmp/liveguard312-baseline.apk > /tmp/liveguard312/baseline-badging.txt
+          "$tools/aapt" dump badging /tmp/liveguard313/candidate.apk > /tmp/liveguard313/badging.txt
+          grep -q "package: name='com.universalrp.cleansweep' versionCode='118' versionName='3.13'" /tmp/liveguard313/badging.txt
+          ! grep -q application-debuggable /tmp/liveguard313/badging.txt
+          "$tools/apksigner" verify --print-certs /tmp/liveguard313/candidate.apk > /tmp/liveguard313/signer.txt
+          grep -qi 'certificate SHA-256 digest: 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d' /tmp/liveguard313/signer.txt
+          gh run download 46838512665 --name Live-Guard-3.12-pill-signed-candidate-not-release --dir /tmp/liveguard313-old
+          cp /tmp/liveguard313-old/candidate.apk /tmp/liveguard313-baseline.apk
+          cp /tmp/liveguard313-old/sha256.txt /tmp/liveguard313/baseline_sha256.txt
+          echo "$(cat /tmp/liveguard313/baseline_sha256.txt)  /tmp/liveguard313-baseline.apk" | sha256sum -c -
+          "$tools/apksigner" verify --print-certs /tmp/liveguard313-baseline.apk | grep -qi 'certificate SHA-256 digest: 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d'
+          "$tools/aapt" dump badging /tmp/liveguard313-baseline.apk > /tmp/liveguard313/baseline-badging.txt
           # Compare directly against the currently public release, not only an interim candidate.
-          mkdir -p /tmp/liveguard312-public
-          gh release download live-guard-v3.05 --pattern CleanSweep-v3.05.apk --dir /tmp/liveguard312-public
-          cp /tmp/liveguard312-public/CleanSweep-v3.05.apk /tmp/liveguard312-public.apk
-          echo '304c31b778b4020b136dbb24ba2c96fb6f6172c921ba0da268a69585e4e2c42b  /tmp/liveguard312-public.apk' | sha256sum -c -
-          "$tools/apksigner" verify --print-certs /tmp/liveguard312-public.apk | grep -qi 'certificate SHA-256 digest: 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d'
-          "$tools/aapt" dump badging /tmp/liveguard312-public.apk > /tmp/liveguard312/public-badging.txt
+          mkdir -p /tmp/liveguard313-public
+          gh release download live-guard-v3.12 --pattern CleanSweep-v3.12.apk --dir /tmp/liveguard313-public
+          cp /tmp/liveguard313-public/CleanSweep-v3.12.apk /tmp/liveguard313-public.apk
+          echo 'b863a278811ed268d429877619ec73d62a2838669e53e89dfe9570123f7fc511  /tmp/liveguard313-public.apk' | sha256sum -c -
+          "$tools/apksigner" verify --print-certs /tmp/liveguard313-public.apk | grep -qi 'certificate SHA-256 digest: 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d'
+          "$tools/aapt" dump badging /tmp/liveguard313-public.apk > /tmp/liveguard313/public-badging.txt
           python3 - <<'PY'
           import sys
           from pathlib import Path
           sys.path.insert(0,'tools')
           from verify_release_permission_delta import parse_badging
-          root=Path('/tmp/liveguard312')
+          root=Path('/tmp/liveguard313')
           assert parse_badging((root/'baseline-badging.txt').read_text()) == parse_badging((root/'badging.txt').read_text())
           assert parse_badging((root/'public-badging.txt').read_text()) == parse_badging((root/'badging.txt').read_text())
           PY
@@ -104,20 +104,20 @@ jobs:
           profile: pixel_2
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: bash -o pipefail -c 'python3 tools/run_liveguard_312_pill_native.py 2>&1 | tee /tmp/liveguard312-native.log'
+          script: bash -o pipefail -c 'python3 tools/run_liveguard_313_rain_native.py 2>&1 | tee /tmp/liveguard313-native.log'
       - name: Report emulator diagnostic
         if: failure()
         run: |
           python3 - <<'PYTHON'
           from pathlib import Path
-          p=Path('/tmp/liveguard312-native.log')
+          p=Path('/tmp/liveguard313-native.log')
           msg=p.read_text(errors='replace')[-8000:] if p.exists() else 'Emulator script did not start.'
           print('::error::'+msg.replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
           PYTHON
       - uses: actions/upload-artifact@v4
         with:
-          name: Live-Guard-3.12-pill-signed-candidate-not-release
-          path: /tmp/liveguard312/
+          name: Live-Guard-3.13-rain-signed-candidate-not-release
+          path: /tmp/liveguard313/
           retention-days: 30
           if-no-files-found: error
       - name: Remove signing material
