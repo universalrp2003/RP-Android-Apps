@@ -129,14 +129,12 @@ PY
     android.permission.INTERNET \
     android.permission.POST_NOTIFICATIONS \
     android.permission.RECEIVE_BOOT_COMPLETED \
+    android.permission.RECORD_AUDIO \
     android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS \
     android.permission.USE_BIOMETRIC \
     android.permission.USE_FINGERPRINT \
     android.permission.WAKE_LOCK \
     "$package.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" | sort -u)"
-  if [[ "$kind" == debuggable ]]; then
-    expected_permissions="$(printf '%s\n%s\n' "$expected_permissions" android.permission.RECORD_AUDIO | sort -u)"
-  fi
   if [[ "$permissions" != "$expected_permissions" ]]; then
     echo "Unexpected merged permissions in $apk." >&2
     echo "Expected:" >&2

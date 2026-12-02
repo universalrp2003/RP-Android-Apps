@@ -108,7 +108,7 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation(platform("androidx.compose:compose-bom:2025.08.00"))
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
-    // Candidate-only WebRTC core, pinned for one-to-one voice transport. Not exposed in the UI yet.
+    // Candidate-only WebRTC core, pinned for foreground one-to-one direct voice transport.
     implementation("io.github.webrtc-sdk:android:150.7871.09")
     // WebSocket client for the Internet relay; it adds no permissions (INTERNET is already declared).
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

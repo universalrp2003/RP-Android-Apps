@@ -20,13 +20,13 @@ import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Experimental audio-only WebRTC adapter. NOT connected to the app yet.
+ * Candidate audio-only WebRTC adapter, connected to the foreground chat controls.
  *
  * The owner MUST construct it only after a verified MLS session, explicit consent on both phones,
  * local Android microphone permission and a foreground-safe lifecycle. SDP and ICE callbacks must
  * travel exclusively inside that same MLS session and be bound to the peer and call ID. The owner
  * must close on hangup, background/permission loss, timeout, failure and chat/session teardown.
- * Never call this from an unverified invitation. No third-party ICE service is selected here.
+ * Never call this from an unverified invitation. The caller supplies the direct-only STUN policy.
  */
 internal class VoiceMediaPeer private constructor(
     private val context: Context,

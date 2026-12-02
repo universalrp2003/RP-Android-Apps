@@ -118,6 +118,12 @@ private val ENGLISH_GUIDE = listOf(
         "pictures, and it does not keep chat history; Cloudflare may keep account-level service statistics. The same-Wi-Fi " +
         "option avoids the Internet relay but does not make an untrusted Wi-Fi network safe. This app has not been " +
         "independently security-reviewed.",
+    "9. Direct voice calls" to
+        "Open a verified chat on both phones and keep it on screen. Tap Voice call; the other person can answer or decline. " +
+        "Both phones must allow the microphone when asked. Use Mute or End voice during the call. Leaving the chat or " +
+        "backgrounding the app ends voice. The existing relay carries chat and call setup, not audio. Direct calls may " +
+        "fail on some networks: there is no TURN voice relay. Free Cloudflare STUN and the other phone may see IP addresses. " +
+        "Audio may play on the speaker; Android shows microphone use. Calling is not independently security-reviewed.",
     "8. Calculator mode" to
         "In Settings turn on Calculator mode, choose a 6–16 digit PIN and confirm it. Enter the PIN on the calculator and press equals to open Secret Message. There is no PIN recovery: clearing app data can erase this phone's identity, remembered phones and settings. Turn the switch off inside Secret Message to restore its launcher icon. Android App info always says Calculator; package details, permissions, system indicators and device history may still reveal the app. The PIN is a local UI gate, not a security audit.",
     "7. Updates" to
@@ -171,6 +177,14 @@ private val TAMIL_GUIDE = listOf(
         "வைத்திருக்காது. Cloudflare கணக்கு நிலைச் சேவை புள்ளிவிவரங்களை வைத்திருக்கலாம். ஒரே Wi-Fi வழி இணைய relay-ஐத் " +
         "தவிர்க்கும்; ஆனால் நம்பகமற்ற Wi-Fi-ஐப் பாதுகாப்பானதாக்காது. இந்தச் செயலி சுயாதீனப் பாதுகாப்பு மதிப்பாய்வு " +
         "செய்யப்படவில்லை.",
+    "9. நேரடி குரல் அழைப்பு" to
+        "இரு போன்களிலும் சரிபார்த்த உரையாடலைத் திறந்து திரையில் வைத்திருங்கள். குரல் அழைப்பைத் தொடவும்; மறுமுனை நபர் " +
+        "பதிலளிக்கலாம் அல்லது மறுக்கலாம். கேட்கும்போது இரு போன்களிலும் ஒலிவாங்கி அனுமதி அளிக்க வேண்டும். அழைப்பில் " +
+        "ஒலி முடக்கு அல்லது குரலை முடி பயன்படுத்தவும். உரையாடலை விட்டு வெளியேறினாலும் செயலியைப் பின்னணிக்குக் கொண்டு " +
+        "சென்றாலும் குரல் முடியும். தற்போதைய relay உரையாடல் மற்றும் அழைப்பு அமைப்பை மட்டும் கடத்தும்; குரலை அல்ல. " +
+        "TURN relay இல்லாததால் சில இணையங்களில் நேரடி அழைப்பு தோல்வியடையலாம். இலவச Cloudflare STUN மற்றும் மறுமுனை " +
+        "போன் IP முகவரிகளைக் காணலாம். ஒலி ஸ்பீக்கரில் வரலாம்; Android ஒலிவாங்கிப் பயன்பாட்டைக் காட்டும். குரல் " +
+        "அழைப்பு சுயாதீனப் பாதுகாப்பு மதிப்பாய்வு செய்யப்படவில்லை.",
     "8. கணிப்பான் முறை" to
         "அமைப்புகளில் கணிப்பான் முறையை இயக்கி, 6–16 இலக்க PIN-ஐ உறுதிப்படுத்தவும். கணிப்பானில் PIN தட்டிச் சமம் குறியை அழுத்தினால் Secret Message திறக்கும். PIN மீட்பு இல்லை; செயலித் தரவை அழித்தால் அடையாளம், நினைவில் உள்ள போன்கள், அமைப்புகள் அழியலாம். செயலிக்குள் அமைப்பில் அணைத்தால் Secret Message முகப்புச் சின்னம் திரும்பும். Android செயலி விவரத்தில் Calculator என்றே இருக்கும்; தொகுப்புப் பெயர், அனுமதிகள், கணினிக் குறிகள், சாதன வரலாற்றில் செயலி தெரியலாம். PIN உள்ளூர் திரைப் பூட்டு; பாதுகாப்புத் தணிக்கை அல்ல.",
     "7. புதுப்பிப்புகள்" to

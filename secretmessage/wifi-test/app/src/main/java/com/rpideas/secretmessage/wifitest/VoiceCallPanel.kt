@@ -31,14 +31,13 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import org.webrtc.PeerConnection
 import java.security.SecureRandom
 import java.util.concurrent.atomic.AtomicBoolean
 
 private enum class Request { START, ACCEPT }
 private data class PendingPermission(val owner: VoiceCallCoordinator, val action: Request, val allowed: Boolean? = null)
 
-/** Debug-only foreground prototype. Not a release feature and not a TURN implementation. */
+/** Foreground-only direct-call candidate. No TURN or paid voice relay is configured. */
 @Composable
 internal fun VoiceCallPanel(session: LanChatSession) {
     val context = LocalContext.current
@@ -80,8 +79,8 @@ internal fun VoiceCallPanel(session: LanChatSession) {
         fun attach() {
             if (controller != null || handle == null) return
             screenActive.set(true)
-            // STUN-only for debug testing. No TURN fallback or credentials are configured.
-            val ice = listOf(PeerConnection.IceServer.builder("stun:stun.cloudflare.com:3478").createIceServer())
+            // Only free STUN for discovering direct paths; never supply a TURN relay.
+            val ice = DirectVoiceIce.servers()
             val c = VoiceCallCoordinator(session.voiceSignals, handle, SystemClock::elapsedRealtime,
                 { screenActive.get() && permission() }, WebRtcVoiceMediaFactory(context.applicationContext, ice), { updates.value = it })
             if (c.attach()) controller = c else screenActive.set(false)
@@ -110,7 +109,7 @@ internal fun VoiceCallPanel(session: LanChatSession) {
         while (true) { delay(1000); c.tick() }
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 3.dp)) {
-        Text(tr("Voice test: Cloudflare STUN sees IP addresses. No TURN; calls may fail. Audio may use the speaker."), fontSize = 11.sp)
+        Text(tr("Direct calls: free Cloudflare STUN sees IP addresses; your peer may see them too. Some networks cannot connect. Audio may use the speaker."), fontSize = 11.sp)
         Text(when {
             notice != null -> notice!!
             state.error != null -> tr("Voice connection failed.")

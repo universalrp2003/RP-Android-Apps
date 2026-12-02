@@ -4,7 +4,7 @@ import org.webrtc.IceCandidate
 import org.webrtc.SessionDescription
 
 /**
- * Candidate call orchestration for one verified MLS session. Not connected to UI or TURN yet.
+ * Candidate direct-call orchestration for one verified MLS session. No TURN relay is configured.
  * Caller must serialize lifecycle/permission updates and call [shutdown] on app background,
  * permission loss, peer/session close and process/service teardown. No audio is stored here.
  */
@@ -187,7 +187,7 @@ internal class VoiceCallCoordinator(
     }
 }
 
-/** Real adapter, wired only when a future UI has supplied approved ICE configuration and consent. */
+/** Adapter receives direct-only ICE configuration after user consent. */
 internal class WebRtcVoiceMediaFactory(
     private val context: android.content.Context,
     private val servers: List<org.webrtc.PeerConnection.IceServer>,
