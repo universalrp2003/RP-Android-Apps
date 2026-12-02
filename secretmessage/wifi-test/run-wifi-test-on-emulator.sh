@@ -234,7 +234,7 @@ TEST_APK="$ROOT/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.ap
 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VoiceMediaNativeTest \
   com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/voice-test.log" 2>&1 \
   || fail "$(cat "$WORK/voice-test.log")"
-grep -q 'OK (2 tests)' "$WORK/voice-test.log" || fail "$(cat "$WORK/voice-test.log")"
+grep -q 'OK (3 tests)' "$WORK/voice-test.log" || fail "$(cat "$WORK/voice-test.log")"
 "$ADB" uninstall com.rpideas.secretmessage.debug.test >/dev/null
 "$ADB" uninstall com.rpideas.secretmessage.debug >/dev/null
 
