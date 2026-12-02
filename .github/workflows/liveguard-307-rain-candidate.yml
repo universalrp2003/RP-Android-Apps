@@ -1,8 +1,5 @@
 name: Live Guard 3.07 rain candidate (not published)
 on:
-  push:
-    branches: ["arena/2d1f8f54-rp-android-apps"]
-    paths: ["cleaner/**", "shared/src/main/java/com/universalrp/weather/**", "tools/run_liveguard_307_rain_native.py", ".github/workflows/liveguard-307-rain-candidate.yml"]
   workflow_dispatch:
 permissions: {contents: read, actions: read}
 concurrency:

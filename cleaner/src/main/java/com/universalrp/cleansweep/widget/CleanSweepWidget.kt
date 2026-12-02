@@ -150,7 +150,10 @@ open class CleanSweepWidget : AppWidgetProvider() {
             val tamil = Lang.languageIn(context) == AppLang.TA
             fun label(en: String, ta: String) = if (tamil) ta else en
             val profile = profile(context, id)
-            val views = RemoteViews(context.packageName, R.layout.widget_cleansweep_compact)
+            val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 165)
+            val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 156)
+            val compactGraph = profile == CompactWidgetPolicy.Profile.WEATHER && height in 165..349 && width >= 240
+            val views = RemoteViews(context.packageName, if (compactGraph) R.layout.widget_cleansweep_weather_graph else R.layout.widget_cleansweep_compact)
             views.setViewVisibility(R.id.widget_disaster, View.GONE)
             views.setViewVisibility(R.id.widget_rain_summary, View.GONE)
             views.setViewVisibility(R.id.widget_rain_chart, View.GONE)
@@ -264,9 +267,7 @@ open class CleanSweepWidget : AppWidgetProvider() {
                     views.setTextViewText(R.id.widget_state, card.state)
                     views.setTextViewText(R.id.widget_data, card.details)
                     views.setTextViewText(R.id.widget_brief, card.brief)
-                    val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 165)
-                    val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 156)
-                    if (height >= 350 && width >= 250 && weather?.enabled == true) {
+                    if ((compactGraph || (height >= 350 && width >= 250)) && weather?.enabled == true) {
                         val hours = RainChartPolicy.range(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("rain_range_$id", 6))
                         views.setViewVisibility(R.id.widget_rain_ranges, View.VISIBLE)
                         listOf(Triple(R.id.widget_rain_1h, 1, ACTION_RAIN_1H), Triple(R.id.widget_rain_3h, 3, ACTION_RAIN_3H), Triple(R.id.widget_rain_6h, 6, ACTION_RAIN_6H)).forEach { (viewId, value, actionName) ->
@@ -288,10 +289,15 @@ open class CleanSweepWidget : AppWidgetProvider() {
                                 label(" · 10 min window", " · 10 நிமிட வரம்பு") + "\n" +
                                 label("Samples only; gaps unknown", "மாதிரிகள் மட்டும்; இடைவெளி தெரியாது")
                             runCatching {
-                                views.setImageViewBitmap(R.id.widget_rain_chart, RainWidgetImage.render(chart))
+                                if (compactGraph) {
+                                    views.setTextViewText(R.id.widget_data, label("Checked ", "சரிபார்த்தது ") + RainWidgetImage.datedTime(weather.lastCheckedAtMs) + label(" · 10 min", " · 10 நிமி"))
+                                    views.setTextViewText(R.id.widget_chart_note, label("mm/h · samples · gaps unknown", "mm/h · மாதிரிகள் · இடைவெளி தெரியாது"))
+                                    views.setViewVisibility(R.id.widget_chart_note, View.VISIBLE)
+                                }
+                                views.setImageViewBitmap(R.id.widget_rain_chart, RainWidgetImage.render(chart, compactGraph))
                                 views.setContentDescription(R.id.widget_rain_chart, summary)
                                 views.setTextViewText(R.id.widget_rain_summary, summary)
-                                views.setViewVisibility(R.id.widget_rain_summary, View.VISIBLE)
+                                views.setViewVisibility(R.id.widget_rain_summary, if (compactGraph) View.GONE else View.VISIBLE)
                                 views.setViewVisibility(R.id.widget_rain_chart, View.VISIBLE)
                                 RainWidgetExpiryWorker.schedule(context, expires, checked)
                             }
@@ -303,12 +309,12 @@ open class CleanSweepWidget : AppWidgetProvider() {
                     val disaster = if (weather?.enabled == true) DisasterWidgetCache.display(context, tamil, checked) else null
                     if (disaster != null) {
                         views.setTextViewText(R.id.widget_disaster, disaster)
-                        views.setInt(R.id.widget_disaster, "setMaxLines", if (height >= 230) 5 else 3)
+                        views.setInt(R.id.widget_disaster, "setMaxLines", if (compactGraph) 1 else if (height >= 230) 5 else 3)
                         views.setViewVisibility(R.id.widget_disaster, View.VISIBLE)
                     }
                 }
             }
-            views.setViewVisibility(R.id.widget_brief, if (options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 165) < 145) View.GONE else View.VISIBLE)
+            views.setViewVisibility(R.id.widget_brief, if (compactGraph || height < 145) View.GONE else View.VISIBLE)
             views.setTextViewText(R.id.widget_mode, label("View", "காட்சி"))
             views.setTextViewText(R.id.widget_details, label("Open", "திற"))
             views.setTextViewText(R.id.widget_refresh, label("Refresh", "புதுப்பி"))

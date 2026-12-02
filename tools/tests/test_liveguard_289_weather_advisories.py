@@ -16,6 +16,7 @@ class WeatherAdvisorySourceTest(unittest.TestCase):
         s=(JAVA/'ui/SimpleWeatherScreen.kt').read_text()
         self.assertIn('Forecast estimate, not a local rain measurement.',s)
         self.assertIn('No rain indicated in forecast',s)
+        self.assertIn('No immediate rain alert', (ROOT/'cleaner/src/main/java/com/universalrp/cleansweep/widget/CompactWidgetPolicy.kt').read_text())
         self.assertNotIn('No rain reported',s)
 
     def test_cyclone_fetch_requires_verified_timeline_or_direct_dated_official_bulletin(self):

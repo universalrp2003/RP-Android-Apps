@@ -300,7 +300,7 @@ class WeatherWatchWorker(
                 .setSmallIcon(R.drawable.ic_stat_battery)
                 .setContentTitle(title)
                 .setContentText(body)
-                .setStyle(if (image != null) NotificationCompat.BigPictureStyle().bigPicture(image).setSummaryText(body)
+                .setStyle(if (image != null) NotificationCompat.BigPictureStyle().bigPicture(image).showBigPictureWhenCollapsed(true).setSummaryText(body)
                     else NotificationCompat.BigTextStyle().bigText(body))
                 .setPriority(if (severe) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
                 .setOnlyAlertOnce(true)
