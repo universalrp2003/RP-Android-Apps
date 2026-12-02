@@ -18,6 +18,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import kotlinx.coroutines.Dispatchers
@@ -39,7 +41,7 @@ internal fun CalculatorSettings(enabled: Boolean, onEnabled: (Boolean) -> Unit) 
                 Text(tr("Open as a calculator"))
                 AppNote(tr("Enter your PIN and tap equals to open Secret Message."))
             }
-            Switch(checked = enabled, enabled = !busy, onCheckedChange = { checked ->
+            Switch(modifier = Modifier.semantics { contentDescription = "Calculator mode" }, checked = enabled, enabled = !busy, onCheckedChange = { checked ->
                 if (checked) dialog = true else {
                     if (CalculatorMode.disable(context)) {
                         onEnabled(false)

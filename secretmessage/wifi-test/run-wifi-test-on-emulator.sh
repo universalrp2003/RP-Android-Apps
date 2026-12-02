@@ -298,6 +298,47 @@ scroll_until text "Do not bypass an Android security warning." contains
 sleep 1
 wait_for text "Start a chat"
 
+STEP="calculator mode setup and launcher replacement"
+tap content-desc "Settings"
+scroll_until content-desc "Calculator mode"
+tap content-desc "Calculator mode"
+wait_for text "Set calculator PIN"
+tap text "PIN"
+"$ADB" shell input text 135790
+tap text "Confirm PIN"
+"$ADB" shell input text 135790
+"$ADB" shell input keyevent 4
+sleep 1
+tap text "Enable"
+wait_for content-desc "Calculator mode" equals 20
+# The explicit activity route is also gated, not just the calculator launcher alias.
+"$ADB" shell input keyevent 3
+"$ADB" shell am force-stop "$PACKAGE"
+"$ADB" shell am start -W -n "$PACKAGE/$ACTIVITY" > "$WORK/calculator-start.log" 2>&1
+STEP="calculator arithmetic, wrong PIN, correct PIN"
+wait_for text "AC" equals 30
+tap text "1"
+tap text "+"
+tap text "2"
+tap text "="
+wait_for content-desc "Result 3" equals 10
+tap text "AC"
+for digit in 1 1 1 1 1 1; do tap text "$digit"; done
+tap text "="
+wait_for text "AC"
+tap text "AC"
+for digit in 1 3 5 7 9 0; do tap text "$digit"; done
+tap text "="
+wait_for text "Start a chat" equals 30
+STEP="disable calculator mode"
+tap content-desc "Settings"
+scroll_until content-desc "Calculator mode"
+tap content-desc "Calculator mode"
+"$ADB" shell input keyevent 3
+"$ADB" shell am force-stop "$PACKAGE"
+"$ADB" shell am start -W -n "$PACKAGE/$ACTIVITY" > "$WORK/normal-start.log" 2>&1
+wait_for text "Start a chat" equals 30
+
 STEP="crash check"
 app_alive || fail "The app exited during the smoke test"
 if "$ADB" logcat -d -b crash 2>/dev/null | grep -q "$PACKAGE"; then

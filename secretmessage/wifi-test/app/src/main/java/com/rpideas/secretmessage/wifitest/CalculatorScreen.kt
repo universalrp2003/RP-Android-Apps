@@ -22,6 +22,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,7 +45,7 @@ internal fun CalculatorScreen(onUnlock: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Color(0xFF20242A)).padding(16.dp),
         verticalArrangement = Arrangement.Bottom) {
         Spacer(Modifier.weight(1f))
-        Text(display, modifier = Modifier.fillMaxWidth().padding(12.dp), color = Color.White,
+        Text(display, modifier = Modifier.fillMaxWidth().padding(12.dp).semantics { contentDescription = "Result $display" }, color = Color.White,
             fontSize = 38.sp, textAlign = TextAlign.End, maxLines = 2)
         rows.forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
