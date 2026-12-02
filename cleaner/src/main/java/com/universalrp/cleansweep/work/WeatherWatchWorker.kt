@@ -296,13 +296,18 @@ class WeatherWatchWorker(
 
             val chart = com.universalrp.cleansweep.data.RainChartPolicy.chart(snapshot, System.currentTimeMillis())
             val image = chart?.let { runCatching { RainChartImage.render(it, placeName, snapshot.fetchedAtMs, tamil) }.getOrNull() }
+            val pictureStyle = image?.let { bitmap ->
+                val picture = NotificationCompat.BigPictureStyle()
+                picture.bigPicture(bitmap)
+                picture.setSummaryText(body)
+                if (android.os.Build.VERSION.SDK_INT >= 31) picture.showBigPictureWhenCollapsed(true)
+                picture
+            }
             val notif = NotificationCompat.Builder(context, channelId)
                 .setSmallIcon(R.drawable.ic_stat_battery)
                 .setContentTitle(title)
                 .setContentText(body)
-                .setStyle(if (image != null) NotificationCompat.BigPictureStyle().bigPicture(image).setSummaryText(body).apply {
-                    if (android.os.Build.VERSION.SDK_INT >= 31) showBigPictureWhenCollapsed(true)
-                } else NotificationCompat.BigTextStyle().bigText(body))
+                .setStyle(pictureStyle ?: NotificationCompat.BigTextStyle().bigText(body))
                 .setPriority(if (severe) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
                 .setOnlyAlertOnce(true)
                 .setAutoCancel(true)
