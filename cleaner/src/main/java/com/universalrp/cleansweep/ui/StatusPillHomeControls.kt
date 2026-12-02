@@ -60,7 +60,7 @@ fun StatusPillHomeControls(state: UiState, vm: MainViewModel) {
             if (state.statusPill) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    tr("Charging: watts only. Unplugged: top LEDs are CPU, bottom LEDs RAM; G/M/B show response quality, N means no validated internet, ? means unknown. A dash means a reading is unavailable. CPU may be blocked by Android."),
+                    tr("Charging: watts only. Unplugged: top LEDs show the fastest CPU clock relative to its maximum, not CPU usage; bottom LEDs show RAM used. Unavailable rows are hidden. G/M/B indicate internet response quality; N means no validated internet, ? means unknown."),
                     style = MaterialTheme.typography.labelSmall,
                     color = TextSecondary,
                 )

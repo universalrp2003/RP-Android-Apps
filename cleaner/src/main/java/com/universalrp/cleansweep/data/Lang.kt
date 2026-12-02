@@ -689,8 +689,8 @@ object Lang {
         "Status-bar data and watts" to "நிலைப் பட்டை டேட்டா மற்றும் வாட்ஸ்",
         "Watts only while connected; CPU, RAM and internet quality return when unplugged" to
             "சார்ஜர் இணைந்தால் வாட்ஸ் மட்டும்; அகற்றியதும் CPU, RAM மற்றும் இணைய தரம் திரும்பும்",
-        "Charging: watts only. Unplugged: top LEDs are CPU, bottom LEDs RAM; G/M/B show response quality, N means no validated internet, ? means unknown. A dash means a reading is unavailable. CPU may be blocked by Android." to
-            "சார்ஜ் செய்யும்போது வாட்ஸ் மட்டும். அகற்றியதும் மேல் விளக்குகள் CPU, கீழ் விளக்குகள் RAM; G/M/B இணைய பதில் தரம், N சரிபார்க்கப்பட்ட இணையம் இல்லை, ? தெரியவில்லை. — அளவு கிடைக்கவில்லை. Android CPU அளவைத் தடுக்கலாம்.",
+        "Charging: watts only. Unplugged: top LEDs show the fastest CPU clock relative to its maximum, not CPU usage; bottom LEDs show RAM used. Unavailable rows are hidden. G/M/B indicate internet response quality; N means no validated internet, ? means unknown." to
+            "சார்ஜ் செய்யும்போது வாட்ஸ் மட்டும். அகற்றியதும் மேல் விளக்குகள் அதிகபட்சத்துடன் ஒப்பிட்ட வேகமான CPU கடிகார வேகத்தையும், கீழ் விளக்குகள் பயன்படுத்திய RAM அளவையும் காட்டும்; இது CPU பயன்பாடு அல்ல. கிடைக்காத வரி மறைக்கப்படும். G/M/B இணைய பதில் தரம்; N சரிபார்க்கப்பட்ட இணையம் இல்லை, ? தெரியவில்லை.",
         "Ready. Watts only while connected; data, CPU, RAM and internet quality return after unplugging when background monitoring is enabled. Touch-through except while positioning it." to
             "தயார். சார்ஜர் இணைந்தால் வாட்ஸ் மட்டும்; அகற்றியதும் பின்னணி கண்காணிப்பில் டேட்டா, CPU, RAM மற்றும் இணைய தரம் திரும்பும். இடத்தை மாற்றும் நேரம் தவிர தொடுதல்களை மறிக்காது.",
         "The position is remembered in both charging and normal monitor views." to
@@ -1842,6 +1842,7 @@ object Lang {
         "Counted until %s, then it stops adding to the pack by itself." to "%s வரை எண்ணப்படும்; பிறகு தானாகவே பேக்கில் சேர்க்கப்படாது.",
         "Its last day has passed, so it is not counted in any total. The switch stays on only as a record." to "அதன் கடைசி நாள் கடந்துவிட்டது; எந்தக் கணக்கிலும் இது சேர்க்கப்படாது. சுவிட்ச் பதிவுக்காக மட்டுமே இயக்கத்தில் இருக்கும்.",
         "Counting from zero starts now. Data used earlier today is no longer shown." to "இப்போதிலிருந்து பூஜ்ஜியத்தில் இருந்து எண்ணல் தொடங்குகிறது. இன்று முன்பே பயன்படுத்திய தரவு இனி காண்பிக்கப்படாது.",
+        "Signal % is estimated from dBm, not internet quality: red 0–24%, yellow 25–59%, green 60–100%." to "சிக்னல் % dBm அடிப்படையிலான மதிப்பீடு; இணைய தரம் அல்ல: சிவப்பு 0–24%, மஞ்சள் 25–59%, பச்சை 60–100%. ",
         "SIM signal percentage in the pill" to "மிதக்கும் குறியில் சிம் சிக்னல் சதவீதம்",
         "Pill size" to "மிதக்கும் குறியின் அளவு",
         "First SIM shows one phone's percentage. Both SIMs shows each one, side by side, never added together. Off hides both." to "முதல் சிம் ஒரு ஃபோனின் சதவீதத்தைக் காட்டும். இரு சிம்கள் ஒவ்வொன்றையும் தனித்தனியாகக் காட்டும், ஒருபோதும் கூட்டப்படாது. வேண்டாம் எனில் இரண்டும் மறையும்.",

@@ -27,7 +27,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.universalrp.cleansweep.data.LiveNetworkQuality
 
-/** Top row is device CPU, bottom is RAM. A dash means unavailable, not zero. */
+/** Top row is fastest CPU clock relative to maximum, bottom is RAM. Missing rows are hidden. */
 class NetworkLedMeterView(context: Context) : View(context) {
     var cpuPercent: Int? = null
     var ramPercent: Int? = null
@@ -52,15 +52,11 @@ class NetworkLedMeterView(context: Context) : View(context) {
         for ((row, value) in listOf(cpuPercent, ramPercent).withIndex()) {
             val y = h * (row + 0.5f) / 2f
             val count = PillResourcePolicy.segments(value)
+            if (count == null) continue
             for (i in 0 until numSegments) {
                 val left = barStart + i * (segWidth + gap)
-                paint.color = if (count != null && i < count) Color.parseColor("#38BDF8") else Color.parseColor("#33FFFFFF")
+                paint.color = if (i < count) Color.parseColor("#38BDF8") else Color.parseColor("#33FFFFFF")
                 canvas.drawRoundRect(RectF(left, y-barHeight/2, left+segWidth, y+barHeight/2), dp(1.2f), dp(1.2f), paint)
-            }
-            if (count == null) {
-                label.textSize = h * 0.36f
-                label.color = Color.WHITE
-                canvas.drawText("–", (barStart+w)/2, y+label.textSize*0.35f, label)
             }
         }
         val symbol = when {
@@ -311,10 +307,13 @@ object StatusPill {
                 if (sb.isNotEmpty()) sb.append("  ")
                 val start = sb.length
                 sb.append(label.text)
-                // The SIM percentages are counts, not verdicts. They used to be red/amber/green;
-                // the owner asked on 12 November 2026 for "no warning red color on pill just show
-                // count only", so every reading now uses the same steady colour as the text.
-                val color = "#E8FBFF"
+                // Owner requested signal-strength colours; data usage stays neutral.
+                val color = when (label.tone) {
+                    0 -> "#FF5252"
+                    1 -> "#FFD600"
+                    2 -> "#00E676"
+                    else -> "#E8FBFF"
+                }
                 sb.setSpan(ForegroundColorSpan(Color.parseColor(color)), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
             tv.text = sb
@@ -337,7 +336,7 @@ object StatusPill {
             reading.qualityGrade == LiveNetworkQuality.QualityGrade.BAD_QUALITY -> "poor response"
             else -> "response quality not measured"
         }
-        meter.contentDescription = "CPU: ${percent(reading.cpuPercent)}; RAM: ${percent(reading.ramPercent)}; $quality"
+        meter.contentDescription = "Fastest CPU clock relative to maximum: ${percent(reading.cpuPercent)}; RAM: ${percent(reading.ramPercent)}; $quality"
         if (reading.showNetworkMeter) meter.invalidate()
         root.requestLayout()
     }

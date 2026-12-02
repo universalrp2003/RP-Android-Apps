@@ -14,13 +14,13 @@ class PillResourcePolicyTest {
         assertNull(PillResourcePolicy.ramPercent(0,0))
         assertNull(PillResourcePolicy.ramPercent(100,101))
     }
-    @Test fun cpuUsesCounterDeltaAndDoesNotDoubleCountGuest() {
-        val before = PillResourcePolicy.parseCpu("cpu 100 10 20 700 10 0 0 0 80 10")!!
-        val after = PillResourcePolicy.parseCpu("cpu 150 10 40 730 10 0 0 0 90 10")!!
-        assertEquals(840L, before.total)
-        assertEquals(70, PillResourcePolicy.cpuPercent(before,after))
-        assertNull(PillResourcePolicy.cpuPercent(null,after))
-        assertNull(PillResourcePolicy.cpuPercent(after,before))
-        assertNull(PillResourcePolicy.parseCpu("cpu nope"))
+    @Test fun cpuClockRatioIsNotCpuWorkload() {
+        assertEquals(92, PillResourcePolicy.cpuFrequencyPercent(2131,2304))
+        assertEquals(58, PillResourcePolicy.cpuFrequencyPercent(1344,2304))
+        assertNull(PillResourcePolicy.cpuFrequencyPercent(null,2304))
+        assertNull(PillResourcePolicy.cpuFrequencyPercent(1000,null))
+        assertNull(PillResourcePolicy.cpuFrequencyPercent(0,2304))
+        assertNull(PillResourcePolicy.cpuFrequencyPercent(2500,2304))
+        assertNull(PillResourcePolicy.cpuFrequencyPercent(1000,0))
     }
 }

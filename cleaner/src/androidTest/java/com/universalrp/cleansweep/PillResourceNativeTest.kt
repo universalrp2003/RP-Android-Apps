@@ -52,6 +52,8 @@ class PillResourceNativeTest : ExactCandidateNativeTest() {
             }
             view.networkAvailable=true;view.qualityGrade=LiveNetworkQuality.QualityGrade.UNKNOWN
             view.cpuPercent=null;view.ramPercent=0;draw();checkRow(1,0)
+            val topY=(h*0.25f).toInt()
+            for (x in (11*d).toInt() until w) assertEquals("Missing CPU row is hidden", Color.BLACK, bitmap.getPixel(x,topY))
             assertTrue("Unknown internet is neutral",findColor(Color.LTGRAY))
             bitmap.recycle()
         }

@@ -511,7 +511,7 @@ fun SettingsScreen(state: UiState, vm: MainViewModel) {
                         // Android's own signal scale, so it is called a rough estimate rather
                         // than reception reliability. The disclosure follows the control.
                         Text(
-                            tr("The percentage is a rough estimate of signal strength from Android's own scale, not reception reliability."),
+                            tr("Signal % is estimated from dBm, not internet quality: red 0–24%, yellow 25–59%, green 60–100%."),
                             style = MaterialTheme.typography.labelSmall,
                             color = TextSecondary,
                         )
