@@ -300,8 +300,9 @@ class WeatherWatchWorker(
                 .setSmallIcon(R.drawable.ic_stat_battery)
                 .setContentTitle(title)
                 .setContentText(body)
-                .setStyle(if (image != null) NotificationCompat.BigPictureStyle().bigPicture(image).showBigPictureWhenCollapsed(true).setSummaryText(body)
-                    else NotificationCompat.BigTextStyle().bigText(body))
+                .setStyle(if (image != null) NotificationCompat.BigPictureStyle().bigPicture(image).setSummaryText(body).apply {
+                    if (android.os.Build.VERSION.SDK_INT >= 31) showBigPictureWhenCollapsed(true)
+                } else NotificationCompat.BigTextStyle().bigText(body))
                 .setPriority(if (severe) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
                 .setOnlyAlertOnce(true)
                 .setAutoCancel(true)
