@@ -98,7 +98,12 @@ fun HealthScreen(state: UiState, vm: MainViewModel) {
     val owner = LocalLifecycleOwner.current
     LaunchedEffect(owner) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (isActive) { vm.refreshHealth(); delay(2000) }
+            com.universalrp.cleansweep.notify.StatusPill.setHealthScreenVisible(true)
+            try {
+                while (isActive) { vm.refreshHealth(); delay(2000) }
+            } finally {
+                com.universalrp.cleansweep.notify.StatusPill.setHealthScreenVisible(false)
+            }
         }
     }
 

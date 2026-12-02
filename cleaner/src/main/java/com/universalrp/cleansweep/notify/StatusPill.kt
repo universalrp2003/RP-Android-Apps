@@ -116,6 +116,49 @@ object StatusPill {
         val simSignals: List<PillSignalPolicy.Sample>,
     )
     private var lastReading: Reading? = null
+    @Volatile private var resourceSamplingAllowed = false
+    @Volatile private var healthScreenVisible = false
+    private var healthResources: PillResourceReader.Reading? = null
+
+    /** Service samples only when the visible, unplugged pill needs its own readings. */
+    fun shouldSampleResources(): Boolean = resourceSamplingAllowed && !healthScreenVisible
+
+    /** While Phone health is visible, show its exact snapshot, not a different instant. */
+    fun setHealthScreenVisible(visible: Boolean) {
+        main.post {
+            healthScreenVisible = visible
+            if (!visible) healthResources = null
+        }
+    }
+
+    fun updateHealthResources(currentMhz: Long?, maxMhz: Long?, totalRam: Long, availableRam: Long) {
+        val resources = PillResourceReader.Reading(
+            PillResourcePolicy.cpuFrequencyPercent(currentMhz, maxMhz),
+            PillResourcePolicy.ramPercent(totalRam, availableRam),
+        )
+        main.post {
+            if (!healthScreenVisible) return@post
+            healthResources = resources
+            applyResourceReading(resources)
+        }
+    }
+
+    fun updateResources(resources: PillResourceReader.Reading, stillCurrent: () -> Boolean = { true }) {
+        main.post {
+            if (stillCurrent() && !healthScreenVisible) applyResourceReading(resources)
+        }
+    }
+
+    // Main thread only. Never recreate a removed overlay or change watts-only charging mode.
+    private fun applyResourceReading(resources: PillResourceReader.Reading) {
+        val root = rootContainer ?: return
+        val tv = dataTextView ?: return
+        val meter = meterView ?: return
+        val old = lastReading?.takeIf { it.showNetworkMeter } ?: return
+        val updated = old.copy(cpuPercent = resources.cpu, ramPercent = resources.ram)
+        lastReading = updated
+        applyStyle(root, tv, meter, root.context, updated)
+    }
 
     @Volatile
     private var draggable = false
@@ -234,6 +277,7 @@ object StatusPill {
     }
 
     private fun hide() {
+        resourceSamplingAllowed = false
         val current = rootContainer ?: return
         val manager = current.context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
         try {
@@ -346,8 +390,6 @@ object StatusPill {
         text: String?,
         packPercent: Int? = null,
         qualityGrade: LiveNetworkQuality.QualityGrade? = null,
-        cpuPercent: Int? = null,
-        ramPercent: Int? = null,
         networkAvailable: Boolean? = null,
         showNetworkMeter: Boolean = true,
         simSignals: List<PillSignalPolicy.Sample> = emptyList(),
@@ -358,7 +400,7 @@ object StatusPill {
             return
         }
         val app = context.applicationContext
-        val reading = Reading(text.orEmpty(), packPercent, qualityGrade, cpuPercent, ramPercent, networkAvailable, showNetworkMeter, simSignals)
+        val reading = Reading(text.orEmpty(), packPercent, qualityGrade, null, null, networkAvailable, showNetworkMeter, simSignals)
         main.post {
             // The service can be stopped or a newer plug event can arrive BETWEEN the
             // worker's last check and this UI frame. Never resurrect a cancelled refresh.
@@ -372,10 +414,17 @@ object StatusPill {
         val tv = dataTextView ?: return
         val meter = meterView ?: return
 
-        lastReading = reading
+        val old = lastReading
+        val resources = if (reading.showNetworkMeter) {
+            if (healthScreenVisible && healthResources != null) healthResources
+            else old?.takeIf { it.showNetworkMeter }?.let { PillResourceReader.Reading(it.cpuPercent, it.ramPercent) }
+        } else null
+        val merged = reading.copy(cpuPercent = resources?.cpu, ramPercent = resources?.ram)
+        lastReading = merged
+        resourceSamplingAllowed = merged.showNetworkMeter
         blinkState = !blinkState
         animCounter++
-        applyStyle(root, tv, meter, context, reading)
+        applyStyle(root, tv, meter, context, merged)
         position(context, manager, root)
         root.post { position(context, manager, root) }
     }

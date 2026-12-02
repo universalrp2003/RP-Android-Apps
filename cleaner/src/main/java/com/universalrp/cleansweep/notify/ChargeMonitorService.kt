@@ -69,6 +69,18 @@ class ChargeMonitorService : Service() {
                 update()
             }
         }
+        // Light resource-only sampling is independent of slow data queries and TCP probes.
+        // It runs only for the visible unplugged pill while the screen is interactive.
+        scope.launch {
+            while (isActive) {
+                if (StatusPill.shouldSampleResources() &&
+                    (getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager)?.isInteractive == true) {
+                    val reading = PillResourceReader.read(applicationContext)
+                    StatusPill.updateResources(reading, stillCurrent = { isActive })
+                }
+                delay(2_000)
+            }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

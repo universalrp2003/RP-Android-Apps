@@ -385,7 +385,6 @@ object ChargeNotifier {
                 .coerceIn(0.0, 100.0).toInt()
         } else null
         val netQuality = runCatching { LiveNetworkQuality.measure(context) }.getOrNull()
-        val resources = PillResourceReader.read(context)
         if (!stillCurrent()) return // A plug/unplug arrived while the stats/ping query ran.
         val content = StatusPillContent.resolve(
             powerConnected = false,
@@ -402,9 +401,7 @@ object ChargeNotifier {
             content.text,
             content.packPercent,
             netQuality?.grade,
-            resources.cpu,
-            resources.ram,
-            PillResourceReader.validatedInternet(context),
+            networkAvailable = PillResourceReader.validatedInternet(context),
             showNetworkMeter = content.showNetworkMeter,
             simSignals = if (StatusPill.signalMode(context) == PillSignalPolicy.Mode.OFF) emptyList() else PillSignalReader.read(context),
             stillCurrent = stillCurrent,
