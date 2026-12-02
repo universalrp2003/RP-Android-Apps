@@ -1,0 +1,81 @@
+package com.rpideas.secretmessage.wifitest
+
+import org.junit.Assert.*
+import org.junit.Test
+import org.webrtc.SessionDescription
+
+class VoiceCallCoordinatorTest {
+    private val pin = "0123456789abcdef " + "ab".repeat(32)
+    private val id = "0123456789abcdef0123456789abcdef"
+    private val hash = (1..32).joinToString(":") { "%02X".format(it) }
+    private val sdp get() = "v=0\r\na=fingerprint:sha-256 $hash\r\na=setup:actpass\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=rtcp-mux\r\n"
+    private class FakeMedia(val events: VoiceCallCoordinator.MediaEvents) : VoiceCallCoordinator.Media {
+        var closed = false; var remoteDescription: String? = null; var muted = false
+        override fun description(type: SessionDescription.Type, sdp: String) { remoteDescription = sdp }
+        override fun candidate(mid: String, line: Int, text: String) = Unit
+        override fun mute(value: Boolean) { muted = value }
+        override fun close() { closed = true }
+    }
+    private class FakeFactory : VoiceCallCoordinator.MediaFactory {
+        val calls = mutableListOf<Pair<Boolean, FakeMedia>>()
+        override fun open(initiator: Boolean, events: VoiceCallCoordinator.MediaEvents): VoiceCallCoordinator.Media {
+            val media = FakeMedia(events); calls.add(initiator to media); return media
+        }
+    }
+    private class Fixture {
+        val toA = ArrayDeque<String>(); val toB = ArrayDeque<String>()
+        val a = VerifiedVoiceChannel { toB.add(it); true }; val b = VerifiedVoiceChannel { toA.add(it); true }
+        val fa = FakeFactory(); val fb = FakeFactory(); var time = 100L; var allowA = true; var allowB = true
+        val ca = VoiceCallCoordinator(a, a.openVerified("0123456789abcdef " + "ab".repeat(32))!!, { time }, { allowA }, fa, {})
+        val cb = VoiceCallCoordinator(b, b.openVerified("fedcba9876543210 " + "cd".repeat(32))!!, { time }, { allowB }, fb, {})
+        init { check(ca.attach()); check(cb.attach()) }
+        fun pump() {
+            repeat(100) {
+                if (toA.isEmpty() && toB.isEmpty()) return
+                while (toA.isNotEmpty()) a.receive(toA.removeFirst())
+                while (toB.isNotEmpty()) b.receive(toB.removeFirst())
+            }
+            error("unexpected signaling loop")
+        }
+    }
+    @Test fun userAcceptanceAndPermissionAreRequiredBeforeMediaStarts() {
+        val f = Fixture(); assertTrue(f.ca.start(id)); f.pump()
+        assertEquals(VoiceHandshake.Phase.RINGING_IN, f.cb.snapshot().handshake.phase)
+        assertTrue(f.fa.calls.isEmpty()); assertTrue(f.fb.calls.isEmpty())
+        f.allowB = false; assertFalse(f.cb.accept()); assertTrue(f.fb.calls.isEmpty())
+        f.allowB = true; assertTrue(f.cb.accept()); f.pump()
+        assertEquals(true, f.fa.calls.single().first); assertEquals(false, f.fb.calls.single().first)
+        val offerer = f.fa.calls.single().second; val answerer = f.fb.calls.single().second
+        offerer.events.description(SessionDescription.Type.OFFER, sdp); f.pump()
+        assertEquals(sdp, answerer.remoteDescription)
+        answerer.events.description(SessionDescription.Type.ANSWER, sdp); f.pump()
+        assertEquals(sdp, offerer.remoteDescription)
+        offerer.events.connected(); answerer.events.connected()
+        assertTrue(f.ca.snapshot().connected); f.ca.mute(true); assertTrue(offerer.muted)
+        f.ca.hangup(); f.pump(); assertTrue(offerer.closed); assertTrue(answerer.closed)
+        assertFalse(f.ca.snapshot().connected); assertFalse(f.cb.snapshot().connected)
+    }
+    @Test fun staleSessionPermissionRevocationAndTimeoutCloseMedia() {
+        val f = Fixture(); assertTrue(f.ca.start(id)); f.pump(); assertTrue(f.cb.accept()); f.pump()
+        val aMedia = f.fa.calls.single().second; val bMedia = f.fb.calls.single().second
+        f.allowA = false; f.ca.tick(); f.pump()
+        assertTrue(aMedia.closed); assertTrue(bMedia.closed); assertEquals("Microphone is unavailable", f.ca.snapshot().error)
+        aMedia.events.connected(); assertFalse(f.ca.snapshot().connected)
+        f.a.close(); assertFalse(f.ca.start(id))
+    }
+    @Test fun oldPeerAndConnectionTimeoutDoNotLeaveCaptureRunning() {
+        val f = Fixture(); assertTrue(f.ca.start(id)); f.time += 15_000L; f.ca.tick()
+        assertEquals(VoiceHandshake.Failure.UNSUPPORTED_OR_TIMEOUT, f.ca.snapshot().handshake.failure)
+        assertTrue(f.fa.calls.isEmpty())
+        val g = Fixture(); assertTrue(g.ca.start(id)); g.pump(); assertTrue(g.cb.accept()); g.pump()
+        val media = g.fa.calls.single().second; g.time += 60_000L; g.ca.tick()
+        assertTrue(media.closed); assertEquals("Connection timed out", g.ca.snapshot().error)
+    }
+    @Test fun incomingInvalidSdpFailsClosed() {
+        val f = Fixture(); assertTrue(f.ca.start(id)); f.pump(); assertTrue(f.cb.accept()); f.pump()
+        val signal = VoiceSignalCodec.Signal(VoiceSignalCodec.Kind.OFFER, id, "v=0\r\nm=audio 9 RTP/AVP 0\r\n")
+        f.b.receive(VoiceSignalCodec.encode(signal))
+        assertEquals("Invalid media description", f.cb.snapshot().error)
+        assertTrue(f.fb.calls.single().second.closed)
+    }
+}
