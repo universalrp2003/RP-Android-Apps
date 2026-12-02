@@ -23,7 +23,7 @@ internal object VoiceSignalCodec {
     private const val MAX_CANDIDATE = 2048
     private const val MAX_MID = 128
 
-    enum class Kind { PROBE, READY, INVITE, ACCEPT, DECLINE, OFFER, ANSWER, ICE, END }
+    enum class Kind(val wire: Int) { PROBE(1), READY(2), INVITE(3), ACCEPT(4), DECLINE(5), OFFER(6), ANSWER(7), ICE(8), END(9) }
     data class Signal(val kind: Kind, val callId: String, val text: String = "", val mid: String = "", val line: Int = 0)
 
     fun encode(signal: Signal): String {
@@ -31,7 +31,7 @@ internal object VoiceSignalCodec {
         val bytes = ByteArrayOutputStream()
         DataOutputStream(bytes).use { output ->
             output.writeByte(FORMAT); output.writeByte(KIND_VOICE); output.writeByte(VERSION)
-            output.writeByte(signal.kind.ordinal + 1)
+            output.writeByte(signal.kind.wire)
             output.write(signal.callId.toByteArray(Charsets.US_ASCII)) // 128-bit random call ID in lowercase hex
             when (signal.kind) {
                 Kind.OFFER, Kind.ANSWER -> writeText(output, signal.text)
@@ -51,7 +51,8 @@ internal object VoiceSignalCodec {
             if (bytes.size > MAX_BYTES) return null
             val input = DataInputStream(ByteArrayInputStream(bytes))
             if (input.readUnsignedByte() != FORMAT || input.readUnsignedByte() != KIND_VOICE || input.readUnsignedByte() != VERSION) return null
-            val kind = Kind.entries.getOrNull(input.readUnsignedByte() - 1) ?: return null
+            val wire = input.readUnsignedByte()
+            val kind = Kind.entries.firstOrNull { it.wire == wire } ?: return null
             val idBytes = ByteArray(32); input.readFully(idBytes)
             val id = String(idBytes, Charsets.US_ASCII)
             val signal = when (kind) {
