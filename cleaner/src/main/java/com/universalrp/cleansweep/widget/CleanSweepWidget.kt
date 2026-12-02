@@ -23,6 +23,7 @@ open class CleanSweepWidget : AppWidgetProvider() {
     override fun onDeleted(context: Context, ids: IntArray) {
         val edit = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
         ids.forEach { edit.remove("mode_$it"); edit.remove("profile_$it"); edit.remove("rain_range_$it") }; edit.apply()
+        RainWidgetForecastWorker.sync(context)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -99,6 +100,8 @@ open class CleanSweepWidget : AppWidgetProvider() {
             )
         }
 
+        internal fun hasWeatherWidget(context: Context): Boolean = ownedIds(context).any { profile(context, it) == CompactWidgetPolicy.Profile.WEATHER }
+
         /** Coalesced IO snapshots; never do battery/stats/storage work on Compose or receiver's main thread. */
         @Synchronized fun refresh(context: Context): Job {
             if (refreshJob?.isActive == true) { anotherFrame = true; return refreshJob!! }
@@ -125,7 +128,9 @@ open class CleanSweepWidget : AppWidgetProvider() {
         }
 
         private fun refreshNow(context: Context) {
-            val ids = ownedIds(context); if (ids.isEmpty()) return
+            val ids = ownedIds(context)
+            RainWidgetForecastWorker.sync(context)
+            if (ids.isEmpty()) return
             val manager = AppWidgetManager.getInstance(context)
             val battery = runCatching { BatteryReader.read(context) }.getOrNull()
             val checked = System.currentTimeMillis()
@@ -278,23 +283,27 @@ open class CleanSweepWidget : AppWidgetProvider() {
                         val home = WeatherAlertStore.savedPlace(context)?.takeIf { NamedWeatherPlace.usable(it) }
                         val idForResult = if (home != null) SimpleWeatherStore.HOME else SimpleWeatherStore.GPS
                         val result = SimpleWeatherStore.read(context, idForResult)
-                        val selected = home ?: result?.place?.takeIf { SimpleWeatherStore.gpsStillAt(context, it) }
-                        val chart = RainWidgetPolicy.chart(true, result, selected, weather.placeName, weather.lastCheckedAtMs, checked, hours)
+                        val auto = SimpleWeatherStore.read(context, if (home != null) RainWidgetForecastWorker.WIDGET_HOME else RainWidgetForecastWorker.WIDGET_GPS)
+                        val selected = home ?: sequenceOf(auto?.place, result?.place).filterNotNull().firstOrNull { SimpleWeatherStore.gpsStillAt(context, it) }
+                        val chosen = RainWidgetPolicy.bestChart(result, auto, selected, weather.placeName, weather.lastCheckedAtMs, checked, hours)
+                        val chart = chosen?.chart
                         if (chart != null) {
                             val peak = chart.points.maxByOrNull { it.rate }!!
-                            val expires = weather.lastCheckedAtMs + SimpleWeatherPolicy.FRESH_MS
+                            val chartCheckedAt = requireNotNull(chosen).checkedAt
+                            val expires = chartCheckedAt + SimpleWeatherPolicy.FRESH_MS
                             val peakText = String.format(java.util.Locale.US, "%.1f mm/h", peak.rate) + " · " + RainWidgetImage.time(peak.atMs)
                             val summary = label("Peak sample ", "அதிகபட்ச மாதிரி ") + peakText + "\n" +
-                                label("Checked ", "சரிபார்த்தது ") + RainWidgetImage.datedTime(weather.lastCheckedAtMs) +
+                                label("Checked ", "சரிபார்த்தது ") + RainWidgetImage.datedTime(chartCheckedAt) +
                                 label(" · 10 min window", " · 10 நிமிட வரம்பு") + "\n" +
-                                label("Samples only; gaps unknown", "மாதிரிகள் மட்டும்; இடைவெளி தெரியாது")
+                                label("Samples only; gaps unknown", "மாதிரிகள் மட்டும்; இடைவெளி தெரியாது") +
+                                if (RainChartPolicy.clipped(peak.rate)) label(" · bars capped at 10 mm/h", " · பட்டி 10 mm/h வரை") else ""
                             runCatching {
                                 if (compactGraph) {
-                                    views.setTextViewText(R.id.widget_data, label("Checked ", "சரிபார்த்தது ") + RainWidgetImage.datedTime(weather.lastCheckedAtMs) + label(" · 10 min", " · 10 நிமி"))
-                                    views.setTextViewText(R.id.widget_chart_note, label("mm/h · samples · gaps unknown", "mm/h · மாதிரிகள் · இடைவெளி தெரியாது"))
+                                    views.setTextViewText(R.id.widget_data, label("Checked ", "சரிபார்த்தது ") + RainWidgetImage.datedTime(chartCheckedAt) + label(" · 10 min", " · 10 நிமி"))
+                                    views.setTextViewText(R.id.widget_chart_note, if (RainChartPolicy.clipped(peak.rate)) label("mm/h · >10 capped · peak ", "mm/h · >10 வரம்பு · அதிகபட்சம் ") + String.format(java.util.Locale.US, "%.1f", peak.rate) else label("mm/h · samples · gaps unknown", "mm/h · மாதிரிகள் · இடைவெளி தெரியாது"))
                                     views.setViewVisibility(R.id.widget_chart_note, View.VISIBLE)
                                 }
-                                views.setImageViewBitmap(R.id.widget_rain_chart, RainWidgetImage.render(chart, compactGraph))
+                                views.setImageViewBitmap(R.id.widget_rain_chart, RainWidgetImage.render(chart, compactGraph, tamil))
                                 views.setContentDescription(R.id.widget_rain_chart, summary)
                                 views.setTextViewText(R.id.widget_rain_summary, summary)
                                 views.setViewVisibility(R.id.widget_rain_summary, if (compactGraph) View.GONE else View.VISIBLE)
@@ -302,7 +311,8 @@ open class CleanSweepWidget : AppWidgetProvider() {
                                 RainWidgetExpiryWorker.schedule(context, expires, checked)
                             }
                         } else {
-                            views.setTextViewText(R.id.widget_rain_summary, label("Chart unavailable or expired · Refresh", "வரைபடம் இல்லை அல்லது காலாவதி · புதுப்பி"))
+                            RainWidgetForecastWorker.request(context)
+                            views.setTextViewText(R.id.widget_rain_summary, label("Chart unavailable · automatic update pending", "வரைபடம் இல்லை · தானியங்கு புதுப்பிப்பு நிலுவை"))
                             views.setViewVisibility(R.id.widget_rain_summary, View.VISIBLE)
                         }
                     }

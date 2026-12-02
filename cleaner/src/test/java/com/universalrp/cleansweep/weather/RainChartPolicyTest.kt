@@ -10,6 +10,15 @@ class RainChartPolicyTest {
     private val at = 1_800_000_000_000L
     private fun snapshot(samples: List<MinuteRainSample>) = WeatherNowcastSnapshot(
         at, WeatherSourceKind.TOMORROW_IO_1M, null, null, 0.0, 0.0, 0, samples, minuteHorizonMinutes = 90)
+    @Test fun fixedAbsoluteIntensityDoesNotMagnifyDrizzle() {
+        assertEquals(0.02, RainChartPolicy.heightFraction(0.2), 0.00001)
+        assertEquals(0.13, RainChartPolicy.heightFraction(1.3), 0.00001)
+        assertEquals(0.25, RainChartPolicy.heightFraction(2.5), 0.00001)
+        assertEquals(0.75, RainChartPolicy.heightFraction(7.5), 0.00001)
+        assertEquals(1.0, RainChartPolicy.heightFraction(25.0), 0.00001)
+        assertFalse(RainChartPolicy.clipped(10.0)); assertTrue(RainChartPolicy.clipped(10.1))
+        assertEquals(0.0, RainChartPolicy.heightFraction(Double.NaN), 0.0)
+    }
     @Test fun staleFutureOrEmptyAreNotPresentedAsDry() {
         val s = snapshot(listOf(MinuteRainSample(60, 1.0)))
         assertNull(RainChartPolicy.chart(s, at - 1))

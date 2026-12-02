@@ -54,7 +54,7 @@ object SisterApps {
             name = "Live Guard",
             tamilName = "கைபேசி காவலன்",
             tagPrefix = "live-guard",
-            version = "3.12",
+            version = "3.13",
             publishedVersion = "3.12",
             packageName = "com.universalrp.cleansweep",
             aboutLabel = "Live Guard — GitHub release",

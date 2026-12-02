@@ -23,14 +23,15 @@ internal fun rainChartTime(ms: Long): String = Instant.ofEpochMilli(ms).atZone(Z
 @Composable
 internal fun RainForecastChart(chart: RainChartPolicy.Chart, hours: Int = 6) {
     val peak = chart.points.maxByOrNull { it.rate } ?: return
-    val maximum = maxOf(1.0, peak.rate)
+    val maximum = RainChartPolicy.AXIS_MAX
     val summary = watchWords("Highest available sample", "கிடைத்த அதிகபட்ச மாதிரி") + ": " +
         String.format(Locale.US, "%.1f mm/h", peak.rate) + " · " + rainChartTime(peak.atMs)
     val description = watchWords("Rain forecast samples, not a continuous measurement. ", "மழை முன்னறிவிப்பு மாதிரிகள்; தொடர்ச்சியான அளவீடு அல்ல. ") + summary
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(watchWords("Rain forecast · $hours-hour window", "மழை முன்னறிவிப்பு · $hours மணி நேரம்"), style = MaterialTheme.typography.titleMedium)
         Text(summary, style = MaterialTheme.typography.bodyMedium)
-        Text(watchWords("Scale: 0 to ", "அளவு: 0 முதல் ") + String.format(Locale.US, "%.1f mm/h", maximum), style = MaterialTheme.typography.bodySmall)
+        Text(watchWords("Light <2.5 · Medium 2.5–7.5 · Heavy ≥7.5 mm/h", "குறைவு <2.5 · நடுத்தரம் 2.5–7.5 · அதிகம் ≥7.5 mm/h"), style = MaterialTheme.typography.bodySmall)
+        if (RainChartPolicy.clipped(peak.rate)) Text(watchWords("Bars above 10 mm/h are capped; peak value is shown above.", "10 mm/h-க்கு மேல் பட்டிகள் வரம்பிடப்பட்டவை; அதிகபட்ச மதிப்பு மேலே உள்ளது."), style = MaterialTheme.typography.bodySmall)
         Text(watchWords("Rain rate (mm/h) · individual forecast samples", "மழை வீதம் (mm/h) · தனித்தனி முன்னறிவிப்பு மாதிரிகள்"), style = MaterialTheme.typography.bodySmall)
         val axis = MaterialTheme.colorScheme.outline
         val wet = MaterialTheme.colorScheme.primary
@@ -39,10 +40,14 @@ internal fun RainForecastChart(chart: RainChartPolicy.Chart, hours: Int = 6) {
             val bottom = size.height - 4.dp.toPx(); val top = 4.dp.toPx()
             drawLine(axis, Offset(0f, bottom), Offset(size.width, bottom), strokeWidth = 1.dp.toPx())
             drawLine(axis.copy(alpha=.35f), Offset(0f, top), Offset(size.width, top), strokeWidth = 1.dp.toPx())
+            listOf(RainChartPolicy.LIGHT_MAX, RainChartPolicy.MODERATE_MAX).forEach { boundary ->
+                val y = bottom - (boundary / maximum * (bottom - top)).toFloat()
+                drawLine(axis.copy(alpha=.35f), Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+            }
             val duration = (chart.endMs-chart.startMs).coerceAtLeast(1L).toDouble()
             chart.points.forEach { p ->
                 val x = (((p.atMs-chart.startMs)/duration).coerceIn(0.0, 1.0)*size.width).toFloat()
-                val y = bottom - ((p.rate/maximum).coerceIn(0.0,1.0)*(bottom-top)).toFloat()
+                val y = bottom - (RainChartPolicy.heightFraction(p.rate)*(bottom-top)).toFloat()
                 if (p.rate > 0.0) drawLine(wet, Offset(x,bottom),Offset(x,y),strokeWidth=2.dp.toPx())
                 else drawCircle(neutral, radius=2.dp.toPx(),center=Offset(x,bottom))
             }

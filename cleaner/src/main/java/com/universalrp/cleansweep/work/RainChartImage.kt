@@ -26,21 +26,28 @@ internal object RainChartImage {
         val left=60f; val right=865f; val top=120f; val bottom=320f
         paint.color=Color.LTGRAY; paint.strokeWidth=2f
         canvas.drawLine(left,top,right,top,paint); canvas.drawLine(left,bottom,right,bottom,paint)
-        val max=maxOf(1.0,peak.rate)
+        val max=RainChartPolicy.AXIS_MAX
         paint.color=Color.rgb(55,65,81); paint.textSize=19f
         canvas.drawText(String.format(Locale.US,"%.1f",max), 5f, top+7f, paint); canvas.drawText("0", 30f, bottom+5f, paint)
+        listOf(RainChartPolicy.LIGHT_MAX, RainChartPolicy.MODERATE_MAX).forEach { boundary ->
+            val y=bottom-(RainChartPolicy.heightFraction(boundary)*(bottom-top)).toFloat()
+            paint.color=Color.LTGRAY; canvas.drawLine(left,y,right,y,paint)
+        }
         val duration=(chart.endMs-chart.startMs).coerceAtLeast(1L).toDouble()
         paint.color=Color.rgb(25,110,200); paint.strokeWidth=3f
         chart.points.forEach { point ->
             val x=left+(((point.atMs-chart.startMs)/duration).coerceIn(0.0,1.0)*(right-left)).toFloat()
-            val y=bottom-((point.rate/max).coerceIn(0.0,1.0)*(bottom-top)).toFloat()
+            val y=bottom-(RainChartPolicy.heightFraction(point.rate)*(bottom-top)).toFloat()
             if (point.rate>0) canvas.drawLine(x,bottom,x,y,paint) else canvas.drawCircle(x,bottom,3f,paint)
         }
         paint.color=Color.rgb(55,65,81); paint.textSize=23f
         canvas.drawText(clock(chart.startMs),left,350f,paint)
         val end=clock(chart.endMs); canvas.drawText(end,right-paint.measureText(end),350f,paint)
         paint.textSize=21f
-        canvas.drawText(if (tamil) "மாதிரிகள் மட்டும் · இடைவெளிகள் தெரியாது" else "Samples only · gaps unknown · times on this phone", 35f,390f,paint)
+        val footer = if (RainChartPolicy.clipped(peak.rate)) {
+            if (tamil) "பட்டிகள் 10 mm/h வரை · இடைவெளிகள் தெரியாது" else "Bars capped at 10 mm/h · gaps unknown"
+        } else if (tamil) "குறைவு <2.5 · நடுத்தரம் <7.5 · அதிகம் ≥7.5 mm/h" else "Light <2.5 · Medium <7.5 · Heavy ≥7.5 mm/h · gaps unknown"
+        canvas.drawText(footer, 35f,390f,paint)
         canvas.drawText((if (tamil) "சரிபார்த்தது " else "Checked ") + clock(checkedAtMs) + " · Tomorrow.io",35f,425f,paint)
         return bitmap
     }
