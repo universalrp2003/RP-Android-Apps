@@ -41,7 +41,14 @@ class RainChartNativeTest : ExactCandidateNativeTest() {
                 if((n.text?.toString()?.contains(text)==true) || (n.contentDescription?.toString()?.contains(text)==true)) return true
                 return (0 until n.childCount).any { contains(n.getChild(it),text) }
             }
-            assertTrue("Peak is displayed",contains(root,"8.9 mm/h"))
+            val nodes = mutableListOf<String>()
+            fun collect(n: android.view.accessibility.AccessibilityNodeInfo?) {
+                if (n == null) return
+                nodes.add("text=" + n.text + " description=" + n.contentDescription)
+                for (j in 0 until n.childCount) collect(n.getChild(j))
+            }
+            collect(root)
+            assertTrue("Peak is displayed; nodes=" + nodes.joinToString(" | ").take(4000),contains(root,"8.9 mm/h"))
             assertTrue("External service shortcut is displayed",contains(root,"Tom Orrow"))
         } finally { i.runOnMainSync { a.finish() } }
     }
