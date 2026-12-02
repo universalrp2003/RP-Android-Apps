@@ -2,7 +2,7 @@ name: Live Guard 3.12 pill candidate (not published)
 on:
   push:
     branches: ["arena/2d1f8f54-rp-android-apps"]
-    paths: ["cleaner/**", "tools/run_liveguard_312_pill_native.py", ".github/workflows/liveguard-312-pill-candidate.yml"]
+    paths: ["cleaner/**", "shared/**", "tools/run_liveguard_312_pill_native.py", ".github/workflows/liveguard-312-pill-candidate.yml"]
   workflow_dispatch:
 permissions: {contents: read, actions: read}
 concurrency:
@@ -80,6 +80,13 @@ jobs:
           echo "$(cat /tmp/liveguard312/baseline_sha256.txt)  /tmp/liveguard312-baseline.apk" | sha256sum -c -
           "$tools/apksigner" verify --print-certs /tmp/liveguard312-baseline.apk | grep -qi 'certificate SHA-256 digest: 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d'
           "$tools/aapt" dump badging /tmp/liveguard312-baseline.apk > /tmp/liveguard312/baseline-badging.txt
+          # Compare directly against the currently public release, not only an interim candidate.
+          mkdir -p /tmp/liveguard312-public
+          gh release download live-guard-v3.05 --pattern CleanSweep-v3.05.apk --dir /tmp/liveguard312-public
+          cp /tmp/liveguard312-public/CleanSweep-v3.05.apk /tmp/liveguard312-public.apk
+          echo '304c31b778b4020b136dbb24ba2c96fb6f6172c921ba0da268a69585e4e2c42b  /tmp/liveguard312-public.apk' | sha256sum -c -
+          "$tools/apksigner" verify --print-certs /tmp/liveguard312-public.apk | grep -qi 'certificate SHA-256 digest: 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d'
+          "$tools/aapt" dump badging /tmp/liveguard312-public.apk > /tmp/liveguard312/public-badging.txt
           python3 - <<'PY'
           import sys
           from pathlib import Path
@@ -87,6 +94,7 @@ jobs:
           from verify_release_permission_delta import parse_badging
           root=Path('/tmp/liveguard312')
           assert parse_badging((root/'baseline-badging.txt').read_text()) == parse_badging((root/'badging.txt').read_text())
+          assert parse_badging((root/'public-badging.txt').read_text()) == parse_badging((root/'badging.txt').read_text())
           PY
       - run: sudo chmod a+rw /dev/kvm
       - name: Android 15 synthetic chart and same-key upgrade

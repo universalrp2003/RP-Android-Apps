@@ -22,9 +22,9 @@ def adb(*args):
         annotate('adb failed: ' + ' '.join(args) + '\n' + (error.output or ''))
         raise
 
-def instrument(cls):
+def instrument(cls, baseline='116'):
     result = adb('shell','am','instrument','-w','-r','-e','expectedCandidateSha256', expected,
-                 '-e','expectedBaselineCode','116','-e','expectedCandidateCode','117',
+                 '-e','expectedBaselineCode',baseline,'-e','expectedCandidateCode','117',
                  '-e','class', 'com.universalrp.cleansweep.'+cls,
                  pkg+'.test/androidx.test.runner.AndroidJUnitRunner')
     print(result, flush=True)
@@ -55,4 +55,15 @@ adb('shell','appops','set',pkg,'SYSTEM_ALERT_WINDOW','allow')
 instrument('PillDefaultsNativeTest#actualOverlayRendersIndependentColouredSimValuesAndRetainsDataAndMeter')
 instrument('PillDefaultsNativeTest#actualOverlayOmitsUnavailableSignalsWithoutLosingDataOrMeter')
 instrument('PillRefreshNativeTest')
-print('PASS: same UID, selected saved preferences, exact candidate hash and synthetic chart/shortcut UI.')
+# A separate clean installation of the public 3.05 baseline also verifies an in-place update.
+adb('uninstall',pkg)
+public = Path('/tmp/liveguard312-public.apk')
+assert sha(public) == '304c31b778b4020b136dbb24ba2c96fb6f6172c921ba0da268a69585e4e2c42b'
+adb('install','-r',str(public))
+adb('install','-r',str(test))
+before_public = uid()
+instrument('CandidateUpgradeSeedNativeTest',baseline='110')
+adb('install','-r',str(candidate))
+assert uid() == before_public
+instrument('CandidateUpgradeVerifyNativeTest',baseline='110')
+print('PASS: 3.11 and public 3.05 same-UID upgrade, selected saved preferences, exact candidate hash and synthetic chart/shortcut UI.')
