@@ -147,6 +147,9 @@ internal class VoiceMediaPeer private constructor(
                     track?.setEnabled(!muted)
                     callbacks.connected()
                 }
+                // Do not keep capture running indefinitely during a disconnected transport.
+                // A later retry must be a new, explicitly consented call.
+                PeerConnection.PeerConnectionState.DISCONNECTED,
                 PeerConnection.PeerConnectionState.FAILED, PeerConnection.PeerConnectionState.CLOSED -> fail()
                 else -> Unit
             }

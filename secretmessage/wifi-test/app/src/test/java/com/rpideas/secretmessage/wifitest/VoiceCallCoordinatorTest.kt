@@ -71,6 +71,16 @@ class VoiceCallCoordinatorTest {
         val media = g.fa.calls.single().second; g.time += 60_000L; g.ca.tick()
         assertTrue(media.closed); assertEquals("Connection timed out", g.ca.snapshot().error)
     }
+    @Test fun mediaFailureClosesBothEndsAndLateCallbacksCannotReconnect() {
+        val f = Fixture(); assertTrue(f.ca.start(id)); f.pump(); assertTrue(f.cb.accept()); f.pump()
+        val caller = f.fa.calls.single().second; val callee = f.fb.calls.single().second
+        caller.events.connected(); callee.events.connected()
+        caller.events.failed(); f.pump()
+        assertTrue(caller.closed); assertTrue(callee.closed)
+        assertFalse(f.ca.snapshot().connected); assertFalse(f.cb.snapshot().connected)
+        caller.events.connected(); callee.events.connected()
+        assertFalse(f.ca.snapshot().connected); assertFalse(f.cb.snapshot().connected)
+    }
     @Test fun incomingInvalidSdpFailsClosed() {
         val f = Fixture(); assertTrue(f.ca.start(id)); f.pump(); assertTrue(f.cb.accept()); f.pump()
         val signal = VoiceSignalCodec.Signal(VoiceSignalCodec.Kind.OFFER, id, "v=0\r\nm=audio 9 RTP/AVP 0\r\n")
