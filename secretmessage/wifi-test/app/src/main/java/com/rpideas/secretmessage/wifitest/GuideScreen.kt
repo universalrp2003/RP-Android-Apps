@@ -88,7 +88,7 @@ private val ENGLISH_GUIDE = listOf(
         "20-digit safety code. Tap \"Codes match\" only when all digits are identical; otherwise tap \"Codes differ\".",
     "2. Call a remembered phone" to
         "After the first chat the phone appears under \"Remembered phones\". Tap its name to give it a name. Tap " +
-        "\"Chat\": the other phone gets a notification, \"Someone you remember wants to chat\", and the app asks there " +
+        "\"Chat\": the other phone receives a notification (generic in calculator mode), and the app asks there " +
         "too. Tap it or \"Answer\": the chat opens on both phones without comparing the code again, because the key " +
         "is unchanged. If both phones tap Chat at the same time, they connect by themselves. A green dot " +
         "means the phone is ready now; grey means it is not reachable now. Both phones need Secret Message 1.1.0 " +
@@ -104,10 +104,10 @@ private val ENGLISH_GUIDE = listOf(
         "turned off; it begins when the recipient views the message. Use app lock on a device whose screen lock " +
         "you control.",
     "5. Keep Secret Message ready for chats" to
-        "In Settings keep \"Ready for chats\" on, tap \"Allow background use\" and allow it. Keep the \"Ready for " +
-        "chats\" notification; it says nothing else. Xiaomi, Redmi and POCO: Settings > Apps > Manage apps > Secret " +
-        "Message > Autostart: on, and Battery saver: No restrictions. Samsung: Settings > Battery > Background usage " +
-        "limits: do not put Secret Message in sleeping apps. If a call says \"Not reachable\", open Secret Message " +
+        "In Settings keep \"Ready for chats\" on, tap \"Allow background use\" and allow it. The required background " +
+        "notification is generic in calculator mode. Xiaomi, Redmi and POCO: Settings > Apps > Manage apps > Calculator " +
+        "> Autostart: on, and Battery saver: No restrictions. Samsung: Settings > Battery > Background usage " +
+        "limits: do not put Calculator in sleeping apps. If a call says \"Not reachable\", open Secret Message " +
         "on the other phone once.",
     "6. Safety and privacy" to
         "If the app shows \"WARNING: the key ... has changed\", compare every digit, and tap \"Codes differ\" if you " +
@@ -118,6 +118,8 @@ private val ENGLISH_GUIDE = listOf(
         "pictures, and it does not keep chat history; Cloudflare may keep account-level service statistics. The same-Wi-Fi " +
         "option avoids the Internet relay but does not make an untrusted Wi-Fi network safe. This app has not been " +
         "independently security-reviewed.",
+    "8. Calculator mode" to
+        "In Settings turn on Calculator mode, choose a 6–16 digit PIN and confirm it. Enter the PIN on the calculator and press equals to open Secret Message. There is no PIN recovery: clearing app data can erase this phone's identity, remembered phones and settings. Turn the switch off inside Secret Message to restore its launcher icon. Android App info always says Calculator; package details, permissions, system indicators and device history may still reveal the app. The PIN is a local UI gate, not a security audit.",
     "7. Updates" to
         "A read-only check reads public stable-release metadata at most once per day when the app opens or resumes. If a newer stable version is found, an in-app notice opens the official website in your browser. Download there and follow Android's normal confirmation. This app never downloads or installs APKs. Checks depend on app use, connectivity and available metadata; they are not guaranteed. Stop if a security warning appears.",
 )
@@ -133,8 +135,8 @@ private val TAMIL_GUIDE = listOf(
         "பொருந்துகின்றன”; இல்லையெனில் “குறியீடுகள் வேறுபடுகின்றன” தட்டவும்.",
     "2. நினைவில் உள்ள தொலைபேசியை அழைக்க" to
         "முதல் உரையாடலுக்குப் பிறகு அந்தத் தொலைபேசி “நினைவில் உள்ள தொலைபேசிகள்” பட்டியலில் வரும். பெயர் வைக்க " +
-        "அதன் பெயரைத் தொடவும். “உரையாடு” என்பதைத் தொட்டால், மற்ற தொலைபேசிக்கு “நீங்கள் நினைவில் வைத்த " +
-        "ஒருவர் உரையாட அழைக்கிறார்” என்ற அறிவிப்பு வரும்; செயலியிலும் கேட்கும். அதை அல்லது “பதிலளி” என்பதைத் " +
+        "அதன் பெயரைத் தொடவும். “உரையாடு” என்பதைத் தொட்டால், மற்ற தொலைபேசிக்கு அறிவிப்பு வரும் " +
+        "(கணிப்பான் முறையில் பொதுவான அறிவிப்பு); செயலியிலும் கேட்கும். அதை அல்லது “பதிலளி” என்பதைத் " +
         "தொட்டதும், சாவி மாறாததால் குறியீட்டை மீண்டும் ஒப்பிடாமலே இரண்டு தொலைபேசிகளிலும் உரையாடல் திறக்கும். " +
         "இரண்டு தொலைபேசிகளும் ஒரே நேரத்தில் “உரையாடு” என்பதைத் தொட்டால், அவை தானாகவே இணையும். பச்சைப் புள்ளி: " +
         "இப்போது தயார். சாம்பல் புள்ளி: " +
@@ -154,9 +156,9 @@ private val TAMIL_GUIDE = listOf(
         "தொடங்கும். நீங்கள் கட்டுப்படுத்தும் சாதனத் திரைப் பூட்டை பயன்படுத்துங்கள்.",
     "5. Secret Message-ஐ உரையாடலுக்குத் தயாராக வைத்திருக்க" to
         "அமைப்புகளில் “உரையாடலுக்குத் தயார்” என்பதை இயக்கத்தில் வைத்து, “பின்னணியில் இயங்க அனுமதி” என்பதைத் " +
-        "தொட்டு அனுமதியுங்கள். “உரையாடலுக்குத் தயார்” அறிவிப்பை அணைக்க வேண்டாம்; அதில் வேறு எதுவும் இருக்காது. " +
-        "Xiaomi, Redmi, POCO: Settings > Apps > Manage apps > Secret Message > Autostart இயக்கவும்; Battery saver: " +
-        "No restrictions. Samsung: Settings > Battery > Background usage limits-இல் Secret Message-ஐ sleeping apps " +
+        "தொட்டு அனுமதியுங்கள். பின்னணி அறிவிப்பு தேவை; கணிப்பான் முறையில் அது பொதுவாக இருக்கும். " +
+        "Xiaomi, Redmi, POCO: Settings > Apps > Manage apps > Calculator > Autostart இயக்கவும்; Battery saver: " +
+        "No restrictions. Samsung: Settings > Battery > Background usage limits-இல் Calculator-ஐ sleeping apps " +
         "பட்டியலில் சேர்க்க வேண்டாம். அழைப்பில் “இப்போது தொடர்பு கொள்ள முடியாது” என்று வந்தால், மற்ற " +
         "தொலைபேசியில் Secret Message-ஐ ஒருமுறை திறக்கவும்.",
     "6. பாதுகாப்பும் தனியுரிமையும்" to
@@ -169,6 +171,8 @@ private val TAMIL_GUIDE = listOf(
         "வைத்திருக்காது. Cloudflare கணக்கு நிலைச் சேவை புள்ளிவிவரங்களை வைத்திருக்கலாம். ஒரே Wi-Fi வழி இணைய relay-ஐத் " +
         "தவிர்க்கும்; ஆனால் நம்பகமற்ற Wi-Fi-ஐப் பாதுகாப்பானதாக்காது. இந்தச் செயலி சுயாதீனப் பாதுகாப்பு மதிப்பாய்வு " +
         "செய்யப்படவில்லை.",
+    "8. கணிப்பான் முறை" to
+        "அமைப்புகளில் கணிப்பான் முறையை இயக்கி, 6–16 இலக்க PIN-ஐ உறுதிப்படுத்தவும். கணிப்பானில் PIN தட்டிச் சமம் குறியை அழுத்தினால் Secret Message திறக்கும். PIN மீட்பு இல்லை; செயலித் தரவை அழித்தால் அடையாளம், நினைவில் உள்ள போன்கள், அமைப்புகள் அழியலாம். செயலிக்குள் அமைப்பில் அணைத்தால் Secret Message முகப்புச் சின்னம் திரும்பும். Android செயலி விவரத்தில் Calculator என்றே இருக்கும்; தொகுப்புப் பெயர், அனுமதிகள், கணினிக் குறிகள், சாதன வரலாற்றில் செயலி தெரியலாம். PIN உள்ளூர் திரைப் பூட்டு; பாதுகாப்புத் தணிக்கை அல்ல.",
     "7. புதுப்பிப்புகள்" to
         "செயலி திறக்கும்போது அல்லது மீண்டும் முன்வரும்போது நாளுக்கு ஒருமுறை பொதுப் பதிப்பு விவரங்கள் மட்டும் சரிபார்க்கப்படும். புதிய நிலையான பதிப்பு இருந்தால் அறிவிப்பு அதிகாரப்பூர்வ இணையதளத்தை உலாவியில் திறக்கும். அங்கே பதிவிறக்கி Android காட்டும் வழக்கமான உறுதிப்படுத்தலைப் பின்பற்றவும். இந்தச் செயலி APK-ஐப் பதிவிறக்கவோ நிறுவவோ செய்யாது. செயலியைத் திறப்பது, இணைப்பு, வெளியீட்டு விவரங்கள் கிடைப்பதைச் சரிபார்ப்பு பொறுத்தது; வெற்றி உறுதி இல்லை. பாதுகாப்பு எச்சரிக்கை வந்தால் நிறுத்துங்கள்.",
 )

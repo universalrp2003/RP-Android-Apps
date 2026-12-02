@@ -140,12 +140,8 @@ internal object RingNotifier {
             return
         }
         Tr.init(context)
-        val manager = context.getSystemService(NotificationManager::class.java)
-        if (manager != null && manager.getNotificationChannel(CHANNEL_ID) == null) {
-            val channel = NotificationChannel(CHANNEL_ID, tr("Chat requests"), NotificationManager.IMPORTANCE_HIGH)
-            channel.description = tr("When a remembered phone wants to chat. It never shows names or messages.")
-            manager.createNotificationChannel(channel)
-        }
+        updateChannel(context)
+        val discreet = NotificationAppearance.discreet(context)
         val answer = PendingIntent.getActivity(
             context,
             2,
@@ -156,16 +152,17 @@ internal object RingNotifier {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val publicVersion = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_notify_chat)
-            .setContentTitle("Secret Message")
-            .setContentText(tr("New chat request"))
+            .setSmallIcon(NotificationAppearance.icon(context))
+            .setContentTitle(NotificationAppearance.title(context))
+            .setContentText(if (discreet) tr("New notification") else tr("New chat request"))
             .build()
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_notify_chat)
-            .setContentTitle("Secret Message")
-            .setContentText(tr("Someone you remember wants to chat. Tap to answer."))
+            .setSmallIcon(NotificationAppearance.icon(context))
+            .setContentTitle(NotificationAppearance.title(context))
+            .setContentText(if (discreet) tr("Tap to open") else tr("Someone you remember wants to chat. Tap to answer."))
             .setContentIntent(answer)
-            .addAction(0, tr("Answer"), answer)
+            .addAction(0, tr(if (discreet) "Open" else "Answer"), answer)
+            .setOnlyAlertOnce(true)
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -174,6 +171,19 @@ internal object RingNotifier {
             .setTimeoutAfter(Rings.ANSWER_WINDOW_MILLIS)
             .build()
         NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+    }
+
+    private fun updateChannel(context: Context) {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val discreet = NotificationAppearance.discreet(context)
+        val channel = NotificationChannel(CHANNEL_ID, if (discreet) "Notifications" else tr("Chat requests"), NotificationManager.IMPORTANCE_HIGH)
+        channel.description = if (discreet) "Incoming notifications." else tr("When a remembered phone wants to chat. It never shows names or messages.")
+        manager.createNotificationChannel(channel)
+    }
+
+    fun refreshAppearance(context: Context) {
+        updateChannel(context)
+        Rings.pending.value?.takeIf { !it.expired() }?.let { show(context, it) }
     }
 
     fun cancel(context: Context) {

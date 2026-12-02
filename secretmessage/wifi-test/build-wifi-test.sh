@@ -22,7 +22,7 @@ SKIP_NATIVE="${SECRET_MESSAGE_WIFI_SKIP_NATIVE:-false}"
 BINDGEN_USER_ARGS="${BINDGEN_EXTRA_CLANG_ARGS:-}"
 LIB_NAME="libsecretmessage_mls_spike.so"
 PACKAGE="com.rpideas.secretmessage"
-LABEL="Secret Message"
+LABEL="Calculator"
 
 [[ -n "$SDK_ROOT" ]] || { echo "Android SDK not found. Set ANDROID_HOME or ANDROID_SDK_ROOT." >&2; exit 2; }
 if [[ -z "$NDK_ROOT" || ! -d "$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin" ]]; then

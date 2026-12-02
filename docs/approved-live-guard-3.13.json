@@ -1,0 +1,11 @@
+{
+  "owner_authorized": true,
+  "authorization": "Owner requested publication of the Live Guard rain scale and automatic widget refresh fix.",
+  "source": "52bfd5961014eb4690a96719dd6dc4fd275fdc35",
+  "run_id": 46862933677,
+  "run_attempt": 1,
+  "artifact_id": 15595735281,
+  "artifact_digest": "sha256:295c4a5f296e83e99750374b440b467656df2bdd86be811ad771c4abda28617e",
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "draft_release_id": 466158898
+}

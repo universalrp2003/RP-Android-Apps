@@ -30,4 +30,20 @@ class RainWidgetPolicyTest {
         assertNull(chart(selected=place.copy(latitude=12.0)))
         assertNull(chart(selected=place.copy(latitude=Double.NaN)))
     }
+    @Test fun automaticAndAlertCachesChooseNewestValidWithoutBorrowingAnotherPlace() {
+        val later = result.copy(snapshot=snap.copy(fetchedAtMs=at+60_000L))
+        val chosen = RainWidgetPolicy.bestChart(result, later, place, "Town", at, at+60_000L)!!
+        assertEquals(at+60_000L, chosen.checkedAt)
+        val wrong = later.copy(place=place.copy(latitude=12.0))
+        assertEquals(at, RainWidgetPolicy.bestChart(result, wrong, place, "Town", at, at+60_000L)!!.checkedAt)
+        assertNull(RainWidgetPolicy.bestChart(null, wrong, place, "Town", at, at+60_000L))
+        assertNull(RainWidgetPolicy.bestChart(null, later, place, "Town", at, at+60_000L+SimpleWeatherPolicy.FRESH_MS+1))
+        assertNull(RainWidgetPolicy.bestChart(null, later, place, "Town", at, at))
+    }
+    @Test fun matchingEmptyForecastCanBeReusedWithoutInventingDrySamples() {
+        val empty = result.copy(snapshot=snap.copy(timeline=emptyList()))
+        assertTrue(RainWidgetPolicy.matches(empty, place, "Town", at, at))
+        assertNull(RainWidgetPolicy.bestChart(null, empty, place, "Town", at, at))
+    }
+
 }

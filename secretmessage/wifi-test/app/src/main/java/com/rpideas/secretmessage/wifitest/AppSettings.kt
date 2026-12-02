@@ -57,13 +57,15 @@ internal data class AppSettingsInfo(
  * the other RP Ideas apps, as in Oor Arivippu.
  */
 @Composable
-internal fun AppSettingsSections(info: AppSettingsInfo, actions: ConnectActions, onOpenGuide: () -> Unit) {
+internal fun AppSettingsSections(info: AppSettingsInfo, actions: ConnectActions, onOpenGuide: () -> Unit, calculatorEnabled: Boolean, onCalculatorEnabled: (Boolean) -> Unit) {
     val context = LocalContext.current
     var confirm by remember { mutableStateOf<String?>(null) }
 
     if (info.message != null) {
         Text(tr(info.message), color = Accent, fontSize = 13.sp, lineHeight = 18.sp)
     }
+
+    CalculatorSettings(calculatorEnabled, onCalculatorEnabled)
 
     AppSection(tr("Language")) {
         LanguageToggle()
@@ -93,8 +95,8 @@ internal fun AppSettingsSections(info: AppSettingsInfo, actions: ConnectActions,
         }
         AppNote(
             tr(
-                "While ready, a notification says only \"Secret Message\" and \"Ready for chats\". On Xiaomi, Redmi " +
-                    "and POCO phones also turn on Autostart for Secret Message (see the guide).",
+                "While ready, Android shows a background notification; calculator mode makes it generic. On Xiaomi, Redmi " +
+                    "and POCO phones also turn on Autostart for Calculator (see the guide).",
             ),
         )
     }

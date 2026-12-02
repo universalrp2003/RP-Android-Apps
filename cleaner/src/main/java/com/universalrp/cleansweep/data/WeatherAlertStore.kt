@@ -192,8 +192,16 @@ object WeatherAlertStore {
     fun readTomorrowKey(context: Context): String =
         AiSecretStorage.read(context, prefs(context), KEY_TOMORROW_SECRET).value
 
-    fun saveTomorrowKey(context: Context, key: String): Boolean =
-        AiSecretStorage.write(prefs(context), KEY_TOMORROW_SECRET, key.trim())
+    fun saveTomorrowKey(context: Context, key: String): Boolean {
+        val previous = readTomorrowKey(context)
+        val saved = AiSecretStorage.write(prefs(context), KEY_TOMORROW_SECRET, key.trim())
+        if (saved && previous != key.trim()) {
+            SimpleWeatherStore.clear(context, com.universalrp.cleansweep.widget.RainWidgetForecastWorker.WIDGET_HOME)
+            SimpleWeatherStore.clear(context, com.universalrp.cleansweep.widget.RainWidgetForecastWorker.WIDGET_GPS)
+            runCatching { com.universalrp.cleansweep.widget.CleanSweepWidget.refresh(context.applicationContext) }
+        }
+        return saved
+    }
 
     fun hasTomorrowKey(context: Context): Boolean = readTomorrowKey(context).isNotBlank()
 

@@ -1,6 +1,9 @@
 package com.rpideas.secretmessage.wifitest
 
 import android.Manifest
+import android.app.ActivityManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -43,6 +46,9 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
     private var engineInfo by mutableStateOf("")
     private var settingsMessage by mutableStateOf<String?>(null)
     private var readyEnabled by mutableStateOf(true)
+    private var calculatorEnabled by mutableStateOf(false)
+    private var calculatorLocked by mutableStateOf(false)
+    private var deferredRing: Intent? = null
     private var resumeCount by mutableIntStateOf(0)
     private var askedForNotifications = false
     private val notificationPermission =
@@ -55,6 +61,11 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         // Best-effort screenshot deterrent only, as in the product; it cannot prevent every capture path.
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         Tr.init(this)
+        calculatorEnabled = CalculatorMode.enabled(this)
+        calculatorLocked = calculatorEnabled
+        runCatching { CalculatorMode.syncLauncher(this) }
+        updateTaskAppearance()
+        NotificationAppearance.refresh(this)
         session = WifiChat.session(this)
         contactBook = Contacts.book(this)
         readyEnabled = ReadyMode.enabled(this)
@@ -72,11 +83,18 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
                 .getOrElse { "The MLS engine did not answer (${it.javaClass.simpleName})." }
         acceptInvite(intent)
         // A configuration change re-creates the activity with the same intent: answer only once.
-        if (savedInstanceState == null) acceptRing(intent)
+        if (savedInstanceState == null) handleRingIntent(intent)
         // The app is on screen, so Android allows starting ready mode now.
         ChatConnectionService.ensureReady(this)
         setContent {
-            WifiTestApp(
+            if (calculatorEnabled && calculatorLocked) {
+                CalculatorScreen(onUnlock = {
+                    calculatorLocked = false
+                    if (!appLock.onResume(chatViewModel.settings.value.appLockEnabled)) turnOffUnavailableLock()
+                    deferredRing?.let { acceptRing(it) }
+                    deferredRing = null
+                })
+            } else WifiTestApp(
                 viewModel = chatViewModel,
                 session = session,
                 contactBook = contactBook,
@@ -87,6 +105,12 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
                 notice = notice,
                 settingsMessage = settingsMessage,
                 readyEnabled = readyEnabled,
+                calculatorEnabled = calculatorEnabled,
+                onCalculatorEnabled = {
+                    calculatorEnabled = it
+                    updateTaskAppearance()
+                    NotificationAppearance.refresh(this)
+                },
                 resumeCount = resumeCount,
                 actions = this,
                 onUnlockRequest = ::requestUnlock,
@@ -97,11 +121,26 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         }
     }
 
+    /** Recents may be controlled by the launcher/OEM; FLAG_SECURE remains best effort. */
+    @Suppress("DEPRECATION")
+    private fun updateTaskAppearance() {
+        val icon = if (calculatorEnabled) com.rpideas.secretmessage.preview.R.drawable.ic_calculator
+            else com.rpideas.secretmessage.preview.R.mipmap.ic_launcher
+        val label = if (calculatorEnabled) "Calculator" else "Secret Message"
+        runCatching {
+            val drawable = requireNotNull(ContextCompat.getDrawable(this, icon)).mutate()
+            val bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+            drawable.setBounds(0, 0, bitmap.width, bitmap.height)
+            drawable.draw(Canvas(bitmap))
+            setTaskDescription(ActivityManager.TaskDescription(label, bitmap))
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         acceptInvite(intent)
-        acceptRing(intent)
+        handleRingIntent(intent)
     }
 
     override fun onStart() {
@@ -114,7 +153,7 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         resumeCount++
         contactBook.refresh()
         chatViewModel.setForeground(true)
-        if (!appLock.onResume(chatViewModel.settings.value.appLockEnabled)) {
+        if ((!calculatorEnabled || !calculatorLocked) && !appLock.onResume(chatViewModel.settings.value.appLockEnabled)) {
             turnOffUnavailableLock()
         }
     }
@@ -125,6 +164,7 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
     }
 
     override fun onStop() {
+        if (calculatorEnabled) calculatorLocked = true
         appLock.onStop(chatViewModel.settings.value.appLockEnabled)
         super.onStop()
     }
@@ -253,6 +293,11 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
             pendingInvite = data.toString()
             notice = "Invite received. Tap Join this chat."
         }
+    }
+
+    private fun handleRingIntent(intent: Intent?) {
+        if (intent?.action != RingNotifier.ACTION_ANSWER) return
+        if (calculatorEnabled && calculatorLocked) deferredRing = intent else acceptRing(intent)
     }
 
     /** Answers the chat request that the person tapped in the notification. */
