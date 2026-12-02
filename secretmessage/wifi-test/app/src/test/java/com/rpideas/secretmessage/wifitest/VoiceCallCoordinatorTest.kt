@@ -71,6 +71,25 @@ class VoiceCallCoordinatorTest {
         val media = g.fa.calls.single().second; g.time += 60_000L; g.ca.tick()
         assertTrue(media.closed); assertEquals("Connection timed out", g.ca.snapshot().error)
     }
+    @Test fun synchronousMediaFailureDoesNotRetainNewlyOpenedMedia() {
+        val toA = ArrayDeque<String>(); val toB = ArrayDeque<String>()
+        val a = VerifiedVoiceChannel { toB.add(it); true }; val b = VerifiedVoiceChannel { toA.add(it); true }
+        var opened: FakeMedia? = null
+        val failing = VoiceCallCoordinator.MediaFactory { _, events ->
+            FakeMedia(events).also { opened = it; events.failed() }
+        }
+        val ca = VoiceCallCoordinator(a, a.openVerified("0123456789abcdef " + "ab".repeat(32))!!,
+            { 100L }, { true }, FakeFactory(), {})
+        val cb = VoiceCallCoordinator(b, b.openVerified("fedcba9876543210 " + "cd".repeat(32))!!,
+            { 100L }, { true }, failing, {})
+        assertTrue(ca.attach()); assertTrue(cb.attach()); assertTrue(ca.start(id))
+        repeat(5) { while (toB.isNotEmpty()) b.receive(toB.removeFirst()); while (toA.isNotEmpty()) a.receive(toA.removeFirst()) }
+        assertFalse(cb.accept())
+        assertTrue(opened!!.closed)
+        assertFalse(cb.snapshot().connected)
+        assertEquals("Voice connection failed", cb.snapshot().error)
+        ca.shutdown(); cb.shutdown()
+    }
     @Test fun shutdownDetachesSoTheSameVerifiedChatCanAttachAnotherScreen() {
         val f = Fixture(); assertTrue(f.ca.start(id)); f.pump(); assertTrue(f.cb.accept()); f.pump()
         val old = f.fa.calls.single().second

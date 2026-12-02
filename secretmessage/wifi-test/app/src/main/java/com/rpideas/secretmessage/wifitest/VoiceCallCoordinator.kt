@@ -165,8 +165,16 @@ internal class VoiceCallCoordinator(
             }
             override fun failed() = synchronized(this@VoiceCallCoordinator) { if (active(id)) abort("Voice connection failed", true) }
         }
-        media = try { mediaFactory.open(initiator, events) } catch (_: Exception) { null }
-        if (media == null) { abort("Voice connection could not start", notifyPeer = true); return false }
+        val opened = try { mediaFactory.open(initiator, events) } catch (_: Exception) { null }
+        // A factory may synchronously report failure or the session may close while opening.
+        // Never retain a newly opened capture device after the call has already ended.
+        if (!active(id) || !canUseMicrophone()) {
+            opened?.close()
+            if (active(id)) abort("Microphone is unavailable", notifyPeer = true)
+            return false
+        }
+        if (opened == null) { abort("Voice connection could not start", notifyPeer = true); return false }
+        media = opened
         emit(); return true
     }
     private fun active(id: String) = usable() && state.handshake.phase == VoiceHandshake.Phase.ACCEPTED && state.handshake.id == id

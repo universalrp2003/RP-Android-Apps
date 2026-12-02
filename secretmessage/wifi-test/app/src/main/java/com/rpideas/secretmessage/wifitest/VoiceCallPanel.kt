@@ -119,6 +119,8 @@ internal fun VoiceCallPanel(session: LanChatSession) {
             state.handshake.phase == VoiceHandshake.Phase.RINGING_IN -> tr("Incoming voice call")
             state.handshake.phase == VoiceHandshake.Phase.RINGING_OUT -> tr("Calling…")
             state.handshake.phase == VoiceHandshake.Phase.PROBING -> tr("Checking voice support…")
+            state.handshake.failure == VoiceHandshake.Failure.UNSUPPORTED_OR_TIMEOUT -> tr("No answer or voice is unavailable on the other phone.")
+            state.handshake.failure == VoiceHandshake.Failure.DECLINED -> tr("Voice call declined")
             state.handshake.phase == VoiceHandshake.Phase.ENDED -> tr("Voice call ended")
             else -> tr("Voice ready in this chat")
         }, fontSize = 12.sp)

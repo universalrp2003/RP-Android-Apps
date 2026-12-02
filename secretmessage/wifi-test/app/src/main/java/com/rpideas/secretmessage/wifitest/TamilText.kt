@@ -15,6 +15,8 @@ internal object TamilText {
         "Incoming voice call" to "வரும் குரல் அழைப்பு",
         "Checking voice support…" to "குரல் வசதி சரிபார்க்கப்படுகிறது…",
         "Voice call ended" to "குரல் அழைப்பு முடிந்தது",
+        "No answer or voice is unavailable on the other phone." to "பதில் இல்லை அல்லது மறுமுனை போனில் குரல் வசதி இல்லை.",
+        "Voice call declined" to "குரல் அழைப்பு மறுக்கப்பட்டது",
         "Voice ready in this chat" to "இந்த உரையாடலில் குரல் தயார்",
         "Voice call" to "குரல் அழைப்பு",
         "End voice" to "குரலை முடி",
