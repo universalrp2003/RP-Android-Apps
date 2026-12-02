@@ -4,7 +4,7 @@
 - The floating pill shows the fastest reported CPU clock relative to its maximum (not CPU workload), RAM used, and internet-response quality. Its four bands fill dark green, green, amber and red. SIM signal percentage is a dBm-based estimate, not internet quality. Unsupported readings are hidden. The existing charging-only watts view remains.
 - About and the in-app guide now describe these features and their limitations. Forecasts are not official emergency warnings; follow IMD and SACHET for official information.
 
-Update in place without uninstalling or clearing data. The owner reported the previous 3.12 candidate working on one Xiaomi phone; the About and guide text was updated afterward, so the final release APK is a different build. Automated Android 15 tests cover signed upgrade, synthetic widget, notification and pill behavior, not real-world forecasts, audible speech or all devices. Actual notification appearance and background refresh depend on Android and the manufacturer.
+Update in place without uninstalling or clearing data. The owner reported the previous 3.12 candidate working on one Xiaomi phone; the About and guide text was updated afterward, so the final release APK is a different build. The exact final APK has not been tested on a physical phone. Automated Android 15 tests cover signed upgrade, synthetic widget, notification and pill behavior, not real-world forecasts, audible speech or all devices. Actual notification appearance and background refresh depend on Android and the manufacturer.
 
 ## தமிழ்
 
