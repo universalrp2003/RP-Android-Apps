@@ -3,6 +3,7 @@ package com.rpideas.secretmessage.wifitest
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
@@ -152,39 +153,43 @@ internal fun WifiTestApp(
                     connection is ConnectionState.Connected -> {
                         // Back leaves the chat open (the connection service keeps it); End closes it.
                         BackHandler(onBack = onLeaveChatOpen)
-                        ChatScreen(
-                            messages = messages,
-                            composer = composer,
-                            canSend = ComposerPolicy.isSendable(composer),
-                            nowElapsedMillis = nowElapsedMillis,
-                            sessionStatus = sessionStatus,
-                            statusDescription = tr(statusDescription),
-                            notice = chatNotice,
-                            onTypeEnglishChar = { key ->
-                                chatNotice = null
-                                viewModel.typeText(key)
-                            },
-                            onBackspace = viewModel::backspace,
-                            onInsertInlineGlyph = { strokes, heightDp -> viewModel.insertGlyph(strokes, heightDp) },
-                            onSendInlineMessage = {
-                                chatNotice = if (viewModel.sendComposedMessage()) {
-                                    null
-                                } else {
-                                    tr("This message is too large to send. Remove some drawings and try again.")
-                                }
-                            },
-                            onSendFullPicture = { strokes ->
-                                chatNotice = if (viewModel.sendPicture(strokes)) {
-                                    null
-                                } else {
-                                    tr("This picture is too large to send. Clear it and draw a simpler one.")
-                                }
-                            },
-                            onOpenSettings = { showSettings = true },
-                            onChatVisibilityChanged = viewModel::setChatOnScreen,
-                            wording = WifiWording.chat,
-                            onEndChat = session::endChat,
-                        )
+                        Column(Modifier.fillMaxSize()) {
+                            VoiceCallPanel(session)
+                            ChatScreen(
+                                modifier = Modifier.weight(1f),
+                                messages = messages,
+                                composer = composer,
+                                canSend = ComposerPolicy.isSendable(composer),
+                                nowElapsedMillis = nowElapsedMillis,
+                                sessionStatus = sessionStatus,
+                                statusDescription = tr(statusDescription),
+                                notice = chatNotice,
+                                onTypeEnglishChar = { key ->
+                                    chatNotice = null
+                                    viewModel.typeText(key)
+                                },
+                                onBackspace = viewModel::backspace,
+                                onInsertInlineGlyph = { strokes, heightDp -> viewModel.insertGlyph(strokes, heightDp) },
+                                onSendInlineMessage = {
+                                    chatNotice = if (viewModel.sendComposedMessage()) {
+                                        null
+                                    } else {
+                                        tr("This message is too large to send. Remove some drawings and try again.")
+                                    }
+                                },
+                                onSendFullPicture = { strokes ->
+                                    chatNotice = if (viewModel.sendPicture(strokes)) {
+                                        null
+                                    } else {
+                                        tr("This picture is too large to send. Clear it and draw a simpler one.")
+                                    }
+                                },
+                                onOpenSettings = { showSettings = true },
+                                onChatVisibilityChanged = viewModel::setChatOnScreen,
+                                wording = WifiWording.chat,
+                                onEndChat = session::endChat,
+                            )
+                        }
                     }
                     else -> {
                         ConnectScreen(

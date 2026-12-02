@@ -47,3 +47,7 @@ The candidate now contains an internal call coordinator that joins the verified 
 An in-memory ICE policy now accepts only the chosen Cloudflare TURN endpoint allowlist, requires both UDP and TLS-on-443 fallback, limits credential lifetime and redacts credential objects. It does not contact Cloudflare, mint credentials, authenticate clients or set up a TURN service. Those deployment and billing-abuse gates remain open.
 
 The upstream WebRTC `IceServer.toString()` includes the username and password. Any future integration must never log those objects or configuration dumps and must review native SDK logging as well as application logs.
+
+## Debug-only foreground prototype
+
+The debug APK now exposes experimental call/answer/decline/mute/hangup controls inside an already verified chat. It requests Android's microphone permission only after a call or answer action; the release APK and offline preview still omit the permission and do not expose these controls. The debug prototype stops and detaches on leaving the chat or when the activity stops; it does not support background calling. It uses Cloudflare STUN only, which can see IP addresses; TURN, protected credential issuance, audio routing and call notifications are not implemented. It may fail across restrictive networks and audio can play on a speaker. UI, permission, signaling and actual audio behavior have not yet been verified on physical phones and must not be represented as ready or published.

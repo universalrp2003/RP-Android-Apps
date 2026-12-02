@@ -460,9 +460,10 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                 val prompt = (mutableConnection.value as? ConnectionState.Comparing)?.prompt
                     ?: SafetyPrompt("", PeerStatus.NEW, verifiedPeer.substringBefore(' '))
                 openDoorbell(prompt.peerDevice.ifEmpty { verifiedPeer.substringBefore(' ') })
-                mutableConnection.value = ConnectionState.Connected(prompt)
-                status.value = MlsSessionStatus.CONNECTED_MLS_VERIFIED
+                // Publish the verified handle before notifying the UI that chat is open.
                 voiceSignals.openVerified(verifiedPeer)
+                status.value = MlsSessionStatus.CONNECTED_MLS_VERIFIED
+                mutableConnection.value = ConnectionState.Connected(prompt)
                 description.value = connectedDescription(prompt)
                 report.connected()
                 ChatConnectionService.update(app, "Chat open")

@@ -29,6 +29,10 @@ internal class VerifiedVoiceChannel(private val sendMls: (String) -> Boolean) {
         listener = receiver
         return true
     }
+    /** Detach only the exact listener; an old screen cannot detach a replacement. */
+    @Synchronized fun detach(handle: Handle, receiver: Listener) {
+        if (current == handle && listener === receiver) listener = null
+    }
     @Synchronized fun send(handle: Handle, signal: VoiceSignalCodec.Signal): Boolean {
         if (current != handle) return false
         val encoded = runCatching { VoiceSignalCodec.encode(signal) }.getOrNull() ?: return false

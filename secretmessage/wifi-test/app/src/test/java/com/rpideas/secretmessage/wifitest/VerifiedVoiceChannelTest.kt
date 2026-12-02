@@ -25,6 +25,25 @@ class VerifiedVoiceChannelTest {
         assertNotEquals(handle, next); assertFalse(channel.attach(handle, listener)); assertFalse(channel.send(handle, signal))
         assertTrue(channel.send(next, signal)); channel.close()
     }
+    @Test fun detachedListenerCanBeReplacedWithoutAStaleDetachRemovingIt() {
+        val channel = VerifiedVoiceChannel { true }
+        val handle = channel.openVerified(pin)!!
+        var deliveries = 0
+        val first = object : VerifiedVoiceChannel.Listener {
+            override fun onSignal(handle: VerifiedVoiceChannel.Handle, signal: VoiceSignalCodec.Signal) = Unit
+            override fun onClosed(handle: VerifiedVoiceChannel.Handle) = Unit
+        }
+        val second = object : VerifiedVoiceChannel.Listener {
+            override fun onSignal(handle: VerifiedVoiceChannel.Handle, signal: VoiceSignalCodec.Signal) { deliveries++ }
+            override fun onClosed(handle: VerifiedVoiceChannel.Handle) = Unit
+        }
+        assertTrue(channel.attach(handle, first))
+        channel.detach(handle, first)
+        assertTrue(channel.attach(handle, second))
+        channel.detach(handle, first)
+        assertTrue(channel.receive(VoiceSignalCodec.encode(signal)))
+        assertEquals(1, deliveries)
+    }
     @Test fun refuseFailedEncodingAndNativeTransportFailure() {
         val channel = VerifiedVoiceChannel { false }
         val handle = channel.openVerified(pin)!!

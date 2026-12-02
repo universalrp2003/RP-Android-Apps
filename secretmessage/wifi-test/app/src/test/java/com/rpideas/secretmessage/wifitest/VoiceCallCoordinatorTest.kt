@@ -71,6 +71,17 @@ class VoiceCallCoordinatorTest {
         val media = g.fa.calls.single().second; g.time += 60_000L; g.ca.tick()
         assertTrue(media.closed); assertEquals("Connection timed out", g.ca.snapshot().error)
     }
+    @Test fun shutdownDetachesSoTheSameVerifiedChatCanAttachAnotherScreen() {
+        val f = Fixture(); assertTrue(f.ca.start(id)); f.pump(); assertTrue(f.cb.accept()); f.pump()
+        val old = f.fa.calls.single().second
+        f.ca.hangup(); f.ca.shutdown(); f.pump()
+        assertTrue(old.closed)
+        val replacement = VoiceCallCoordinator(f.a, f.a.handle()!!, { f.time }, { f.allowA }, f.fa, {})
+        assertTrue(replacement.attach())
+        old.events.connected()
+        assertFalse(replacement.snapshot().connected)
+        replacement.shutdown()
+    }
     @Test fun mediaFailureClosesBothEndsAndLateCallbacksCannotReconnect() {
         val f = Fixture(); assertTrue(f.ca.start(id)); f.pump(); assertTrue(f.cb.accept()); f.pump()
         val caller = f.fa.calls.single().second; val callee = f.fb.calls.single().second

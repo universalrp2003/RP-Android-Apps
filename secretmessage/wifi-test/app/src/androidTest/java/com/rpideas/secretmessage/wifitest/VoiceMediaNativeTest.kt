@@ -31,7 +31,7 @@ class VoiceMediaNativeTest {
         assertNull(VoiceMediaPeer.start(context, true, emptyList(), false, true, true, callbacks))
         assertNull(VoiceMediaPeer.start(context, true, emptyList(), true, false, true, callbacks))
         assertNull(VoiceMediaPeer.start(context, true, emptyList(), true, true, false, callbacks))
-        // The candidate explicitly removes RECORD_AUDIO, so even three true flags cannot open it.
+        // The debug APK requests RECORD_AUDIO but this test has not granted it.
         assertNull(VoiceMediaPeer.start(context, true, emptyList(), true, true, true, callbacks))
     }
 

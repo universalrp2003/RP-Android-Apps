@@ -114,6 +114,7 @@ internal class VoiceCallCoordinator(
     @Synchronized fun shutdown() {
         if (disposed) return
         disposed = true
+        channel.detach(handle, this)
         media?.close(); media = null
         state = state.copy(connecting = false, connected = false, error = "Chat ended")
         emit()

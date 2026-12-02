@@ -1,0 +1,143 @@
+package com.rpideas.secretmessage.wifitest
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.SystemClock
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.webrtc.PeerConnection
+import java.security.SecureRandom
+import java.util.concurrent.atomic.AtomicBoolean
+
+private enum class Request { START, ACCEPT }
+private data class PendingPermission(val owner: VoiceCallCoordinator, val action: Request, val allowed: Boolean? = null)
+
+/** Debug-only foreground prototype. Not a release feature and not a TURN implementation. */
+@Composable
+internal fun VoiceCallPanel(session: LanChatSession) {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val handle = session.voiceSignals.handle()
+    val screenActive = remember(handle) { AtomicBoolean(false) }
+    val updates = remember(handle) { MutableStateFlow(VoiceCallCoordinator.State()) }
+    val state by updates.collectAsState()
+    var controller by remember(handle) { mutableStateOf<VoiceCallCoordinator?>(null) }
+    var pending by remember(handle) { mutableStateOf<PendingPermission?>(null) }
+    var notice by remember(handle) { mutableStateOf<String?>(null) }
+    fun permission() = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+    fun completePermission() {
+        val request = pending ?: return
+        if (request.allowed == null || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        pending = null
+        if (request.owner !== controller || !screenActive.get()) return
+        if (request.allowed != true || !permission()) { notice = tr("Microphone permission is required for voice calls."); return }
+        val ok = when (request.action) {
+            Request.START -> {
+                val bytes = ByteArray(16); SecureRandom().nextBytes(bytes)
+                request.owner.start(bytes.joinToString("") { "%02x".format(it.toInt() and 255) })
+            }
+            Request.ACCEPT -> request.owner.accept()
+        }
+        if (!ok) notice = tr("The call could not start. Try again.") else notice = null
+    }
+    val permissionRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        pending = pending?.copy(allowed = granted)
+        completePermission()
+    }
+    fun request(action: Request) {
+        val current = controller ?: return
+        if (!screenActive.get() || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) || pending != null) return
+        pending = PendingPermission(current, action, if (permission()) true else null)
+        if (permission()) completePermission() else permissionRequest.launch(Manifest.permission.RECORD_AUDIO)
+    }
+    DisposableEffect(lifecycle, handle) {
+        fun attach() {
+            if (controller != null || handle == null) return
+            screenActive.set(true)
+            // STUN-only for debug testing. No TURN fallback or credentials are configured.
+            val ice = listOf(PeerConnection.IceServer.builder("stun:stun.cloudflare.com:3478").createIceServer())
+            val c = VoiceCallCoordinator(session.voiceSignals, handle, SystemClock::elapsedRealtime,
+                { screenActive.get() && permission() }, WebRtcVoiceMediaFactory(context.applicationContext, ice), { updates.value = it })
+            if (c.attach()) controller = c else screenActive.set(false)
+        }
+        fun stop() {
+            screenActive.set(false)
+            pending = null
+            controller?.let { it.hangup(); it.shutdown() }
+            controller = null
+            updates.value = VoiceCallCoordinator.State()
+        }
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> attach()
+                Lifecycle.Event.ON_RESUME -> completePermission()
+                Lifecycle.Event.ON_STOP -> stop()
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) attach()
+        onDispose { lifecycle.removeObserver(observer); stop() }
+    }
+    LaunchedEffect(controller) {
+        val c = controller ?: return@LaunchedEffect
+        while (true) { delay(1000); c.tick() }
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 3.dp)) {
+        Text(tr("Voice test: Cloudflare STUN sees IP addresses. No TURN; calls may fail. Audio may use the speaker."), fontSize = 11.sp)
+        Text(when {
+            notice != null -> notice!!
+            state.error != null -> tr("Voice connection failed.")
+            state.connected && state.muted -> tr("Voice connected — muted")
+            state.connected -> tr("Voice connected")
+            state.connecting -> tr("Connecting voice…")
+            state.handshake.phase == VoiceHandshake.Phase.RINGING_IN -> tr("Incoming voice call")
+            state.handshake.phase == VoiceHandshake.Phase.RINGING_OUT -> tr("Calling…")
+            state.handshake.phase == VoiceHandshake.Phase.PROBING -> tr("Checking voice support…")
+            state.handshake.phase == VoiceHandshake.Phase.ENDED -> tr("Voice call ended")
+            else -> tr("Voice ready in this chat")
+        }, fontSize = 12.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            when {
+                state.handshake.phase == VoiceHandshake.Phase.RINGING_IN -> {
+                    Button(onClick = { request(Request.ACCEPT) }) { Text(tr("Answer")) }
+                    TextButton(onClick = { controller?.decline() }) { Text(tr("Decline")) }
+                }
+                state.handshake.phase == VoiceHandshake.Phase.IDLE || state.handshake.phase == VoiceHandshake.Phase.ENDED ->
+                    Button(onClick = { request(Request.START) }, enabled = controller != null && pending == null) { Text(tr("Voice call")) }
+                else -> {
+                    TextButton(onClick = { controller?.hangup() }) { Text(tr("End voice")) }
+                    if (state.connected) TextButton(onClick = { controller?.mute(!state.muted) }) {
+                        Text(tr(if (state.muted) "Unmute" else "Mute"))
+                    }
+                }
+            }
+        }
+    }
+}

@@ -5,6 +5,21 @@ package com.rpideas.secretmessage.wifitest
 /** Tamil for the app's English texts ([Tr]); a text without an entry stays in English. */
 internal object TamilText {
     val words: Map<String, String> = hashMapOf(
+        "Voice test: Cloudflare STUN sees IP addresses. No TURN; calls may fail. Audio may use the speaker." to "குரல் சோதனை: Cloudflare STUN IP முகவரிகளைக் காணும். TURN இல்லை; அழைப்பு தோல்வியடையலாம். ஒலி ஸ்பீக்கரில் வரலாம்.",
+        "Microphone permission is required for voice calls." to "குரல் அழைப்புக்கு ஒலிவாங்கி அனுமதி தேவை.",
+        "The call could not start. Try again." to "அழைப்பைத் தொடங்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
+        "Voice connection failed." to "குரல் இணைப்பு தோல்வியடைந்தது.",
+        "Voice connected — muted" to "குரல் இணைக்கப்பட்டது — ஒலி முடக்கப்பட்டது",
+        "Voice connected" to "குரல் இணைக்கப்பட்டது",
+        "Connecting voice…" to "குரல் இணைக்கப்படுகிறது…",
+        "Incoming voice call" to "வரும் குரல் அழைப்பு",
+        "Checking voice support…" to "குரல் வசதி சரிபார்க்கப்படுகிறது…",
+        "Voice call ended" to "குரல் அழைப்பு முடிந்தது",
+        "Voice ready in this chat" to "இந்த உரையாடலில் குரல் தயார்",
+        "Voice call" to "குரல் அழைப்பு",
+        "End voice" to "குரலை முடி",
+        "Mute" to "ஒலி முடக்கு",
+        "Unmute" to "ஒலி இயக்கு",
         "Calculator mode" to "கணிப்பான் முறை",
         "Open as a calculator" to "கணிப்பானாகத் திற",
         "Enter your PIN and tap equals to open Secret Message." to "Secret Message திறக்க உங்கள் PIN எண்ணை இட்டு சமம் குறியை அழுத்தவும்.",
