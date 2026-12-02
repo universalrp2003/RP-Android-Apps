@@ -89,3 +89,14 @@ html[data-site-language="both"] #tv-guard-card .pillar .ta-heading { display: bl
 
 /* Each card states its own release date, so the newest-first order is visible. */
 .card-date { font-size: .78rem; color: var(--muted, #9fb3c0); white-space: nowrap; align-self: center; }
+
+/* Optional support is separate from downloads; embedded GitHub content is click-to-load. */
+.sponsor-section { margin: 0 0 22px; padding: 22px; border: 1px solid #62405e; border-radius: 18px; background: linear-gradient(135deg, #23172b, #101d2c); }
+.sponsor-section h2 { color: #fff1fb; font-size: 1.2rem; margin: 6px 0 10px; }
+.sponsor-section p { color: #d6c9d8; margin: 8px 0; line-height: 1.55; }
+.sponsor-section .sponsor-eyebrow { color: #f5a8d6; font-weight: 700; font-size: .75rem; letter-spacing: .06em; }
+.sponsor-link { min-height: 44px; margin: 10px 0; background: #f9b7df; color: #3d1232; }
+.sponsor-section details { border-top: 1px solid #62405e; margin-top: 12px; padding-top: 10px; }
+.sponsor-section summary { color: #ffd9f0; cursor: pointer; min-height: 44px; padding: 10px 0; }
+.sponsor-frames { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; max-width: 100%; }
+@media (max-width: 620px) { .sponsor-section { padding: 16px; } }
