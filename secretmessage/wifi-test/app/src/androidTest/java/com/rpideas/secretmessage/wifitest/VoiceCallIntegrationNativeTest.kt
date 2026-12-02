@@ -57,6 +57,8 @@ class VoiceCallIntegrationNativeTest {
             assertFalse(ca.snapshot().connected); assertFalse(cb.snapshot().connected)
             assertTrue(cb.accept())
             await("native peers connected", 35_000) { ca.snapshot().connected && cb.snapshot().connected }
+            // Upstream forbids global initialization with live factories; this must be a no-op.
+            repeat(3) { VoiceWebRtcRuntime.initialize(context) }
             ca.mute(true)
             assertTrue(ca.snapshot().muted)
             ca.hangup()

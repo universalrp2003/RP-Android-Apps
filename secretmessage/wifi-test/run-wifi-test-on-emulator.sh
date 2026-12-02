@@ -30,7 +30,8 @@ STEP="setup"
 emit_failure() {
   local details="$1"
   details+=$'\n--- crash buffer ---\n'
-  details+="$("${ADB:-adb}" logcat -d -b crash 2>/dev/null | tail -n 60 || true)"
+  # Keep the crash reason and top native frames, not only the end of a long stack trace.
+  details+="$("${ADB:-adb}" logcat -d -b crash 2>/dev/null | head -n 35 || true)"
   details+=$'\n--- recent log ---\n'
   details+="$("${ADB:-adb}" logcat -d -t 80 2>/dev/null | grep -v -E 'chatty|GnssHAL' | tail -n 50 || true)"
   if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then

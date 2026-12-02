@@ -65,7 +65,7 @@ internal class VoiceMediaPeer private constructor(
     /** Caller must confirm both people accepted and the current MLS peer is verified. */
     private fun initialize() = post {
         if (!hasMicrophone()) { fail(); return@post }
-        PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(context).createInitializationOptions())
+        VoiceWebRtcRuntime.initialize(context)
         val audio = JavaAudioDeviceModule.builder(context).createAudioDeviceModule().also { audioDevice = it }
         val f = PeerConnectionFactory.builder().setAudioDeviceModule(audio).createPeerConnectionFactory().also { factory = it }
         val config = PeerConnection.RTCConfiguration(iceServers).apply { sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN }
