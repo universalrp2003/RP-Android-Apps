@@ -67,16 +67,23 @@
             android:launchMode="singleTop"
             android:windowSoftInputMode="stateAlwaysHidden">
             <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-            <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="secretmessage" android:host="chat" />
             </intent-filter>
         </activity>
+        <activity-alias android:name="com.rpideas.secretmessage.wifitest.SecretMessageLauncher"
+            android:targetActivity="com.rpideas.secretmessage.wifitest.WifiTestActivity"
+            android:label="${appLabel}" android:icon="@mipmap/ic_launcher" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name="com.rpideas.secretmessage.wifitest.CalculatorLauncher"
+            android:targetActivity="com.rpideas.secretmessage.wifitest.WifiTestActivity"
+            android:label="Calculator" android:icon="@drawable/ic_calculator" android:roundIcon="@drawable/ic_calculator"
+            android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
         <service
             android:name="com.rpideas.secretmessage.wifitest.ChatConnectionService"
             android:exported="false"

@@ -5,6 +5,17 @@ package com.rpideas.secretmessage.wifitest
 /** Tamil for the app's English texts ([Tr]); a text without an entry stays in English. */
 internal object TamilText {
     val words: Map<String, String> = hashMapOf(
+        "Calculator mode" to "கணிப்பான் முறை",
+        "Open as a calculator" to "கணிப்பானாகத் திற",
+        "Enter your PIN and tap equals to open Secret Message." to "Secret Message திறக்க உங்கள் PIN எண்ணை இட்டு சமம் குறியை அழுத்தவும்.",
+        "This hides the launcher icon, not the app from Android settings or notifications. It is not a security audit." to "முகப்புத் திரை சின்னம் மட்டும் மறையும்; Android அமைப்புகள் அல்லது அறிவிப்புகளில் செயலி மறையாது. இது பாதுகாப்புத் தணிக்கை அல்ல.",
+        "Set calculator PIN" to "கணிப்பான் PIN அமைக்கவும்",
+        "Use 6 to 16 digits. There is no PIN recovery. If you forget it, clearing app data may be necessary and deletes local identity and settings." to "6 முதல் 16 இலக்கங்களைப் பயன்படுத்துங்கள். PIN மீட்பு இல்லை. மறந்தால் செயலித் தரவை அழிக்க நேரலாம்; அதில் உள்ள அடையாளமும் அமைப்புகளும் அழியும்.",
+        "PIN" to "PIN எண்",
+        "Confirm PIN" to "PIN எண்ணை உறுதிசெய்க",
+        "Enable" to "இயக்கு",
+        "Could not save this setting." to "இந்த அமைப்பைச் சேமிக்க முடியவில்லை.",
+        "Android could not update the launcher icon." to "Android முகப்புச் சின்னத்தை மாற்ற முடியவில்லை.",
         "+ Insert letter" to
             "+ எழுத்தைச் சேர்",
         "60 to 300 seconds; it cannot be turned off. It starts on both phones when the other person views your message. Undelivered messages are removed after 30 seconds." to

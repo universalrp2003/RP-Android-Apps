@@ -47,6 +47,8 @@ internal fun WifiTestApp(
     notice: String?,
     settingsMessage: String?,
     readyEnabled: Boolean,
+    calculatorEnabled: Boolean,
+    onCalculatorEnabled: (Boolean) -> Unit,
     resumeCount: Int,
     actions: ConnectActions,
     onUnlockRequest: () -> Unit,
@@ -142,6 +144,8 @@ internal fun WifiTestApp(
                                 ),
                                 actions = actions,
                                 onOpenGuide = { showGuide = true },
+                                calculatorEnabled = calculatorEnabled,
+                                onCalculatorEnabled = onCalculatorEnabled,
                             )
                         },
                     )
