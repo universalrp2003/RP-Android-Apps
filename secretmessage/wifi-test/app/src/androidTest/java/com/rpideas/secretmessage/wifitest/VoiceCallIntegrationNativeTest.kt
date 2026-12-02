@@ -18,6 +18,16 @@ class VoiceCallIntegrationNativeTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         assertEquals(PackageManager.PERMISSION_GRANTED, ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO))
+        val callbacks = object : VoiceMediaPeer.Callbacks {
+            override fun localDescription(type: org.webrtc.SessionDescription.Type, sdp: String) = Unit
+            override fun localCandidate(candidate: org.webrtc.IceCandidate) = Unit
+            override fun connected() = Unit
+            override fun failed() = Unit
+        }
+        // Even with Android permission, neither missing consent nor an unverified chat starts media.
+        assertNull(VoiceMediaPeer.start(context, true, emptyList(), false, true, true, callbacks))
+        assertNull(VoiceMediaPeer.start(context, true, emptyList(), true, false, true, callbacks))
+        assertNull(VoiceMediaPeer.start(context, true, emptyList(), true, true, false, callbacks))
         val toA = ConcurrentLinkedQueue<String>()
         val toB = ConcurrentLinkedQueue<String>()
         val a = VerifiedVoiceChannel { toB.add(it); true }
