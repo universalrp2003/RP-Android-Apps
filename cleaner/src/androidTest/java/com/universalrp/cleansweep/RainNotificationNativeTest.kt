@@ -27,11 +27,24 @@ class RainNotificationNativeTest : ExactCandidateNativeTest() {
             outlookTimeline=listOf(MinuteRainSample(180,4.0)))
         val body="Synthetic rain may begin in about 20 minutes"
         val decision=WeatherAlertDecision(WeatherSeverity.RAIN_SOON,true,false,20,1.2,0.0,body,body,WeatherEpisodeMemory(),60_000)
-        val method=WeatherWatchWorker.Companion.javaClass.declaredMethods.single { it.name=="postAlertNotification" && it.parameterTypes.size==6 }.apply { isAccessible=true }
+        val methods = WeatherWatchWorker.Companion.javaClass.declaredMethods
+        val method = methods.firstOrNull { it.name=="postAlertNotification" && it.parameterTypes.size==6 }
+            ?: error("Notification method absent: " + methods.joinToString { it.name + ":" + it.parameterTypes.size })
+        method.isAccessible = true
         val id=998765
+        fun awaitNotification(predicate: (Notification) -> Boolean): Notification {
+            val until = android.os.SystemClock.elapsedRealtime() + 10_000
+            while (android.os.SystemClock.elapsedRealtime() < until) {
+                val n = nm.activeNotifications.firstOrNull { it.id == id }?.notification
+                if (n != null && predicate(n)) return n
+                android.os.SystemClock.sleep(100)
+            }
+            error("Expected synthetic notification not posted; enabled=" + nm.areNotificationsEnabled() +
+                ", active IDs=" + nm.activeNotifications.joinToString { it.id.toString() })
+        }
         try {
             method.invoke(WeatherWatchWorker.Companion,c,decision,false,id,snapshot,"Synthetic Town")
-            val notification=nm.activeNotifications.single { it.id==id }.notification
+            val notification=awaitNotification { it.extras.containsKey(Notification.EXTRA_PICTURE) || it.extras.containsKey("android.pictureIcon") }
             assertEquals(body,notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
             assertTrue("Fresh rain notification includes the actual picture",notification.extras.containsKey(Notification.EXTRA_PICTURE) || notification.extras.containsKey("android.pictureIcon"))
             // Android can strip generated RemoteViews when a notification is posted;
@@ -47,7 +60,7 @@ class RainNotificationNativeTest : ExactCandidateNativeTest() {
             }
             assertTrue(notification.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)
             method.invoke(WeatherWatchWorker.Companion,c,decision,false,id,snapshot.copy(fetchedAtMs=now-11*60_000L),"Synthetic Town")
-            val stale=nm.activeNotifications.single { it.id==id }.notification
+            val stale=awaitNotification { !it.extras.containsKey(Notification.EXTRA_PICTURE) && !it.extras.containsKey("android.pictureIcon") }
             assertFalse("Stale forecast must not have a graph",stale.extras.containsKey(Notification.EXTRA_PICTURE))
             assertEquals(body,stale.extras.getCharSequence(Notification.EXTRA_BIG_TEXT).toString())
         } finally { nm.cancel(id) }
