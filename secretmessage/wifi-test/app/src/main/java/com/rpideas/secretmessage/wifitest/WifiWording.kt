@@ -34,9 +34,8 @@ internal object WifiWording {
                     "views your message. Undelivered messages are removed after 30 seconds.",
             ),
             toneNote = tr(
-                "The chosen tone plays when a message arrives. While a chat is open or the app is ready for chats, " +
-                    "a notification that says only \"Secret Message\" and its state keeps the connection when you " +
-                    "switch apps; it never shows names or messages.",
+                "The chosen tone plays when a message arrives. A background notification keeps the connection when you switch apps. " +
+                    "Calculator mode makes it generic; it never shows names or messages.",
             ),
             aboutTitle = tr("About Secret Message"),
             about = { versionLabel ->

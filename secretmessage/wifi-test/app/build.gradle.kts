@@ -38,7 +38,8 @@ android {
         // .github/workflows/secret-message-wifi-test.yml.
         versionCode = 6
         versionName = "1.2.0"
-        manifestPlaceholders["appLabel"] = "Secret Message"
+        manifestPlaceholders["appLabel"] = "Calculator"
+        manifestPlaceholders["normalLauncherLabel"] = "Secret Message"
     }
 
     sourceSets {
@@ -53,7 +54,8 @@ android {
             isDebuggable = true
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
-            manifestPlaceholders["appLabel"] = "Secret Message (debug)"
+            manifestPlaceholders["appLabel"] = "Calculator (debug)"
+            manifestPlaceholders["normalLauncherLabel"] = "Secret Message (debug)"
         }
         release {
             // Not shrunk, so JNI and OkHttp behave exactly as in the tested debug build.

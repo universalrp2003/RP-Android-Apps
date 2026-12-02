@@ -311,6 +311,9 @@ tap text "Confirm PIN"
 sleep 1
 tap text "Enable"
 wait_for content-desc "Calculator mode" equals 20
+# Check the actual Android launcher resolution, not only the setting's UI state.
+launcher="$("$ADB" shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$PACKAGE" | tr -d '\r')"
+[[ "$launcher" == *CalculatorLauncher* ]] || fail "Calculator launcher is not active: $launcher"
 # The explicit activity route is also gated, not just the calculator launcher alias.
 "$ADB" shell input keyevent 3
 "$ADB" shell am force-stop "$PACKAGE"
@@ -330,10 +333,19 @@ tap text "AC"
 for digit in 1 3 5 7 9 0; do tap text "$digit"; done
 tap text "="
 wait_for text "Start a chat" equals 30
+# Check the ongoing notification emitted by the real foreground service while a chat is starting.
+tap text "Start a chat"
+wait_for text "Waiting for the other phone (up to 3 minutes)" equals 40
+"$ADB" shell dumpsys notification --noredact > "$WORK/calculator-notifications.txt"
+grep -Fq "Background connection active" "$WORK/calculator-notifications.txt" || fail "Generic background notification was not observed."
+tap text "Stop waiting"
+wait_for text "You stopped waiting for the other phone." equals 20
 STEP="disable calculator mode"
 tap content-desc "Settings"
 scroll_until content-desc "Calculator mode"
 tap content-desc "Calculator mode"
+launcher="$("$ADB" shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$PACKAGE" | tr -d '\r')"
+[[ "$launcher" == *SecretMessageLauncher* ]] || fail "Secret Message launcher was not restored: $launcher"
 "$ADB" shell input keyevent 3
 "$ADB" shell am force-stop "$PACKAGE"
 "$ADB" shell am start -W -n "$PACKAGE/$ACTIVITY" > "$WORK/normal-start.log" 2>&1

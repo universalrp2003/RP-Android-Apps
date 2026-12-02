@@ -1,6 +1,9 @@
 package com.rpideas.secretmessage.wifitest
 
 import android.Manifest
+import android.app.ActivityManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -61,6 +64,8 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         calculatorEnabled = CalculatorMode.enabled(this)
         calculatorLocked = calculatorEnabled
         runCatching { CalculatorMode.syncLauncher(this) }
+        updateTaskAppearance()
+        NotificationAppearance.refresh(this)
         session = WifiChat.session(this)
         contactBook = Contacts.book(this)
         readyEnabled = ReadyMode.enabled(this)
@@ -101,7 +106,11 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
                 settingsMessage = settingsMessage,
                 readyEnabled = readyEnabled,
                 calculatorEnabled = calculatorEnabled,
-                onCalculatorEnabled = { calculatorEnabled = it },
+                onCalculatorEnabled = {
+                    calculatorEnabled = it
+                    updateTaskAppearance()
+                    NotificationAppearance.refresh(this)
+                },
                 resumeCount = resumeCount,
                 actions = this,
                 onUnlockRequest = ::requestUnlock,
@@ -109,6 +118,21 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
                 onLeaveChatOpen = { moveTaskToBack(true) },
                 onSettingsClosed = { settingsMessage = null },
             )
+        }
+    }
+
+    /** Recents may be controlled by the launcher/OEM; FLAG_SECURE remains best effort. */
+    @Suppress("DEPRECATION")
+    private fun updateTaskAppearance() {
+        val icon = if (calculatorEnabled) com.rpideas.secretmessage.preview.R.drawable.ic_calculator
+            else com.rpideas.secretmessage.preview.R.mipmap.ic_launcher
+        val label = if (calculatorEnabled) "Calculator" else "Secret Message"
+        runCatching {
+            val drawable = requireNotNull(ContextCompat.getDrawable(this, icon)).mutate()
+            val bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+            drawable.setBounds(0, 0, bitmap.width, bitmap.height)
+            drawable.draw(Canvas(bitmap))
+            setTaskDescription(ActivityManager.TaskDescription(label, bitmap))
         }
     }
 

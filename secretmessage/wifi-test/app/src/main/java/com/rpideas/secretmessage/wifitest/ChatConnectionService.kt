@@ -132,6 +132,12 @@ class ChatConnectionService : Service() {
             }
         }
 
+        /** Refresh an existing notification and channel when calculator mode changes. */
+        fun refreshAppearance(context: Context) {
+            updateChannel(context)
+            if (running) notifyText(context, chatText ?: readyText())
+        }
+
         private fun readyText(): String = tr("Ready for chats from remembered phones")
 
         private fun notifyText(context: Context, text: String) {
@@ -145,15 +151,20 @@ class ChatConnectionService : Service() {
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification(context, text))
         }
 
+        private fun updateChannel(context: Context) {
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            val discreet = NotificationAppearance.discreet(context)
+            val channel = NotificationChannel(CHANNEL_ID, if (discreet) "Background connection" else "Chat connection", NotificationManager.IMPORTANCE_LOW)
+            channel.description = if (discreet) "Background connection notifications." else
+                "Shown while a Secret Message chat is open or the app is ready for chats. It never shows names or messages."
+            channel.setShowBadge(false)
+            // Creating with the same ID updates the name/description without resetting user importance.
+            manager.createNotificationChannel(channel)
+        }
+
         private fun notification(context: Context, text: String): Notification {
-            val manager = context.getSystemService(NotificationManager::class.java)
-            if (manager != null && manager.getNotificationChannel(CHANNEL_ID) == null) {
-                val channel = NotificationChannel(CHANNEL_ID, "Chat connection", NotificationManager.IMPORTANCE_LOW)
-                channel.description = "Shown while a Secret Message chat is open or the app is ready for chats. " +
-                    "It never shows names or messages."
-                channel.setShowBadge(false)
-                manager.createNotificationChannel(channel)
-            }
+            updateChannel(context)
+            val discreet = NotificationAppearance.discreet(context)
             val open = PendingIntent.getActivity(
                 context,
                 0,
@@ -161,9 +172,9 @@ class ChatConnectionService : Service() {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             return NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.stat_notify_chat)
-                .setContentTitle("Secret Message")
-                .setContentText(tr(text))
+                .setSmallIcon(NotificationAppearance.icon(context))
+                .setContentTitle(NotificationAppearance.title(context))
+                .setContentText(if (discreet) tr("Background connection active") else tr(text))
                 .setContentIntent(open)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)

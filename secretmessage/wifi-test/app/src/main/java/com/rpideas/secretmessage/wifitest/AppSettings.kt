@@ -95,8 +95,8 @@ internal fun AppSettingsSections(info: AppSettingsInfo, actions: ConnectActions,
         }
         AppNote(
             tr(
-                "While ready, a notification says only \"Secret Message\" and \"Ready for chats\". On Xiaomi, Redmi " +
-                    "and POCO phones also turn on Autostart for Secret Message (see the guide).",
+                "While ready, Android shows a background notification; calculator mode makes it generic. On Xiaomi, Redmi " +
+                    "and POCO phones also turn on Autostart for Calculator (see the guide).",
             ),
         )
     }

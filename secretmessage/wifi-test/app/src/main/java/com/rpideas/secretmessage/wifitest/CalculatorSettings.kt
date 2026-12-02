@@ -50,7 +50,7 @@ internal fun CalculatorSettings(enabled: Boolean, onEnabled: (Boolean) -> Unit) 
                 }
             })
         }
-        AppNote(tr("This hides the launcher icon, not the app from Android settings or notifications. It is not a security audit."))
+        AppNote(tr("Android App info always says Calculator. When on, notifications are generic. Android can still expose package, permissions and microphone use; this is not a security audit."))
         message?.let { AppNote(tr(it)) }
     }
     if (dialog) {
