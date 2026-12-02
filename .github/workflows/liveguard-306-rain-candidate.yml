@@ -26,7 +26,21 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: {gradle-version: '8.14.3'}
       - name: Unit tests, lint, and signed candidate
-        run: gradle :cleaner:testReleaseUnitTest :cleaner:lintRelease :cleaner:assembleRelease :cleaner:assembleReleaseAndroidTest --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          gradle :cleaner:testReleaseUnitTest :cleaner:lintRelease :cleaner:assembleRelease :cleaner:assembleReleaseAndroidTest --no-daemon --stacktrace 2>&1 | tee /tmp/liveguard306-build.log
+      - name: Report build errors
+        if: failure()
+        run: |
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          p = Path('/tmp/liveguard306-build.log')
+          if p.exists():
+              lines = p.read_text(errors='replace').splitlines()
+              picked = [line for line in lines if any(x in line for x in (' e: ', 'e: file:', 'error:', ' FAILED', 'What went wrong:', 'Execution failed', 'FAILURE:', 'Exception:', 'out of memory'))]
+              for line in picked[-35:]:
+                  print('::error::' + line.replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
+          PYTHON
       - name: Check identity, signer, permissions and baseline
         run: |
           set -euo pipefail
