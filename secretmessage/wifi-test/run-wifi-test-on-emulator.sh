@@ -312,7 +312,7 @@ tap text "English"
 sleep 1
 wait_for text "No remembered phones yet." contains 20
 tap content-desc "Calls"
-wait_for text "Open a chat first to start a voice call."
+wait_for text "A call first connects a verified chat; the other phone must answer both requests."
 tap content-desc "Chats"
 tap content-desc "New chat"
 wait_for text "Start or join a chat" equals 20

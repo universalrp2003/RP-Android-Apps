@@ -25,6 +25,7 @@ class HomeNavigation(unittest.TestCase):
         voice = (K / 'VoiceCallPanel.kt').read_text()
         self.assertIn('VoiceCallPanel(session, autoStart = autoStart', root)
         self.assertIn('pendingVoice?.permits(peer', root)
+        self.assertIn('session.voiceSignals.handle()?.peerId == peer', root)
         self.assertIn('Lifecycle.Event.ON_PAUSE) pendingVoice = null', root)
         self.assertIn('onAutoStartConsumed()', voice)
         self.assertIn('request(Request.START)', voice)

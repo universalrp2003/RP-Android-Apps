@@ -221,7 +221,7 @@ internal fun WifiTestApp(
                                 headerActions = {
                                     val peer = (connection as ConnectionState.Connected).prompt.peerDevice
                                     val autoStart = pendingVoice?.permits(peer, SystemClock.elapsedRealtime(),
-                                        sessionStatus == MlsSessionStatus.CONNECTED_MLS_VERIFIED,
+                                        sessionStatus == MlsSessionStatus.CONNECTED_MLS_VERIFIED && session.voiceSignals.handle()?.peerId == peer,
                                         lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) == true
                                     VoiceCallPanel(session, autoStart = autoStart, onAutoStartConsumed = { pendingVoice = null })
                                 },

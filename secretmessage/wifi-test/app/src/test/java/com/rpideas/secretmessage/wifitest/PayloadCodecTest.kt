@@ -54,6 +54,16 @@ class PayloadCodecTest {
     }
 
     @Test
+    fun malformedUtf8IsNeverReplacedAndDisplayed() {
+        val good = PayloadCodec.encode(DecryptedChatPayload.ChatMessagePayload("id", 60,
+            MessageContent(listOf(InlineSegment.EnglishText("xy")))))
+        val bytes = Base64.getDecoder().decode(good)
+        // Last two bytes are this text segment; the first is an incomplete UTF-8 lead byte.
+        bytes[bytes.lastIndex - 1] = 0xc3.toByte()
+        assertNull(PayloadCodec.decode(Base64.getEncoder().encodeToString(bytes)))
+    }
+
+    @Test
     fun coordinatesKeepAboutFourDecimalPlaces() {
         val odd = VectorStroke(listOf(NormalizedPoint(0.123456f, 0.987654f)), 0.01f)
         val payload = DecryptedChatPayload.ChatMessagePayload("odd", 60, MessageContent(fullPictureStrokes = listOf(odd)))
