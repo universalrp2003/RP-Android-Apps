@@ -63,6 +63,7 @@ internal fun WifiTestApp(
 ) {
     val connection by session.connection.collectAsStateWithLifecycle()
     val attachments by session.attachments.collectAsStateWithLifecycle()
+    val attachmentState = attachments?.worker?.state?.collectAsStateWithLifecycle()?.value
     AppUpdates.Control("Secret-Message", automatic = true)
     val contacts by contactBook.contacts.collectAsStateWithLifecycle()
     val ring by Rings.pending.collectAsStateWithLifecycle()
@@ -200,6 +201,8 @@ internal fun WifiTestApp(
                                         ?: tr("Phone {0}", PeerPins.formatDeviceId(device))
                                 },
                                 chatControls = { attachments?.let { AttachmentPanel(session, it, onChooseAttachment, onSaveAttachment) } },
+                                inlineItemVisible = attachmentState?.let { it.voice && it.phase == AttachmentTransferEngine.Phase.COMPLETE } == true,
+                                inlineItem = { attachments?.let { InlineVoiceMessage(session, it, onSaveAttachment) } },
                             )
                         }
                     }

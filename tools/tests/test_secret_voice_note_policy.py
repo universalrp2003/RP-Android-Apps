@@ -18,6 +18,17 @@ class VoiceNotePolicy(unittest.TestCase):
         self.assertIn('!foreground || !permission || !verifiedChat || callActive', capture)
         self.assertIn('if (!capture.cleanupFailed) lease.release()', panel)
 
+    def test_verified_voice_playback_is_visible_in_chat(self):
+        app = (K / 'WifiTestApp.kt').read_text()
+        inline = (K / 'InlineVoiceMessage.kt').read_text()
+        chat = (ROOT / 'secretmessage/product/src/main/java/com/rpideas/secretmessage/preview/ui/ChatScreen.kt').read_text()
+        self.assertIn('it.voice && it.phase == AttachmentTransferEngine.Phase.COMPLETE', app)
+        self.assertIn('InlineVoiceMessage(session, it, onSaveAttachment)', app)
+        self.assertIn('if (inlineItemVisible) item', chat)
+        self.assertIn('VoiceNotePlayer(session, controller)', inline)
+        self.assertIn('controller.done()', inline)
+        self.assertNotIn('VoiceNotePlayer(session, controller)', (K / 'AttachmentPanel.kt').read_text())
+
     def test_receive_consent_completion_and_audio_exclusion(self):
         controller = (K / 'AttachmentUiController.kt').read_text()
         panel = (K / 'AttachmentPanel.kt').read_text()

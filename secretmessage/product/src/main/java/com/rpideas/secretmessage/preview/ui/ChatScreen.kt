@@ -74,6 +74,8 @@ internal fun ChatScreen(
     onEndChat: (() -> Unit)? = null,
     headerActions: @Composable () -> Unit = {},
     chatControls: @Composable () -> Unit = {},
+    inlineItemVisible: Boolean = false,
+    inlineItem: @Composable () -> Unit = {},
     headerTitle: String = "Secret Message",
 ) {
     val listState = rememberLazyListState()
@@ -89,9 +91,10 @@ internal fun ChatScreen(
     val showNoticeCard = wording.noticeTitle.isNotBlank() || wording.noticeBody.isNotBlank()
     val showFooter = wording.footer.isNotBlank()
     val leadingItems = (if (showNoticeCard) 1 else 0) + 1 + (if (notice != null) 1 else 0)
-    val totalItems = leadingItems + (if (messages.isEmpty()) 1 else messages.size) + (if (showFooter) 1 else 0)
-    LaunchedEffect(messages.size) {
-        if (messages.isNotEmpty()) listState.animateScrollToItem(totalItems - 1)
+    val totalItems = leadingItems + (if (messages.isEmpty() && !inlineItemVisible) 1 else messages.size) +
+        (if (inlineItemVisible) 1 else 0) + (if (showFooter) 1 else 0)
+    LaunchedEffect(messages.size, inlineItemVisible) {
+        if (messages.isNotEmpty() || inlineItemVisible) listState.animateScrollToItem(totalItems - 1)
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -129,7 +132,7 @@ internal fun ChatScreen(
                 if (notice != null) {
                     item { Text(text = notice, color = Warm, fontSize = 12.sp) }
                 }
-                if (messages.isEmpty()) {
+                if (messages.isEmpty() && !inlineItemVisible) {
                     item {
                         EmptyChatNotice(
                             wording,
@@ -143,6 +146,7 @@ internal fun ChatScreen(
                         MessageBubble(message = message, nowElapsedMillis = nowElapsedMillis)
                     }
                 }
+                if (inlineItemVisible) item(key = "inline-attachment") { inlineItem() }
                 if (showFooter) {
                     item {
                         Text(

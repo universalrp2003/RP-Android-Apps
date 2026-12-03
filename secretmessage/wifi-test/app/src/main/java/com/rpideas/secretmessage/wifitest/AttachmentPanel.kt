@@ -74,18 +74,14 @@ internal fun AttachmentPanel(session: LanChatSession, controller: AttachmentUiCo
                     TextButton(onClick = { controller.cancel() }) { Text(tr("Cancel")) }
                 }
                 AttachmentTransferEngine.Phase.COMPLETE -> {
-                    Text(tr(if (snapshot.voice) {
-                        if (controller.canSave()) "Voice message received." else "Voice message sent."
-                    } else if (controller.canSave()) "File received." else "File sent."), fontSize = 12.sp)
-                    if (snapshot.voice && controller.canSave()) {
-                        if (controller.playableVoice() != null) VoiceNotePlayer(session, controller)
-                        else Text(tr("Voice message is unavailable."), fontSize = 11.sp)
+                    if (!snapshot.voice) {
+                        Text(tr(if (controller.canSave()) "File received." else "File sent."), fontSize = 12.sp)
+                        if (controller.canSave() && controller.lastDownload == null) {
+                            Text(tr("Saving creates a copy outside this app; it will remain after the chat ends."), fontSize = 11.sp)
+                            TextButton(onClick = { onSave(name) }) { Text(tr("Save file")) }
+                        }
+                        TextButton(onClick = { controller.done() }) { Text(tr("Done")) }
                     }
-                    if (controller.canSave() && (snapshot.voice || controller.lastDownload == null)) {
-                        Text(tr("Saving creates a copy outside this app; it will remain after the chat ends."), fontSize = 11.sp)
-                        TextButton(onClick = { onSave(name) }) { Text(tr("Save file")) }
-                    }
-                    TextButton(onClick = { controller.done() }) { Text(tr("Done")) }
                 }
                 AttachmentTransferEngine.Phase.DECLINED, AttachmentTransferEngine.Phase.CANCELLED,
                 AttachmentTransferEngine.Phase.FAILED -> {
