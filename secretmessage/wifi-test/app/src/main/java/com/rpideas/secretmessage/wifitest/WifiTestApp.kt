@@ -162,7 +162,7 @@ internal fun WifiTestApp(
                         BackHandler(onBack = onLeaveChatOpen)
                         Column(Modifier.fillMaxSize()) {
                             VoiceCallPanel(session)
-                            attachments?.let { AttachmentPanel(it, onChooseAttachment, onSaveAttachment) }
+                            attachments?.let { AttachmentPanel(session, it, onChooseAttachment, onSaveAttachment) }
                             ChatScreen(
                                 modifier = Modifier.weight(1f),
                                 messages = messages,

@@ -19,9 +19,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Simple one-at-a-time file transfer; voice recording and background delivery are not implemented. */
+/** One transfer at a time; voice notes use the same consent and verified-session channel. */
 @Composable
-internal fun AttachmentPanel(controller: AttachmentUiController, onChoose: () -> Unit, onSave: (String) -> Unit) {
+internal fun AttachmentPanel(session: LanChatSession, controller: AttachmentUiController, onChoose: () -> Unit, onSave: (String) -> Unit) {
     val snapshot by controller.worker.state.collectAsState()
     val issue by controller.worker.issue.collectAsState()
     val preparing by controller.worker.preparing.collectAsState()
@@ -39,7 +39,7 @@ internal fun AttachmentPanel(controller: AttachmentUiController, onChoose: () ->
                     Text(tr(if (preparing) "Preparing file…" else "Choose file"))
                 }
                 AttachmentTransferEngine.Phase.OFFER_RECEIVED -> {
-                    Text(tr("Incoming file: {0}", name), fontSize = 12.sp)
+                    Text(if (snapshot.voice) tr("Incoming voice message") else tr("Incoming file: {0}", name), fontSize = 12.sp)
                     Text(tr("Receive only if you trust the sender and file."), fontSize = 11.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Button(onClick = { controller.accept() }) { Text(tr("Receive")) }
@@ -52,7 +52,13 @@ internal fun AttachmentPanel(controller: AttachmentUiController, onChoose: () ->
                     TextButton(onClick = { controller.cancel() }) { Text(tr("Cancel")) }
                 }
                 AttachmentTransferEngine.Phase.COMPLETE -> {
-                    Text(tr(if (controller.canSave()) "File received." else "File sent."), fontSize = 12.sp)
+                    Text(tr(if (snapshot.voice) {
+                        if (controller.canSave()) "Voice message received." else "Voice message sent."
+                    } else if (controller.canSave()) "File received." else "File sent."), fontSize = 12.sp)
+                    if (snapshot.voice && controller.canSave()) {
+                        if (controller.playableVoice() != null) VoiceNotePlayer(session, controller)
+                        else Text(tr("Voice message is unavailable."), fontSize = 11.sp)
+                    }
                     if (controller.canSave()) {
                         Text(tr("Saving creates a copy outside this app; it will remain after the chat ends."), fontSize = 11.sp)
                         TextButton(onClick = { onSave(name) }) { Text(tr("Save file")) }
@@ -69,6 +75,7 @@ internal fun AttachmentPanel(controller: AttachmentUiController, onChoose: () ->
                     TextButton(onClick = { controller.done() }) { Text(tr("Done")) }
                 }
             }
+            VoiceNotePanel(session, controller)
             if (issue != null) Text(tr(issue!!), fontSize = 11.sp)
         }
     }

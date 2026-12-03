@@ -13,8 +13,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Serializes a transfer engine and its verified MLS channel on one worker. This has not yet been
- * attached to the live session or UI. The caller owns private snapshots, storage limits, UI consent,
+ * Serializes a transfer engine and its verified MLS channel on one worker.
+ * The caller owns private snapshots, storage limits, UI consent,
  * and final save/delete actions. The receiver target factory runs only after explicit accept().
  */
 internal class AttachmentTransferWorker(
@@ -52,10 +52,12 @@ internal class AttachmentTransferWorker(
         post { engine.offer(offer, openSnapshot, now()) }
 
     /** Copy and validate on the worker so file-provider I/O never blocks the chat UI. */
-    fun prepareAndOffer(prepare: () -> AttachmentStorage.Prepared, discard: (AttachmentStorage.Prepared) -> Unit): Boolean {
+    fun prepareAndOffer(prepare: () -> AttachmentStorage.Prepared, discard: (AttachmentStorage.Prepared) -> Unit,
+                        finished: (Boolean) -> Unit = {}): Boolean {
         if (!preparingFlag.compareAndSet(false, true)) return false
         mutablePreparing.value = true
         val queued = post {
+            var offered = false
             try {
                 if (engine.state.phase != AttachmentTransferEngine.Phase.IDLE) return@post emptyList()
                 mutableIssue.value = null
@@ -65,8 +67,12 @@ internal class AttachmentTransferWorker(
                 }
                 val result = if (closed.get()) emptyList() else engine.offer(prepared.offer, { prepared.file.inputStream() }, now())
                 if (result.isEmpty() && runCatching { discard(prepared) }.isFailure) cleanupFailed = true
+                offered = result.isNotEmpty()
                 result
-            } finally { preparingFlag.set(false); mutablePreparing.value = false }
+            } finally {
+                preparingFlag.set(false); mutablePreparing.value = false
+                runCatching { finished(offered) }
+            }
         }
         if (!queued) { preparingFlag.set(false); mutablePreparing.value = false }
         return queued

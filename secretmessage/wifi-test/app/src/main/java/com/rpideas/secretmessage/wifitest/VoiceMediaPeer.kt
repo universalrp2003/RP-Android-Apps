@@ -45,6 +45,9 @@ internal class VoiceMediaPeer private constructor(
 
     private val worker = Executors.newSingleThreadExecutor()
     private val closed = AtomicBoolean(false)
+    private val releaseLock = Any()
+    private var released = false
+    private val releaseListeners = ArrayList<() -> Unit>()
     private var factory: PeerConnectionFactory? = null
     private var audioDevice: JavaAudioDeviceModule? = null
     private var peer: PeerConnection? = null
@@ -156,6 +159,14 @@ internal class VoiceMediaPeer private constructor(
         }
     }
 
+    /** Invoke only after the serial worker has released the native audio device. */
+    fun closeWhenReleased(onReleased: () -> Unit) {
+        val alreadyReleased = synchronized(releaseLock) {
+            if (released) true else { releaseListeners.add(onReleased); false }
+        }
+        if (alreadyReleased) runCatching { onReleased() } else close()
+    }
+
     fun close() {
         if (!closed.compareAndSet(false, true)) return
         try { worker.execute { dispose() } } catch (_: RejectedExecutionException) { }
@@ -174,8 +185,16 @@ internal class VoiceMediaPeer private constructor(
         runCatching { track?.dispose() }; track = null
         runCatching { source?.dispose() }; source = null
         runCatching { factory?.dispose() }; factory = null
-        runCatching { audioDevice?.release() }; audioDevice = null
+        val audioReleased = runCatching { audioDevice?.release() }.isSuccess; audioDevice = null
         pendingIce.clear()
+        // If native release fails, keep the audio lease held rather than starting another capture.
+        if (audioReleased) {
+            val listeners = synchronized(releaseLock) {
+                released = true
+                releaseListeners.toList().also { releaseListeners.clear() }
+            }
+            listeners.forEach { runCatching { it() } }
+        }
     }
 
     companion object {

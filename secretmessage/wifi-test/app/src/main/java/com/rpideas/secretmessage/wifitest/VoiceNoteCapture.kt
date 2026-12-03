@@ -2,7 +2,7 @@ package com.rpideas.secretmessage.wifitest
 
 import java.io.File
 
-/** One foreground-only voice-note draft. This is not wired to the chat UI or transfer yet. */
+/** One foreground-only voice-note draft, kept private until an explicit send. */
 internal class VoiceNoteCapture(private val create: (Long) -> Recorder) : AutoCloseable {
     interface Recorder {
         val file: File

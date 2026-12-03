@@ -41,6 +41,25 @@ internal class AttachmentUiController(
             storage.prepare(input, IdentityStore.randomHex(16), name, mime, voice = false)
         }, discard = { storage.remove(it.file) })
     }
+    /** Snapshot a locally recorded private draft, then offer it only on this verified channel. */
+    fun sendVoice(file: File, finished: (Boolean) -> Unit): Boolean {
+        val allowedDirectory = File(app.cacheDir, "secret-voice-notes")
+        if (runCatching { file.canonicalFile.parentFile != allowedDirectory.canonicalFile }.getOrDefault(true) ||
+            !file.name.startsWith("voice-note-") || !file.name.endsWith(".m4a") ||
+            !file.isFile || file.length() !in 1..VoiceNoteCapture.MAX_BYTES) return false
+        return worker.prepareAndOffer(prepare = {
+            storage.prepare(file.inputStream(), IdentityStore.randomHex(16), "voice-note.m4a", "audio/mp4", voice = true)
+        }, discard = { storage.remove(it.file) }, finished = finished)
+    }
+
+    /** Only completed, hash-verified received voice files are eligible for explicit playback. */
+    fun playableVoice(): File? {
+        val state = worker.state.value
+        val file = receivedFile ?: return null
+        return file.takeIf { state.phase == AttachmentTransferEngine.Phase.COMPLETE && state.voice &&
+            it.isFile && it.length() in 1..VoiceNoteCapture.MAX_BYTES }
+    }
+
     fun accept(): Boolean = worker.accept {
         val created = storage.incoming()
         receivedFile = created.file

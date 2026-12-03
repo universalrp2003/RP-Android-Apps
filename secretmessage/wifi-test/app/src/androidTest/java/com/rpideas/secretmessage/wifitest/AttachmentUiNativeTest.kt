@@ -18,6 +18,46 @@ import java.util.concurrent.TimeUnit
 /** Synthetic document-provider I/O and two local workers; not an Internet or audible test. */
 @RunWith(AndroidJUnit4::class)
 class AttachmentUiNativeTest {
+    @Test fun syntheticVoiceOfferRequiresConsentAndVerifiedCompletion() = runBlocking {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
+        val draft = AndroidVoiceNoteRecorder(app) { error("Recorder not started") }
+        val bytes = ByteArray(AttachmentReceiveGuard.MAX_CHUNK + 20) { (it * 7).toByte() }
+        val queue = LinkedBlockingQueue<Pair<Int, String>>()
+        val a = VerifiedAttachmentChannel { text -> queue.offer(0 to text) }
+        val b = VerifiedAttachmentChannel { text -> queue.offer(1 to text) }
+        val ha = a.openVerified("bbbbbbbbbbbbbbbb " + "b".repeat(64))!!
+        val hb = b.openVerified("aaaaaaaaaaaaaaaa " + "a".repeat(64))!!
+        var sender: AttachmentUiController? = null
+        var receiver: AttachmentUiController? = null
+        try {
+            draft.file.writeBytes(bytes)
+            val sending = AttachmentUiController(app, a, ha).also { sender = it }
+            val receiving = AttachmentUiController(app, b, hb).also { receiver = it }
+            assertTrue(sending.sendVoice(draft.file) {})
+            val offer = queue.poll(8, TimeUnit.SECONDS) ?: error("Offer not sent")
+            val frame = AttachmentSignalCodec.decode(offer.second) as AttachmentSignalCodec.Frame.Offer
+            assertTrue(frame.voice); assertEquals("audio/mp4", frame.mime)
+            assertTrue(b.receive(offer.second))
+            withTimeout(8_000) { receiving.worker.state.first { it.phase == AttachmentTransferEngine.Phase.OFFER_RECEIVED } }
+            assertNull(receiving.playableVoice())
+            assertNull(queue.poll(200, TimeUnit.MILLISECONDS)) // no payload before recipient acceptance
+            assertTrue(receiving.accept())
+            var count = 0
+            while (true) {
+                val item = queue.poll(8, TimeUnit.SECONDS) ?: error("Transfer stalled")
+                if (item.first == 0) assertTrue(b.receive(item.second)) else assertTrue(a.receive(item.second))
+                assertTrue(++count <= 12)
+                val current = AttachmentSignalCodec.decode(item.second)
+                if (item.first == 1 && current is AttachmentSignalCodec.Frame.Control &&
+                    current.kind == AttachmentSignalCodec.ControlKind.RECEIVED) break
+            }
+            withTimeout(8_000) { receiving.worker.state.first { it.phase == AttachmentTransferEngine.Phase.COMPLETE } }
+            assertArrayEquals(bytes, receiving.playableVoice()!!.readBytes())
+        } finally {
+            sender?.close(); receiver?.close(); a.close(); b.close(); draft.discard()
+        }
+    }
+
     @Test fun selectedDocumentTransfersOnlyAfterConsentAndSavesToChosenUri() = runBlocking {
         assumeTrue(Build.VERSION.SDK_INT >= 29)
         val app = InstrumentationRegistry.getInstrumentation().targetContext

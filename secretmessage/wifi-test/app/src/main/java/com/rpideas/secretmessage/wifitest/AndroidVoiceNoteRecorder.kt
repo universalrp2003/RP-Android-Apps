@@ -9,7 +9,7 @@ import androidx.core.content.ContextCompat
 import java.io.File
 
 /**
- * Private, bounded AAC recording adapter. Not yet connected to the app UI. The owner must use
+ * Private, bounded AAC recording adapter. The owner must use
  * VoiceNoteCapture, enforce resumed/verified-chat lifecycle, and call its failure hook on [failed].
  * Platform size/duration limits are a second guard, not a substitute for foreground teardown.
  */
@@ -95,5 +95,14 @@ internal class AndroidVoiceNoteRecorder(
             }
             return ok
         }
+    }
+}
+
+/** Once per process; never clear a draft owned by a live activity during recreation. */
+internal object VoiceNoteCache {
+    private var cleared: Boolean? = null
+    @Synchronized fun ensureCleared(context: Context): Boolean {
+        cleared?.let { return it }
+        return AndroidVoiceNoteRecorder.clearStale(context).also { cleared = it }
     }
 }

@@ -7,7 +7,7 @@ import java.security.MessageDigest
 
 /**
  * Private temporary attachment files. Use one owner per live session and clear stale files on app
- * startup. Not wired to the UI yet. Cleanup is best effort: deletion is not secure erasure, and a
+ * startup. Cleanup is best effort: deletion is not secure erasure, and a
  * process kill can leave files in app-private cache until the next startup cleanup. Never use a
  * peer-supplied filename as a path. Call all operations from a worker, not the UI thread.
  */

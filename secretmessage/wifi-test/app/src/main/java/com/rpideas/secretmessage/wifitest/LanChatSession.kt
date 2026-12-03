@@ -109,13 +109,15 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
     private var queuedAnswer: IncomingRing? = null
     private val contacts = Contacts.book(app)
     private val lock = Any()
+    // Shared across UI recreation; separate leases prevent call and note audio overlapping.
+    val audioUseGate = AudioUseGate()
     // Internal voice signaling only; never transports media or bypasses native MLS verification.
     val voiceSignals = VerifiedVoiceChannel { encoded ->
         if (status.value != MlsSessionStatus.CONNECTED_MLS_VERIFIED) false
         else runCatching { NativeBridge.nativeChatSend(encoded).startsWith("OK|") }.getOrDefault(false)
     }
     // Attachment frames are bound to the same authenticated MLS peer and session. No file data
-    // is stored or logged by the session. The user-facing transfer controller is not wired yet.
+    // is stored or logged by the session. The transfer controller is bound to this verified handle.
     val attachmentSignals = VerifiedAttachmentChannel { encoded ->
         if (status.value != MlsSessionStatus.CONNECTED_MLS_VERIFIED) false
         else runCatching { NativeBridge.nativeChatSend(encoded).startsWith("OK|") }.getOrDefault(false)

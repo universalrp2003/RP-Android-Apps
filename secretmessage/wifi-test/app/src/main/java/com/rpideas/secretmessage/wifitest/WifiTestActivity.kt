@@ -81,6 +81,7 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         Tr.init(this)
         // On process start, discard partial private attachment cache from a prior interrupted chat.
         AttachmentCache.ensureCleared(java.io.File(cacheDir, "secret-attachments"))
+        VoiceNoteCache.ensureCleared(this)
         calculatorEnabled = CalculatorMode.enabled(this)
         calculatorLocked = calculatorEnabled
         runCatching { CalculatorMode.syncLauncher(this) }

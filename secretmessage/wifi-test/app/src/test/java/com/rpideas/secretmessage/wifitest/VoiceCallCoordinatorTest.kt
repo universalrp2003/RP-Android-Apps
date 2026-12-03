@@ -38,6 +38,40 @@ class VoiceCallCoordinatorTest {
             error("unexpected signaling loop")
         }
     }
+    @Test fun callReservationExcludesNotesAndIsReleasedOnTimeoutAndShutdown() {
+        val gate = AudioUseGate(); val note = gate.newLease(); val call = gate.newLease()
+        val channel = VerifiedVoiceChannel { true }
+        val handle = channel.openVerified(pin)!!
+        var time = 100L
+        val coordinator = VoiceCallCoordinator(channel, handle, { time }, { true }, FakeFactory(), {}, call)
+        assertTrue(coordinator.attach())
+        assertTrue(note.acquire()); assertFalse(coordinator.start(id)); assertFalse(call.held())
+        note.release(); assertTrue(coordinator.start(id)); assertTrue(call.held()); assertFalse(note.acquire())
+        time += 15_000L; coordinator.tick()
+        assertFalse(call.held()); assertTrue(note.acquire()); note.release()
+        assertTrue(coordinator.start(id)); assertTrue(call.held())
+        coordinator.shutdown(); assertFalse(call.held()); assertTrue(note.acquire()); note.release()
+    }
+    @Test fun reservationRemainsUntilAsynchronousMediaDisposalFinishes() {
+        val gate = AudioUseGate(); val call = gate.newLease(); val note = gate.newLease()
+        val toA = ArrayDeque<String>(); val toB = ArrayDeque<String>()
+        val a = VerifiedVoiceChannel { toB.add(it); true }; val b = VerifiedVoiceChannel { toA.add(it); true }
+        var released: (() -> Unit)? = null
+        val delayed = VoiceCallCoordinator.MediaFactory { _, _ -> object : VoiceCallCoordinator.Media {
+            override fun description(type: SessionDescription.Type, sdp: String) = Unit
+            override fun candidate(mid: String, line: Int, text: String) = Unit
+            override fun mute(value: Boolean) = Unit
+            override fun close() = Unit
+            override fun closeWhenReleased(onReleased: () -> Unit) { released = onReleased }
+        } }
+        val ca = VoiceCallCoordinator(a, a.openVerified(pin)!!, { 100L }, { true }, delayed, {}, call)
+        val cb = VoiceCallCoordinator(b, b.openVerified(pin)!!, { 100L }, { true }, FakeFactory(), {})
+        fun pump() { repeat(8) { while (toA.isNotEmpty()) a.receive(toA.removeFirst()); while (toB.isNotEmpty()) b.receive(toB.removeFirst()) } }
+        assertTrue(ca.attach()); assertTrue(cb.attach()); assertTrue(ca.start(id)); pump(); assertTrue(cb.accept()); pump()
+        ca.hangup(); assertFalse(note.acquire()); assertFalse(ca.start(id))
+        assertNotNull(released); released!!.invoke()
+        assertTrue(note.acquire()); note.release(); ca.shutdown(); cb.shutdown()
+    }
     @Test fun userAcceptanceAndPermissionAreRequiredBeforeMediaStarts() {
         val f = Fixture(); assertTrue(f.ca.start(id)); f.pump()
         assertEquals(VoiceHandshake.Phase.RINGING_IN, f.cb.snapshot().handshake.phase)
@@ -70,6 +104,28 @@ class VoiceCallCoordinatorTest {
         val g = Fixture(); assertTrue(g.ca.start(id)); g.pump(); assertTrue(g.cb.accept()); g.pump()
         val media = g.fa.calls.single().second; g.time += 60_000L; g.ca.tick()
         assertTrue(media.closed); assertEquals("Connection timed out", g.ca.snapshot().error)
+    }
+    @Test fun synchronousFactoryFailureKeepsLeaseUntilDeviceIsReleased() {
+        val gate = AudioUseGate(); val call = gate.newLease(); val note = gate.newLease()
+        val toA = ArrayDeque<String>(); val toB = ArrayDeque<String>()
+        val a = VerifiedVoiceChannel { toB.add(it); true }; val b = VerifiedVoiceChannel { toA.add(it); true }
+        var released: (() -> Unit)? = null
+        val failing = VoiceCallCoordinator.MediaFactory { _, events ->
+            events.failed()
+            object : VoiceCallCoordinator.Media {
+                override fun description(type: SessionDescription.Type, sdp: String) = Unit
+                override fun candidate(mid: String, line: Int, text: String) = Unit
+                override fun mute(value: Boolean) = Unit
+                override fun close() = Unit
+                override fun closeWhenReleased(onReleased: () -> Unit) { released = onReleased }
+            }
+        }
+        val ca = VoiceCallCoordinator(a, a.openVerified(pin)!!, { 100L }, { true }, FakeFactory(), {})
+        val cb = VoiceCallCoordinator(b, b.openVerified(pin)!!, { 100L }, { true }, failing, {}, call)
+        assertTrue(ca.attach()); assertTrue(cb.attach()); assertTrue(ca.start(id))
+        repeat(5) { while (toB.isNotEmpty()) b.receive(toB.removeFirst()); while (toA.isNotEmpty()) a.receive(toA.removeFirst()) }
+        assertFalse(cb.accept()); assertNotNull(released); assertFalse(note.acquire())
+        released!!.invoke(); assertTrue(note.acquire()); note.release(); ca.shutdown(); cb.shutdown()
     }
     @Test fun synchronousMediaFailureDoesNotRetainNewlyOpenedMedia() {
         val toA = ArrayDeque<String>(); val toB = ArrayDeque<String>()

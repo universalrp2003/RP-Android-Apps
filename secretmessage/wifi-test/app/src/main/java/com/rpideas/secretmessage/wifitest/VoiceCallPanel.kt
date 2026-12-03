@@ -96,7 +96,7 @@ internal fun VoiceCallPanel(session: LanChatSession) {
                     sound.update(it)
                     incomingAlert.update(it)
                     updates.value = it
-                })
+                }, audio = session.audioUseGate.newLease())
             if (c.attach()) controller = c else {
                 screenActive.set(false)
                 sound.close()

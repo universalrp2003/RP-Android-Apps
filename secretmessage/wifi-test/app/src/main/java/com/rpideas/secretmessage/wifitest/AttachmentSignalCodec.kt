@@ -10,7 +10,7 @@ import java.util.Base64
 
 /**
  * Experimental bounded frames for attachments, ONLY inside a verified MLS session. This codec is
- * not wired to the chat yet and is neither a transport nor proof that a peer consented. Callers
+ * not itself a transport or proof that a peer consented. Callers
  * must bind every transfer ID to one authenticated peer and session, require explicit acceptance,
  * bound outstanding transfers, apply backpressure, and discard partial files on failure.
  */

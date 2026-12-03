@@ -15,12 +15,25 @@ internal class VoiceCallCoordinator(
     private val canUseMicrophone: () -> Boolean,
     private val mediaFactory: MediaFactory,
     private val onState: (State) -> Unit,
+    private val audio: AudioReservation = UnrestrictedAudio,
 ) : VerifiedVoiceChannel.Listener {
+    interface AudioReservation {
+        fun acquire(): Boolean
+        fun held(): Boolean
+        fun release()
+    }
+    private object UnrestrictedAudio : AudioReservation {
+        override fun acquire() = true
+        override fun held() = true
+        override fun release() = Unit
+    }
     interface Media {
         fun description(type: SessionDescription.Type, sdp: String)
         fun candidate(mid: String, line: Int, text: String)
         fun mute(value: Boolean)
         fun close()
+        /** Real WebRTC overrides this: close() only schedules native audio disposal. */
+        fun closeWhenReleased(onReleased: () -> Unit) { close(); onReleased() }
     }
     interface MediaEvents {
         fun description(type: SessionDescription.Type, sdp: String)
@@ -34,6 +47,9 @@ internal class VoiceCallCoordinator(
 
     private var state = State()
     private var media: Media? = null
+    private var openingMedia = false
+    private var releasingMedia = false
+    private var releaseRequested = false
     private var initiator = false
     private var disposed = false
     private var connectionDeadline = 0L
@@ -46,19 +62,22 @@ internal class VoiceCallCoordinator(
 
     /** Explicit caller action, after Android permission is granted in a foreground-safe context. */
     @Synchronized fun start(id: String): Boolean {
-        if (!usable() || !canUseMicrophone()) return false
+        if (!usable() || openingMedia || releasingMedia || !canUseMicrophone() ||
+            state.handshake.phase !in setOf(VoiceHandshake.Phase.IDLE, VoiceHandshake.Phase.ENDED)) return false
+        if (!audio.acquire()) return false
         if (state.handshake.phase == VoiceHandshake.Phase.ENDED) state = State()
         val result = VoiceHandshake.start(state.handshake, id, now())
-        if (result.state == state.handshake) return false
+        if (result.state == state.handshake) { audio.release(); return false }
         initiator = true
         return apply(result)
     }
     /** Explicit callee action, after Android permission is granted; otherwise do not answer. */
     @Synchronized fun accept(): Boolean {
-        if (!usable() || !canUseMicrophone() || state.handshake.phase != VoiceHandshake.Phase.RINGING_IN) return false
+        if (!usable() || openingMedia || releasingMedia || !canUseMicrophone() || state.handshake.phase != VoiceHandshake.Phase.RINGING_IN) return false
+        if (!audio.acquire()) return false
         initiator = false
         val result = VoiceHandshake.accept(state.handshake, now())
-        if (!apply(result) || state.handshake.phase != VoiceHandshake.Phase.ACCEPTED) return false
+        if (!apply(result) || state.handshake.phase != VoiceHandshake.Phase.ACCEPTED) { audio.release(); return false }
         return startMedia()
     }
     @Synchronized fun decline() { if (usable()) apply(VoiceHandshake.decline(state.handshake)) }
@@ -115,7 +134,7 @@ internal class VoiceCallCoordinator(
         if (disposed) return
         disposed = true
         channel.detach(handle, this)
-        media?.close(); media = null
+        releaseMedia()
         state = state.copy(connecting = false, connected = false, error = "Chat ended")
         emit()
     }
@@ -127,14 +146,14 @@ internal class VoiceCallCoordinator(
         }
         state = state.copy(handshake = result.state)
         if (result.state.phase == VoiceHandshake.Phase.ENDED) {
-            media?.close(); media = null; connectionDeadline = 0L
+            releaseMedia(); connectionDeadline = 0L
             state = state.copy(connecting = false, connected = false)
         }
         emit()
         return true
     }
     private fun startMedia(): Boolean {
-        if (!usable() || !canUseMicrophone() || media != null) { abort("Microphone is unavailable", notifyPeer = true); return false }
+        if (!usable() || !audio.held() || !canUseMicrophone() || media != null) { abort("Microphone is unavailable", notifyPeer = true); return false }
         val id = state.handshake.id ?: return false
         incomingCandidates = 0; outgoingCandidates = 0
         state = state.copy(connecting = true, connected = false)
@@ -165,23 +184,43 @@ internal class VoiceCallCoordinator(
             }
             override fun failed() = synchronized(this@VoiceCallCoordinator) { if (active(id)) abort("Voice connection failed", true) }
         }
+        openingMedia = true
         val opened = try { mediaFactory.open(initiator, events) } catch (_: Exception) { null }
-        // A factory may synchronously report failure or the session may close while opening.
-        // Never retain a newly opened capture device after the call has already ended.
+        openingMedia = false
+        // A synchronous failure may request release before the factory returns its device.
         if (!active(id) || !canUseMicrophone()) {
-            opened?.close()
+            if (opened != null) closeMediaThenRelease(opened)
+            else if (releaseRequested) { releaseRequested = false; audio.release() }
             if (active(id)) abort("Microphone is unavailable", notifyPeer = true)
             return false
         }
         if (opened == null) { abort("Voice connection could not start", notifyPeer = true); return false }
+        releaseRequested = false
         media = opened
         emit(); return true
+    }
+    private fun releaseMedia() {
+        val old = media
+        media = null
+        when {
+            old != null -> closeMediaThenRelease(old)
+            openingMedia -> releaseRequested = true
+            !releasingMedia -> audio.release()
+        }
+    }
+    private fun closeMediaThenRelease(old: Media) {
+        releaseRequested = false
+        releasingMedia = true
+        // A failure to prove disposal deliberately keeps the reservation held.
+        runCatching { old.closeWhenReleased {
+            synchronized(this) { releasingMedia = false; audio.release() }
+        } }
     }
     private fun active(id: String) = usable() && state.handshake.phase == VoiceHandshake.Phase.ACCEPTED && state.handshake.id == id
     private fun abort(message: String, notifyPeer: Boolean) {
         val id = state.handshake.id
         if (notifyPeer && id != null && usable()) channel.send(handle, VoiceSignalCodec.Signal(VoiceSignalCodec.Kind.END, id))
-        media?.close(); media = null; connectionDeadline = 0L
+        releaseMedia(); connectionDeadline = 0L
         state = state.copy(handshake = VoiceHandshake.State(VoiceHandshake.Phase.ENDED, failure = VoiceHandshake.Failure.CANCELLED),
             connecting = false, connected = false, error = message)
         emit()
@@ -213,6 +252,7 @@ internal class WebRtcVoiceMediaFactory(
             override fun candidate(mid: String, line: Int, text: String) = peer.remoteCandidate(mid, line, text)
             override fun mute(value: Boolean) = peer.mute(value)
             override fun close() = peer.close()
+            override fun closeWhenReleased(onReleased: () -> Unit) = peer.closeWhenReleased(onReleased)
         }
     }
 }
