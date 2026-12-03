@@ -1,0 +1,31 @@
+"""Source guardrails for the candidate home layout; not a visual or device test."""
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+K = ROOT / 'secretmessage/wifi-test/app/src/main/java/com/rpideas/secretmessage/wifitest'
+
+class HomeNavigation(unittest.TestCase):
+    def test_phone_list_and_invitation_page_use_real_actions(self):
+        home = (K / 'MessengerHome.kt').read_text()
+        connect = (K / 'ConnectScreen.kt').read_text()
+        activity = (K / 'WifiTestActivity.kt').read_text()
+        for text in ('onInvitation', 'onOpenSettings', 'contact.deviceId', 'actions.callContact',
+                     'Doorbell.Presence.UNKNOWN', 'Online status unavailable', 'tr("Chats")', 'tr("Calls")'):
+            self.assertIn(text, home)
+        self.assertIn('Open a chat first to start a voice call.', home)
+        self.assertIn('readOnly = true', connect)
+        self.assertIn('actions.joinInvite(invite)', connect)
+        self.assertIn('override fun joinInvite(invite: String) { join(invite) }', activity)
+        self.assertNotIn('Intent.ACTION_VIEW', home)
+
+    def test_in_chat_call_control_stays_foreground_owned(self):
+        root = (K / 'WifiTestApp.kt').read_text()
+        voice = (K / 'VoiceCallPanel.kt').read_text()
+        self.assertIn('headerActions = { VoiceCallPanel(session) }', root)
+        self.assertIn('chatControls = { attachments?.let', root)
+        self.assertIn('VoiceHandshake.Phase.RINGING_IN) showCall = true', voice)
+        self.assertIn('Lifecycle.Event.ON_STOP -> stop()', voice)
+        self.assertIn('controller?.let { it.hangup(); it.shutdown() }', voice)
+
+if __name__ == '__main__': unittest.main()

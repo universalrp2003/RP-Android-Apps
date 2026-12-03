@@ -161,8 +161,6 @@ internal fun WifiTestApp(
                         // Back leaves the chat open (the connection service keeps it); End closes it.
                         BackHandler(onBack = onLeaveChatOpen)
                         Column(Modifier.fillMaxSize()) {
-                            VoiceCallPanel(session)
-                            attachments?.let { AttachmentPanel(session, it, onChooseAttachment, onSaveAttachment) }
                             ChatScreen(
                                 modifier = Modifier.weight(1f),
                                 messages = messages,
@@ -196,6 +194,12 @@ internal fun WifiTestApp(
                                 onChatVisibilityChanged = viewModel::setChatOnScreen,
                                 wording = WifiWording.chat,
                                 onEndChat = session::endChat,
+                                headerActions = { VoiceCallPanel(session) },
+                                headerTitle = (connection as ConnectionState.Connected).prompt.peerDevice.let { device ->
+                                    contacts.firstOrNull { it.deviceId == device }?.label
+                                        ?: tr("Phone {0}", PeerPins.formatDeviceId(device))
+                                },
+                                chatControls = { attachments?.let { AttachmentPanel(session, it, onChooseAttachment, onSaveAttachment) } },
                             )
                         }
                     }

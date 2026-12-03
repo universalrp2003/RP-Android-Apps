@@ -72,6 +72,9 @@ internal fun ChatScreen(
     wording: ChatWording = ChatWording.Preview,
     /** Shows an End button in the header when a build can end a live session. */
     onEndChat: (() -> Unit)? = null,
+    headerActions: @Composable () -> Unit = {},
+    chatControls: @Composable () -> Unit = {},
+    headerTitle: String = "Secret Message",
 ) {
     val listState = rememberLazyListState()
     val currentVisibilityCallback by rememberUpdatedState(onChatVisibilityChanged)
@@ -101,7 +104,9 @@ internal fun ChatScreen(
                 .fillMaxSize()
                 .padding(horizontal = 10.dp, vertical = 4.dp),
         ) {
-            PreviewHeader(wording = wording, onOpenSettings = onOpenSettings, onEndChat = onEndChat)
+            PreviewHeader(wording = wording, onOpenSettings = onOpenSettings, onEndChat = onEndChat,
+                headerActions = headerActions, headerTitle = headerTitle)
+            chatControls()
 
             LazyColumn(
                 state = listState,
@@ -167,7 +172,8 @@ internal fun ChatScreen(
 }
 
 @Composable
-private fun PreviewHeader(wording: ChatWording, onOpenSettings: () -> Unit, onEndChat: (() -> Unit)?) {
+private fun PreviewHeader(wording: ChatWording, onOpenSettings: () -> Unit, onEndChat: (() -> Unit)?,
+                          headerActions: @Composable () -> Unit, headerTitle: String) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -181,11 +187,10 @@ private fun PreviewHeader(wording: ChatWording, onOpenSettings: () -> Unit, onEn
                 Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null, tint = Accent)
             }
         }
-        Column(modifier = Modifier.padding(start = 10.dp)) {
-            Text("Secret Message", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
-            Text(wording.subtitle, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Muted)
+        Column(modifier = Modifier.weight(1f).padding(start = 10.dp)) {
+            Text(headerTitle, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink, maxLines = 1)
+            Text(wording.subtitle, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Muted, maxLines = 1)
         }
-        Spacer(Modifier.weight(1f))
         if (wording.badge.isNotBlank()) {
             Surface(shape = CircleShape, color = Color(0xFF3A3026)) {
                 Text(
@@ -197,6 +202,7 @@ private fun PreviewHeader(wording: ChatWording, onOpenSettings: () -> Unit, onEn
                 )
             }
         }
+        headerActions()
         if (onEndChat != null) {
             TextButton(onClick = onEndChat) { Text(t("End"), color = Warm, fontWeight = FontWeight.Bold) }
         }

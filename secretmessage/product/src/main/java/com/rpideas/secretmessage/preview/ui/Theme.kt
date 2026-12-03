@@ -5,13 +5,13 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-internal val Night = Color(0xFF071C25)
-internal val Panel = Color(0xFF0D3440)
-internal val PanelRaised = Color(0xFF15535A)
-internal val Accent = Color(0xFF79E6D3)
+internal val Night = Color(0xFF0B141A)
+internal val Panel = Color(0xFF18262C)
+internal val PanelRaised = Color(0xFF205142)
+internal val Accent = Color(0xFF53D995)
 internal val Warm = Color(0xFFFFD290)
-internal val Ink = Color(0xFFF4FEFA)
-internal val Muted = Color(0xFFB9D9D3)
+internal val Ink = Color(0xFFF4F7F7)
+internal val Muted = Color(0xFFB4C1C1)
 
 // Brighter teal surfaces with high-contrast text, and distinct actions on the input deck.
 internal val DeckBackground = Color(0xFF0A2530)

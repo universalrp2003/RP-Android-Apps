@@ -10,6 +10,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
@@ -51,6 +55,7 @@ internal fun VoiceCallPanel(session: LanChatSession) {
     var pending by remember(handle) { mutableStateOf<PendingPermission?>(null) }
     var notice by remember(handle) { mutableStateOf<String?>(null) }
     var showCallDetails by remember(handle) { mutableStateOf(false) }
+    var showCall by remember(handle) { mutableStateOf(false) }
     val speakerRoute = remember(handle) { VoiceSpeakerRoute(AndroidVoiceSpeakerRoute(context)) }
     var speakerRequested by remember(handle) { mutableStateOf(false) }
     fun permission() = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -137,6 +142,13 @@ internal fun VoiceCallPanel(session: LanChatSession) {
     LaunchedEffect(state.connected) {
         if (!state.connected) { speakerRoute.close(); speakerRequested = false }
     }
+    LaunchedEffect(state.handshake.phase) {
+        if (state.handshake.phase == VoiceHandshake.Phase.RINGING_IN) showCall = true
+    }
+    IconButton(onClick = { showCall = true }) {
+        Icon(Icons.Outlined.Call, contentDescription = tr("Voice call"),
+            tint = com.rpideas.secretmessage.preview.ui.Accent)
+    }
     if (showCallDetails) {
         AlertDialog(
             onDismissRequest = { showCallDetails = false },
@@ -145,7 +157,10 @@ internal fun VoiceCallPanel(session: LanChatSession) {
             confirmButton = { TextButton(onClick = { showCallDetails = false }) { Text(tr("Close")) } },
         )
     }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 3.dp)) {
+    if (showCall) AlertDialog(
+        onDismissRequest = { showCall = false },
+        title = { Text(tr("Voice call")) },
+        text = { Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Text(tr("Direct call · Some networks may not connect"), modifier = Modifier.weight(1f), fontSize = 11.sp)
             TextButton(onClick = { showCallDetails = true }) { Text(tr("Details"), fontSize = 11.sp) }
@@ -189,5 +204,7 @@ internal fun VoiceCallPanel(session: LanChatSession) {
                 } else notice = tr("Loudspeaker is unavailable on this phone.")
             }) { Text(tr(if (speakerRequested) "Loudspeaker requested · tap for automatic audio" else "Use loudspeaker")) }
         }
-    }
+        } },
+        confirmButton = { TextButton(onClick = { showCall = false }) { Text(tr("Close")) } },
+    )
 }

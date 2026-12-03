@@ -263,6 +263,8 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         join(text)
     }
 
+    override fun joinInvite(invite: String) { join(invite) }
+
     override fun joinPending() {
         val invite = pendingInvite ?: return
         pendingInvite = null

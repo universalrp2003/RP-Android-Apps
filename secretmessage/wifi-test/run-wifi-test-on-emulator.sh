@@ -304,17 +304,22 @@ STEP="install and launch"
 
 STEP="start screen in Tamil, then English"
 # From 1.1.0 the app starts in Tamil (owner request); the rest of this test uses English.
-wait_for text "உரையாடலைத் தொடங்கு அல்லது இணை" equals 40
-wait_for text "முழுக் குறியாக்கம்"
+wait_for text "நினைவில் வைத்த தொலைபேசிகள் இல்லை." contains 40
 tap content-desc "அமைப்புகள்"
 scroll_until text "English"
 tap text "English"
 "$ADB" shell input keyevent 4
 sleep 1
+wait_for text "No remembered phones yet." contains 20
+tap content-desc "Calls"
+wait_for text "Open a chat first to start a voice call."
+tap content-desc "Chats"
+tap content-desc "New chat"
 wait_for text "Start or join a chat" equals 20
 wait_for text "End-to-end encrypted"
-# The app says plainly that it has not been independently security-reviewed.
-wait_for text "Not independently security-reviewed" contains 10
+# The invitation page retains the security disclosure even on a short viewport.
+scroll_until text "Not independently security-reviewed" contains
+scroll up
 
 STEP="host a chat through the Internet relay and stop waiting"
 tap text "Start a chat"
@@ -375,10 +380,10 @@ wait_for text "The official website opens in your browser." contains
 wait_for text "This app never downloads or installs APKs." contains
 scroll_until text "Open official website"
 scroll_until text "Do not bypass an Android security warning." contains
-# About remains part of the settings screen; a single Back press returns to the chat screen.
+# About remains part of Settings; a single Back press returns to the phone list.
 "$ADB" shell input keyevent 4
 sleep 1
-wait_for text "Start a chat"
+wait_for content-desc "New chat"
 
 STEP="calculator mode setup and launcher replacement"
 tap content-desc "Settings"
@@ -419,7 +424,9 @@ wait_for text "AC"
 tap text "AC"
 for digit in 1 3 5 7 9 0; do tap text "$digit"; done
 tap text "="
-wait_for text "Start a chat" equals 30
+wait_for content-desc "New chat" equals 30
+tap content-desc "New chat"
+wait_for text "Start a chat" equals 20
 # Check the ongoing notification emitted by the real foreground service while a chat is starting.
 tap text "Start a chat"
 wait_for text "Waiting for the other phone (up to 3 minutes)" equals 40
@@ -436,7 +443,7 @@ launcher="$("$ADB" shell cmd package resolve-activity --brief -a android.intent.
 "$ADB" shell input keyevent 3
 "$ADB" shell am force-stop "$PACKAGE"
 "$ADB" shell am start -W -n "$PACKAGE/$ACTIVITY" > "$WORK/normal-start.log" 2>&1
-wait_for text "Start a chat" equals 30
+wait_for content-desc "New chat" equals 30
 
 STEP="crash check"
 app_alive || fail "The app exited during the smoke test"
@@ -451,14 +458,19 @@ PACKAGE=com.rpideas.secretmessage.debug
 # Toggling readiness requests notification permission; do not let the OS dialog cover screenshots.
 "$ADB" shell pm grant "$PACKAGE" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
 "$ADB" shell am start -W -n "$PACKAGE/$ACTIVITY" --ez com.rpideas.secretmessage.TEST_SCREENSHOTS true > "$WORK/screenshot-start.log" 2>&1
-wait_for text "உரையாடலைத் தொடங்கு அல்லது இணை" equals 40
+wait_for text "நினைவில் வைத்த தொலைபேசிகள் இல்லை." contains 40
 tap content-desc "அமைப்புகள்"
 scroll_until text "English"
 tap text "English"
 "$ADB" shell input keyevent 4
 sleep 1
-wait_for text "Start or join a chat" equals 20
+wait_for text "No remembered phones yet." contains 20
 capture_screen "01-home"
+tap content-desc "New chat"
+wait_for text "Start or join a chat"
+capture_screen "01b-invitations"
+"$ADB" shell input keyevent 4
+sleep 1
 tap content-desc "Settings"
 scroll_until content-desc "Ready for chats"
 capture_screen "02-ready-on"
