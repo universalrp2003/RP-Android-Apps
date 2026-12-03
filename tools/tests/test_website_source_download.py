@@ -1,6 +1,7 @@
 """The source archive must be easy to find and clearly distinct from APK downloads."""
 from html.parser import HTMLParser
 from pathlib import Path
+import re
 import unittest
 
 
@@ -39,6 +40,34 @@ class SourceDownloadTest(unittest.TestCase):
         self.assertIn('Download Source Code ZIP', links['https://github.com/universalrp2003/RP-Android-Apps/archive/refs/heads/main.zip'])
         self.assertIn('not an installable APK', html)
         self.assertIn('may differ from a released version', html)
+
+    def test_every_app_has_both_source_directory_and_source_zip_near_apk(self):
+        root = Path(__file__).resolve().parents[2]
+        html = (root / 'site/index.html').read_text(encoding='utf-8')
+        directories = {
+            'live-guard': 'cleaner', 'tamilan-keyboard': 'tamilkeyboard', 'tv-guard': 'tvguard',
+            'ramesh-radio': 'radio', 'system-app-disabler': 'appdisabler', 'kurippu': 'kurippu',
+            'weekly-money': 'weeklymoney', 'sms-guard': 'smsguard', 'vasanthi-ai': 'vasanthi',
+            'animal-sounds': 'animalvoice', 'elderly-launcher': 'launcher', 'oor-arivippu': 'oorarivippu',
+            'voice-notes': 'voicenotes', 'daily-vault': 'dailyvault', 'rp-vocal-remover-studio': 'vocalremover',
+            'pulseeq': 'equalizer', 'expense-tracker': 'expensetracker', 'tamil-podcast': 'podcast',
+            'secret-message': 'secretmessage', 'tamilan-store': 'tamilanstore',
+        }
+        cards = re.findall(r'<article\b[^>]*class="card"[^>]*>.*?</article>', html, re.S)
+        self.assertEqual(len(directories), len(cards))
+        found = set()
+        base = 'https://github.com/universalrp2003/RP-Android-Apps/'
+        for card in cards:
+            name = re.search(r'<h2[^>]*id="app-([^"]+)', card).group(1)
+            self.assertIn(name, directories)
+            found.add(name)
+            self.assertTrue((root / directories[name]).is_dir())
+            download_group = re.search(r'<div class="hero-links">(.*?)</div>', card, re.S).group(1)
+            self.assertIn('data-apk=', download_group)
+            self.assertIn(base + 'tree/main/' + directories[name], download_group)
+            self.assertIn(base + 'archive/refs/heads/main.zip', download_group)
+            self.assertIn('Source ZIP · முழுத் தொகுப்பு', download_group)
+        self.assertEqual(set(directories), found)
 
 
 if __name__ == '__main__':
