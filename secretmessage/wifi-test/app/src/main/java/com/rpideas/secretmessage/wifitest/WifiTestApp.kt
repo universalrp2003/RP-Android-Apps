@@ -55,9 +55,12 @@ internal fun WifiTestApp(
     onUnlockRequest: () -> Unit,
     onAppLockToggle: (Boolean) -> String?,
     onLeaveChatOpen: () -> Unit,
+    onChooseAttachment: () -> Unit,
+    onSaveAttachment: (String) -> Unit,
     onSettingsClosed: () -> Unit,
 ) {
     val connection by session.connection.collectAsStateWithLifecycle()
+    val attachments by session.attachments.collectAsStateWithLifecycle()
     AppUpdates.Control("Secret-Message", automatic = true)
     val contacts by contactBook.contacts.collectAsStateWithLifecycle()
     val ring by Rings.pending.collectAsStateWithLifecycle()
@@ -155,6 +158,7 @@ internal fun WifiTestApp(
                         BackHandler(onBack = onLeaveChatOpen)
                         Column(Modifier.fillMaxSize()) {
                             VoiceCallPanel(session)
+                            attachments?.let { AttachmentPanel(it, onChooseAttachment, onSaveAttachment) }
                             ChatScreen(
                                 modifier = Modifier.weight(1f),
                                 messages = messages,

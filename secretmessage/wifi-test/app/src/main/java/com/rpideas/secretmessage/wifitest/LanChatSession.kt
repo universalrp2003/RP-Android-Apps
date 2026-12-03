@@ -120,6 +120,13 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         if (status.value != MlsSessionStatus.CONNECTED_MLS_VERIFIED) false
         else runCatching { NativeBridge.nativeChatSend(encoded).startsWith("OK|") }.getOrDefault(false)
     }
+    private val mutableAttachments = MutableStateFlow<AttachmentUiController?>(null)
+    val attachments: StateFlow<AttachmentUiController?> = mutableAttachments.asStateFlow()
+    private fun closeAttachments() {
+        attachmentSignals.close()
+        mutableAttachments.value?.close()
+        mutableAttachments.value = null
+    }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /** Starts hosting a chat through the Internet relay; returns a message for the screen if it could not start. */
@@ -306,7 +313,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         synchronized(lock) {
             if (mutableConnection.value !is ConnectionState.Connected) return
             voiceSignals.close()
-            attachmentSignals.close()
+            closeAttachments()
             runCatching { NativeBridge.nativeChatEnd() }
             mutableConnection.value = ConnectionState.Ending("Ending the chat on both phones…")
             status.value = MlsSessionStatus.DISCONNECTED
@@ -469,8 +476,11 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                 openDoorbell(prompt.peerDevice.ifEmpty { verifiedPeer.substringBefore(' ') })
                 // Publish the verified handle before notifying the UI that chat is open.
                 voiceSignals.openVerified(verifiedPeer)
-                attachmentSignals.openVerified(verifiedPeer)
+                val attachmentHandle = attachmentSignals.openVerified(verifiedPeer)
                 status.value = MlsSessionStatus.CONNECTED_MLS_VERIFIED
+                mutableAttachments.value = attachmentHandle?.let { handle ->
+                    runCatching { AttachmentUiController(app, attachmentSignals, handle) }.getOrNull()
+                }
                 mutableConnection.value = ConnectionState.Connected(prompt)
                 description.value = connectedDescription(prompt)
                 report.connected()
@@ -497,7 +507,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
             "DELIVERED" -> report.engineAcknowledged()
             "ENDED" -> {
                 voiceSignals.close()
-                attachmentSignals.close()
+                closeAttachments()
                 report.chatEnded(rest)
                 mutableConnection.value = ConnectionState.Ending(SessionText.chatEnd(rest))
                 status.value = MlsSessionStatus.DISCONNECTED
@@ -511,7 +521,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         val answer = synchronized(lock) {
             drainEvents()
             voiceSignals.close()
-            attachmentSignals.close()
+            closeAttachments()
             running.set(false)
             stopRequested = false
             if (result.startsWith("PASS")) {

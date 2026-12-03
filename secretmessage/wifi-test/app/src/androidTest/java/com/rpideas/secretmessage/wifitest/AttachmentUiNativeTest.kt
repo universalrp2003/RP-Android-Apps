@@ -1,0 +1,68 @@
+package com.rpideas.secretmessage.wifitest
+
+import android.content.ContentValues
+import android.os.Build
+import android.provider.MediaStore
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+
+/** Synthetic document-provider I/O and two local workers; not an Internet or audible test. */
+@RunWith(AndroidJUnit4::class)
+class AttachmentUiNativeTest {
+    @Test fun selectedDocumentTransfersOnlyAfterConsentAndSavesToChosenUri() = runBlocking {
+        assumeTrue(Build.VERSION.SDK_INT >= 29)
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
+        val resolver = app.contentResolver
+        fun create(name: String) = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, name)
+            put(MediaStore.Downloads.MIME_TYPE, "application/octet-stream")
+            put(MediaStore.Downloads.RELATIVE_PATH, "Download")
+        })!!
+        val source = create("secret-synthetic-source.bin")
+        val destination = create("secret-synthetic-saved.bin")
+        val bytes = ByteArray(AttachmentReceiveGuard.MAX_CHUNK + 83) { it.toByte() }
+        val queue = LinkedBlockingQueue<Pair<Int, String>>()
+        val a = VerifiedAttachmentChannel { text -> queue.offer(0 to text) }
+        val b = VerifiedAttachmentChannel { text -> queue.offer(1 to text) }
+        val handleA = a.openVerified("bbbbbbbbbbbbbbbb " + "b".repeat(64))!!
+        val handleB = b.openVerified("aaaaaaaaaaaaaaaa " + "a".repeat(64))!!
+        var sender: AttachmentUiController? = null
+        var receiver: AttachmentUiController? = null
+        try {
+            resolver.openOutputStream(source)!!.use { it.write(bytes) }
+            val sending = AttachmentUiController(app, a, handleA).also { sender = it }
+            val receiving = AttachmentUiController(app, b, handleB).also { receiver = it }
+            assertTrue(sending.send(source))
+            val initial = queue.poll(8, TimeUnit.SECONDS) ?: throw AssertionError("Offer not sent")
+            assertEquals(0, initial.first); assertTrue(b.receive(initial.second))
+            withTimeout(8_000) { receiving.worker.state.first { it.phase == AttachmentTransferEngine.Phase.OFFER_RECEIVED } }
+            assertTrue(receiving.accept())
+            var count = 0
+            while (true) {
+                val item = queue.poll(8, TimeUnit.SECONDS) ?: throw AssertionError("Transfer stalled")
+                if (item.first == 0) assertTrue(b.receive(item.second)) else assertTrue(a.receive(item.second))
+                assertTrue(++count <= 12)
+                val frame = AttachmentSignalCodec.decode(item.second)
+                if (item.first == 1 && frame is AttachmentSignalCodec.Frame.Control &&
+                    frame.kind == AttachmentSignalCodec.ControlKind.RECEIVED) break
+            }
+            withTimeout(8_000) { sending.worker.state.first { it.phase == AttachmentTransferEngine.Phase.COMPLETE } }
+            withTimeout(8_000) { receiving.worker.state.first { it.phase == AttachmentTransferEngine.Phase.COMPLETE } }
+            assertTrue(receiving.canSave()); assertTrue(receiving.save(destination))
+            withTimeout(8_000) { receiving.worker.issue.first { it == "File saved." } }
+            assertArrayEquals(bytes, resolver.openInputStream(destination)!!.use { it.readBytes() })
+        } finally {
+            sender?.close(); receiver?.close(); a.close(); b.close()
+            resolver.delete(source, null, null); resolver.delete(destination, null, null)
+        }
+    }
+}

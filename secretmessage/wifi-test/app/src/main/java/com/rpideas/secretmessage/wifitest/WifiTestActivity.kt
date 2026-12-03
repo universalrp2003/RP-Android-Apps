@@ -51,6 +51,16 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
     private var deferredRing: Intent? = null
     private var resumeCount by mutableIntStateOf(0)
     private var askedForNotifications = false
+    private var choosingFor: AttachmentUiController? = null
+    private var savingFor: AttachmentUiController? = null
+    private val chooseAttachment = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val owner = choosingFor; choosingFor = null
+        if (uri != null && owner != null && session.attachments.value === owner) owner.send(uri)
+    }
+    private val saveAttachment = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val owner = savingFor; savingFor = null
+        if (uri != null && owner != null && session.attachments.value === owner) owner.save(uri)
+    }
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) {
             // The chat works either way; without notifications the connection service is just not shown.
@@ -65,6 +75,8 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
             intent.getBooleanExtra("com.rpideas.secretmessage.TEST_SCREENSHOTS", false)
         if (!syntheticScreenshot) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         Tr.init(this)
+        // On process start, discard partial private attachment cache from a prior interrupted chat.
+        AttachmentCache.ensureCleared(java.io.File(cacheDir, "secret-attachments"))
         calculatorEnabled = CalculatorMode.enabled(this)
         calculatorLocked = calculatorEnabled
         runCatching { CalculatorMode.syncLauncher(this) }
@@ -120,6 +132,14 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
                 onUnlockRequest = ::requestUnlock,
                 onAppLockToggle = ::toggleAppLock,
                 onLeaveChatOpen = { moveTaskToBack(true) },
+                onChooseAttachment = {
+                    choosingFor = session.attachments.value
+                    if (choosingFor != null) chooseAttachment.launch(arrayOf("*/*"))
+                },
+                onSaveAttachment = { name ->
+                    savingFor = session.attachments.value
+                    if (savingFor != null) saveAttachment.launch(AttachmentUiController.safeName(name))
+                },
                 onSettingsClosed = { settingsMessage = null },
             )
         }

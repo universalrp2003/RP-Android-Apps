@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.asStateFlow
 internal class AttachmentTransferWorker(
     private val channel: VerifiedAttachmentChannel,
     private val handle: VerifiedAttachmentChannel.Handle,
+    private val afterClose: () -> Unit = {},
     private val now: () -> Long,
 ) : VerifiedAttachmentChannel.Listener, AutoCloseable {
     data class ReceiveTarget(val output: OutputStream, val discard: () -> Unit)
@@ -30,6 +31,11 @@ internal class AttachmentTransferWorker(
     private val overflow = AtomicBoolean(false)
     private val mutableState = MutableStateFlow(engine.state)
     val state: StateFlow<AttachmentTransferEngine.Snapshot> = mutableState.asStateFlow()
+    private val mutableIssue = MutableStateFlow<String?>(null)
+    val issue: StateFlow<String?> = mutableIssue.asStateFlow()
+    private val preparingFlag = AtomicBoolean(false)
+    private val mutablePreparing = MutableStateFlow(false)
+    val preparing: StateFlow<Boolean> = mutablePreparing.asStateFlow()
     @Volatile var cleanupFailed = false
         private set
     private var timer: ScheduledFuture<*>? = null
@@ -44,6 +50,27 @@ internal class AttachmentTransferWorker(
     }
     fun offer(offer: AttachmentSignalCodec.Frame.Offer, openSnapshot: () -> InputStream): Boolean =
         post { engine.offer(offer, openSnapshot, now()) }
+
+    /** Copy and validate on the worker so file-provider I/O never blocks the chat UI. */
+    fun prepareAndOffer(prepare: () -> AttachmentStorage.Prepared, discard: (AttachmentStorage.Prepared) -> Unit): Boolean {
+        if (!preparingFlag.compareAndSet(false, true)) return false
+        mutablePreparing.value = true
+        val queued = post {
+            try {
+                if (engine.state.phase != AttachmentTransferEngine.Phase.IDLE) return@post emptyList()
+                mutableIssue.value = null
+                val prepared = try { prepare() } catch (_: Exception) {
+                    mutableIssue.value = "Could not prepare the file. Check its size and try again."
+                    return@post emptyList()
+                }
+                val result = if (closed.get()) emptyList() else engine.offer(prepared.offer, { prepared.file.inputStream() }, now())
+                if (result.isEmpty() && runCatching { discard(prepared) }.isFailure) cleanupFailed = true
+                result
+            } finally { preparingFlag.set(false); mutablePreparing.value = false }
+        }
+        if (!queued) { preparingFlag.set(false); mutablePreparing.value = false }
+        return queued
+    }
     fun accept(openTarget: () -> ReceiveTarget): Boolean = post {
         if (engine.state.phase != AttachmentTransferEngine.Phase.OFFER_RECEIVED) return@post emptyList()
         val target = openTarget()
@@ -54,9 +81,24 @@ internal class AttachmentTransferWorker(
         }
         result
     }
+    /** Saves an already completed receiver file to a destination chosen by the local user. */
+    fun saveCompleted(save: () -> Unit): Boolean = post {
+        if (engine.state.phase != AttachmentTransferEngine.Phase.COMPLETE) return@post emptyList()
+        mutableIssue.value = try { save(); "File saved." } catch (_: Exception) { "Could not save the file." }
+        emptyList()
+    }
     fun decline(): Boolean = post { engine.decline() }
     fun cancel(): Boolean = post { engine.cancel() }
     fun reset(): Boolean = post { engine.reset(); emptyList() }
+    fun resetAndCleanup(clear: () -> Boolean): Boolean = post {
+        if (engine.reset()) {
+            if (!clear()) {
+                cleanupFailed = true
+                mutableIssue.value = "Could not remove a temporary file."
+            } else mutableIssue.value = null
+        }
+        emptyList()
+    }
 
     override fun onFrame(handle: VerifiedAttachmentChannel.Handle, frame: AttachmentSignalCodec.Frame) {
         if (handle != this.handle || closed.get()) return
@@ -76,12 +118,18 @@ internal class AttachmentTransferWorker(
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
         channel.detach(handle, this)
+        preparingFlag.set(false); mutablePreparing.value = false
         timer?.cancel(false)
         try {
             worker.execute {
-                engine.close(); refresh(); worker.shutdown()
+                engine.close()
+                if (runCatching { afterClose() }.isFailure) cleanupFailed = true
+                refresh(); worker.shutdown()
             }
-        } catch (_: RejectedExecutionException) { worker.shutdown() }
+        } catch (_: RejectedExecutionException) {
+            if (runCatching { afterClose() }.isFailure) cleanupFailed = true
+            worker.shutdown()
+        }
     }
     private fun post(action: () -> List<AttachmentSignalCodec.Frame>): Boolean {
         if (closed.get()) return false
@@ -99,6 +147,12 @@ internal class AttachmentTransferWorker(
         } catch (_: Exception) { engine.transportFailed() }
         refresh()
     }
-    private fun refresh() { mutableState.value = engine.state; if (engine.cleanupFailed) cleanupFailed = true }
+    private fun refresh() {
+        mutableState.value = engine.state
+        if (engine.cleanupFailed) {
+            cleanupFailed = true
+            mutableIssue.value = "Could not remove a temporary file."
+        }
+    }
     private companion object { const val MAX_PENDING_FRAMES = 32 }
 }

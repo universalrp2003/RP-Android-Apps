@@ -271,6 +271,11 @@ STEP="explicit speaker route and cleanup, emulator only"
   com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/voice-speaker.log" 2>&1 \
   || fail "$(cat "$WORK/voice-speaker.log")"
 grep -q 'OK (1 test)' "$WORK/voice-speaker.log" || fail "$(cat "$WORK/voice-speaker.log")"
+STEP="synthetic attachment consent, private cache and document save, emulator only"
+"$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.AttachmentUiNativeTest \
+  com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/attachment-ui.log" 2>&1 \
+  || fail "$(cat "$WORK/attachment-ui.log")"
+grep -q 'OK (1 test)' "$WORK/attachment-ui.log" || fail "$(cat "$WORK/attachment-ui.log")"
 "$ADB" shell pm revoke com.rpideas.secretmessage.debug android.permission.RECORD_AUDIO
 "$ADB" uninstall com.rpideas.secretmessage.debug.test >/dev/null
 "$ADB" uninstall com.rpideas.secretmessage.debug >/dev/null
