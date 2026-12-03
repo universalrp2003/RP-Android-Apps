@@ -24,6 +24,10 @@ class VoiceIncomingNotificationTest {
             assertNotNull("Incoming notification was not posted", posted)
             assertEquals(AndroidIncomingVoiceAlert.CHANNEL_ID, posted!!.notification.channelId)
             alert.update(VoiceCallCoordinator.State(handshake = VoiceHandshake.State(VoiceHandshake.Phase.ACCEPTED)))
+            // NotificationManager may apply cancellation asynchronously, even after cancel returns.
+            val deadline = android.os.SystemClock.elapsedRealtime() + 5_000L
+            while (manager.activeNotifications.any { it.id == AndroidIncomingVoiceAlert.NOTIFICATION_ID } &&
+                android.os.SystemClock.elapsedRealtime() < deadline) Thread.sleep(50)
             assertNull(manager.activeNotifications.firstOrNull { it.id == AndroidIncomingVoiceAlert.NOTIFICATION_ID })
         } finally { alert.close() }
     }
