@@ -127,6 +127,7 @@ PY
     android.permission.FOREGROUND_SERVICE \
     android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE \
     android.permission.INTERNET \
+    android.permission.MODIFY_AUDIO_SETTINGS \
     android.permission.POST_NOTIFICATIONS \
     android.permission.RECEIVE_BOOT_COMPLETED \
     android.permission.RECORD_AUDIO \
