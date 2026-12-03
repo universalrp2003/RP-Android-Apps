@@ -66,7 +66,12 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
 def files():
     yield OUT / 'EmbeddedKeyboardController.java', make_controller().encode()
     for name in DEPS:
-        yield OUT / (name + '.java'), (SRC / (name + '.java')).read_bytes()
+        data = (SRC / (name + '.java')).read_bytes()
+        if name == 'FittingKeyButton':
+            # The original intentionally uses Android's Button for identical key metrics.
+            data = data.replace(b'final class FittingKeyButton extends Button {',
+                b'@android.annotation.SuppressLint("AppCompatCustomView")\nfinal class FittingKeyButton extends Button {')
+        yield OUT / (name + '.java'), data
     for name in ('en.txt', 'ta.txt', 'wordfreq-license.txt', 'wordfreq-notices.txt'):
         data = (ASSETS / name).read_bytes()
         # Keep contents verbatim apart from redundant final blank lines.

@@ -8,6 +8,7 @@ import android.view.Gravity;
 import android.widget.Button;
 
 /** Fit and clip every label inside its own key, including Tamil glyph overhangs. */
+@android.annotation.SuppressLint("AppCompatCustomView")
 final class FittingKeyButton extends Button {
     private int maxSp;
     private final int verticalAllowanceDp;
