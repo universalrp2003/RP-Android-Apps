@@ -79,29 +79,37 @@ internal fun VoiceCallPanel(session: LanChatSession) {
     }
     DisposableEffect(lifecycle, handle) {
         var ringback: VoiceRingback? = null
+        var incoming: VoiceIncomingAlert? = null
         fun attach() {
             if (controller != null || handle == null) return
             screenActive.set(true)
             val sound = VoiceRingback(AndroidRingbackTone())
+            val incomingAlert = VoiceIncomingAlert(AndroidIncomingVoiceAlert(context.applicationContext))
             ringback = sound
+            incoming = incomingAlert
             // Only free STUN for discovering direct paths; never supply a TURN relay.
             val ice = DirectVoiceIce.servers()
             val c = VoiceCallCoordinator(session.voiceSignals, handle, SystemClock::elapsedRealtime,
                 { screenActive.get() && permission() }, WebRtcVoiceMediaFactory(context.applicationContext, ice), {
                     sound.update(it)
+                    incomingAlert.update(it)
                     updates.value = it
                 })
             if (c.attach()) controller = c else {
                 screenActive.set(false)
                 sound.close()
+                incomingAlert.close()
                 ringback = null
+                incoming = null
             }
         }
         fun stop() {
             screenActive.set(false)
             pending = null
             ringback?.close()
+            incoming?.close()
             ringback = null
+            incoming = null
             controller?.let { it.hangup(); it.shutdown() }
             controller = null
             updates.value = VoiceCallCoordinator.State()
