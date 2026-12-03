@@ -405,6 +405,8 @@ fi
 STEP="capture synthetic interface screenshots"
 "$ADB" install -r "$DEBUG_APK" > "$WORK/screenshot-install.log" 2>&1 || fail "$(cat "$WORK/screenshot-install.log")"
 PACKAGE=com.rpideas.secretmessage.debug
+# Toggling readiness requests notification permission; do not let the OS dialog cover screenshots.
+"$ADB" shell pm grant "$PACKAGE" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
 "$ADB" shell am start -W -n "$PACKAGE/$ACTIVITY" --ez com.rpideas.secretmessage.TEST_SCREENSHOTS true > "$WORK/screenshot-start.log" 2>&1
 wait_for text "உரையாடலைத் தொடங்கு அல்லது இணை" equals 40
 tap text "English"
