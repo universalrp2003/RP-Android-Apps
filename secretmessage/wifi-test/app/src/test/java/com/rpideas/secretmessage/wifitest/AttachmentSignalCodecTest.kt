@@ -21,6 +21,8 @@ class AttachmentSignalCodecTest {
         val chunk = AttachmentSignalCodec.Frame.Chunk(id, 100, ByteArray(AttachmentReceiveGuard.MAX_CHUNK) { it.toByte() })
         val result = AttachmentSignalCodec.decode(AttachmentSignalCodec.encode(chunk)) as AttachmentSignalCodec.Frame.Chunk
         assertEquals(chunk.offset, result.offset); assertArrayEquals(chunk.data, result.data)
+        val progress = AttachmentSignalCodec.Frame.Progress(id, 123)
+        assertEquals(progress, AttachmentSignalCodec.decode(AttachmentSignalCodec.encode(progress)))
         val voice = offer("voice.m4a", "audio/mp4", true)
         assertTrue((AttachmentSignalCodec.decode(AttachmentSignalCodec.encode(voice)) as AttachmentSignalCodec.Frame.Offer).voice)
         for (kind in AttachmentSignalCodec.ControlKind.entries) {
@@ -39,6 +41,8 @@ class AttachmentSignalCodecTest {
             AttachmentSignalCodec.Frame.Chunk(id, AttachmentReceiveGuard.MAX_BYTES, byteArrayOf(1)),
             AttachmentSignalCodec.Frame.Chunk(id, 0, ByteArray(AttachmentReceiveGuard.MAX_CHUNK + 1)),
             AttachmentSignalCodec.Frame.Chunk(id, 0, byteArrayOf()),
+            AttachmentSignalCodec.Frame.Progress(id, 0),
+            AttachmentSignalCodec.Frame.Progress(id, AttachmentReceiveGuard.MAX_BYTES + 1),
         )
         invalid.forEach { frame -> assertThrows(IllegalArgumentException::class.java) { AttachmentSignalCodec.encode(frame) } }
     }
