@@ -53,6 +53,7 @@ internal class VoiceCallCoordinator(
     private var initiator = false
     private var disposed = false
     private var connectionDeadline = 0L
+    private var nextProbeAt = 0L
     private var incomingCandidates = 0
     private var outgoingCandidates = 0
 
@@ -66,9 +67,11 @@ internal class VoiceCallCoordinator(
             state.handshake.phase !in setOf(VoiceHandshake.Phase.IDLE, VoiceHandshake.Phase.ENDED)) return false
         if (!audio.acquire()) return false
         if (state.handshake.phase == VoiceHandshake.Phase.ENDED) state = State()
-        val result = VoiceHandshake.start(state.handshake, id, now())
+        val startedAt = now()
+        val result = VoiceHandshake.start(state.handshake, id, startedAt)
         if (result.state == state.handshake) { audio.release(); return false }
         initiator = true
+        nextProbeAt = nextProbe(startedAt)
         return apply(result)
     }
     /** Explicit callee action, after Android permission is granted; otherwise do not answer. */
@@ -84,8 +87,18 @@ internal class VoiceCallCoordinator(
     @Synchronized fun hangup() { if (usable()) apply(VoiceHandshake.hangup(state.handshake)) }
     @Synchronized fun tick() {
         if (!usable()) return
-        apply(VoiceHandshake.expire(state.handshake, now()))
-        if (state.connecting && connectionDeadline != 0L && now() >= connectionDeadline) abort("Connection timed out", notifyPeer = true)
+        val time = now()
+        apply(VoiceHandshake.expire(state.handshake, time))
+        // The peer's chat may open just before its voice UI attaches. Retry only the
+        // idempotent probe, bounded by the existing handshake deadline; never accept for them.
+        if (state.handshake.phase == VoiceHandshake.Phase.PROBING && time >= nextProbeAt) {
+            val id = state.handshake.id ?: return
+            if (!channel.send(handle, VoiceSignalCodec.Signal(VoiceSignalCodec.Kind.PROBE, id))) {
+                abort("Could not send call control", notifyPeer = false); return
+            }
+            nextProbeAt = nextProbe(time)
+        }
+        if (state.connecting && connectionDeadline != 0L && time >= connectionDeadline) abort("Connection timed out", notifyPeer = true)
         else if (media != null && !canUseMicrophone()) abort("Microphone is unavailable", notifyPeer = true)
     }
     @Synchronized fun mute(value: Boolean) {
@@ -226,7 +239,9 @@ internal class VoiceCallCoordinator(
         emit()
     }
     private fun emit() { runCatching { onState(state) } }
+    private fun nextProbe(time: Long) = if (time > Long.MAX_VALUE - PROBE_RETRY_MS) Long.MAX_VALUE else time + PROBE_RETRY_MS
     private companion object {
+        const val PROBE_RETRY_MS = 2_000L
         const val CONNECTION_WAIT_MS = 60_000L
         const val MAX_CANDIDATES = 128
         val CONTROL = setOf(VoiceSignalCodec.Kind.PROBE, VoiceSignalCodec.Kind.READY, VoiceSignalCodec.Kind.INVITE,

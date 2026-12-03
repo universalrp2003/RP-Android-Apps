@@ -72,6 +72,19 @@ class VoiceCallCoordinatorTest {
         assertNotNull(released); released!!.invoke()
         assertTrue(note.acquire()); note.release(); ca.shutdown(); cb.shutdown()
     }
+    @Test fun probeRetriesWhenPeerVoiceScreenIsNotAttachedYet() {
+        val f = Fixture()
+        assertTrue(f.ca.start(id))
+        assertEquals(1, f.toB.size)
+        f.toB.removeFirst() // first probe arrived before the other voice UI attached
+        f.time += 1_999; f.ca.tick(); assertTrue(f.toB.isEmpty())
+        f.time++; f.ca.tick(); assertEquals(1, f.toB.size)
+        f.pump()
+        assertEquals(VoiceHandshake.Phase.RINGING_IN, f.cb.snapshot().handshake.phase)
+        assertTrue(f.fa.calls.isEmpty()); assertTrue(f.fb.calls.isEmpty())
+        f.time += 2_000; f.ca.tick(); assertTrue(f.toB.isEmpty()) // no retries after readiness
+        f.ca.shutdown(); f.cb.shutdown()
+    }
     @Test fun userAcceptanceAndPermissionAreRequiredBeforeMediaStarts() {
         val f = Fixture(); assertTrue(f.ca.start(id)); f.pump()
         assertEquals(VoiceHandshake.Phase.RINGING_IN, f.cb.snapshot().handshake.phase)
