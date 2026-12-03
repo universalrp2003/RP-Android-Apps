@@ -58,6 +58,7 @@ internal fun MessengerHome(
     actions: ConnectActions,
     onOpenSettings: () -> Unit,
     onInvitation: () -> Unit,
+    onVoiceContact: (String) -> Unit,
 ) {
     var calls by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Contact?>(null) }
@@ -79,7 +80,7 @@ internal fun MessengerHome(
                             Text(tr("Join this chat"))
                         }
                     }
-                    if (calls) Text(tr("Open a chat first to start a voice call."), color = Muted, fontSize = 12.sp,
+                    if (calls) Text(tr("A call first connects a verified chat; the other phone must answer both requests."), color = Muted, fontSize = 12.sp,
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp))
                     if (contacts.isNotEmpty()) Text(tr("Status updates about every 45 seconds and can change."), color = Muted,
                         fontSize = 11.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
@@ -97,7 +98,7 @@ internal fun MessengerHome(
                         else -> tr("Checking…")
                     }
                     Row(Modifier.fillMaxWidth().clickable(enabled = contact.card != null || callingYou) {
-                        actions.callContact(contact.deviceId)
+                        if (calls && !callingYou) onVoiceContact(contact.deviceId) else actions.callContact(contact.deviceId)
                     }.padding(start = 18.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(52.dp).background(PanelRaised, CircleShape), contentAlignment = Alignment.Center) {
@@ -111,9 +112,16 @@ internal fun MessengerHome(
                         IconButton(onClick = { editing = contact }, modifier = Modifier.semantics { contentDescription = "Edit ${contact.label}" }) {
                             Icon(Icons.Outlined.Edit, contentDescription = null, tint = Muted, modifier = Modifier.size(19.dp))
                         }
-                        TextButton(onClick = { actions.callContact(contact.deviceId) }, enabled = contact.card != null || callingYou,
-                            modifier = Modifier.semantics { contentDescription = "Chat with ${contact.label}" }) {
-                            Text(tr(if (callingYou) "Answer" else "Chat"))
+                        if (calls && !callingYou) {
+                            IconButton(onClick = { onVoiceContact(contact.deviceId) }, enabled = contact.card != null,
+                                modifier = Modifier.semantics { contentDescription = "Voice call ${contact.label}" }) {
+                                Icon(Icons.Outlined.Call, contentDescription = null, tint = if (contact.card != null) Accent else Muted)
+                            }
+                        } else {
+                            TextButton(onClick = { actions.callContact(contact.deviceId) }, enabled = contact.card != null || callingYou,
+                                modifier = Modifier.semantics { contentDescription = "Chat with ${contact.label}" }) {
+                                Text(tr(if (callingYou) "Answer" else "Chat"))
+                            }
                         }
                     }
                 }

@@ -13,6 +13,7 @@ internal object TamilText {
         "Android 8–9 require shared-storage permission." to "Android 8–9-இல் பகிரப்பட்ட சேமிப்பக அனுமதி தேவை.",
         "Storage allowed. Tap Receive again." to "சேமிப்பகம் அனுமதிக்கப்பட்டது. மீண்டும் பெறு என்பதைத் தட்டவும்.",
         "Storage permission is needed to save to Downloads on this Android version." to "இந்த Android பதிப்பில் Downloads-இல் சேமிக்க சேமிப்பக அனுமதி தேவை.",
+        "A call first connects a verified chat; the other phone must answer both requests." to "அழைப்பு முதலில் சரிபார்க்கப்பட்ட உரையாடலை இணைக்கும்; மற்ற தொலைபேசியில் இரு கோரிக்கைகளையும் ஏற்க வேண்டும்.",
         "One voice message at a time. Tap Done to remove it and receive another." to "ஒரு நேரத்தில் ஒரு குரல் செய்தி மட்டும். அதை நீக்கி அடுத்ததைப் பெற முடிந்தது என்பதைத் தட்டவும்.",
         "File saved to Downloads." to "கோப்பு Downloads-இல் சேமிக்கப்பட்டது.",
         "Could not save to Downloads. Use Save file to retry." to "Downloads-இல் சேமிக்க முடியவில்லை. மீண்டும் முயற்சிக்க கோப்பைச் சேமி என்பதைப் பயன்படுத்தவும்.",

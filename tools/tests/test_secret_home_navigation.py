@@ -13,7 +13,8 @@ class HomeNavigation(unittest.TestCase):
         for text in ('onInvitation', 'onOpenSettings', 'contact.deviceId', 'actions.callContact',
                      'Doorbell.Presence.UNKNOWN', 'Online status unavailable', 'tr("Chats")', 'tr("Calls")'):
             self.assertIn(text, home)
-        self.assertIn('Open a chat first to start a voice call.', home)
+        self.assertIn('onVoiceContact(contact.deviceId)', home)
+        self.assertIn('the other phone must answer both requests', home)
         self.assertIn('readOnly = true', connect)
         self.assertIn('actions.joinInvite(invite)', connect)
         self.assertIn('override fun joinInvite(invite: String) { join(invite) }', activity)
@@ -22,7 +23,11 @@ class HomeNavigation(unittest.TestCase):
     def test_in_chat_call_control_stays_foreground_owned(self):
         root = (K / 'WifiTestApp.kt').read_text()
         voice = (K / 'VoiceCallPanel.kt').read_text()
-        self.assertIn('headerActions = { VoiceCallPanel(session) }', root)
+        self.assertIn('VoiceCallPanel(session, autoStart = autoStart', root)
+        self.assertIn('pendingVoice?.permits(peer', root)
+        self.assertIn('Lifecycle.Event.ON_PAUSE) pendingVoice = null', root)
+        self.assertIn('onAutoStartConsumed()', voice)
+        self.assertIn('request(Request.START)', voice)
         self.assertIn('chatControls = { attachments?.let', root)
         self.assertIn('VoiceHandshake.Phase.RINGING_IN) showCall = true', voice)
         self.assertIn('Lifecycle.Event.ON_STOP -> stop()', voice)

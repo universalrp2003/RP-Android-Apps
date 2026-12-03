@@ -18,7 +18,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.rpideas.secretmessage.preview.transport.MlsSessionStatus
 import com.rpideas.secretmessage.preview.chat.ChatViewModel
 import com.rpideas.secretmessage.preview.chat.ComposerPolicy
 import com.rpideas.secretmessage.preview.security.AppLockController
@@ -79,6 +83,25 @@ internal fun WifiTestApp(
     var lockMessage by remember { mutableStateOf<String?>(null) }
     var chatNotice by remember { mutableStateOf<String?>(null) }
     val presence = remember { mutableStateMapOf<String, Doorbell.Presence>() }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var pendingVoice by remember { mutableStateOf<PendingVoiceStart?>(null) }
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_PAUSE) pendingVoice = null }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer); pendingVoice = null }
+    }
+    LaunchedEffect(pendingVoice, connection, appLock.locked) {
+        val pending = pendingVoice ?: return@LaunchedEffect
+        val current = session.connection.value
+        if (appLock.locked || current is ConnectionState.Idle || current is ConnectionState.Ending ||
+            (current is ConnectionState.Connected && current.prompt.peerDevice != pending.deviceId)) {
+            pendingVoice = null
+        } else {
+            val left = PendingVoiceStart.MAX_WAIT_MS - (SystemClock.elapsedRealtime() - pending.startedAt)
+            if (left > 0) delay(left)
+            if (pendingVoice == pending) pendingVoice = null
+        }
+    }
 
     // A chat request is shown until it expires; this tick removes it from the screen on time.
     var ringClock by remember { mutableIntStateOf(0) }
@@ -195,7 +218,13 @@ internal fun WifiTestApp(
                                 onChatVisibilityChanged = viewModel::setChatOnScreen,
                                 wording = WifiWording.chat,
                                 onEndChat = session::endChat,
-                                headerActions = { VoiceCallPanel(session) },
+                                headerActions = {
+                                    val peer = (connection as ConnectionState.Connected).prompt.peerDevice
+                                    val autoStart = pendingVoice?.permits(peer, SystemClock.elapsedRealtime(),
+                                        sessionStatus == MlsSessionStatus.CONNECTED_MLS_VERIFIED,
+                                        lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) == true
+                                    VoiceCallPanel(session, autoStart = autoStart, onAutoStartConsumed = { pendingVoice = null })
+                                },
                                 headerTitle = (connection as ConnectionState.Connected).prompt.peerDevice.let { device ->
                                     contacts.firstOrNull { it.deviceId == device }?.label
                                         ?: tr("Phone {0}", PeerPins.formatDeviceId(device))
@@ -217,6 +246,15 @@ internal fun WifiTestApp(
                             actions = actions,
                             onOpenSettings = { showSettings = true },
                             onOpenGuide = { showGuide = true },
+                            onVoiceContact = { deviceId ->
+                                val callingYou = currentRing?.invite?.contact?.deviceId == deviceId
+                                if (!callingYou && session.connection.value is ConnectionState.Idle &&
+                                    contacts.any { it.deviceId == deviceId && it.card != null }) {
+                                    pendingVoice = PendingVoiceStart(deviceId, SystemClock.elapsedRealtime())
+                                    actions.callContact(deviceId)
+                                    if (session.connection.value !is ConnectionState.Hosting) pendingVoice = null
+                                } else if (callingYou) actions.callContact(deviceId)
+                            },
                         )
                     }
                 }

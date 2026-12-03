@@ -92,12 +92,13 @@ internal fun ConnectScreen(
     actions: ConnectActions,
     onOpenSettings: () -> Unit,
     onOpenGuide: () -> Unit,
+    onVoiceContact: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showInvitations by remember { mutableStateOf(false) }
     if (state is ConnectionState.Idle && !showInvitations) {
         MessengerHome(contacts, presence, ring, pendingInvite, notice, state.lastResult, actions,
-            onOpenSettings = onOpenSettings, onInvitation = { showInvitations = true })
+            onOpenSettings = onOpenSettings, onInvitation = { showInvitations = true }, onVoiceContact = onVoiceContact)
         return
     }
     BackHandler(enabled = state is ConnectionState.Idle && showInvitations) { showInvitations = false }

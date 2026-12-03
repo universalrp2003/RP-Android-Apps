@@ -44,7 +44,7 @@ private data class PendingPermission(val owner: VoiceCallCoordinator, val action
 
 /** Foreground-only direct-call candidate. No TURN or paid voice relay is configured. */
 @Composable
-internal fun VoiceCallPanel(session: LanChatSession) {
+internal fun VoiceCallPanel(session: LanChatSession, autoStart: Boolean = false, onAutoStartConsumed: () -> Unit = {}) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val handle = session.voiceSignals.handle()
@@ -134,6 +134,14 @@ internal fun VoiceCallPanel(session: LanChatSession) {
         lifecycle.addObserver(observer)
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) attach()
         onDispose { lifecycle.removeObserver(observer); stop() }
+    }
+    LaunchedEffect(autoStart, controller) {
+        if (autoStart && controller != null && screenActive.get() && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            // The recent Calls-tab tap authorizes a single attempt only after peer verification.
+            onAutoStartConsumed()
+            showCall = true
+            request(Request.START)
+        }
     }
     LaunchedEffect(controller) {
         val c = controller ?: return@LaunchedEffect
