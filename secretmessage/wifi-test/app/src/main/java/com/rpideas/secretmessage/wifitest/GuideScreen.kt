@@ -93,7 +93,7 @@ private val ENGLISH_GUIDE = listOf(
         "means the phone is ready now; grey means it is not reachable now. Both phones need Secret Message 1.1.0 " +
         "or newer and must have chatted once with it.",
     "3. Messages" to
-        "Type with the built-in English keyboard, or open the drawing pad to draw a picture (the default) or letters " +
+        "Type with the built-in Tamil or English keyboard, or open the drawing pad to draw a picture (the default) or letters " +
         "in any language. Messages disappear from both phones after they are viewed and their timer ends (60 to 300 " +
         "seconds, set in Settings). Undelivered messages are removed after 30 seconds. Message content is not " +
         "saved as chat history; remembered phones and settings are stored on this device.",
@@ -148,7 +148,7 @@ private val TAMIL_GUIDE = listOf(
         "இப்போது தொடர்பு கொள்ள முடியாது. இரண்டு தொலைபேசிகளிலும் Secret Message 1.1.0 அல்லது புதிய பதிப்பு " +
         "இருக்க வேண்டும்; அதில் ஒருமுறை உரையாடியிருக்க வேண்டும்.",
     "3. செய்திகள்" to
-        "உள்ளமைந்த ஆங்கில விசைப்பலகையில் தட்டச்சு செய்யலாம், அல்லது வரைபலகையைத் திறந்து படம் (இயல்பு) அல்லது " +
+        "உள்ளமைந்த தமிழ் அல்லது ஆங்கில விசைப்பலகையில் தட்டச்சு செய்யலாம், அல்லது வரைபலகையைத் திறந்து படம் (இயல்பு) அல்லது " +
         "எந்த மொழியிலும் எழுத்துகளை வரையலாம். செய்திகள் பார்க்கப்பட்டு அவற்றின் நேரம் முடிந்ததும் இரண்டு " +
         "தொலைபேசிகளிலிருந்தும் மறைந்துவிடும் (60 முதல் 300 வினாடிகள், அமைப்புகளில் மாற்றலாம்). சேராத செய்திகள் " +
         "30 வினாடிகளில் நீக்கப்படும். செய்தி உள்ளடக்கம் chat history ஆகச் சேமிக்கப்படாது; நினைவில் உள்ள " +

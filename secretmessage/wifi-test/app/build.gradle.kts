@@ -47,6 +47,7 @@ android {
         getByName("main") {
             java.srcDirs("src/main/java", productDir.resolve("src/main/java"), layout.buildDirectory.dir("generated/store-handoff"))
             res.srcDirs("src/main/res", productDir.resolve("src/main/res"))
+            assets.srcDirs("src/main/assets", productDir.resolve("src/main/assets"))
         }
     }
 

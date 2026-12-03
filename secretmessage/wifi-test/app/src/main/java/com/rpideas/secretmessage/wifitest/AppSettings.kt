@@ -73,7 +73,7 @@ internal fun AppSettingsSections(info: AppSettingsInfo, actions: ConnectActions,
 
     AppSection(tr("Language")) {
         LanguageToggle()
-        AppNote(tr("The chat keyboard stays English. Drawn letters and pictures work in any language."))
+        AppNote(tr("The built-in keyboard supports Tamil and English. The drawing pad works in any language."))
     }
 
     AppSection(tr("Screenshots")) {

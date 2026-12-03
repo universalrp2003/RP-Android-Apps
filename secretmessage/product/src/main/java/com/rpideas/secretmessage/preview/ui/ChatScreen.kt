@@ -61,7 +61,7 @@ internal fun ChatScreen(
     sessionStatus: MlsSessionStatus,
     statusDescription: String,
     notice: String?,
-    onTypeEnglishChar: (String) -> Unit,
+    onReplaceTrailingText: (String) -> Boolean,
     onBackspace: () -> Unit,
     onInsertInlineGlyph: (List<VectorStroke>, Float) -> Unit,
     onSendInlineMessage: () -> Unit,
@@ -163,7 +163,7 @@ internal fun ChatScreen(
             CustomInputDeck(
                 composerSegments = composer,
                 canSend = canSend,
-                onTypeEnglishChar = onTypeEnglishChar,
+                onReplaceTrailingText = onReplaceTrailingText,
                 onBackspace = onBackspace,
                 onInsertInlineGlyph = onInsertInlineGlyph,
                 onSendInlineMessage = onSendInlineMessage,

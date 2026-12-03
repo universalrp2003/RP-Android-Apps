@@ -90,6 +90,12 @@ class ChatViewModel @JvmOverloads constructor(
         mutableComposer.value = ComposerPolicy.backspace(mutableComposer.value)
     }
 
+    fun replaceTrailingText(text: String): Boolean {
+        val next = ComposerPolicy.replaceTrailingText(mutableComposer.value, text) ?: return false
+        mutableComposer.value = next
+        return true
+    }
+
     fun insertGlyph(strokes: List<VectorStroke>, displayHeightDp: Float) {
         mutableComposer.value = ComposerPolicy.insertGlyph(
             mutableComposer.value,

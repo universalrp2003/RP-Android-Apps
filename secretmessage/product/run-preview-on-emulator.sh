@@ -286,7 +286,7 @@ tap content-desc "Play Crystal Pulse"
 tap text "Back to chat"
 
 STEP="large drawing pads"
-tap text "Draw pad"
+tap content-desc "Draw pad"
 # Owner request for 1.1.0: the pad opens in Picture mode. The pad controls must fit on a Pixel
 # 2-sized screen (an earlier layout pushed them off-screen).
 wait_for text "Send picture"
@@ -296,7 +296,7 @@ tap text "Letter"
 wait_for text "+ Insert letter"
 wait_for content-desc "Medium letter size"
 check_large_pad "Letter drawing pad" "+ Insert letter"
-tap text "English keyboard"
+tap text "Keyboard"
 wait_for text "?123"
 if (( $(date +%s) - sent_at < 25 )); then
   # Still inside the 30-second window: the unsent message must not have disappeared early.
@@ -310,7 +310,7 @@ wait_until_gone text "Not delivered · removed in" contains "$remaining"
 wait_for text "Your preview chat"
 
 STEP="draw, insert and send on the large pads"
-tap text "Draw pad"
+tap content-desc "Draw pad"
 tap text "Letter"
 swipe_across "Letter drawing pad"
 tap text "+ Insert letter"
@@ -319,7 +319,7 @@ tap text "Send"
 tap text "Picture"
 swipe_across "Picture drawing pad"
 tap text "Send picture"
-tap text "English keyboard"
+tap text "Keyboard"
 wait_for text "Not delivered · removed in" contains 10
 wait_for content-desc "Drawn picture"
 

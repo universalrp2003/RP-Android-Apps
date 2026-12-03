@@ -41,6 +41,17 @@ object ComposerPolicy {
         return segments + InlineSegment.EnglishText(addition)
     }
 
+    /** The built-in editor may replace only the trailing text, never a drawn glyph. */
+    fun replaceTrailingText(segments: List<InlineSegment>, text: String): List<InlineSegment>? {
+        if (!PayloadValidator.isAllowedText(text)) return null
+        val tail = segments.lastOrNull() as? InlineSegment.EnglishText
+        val prefix = if (tail != null) segments.dropLast(1) else segments
+        if (textLength(prefix) + text.length > PayloadLimits.MAX_TEXT_CHARS) return null
+        if (text.isEmpty()) return prefix
+        if (prefix.size >= PayloadLimits.MAX_SEGMENTS) return null
+        return prefix + InlineSegment.EnglishText(text)
+    }
+
     /** Remove the last typed character, or the last inline glyph. */
     fun backspace(segments: List<InlineSegment>): List<InlineSegment> {
         val last = segments.lastOrNull() ?: return segments

@@ -13,6 +13,8 @@ internal object TamilText {
         "Android 8–9 require shared-storage permission." to "Android 8–9-இல் பகிரப்பட்ட சேமிப்பக அனுமதி தேவை.",
         "Storage allowed. Tap Receive again." to "சேமிப்பகம் அனுமதிக்கப்பட்டது. மீண்டும் பெறு என்பதைத் தட்டவும்.",
         "Storage permission is needed to save to Downloads on this Android version." to "இந்த Android பதிப்பில் Downloads-இல் சேமிக்க சேமிப்பக அனுமதி தேவை.",
+        "Type in Tamil or English, or draw letters in any language" to "தமிழில் அல்லது ஆங்கிலத்தில் தட்டச்சு செய்யவும்; அல்லது எந்த மொழியிலும் எழுத்துகளை வரையவும்",
+        "Keyboard" to "விசைப்பலகை",
         "The other phone has not confirmed support for this text. Update both phones and try again." to "இந்த எழுத்துகளை ஆதரிப்பதை மற்ற தொலைபேசி உறுதிப்படுத்தவில்லை. இரு தொலைபேசிகளையும் புதுப்பித்து மீண்டும் முயற்சிக்கவும்.",
         "A call first connects a verified chat; the other phone must answer both requests." to "அழைப்பு முதலில் சரிபார்க்கப்பட்ட உரையாடலை இணைக்கும்; மற்ற தொலைபேசியில் இரு கோரிக்கைகளையும் ஏற்க வேண்டும்.",
         "One voice message at a time. Tap Done to remove it and receive another." to "ஒரு நேரத்தில் ஒரு குரல் செய்தி மட்டும். அதை நீக்கி அடுத்ததைப் பெற முடிந்தது என்பதைத் தட்டவும்.",
@@ -454,8 +456,8 @@ internal object TamilText {
             "அந்த உரையாடல் அழைப்பு காலாவதியானது. மற்ற தொலைபேசியை மீண்டும் அழைக்கச் சொல்லுங்கள்.",
         "The chat ended." to
             "உரையாடல் முடிந்தது.",
-        "The chat keyboard stays English. Drawn letters and pictures work in any language." to
-            "உரையாடல் விசைப்பலகை ஆங்கிலத்திலேயே இருக்கும். வரைந்த எழுத்துகளும் படங்களும் எந்த மொழியிலும் வேலை செய்யும்.",
+        "The built-in keyboard supports Tamil and English. The drawing pad works in any language." to
+            "உள்ளமைந்த விசைப்பலகை தமிழ் மற்றும் ஆங்கிலத்தை ஆதரிக்கிறது. வரைபலகையை எந்த மொழியிலும் பயன்படுத்தலாம்.",
         "The chosen tone plays when a message arrives. While a chat is open or the app is ready for chats, a notification that says only \"Secret Message\" and its state keeps the connection when you switch apps; it never shows names or messages." to
             "செய்தி வரும்போது தேர்ந்தெடுத்த ஒலி இயங்கும். உரையாடல் திறந்திருக்கும்போதோ செயலி உரையாடலுக்குத் தயாராக இருக்கும்போதோ, \"Secret Message\", அதன் நிலை ஆகியவற்றை மட்டும் காட்டும் அறிவிப்பு, நீங்கள் வேறு செயலிக்கு மாறும்போதும் இணைப்பைத் தக்கவைக்கும்; அது பெயர்களையோ செய்திகளையோ ஒருபோதும் காட்டாது.",
         "The clipboard is empty. Copy the whole invite link from the message first." to

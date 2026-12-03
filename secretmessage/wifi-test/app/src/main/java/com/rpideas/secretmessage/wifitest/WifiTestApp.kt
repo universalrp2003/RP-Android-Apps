@@ -195,10 +195,7 @@ internal fun WifiTestApp(
                                 sessionStatus = sessionStatus,
                                 statusDescription = tr(statusDescription),
                                 notice = chatNotice,
-                                onTypeEnglishChar = { key ->
-                                    chatNotice = null
-                                    viewModel.typeText(key)
-                                },
+                                onReplaceTrailingText = { text -> chatNotice = null; viewModel.replaceTrailingText(text) },
                                 onBackspace = viewModel::backspace,
                                 onInsertInlineGlyph = { strokes, heightDp -> viewModel.insertGlyph(strokes, heightDp) },
                                 onSendInlineMessage = {

@@ -286,6 +286,11 @@ STEP="private voice-note draft cleanup, emulator only (no audio capture)"
   com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/voice-note-storage.log" 2>&1 \
   || fail "$(cat "$WORK/voice-note-storage.log")"
 grep -q 'OK (1 test)' "$WORK/voice-note-storage.log" || fail "$(cat "$WORK/voice-note-storage.log")"
+STEP="embedded Tamilan keyboard, emulator only"
+"$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.preview.ui.EmbeddedKeyboardNativeTest \
+  com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/embedded-keyboard.log" 2>&1 \
+  || fail "$(cat "$WORK/embedded-keyboard.log")"
+grep -q 'OK (1 test)' "$WORK/embedded-keyboard.log" || fail "$(cat "$WORK/embedded-keyboard.log")"
 STEP="screenshot preference and window privacy, emulator only"
 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.ScreenshotPrivacyNativeTest \
   com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/screenshot-privacy.log" 2>&1 \

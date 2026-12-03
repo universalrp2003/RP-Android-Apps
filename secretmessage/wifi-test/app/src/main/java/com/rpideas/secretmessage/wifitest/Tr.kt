@@ -31,7 +31,7 @@ import com.rpideas.secretmessage.preview.ui.ProductText
 
 /**
  * The app's language: Tamil first, English on request (owner request for 1.1.0), like the other RP
- * Ideas apps. Only the interface changes: the chat keyboard stays English, and the copied report
+ * Ideas apps. The interface language is independent of the built-in Tamilan keyboard; the copied report
  * stays English so it can be read the same way from every phone.
  *
  * The choice is Compose state, so every screen that calls [tr] while composing follows a change at
