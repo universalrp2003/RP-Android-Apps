@@ -16,6 +16,7 @@ import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +49,8 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
     private var readyEnabled by mutableStateOf(true)
     private var calculatorEnabled by mutableStateOf(false)
     private var calculatorLocked by mutableStateOf(false)
+    private var screenshotsAllowed by mutableStateOf(false)
+    private var screenForeground by mutableStateOf(false)
     private var deferredRing: Intent? = null
     private var resumeCount by mutableIntStateOf(0)
     private var askedForNotifications = false
@@ -68,12 +71,13 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // The release and real devices always keep this best-effort deterrent. The automated UI
-        // screenshot pass opts out only on a debug Android emulator with fresh synthetic app data.
+        // Start protected before any content is drawn. A debug-only emulator test may opt out;
+        // real users must explicitly enable capture, and locks/background remain protected.
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         val syntheticScreenshot = BuildConfig.DEBUG &&
             Build.HARDWARE in setOf("ranchu", "goldfish") &&
             intent.getBooleanExtra("com.rpideas.secretmessage.TEST_SCREENSHOTS", false)
-        if (!syntheticScreenshot) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        screenshotsAllowed = ScreenshotSettings.allowed(this)
         Tr.init(this)
         // On process start, discard partial private attachment cache from a prior interrupted chat.
         AttachmentCache.ensureCleared(java.io.File(cacheDir, "secret-attachments"))
@@ -103,6 +107,9 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         // The app is on screen, so Android allows starting ready mode now.
         ChatConnectionService.ensureReady(this)
         setContent {
+            val locked = (calculatorEnabled && calculatorLocked) || appLock.locked
+            val secure = ScreenshotPolicy.secure(screenshotsAllowed, screenForeground, locked, syntheticScreenshot)
+            SideEffect { applyScreenshotProtection(secure) }
             if (calculatorEnabled && calculatorLocked) {
                 CalculatorScreen(onUnlock = {
                     calculatorLocked = false
@@ -122,6 +129,8 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
                 settingsMessage = settingsMessage,
                 readyEnabled = readyEnabled,
                 calculatorEnabled = calculatorEnabled,
+                screenshotsAllowed = screenshotsAllowed,
+                onScreenshotsAllowed = { allowed -> setScreenshotSetting(allowed) },
                 onCalculatorEnabled = {
                     calculatorEnabled = it
                     updateTaskAppearance()
@@ -143,6 +152,32 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
                 onSettingsClosed = { settingsMessage = null },
             )
         }
+    }
+
+    /** Called only after the local user confirms enabling capture. */
+    internal fun setScreenshotSetting(allowed: Boolean): Boolean {
+        if (!allowed) {
+            applyScreenshotProtection(true)
+            screenshotsAllowed = false
+        }
+        val saved = runCatching { ScreenshotSettings.setAllowed(this, allowed) }.getOrDefault(false)
+        if (saved) {
+            screenshotsAllowed = allowed
+        } else {
+            // SharedPreferences may update its in-memory value even when the disk write fails.
+            screenshotsAllowed = false
+            applyScreenshotProtection(true)
+            runCatching { ScreenshotSettings.setAllowed(this, false) }
+            settingsMessage = "Could not save the screen capture setting. Capture is blocked for now; check the setting again after restarting."
+        }
+        return saved
+    }
+
+    private fun applyScreenshotProtection(secure: Boolean) {
+        // Recheck lifecycle and locks: a queued Compose side effect must never undo onPause's guard.
+        if (secure || !screenForeground || (calculatorEnabled && calculatorLocked) || appLock.locked) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 
     /** Recents may be controlled by the launcher/OEM; FLAG_SECURE remains best effort. */
@@ -180,9 +215,12 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         if ((!calculatorEnabled || !calculatorLocked) && !appLock.onResume(chatViewModel.settings.value.appLockEnabled)) {
             turnOffUnavailableLock()
         }
+        screenForeground = true
     }
 
     override fun onPause() {
+        screenForeground = false
+        applyScreenshotProtection(true)
         chatViewModel.setForeground(false)
         super.onPause()
     }

@@ -42,7 +42,15 @@ class CalculatorPresentation(unittest.TestCase):
         self.assertIn('BuildConfig.DEBUG &&', activity)
         self.assertIn('Build.HARDWARE in setOf("ranchu", "goldfish")', activity)
         self.assertIn('com.rpideas.secretmessage.TEST_SCREENSHOTS', activity)
-        self.assertIn('if (!syntheticScreenshot) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)', activity)
+        self.assertIn('window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)', activity)
+        self.assertIn('ScreenshotPolicy.secure(', activity)
+        self.assertIn('secure || !screenForeground || (calculatorEnabled && calculatorLocked) || appLock.locked', activity)
+        policy = (KOTLIN/'ScreenshotSettings.kt').read_text()
+        self.assertIn('.getBoolean(ALLOW, false)', policy)
+        self.assertIn('!foreground || locked || (!allowed && !syntheticEmulator)', policy)
+        for screen in ('ConnectScreen.kt', 'GuideScreen.kt'):
+            self.assertNotIn('LanguageToggle()', (KOTLIN/screen).read_text())
+        self.assertIn('LanguageToggle()', (KOTLIN/'AppSettings.kt').read_text())
 
     def test_scope_and_limitations_are_not_suppressed(self):
         settings = (KOTLIN/'CalculatorSettings.kt').read_text()

@@ -49,6 +49,8 @@ internal fun WifiTestApp(
     settingsMessage: String?,
     readyEnabled: Boolean,
     calculatorEnabled: Boolean,
+    screenshotsAllowed: Boolean,
+    onScreenshotsAllowed: (Boolean) -> Unit,
     onCalculatorEnabled: (Boolean) -> Unit,
     resumeCount: Int,
     actions: ConnectActions,
@@ -150,6 +152,8 @@ internal fun WifiTestApp(
                                 onOpenGuide = { showGuide = true },
                                 calculatorEnabled = calculatorEnabled,
                                 onCalculatorEnabled = onCalculatorEnabled,
+                                screenshotsAllowed = screenshotsAllowed,
+                                onScreenshotsAllowed = onScreenshotsAllowed,
                             )
                         },
                     )

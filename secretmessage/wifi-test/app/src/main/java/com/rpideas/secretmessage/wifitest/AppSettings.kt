@@ -59,7 +59,9 @@ internal data class AppSettingsInfo(
  * the other RP Ideas apps, as in Oor Arivippu.
  */
 @Composable
-internal fun AppSettingsSections(info: AppSettingsInfo, actions: ConnectActions, onOpenGuide: () -> Unit, calculatorEnabled: Boolean, onCalculatorEnabled: (Boolean) -> Unit) {
+internal fun AppSettingsSections(info: AppSettingsInfo, actions: ConnectActions, onOpenGuide: () -> Unit,
+                                 calculatorEnabled: Boolean, onCalculatorEnabled: (Boolean) -> Unit,
+                                 screenshotsAllowed: Boolean, onScreenshotsAllowed: (Boolean) -> Unit) {
     val context = LocalContext.current
     var confirm by remember { mutableStateOf<String?>(null) }
 
@@ -72,6 +74,19 @@ internal fun AppSettingsSections(info: AppSettingsInfo, actions: ConnectActions,
     AppSection(tr("Language")) {
         LanguageToggle()
         AppNote(tr("The chat keyboard stays English. Drawn letters and pictures work in any language."))
+    }
+
+    AppSection(tr("Screenshots")) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(tr("Allow screenshots and screen recording"), color = Ink, fontSize = 14.sp)
+                Text(tr(if (screenshotsAllowed) "On while the app is unlocked" else "Off: screen capture is blocked"), color = Muted, fontSize = 11.sp)
+            }
+            Switch(modifier = Modifier.semantics { contentDescription = "Allow screenshots" },
+                checked = screenshotsAllowed,
+                onCheckedChange = { enabled -> if (enabled) confirm = "screenshots" else onScreenshotsAllowed(false) })
+        }
+        AppNote(tr("Screenshots can expose private messages and stay in your gallery. Locks and background remain protected where Android supports it."))
     }
 
     AppSection(tr("Ready for chats")) {
@@ -125,6 +140,13 @@ internal fun AppSettingsSections(info: AppSettingsInfo, actions: ConnectActions,
     AboutSection(info.versionLabel, context)
 
     when (confirm) {
+        "screenshots" -> ConfirmDialog(
+            title = tr("Allow screen capture?"),
+            body = tr("Screenshots and screen recordings can save private messages and be seen by other apps. Turn this on only if you accept that risk."),
+            confirmLabel = tr("Allow screenshots"),
+            onConfirm = { confirm = null; onScreenshotsAllowed(true) },
+            onDismiss = { confirm = null },
+        )
         "reset" -> ConfirmDialog(
             title = tr("Reset this phone's key?"),
             body = tr(

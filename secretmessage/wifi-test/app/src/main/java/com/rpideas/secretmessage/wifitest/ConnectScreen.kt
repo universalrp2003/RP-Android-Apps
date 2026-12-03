@@ -145,7 +145,6 @@ private fun Header(onOpenSettings: () -> Unit, onOpenGuide: () -> Unit) {
             Text("Secret Message", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
             Text(tr(WifiWording.SUBTITLE), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Muted)
         }
-        LanguageToggle()
         IconButton(onClick = onOpenGuide) {
             Icon(Icons.Outlined.HelpOutline, contentDescription = tr("Guide"), tint = Accent)
         }

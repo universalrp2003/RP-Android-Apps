@@ -44,7 +44,6 @@ internal fun GuideScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(tr("Guide"), color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            LanguageToggle()
         }
         // Owner request: the same "tap a topic, the text opens" shape as the other five apps.
         // This app keeps its own longer 1.1.0 text because it is a separate Gradle build that

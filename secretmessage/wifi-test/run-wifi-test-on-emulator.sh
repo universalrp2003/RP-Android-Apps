@@ -276,6 +276,11 @@ STEP="synthetic attachment consent, private cache and document save, emulator on
   com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/attachment-ui.log" 2>&1 \
   || fail "$(cat "$WORK/attachment-ui.log")"
 grep -q 'OK (1 test)' "$WORK/attachment-ui.log" || fail "$(cat "$WORK/attachment-ui.log")"
+STEP="screenshot preference and window privacy, emulator only"
+"$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.ScreenshotPrivacyNativeTest \
+  com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/screenshot-privacy.log" 2>&1 \
+  || fail "$(cat "$WORK/screenshot-privacy.log")"
+grep -q 'OK (1 test)' "$WORK/screenshot-privacy.log" || fail "$(cat "$WORK/screenshot-privacy.log")"
 "$ADB" shell pm revoke com.rpideas.secretmessage.debug android.permission.RECORD_AUDIO
 "$ADB" uninstall com.rpideas.secretmessage.debug.test >/dev/null
 "$ADB" uninstall com.rpideas.secretmessage.debug >/dev/null
@@ -291,7 +296,11 @@ STEP="start screen in Tamil, then English"
 # From 1.1.0 the app starts in Tamil (owner request); the rest of this test uses English.
 wait_for text "உரையாடலைத் தொடங்கு அல்லது இணை" equals 40
 wait_for text "முழுக் குறியாக்கம்"
+tap content-desc "அமைப்புகள்"
+scroll_until text "English"
 tap text "English"
+"$ADB" shell input keyevent 4
+sleep 1
 wait_for text "Start or join a chat" equals 20
 wait_for text "End-to-end encrypted"
 # The app says plainly that it has not been independently security-reviewed.
@@ -323,6 +332,14 @@ tap content-desc "Settings"
 wait_for text "Recipient view timer"
 # The app's wording replaces the preview's ("This preview cannot deliver messages …").
 wait_for text "It starts on both phones when the other person views your message." contains
+scroll_until content-desc "Allow screenshots"
+wait_for text "Off: screen capture is blocked"
+tap content-desc "Allow screenshots"
+wait_for text "Allow screen capture?"
+tap text "Allow screenshots"
+wait_for text "On while the app is unlocked"
+tap content-desc "Allow screenshots"
+wait_for text "Off: screen capture is blocked"
 scroll_until text "About Secret Message"
 scroll_until text "has not been independently security-reviewed" contains
 
@@ -338,7 +355,6 @@ scroll_until text "Reset this phone's key"
 scroll_until text "Open the guide"
 tap text "Open the guide"
 wait_for text "1. Start a chat with a new phone" equals 15
-wait_for text "தமிழ்"
 "$ADB" shell input keyevent 4
 sleep 1
 # About explains the read-only release-metadata check and offers the official website in a browser;
@@ -426,7 +442,11 @@ PACKAGE=com.rpideas.secretmessage.debug
 "$ADB" shell pm grant "$PACKAGE" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
 "$ADB" shell am start -W -n "$PACKAGE/$ACTIVITY" --ez com.rpideas.secretmessage.TEST_SCREENSHOTS true > "$WORK/screenshot-start.log" 2>&1
 wait_for text "உரையாடலைத் தொடங்கு அல்லது இணை" equals 40
+tap content-desc "அமைப்புகள்"
+scroll_until text "English"
 tap text "English"
+"$ADB" shell input keyevent 4
+sleep 1
 wait_for text "Start or join a chat" equals 20
 capture_screen "01-home"
 tap content-desc "Settings"
@@ -453,7 +473,7 @@ capture_screen "05-calculator-mode-on"
 "$ADB" shell am force-stop "$PACKAGE"
 "$ADB" shell am start -W -n "$PACKAGE/$ACTIVITY" --ez com.rpideas.secretmessage.TEST_SCREENSHOTS true > "$WORK/screenshot-calculator.log" 2>&1
 wait_for text "AC" equals 30
-capture_screen "06-calculator"
+# The calculator is a lock screen; even synthetic capture must not bypass its secure flag.
 "$ADB" uninstall "$PACKAGE" >/dev/null
 
 echo "PASS: Secret Message launched on API 35, showed its start screen in Tamil and switched to English, showed the not-reviewed note, hosted a chat through the deployed Internet relay (connected over TLS) and on the same Wi-Fi, stopped waiting on request each time, created its Keystore-wrapped identity, loaded the MLS engine (secretmessage-wifi-chat/1), opened settings with ready mode, this phone, the guide and About with a read-only release-metadata explanation and an official website browser link that does not download or install APKs, and did not crash."
