@@ -26,8 +26,9 @@ internal fun VoiceNotePlayer(session: LanChatSession, controller: AttachmentUiCo
     fun stop() {
         val old = player; player = null
         if (old != null) {
-            runCatching { old.setOnPreparedListener(null); old.setOnCompletionListener(null); old.setOnErrorListener(null); old.release() }
-            lease.release()
+            runCatching { old.setOnPreparedListener(null); old.setOnCompletionListener(null); old.setOnErrorListener(null) }
+            if (runCatching { old.release() }.isSuccess) lease.release()
+            else notice = "Could not stop voice playback."
         }
     }
     DisposableEffect(lifecycle, controller) {

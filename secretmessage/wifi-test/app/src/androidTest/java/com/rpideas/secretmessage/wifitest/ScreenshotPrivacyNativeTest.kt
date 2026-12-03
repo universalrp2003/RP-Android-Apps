@@ -23,7 +23,15 @@ class ScreenshotPrivacyNativeTest {
                     scenario.onActivity { assertTrue(it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0) }
                 }
                 fun unsecure() {
-                    scenario.onActivity { assertEquals(0, it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) }
+                    // Compose applies opt-in on the next frame; idleSync alone does not wait for it.
+                    val deadline = android.os.SystemClock.elapsedRealtime() + 5_000
+                    var flags = WindowManager.LayoutParams.FLAG_SECURE
+                    while (android.os.SystemClock.elapsedRealtime() < deadline) {
+                        scenario.onActivity { flags = it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE }
+                        if (flags == 0) return
+                        Thread.sleep(50)
+                    }
+                    assertEquals("Capture opt-in did not reach the window", 0, flags)
                 }
                 instrumentation.waitForIdleSync(); secure()
                 scenario.onActivity { assertTrue(it.setScreenshotSetting(true)) }

@@ -50,7 +50,7 @@ internal fun VoiceNotePanel(session: LanChatSession, controller: AttachmentUiCon
             AndroidVoiceNoteRecorder(context.applicationContext) {
                 handler.post {
                     owner.failed(id)
-                    if (owner.phase != VoiceNoteCapture.Phase.RECORDING) lease.release()
+                    if (owner.phase != VoiceNoteCapture.Phase.RECORDING && !owner.cleanupFailed) lease.release()
                     phase.value = owner.phase
                     if (owner.cleanupFailed) notice = "Could not remove a temporary voice message."
                     else if (owner.phase == VoiceNoteCapture.Phase.IDLE) notice = "Recording stopped or failed."
@@ -60,12 +60,12 @@ internal fun VoiceNotePanel(session: LanChatSession, controller: AttachmentUiCon
         owner
     }
     fun cancel() {
-        capture.cancel(); lease.release(); phase.value = capture.phase
+        capture.cancel(); if (!capture.cleanupFailed) lease.release(); phase.value = capture.phase
         if (capture.cleanupFailed) notice = "Could not remove a temporary voice message."
     }
     fun stop() {
         val ok = capture.stop(SystemClock.elapsedRealtime())
-        lease.release(); phase.value = capture.phase
+        if (!capture.cleanupFailed) lease.release(); phase.value = capture.phase
         if (!ok) notice = if (capture.cleanupFailed) "Could not remove a temporary voice message." else "Recording stopped or failed."
     }
     fun permitted() = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -82,14 +82,20 @@ internal fun VoiceNotePanel(session: LanChatSession, controller: AttachmentUiCon
         if (!lease.acquire()) { notice = "End the call or stop playback before recording."; return }
         startedAt = SystemClock.elapsedRealtime()
         val id = capture.start(startedAt, foreground = true, permission = permitted(), verifiedChat = true, callActive = false)
-        if (id == null) { lease.release(); notice = "Could not start recording." }
+        if (id == null) {
+            if (!capture.cleanupFailed) lease.release()
+            notice = if (capture.cleanupFailed) "Could not remove a temporary voice message." else "Could not start recording."
+        }
         else notice = null
         phase.value = capture.phase
     }
     DisposableEffect(lifecycle, capture) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_PAUSE) cancel() }
         lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer); capture.close(); lease.release() }
+        onDispose {
+            lifecycle.removeObserver(observer); capture.close()
+            if (!capture.cleanupFailed) lease.release()
+        }
     }
     LaunchedEffect(verifiedStatus) {
         if (verifiedStatus != MlsSessionStatus.CONNECTED_MLS_VERIFIED) cancel()

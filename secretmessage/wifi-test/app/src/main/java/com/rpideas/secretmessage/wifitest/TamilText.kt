@@ -30,6 +30,7 @@ internal object TamilText {
         "Could not send the voice message. Try again." to "குரல் செய்தியை அனுப்ப முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
         "End the call or stop recording before playback." to "கேட்கும் முன் அழைப்பை முடிக்கவும் அல்லது பதிவை நிறுத்தவும்.",
         "Could not play the voice message." to "குரல் செய்தியை ஒலிக்க முடியவில்லை.",
+        "Could not stop voice playback." to "குரல் செய்தி ஒலிப்பதை நிறுத்த முடியவில்லை.",
         "Screenshots" to "திரைப் படங்கள்",
         "Allow screenshots and screen recording" to "திரைப் படம் மற்றும் திரைப் பதிவை அனுமதி",
         "On while the app is unlocked" to "செயலி திறந்திருக்கும் போது இயங்கும்",
