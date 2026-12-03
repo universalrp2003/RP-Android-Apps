@@ -45,6 +45,9 @@ class AttachmentPolicyTest(unittest.TestCase):
         permissions = [p for p in manifest.findall('uses-permission') if p.get(android+'name') == 'android.permission.WRITE_EXTERNAL_STORAGE']
         self.assertEqual(len(permissions), 1)
         self.assertEqual(permissions[0].get(android+'maxSdkVersion'), '28')
+        legacy_read = [p for p in manifest.findall('uses-permission') if p.get(android+'name') == 'android.permission.READ_EXTERNAL_STORAGE']
+        self.assertEqual(len(legacy_read), 1)
+        self.assertEqual(legacy_read[0].get(android+'maxSdkVersion'), '28')
         self.assertIn('storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)', panel)
         self.assertIn('Tap Receive again', panel)
         self.assertIn('Other apps may access them', panel)
