@@ -51,6 +51,8 @@ internal fun VoiceCallPanel(session: LanChatSession) {
     var pending by remember(handle) { mutableStateOf<PendingPermission?>(null) }
     var notice by remember(handle) { mutableStateOf<String?>(null) }
     var showCallDetails by remember(handle) { mutableStateOf(false) }
+    val speakerRoute = remember(handle) { VoiceSpeakerRoute(AndroidVoiceSpeakerRoute(context)) }
+    var speakerRequested by remember(handle) { mutableStateOf(false) }
     fun permission() = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     fun completePermission() {
         val request = pending ?: return
@@ -106,6 +108,8 @@ internal fun VoiceCallPanel(session: LanChatSession) {
         fun stop() {
             screenActive.set(false)
             pending = null
+            speakerRoute.close()
+            speakerRequested = false
             ringback?.close()
             incoming?.close()
             ringback = null
@@ -129,6 +133,9 @@ internal fun VoiceCallPanel(session: LanChatSession) {
     LaunchedEffect(controller) {
         val c = controller ?: return@LaunchedEffect
         while (true) { delay(1000); c.tick() }
+    }
+    LaunchedEffect(state.connected) {
+        if (!state.connected) { speakerRoute.close(); speakerRequested = false }
     }
     if (showCallDetails) {
         AlertDialog(
@@ -172,6 +179,15 @@ internal fun VoiceCallPanel(session: LanChatSession) {
                     }
                 }
             }
+        }
+        if (state.connected) {
+            TextButton(onClick = {
+                val next = !speakerRequested
+                if (speakerRoute.setSpeaker(next)) {
+                    speakerRequested = next
+                    notice = null
+                } else notice = tr("Loudspeaker is unavailable on this phone.")
+            }) { Text(tr(if (speakerRequested) "Loudspeaker requested · tap for automatic audio" else "Use loudspeaker")) }
         }
     }
 }

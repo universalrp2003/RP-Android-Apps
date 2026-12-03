@@ -5,6 +5,9 @@ package com.rpideas.secretmessage.wifitest
 /** Tamil for the app's English texts ([Tr]); a text without an entry stays in English. */
 internal object TamilText {
     val words: Map<String, String> = hashMapOf(
+        "Use loudspeaker" to "ஸ்பீக்கரைப் பயன்படுத்து",
+        "Loudspeaker requested · tap for automatic audio" to "ஸ்பீக்கர் கோரப்பட்டது · தானியங்கி ஒலிக்கு அழுத்தவும்",
+        "Loudspeaker is unavailable on this phone." to "இந்த போனில் ஸ்பீக்கரைப் பயன்படுத்த முடியவில்லை.",
         "Voice call alerts" to "குரல் அழைப்பு அறிவிப்புகள்",
         "Incoming voice calls while a chat is open." to "உரையாடல் திறந்திருக்கும் போது வரும் குரல் அழைப்புகள்.",
         "Turn off to stop background readiness and its notification when no chat is open. You may miss chat requests." to "உரையாடல் திறக்காதபோது பின்னணித் தயார் நிலையையும் அதன் அறிவிப்பையும் நிறுத்த இதை அணைக்கவும். உரையாடல் அழைப்புகள் தவறவிடப்படலாம்.",

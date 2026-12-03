@@ -23,6 +23,18 @@ class DirectVoicePolicyTests(unittest.TestCase):
         self.assertIn('screenActive.set(false)', panel)
         self.assertIn('it.hangup(); it.shutdown()', panel)
 
+    def test_speaker_override_is_call_scoped_and_normal_permission_only(self):
+        candidate = ET.parse(WIFI / 'AndroidManifest.xml').getroot()
+        permission = [p for p in candidate.findall('uses-permission')
+                      if p.get(ANDROID + 'name') == 'android.permission.MODIFY_AUDIO_SETTINGS']
+        self.assertEqual(1, len(permission))
+        self.assertNotEqual('remove', permission[0].get(TOOLS + 'node'))
+        panel = (JAVA / 'VoiceCallPanel.kt').read_text()
+        self.assertIn('if (state.connected)', panel)
+        self.assertIn('speakerRoute.close()', panel)
+        self.assertIn('speakerRoute.setSpeaker(next)', panel)
+        self.assertIn('clearCommunicationDevice()', (JAVA / 'VoiceSpeakerRoute.kt').read_text())
+
     def test_microphone_is_for_wifi_candidate_not_offline_preview(self):
         candidate = ET.parse(WIFI / 'AndroidManifest.xml').getroot()
         microphone = [p for p in candidate.findall('uses-permission')
