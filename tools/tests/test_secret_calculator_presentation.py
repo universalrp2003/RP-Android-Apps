@@ -37,6 +37,13 @@ class CalculatorPresentation(unittest.TestCase):
         self.assertIn('if (discreet) tr("Tap to open")', rings)
         self.assertIn('.setOnlyAlertOnce(true)', rings)
 
+    def test_screenshot_exception_is_debug_emulator_only(self):
+        activity = (KOTLIN/'WifiTestActivity.kt').read_text()
+        self.assertIn('BuildConfig.DEBUG &&', activity)
+        self.assertIn('Build.HARDWARE in setOf("ranchu", "goldfish")', activity)
+        self.assertIn('com.rpideas.secretmessage.TEST_SCREENSHOTS', activity)
+        self.assertIn('if (!syntheticScreenshot) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)', activity)
+
     def test_scope_and_limitations_are_not_suppressed(self):
         settings = (KOTLIN/'CalculatorSettings.kt').read_text()
         self.assertIn('Android App info always says Calculator', settings)

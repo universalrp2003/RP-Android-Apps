@@ -279,7 +279,6 @@ wait_for text "Start or join a chat" equals 20
 wait_for text "End-to-end encrypted"
 # The app says plainly that it has not been independently security-reviewed.
 wait_for text "Not independently security-reviewed" contains 10
-capture_screen "01-home"
 
 STEP="host a chat through the Internet relay and stop waiting"
 tap text "Start a chat"
@@ -313,12 +312,6 @@ scroll_until text "has not been independently security-reviewed" contains
 STEP="app settings (1.1.0): ready for chats, this phone, guide and About"
 scroll_until text "Ready for chats"
 scroll_until text "Remembered phones can call this phone"
-scroll_until content-desc "Ready for chats"
-capture_screen "02-ready-on"
-tap content-desc "Ready for chats"
-wait_for text "Off: remembered phones see this phone as not reachable." equals 10
-capture_screen "03-ready-off"
-tap content-desc "Ready for chats"
 # Hosting created this install's identity, stored encrypted under an Android Keystore key.
 scroll_until text "key stored encrypted with an Android Keystore key" contains
 # This phone's section names the loaded MLS engine and the session protocol (from the native library).
@@ -347,7 +340,6 @@ wait_for text "Start a chat"
 STEP="calculator mode setup and launcher replacement"
 tap content-desc "Settings"
 scroll_until content-desc "Calculator mode"
-capture_screen "04-calculator-mode-off"
 tap content-desc "Calculator mode"
 wait_for text "Set calculator PIN"
 tap text "PIN"
@@ -358,7 +350,6 @@ tap text "Confirm PIN"
 sleep 1
 tap text "Enable"
 wait_for content-desc "Calculator mode" equals 20
-capture_screen "05-calculator-mode-on"
 # Check the actual Android launcher resolution, not only the setting's UI state.
 launcher="$("$ADB" shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$PACKAGE" | tr -d '\r')"
 [[ "$launcher" == *CalculatorLauncher* ]] || fail "Calculator launcher is not active: $launcher"
@@ -369,7 +360,6 @@ launcher="$("$ADB" shell cmd package resolve-activity --brief -a android.intent.
 STEP="calculator arithmetic, wrong PIN, correct PIN"
 wait_for text "AC" equals 30
 wait_for text "0" equals 10
-capture_screen "06-calculator"
 tap text "1"
 tap text "0"
 wait_for content-desc "Result 10" equals 10
@@ -410,4 +400,41 @@ app_alive || fail "The app exited during the smoke test"
 if "$ADB" logcat -d -b crash 2>/dev/null | grep -q "$PACKAGE"; then
   fail "The crash buffer contains an entry for $PACKAGE"
 fi
-echo "PASS: $PACKAGE launched on API 35, showed its start screen in Tamil and switched to English, showed the not-reviewed note, hosted a chat through the deployed Internet relay (connected over TLS) and on the same Wi-Fi, stopped waiting on request each time, created its Keystore-wrapped identity, loaded the MLS engine (secretmessage-wifi-chat/1), opened settings with ready mode, this phone, the guide and About with a read-only release-metadata explanation and an official website browser link that does not download or install APKs, and did not crash."
+# Screen captures use the debug APK on an emulator only; signed release retains FLAG_SECURE.
+# All content is fresh synthetic data. The extra is accepted only by debug builds on emulator.
+STEP="capture synthetic interface screenshots"
+"$ADB" install -r "$DEBUG_APK" > "$WORK/screenshot-install.log" 2>&1 || fail "$(cat "$WORK/screenshot-install.log")"
+PACKAGE=com.rpideas.secretmessage.debug
+"$ADB" shell am start -W -n "$PACKAGE/$ACTIVITY" --ez com.rpideas.secretmessage.TEST_SCREENSHOTS true > "$WORK/screenshot-start.log" 2>&1
+wait_for text "உரையாடலைத் தொடங்கு அல்லது இணை" equals 40
+tap text "English"
+wait_for text "Start or join a chat" equals 20
+capture_screen "01-home"
+tap content-desc "Settings"
+scroll_until content-desc "Ready for chats"
+capture_screen "02-ready-on"
+tap content-desc "Ready for chats"
+wait_for text "Off: remembered phones see this phone as not reachable." equals 10
+capture_screen "03-ready-off"
+tap content-desc "Ready for chats"
+scroll_until content-desc "Calculator mode"
+capture_screen "04-calculator-mode-off"
+tap content-desc "Calculator mode"
+wait_for text "Set calculator PIN"
+tap text "PIN"
+"$ADB" shell input text 135790
+tap text "Confirm PIN"
+"$ADB" shell input text 135790
+"$ADB" shell input keyevent 4
+sleep 1
+tap text "Enable"
+wait_for content-desc "Calculator mode" equals 20
+capture_screen "05-calculator-mode-on"
+"$ADB" shell input keyevent 3
+"$ADB" shell am force-stop "$PACKAGE"
+"$ADB" shell am start -W -n "$PACKAGE/$ACTIVITY" --ez com.rpideas.secretmessage.TEST_SCREENSHOTS true > "$WORK/screenshot-calculator.log" 2>&1
+wait_for text "AC" equals 30
+capture_screen "06-calculator"
+"$ADB" uninstall "$PACKAGE" >/dev/null
+
+echo "PASS: Secret Message launched on API 35, showed its start screen in Tamil and switched to English, showed the not-reviewed note, hosted a chat through the deployed Internet relay (connected over TLS) and on the same Wi-Fi, stopped waiting on request each time, created its Keystore-wrapped identity, loaded the MLS engine (secretmessage-wifi-chat/1), opened settings with ready mode, this phone, the guide and About with a read-only release-metadata explanation and an official website browser link that does not download or install APKs, and did not crash."

@@ -58,8 +58,12 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Best-effort screenshot deterrent only, as in the product; it cannot prevent every capture path.
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        // The release and real devices always keep this best-effort deterrent. The automated UI
+        // screenshot pass opts out only on a debug Android emulator with fresh synthetic app data.
+        val syntheticScreenshot = BuildConfig.DEBUG &&
+            Build.HARDWARE in setOf("ranchu", "goldfish") &&
+            intent.getBooleanExtra("com.rpideas.secretmessage.TEST_SCREENSHOTS", false)
+        if (!syntheticScreenshot) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         Tr.init(this)
         calculatorEnabled = CalculatorMode.enabled(this)
         calculatorLocked = calculatorEnabled
