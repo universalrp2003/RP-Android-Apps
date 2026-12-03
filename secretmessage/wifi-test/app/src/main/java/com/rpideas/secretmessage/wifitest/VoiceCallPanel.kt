@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -49,6 +50,7 @@ internal fun VoiceCallPanel(session: LanChatSession) {
     var controller by remember(handle) { mutableStateOf<VoiceCallCoordinator?>(null) }
     var pending by remember(handle) { mutableStateOf<PendingPermission?>(null) }
     var notice by remember(handle) { mutableStateOf<String?>(null) }
+    var showCallDetails by remember(handle) { mutableStateOf(false) }
     fun permission() = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     fun completePermission() {
         val request = pending ?: return
@@ -120,8 +122,19 @@ internal fun VoiceCallPanel(session: LanChatSession) {
         val c = controller ?: return@LaunchedEffect
         while (true) { delay(1000); c.tick() }
     }
+    if (showCallDetails) {
+        AlertDialog(
+            onDismissRequest = { showCallDetails = false },
+            title = { Text(tr("Direct call details")) },
+            text = { Text(tr("Direct calls: free Cloudflare STUN sees IP addresses; your peer may see them too. Some networks cannot connect. Audio may use the speaker.")) },
+            confirmButton = { TextButton(onClick = { showCallDetails = false }) { Text(tr("Close")) } },
+        )
+    }
     Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 3.dp)) {
-        Text(tr("Direct calls: free Cloudflare STUN sees IP addresses; your peer may see them too. Some networks cannot connect. Audio may use the speaker."), fontSize = 11.sp)
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(tr("Direct call · Some networks may not connect"), modifier = Modifier.weight(1f), fontSize = 11.sp)
+            TextButton(onClick = { showCallDetails = true }) { Text(tr("Details"), fontSize = 11.sp) }
+        }
         Text(when {
             notice != null -> notice!!
             state.error != null -> tr("Voice connection failed.")

@@ -26,6 +26,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -78,8 +80,10 @@ internal fun AppSettingsSections(info: AppSettingsInfo, actions: ConnectActions,
                 Text(tr("Remembered phones can call this phone"), color = Ink, fontSize = 14.sp)
                 Text(readyStatus(info), color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
             }
-            Switch(checked = info.readyEnabled, onCheckedChange = actions::setReady)
+            Switch(modifier = Modifier.semantics { contentDescription = "Ready for chats" },
+                checked = info.readyEnabled, onCheckedChange = actions::setReady)
         }
+        AppNote(tr("Turn off to stop background readiness and its notification when no chat is open. You may miss chat requests."))
         val unrestricted = batteryUnrestricted(context)
         AppNote(
             if (unrestricted) {

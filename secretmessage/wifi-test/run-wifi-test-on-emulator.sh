@@ -23,6 +23,8 @@ unset ANDROID_SDK_HOME ANDROID_EMULATOR_HOME
 export ANDROID_USER_HOME ANDROID_AVD_HOME
 WORK="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/secretmessage-wifi-test-smoke"
 mkdir -p "$WORK"
+SCREENSHOTS="$WORK/screenshots"
+mkdir -p "$SCREENSHOTS"
 EMULATOR_LOG="$WORK/emulator.log"
 UI_XML="$WORK/window.xml"
 STEP="setup"
@@ -153,6 +155,12 @@ sys.exit(1)
 PY
 }
 
+# Real emulator screenshots, containing only test-created state and no real contacts.
+capture_screen() {
+  "$ADB" exec-out screencap -p > "$SCREENSHOTS/$1.png"
+  [[ -s "$SCREENSHOTS/$1.png" ]] || fail "Could not capture screenshot: $1"
+}
+
 app_alive() {
   [[ -n "$("$ADB" shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r')" ]]
 }
@@ -271,6 +279,7 @@ wait_for text "Start or join a chat" equals 20
 wait_for text "End-to-end encrypted"
 # The app says plainly that it has not been independently security-reviewed.
 wait_for text "Not independently security-reviewed" contains 10
+capture_screen "01-home"
 
 STEP="host a chat through the Internet relay and stop waiting"
 tap text "Start a chat"
@@ -304,6 +313,12 @@ scroll_until text "has not been independently security-reviewed" contains
 STEP="app settings (1.1.0): ready for chats, this phone, guide and About"
 scroll_until text "Ready for chats"
 scroll_until text "Remembered phones can call this phone"
+scroll_until content-desc "Ready for chats"
+capture_screen "02-ready-on"
+tap content-desc "Ready for chats"
+wait_for text "Off: remembered phones see this phone as not reachable." equals 10
+capture_screen "03-ready-off"
+tap content-desc "Ready for chats"
 # Hosting created this install's identity, stored encrypted under an Android Keystore key.
 scroll_until text "key stored encrypted with an Android Keystore key" contains
 # This phone's section names the loaded MLS engine and the session protocol (from the native library).
@@ -332,6 +347,7 @@ wait_for text "Start a chat"
 STEP="calculator mode setup and launcher replacement"
 tap content-desc "Settings"
 scroll_until content-desc "Calculator mode"
+capture_screen "04-calculator-mode-off"
 tap content-desc "Calculator mode"
 wait_for text "Set calculator PIN"
 tap text "PIN"
@@ -342,6 +358,7 @@ tap text "Confirm PIN"
 sleep 1
 tap text "Enable"
 wait_for content-desc "Calculator mode" equals 20
+capture_screen "05-calculator-mode-on"
 # Check the actual Android launcher resolution, not only the setting's UI state.
 launcher="$("$ADB" shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$PACKAGE" | tr -d '\r')"
 [[ "$launcher" == *CalculatorLauncher* ]] || fail "Calculator launcher is not active: $launcher"
@@ -351,6 +368,12 @@ launcher="$("$ADB" shell cmd package resolve-activity --brief -a android.intent.
 "$ADB" shell am start -W -n "$PACKAGE/$ACTIVITY" > "$WORK/calculator-start.log" 2>&1
 STEP="calculator arithmetic, wrong PIN, correct PIN"
 wait_for text "AC" equals 30
+wait_for text "0" equals 10
+capture_screen "06-calculator"
+tap text "1"
+tap text "0"
+wait_for content-desc "Result 10" equals 10
+tap text "AC"
 tap text "1"
 tap text "+"
 tap text "2"

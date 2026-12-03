@@ -5,6 +5,10 @@ package com.rpideas.secretmessage.wifitest
 /** Tamil for the app's English texts ([Tr]); a text without an entry stays in English. */
 internal object TamilText {
     val words: Map<String, String> = hashMapOf(
+        "Turn off to stop background readiness and its notification when no chat is open. You may miss chat requests." to "உரையாடல் திறக்காதபோது பின்னணித் தயார் நிலையையும் அதன் அறிவிப்பையும் நிறுத்த இதை அணைக்கவும். உரையாடல் அழைப்புகள் தவறவிடப்படலாம்.",
+        "Direct call details" to "நேரடி அழைப்பு விவரங்கள்",
+        "Direct call · Some networks may not connect" to "நேரடி அழைப்பு · சில இணையங்களில் இணையாமல் போகலாம்",
+        "Details" to "விவரங்கள்",
         "Direct calls: free Cloudflare STUN sees IP addresses; your peer may see them too. Some networks cannot connect. Audio may use the speaker." to "நேரடி அழைப்பு: இலவச Cloudflare STUN IP முகவரிகளைக் காணும்; மறுமுனை நபரும் அவற்றைக் காணலாம். சில நெட்வொர்க்குகளில் இணைக்க முடியாது. ஒலி ஸ்பீக்கரில் வரலாம்.",
         "Microphone permission is required for voice calls." to "குரல் அழைப்புக்கு ஒலிவாங்கி அனுமதி தேவை.",
         "The call could not start. Try again." to "அழைப்பைத் தொடங்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
