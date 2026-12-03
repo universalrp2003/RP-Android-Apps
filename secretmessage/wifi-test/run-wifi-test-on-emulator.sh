@@ -276,6 +276,11 @@ STEP="synthetic attachment consent, private cache and document save, emulator on
   com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/attachment-ui.log" 2>&1 \
   || fail "$(cat "$WORK/attachment-ui.log")"
 grep -q 'OK (1 test)' "$WORK/attachment-ui.log" || fail "$(cat "$WORK/attachment-ui.log")"
+STEP="private voice-note draft cleanup, emulator only (no audio capture)"
+"$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VoiceNoteStorageNativeTest \
+  com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/voice-note-storage.log" 2>&1 \
+  || fail "$(cat "$WORK/voice-note-storage.log")"
+grep -q 'OK (1 test)' "$WORK/voice-note-storage.log" || fail "$(cat "$WORK/voice-note-storage.log")"
 STEP="screenshot preference and window privacy, emulator only"
 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.ScreenshotPrivacyNativeTest \
   com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/screenshot-privacy.log" 2>&1 \
