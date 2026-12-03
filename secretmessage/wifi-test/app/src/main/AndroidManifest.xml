@@ -23,6 +23,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <!-- Used only while a person-initiated voice call continues in the background. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -92,6 +94,10 @@
             android:name="com.rpideas.secretmessage.wifitest.ChatConnectionService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
+        <service
+            android:name="com.rpideas.secretmessage.wifitest.VoiceCallBackgroundService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
         <!-- The system sends these broadcasts; other apps cannot reach the receivers. -->
         <receiver
             android:name="com.rpideas.secretmessage.wifitest.ReadyStartReceiver"

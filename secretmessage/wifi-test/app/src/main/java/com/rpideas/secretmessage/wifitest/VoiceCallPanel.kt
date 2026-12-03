@@ -2,7 +2,6 @@ package com.rpideas.secretmessage.wifitest
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -34,44 +33,40 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import java.security.SecureRandom
-import java.util.concurrent.atomic.AtomicBoolean
 
 private enum class Request { START, ACCEPT }
-private data class PendingPermission(val owner: VoiceCallCoordinator, val action: Request, val allowed: Boolean? = null)
+private data class PendingPermission(val owner: VoiceCallHolder, val action: Request, val allowed: Boolean? = null)
 
-/** Foreground-only direct-call candidate. No TURN or paid voice relay is configured. */
+/** Verified direct call; an active microphone foreground service can outlive this screen. */
 @Composable
 internal fun VoiceCallPanel(session: LanChatSession, autoStart: Boolean = false, onAutoStartConsumed: () -> Unit = {}) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val handle = session.voiceSignals.handle()
-    val screenActive = remember(handle) { AtomicBoolean(false) }
-    val updates = remember(handle) { MutableStateFlow(VoiceCallCoordinator.State()) }
-    val state by updates.collectAsState()
-    var controller by remember(handle) { mutableStateOf<VoiceCallCoordinator?>(null) }
+    val emptyState = remember { MutableStateFlow(VoiceCallCoordinator.State()) }
+    val emptyNotice = remember { MutableStateFlow<String?>(null) }
+    val emptyFlag = remember { MutableStateFlow(false) }
+    var holder by remember(handle) { mutableStateOf<VoiceCallHolder?>(null) }
+    val state by (holder?.state ?: emptyState).collectAsState()
+    val backgroundNotice by (holder?.notice ?: emptyNotice).collectAsState()
+    val starting by (holder?.pending ?: emptyFlag).collectAsState()
+    val speakerRequested by (holder?.speaker ?: emptyFlag).collectAsState()
     var pending by remember(handle) { mutableStateOf<PendingPermission?>(null) }
     var notice by remember(handle) { mutableStateOf<String?>(null) }
     var showCallDetails by remember(handle) { mutableStateOf(false) }
     var showCall by remember(handle) { mutableStateOf(false) }
-    val speakerRoute = remember(handle) { VoiceSpeakerRoute(AndroidVoiceSpeakerRoute(context)) }
-    var speakerRequested by remember(handle) { mutableStateOf(false) }
     fun permission() = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     fun completePermission() {
         val request = pending ?: return
         if (request.allowed == null || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
         pending = null
-        if (request.owner !== controller || !screenActive.get()) return
+        val current = holder
+        if (request.owner !== current || current == null || !current.isResumed()) return
         if (request.allowed != true || !permission()) { notice = tr("Microphone permission is required for voice calls."); return }
-        val ok = when (request.action) {
-            Request.START -> {
-                val bytes = ByteArray(16); SecureRandom().nextBytes(bytes)
-                request.owner.start(bytes.joinToString("") { "%02x".format(it.toInt() and 255) })
-            }
-            Request.ACCEPT -> request.owner.accept()
-        }
+        current.setNotice(null)
+        val action = if (request.action == Request.START) VoiceCallAction.START else VoiceCallAction.ACCEPT
+        val ok = VoiceCallBackgroundService.request(context.applicationContext, current, action)
         if (!ok) notice = tr("The call could not start. Try again.") else notice = null
     }
     val permissionRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -79,76 +74,41 @@ internal fun VoiceCallPanel(session: LanChatSession, autoStart: Boolean = false,
         completePermission()
     }
     fun request(action: Request) {
-        val current = controller ?: return
-        if (!screenActive.get() || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) || pending != null) return
+        val current = holder ?: return
+        if (!current.isResumed() || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) || pending != null || starting) return
         pending = PendingPermission(current, action, if (permission()) true else null)
         if (permission()) completePermission() else permissionRequest.launch(Manifest.permission.RECORD_AUDIO)
     }
     DisposableEffect(lifecycle, handle) {
-        var ringback: VoiceRingback? = null
-        var incoming: VoiceIncomingAlert? = null
         fun attach() {
-            if (controller != null || handle == null) return
-            screenActive.set(true)
-            val sound = VoiceRingback(AndroidRingbackTone())
-            val incomingAlert = VoiceIncomingAlert(AndroidIncomingVoiceAlert(context.applicationContext))
-            ringback = sound
-            incoming = incomingAlert
-            // Only free STUN for discovering direct paths; never supply a TURN relay.
-            val ice = DirectVoiceIce.servers()
-            val c = VoiceCallCoordinator(session.voiceSignals, handle, SystemClock::elapsedRealtime,
-                { screenActive.get() && permission() }, WebRtcVoiceMediaFactory(context.applicationContext, ice), {
-                    sound.update(it)
-                    incomingAlert.update(it)
-                    updates.value = it
-                }, audio = session.audioUseGate.newLease())
-            if (c.attach()) controller = c else {
-                screenActive.set(false)
-                sound.close()
-                incomingAlert.close()
-                ringback = null
-                incoming = null
-            }
+            if (holder != null || handle == null) return
+            holder = VoiceCallHolders.obtain(context.applicationContext, session, handle)?.also { it.setVisible(true) }
         }
         fun stop() {
-            screenActive.set(false)
             pending = null
-            speakerRoute.close()
-            speakerRequested = false
-            ringback?.close()
-            incoming?.close()
-            ringback = null
-            incoming = null
-            controller?.let { it.hangup(); it.shutdown() }
-            controller = null
-            updates.value = VoiceCallCoordinator.State()
+            holder?.let { it.setResumed(false); it.setVisible(false) }
+            holder = null
         }
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_START -> attach()
-                Lifecycle.Event.ON_RESUME -> completePermission()
+                Lifecycle.Event.ON_RESUME -> { holder?.setResumed(true); completePermission() }
+                Lifecycle.Event.ON_PAUSE -> holder?.setResumed(false)
                 Lifecycle.Event.ON_STOP -> stop()
                 else -> Unit
             }
         }
         lifecycle.addObserver(observer)
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) attach()
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) holder?.setResumed(true)
         onDispose { lifecycle.removeObserver(observer); stop() }
     }
-    LaunchedEffect(autoStart, controller) {
-        if (autoStart && controller != null && screenActive.get() && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-            // The recent Calls-tab tap authorizes a single attempt only after peer verification.
+    LaunchedEffect(autoStart, holder) {
+        if (autoStart && holder?.isResumed() == true && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
             onAutoStartConsumed()
             showCall = true
             request(Request.START)
         }
-    }
-    LaunchedEffect(controller) {
-        val c = controller ?: return@LaunchedEffect
-        while (true) { delay(1000); c.tick() }
-    }
-    LaunchedEffect(state.connected) {
-        if (!state.connected) { speakerRoute.close(); speakerRequested = false }
     }
     LaunchedEffect(state.handshake.phase) {
         if (state.handshake.phase == VoiceHandshake.Phase.RINGING_IN) showCall = true
@@ -173,8 +133,10 @@ internal fun VoiceCallPanel(session: LanChatSession, autoStart: Boolean = false,
             Text(tr("Direct call · Some networks may not connect"), modifier = Modifier.weight(1f), fontSize = 11.sp)
             TextButton(onClick = { showCallDetails = true }) { Text(tr("Details"), fontSize = 11.sp) }
         }
+        Text(tr("An ongoing call may use the microphone in the background. Use the call notification to end it."), fontSize = 11.sp)
         Text(when {
             notice != null -> notice!!
+            backgroundNotice != null -> tr(backgroundNotice!!)
             state.error != null -> tr("Voice connection failed.")
             state.connected && state.muted -> tr("Voice connected — muted")
             state.connected -> tr("Voice connected")
@@ -187,17 +149,21 @@ internal fun VoiceCallPanel(session: LanChatSession, autoStart: Boolean = false,
             state.handshake.phase == VoiceHandshake.Phase.ENDED -> tr("Voice call ended")
             else -> tr("Voice ready in this chat")
         }, fontSize = 12.sp)
+        if (starting) {
+            Text(tr("Starting call service…"), fontSize = 11.sp)
+            TextButton(onClick = { holder?.let { VoiceCallBackgroundService.cancelPending(it) } }) { Text(tr("Cancel")) }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             when {
                 state.handshake.phase == VoiceHandshake.Phase.RINGING_IN -> {
                     Button(onClick = { request(Request.ACCEPT) }) { Text(tr("Answer")) }
-                    TextButton(onClick = { controller?.decline() }) { Text(tr("Decline")) }
+                    TextButton(onClick = { holder?.decline() }) { Text(tr("Decline")) }
                 }
                 state.handshake.phase == VoiceHandshake.Phase.IDLE || state.handshake.phase == VoiceHandshake.Phase.ENDED ->
-                    Button(onClick = { request(Request.START) }, enabled = controller != null && pending == null) { Text(tr("Voice call")) }
+                    Button(onClick = { request(Request.START) }, enabled = holder != null && pending == null && !starting) { Text(tr("Voice call")) }
                 else -> {
-                    TextButton(onClick = { controller?.hangup() }) { Text(tr("End voice")) }
-                    if (state.connected) TextButton(onClick = { controller?.mute(!state.muted) }) {
+                    TextButton(onClick = { holder?.hangup() }) { Text(tr("End voice")) }
+                    if (state.connected) TextButton(onClick = { holder?.mute(!state.muted) }) {
                         Text(tr(if (state.muted) "Unmute" else "Mute"))
                     }
                 }
@@ -206,8 +172,7 @@ internal fun VoiceCallPanel(session: LanChatSession, autoStart: Boolean = false,
         if (state.connected) {
             TextButton(onClick = {
                 val next = !speakerRequested
-                if (speakerRoute.setSpeaker(next)) {
-                    speakerRequested = next
+                if (holder?.setSpeaker(next) == true) {
                     notice = null
                 } else notice = tr("Loudspeaker is unavailable on this phone.")
             }) { Text(tr(if (speakerRequested) "Loudspeaker requested · tap for automatic audio" else "Use loudspeaker")) }

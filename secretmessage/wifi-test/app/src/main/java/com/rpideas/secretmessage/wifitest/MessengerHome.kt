@@ -80,8 +80,12 @@ internal fun MessengerHome(
                             Text(tr("Join this chat"))
                         }
                     }
-                    if (calls) Text(tr("A call first connects a verified chat; the other phone must answer both requests."), color = Muted, fontSize = 12.sp,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp))
+                    if (calls) {
+                        Text(tr("A call first connects a verified chat; the other phone must answer both requests."), color = Muted, fontSize = 12.sp,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
+                        Text(tr("An ongoing call may use the microphone in the background. Use the call notification to end it."), color = Muted, fontSize = 11.sp,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+                    }
                     if (contacts.isNotEmpty()) Text(tr("Status updates about every 45 seconds and can change."), color = Muted,
                         fontSize = 11.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
                     if (contacts.isEmpty()) Text(tr("No remembered phones yet. Tap + to start or join a chat."),

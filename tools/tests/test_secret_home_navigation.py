@@ -20,7 +20,7 @@ class HomeNavigation(unittest.TestCase):
         self.assertIn('override fun joinInvite(invite: String) { join(invite) }', activity)
         self.assertNotIn('Intent.ACTION_VIEW', home)
 
-    def test_in_chat_call_control_stays_foreground_owned(self):
+    def test_in_chat_call_control_uses_lifecycle_safe_owner(self):
         root = (K / 'WifiTestApp.kt').read_text()
         voice = (K / 'VoiceCallPanel.kt').read_text()
         self.assertIn('VoiceCallPanel(session, autoStart = autoStart', root)
@@ -32,6 +32,7 @@ class HomeNavigation(unittest.TestCase):
         self.assertIn('chatControls = { attachments?.let', root)
         self.assertIn('VoiceHandshake.Phase.RINGING_IN) showCall = true', voice)
         self.assertIn('Lifecycle.Event.ON_STOP -> stop()', voice)
-        self.assertIn('controller?.let { it.hangup(); it.shutdown() }', voice)
+        self.assertIn('VoiceCallBackgroundService.request', voice)
+        self.assertIn('it.setResumed(false); it.setVisible(false)', voice)
 
 if __name__ == '__main__': unittest.main()

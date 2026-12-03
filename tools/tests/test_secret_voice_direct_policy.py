@@ -18,10 +18,11 @@ class DirectVoicePolicyTests(unittest.TestCase):
         self.assertNotIn('turns:', policy.lower())
         self.assertFalse((JAVA / 'VoiceIcePolicy.kt').exists())
         panel = (JAVA / 'VoiceCallPanel.kt').read_text()
-        self.assertIn('DirectVoiceIce.servers()', panel)
+        holder = (JAVA / 'VoiceCallHolder.kt').read_text()
+        self.assertIn('DirectVoiceIce.servers()', holder)
         self.assertIn('Some networks cannot connect', panel)
-        self.assertIn('screenActive.set(false)', panel)
-        self.assertIn('it.hangup(); it.shutdown()', panel)
+        self.assertIn('coordinator.hangup(); coordinator.shutdown()', holder)
+        self.assertIn('it.setResumed(false); it.setVisible(false)', panel)
 
     def test_speaker_override_is_call_scoped_and_normal_permission_only(self):
         candidate = ET.parse(WIFI / 'AndroidManifest.xml').getroot()
@@ -31,8 +32,8 @@ class DirectVoicePolicyTests(unittest.TestCase):
         self.assertNotEqual('remove', permission[0].get(TOOLS + 'node'))
         panel = (JAVA / 'VoiceCallPanel.kt').read_text()
         self.assertIn('if (state.connected)', panel)
-        self.assertIn('speakerRoute.close()', panel)
-        self.assertIn('speakerRoute.setSpeaker(next)', panel)
+        self.assertIn('holder?.setSpeaker(next)', panel)
+        self.assertIn('route.close()', (JAVA / 'VoiceCallHolder.kt').read_text())
         self.assertIn('clearCommunicationDevice()', (JAVA / 'VoiceSpeakerRoute.kt').read_text())
 
     def test_microphone_is_for_wifi_candidate_not_offline_preview(self):
