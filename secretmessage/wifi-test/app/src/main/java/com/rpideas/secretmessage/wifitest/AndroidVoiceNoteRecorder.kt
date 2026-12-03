@@ -53,7 +53,12 @@ internal class AndroidVoiceNoteRecorder(
         // No asynchronous limit callback should mutate a draft after the explicit stop.
         r.setOnErrorListener(null)
         r.setOnInfoListener(null)
-        try { r.stop() } finally { started = false; media = null; r.release() }
+        try { r.stop() } finally {
+            started = false
+            // Keep the reference until release succeeds so discard can retry a failed release.
+            r.release()
+            media = null
+        }
     }
 
     override fun discard() {
