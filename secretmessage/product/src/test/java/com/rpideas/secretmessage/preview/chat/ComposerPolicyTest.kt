@@ -46,6 +46,17 @@ class ComposerPolicyTest {
     }
 
     @Test
+    fun tamilAndEmojiAreBoundedAndBackspaceDoesNotSplitSurrogatePairs() {
+        val tamil = ComposerPolicy.type(emptyList(), "தமிழ்")
+        assertEquals("தமிழ்", (tamil.single() as InlineSegment.EnglishText).text)
+        val smile = ComposerPolicy.type(tamil, "😀")
+        assertEquals(tamil, ComposerPolicy.backspace(smile))
+        val almostFull = ComposerPolicy.type(emptyList(), "a".repeat(PayloadLimits.MAX_TEXT_CHARS - 1))
+        assertEquals(almostFull, ComposerPolicy.type(almostFull, "😀"))
+        assertEquals(almostFull, ComposerPolicy.type(almostFull, "\uD83D"))
+    }
+
+    @Test
     fun glyphInsertionStopsAtGlyphLimitAndPointBudget() {
         var segments = emptyList<InlineSegment>()
         repeat(PayloadLimits.MAX_INLINE_GLYPHS + 3) { segments = ComposerPolicy.insertGlyph(segments, glyph()) }

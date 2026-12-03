@@ -68,6 +68,7 @@ internal fun WifiTestApp(
     val connection by session.connection.collectAsStateWithLifecycle()
     val attachments by session.attachments.collectAsStateWithLifecycle()
     val attachmentState = attachments?.worker?.state?.collectAsStateWithLifecycle()?.value
+    val unicodePeer by session.unicodePeer.collectAsStateWithLifecycle()
     AppUpdates.Control("Secret-Message", automatic = true)
     val contacts by contactBook.contacts.collectAsStateWithLifecycle()
     val ring by Rings.pending.collectAsStateWithLifecycle()
@@ -201,7 +202,10 @@ internal fun WifiTestApp(
                                 onBackspace = viewModel::backspace,
                                 onInsertInlineGlyph = { strokes, heightDp -> viewModel.insertGlyph(strokes, heightDp) },
                                 onSendInlineMessage = {
-                                    chatNotice = if (viewModel.sendComposedMessage()) {
+                                    chatNotice = if (!unicodePeer && TextCapability.requiresUnicode(
+                                            com.rpideas.secretmessage.preview.model.MessageContent(inlineSegments = composer))) {
+                                        tr("The other phone has not confirmed support for this text. Update both phones and try again.")
+                                    } else if (viewModel.sendComposedMessage()) {
                                         null
                                     } else {
                                         tr("This message is too large to send. Remove some drawings and try again.")

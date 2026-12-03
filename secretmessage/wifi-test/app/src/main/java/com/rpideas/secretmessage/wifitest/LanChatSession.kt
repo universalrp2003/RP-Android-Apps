@@ -124,7 +124,10 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
     }
     private val mutableAttachments = MutableStateFlow<AttachmentUiController?>(null)
     val attachments: StateFlow<AttachmentUiController?> = mutableAttachments.asStateFlow()
+    private val mutableUnicodePeer = MutableStateFlow(false)
+    val unicodePeer: StateFlow<Boolean> = mutableUnicodePeer.asStateFlow()
     private fun closeAttachments() {
+        mutableUnicodePeer.value = false
         attachmentSignals.close()
         mutableAttachments.value?.close()
         mutableAttachments.value = null
@@ -348,6 +351,8 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
 
     override suspend fun sendMlsApplicationMessage(payload: DecryptedChatPayload): Boolean {
         if (status.value != MlsSessionStatus.CONNECTED_MLS_VERIFIED) return false
+        if (payload is DecryptedChatPayload.ChatMessagePayload && TextCapability.requiresUnicode(payload.content) &&
+            !mutableUnicodePeer.value) return false
         val text = runCatching { PayloadCodec.encode(payload) }.getOrNull() ?: return false
         if (text.length > PayloadCodec.MAX_ENCODED_CHARS) {
             report.sendFailed("the message is too large for the Wi-Fi session")
@@ -386,6 +391,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
     ): String? {
         NativeBridge.load()?.let { return it }
         if (!running.compareAndSet(false, true)) return "A chat is already starting or open on this phone."
+        mutableUnicodePeer.value = false
         stopRequested = false
         via = if ((first as? ConnectionState.Hosting)?.internet == true || (first as? ConnectionState.Joining)?.internet == true) {
             VIA_INTERNET
@@ -480,6 +486,19 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                 voiceSignals.openVerified(verifiedPeer)
                 val attachmentHandle = attachmentSignals.openVerified(verifiedPeer)
                 status.value = MlsSessionStatus.CONNECTED_MLS_VERIFIED
+                // Only this verified session may advertise. A short retry handles the other phone
+                // opening a little later; silence remains unsupported, never assumed compatible.
+                voiceSignals.handle()?.let { handle ->
+                    scope.launch {
+                        repeat(5) {
+                            synchronized(lock) {
+                                if (status.value != MlsSessionStatus.CONNECTED_MLS_VERIFIED || voiceSignals.handle() != handle) return@launch
+                                runCatching { NativeBridge.nativeChatSend(TextCapability.announcement) }
+                            }
+                            delay(2_000)
+                        }
+                    }
+                }
                 mutableAttachments.value = attachmentHandle?.let { handle ->
                     runCatching { AttachmentUiController(app, attachmentSignals, handle) }.getOrNull()
                 }
@@ -495,6 +514,10 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                     report.cardReceived()
                     val device = peerDevice
                     if (device == null) pendingCard = card else contacts.saveCard(device, card)
+                    return
+                }
+                if (TextCapability.isAnnouncement(text)) {
+                    if (status.value == MlsSessionStatus.CONNECTED_MLS_VERIFIED && voiceSignals.handle() != null) mutableUnicodePeer.value = true
                     return
                 }
                 if (voiceSignals.receive(text) || attachmentSignals.receive(text)) return
