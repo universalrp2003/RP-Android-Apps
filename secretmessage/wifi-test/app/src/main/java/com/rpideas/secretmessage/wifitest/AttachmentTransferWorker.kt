@@ -21,6 +21,7 @@ internal class AttachmentTransferWorker(
     private val channel: VerifiedAttachmentChannel,
     private val handle: VerifiedAttachmentChannel.Handle,
     private val afterClose: () -> Unit = {},
+    private val onCompleted: (AttachmentTransferEngine.Snapshot) -> String? = { null },
     private val now: () -> Long,
 ) : VerifiedAttachmentChannel.Listener, AutoCloseable {
     data class ReceiveTarget(val output: OutputStream, val discard: () -> Unit)
@@ -39,6 +40,7 @@ internal class AttachmentTransferWorker(
     @Volatile var cleanupFailed = false
         private set
     private var timer: ScheduledFuture<*>? = null
+    private var completionHandled = false
 
     /** Only attach once and only to the current verified session. */
     fun start(): Boolean {
@@ -151,6 +153,14 @@ internal class AttachmentTransferWorker(
                 if (!channel.send(handle, frame)) { engine.transportFailed(); break }
             }
         } catch (_: Exception) { engine.transportFailed() }
+        // Only after FINISH verified the digest and closed the private file. Complete the local
+        // save before publishing COMPLETE, so Done cannot race a queued export.
+        if (engine.state.phase == AttachmentTransferEngine.Phase.COMPLETE) {
+            if (!completionHandled) {
+                completionHandled = true
+                mutableIssue.value = try { onCompleted(engine.state) } catch (_: Exception) { "Could not save to Downloads. Use Save file to retry." }
+            }
+        } else completionHandled = false
         refresh()
     }
     private fun refresh() {

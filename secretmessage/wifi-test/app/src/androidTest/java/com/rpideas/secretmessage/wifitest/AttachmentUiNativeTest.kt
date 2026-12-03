@@ -53,8 +53,59 @@ class AttachmentUiNativeTest {
             }
             withTimeout(8_000) { receiving.worker.state.first { it.phase == AttachmentTransferEngine.Phase.COMPLETE } }
             assertArrayEquals(bytes, receiving.playableVoice()!!.readBytes())
+            assertNull("Voice messages are not automatically exported", receiving.lastDownload)
         } finally {
             sender?.close(); receiver?.close(); a.close(); b.close(); draft.discard()
+        }
+    }
+
+    @Test fun failedDownloadKeepsVerifiedPrivateFileForManualSave() = runBlocking {
+        assumeTrue(Build.VERSION.SDK_INT >= 29)
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
+        val resolver = app.contentResolver
+        val source = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, "secret-auto-fail-source.bin")
+            put(MediaStore.Downloads.MIME_TYPE, "application/octet-stream")
+            put(MediaStore.Downloads.RELATIVE_PATH, "Download")
+        })!!
+        val target = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, "secret-auto-fail-manual.bin")
+            put(MediaStore.Downloads.MIME_TYPE, "application/octet-stream")
+            put(MediaStore.Downloads.RELATIVE_PATH, "Download")
+        })!!
+        val bytes = byteArrayOf(6, 3, 2, 9)
+        val queue = LinkedBlockingQueue<Pair<Int, String>>()
+        val a = VerifiedAttachmentChannel { text -> queue.offer(0 to text) }
+        val b = VerifiedAttachmentChannel { text -> queue.offer(1 to text) }
+        val ha = a.openVerified("bbbbbbbbbbbbbbbb " + "b".repeat(64))!!
+        val hb = b.openVerified("aaaaaaaaaaaaaaaa " + "a".repeat(64))!!
+        var sender: AttachmentUiController? = null
+        var receiver: AttachmentUiController? = null
+        try {
+            resolver.openOutputStream(source)!!.use { it.write(bytes) }
+            val sending = AttachmentUiController(app, a, ha).also { sender = it }
+            val receiving = AttachmentUiController(app, b, hb, saveDownload = { _, _, _ -> error("storage full") }).also { receiver = it }
+            assertTrue(sending.send(source))
+            assertTrue(b.receive(queue.poll(8, TimeUnit.SECONDS)!!.second))
+            withTimeout(8_000) { receiving.worker.state.first { it.phase == AttachmentTransferEngine.Phase.OFFER_RECEIVED } }
+            assertTrue(receiving.accept())
+            var count = 0
+            while (true) {
+                val item = queue.poll(8, TimeUnit.SECONDS) ?: error("Transfer stalled")
+                if (item.first == 0) assertTrue(b.receive(item.second)) else assertTrue(a.receive(item.second))
+                assertTrue(++count <= 12)
+                val frame = AttachmentSignalCodec.decode(item.second)
+                if (item.first == 1 && frame is AttachmentSignalCodec.Frame.Control && frame.kind == AttachmentSignalCodec.ControlKind.RECEIVED) break
+            }
+            withTimeout(8_000) { receiving.worker.state.first { it.phase == AttachmentTransferEngine.Phase.COMPLETE } }
+            assertNull(receiving.lastDownload); assertTrue(receiving.canSave())
+            assertEquals("Could not save to Downloads. Use Save file to retry.", receiving.worker.issue.value)
+            assertTrue(receiving.save(target))
+            withTimeout(8_000) { receiving.worker.issue.first { it == "File saved." } }
+            assertArrayEquals(bytes, resolver.openInputStream(target)!!.use { it.readBytes() })
+        } finally {
+            sender?.close(); receiver?.close(); a.close(); b.close()
+            resolver.delete(source, null, null); resolver.delete(target, null, null)
         }
     }
 
@@ -85,6 +136,7 @@ class AttachmentUiNativeTest {
             val initial = queue.poll(8, TimeUnit.SECONDS) ?: throw AssertionError("Offer not sent")
             assertEquals(0, initial.first); assertTrue(b.receive(initial.second))
             withTimeout(8_000) { receiving.worker.state.first { it.phase == AttachmentTransferEngine.Phase.OFFER_RECEIVED } }
+            assertNull(receiving.lastDownload) // nothing exported before explicit acceptance
             assertTrue(receiving.accept())
             var count = 0
             while (true) {
@@ -97,11 +149,21 @@ class AttachmentUiNativeTest {
             }
             withTimeout(8_000) { sending.worker.state.first { it.phase == AttachmentTransferEngine.Phase.COMPLETE } }
             withTimeout(8_000) { receiving.worker.state.first { it.phase == AttachmentTransferEngine.Phase.COMPLETE } }
+            val downloaded = receiving.lastDownload ?: error("Verified file was not saved to Downloads")
+            assertNotEquals(source, downloaded)
+            assertEquals("File saved to Downloads.", receiving.worker.issue.value)
+            assertArrayEquals(bytes, resolver.openInputStream(downloaded)!!.use { it.readBytes() })
+            resolver.query(downloaded, arrayOf(MediaStore.Downloads.RELATIVE_PATH, MediaStore.Downloads.IS_PENDING), null, null, null)!!.use {
+                assertTrue(it.moveToFirst()); assertEquals("Download/", it.getString(0)); assertEquals(0, it.getInt(1))
+            }
+            // The duplicate source name must not have been overwritten.
+            assertArrayEquals(bytes, resolver.openInputStream(source)!!.use { it.readBytes() })
             assertTrue(receiving.canSave()); assertTrue(receiving.save(destination))
             withTimeout(8_000) { receiving.worker.issue.first { it == "File saved." } }
             assertArrayEquals(bytes, resolver.openInputStream(destination)!!.use { it.readBytes() })
         } finally {
             sender?.close(); receiver?.close(); a.close(); b.close()
+            receiver?.lastDownload?.let { resolver.delete(it, null, null) }
             resolver.delete(source, null, null); resolver.delete(destination, null, null)
         }
     }

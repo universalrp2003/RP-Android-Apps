@@ -1,5 +1,10 @@
 package com.rpideas.secretmessage.wifitest
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,7 +21,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.unit.sp
 
 /** One transfer at a time; voice notes use the same consent and verified-session channel. */
@@ -25,6 +32,12 @@ internal fun AttachmentPanel(session: LanChatSession, controller: AttachmentUiCo
     val snapshot by controller.worker.state.collectAsState()
     val issue by controller.worker.issue.collectAsState()
     val preparing by controller.worker.preparing.collectAsState()
+    val context = LocalContext.current
+    var storageNotice by remember(controller) { mutableStateOf<String?>(null) }
+    val storagePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        // A delayed permission result must never accept an offer on the user's behalf.
+        storageNotice = if (granted) "Storage allowed. Tap Receive again." else "Storage permission is needed to save to Downloads on this Android version."
+    }
     var expanded by remember(controller) { mutableStateOf(false) }
     LaunchedEffect(snapshot.phase) {
         if (snapshot.phase == AttachmentTransferEngine.Phase.OFFER_RECEIVED) expanded = true
@@ -41,8 +54,17 @@ internal fun AttachmentPanel(session: LanChatSession, controller: AttachmentUiCo
                 AttachmentTransferEngine.Phase.OFFER_RECEIVED -> {
                     Text(if (snapshot.voice) tr("Incoming voice message") else tr("Incoming file: {0}", name), fontSize = 12.sp)
                     Text(tr("Receive only if you trust the sender and file."), fontSize = 11.sp)
+                    if (!snapshot.voice) {
+                        Text(tr("Accepted files are saved to Downloads and remain after the chat. Other apps may access them."), fontSize = 11.sp)
+                        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) Text(tr("Android 8–9 require shared-storage permission."), fontSize = 11.sp)
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Button(onClick = { controller.accept() }) { Text(tr("Receive")) }
+                        Button(onClick = {
+                            if (!snapshot.voice && Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
+                                ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                                storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                            } else { storageNotice = null; controller.accept() }
+                        }) { Text(tr("Receive")) }
                         TextButton(onClick = { controller.decline() }) { Text(tr("Decline")) }
                     }
                 }
@@ -59,7 +81,7 @@ internal fun AttachmentPanel(session: LanChatSession, controller: AttachmentUiCo
                         if (controller.playableVoice() != null) VoiceNotePlayer(session, controller)
                         else Text(tr("Voice message is unavailable."), fontSize = 11.sp)
                     }
-                    if (controller.canSave()) {
+                    if (controller.canSave() && (snapshot.voice || controller.lastDownload == null)) {
                         Text(tr("Saving creates a copy outside this app; it will remain after the chat ends."), fontSize = 11.sp)
                         TextButton(onClick = { onSave(name) }) { Text(tr("Save file")) }
                     }
@@ -76,6 +98,7 @@ internal fun AttachmentPanel(session: LanChatSession, controller: AttachmentUiCo
                 }
             }
             VoiceNotePanel(session, controller)
+            storageNotice?.let { Text(tr(it), fontSize = 11.sp) }
             if (issue != null) Text(tr(issue!!), fontSize = 11.sp)
         }
     }

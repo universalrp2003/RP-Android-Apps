@@ -275,7 +275,7 @@ STEP="synthetic attachment consent, private cache and document save, emulator on
 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.AttachmentUiNativeTest \
   com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/attachment-ui.log" 2>&1 \
   || fail "$(cat "$WORK/attachment-ui.log")"
-grep -q 'OK (2 tests)' "$WORK/attachment-ui.log" || fail "$(cat "$WORK/attachment-ui.log")"
+grep -q 'OK (3 tests)' "$WORK/attachment-ui.log" || fail "$(cat "$WORK/attachment-ui.log")"
 STEP="short private voice-note recording, emulator microphone (not an audible or two-phone test)"
 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VoiceNoteRecordingNativeTest \
   com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/voice-note-recording.log" 2>&1 \

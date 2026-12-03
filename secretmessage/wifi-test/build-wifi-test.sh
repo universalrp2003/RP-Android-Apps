@@ -135,6 +135,7 @@ PY
     android.permission.USE_BIOMETRIC \
     android.permission.USE_FINGERPRINT \
     android.permission.WAKE_LOCK \
+    android.permission.WRITE_EXTERNAL_STORAGE \
     "$package.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" | sort -u)"
   if [[ "$permissions" != "$expected_permissions" ]]; then
     echo "Unexpected merged permissions in $apk." >&2

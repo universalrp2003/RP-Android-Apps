@@ -11,11 +11,14 @@ internal class AttachmentUiController(
     context: Context,
     channel: VerifiedAttachmentChannel,
     handle: VerifiedAttachmentChannel.Handle,
+    private val saveDownload: (Context, File, String) -> Uri = AttachmentDownloads::save,
 ) : AutoCloseable {
     private val app = context.applicationContext
     private val directory = File(app.cacheDir, "secret-attachments")
     private val storage: AttachmentStorage
     @Volatile private var receivedFile: File? = null
+    @Volatile internal var lastDownload: Uri? = null
+        private set
     val worker: AttachmentTransferWorker
 
     init {
@@ -24,6 +27,12 @@ internal class AttachmentUiController(
         worker = AttachmentTransferWorker(channel, handle, afterClose = {
             storage.close()
             if (storage.cleanupFailed) throw IllegalStateException("Private cache cleanup failed")
+        }, onCompleted = { snapshot ->
+            val file = receivedFile
+            if (file != null && !snapshot.voice) {
+                lastDownload = saveDownload(app, file, snapshot.name)
+                "File saved to Downloads."
+            } else null
         }, now = SystemClock::elapsedRealtime)
         if (!worker.start()) {
             worker.close()
@@ -61,6 +70,7 @@ internal class AttachmentUiController(
     }
 
     fun accept(): Boolean = worker.accept {
+        lastDownload = null
         val created = storage.incoming()
         receivedFile = created.file
         AttachmentTransferWorker.ReceiveTarget(created.output) {
