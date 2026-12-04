@@ -123,6 +123,7 @@ PY
   permissions="$(grep -oE "uses-permission: name='[^']+'" <<<"$badging" | sed "s/uses-permission: name='//; s/'$//" | sort -u)"
   expected_permissions="$(printf '%s\n' \
     android.permission.ACCESS_NETWORK_STATE \
+    android.permission.CAMERA \
     android.permission.CHANGE_NETWORK_STATE \
     android.permission.FOREGROUND_SERVICE \
     android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE \

@@ -1,8 +1,8 @@
 package com.rpideas.secretmessage.wifitest
 
 /**
- * Isolated foreground-only video-call controller. Not connected to live chat or a camera yet.
- * An eventual media adapter must verify DTLS against the authenticated SDP and must not capture
+ * Foreground-only candidate video-call controller, bound to one verified chat.
+ * The media adapter must verify DTLS against the authenticated SDP and must not capture
  * audio/video before CONNECTED, consent and current Android permissions. No media, IDs, SDP,
  * candidates or addresses are logged. The owner must invoke foregroundLost on pause, close on
  * session teardown, and serialize UI/lifecycle actions against the exact verified handle.

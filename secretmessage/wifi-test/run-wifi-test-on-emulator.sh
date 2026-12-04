@@ -264,6 +264,14 @@ timeout 120 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.
   com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/video-capture-test.log" 2>&1 \
   || fail "$(cat "$WORK/video-capture-test.log")"
 grep -q 'OK (1 test)' "$WORK/video-capture-test.log" || fail "$(cat "$WORK/video-capture-test.log")"
+
+STEP="native video adapter to local peer with synthetic camera"
+"$ADB" shell pm grant com.rpideas.secretmessage.debug android.permission.RECORD_AUDIO \
+  || fail "Could not grant debug microphone permission"
+timeout 180 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VideoMediaIntegrationNativeTest \
+  com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/video-integration-test.log" 2>&1 \
+  || fail "$(cat "$WORK/video-integration-test.log")"
+grep -q 'OK (1 test)' "$WORK/video-integration-test.log" || fail "$(cat "$WORK/video-integration-test.log")"
 "$ADB" shell pm revoke com.rpideas.secretmessage.debug android.permission.CAMERA \
   || fail "Could not revoke debug camera permission"
 

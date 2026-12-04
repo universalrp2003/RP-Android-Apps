@@ -30,12 +30,12 @@ import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Foreground-only audio/video WebRTC peer, NOT connected to live chat or UI yet. The caller must
- * bind all signaling to the current verified MLS peer/call, explicitly obtain both VIDEO consents,
- * request camera and microphone permissions while resumed, and end the call on any foreground,
+ * Foreground-only audio/video WebRTC peer. Its owner binds signaling to a verified MLS peer/call,
+ * requires both VIDEO consents and current camera/microphone permissions, and closes on foreground,
  * permission, session, network or consent loss. WebRTC verifies DTLS against authenticated SDP.
- * A view using eglContext must release its renderer before this peer releases EGL. No frames, SDP,
- * identifiers, addresses, camera names or native errors may be logged.
+ * Renderer sinks may use a separately owned shared EGL root; its owner must retain that root until
+ * this peer releases its context and detaches the sinks. No frames, SDP, identifiers, addresses,
+ * camera names or native errors may be logged.
  */
 internal class VideoMediaPeer private constructor(
     private val app: Context,

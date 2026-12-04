@@ -130,6 +130,12 @@ private val ENGLISH_GUIDE = listOf(
         "in the background with its ongoing notification when Android permits it; otherwise it ends on exit. The relay carries chat and call setup, not audio. Direct calls may " +
         "fail on some networks: there is no TURN voice relay. Cloudflare and Google STUN and the other phone may see IP addresses. " +
         "Audio may play on the speaker; Android shows microphone use. Calling is not independently security-reviewed.",
+    "10. Foreground video calls" to
+        "In an open verified chat, tap the video-camera icon, review the notice and start. The other person must explicitly accept. " +
+        "Both phones need a video-capable version and camera and microphone permission. Once connected, the front camera starts; " +
+        "use the camera, switch-camera, microphone and hangup symbols to control it. Video ends on Back, Home, app lock or leaving the chat. " +
+        "The other person may record; audio may play through a speaker. Direct video has no TURN relay, and may fail on some networks. " +
+        "Cloudflare and Google STUN and the other phone may see IP addresses. Video calls are not independently security-reviewed.",
     "8. Calculator mode" to
         "In Settings turn on Calculator mode, choose a 6–16 digit PIN and confirm it. Enter the PIN on the calculator and press equals to open Secret Message. There is no PIN recovery: clearing app data can erase this phone's identity, remembered phones and settings. Turn the switch off inside Secret Message to restore its launcher icon. Android App info always says Calculator; package details, permissions, system indicators and device history may still reveal the app. The PIN is a local UI gate, not a security audit.",
     "7. Updates" to
@@ -199,6 +205,13 @@ private val TAMIL_GUIDE = listOf(
         "TURN relay இல்லாததால் சில இணையங்களில் நேரடி அழைப்பு தோல்வியடையலாம். Cloudflare மற்றும் Google STUN, மறுமுனை " +
         "போன் IP முகவரிகளைக் காணலாம். ஒலி ஸ்பீக்கரில் வரலாம்; Android ஒலிவாங்கிப் பயன்பாட்டைக் காட்டும். குரல் " +
         "அழைப்பு சுயாதீனப் பாதுகாப்பு மதிப்பாய்வு செய்யப்படவில்லை.",
+    "10. முன்திரையில் காணொளி அழைப்புகள்" to
+        "சரிபார்த்த உரையாடலில் காணொளிக் குறியீட்டைத் தொட்டு, அறிவிப்பைப் படித்துத் தொடங்கவும். மற்றவர் வெளிப்படையாக ஏற்க வேண்டும். " +
+        "இரு போன்களிலும் காணொளி வசதியுள்ள பதிப்பும் கேமரா, ஒலிவாங்கி அனுமதிகளும் தேவை. இணைந்ததும் முன் கேமரா இயங்கும்; " +
+        "கேமரா, கேமரா மாற்றம், ஒலிவாங்கி, அழைப்பு முடிவு குறியீடுகளால் கட்டுப்படுத்தவும். Back, Home, செயலிப் பூட்டு அல்லது " +
+        "உரையாடலை விட்டு வெளியேறினால் காணொளி முடியும். மற்றவர் பதிவு செய்யலாம்; ஒலி ஸ்பீக்கரில் வரலாம். TURN relay இல்லாத " +
+        "நேரடி காணொளி சில வலையமைப்புகளில் தோல்வியடையலாம். Cloudflare, Google STUN மற்றும் மற்றவர் IP முகவரிகளைக் காணலாம். " +
+        "காணொளி அழைப்பு சுயாதீனப் பாதுகாப்பு மதிப்பாய்வு செய்யப்படவில்லை.",
     "8. கணிப்பான் முறை" to
         "அமைப்புகளில் கணிப்பான் முறையை இயக்கி, 6–16 இலக்க PIN-ஐ உறுதிப்படுத்தவும். கணிப்பானில் PIN தட்டிச் சமம் குறியை அழுத்தினால் Secret Message திறக்கும். PIN மீட்பு இல்லை; செயலித் தரவை அழித்தால் அடையாளம், நினைவில் உள்ள போன்கள், அமைப்புகள் அழியலாம். செயலிக்குள் அமைப்பில் அணைத்தால் Secret Message முகப்புச் சின்னம் திரும்பும். Android செயலி விவரத்தில் Calculator என்றே இருக்கும்; தொகுப்புப் பெயர், அனுமதிகள், கணினிக் குறிகள், சாதன வரலாற்றில் செயலி தெரியலாம். PIN உள்ளூர் திரைப் பூட்டு; பாதுகாப்புத் தணிக்கை அல்ல.",
     "7. புதுப்பிப்புகள்" to

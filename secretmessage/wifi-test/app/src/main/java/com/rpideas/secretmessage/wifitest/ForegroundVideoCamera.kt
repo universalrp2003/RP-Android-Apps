@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * Foreground-only WebRTC camera resource. NOT wired to the app, UI or call controller yet.
+ * Foreground-only WebRTC camera resource, owned by the candidate video media peer.
  *
  * The owner must serialize operations on its media worker, call startFront only after local and
  * peer VIDEO consent, authenticated DTLS connection, and current permission checks; call stop on

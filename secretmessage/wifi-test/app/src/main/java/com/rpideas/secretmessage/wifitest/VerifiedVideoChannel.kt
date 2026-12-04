@@ -1,8 +1,8 @@
 package com.rpideas.secretmessage.wifitest
 
 /**
- * Per-verified-chat video signaling boundary. This adapter is deliberately not wired into chat or
- * camera UI yet. The caller must open it only after verified MLS OPEN and close it on session end.
+ * Per-verified-chat video signaling boundary. The caller must open it only after verified MLS OPEN
+ * and close it on session end.
  * It never transports frames/audio and does not itself authorize capture.
  */
 internal class VerifiedVideoChannel(private val sendMls: (String) -> Boolean) {

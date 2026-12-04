@@ -1,7 +1,7 @@
 package com.rpideas.secretmessage.wifitest
 
 /**
- * Strict preflight for a future authenticated video call. Not connected to a call or camera yet.
+ * Strict preflight for authenticated candidate video calls.
  * The transport must independently verify DTLS certificates against the authenticated SDP; this
  * parser cannot establish peer identity or consent. Do not loosen the existing audio-only policy.
  */

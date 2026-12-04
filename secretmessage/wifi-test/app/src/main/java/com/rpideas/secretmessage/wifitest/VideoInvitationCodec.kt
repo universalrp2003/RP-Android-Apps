@@ -8,8 +8,8 @@ import java.nio.charset.CodingErrorAction
 import java.util.Base64
 
 /**
- * Video-specific, versioned control and media-setup frames. Not wired into the app yet. They must
- * travel only inside a verified MLS chat and be bound to its peer, session generation and call ID.
+ * Video-specific, versioned control and media-setup frames. They must travel only inside a
+ * verified MLS chat and be bound to its peer, session generation and call ID.
  * Older builds must not interpret video as voice. Parsing never opens a camera or starts capture.
  */
 internal object VideoInvitationCodec {
