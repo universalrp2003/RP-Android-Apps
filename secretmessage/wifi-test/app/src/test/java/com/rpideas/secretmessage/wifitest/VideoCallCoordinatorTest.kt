@@ -19,9 +19,9 @@ class VideoCallCoordinatorTest {
         override fun candidate(mid: String, line: Int, text: String) = Unit
         override fun startFrontCamera(): Boolean { if (!cameraOk) return false; started++; return true }
         override fun switchCamera(): Boolean { switches++; return true }
-        override fun stopCamera() { stops++ }
+        override fun stopCamera(): Boolean { stops++; return true }
         override fun mute(value: Boolean) { muted = value }
-        override fun closeWhenReleased(onReleased: () -> Unit) { closed++; if (releaseImmediately) onReleased() else released = onReleased }
+        override fun closeWhenReleased(onReleased: () -> Unit) { stops++; closed++; if (releaseImmediately) onReleased() else released = onReleased }
     }
     private class Factory : VideoCallCoordinator.MediaFactory {
         val calls = mutableListOf<FakeMedia>()

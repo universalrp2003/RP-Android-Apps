@@ -1,0 +1,300 @@
+package com.rpideas.secretmessage.wifitest
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
+import androidx.core.content.ContextCompat
+import org.webrtc.AudioSource
+import org.webrtc.AudioTrack
+import org.webrtc.DataChannel
+import org.webrtc.DefaultVideoDecoderFactory
+import org.webrtc.DefaultVideoEncoderFactory
+import org.webrtc.EglBase
+import org.webrtc.IceCandidate
+import org.webrtc.MediaConstraints
+import org.webrtc.MediaStream
+import org.webrtc.PeerConnection
+import org.webrtc.PeerConnectionFactory
+import org.webrtc.RtpTransceiver
+import org.webrtc.SdpObserver
+import org.webrtc.SessionDescription
+import org.webrtc.VideoSink
+import org.webrtc.VideoSource
+import org.webrtc.VideoTrack
+import org.webrtc.audio.JavaAudioDeviceModule
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Foreground-only audio/video WebRTC peer, NOT connected to live chat or UI yet. The caller must
+ * bind all signaling to the current verified MLS peer/call, explicitly obtain both VIDEO consents,
+ * request camera and microphone permissions while resumed, and end the call on any foreground,
+ * permission, session, network or consent loss. WebRTC verifies DTLS against authenticated SDP.
+ * A view using eglContext must release its renderer before this peer releases EGL. No frames, SDP,
+ * identifiers, addresses, camera names or native errors may be logged.
+ */
+internal class VideoMediaPeer private constructor(
+    private val app: Context,
+    private val initiator: Boolean,
+    private val allowed: () -> Boolean,
+    private val events: VideoCallCoordinator.MediaEvents,
+    private val onEglContext: (EglBase.Context) -> Unit,
+    private val onFacingChanged: (Boolean) -> Unit,
+) : VideoCallCoordinator.Media {
+    private val worker = Executors.newSingleThreadExecutor()
+    private val closed = AtomicBoolean(false)
+    private val connected = AtomicBoolean(false)
+    // Serializes capture enablement against teardown, not against blocking camera shutdown.
+    private val captureLock = Any()
+    private val lock = Any()
+    private var released = false
+    private val listeners = ArrayList<() -> Unit>()
+    private var factory: PeerConnectionFactory? = null
+    private var audioDevice: JavaAudioDeviceModule? = null
+    @Volatile private var peer: PeerConnection? = null
+    private var egl: EglBase? = null
+    private var audioSource: AudioSource? = null
+    @Volatile private var audioTrack: AudioTrack? = null
+    private var videoSource: VideoSource? = null
+    private var localVideo: VideoTrack? = null
+    private var remoteVideo: VideoTrack? = null
+    private var localSink: VideoSink? = null
+    private var remoteSink: VideoSink? = null
+    @Volatile private var camera: ForegroundVideoCamera? = null
+    private var remoteSet = false
+    private var descriptionStarted = false
+    private var muted = false
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private val pendingIce = ArrayList<IceCandidate>()
+
+    private fun permitted(): Boolean = runCatching {
+        !closed.get() && allowed() &&
+            ContextCompat.checkSelfPermission(app, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(app, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+    }.getOrDefault(false)
+    private fun post(action: () -> Unit) {
+        if (closed.get()) return
+        try { worker.execute { if (!closed.get()) try { action() } catch (_: Exception) { fail() } } }
+        catch (_: RejectedExecutionException) { }
+    }
+    private fun initialize() = post {
+        if (!permitted()) { fail(); return@post }
+        watchNetwork()
+        VoiceWebRtcRuntime.initialize(app)
+        val graphics = EglBase.create().also { egl = it }
+        val audio = JavaAudioDeviceModule.builder(app).createAudioDeviceModule().also { audioDevice = it }
+        val f = PeerConnectionFactory.builder().setAudioDeviceModule(audio)
+            .setVideoEncoderFactory(DefaultVideoEncoderFactory(graphics.eglBaseContext, true, true))
+            .setVideoDecoderFactory(DefaultVideoDecoderFactory(graphics.eglBaseContext))
+            .createPeerConnectionFactory().also { factory = it }
+        // Match audio calls: STUN only, never a TURN relay.
+        val config = PeerConnection.RTCConfiguration(DirectVoiceIce.servers()).apply { sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN }
+        val connection = f.createPeerConnection(config, observer) ?: run { fail(); return@post }
+        peer = connection; connection.setAudioRecording(false)
+        val audioInput = f.createAudioSource(MediaConstraints()).also { audioSource = it }
+        val microphone = f.createAudioTrack("voice", audioInput).also { audioTrack = it; it.setEnabled(false); check(!it.enabled()) }
+        val videoInput = f.createVideoSource(false).also { videoSource = it }
+        val video = f.createVideoTrack("video", videoInput).also { localVideo = it; it.setEnabled(false); check(!it.enabled()) }
+        if (connection.addTrack(microphone, listOf("call")) == null || connection.addTrack(video, listOf("call")) == null) { fail(); return@post }
+        camera = ForegroundVideoCamera(app, graphics.eglBaseContext, videoInput, video,
+            { permitted() && connected.get() }, { post { fail() } }, { facing -> post { onFacingChanged(facing) } })
+        if (!permitted()) { fail(); return@post }
+        runCatching { onEglContext(graphics.eglBaseContext) }.onFailure { fail(); return@post }
+        if (initiator) createDescription(true)
+    }
+    private fun watchNetwork() {
+        val manager = app.getSystemService(ConnectivityManager::class.java) ?: return
+        val tracker = NetworkHandover<Network>()
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) { if (synchronized(tracker) { tracker.available(network) }) post { fail() } }
+            override fun onLost(network: Network) { if (synchronized(tracker) { tracker.lost(network) }) post { fail() } }
+            override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) {
+                if (synchronized(tracker) { tracker.addresses(network, networkAddressSignature(properties)) }) post { fail() }
+            }
+        }
+        networkCallback = callback
+        runCatching { manager.registerDefaultNetworkCallback(callback) }.onFailure { networkCallback = null }
+    }
+
+    override fun description(type: VideoCallCoordinator.DescriptionType, sdp: String) = post {
+        val expected = if (initiator) VideoCallCoordinator.DescriptionType.ANSWER else VideoCallCoordinator.DescriptionType.OFFER
+        if (!permitted() || descriptionStarted || type != expected || VideoSdpPolicy.authenticatedFingerprint(sdp) == null) { fail(); return@post }
+        val connection = peer ?: run { fail(); return@post }
+        descriptionStarted = true
+        val nativeType = if (type == VideoCallCoordinator.DescriptionType.OFFER) SessionDescription.Type.OFFER else SessionDescription.Type.ANSWER
+        connection.setRemoteDescription(object : VideoSdpObserver() {
+            override fun onSetSuccess() = post {
+                remoteSet = true
+                pendingIce.forEach { if (!connection.addIceCandidate(it)) { fail(); return@post } }
+                pendingIce.clear()
+                if (!initiator) createDescription(false)
+            }
+            override fun onSetFailure(error: String?) = post { fail() }
+        }, SessionDescription(nativeType, sdp))
+    }
+    override fun candidate(mid: String, line: Int, text: String) = post {
+        if (!permitted() || mid.isEmpty() || mid.length > 128 || line !in 0..255 || text.isEmpty() || text.length > 2048 ||
+            (mid + text).any { it == '\n' || it == '\r' || it == '\u0000' }) { fail(); return@post }
+        val candidate = IceCandidate(mid, line, text)
+        if (remoteSet) { if (peer?.addIceCandidate(candidate) != true) fail() }
+        else if (pendingIce.size < 64) pendingIce.add(candidate) else fail()
+    }
+    private fun createDescription(offer: Boolean) {
+        val connection = peer ?: run { fail(); return }
+        val callback = object : VideoSdpObserver() {
+            override fun onCreateSuccess(description: SessionDescription?) = post {
+                if (!permitted() || description == null || VideoSdpPolicy.authenticatedFingerprint(description.description) == null) { fail(); return@post }
+                connection.setLocalDescription(object : VideoSdpObserver() {
+                    override fun onSetSuccess() = post {
+                        val type = if (description.type == SessionDescription.Type.OFFER) VideoCallCoordinator.DescriptionType.OFFER else VideoCallCoordinator.DescriptionType.ANSWER
+                        events.description(type, description.description)
+                    }
+                    override fun onSetFailure(error: String?) = post { fail() }
+                }, description)
+            }
+            override fun onCreateFailure(error: String?) = post { fail() }
+        }
+        if (offer) connection.createOffer(callback, MediaConstraints()) else connection.createAnswer(callback, MediaConstraints())
+    }
+    private val observer = object : PeerConnection.Observer {
+        override fun onSignalingChange(state: PeerConnection.SignalingState?) = Unit
+        override fun onIceConnectionChange(state: PeerConnection.IceConnectionState?) = Unit
+        override fun onIceConnectionReceivingChange(receiving: Boolean) = Unit
+        override fun onIceGatheringChange(state: PeerConnection.IceGatheringState?) = Unit
+        override fun onIceCandidate(candidate: IceCandidate?) { if (candidate != null) post { if (permitted()) events.candidate(candidate.sdpMid, candidate.sdpMLineIndex, candidate.sdp) else fail() } }
+        override fun onIceCandidatesRemoved(candidates: Array<out IceCandidate>?) = Unit
+        override fun onAddStream(stream: MediaStream?) = Unit
+        override fun onRemoveStream(stream: MediaStream?) = Unit
+        override fun onDataChannel(channel: DataChannel?) { channel?.close() }
+        override fun onRenegotiationNeeded() = Unit
+        override fun onTrack(transceiver: RtpTransceiver?) {
+            val video = transceiver?.receiver?.track() as? VideoTrack ?: return
+            post {
+                remoteSink?.let { sink -> remoteVideo?.removeSink(sink) }
+                remoteVideo = video
+                remoteSink?.let { sink -> video.addSink(sink) }
+            }
+        }
+        override fun onConnectionChange(state: PeerConnection.PeerConnectionState?) = post {
+            when (state) {
+                PeerConnection.PeerConnectionState.CONNECTED -> {
+                    if (!remoteSet || !permitted()) { fail(); return@post }
+                    connected.set(true); events.connected()
+                }
+                PeerConnection.PeerConnectionState.DISCONNECTED, PeerConnection.PeerConnectionState.FAILED,
+                PeerConnection.PeerConnectionState.CLOSED -> fail()
+                else -> Unit
+            }
+        }
+    }
+    /** Sinks and their renderers remain owned by the UI; detach before releasing the EGL context. */
+    fun setSinks(local: VideoSink?, remote: VideoSink?) = post {
+        localSink?.let { localVideo?.removeSink(it) }; remoteSink?.let { remoteVideo?.removeSink(it) }
+        localSink = local; remoteSink = remote
+        local?.let { localVideo?.addSink(it) }; remote?.let { remoteVideo?.addSink(it) }
+    }
+    override fun startFrontCamera(): Boolean = synchronized(captureLock) {
+        if (!connected.get() || !permitted()) return@synchronized false
+        val device = camera ?: return@synchronized false
+        if (!device.startFront()) return@synchronized false
+        if (!permitted() || !connected.get()) { device.stop(); return@synchronized false }
+        try {
+            peer?.setAudioRecording(true) ?: run { device.stop(); return@synchronized false }
+            val track = audioTrack ?: run { device.stop(); return@synchronized false }
+            track.setEnabled(!muted)
+            if (track.enabled() != !muted) { device.stop(); false } else true
+        } catch (_: Exception) { device.stop(); false }
+    }
+    override fun switchCamera(): Boolean = permitted() && connected.get() && camera?.switchCamera() == true
+    override fun stopCamera(): Boolean = camera?.stop() == true
+    override fun mute(value: Boolean) = post {
+        val ok = synchronized(captureLock) {
+            if (!permitted() || !connected.get()) false else {
+                muted = value
+                audioTrack?.let { it.setEnabled(!value); it.enabled() == !value } == true
+            }
+        }
+        if (!ok) fail()
+    }
+    override fun closeWhenReleased(onReleased: () -> Unit) {
+        val done = synchronized(lock) { if (released) true else { listeners.add(onReleased); false } }
+        if (done) runCatching { onReleased() } else close()
+    }
+    /** Stop outgoing audio and frames before asynchronously waiting for device teardown. */
+    private fun disableCapture(): Boolean = synchronized(captureLock) {
+        if (!closed.compareAndSet(false, true)) return@synchronized false
+        connected.set(false)
+        runCatching { audioTrack?.setEnabled(false) }
+        runCatching { peer?.setAudioRecording(false) }
+        runCatching { camera?.suspendFrames() }
+        true
+    }
+    private fun close() {
+        if (!disableCapture()) return
+        try { worker.execute { dispose() } } catch (_: RejectedExecutionException) { }
+        worker.shutdown()
+    }
+    private fun fail() {
+        if (!disableCapture()) return
+        dispose(); worker.shutdown(); runCatching { events.failed() }
+    }
+    private fun dispose() {
+        networkCallback?.let { callback -> runCatching { app.getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(callback) } }
+        networkCallback = null
+        runCatching { audioTrack?.setEnabled(false) }; runCatching { peer?.setAudioRecording(false) }
+        // Never release ownership if camera shutdown cannot be proven.
+        if (camera?.stop() == false) return
+        camera = null
+        localSink?.let { sink -> runCatching { localVideo?.removeSink(sink) } }
+        remoteSink?.let { sink -> runCatching { remoteVideo?.removeSink(sink) } }
+        localSink = null; remoteSink = null; remoteVideo = null
+        var success = true
+        if (!runCatching { peer?.close(); peer?.dispose() }.isSuccess) success = false
+        peer = null
+        if (!runCatching { localVideo?.dispose() }.isSuccess) success = false
+        localVideo = null
+        if (!runCatching { videoSource?.dispose() }.isSuccess) success = false
+        videoSource = null
+        if (!runCatching { audioTrack?.dispose() }.isSuccess) success = false
+        audioTrack = null
+        if (!runCatching { audioSource?.dispose() }.isSuccess) success = false
+        audioSource = null
+        if (!runCatching { factory?.dispose() }.isSuccess) success = false
+        factory = null
+        if (!runCatching { audioDevice?.release() }.isSuccess) success = false
+        audioDevice = null
+        if (!runCatching { egl?.release() }.isSuccess) success = false
+        egl = null
+        pendingIce.clear()
+        // Never release the shared audio lease after an unconfirmed native release.
+        if (success) {
+            val done = synchronized(lock) { released = true; listeners.toList().also { listeners.clear() } }
+            done.forEach { runCatching { it() } }
+        }
+    }
+    companion object {
+        /** A denied or background request fails without creating a worker, camera or microphone. */
+        fun start(context: Context, initiator: Boolean,
+                  verifiedPeer: Boolean, localAcceptedVideo: Boolean, remoteAcceptedVideo: Boolean,
+                  allowed: () -> Boolean, events: VideoCallCoordinator.MediaEvents,
+                  onEglContext: (EglBase.Context) -> Unit, onFacingChanged: (Boolean) -> Unit): VideoMediaPeer? {
+            val app = context.applicationContext
+            if (!verifiedPeer || !localAcceptedVideo || !remoteAcceptedVideo ||
+                ContextCompat.checkSelfPermission(app, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED ||
+                ContextCompat.checkSelfPermission(app, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED ||
+                !runCatching { allowed() }.getOrDefault(false)) return null
+            return VideoMediaPeer(app, initiator, allowed, events, onEglContext, onFacingChanged).also { it.initialize() }
+        }
+    }
+}
+
+private open class VideoSdpObserver : SdpObserver {
+    override fun onCreateSuccess(description: SessionDescription?) = Unit
+    override fun onSetSuccess() = Unit
+    override fun onCreateFailure(error: String?) = Unit
+    override fun onSetFailure(error: String?) = Unit
+}

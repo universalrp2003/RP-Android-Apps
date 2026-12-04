@@ -23,9 +23,9 @@ internal class VideoCallCoordinator(
         /** Start the front camera only after verified transport and current consent/permission. */
         fun startFrontCamera(): Boolean
         fun switchCamera(): Boolean
-        fun stopCamera()
+        fun stopCamera(): Boolean
         fun mute(value: Boolean)
-        /** Release callback must only run after camera, microphone and native devices are closed. */
+        /** Disable outgoing capture promptly; callback only after camera, mic and devices are closed. */
         fun closeWhenReleased(onReleased: () -> Unit)
     }
     interface MediaEvents {
@@ -100,7 +100,7 @@ internal class VideoCallCoordinator(
     @Synchronized fun switchCamera(): Boolean = current() && allowed() && state.connected && state.cameraOn && media?.switchCamera() == true
     @Synchronized fun turnCameraOff() {
         if (!current() || !state.connected || !state.cameraOn) return
-        media?.stopCamera()
+        if (media?.stopCamera() != true) { abort("camera"); return }
         state = state.copy(cameraOn = false); emit()
     }
     /** Restarting capture is another explicit user action and rechecks every permission. */
@@ -209,8 +209,7 @@ internal class VideoCallCoordinator(
     }
     private fun closeMediaThenRelease(old: Media) {
         releaseRequested = false; releasing = true
-        // A failed release deliberately keeps the lease; a second capture must never overlap it.
-        runCatching { old.stopCamera() }
+        // The adapter must disable capture promptly and confirm full release before this lease ends.
         runCatching { old.closeWhenReleased { synchronized(this) { releasing = false; audio.release() } } }
     }
     private fun abort(reason: String, notifyPeer: Boolean = true) {

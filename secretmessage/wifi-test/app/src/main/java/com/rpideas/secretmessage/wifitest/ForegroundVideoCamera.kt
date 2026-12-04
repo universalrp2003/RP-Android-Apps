@@ -49,7 +49,8 @@ internal class ForegroundVideoCamera(
 
     init {
         // A new WebRTC track is enabled by default; keep it disabled until capture is authorized.
-        check(track.setEnabled(false)) { "Video track could not be disabled" }
+        track.setEnabled(false)
+        check(!track.enabled()) { "Video track could not be disabled" }
     }
 
     private fun permitted(): Boolean = runCatching {
@@ -75,7 +76,9 @@ internal class ForegroundVideoCamera(
             captureRequested = true // even a partially failed start must be stopped before release
             camera.startCapture(640, 480, 24)
             val enabled = synchronized(trackGate) {
-                if (active.get() && epoch.get() == generation && permitted()) track.setEnabled(true) else false
+                if (active.get() && epoch.get() == generation && permitted()) {
+                    track.setEnabled(true); track.enabled()
+                } else false
             }
             if (!enabled) { stop(); return false }
             true
@@ -110,16 +113,19 @@ internal class ForegroundVideoCamera(
         } catch (_: Exception) { switching.set(false); false }
     }
 
+    /** Prevent new outgoing frames immediately; the owner must still call stop to close camera. */
+    fun suspendFrames(): Boolean = synchronized(trackGate) {
+        active.set(false); epoch.incrementAndGet(); switching.set(false)
+        // WebRTC can return false when the track was already disabled; inspect actual state.
+        runCatching { track.setEnabled(false); !track.enabled() }.getOrDefault(false)
+    }
+
     /**
      * Disables the sending track, then synchronously stops and releases the capturer and helper.
      * A false result keeps outstanding references for retry and must keep the camera/audio lease.
      */
     @Synchronized fun stop(): Boolean {
-        val disabled = synchronized(trackGate) {
-            active.set(false); epoch.incrementAndGet(); switching.set(false)
-            runCatching { track.setEnabled(false) }.getOrDefault(false)
-        }
-        var success = disabled
+        var success = suspendFrames()
         val camera = capturer
         if (camera != null && captureRequested) {
             val stopped = try { camera.stopCapture(); true }
