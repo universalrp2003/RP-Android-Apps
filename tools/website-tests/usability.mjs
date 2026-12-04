@@ -241,7 +241,7 @@ try {
     assert.equal(await page.locator('#app-live-guard').isVisible(), true);
     await page.locator('[data-category-filter="all"]').focus();
     await page.keyboard.press('Tab'); await page.keyboard.press('Enter');
-    assert.equal(await count(page), 3);
+    assert.equal(await count(page), 4);
     assert.notEqual(await page.locator('[data-category-filter="security"]').evaluate(node => getComputedStyle(node).outlineStyle), 'none');
   });
   await test('without JavaScript all releases, warnings and anchors remain readable', async page => {
