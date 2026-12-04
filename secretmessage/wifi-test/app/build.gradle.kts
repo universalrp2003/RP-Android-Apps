@@ -41,6 +41,10 @@ android {
         versionName = "1.2.0"
         manifestPlaceholders["appLabel"] = "Calculator"
         manifestPlaceholders["normalLauncherLabel"] = "Secret Message"
+        buildConfigField("String", "APP_BRAND", "\"Secret Message\"")
+        buildConfigField("boolean", "CALCULATOR_MODE_AVAILABLE", "true")
+        buildConfigField("String", "INVITE_SCHEME", "\"secretmessage\"")
+        buildConfigField("boolean", "VIDEO_CALL_AVAILABLE", "true")
     }
 
     sourceSets {

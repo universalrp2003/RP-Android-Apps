@@ -1,5 +1,6 @@
 package com.rpideas.secretmessage.wifitest
 
+import com.rpideas.secretmessage.preview.BuildConfig
 import com.rpideas.secretmessage.preview.ui.ChatWording
 import com.rpideas.secretmessage.preview.ui.SettingsWording
 
@@ -33,9 +34,11 @@ internal object WifiWording {
                 "60 to 300 seconds; it cannot be turned off. It starts on both phones when the other person " +
                     "views your message. Undelivered messages are removed after 30 seconds.",
             ),
-            toneNote = tr(
+            toneNote = if (BuildConfig.CALCULATOR_MODE_AVAILABLE) tr(
                 "The chosen tone plays when a message arrives. A background notification keeps the connection when you switch apps. " +
                     "Calculator mode makes it generic; it never shows names or messages.",
+            ) else tr(
+                "The chosen tone plays when a message arrives. A required ongoing notification can keep the connection when you switch apps.",
             ),
             aboutTitle = tr("About Secret Message"),
             about = { versionLabel ->

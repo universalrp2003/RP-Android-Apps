@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.rpideas.secretmessage.preview.BuildConfig
 import com.rpideas.secretmessage.preview.ui.Accent
 import com.rpideas.secretmessage.preview.ui.Ink
 import com.rpideas.secretmessage.preview.ui.Muted
@@ -69,7 +70,7 @@ internal fun AppSettingsSections(info: AppSettingsInfo, actions: ConnectActions,
         Text(tr(info.message), color = Accent, fontSize = 13.sp, lineHeight = 18.sp)
     }
 
-    CalculatorSettings(calculatorEnabled, onCalculatorEnabled)
+    if (BuildConfig.CALCULATOR_MODE_AVAILABLE) CalculatorSettings(calculatorEnabled, onCalculatorEnabled)
 
     AppSection(tr("Language")) {
         LanguageToggle()
@@ -194,10 +195,17 @@ private fun AboutSection(versionLabel: String, context: Context) {
         HorizontalDivider(color = Muted.copy(alpha = 0.3f))
         LinkButton(tr("Official website — RP-Android-Apps"), "https://universalrp2003.github.io/RP-Android-Apps/", context)
         LinkButton(tr("Official downloads — RP-Android-Apps"), "https://github.com/universalrp2003/RP-Android-Apps", context)
-        LinkButton(tr("Source code — InternetRadio"), "https://github.com/universalrp2003/InternetRadio", context)
+        if (BuildConfig.APP_BRAND == "Secret Message") {
+            LinkButton(tr("Source code — InternetRadio"), "https://github.com/universalrp2003/InternetRadio", context)
+        }
+        if (BuildConfig.APP_BRAND == "Phone to Phone") {
+            LinkButton(tr("Phone to Phone app module source"), "https://github.com/universalrp2003/RP-Android-Apps/tree/main/secretmessage/phone-to-phone", context)
+            LinkButton(tr("Shared chat, voice and attachment source"), "https://github.com/universalrp2003/RP-Android-Apps/tree/main/secretmessage/wifi-test", context)
+            LinkButton(tr("Phone to Phone website and guide"), "https://universalrp2003.github.io/RP-Android-Apps/phone-to-phone-guide.html", context)
+        }
         HorizontalDivider(color = Muted.copy(alpha = 0.3f))
         Text(tr("RP Ideas apps"), color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        OTHER_APPS.forEach { (label, url) -> LinkButton(tr(label), url, context) }
+        OTHER_APPS.forEach { (label, url) -> LinkButton(trExternal(label), url, context) }
         HorizontalDivider(color = Muted.copy(alpha = 0.3f))
         com.universalrp.updates.BrowserReleaseUpdates("Secret-Message", tamil = Tr.tamil)
     }

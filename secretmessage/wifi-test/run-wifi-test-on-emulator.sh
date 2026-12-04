@@ -9,7 +9,8 @@
 # Rust loopback and relay tests and by device tests. This is not a device test.
 set -Eeuo pipefail
 
-APK="${1:?usage: run-wifi-test-on-emulator.sh <apk>}"
+APK="${1:?usage: run-wifi-test-on-emulator.sh <apk> [phone-to-phone-debug-apk]}"
+PHONE_TO_PHONE_APK="${2:-}"
 ACTIVITY="com.rpideas.secretmessage.wifitest.WifiTestActivity"
 SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
 # The release APK is com.rpideas.secretmessage and the debug APK com.rpideas.secretmessage.debug.
@@ -66,6 +67,9 @@ SDK_MANAGER="${ANDROID_SDK_MANAGER:-$(find "$SDK_ROOT/cmdline-tools" -type f -na
 [[ -s "$APK" ]] || fail "APK not found: $APK"
 [[ "$PACKAGE" == com.rpideas.secretmessage || "$PACKAGE" == com.rpideas.secretmessage.debug ]] \
   || fail "Unexpected package in $APK: '$PACKAGE'"
+if [[ -n "$PHONE_TO_PHONE_APK" ]]; then
+  [[ -s "$PHONE_TO_PHONE_APK" ]] || fail "Phone to Phone APK not found: $PHONE_TO_PHONE_APK"
+fi
 [[ -e /dev/kvm ]] || fail "KVM is unavailable; refusing a slow software-emulated run."
 sudo chmod 666 /dev/kvm
 
@@ -356,6 +360,26 @@ grep -q 'OK (1 test)' "$WORK/screenshot-privacy.log" || fail "$(cat "$WORK/scree
 "$ADB" shell pm revoke com.rpideas.secretmessage.debug android.permission.RECORD_AUDIO
 "$ADB" uninstall com.rpideas.secretmessage.debug.test >/dev/null
 "$ADB" uninstall com.rpideas.secretmessage.debug >/dev/null
+
+if [[ -n "$PHONE_TO_PHONE_APK" ]]; then
+  STEP="Phone to Phone separate package, brand and invite launcher smoke"
+  echo "::notice title=Emulator step::${STEP}"
+  PHONE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../phone-to-phone" && pwd)"
+  PHONE_TEST_APK="$PHONE_ROOT/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+  [[ -s "$PHONE_TEST_APK" ]] || fail "Missing Phone to Phone instrumentation APK"
+  "$ADB" install -r "$PHONE_TO_PHONE_APK" > "$WORK/phone-to-phone-install.log" 2>&1 \
+    || fail "$(cat "$WORK/phone-to-phone-install.log")"
+  "$ADB" install -r "$PHONE_TEST_APK" >> "$WORK/phone-to-phone-install.log" 2>&1 \
+    || fail "$(cat "$WORK/phone-to-phone-install.log")"
+  timeout 120 "$ADB" shell am instrument -w -r \
+    -e class com.rpideas.secretmessage.wifitest.PhoneToPhoneBrandNativeTest \
+    com.rpideas.phonetophone.debug.test/androidx.test.runner.AndroidJUnitRunner \
+    > "$WORK/phone-to-phone-brand-test.log" 2>&1 \
+    || fail "$(cat "$WORK/phone-to-phone-brand-test.log")"
+  grep -q 'OK (1 test)' "$WORK/phone-to-phone-brand-test.log" || fail "$(cat "$WORK/phone-to-phone-brand-test.log")"
+  "$ADB" uninstall com.rpideas.phonetophone.debug.test >/dev/null
+  "$ADB" uninstall com.rpideas.phonetophone.debug >/dev/null
+fi
 
 STEP="install and launch"
 

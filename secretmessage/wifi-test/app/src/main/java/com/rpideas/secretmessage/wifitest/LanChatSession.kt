@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import com.rpideas.secretmessage.preview.model.DecryptedChatPayload
 import com.rpideas.secretmessage.preview.model.PayloadValidator
+import com.rpideas.secretmessage.preview.BuildConfig
 import com.rpideas.secretmessage.preview.transport.MlsSessionStatus
 import com.rpideas.secretmessage.preview.transport.SecretMessageMlsTransport
 import java.net.Inet4Address
@@ -547,7 +548,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                 openDoorbell(prompt.peerDevice.ifEmpty { verifiedPeer.substringBefore(' ') })
                 // Publish the verified handle before notifying the UI that chat is open.
                 voiceSignals.openVerified(verifiedPeer)
-                videoSignals.openVerified(verifiedPeer)
+                if (BuildConfig.VIDEO_CALL_AVAILABLE) videoSignals.openVerified(verifiedPeer)
                 val attachmentHandle = attachmentSignals.openVerified(verifiedPeer)
                 status.value = MlsSessionStatus.CONNECTED_MLS_VERIFIED
                 // Only this verified session may advertise. A short retry handles the other phone
@@ -584,7 +585,10 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                     if (status.value == MlsSessionStatus.CONNECTED_MLS_VERIFIED && voiceSignals.handle() != null) mutableUnicodePeer.value = true
                     return
                 }
-                if (voiceSignals.receive(text) || videoSignals.receive(text) || attachmentSignals.receive(text)) return
+                if (voiceSignals.receive(text) ||
+                    (BuildConfig.VIDEO_CALL_AVAILABLE && videoSignals.receive(text)) ||
+                    attachmentSignals.receive(text)
+                ) return
                 val payload = PayloadCodec.decode(text)
                 if (payload != null && PayloadValidator.isValidPayload(payload)) {
                     report.received(payload)

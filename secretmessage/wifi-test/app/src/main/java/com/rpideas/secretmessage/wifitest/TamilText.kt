@@ -152,6 +152,7 @@ internal object TamilText {
         "Open" to "திற",
         "While ready, Android shows a background notification; calculator mode makes it generic. On Xiaomi, Redmi and POCO phones also turn on Autostart for Calculator (see the guide)." to "தயார் நிலையில் Android பின்னணி அறிவிப்பைக் காட்டும்; கணிப்பான் முறையில் அது பொதுவாக இருக்கும். Xiaomi, Redmi, POCO போன்களில் Calculator-க்கு Autostart-ஐ இயக்கவும் (வழிகாட்டியைப் பார்க்கவும்).",
         "The chosen tone plays when a message arrives. A background notification keeps the connection when you switch apps. Calculator mode makes it generic; it never shows names or messages." to "செய்தி வரும்போது தேர்ந்த ஒலி ஒலிக்கும். செயலியை மாற்றும்போது பின்னணி அறிவிப்பு இணைப்பைத் தொடர உதவும். கணிப்பான் முறையில் அறிவிப்பு பொதுவாக இருக்கும்; பெயர்களையோ செய்திகளையோ காட்டாது.",
+        "The chosen tone plays when a message arrives. A required ongoing notification can keep the connection when you switch apps." to "செய்தி வரும்போது தேர்ந்த ஒலி ஒலிக்கும். பின்னணியில் செயலியை மாற்றும்போதும் இணைப்பைத் தொடர நிலையான அறிவிப்பு தேவைப்படலாம்.",
         "Set calculator PIN" to "கணிப்பான் PIN அமைக்கவும்",
         "Use 6 to 16 digits. There is no PIN recovery. If you forget it, clearing app data may be necessary and deletes local identity and settings." to "6 முதல் 16 இலக்கங்களைப் பயன்படுத்துங்கள். PIN மீட்பு இல்லை. மறந்தால் செயலித் தரவை அழிக்க நேரலாம்; அதில் உள்ள அடையாளமும் அமைப்புகளும் அழியும்.",
         "PIN" to "PIN எண்",
@@ -499,6 +500,10 @@ internal object TamilText {
             "நீங்கள் நினைவில் வைத்த ஒருவர் உரையாட அழைக்கிறார். பதிலளிக்கத் தொடவும்.",
         "Source code — InternetRadio" to
             "மூலக் குறியீடு — InternetRadio",
+        "Phone to Phone source code" to "Phone to Phone மூலக் குறியீடு",
+        "Phone to Phone app module source" to "Phone to Phone செயலி தொகுதி மூலக் குறியீடு",
+        "Shared chat, voice and attachment source" to "பகிரப்பட்ட அரட்டை, குரல், கோப்பு மூலக் குறியீடு",
+        "Phone to Phone website and guide" to "Phone to Phone இணையதளமும் வழிகாட்டியும்",
         "Start a chat" to
             "உரையாடலைத் தொடங்கு",
         "Start a chat and send the invite; the other phone joins. Then you both compare a 20-digit safety code." to
@@ -661,7 +666,7 @@ internal object TamilText {
             return "இணைப்புச் சேவையகம் இணைப்பை மறுத்தது (HTTP ${it.groupValues[1]})."
         }
         UNREACHABLE.matchEntire(english)?.let {
-            return "Secret Message இணைப்புச் சேவையகத்தை அடைய முடியவில்லை (${it.groupValues[1]}). இந்தத் தொலைபேசி இணையத்தில் உள்ளதா எனப் பாருங்கள்."
+            return "${it.groupValues[1]} இணைப்புச் சேவையகத்தை அடைய முடியவில்லை (${it.groupValues[2]}). இந்தத் தொலைபேசி இணையத்தில் உள்ளதா எனப் பாருங்கள்."
         }
         return null
     }
@@ -671,5 +676,5 @@ internal object TamilText {
             "(?: \\(device (.+)\\))?\\.$",
     )
     private val HTTP_REFUSED = Regex("^The relay refused the connection \\(HTTP (\\d+)\\)\\.$")
-    private val UNREACHABLE = Regex("^Could not reach the Secret Message relay \\((.+)\\)\\. Check that this phone is online\\.$")
+    private val UNREACHABLE = Regex("^Could not reach the (.+) relay \\((.+)\\)\\. Check that this phone is online\\.$")
 }

@@ -1,5 +1,6 @@
 package com.rpideas.secretmessage.wifitest
 
+import com.rpideas.secretmessage.preview.BuildConfig
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -21,17 +22,31 @@ class InviteAndTextTest {
         assertEquals(wifi, InviteLink.parse("Open ${wifi.toUri()}."))
 
         val internet = InviteLink.Internet(room, token)
-        assertEquals("secretmessage://chat?relay=$room&token=$token&v=2", internet.toUri())
+        assertEquals("${InviteLink.PREFIX}?relay=$room&token=$token&v=2", internet.toUri())
         assertEquals(internet, InviteLink.parse("Secret Message TEST invite (one chat):\n${internet.toUri()}"))
+    }
+
+    @Test
+    fun inviteSchemeAndFirstPartyBrandFollowTheSelectedApplication() {
+        assertTrue(InviteLink.acceptsScheme(InviteLink.SCHEME))
+        assertTrue(InviteLink.acceptsScheme(InviteLink.LEGACY_SCHEME))
+        assertFalse(InviteLink.acceptsScheme("unrelated"))
+
+        val branded = Tr.displayBrand("Secret Message 1.1.0")
+        val expectedVersion = BuildConfig.VERSION_NAME.substringBefore('-')
+        assertEquals(
+            if (BuildConfig.APP_BRAND == "Secret Message") "Secret Message 1.1.0" else "${BuildConfig.APP_BRAND} $expectedVersion",
+            branded,
+        )
     }
 
     @Test
     fun badInvitesAreRefusedWithAReason() {
         val cases = mapOf(
             "secretmessage://join?host=192.168.1.2&port=4000&token=$token&v=6" to "smoke test",
-            "hello" to "No Secret Message invite",
-            "secretmessage://chat?host=192.168.1.2&port=4000&token=$token&v=1" to "different version of Secret Message",
-            "secretmessage://chat?relay=$room&token=$token&v=3" to "different version of Secret Message",
+            "hello" to "No ${BuildConfig.APP_BRAND} invite",
+            "secretmessage://chat?host=192.168.1.2&port=4000&token=$token&v=1" to "different version of ${BuildConfig.APP_BRAND}",
+            "secretmessage://chat?relay=$room&token=$token&v=3" to "different version of ${BuildConfig.APP_BRAND}",
             "secretmessage://chat?host=8.8.8.8&port=4000&token=$token&v=2" to "private Wi-Fi address",
             "secretmessage://chat?host=192.168.1.2&port=70000&token=$token&v=2" to "port",
             "secretmessage://chat?host=192.168.1.2&port=4000&token=xyz&v=2" to "token",
@@ -130,7 +145,7 @@ class InviteAndTextTest {
         assertTrue(RelayText.failed(guest = false, httpCode = 409, error = "ProtocolException", message = null).contains("already in use"))
         val offline = RelayText.failed(guest = true, httpCode = null, error = "UnknownHostException", message = "no address")
         assertEquals(
-            "Could not reach the Secret Message relay (UnknownHostException: no address). Check that this phone is online.",
+            "Could not reach the ${BuildConfig.APP_BRAND} relay (UnknownHostException: no address). Check that this phone is online.",
             offline,
         )
         assertEquals(

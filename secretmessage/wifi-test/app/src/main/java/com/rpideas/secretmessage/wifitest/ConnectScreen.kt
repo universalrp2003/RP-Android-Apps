@@ -42,6 +42,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.rpideas.secretmessage.preview.BuildConfig
 import com.rpideas.secretmessage.preview.ui.Accent
 import com.rpideas.secretmessage.preview.ui.Ink
 import com.rpideas.secretmessage.preview.ui.Muted
@@ -146,7 +147,7 @@ private fun Header(onOpenSettings: () -> Unit, onOpenGuide: () -> Unit, onBack: 
             Icon(Icons.Outlined.ArrowBack, contentDescription = tr("Back"), tint = Ink)
         }
         Column(modifier = Modifier.weight(1f)) {
-            Text("Secret Message", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
+            Text(BuildConfig.APP_BRAND, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
             Text(tr(WifiWording.SUBTITLE), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Muted)
         }
         IconButton(onClick = onOpenGuide) {

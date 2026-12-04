@@ -19,6 +19,8 @@ python3 tools/make_store_assets.py icons
 bash tools/make_feature_graphics.sh
 ```
 
+Phone to Phone has a separate [`listing.md`](phone-to-phone/listing.md) draft. It is deliberately not in the live Tamilan Store catalog yet: no signed release APK or verified size/SHA-256 exists, and the Store's bundled app-count contract must be updated in a compatible release. Do not create a placeholder catalog entry or point the Store at a debug APK.
+
 Phone screenshots must come from real app screens. To place sanitized portrait screenshots in the appropriate metadata folder:
 
 ```sh

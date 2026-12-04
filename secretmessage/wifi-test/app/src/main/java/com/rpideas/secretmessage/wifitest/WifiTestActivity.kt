@@ -82,7 +82,7 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         // On process start, discard partial private attachment cache from a prior interrupted chat.
         AttachmentCache.ensureCleared(java.io.File(cacheDir, "secret-attachments"))
         VoiceNoteCache.ensureCleared(this)
-        calculatorEnabled = CalculatorMode.enabled(this)
+        calculatorEnabled = BuildConfig.CALCULATOR_MODE_AVAILABLE && CalculatorMode.enabled(this)
         calculatorLocked = calculatorEnabled
         runCatching { CalculatorMode.syncLauncher(this) }
         updateTaskAppearance()
@@ -184,9 +184,12 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
     /** Recents may be controlled by the launcher/OEM; FLAG_SECURE remains best effort. */
     @Suppress("DEPRECATION")
     private fun updateTaskAppearance() {
-        val icon = if (calculatorEnabled) com.rpideas.secretmessage.preview.R.drawable.ic_calculator
-            else com.rpideas.secretmessage.preview.R.mipmap.ic_launcher
-        val label = if (calculatorEnabled) "Calculator" else "Secret Message"
+        val icon = when {
+            calculatorEnabled -> com.rpideas.secretmessage.preview.R.drawable.ic_calculator
+            BuildConfig.APP_BRAND == "Secret Message" -> com.rpideas.secretmessage.preview.R.mipmap.ic_launcher
+            else -> com.rpideas.secretmessage.preview.R.mipmap.ic_phone_to_phone
+        }
+        val label = if (calculatorEnabled) "Calculator" else BuildConfig.APP_BRAND
         runCatching {
             val drawable = requireNotNull(ContextCompat.getDrawable(this, icon)).mutate()
             val bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
@@ -248,7 +251,7 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         val scope = if (invite.contains("relay=")) "one chat" else "same Wi-Fi only, one chat"
         val send = Intent(Intent.ACTION_SEND)
             .setType("text/plain")
-            .putExtra(Intent.EXTRA_TEXT, "Secret Message invite ($scope):\n$invite")
+            .putExtra(Intent.EXTRA_TEXT, "${BuildConfig.APP_BRAND} invite ($scope):\n$invite")
         startActivity(Intent.createChooser(send, "Send the invite"))
     }
 
@@ -279,7 +282,7 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
 
     override fun copyReport() {
         val clipboard = getSystemService(ClipboardManager::class.java) ?: return
-        clipboard.setPrimaryClip(ClipData.newPlainText("Secret Message connection report", buildReport()))
+        clipboard.setPrimaryClip(ClipData.newPlainText("${BuildConfig.APP_BRAND} connection report", buildReport()))
         settingsMessage = "Connection report copied. It holds counts only, no messages."
     }
 
@@ -356,7 +359,7 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
 
     private fun acceptInvite(intent: Intent?) {
         val data = intent?.data ?: return
-        if (data.scheme == InviteLink.SCHEME && data.host == InviteLink.HOST) {
+        if (InviteLink.acceptsScheme(data.scheme) && data.host == InviteLink.HOST) {
             pendingInvite = data.toString()
             notice = "Invite received. Tap Join this chat."
         }
@@ -419,7 +422,7 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
             else -> "on, doorbell ${Doorbell.link.value.name.lowercase()}"
         }
         val lines = listOf(
-            "Secret Message report: ${BuildConfig.VERSION_NAME}",
+            "${BuildConfig.APP_BRAND} report: ${BuildConfig.VERSION_NAME}",
             "Device: ${Build.MANUFACTURER} ${Build.MODEL}",
             "Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
             "ABI: $abi",

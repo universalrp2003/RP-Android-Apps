@@ -65,9 +65,27 @@ class SourceDownloadTest(unittest.TestCase):
             download_group = re.search(r'<div class="hero-links">(.*?)</div>', card, re.S).group(1)
             self.assertIn('data-apk=', download_group)
             self.assertIn(base + 'tree/main/' + directories[name], download_group)
+            source_near_heading = card.split('</h2>', 1)[1].split('<p class="tagline"', 1)[0]
+            self.assertIn(base + 'tree/main/' + directories[name], source_near_heading)
+            self.assertIn('Source code:', source_near_heading)
             self.assertIn(base + 'archive/refs/heads/main.zip', download_group)
             self.assertIn('Source ZIP · முழுத் தொகுப்பு', download_group)
         self.assertEqual(set(directories), found)
+
+    def test_phone_to_phone_preview_links_guide_and_own_source_without_claiming_release(self):
+        root = Path(__file__).resolve().parents[2]
+        html = (root / 'site/index.html').read_text(encoding='utf-8')
+        block = html.split('<section class="phone-preview"', 1)[1].split('</section>', 1)[0]
+        self.assertIn('phone-to-phone-guide.html', block)
+        self.assertIn('tree/main/secretmessage/phone-to-phone', block)
+        self.assertIn('no APK download', block)
+        self.assertIn('Video calling is intentionally not included', block)
+        guide = (root / 'site/phone-to-phone-guide.html').read_text(encoding='utf-8')
+        self.assertIn('<meta name="viewport"', guide)
+        self.assertIn('Android build, signed package, emulator and real-phone verification are not complete', guide)
+        self.assertIn('will not include video calling or request camera permission', guide)
+        self.assertIn('secretmessage/phone-to-phone', guide)
+        self.assertIn('phone-to-phone-guide.html', (root / 'site/sitemap.xml').read_text())
 
 
 if __name__ == '__main__':

@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import com.rpideas.secretmessage.preview.BuildConfig
 import com.rpideas.secretmessage.preview.ui.Panel
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
@@ -34,7 +35,25 @@ import com.rpideas.secretmessage.preview.ui.Ink
 @Composable
 internal fun GuideScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     BackHandler(onBack = onBack)
-    val sections = if (Tr.tamil) TAMIL_GUIDE else ENGLISH_GUIDE
+    val rawSections = if (Tr.tamil) TAMIL_GUIDE else ENGLISH_GUIDE
+    val sections = rawSections
+        .filter { (BuildConfig.VIDEO_CALL_AVAILABLE ||
+            (!it.first.contains("video", ignoreCase = true) && !it.first.contains("காணொளி"))) &&
+            (BuildConfig.CALCULATOR_MODE_AVAILABLE ||
+                (!it.first.contains("Calculator mode", ignoreCase = true) && !it.first.contains("கணிப்பான்"))) }
+        .map { (title, body) ->
+            val plainBody = if (BuildConfig.CALCULATOR_MODE_AVAILABLE) body else body
+                .replace("(generic in calculator mode)", "")
+                .replace("The required background notification is generic in calculator mode. ", "A background notification is required. ")
+                .replace("generic in calculator mode. ", "")
+                .replace("Calculator >", "${BuildConfig.APP_BRAND} >")
+                .replace("கணிப்பான் முறையில் அது பொதுவாக இருக்கும்.", "")
+                .replace("கணிப்பான் முறையில் அறிவிப்பு பொதுவாக இருக்கும்;", "")
+                .replace("Calculator-ஐ", "${BuildConfig.APP_BRAND}-ஐ")
+                .replace("The camera notice only reports this phone's screenshot setting, not the other phone. ", "")
+                .replace("படக்கருவி அறிவிப்பு இந்தத் தொலைபேசியின் திரைப் பட அமைப்பை மட்டுமே காட்டும். ", "")
+            Tr.displayBrand(title) to Tr.displayBrand(plainBody)
+        }
     Column(
         modifier = modifier
             .fillMaxSize()

@@ -1,0 +1,118 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!--
+        Phone to Phone. INTERNET is needed for direct TCP between two phones on the same Wi-Fi
+        (private IPv4 addresses only), the TLS WebSocket to the owner's relay (which forwards only
+        MLS session bytes), the doorbell, and the read-only daily release-metadata check. That check
+        sends no chat or app content; the website/GitHub may receive ordinary request metadata such
+        as the device IP. Update actions open the official website in the browser; this app never
+        downloads or installs update APKs. The connectedDevice foreground service keeps the connection while a person briefly switches
+        apps (owner decision, 17 October 2026); its notification never shows names or messages.
+        Android 14+ requires CHANGE_NETWORK_STATE for that service type; the app changes no network
+        settings. POST_NOTIFICATIONS lets the service's notification appear (Android 13+).
+
+        From 1.1.0 (owner requests): the same service keeps the phone "ready for chats" from
+        remembered phones without Google services. ACCESS_NETWORK_STATE reconnects its doorbell when
+        the network changes; RECEIVE_BOOT_COMPLETED starts it again after a restart; WAKE_LOCK keeps
+        the CPU awake for a few seconds while the keep-alive alarm reconnects;
+        REQUEST_IGNORE_BATTERY_OPTIMIZATIONS shows Android's battery question only when the person
+        taps "Allow background use" in Settings. Updates are handed off to Store/browser; no APK installer permission.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <!-- No video/camera permission in the first version; remove any library declaration too. -->
+    <uses-permission android:name="android.permission.CAMERA" tools:node="remove" />
+    <uses-feature android:name="android.hardware.camera" tools:node="remove" />
+    <uses-feature android:name="android.hardware.camera.front" tools:node="remove" />
+    <!-- Used only while a person-initiated voice call continues in the background. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission
+        android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
+        tools:ignore="BatteryLife" />
+    <!-- Microphone is requested only for a person-initiated call or voice message. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Never gain these through a library. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" tools:node="remove" />
+    <!-- Normal permission for an explicit call-time loudspeaker route. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- Legacy write implies read access too; explicitly cap both at Android 8–9. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" tools:node="remove" />
+    <uses-permission android:name="android.permission.WRITE_CONTACTS" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" tools:node="remove" />
+    <uses-permission android:name="android.permission.BLUETOOTH" tools:node="remove" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" tools:node="remove" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" tools:node="remove" />
+
+        <application
+        android:allowBackup="false"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:label="Phone to Phone"
+        android:icon="@mipmap/ic_phone_to_phone"
+        android:roundIcon="@mipmap/ic_phone_to_phone"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.AppCompat.NoActionBar"
+        tools:targetApi="31">
+        <activity
+            android:name="com.rpideas.secretmessage.wifitest.WifiTestActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="stateAlwaysHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="phonetophone" android:host="chat" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="secretmessage" android:host="chat" />
+            </intent-filter>
+        </activity>
+        <activity-alias android:name="com.rpideas.phonetophone.PhoneToPhoneLauncher"
+            android:targetActivity="com.rpideas.secretmessage.wifitest.WifiTestActivity"
+            android:label="Phone to Phone" android:icon="@mipmap/ic_phone_to_phone"
+            android:roundIcon="@mipmap/ic_phone_to_phone" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <service
+            android:name="com.rpideas.secretmessage.wifitest.ChatConnectionService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+        <service
+            android:name="com.rpideas.secretmessage.wifitest.VoiceCallBackgroundService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+        <receiver
+            android:name="com.rpideas.secretmessage.wifitest.ChatAwayReceiver"
+            android:exported="false" />
+        <!-- The system sends these broadcasts; other apps cannot reach the receivers. -->
+        <receiver
+            android:name="com.rpideas.secretmessage.wifitest.ReadyStartReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name="com.rpideas.secretmessage.wifitest.KeepAliveReceiver"
+            android:exported="false" />
+        <!-- Verified update APKs are shared with Android's installer from the app's cache only. -->
+    </application>
+</manifest>

@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.rpideas.secretmessage.preview.BuildConfig
 import com.rpideas.secretmessage.preview.ui.Accent
 import com.rpideas.secretmessage.preview.ui.Ink
 import com.rpideas.secretmessage.preview.ui.Muted
@@ -65,7 +66,7 @@ internal fun MessengerHome(
     Column(Modifier.fillMaxSize().background(Night)) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Text("Secret Message", modifier = Modifier.weight(1f), color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+            Text(BuildConfig.APP_BRAND, modifier = Modifier.weight(1f), color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
             IconButton(onClick = onOpenSettings) {
                 Icon(Icons.Outlined.MoreVert, contentDescription = tr("Settings"), tint = Ink)
             }

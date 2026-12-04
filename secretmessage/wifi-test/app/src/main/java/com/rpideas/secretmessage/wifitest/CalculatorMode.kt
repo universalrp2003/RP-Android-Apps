@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.util.Base64
+import com.rpideas.secretmessage.preview.BuildConfig
 import java.security.MessageDigest
 import java.security.SecureRandom
 import javax.crypto.SecretKeyFactory
@@ -18,11 +19,12 @@ internal object CalculatorMode {
     private const val NORMAL = "com.rpideas.secretmessage.wifitest.SecretMessageLauncher"
     private const val CALCULATOR = "com.rpideas.secretmessage.wifitest.CalculatorLauncher"
 
-    fun enabled(context: Context): Boolean = prefs(context).getBoolean("enabled", false)
+    fun enabled(context: Context): Boolean = BuildConfig.CALCULATOR_MODE_AVAILABLE && prefs(context).getBoolean("enabled", false)
     fun validPin(pin: String): Boolean = pin.length in 6..16 && pin.all { it in '0'..'9' }
 
     /** Called off the main thread, only after confirming the PIN twice. */
     fun enable(context: Context, pin: String): Boolean {
+        if (!BuildConfig.CALCULATOR_MODE_AVAILABLE) return false
         require(validPin(pin))
         val salt = ByteArray(SALT_BYTES).also { SecureRandom().nextBytes(it) }
         val hash = derive(pin, salt)
@@ -47,6 +49,7 @@ internal object CalculatorMode {
 
     /** Enable the destination first, so a launcher always remains available if a change fails. */
     fun syncLauncher(context: Context) {
+        if (!BuildConfig.CALCULATOR_MODE_AVAILABLE) return
         val manager = context.packageManager
         val enabled = enabled(context)
         val chosen = ComponentName(context.packageName, if (enabled) CALCULATOR else NORMAL)
