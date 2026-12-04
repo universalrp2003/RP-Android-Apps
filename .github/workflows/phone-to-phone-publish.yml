@@ -80,10 +80,13 @@ jobs:
           PY
           echo "CANDIDATE_ARTIFACT_ID=$(cat "$RUNNER_TEMP/artifact-id")" >> "$GITHUB_ENV"
 
-      - uses: android-actions/setup-android@v3
-
       - name: Install Android build tools for package and signer verification
-        run: sdkmanager --install "build-tools;35.0.0"
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          [[ -n "$sdk" && -x "$sdk/cmdline-tools/latest/bin/sdkmanager" ]] || { echo "Android SDK command-line tools missing on runner." >&2; exit 2; }
+          "$sdk/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;35.0.0"
 
       - name: Download the candidate artifact from the pinned Actions run
         shell: bash
