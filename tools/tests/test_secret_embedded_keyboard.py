@@ -21,6 +21,7 @@ class EmbeddedKeyboard(unittest.TestCase):
         self.assertNotIn('showInputMethodPicker()', controller)
         self.assertIn('InternalKeyboardEditor', editor)
         self.assertIn('controller.onDestroy()', editor)
+        self.assertIn('AndroidView(modifier = modifier.fillMaxWidth()', editor)
         self.assertIn('EmbeddedTamilanKeyboard(', deck)
         self.assertNotIn('showSoftInput(', editor)
 

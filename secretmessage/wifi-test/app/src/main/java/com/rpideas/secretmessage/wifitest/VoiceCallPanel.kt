@@ -137,6 +137,8 @@ internal fun VoiceCallPanel(session: LanChatSession, autoStart: Boolean = false,
         Text(when {
             notice != null -> notice!!
             backgroundNotice != null -> tr(backgroundNotice!!)
+            state.error == "Connection timed out" || state.error == "Voice connection failed" ->
+                tr("Voice could not connect. Some mobile networks block direct calls. Try Wi-Fi; messages can still work.")
             state.error != null -> tr("Voice connection failed.")
             state.connected && state.muted -> tr("Voice connected — muted")
             state.connected -> tr("Voice connected")

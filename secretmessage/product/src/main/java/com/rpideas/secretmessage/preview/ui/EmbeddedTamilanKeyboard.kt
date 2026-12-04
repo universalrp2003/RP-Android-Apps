@@ -12,6 +12,7 @@ import android.view.View
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -85,7 +86,9 @@ internal fun EmbeddedTamilanKeyboard(
             editor.close()
         }
     }
-    AndroidView(modifier = modifier, factory = {
+    // The original IME receives an exact window width. AndroidView otherwise measures this
+    // weighted-key layout at its intrinsic width, which can shrink again when suggestions render.
+    AndroidView(modifier = modifier.fillMaxWidth(), factory = {
         controller.onCreateInputView().also { controller.onStartInputView(info, false) }
     }, update = { editor.sync(segments) })
 }

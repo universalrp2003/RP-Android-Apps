@@ -17,6 +17,7 @@ internal object TamilText {
         "Keyboard" to "விசைப்பலகை",
         "Active voice call" to "நடப்பிலுள்ள குரல் அழைப்பு",
         "Voice call active" to "குரல் அழைப்பு நடக்கிறது",
+        "Voice could not connect. Some mobile networks block direct calls. Try Wi-Fi; messages can still work." to "குரல் அழைப்பை இணைக்க முடியவில்லை. சில செல்பேசி வலையமைப்புகள் நேரடி அழைப்புகளைத் தடுக்கின்றன. வைஃபை முயற்சிக்கவும்; செய்திகள் தொடர்ந்து செயல்படலாம்.",
         "Shown while a voice call is active. It contains no contact names or messages." to "குரல் அழைப்பின்போது காட்டப்படும். தொடர்புப் பெயர்களோ செய்திகளோ இதில் இருக்காது.",
         "An ongoing call may use the microphone in the background. Use the call notification to end it." to "நடப்பிலுள்ள அழைப்பு பின்னணியில் ஒலிவாங்கியைப் பயன்படுத்தலாம். அதை முடிக்க அழைப்பு அறிவிப்பைப் பயன்படுத்தவும்.",
         "Background calling needs notifications. The call will end when you leave the chat." to "பின்னணி அழைப்புக்கு அறிவிப்புகள் தேவை. உரையாடலை விட்டு வெளியேறும்போது அழைப்பு முடியும்.",

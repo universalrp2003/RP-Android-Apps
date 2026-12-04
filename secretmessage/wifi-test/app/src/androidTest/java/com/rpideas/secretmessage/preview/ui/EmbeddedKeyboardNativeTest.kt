@@ -1,6 +1,16 @@
 package com.rpideas.secretmessage.preview.ui
 
+import android.content.Intent
 import android.text.InputType
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.rpideas.secretmessage.wifitest.WifiTestActivity
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -22,6 +32,41 @@ class EmbeddedKeyboardNativeTest {
         if (view is ViewGroup) for (i in 0 until view.childCount) find(view.getChildAt(i), text)?.let { return it }
         return null
     }
+    @Test fun composeKeyboardUsesAvailableWidthAfterTypingAndLanguageChanges() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val intent = Intent(context, WifiTestActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = instrumentation.startActivitySync(intent) as WifiTestActivity
+        var segments by mutableStateOf(emptyList<InlineSegment>())
+        var width by mutableStateOf(320.dp)
+        fun main(block: () -> Unit) { instrumentation.runOnMainSync(block); instrumentation.waitForIdleSync() }
+        fun key(label: String): View = find(activity.findViewById(android.R.id.content), label)
+            ?: error("Key not found: $label")
+        fun keyboardWidth(label: String): Int = ((key(label).parent as View).parent as View).width
+        fun expectWidth(label: String, dp: Int) {
+            val expected = (dp * activity.resources.displayMetrics.density + .5f).toInt()
+            assertTrue("Keyboard must fill its Compose container", kotlin.math.abs(expected - keyboardWidth(label)) <= 1)
+            assertTrue("Keys should have usable width", key(label).width >= expected / 15)
+        }
+        try {
+            main {
+                activity.setContent {
+                    Box(Modifier.width(width)) {
+                        EmbeddedTamilanKeyboard(segments, { text ->
+                            val next = ComposerPolicy.replaceTrailingText(segments, text)
+                            if (next == null) false else { segments = next; true }
+                        }, { segments = ComposerPolicy.backspace(segments) }, {}, {})
+                    }
+                }
+            }
+            main { expectWidth("q", 320); assertTrue(key("q").performClick()) }
+            main { expectWidth("q", 320); assertTrue(key("EN").performClick()) }
+            main { expectWidth("க", 320); width = 280.dp }
+            main { expectWidth("க", 280); assertTrue(key("தமிழ்").performClick()) }
+            main { expectWidth("q", 280) }
+        } finally { main { activity.finish() } }
+    }
+
     @Test fun tamilCompositionBackspaceAndDrawingStayInsideApp() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
