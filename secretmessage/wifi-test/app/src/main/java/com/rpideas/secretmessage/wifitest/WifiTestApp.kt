@@ -118,6 +118,7 @@ internal fun WifiTestApp(
     // Keep the screen on while a chat starts or is open, as the LAN smoke test does.
     val view = LocalView.current
     // Let the device lock normally when a chat is left open; lifecycle starts the away timer.
+    val features by session.features.choices.collectAsState()
     val keepScreenOn = connection is ConnectionState.Hosting || connection is ConnectionState.Joining ||
         connection is ConnectionState.Comparing
     DisposableEffect(keepScreenOn) {
@@ -235,7 +236,11 @@ internal fun WifiTestApp(
                                     contacts.firstOrNull { it.deviceId == device }?.label
                                         ?: tr("Phone {0}", PeerPins.formatDeviceId(device))
                                 },
-                                chatControls = { attachments?.let { AttachmentPanel(session, it, onChooseAttachment, onSaveAttachment) } },
+                                chatControls = {
+                                    ChatFeatureControls(features.files, features.calls, settings.chatSoundEnabled, screenshotsAllowed,
+                                        session::setFilesEnabled, session::setCallsEnabled, viewModel::setChatSoundEnabled)
+                                    attachments?.let { AttachmentPanel(session, it, onChooseAttachment, onSaveAttachment) }
+                                },
                                 inlineItemVisible = attachmentState?.let { it.voice && it.phase == AttachmentTransferEngine.Phase.COMPLETE } == true,
                                 inlineItem = { attachments?.let { InlineVoiceMessage(session, it, onSaveAttachment) } },
                             )
@@ -254,12 +259,12 @@ internal fun WifiTestApp(
                             onOpenGuide = { showGuide = true },
                             onVoiceContact = { deviceId ->
                                 val callingYou = currentRing?.invite?.contact?.deviceId == deviceId
-                                if (!callingYou && session.connection.value is ConnectionState.Idle &&
+                                if (features.calls && !callingYou && session.connection.value is ConnectionState.Idle &&
                                     contacts.any { it.deviceId == deviceId && it.card != null }) {
                                     pendingVoice = PendingVoiceStart(deviceId, SystemClock.elapsedRealtime())
                                     actions.callContact(deviceId)
                                     if (session.connection.value !is ConnectionState.Hosting) pendingVoice = null
-                                } else if (callingYou) actions.callContact(deviceId)
+                                } else if (features.calls && callingYou) actions.callContact(deviceId)
                             },
                         )
                     }

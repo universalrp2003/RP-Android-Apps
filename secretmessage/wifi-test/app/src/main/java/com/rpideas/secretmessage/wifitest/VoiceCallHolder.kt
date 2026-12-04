@@ -47,7 +47,7 @@ internal class VoiceCallHolder private constructor(
                 if (session.voiceSignals.handle() != handle) close()
                 else VoiceCallBackgroundService.check(this)
             }
-        }, audio = audio)
+        }, audio = audio, callsEnabled = { session.features.choices.value.calls })
     private val timer = object : Runnable {
         override fun run() {
             if (closed.get()) return
@@ -90,7 +90,7 @@ internal class VoiceCallHolder private constructor(
         if (!visible.get()) close()
     }
     fun execute(action: VoiceCallAction): Boolean {
-        if (!isResumed() || !isCurrent() || !microphoneAllowed()) return false
+        if (!isResumed() || !isCurrent() || !microphoneAllowed() || !session.features.choices.value.calls) return false
         return when (action) {
             VoiceCallAction.START -> coordinator.start(ByteArray(16).also { SecureRandom().nextBytes(it) }
                 .joinToString("") { "%02x".format(it.toInt() and 255) })
@@ -103,7 +103,7 @@ internal class VoiceCallHolder private constructor(
     fun setSpeaker(value: Boolean): Boolean {
         if (!state.value.connected) return false
         val ok = route.setSpeaker(value)
-        if (ok) mutableSpeaker.value = value
+        if (ok) { mutableSpeaker.value = value; coordinator.setLocalSpeaker(value) }
         return ok
     }
     private fun clearSpeaker() { route.close(); mutableSpeaker.value = false }
@@ -138,5 +138,11 @@ internal object VoiceCallHolders {
     }
     fun hasOngoingCall(session: LanChatSession): Boolean =
         current?.let { it.owns(session) && it.protectsChatFromTimeout() } == true
+    fun disableCalls(session: LanChatSession) {
+        current?.takeIf { it.owns(session) }?.let {
+            VoiceCallBackgroundService.cancelPending(it)
+            it.hangup()
+        }
+    }
     @Synchronized fun remove(holder: VoiceCallHolder) { if (current === holder) current = null }
 }

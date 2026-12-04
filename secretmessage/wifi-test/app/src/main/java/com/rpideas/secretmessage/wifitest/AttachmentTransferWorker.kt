@@ -22,6 +22,7 @@ internal class AttachmentTransferWorker(
     private val handle: VerifiedAttachmentChannel.Handle,
     private val afterClose: () -> Unit = {},
     private val onCompleted: (AttachmentTransferEngine.Snapshot) -> String? = { null },
+    private val enabled: () -> Boolean = { true },
     private val now: () -> Long,
 ) : VerifiedAttachmentChannel.Listener, AutoCloseable {
     data class ReceiveTarget(val output: OutputStream, val discard: () -> Unit)
@@ -51,23 +52,23 @@ internal class AttachmentTransferWorker(
         } catch (_: RejectedExecutionException) { channel.detach(handle, this); false }
     }
     fun offer(offer: AttachmentSignalCodec.Frame.Offer, openSnapshot: () -> InputStream): Boolean =
-        post { engine.offer(offer, openSnapshot, now()) }
+        post { if (enabled()) engine.offer(offer, openSnapshot, now()) else emptyList() }
 
     /** Copy and validate on the worker so file-provider I/O never blocks the chat UI. */
     fun prepareAndOffer(prepare: () -> AttachmentStorage.Prepared, discard: (AttachmentStorage.Prepared) -> Unit,
                         finished: (Boolean) -> Unit = {}): Boolean {
-        if (!preparingFlag.compareAndSet(false, true)) return false
+        if (!enabled() || !preparingFlag.compareAndSet(false, true)) return false
         mutablePreparing.value = true
         val queued = post {
             var offered = false
             try {
-                if (engine.state.phase != AttachmentTransferEngine.Phase.IDLE) return@post emptyList()
+                if (!enabled() || engine.state.phase != AttachmentTransferEngine.Phase.IDLE) return@post emptyList()
                 mutableIssue.value = null
                 val prepared = try { prepare() } catch (_: Exception) {
                     mutableIssue.value = "Could not prepare the file. Check its size and try again."
                     return@post emptyList()
                 }
-                val result = if (closed.get()) emptyList() else engine.offer(prepared.offer, { prepared.file.inputStream() }, now())
+                val result = if (closed.get() || !enabled()) emptyList() else engine.offer(prepared.offer, { prepared.file.inputStream() }, now())
                 if (result.isEmpty() && runCatching { discard(prepared) }.isFailure) cleanupFailed = true
                 offered = result.isNotEmpty()
                 result
@@ -80,7 +81,7 @@ internal class AttachmentTransferWorker(
         return queued
     }
     fun accept(openTarget: () -> ReceiveTarget): Boolean = post {
-        if (engine.state.phase != AttachmentTransferEngine.Phase.OFFER_RECEIVED) return@post emptyList()
+        if (!enabled() || engine.state.phase != AttachmentTransferEngine.Phase.OFFER_RECEIVED) return@post emptyList()
         val target = openTarget()
         val result = engine.accept(target.output, target.discard, now())
         if (result.isEmpty()) {
@@ -117,7 +118,12 @@ internal class AttachmentTransferWorker(
             return
         }
         if (!post {
-                try { engine.receive(handle, frame, now()) }
+                try {
+                    if (!enabled() && frame is AttachmentSignalCodec.Frame.Offer)
+                        listOf(AttachmentSignalCodec.Frame.Control(frame.id, AttachmentSignalCodec.ControlKind.DECLINE))
+                    else if (!enabled()) engine.cancel()
+                    else engine.receive(handle, frame, now())
+                }
                 finally { incomingQueued.decrementAndGet() }
             }) incomingQueued.decrementAndGet()
     }

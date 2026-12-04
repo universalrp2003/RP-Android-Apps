@@ -38,6 +38,33 @@ class VoiceCallCoordinatorTest {
             error("unexpected signaling loop")
         }
     }
+    @Test fun speakerStateIsBoundToConnectedCallAndResets() {
+        val f = Fixture(); assertTrue(f.ca.start(id)); f.pump(); assertTrue(f.cb.accept()); f.pump()
+        val aMedia = f.fa.calls.single().second; val bMedia = f.fb.calls.single().second
+        aMedia.events.connected(); bMedia.events.connected()
+        assertNull(f.cb.snapshot().peerSpeaker)
+        f.ca.setLocalSpeaker(true); f.pump(); assertEquals(true, f.cb.snapshot().peerSpeaker)
+        // A signal from a different call is ignored.
+        f.cb.onSignal(f.b.handle()!!, VoiceSignalCodec.Signal(VoiceSignalCodec.Kind.SPEAKER_OFF, "f".repeat(32)))
+        assertEquals(true, f.cb.snapshot().peerSpeaker)
+        f.ca.setLocalSpeaker(false); f.pump(); assertEquals(false, f.cb.snapshot().peerSpeaker)
+        f.ca.hangup(); f.pump(); assertNull(f.cb.snapshot().peerSpeaker)
+        f.ca.shutdown(); f.cb.shutdown()
+    }
+    @Test fun disabledCallsDeclineProbesAndCannotStart() {
+        val sent = mutableListOf<String>()
+        val channel = VerifiedVoiceChannel { sent.add(it); true }
+        val handle = channel.openVerified(pin)!!
+        var enabled = false
+        val coordinator = VoiceCallCoordinator(channel, handle, { 100L }, { true }, FakeFactory(), {}, callsEnabled = { enabled })
+        assertTrue(coordinator.attach()); assertFalse(coordinator.start(id))
+        channel.receive(VoiceSignalCodec.encode(VoiceSignalCodec.Signal(VoiceSignalCodec.Kind.PROBE, id)))
+        assertEquals(VoiceSignalCodec.Kind.DECLINE, VoiceSignalCodec.decode(sent.single())?.kind)
+        enabled = true; assertTrue(coordinator.start(id))
+        enabled = false; coordinator.tick()
+        assertEquals(VoiceHandshake.Phase.ENDED, coordinator.snapshot().handshake.phase)
+        coordinator.shutdown()
+    }
     @Test fun callReservationExcludesNotesAndIsReleasedOnTimeoutAndShutdown() {
         val gate = AudioUseGate(); val note = gate.newLease(); val call = gate.newLease()
         val channel = VerifiedVoiceChannel { true }

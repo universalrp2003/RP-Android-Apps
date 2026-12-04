@@ -180,7 +180,7 @@ wait_for() {
     # A fresh hosted emulator can leave Pixel Launcher's own startup ANR over the
     # healthy target app. Recover ONLY that system launcher, once, only at startup
     # on a GitHub emulator. Target-app crashes/ANRs and every UI assertion still fail.
-    if [[ "$STEP" == "start screen in Tamil, then English" && "$LAUNCHER_RECOVERY_USED" == false
+    if [[ "$STEP" == "start screen in English, then check Tamil" && "$LAUNCHER_RECOVERY_USED" == false
           && "${CI:-}" == true && "${GITHUB_ACTIONS:-}" == true ]] &&
        [[ "$("$ADB" get-serialno)" == emulator-* ]] &&
        grep -Fq "Pixel Launcher isn't responding" "$UI_XML"; then
@@ -307,10 +307,13 @@ STEP="install and launch"
 "$ADB" logcat -c
 "$ADB" shell am start -W -n "$PACKAGE/$ACTIVITY" > "$WORK/start.log" 2>&1 || fail "$(cat "$WORK/start.log")"
 
-STEP="start screen in Tamil, then English"
-# From 1.1.0 the app starts in Tamil (owner request); the rest of this test uses English.
-wait_for text "நினைவில் வைத்த தொலைபேசிகள் இல்லை." contains 40
-tap content-desc "அமைப்புகள்"
+STEP="start screen in English, then check Tamil"
+# New installs default to English; the language control still supports Tamil.
+wait_for text "No remembered phones yet." contains 40
+tap content-desc "Settings"
+scroll_until text "தமிழ்"
+tap text "தமிழ்"
+wait_for text "மொழி" equals 20
 scroll_until text "English"
 tap text "English"
 "$ADB" shell input keyevent 4
@@ -463,13 +466,7 @@ PACKAGE=com.rpideas.secretmessage.debug
 # Toggling readiness requests notification permission; do not let the OS dialog cover screenshots.
 "$ADB" shell pm grant "$PACKAGE" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
 "$ADB" shell am start -W -n "$PACKAGE/$ACTIVITY" --ez com.rpideas.secretmessage.TEST_SCREENSHOTS true > "$WORK/screenshot-start.log" 2>&1
-wait_for text "நினைவில் வைத்த தொலைபேசிகள் இல்லை." contains 40
-tap content-desc "அமைப்புகள்"
-scroll_until text "English"
-tap text "English"
-"$ADB" shell input keyevent 4
-sleep 1
-wait_for text "No remembered phones yet." contains 20
+wait_for text "No remembered phones yet." contains 40
 capture_screen "01-home"
 tap content-desc "New chat"
 wait_for text "Start or join a chat"
@@ -503,4 +500,4 @@ wait_for text "AC" equals 30
 # The calculator is a lock screen; even synthetic capture must not bypass its secure flag.
 "$ADB" uninstall "$PACKAGE" >/dev/null
 
-echo "PASS: Secret Message launched on API 35, showed its start screen in Tamil and switched to English, showed the not-reviewed note, hosted a chat through the deployed Internet relay (connected over TLS) and on the same Wi-Fi, stopped waiting on request each time, created its Keystore-wrapped identity, loaded the MLS engine (secretmessage-wifi-chat/1), opened settings with ready mode, this phone, the guide and About with a read-only release-metadata explanation and an official website browser link that does not download or install APKs, and did not crash."
+echo "PASS: Secret Message launched on API 35, showed its start screen in English and checked switching languages, showed the not-reviewed note, hosted a chat through the deployed Internet relay (connected over TLS) and on the same Wi-Fi, stopped waiting on request each time, created its Keystore-wrapped identity, loaded the MLS engine (secretmessage-wifi-chat/1), opened settings with ready mode, this phone, the guide and About with a read-only release-metadata explanation and an official website browser link that does not download or install APKs, and did not crash."

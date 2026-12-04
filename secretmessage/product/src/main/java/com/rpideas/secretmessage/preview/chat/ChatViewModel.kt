@@ -123,6 +123,10 @@ class ChatViewModel @JvmOverloads constructor(
         updateSettings(mutableSettings.value.copy(toneId = sound.id))
     }
 
+    fun setChatSoundEnabled(enabled: Boolean) {
+        updateSettings(mutableSettings.value.copy(chatSoundEnabled = enabled))
+    }
+
     fun previewTone(sound: BuiltInNotificationSound) {
         TonePlayer.play(sound)
     }
@@ -165,7 +169,7 @@ class ChatViewModel @JvmOverloads constructor(
             mutableMessages.value.none { it.id == payload.messageId }
         val transition = ChatStateMachine.receive(mutableMessages.value, payload, now(), recipientIsViewing())
         commit(transition)
-        if (isNewMessage && transition.outbound.isNotEmpty()) TonePlayer.play(mutableSettings.value.tone)
+        if (isNewMessage && transition.outbound.isNotEmpty() && mutableSettings.value.chatSoundEnabled) TonePlayer.play(mutableSettings.value.tone)
     }
 
     private fun commit(transition: ChatTransition) {

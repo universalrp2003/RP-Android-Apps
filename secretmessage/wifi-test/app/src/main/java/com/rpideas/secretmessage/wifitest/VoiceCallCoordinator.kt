@@ -16,6 +16,7 @@ internal class VoiceCallCoordinator(
     private val mediaFactory: MediaFactory,
     private val onState: (State) -> Unit,
     private val audio: AudioReservation = UnrestrictedAudio,
+    private val callsEnabled: () -> Boolean = { true },
 ) : VerifiedVoiceChannel.Listener {
     interface AudioReservation {
         fun acquire(): Boolean
@@ -48,7 +49,7 @@ internal class VoiceCallCoordinator(
                             val reflexiveSent: Int = 0, val reflexiveReceived: Int = 0)
     data class State(val handshake: VoiceHandshake.State = VoiceHandshake.State(), val connecting: Boolean = false,
                      val connected: Boolean = false, val error: String? = null, val muted: Boolean = false,
-                     val setup: SetupSummary = SetupSummary())
+                     val setup: SetupSummary = SetupSummary(), val peerSpeaker: Boolean? = null)
 
     private var state = State()
     private var media: Media? = null
@@ -61,6 +62,8 @@ internal class VoiceCallCoordinator(
     private var nextProbeAt = 0L
     private var incomingCandidates = 0
     private var outgoingCandidates = 0
+    private var localSpeaker = false
+    private var nextSpeakerAt = 0L
 
     /** Attach only to the exact current verified chat; never reuse this controller across sessions. */
     @Synchronized fun attach(): Boolean = !disposed && channel.attach(handle, this)
@@ -68,7 +71,7 @@ internal class VoiceCallCoordinator(
 
     /** Explicit caller action, after Android permission is granted in a foreground-safe context. */
     @Synchronized fun start(id: String): Boolean {
-        if (!usable() || openingMedia || releasingMedia || !canUseMicrophone() ||
+        if (!usable() || !callsEnabled() || openingMedia || releasingMedia || !canUseMicrophone() ||
             state.handshake.phase !in setOf(VoiceHandshake.Phase.IDLE, VoiceHandshake.Phase.ENDED)) return false
         if (!audio.acquire()) return false
         if (state.handshake.phase == VoiceHandshake.Phase.ENDED) state = State()
@@ -81,7 +84,7 @@ internal class VoiceCallCoordinator(
     }
     /** Explicit callee action, after Android permission is granted; otherwise do not answer. */
     @Synchronized fun accept(): Boolean {
-        if (!usable() || openingMedia || releasingMedia || !canUseMicrophone() || state.handshake.phase != VoiceHandshake.Phase.RINGING_IN) return false
+        if (!usable() || !callsEnabled() || openingMedia || releasingMedia || !canUseMicrophone() || state.handshake.phase != VoiceHandshake.Phase.RINGING_IN) return false
         if (!audio.acquire()) return false
         initiator = false
         val result = VoiceHandshake.accept(state.handshake, now())
@@ -93,7 +96,9 @@ internal class VoiceCallCoordinator(
     @Synchronized fun tick() {
         if (!usable()) return
         val time = now()
+        if (!callsEnabled()) { hangup(); return }
         apply(VoiceHandshake.expire(state.handshake, time))
+        if (state.connected && time >= nextSpeakerAt) sendSpeaker(time)
         // The peer's chat may open just before its voice UI attaches. Retry only the
         // idempotent probe, bounded by the existing handshake deadline; never accept for them.
         if (state.handshake.phase == VoiceHandshake.Phase.PROBING && time >= nextProbeAt) {
@@ -111,9 +116,22 @@ internal class VoiceCallCoordinator(
         media?.mute(value)
         state = state.copy(muted = value); emit()
     }
+    @Synchronized fun setLocalSpeaker(value: Boolean) {
+        localSpeaker = value
+        if (state.connected) sendSpeaker(now())
+    }
+    private fun sendSpeaker(time: Long) {
+        val id = state.handshake.id ?: return
+        channel.send(handle, VoiceSignalCodec.Signal(if (localSpeaker) VoiceSignalCodec.Kind.SPEAKER_ON else VoiceSignalCodec.Kind.SPEAKER_OFF, id))
+        nextSpeakerAt = if (time > Long.MAX_VALUE - 5_000L) Long.MAX_VALUE else time + 5_000L
+    }
     override fun onSignal(handle: VerifiedVoiceChannel.Handle, signal: VoiceSignalCodec.Signal) {
         synchronized(this) {
         if (this.handle != handle || !usable()) return@synchronized
+        if (!callsEnabled()) {
+            if (signal.kind == VoiceSignalCodec.Kind.PROBE) channel.send(handle, VoiceSignalCodec.Signal(VoiceSignalCodec.Kind.DECLINE, signal.callId))
+            return@synchronized
+        }
         if (state.handshake.phase == VoiceHandshake.Phase.ENDED && signal.kind == VoiceSignalCodec.Kind.PROBE) state = State()
         val old = state.handshake
         if (signal.kind in CONTROL) {
@@ -127,6 +145,12 @@ internal class VoiceCallCoordinator(
         }
         if (old.phase != VoiceHandshake.Phase.ACCEPTED || old.id != signal.callId || media == null) return@synchronized
         when (signal.kind) {
+            VoiceSignalCodec.Kind.SPEAKER_ON, VoiceSignalCodec.Kind.SPEAKER_OFF -> {
+                if (state.connected) {
+                    val speaker = signal.kind == VoiceSignalCodec.Kind.SPEAKER_ON
+                    if (state.peerSpeaker != speaker) { state = state.copy(peerSpeaker = speaker); emit() }
+                }
+            }
             VoiceSignalCodec.Kind.OFFER, VoiceSignalCodec.Kind.ANSWER -> {
                 if (!canUseMicrophone() || VoiceSdpPolicy.authenticatedFingerprint(signal.text) == null) {
                     abort("Invalid media description", notifyPeer = true); return@synchronized
@@ -170,7 +194,8 @@ internal class VoiceCallCoordinator(
         state = state.copy(handshake = result.state)
         if (result.state.phase == VoiceHandshake.Phase.ENDED) {
             releaseMedia(); connectionDeadline = 0L
-            state = state.copy(connecting = false, connected = false)
+            localSpeaker = false; nextSpeakerAt = 0L
+            state = state.copy(connecting = false, connected = false, peerSpeaker = null)
         }
         emit()
         return true

@@ -12,6 +12,7 @@ internal class AttachmentUiController(
     channel: VerifiedAttachmentChannel,
     handle: VerifiedAttachmentChannel.Handle,
     private val saveDownload: (Context, File, String) -> Uri = AttachmentDownloads::save,
+    private val enabled: () -> Boolean = { true },
 ) : AutoCloseable {
     private val app = context.applicationContext
     private val directory = File(app.cacheDir, "secret-attachments")
@@ -33,7 +34,7 @@ internal class AttachmentUiController(
                 lastDownload = saveDownload(app, file, snapshot.name)
                 "File saved to Downloads."
             } else null
-        }, now = SystemClock::elapsedRealtime)
+        }, enabled = enabled, now = SystemClock::elapsedRealtime)
         if (!worker.start()) {
             worker.close()
             error("Attachment channel unavailable")
@@ -42,7 +43,7 @@ internal class AttachmentUiController(
 
     /** Android's document picker grants a URI; file data is copied only on the transfer worker. */
     fun send(uri: Uri): Boolean {
-        if (uri.scheme != "content") return false
+        if (!enabled() || uri.scheme != "content") return false
         return worker.prepareAndOffer(prepare = {
             val name = safeName(fileName(uri))
             val mime = safeMime(runCatching { app.contentResolver.getType(uri) }.getOrNull())
@@ -52,6 +53,7 @@ internal class AttachmentUiController(
     }
     /** Snapshot a locally recorded private draft, then offer it only on this verified channel. */
     fun sendVoice(file: File, finished: (Boolean) -> Unit): Boolean {
+        if (!enabled()) return false
         val allowedDirectory = File(app.cacheDir, "secret-voice-notes")
         if (runCatching { file.canonicalFile.parentFile != allowedDirectory.canonicalFile }.getOrDefault(true) ||
             !file.name.startsWith("voice-note-") || !file.name.endsWith(".m4a") ||

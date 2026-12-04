@@ -97,6 +97,13 @@ private val ENGLISH_GUIDE = listOf(
         "in any language. Messages disappear from both phones after they are viewed and their timer ends (60 to 300 " +
         "seconds, set in Settings). Undelivered messages are removed after 30 seconds. Message content is not " +
         "saved as chat history; remembered phones and settings are stored on this device.",
+    "Chat controls and sounds" to
+        "In an open chat, the paperclip switch controls files and voice messages, the phone switch controls voice calls, " +
+        "and the speaker switch controls incoming message sound. All start on and remember your choice. Turning off a " +
+        "feature ends its current transfer or call. The camera notice only reports this phone's screenshot setting, not " +
+        "the other phone. During a call a warning may show the other phone requested loudspeaker; an older app, an " +
+        "undelivered update, or automatic routing can make that indicator incomplete. Never rely on it for privacy. " +
+        "Chat requests use Android notification settings; existing channel sounds are not changed automatically.",
     "4. Timer, tone, and app lock" to
         "Open Settings to choose the message-view timer (60–300 seconds), select and preview the incoming-message " +
         "tone, and optionally protect the app with the device's biometric or screen lock. The timer cannot be " +
@@ -119,8 +126,8 @@ private val ENGLISH_GUIDE = listOf(
         "independently security-reviewed.",
     "9. Direct voice calls" to
         "Open a verified chat on both phones and keep it on screen. Tap Voice call; the other person can answer or decline. " +
-        "Both phones must allow the microphone when asked. Use Mute or End voice during the call. Leaving the chat or " +
-        "backgrounding the app ends voice. The existing relay carries chat and call setup, not audio. Direct calls may " +
+        "Both phones must allow the microphone when asked. Use Mute or End voice during the call. A call can continue " +
+        "in the background with its ongoing notification when Android permits it; otherwise it ends on exit. The relay carries chat and call setup, not audio. Direct calls may " +
         "fail on some networks: there is no TURN voice relay. Free Cloudflare STUN and the other phone may see IP addresses. " +
         "Audio may play on the speaker; Android shows microphone use. Calling is not independently security-reviewed.",
     "8. Calculator mode" to
@@ -153,6 +160,14 @@ private val TAMIL_GUIDE = listOf(
         "தொலைபேசிகளிலிருந்தும் மறைந்துவிடும் (60 முதல் 300 வினாடிகள், அமைப்புகளில் மாற்றலாம்). சேராத செய்திகள் " +
         "30 வினாடிகளில் நீக்கப்படும். செய்தி உள்ளடக்கம் chat history ஆகச் சேமிக்கப்படாது; நினைவில் உள்ள " +
         "தொலைபேசிகளும் அமைப்புகளும் இந்தச் சாதனத்தில் சேமிக்கப்படும்.",
+    "உரையாடல் கட்டுப்பாடுகளும் ஒலிகளும்" to
+        "திறந்த உரையாடலில் கோப்புக் குறியீட்டின் சுவிட்ச் கோப்புகளையும் குரல் செய்திகளையும், தொலைபேசிக் குறியீடு " +
+        "குரல் அழைப்புகளையும், ஒலிபெருக்கிக் குறியீடு வரும் செய்தி ஒலியையும் கட்டுப்படுத்தும். அனைத்தும் முதலில் " +
+        "இயக்கத்தில் இருக்கும்; மாற்றம் நினைவில் இருக்கும். அணைத்தால் நடப்பு பரிமாற்றம் அல்லது அழைப்பு முடியும். " +
+        "படக்கருவி அறிவிப்பு இந்தத் தொலைபேசியின் திரைப் பட அமைப்பை மட்டுமே காட்டும். அழைப்பில் மற்றவர் ஒலிபெருக்கி " +
+        "கோரியதை எச்சரிக்கை காட்டலாம்; பழைய செயலி, செய்தி சேராமை அல்லது தானியங்கி ஒலிப் பாதையால் அது முழுமையாக " +
+        "இருக்காது. தனியுரிமைக்கு அதை நம்ப வேண்டாம். உரையாடல் அழைப்புகளின் ஒலி Android அறிவிப்பு அமைப்பைப் பின்பற்றும்; " +
+        "ஏற்கனவே தேர்ந்தெடுத்த ஒலி தானாக மாற்றப்படாது.",
     "4. நேரம், ஒலி, செயலிப் பூட்டு" to
         "அமைப்புகள் (Settings)-இல் பெறுநர் பார்க்கும் நேரத்தை (60–300 வினாடிகள்) தேர்வு செய்யலாம்; வரும் " +
         "செய்திக்கான ஒலியைத் " +
@@ -179,8 +194,8 @@ private val TAMIL_GUIDE = listOf(
     "9. நேரடி குரல் அழைப்பு" to
         "இரு போன்களிலும் சரிபார்த்த உரையாடலைத் திறந்து திரையில் வைத்திருங்கள். குரல் அழைப்பைத் தொடவும்; மறுமுனை நபர் " +
         "பதிலளிக்கலாம் அல்லது மறுக்கலாம். கேட்கும்போது இரு போன்களிலும் ஒலிவாங்கி அனுமதி அளிக்க வேண்டும். அழைப்பில் " +
-        "ஒலி முடக்கு அல்லது குரலை முடி பயன்படுத்தவும். உரையாடலை விட்டு வெளியேறினாலும் செயலியைப் பின்னணிக்குக் கொண்டு " +
-        "சென்றாலும் குரல் முடியும். தற்போதைய relay உரையாடல் மற்றும் அழைப்பு அமைப்பை மட்டும் கடத்தும்; குரலை அல்ல. " +
+        "ஒலி முடக்கு அல்லது குரலை முடி பயன்படுத்தவும். Android அனுமதித்தால் பின்னணியிலும் அறிவிப்புடன் அழைப்பு தொடரும்; " +
+        "இல்லையேல் வெளியேறும்போது முடியும். தற்போதைய relay உரையாடல் மற்றும் அழைப்பு அமைப்பை மட்டும் கடத்தும்; குரலை அல்ல. " +
         "TURN relay இல்லாததால் சில இணையங்களில் நேரடி அழைப்பு தோல்வியடையலாம். இலவச Cloudflare STUN மற்றும் மறுமுனை " +
         "போன் IP முகவரிகளைக் காணலாம். ஒலி ஸ்பீக்கரில் வரலாம்; Android ஒலிவாங்கிப் பயன்பாட்டைக் காட்டும். குரல் " +
         "அழைப்பு சுயாதீனப் பாதுகாப்பு மதிப்பாய்வு செய்யப்படவில்லை.",

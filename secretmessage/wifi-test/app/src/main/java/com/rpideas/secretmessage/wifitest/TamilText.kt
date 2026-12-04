@@ -315,6 +315,22 @@ internal object TamilText {
             "இந்தத் தொலைபேசிக்குப் பெயர் வை",
         "New chat request" to
             "புதிய உரையாடல் அழைப்பு",
+        "Chat request notifications" to
+            "உரையாடல் கோரிக்கை அறிவிப்புகள்",
+        "Android keeps the sound you chose for existing notifications. Change it in Android settings; new installs use Stealth Double-Tap by default." to
+            "ஏற்கனவே உள்ள அறிவிப்புகளுக்கு நீங்கள் தேர்ந்தெடுத்த ஒலியை Android வைத்திருக்கும். Android அமைப்புகளில் மாற்றலாம்; புதிய நிறுவல்களில் இயல்பாக Stealth Double-Tap பயன்படும்.",
+        "Open chat request notification settings" to
+            "உரையாடல் கோரிக்கை அறிவிப்பு அமைப்புகளைத் திற",
+        "File and voice message transfers" to
+            "கோப்பு மற்றும் குரல் செய்தி பரிமாற்றங்கள்",
+        "Voice calls" to
+            "குரல் அழைப்புகள்",
+        "Chat message sound" to
+            "உரையாடல் செய்தி ஒலி",
+        "Screenshots allowed on this phone" to
+            "இந்தத் தொலைபேசியில் திரைப் படங்கள் அனுமதிக்கப்பட்டுள்ளன",
+        "The other phone has requested loudspeaker." to
+            "மற்ற தொலைபேசியில் ஒலிபெருக்கி கோரப்பட்டுள்ளது.",
         "The chat ended after 3 minutes away. Start a chat to continue." to
             "நீங்கள் 3 நிமிடங்கள் வராததால் உரையாடல் முடிந்தது. தொடர புதிய உரையாடலைத் தொடங்குங்கள்.",
         "Answering ends the current chat, call and file transfer. Answer within about 3 minutes." to

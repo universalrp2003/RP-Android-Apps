@@ -12,6 +12,25 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
 class AttachmentTransferWorkerTest {
+    @Test fun disabledTransfersDeclineOffersWithoutOpeningFiles() {
+        val outgoing = LinkedBlockingQueue<String>()
+        val channel = VerifiedAttachmentChannel { outgoing.offer(it) }
+        val handle = channel.openVerified("bbbbbbbbbbbbbbbb " + "b".repeat(64))!!
+        val worker = AttachmentTransferWorker(channel, handle, enabled = { false }, now = { 10L })
+        val bytes = byteArrayOf(1, 2, 3)
+        val offer = AttachmentSignalCodec.Frame.Offer("0123456789abcdef0123456789abcdef", "file.bin", "application/octet-stream", 3,
+            MessageDigest.getInstance("SHA-256").digest(bytes), false)
+        try {
+            assertTrue(worker.start())
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(offer)))
+            val response = AttachmentSignalCodec.decode(outgoing.poll(5, TimeUnit.SECONDS)!!)
+            assertEquals(AttachmentSignalCodec.Frame.Control(offer.id, AttachmentSignalCodec.ControlKind.DECLINE), response)
+            assertEquals(AttachmentTransferEngine.Phase.IDLE, worker.state.value.phase)
+            var prepared = false
+            assertFalse(worker.prepareAndOffer(prepare = { prepared = true; error("must not prepare") }, discard = {}))
+            assertFalse(prepared)
+        } finally { worker.close(); channel.close() }
+    }
     @Test fun queuedWorkersExchangeMultipleChunksAndVerifiedReceipt() = runBlocking {
         val queue = LinkedBlockingQueue<Pair<Int, String>>()
         val a = VerifiedAttachmentChannel { wire -> queue.offer(0 to wire) }

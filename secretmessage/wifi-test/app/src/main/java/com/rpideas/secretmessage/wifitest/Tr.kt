@@ -30,7 +30,7 @@ import com.rpideas.secretmessage.preview.ui.Night
 import com.rpideas.secretmessage.preview.ui.ProductText
 
 /**
- * The app's language: Tamil first, English on request (owner request for 1.1.0), like the other RP
+ * The app's language: English by default, with Tamil available, like the other RP
  * Ideas apps. The interface language is independent of the built-in Tamilan keyboard; the copied report
  * stays English so it can be read the same way from every phone.
  *
@@ -41,7 +41,7 @@ internal object Tr {
     private const val PREFS = "secretmessage_language"
     private const val KEY_TAMIL = "tamil"
 
-    private var tamilState by mutableStateOf(true)
+    private var tamilState by mutableStateOf(false)
 
     @Volatile
     private var loaded = false
@@ -55,7 +55,7 @@ internal object Tr {
                 if (!loaded) {
                     tamilState = context.applicationContext
                         .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                        .getBoolean(KEY_TAMIL, true)
+                        .getBoolean(KEY_TAMIL, false)
                     loaded = true
                 }
             }

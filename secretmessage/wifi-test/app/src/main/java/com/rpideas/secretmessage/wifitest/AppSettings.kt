@@ -89,6 +89,13 @@ internal fun AppSettingsSections(info: AppSettingsInfo, actions: ConnectActions,
         AppNote(tr("Screenshots can expose private messages and stay in your gallery. Locks and background remain protected where Android supports it."))
     }
 
+    AppSection(tr("Chat request notifications")) {
+        AppNote(tr("Android keeps the sound you chose for existing notifications. Change it in Android settings; new installs use Stealth Double-Tap by default."))
+        OutlinedButton(onClick = { RingNotifier.openSettings(context) }, modifier = Modifier.fillMaxWidth()) {
+            Text(tr("Open chat request notification settings"))
+        }
+    }
+
     AppSection(tr("Ready for chats")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {

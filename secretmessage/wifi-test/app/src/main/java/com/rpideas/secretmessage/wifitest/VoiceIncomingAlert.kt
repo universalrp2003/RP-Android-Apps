@@ -11,6 +11,7 @@ import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.Ringtone
 import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -56,7 +57,7 @@ internal class AndroidIncomingVoiceAlert(context: Context) : VoiceIncomingAlert.
         if (!notificationsAllowed() || !manager.areNotificationsEnabled() ||
             manager.getNotificationChannel(CHANNEL_ID)?.importance == NotificationManager.IMPORTANCE_NONE) return
         showNotification()
-        val uri = runCatching { RingtoneManager.getActualDefaultRingtoneUri(app, RingtoneManager.TYPE_RINGTONE) }.getOrNull() ?: return
+        val uri = Uri.parse("android.resource://${app.packageName}/raw/secret_message_ring")
         val ring = runCatching { RingtoneManager.getRingtone(app, uri) }.getOrNull() ?: return
         runCatching {
             ring.audioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)

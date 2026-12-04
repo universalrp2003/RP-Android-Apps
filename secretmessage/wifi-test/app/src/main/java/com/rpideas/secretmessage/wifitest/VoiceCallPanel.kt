@@ -69,6 +69,7 @@ internal fun VoiceCallPanel(session: LanChatSession, autoStart: Boolean = false,
     val backgroundNotice by (holder?.notice ?: emptyNotice).collectAsState()
     val starting by (holder?.pending ?: emptyFlag).collectAsState()
     val speakerRequested by (holder?.speaker ?: emptyFlag).collectAsState()
+    val callFeatures by session.features.choices.collectAsState()
     var pending by remember(handle) { mutableStateOf<PendingPermission?>(null) }
     var notice by remember(handle) { mutableStateOf<String?>(null) }
     var showCallDetails by remember(handle) { mutableStateOf(false) }
@@ -139,7 +140,7 @@ internal fun VoiceCallPanel(session: LanChatSession, autoStart: Boolean = false,
             notice = null
             request(Request.START)
         }
-    }, enabled = holder != null) {
+    }, enabled = holder != null && callFeatures.calls) {
         Icon(Icons.Outlined.Call, contentDescription = tr("Voice call"),
             tint = com.rpideas.secretmessage.preview.ui.Accent)
     }
@@ -186,6 +187,9 @@ internal fun VoiceCallPanel(session: LanChatSession, autoStart: Boolean = false,
                             state.connected -> Icons.Default.CheckCircle
                             else -> Icons.Outlined.Call
                         }, contentDescription = status, modifier = Modifier.size(32.dp), tint = com.rpideas.secretmessage.preview.ui.Accent)
+                    }
+                    if (state.connected && state.peerSpeaker == true) {
+                        Text(tr("The other phone has requested loudspeaker."), color = Color(0xFFFFCC80))
                     }
                     Row(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically) {

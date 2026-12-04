@@ -37,6 +37,7 @@ internal fun AttachmentPanel(session: LanChatSession, controller: AttachmentUiCo
     val snapshot by controller.worker.state.collectAsState()
     val issue by controller.worker.issue.collectAsState()
     val preparing by controller.worker.preparing.collectAsState()
+    val features by session.features.choices.collectAsState()
     val context = LocalContext.current
     var storageNotice by remember(controller) { mutableStateOf<String?>(null) }
     val storagePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -56,7 +57,7 @@ internal fun AttachmentPanel(session: LanChatSession, controller: AttachmentUiCo
         if (expanded) {
             val name = AttachmentUiController.safeName(snapshot.name)
             when (snapshot.phase) {
-                AttachmentTransferEngine.Phase.IDLE -> Button(onClick = onChoose, enabled = !preparing) {
+                AttachmentTransferEngine.Phase.IDLE -> Button(onClick = onChoose, enabled = !preparing && features.files) {
                     Text(tr(if (preparing) "Preparing file…" else "Choose file"))
                 }
                 AttachmentTransferEngine.Phase.OFFER_RECEIVED -> {
@@ -67,7 +68,7 @@ internal fun AttachmentPanel(session: LanChatSession, controller: AttachmentUiCo
                         if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) Text(tr("Android 8–9 require shared-storage permission."), fontSize = 11.sp)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Button(onClick = {
+                        Button(enabled = features.files, onClick = {
                             if (!snapshot.voice && Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
                                 ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
                                 storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)

@@ -109,6 +109,15 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
     @Volatile
     private var queuedAnswer: IncomingRing? = null
     private val contacts = Contacts.book(app)
+    val features = ChatFeatureSettings(app)
+    fun setFilesEnabled(enabled: Boolean) {
+        features.setFiles(enabled)
+        if (!enabled) mutableAttachments.value?.worker?.cancel()
+    }
+    fun setCallsEnabled(enabled: Boolean) {
+        features.setCalls(enabled)
+        if (!enabled) VoiceCallHolders.disableCalls(this)
+    }
     private val lock = Any()
     private var appVisible = false
     private var chatVisible = false
@@ -545,7 +554,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                     }
                 }
                 mutableAttachments.value = attachmentHandle?.let { handle ->
-                    runCatching { AttachmentUiController(app, attachmentSignals, handle) }.getOrNull()
+                    runCatching { AttachmentUiController(app, attachmentSignals, handle, enabled = { features.choices.value.files }) }.getOrNull()
                 }
                 mutableConnection.value = ConnectionState.Connected(prompt)
                 description.value = connectedDescription(prompt)

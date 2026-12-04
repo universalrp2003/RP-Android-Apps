@@ -11,7 +11,7 @@ enum class BuiltInNotificationSound(val id: Int, val displayName: String, val su
     ;
 
     companion object {
-        val DEFAULT: BuiltInNotificationSound = CRYSTAL_PULSE
+        val DEFAULT: BuiltInNotificationSound = STEALTH_TAP
 
         fun fromId(id: Int): BuiltInNotificationSound = entries.firstOrNull { it.id == id } ?: DEFAULT
     }

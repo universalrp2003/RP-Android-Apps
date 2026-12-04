@@ -23,7 +23,7 @@ internal object VoiceSignalCodec {
     private const val MAX_CANDIDATE = 2048
     private const val MAX_MID = 128
 
-    enum class Kind(val wire: Int) { PROBE(1), READY(2), INVITE(3), ACCEPT(4), DECLINE(5), OFFER(6), ANSWER(7), ICE(8), END(9) }
+    enum class Kind(val wire: Int) { PROBE(1), READY(2), INVITE(3), ACCEPT(4), DECLINE(5), OFFER(6), ANSWER(7), ICE(8), END(9), SPEAKER_ON(10), SPEAKER_OFF(11) }
     data class Signal(val kind: Kind, val callId: String, val text: String = "", val mid: String = "", val line: Int = 0)
 
     fun encode(signal: Signal): String {

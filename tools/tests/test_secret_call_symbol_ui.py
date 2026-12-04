@@ -19,7 +19,9 @@ class CallSymbolUi(unittest.TestCase):
         self.assertIn('holder?.hangup()', call)
         self.assertIn('holder?.mute(!state.muted)', call)
         self.assertIn('holder?.setSpeaker(next)', call)
-        self.assertNotIn('Text(', call)
+        # The only visible text is the requested peer-loudspeaker privacy warning.
+        self.assertEqual(1, call.count('Text('))
+        self.assertIn('The other phone has requested loudspeaker.', call)
         self.assertIn('contentDescription = label', panel)
         self.assertIn('contentDescription = status', call)
         self.assertIn('An ongoing call may use the microphone in the background', panel)

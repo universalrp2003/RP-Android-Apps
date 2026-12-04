@@ -43,6 +43,7 @@ internal fun VoiceNotePanel(session: LanChatSession, controller: AttachmentUiCon
     var startedAt by remember(controller) { mutableStateOf(0L) }
     val preparing by controller.worker.preparing.collectAsState()
     val transfer by controller.worker.state.collectAsState()
+    val features by session.features.choices.collectAsState()
     val verifiedStatus by session.sessionStatus.collectAsState()
     val capture = remember(controller) {
         lateinit var owner: VoiceNoteCapture
@@ -74,7 +75,7 @@ internal fun VoiceNotePanel(session: LanChatSession, controller: AttachmentUiCon
         notice = if (granted) "Microphone allowed. Tap Record again to start." else "Microphone permission is required for voice messages."
     }
     fun record() {
-        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) ||
+        if (!session.features.choices.value.files || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) ||
             session.sessionStatus.value != MlsSessionStatus.CONNECTED_MLS_VERIFIED || session.attachments.value !== controller ||
             transfer.phase != AttachmentTransferEngine.Phase.IDLE || preparing) return
         if (!VoiceNoteCache.ensureCleared(context)) { notice = "Could not remove a temporary voice message."; return }
@@ -97,6 +98,7 @@ internal fun VoiceNotePanel(session: LanChatSession, controller: AttachmentUiCon
             if (!capture.cleanupFailed) lease.release()
         }
     }
+    LaunchedEffect(features.files) { if (!features.files) cancel() }
     LaunchedEffect(verifiedStatus) {
         if (verifiedStatus != MlsSessionStatus.CONNECTED_MLS_VERIFIED) cancel()
     }
@@ -111,7 +113,7 @@ internal fun VoiceNotePanel(session: LanChatSession, controller: AttachmentUiCon
     Column {
         when (phase.value) {
             VoiceNoteCapture.Phase.IDLE -> TextButton(onClick = { record() }, enabled =
-                transfer.phase == AttachmentTransferEngine.Phase.IDLE && !preparing && !capture.cleanupFailed) {
+                features.files && transfer.phase == AttachmentTransferEngine.Phase.IDLE && !preparing && !capture.cleanupFailed) {
                 Text(tr("Record voice message"))
             }
             VoiceNoteCapture.Phase.RECORDING -> {
@@ -124,7 +126,7 @@ internal fun VoiceNotePanel(session: LanChatSession, controller: AttachmentUiCon
             VoiceNoteCapture.Phase.READY -> {
                 Text(tr("Voice message ready. Both phones must stay online."), fontSize = 11.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Button(enabled = !preparing && transfer.phase == AttachmentTransferEngine.Phase.IDLE, onClick = {
+                    Button(enabled = features.files && !preparing && transfer.phase == AttachmentTransferEngine.Phase.IDLE, onClick = {
                         val draft = capture.draft() ?: return@Button
                         val queued = controller.sendVoice(draft) { offered -> handler.post {
                             if (capture.draft() == draft) {

@@ -10,6 +10,7 @@ data class PreviewSettings(
     val viewSeconds: Int = DEFAULT_VIEW_SECONDS,
     val toneId: Int = BuiltInNotificationSound.DEFAULT.id,
     val appLockEnabled: Boolean = false,
+    val chatSoundEnabled: Boolean = true,
 ) {
     val tone: BuiltInNotificationSound
         get() = BuiltInNotificationSound.fromId(toneId)
@@ -28,6 +29,7 @@ class PreviewSettingsStore(context: Context) {
         viewSeconds = preferences.getInt(KEY_VIEW_SECONDS, DEFAULT_VIEW_SECONDS),
         toneId = preferences.getInt(KEY_TONE_ID, BuiltInNotificationSound.DEFAULT.id),
         appLockEnabled = preferences.getBoolean(KEY_APP_LOCK, false),
+        chatSoundEnabled = preferences.getBoolean(KEY_CHAT_SOUND, true),
     ).sanitized()
 
     fun save(settings: PreviewSettings) {
@@ -36,6 +38,7 @@ class PreviewSettingsStore(context: Context) {
             .putInt(KEY_VIEW_SECONDS, clean.viewSeconds)
             .putInt(KEY_TONE_ID, clean.toneId)
             .putBoolean(KEY_APP_LOCK, clean.appLockEnabled)
+            .putBoolean(KEY_CHAT_SOUND, clean.chatSoundEnabled)
             .apply()
     }
 
@@ -44,5 +47,6 @@ class PreviewSettingsStore(context: Context) {
         const val KEY_VIEW_SECONDS = "view_seconds"
         const val KEY_TONE_ID = "tone_id"
         const val KEY_APP_LOCK = "app_lock_enabled"
+        const val KEY_CHAT_SOUND = "chat_sound_enabled"
     }
 }
