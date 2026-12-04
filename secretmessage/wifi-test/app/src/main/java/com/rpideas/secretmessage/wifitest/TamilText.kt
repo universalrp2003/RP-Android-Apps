@@ -436,8 +436,8 @@ internal object TamilText {
             "{0} இயக்கு",
         "Project development: Ramesh prathap .R · universalrp2003@gmail.com" to
             "திட்ட உருவாக்கம்: Ramesh prathap .R · universalrp2003@gmail.com",
-        "RP Ideas apps" to
-            "RP Ideas செயலிகள்",
+        "All RP Ideas apps" to
+            "அனைத்து RP Ideas செயலிகள்",
         "Ready for chats" to
             "உரையாடலுக்குத் தயார்",
         "Ready for chats from remembered phones" to
@@ -504,6 +504,15 @@ internal object TamilText {
         "Phone to Phone app module source" to "Phone to Phone செயலி தொகுதி மூலக் குறியீடு",
         "Shared chat, voice and attachment source" to "பகிரப்பட்ட அரட்டை, குரல், கோப்பு மூலக் குறியீடு",
         "Phone to Phone website and guide" to "Phone to Phone இணையதளமும் வழிகாட்டியும்",
+        "Calculator mode belongs to Secret Message only; Phone to Phone stays plainly branded." to
+            "கணிப்பான் முறை Secret Message-இல் மட்டும் உள்ளது; Phone to Phone வெளிப்படையாகத் தனது பெயரிலேயே இருக்கும்.",
+        "Optional Calculator mode is available in Secret Message Settings." to
+            "விருப்பமான கணிப்பான் முறை Secret Message அமைப்புகளில் கிடைக்கும்.",
+        "All RP Ideas apps, guides and source code" to
+            "அனைத்து RP Ideas செயலிகள், வழிகாட்டிகள் மற்றும் மூலக் குறியீடு",
+        "All RP Ideas apps" to "அனைத்து RP Ideas செயலிகள்",
+        "Each official app listing has its current guide, downloads and app-specific source link." to
+            "ஒவ்வொரு அதிகாரப்பூர்வ செயலிப் பட்டியலிலும் தற்போதைய வழிகாட்டி, பதிவிறக்கங்கள், அந்தச் செயலிக்கான மூலக் குறியீட்டு இணைப்பு உள்ளன.",
         "Start a chat" to
             "உரையாடலைத் தொடங்கு",
         "Start a chat and send the invite; the other phone joins. Then you both compare a 20-digit safety code." to

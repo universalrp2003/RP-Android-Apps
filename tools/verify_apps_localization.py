@@ -22,17 +22,6 @@ EXPECTED_RELEASE_URLS = {
     "https://github.com/universalrp2003/InternetRadio/releases/tag/pulseeq-v1.5",
     "https://github.com/universalrp2003/InternetRadio/releases/tag/rp-vocal-remover-studio-v0.1.11",
 }
-EXPECTED_OOR_RELEASE_URLS = {
-    "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/sms-guard-v1.1.8",
-    "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/live-guard-v2.72",
-    "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/ramesh-radio-v1.26",
-    "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/pulseeq-v1.9",
-    "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-vocal-remover-studio-v0.1.15",
-    "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/oor-arivippu-v1.1.9",
-    "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/secret-message-v1.1.3",
-}
-
-
 def decode_expression(expression: str) -> str:
     return "".join(json.loads(part) for part in re.findall(STRING, expression))
 
@@ -824,9 +813,21 @@ def verify_about_links() -> None:
         raise ValueError("SMS Guard About must read installed version dynamically and link to the official website.")
 
     secret_about = (ROOT / "secretmessage/wifi-test/app/src/main/java/com/rpideas/secretmessage/wifitest/AppSettings.kt").read_text(encoding="utf-8")
-    secret_urls = set(re.findall(r'https://github\.com/universalrp2003/RP-Android-Apps/releases/tag/[^"\\]+', secret_about))
-    if secret_urls != EXPECTED_OOR_RELEASE_URLS or "https://universalrp2003.github.io/RP-Android-Apps/" not in secret_about:
-        raise ValueError(f"Secret Message About is missing current 7-app links or official website URL: {EXPECTED_OOR_RELEASE_URLS - secret_urls}")
+    secret_app_ids = set(re.findall(r"RP-Android-Apps/#(app-[a-z0-9-]+)", secret_about))
+    site_index = (ROOT / "site/index.html").read_text(encoding="utf-8")
+    site_app_ids = set(re.findall(r'<h2 id="(app-[a-z0-9-]+)"', site_index))
+    site_app_ids.discard("app-tamilan-store")
+    if secret_app_ids != site_app_ids or len(secret_app_ids) != 19:
+        raise ValueError("Secret Message About must link the current complete 19-app website index.")
+    for required in (
+        "https://universalrp2003.github.io/RP-Android-Apps/#regular-apps-title",
+        "All RP Ideas apps, guides and source code",
+        "Phone to Phone website and guide",
+        "Calculator mode belongs to Secret Message only; Phone to Phone stays plainly branded.",
+        "Optional Calculator mode is available in Secret Message Settings.",
+    ):
+        if required not in secret_about:
+            raise ValueError(f"Secret Message About is missing required app/guide/Calculator information: {required}")
 
 
 def verify_kotlin_format_strings() -> int:

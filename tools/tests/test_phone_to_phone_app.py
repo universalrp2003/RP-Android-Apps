@@ -1,5 +1,6 @@
 """Contracts for the separately branded, side-by-side Phone to Phone candidate."""
 from pathlib import Path
+import re
 import unittest
 import xml.etree.ElementTree as ET
 
@@ -70,6 +71,22 @@ class PhoneToPhoneBuildContract(unittest.TestCase):
         self.assertNotIn('jniLibs/$abi/libjingle_peerconnection_so.so', build)
         self.assertIn('libjingle_peerconnection_so.so', build)
         self.assertIn('expected - set(z.namelist())', build)
+
+    def test_about_keeps_calculator_mode_separate_and_links_all_apps_and_sources(self):
+        settings = (WIFI / 'app/src/main/java/com/rpideas/secretmessage/wifitest/AppSettings.kt').read_text()
+        self.assertIn('Calculator mode belongs to Secret Message only; Phone to Phone stays plainly branded.', settings)
+        self.assertIn('Optional Calculator mode is available in Secret Message Settings.', settings)
+        self.assertIn('BuildConfig.APP_BRAND == "Phone to Phone"', settings)
+        self.assertIn('BuildConfig.CALCULATOR_MODE_AVAILABLE', settings)
+        self.assertIn('All RP Ideas apps, guides and source code', settings)
+        self.assertIn('Phone to Phone website and guide', settings)
+        self.assertIn('if (BuildConfig.APP_BRAND == "Secret Message")', settings)
+        app_links = re.findall(r'RP-Android-Apps/#(app-[a-z0-9-]+)', settings)
+        self.assertEqual(19, len(app_links))
+        self.assertEqual(19, len(set(app_links)))
+        index = (ROOT / 'site/index.html').read_text()
+        for app_id in app_links:
+            self.assertIn(f'id="{app_id}"', index)
 
     def test_both_apps_keep_the_same_declared_permissions(self):
         old = ET.parse(WIFI / 'app/src/main/AndroidManifest.xml').getroot()

@@ -8,6 +8,8 @@ The separate Phone to Phone build now passes in GitHub Actions run [47333691365]
 
 The same run passed 134 JVM tests in 36 classes, built the four-ABI native libraries and app variants, signed and verified the separate release APK, and completed the Android 15 emulator workflow. Its Phone to Phone instrumentation smoke checks the distinct package/brand/icon, Calculator alias exclusion, video-disabled flag, absence of camera permission, and new/legacy invite URI handlers. The emulator workflow does **not** perform two-real-phone chat, attachment, or voice-call tests; a passing emulator run is not evidence of real-device interoperability.
 
+The artifact and physical-device reports above predate the newer in-app About/app-list change now in this branch. Do not publish that older APK as the final release; rebuild, rerun CI, and have the owner smoke-test the refreshed candidate before promotion.
+
 No public Store catalog entry, update feed or release has been created. The signing identity and package are pinned for the candidate, but no release publication is approved. The app is not independently security-reviewed.
 
 ## Real-phone results and remaining checks

@@ -192,7 +192,13 @@ private fun AboutSection(versionLabel: String, context: Context) {
         Text(tr("Contributors"), color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         AppNote(tr("Project development: Ramesh prathap .R · universalrp2003@gmail.com"))
         AppNote(tr("AI software assistance: Arena.ai Agent Mode"))
+        if (BuildConfig.APP_BRAND == "Phone to Phone") {
+            AppNote(tr("Calculator mode belongs to Secret Message only; Phone to Phone stays plainly branded."))
+        } else if (BuildConfig.CALCULATOR_MODE_AVAILABLE) {
+            AppNote(tr("Optional Calculator mode is available in Secret Message Settings."))
+        }
         HorizontalDivider(color = Muted.copy(alpha = 0.3f))
+        LinkButton(tr("All RP Ideas apps, guides and source code"), "https://universalrp2003.github.io/RP-Android-Apps/#regular-apps-title", context)
         LinkButton(tr("Official website — RP-Android-Apps"), "https://universalrp2003.github.io/RP-Android-Apps/", context)
         LinkButton(tr("Official downloads — RP-Android-Apps"), "https://github.com/universalrp2003/RP-Android-Apps", context)
         if (BuildConfig.APP_BRAND == "Secret Message") {
@@ -204,22 +210,37 @@ private fun AboutSection(versionLabel: String, context: Context) {
             LinkButton(tr("Phone to Phone website and guide"), "https://universalrp2003.github.io/RP-Android-Apps/phone-to-phone-guide.html", context)
         }
         HorizontalDivider(color = Muted.copy(alpha = 0.3f))
-        Text(tr("RP Ideas apps"), color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        OTHER_APPS.forEach { (label, url) -> LinkButton(trExternal(label), url, context) }
+        Text(tr("All RP Ideas apps"), color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        AppNote(tr("Each official app listing has its current guide, downloads and app-specific source link."))
+        OTHER_APPS.forEach { (label, url) -> LinkButton(label, url, context) }
         HorizontalDivider(color = Muted.copy(alpha = 0.3f))
-        com.universalrp.updates.BrowserReleaseUpdates("Secret-Message", tamil = Tr.tamil)
+        if (BuildConfig.APP_BRAND == "Secret Message") {
+            com.universalrp.updates.BrowserReleaseUpdates("Secret-Message", tamil = Tr.tamil)
+        }
     }
 }
 
-/** All seven RP Ideas apps' official releases on RP-Android-Apps. */
+/** The current 19-app website index; each card links its own guide and source where available. */
 private val OTHER_APPS = listOf(
-    "SMS Guard (குறுஞ்செய்தி காவலன்)" to "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/sms-guard-v1.1.8",
-    "Live Guard (CleanSweep)" to "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/live-guard-v2.72",
-    "Ramesh Radio" to "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/ramesh-radio-v1.26",
-    "PulseEQ" to "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/pulseeq-v1.9",
-    "RP Vocal Remover Studio" to "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-vocal-remover-studio-v0.1.15",
-    "Oor Arivippu" to "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/oor-arivippu-v1.1.9",
-    "Secret Message" to "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/secret-message-v1.1.3",
+    "Live Guard · கைபேசி காவலன்" to "https://universalrp2003.github.io/RP-Android-Apps/#app-live-guard",
+    "Tamilan Keyboard · தமிழன் விசைப்பலகை" to "https://universalrp2003.github.io/RP-Android-Apps/#app-tamilan-keyboard",
+    "Android TV Guard · டிவி காவலன்" to "https://universalrp2003.github.io/RP-Android-Apps/#app-tv-guard",
+    "Ramesh Radio · தமிழன் வானொலி" to "https://universalrp2003.github.io/RP-Android-Apps/#app-ramesh-radio",
+    "System App Disabler · சிஸ்டம் செயலி முடக்கி" to "https://universalrp2003.github.io/RP-Android-Apps/#app-system-app-disabler",
+    "Kurippu Note · குறிப்பு" to "https://universalrp2003.github.io/RP-Android-Apps/#app-kurippu",
+    "Weekly Money · வார வசூல்" to "https://universalrp2003.github.io/RP-Android-Apps/#app-weekly-money",
+    "SMS Guard · குறுஞ்செய்தி காவலன்" to "https://universalrp2003.github.io/RP-Android-Apps/#app-sms-guard",
+    "Vasanthi AI · என்னைச் சுற்றி" to "https://universalrp2003.github.io/RP-Android-Apps/#app-vasanthi-ai",
+    "Animal Sounds · விலங்கு ஒலிகள்" to "https://universalrp2003.github.io/RP-Android-Apps/#app-animal-sounds",
+    "Elderly Launcher · முதியவர் திரை" to "https://universalrp2003.github.io/RP-Android-Apps/#app-elderly-launcher",
+    "Oor Arivippu · ஊர் அறிவிப்பு" to "https://universalrp2003.github.io/RP-Android-Apps/#app-oor-arivippu",
+    "Voice Notes · குரல் குறிப்புகள்" to "https://universalrp2003.github.io/RP-Android-Apps/#app-voice-notes",
+    "Daily Vault · தினக்கணக்கு" to "https://universalrp2003.github.io/RP-Android-Apps/#app-daily-vault",
+    "RP Vocal Remover Studio · இசை மட்டும் வேண்டும்" to "https://universalrp2003.github.io/RP-Android-Apps/#app-rp-vocal-remover-studio",
+    "PulseEQ · ஒலி சமநிலையாக்கி" to "https://universalrp2003.github.io/RP-Android-Apps/#app-pulseeq",
+    "Expense Tracker · செலவு கண்காணிப்பு" to "https://universalrp2003.github.io/RP-Android-Apps/#app-expense-tracker",
+    "Tamil Podcast Player · கதை சொல்லி" to "https://universalrp2003.github.io/RP-Android-Apps/#app-tamil-podcast",
+    "Secret Message · இரகசிய செய்தி" to "https://universalrp2003.github.io/RP-Android-Apps/#app-secret-message",
 )
 
 @Composable
