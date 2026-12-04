@@ -42,8 +42,13 @@ internal class VoiceCallCoordinator(
         fun failed()
     }
     fun interface MediaFactory { fun open(initiator: Boolean, events: MediaEvents): Media? }
+    /** Counts only, never IP addresses, SDP, candidates, identifiers, credentials or audio. */
+    data class SetupSummary(val descriptionsSent: Int = 0, val descriptionsReceived: Int = 0,
+                            val candidatesSent: Int = 0, val candidatesReceived: Int = 0,
+                            val reflexiveSent: Int = 0, val reflexiveReceived: Int = 0)
     data class State(val handshake: VoiceHandshake.State = VoiceHandshake.State(), val connecting: Boolean = false,
-                     val connected: Boolean = false, val error: String? = null, val muted: Boolean = false)
+                     val connected: Boolean = false, val error: String? = null, val muted: Boolean = false,
+                     val setup: SetupSummary = SetupSummary())
 
     private var state = State()
     private var media: Media? = null
@@ -130,11 +135,16 @@ internal class VoiceCallCoordinator(
                 if ((initiator && type != SessionDescription.Type.ANSWER) || (!initiator && type != SessionDescription.Type.OFFER)) {
                     abort("Unexpected media description", notifyPeer = true); return@synchronized
                 }
+                state = state.copy(setup = state.setup.copy(descriptionsReceived = minOf(2, state.setup.descriptionsReceived + 1)))
                 media?.description(type, signal.text)
             }
             VoiceSignalCodec.Kind.ICE -> {
                 if (++incomingCandidates > MAX_CANDIDATES) abort("Too many connection candidates", true)
-                else media?.candidate(signal.mid, signal.line, signal.text)
+                else {
+                    state = state.copy(setup = state.setup.copy(candidatesReceived = incomingCandidates,
+                        reflexiveReceived = state.setup.reflexiveReceived + if (serverReflexive(signal.text)) 1 else 0))
+                    media?.candidate(signal.mid, signal.line, signal.text)
+                }
             }
             else -> Unit
         }
@@ -183,11 +193,14 @@ internal class VoiceCallCoordinator(
                     abort("Unexpected local description", true); return@synchronized
                 }
                 if (!channel.send(handle, VoiceSignalCodec.Signal(kind, id, text = sdp))) abort("Could not send media description", false)
+                else state = state.copy(setup = state.setup.copy(descriptionsSent = state.setup.descriptionsSent + 1))
             }
             override fun candidate(mid: String, line: Int, text: String) = synchronized(this@VoiceCallCoordinator) {
                 if (!active(id)) return@synchronized
                 if (++outgoingCandidates > MAX_CANDIDATES) { abort("Too many connection candidates", true); return@synchronized }
                 if (!channel.send(handle, VoiceSignalCodec.Signal(VoiceSignalCodec.Kind.ICE, id, text, mid, line))) abort("Could not send connection data", false)
+                else state = state.copy(setup = state.setup.copy(candidatesSent = outgoingCandidates,
+                    reflexiveSent = state.setup.reflexiveSent + if (serverReflexive(text)) 1 else 0))
             }
             override fun connected() = synchronized(this@VoiceCallCoordinator) {
                 if (!active(id)) return@synchronized
@@ -237,6 +250,10 @@ internal class VoiceCallCoordinator(
         state = state.copy(handshake = VoiceHandshake.State(VoiceHandshake.Phase.ENDED, failure = VoiceHandshake.Failure.CANCELLED),
             connecting = false, connected = false, error = message)
         emit()
+    }
+    private fun serverReflexive(candidate: String): Boolean {
+        val parts = candidate.split(' ')
+        return parts.zipWithNext().any { (a, b) -> a == "typ" && b == "srflx" }
     }
     private fun emit() { runCatching { onState(state) } }
     private fun nextProbe(time: Long) = if (time > Long.MAX_VALUE - PROBE_RETRY_MS) Long.MAX_VALUE else time + PROBE_RETRY_MS

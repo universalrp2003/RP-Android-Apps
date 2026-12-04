@@ -11,6 +11,11 @@ class CallSymbolUi(unittest.TestCase):
         for icon in ('CallEnd', 'MicOff', 'Mic', 'VolumeUp', 'Close', 'Info'):
             self.assertIn('Icons.Default.' + icon, call)
         self.assertIn('request(Request.ACCEPT)', call)
+        self.assertNotIn('request(Request.START)', call)  # chat icon starts the call directly
+        header = panel.split('IconButton(onClick = {\n        showCall = true', 1)[1].split('val issue =', 1)[0]
+        self.assertIn('VoiceHandshake.Phase.IDLE, VoiceHandshake.Phase.ENDED', header)
+        self.assertIn('request(Request.START)', header)
+        self.assertNotIn('request(Request.ACCEPT)', header)
         self.assertIn('holder?.hangup()', call)
         self.assertIn('holder?.mute(!state.muted)', call)
         self.assertIn('holder?.setSpeaker(next)', call)

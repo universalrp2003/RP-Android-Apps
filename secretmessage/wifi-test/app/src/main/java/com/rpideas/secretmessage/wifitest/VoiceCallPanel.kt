@@ -131,12 +131,20 @@ internal fun VoiceCallPanel(session: LanChatSession, autoStart: Boolean = false,
     LaunchedEffect(state.handshake.phase) {
         if (state.handshake.phase == VoiceHandshake.Phase.RINGING_IN) showCall = true
     }
-    IconButton(onClick = { showCall = true }) {
+    IconButton(onClick = {
+        showCall = true
+        // A tap on the chat's call icon is the explicit start action; opening an active or
+        // incoming call never starts a second call or answers it without consent.
+        if (state.handshake.phase in setOf(VoiceHandshake.Phase.IDLE, VoiceHandshake.Phase.ENDED)) {
+            notice = null
+            request(Request.START)
+        }
+    }, enabled = holder != null) {
         Icon(Icons.Outlined.Call, contentDescription = tr("Voice call"),
             tint = com.rpideas.secretmessage.preview.ui.Accent)
     }
-    val issue = notice ?: backgroundNotice?.let { tr(it) } ?: when (state.error) {
-        "Connection timed out", "Voice connection failed" -> tr("Voice could not connect. Some mobile networks block direct calls. Try Wi-Fi; messages can still work.")
+    val issue = if (starting || pending != null) null else notice ?: backgroundNotice?.let { tr(it) } ?: when (state.error) {
+        "Connection timed out", "Voice connection failed" -> tr("Voice could not connect. The network or the app may be responsible. Try Wi-Fi.")
         null -> null
         else -> tr("Voice connection failed.")
     }
@@ -189,8 +197,9 @@ internal fun VoiceCallPanel(session: LanChatSession, autoStart: Boolean = false,
                                 CallSymbol(Icons.Default.CallEnd, tr("Decline"), Color(0xFFD53B40)) { holder?.decline() }
                                 CallSymbol(Icons.Outlined.Call, tr("Answer"), Color(0xFF168F68)) { request(Request.ACCEPT) }
                             }
-                            phase == VoiceHandshake.Phase.IDLE || phase == VoiceHandshake.Phase.ENDED ->
-                                CallSymbol(Icons.Outlined.Call, tr("Voice call"), Color(0xFF168F68), holder != null && pending == null) { request(Request.START) }
+                            // To redial after an ended call, close the panel and tap the chat's
+                            // call icon. Do not show a second call button in the window.
+                            phase == VoiceHandshake.Phase.IDLE || phase == VoiceHandshake.Phase.ENDED -> Unit
                             else -> {
                                 CallSymbol(if (state.muted) Icons.Default.MicOff else Icons.Default.Mic,
                                     tr(if (state.muted) "Unmute" else "Mute"), if (state.muted) Color(0xFF168F68) else Color(0xFF344149), state.connected) {
@@ -215,8 +224,15 @@ internal fun VoiceCallPanel(session: LanChatSession, autoStart: Boolean = false,
         AlertDialog(
             onDismissRequest = { showCallDetails = false },
             title = { Text(tr("Direct call details")) },
-            text = { Text(tr("Direct calls: free Cloudflare STUN sees IP addresses; your peer may see them too. Some networks cannot connect. Audio may use the speaker.") + "\n\n" +
-                tr("An ongoing call may use the microphone in the background. Use the call notification to end it.")) },
+            text = {
+                val summary = state.setup
+                val diagnostics = if (state.error != null) "\n\n" + tr(
+                    "Setup counts (queued / received): descriptions {0} / {1}, candidates {2} / {3}, STUN candidates {4} / {5}. No addresses or audio are shown.",
+                    summary.descriptionsSent, summary.descriptionsReceived, summary.candidatesSent, summary.candidatesReceived,
+                    summary.reflexiveSent, summary.reflexiveReceived) else ""
+                Text(tr("Direct calls: free Cloudflare STUN sees IP addresses; your peer may see them too. Some networks cannot connect. Audio may use the speaker.") + "\n\n" +
+                    tr("An ongoing call may use the microphone in the background. Use the call notification to end it.") + diagnostics)
+            },
             confirmButton = { TextButton(onClick = { showCallDetails = false }) { Text(tr("Close")) } },
         )
     }

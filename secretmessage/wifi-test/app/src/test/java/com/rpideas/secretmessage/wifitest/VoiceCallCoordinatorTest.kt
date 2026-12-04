@@ -102,6 +102,26 @@ class VoiceCallCoordinatorTest {
         f.ca.hangup(); f.pump(); assertTrue(offerer.closed); assertTrue(answerer.closed)
         assertFalse(f.ca.snapshot().connected); assertFalse(f.cb.snapshot().connected)
     }
+    @Test fun setupSummaryContainsOnlyBoundedCountsAndResetsOnNewCall() {
+        val f = Fixture(); assertTrue(f.ca.start(id)); f.pump(); assertTrue(f.cb.accept()); f.pump()
+        val offerer = f.fa.calls.single().second; val answerer = f.fb.calls.single().second
+        offerer.events.description(SessionDescription.Type.OFFER, sdp); f.pump()
+        answerer.events.description(SessionDescription.Type.ANSWER, sdp); f.pump()
+        offerer.events.candidate("audio", 0, "candidate:1 1 udp 1 192.0.2.1 123 typ host")
+        offerer.events.candidate("audio", 0, "candidate:2 1 udp 1 192.0.2.2 456 typ srflx raddr 192.0.2.1 rport 123")
+        f.pump()
+        assertEquals(1, f.ca.snapshot().setup.descriptionsSent)
+        assertEquals(1, f.cb.snapshot().setup.descriptionsReceived)
+        assertEquals(2, f.ca.snapshot().setup.candidatesSent)
+        assertEquals(2, f.cb.snapshot().setup.candidatesReceived)
+        assertEquals(1, f.ca.snapshot().setup.reflexiveSent)
+        assertEquals(1, f.cb.snapshot().setup.reflexiveReceived)
+        assertFalse(f.ca.snapshot().setup.toString().contains("192.0.2"))
+        f.ca.hangup(); f.pump()
+        assertEquals(2, f.ca.snapshot().setup.candidatesSent)
+        assertTrue(f.ca.start(id)); assertEquals(VoiceCallCoordinator.SetupSummary(), f.ca.snapshot().setup)
+        f.ca.shutdown(); f.cb.shutdown()
+    }
     @Test fun staleSessionPermissionRevocationAndTimeoutCloseMedia() {
         val f = Fixture(); assertTrue(f.ca.start(id)); f.pump(); assertTrue(f.cb.accept()); f.pump()
         val aMedia = f.fa.calls.single().second; val bMedia = f.fb.calls.single().second
