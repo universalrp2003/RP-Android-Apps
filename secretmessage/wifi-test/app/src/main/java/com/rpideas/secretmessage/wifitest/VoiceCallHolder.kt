@@ -26,7 +26,7 @@ internal class VoiceCallHolder private constructor(
     private val foregroundService = AtomicBoolean(false)
     private val closed = AtomicBoolean(false)
     private val audio = session.audioUseGate.newLease()
-    private val sound = VoiceRingback(AndroidRingbackTone())
+    private val sound = VoiceRingback(AndroidRingbackTone(app))
     private val incoming = VoiceIncomingAlert(AndroidIncomingVoiceAlert(app))
     private val route = VoiceSpeakerRoute(AndroidVoiceSpeakerRoute(app))
     private val mutableState = MutableStateFlow(VoiceCallCoordinator.State())

@@ -13,6 +13,13 @@ class VoiceRingbackTest {
     private fun state(phase: VoiceHandshake.Phase, error: String? = null) =
         VoiceCallCoordinator.State(handshake = VoiceHandshake.State(phase), error = error)
 
+    @Test fun quietRingbackRespectsSilentModeCallVolumeAndDoNotDisturb() {
+        assertTrue(RingbackPolicy.allowed(true, 1, true))
+        assertFalse(RingbackPolicy.allowed(false, 1, true))
+        assertFalse(RingbackPolicy.allowed(true, 0, true))
+        assertFalse(RingbackPolicy.allowed(true, 1, false))
+    }
+
     @Test fun onlyOutgoingRingingStartsAndAnswerStopsWithoutRestarting() {
         val tone = FakeTone(); val ring = VoiceRingback(tone)
         ring.update(state(VoiceHandshake.Phase.PROBING)); assertEquals(1, tone.starts)

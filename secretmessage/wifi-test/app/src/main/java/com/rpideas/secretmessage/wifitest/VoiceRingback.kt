@@ -1,5 +1,7 @@
 package com.rpideas.secretmessage.wifitest
 
+import android.app.NotificationManager
+import android.content.Context
 import android.media.AudioManager
 import android.media.ToneGenerator
 import java.util.concurrent.Executors
@@ -32,21 +34,41 @@ internal class VoiceRingback(private val tone: Tone) : AutoCloseable {
     }
 }
 
-/** Repeating local call-progress sound. Ring stream follows device ring volume/silent mode. */
-internal class AndroidRingbackTone : VoiceRingback.Tone {
+internal object RingbackPolicy {
+    fun allowed(normalRinger: Boolean, callVolume: Int, interruptionsAllowed: Boolean): Boolean =
+        normalRinger && callVolume > 0 && interruptionsAllowed
+}
+
+/** Quiet call-progress sound on Android's call-audio route, not the notification speaker. */
+internal class AndroidRingbackTone(context: Context) : VoiceRingback.Tone {
+    private val app = context.applicationContext
     private var generator: ToneGenerator? = null
     private var scheduler: ScheduledExecutorService? = null
     private var closed = false
 
     @Synchronized override fun start() {
         if (closed || scheduler != null) return
-        val created = try { ToneGenerator(AudioManager.STREAM_RING, 65) } catch (_: RuntimeException) { return }
+        val created = try { ToneGenerator(AudioManager.STREAM_VOICE_CALL, 20) } catch (_: RuntimeException) { return }
         generator = created
         val executor = Executors.newSingleThreadScheduledExecutor()
         scheduler = executor
         executor.scheduleAtFixedRate({
             synchronized(this) {
-                if (!closed && scheduler === executor) runCatching { created.startTone(ToneGenerator.TONE_SUP_RINGTONE, 2_000) }
+                if (!closed && scheduler === executor) {
+                    // Fail silent if the system's current interruption policy cannot be read.
+                    val allowed = runCatching {
+                        val audio = app.getSystemService(AudioManager::class.java)
+                        val notifications = app.getSystemService(NotificationManager::class.java)
+                        audio != null && notifications != null && RingbackPolicy.allowed(
+                            audio.ringerMode == AudioManager.RINGER_MODE_NORMAL,
+                            audio.getStreamVolume(AudioManager.STREAM_VOICE_CALL),
+                            notifications.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALL,
+                        )
+                    }.getOrDefault(false)
+                    runCatching {
+                        if (allowed) created.startTone(ToneGenerator.TONE_SUP_RINGTONE, 2_000) else created.stopTone()
+                    }
+                }
             }
         }, 0, 4_000, TimeUnit.MILLISECONDS)
     }
