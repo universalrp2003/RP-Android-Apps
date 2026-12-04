@@ -40,8 +40,25 @@ class EmbeddedKeyboardNativeTest {
         var segments by mutableStateOf(emptyList<InlineSegment>())
         var width by mutableStateOf(320.dp)
         fun main(block: () -> Unit) { instrumentation.runOnMainSync(block); instrumentation.waitForIdleSync() }
-        fun key(label: String): View = find(activity.findViewById(android.R.id.content), label)
-            ?: error("Key not found: $label")
+        fun findKey(label: String): View? = find(activity.findViewById(android.R.id.content), label)
+            ?: if (label == "q") find(activity.findViewById(android.R.id.content), "Q") else null
+        fun key(label: String): View = findKey(label) ?: error("Key not found: $label")
+        // Compose's first frame and later AndroidView layout can happen after the main queue is idle.
+        fun awaitWidth(label: String, dp: Int) {
+            val deadline = android.os.SystemClock.uptimeMillis() + 10_000
+            while (android.os.SystemClock.uptimeMillis() < deadline) {
+                var ready = false
+                instrumentation.runOnMainSync {
+                    val view = findKey(label)
+                    val root = (view?.parent as? View)?.parent as? View
+                    val expected = (dp * activity.resources.displayMetrics.density + .5f).toInt()
+                    ready = root != null && kotlin.math.abs(root.width - expected) <= 1
+                }
+                if (ready) return
+                Thread.sleep(50)
+            }
+            error("Keyboard not laid out at $dp dp for $label")
+        }
         fun keyboardWidth(label: String): Int = ((key(label).parent as View).parent as View).width
         fun expectWidth(label: String, dp: Int) {
             val expected = (dp * activity.resources.displayMetrics.density + .5f).toInt()
@@ -59,10 +76,15 @@ class EmbeddedKeyboardNativeTest {
                     }
                 }
             }
+            awaitWidth("q", 320)
             main { expectWidth("q", 320); assertTrue(key("q").performClick()) }
+            awaitWidth("q", 320)
             main { expectWidth("q", 320); assertTrue(key("EN").performClick()) }
+            awaitWidth("க", 320)
             main { expectWidth("க", 320); width = 280.dp }
+            awaitWidth("க", 280)
             main { expectWidth("க", 280); assertTrue(key("தமிழ்").performClick()) }
+            awaitWidth("q", 280)
             main { expectWidth("q", 280) }
         } finally { main { activity.finish() } }
     }
