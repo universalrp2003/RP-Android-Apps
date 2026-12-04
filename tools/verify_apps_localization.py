@@ -272,7 +272,7 @@ RELEASE_TAG_PREFIX = {
 
 # The Store's current public version. Bump it in the same commit that publishes new Store bytes so
 # the module, the shared directory and every catalog move together.
-STORE_CANDIDATE_VERSION = "0.20"
+STORE_CANDIDATE_VERSION = "0.21"
 STORE_PUBLISHED_VERSION = "0.20"
 
 
@@ -1070,8 +1070,8 @@ def verify_module_versions_match_sister_apps() -> int:
             # Candidate version may advance independently of the verified public directory pin.
             if pkg.group(1) != "com.universalrp.tamilanstore" or ver.group(1) != STORE_CANDIDATE_VERSION:
                 raise ValueError("Tamilan stable candidate identity/version changed; review publication gates")
-            if by_package.get(pkg.group(1)) != STORE_PUBLISHED_VERSION:
-                raise ValueError("Tamilan published directory must match the verified public store release")
+            if by_package.get(pkg.group(1)) != STORE_CANDIDATE_VERSION:
+                raise ValueError("Tamilan Store candidate directory must match its candidate source version")
             continue
         checked += 1
         if pkg.group(1) not in by_package:

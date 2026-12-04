@@ -42,14 +42,16 @@ def generate(snapshot, releases):
     return dict(snapshot, apps=apps)
 
 def write_catalogs(result, directory):
-    # Store0.5 requires exactly12 entries. Its endpoint stays frozen at that approved set:
-    # DailyVault, Android TV Guard and System App Disabler only ship in catalog-v2.json.
+    # Store0.21 reads v7 (20 apps). Store0.20 stays on the frozen v6 identity set (19 apps);
+    # older clients continue receiving the exact identity sets they know how to validate.
     directory = Path(directory)
-    # Store0.15 and 0.16 read catalog-v4.json (seventeen entries); catalog-v3.json stays frozen at the
-    # sixteen identities Store0.14 knows, so an Animal Sounds entry never reaches a build that
-    # cannot validate it. Each older endpoint keeps its own approved id set.
-    directory.joinpath('catalog-v6.json').write_text(json.dumps(result, ensure_ascii=False, indent=2)+'\n')
-    v5 = dict(result, apps=[a for a in result['apps'] if a['id'] != 'tamilkeyboard'])
+    phone = [a for a in result['apps'] if a['id'] == 'phonetophone']
+    if len(phone) != 1: raise ValueError('Store0.21 requires exactly one Phone to Phone entry')
+    directory.joinpath('catalog-v7.json').write_text(json.dumps(result, ensure_ascii=False, indent=2)+'\n')
+    v6 = dict(result, apps=[a for a in result['apps'] if a['id'] != 'phonetophone'])
+    if len(v6['apps']) != 19: raise ValueError('Store0.20 endpoint must retain its 19 identities')
+    directory.joinpath('catalog-v6.json').write_text(json.dumps(v6, ensure_ascii=False, indent=2)+'\n')
+    v5 = dict(v6, apps=[a for a in v6['apps'] if a['id'] != 'tamilkeyboard'])
     if len(v5['apps']) != 18: raise ValueError('Store0.18 endpoint must retain its 18 identities')
     directory.joinpath('catalog-v5.json').write_text(json.dumps(v5, ensure_ascii=False, indent=2)+'\n')
     v4 = dict(v5, apps=[a for a in v5['apps'] if a['id'] != 'kurippu'])

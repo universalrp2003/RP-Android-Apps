@@ -19,10 +19,21 @@ class StoreCertificateRegression(unittest.TestCase):
         # Candidate fallback uses Keyboard 1.1; the live feed can advance separately.
         old = {a['id']: a for a in bundled['apps']}
         live = {a['id']: a for a in published['apps']}
-        self.assertEqual(set(old), set(live))
+        self.assertEqual(set(old) - {'phonetophone'}, set(live))
+        self.assertNotIn('phonetophone', live)
         for app in old:
-            if app not in ('radio', 'tamilkeyboard', 'tvguard'):
+            if app not in ('radio', 'tamilkeyboard', 'tvguard', 'secretmessage', 'phonetophone'):
                 self.assertEqual(old[app], live[app], app)
+        phone = old['phonetophone']
+        self.assertEqual((phone['packageName'], phone['version'], phone['size'], phone['sha256']),
+                         ('com.rpideas.phonetophone', '1.0.0', 78415547, 'a85c7651330ee445eca251c71537ff97229646ca540d8fcd940e613b41e7d036'))
+        secret_old = old['secretmessage']
+        secret_live = live['secretmessage']
+        for key in ('id', 'name', 'tamilName', 'packageName'):
+            self.assertEqual(secret_old[key], secret_live[key])
+        self.assertEqual((secret_old['version'], secret_live['version']), ('1.1.3', '1.2.0'))
+        self.assertEqual((secret_live['size'], secret_live['sha256']),
+                         (78457786, '076e15bb9968a84b89829f20cb94cfaaa3d691a24c9ae6c4f72bbffbcc440ada'))
         keyboard_old = json.loads((ROOT/'docs/tamilan-keyboard-0.6-publication-receipt.json').read_text())
         keyboard_new = json.loads((ROOT/'docs/tamilan-keyboard-1.1-publication-receipt.json').read_text())
         for key in ('id', 'name', 'tamilName', 'packageName'):
@@ -69,7 +80,7 @@ class StoreCertificateRegression(unittest.TestCase):
         receipt = json.loads((ROOT/'docs/tamilan-store-0.20-publication-receipt.json').read_text())
         old = json.loads((ROOT/'docs/tamilan-store-0.19-publication-receipt.json').read_text())
         text = (ROOT/'shared/src/main/java/com/universalrp/updates/SisterApps.kt').read_text()
-        self.assertIn('tagPrefix = "tamilan-store", version = "0.20", publishedVersion = "0.20"', text)
+        self.assertIn('tagPrefix = "tamilan-store", version = "0.21", publishedVersion = "0.20"', text)
         site = (ROOT/'site/index.html').read_text()
         mirrors = (ROOT/'.github/workflows/pages.yml').read_text()
         for value in (receipt['url'], receipt['apk_sha256'], receipt['published_at']): self.assertIn(value, site)
