@@ -251,7 +251,7 @@ STEP="video camera permission boundary (no camera capture)"
   || fail "$(cat "$WORK/video-camera-test.log")"
 grep -q 'OK (2 tests)' "$WORK/video-camera-test.log" || fail "$(cat "$WORK/video-camera-test.log")"
 
-STEP="native audio and video SDP without camera capture"
+STEP="native audio and video SDP and local transport without camera capture"
 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VideoSdpNativeTest \
   com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/video-sdp-test.log" 2>&1 \
   || fail "$(cat "$WORK/video-sdp-test.log")"

@@ -4,11 +4,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DirectVoiceIceTest {
-    @Test fun onlyFreeStunIsConfiguredNotATurnService() {
+    @Test fun twoDirectStunProvidersWithoutTurnOrCredentials() {
         val servers = DirectVoiceIce.servers()
-        assertEquals(1, servers.size)
-        assertEquals(listOf("stun:stun.cloudflare.com:3478"), servers.single().urls)
-        assertEquals("", servers.single().username)
-        assertEquals("", servers.single().password)
+        assertEquals(2, servers.size)
+        assertEquals(listOf("stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"),
+            servers.flatMap { it.urls })
+        servers.forEach {
+            assertTrue(it.urls.all { url -> url.startsWith("stun:") })
+            assertEquals("", it.username)
+            assertEquals("", it.password)
+        }
     }
 }

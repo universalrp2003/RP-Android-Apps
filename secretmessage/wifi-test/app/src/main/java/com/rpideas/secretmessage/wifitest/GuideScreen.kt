@@ -128,7 +128,7 @@ private val ENGLISH_GUIDE = listOf(
         "Open a verified chat on both phones and keep it on screen. Tap Voice call; the other person can answer or decline. " +
         "Both phones must allow the microphone when asked. Use Mute or End voice during the call. A call can continue " +
         "in the background with its ongoing notification when Android permits it; otherwise it ends on exit. The relay carries chat and call setup, not audio. Direct calls may " +
-        "fail on some networks: there is no TURN voice relay. Free Cloudflare STUN and the other phone may see IP addresses. " +
+        "fail on some networks: there is no TURN voice relay. Cloudflare and Google STUN and the other phone may see IP addresses. " +
         "Audio may play on the speaker; Android shows microphone use. Calling is not independently security-reviewed.",
     "8. Calculator mode" to
         "In Settings turn on Calculator mode, choose a 6–16 digit PIN and confirm it. Enter the PIN on the calculator and press equals to open Secret Message. There is no PIN recovery: clearing app data can erase this phone's identity, remembered phones and settings. Turn the switch off inside Secret Message to restore its launcher icon. Android App info always says Calculator; package details, permissions, system indicators and device history may still reveal the app. The PIN is a local UI gate, not a security audit.",
@@ -196,7 +196,7 @@ private val TAMIL_GUIDE = listOf(
         "பதிலளிக்கலாம் அல்லது மறுக்கலாம். கேட்கும்போது இரு போன்களிலும் ஒலிவாங்கி அனுமதி அளிக்க வேண்டும். அழைப்பில் " +
         "ஒலி முடக்கு அல்லது குரலை முடி பயன்படுத்தவும். Android அனுமதித்தால் பின்னணியிலும் அறிவிப்புடன் அழைப்பு தொடரும்; " +
         "இல்லையேல் வெளியேறும்போது முடியும். தற்போதைய relay உரையாடல் மற்றும் அழைப்பு அமைப்பை மட்டும் கடத்தும்; குரலை அல்ல. " +
-        "TURN relay இல்லாததால் சில இணையங்களில் நேரடி அழைப்பு தோல்வியடையலாம். இலவச Cloudflare STUN மற்றும் மறுமுனை " +
+        "TURN relay இல்லாததால் சில இணையங்களில் நேரடி அழைப்பு தோல்வியடையலாம். Cloudflare மற்றும் Google STUN, மறுமுனை " +
         "போன் IP முகவரிகளைக் காணலாம். ஒலி ஸ்பீக்கரில் வரலாம்; Android ஒலிவாங்கிப் பயன்பாட்டைக் காட்டும். குரல் " +
         "அழைப்பு சுயாதீனப் பாதுகாப்பு மதிப்பாய்வு செய்யப்படவில்லை.",
     "8. கணிப்பான் முறை" to

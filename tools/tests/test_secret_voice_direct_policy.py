@@ -14,6 +14,7 @@ class DirectVoicePolicyTests(unittest.TestCase):
     def test_direct_stun_only_and_no_credential_broker(self):
         policy = (JAVA / 'DirectVoiceIce.kt').read_text()
         self.assertIn('stun:stun.cloudflare.com:3478', policy)
+        self.assertIn('stun:stun.l.google.com:19302', policy)
         self.assertNotIn('turn:', policy.lower())
         self.assertNotIn('turns:', policy.lower())
         self.assertFalse((JAVA / 'VoiceIcePolicy.kt').exists())

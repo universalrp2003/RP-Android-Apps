@@ -25,7 +25,7 @@ class CallSymbolUi(unittest.TestCase):
         self.assertIn('contentDescription = label', panel)
         self.assertIn('contentDescription = status', call)
         self.assertIn('An ongoing call may use the microphone in the background', panel)
-        self.assertIn('Direct calls: free Cloudflare STUN sees IP addresses', panel)
+        self.assertIn('Direct calls: Cloudflare and Google STUN may see IP addresses', panel)
         self.assertIn('text = { Text(issue) }', panel)  # failures must remain understandable
 
     def test_attachment_entry_is_plus_but_consent_remains(self):

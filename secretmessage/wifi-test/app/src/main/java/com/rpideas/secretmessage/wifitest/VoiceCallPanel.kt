@@ -237,7 +237,7 @@ internal fun VoiceCallPanel(session: LanChatSession, autoStart: Boolean = false,
                     "Setup counts (queued / received): descriptions {0} / {1}, candidates {2} / {3}, STUN candidates {4} / {5}. No addresses or audio are shown.",
                     summary.descriptionsSent, summary.descriptionsReceived, summary.candidatesSent, summary.candidatesReceived,
                     summary.reflexiveSent, summary.reflexiveReceived) else ""
-                Text(tr("Direct calls: free Cloudflare STUN sees IP addresses; your peer may see them too. Some networks cannot connect. Audio may use the speaker.") + "\n\n" +
+                Text(tr("Direct calls: Cloudflare and Google STUN may see IP addresses; your peer may see them too. Some networks cannot connect. Audio may use the speaker.") + "\n\n" +
                     tr("An ongoing call may use the microphone in the background. Use the call notification to end it.") + diagnostics)
             },
             confirmButton = { TextButton(onClick = { showCallDetails = false }) { Text(tr("Close")) } },

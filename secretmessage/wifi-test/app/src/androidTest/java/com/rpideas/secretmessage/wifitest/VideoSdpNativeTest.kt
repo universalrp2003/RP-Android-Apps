@@ -17,13 +17,15 @@ import org.webrtc.PeerConnection
 import org.webrtc.PeerConnectionFactory
 import org.webrtc.SdpObserver
 import org.webrtc.SessionDescription
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
-/** Exercises real native SDP only; no camera, microphone recording or two-phone video. */
+/** Two native WebRTC peers on one emulator, with no camera, mic recording or real signaling. */
 @RunWith(AndroidJUnit4::class)
 class VideoSdpNativeTest {
-    @Test fun nativeVideoOfferAndAnswerPassVideoPolicyButNotAudioOnlyPolicy() {
+    @Test fun nativeVideoOfferAnswerAndLocalTransportWithoutCapture() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         VoiceWebRtcRuntime.initialize(context)
         val egl = EglBase.create()
@@ -31,20 +33,25 @@ class VideoSdpNativeTest {
             .setVideoEncoderFactory(DefaultVideoEncoderFactory(egl.eglBaseContext, true, true))
             .setVideoDecoderFactory(DefaultVideoDecoderFactory(egl.eglBaseContext))
             .createPeerConnectionFactory()
-        fun observer() = object : PeerConnection.Observer {
+        val toA = ConcurrentLinkedQueue<IceCandidate>()
+        val toB = ConcurrentLinkedQueue<IceCandidate>()
+        val stateA = AtomicReference<PeerConnection.PeerConnectionState>()
+        val stateB = AtomicReference<PeerConnection.PeerConnectionState>()
+        fun observer(outgoing: ConcurrentLinkedQueue<IceCandidate>, state: AtomicReference<PeerConnection.PeerConnectionState>) = object : PeerConnection.Observer {
             override fun onSignalingChange(state: PeerConnection.SignalingState?) = Unit
             override fun onIceConnectionChange(state: PeerConnection.IceConnectionState?) = Unit
             override fun onIceConnectionReceivingChange(receiving: Boolean) = Unit
             override fun onIceGatheringChange(state: PeerConnection.IceGatheringState?) = Unit
-            override fun onIceCandidate(candidate: IceCandidate?) = Unit
+            override fun onIceCandidate(candidate: IceCandidate?) { if (candidate != null) outgoing.add(candidate) }
+            override fun onConnectionChange(value: PeerConnection.PeerConnectionState?) { state.set(value) }
             override fun onIceCandidatesRemoved(candidates: Array<out IceCandidate>?) = Unit
             override fun onAddStream(stream: MediaStream?) = Unit
             override fun onRemoveStream(stream: MediaStream?) = Unit
             override fun onDataChannel(channel: DataChannel?) = Unit
             override fun onRenegotiationNeeded() = Unit
         }
-        val a = requireNotNull(factory.createPeerConnection(emptyList(), observer()))
-        val b = requireNotNull(factory.createPeerConnection(emptyList(), observer()))
+        val a = requireNotNull(factory.createPeerConnection(emptyList(), observer(toB, stateA)))
+        val b = requireNotNull(factory.createPeerConnection(emptyList(), observer(toA, stateB)))
         fun description(peer: PeerConnection, offer: Boolean): SessionDescription {
             val done = CountDownLatch(1); var value: SessionDescription? = null
             val callback = object : SdpObserver {
@@ -79,6 +86,18 @@ class VideoSdpNativeTest {
             val answer = description(b, false)
             assertNotNull("Video answer rejected by policy", VideoSdpPolicy.authenticatedFingerprint(answer.description))
             assertNull(VoiceSdpPolicy.authenticatedFingerprint(answer.description))
+            set(b, answer, true); set(a, answer, false)
+            // In-memory signaling and host ICE only: this doesn't test MLS, STUN or real phones.
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(35)
+            while (System.nanoTime() < deadline &&
+                (stateA.get() != PeerConnection.PeerConnectionState.CONNECTED || stateB.get() != PeerConnection.PeerConnectionState.CONNECTED)) {
+                while (true) { val c = toA.poll() ?: break; assertTrue(a.addIceCandidate(c)) }
+                while (true) { val c = toB.poll() ?: break; assertTrue(b.addIceCandidate(c)) }
+                if (stateA.get() == PeerConnection.PeerConnectionState.FAILED || stateB.get() == PeerConnection.PeerConnectionState.FAILED) break
+                Thread.sleep(20)
+            }
+            assertEquals("Caller transport did not connect", PeerConnection.PeerConnectionState.CONNECTED, stateA.get())
+            assertEquals("Callee transport did not connect", PeerConnection.PeerConnectionState.CONNECTED, stateB.get())
         } finally {
             a.close(); b.close(); a.dispose(); b.dispose(); factory.dispose(); egl.release()
         }

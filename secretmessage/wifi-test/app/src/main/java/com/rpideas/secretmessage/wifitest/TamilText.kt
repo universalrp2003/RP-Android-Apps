@@ -98,7 +98,7 @@ internal object TamilText {
         "Direct call details" to "நேரடி அழைப்பு விவரங்கள்",
         "Direct call · Some networks may not connect" to "நேரடி அழைப்பு · சில இணையங்களில் இணையாமல் போகலாம்",
         "Details" to "விவரங்கள்",
-        "Direct calls: free Cloudflare STUN sees IP addresses; your peer may see them too. Some networks cannot connect. Audio may use the speaker." to "நேரடி அழைப்பு: இலவச Cloudflare STUN IP முகவரிகளைக் காணும்; மறுமுனை நபரும் அவற்றைக் காணலாம். சில நெட்வொர்க்குகளில் இணைக்க முடியாது. ஒலி ஸ்பீக்கரில் வரலாம்.",
+        "Direct calls: Cloudflare and Google STUN may see IP addresses; your peer may see them too. Some networks cannot connect. Audio may use the speaker." to "நேரடி அழைப்பு: Cloudflare மற்றும் Google STUN IP முகவரிகளைக் காணலாம்; மறுமுனை நபரும் அவற்றைக் காணலாம். சில நெட்வொர்க்குகளில் இணைக்க முடியாது. ஒலி ஸ்பீக்கரில் வரலாம்.",
         "Microphone permission is required for voice calls." to "குரல் அழைப்புக்கு ஒலிவாங்கி அனுமதி தேவை.",
         "The call could not start. Try again." to "அழைப்பைத் தொடங்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
         "Voice connection failed." to "குரல் இணைப்பு தோல்வியடைந்தது.",
