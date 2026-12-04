@@ -41,6 +41,8 @@ class PhoneToPhoneBuildContract(unittest.TestCase):
         self.assertEqual('remove', camera_permission.get(TOOLS + 'node'))
         self.assertIn('srcFile("src/main/AndroidManifest.xml")', gradle)
         self.assertIn('../wifi-test/app/src/main', gradle)
+        properties = (PHONE / 'gradle.properties').read_text()
+        self.assertIn('android.useAndroidX=true', properties)
 
     def test_features_are_shared_and_calculator_ui_is_disabled_only_by_build_flag(self):
         source = (WIFI / 'app/src/main/java/com/rpideas/secretmessage/wifitest').resolve()
