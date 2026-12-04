@@ -10,9 +10,11 @@ The same run passed 134 JVM tests in 36 classes, built the four-ABI native libra
 
 No public Store catalog entry, update feed or release has been created. The signing identity and package are pinned for the candidate, but no release publication is approved. The app is not independently security-reviewed.
 
-## Required two-phone test before any publication
+## Real-phone results and remaining checks
 
-Use two physical Android phones and this exact signed candidate. Do not use private message content: send synthetic text and a harmless test attachment. Record device models, Android versions, app version, test network type and pass/fail notes only; do not capture message contents, identities, IP addresses, ICE data, credentials or audio.
+The owner reports testing this signed Phone to Phone candidate on two physical phones, both connected to BSNL fibre Wi-Fi. The screenshots show the peer connection through the Internet relay and the safety code marked confirmed. The owner reports that attachment transfer worked and voice-call quality was clear. This is a user-reported pass for chat connection/identity confirmation, attachment transfer and audible voice on that same-Wi-Fi setup; the diagnostic setup counts alone are not treated as proof of call quality. No device identifiers or message content are recorded here.
+
+This result covers only the tested BSNL fibre Wi-Fi path. It does not establish mobile-data, Wi-Fi-to-mobile or mobile-to-mobile behavior, nor all lifecycle/device cases. For any remaining tests, use two physical Android phones and this exact signed candidate. Do not use private message content: send synthetic text and a harmless test attachment. Record device models, Android versions, app version, test network type and pass/fail notes only; do not capture message contents, identities, IP addresses, ICE data, credentials or audio.
 
 - Install the candidate on both phones; confirm the `Phone to Phone` label and separate package, and confirm Secret Message remains installed if present. Verify no camera permission is requested and no video-call control is offered.
 - Create/accept an invite in both directions. Confirm both peers, explicit verification/identity prompts, two-way synthetic text delivery, reconnection after process restart, and that Secret Message data/settings are not shared with this app.
@@ -21,4 +23,4 @@ Use two physical Android phones and this exact signed candidate. Do not use priv
 - Test same-Wi-Fi, Wi-Fi-to-mobile-data, and mobile-data-to-mobile-data paths where available; repeat after a network transition. Note whether chat signaling works separately from voice media. Direct WebRTC voice uses STUN without TURN, so restrictive NAT/firewall/carrier networks can prevent a media path. No paid TURN service is authorized; do not infer that messages working means voice will work.
 - Reopen the app and confirm the separate install retains its own settings/remembered peer state. Do not clear app data or uninstall any existing Secret Message install as part of this test.
 
-If any supported flow fails, record the step, device/OS and network class (without identifiers or message content) and report it before publication. No real-phone test has been completed or reported yet, so Phone to Phone remains an unpublished candidate. Video/camera testing is out of scope for version 1.0.0 and must wait for a later, separately tested release.
+If any supported flow fails, record the step, device/OS and network class (without identifiers or message content) and report it before publication. The owner-reported BSNL fibre Wi-Fi test is positive for connection/identity confirmation, attachment transfer and clear two-way voice, but the broader network/lifecycle checklist above is not complete. Phone to Phone remains an unpublished candidate. Video/camera testing is out of scope for version 1.0.0 and must wait for a later, separately tested release.
