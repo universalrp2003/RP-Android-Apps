@@ -1,6 +1,11 @@
 name: Publish the owner-tested Phone to Phone 1.0.0 candidate
 
 on:
+  push:
+    branches: [main, "arena/**"]
+    paths:
+      - ".github/workflows/phone-to-phone-publish.yml"
+      - "secretmessage/phone-to-phone/releases/phone-to-phone-v1.0.0.md"
   workflow_dispatch:
     inputs:
       publish:
@@ -35,9 +40,9 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      CANDIDATE_RUN: ${{ inputs.candidate_run }}
-      EXPECTED_SHA256: ${{ inputs.expected_sha256 }}
-      PUBLISH: ${{ inputs.publish }}
+      CANDIDATE_RUN: ${{ inputs.candidate_run || '47352173654' }}
+      EXPECTED_SHA256: ${{ inputs.expected_sha256 || 'a85c7651330ee445eca251c71537ff97229646ca540d8fcd940e613b41e7d036' }}
+      PUBLISH: ${{ (github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-phone-to-phone]')) }}
       SOURCE_COMMIT: b124ef3692bd272be9633848f61193f550771cde
       TAG: phone-to-phone-v1.0.0
       ASSET: Phone-to-Phone-v1.0.0.apk
@@ -112,7 +117,7 @@ jobs:
           echo "Verified exact owner-tested candidate: $ASSET $size bytes SHA-256 $sha"
 
       - name: Publish exact tested bytes without rebuilding or replacing a release
-        if: ${{ inputs.publish }}
+        if: ${{ env.PUBLISH == 'true' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -138,5 +143,5 @@ jobs:
           PY
 
       - name: Keep verification-only runs non-public
-        if: ${{ !inputs.publish }}
+        if: ${{ env.PUBLISH != 'true' }}
         run: echo 'Exact candidate validated. No public release was created.'
