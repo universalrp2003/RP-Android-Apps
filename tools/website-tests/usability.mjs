@@ -90,7 +90,7 @@ try {
   });
   await test('mobile APK sizes remain visible without JavaScript', async page => {
     await page.goto(base);
-    assert.equal(await page.locator('.latest tbody .apk-size-mobile:visible').count(), 20);
+    assert.equal(await page.locator('.latest tbody .apk-size-mobile:visible').count(), 21);
     assert.equal(await page.locator('.latest tbody tr').filter({ has: page.locator('a[data-apk*="Weekly-Money"]') }).locator('.apk-size-mobile').innerText(), '7.5 MB');
   }, { javaScriptEnabled: false });
   await test('filters and table agree, and jump reveals/focuses a hidden app', async page => {
