@@ -56,7 +56,11 @@ class VideoInvitationTest {
 
     @Test fun codecIsBoundedStrictAndDifferentFromExistingVoiceAndAttachments() {
         for (kind in VideoInvitationCodec.Kind.entries) {
-            val signal = VideoInvitationCodec.Signal(kind, id)
+            val signal = when (kind) {
+                VideoInvitationCodec.Kind.OFFER, VideoInvitationCodec.Kind.ANSWER -> VideoInvitationCodec.Signal(kind, id, text = "v=0\r\n")
+                VideoInvitationCodec.Kind.ICE -> VideoInvitationCodec.Signal(kind, id, text = "candidate:1 1 udp 1 192.0.2.1 9 typ host", mid = "audio", line = 1)
+                else -> VideoInvitationCodec.Signal(kind, id)
+            }
             val encoded = VideoInvitationCodec.encode(signal)
             assertEquals(signal, VideoInvitationCodec.decode(encoded))
             assertNull(VoiceSignalCodec.decode(encoded))
@@ -73,6 +77,15 @@ class VideoInvitationTest {
         assertNull(VideoInvitationCodec.decode("not base64"))
         assertThrows(IllegalArgumentException::class.java) {
             VideoInvitationCodec.encode(VideoInvitationCodec.Signal(VideoInvitationCodec.Kind.PROBE, "wrong"))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            VideoInvitationCodec.encode(VideoInvitationCodec.Signal(VideoInvitationCodec.Kind.PROBE, id, text = "unexpected"))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            VideoInvitationCodec.encode(VideoInvitationCodec.Signal(VideoInvitationCodec.Kind.ICE, id, text = "candidate\nmalformed", mid = "0"))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            VideoInvitationCodec.encode(VideoInvitationCodec.Signal(VideoInvitationCodec.Kind.OFFER, id, text = "x".repeat(24 * 1024 + 1)))
         }
     }
 }

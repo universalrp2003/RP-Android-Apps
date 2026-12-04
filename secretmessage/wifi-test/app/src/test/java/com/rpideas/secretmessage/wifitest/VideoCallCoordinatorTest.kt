@@ -1,0 +1,120 @@
+package com.rpideas.secretmessage.wifitest
+
+import org.junit.Assert.*
+import org.junit.Test
+import java.util.ArrayDeque
+
+class VideoCallCoordinatorTest {
+    private val id = "0123456789abcdef0123456789abcdef"
+    private val pin = "0123456789abcdef " + "ab".repeat(32)
+    private val hash = (1..32).joinToString(":") { "%02X".format(it) }
+    private val sdp get() = "v=0\r\na=fingerprint:sha-256 $hash\r\na=setup:actpass\r\n" +
+        "m=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=rtcp-mux\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=rtcp-mux\r\n"
+
+    private class FakeMedia(val events: VideoCallCoordinator.MediaEvents) : VideoCallCoordinator.Media {
+        var started = 0; var stops = 0; var switches = 0; var closed = 0; var muted = false; var cameraOk = true
+        var releaseImmediately = true; var released: (() -> Unit)? = null
+        val descriptions = mutableListOf<VideoCallCoordinator.DescriptionType>()
+        override fun description(type: VideoCallCoordinator.DescriptionType, sdp: String) { descriptions.add(type) }
+        override fun candidate(mid: String, line: Int, text: String) = Unit
+        override fun startFrontCamera(): Boolean { if (!cameraOk) return false; started++; return true }
+        override fun switchCamera(): Boolean { switches++; return true }
+        override fun stopCamera() { stops++ }
+        override fun mute(value: Boolean) { muted = value }
+        override fun closeWhenReleased(onReleased: () -> Unit) { closed++; if (releaseImmediately) onReleased() else released = onReleased }
+    }
+    private class Factory : VideoCallCoordinator.MediaFactory {
+        val calls = mutableListOf<FakeMedia>()
+        override fun open(initiator: Boolean, events: VideoCallCoordinator.MediaEvents): VideoCallCoordinator.Media = FakeMedia(events).also { calls.add(it) }
+    }
+    private inner class Fixture {
+        var time = 100L; var allowA = true; var allowB = true
+        val toA = ArrayDeque<String>(); val toB = ArrayDeque<String>()
+        val a = VerifiedVideoChannel { toB.add(it); true }; val b = VerifiedVideoChannel { toA.add(it); true }
+        val fa = Factory(); val fb = Factory(); val ga = AudioUseGate(); val gb = AudioUseGate()
+        val ca = VideoCallCoordinator(a, a.openVerified(pin)!!, { time }, { allowA }, fa, ga.newLease(), {})
+        val cb = VideoCallCoordinator(b, b.openVerified(pin)!!, { time }, { allowB }, fb, gb.newLease(), {})
+        init { assertTrue(ca.attach()); assertTrue(cb.attach()) }
+        fun pump() {
+            repeat(20) {
+                while (toA.isNotEmpty()) a.receive(toA.removeFirst())
+                while (toB.isNotEmpty()) b.receive(toB.removeFirst())
+                if (toA.isEmpty() && toB.isEmpty()) return
+            }
+            error("unexpected loop")
+        }
+        fun inviteAndAccept() {
+            assertTrue(ca.start(id)); pump()
+            assertEquals(VideoInvitation.Phase.RINGING_IN, cb.snapshot().invitation.phase)
+            assertTrue(fa.calls.isEmpty()); assertTrue(fb.calls.isEmpty())
+            assertTrue(cb.accept()); pump()
+        }
+        fun descriptions() {
+            fa.calls.single().events.description(VideoCallCoordinator.DescriptionType.OFFER, sdp); pump()
+            fb.calls.single().events.description(VideoCallCoordinator.DescriptionType.ANSWER, sdp); pump()
+        }
+        fun close() { ca.shutdown(); cb.shutdown(); a.close(); b.close() }
+    }
+
+    @Test fun camerasStartFrontOnlyAfterBothConsentDescriptionsAndConnection() {
+        val f = Fixture(); f.inviteAndAccept()
+        val a = f.fa.calls.single(); val b = f.fb.calls.single()
+        assertEquals(0, a.started); assertEquals(0, b.started)
+        f.descriptions(); assertEquals(listOf(VideoCallCoordinator.DescriptionType.ANSWER), a.descriptions)
+        assertEquals(listOf(VideoCallCoordinator.DescriptionType.OFFER), b.descriptions)
+        a.events.connected(); b.events.connected()
+        assertEquals(1, a.started); assertEquals(1, b.started)
+        assertTrue(f.ca.snapshot().cameraOn); assertTrue(f.cb.snapshot().connected)
+        a.events.connected(); assertEquals(1, a.started)
+        assertTrue(f.ca.switchCamera()); assertEquals(1, a.switches)
+        f.ca.turnCameraOff(); assertFalse(f.ca.snapshot().cameraOn); assertFalse(f.ca.switchCamera())
+        assertTrue(f.ca.turnCameraOn()); assertEquals(2, a.started)
+        f.ca.mute(true); assertTrue(a.muted)
+        f.close()
+    }
+
+    @Test fun foregroundLossStopsCaptureClosesBothAndLateCallbacksCannotRestart() {
+        val f = Fixture(); f.inviteAndAccept(); f.descriptions()
+        val a = f.fa.calls.single(); val b = f.fb.calls.single()
+        a.events.connected(); b.events.connected()
+        f.allowA = false; f.ca.foregroundLost(); f.pump()
+        assertEquals(1, a.closed); assertEquals(1, b.closed); assertTrue(a.stops > 0); assertTrue(b.stops > 0)
+        assertFalse(f.ca.snapshot().connected); assertFalse(f.cb.snapshot().cameraOn)
+        a.events.connected(); b.events.connected(); assertEquals(1, a.started); assertEquals(1, b.started)
+        f.close()
+    }
+
+    @Test fun invalidRemoteDescriptionAndEarlyConnectedFailClosedWithoutCamera() {
+        val f = Fixture(); f.inviteAndAccept()
+        val a = f.fa.calls.single(); a.events.connected(); f.pump()
+        assertEquals(0, a.started); assertEquals("description", f.ca.snapshot().error)
+        assertEquals(VideoInvitation.Phase.ENDED, f.cb.snapshot().invitation.phase); f.close()
+        val g = Fixture(); g.inviteAndAccept()
+        val offer = VideoInvitationCodec.Signal(VideoInvitationCodec.Kind.OFFER, id, text = "v=0\r\nm=video 9 RTP/AVP 0\r\n")
+        g.b.receive(VideoInvitationCodec.encode(offer)); g.pump()
+        assertEquals("description", g.cb.snapshot().error); assertEquals(0, g.fb.calls.single().started); g.close()
+    }
+
+    @Test fun deniedPermissionOldPeerTimeoutAndStaleSessionNeverOpenCamera() {
+        val f = Fixture(); f.allowA = false; assertFalse(f.ca.start(id)); assertTrue(f.fa.calls.isEmpty())
+        f.allowA = true; assertTrue(f.ca.start(id)); f.time += 15_000; f.ca.tick()
+        assertEquals(VideoInvitation.Failure.TIMEOUT, f.ca.snapshot().invitation.failure); assertTrue(f.fa.calls.isEmpty())
+        f.a.close(); assertFalse(f.ca.start(id)); f.close()
+    }
+
+    @Test fun failedReleaseKeepsExclusiveAudioLeaseUntilConfirmedClosed() {
+        val f = Fixture(); f.inviteAndAccept(); f.descriptions()
+        val a = f.fa.calls.single(); a.events.connected(); a.releaseImmediately = false
+        f.ca.hangup(); f.pump()
+        val note = f.ga.newLease(); assertFalse(note.acquire()); assertFalse(f.ca.start(id))
+        assertNotNull(a.released); a.released!!.invoke(); assertTrue(note.acquire()); note.release()
+        assertTrue(f.ca.start(id)); f.close()
+    }
+
+    @Test fun cameraFailureStopsCallRatherThanCapturingOrFallbackSilently() {
+        val f = Fixture(); f.inviteAndAccept(); f.descriptions()
+        val a = f.fa.calls.single(); a.cameraOk = false; a.events.connected(); f.pump()
+        assertEquals("camera", f.ca.snapshot().error); assertEquals(0, a.started); assertEquals(1, a.closed)
+        assertEquals(VideoInvitation.Phase.ENDED, f.cb.snapshot().invitation.phase); f.close()
+    }
+}
