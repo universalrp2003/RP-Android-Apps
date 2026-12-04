@@ -31,7 +31,7 @@ class DirectVoicePolicyTests(unittest.TestCase):
         self.assertEqual(1, len(permission))
         self.assertNotEqual('remove', permission[0].get(TOOLS + 'node'))
         panel = (JAVA / 'VoiceCallPanel.kt').read_text()
-        self.assertIn('if (state.connected)', panel)
+        self.assertIn('state.connected) {', panel)
         self.assertIn('holder?.setSpeaker(next)', panel)
         self.assertIn('route.close()', (JAVA / 'VoiceCallHolder.kt').read_text())
         self.assertIn('clearCommunicationDevice()', (JAVA / 'VoiceSpeakerRoute.kt').read_text())

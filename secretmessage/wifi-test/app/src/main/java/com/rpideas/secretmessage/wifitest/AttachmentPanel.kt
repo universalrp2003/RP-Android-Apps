@@ -10,6 +10,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,9 +48,12 @@ internal fun AttachmentPanel(session: LanChatSession, controller: AttachmentUiCo
         if (snapshot.phase == AttachmentTransferEngine.Phase.OFFER_RECEIVED) expanded = true
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
-        TextButton(onClick = { expanded = !expanded }) { Text(tr(if (expanded) "Hide files" else "Files")) }
+        IconButton(onClick = { expanded = !expanded }) {
+            Icon(if (expanded) Icons.Default.Close else Icons.Default.Add,
+                contentDescription = tr(if (expanded) "Hide files" else "Files"),
+                tint = com.rpideas.secretmessage.preview.ui.Accent)
+        }
         if (expanded) {
-            Text(tr("Both phones must be connected. Maximum file size is 8 MB."), fontSize = 11.sp)
             val name = AttachmentUiController.safeName(snapshot.name)
             when (snapshot.phase) {
                 AttachmentTransferEngine.Phase.IDLE -> Button(onClick = onChoose, enabled = !preparing) {

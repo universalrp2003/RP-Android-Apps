@@ -4,17 +4,31 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.filled.CallEnd
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,10 +39,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -56,6 +73,7 @@ internal fun VoiceCallPanel(session: LanChatSession, autoStart: Boolean = false,
     var notice by remember(handle) { mutableStateOf<String?>(null) }
     var showCallDetails by remember(handle) { mutableStateOf(false) }
     var showCall by remember(handle) { mutableStateOf(false) }
+    var dismissedIssue by remember(handle) { mutableStateOf<String?>(null) }
     fun permission() = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     fun completePermission() {
         val request = pending ?: return
@@ -117,69 +135,103 @@ internal fun VoiceCallPanel(session: LanChatSession, autoStart: Boolean = false,
         Icon(Icons.Outlined.Call, contentDescription = tr("Voice call"),
             tint = com.rpideas.secretmessage.preview.ui.Accent)
     }
-    if (showCallDetails) {
-        AlertDialog(
-            onDismissRequest = { showCallDetails = false },
-            title = { Text(tr("Direct call details")) },
-            text = { Text(tr("Direct calls: free Cloudflare STUN sees IP addresses; your peer may see them too. Some networks cannot connect. Audio may use the speaker.")) },
-            confirmButton = { TextButton(onClick = { showCallDetails = false }) { Text(tr("Close")) } },
-        )
+    val issue = notice ?: backgroundNotice?.let { tr(it) } ?: when (state.error) {
+        "Connection timed out", "Voice connection failed" -> tr("Voice could not connect. Some mobile networks block direct calls. Try Wi-Fi; messages can still work.")
+        null -> null
+        else -> tr("Voice connection failed.")
     }
-    if (showCall) AlertDialog(
-        onDismissRequest = { showCall = false },
-        title = { Text(tr("Voice call")) },
-        text = { Column(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Text(tr("Direct call · Some networks may not connect"), modifier = Modifier.weight(1f), fontSize = 11.sp)
-            TextButton(onClick = { showCallDetails = true }) { Text(tr("Details"), fontSize = 11.sp) }
-        }
-        Text(tr("An ongoing call may use the microphone in the background. Use the call notification to end it."), fontSize = 11.sp)
-        Text(when {
-            notice != null -> notice!!
-            backgroundNotice != null -> tr(backgroundNotice!!)
-            state.error == "Connection timed out" || state.error == "Voice connection failed" ->
-                tr("Voice could not connect. Some mobile networks block direct calls. Try Wi-Fi; messages can still work.")
+    LaunchedEffect(issue) { if (issue == null) dismissedIssue = null }
+    if (showCall) {
+        val phase = state.handshake.phase
+        val status = when {
+            starting -> tr("Starting call service…")
             state.error != null -> tr("Voice connection failed.")
             state.connected && state.muted -> tr("Voice connected — muted")
             state.connected -> tr("Voice connected")
             state.connecting -> tr("Connecting voice…")
-            state.handshake.phase == VoiceHandshake.Phase.RINGING_IN -> tr("Incoming voice call")
-            state.handshake.phase == VoiceHandshake.Phase.RINGING_OUT -> tr("Calling…")
-            state.handshake.phase == VoiceHandshake.Phase.PROBING -> tr("Checking voice support…")
+            phase == VoiceHandshake.Phase.RINGING_IN -> tr("Incoming voice call")
+            phase == VoiceHandshake.Phase.RINGING_OUT -> tr("Calling…")
+            phase == VoiceHandshake.Phase.PROBING -> tr("Checking voice support…")
             state.handshake.failure == VoiceHandshake.Failure.UNSUPPORTED_OR_TIMEOUT -> tr("No answer or voice is unavailable on the other phone.")
             state.handshake.failure == VoiceHandshake.Failure.DECLINED -> tr("Voice call declined")
-            state.handshake.phase == VoiceHandshake.Phase.ENDED -> tr("Voice call ended")
+            phase == VoiceHandshake.Phase.ENDED -> tr("Voice call ended")
             else -> tr("Voice ready in this chat")
-        }, fontSize = 12.sp)
-        if (starting) {
-            Text(tr("Starting call service…"), fontSize = 11.sp)
-            TextButton(onClick = { holder?.let { VoiceCallBackgroundService.cancelPending(it) } }) { Text(tr("Cancel")) }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            when {
-                state.handshake.phase == VoiceHandshake.Phase.RINGING_IN -> {
-                    Button(onClick = { request(Request.ACCEPT) }) { Text(tr("Answer")) }
-                    TextButton(onClick = { holder?.decline() }) { Text(tr("Decline")) }
-                }
-                state.handshake.phase == VoiceHandshake.Phase.IDLE || state.handshake.phase == VoiceHandshake.Phase.ENDED ->
-                    Button(onClick = { request(Request.START) }, enabled = holder != null && pending == null && !starting) { Text(tr("Voice call")) }
-                else -> {
-                    TextButton(onClick = { holder?.hangup() }) { Text(tr("End voice")) }
-                    if (state.connected) TextButton(onClick = { holder?.mute(!state.muted) }) {
-                        Text(tr(if (state.muted) "Unmute" else "Mute"))
+        Dialog(onDismissRequest = { showCall = false }) {
+            Surface(shape = RoundedCornerShape(28.dp), color = com.rpideas.secretmessage.preview.ui.Night) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        IconButton(onClick = { showCallDetails = true }) {
+                            Icon(Icons.Default.Info, contentDescription = tr("Direct call details"), tint = Color.LightGray)
+                        }
+                        IconButton(onClick = { showCall = false }) {
+                            Icon(Icons.Default.Close, contentDescription = tr("Close"), tint = Color.LightGray)
+                        }
+                    }
+                    Box(Modifier.size(76.dp), contentAlignment = Alignment.Center) {
+                        if (starting || state.connecting || phase == VoiceHandshake.Phase.PROBING || phase == VoiceHandshake.Phase.RINGING_OUT) {
+                            CircularProgressIndicator(Modifier.size(64.dp), color = com.rpideas.secretmessage.preview.ui.Accent,
+                                strokeWidth = 3.dp)
+                        }
+                        Icon(when {
+                            state.error != null || phase == VoiceHandshake.Phase.ENDED -> Icons.Default.ErrorOutline
+                            state.connected -> Icons.Default.CheckCircle
+                            else -> Icons.Outlined.Call
+                        }, contentDescription = status, modifier = Modifier.size(32.dp), tint = com.rpideas.secretmessage.preview.ui.Accent)
+                    }
+                    Row(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically) {
+                        when {
+                            starting -> CallSymbol(Icons.Default.CallEnd, tr("Cancel"), Color(0xFFD53B40)) {
+                                holder?.let { VoiceCallBackgroundService.cancelPending(it); it.hangup() }
+                            }
+                            phase == VoiceHandshake.Phase.RINGING_IN -> {
+                                CallSymbol(Icons.Default.CallEnd, tr("Decline"), Color(0xFFD53B40)) { holder?.decline() }
+                                CallSymbol(Icons.Outlined.Call, tr("Answer"), Color(0xFF168F68)) { request(Request.ACCEPT) }
+                            }
+                            phase == VoiceHandshake.Phase.IDLE || phase == VoiceHandshake.Phase.ENDED ->
+                                CallSymbol(Icons.Outlined.Call, tr("Voice call"), Color(0xFF168F68), holder != null && pending == null) { request(Request.START) }
+                            else -> {
+                                CallSymbol(if (state.muted) Icons.Default.MicOff else Icons.Default.Mic,
+                                    tr(if (state.muted) "Unmute" else "Mute"), if (state.muted) Color(0xFF168F68) else Color(0xFF344149), state.connected) {
+                                    holder?.mute(!state.muted)
+                                }
+                                CallSymbol(Icons.Default.CallEnd, tr("End voice"), Color(0xFFD53B40)) { holder?.hangup() }
+                                CallSymbol(Icons.Default.VolumeUp,
+                                    tr(if (speakerRequested) "Loudspeaker requested · tap for automatic audio" else "Use loudspeaker"),
+                                    if (speakerRequested) Color(0xFF168F68) else Color(0xFF344149), state.connected) {
+                                    val next = !speakerRequested
+                                    if (holder?.setSpeaker(next) == true) notice = null
+                                    else notice = tr("Loudspeaker is unavailable on this phone.")
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
-        if (state.connected) {
-            TextButton(onClick = {
-                val next = !speakerRequested
-                if (holder?.setSpeaker(next) == true) {
-                    notice = null
-                } else notice = tr("Loudspeaker is unavailable on this phone.")
-            }) { Text(tr(if (speakerRequested) "Loudspeaker requested · tap for automatic audio" else "Use loudspeaker")) }
-        }
-        } },
-        confirmButton = { TextButton(onClick = { showCall = false }) { Text(tr("Close")) } },
-    )
+    }
+    if (showCallDetails) {
+        AlertDialog(
+            onDismissRequest = { showCallDetails = false },
+            title = { Text(tr("Direct call details")) },
+            text = { Text(tr("Direct calls: free Cloudflare STUN sees IP addresses; your peer may see them too. Some networks cannot connect. Audio may use the speaker.") + "\n\n" +
+                tr("An ongoing call may use the microphone in the background. Use the call notification to end it.")) },
+            confirmButton = { TextButton(onClick = { showCallDetails = false }) { Text(tr("Close")) } },
+        )
+    }
+    if (showCall && issue != null && issue != dismissedIssue) {
+        AlertDialog(onDismissRequest = { dismissedIssue = issue },
+            text = { Text(issue) },
+            confirmButton = { TextButton(onClick = { dismissedIssue = issue }) { Text(tr("Close")) } })
+    }
+
+}
+
+/** Icon-only controls keep accessibility labels even though the call screen has no visible text. */
+@Composable
+private fun CallSymbol(icon: ImageVector, label: String, color: Color, enabled: Boolean = true, onClick: () -> Unit) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(56.dp).background(color.copy(alpha = if (enabled) 1f else .4f), CircleShape)) {
+        Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(28.dp))
+    }
 }
