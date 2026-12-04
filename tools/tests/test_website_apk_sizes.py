@@ -12,6 +12,9 @@ class WebsiteApkSizes(unittest.TestCase):
         pages = (ROOT / '.github/workflows/pages.yml').read_text()
         pins = {name: int(size) for _, name, size in re.findall(
             r'\("([^\"]+)", "([^\"]+\.apk)", (\d+), "[a-f0-9]{64}"\)', pages)}
+        import json
+        for app in json.loads((ROOT / 'site/catalog-v7.json').read_text())['apps']:
+            pins[app['url'].rsplit('/', 1)[-1]] = app['size']
         section = html.split('<section class="latest"', 1)[1].split('</table>', 1)[0]
         rows = re.findall(r'<tr>(.*?)</tr>', section, re.S)
         seen = set()
@@ -26,7 +29,7 @@ class WebsiteApkSizes(unittest.TestCase):
             self.assertIn(f'<span class="apk-size-mobile" aria-label="APK size: {label}">{label}</span>', row)
             seen.add(name)
         self.assertEqual(seen, set(pins))
-        self.assertEqual(len(seen), 20)
+        self.assertEqual(len(seen), 21)
 
     def test_version_header_hides_with_its_column(self):
         html = (ROOT / 'site/index.html').read_text()

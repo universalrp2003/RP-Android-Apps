@@ -8,7 +8,7 @@
   var status = document.getElementById('filter-status');
   var currentLanguage = 'both';
   var groups = {
-    'sms-guard': 'security', 'live-guard': 'security', 'secret-message': 'security',
+    'sms-guard': 'security', 'live-guard': 'security', 'secret-message': 'security', 'phone-to-phone': 'security',
     'ramesh-radio': 'media', 'pulseeq': 'media', 'rp-vocal-remover-studio': 'media', 'tamil-podcast': 'media',
     'kurippu': 'productivity', 'weekly-money': 'productivity', 'daily-vault': 'productivity', 'expense-tracker': 'productivity', 'voice-notes': 'productivity',
     'animal-sounds': 'utility', 'oor-arivippu': 'utility', 'elderly-launcher': 'utility', 'vasanthi-ai': 'utility', 'tamilan-store': 'utility',

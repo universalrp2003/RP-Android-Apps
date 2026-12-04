@@ -19,9 +19,10 @@ APP_CARDS = {
     'vasanthi': 'vasanthi-ai', 'podcast': 'tamil-podcast', 'launcher': 'elderly-launcher',
     'dailyvault': 'daily-vault', 'tvguard': 'tv-guard', 'appdisabler': 'system-app-disabler',
     'weeklymoney': 'weekly-money', 'animalvoice': 'animal-sounds', 'kurippu': 'kurippu',
-    'tamilkeyboard': 'tamilan-keyboard',
+    'tamilkeyboard': 'tamilan-keyboard', 'phonetophone': 'phone-to-phone',
 }
-PENDING = set()
+# Phone to Phone uses a labeled vector illustration, not a screenshot; keep screenshot work pending.
+PENDING = {'phonetophone'}
 
 class Cards(HTMLParser):
     def __init__(self):
@@ -45,7 +46,7 @@ class Cards(HTMLParser):
 
 class PictureCoverage(unittest.TestCase):
     def test_site_and_store_catalog_app_coverage(self):
-        catalog = json.loads((SITE / 'catalog-v6.json').read_text())
+        catalog = json.loads((SITE / 'catalog-v7.json').read_text())
         bundled = json.loads((ROOT / 'tamilanstore/src/main/assets/catalog.json').read_text())
         ids = {a['id'] for a in catalog['apps']}
         self.assertEqual(ids, {a['id'] for a in bundled['apps']})

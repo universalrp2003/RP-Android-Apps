@@ -52,7 +52,7 @@ def validate_zip(data, name, size, digest):
 
 
 def check_metadata():
-    for name in ('index.html', 'oor-arivippu-guide.html', 'tv-guard-guide.html', 'tamilan-keyboard-guide.html', 'release-dates.json', 'catalog.json', 'catalog-v2.json', 'catalog-v3.json', 'catalog-v4.json', 'catalog-v5.json', 'catalog-v6.json', 'weekly-money-guide.html', 'live-guard-guide.html', 'animal-sounds-guide.html', 'images/social-preview-v20.png', 'images/tamilan-keyboard/tamil.png', 'images/tamilan-keyboard/english.png', 'images/tamilan-keyboard/symbols.png', 'images/tamilan-keyboard/settings.png', 'images/tamilan-keyboard/picker.png'):
+    for name in ('index.html', 'oor-arivippu-guide.html', 'tv-guard-guide.html', 'tamilan-keyboard-guide.html', 'release-dates.json', 'catalog.json', 'catalog-v2.json', 'catalog-v3.json', 'catalog-v4.json', 'catalog-v5.json', 'catalog-v6.json', 'catalog-v7.json', 'phone-to-phone-guide.html', 'weekly-money-guide.html', 'live-guard-guide.html', 'animal-sounds-guide.html', 'images/social-preview-v21.png', 'images/tamilan-keyboard/tamil.png', 'images/tamilan-keyboard/english.png', 'images/tamilan-keyboard/symbols.png', 'images/tamilan-keyboard/settings.png', 'images/tamilan-keyboard/picker.png'):
         data = get_bounded(name, 2_000_000)
         local = (ROOT / 'site' / name).read_bytes()
         matches = data == local if name.endswith(('.html', '.png')) else json.loads(data) == json.loads(local)
@@ -100,7 +100,12 @@ def main():
     checks.append(('System-App-Disabler-v0.5.0.apk', json.loads((ROOT/'docs/system-app-disabler-v0.5.0-publication.json').read_text())))
     checks.append(('System-App-Disabler-v0.5.1.apk', json.loads((ROOT/'docs/system-app-disabler-v0.5.1-publication.json').read_text())))
     current_names = {app['url'].rsplit('/', 1)[-1] for app in json.loads((ROOT/'site/catalog-v2.json').read_text())['apps']}
+    # Secret Message is a separately managed app with a large signed APK; its page links directly
+    # to the immutable GitHub release rather than duplicating the APK+ZIP on Pages.
+    current_names.discard('Secret-Message-v1.2.0.apk')
     checks.append(('Secret-Message-v1.2.0.apk', {'bytes': 78457786, 'apk_sha256': '076e15bb9968a84b89829f20cb94cfaaa3d691a24c9ae6c4f72bbffbcc440ada', 'url': 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/secret-message-v1.2.0/Secret-Message-v1.2.0.apk'}))
+    current_names.add('Phone-to-Phone-v1.0.0.apk')
+    checks.append(('Phone-to-Phone-v1.0.0.apk', {'bytes': 78415547, 'apk_sha256': 'a85c7651330ee445eca251c71537ff97229646ca540d8fcd940e613b41e7d036', 'url': 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/phone-to-phone-v1.0.0/Phone-to-Phone-v1.0.0.apk'}))
     # Store 0.14, 0.15 and 0.16 stay byte-checked from their immutable GitHub releases; 0.17 is the mirrored current build.
     checks.append(('Tamilan-Store-v0.14.apk', json.loads((ROOT/'docs/tamilan-store-0.14-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Store-v0.15.apk', json.loads((ROOT/'docs/tamilan-store-0.15-publication-receipt.json').read_text())))

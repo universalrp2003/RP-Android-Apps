@@ -817,8 +817,8 @@ def verify_about_links() -> None:
     site_index = (ROOT / "site/index.html").read_text(encoding="utf-8")
     site_app_ids = set(re.findall(r'<h2 id="(app-[a-z0-9-]+)"', site_index))
     site_app_ids.discard("app-tamilan-store")
-    if secret_app_ids != site_app_ids or len(secret_app_ids) != 19:
-        raise ValueError("Secret Message About must link the current complete 19-app website index.")
+    if len(secret_app_ids) != 19 or site_app_ids - secret_app_ids != {"app-phone-to-phone"} or secret_app_ids - site_app_ids:
+        raise ValueError("Secret Message 1.2.0 links its then-current 19-app directory; the subsequently published Phone to Phone card is an additional website app.")
     for required in (
         "https://universalrp2003.github.io/RP-Android-Apps/#regular-apps-title",
         "All RP Ideas apps, guides and source code",
@@ -994,7 +994,7 @@ def verify_readme_app_table() -> int:
         raise ValueError("README must list the System App Disabler among the regular apps.")
     if not any("Tamilan Keyboard" in n for n in names) or not any("Kurippu" in n for n in names):
         raise ValueError("README must include the published Keyboard and Kurippu entries.")
-    expected = len(RELEASE_TAG_PREFIX) + 6
+    expected = len(RELEASE_TAG_PREFIX) + 7
     if len(names) != expected:
         raise ValueError(
             "README.md release table has %d rows but %d apps have published releases. A missing row "
@@ -1156,7 +1156,7 @@ def verify_site_versions_match_downloads() -> int:
 
     # The JSON-LD block: softwareVersion and downloadUrl sit on adjacent lines in one entry.
     entries = re.findall(
-        r'"softwareVersion": "([^"]+)",\s*\n\s*"downloadUrl": "[^"]*?/apks/[A-Za-z0-9._-]*?-v([0-9][0-9A-Za-z.]*)\.apk"',
+        r'"softwareVersion": "([^"]+)",\s*\n\s*"downloadUrl": "[^"]*/(?:apks/|releases/download/[a-z0-9.-]+/)[A-Za-z0-9._-]*?-v([0-9][0-9A-Za-z.]*)\.apk"',
         site,
     )
     if not entries:
@@ -1178,7 +1178,7 @@ def verify_site_versions_match_downloads() -> int:
     # The download buttons, both in the latest-releases table and in the app cards: the asset name,
     # the release tag it points at and the stated version must all name the same file.
     buttons = re.findall(
-        r'data-apk="apks/([A-Za-z0-9._-]+)\.apk" data-name="[A-Za-z0-9._-]+\.apk" '
+        r'data-apk="[^"]+" data-name="([A-Za-z0-9._-]+)\.apk" '
         r'data-sha="[0-9a-f]{64}" data-status="[a-z][a-z-]*" '
         r'href="https://github\.com/universalrp2003/RP-Android-Apps/releases/download/([a-z0-9.-]+)/\1\.apk"',
         site,
@@ -1204,7 +1204,7 @@ def verify_site_versions_match_downloads() -> int:
     rows = re.findall(
         r'<td class="lver">v([0-9][0-9A-Za-z.]*)</td>\s*\n\s*'
         r'<td class="lsize">[^<]*</td>\s*\n\s*'
-        r'<td class="ldl"><a class="btn btn-primary" data-apk="apks/([A-Za-z0-9._-]+)\.apk"',
+        r'<td class="ldl"><a class="btn btn-primary"[^>]*data-name="([A-Za-z0-9._-]+\.apk)"',
         site,
     )
     if not rows:
@@ -1212,9 +1212,9 @@ def verify_site_versions_match_downloads() -> int:
             "site/index.html has no latest-releases table rows, so the table is missing or empty."
         )
     row_mismatch = [
-        f"row says {stated} but downloads {asset_tag(asset)}"
+        f"row says {stated} but downloads {asset_tag(asset.removesuffix('.apk'))}"
         for stated, asset in rows
-        if stated != asset_tag(asset)
+        if stated != asset_tag(asset.removesuffix('.apk'))
     ]
     if row_mismatch:
         raise ValueError(
@@ -1225,7 +1225,7 @@ def verify_site_versions_match_downloads() -> int:
     # Use its release identities plus the separately listed optional Store for website parity.
     sister_source = (ROOT / "shared" / "src" / "main" / "java" / "com" / "universalrp" / "updates" / "SisterApps.kt").read_text(encoding="utf-8")
     sister_count = len(re.findall(r'^\s+SisterApp\(', sister_source, re.M))
-    catalog_apps = json.loads((ROOT / "site/catalog-v6.json").read_text(encoding="utf-8"))["apps"]
+    catalog_apps = json.loads((ROOT / "site/catalog-v7.json").read_text(encoding="utf-8"))["apps"]
     expected_apps = len(catalog_apps) + 1
     if len(rows) != expected_apps:
         raise ValueError(
@@ -1263,6 +1263,9 @@ def verify_site_versions_match_downloads() -> int:
     store_tag = sister_id_tags["tamilanstore"]
     if expected_tags - {store_tag} - catalog_tags or store_tag in catalog_tags:
         raise ValueError("Current catalog and sister-app releases disagree.")
+    website_only_tags = catalog_tags - (expected_tags - {store_tag})
+    if website_only_tags != {"phone-to-phone-v1.0.0", "kurippu-v1.3", "tamilan-keyboard-v1.5"}:
+        raise ValueError("The website's additive catalog may contain only its two previously cataloged apps and the separately published Phone to Phone release beyond the shared directory.")
     expected_tags = catalog_tags | {store_tag}
 
     ld_blocks = [json.loads(block) for block in re.findall(
@@ -1289,8 +1292,8 @@ def verify_site_versions_match_downloads() -> int:
 
     table_downloads = re.findall(
         r'<td class="lsize">([0-9]+\.[0-9]+ MB)</td>\s*\n\s*'
-        r'<td class="ldl"><a class="btn btn-primary" data-apk="apks/([A-Za-z0-9._-]+\.apk)" '
-        r'data-name="[A-Za-z0-9._-]+\.apk" data-sha="([0-9a-f]{64})"[^>]* '
+        r'<td class="ldl"><a class="btn btn-primary"[^>]*data-name="([A-Za-z0-9._-]+\.apk)" '
+        r'data-sha="([0-9a-f]{64})"[^>]* '
         r'href="https://github\.com/universalrp2003/RP-Android-Apps/releases/download/([a-z0-9.-]+)/\2"',
         site,
     )
@@ -1312,7 +1315,7 @@ def verify_site_versions_match_downloads() -> int:
     card_assets, card_tags = set(), set()
     for card in cards:
         btn = re.search(
-            r'data-apk="apks/([A-Za-z0-9._-]+\.apk)"[^>]*data-sha="([0-9a-f]{64})"[^>]* '
+            r'data-name="([A-Za-z0-9._-]+\.apk)"[^>]*data-sha="([0-9a-f]{64})"[^>]* '
             r'href="https://github\.com/universalrp2003/RP-Android-Apps/releases/download/([a-z0-9.-]+)/\1"',
             card,
         )

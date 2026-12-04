@@ -40,7 +40,7 @@ class SiteMirrorBudgetTest(unittest.TestCase):
         self.assertEqual(len(MIRROR), len({tag for tag, _, _, _ in MIRROR}), 'duplicate mirrored tag')
         self.assertEqual(len(MIRROR), len({asset for _, asset, _, _ in MIRROR}), 'duplicate mirrored asset')
         current = set(re.findall(r'data-release-tag="([^"]+)"', SITE))
-        self.assertEqual(len(current), 20, 'the site no longer names one release per app')
+        self.assertEqual(len(current), 21, 'the site no longer names one release per app')
         self.assertGreaterEqual(len(VERIFIED_ASSETS), 10, 'the live verifier pins fewer assets than expected')
         mirrored_tags = {tag for tag, _, _, _ in MIRROR}
         for tag, asset, size, digest in MIRROR:
@@ -48,8 +48,13 @@ class SiteMirrorBudgetTest(unittest.TestCase):
             self.assertRegex(digest, r'^[0-9a-f]{64}$', tag)
             self.assertTrue(tag in current or asset in VERIFIED_ASSETS,
                             f'{tag} is neither the current release of an app nor a byte-checked historical pin')
-        # Every app's current download must be mirrored, otherwise its APK/.ZIP buttons break.
-        self.assertEqual(current, mirrored_tags)
+        # Phone to Phone is the new current Pages APK+ZIP mirror. Secret Message is deliberately
+        # direct-to-GitHub (separate signing identity and large APK); the pinned release is
+        # checked from its immutable GitHub URL after deployment instead of duplicated on Pages.
+        direct_github = {'secret-message-v1.2.0'}
+        self.assertEqual(current - direct_github, mirrored_tags)
+        self.assertIn('releases/download/secret-message-v1.2.0/Secret-Message-v1.2.0.apk', SITE)
+        self.assertIn("current_names.discard('Secret-Message-v1.2.0.apk')", VERIFIER)
         self.assertIn("if name not in current_names:", VERIFIER)
         self.assertIn("validate_apk(data, pin['bytes'], pin['apk_sha256'])", VERIFIER)
 

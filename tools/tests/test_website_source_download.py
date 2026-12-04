@@ -51,7 +51,7 @@ class SourceDownloadTest(unittest.TestCase):
             'animal-sounds': 'animalvoice', 'elderly-launcher': 'launcher', 'oor-arivippu': 'oorarivippu',
             'voice-notes': 'voicenotes', 'daily-vault': 'dailyvault', 'rp-vocal-remover-studio': 'vocalremover',
             'pulseeq': 'equalizer', 'expense-tracker': 'expensetracker', 'tamil-podcast': 'podcast',
-            'secret-message': 'secretmessage', 'tamilan-store': 'tamilanstore',
+            'secret-message': 'secretmessage', 'phone-to-phone': 'secretmessage/phone-to-phone', 'tamilan-store': 'tamilanstore',
         }
         cards = re.findall(r'<article\b[^>]*class="card"[^>]*>.*?</article>', html, re.S)
         self.assertEqual(len(directories), len(cards))
@@ -72,28 +72,42 @@ class SourceDownloadTest(unittest.TestCase):
             self.assertIn('Source ZIP · முழுத் தொகுப்பு', download_group)
         self.assertEqual(set(directories), found)
 
-    def test_phone_to_phone_preview_links_guide_and_own_source_without_claiming_release(self):
+    def test_latest_release_rows_have_direct_app_source_links_on_public_main(self):
+        root = Path(__file__).resolve().parents[2]
+        html = (root / 'site/index.html').read_text(encoding='utf-8')
+        card_sources = {}
+        for card in re.findall(r'<article\b[^>]*class="card"[^>]*>.*?</article>', html, re.S):
+            app_id = re.search(r'<h2[^>]*id="(app-[^"]+)"', card).group(1)
+            source = re.search(r'<p class="source-code-link".*?<a href="https://github\.com/universalrp2003/RP-Android-Apps/tree/main/([^"]+)"', card, re.S)
+            self.assertIsNotNone(source, app_id)
+            card_sources[app_id] = source.group(1)
+        rows = re.findall(r'<tr>\s*<td class="lname"><a href="#(app-[^"]+)">.*?</a> <a class="table-source" href="https://github\.com/universalrp2003/RP-Android-Apps/tree/main/([^"]+)"', html, re.S)
+        self.assertEqual(len(rows), 21)
+        self.assertEqual(len({app_id for app_id, _ in rows}), 21)
+        for app_id, path in rows:
+            self.assertEqual(path, card_sources[app_id])
+
+    def test_phone_to_phone_public_release_has_apk_guide_and_visible_source_links(self):
         root = Path(__file__).resolve().parents[2]
         html = (root / 'site/index.html').read_text(encoding='utf-8')
         block = html.split('<section class="phone-preview"', 1)[1].split('</section>', 1)[0]
         self.assertIn('phone-to-phone-guide.html', block)
         self.assertIn('tree/main/secretmessage/phone-to-phone', block)
-        self.assertIn('no public APK download', block)
-        self.assertIn('Video calling is intentionally excluded from version 1.0.0', block)
-        self.assertIn('Calculator mode belongs to Secret Message only', block)
-        self.assertIn('clear voice on BSNL fibre Wi-Fi', block)
-        self.assertIn('latest in-app About/app list', block)
-        self.assertIn('passed CI build/signing and Android 15 emulator checks', block)
-        self.assertIn('required physical-device verification is complete', block)
+        self.assertIn('Phone to Phone 1.0.0 — released', block)
+        self.assertIn('Phone-to-Phone-v1.0.0.apk', block)
+        self.assertIn('App source code', block)
+        self.assertIn('Version 1.0.0 excludes video calling and does not request camera permission', block)
+        self.assertIn('Calculator mode remains Secret Message-only', block)
+        self.assertIn('physical-phone checks', block)
         guide = (root / 'site/phone-to-phone-guide.html').read_text(encoding='utf-8')
         self.assertIn('<meta name="viewport"', guide)
-        self.assertIn('refreshed Phone to Phone candidate', guide)
+        self.assertIn('Phone to Phone 1.0.0 is publicly released', guide)
         self.assertIn('required physical-device verification is complete', guide)
         self.assertIn('clear two-phone voice on BSNL fibre Wi-Fi', guide)
         self.assertIn('clear two-phone voice on BSNL fibre Wi-Fi and on a BSNL Wi-Fi ↔ Airtel mobile-data path', guide)
         self.assertIn('will not include video calling or request camera permission', guide)
         self.assertIn('Calculator mode belongs to Secret Message, not Phone to Phone', guide)
-        self.assertIn('no public APK download', guide)
+        self.assertIn('phone-to-phone-v1.0.0/Phone-to-Phone-v1.0.0.apk', guide)
         self.assertIn('secretmessage/phone-to-phone', guide)
         self.assertIn('phone-to-phone-guide.html', (root / 'site/sitemap.xml').read_text())
 

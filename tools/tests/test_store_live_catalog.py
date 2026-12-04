@@ -192,4 +192,9 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
             self.assertRegex(app['sha256'],r'^[a-f0-9]{64}$')
             self.assertEqual(app['url'],f'https://github.com/universalrp2003/RP-Android-Apps/releases/download/{tag}/{asset}')
             self.assertIn(f'data-name="{asset}" data-sha="{app["sha256"]}"',site)
-            self.assertIn(f'("{tag}", "{asset}", {app["size"]}, "{app["sha256"]}")',pages)
+            receipt = f'("{tag}", "{asset}", {app["size"]}, "{app["sha256"]}")'
+            if tag == 'secret-message-v1.2.0':
+                self.assertNotIn(receipt, pages)
+                self.assertIn(f'releases/download/{tag}/{asset}', site)
+            else:
+                self.assertIn(receipt, pages)
