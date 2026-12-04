@@ -245,6 +245,12 @@ TEST_APK="$ROOT/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.ap
   || fail "$(cat "$WORK/voice-test.log")"
 grep -q 'OK (3 tests)' "$WORK/voice-test.log" || fail "$(cat "$WORK/voice-test.log")"
 
+STEP="video camera permission boundary (no camera capture)"
+"$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.ForegroundVideoCameraNativeTest \
+  com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/video-camera-test.log" 2>&1 \
+  || fail "$(cat "$WORK/video-camera-test.log")"
+grep -q 'OK (1 test)' "$WORK/video-camera-test.log" || fail "$(cat "$WORK/video-camera-test.log")"
+
 STEP="two native voice coordinators, emulator only"
 # First the no-permission smoke above, then temporarily grant the debug app microphone for this
 # in-process two-peer integration. Revoking from inside instrumentation can kill its process.
