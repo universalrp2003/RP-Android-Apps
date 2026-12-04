@@ -40,6 +40,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal class VideoMediaPeer private constructor(
     private val app: Context,
     private val initiator: Boolean,
+    private val sharedEglContext: EglBase.Context?,
     private val allowed: () -> Boolean,
     private val events: VideoCallCoordinator.MediaEvents,
     private val onEglContext: (EglBase.Context) -> Unit,
@@ -85,7 +86,7 @@ internal class VideoMediaPeer private constructor(
         if (!permitted()) { fail(); return@post }
         watchNetwork()
         VoiceWebRtcRuntime.initialize(app)
-        val graphics = EglBase.create().also { egl = it }
+        val graphics = (sharedEglContext?.let { EglBase.create(it, EglBase.CONFIG_PLAIN) } ?: EglBase.create()).also { egl = it }
         val audio = JavaAudioDeviceModule.builder(app).createAudioDeviceModule().also { audioDevice = it }
         val f = PeerConnectionFactory.builder().setAudioDeviceModule(audio)
             .setVideoEncoderFactory(DefaultVideoEncoderFactory(graphics.eglBaseContext, true, true))
@@ -281,13 +282,14 @@ internal class VideoMediaPeer private constructor(
         fun start(context: Context, initiator: Boolean,
                   verifiedPeer: Boolean, localAcceptedVideo: Boolean, remoteAcceptedVideo: Boolean,
                   allowed: () -> Boolean, events: VideoCallCoordinator.MediaEvents,
-                  onEglContext: (EglBase.Context) -> Unit, onFacingChanged: (Boolean) -> Unit): VideoMediaPeer? {
+                  onEglContext: (EglBase.Context) -> Unit, onFacingChanged: (Boolean) -> Unit,
+                  sharedEglContext: EglBase.Context? = null): VideoMediaPeer? {
             val app = context.applicationContext
             if (!verifiedPeer || !localAcceptedVideo || !remoteAcceptedVideo ||
                 ContextCompat.checkSelfPermission(app, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED ||
                 ContextCompat.checkSelfPermission(app, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED ||
                 !runCatching { allowed() }.getOrDefault(false)) return null
-            return VideoMediaPeer(app, initiator, allowed, events, onEglContext, onFacingChanged).also { it.initialize() }
+            return VideoMediaPeer(app, initiator, sharedEglContext, allowed, events, onEglContext, onFacingChanged).also { it.initialize() }
         }
     }
 }

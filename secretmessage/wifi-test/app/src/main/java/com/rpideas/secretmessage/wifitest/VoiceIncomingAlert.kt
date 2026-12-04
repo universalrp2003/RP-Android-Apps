@@ -43,8 +43,10 @@ internal class VoiceIncomingAlert(private val alert: Alert) : AutoCloseable {
 }
 
 /** Notification and the phone's own ringtone; never include peer identity or message content. */
-internal class AndroidIncomingVoiceAlert(context: Context) : VoiceIncomingAlert.Alert {
+internal class AndroidIncomingVoiceAlert(context: Context, private val video: Boolean = false) : VoiceIncomingAlert.Alert {
     private val app = context.applicationContext
+    private val channelId get() = if (video) VIDEO_CHANNEL_ID else CHANNEL_ID
+    private val notificationId get() = if (video) VIDEO_NOTIFICATION_ID else NOTIFICATION_ID
     private var ringtone: Ringtone? = null
     private var scheduler: ScheduledExecutorService? = null
     private var closed = false
@@ -55,7 +57,7 @@ internal class AndroidIncomingVoiceAlert(context: Context) : VoiceIncomingAlert.
         val manager = app.getSystemService(NotificationManager::class.java) ?: return
         ensureChannel(manager)
         if (!notificationsAllowed() || !manager.areNotificationsEnabled() ||
-            manager.getNotificationChannel(CHANNEL_ID)?.importance == NotificationManager.IMPORTANCE_NONE) return
+            manager.getNotificationChannel(channelId)?.importance == NotificationManager.IMPORTANCE_NONE) return
         showNotification()
         val uri = Uri.parse("android.resource://${app.packageName}/raw/secret_message_ring")
         val ring = runCatching { RingtoneManager.getRingtone(app, uri) }.getOrNull() ?: return
@@ -72,7 +74,7 @@ internal class AndroidIncomingVoiceAlert(context: Context) : VoiceIncomingAlert.
                 val audio = app.getSystemService(AudioManager::class.java)
                 val notificationManager = app.getSystemService(NotificationManager::class.java)
                 val allowed = notificationsAllowed() && notificationManager?.areNotificationsEnabled() == true &&
-                    notificationManager.getNotificationChannel(CHANNEL_ID)?.importance != NotificationManager.IMPORTANCE_NONE &&
+                    notificationManager.getNotificationChannel(channelId)?.importance != NotificationManager.IMPORTANCE_NONE &&
                     notificationManager.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALL &&
                     audio?.ringerMode == AudioManager.RINGER_MODE_NORMAL && audio.getStreamVolume(AudioManager.STREAM_RING) > 0
                 runCatching {
@@ -86,7 +88,7 @@ internal class AndroidIncomingVoiceAlert(context: Context) : VoiceIncomingAlert.
     @Synchronized override fun stop() {
         scheduler?.shutdownNow(); scheduler = null
         ringtone?.let { runCatching { it.stop() } }; ringtone = null
-        NotificationManagerCompat.from(app).cancel(NOTIFICATION_ID)
+        NotificationManagerCompat.from(app).cancel(notificationId)
     }
     @Synchronized override fun close() {
         if (closed) return
@@ -99,8 +101,8 @@ internal class AndroidIncomingVoiceAlert(context: Context) : VoiceIncomingAlert.
 
     private fun ensureChannel(manager: NotificationManager) {
         val discreet = NotificationAppearance.discreet(app)
-        val channel = NotificationChannel(CHANNEL_ID, if (discreet) "Notifications" else tr("Voice call alerts"), NotificationManager.IMPORTANCE_HIGH)
-        channel.description = if (discreet) "Incoming notifications." else tr("Incoming voice calls while a chat is open.")
+        val channel = NotificationChannel(channelId, if (discreet) "Notifications" else tr(if (video) "Video call alerts" else "Voice call alerts"), NotificationManager.IMPORTANCE_HIGH)
+        channel.description = if (discreet) "Incoming notifications." else tr(if (video) "Incoming video calls while a chat is open." else "Incoming voice calls while a chat is open.")
         // A separate ringtone loop is stopped immediately on state changes. Do not play two sounds.
         channel.setSound(null, null)
         channel.enableVibration(false)
@@ -108,12 +110,12 @@ internal class AndroidIncomingVoiceAlert(context: Context) : VoiceIncomingAlert.
     }
     private fun showNotification() {
         val discreet = NotificationAppearance.discreet(app)
-        val open = PendingIntent.getActivity(app, 43, Intent(app, WifiTestActivity::class.java)
+        val open = PendingIntent.getActivity(app, notificationId, Intent(app, WifiTestActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val note = NotificationCompat.Builder(app, CHANNEL_ID)
+        val note = NotificationCompat.Builder(app, channelId)
             .setSmallIcon(NotificationAppearance.icon(app))
             .setContentTitle(NotificationAppearance.title(app))
-            .setContentText(if (discreet) tr("Tap to open") else tr("Incoming voice call"))
+            .setContentText(if (discreet) tr("Tap to open") else tr(if (video) "Incoming video call" else "Incoming voice call"))
             .setContentIntent(open)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -123,10 +125,12 @@ internal class AndroidIncomingVoiceAlert(context: Context) : VoiceIncomingAlert.
             .setOngoing(true)
             .setTimeoutAfter(46_000L)
             .build()
-        runCatching { NotificationManagerCompat.from(app).notify(NOTIFICATION_ID, note) }
+        runCatching { NotificationManagerCompat.from(app).notify(notificationId, note) }
     }
     internal companion object {
         const val CHANNEL_ID = "voice_incoming"
         const val NOTIFICATION_ID = 43
+        const val VIDEO_CHANNEL_ID = "video_incoming"
+        const val VIDEO_NOTIFICATION_ID = 44
     }
 }

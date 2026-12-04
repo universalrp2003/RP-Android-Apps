@@ -82,7 +82,12 @@ internal class VideoCallCoordinator(
         return startMedia()
     }
     @Synchronized fun decline() { if (current()) apply(VideoInvitation.decline(state.invitation)) }
-    @Synchronized fun hangup() { if (current()) apply(VideoInvitation.hangup(state.invitation)) }
+    @Synchronized fun hangup() {
+        if (!current()) return
+        // Disable outgoing capture before potentially blocking on signaling.
+        releaseMedia()
+        apply(VideoInvitation.hangup(state.invitation))
+    }
     /** End the entire foreground-only video call when the activity pauses. */
     @Synchronized fun foregroundLost() { if (current()) hangup() else releaseMedia() }
     @Synchronized fun tick() {
@@ -214,8 +219,8 @@ internal class VideoCallCoordinator(
     }
     private fun abort(reason: String, notifyPeer: Boolean = true) {
         val id = state.invitation.id
-        if (notifyPeer && id != null && current()) channel.send(handle, VideoInvitationCodec.Signal(VideoInvitationCodec.Kind.END, id))
         deadline = 0; releaseMedia()
+        if (notifyPeer && id != null && current()) channel.send(handle, VideoInvitationCodec.Signal(VideoInvitationCodec.Kind.END, id))
         state = state.copy(invitation = VideoInvitation.State(VideoInvitation.Phase.ENDED, failure = VideoInvitation.Failure.CANCELLED),
             connecting = false, connected = false, cameraOn = false, error = reason); emit()
     }

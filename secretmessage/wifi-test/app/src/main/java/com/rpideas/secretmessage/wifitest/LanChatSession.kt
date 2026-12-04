@@ -116,7 +116,10 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
     }
     fun setCallsEnabled(enabled: Boolean) {
         features.setCalls(enabled)
-        if (!enabled) VoiceCallHolders.disableCalls(this)
+        if (!enabled) {
+            VoiceCallHolders.disableCalls(this)
+            VideoCallHolders.disableCalls(this)
+        }
     }
     private val lock = Any()
     private var appVisible = false
@@ -141,7 +144,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         val worker = mutableAttachments.value?.worker
         val transferActive = worker?.preparing?.value == true || worker?.state?.value?.phase in
             setOf(AttachmentTransferEngine.Phase.SENDING, AttachmentTransferEngine.Phase.RECEIVING)
-        val busy = VoiceCallHolders.hasOngoingCall(this) || transferActive
+        val busy = VoiceCallHolders.hasOngoingCall(this) || VideoCallHolders.hasOngoingCall(this) || transferActive
         val decision = ChatAwayPolicy.update(awaySince, mutableConnection.value is ConnectionState.Connected,
             appVisible && chatVisible, busy, now)
         if (decision.end) {
@@ -158,6 +161,11 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
     val audioUseGate = AudioUseGate()
     // Internal voice signaling only; never transports media or bypasses native MLS verification.
     val voiceSignals = VerifiedVoiceChannel { encoded ->
+        if (status.value != MlsSessionStatus.CONNECTED_MLS_VERIFIED) false
+        else runCatching { NativeBridge.nativeChatSend(encoded).startsWith("OK|") }.getOrDefault(false)
+    }
+    // Video control frames use the same verified MLS boundary, never the chat payload display.
+    val videoSignals = VerifiedVideoChannel { encoded ->
         if (status.value != MlsSessionStatus.CONNECTED_MLS_VERIFIED) false
         else runCatching { NativeBridge.nativeChatSend(encoded).startsWith("OK|") }.getOrDefault(false)
     }
@@ -370,6 +378,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         synchronized(lock) {
             if (mutableConnection.value !is ConnectionState.Connected) return
             voiceSignals.close()
+            videoSignals.close()
             closeAttachments()
             runCatching { NativeBridge.nativeChatEnd() }
             mutableConnection.value = ConnectionState.Ending("Ending the chat on both phones…")
@@ -538,6 +547,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                 openDoorbell(prompt.peerDevice.ifEmpty { verifiedPeer.substringBefore(' ') })
                 // Publish the verified handle before notifying the UI that chat is open.
                 voiceSignals.openVerified(verifiedPeer)
+                videoSignals.openVerified(verifiedPeer)
                 val attachmentHandle = attachmentSignals.openVerified(verifiedPeer)
                 status.value = MlsSessionStatus.CONNECTED_MLS_VERIFIED
                 // Only this verified session may advertise. A short retry handles the other phone
@@ -574,7 +584,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                     if (status.value == MlsSessionStatus.CONNECTED_MLS_VERIFIED && voiceSignals.handle() != null) mutableUnicodePeer.value = true
                     return
                 }
-                if (voiceSignals.receive(text) || attachmentSignals.receive(text)) return
+                if (voiceSignals.receive(text) || videoSignals.receive(text) || attachmentSignals.receive(text)) return
                 val payload = PayloadCodec.decode(text)
                 if (payload != null && PayloadValidator.isValidPayload(payload)) {
                     report.received(payload)
@@ -586,6 +596,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
             "DELIVERED" -> report.engineAcknowledged()
             "ENDED" -> {
                 voiceSignals.close()
+                videoSignals.close()
                 closeAttachments()
                 report.chatEnded(rest)
                 mutableConnection.value = ConnectionState.Ending(SessionText.chatEnd(rest))
@@ -600,6 +611,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         val answer = synchronized(lock) {
             drainEvents()
             voiceSignals.close()
+            videoSignals.close()
             closeAttachments()
             awaySince = null
             ChatAwayAlarm.cancel(app)

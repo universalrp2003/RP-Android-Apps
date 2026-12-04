@@ -33,12 +33,12 @@
         tools:ignore="BatteryLife" />
     <!-- Microphone is requested only for a person-initiated call or voice message. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Only requested for an explicit foreground video-call action. Camera hardware is optional. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.front" android:required="false" />
     <!-- Never gain these through a library. -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" tools:node="remove" />
-    <uses-permission
-        android:name="android.permission.CAMERA"
-        tools:ignore="PermissionImpliesUnsupportedChromeOsHardware"
-        tools:node="remove" />
     <!-- Normal permission for an explicit call-time loudspeaker route. -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Legacy write implies read access too; explicitly cap both at Android 8–9. -->

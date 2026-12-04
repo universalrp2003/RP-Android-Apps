@@ -30,7 +30,12 @@ class VideoCallCoordinatorTest {
     private inner class Fixture {
         var time = 100L; var allowA = true; var allowB = true
         val toA = ArrayDeque<String>(); val toB = ArrayDeque<String>()
-        val a = VerifiedVideoChannel { toB.add(it); true }; val b = VerifiedVideoChannel { toA.add(it); true }
+        var beforeASend: (VideoInvitationCodec.Signal) -> Unit = {}
+        val a = VerifiedVideoChannel { encoded ->
+            VideoInvitationCodec.decode(encoded)?.let { beforeASend(it) }
+            toB.add(encoded); true
+        }
+        val b = VerifiedVideoChannel { toA.add(it); true }
         val fa = Factory(); val fb = Factory(); val ga = AudioUseGate(); val gb = AudioUseGate()
         val ca = VideoCallCoordinator(a, a.openVerified(pin)!!, { time }, { allowA }, fa, ga.newLease(), {})
         val cb = VideoCallCoordinator(b, b.openVerified(pin)!!, { time }, { allowB }, fb, gb.newLease(), {})
@@ -82,6 +87,21 @@ class VideoCallCoordinatorTest {
         assertFalse(f.ca.snapshot().connected); assertFalse(f.cb.snapshot().cameraOn)
         a.events.connected(); b.events.connected(); assertEquals(1, a.started); assertEquals(1, b.started)
         f.close()
+    }
+
+    @Test fun foregroundLossDisablesMediaBeforeSendingEnd() {
+        val f = Fixture(); f.inviteAndAccept(); f.descriptions()
+        val media = f.fa.calls.single(); media.events.connected()
+        var checked = false
+        f.beforeASend = { signal ->
+            if (signal.kind == VideoInvitationCodec.Kind.END) {
+                assertEquals(1, media.closed)
+                assertTrue(media.stops > 0)
+                checked = true
+            }
+        }
+        f.allowA = false; f.ca.foregroundLost()
+        assertTrue(checked); f.pump(); f.close()
     }
 
     @Test fun invalidRemoteDescriptionAndEarlyConnectedFailClosedWithoutCamera() {

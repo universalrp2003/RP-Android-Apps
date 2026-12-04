@@ -231,6 +231,7 @@ internal fun WifiTestApp(
                                         sessionStatus == MlsSessionStatus.CONNECTED_MLS_VERIFIED && session.voiceSignals.handle()?.peerId == peer,
                                         lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) == true
                                     VoiceCallPanel(session, autoStart = autoStart, onAutoStartConsumed = { pendingVoice = null })
+                                    VideoCallPanel(session)
                                 },
                                 headerTitle = (connection as ConnectionState.Connected).prompt.peerDevice.let { device ->
                                     contacts.firstOrNull { it.deviceId == device }?.label

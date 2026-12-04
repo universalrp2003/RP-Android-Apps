@@ -93,7 +93,7 @@ cleanup() {
 }
 trap cleanup EXIT
 "$EMULATOR" -avd "$AVD_NAME" -port 5554 -accel on -no-window -gpu swiftshader_indirect -no-audio \
-  -no-boot-anim -no-snapshot-load -no-snapshot-save -camera-back none -wipe-data > "$EMULATOR_LOG" 2>&1 &
+  -no-boot-anim -no-snapshot-load -no-snapshot-save -camera-front emulated -camera-back none -wipe-data > "$EMULATOR_LOG" 2>&1 &
 emulator_pid=$!
 sleep 5
 kill -0 "$emulator_pid" 2>/dev/null || fail "Emulator exited early: $(tail -n 60 "$EMULATOR_LOG")"
@@ -256,6 +256,16 @@ STEP="native audio and video SDP and local transport without camera capture"
   com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/video-sdp-test.log" 2>&1 \
   || fail "$(cat "$WORK/video-sdp-test.log")"
 grep -q 'OK (1 test)' "$WORK/video-sdp-test.log" || fail "$(cat "$WORK/video-sdp-test.log")"
+
+STEP="synthetic front-camera start and stop, emulator only"
+"$ADB" shell pm grant com.rpideas.secretmessage.debug android.permission.CAMERA \
+  || fail "Could not grant debug camera permission"
+timeout 120 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VideoCameraCaptureNativeTest \
+  com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/video-capture-test.log" 2>&1 \
+  || fail "$(cat "$WORK/video-capture-test.log")"
+grep -q 'OK (1 test)' "$WORK/video-capture-test.log" || fail "$(cat "$WORK/video-capture-test.log")"
+"$ADB" shell pm revoke com.rpideas.secretmessage.debug android.permission.CAMERA \
+  || fail "Could not revoke debug camera permission"
 
 STEP="two native voice coordinators, emulator only"
 # First the no-permission smoke above, then temporarily grant the debug app microphone for this

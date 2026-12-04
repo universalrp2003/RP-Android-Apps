@@ -1,0 +1,197 @@
+package com.rpideas.secretmessage.wifitest
+
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CallEnd
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.FlipCameraAndroid
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.filled.VideocamOff
+import androidx.compose.material.icons.outlined.Videocam
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.flow.MutableStateFlow
+
+private enum class VideoAction { START, ACCEPT }
+private data class VideoPermissionRequest(val owner: VideoCallHolder, val action: VideoAction, val allowed: Boolean? = null)
+
+/** Video is visible-screen-only: Back, lock, app switch and chat close end the call. */
+@Composable
+internal fun VideoCallPanel(session: LanChatSession) {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val handle = session.videoSignals.handle()
+    val empty = remember { MutableStateFlow(VideoCallCoordinator.State()) }
+    val emptyFront = remember { MutableStateFlow(true) }
+    val choices by session.features.choices.collectAsState()
+    var holder by remember(handle) { mutableStateOf<VideoCallHolder?>(null) }
+    val state by (holder?.state ?: empty).collectAsState()
+    val front by (holder?.front ?: emptyFront).collectAsState()
+    var pending by remember(handle) { mutableStateOf<VideoPermissionRequest?>(null) }
+    var showConsent by remember(handle) { mutableStateOf(false) }
+    var showCall by remember(handle) { mutableStateOf(false) }
+    var notice by remember(handle) { mutableStateOf<String?>(null) }
+    fun granted(): Boolean = listOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO).all {
+        ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
+    }
+    fun complete() {
+        val request = pending ?: return
+        if (request.allowed == null || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        pending = null
+        request.owner.setPermissionPrompt(false)
+        if (holder !== request.owner || !request.owner.isResumed() || !request.owner.isCurrent()) return
+        if (request.allowed != true || !granted()) {
+            notice = tr("Camera and microphone permissions are required for video calls.")
+            return
+        }
+        val success = if (request.action == VideoAction.START) request.owner.start() else request.owner.accept()
+        if (!success) notice = tr("Could not start video. Check permissions and end any other call or recording.")
+        else { showCall = true; notice = null }
+    }
+    val askPermissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        pending = pending?.copy(allowed = result.values.all { it } && granted())
+        complete()
+    }
+    fun request(action: VideoAction) {
+        val current = holder ?: return
+        if (!current.isResumed() || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) || pending != null) return
+        val permitted = granted()
+        current.setPermissionPrompt(!permitted)
+        pending = VideoPermissionRequest(current, action, if (permitted) true else null)
+        if (permitted) complete() else askPermissions.launch(arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO))
+    }
+    DisposableEffect(lifecycle, handle) {
+        fun attach() {
+            if (holder == null && handle != null) holder = VideoCallHolders.obtain(context.applicationContext, session, handle)
+        }
+        fun stop() {
+            pending = null
+            holder?.let { it.setPermissionPrompt(false); it.setResumed(false); it.close() }
+            holder = null
+        }
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> attach()
+                Lifecycle.Event.ON_RESUME -> { holder?.setResumed(true); complete() }
+                Lifecycle.Event.ON_PAUSE -> holder?.setResumed(false)
+                Lifecycle.Event.ON_STOP -> stop()
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) attach()
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) holder?.setResumed(true)
+        onDispose { lifecycle.removeObserver(observer); stop() }
+    }
+    LaunchedEffect(state.invitation.phase) {
+        if (state.invitation.phase == VideoInvitation.Phase.RINGING_IN) { showConsent = false; showCall = true }
+    }
+    IconButton(onClick = {
+        if (state.invitation.phase in setOf(VideoInvitation.Phase.IDLE, VideoInvitation.Phase.ENDED)) showConsent = true
+        else showCall = true
+    }, enabled = holder != null && choices.calls) {
+        Icon(Icons.Outlined.Videocam, contentDescription = tr("Video call"), tint = com.rpideas.secretmessage.preview.ui.Accent)
+    }
+    if (showConsent) AlertDialog(onDismissRequest = { showConsent = false },
+        title = { Text(tr("Start video call?")) },
+        text = { Text(tr("Both people must accept. After connection, your front camera and microphone turn on. The other person may record; audio may play on the speaker. Video ends when you leave this screen. Direct calling may fail on some networks; Cloudflare and Google STUN may see IP addresses.")) },
+        confirmButton = { TextButton(onClick = { showConsent = false; request(VideoAction.START) }) { Text(tr("Start")) } },
+        dismissButton = { TextButton(onClick = { showConsent = false }) { Text(tr("Cancel")) } })
+    if (showCall) {
+        val phase = state.invitation.phase
+        val active = phase !in setOf(VideoInvitation.Phase.IDLE, VideoInvitation.Phase.ENDED)
+        val status = when {
+            state.error != null -> tr("Video connection failed.")
+            state.connected -> tr("Video connected")
+            state.connecting -> tr("Connecting video…")
+            phase == VideoInvitation.Phase.RINGING_IN -> tr("Incoming video call")
+            phase == VideoInvitation.Phase.RINGING_OUT -> tr("Calling…")
+            phase == VideoInvitation.Phase.PROBING || phase == VideoInvitation.Phase.AWAITING_INVITE -> tr("Checking video support…")
+            state.invitation.failure == VideoInvitation.Failure.TIMEOUT -> tr("No answer or video is unavailable on the other phone.")
+            state.invitation.failure == VideoInvitation.Failure.DECLINED -> tr("Video call declined")
+            phase == VideoInvitation.Phase.ENDED -> tr("Video call ended")
+            else -> tr("Video ready in this chat")
+        }
+        Dialog(onDismissRequest = { if (active) holder?.hangup(); showCall = false }) {
+            Surface(shape = RoundedCornerShape(24.dp), color = com.rpideas.secretmessage.preview.ui.Night) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(status, color = Color.White)
+                    if (phase == VideoInvitation.Phase.RINGING_IN) {
+                        Text(tr("Accepting shares your front camera and microphone when connected. The other person may record; audio may play on the speaker. Video ends when you leave this screen."),
+                            color = Color.LightGray, modifier = Modifier.padding(vertical = 12.dp))
+                    }
+                    if (state.connecting || state.connected) {
+                        Box(Modifier.fillMaxWidth().aspectRatio(0.85f).background(Color.Black)) {
+                            holder?.remoteRenderer?.let { renderer -> AndroidView(factory = { renderer }, modifier = Modifier.matchParentSize()) }
+                            if (state.cameraOn) holder?.localRenderer?.let { renderer ->
+                                AndroidView(factory = { renderer }, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(94.dp, 140.dp))
+                            }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        if (phase == VideoInvitation.Phase.RINGING_IN) {
+                            IconButton(onClick = { request(VideoAction.ACCEPT) }) { Icon(Icons.Default.Check, tr("Accept video call"), tint = Color.Green) }
+                        }
+                        if (state.connected) {
+                            IconButton(onClick = { holder?.mute(!state.muted) }) {
+                                Icon(if (state.muted) Icons.Default.MicOff else Icons.Default.Mic, tr(if (state.muted) "Unmute" else "Mute"), tint = Color.White)
+                            }
+                            IconButton(onClick = { if (state.cameraOn) holder?.cameraOff() else if (holder?.cameraOn() != true) notice = tr("Could not turn on the front camera.") }) {
+                                Icon(if (state.cameraOn) Icons.Default.Videocam else Icons.Default.VideocamOff,
+                                    tr(if (state.cameraOn) "Turn camera off" else "Turn camera on"), tint = Color.White)
+                            }
+                            IconButton(onClick = { if (holder?.switchCamera() != true) notice = tr("The other camera is unavailable.") }, enabled = state.cameraOn) {
+                                Icon(Icons.Default.FlipCameraAndroid, tr(if (front) "Switch to rear camera" else "Switch to front camera"), tint = Color.White)
+                            }
+                        }
+                        IconButton(onClick = {
+                            if (phase == VideoInvitation.Phase.RINGING_IN) holder?.decline() else if (active) holder?.hangup()
+                            showCall = false
+                        }) { Icon(Icons.Default.CallEnd, tr(if (phase == VideoInvitation.Phase.RINGING_IN) "Decline video call" else "End video call"), tint = Color.Red) }
+                    }
+                }
+            }
+        }
+    }
+    notice?.let { message -> AlertDialog(onDismissRequest = { notice = null }, text = { Text(message) },
+        confirmButton = { TextButton(onClick = { notice = null }) { Text(tr("OK")) } }) }
+}
