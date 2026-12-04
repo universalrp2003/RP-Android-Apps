@@ -10,12 +10,11 @@ AAPT2="$(find "$SDK_ROOT/build-tools" -type f -name aapt2 2>/dev/null | sort -V 
 [[ -n "$AAPT2" && -x "$AAPT2" ]] || { echo "aapt2 was not found under $SDK_ROOT/build-tools." >&2; exit 2; }
 
 for abi in arm64-v8a armeabi-v7a x86 x86_64; do
-  for library in libsecretmessage_mls_spike.so libjingle_peerconnection_so.so; do
-    [[ -s "$REPO/secretmessage/wifi-test/app/src/main/jniLibs/$abi/$library" ]] || {
-      echo "Shared JNI library is missing for $abi: $library. Build the Secret Message native libraries first." >&2
-      exit 2
-    }
-  done
+  library=libsecretmessage_mls_spike.so
+  [[ -s "$REPO/secretmessage/wifi-test/app/src/main/jniLibs/$abi/$library" ]] || {
+    echo "Shared JNI library is missing for $abi: $library. Build the Secret Message native libraries first." >&2
+    exit 2
+  }
 done
 
 "$REPO/gradlew" -p "$ROOT" --no-daemon \

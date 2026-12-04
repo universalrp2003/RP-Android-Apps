@@ -62,6 +62,13 @@ class PhoneToPhoneBuildContract(unittest.TestCase):
         self.assertIn('Prepare the shared RP Ideas release signer', workflow)
         self.assertIn('Require the signed Phone to Phone release candidate', workflow)
 
+    def test_webrtc_jni_is_resolved_from_gradle_not_expected_in_shared_source_tree(self):
+        build = (PHONE / 'build-phone-to-phone.sh').read_text()
+        self.assertIn('library=libsecretmessage_mls_spike.so', build)
+        self.assertNotIn('jniLibs/$abi/libjingle_peerconnection_so.so', build)
+        self.assertIn('libjingle_peerconnection_so.so', build)
+        self.assertIn('expected - set(z.namelist())', build)
+
     def test_both_apps_keep_the_same_declared_permissions(self):
         old = ET.parse(WIFI / 'app/src/main/AndroidManifest.xml').getroot()
         new = ET.parse(PHONE / 'app/src/main/AndroidManifest.xml').getroot()
