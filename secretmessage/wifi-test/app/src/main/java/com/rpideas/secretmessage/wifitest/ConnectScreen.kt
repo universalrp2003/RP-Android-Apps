@@ -211,12 +211,12 @@ private fun IdleSection(state: ConnectionState.Idle, pendingInvite: String?, act
 
 /** A remembered phone is calling: Answer, Ignore, or decide later (the banner and the list stay). */
 @Composable
-internal fun IncomingRingDialog(ring: IncomingRing, onAnswer: () -> Unit, onIgnore: () -> Unit, onLater: () -> Unit) {
+internal fun IncomingRingDialog(ring: IncomingRing, replacingChat: Boolean = false, onAnswer: () -> Unit, onIgnore: () -> Unit, onLater: () -> Unit) {
     AlertDialog(
         onDismissRequest = onLater,
         title = { Text(tr("{0} wants to chat", ring.invite.contact.label)) },
-        text = { Text(tr("A remembered phone is calling. Answer within about 3 minutes.")) },
-        confirmButton = { Button(onClick = onAnswer) { Text(tr("Answer")) } },
+        text = { Text(tr(if (replacingChat) "Answering ends the current chat, call and file transfer. Answer within about 3 minutes." else "A remembered phone is calling. Answer within about 3 minutes.")) },
+        confirmButton = { Button(onClick = onAnswer) { Text(tr(if (replacingChat) "End chat and answer" else "Answer")) } },
         dismissButton = { TextButton(onClick = onIgnore) { Text(tr("Ignore")) } },
     )
 }

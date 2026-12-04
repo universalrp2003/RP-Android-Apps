@@ -57,9 +57,11 @@ internal object Rings {
         val session = WifiChat.session(context)
         val incoming = IncomingRing(IdentityStore.randomHex(8), invite, SystemClock.elapsedRealtime())
         when (session.ringDecision(invite.contact.deviceId)) {
-            RingPolicy.Decision.SHOW -> {
+            RingPolicy.Decision.SHOW, RingPolicy.Decision.SHOW_WHILE_CONNECTED -> {
                 shownCount++
                 mutablePending.value = incoming
+                // A genuinely new request alerts again; cosmetic notification refreshes do not.
+                RingNotifier.cancel(context.applicationContext)
                 RingNotifier.show(context.applicationContext, incoming)
             }
             RingPolicy.Decision.ANSWER_NOW -> {
@@ -67,7 +69,7 @@ internal object Rings {
                 session.answerRing(incoming)
             }
             RingPolicy.Decision.KEEP_CALLING -> bothCallingCount++
-            // One chat at a time: while a chat starts or is open, the caller just hears no answer.
+            // A chat still starting cannot safely be replaced automatically.
             RingPolicy.Decision.BUSY -> busyCount++
         }
         return true
@@ -102,6 +104,9 @@ internal object RingPolicy {
         /** Show the request: dialog, banner and notification. */
         SHOW,
 
+        /** Notify even while busy; answering explicitly replaces the connected chat. */
+        SHOW_WHILE_CONNECTED,
+
         /** Both phones are calling each other and this one has the lower device ID: join the other's call. */
         ANSWER_NOW,
 
@@ -122,6 +127,7 @@ internal object RingPolicy {
                 calling == caller && own != null -> if (own < caller) Decision.ANSWER_NOW else Decision.KEEP_CALLING
                 else -> Decision.SHOW
             }
+            is ConnectionState.Connected -> Decision.SHOW_WHILE_CONNECTED
             else -> Decision.BUSY
         }
 }

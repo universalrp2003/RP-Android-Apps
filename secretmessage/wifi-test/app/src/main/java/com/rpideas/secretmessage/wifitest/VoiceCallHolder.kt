@@ -62,6 +62,9 @@ internal class VoiceCallHolder private constructor(
     fun isResumed(): Boolean = isVisible() && resumed.get()
     fun setResumed(value: Boolean) { resumed.set(value) }
     fun isCurrent(): Boolean = !closed.get() && session.voiceSignals.handle() == handle
+    fun owns(candidate: LanChatSession): Boolean = session === candidate
+    fun protectsChatFromTimeout(): Boolean = !closed.get() && (pending.value || hasAudioLease() ||
+        state.value.handshake.phase !in setOf(VoiceHandshake.Phase.IDLE, VoiceHandshake.Phase.ENDED))
     fun hasAudioLease(): Boolean = audio.held()
     fun isForegroundService(): Boolean = foregroundService.get() && !closed.get()
     fun setVisible(value: Boolean) {
@@ -128,10 +131,12 @@ internal enum class VoiceCallAction { START, ACCEPT }
 
 /** Registry survives Activity recreation, but only for the exact current verified chat. */
 internal object VoiceCallHolders {
-    private var current: VoiceCallHolder? = null
+    @Volatile private var current: VoiceCallHolder? = null
     @Synchronized fun obtain(context: Context, session: LanChatSession, handle: VerifiedVoiceChannel.Handle): VoiceCallHolder? {
         current?.let { if (it.handle == handle && it.isCurrent()) return it else it.close() }
         return VoiceCallHolder.create(context, session, handle)?.also { current = it }
     }
+    fun hasOngoingCall(session: LanChatSession): Boolean =
+        current?.let { it.owns(session) && it.protectsChatFromTimeout() } == true
     @Synchronized fun remove(holder: VoiceCallHolder) { if (current === holder) current = null }
 }

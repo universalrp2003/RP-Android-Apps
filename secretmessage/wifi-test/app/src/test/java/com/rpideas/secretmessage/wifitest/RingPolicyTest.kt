@@ -47,7 +47,7 @@ class RingPolicyTest {
         assertEquals(Decision.BUSY, RingPolicy.decide(calling(RelayText.PAIRED), true, higher, higher, lower))
         assertEquals(Decision.BUSY, RingPolicy.decide(ConnectionState.Joining(internet = true), true, null, higher, lower))
         assertEquals(Decision.BUSY, RingPolicy.decide(ConnectionState.Comparing(prompt), true, null, higher, lower))
-        assertEquals(Decision.BUSY, RingPolicy.decide(ConnectionState.Connected(prompt), true, null, higher, lower))
+        assertEquals(Decision.SHOW_WHILE_CONNECTED, RingPolicy.decide(ConnectionState.Connected(prompt), true, null, higher, lower))
         assertEquals(Decision.BUSY, RingPolicy.decide(ConnectionState.Ending("Ending"), true, null, higher, lower))
         assertEquals(Decision.BUSY, RingPolicy.decide(ConnectionState.Idle(null), true, null, higher, lower))
     }

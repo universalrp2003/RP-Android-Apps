@@ -315,6 +315,14 @@ internal object TamilText {
             "இந்தத் தொலைபேசிக்குப் பெயர் வை",
         "New chat request" to
             "புதிய உரையாடல் அழைப்பு",
+        "The chat ended after 3 minutes away. Start a chat to continue." to
+            "நீங்கள் 3 நிமிடங்கள் வராததால் உரையாடல் முடிந்தது. தொடர புதிய உரையாடலைத் தொடங்குங்கள்.",
+        "Answering ends the current chat, call and file transfer. Answer within about 3 minutes." to
+            "பதிலளித்தால் தற்போதைய உரையாடல், அழைப்பு மற்றும் கோப்புப் பரிமாற்றம் முடியும். சுமார் 3 நிமிடங்களில் பதிலளிக்கவும்.",
+        "End chat and answer" to
+            "உரையாடலை முடித்துப் பதிலளி",
+        "Request sent to the other phone's relay. Waiting for an answer…" to
+            "மற்ற தொலைபேசியின் ரிலேக்கு கோரிக்கை அனுப்பப்பட்டது. பதிலுக்குக் காத்திருக்கிறது…",
         "New key created. Phones that remembered this phone will show a key-change warning." to
             "புதிய சாவி உருவாக்கப்பட்டது. இந்தத் தொலைபேசியை நினைவில் வைத்த தொலைபேசிகளில் சாவி மாற்ற எச்சரிக்கை வரும்.",
         "New phone (device {0}). If the codes match, this phone will remember its key." to

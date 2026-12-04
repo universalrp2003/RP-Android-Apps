@@ -205,6 +205,7 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
 
     override fun onStart() {
         super.onStart()
+        session.setAppVisible(true)
         appLock.onStart()
     }
 
@@ -227,6 +228,7 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
     }
 
     override fun onStop() {
+        session.setAppVisible(false)
         if (calculatorEnabled) calculatorLocked = true
         appLock.onStop(chatViewModel.settings.value.appLockEnabled)
         super.onStop()
@@ -368,7 +370,12 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
     /** Answers the chat request that the person tapped in the notification. */
     private fun acceptRing(intent: Intent?) {
         if (intent?.action != RingNotifier.ACTION_ANSWER) return
-        val ring = Rings.take(this, intent.getStringExtra(RingNotifier.EXTRA_RING_ID))
+        val id = intent.getStringExtra(RingNotifier.EXTRA_RING_ID)
+        // While connected, opening the notification shows the dialog instead of silently ending
+        // an existing chat or call. The user must explicitly confirm replacement there.
+        if (session.connection.value is ConnectionState.Connected &&
+            Rings.pending.value?.let { it.id == id && !it.expired() } == true) return
+        val ring = Rings.take(this, id)
         notice = if (ring == null) RING_EXPIRED else session.answerRing(ring)
     }
 

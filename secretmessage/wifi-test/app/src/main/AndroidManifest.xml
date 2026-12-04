@@ -98,6 +98,9 @@
             android:name="com.rpideas.secretmessage.wifitest.VoiceCallBackgroundService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
+        <receiver
+            android:name="com.rpideas.secretmessage.wifitest.ChatAwayReceiver"
+            android:exported="false" />
         <!-- The system sends these broadcasts; other apps cannot reach the receivers. -->
         <receiver
             android:name="com.rpideas.secretmessage.wifitest.ReadyStartReceiver"

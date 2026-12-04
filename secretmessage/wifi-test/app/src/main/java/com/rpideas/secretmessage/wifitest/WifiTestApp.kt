@@ -117,7 +117,9 @@ internal fun WifiTestApp(
 
     // Keep the screen on while a chat starts or is open, as the LAN smoke test does.
     val view = LocalView.current
-    val keepScreenOn = connection !is ConnectionState.Idle
+    // Let the device lock normally when a chat is left open; lifecycle starts the away timer.
+    val keepScreenOn = connection is ConnectionState.Hosting || connection is ConnectionState.Joining ||
+        connection is ConnectionState.Comparing
     DisposableEffect(keepScreenOn) {
         view.keepScreenOn = keepScreenOn
         onDispose { view.keepScreenOn = false }
@@ -183,7 +185,7 @@ internal fun WifiTestApp(
                         },
                     )
                     connection is ConnectionState.Connected -> {
-                        // Back leaves the chat open (the connection service keeps it); End closes it.
+                        // Back keeps the chat briefly; inactivity closes it after three minutes.
                         BackHandler(onBack = onLeaveChatOpen)
                         Column(Modifier.fillMaxSize()) {
                             ChatScreen(
@@ -216,7 +218,10 @@ internal fun WifiTestApp(
                                     }
                                 },
                                 onOpenSettings = { showSettings = true },
-                                onChatVisibilityChanged = viewModel::setChatOnScreen,
+                                onChatVisibilityChanged = { visible ->
+                                    viewModel.setChatOnScreen(visible)
+                                    session.setChatVisible(visible)
+                                },
                                 wording = WifiWording.chat,
                                 onEndChat = session::endChat,
                                 headerActions = {
@@ -262,10 +267,12 @@ internal fun WifiTestApp(
                 // A remembered phone is calling: ask on top of the start screen or Settings, also
                 // while this phone waits for its own call or invite (answering stops that waiting).
                 // Not while locked, so the name appears only after unlocking.
-                val canAnswer = connection is ConnectionState.Idle || connection is ConnectionState.Hosting
+                val canAnswer = connection is ConnectionState.Idle || connection is ConnectionState.Hosting ||
+                    connection is ConnectionState.Connected
                 if (currentRing != null && canAnswer && !appLock.locked && currentRing.id != laterRingId) {
                     IncomingRingDialog(
                         ring = currentRing,
+                        replacingChat = connection is ConnectionState.Connected,
                         onAnswer = actions::answerRing,
                         onIgnore = actions::dismissRing,
                         onLater = { laterRingId = currentRing.id },

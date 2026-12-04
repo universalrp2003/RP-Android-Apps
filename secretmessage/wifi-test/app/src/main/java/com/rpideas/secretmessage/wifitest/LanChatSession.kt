@@ -1,6 +1,7 @@
 package com.rpideas.secretmessage.wifitest
 
 import android.content.Context
+import android.os.SystemClock
 import com.rpideas.secretmessage.preview.model.DecryptedChatPayload
 import com.rpideas.secretmessage.preview.model.PayloadValidator
 import com.rpideas.secretmessage.preview.transport.MlsSessionStatus
@@ -109,6 +110,41 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
     private var queuedAnswer: IncomingRing? = null
     private val contacts = Contacts.book(app)
     private val lock = Any()
+    private var appVisible = false
+    private var chatVisible = false
+    private var awaySince: Long? = null
+    private var endedForInactivity = false
+
+    /** Called by the Activity and chat composable; no Activity is retained by the session. */
+    fun setAppVisible(visible: Boolean) = synchronized(lock) {
+        // Apply an overdue deadline before treating a late resume as an uninterrupted visit.
+        if (visible && !appVisible) checkChatAwayLocked(SystemClock.elapsedRealtime())
+        appVisible = visible
+        checkChatAwayLocked(SystemClock.elapsedRealtime())
+    }
+    fun setChatVisible(visible: Boolean) = synchronized(lock) {
+        if (visible && !chatVisible) checkChatAwayLocked(SystemClock.elapsedRealtime())
+        chatVisible = visible
+        checkChatAwayLocked(SystemClock.elapsedRealtime())
+    }
+    fun checkChatAway(now: Long = SystemClock.elapsedRealtime()) = synchronized(lock) { checkChatAwayLocked(now) }
+    private fun checkChatAwayLocked(now: Long) {
+        val worker = mutableAttachments.value?.worker
+        val transferActive = worker?.preparing?.value == true || worker?.state?.value?.phase in
+            setOf(AttachmentTransferEngine.Phase.SENDING, AttachmentTransferEngine.Phase.RECEIVING)
+        val busy = VoiceCallHolders.hasOngoingCall(this) || transferActive
+        val decision = ChatAwayPolicy.update(awaySince, mutableConnection.value is ConnectionState.Connected,
+            appVisible && chatVisible, busy, now)
+        if (decision.end) {
+            awaySince = null
+            ChatAwayAlarm.cancel(app)
+            endedForInactivity = true
+            endChat() // Same lock and exact current session; existing end path cleans up both peers.
+        } else if (decision.since != awaySince) {
+            awaySince = decision.since
+            if (decision.since == null) ChatAwayAlarm.cancel(app) else ChatAwayAlarm.schedule(app, decision.since)
+        }
+    }
     // Shared across UI recreation; separate leases prevent call and note audio overlapping.
     val audioUseGate = AudioUseGate()
     // Internal voice signaling only; never transports media or bypasses native MLS verification.
@@ -240,6 +276,13 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                 runCatching { NativeBridge.nativeCancelHostWait() }
                 mutableConnection.value = current.copy(stopping = true)
                 Rings.countAnswer()
+                return null
+            }
+            if (current is ConnectionState.Connected) {
+                // Explicitly answering replaces the current chat, including any call/transfer.
+                queuedAnswer = ring
+                Rings.countAnswer()
+                endChat()
                 return null
             }
             if (current !is ConnectionState.Idle) return BUSY_NOTE
@@ -402,6 +445,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         peerDevice = null
         pendingCard = null
         stopNote = null
+        endedForInactivity = false
         callingDevice = calling
         answering = answeringRing
         mutableConnection.value = first
@@ -435,6 +479,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
             if (!running.get()) return
             SafetyPrompt.parse(promptText)?.let { showPrompt(it) }
             drainEvents()
+            checkChatAwayLocked(SystemClock.elapsedRealtime())
         }
     }
 
@@ -547,6 +592,8 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
             drainEvents()
             voiceSignals.close()
             closeAttachments()
+            awaySince = null
+            ChatAwayAlarm.cancel(app)
             running.set(false)
             stopRequested = false
             if (result.startsWith("PASS")) {
@@ -576,6 +623,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
     private fun shownResult(result: String): String {
         val note = stopNote
         return when {
+            endedForInactivity -> "The chat ended after 3 minutes away. Start a chat to continue."
             note != null && !result.startsWith("PASS") -> note
             callingDevice != null && result.contains("Nobody joined") -> CALL_NO_ANSWER
             answering && result.contains("no longer waiting") -> ANSWER_TOO_LATE
@@ -620,7 +668,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         private const val VIA_WIFI = "over Wi-Fi"
         const val WIFI_LINK = "Same Wi-Fi only: the other phone connects straight to this phone."
         const val WIFI_CONNECTION = "Same Wi-Fi (direct connection)"
-        const val RING_DELIVERED = "The other phone was notified. Waiting for it to answer…"
+        const val RING_DELIVERED = "Request sent to the other phone's relay. Waiting for an answer…"
         const val RING_OFFLINE =
             "Not reachable now: the other phone is offline or not ready for chats. Try again later or send an invite."
         const val RING_BUSY = "Too many calls to this phone. Wait a minute and try again."
@@ -636,6 +684,9 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
 internal object WifiChat {
     @Volatile
     private var session: LanChatSession? = null
+
+    /** Alarm receivers must never create a new session or restart a chat after process death. */
+    fun existing(): LanChatSession? = session
 
     fun session(context: Context): LanChatSession =
         session ?: synchronized(this) {
