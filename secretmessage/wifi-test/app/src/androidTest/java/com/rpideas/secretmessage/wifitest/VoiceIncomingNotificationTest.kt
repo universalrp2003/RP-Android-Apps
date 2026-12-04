@@ -13,6 +13,16 @@ import org.junit.runner.RunWith
 /** Checks notification lifecycle; the no-audio emulator cannot prove an audible ringtone. */
 @RunWith(AndroidJUnit4::class)
 class VoiceIncomingNotificationTest {
+    @Test fun bundledAlertResourcesCanBeOpened() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
+        for (name in listOf("stealth_double_tap", "secret_message_ring")) {
+            val uri = android.net.Uri.parse("android.resource://${app.packageName}/raw/$name")
+            app.contentResolver.openInputStream(uri)!!.use { input ->
+                assertEquals("RIFF", String(ByteArray(4).also { assertEquals(4, input.read(it)) }, Charsets.US_ASCII))
+            }
+            assertNotNull(android.media.RingtoneManager.getRingtone(app, uri))
+        }
+    }
     @Test fun incomingAlertPostsAndRemovesGenericNotification() {
         val app = InstrumentationRegistry.getInstrumentation().targetContext
         assertEquals(PackageManager.PERMISSION_GRANTED, ContextCompat.checkSelfPermission(app, Manifest.permission.POST_NOTIFICATIONS))

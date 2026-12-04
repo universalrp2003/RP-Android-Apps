@@ -265,7 +265,7 @@ STEP="incoming voice notification lifecycle, emulator only"
 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VoiceIncomingNotificationTest \
   com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/voice-notification.log" 2>&1 \
   || fail "$(cat "$WORK/voice-notification.log")"
-grep -q 'OK (1 test)' "$WORK/voice-notification.log" || fail "$(cat "$WORK/voice-notification.log")"
+grep -q 'OK (2 tests)' "$WORK/voice-notification.log" || fail "$(cat "$WORK/voice-notification.log")"
 STEP="explicit speaker route and cleanup, emulator only"
 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VoiceSpeakerRouteNativeTest \
   com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/voice-speaker.log" 2>&1 \
