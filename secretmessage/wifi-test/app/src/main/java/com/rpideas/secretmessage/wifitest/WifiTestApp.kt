@@ -128,7 +128,7 @@ internal fun WifiTestApp(
 
     // While the start screen shows, ask the relay now and then which remembered phones are ready.
     val onStartScreen = !appLock.locked && !showSettings && !showGuide && connection is ConnectionState.Idle
-    LaunchedEffect(onStartScreen, contacts, resumeCount) {
+    LaunchedEffect(onStartScreen, contacts, resumeCount, doorbell) {
         if (!onStartScreen) return@LaunchedEffect
         while (true) {
             contacts.forEach { contact ->

@@ -1,5 +1,6 @@
 package com.rpideas.secretmessage.preview.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -37,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -99,6 +101,9 @@ internal fun CustomInputDeck(
     compact: Boolean = false,
 ) {
     var deckMode by remember { mutableStateOf(InputDeckMode.KEYBOARD) }
+    var deckVisible by remember { mutableStateOf(false) }
+    // The internal keyboard is not a system IME. Consume Back here before the chat's Back handler.
+    BackHandler(enabled = deckVisible) { deckVisible = false }
     var drawSubMode by remember { mutableStateOf(DrawingPadSubMode.FULL_PICTURE) }
     var lineWidthDp by remember { mutableFloatStateOf(DEFAULT_LINE_WIDTH_DP) }
     var letterSizePreset by remember { mutableStateOf(DrawnLetterSizePreset.MEDIUM) }
@@ -121,7 +126,9 @@ internal fun CustomInputDeck(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(max = if (compact) 44.dp else 72.dp)
+                    .heightIn(min = 40.dp, max = if (compact) 44.dp else 72.dp)
+                    .clickable { deckMode = InputDeckMode.KEYBOARD; deckVisible = true }
+                    .semantics { contentDescription = t("Message input") }
                     .verticalScroll(rememberScrollState()),
             ) {
                 if (composerSegments.isEmpty()) {
@@ -160,7 +167,7 @@ internal fun CustomInputDeck(
             }
         }
 
-        Spacer(Modifier.height(6.dp))
+        if (deckVisible) Spacer(Modifier.height(6.dp))
 
         if (deckMode == InputDeckMode.KEYBOARD) {
             EmbeddedTamilanKeyboard(
@@ -169,8 +176,10 @@ internal fun CustomInputDeck(
                 onBackspace = onBackspace,
                 onSend = onSendInlineMessage,
                 onDraw = { deckMode = InputDeckMode.DRAWING_PAD },
+                modifier = if (deckVisible) Modifier else Modifier.height(0.dp).clearAndSetSemantics { },
+                visible = deckVisible,
             )
-        } else {
+        } else if (deckVisible) {
             val strokeLimit = if (drawSubMode == DrawingPadSubMode.INLINE_LETTER) {
                 PayloadLimits.MAX_STROKES_PER_GLYPH
             } else {

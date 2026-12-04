@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
+import android.net.LinkProperties
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -51,9 +52,17 @@ internal object Doorbell {
     private var socket: WebSocket? = null
     private var wanted = false
     private var attempt = 0
-    private var lastNetwork: Network? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var pongCheck: Runnable? = null
+    private val refreshAfterNetworkChange = Runnable {
+        synchronized(lock) { if (wanted) { attempt = 0; replaceLocked("the network changed") } }
+    }
+    private fun scheduleNetworkRefreshLocked() {
+        // Do not reuse pooled HTTP connections left on an old network.
+        httpClient.connectionPool.evictAll()
+        handler.removeCallbacks(refreshAfterNetworkChange)
+        handler.postDelayed(refreshAfterNetworkChange, 1_500L)
+    }
 
     /** Counts for the copied report (no content, no addresses). */
     @Volatile
@@ -98,6 +107,7 @@ internal object Doorbell {
         val context = synchronized(lock) {
             wanted = false
             handler.removeCallbacks(retry)
+            handler.removeCallbacks(refreshAfterNetworkChange)
             pongCheck?.let { handler.removeCallbacks(it) }
             pongCheck = null
             socket?.close(NORMAL_CLOSURE, null)
@@ -222,31 +232,46 @@ internal object Doorbell {
         val context = app ?: return
         if (networkCallback != null) return
         val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return
+        val tracker = NetworkHandover<Network>()
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
                 synchronized(lock) {
-                    val changed = lastNetwork != null && lastNetwork != network
-                    lastNetwork = network
-                    if (!wanted) return
-                    if (socket == null) {
+                    if (!wanted || networkCallback !== this) return
+                    val changed = tracker.available(network)
+                    if (changed) scheduleNetworkRefreshLocked()
+                    else if (socket == null) {
                         handler.removeCallbacks(retry)
                         attempt = 0
                         connectLocked()
-                    } else if (changed) {
-                        replaceLocked("the network changed")
                     }
                 }
             }
+            override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) {
+                synchronized(lock) {
+                    if (wanted && networkCallback === this && tracker.addresses(network, networkAddressSignature(properties)))
+                        scheduleNetworkRefreshLocked()
+                }
+            }
+            override fun onLost(network: Network) {
+                synchronized(lock) {
+                    if (!wanted || networkCallback !== this || !tracker.lost(network)) return
+                    handler.removeCallbacks(refreshAfterNetworkChange)
+                    handler.removeCallbacks(retry)
+                    socket?.cancel(); socket = null
+                    httpClient.connectionPool.evictAll()
+                    mutableLink.value = Link.RETRYING
+                }
+            }
         }
+        networkCallback = callback
         runCatching { connectivity.registerDefaultNetworkCallback(callback) }
-            .onSuccess { networkCallback = callback }
+            .onFailure { networkCallback = null }
     }
 
     private fun unregisterNetworkLocked() {
         val context = app ?: return
         val callback = networkCallback ?: return
         networkCallback = null
-        lastNetwork = null
         runCatching { context.getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(callback) }
     }
 

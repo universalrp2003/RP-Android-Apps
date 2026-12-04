@@ -50,6 +50,11 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
     start = s.index('    @SuppressWarnings("deprecation")\n    private void configureNavigationBar()')
     end = s.index('    private void loadAppearance()', start)
     s = s[:start] + s[end:]
+    # Default only the embedded keyboard to Dark; the separate IME and saved choices are untouched.
+    s = replace_once(s, 'KeyboardPreferences.index(prefs, "theme", KeyboardThemes.NAMES.length, 0)',
+                     'KeyboardPreferences.index(prefs, "theme", KeyboardThemes.NAMES.length, 1)')
+    s = replace_once(s, 'KeyboardPreferences.index(KeyboardPreferences.get(this), "theme", names.length, 0)',
+                     'KeyboardPreferences.index(KeyboardPreferences.get(this), "theme", names.length, 1)')
     s = replace_once(s, 'root.setId(R.id.keyboard_root);', 'root.setId(View.NO_ID);')
     s = replace_once(s, 'display.setId(R.id.calculator_display);', 'display.setId(View.NO_ID);')
     s = replace_once(s, 'getAssets().open(name)', 'getAssets().open("tamilan-keyboard/" + name)')

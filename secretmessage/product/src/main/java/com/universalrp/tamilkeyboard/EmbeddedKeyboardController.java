@@ -143,7 +143,7 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
             : KeyboardSizing.portraitHeight(requested, screenDp);
         if (root != null) root.setPadding(dp(3), dp(3), dp(3), dp(bottomPaddingDp));
         fontSize = KeyboardPreferences.LETTERS[KeyboardPreferences.index(prefs, "letters", KeyboardPreferences.LETTERS.length, 1)];
-        int theme = KeyboardPreferences.index(prefs, "theme", KeyboardThemes.NAMES.length, 0);
+        int theme = KeyboardPreferences.index(prefs, "theme", KeyboardThemes.NAMES.length, 1);
         keyboardColor = KeyboardThemes.BACKGROUNDS[theme];
         keyColor = KeyboardThemes.KEYS[theme];
         textColor = KeyboardThemes.TEXT[theme];
@@ -349,7 +349,7 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
         add(letters, "A+", 1, () -> changeLetters(1));
         LinearLayout theme = row();
         String[] names = KeyboardThemes.NAMES;
-        int index = KeyboardPreferences.index(KeyboardPreferences.get(this), "theme", names.length, 0);
+        int index = KeyboardPreferences.index(KeyboardPreferences.get(this), "theme", names.length, 1);
         add(theme, "Colour: " + names[index], 1, () -> {
             KeyboardPreferences.get(this).edit().putInt("theme", (index + 1) % names.length).apply();
             loadAppearance(); render();

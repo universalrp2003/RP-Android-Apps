@@ -38,6 +38,18 @@ class VoiceCallCoordinatorTest {
             error("unexpected signaling loop")
         }
     }
+    @Test fun networkHandoverEndsOldCallWithoutSilentlyRestartingMicrophone() {
+        val f = Fixture(); assertTrue(f.ca.start(id)); f.pump(); assertTrue(f.cb.accept()); f.pump()
+        val media = f.fa.calls.single().second
+        media.events.connected()
+        media.events.networkChanged(); f.pump()
+        assertTrue(media.closed)
+        assertFalse(f.ca.snapshot().connected)
+        assertEquals("Network changed. Start a new voice call.", f.ca.snapshot().error)
+        assertEquals(VoiceHandshake.Phase.ENDED, f.cb.snapshot().handshake.phase)
+        assertEquals(1, f.fa.calls.size)
+        f.ca.shutdown(); f.cb.shutdown()
+    }
     @Test fun speakerStateIsBoundToConnectedCallAndResets() {
         val f = Fixture(); assertTrue(f.ca.start(id)); f.pump(); assertTrue(f.cb.accept()); f.pump()
         val aMedia = f.fa.calls.single().second; val bMedia = f.fb.calls.single().second

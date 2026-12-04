@@ -3,6 +3,9 @@ package com.rpideas.secretmessage.wifitest
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
 import androidx.core.content.ContextCompat
 import org.webrtc.AudioSource
 import org.webrtc.AudioTrack
@@ -41,6 +44,7 @@ internal class VoiceMediaPeer private constructor(
         fun connected()
         /** Generic failure only: never log SDP, IPs, credentials or user audio. */
         fun failed()
+        fun networkChanged() = failed()
     }
 
     private val worker = Executors.newSingleThreadExecutor()
@@ -57,6 +61,7 @@ internal class VoiceMediaPeer private constructor(
     private var descriptionStarted = false
     private var muted = false
     private val pendingIce = ArrayList<IceCandidate>()
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
     private fun post(action: () -> Unit) {
         if (closed.get()) return
@@ -68,6 +73,7 @@ internal class VoiceMediaPeer private constructor(
     /** Caller must confirm both people accepted and the current MLS peer is verified. */
     private fun initialize() = post {
         if (!hasMicrophone()) { fail(); return@post }
+        watchDefaultNetwork()
         VoiceWebRtcRuntime.initialize(context)
         val audio = JavaAudioDeviceModule.builder(context).createAudioDeviceModule().also { audioDevice = it }
         val f = PeerConnectionFactory.builder().setAudioDeviceModule(audio).createPeerConnectionFactory().also { factory = it }
@@ -81,6 +87,27 @@ internal class VoiceMediaPeer private constructor(
         val microphone = f.createAudioTrack("voice", input).also { track = it; it.setEnabled(false) }
         if (connection.addTrack(microphone, listOf("voice")) == null) { fail(); return@post }
         if (initiator) createDescription(offer = true)
+    }
+
+    /** Existing ICE credentials belong to one call. On a handover, discard them and ask for a
+     * new explicit call rather than reusing stale candidates or silently restarting capture. */
+    private fun watchDefaultNetwork() {
+        val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return
+        val tracker = NetworkHandover<Network>()
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                if (synchronized(tracker) { tracker.available(network) }) post { fail(networkChanged = true) }
+            }
+            override fun onLost(network: Network) {
+                if (synchronized(tracker) { tracker.lost(network) }) post { fail(networkChanged = true) }
+            }
+            override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) {
+                if (synchronized(tracker) { tracker.addresses(network, networkAddressSignature(properties)) })
+                    post { fail(networkChanged = true) }
+            }
+        }
+        networkCallback = callback
+        runCatching { connectivity.registerDefaultNetworkCallback(callback) }.onFailure { networkCallback = null }
     }
 
     fun remoteDescription(type: SessionDescription.Type, sdp: String) = post {
@@ -172,13 +199,17 @@ internal class VoiceMediaPeer private constructor(
         try { worker.execute { dispose() } } catch (_: RejectedExecutionException) { }
         worker.shutdown()
     }
-    private fun fail() {
+    private fun fail(networkChanged: Boolean = false) {
         if (!closed.compareAndSet(false, true)) return
         dispose(); worker.shutdown()
-        runCatching { callbacks.failed() }
+        runCatching { if (networkChanged) callbacks.networkChanged() else callbacks.failed() }
     }
     private fun dispose() {
         // Release on the same serial executor. No network, audio or credential logging.
+        networkCallback?.let { callback ->
+            runCatching { context.getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(callback) }
+        }
+        networkCallback = null
         runCatching { track?.setEnabled(false) }
         runCatching { peer?.setAudioRecording(false) }
         runCatching { peer?.close() }; runCatching { peer?.dispose() }; peer = null

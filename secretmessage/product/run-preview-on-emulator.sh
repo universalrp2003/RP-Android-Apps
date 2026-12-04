@@ -132,8 +132,9 @@ for node in ET.parse(path).getroot().iter("node"):
         match = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
         if match:
             x1, y1, x2, y2 = map(int, match.groups())
-            print((x1 + x2) // 2, (y1 + y2) // 2)
-            sys.exit(0)
+            if x2 > x1 and y2 > y1:
+                print((x1 + x2) // 2, (y1 + y2) // 2)
+                sys.exit(0)
 sys.exit(1)
 PY
 }
@@ -269,6 +270,13 @@ wait_for text "Not connected"
 wait_for text "NOT SECURE"
 
 STEP="built-in keyboard and send"
+wait_until_gone text "?123" equals 5
+tap content-desc "Message input"
+wait_for text "?123"
+"$ADB" shell input keyevent 4
+wait_until_gone text "?123" equals 10
+tap content-desc "Message input"
+wait_for text "?123"
 tap text "h"
 tap text "i"
 wait_for text "hi"
@@ -286,6 +294,7 @@ tap content-desc "Play Crystal Pulse"
 tap text "Back to chat"
 
 STEP="large drawing pads"
+tap content-desc "Message input"
 tap content-desc "Draw pad"
 # Owner request for 1.1.0: the pad opens in Picture mode. The pad controls must fit on a Pixel
 # 2-sized screen (an earlier layout pushed them off-screen).

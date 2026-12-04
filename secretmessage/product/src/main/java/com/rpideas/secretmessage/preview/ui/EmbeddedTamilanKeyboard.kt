@@ -15,6 +15,7 @@ import android.view.inputmethod.InputConnection
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -36,6 +37,7 @@ internal fun EmbeddedTamilanKeyboard(
     onSend: () -> Unit,
     onDraw: () -> Unit,
     modifier: Modifier = Modifier,
+    visible: Boolean = true,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -43,6 +45,7 @@ internal fun EmbeddedTamilanKeyboard(
     val backspace by rememberUpdatedState(onBackspace)
     val send by rememberUpdatedState(onSend)
     val draw by rememberUpdatedState(onDraw)
+    val currentVisible by rememberUpdatedState(visible)
     val editor = remember(context) { InternalKeyboardEditor(context, { replace(it) }, { backspace() }, { send() }) }
     val info = remember(editor) {
         EditorInfo().apply {
@@ -75,7 +78,7 @@ internal fun EmbeddedTamilanKeyboard(
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_PAUSE -> controller.onFinishInputView(false)
-                Lifecycle.Event.ON_RESUME -> controller.onStartInputView(info, false)
+                Lifecycle.Event.ON_RESUME -> if (currentVisible) controller.onStartInputView(info, false)
                 else -> Unit
             }
         }
@@ -86,10 +89,14 @@ internal fun EmbeddedTamilanKeyboard(
             editor.close()
         }
     }
+    LaunchedEffect(visible, controller) {
+        if (visible && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) controller.onStartInputView(info, false)
+        else controller.onFinishInputView(false)
+    }
     // The original IME receives an exact window width. AndroidView otherwise measures this
     // weighted-key layout at its intrinsic width, which can shrink again when suggestions render.
     AndroidView(modifier = modifier.fillMaxWidth(), factory = {
-        controller.onCreateInputView().also { controller.onStartInputView(info, false) }
+        controller.onCreateInputView().also { if (currentVisible) controller.onStartInputView(info, false) }
     }, update = { editor.sync(segments) })
 }
 

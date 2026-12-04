@@ -41,6 +41,7 @@ internal class VoiceCallCoordinator(
         fun candidate(mid: String, line: Int, text: String)
         fun connected()
         fun failed()
+        fun networkChanged() = failed()
     }
     fun interface MediaFactory { fun open(initiator: Boolean, events: MediaEvents): Media? }
     /** Counts only, never IP addresses, SDP, candidates, identifiers, credentials or audio. */
@@ -234,6 +235,9 @@ internal class VoiceCallCoordinator(
                 state = state.copy(connecting = false, connected = true); emit()
             }
             override fun failed() = synchronized(this@VoiceCallCoordinator) { if (active(id)) abort("Voice connection failed", true) }
+            override fun networkChanged() = synchronized(this@VoiceCallCoordinator) {
+                if (active(id)) abort("Network changed. Start a new voice call.", true)
+            }
         }
         openingMedia = true
         val opened = try { mediaFactory.open(initiator, events) } catch (_: Exception) { null }
@@ -303,6 +307,7 @@ internal class WebRtcVoiceMediaFactory(
                 override fun localCandidate(candidate: IceCandidate) = events.candidate(candidate.sdpMid, candidate.sdpMLineIndex, candidate.sdp)
                 override fun connected() = events.connected()
                 override fun failed() = events.failed()
+                override fun networkChanged() = events.networkChanged()
             }) ?: return null
         return object : VoiceCallCoordinator.Media {
             override fun description(type: SessionDescription.Type, sdp: String) = peer.remoteDescription(type, sdp)

@@ -313,6 +313,10 @@ internal object TamilText {
             "பெயர்",
         "Name this phone" to
             "இந்தத் தொலைபேசிக்குப் பெயர் வை",
+        "Network changed. Start a new voice call." to
+            "இணையம் மாறியுள்ளது. புதிய குரல் அழைப்பைத் தொடங்கவும்.",
+        "Message input" to
+            "செய்தி உள்ளீடு",
         "New chat request" to
             "புதிய உரையாடல் அழைப்பு",
         "Chat request notifications" to

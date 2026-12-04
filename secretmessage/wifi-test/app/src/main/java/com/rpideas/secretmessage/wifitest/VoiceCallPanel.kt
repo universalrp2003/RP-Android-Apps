@@ -146,6 +146,7 @@ internal fun VoiceCallPanel(session: LanChatSession, autoStart: Boolean = false,
     }
     val issue = if (starting || pending != null) null else notice ?: backgroundNotice?.let { tr(it) } ?: when (state.error) {
         "Connection timed out", "Voice connection failed" -> tr("Voice could not connect. The network or the app may be responsible. Try Wi-Fi.")
+        "Network changed. Start a new voice call." -> tr("Network changed. Start a new voice call.")
         null -> null
         else -> tr("Voice connection failed.")
     }
