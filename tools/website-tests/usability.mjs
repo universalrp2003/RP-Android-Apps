@@ -95,7 +95,7 @@ try {
   }, { javaScriptEnabled: false });
   await test('filters and table agree, and jump reveals/focuses a hidden app', async page => {
     await page.goto(base);
-    for (const [category, expected] of [['security',3],['media',4],['productivity',5],['utility',8]]) {
+    for (const [category, expected] of [['security',4],['media',4],['productivity',5],['utility',8]]) {
       await page.locator(`[data-category-filter="${category}"]`).click();
       assert.equal(await count(page), expected);
       assert.equal(await page.locator('.latest tbody tr:visible').count(), expected);
