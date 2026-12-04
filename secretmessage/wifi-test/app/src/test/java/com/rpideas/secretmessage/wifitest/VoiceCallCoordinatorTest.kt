@@ -161,6 +161,21 @@ class VoiceCallCoordinatorTest {
         assertTrue(f.ca.start(id)); assertEquals(VoiceCallCoordinator.SetupSummary(), f.ca.snapshot().setup)
         f.ca.shutdown(); f.cb.shutdown()
     }
+    @Test fun diagnosticsRemainOnBothPhonesAfterLocalMediaFailureAndResetOnRetry() {
+        val f = Fixture(); assertTrue(f.ca.start(id)); f.pump(); assertTrue(f.cb.accept()); f.pump()
+        val offerer = f.fa.calls.single().second
+        assertTrue(f.ca.snapshot().setup.started); assertTrue(f.cb.snapshot().setup.started)
+        offerer.events.description(SessionDescription.Type.OFFER, sdp); f.pump()
+        offerer.events.failed(VoiceMediaFailure.CANDIDATE); f.pump()
+        assertEquals("M05", f.ca.snapshot().setup.failureCode)
+        assertEquals(1, f.ca.snapshot().setup.descriptionsSent)
+        assertEquals(1, f.cb.snapshot().setup.descriptionsReceived)
+        assertEquals(VoiceHandshake.Phase.ENDED, f.cb.snapshot().handshake.phase)
+        assertTrue(f.cb.snapshot().setup.started)
+        assertNull(f.cb.snapshot().setup.failureCode) // END does not disclose why the peer stopped.
+        assertTrue(f.ca.start(id)); assertEquals(VoiceCallCoordinator.SetupSummary(), f.ca.snapshot().setup)
+        f.ca.shutdown(); f.cb.shutdown()
+    }
     @Test fun staleSessionPermissionRevocationAndTimeoutCloseMedia() {
         val f = Fixture(); assertTrue(f.ca.start(id)); f.pump(); assertTrue(f.cb.accept()); f.pump()
         val aMedia = f.fa.calls.single().second; val bMedia = f.fb.calls.single().second

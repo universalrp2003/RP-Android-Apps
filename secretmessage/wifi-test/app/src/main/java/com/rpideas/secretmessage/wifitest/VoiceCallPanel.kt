@@ -231,7 +231,9 @@ internal fun VoiceCallPanel(session: LanChatSession, autoStart: Boolean = false,
             title = { Text(tr("Direct call details")) },
             text = {
                 val summary = state.setup
-                val diagnostics = if (state.error != null) "\n\n" + tr(
+                val diagnostics = if (summary.started || state.error != null) "\n\n" + tr(
+                    "Local diagnostic code: {0}. A dash means no local failure was recorded; it does not mean the call worked.",
+                    summary.failureCode ?: "—") + "\n\n" + tr(
                     "Setup counts (queued / received): descriptions {0} / {1}, candidates {2} / {3}, STUN candidates {4} / {5}. No addresses or audio are shown.",
                     summary.descriptionsSent, summary.descriptionsReceived, summary.candidatesSent, summary.candidatesReceived,
                     summary.reflexiveSent, summary.reflexiveReceived) else ""

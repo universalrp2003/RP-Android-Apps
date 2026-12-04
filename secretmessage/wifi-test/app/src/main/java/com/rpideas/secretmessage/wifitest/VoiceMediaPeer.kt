@@ -22,6 +22,12 @@ import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicBoolean
 
+/** Privacy-safe categories only; never include native error text, addresses or SDP. */
+internal enum class VoiceMediaFailure(val code: String) {
+    INITIALIZATION("M01"), MICROPHONE("M02"), LOCAL_DESCRIPTION("M03"), REMOTE_DESCRIPTION("M04"),
+    CANDIDATE("M05"), TRANSPORT("M06"), INTERNAL("M07")
+}
+
 /**
  * Candidate audio-only WebRTC adapter, connected to the foreground chat controls.
  *
@@ -44,6 +50,7 @@ internal class VoiceMediaPeer private constructor(
         fun connected()
         /** Generic failure only: never log SDP, IPs, credentials or user audio. */
         fun failed()
+        fun failed(reason: VoiceMediaFailure) = failed()
         fun networkChanged() = failed()
     }
 
@@ -65,27 +72,27 @@ internal class VoiceMediaPeer private constructor(
 
     private fun post(action: () -> Unit) {
         if (closed.get()) return
-        try { worker.execute { if (!closed.get()) try { action() } catch (_: Exception) { fail() } } }
+        try { worker.execute { if (!closed.get()) try { action() } catch (_: Exception) { fail(VoiceMediaFailure.INTERNAL) } } }
         catch (_: RejectedExecutionException) { /* closed concurrently */ }
     }
     private fun hasMicrophone() = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
     /** Caller must confirm both people accepted and the current MLS peer is verified. */
     private fun initialize() = post {
-        if (!hasMicrophone()) { fail(); return@post }
+        if (!hasMicrophone()) { fail(VoiceMediaFailure.MICROPHONE); return@post }
         watchDefaultNetwork()
         VoiceWebRtcRuntime.initialize(context)
         val audio = JavaAudioDeviceModule.builder(context).createAudioDeviceModule().also { audioDevice = it }
         val f = PeerConnectionFactory.builder().setAudioDeviceModule(audio).createPeerConnectionFactory().also { factory = it }
         val config = PeerConnection.RTCConfiguration(iceServers).apply { sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN }
-        val connection = f.createPeerConnection(config, observer) ?: run { fail(); return@post }
+        val connection = f.createPeerConnection(config, observer) ?: run { fail(VoiceMediaFailure.INITIALIZATION); return@post }
         peer = connection
         // Neither negotiation nor track creation grants permission to capture. Keep recording off
         // until WebRTC has connected and verified the remote certificate against authenticated SDP.
         connection.setAudioRecording(false)
         val input = f.createAudioSource(MediaConstraints()).also { source = it }
         val microphone = f.createAudioTrack("voice", input).also { track = it; it.setEnabled(false) }
-        if (connection.addTrack(microphone, listOf("voice")) == null) { fail(); return@post }
+        if (connection.addTrack(microphone, listOf("voice")) == null) { fail(VoiceMediaFailure.INITIALIZATION); return@post }
         if (initiator) createDescription(offer = true)
     }
 
@@ -113,47 +120,47 @@ internal class VoiceMediaPeer private constructor(
     fun remoteDescription(type: SessionDescription.Type, sdp: String) = post {
         if (descriptionStarted || (initiator && type != SessionDescription.Type.ANSWER) ||
             (!initiator && type != SessionDescription.Type.OFFER) || VoiceSdpPolicy.authenticatedFingerprint(sdp) == null) {
-            fail(); return@post
+            fail(VoiceMediaFailure.REMOTE_DESCRIPTION); return@post
         }
-        val connection = peer ?: run { fail(); return@post }
+        val connection = peer ?: run { fail(VoiceMediaFailure.REMOTE_DESCRIPTION); return@post }
         descriptionStarted = true
         connection.setRemoteDescription(object : SimpleSdpObserver() {
             override fun onSetSuccess() = post {
                 remoteSet = true
-                pendingIce.forEach { if (!connection.addIceCandidate(it)) { fail(); return@post } }
+                pendingIce.forEach { if (!connection.addIceCandidate(it)) { fail(VoiceMediaFailure.CANDIDATE); return@post } }
                 pendingIce.clear()
                 if (!initiator) createDescription(offer = false)
             }
-            override fun onSetFailure(error: String?) = post { fail() }
+            override fun onSetFailure(error: String?) = post { fail(VoiceMediaFailure.REMOTE_DESCRIPTION) }
         }, SessionDescription(type, sdp))
     }
 
     fun remoteCandidate(mid: String, line: Int, value: String) = post {
         // Strict signal decoding happens before this adapter; keep an independent bound too.
         if (mid.isEmpty() || mid.length > 128 || line !in 0..255 || value.isEmpty() || value.length > 2048 ||
-            value.any { it == '\n' || it == '\r' || it == '\u0000' }) { fail(); return@post }
+            value.any { it == '\n' || it == '\r' || it == '\u0000' }) { fail(VoiceMediaFailure.CANDIDATE); return@post }
         val c = IceCandidate(mid, line, value)
-        if (remoteSet) { if (peer?.addIceCandidate(c) != true) fail() }
-        else if (pendingIce.size < 64) pendingIce.add(c) else fail()
+        if (remoteSet) { if (peer?.addIceCandidate(c) != true) fail(VoiceMediaFailure.CANDIDATE) }
+        else if (pendingIce.size < 64) pendingIce.add(c) else fail(VoiceMediaFailure.CANDIDATE)
     }
 
     fun mute(value: Boolean) = post {
         muted = value
-        if (!hasMicrophone()) { fail(); return@post }
+        if (!hasMicrophone()) { fail(VoiceMediaFailure.MICROPHONE); return@post }
         track?.setEnabled(!value && peer?.connectionState() == PeerConnection.PeerConnectionState.CONNECTED)
     }
 
     private fun createDescription(offer: Boolean) {
-        val connection = peer ?: run { fail(); return }
+        val connection = peer ?: run { fail(VoiceMediaFailure.LOCAL_DESCRIPTION); return }
         val callback = object : SimpleSdpObserver() {
             override fun onCreateSuccess(description: SessionDescription?) = post {
-                if (description == null || VoiceSdpPolicy.authenticatedFingerprint(description.description) == null) { fail(); return@post }
+                if (description == null || VoiceSdpPolicy.authenticatedFingerprint(description.description) == null) { fail(VoiceMediaFailure.LOCAL_DESCRIPTION); return@post }
                 connection.setLocalDescription(object : SimpleSdpObserver() {
                     override fun onSetSuccess() = post { callbacks.localDescription(description.type, description.description) }
-                    override fun onSetFailure(error: String?) = post { fail() }
+                    override fun onSetFailure(error: String?) = post { fail(VoiceMediaFailure.LOCAL_DESCRIPTION) }
                 }, description)
             }
-            override fun onCreateFailure(error: String?) = post { fail() }
+            override fun onCreateFailure(error: String?) = post { fail(VoiceMediaFailure.LOCAL_DESCRIPTION) }
         }
         if (offer) connection.createOffer(callback, MediaConstraints()) else connection.createAnswer(callback, MediaConstraints())
     }
@@ -172,7 +179,8 @@ internal class VoiceMediaPeer private constructor(
         override fun onConnectionChange(state: PeerConnection.PeerConnectionState?) = post {
             when (state) {
                 PeerConnection.PeerConnectionState.CONNECTED -> {
-                    if (!remoteSet || !hasMicrophone()) { fail(); return@post }
+                    if (!remoteSet) { fail(VoiceMediaFailure.REMOTE_DESCRIPTION); return@post }
+                    if (!hasMicrophone()) { fail(VoiceMediaFailure.MICROPHONE); return@post }
                     peer?.setAudioRecording(true)
                     track?.setEnabled(!muted)
                     callbacks.connected()
@@ -180,7 +188,7 @@ internal class VoiceMediaPeer private constructor(
                 // Do not keep capture running indefinitely during a disconnected transport.
                 // A later retry must be a new, explicitly consented call.
                 PeerConnection.PeerConnectionState.DISCONNECTED,
-                PeerConnection.PeerConnectionState.FAILED, PeerConnection.PeerConnectionState.CLOSED -> fail()
+                PeerConnection.PeerConnectionState.FAILED, PeerConnection.PeerConnectionState.CLOSED -> fail(VoiceMediaFailure.TRANSPORT)
                 else -> Unit
             }
         }
@@ -199,10 +207,10 @@ internal class VoiceMediaPeer private constructor(
         try { worker.execute { dispose() } } catch (_: RejectedExecutionException) { }
         worker.shutdown()
     }
-    private fun fail(networkChanged: Boolean = false) {
+    private fun fail(reason: VoiceMediaFailure = VoiceMediaFailure.INTERNAL, networkChanged: Boolean = false) {
         if (!closed.compareAndSet(false, true)) return
         dispose(); worker.shutdown()
-        runCatching { if (networkChanged) callbacks.networkChanged() else callbacks.failed() }
+        runCatching { if (networkChanged) callbacks.networkChanged() else callbacks.failed(reason) }
     }
     private fun dispose() {
         // Release on the same serial executor. No network, audio or credential logging.

@@ -18,6 +18,7 @@ internal object TamilText {
         "Active voice call" to "நடப்பிலுள்ள குரல் அழைப்பு",
         "Voice call active" to "குரல் அழைப்பு நடக்கிறது",
         "Voice could not connect. The network or the app may be responsible. Try Wi-Fi." to "குரல் அழைப்பை இணைக்க முடியவில்லை. வலையமைப்பு அல்லது செயலியில் சிக்கல் இருக்கலாம். வைஃபை முயற்சிக்கவும்.",
+        "Local diagnostic code: {0}. A dash means no local failure was recorded; it does not mean the call worked." to "இந்தச் சாதனத்தின் சோதனைக் குறியீடு: {0}. கோடு இருந்தால் இங்கே பிழை பதிவாகவில்லை என்று பொருள்; அழைப்பு வேலை செய்தது என்று பொருளல்ல.",
         "Setup counts (queued / received): descriptions {0} / {1}, candidates {2} / {3}, STUN candidates {4} / {5}. No addresses or audio are shown." to "இணைப்பு எண்ணிக்கை (அனுப்பக் காத்திருப்பவை / பெறப்பட்டவை): விவரங்கள் {0} / {1}, இணைப்புத் தேர்வுகள் {2} / {3}, STUN தேர்வுகள் {4} / {5}. முகவரிகளோ ஒலியோ காட்டப்படாது.",
         "Voice could not connect. Some mobile networks block direct calls. Try Wi-Fi; messages can still work." to "குரல் அழைப்பை இணைக்க முடியவில்லை. சில செல்பேசி வலையமைப்புகள் நேரடி அழைப்புகளைத் தடுக்கின்றன. வைஃபை முயற்சிக்கவும்; செய்திகள் தொடர்ந்து செயல்படலாம்.",
         "Shown while a voice call is active. It contains no contact names or messages." to "குரல் அழைப்பின்போது காட்டப்படும். தொடர்புப் பெயர்களோ செய்திகளோ இதில் இருக்காது.",

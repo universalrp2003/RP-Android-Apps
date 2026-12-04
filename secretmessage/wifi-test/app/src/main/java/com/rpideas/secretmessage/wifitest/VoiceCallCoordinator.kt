@@ -41,13 +41,15 @@ internal class VoiceCallCoordinator(
         fun candidate(mid: String, line: Int, text: String)
         fun connected()
         fun failed()
+        fun failed(reason: VoiceMediaFailure) = failed()
         fun networkChanged() = failed()
     }
     fun interface MediaFactory { fun open(initiator: Boolean, events: MediaEvents): Media? }
     /** Counts only, never IP addresses, SDP, candidates, identifiers, credentials or audio. */
     data class SetupSummary(val descriptionsSent: Int = 0, val descriptionsReceived: Int = 0,
                             val candidatesSent: Int = 0, val candidatesReceived: Int = 0,
-                            val reflexiveSent: Int = 0, val reflexiveReceived: Int = 0)
+                            val reflexiveSent: Int = 0, val reflexiveReceived: Int = 0,
+                            val started: Boolean = false, val failureCode: String? = null)
     data class State(val handshake: VoiceHandshake.State = VoiceHandshake.State(), val connecting: Boolean = false,
                      val connected: Boolean = false, val error: String? = null, val muted: Boolean = false,
                      val setup: SetupSummary = SetupSummary(), val peerSpeaker: Boolean? = null)
@@ -162,6 +164,7 @@ internal class VoiceCallCoordinator(
                 }
                 state = state.copy(setup = state.setup.copy(descriptionsReceived = minOf(2, state.setup.descriptionsReceived + 1)))
                 media?.description(type, signal.text)
+                emit()
             }
             VoiceSignalCodec.Kind.ICE -> {
                 if (++incomingCandidates > MAX_CANDIDATES) abort("Too many connection candidates", true)
@@ -169,6 +172,7 @@ internal class VoiceCallCoordinator(
                     state = state.copy(setup = state.setup.copy(candidatesReceived = incomingCandidates,
                         reflexiveReceived = state.setup.reflexiveReceived + if (serverReflexive(signal.text)) 1 else 0))
                     media?.candidate(signal.mid, signal.line, signal.text)
+                    emit()
                 }
             }
             else -> Unit
@@ -205,7 +209,7 @@ internal class VoiceCallCoordinator(
         if (!usable() || !audio.held() || !canUseMicrophone() || media != null) { abort("Microphone is unavailable", notifyPeer = true); return false }
         val id = state.handshake.id ?: return false
         incomingCandidates = 0; outgoingCandidates = 0
-        state = state.copy(connecting = true, connected = false)
+        state = state.copy(connecting = true, connected = false, setup = state.setup.copy(started = true))
         connectionDeadline = now().let { if (it > Long.MAX_VALUE - CONNECTION_WAIT_MS) Long.MAX_VALUE else it + CONNECTION_WAIT_MS }
         val events = object : MediaEvents {
             override fun description(type: SessionDescription.Type, sdp: String) = synchronized(this@VoiceCallCoordinator) {
@@ -219,14 +223,17 @@ internal class VoiceCallCoordinator(
                     abort("Unexpected local description", true); return@synchronized
                 }
                 if (!channel.send(handle, VoiceSignalCodec.Signal(kind, id, text = sdp))) abort("Could not send media description", false)
-                else state = state.copy(setup = state.setup.copy(descriptionsSent = state.setup.descriptionsSent + 1))
+                else { state = state.copy(setup = state.setup.copy(descriptionsSent = state.setup.descriptionsSent + 1)); emit() }
             }
             override fun candidate(mid: String, line: Int, text: String) = synchronized(this@VoiceCallCoordinator) {
                 if (!active(id)) return@synchronized
                 if (++outgoingCandidates > MAX_CANDIDATES) { abort("Too many connection candidates", true); return@synchronized }
                 if (!channel.send(handle, VoiceSignalCodec.Signal(VoiceSignalCodec.Kind.ICE, id, text, mid, line))) abort("Could not send connection data", false)
-                else state = state.copy(setup = state.setup.copy(candidatesSent = outgoingCandidates,
-                    reflexiveSent = state.setup.reflexiveSent + if (serverReflexive(text)) 1 else 0))
+                else {
+                    state = state.copy(setup = state.setup.copy(candidatesSent = outgoingCandidates,
+                        reflexiveSent = state.setup.reflexiveSent + if (serverReflexive(text)) 1 else 0))
+                    emit()
+                }
             }
             override fun connected() = synchronized(this@VoiceCallCoordinator) {
                 if (!active(id)) return@synchronized
@@ -234,7 +241,13 @@ internal class VoiceCallCoordinator(
                 connectionDeadline = 0L
                 state = state.copy(connecting = false, connected = true); emit()
             }
-            override fun failed() = synchronized(this@VoiceCallCoordinator) { if (active(id)) abort("Voice connection failed", true) }
+            override fun failed() = failed(VoiceMediaFailure.INTERNAL)
+            override fun failed(reason: VoiceMediaFailure) = synchronized(this@VoiceCallCoordinator) {
+                if (active(id)) {
+                    state = state.copy(setup = state.setup.copy(failureCode = reason.code))
+                    abort("Voice connection failed", true)
+                }
+            }
             override fun networkChanged() = synchronized(this@VoiceCallCoordinator) {
                 if (active(id)) abort("Network changed. Start a new voice call.", true)
             }
@@ -276,8 +289,18 @@ internal class VoiceCallCoordinator(
         val id = state.handshake.id
         if (notifyPeer && id != null && usable()) channel.send(handle, VoiceSignalCodec.Signal(VoiceSignalCodec.Kind.END, id))
         releaseMedia(); connectionDeadline = 0L
+        val code = state.setup.failureCode ?: when (message) {
+            "Connection timed out" -> "C01"
+            "Network changed. Start a new voice call." -> "C02"
+            "Microphone is unavailable" -> "C03"
+            "Invalid media description", "Invalid local description", "Unexpected media description", "Unexpected local description" -> "C04"
+            "Could not send call control", "Could not send media description", "Could not send connection data" -> "C05"
+            "Too many connection candidates" -> "C06"
+            "Voice connection could not start" -> "C07"
+            else -> "C00"
+        }
         state = state.copy(handshake = VoiceHandshake.State(VoiceHandshake.Phase.ENDED, failure = VoiceHandshake.Failure.CANCELLED),
-            connecting = false, connected = false, error = message)
+            connecting = false, connected = false, error = message, setup = state.setup.copy(failureCode = code))
         emit()
     }
     private fun serverReflexive(candidate: String): Boolean {
@@ -307,6 +330,7 @@ internal class WebRtcVoiceMediaFactory(
                 override fun localCandidate(candidate: IceCandidate) = events.candidate(candidate.sdpMid, candidate.sdpMLineIndex, candidate.sdp)
                 override fun connected() = events.connected()
                 override fun failed() = events.failed()
+                override fun failed(reason: VoiceMediaFailure) = events.failed(reason)
                 override fun networkChanged() = events.networkChanged()
             }) ?: return null
         return object : VoiceCallCoordinator.Media {
