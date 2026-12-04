@@ -118,7 +118,7 @@ internal fun WifiTestApp(
     // Keep the screen on while a chat starts or is open, as the LAN smoke test does.
     val view = LocalView.current
     // Let the device lock normally when a chat is left open; lifecycle starts the away timer.
-    val features by session.features.choices.collectAsState()
+    val features by session.features.choices.collectAsStateWithLifecycle()
     val keepScreenOn = connection is ConnectionState.Hosting || connection is ConnectionState.Joining ||
         connection is ConnectionState.Comparing
     DisposableEffect(keepScreenOn) {
