@@ -52,18 +52,28 @@ def validate_zip(data, name, size, digest):
 
 
 def check_metadata():
+    expected_catalog_dir = Path(os.environ.get('EXPECTED_CATALOG_DIR', ROOT / 'site'))
+    catalog_names = {f'catalog{suffix}.json' for suffix in ('', '-v2', '-v3', '-v4', '-v5', '-v6', '-v7')}
     for name in ('index.html', 'oor-arivippu-guide.html', 'tv-guard-guide.html', 'tamilan-keyboard-guide.html', 'release-dates.json', 'catalog.json', 'catalog-v2.json', 'catalog-v3.json', 'catalog-v4.json', 'catalog-v5.json', 'catalog-v6.json', 'catalog-v7.json', 'phone-to-phone-guide.html', 'weekly-money-guide.html', 'live-guard-guide.html', 'animal-sounds-guide.html', 'images/social-preview-v21.png', 'images/tamilan-keyboard/tamil.png', 'images/tamilan-keyboard/english.png', 'images/tamilan-keyboard/symbols.png', 'images/tamilan-keyboard/settings.png', 'images/tamilan-keyboard/picker.png'):
         data = get_bounded(name, 2_000_000)
-        local = (ROOT / 'site' / name).read_bytes()
+        # Catalogs are deliberately regenerated from canonical public release metadata during
+        # the build. Compare Pages to that exact generated artifact, not the older checked-in
+        # snapshot; all other web assets remain pinned to the reviewed source checkout.
+        expected = expected_catalog_dir / name if name in catalog_names else ROOT / 'site' / name
+        local = expected.read_bytes()
         matches = data == local if name.endswith(('.html', '.png')) else json.loads(data) == json.loads(local)
         if not matches:
             raise ValueError('Live metadata is not the tested current source: ' + name)
-    print('PASS: live HTML, social preview image, release dates and catalogs match tested source', flush=True)
+    print('PASS: live HTML, social preview image, release dates and generated catalogs match tested source', flush=True)
 
 
 def main():
     assert os.environ.get('GITHUB_ACTIONS') == 'true' and os.environ.get('GITHUB_REF') == 'refs/heads/main'
     assert os.environ['PAGES_URL'].rstrip('/') + '/' == BASE
+    expected_catalog_dir = Path(os.environ['EXPECTED_CATALOG_DIR'])
+    for suffix in ('', '-v2', '-v3', '-v4', '-v5', '-v6', '-v7'):
+        if not (expected_catalog_dir / f'catalog{suffix}.json').is_file():
+            raise FileNotFoundError('Generated catalog verification artifact is incomplete')
     # Allow bounded CDN propagation; do not accept stale pages or weaken hash checks.
     for attempt in range(8):
         try:

@@ -152,6 +152,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/build_store_catalog.py
 
+      - name: Preserve exact generated catalogs for deployed-byte verification
+        uses: actions/upload-artifact@v7
+        with:
+          name: expected-live-catalogs
+          path: site/catalog*.json
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v5
         with:
@@ -170,6 +178,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Download exact generated catalogs for deployed-byte verification
+        uses: actions/download-artifact@v7
+        with:
+          name: expected-live-catalogs
+          path: expected-live-catalogs
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
@@ -178,4 +191,5 @@ jobs:
       - name: Verify deployed metadata, nine exact public APK/ZIP downloads and safe Launcher screenshots
         env:
           PAGES_URL: ${{ steps.deployment.outputs.page_url }}
+          EXPECTED_CATALOG_DIR: expected-live-catalogs
         run: python3 tools/verify_live_three_releases.py
