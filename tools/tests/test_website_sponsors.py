@@ -32,7 +32,7 @@ class SponsorLinksTest(unittest.TestCase):
 
     def test_guides_have_direct_sponsor_link(self):
         guides = sorted((ROOT/'site').glob('*-guide.html'))
-        self.assertEqual(len(guides), 6)
+        self.assertEqual(len(guides), 7)
         for guide in guides:
             page = Tags(); page.feed(guide.read_text())
             self.assertTrue(any(t == 'a' and a.get('href') == PROFILE for t, a in page.tags), guide.name)
