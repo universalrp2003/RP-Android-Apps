@@ -113,20 +113,22 @@ class WebsiteUsabilityTest(unittest.TestCase):
         ids = re.findall(r'<h2 id="(app-[^"]+)"', regular)
         self.assertEqual(len(ids), 19)
         localization.verify_newest_first(site, ids)
-        self.assertEqual(ids[:7], ['app-live-guard', 'app-tamilan-keyboard', 'app-tv-guard', 'app-ramesh-radio', 'app-system-app-disabler', 'app-kurippu', 'app-weekly-money'])
+        self.assertEqual(ids[:7], ['app-secret-message', 'app-live-guard', 'app-tamilan-keyboard', 'app-tv-guard', 'app-ramesh-radio', 'app-system-app-disabler', 'app-kurippu'])
 
         # Moving the oldest card to the front must be rejected.
-        oldest = site.index('        <!-- Secret Message -->')
-        end = site.index('</article>', oldest) + len('</article>')
+        oldest_heading = f'<h2 id="{ids[-1]}"'
+        heading = site.index(oldest_heading)
+        oldest = site.rfind('<article class="card">', 0, heading)
+        end = site.index('</article>', heading) + len('</article>')
         block = site[oldest:end]
         shuffled = site[:oldest] + site[end:]
-        first = shuffled.index('        <!-- Live Guard -->')
+        first = shuffled.index('        <!-- Secret Message -->')
         shuffled = shuffled[:first] + block + '\n\n' + shuffled[first:]
         shuffled_ids = re.findall(
             r'<h2 id="(app-[^"]+)"',
             re.search(r'aria-label="19 regular Android applications">(.*?)</section>', shuffled, re.S)[1],
         )
-        self.assertEqual(shuffled_ids[0], 'app-secret-message')
+        self.assertEqual(shuffled_ids[0], ids[-1])
         with self.assertRaises(ValueError):
             localization.verify_newest_first(shuffled, shuffled_ids)
         # And moving a middle card above the newest one must be rejected too.
@@ -135,7 +137,7 @@ class WebsiteUsabilityTest(unittest.TestCase):
         end = pristine.index('</article>', middle) + len('</article>')
         block = pristine[middle:end]
         reordered = pristine[:middle] + pristine[end:]
-        top = reordered.index('        <!-- Live Guard -->')
+        top = reordered.index('        <!-- Secret Message -->')
         reordered = reordered[:top] + block + '\n\n' + reordered[top:]
         ids2 = re.findall(
             r'<h2 id="(app-[^"]+)"',
@@ -176,8 +178,8 @@ class WebsiteUsabilityTest(unittest.TestCase):
         for summary in summaries:
             self.assertEqual(help_box.count('<summary>' + summary), 1, summary)
         for text in ('Android 8.0 or newer, except RP Vocal Remover Studio (Android 10+)', 'Android 16 (API 36)',
-                     'except Secret Message 1.1.3, which targets Android 15 (API 35)',
-                     'Secret Message 1.1.3 மட்டும் Android 15 (API 35)',
+                     'except Secret Message 1.2.0, which targets Android 15 (API 35)',
+                     'Secret Message 1.2.0 மட்டும் Android 15 (API 35)',
                      'arm64-v8a, armeabi-v7a', 'not for x86 devices', "the project's own release-key-signed builds, not Play Store builds",
                      'unrestricted background use', 'href="live-guard-guide.html"', 'nothing here asks you to disable Play Protect or system warnings',
                      '<strong>Ramesh Radio</strong>: a radio player', 'it is not a weather alert app',

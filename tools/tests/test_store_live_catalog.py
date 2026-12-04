@@ -114,9 +114,17 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         sounds=next(a for a in current['apps'] if a['id']=='animalvoice')
         self.assertEqual('Animal Sounds',sounds['name'])
         self.assertEqual('com.universalrp.animalvoice.experimental',sounds['packageName'])
-        # The Store 0.18 fallback is frozen at Radio 1.31; the live feed may safely advance.
-        self.assertEqual([a for a in bundled if a['id'] not in ('kurippu', 'radio', 'tamilkeyboard', 'tvguard')],
-                         [a for a in current['apps'] if a['id'] not in ('radio', 'tvguard')])
+        # The Store 0.18 fallback is frozen at Radio 1.31 and Secret Message 1.1.3; the live feed may safely advance.
+        dynamic_ids = ('radio', 'tvguard', 'secretmessage')
+        self.assertEqual([a for a in bundled if a['id'] not in ('kurippu', 'tamilkeyboard', *dynamic_ids)],
+                         [a for a in current['apps'] if a['id'] not in dynamic_ids])
+        bundled_secret = next(a for a in bundled if a['id'] == 'secretmessage')
+        live_secret = next(a for a in current['apps'] if a['id'] == 'secretmessage')
+        self.assertEqual((bundled_secret['version'], live_secret['version']), ('1.1.3', '1.2.0'))
+        for key in ('id', 'name', 'tamilName', 'packageName'):
+            self.assertEqual(bundled_secret[key], live_secret[key])
+        self.assertEqual((live_secret['size'], live_secret['sha256']),
+                         (78457786, '076e15bb9968a84b89829f20cb94cfaaa3d691a24c9ae6c4f72bbffbcc440ada'))
         bundled_radio = next(a for a in bundled if a['id'] == 'radio')
         live_radio = next(a for a in current['apps'] if a['id'] == 'radio')
         self.assertEqual((bundled_radio['version'], live_radio['version']), ('1.31', '1.33'))

@@ -59,7 +59,7 @@ jobs:
               ("live-guard-v3.13", "CleanSweep-v3.13.apk", 14849199, "925d5ee1019d31249ff7be8bfd8043d5ee084e91b31809d4d84746151393cece"),
               ("tamilan-store-v0.20", "Tamilan-Store-v0.20.apk", 23159237, "78785e881b62eedc4be20a6c48200d892840a301e8e247815914c8a95373f0e0"),
               ("voice-notes-v1.3.4", "Voice-Notes-v1.3.4.apk", 13135195, "1aa2ea8eb1037098881ce4a0a4329b6164f77a77e0ab31112610fa2d03f8094a"),
-              ("secret-message-v1.1.3", "Secret-Message-v1.1.3.apk", 29460361, "2a3baf666490bec882a7f6ff85e5080a72e6c57f2c92e527601a7aca3216007c"),
+              ("secret-message-v1.2.0", "Secret-Message-v1.2.0.apk", 78457786, "076e15bb9968a84b89829f20cb94cfaaa3d691a24c9ae6c4f72bbffbcc440ada"),
               ("sms-guard-v1.1.18", "SMS-Guard-v1.1.18.apk", 12873680, "22c3f7ed4dee0533679022a9099cfe0a55da2a1bc60099ebd3bd5a28f6997222"),
               ("vasanthi-ai-v1.1.6", "Vasanthi-AI-v1.1.6.apk", 45794346, "5b59ba8dbe7cf2624ac3e50000547350dd6b6af846f38a39010e2ba5feadc829"),
               ("oor-arivippu-v1.1.26", "Oor-Arivippu-v1.1.26.apk", 12941104, "96ff45915749f5f1a851ff246ee9ddcd0b83886b3d1017e6ab5f22661d17d22c"),
@@ -92,9 +92,10 @@ jobs:
               print(f"VERIFIED CDN MIRROR: {apk_name} ({expected_size:,} B) + {zip_name} ({zip_path.stat().st_size:,} B)")
           # Each release is stored twice (the .apk and a byte-identical stored .zip), so the
           # deploy size is roughly double. upload-pages-artifact compresses the archive and the
-          # hard limit is 1 GB, so hold the mirror well below it and prune instead of growing.
+          # hard limit is 1 GB; retain a 100 MB reserve for site assets and ZIP metadata.
+          # Prune older mirrors rather than growing beyond this explicit budget.
           mirrored = 2 * sum((out_dir / apk_name).stat().st_size for _, apk_name, _, _ in RELEASES)
-          MIRROR_BUDGET = 800_000_000
+          MIRROR_BUDGET = 900_000_000
           assert mirrored <= MIRROR_BUDGET, f"Site mirror budget exceeded: {mirrored:,} B > {MIRROR_BUDGET:,} B; prune an older mirror"
           print(f"Site mirror budget: {mirrored:,} B of {MIRROR_BUDGET:,} B across {len(RELEASES)} releases")
           PY
@@ -123,8 +124,8 @@ jobs:
           test -s site/apks/Tamilan-Store-v0.20.zip
           test -s site/apks/Voice-Notes-v1.3.4.apk
           test -s site/apks/Voice-Notes-v1.3.4.zip
-          test -s site/apks/Secret-Message-v1.1.3.apk
-          test -s site/apks/Secret-Message-v1.1.3.zip
+          test -s site/apks/Secret-Message-v1.2.0.apk
+          test -s site/apks/Secret-Message-v1.2.0.zip
           test -s site/apks/SMS-Guard-v1.1.18.apk
           test -s site/apks/SMS-Guard-v1.1.18.zip
           test -s site/apks/Vasanthi-AI-v1.1.6.apk

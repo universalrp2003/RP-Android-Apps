@@ -41,3 +41,10 @@ Version 1.2.0 / code 6.
 `Secret-Message-v1.2.0.apk` Android 8.0 (API 26) அல்லது அதற்குப் புதிய பதிப்பை ஆதரிக்கிறது. தனி workflow கட்டமைப்பு, unit சோதனைகள், கையொப்பச் சரிபார்ப்பு மற்றும் Android 15 முன்மாதிரி விரைவு சோதனையை நடத்துகிறது. இந்த வெளியீடு About உரை மற்றும் இணைப்புகளைப் புதுப்பிக்கிறது; தனி Phone to Phone செயலியின் package அல்லது அதன் வெளியிடப்படாத நிலையை மாற்றாது.
 
 பதிப்பு 1.2.0 / code 6.
+
+## Verified APK Checksum (`universalrp2003/RP-Android-Apps`)
+
+- **Official Website:** <https://universalrp2003.github.io/RP-Android-Apps/>
+- **Direct Download:** [`Secret-Message-v1.2.0.apk`](https://github.com/universalrp2003/RP-Android-Apps/releases/download/secret-message-v1.2.0/Secret-Message-v1.2.0.apk)
+- **Exact Size:** `78,457,786` bytes
+- **SHA-256:** `076e15bb9968a84b89829f20cb94cfaaa3d691a24c9ae6c4f72bbffbcc440ada`

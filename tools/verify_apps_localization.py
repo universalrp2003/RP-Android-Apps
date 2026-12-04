@@ -718,7 +718,7 @@ def verify_about_links() -> None:
             'tagPrefix = "pulseeq"', 'version = "1.11"',
             'tagPrefix = "rp-vocal-remover-studio"', 'version = "0.1.16"',
             'tagPrefix = "oor-arivippu"', 'version = "1.1.26"',
-            'tagPrefix = "secret-message"', 'version = "1.1.3"',
+            'tagPrefix = "secret-message"', 'version = "1.2.0"',
             'tagPrefix = "expense-tracker"', 'version = "1.2"',
             'tagPrefix = "voice-notes"', 'version = "1.3.4"',
             'tagPrefix = "vasanthi-ai"', 'version = "1.1.6"',
