@@ -52,6 +52,9 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Verify the pinned fresh-install signing policy
+        run: python3 tools/verify_release_signing_policy.py --fresh-install
+
       - name: Confirm the exact completed candidate run and its unexpired artifact
         shell: bash
         run: |
