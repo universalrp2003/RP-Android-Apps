@@ -1,7 +1,10 @@
 import hashlib
 import importlib.util
 import io
+import json
+import os
 from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import patch
 import zipfile
@@ -68,3 +71,31 @@ class LiveReleaseVerificationTests(unittest.TestCase):
         with patch.object(live, 'get_bounded', side_effect=fetch):
             with self.assertRaisesRegex(ValueError, 'social-preview-v21.png'):
                 live.check_metadata()
+
+    def test_generated_live_catalogs_are_compared_to_build_artifact(self):
+        with tempfile.TemporaryDirectory() as directory:
+            expected_dir = Path(directory)
+            for suffix in ('', '-v2', '-v3', '-v4', '-v5', '-v6', '-v7'):
+                name = f'catalog{suffix}.json'
+                contents = json.loads((live.ROOT / 'site' / name).read_text())
+                if suffix == '-v7':
+                    # Public-release metadata can advance the generated feed without changing
+                    # the reviewed static fixture checked into the source tree.
+                    contents['updated'] = '2026-12-04'
+                (expected_dir / name).write_text(json.dumps(contents))
+            built_catalog_v7 = (expected_dir / 'catalog-v7.json').read_bytes()
+
+            def fetch(name, limit):
+                if name == 'catalog-v7.json':
+                    return built_catalog_v7
+                return (live.ROOT / 'site' / name).read_bytes()
+
+            with patch.dict(os.environ, {'EXPECTED_CATALOG_DIR': directory}), \
+                 patch.object(live, 'get_bounded', side_effect=fetch):
+                live.check_metadata()
+
+            (expected_dir / 'catalog-v7.json').write_text('{"schema":999}')
+            with patch.dict(os.environ, {'EXPECTED_CATALOG_DIR': directory}), \
+                 patch.object(live, 'get_bounded', side_effect=fetch):
+                with self.assertRaisesRegex(ValueError, 'catalog-v7.json'):
+                    live.check_metadata()
