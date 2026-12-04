@@ -79,7 +79,7 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         # timestamps are independently recorded in release-dates.json.
         self.assertEqual(snapshot['updated'],served_current['updated'])
         self.assertEqual(served_legacy,dict(served_current,apps=[a for a in served_current['apps'] if a['id'] not in ('dailyvault','tvguard','appdisabler')]))
-        self.assertEqual({a['id'] for a in snapshot['apps'] if a['id'] not in ('weeklymoney','animalvoice','kurippu','tamilkeyboard')},{a['id'] for a in served_current['apps']})
+        self.assertEqual({a['id'] for a in snapshot['apps'] if a['id'] not in ('weeklymoney','animalvoice','kurippu','tamilkeyboard','phonetophone')},{a['id'] for a in served_current['apps']})
         bundled={a['id']:a for a in snapshot['apps']}
         for app in served_current['apps']:
             before=bundled[app['id']]
@@ -88,8 +88,8 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
             numeric=lambda v:tuple(map(int,v.split('.')))+(0,)*(4-len(v.split('.')))
             self.assertGreaterEqual(numeric(app['version']),numeric(before['version']))
         source=(ROOT/'tamilanstore/src/main/java/com/universalrp/tamilanstore/LiveCatalog.kt').read_text()
-        # This build's bounded fallback is the frozen sixteen-entry endpoint older Stores read.
-        self.assertIn('"catalog-v5.json", false',source)
+        # The v7 endpoint falls back through frozen v6 and v5 catalogs for older deployments.
+        self.assertIn('Catalog.WEBSITE + "catalog-v5.json"',source)
 
     def test_new_store_v3_adds_owner_notebook_without_changing_old_id_sets(self):
         snapshot=json.loads((ROOT/'tamilanstore/src/main/assets/catalog.json').read_text())
@@ -101,8 +101,8 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         self.assertEqual('Weekly Money',preview['name'])
         self.assertEqual('com.universalrp.weeklymoney.preview.notebook',preview['packageName'])
         source=(ROOT/'tamilanstore/src/main/java/com/universalrp/tamilanstore/LiveCatalog.kt').read_text()
-        self.assertIn('"catalog-v5.json", false',source)
-        self.assertIn('connection.responseCode == 404 && allowLegacy',source)
+        self.assertIn('Catalog.WEBSITE + "catalog-v5.json"', source)
+        self.assertIn('connection.responseCode == 404 && fallbacks.isNotEmpty()', source)
 
     def test_new_store_v4_adds_animal_sounds_without_changing_old_id_sets(self):
         bundled=json.loads((ROOT/'tamilanstore/src/main/assets/catalog.json').read_text())['apps']
@@ -114,17 +114,26 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         sounds=next(a for a in current['apps'] if a['id']=='animalvoice')
         self.assertEqual('Animal Sounds',sounds['name'])
         self.assertEqual('com.universalrp.animalvoice.experimental',sounds['packageName'])
-        # The Store 0.18 fallback is frozen at Radio 1.31; the live feed may safely advance.
-        self.assertEqual([a for a in bundled if a['id'] not in ('kurippu', 'radio', 'tamilkeyboard', 'tvguard')],
-                         [a for a in current['apps'] if a['id'] not in ('radio', 'tvguard')])
+        # The Store 0.18 fallback is frozen at Radio 1.31 and Secret Message 1.1.3; the live feed may safely advance.
+        dynamic_ids = ('radio', 'tvguard', 'secretmessage')
+        self.assertEqual([a for a in bundled if a['id'] not in ('kurippu', 'tamilkeyboard', 'phonetophone', *dynamic_ids)],
+                         [a for a in current['apps'] if a['id'] not in dynamic_ids])
+        bundled_secret = next(a for a in bundled if a['id'] == 'secretmessage')
+        live_secret = next(a for a in current['apps'] if a['id'] == 'secretmessage')
+        self.assertEqual((bundled_secret['version'], live_secret['version']), ('1.1.3', '1.2.0'))
+        for key in ('id', 'name', 'tamilName', 'packageName'):
+            self.assertEqual(bundled_secret[key], live_secret[key])
+        self.assertEqual((live_secret['size'], live_secret['sha256']),
+                         (78457786, '076e15bb9968a84b89829f20cb94cfaaa3d691a24c9ae6c4f72bbffbcc440ada'))
         bundled_radio = next(a for a in bundled if a['id'] == 'radio')
         live_radio = next(a for a in current['apps'] if a['id'] == 'radio')
         self.assertEqual((bundled_radio['version'], live_radio['version']), ('1.31', '1.33'))
         for key in ('id', 'name', 'tamilName', 'packageName'):
             self.assertEqual(bundled_radio[key], live_radio[key])
         source=(ROOT/'tamilanstore/src/main/java/com/universalrp/tamilanstore/LiveCatalog.kt').read_text()
-        self.assertIn('const val URL = Catalog.WEBSITE + "catalog-v6.json"',source)
-        self.assertIn('"catalog-v5.json", false',source)
+        self.assertIn('const val URL = Catalog.WEBSITE + "catalog-v7.json"',source)
+        self.assertIn('Catalog.WEBSITE + "catalog-v6.json"', source)
+        self.assertIn('Catalog.WEBSITE + "catalog-v5.json"', source)
 
     def test_store_v5_adds_kurippu_and_keeps_old_feed_frozen(self):
         import tempfile
@@ -136,7 +145,7 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         self.assertEqual(17, len(v4['apps']))
         self.assertEqual(18, len(v5['apps']))
         self.assertEqual({a['id'] for a in v4['apps']} | {'kurippu'}, {a['id'] for a in v5['apps']})
-        self.assertEqual([a for a in snapshot['apps'] if a['id'] != 'tamilkeyboard'], v5['apps'])
+        self.assertEqual([a for a in snapshot['apps'] if a['id'] not in ('tamilkeyboard', 'phonetophone')], v5['apps'])
 
     def test_store_v6_adds_verified_keyboard_without_changing_v5_identity_set(self):
         import tempfile
@@ -148,10 +157,30 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         self.assertEqual(len(v5['apps']), 18)
         self.assertEqual(len(v6['apps']), 19)
         self.assertEqual({a['id'] for a in v5['apps']} | {'tamilkeyboard'}, {a['id'] for a in v6['apps']})
-        self.assertEqual(v6, snapshot)
+        frozen_v6 = dict(snapshot, apps=[a for a in snapshot['apps'] if a['id'] != 'phonetophone'])
+        self.assertEqual(v6, frozen_v6)
         keyboard = next(a for a in v6['apps'] if a['id'] == 'tamilkeyboard')
         self.assertEqual((keyboard['packageName'], keyboard['version'], keyboard['size'], keyboard['sha256']),
                          ('com.universalrp.tamilkeyboard.experimental', '1.1', 178088, '264e1f8b5d513066609dc467d0bd35950aac137300be5ef9ebec8fc71c396c5a'))
+
+    def test_store_v7_adds_phone_to_phone_and_preserves_v6(self):
+        import tempfile
+        snapshot = json.loads((ROOT/'tamilanstore/src/main/assets/catalog.json').read_text())
+        with tempfile.TemporaryDirectory() as directory:
+            module.write_catalogs(snapshot, directory)
+            v6 = json.loads((Path(directory)/'catalog-v6.json').read_text())
+            v7 = json.loads((Path(directory)/'catalog-v7.json').read_text())
+        self.assertEqual(19, len(v6['apps']))
+        self.assertEqual(20, len(v7['apps']))
+        self.assertEqual({a['id'] for a in v6['apps']} | {'phonetophone'}, {a['id'] for a in v7['apps']})
+        self.assertNotIn('phonetophone', {a['id'] for a in v6['apps']})
+        app = next(a for a in v7['apps'] if a['id'] == 'phonetophone')
+        self.assertEqual((app['packageName'], app['version'], app['size'], app['sha256']),
+                         ('com.rpideas.phonetophone', '1.0.0', 78415547, 'a85c7651330ee445eca251c71537ff97229646ca540d8fcd940e613b41e7d036'))
+        source = (ROOT/'tamilanstore/src/main/java/com/universalrp/tamilanstore/LiveCatalog.kt').read_text()
+        self.assertIn('const val URL = Catalog.WEBSITE + "catalog-v7.json"', source)
+        self.assertIn('Catalog.WEBSITE + "catalog-v6.json"', source)
+        self.assertIn('Catalog.WEBSITE + "catalog-v5.json"', source)
 
     def test_served_catalog_uses_exact_website_and_mirror_receipts(self):
         current=json.loads((ROOT/'site/catalog-v2.json').read_text())
@@ -163,4 +192,9 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
             self.assertRegex(app['sha256'],r'^[a-f0-9]{64}$')
             self.assertEqual(app['url'],f'https://github.com/universalrp2003/RP-Android-Apps/releases/download/{tag}/{asset}')
             self.assertIn(f'data-name="{asset}" data-sha="{app["sha256"]}"',site)
-            self.assertIn(f'("{tag}", "{asset}", {app["size"]}, "{app["sha256"]}")',pages)
+            receipt = f'("{tag}", "{asset}", {app["size"]}, "{app["sha256"]}")'
+            if tag == 'secret-message-v1.2.0':
+                self.assertNotIn(receipt, pages)
+                self.assertIn(f'releases/download/{tag}/{asset}', site)
+            else:
+                self.assertIn(receipt, pages)

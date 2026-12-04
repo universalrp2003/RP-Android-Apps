@@ -28,7 +28,7 @@ internal data class ChatWording(
             footer = "No connection in this preview · unsent messages are removed after " +
                 "${UNDELIVERED_TTL_MILLIS / 1_000L} seconds · not encrypted",
             emptyTitle = "Your preview chat",
-            emptyBody = "Type with the built-in English keyboard, or open the drawing pad to draw letters in any " +
+            emptyBody = "Type with the built-in Tamil or English keyboard, or open the drawing pad to draw letters in any " +
                 "language or a picture. Nothing leaves this phone; unsent messages are removed after 30 seconds.",
             settingsButtonDescription = "Preview settings",
         )

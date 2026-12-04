@@ -14,7 +14,9 @@ class KeyboardAboutTest(unittest.TestCase):
         site = (ROOT / 'site/index.html').read_text()
         website = set(re.findall(r'<h2 id="app-([a-z-]+)"', site))
         self.assertEqual(len(slugs), len(set(slugs)))
-        self.assertEqual(set(slugs), website - {'tamilan-keyboard'})
+        # This immutable Keyboard release predates the separate Phone to Phone card.
+        self.assertEqual(website - set(slugs) - {'tamilan-keyboard'}, {'phone-to-phone'})
+        self.assertIn('tamilan-keyboard', website)
         self.assertIn('https://universalrp2003.github.io/RP-Android-Apps/', source)
         self.assertIn('https://github.com/universalrp2003/RP-Android-Apps', source)
         self.assertIn('Rameshprathap R', source)

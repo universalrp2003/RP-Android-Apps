@@ -64,10 +64,7 @@ internal fun SecretMessageApp(
                         sessionStatus = sessionStatus,
                         statusDescription = statusDescription,
                         notice = chatNotice,
-                        onTypeEnglishChar = { key ->
-                            chatNotice = null
-                            viewModel.typeText(key)
-                        },
+                        onReplaceTrailingText = { text -> chatNotice = null; viewModel.replaceTrailingText(text) },
                         onBackspace = viewModel::backspace,
                         onInsertInlineGlyph = { strokes, heightDp -> viewModel.insertGlyph(strokes, heightDp) },
                         onSendInlineMessage = {

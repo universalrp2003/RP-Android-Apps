@@ -33,6 +33,7 @@ android {
         applicationId = "com.rpideas.secretmessage"
         minSdk = 26
         targetSdk = 35
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Raise versionCode by one and versionName (1.x.y: y for fixes, x for new features) for every
         // published version, together with EXPECTED_VERSION/EXPECTED_CODE in
         // .github/workflows/secret-message-wifi-test.yml.
@@ -40,12 +41,17 @@ android {
         versionName = "1.2.0"
         manifestPlaceholders["appLabel"] = "Calculator"
         manifestPlaceholders["normalLauncherLabel"] = "Secret Message"
+        buildConfigField("String", "APP_BRAND", "\"Secret Message\"")
+        buildConfigField("boolean", "CALCULATOR_MODE_AVAILABLE", "true")
+        buildConfigField("String", "INVITE_SCHEME", "\"secretmessage\"")
+        buildConfigField("boolean", "VIDEO_CALL_AVAILABLE", "true")
     }
 
     sourceSets {
         getByName("main") {
             java.srcDirs("src/main/java", productDir.resolve("src/main/java"), layout.buildDirectory.dir("generated/store-handoff"))
             res.srcDirs("src/main/res", productDir.resolve("src/main/res"))
+            assets.srcDirs("src/main/assets", productDir.resolve("src/main/assets"))
         }
     }
 
@@ -107,10 +113,14 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation(platform("androidx.compose:compose-bom:2025.08.00"))
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    // Candidate-only WebRTC core, pinned for foreground one-to-one direct voice transport.
+    implementation("io.github.webrtc-sdk:android:150.7871.09")
     // WebSocket client for the Internet relay; it adds no permissions (INTERNET is already declared).
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
     testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }
 
 tasks.named("preBuild").configure { dependsOn(generateStoreHandoff) }

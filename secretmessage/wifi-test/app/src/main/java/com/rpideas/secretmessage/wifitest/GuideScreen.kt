@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import com.rpideas.secretmessage.preview.BuildConfig
 import com.rpideas.secretmessage.preview.ui.Panel
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
@@ -34,7 +35,25 @@ import com.rpideas.secretmessage.preview.ui.Ink
 @Composable
 internal fun GuideScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     BackHandler(onBack = onBack)
-    val sections = if (Tr.tamil) TAMIL_GUIDE else ENGLISH_GUIDE
+    val rawSections = if (Tr.tamil) TAMIL_GUIDE else ENGLISH_GUIDE
+    val sections = rawSections
+        .filter { (BuildConfig.VIDEO_CALL_AVAILABLE ||
+            (!it.first.contains("video", ignoreCase = true) && !it.first.contains("காணொளி"))) &&
+            (BuildConfig.CALCULATOR_MODE_AVAILABLE ||
+                (!it.first.contains("Calculator mode", ignoreCase = true) && !it.first.contains("கணிப்பான்"))) }
+        .map { (title, body) ->
+            val plainBody = if (BuildConfig.CALCULATOR_MODE_AVAILABLE) body else body
+                .replace("(generic in calculator mode)", "")
+                .replace("The required background notification is generic in calculator mode. ", "A background notification is required. ")
+                .replace("generic in calculator mode. ", "")
+                .replace("Calculator >", "${BuildConfig.APP_BRAND} >")
+                .replace("கணிப்பான் முறையில் அது பொதுவாக இருக்கும்.", "")
+                .replace("கணிப்பான் முறையில் அறிவிப்பு பொதுவாக இருக்கும்;", "")
+                .replace("Calculator-ஐ", "${BuildConfig.APP_BRAND}-ஐ")
+                .replace("The camera notice only reports this phone's screenshot setting, not the other phone. ", "")
+                .replace("படக்கருவி அறிவிப்பு இந்தத் தொலைபேசியின் திரைப் பட அமைப்பை மட்டுமே காட்டும். ", "")
+            Tr.displayBrand(title) to Tr.displayBrand(plainBody)
+        }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -44,7 +63,6 @@ internal fun GuideScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(tr("Guide"), color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            LanguageToggle()
         }
         // Owner request: the same "tap a topic, the text opens" shape as the other five apps.
         // This app keeps its own longer 1.1.0 text because it is a separate Gradle build that
@@ -94,10 +112,17 @@ private val ENGLISH_GUIDE = listOf(
         "means the phone is ready now; grey means it is not reachable now. Both phones need Secret Message 1.1.0 " +
         "or newer and must have chatted once with it.",
     "3. Messages" to
-        "Type with the built-in English keyboard, or open the drawing pad to draw a picture (the default) or letters " +
+        "Type with the built-in Tamil or English keyboard, or open the drawing pad to draw a picture (the default) or letters " +
         "in any language. Messages disappear from both phones after they are viewed and their timer ends (60 to 300 " +
         "seconds, set in Settings). Undelivered messages are removed after 30 seconds. Message content is not " +
         "saved as chat history; remembered phones and settings are stored on this device.",
+    "Chat controls and sounds" to
+        "In an open chat, the paperclip switch controls files and voice messages, the phone switch controls voice calls, " +
+        "and the speaker switch controls incoming message sound. All start on and remember your choice. Turning off a " +
+        "feature ends its current transfer or call. The camera notice only reports this phone's screenshot setting, not " +
+        "the other phone. During a call a warning may show the other phone requested loudspeaker; an older app, an " +
+        "undelivered update, or automatic routing can make that indicator incomplete. Never rely on it for privacy. " +
+        "Chat requests use Android notification settings; existing channel sounds are not changed automatically.",
     "4. Timer, tone, and app lock" to
         "Open Settings to choose the message-view timer (60–300 seconds), select and preview the incoming-message " +
         "tone, and optionally protect the app with the device's biometric or screen lock. The timer cannot be " +
@@ -118,6 +143,18 @@ private val ENGLISH_GUIDE = listOf(
         "pictures, and it does not keep chat history; Cloudflare may keep account-level service statistics. The same-Wi-Fi " +
         "option avoids the Internet relay but does not make an untrusted Wi-Fi network safe. This app has not been " +
         "independently security-reviewed.",
+    "9. Direct voice calls" to
+        "Open a verified chat on both phones and keep it on screen. Tap Voice call; the other person can answer or decline. " +
+        "Both phones must allow the microphone when asked. Use Mute or End voice during the call. A call can continue " +
+        "in the background with its ongoing notification when Android permits it; otherwise it ends on exit. The relay carries chat and call setup, not audio. Direct calls may " +
+        "fail on some networks: there is no TURN voice relay. Cloudflare and Google STUN and the other phone may see IP addresses. " +
+        "Audio may play on the speaker; Android shows microphone use. Calling is not independently security-reviewed.",
+    "10. Foreground video calls" to
+        "In an open verified chat, tap the video-camera icon, review the notice and start. The other person must explicitly accept. " +
+        "Both phones need a video-capable version and camera and microphone permission. Once connected, the front camera starts; " +
+        "use the camera, switch-camera, microphone and hangup symbols to control it. Video ends on Back, Home, app lock or leaving the chat. " +
+        "The other person may record; audio may play through a speaker. Direct video has no TURN relay, and may fail on some networks. " +
+        "Cloudflare and Google STUN and the other phone may see IP addresses. Video calls are not independently security-reviewed.",
     "8. Calculator mode" to
         "In Settings turn on Calculator mode, choose a 6–16 digit PIN and confirm it. Enter the PIN on the calculator and press equals to open Secret Message. There is no PIN recovery: clearing app data can erase this phone's identity, remembered phones and settings. Turn the switch off inside Secret Message to restore its launcher icon. Android App info always says Calculator; package details, permissions, system indicators and device history may still reveal the app. The PIN is a local UI gate, not a security audit.",
     "7. Updates" to
@@ -143,11 +180,19 @@ private val TAMIL_GUIDE = listOf(
         "இப்போது தொடர்பு கொள்ள முடியாது. இரண்டு தொலைபேசிகளிலும் Secret Message 1.1.0 அல்லது புதிய பதிப்பு " +
         "இருக்க வேண்டும்; அதில் ஒருமுறை உரையாடியிருக்க வேண்டும்.",
     "3. செய்திகள்" to
-        "உள்ளமைந்த ஆங்கில விசைப்பலகையில் தட்டச்சு செய்யலாம், அல்லது வரைபலகையைத் திறந்து படம் (இயல்பு) அல்லது " +
+        "உள்ளமைந்த தமிழ் அல்லது ஆங்கில விசைப்பலகையில் தட்டச்சு செய்யலாம், அல்லது வரைபலகையைத் திறந்து படம் (இயல்பு) அல்லது " +
         "எந்த மொழியிலும் எழுத்துகளை வரையலாம். செய்திகள் பார்க்கப்பட்டு அவற்றின் நேரம் முடிந்ததும் இரண்டு " +
         "தொலைபேசிகளிலிருந்தும் மறைந்துவிடும் (60 முதல் 300 வினாடிகள், அமைப்புகளில் மாற்றலாம்). சேராத செய்திகள் " +
         "30 வினாடிகளில் நீக்கப்படும். செய்தி உள்ளடக்கம் chat history ஆகச் சேமிக்கப்படாது; நினைவில் உள்ள " +
         "தொலைபேசிகளும் அமைப்புகளும் இந்தச் சாதனத்தில் சேமிக்கப்படும்.",
+    "உரையாடல் கட்டுப்பாடுகளும் ஒலிகளும்" to
+        "திறந்த உரையாடலில் கோப்புக் குறியீட்டின் சுவிட்ச் கோப்புகளையும் குரல் செய்திகளையும், தொலைபேசிக் குறியீடு " +
+        "குரல் அழைப்புகளையும், ஒலிபெருக்கிக் குறியீடு வரும் செய்தி ஒலியையும் கட்டுப்படுத்தும். அனைத்தும் முதலில் " +
+        "இயக்கத்தில் இருக்கும்; மாற்றம் நினைவில் இருக்கும். அணைத்தால் நடப்பு பரிமாற்றம் அல்லது அழைப்பு முடியும். " +
+        "படக்கருவி அறிவிப்பு இந்தத் தொலைபேசியின் திரைப் பட அமைப்பை மட்டுமே காட்டும். அழைப்பில் மற்றவர் ஒலிபெருக்கி " +
+        "கோரியதை எச்சரிக்கை காட்டலாம்; பழைய செயலி, செய்தி சேராமை அல்லது தானியங்கி ஒலிப் பாதையால் அது முழுமையாக " +
+        "இருக்காது. தனியுரிமைக்கு அதை நம்ப வேண்டாம். உரையாடல் அழைப்புகளின் ஒலி Android அறிவிப்பு அமைப்பைப் பின்பற்றும்; " +
+        "ஏற்கனவே தேர்ந்தெடுத்த ஒலி தானாக மாற்றப்படாது.",
     "4. நேரம், ஒலி, செயலிப் பூட்டு" to
         "அமைப்புகள் (Settings)-இல் பெறுநர் பார்க்கும் நேரத்தை (60–300 வினாடிகள்) தேர்வு செய்யலாம்; வரும் " +
         "செய்திக்கான ஒலியைத் " +
@@ -171,6 +216,21 @@ private val TAMIL_GUIDE = listOf(
         "வைத்திருக்காது. Cloudflare கணக்கு நிலைச் சேவை புள்ளிவிவரங்களை வைத்திருக்கலாம். ஒரே Wi-Fi வழி இணைய relay-ஐத் " +
         "தவிர்க்கும்; ஆனால் நம்பகமற்ற Wi-Fi-ஐப் பாதுகாப்பானதாக்காது. இந்தச் செயலி சுயாதீனப் பாதுகாப்பு மதிப்பாய்வு " +
         "செய்யப்படவில்லை.",
+    "9. நேரடி குரல் அழைப்பு" to
+        "இரு போன்களிலும் சரிபார்த்த உரையாடலைத் திறந்து திரையில் வைத்திருங்கள். குரல் அழைப்பைத் தொடவும்; மறுமுனை நபர் " +
+        "பதிலளிக்கலாம் அல்லது மறுக்கலாம். கேட்கும்போது இரு போன்களிலும் ஒலிவாங்கி அனுமதி அளிக்க வேண்டும். அழைப்பில் " +
+        "ஒலி முடக்கு அல்லது குரலை முடி பயன்படுத்தவும். Android அனுமதித்தால் பின்னணியிலும் அறிவிப்புடன் அழைப்பு தொடரும்; " +
+        "இல்லையேல் வெளியேறும்போது முடியும். தற்போதைய relay உரையாடல் மற்றும் அழைப்பு அமைப்பை மட்டும் கடத்தும்; குரலை அல்ல. " +
+        "TURN relay இல்லாததால் சில இணையங்களில் நேரடி அழைப்பு தோல்வியடையலாம். Cloudflare மற்றும் Google STUN, மறுமுனை " +
+        "போன் IP முகவரிகளைக் காணலாம். ஒலி ஸ்பீக்கரில் வரலாம்; Android ஒலிவாங்கிப் பயன்பாட்டைக் காட்டும். குரல் " +
+        "அழைப்பு சுயாதீனப் பாதுகாப்பு மதிப்பாய்வு செய்யப்படவில்லை.",
+    "10. முன்திரையில் காணொளி அழைப்புகள்" to
+        "சரிபார்த்த உரையாடலில் காணொளிக் குறியீட்டைத் தொட்டு, அறிவிப்பைப் படித்துத் தொடங்கவும். மற்றவர் வெளிப்படையாக ஏற்க வேண்டும். " +
+        "இரு போன்களிலும் காணொளி வசதியுள்ள பதிப்பும் கேமரா, ஒலிவாங்கி அனுமதிகளும் தேவை. இணைந்ததும் முன் கேமரா இயங்கும்; " +
+        "கேமரா, கேமரா மாற்றம், ஒலிவாங்கி, அழைப்பு முடிவு குறியீடுகளால் கட்டுப்படுத்தவும். Back, Home, செயலிப் பூட்டு அல்லது " +
+        "உரையாடலை விட்டு வெளியேறினால் காணொளி முடியும். மற்றவர் பதிவு செய்யலாம்; ஒலி ஸ்பீக்கரில் வரலாம். TURN relay இல்லாத " +
+        "நேரடி காணொளி சில வலையமைப்புகளில் தோல்வியடையலாம். Cloudflare, Google STUN மற்றும் மற்றவர் IP முகவரிகளைக் காணலாம். " +
+        "காணொளி அழைப்பு சுயாதீனப் பாதுகாப்பு மதிப்பாய்வு செய்யப்படவில்லை.",
     "8. கணிப்பான் முறை" to
         "அமைப்புகளில் கணிப்பான் முறையை இயக்கி, 6–16 இலக்க PIN-ஐ உறுதிப்படுத்தவும். கணிப்பானில் PIN தட்டிச் சமம் குறியை அழுத்தினால் Secret Message திறக்கும். PIN மீட்பு இல்லை; செயலித் தரவை அழித்தால் அடையாளம், நினைவில் உள்ள போன்கள், அமைப்புகள் அழியலாம். செயலிக்குள் அமைப்பில் அணைத்தால் Secret Message முகப்புச் சின்னம் திரும்பும். Android செயலி விவரத்தில் Calculator என்றே இருக்கும்; தொகுப்புப் பெயர், அனுமதிகள், கணினிக் குறிகள், சாதன வரலாற்றில் செயலி தெரியலாம். PIN உள்ளூர் திரைப் பூட்டு; பாதுகாப்புத் தணிக்கை அல்ல.",
     "7. புதுப்பிப்புகள்" to

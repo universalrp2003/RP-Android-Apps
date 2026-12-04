@@ -1,27 +1,23 @@
 package com.rpideas.secretmessage.wifitest
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import android.content.ClipboardManager
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.HelpOutline
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -39,14 +35,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.rpideas.secretmessage.preview.BuildConfig
 import com.rpideas.secretmessage.preview.ui.Accent
 import com.rpideas.secretmessage.preview.ui.Ink
 import com.rpideas.secretmessage.preview.ui.Muted
@@ -64,6 +60,7 @@ interface ConnectActions {
     fun shareInvite(invite: String)
     fun stopWaiting()
     fun pasteAndJoin()
+    fun joinInvite(invite: String)
     fun joinPending()
     fun answer(codesMatch: Boolean)
     fun copyReport()
@@ -83,8 +80,6 @@ interface ConnectActions {
 }
 
 private val Danger = Color(0xFFFF8A80)
-private val Online = Color(0xFF00B894)
-private val Offline = Color(0xFF8A97A3)
 
 /** Remembered phones, starting or joining a chat, and the safety-code comparison. */
 @Composable
@@ -98,8 +93,16 @@ internal fun ConnectScreen(
     actions: ConnectActions,
     onOpenSettings: () -> Unit,
     onOpenGuide: () -> Unit,
+    onVoiceContact: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var showInvitations by remember { mutableStateOf(false) }
+    if (state is ConnectionState.Idle && !showInvitations) {
+        MessengerHome(contacts, presence, ring, pendingInvite, notice, state.lastResult, actions,
+            onOpenSettings = onOpenSettings, onInvitation = { showInvitations = true }, onVoiceContact = onVoiceContact)
+        return
+    }
+    BackHandler(enabled = state is ConnectionState.Idle && showInvitations) { showInvitations = false }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -107,7 +110,7 @@ internal fun ConnectScreen(
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Header(onOpenSettings, onOpenGuide)
+        Header(onOpenSettings, onOpenGuide, if (state is ConnectionState.Idle) ({ showInvitations = false }) else null)
         if (notice != null) {
             Text(tr(notice), color = Warm, fontSize = 13.sp, lineHeight = 18.sp)
         }
@@ -115,7 +118,6 @@ internal fun ConnectScreen(
         when (state) {
             is ConnectionState.Idle -> {
                 IdleSection(state, pendingInvite, actions)
-                ContactsSection(contacts, presence, ring?.invite?.contact?.deviceId, actions)
                 StartSection(actions, hasContacts = contacts.isNotEmpty())
             }
             is ConnectionState.Hosting -> if (state.calling != null) CallingSection(state, actions) else HostingSection(state, actions)
@@ -139,18 +141,20 @@ internal fun ConnectScreen(
 }
 
 @Composable
-private fun Header(onOpenSettings: () -> Unit, onOpenGuide: () -> Unit) {
+private fun Header(onOpenSettings: () -> Unit, onOpenGuide: () -> Unit, onBack: (() -> Unit)?) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (onBack != null) IconButton(onClick = onBack) {
+            Icon(Icons.Outlined.ArrowBack, contentDescription = tr("Back"), tint = Ink)
+        }
         Column(modifier = Modifier.weight(1f)) {
-            Text("Secret Message", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
+            Text(BuildConfig.APP_BRAND, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
             Text(tr(WifiWording.SUBTITLE), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Muted)
         }
-        LanguageToggle()
         IconButton(onClick = onOpenGuide) {
             Icon(Icons.Outlined.HelpOutline, contentDescription = tr("Guide"), tint = Accent)
         }
         IconButton(onClick = onOpenSettings) {
-            Icon(Icons.Outlined.Settings, contentDescription = tr("Settings"), tint = Accent)
+            Icon(Icons.Outlined.MoreVert, contentDescription = tr("Settings"), tint = Accent)
         }
     }
 }
@@ -208,105 +212,18 @@ private fun IdleSection(state: ConnectionState.Idle, pendingInvite: String?, act
 
 /** A remembered phone is calling: Answer, Ignore, or decide later (the banner and the list stay). */
 @Composable
-internal fun IncomingRingDialog(ring: IncomingRing, onAnswer: () -> Unit, onIgnore: () -> Unit, onLater: () -> Unit) {
+internal fun IncomingRingDialog(ring: IncomingRing, replacingChat: Boolean = false, onAnswer: () -> Unit, onIgnore: () -> Unit, onLater: () -> Unit) {
     AlertDialog(
         onDismissRequest = onLater,
         title = { Text(tr("{0} wants to chat", ring.invite.contact.label)) },
-        text = { Text(tr("A remembered phone is calling. Answer within about 3 minutes.")) },
-        confirmButton = { Button(onClick = onAnswer) { Text(tr("Answer")) } },
+        text = { Text(tr(if (replacingChat) "Answering ends the current chat, call and file transfer. Answer within about 3 minutes." else "A remembered phone is calling. Answer within about 3 minutes.")) },
+        confirmButton = { Button(onClick = onAnswer) { Text(tr(if (replacingChat) "End chat and answer" else "Answer")) } },
         dismissButton = { TextButton(onClick = onIgnore) { Text(tr("Ignore")) } },
     )
 }
 
 @Composable
-private fun ContactsSection(
-    contacts: List<Contact>,
-    presence: Map<String, Doorbell.Presence>,
-    ringingDevice: String?,
-    actions: ConnectActions,
-) {
-    if (contacts.isEmpty()) return
-    var editing by remember { mutableStateOf<Contact?>(null) }
-    Section {
-        Title(tr("Remembered phones"))
-        contacts.forEach { contact ->
-            ContactRow(
-                contact = contact,
-                presence = presence[contact.deviceId],
-                callingYou = contact.deviceId == ringingDevice,
-                actions = actions,
-                onEdit = { editing = contact },
-            )
-        }
-        Note(tr("Tap a name to rename it. Names stay on this phone only."))
-    }
-    editing?.let { contact ->
-        ContactDialog(
-            contact = contact,
-            onSave = { name ->
-                actions.renameContact(contact.deviceId, name)
-                editing = null
-            },
-            onForget = {
-                actions.forgetContact(contact.deviceId)
-                editing = null
-            },
-            onDismiss = { editing = null },
-        )
-    }
-}
-
-@Composable
-private fun ContactRow(
-    contact: Contact,
-    presence: Doorbell.Presence?,
-    callingYou: Boolean,
-    actions: ConnectActions,
-    onEdit: () -> Unit,
-) {
-    val (dot, status) = when {
-        callingYou -> Online to tr("Calling you now")
-        contact.card == null -> Offline to tr("Chat once with an invite to call this phone")
-        presence == Doorbell.Presence.ONLINE -> Online to tr("Online · ready for chats")
-        presence == Doorbell.Presence.OFFLINE -> Offline to tr("Not reachable now")
-        else -> Offline to tr("Checking…")
-    }
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = Modifier
-                .size(10.dp)
-                .background(dot, CircleShape),
-        )
-        Spacer(Modifier.width(10.dp))
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .clickable(onClick = onEdit)
-                .padding(vertical = 4.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(contact.label, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                Spacer(Modifier.width(4.dp))
-                Icon(
-                    Icons.Outlined.Edit,
-                    contentDescription = tr("Rename"),
-                    tint = Muted,
-                    modifier = Modifier.size(14.dp),
-                )
-            }
-            Text(status, color = Muted, fontSize = 11.sp, lineHeight = 14.sp)
-        }
-        // While this phone calls you, the same button answers (the activity routes it to Answer).
-        Button(
-            onClick = { actions.callContact(contact.deviceId) },
-            enabled = contact.card != null || callingYou,
-            modifier = Modifier.semantics { contentDescription = "Chat with ${contact.label}" },
-        ) { Text(if (callingYou) tr("Answer") else tr("Chat")) }
-    }
-}
-
-@Composable
-private fun ContactDialog(contact: Contact, onSave: (String) -> Unit, onForget: () -> Unit, onDismiss: () -> Unit) {
+internal fun ContactDialog(contact: Contact, onSave: (String) -> Unit, onForget: () -> Unit, onDismiss: () -> Unit) {
     var name by remember(contact.deviceId) { mutableStateOf(contact.name) }
     var confirmForget by remember(contact.deviceId) { mutableStateOf(false) }
     AlertDialog(
@@ -347,6 +264,9 @@ private fun ContactDialog(contact: Contact, onSave: (String) -> Unit, onForget: 
 
 @Composable
 private fun StartSection(actions: ConnectActions, hasContacts: Boolean) {
+    val context = LocalContext.current
+    var invite by remember { mutableStateOf("") }
+    var pasteMessage by remember { mutableStateOf<String?>(null) }
     Section {
         Title(tr("Start or join a chat"))
         Note(
@@ -357,9 +277,23 @@ private fun StartSection(actions: ConnectActions, hasContacts: Boolean) {
             },
         )
         Button(onClick = actions::startHost, modifier = Modifier.fillMaxWidth()) { Text(tr("Start a chat")) }
-        OutlinedButton(onClick = actions::pasteAndJoin, modifier = Modifier.fillMaxWidth()) {
-            Text(tr("Paste invite and join"))
+        OutlinedTextField(value = invite, onValueChange = {}, readOnly = true,
+            label = { Text(tr("Invitation code")) }, modifier = Modifier.fillMaxWidth(), maxLines = 3)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = {
+                val clipboard = context.getSystemService(ClipboardManager::class.java)
+                val clip = clipboard?.primaryClip
+                val text = if (clip != null && clip.itemCount > 0) runCatching {
+                    clip.getItemAt(0).coerceToText(context)?.toString().orEmpty()
+                }.getOrDefault("") else ""
+                if (text.length in 1..4096) { invite = text; pasteMessage = null }
+                else { invite = ""; pasteMessage = "Copy a valid invitation first." }
+            }, modifier = Modifier.weight(1f)) { Text(tr("Paste invitation")) }
+            Button(onClick = { actions.joinInvite(invite) }, enabled = invite.isNotBlank(), modifier = Modifier.weight(1f)) {
+                Text(tr("Join"))
+            }
         }
+        pasteMessage?.let { Note(tr(it), color = Warm) }
         TextButton(onClick = actions::startWifiHost) { Text(tr("Start on the same Wi-Fi, without the relay")) }
         Text(tr(WifiWording.NOT_REVIEWED), color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
     }

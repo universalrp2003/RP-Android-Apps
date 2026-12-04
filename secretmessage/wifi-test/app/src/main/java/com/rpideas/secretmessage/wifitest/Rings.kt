@@ -7,8 +7,11 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -57,9 +60,11 @@ internal object Rings {
         val session = WifiChat.session(context)
         val incoming = IncomingRing(IdentityStore.randomHex(8), invite, SystemClock.elapsedRealtime())
         when (session.ringDecision(invite.contact.deviceId)) {
-            RingPolicy.Decision.SHOW -> {
+            RingPolicy.Decision.SHOW, RingPolicy.Decision.SHOW_WHILE_CONNECTED -> {
                 shownCount++
                 mutablePending.value = incoming
+                // A genuinely new request alerts again; cosmetic notification refreshes do not.
+                RingNotifier.cancel(context.applicationContext)
                 RingNotifier.show(context.applicationContext, incoming)
             }
             RingPolicy.Decision.ANSWER_NOW -> {
@@ -67,7 +72,7 @@ internal object Rings {
                 session.answerRing(incoming)
             }
             RingPolicy.Decision.KEEP_CALLING -> bothCallingCount++
-            // One chat at a time: while a chat starts or is open, the caller just hears no answer.
+            // A chat still starting cannot safely be replaced automatically.
             RingPolicy.Decision.BUSY -> busyCount++
         }
         return true
@@ -102,6 +107,9 @@ internal object RingPolicy {
         /** Show the request: dialog, banner and notification. */
         SHOW,
 
+        /** Notify even while busy; answering explicitly replaces the connected chat. */
+        SHOW_WHILE_CONNECTED,
+
         /** Both phones are calling each other and this one has the lower device ID: join the other's call. */
         ANSWER_NOW,
 
@@ -122,6 +130,7 @@ internal object RingPolicy {
                 calling == caller && own != null -> if (own < caller) Decision.ANSWER_NOW else Decision.KEEP_CALLING
                 else -> Decision.SHOW
             }
+            is ConnectionState.Connected -> Decision.SHOW_WHILE_CONNECTED
             else -> Decision.BUSY
         }
 }
@@ -178,7 +187,19 @@ internal object RingNotifier {
         val discreet = NotificationAppearance.discreet(context)
         val channel = NotificationChannel(CHANNEL_ID, if (discreet) "Notifications" else tr("Chat requests"), NotificationManager.IMPORTANCE_HIGH)
         channel.description = if (discreet) "Incoming notifications." else tr("When a remembered phone wants to chat. It never shows names or messages.")
+        // Android keeps an existing channel's user-selected sound. This only sets the initial default.
+        channel.setSound(Uri.parse("android.resource://${context.packageName}/raw/stealth_double_tap"),
+            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
         manager.createNotificationChannel(channel)
+    }
+
+    fun openSettings(context: Context) {
+        updateChannel(context)
+        val intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            .putExtra(Settings.EXTRA_CHANNEL_ID, CHANNEL_ID)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { context.startActivity(intent) }
     }
 
     fun refreshAppearance(context: Context) {

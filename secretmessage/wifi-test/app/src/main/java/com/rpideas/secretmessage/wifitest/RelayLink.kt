@@ -1,5 +1,7 @@
 package com.rpideas.secretmessage.wifitest
 
+import com.rpideas.secretmessage.preview.BuildConfig
+
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.system.ErrnoException
@@ -247,7 +249,7 @@ internal object RelayText {
             "The relay did not accept this chat."
         }
         409 -> "This invite is already in use. Ask for a new invite."
-        null -> "Could not reach the Secret Message relay ($error" +
+        null -> "Could not reach the ${BuildConfig.APP_BRAND} relay ($error" +
             (if (message.isNullOrBlank()) "" else ": $message") + "). Check that this phone is online."
         else -> "The relay refused the connection (HTTP $httpCode)."
     }

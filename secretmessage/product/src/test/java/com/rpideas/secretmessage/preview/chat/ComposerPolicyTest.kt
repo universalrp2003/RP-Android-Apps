@@ -6,6 +6,7 @@ import com.rpideas.secretmessage.preview.model.PayloadLimits
 import com.rpideas.secretmessage.preview.model.VectorStroke
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -43,6 +44,28 @@ class ComposerPolicyTest {
         val full = ComposerPolicy.type(emptyList(), "a".repeat(PayloadLimits.MAX_TEXT_CHARS + 50))
         assertEquals(PayloadLimits.MAX_TEXT_CHARS, ComposerPolicy.textLength(full))
         assertEquals(full, ComposerPolicy.type(full, "b"))
+    }
+
+    @Test
+    fun tamilAndEmojiAreBoundedAndBackspaceDoesNotSplitSurrogatePairs() {
+        val tamil = ComposerPolicy.type(emptyList(), "தமிழ்")
+        assertEquals("தமிழ்", (tamil.single() as InlineSegment.EnglishText).text)
+        val smile = ComposerPolicy.type(tamil, "😀")
+        assertEquals(tamil, ComposerPolicy.backspace(smile))
+        val almostFull = ComposerPolicy.type(emptyList(), "a".repeat(PayloadLimits.MAX_TEXT_CHARS - 1))
+        assertEquals(almostFull, ComposerPolicy.type(almostFull, "😀"))
+        assertEquals(almostFull, ComposerPolicy.type(almostFull, "\uD83D"))
+    }
+
+    @Test
+    fun embeddedEditorOnlyReplacesTrailingTextWithoutLosingDrawings() {
+        val prefix = listOf(InlineSegment.EnglishText("before"), glyph())
+        val typed = ComposerPolicy.replaceTrailingText(prefix, "கா")!!
+        assertEquals(prefix + InlineSegment.EnglishText("கா"), typed)
+        assertEquals(prefix, ComposerPolicy.replaceTrailingText(typed, ""))
+        assertNull(ComposerPolicy.replaceTrailingText(prefix, "\u202E"))
+        assertNull(ComposerPolicy.replaceTrailingText(prefix, "a".repeat(PayloadLimits.MAX_TEXT_CHARS)))
+        assertEquals(prefix, ComposerPolicy.replaceTrailingText(prefix, ""))
     }
 
     @Test

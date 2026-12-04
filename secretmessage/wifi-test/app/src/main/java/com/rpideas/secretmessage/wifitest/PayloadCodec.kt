@@ -12,6 +12,9 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.EOFException
 import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
+import java.nio.charset.CodingErrorAction
 import java.util.Base64
 import kotlin.math.roundToInt
 
@@ -190,7 +193,12 @@ internal object PayloadCodec {
                 if (length > PayloadLimits.MAX_TEXT_CHARS * 4) return null
                 val bytes = ByteArray(length)
                 input.readFully(bytes)
-                return InlineSegment.EnglishText(String(bytes, Charsets.UTF_8))
+                // Never replace malformed byte sequences with visible replacement characters.
+                val text = try {
+                    Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
+                        .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes)).toString()
+                } catch (_: CharacterCodingException) { return null }
+                return InlineSegment.EnglishText(text)
             }
             SEGMENT_GLYPH -> {
                 val height = input.readFloat()

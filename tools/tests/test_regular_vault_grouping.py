@@ -17,9 +17,10 @@ class RegularVaultGroupingTest(unittest.TestCase):
         self.assertIn('$RELEASE_BASE/tamilan-store-v0.20', source)
         self.assertIn('$RELEASE_BASE/daily-vault-v0.5', source)
         site = (ROOT/'site/index.html').read_text()
-        regular = re.search(r'aria-label="19 regular Android applications">(.*?)</section>', site, re.S)[1]
+        regular = re.search(r'aria-label="20 regular Android applications">(.*?)</section>', site, re.S)[1]
         optional = re.search(r'aria-label="Optional Tamilan Store">(.*?)</section>', site, re.S)[1]
-        self.assertEqual(len(re.findall(r'<article class="card"[^>]*>', regular)), 19)
+        self.assertEqual(len(re.findall(r'<article class="card"[^>]*>', regular)), 20)
+        self.assertIn('id="app-phone-to-phone"', regular)
         self.assertIn('id="app-tv-guard"', regular)
         self.assertIn('id="app-system-app-disabler"', regular)
         self.assertIn('id="app-daily-vault"', regular)
@@ -29,4 +30,4 @@ class RegularVaultGroupingTest(unittest.TestCase):
         self.assertEqual(len(re.findall(r'<article class="card"[^>]*>', optional)), 1)
         self.assertIn('8842606659442a1e2b8c7d28fd2affac56bb40c0bc679acf86785f3167903d55', regular)
         readme = (ROOT/'README.md').read_text()
-        self.assertEqual(len(re.findall(r'^\| \[\*\*', readme, re.M)), 19)
+        self.assertEqual(len(re.findall(r'^\| \[\*\*', readme, re.M)), 20)

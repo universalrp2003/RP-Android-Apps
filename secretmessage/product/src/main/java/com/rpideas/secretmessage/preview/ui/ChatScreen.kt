@@ -61,7 +61,7 @@ internal fun ChatScreen(
     sessionStatus: MlsSessionStatus,
     statusDescription: String,
     notice: String?,
-    onTypeEnglishChar: (String) -> Unit,
+    onReplaceTrailingText: (String) -> Boolean,
     onBackspace: () -> Unit,
     onInsertInlineGlyph: (List<VectorStroke>, Float) -> Unit,
     onSendInlineMessage: () -> Unit,
@@ -72,6 +72,11 @@ internal fun ChatScreen(
     wording: ChatWording = ChatWording.Preview,
     /** Shows an End button in the header when a build can end a live session. */
     onEndChat: (() -> Unit)? = null,
+    headerActions: @Composable () -> Unit = {},
+    chatControls: @Composable () -> Unit = {},
+    inlineItemVisible: Boolean = false,
+    inlineItem: @Composable () -> Unit = {},
+    headerTitle: String = "Secret Message",
 ) {
     val listState = rememberLazyListState()
     val currentVisibilityCallback by rememberUpdatedState(onChatVisibilityChanged)
@@ -86,9 +91,10 @@ internal fun ChatScreen(
     val showNoticeCard = wording.noticeTitle.isNotBlank() || wording.noticeBody.isNotBlank()
     val showFooter = wording.footer.isNotBlank()
     val leadingItems = (if (showNoticeCard) 1 else 0) + 1 + (if (notice != null) 1 else 0)
-    val totalItems = leadingItems + (if (messages.isEmpty()) 1 else messages.size) + (if (showFooter) 1 else 0)
-    LaunchedEffect(messages.size) {
-        if (messages.isNotEmpty()) listState.animateScrollToItem(totalItems - 1)
+    val totalItems = leadingItems + (if (messages.isEmpty() && !inlineItemVisible) 1 else messages.size) +
+        (if (inlineItemVisible) 1 else 0) + (if (showFooter) 1 else 0)
+    LaunchedEffect(messages.size, inlineItemVisible) {
+        if (messages.isNotEmpty() || inlineItemVisible) listState.animateScrollToItem(totalItems - 1)
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -101,7 +107,9 @@ internal fun ChatScreen(
                 .fillMaxSize()
                 .padding(horizontal = 10.dp, vertical = 4.dp),
         ) {
-            PreviewHeader(wording = wording, onOpenSettings = onOpenSettings, onEndChat = onEndChat)
+            PreviewHeader(wording = wording, onOpenSettings = onOpenSettings, onEndChat = onEndChat,
+                headerActions = headerActions, headerTitle = headerTitle)
+            chatControls()
 
             LazyColumn(
                 state = listState,
@@ -124,7 +132,7 @@ internal fun ChatScreen(
                 if (notice != null) {
                     item { Text(text = notice, color = Warm, fontSize = 12.sp) }
                 }
-                if (messages.isEmpty()) {
+                if (messages.isEmpty() && !inlineItemVisible) {
                     item {
                         EmptyChatNotice(
                             wording,
@@ -138,6 +146,7 @@ internal fun ChatScreen(
                         MessageBubble(message = message, nowElapsedMillis = nowElapsedMillis)
                     }
                 }
+                if (inlineItemVisible) item(key = "inline-attachment") { inlineItem() }
                 if (showFooter) {
                     item {
                         Text(
@@ -154,7 +163,7 @@ internal fun ChatScreen(
             CustomInputDeck(
                 composerSegments = composer,
                 canSend = canSend,
-                onTypeEnglishChar = onTypeEnglishChar,
+                onReplaceTrailingText = onReplaceTrailingText,
                 onBackspace = onBackspace,
                 onInsertInlineGlyph = onInsertInlineGlyph,
                 onSendInlineMessage = onSendInlineMessage,
@@ -167,7 +176,8 @@ internal fun ChatScreen(
 }
 
 @Composable
-private fun PreviewHeader(wording: ChatWording, onOpenSettings: () -> Unit, onEndChat: (() -> Unit)?) {
+private fun PreviewHeader(wording: ChatWording, onOpenSettings: () -> Unit, onEndChat: (() -> Unit)?,
+                          headerActions: @Composable () -> Unit, headerTitle: String) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -181,11 +191,10 @@ private fun PreviewHeader(wording: ChatWording, onOpenSettings: () -> Unit, onEn
                 Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null, tint = Accent)
             }
         }
-        Column(modifier = Modifier.padding(start = 10.dp)) {
-            Text("Secret Message", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
-            Text(wording.subtitle, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Muted)
+        Column(modifier = Modifier.weight(1f).padding(start = 10.dp)) {
+            Text(headerTitle, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink, maxLines = 1)
+            Text(wording.subtitle, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Muted, maxLines = 1)
         }
-        Spacer(Modifier.weight(1f))
         if (wording.badge.isNotBlank()) {
             Surface(shape = CircleShape, color = Color(0xFF3A3026)) {
                 Text(
@@ -197,6 +206,7 @@ private fun PreviewHeader(wording: ChatWording, onOpenSettings: () -> Unit, onEn
                 )
             }
         }
+        headerActions()
         if (onEndChat != null) {
             TextButton(onClick = onEndChat) { Text(t("End"), color = Warm, fontWeight = FontWeight.Bold) }
         }

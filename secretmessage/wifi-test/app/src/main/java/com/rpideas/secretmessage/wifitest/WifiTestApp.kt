@@ -3,6 +3,7 @@ package com.rpideas.secretmessage.wifitest
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
@@ -17,7 +18,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.rpideas.secretmessage.preview.BuildConfig
+import com.rpideas.secretmessage.preview.transport.MlsSessionStatus
 import com.rpideas.secretmessage.preview.chat.ChatViewModel
 import com.rpideas.secretmessage.preview.chat.ComposerPolicy
 import com.rpideas.secretmessage.preview.security.AppLockController
@@ -48,15 +54,22 @@ internal fun WifiTestApp(
     settingsMessage: String?,
     readyEnabled: Boolean,
     calculatorEnabled: Boolean,
+    screenshotsAllowed: Boolean,
+    onScreenshotsAllowed: (Boolean) -> Unit,
     onCalculatorEnabled: (Boolean) -> Unit,
     resumeCount: Int,
     actions: ConnectActions,
     onUnlockRequest: () -> Unit,
     onAppLockToggle: (Boolean) -> String?,
     onLeaveChatOpen: () -> Unit,
+    onChooseAttachment: () -> Unit,
+    onSaveAttachment: (String) -> Unit,
     onSettingsClosed: () -> Unit,
 ) {
     val connection by session.connection.collectAsStateWithLifecycle()
+    val attachments by session.attachments.collectAsStateWithLifecycle()
+    val attachmentState = attachments?.worker?.state?.collectAsStateWithLifecycle()?.value
+    val unicodePeer by session.unicodePeer.collectAsStateWithLifecycle()
     AppUpdates.Control("Secret-Message", automatic = true)
     val contacts by contactBook.contacts.collectAsStateWithLifecycle()
     val ring by Rings.pending.collectAsStateWithLifecycle()
@@ -72,6 +85,25 @@ internal fun WifiTestApp(
     var lockMessage by remember { mutableStateOf<String?>(null) }
     var chatNotice by remember { mutableStateOf<String?>(null) }
     val presence = remember { mutableStateMapOf<String, Doorbell.Presence>() }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var pendingVoice by remember { mutableStateOf<PendingVoiceStart?>(null) }
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_PAUSE) pendingVoice = null }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer); pendingVoice = null }
+    }
+    LaunchedEffect(pendingVoice, connection, appLock.locked) {
+        val pending = pendingVoice ?: return@LaunchedEffect
+        val current = session.connection.value
+        if (appLock.locked || current is ConnectionState.Idle || current is ConnectionState.Ending ||
+            (current is ConnectionState.Connected && current.prompt.peerDevice != pending.deviceId)) {
+            pendingVoice = null
+        } else {
+            val left = PendingVoiceStart.MAX_WAIT_MS - (SystemClock.elapsedRealtime() - pending.startedAt)
+            if (left > 0) delay(left)
+            if (pendingVoice == pending) pendingVoice = null
+        }
+    }
 
     // A chat request is shown until it expires; this tick removes it from the screen on time.
     var ringClock by remember { mutableIntStateOf(0) }
@@ -86,7 +118,10 @@ internal fun WifiTestApp(
 
     // Keep the screen on while a chat starts or is open, as the LAN smoke test does.
     val view = LocalView.current
-    val keepScreenOn = connection !is ConnectionState.Idle
+    // Let the device lock normally when a chat is left open; lifecycle starts the away timer.
+    val features by session.features.choices.collectAsStateWithLifecycle()
+    val keepScreenOn = connection is ConnectionState.Hosting || connection is ConnectionState.Joining ||
+        connection is ConnectionState.Comparing
     DisposableEffect(keepScreenOn) {
         view.keepScreenOn = keepScreenOn
         onDispose { view.keepScreenOn = false }
@@ -94,7 +129,7 @@ internal fun WifiTestApp(
 
     // While the start screen shows, ask the relay now and then which remembered phones are ready.
     val onStartScreen = !appLock.locked && !showSettings && !showGuide && connection is ConnectionState.Idle
-    LaunchedEffect(onStartScreen, contacts, resumeCount) {
+    LaunchedEffect(onStartScreen, contacts, resumeCount, doorbell) {
         if (!onStartScreen) return@LaunchedEffect
         while (true) {
             contacts.forEach { contact ->
@@ -146,45 +181,72 @@ internal fun WifiTestApp(
                                 onOpenGuide = { showGuide = true },
                                 calculatorEnabled = calculatorEnabled,
                                 onCalculatorEnabled = onCalculatorEnabled,
+                                screenshotsAllowed = screenshotsAllowed,
+                                onScreenshotsAllowed = onScreenshotsAllowed,
                             )
                         },
                     )
                     connection is ConnectionState.Connected -> {
-                        // Back leaves the chat open (the connection service keeps it); End closes it.
+                        // Back keeps the chat briefly; inactivity closes it after three minutes.
                         BackHandler(onBack = onLeaveChatOpen)
-                        ChatScreen(
-                            messages = messages,
-                            composer = composer,
-                            canSend = ComposerPolicy.isSendable(composer),
-                            nowElapsedMillis = nowElapsedMillis,
-                            sessionStatus = sessionStatus,
-                            statusDescription = tr(statusDescription),
-                            notice = chatNotice,
-                            onTypeEnglishChar = { key ->
-                                chatNotice = null
-                                viewModel.typeText(key)
-                            },
-                            onBackspace = viewModel::backspace,
-                            onInsertInlineGlyph = { strokes, heightDp -> viewModel.insertGlyph(strokes, heightDp) },
-                            onSendInlineMessage = {
-                                chatNotice = if (viewModel.sendComposedMessage()) {
-                                    null
-                                } else {
-                                    tr("This message is too large to send. Remove some drawings and try again.")
-                                }
-                            },
-                            onSendFullPicture = { strokes ->
-                                chatNotice = if (viewModel.sendPicture(strokes)) {
-                                    null
-                                } else {
-                                    tr("This picture is too large to send. Clear it and draw a simpler one.")
-                                }
-                            },
-                            onOpenSettings = { showSettings = true },
-                            onChatVisibilityChanged = viewModel::setChatOnScreen,
-                            wording = WifiWording.chat,
-                            onEndChat = session::endChat,
-                        )
+                        Column(Modifier.fillMaxSize()) {
+                            ChatScreen(
+                                modifier = Modifier.weight(1f),
+                                messages = messages,
+                                composer = composer,
+                                canSend = ComposerPolicy.isSendable(composer),
+                                nowElapsedMillis = nowElapsedMillis,
+                                sessionStatus = sessionStatus,
+                                statusDescription = tr(statusDescription),
+                                notice = chatNotice,
+                                onReplaceTrailingText = { text -> chatNotice = null; viewModel.replaceTrailingText(text) },
+                                onBackspace = viewModel::backspace,
+                                onInsertInlineGlyph = { strokes, heightDp -> viewModel.insertGlyph(strokes, heightDp) },
+                                onSendInlineMessage = {
+                                    chatNotice = if (!unicodePeer && TextCapability.requiresUnicode(
+                                            com.rpideas.secretmessage.preview.model.MessageContent(inlineSegments = composer))) {
+                                        tr("The other phone has not confirmed support for this text. Update both phones and try again.")
+                                    } else if (viewModel.sendComposedMessage()) {
+                                        null
+                                    } else {
+                                        tr("This message is too large to send. Remove some drawings and try again.")
+                                    }
+                                },
+                                onSendFullPicture = { strokes ->
+                                    chatNotice = if (viewModel.sendPicture(strokes)) {
+                                        null
+                                    } else {
+                                        tr("This picture is too large to send. Clear it and draw a simpler one.")
+                                    }
+                                },
+                                onOpenSettings = { showSettings = true },
+                                onChatVisibilityChanged = { visible ->
+                                    viewModel.setChatOnScreen(visible)
+                                    session.setChatVisible(visible)
+                                },
+                                wording = WifiWording.chat,
+                                onEndChat = session::endChat,
+                                headerActions = {
+                                    val peer = (connection as ConnectionState.Connected).prompt.peerDevice
+                                    val autoStart = pendingVoice?.permits(peer, SystemClock.elapsedRealtime(),
+                                        sessionStatus == MlsSessionStatus.CONNECTED_MLS_VERIFIED && session.voiceSignals.handle()?.peerId == peer,
+                                        lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) == true
+                                    VoiceCallPanel(session, autoStart = autoStart, onAutoStartConsumed = { pendingVoice = null })
+                                    if (BuildConfig.VIDEO_CALL_AVAILABLE) VideoCallPanel(session)
+                                },
+                                headerTitle = (connection as ConnectionState.Connected).prompt.peerDevice.let { device ->
+                                    contacts.firstOrNull { it.deviceId == device }?.label
+                                        ?: tr("Phone {0}", PeerPins.formatDeviceId(device))
+                                },
+                                chatControls = {
+                                    ChatFeatureControls(features.files, features.calls, settings.chatSoundEnabled, screenshotsAllowed,
+                                        session::setFilesEnabled, session::setCallsEnabled, viewModel::setChatSoundEnabled)
+                                    attachments?.let { AttachmentPanel(session, it, onChooseAttachment, onSaveAttachment) }
+                                },
+                                inlineItemVisible = attachmentState?.let { it.voice && it.phase == AttachmentTransferEngine.Phase.COMPLETE } == true,
+                                inlineItem = { attachments?.let { InlineVoiceMessage(session, it, onSaveAttachment) } },
+                            )
+                        }
                     }
                     else -> {
                         ConnectScreen(
@@ -197,16 +259,27 @@ internal fun WifiTestApp(
                             actions = actions,
                             onOpenSettings = { showSettings = true },
                             onOpenGuide = { showGuide = true },
+                            onVoiceContact = { deviceId ->
+                                val callingYou = currentRing?.invite?.contact?.deviceId == deviceId
+                                if (features.calls && !callingYou && session.connection.value is ConnectionState.Idle &&
+                                    contacts.any { it.deviceId == deviceId && it.card != null }) {
+                                    pendingVoice = PendingVoiceStart(deviceId, SystemClock.elapsedRealtime())
+                                    actions.callContact(deviceId)
+                                    if (session.connection.value !is ConnectionState.Hosting) pendingVoice = null
+                                } else if (features.calls && callingYou) actions.callContact(deviceId)
+                            },
                         )
                     }
                 }
                 // A remembered phone is calling: ask on top of the start screen or Settings, also
                 // while this phone waits for its own call or invite (answering stops that waiting).
                 // Not while locked, so the name appears only after unlocking.
-                val canAnswer = connection is ConnectionState.Idle || connection is ConnectionState.Hosting
+                val canAnswer = connection is ConnectionState.Idle || connection is ConnectionState.Hosting ||
+                    connection is ConnectionState.Connected
                 if (currentRing != null && canAnswer && !appLock.locked && currentRing.id != laterRingId) {
                     IncomingRingDialog(
                         ring = currentRing,
+                        replacingChat = connection is ConnectionState.Connected,
                         onAnswer = actions::answerRing,
                         onIgnore = actions::dismissRing,
                         onLater = { laterRingId = currentRing.id },

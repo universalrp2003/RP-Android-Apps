@@ -16,6 +16,7 @@ import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -48,9 +49,21 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
     private var readyEnabled by mutableStateOf(true)
     private var calculatorEnabled by mutableStateOf(false)
     private var calculatorLocked by mutableStateOf(false)
+    private var screenshotsAllowed by mutableStateOf(false)
+    private var screenForeground by mutableStateOf(false)
     private var deferredRing: Intent? = null
     private var resumeCount by mutableIntStateOf(0)
     private var askedForNotifications = false
+    private var choosingFor: AttachmentUiController? = null
+    private var savingFor: AttachmentUiController? = null
+    private val chooseAttachment = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val owner = choosingFor; choosingFor = null
+        if (uri != null && owner != null && session.attachments.value === owner) owner.send(uri)
+    }
+    private val saveAttachment = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val owner = savingFor; savingFor = null
+        if (uri != null && owner != null && session.attachments.value === owner) owner.save(uri)
+    }
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) {
             // The chat works either way; without notifications the connection service is just not shown.
@@ -58,10 +71,18 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Best-effort screenshot deterrent only, as in the product; it cannot prevent every capture path.
+        // Start protected before any content is drawn. A debug-only emulator test may opt out;
+        // real users must explicitly enable capture, and locks/background remain protected.
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        val syntheticScreenshot = BuildConfig.DEBUG &&
+            Build.HARDWARE in setOf("ranchu", "goldfish") &&
+            intent.getBooleanExtra("com.rpideas.secretmessage.TEST_SCREENSHOTS", false)
+        screenshotsAllowed = ScreenshotSettings.allowed(this)
         Tr.init(this)
-        calculatorEnabled = CalculatorMode.enabled(this)
+        // On process start, discard partial private attachment cache from a prior interrupted chat.
+        AttachmentCache.ensureCleared(java.io.File(cacheDir, "secret-attachments"))
+        VoiceNoteCache.ensureCleared(this)
+        calculatorEnabled = BuildConfig.CALCULATOR_MODE_AVAILABLE && CalculatorMode.enabled(this)
         calculatorLocked = calculatorEnabled
         runCatching { CalculatorMode.syncLauncher(this) }
         updateTaskAppearance()
@@ -87,6 +108,9 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         // The app is on screen, so Android allows starting ready mode now.
         ChatConnectionService.ensureReady(this)
         setContent {
+            val locked = (calculatorEnabled && calculatorLocked) || appLock.locked
+            val secure = ScreenshotPolicy.secure(screenshotsAllowed, screenForeground, locked, syntheticScreenshot)
+            SideEffect { applyScreenshotProtection(secure) }
             if (calculatorEnabled && calculatorLocked) {
                 CalculatorScreen(onUnlock = {
                     calculatorLocked = false
@@ -106,6 +130,8 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
                 settingsMessage = settingsMessage,
                 readyEnabled = readyEnabled,
                 calculatorEnabled = calculatorEnabled,
+                screenshotsAllowed = screenshotsAllowed,
+                onScreenshotsAllowed = { allowed -> setScreenshotSetting(allowed) },
                 onCalculatorEnabled = {
                     calculatorEnabled = it
                     updateTaskAppearance()
@@ -116,17 +142,54 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
                 onUnlockRequest = ::requestUnlock,
                 onAppLockToggle = ::toggleAppLock,
                 onLeaveChatOpen = { moveTaskToBack(true) },
+                onChooseAttachment = {
+                    choosingFor = session.attachments.value
+                    if (choosingFor != null) chooseAttachment.launch(arrayOf("*/*"))
+                },
+                onSaveAttachment = { name ->
+                    savingFor = session.attachments.value
+                    if (savingFor != null) saveAttachment.launch(AttachmentUiController.safeName(name))
+                },
                 onSettingsClosed = { settingsMessage = null },
             )
         }
     }
 
+    /** Called only after the local user confirms enabling capture. */
+    internal fun setScreenshotSetting(allowed: Boolean): Boolean {
+        if (!allowed) {
+            applyScreenshotProtection(true)
+            screenshotsAllowed = false
+        }
+        val saved = runCatching { ScreenshotSettings.setAllowed(this, allowed) }.getOrDefault(false)
+        if (saved) {
+            screenshotsAllowed = allowed
+        } else {
+            // SharedPreferences may update its in-memory value even when the disk write fails.
+            screenshotsAllowed = false
+            applyScreenshotProtection(true)
+            runCatching { ScreenshotSettings.setAllowed(this, false) }
+            settingsMessage = "Could not save the screen capture setting. Capture is blocked for now; check the setting again after restarting."
+        }
+        return saved
+    }
+
+    private fun applyScreenshotProtection(secure: Boolean) {
+        // Recheck lifecycle and locks: a queued Compose side effect must never undo onPause's guard.
+        if (secure || !screenForeground || (calculatorEnabled && calculatorLocked) || appLock.locked) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+
     /** Recents may be controlled by the launcher/OEM; FLAG_SECURE remains best effort. */
     @Suppress("DEPRECATION")
     private fun updateTaskAppearance() {
-        val icon = if (calculatorEnabled) com.rpideas.secretmessage.preview.R.drawable.ic_calculator
-            else com.rpideas.secretmessage.preview.R.mipmap.ic_launcher
-        val label = if (calculatorEnabled) "Calculator" else "Secret Message"
+        val icon = when {
+            calculatorEnabled -> com.rpideas.secretmessage.preview.R.drawable.ic_calculator
+            BuildConfig.APP_BRAND == "Secret Message" -> com.rpideas.secretmessage.preview.R.mipmap.ic_launcher
+            else -> com.rpideas.secretmessage.preview.R.mipmap.ic_phone_to_phone
+        }
+        val label = if (calculatorEnabled) "Calculator" else BuildConfig.APP_BRAND
         runCatching {
             val drawable = requireNotNull(ContextCompat.getDrawable(this, icon)).mutate()
             val bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
@@ -145,6 +208,7 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
 
     override fun onStart() {
         super.onStart()
+        session.setAppVisible(true)
         appLock.onStart()
     }
 
@@ -156,14 +220,18 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         if ((!calculatorEnabled || !calculatorLocked) && !appLock.onResume(chatViewModel.settings.value.appLockEnabled)) {
             turnOffUnavailableLock()
         }
+        screenForeground = true
     }
 
     override fun onPause() {
+        screenForeground = false
+        applyScreenshotProtection(true)
         chatViewModel.setForeground(false)
         super.onPause()
     }
 
     override fun onStop() {
+        session.setAppVisible(false)
         if (calculatorEnabled) calculatorLocked = true
         appLock.onStop(chatViewModel.settings.value.appLockEnabled)
         super.onStop()
@@ -183,7 +251,7 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         val scope = if (invite.contains("relay=")) "one chat" else "same Wi-Fi only, one chat"
         val send = Intent(Intent.ACTION_SEND)
             .setType("text/plain")
-            .putExtra(Intent.EXTRA_TEXT, "Secret Message invite ($scope):\n$invite")
+            .putExtra(Intent.EXTRA_TEXT, "${BuildConfig.APP_BRAND} invite ($scope):\n$invite")
         startActivity(Intent.createChooser(send, "Send the invite"))
     }
 
@@ -200,6 +268,8 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         join(text)
     }
 
+    override fun joinInvite(invite: String) { join(invite) }
+
     override fun joinPending() {
         val invite = pendingInvite ?: return
         pendingInvite = null
@@ -212,7 +282,7 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
 
     override fun copyReport() {
         val clipboard = getSystemService(ClipboardManager::class.java) ?: return
-        clipboard.setPrimaryClip(ClipData.newPlainText("Secret Message connection report", buildReport()))
+        clipboard.setPrimaryClip(ClipData.newPlainText("${BuildConfig.APP_BRAND} connection report", buildReport()))
         settingsMessage = "Connection report copied. It holds counts only, no messages."
     }
 
@@ -289,7 +359,7 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
 
     private fun acceptInvite(intent: Intent?) {
         val data = intent?.data ?: return
-        if (data.scheme == InviteLink.SCHEME && data.host == InviteLink.HOST) {
+        if (InviteLink.acceptsScheme(data.scheme) && data.host == InviteLink.HOST) {
             pendingInvite = data.toString()
             notice = "Invite received. Tap Join this chat."
         }
@@ -303,7 +373,12 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
     /** Answers the chat request that the person tapped in the notification. */
     private fun acceptRing(intent: Intent?) {
         if (intent?.action != RingNotifier.ACTION_ANSWER) return
-        val ring = Rings.take(this, intent.getStringExtra(RingNotifier.EXTRA_RING_ID))
+        val id = intent.getStringExtra(RingNotifier.EXTRA_RING_ID)
+        // While connected, opening the notification shows the dialog instead of silently ending
+        // an existing chat or call. The user must explicitly confirm replacement there.
+        if (session.connection.value is ConnectionState.Connected &&
+            Rings.pending.value?.let { it.id == id && !it.expired() } == true) return
+        val ring = Rings.take(this, id)
         notice = if (ring == null) RING_EXPIRED else session.answerRing(ring)
     }
 
@@ -347,7 +422,7 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
             else -> "on, doorbell ${Doorbell.link.value.name.lowercase()}"
         }
         val lines = listOf(
-            "Secret Message report: ${BuildConfig.VERSION_NAME}",
+            "${BuildConfig.APP_BRAND} report: ${BuildConfig.VERSION_NAME}",
             "Device: ${Build.MANUFACTURER} ${Build.MODEL}",
             "Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
             "ABI: $abi",

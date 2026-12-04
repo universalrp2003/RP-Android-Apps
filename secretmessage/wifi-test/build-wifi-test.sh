@@ -90,7 +90,7 @@ print(f"All {len(expected)} NativeBridge functions have JNI exports in {len(libr
 PY
 
 "$REPO_ROOT/gradlew" -p "$SCRIPT_DIR" --no-daemon \
-  :app:testDebugUnitTest :app:assembleDebug :app:lintDebug :app:assembleRelease
+  :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug :app:assembleRelease
 DEBUG_APK="$APP_DIR/build/outputs/apk/debug/app-debug.apk"
 RELEASE_APK="$APP_DIR/build/outputs/apk/release/app-release-unsigned.apk"
 AAPT2="$(find "$SDK_ROOT/build-tools" -type f -name aapt2 2>/dev/null | sort -V | tail -n 1 || true)"
@@ -105,12 +105,13 @@ import sys
 import zipfile
 
 apk, library = sys.argv[1:3]
-expected = {f"lib/{abi}/{library}" for abi in ("arm64-v8a", "armeabi-v7a", "x86", "x86_64")}
+abis = ("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+expected = {f"lib/{abi}/{name}" for abi in abis for name in (library, "libjingle_peerconnection_so.so")}
 with zipfile.ZipFile(apk) as archive:
     missing = sorted(expected - set(archive.namelist()))
 if missing:
     raise SystemExit(f"{apk} is missing native libraries: " + ", ".join(missing))
-print(f"{apk} contains all four JNI libraries.")
+print(f"{apk} contains the MLS and WebRTC native libraries for all four ABIs.")
 PY
   badging="$("$AAPT2" dump badging "$apk")"
   grep -Fq "package: name='$package'" <<<"$badging" || { echo "Unexpected package: $(head -n 1 <<<"$badging")" >&2; exit 1; }
@@ -122,16 +123,22 @@ PY
   permissions="$(grep -oE "uses-permission: name='[^']+'" <<<"$badging" | sed "s/uses-permission: name='//; s/'$//" | sort -u)"
   expected_permissions="$(printf '%s\n' \
     android.permission.ACCESS_NETWORK_STATE \
+    android.permission.CAMERA \
     android.permission.CHANGE_NETWORK_STATE \
     android.permission.FOREGROUND_SERVICE \
     android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE \
+    android.permission.FOREGROUND_SERVICE_MICROPHONE \
     android.permission.INTERNET \
+    android.permission.MODIFY_AUDIO_SETTINGS \
     android.permission.POST_NOTIFICATIONS \
+    android.permission.READ_EXTERNAL_STORAGE \
     android.permission.RECEIVE_BOOT_COMPLETED \
+    android.permission.RECORD_AUDIO \
     android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS \
     android.permission.USE_BIOMETRIC \
     android.permission.USE_FINGERPRINT \
     android.permission.WAKE_LOCK \
+    android.permission.WRITE_EXTERNAL_STORAGE \
     "$package.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" | sort -u)"
   if [[ "$permissions" != "$expected_permissions" ]]; then
     echo "Unexpected merged permissions in $apk." >&2

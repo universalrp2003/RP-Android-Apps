@@ -1,0 +1,150 @@
+package com.rpideas.secretmessage.wifitest
+
+import java.io.InputStream
+import java.io.OutputStream
+
+/**
+ * One-transfer-at-a-time stop-and-wait protocol. The owner serializes all calls on a worker,
+ * binds it to the current verified MLS handle, sends returned frames through that channel, calls
+ * transportFailed() when a send fails, and calls tick() regularly. It never opens a file before
+ * the receiver explicitly accepts. This core is not a UI and does not create or publish files.
+ */
+internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChannel.Handle) : AutoCloseable {
+    enum class Phase { IDLE, OFFER_SENT, OFFER_RECEIVED, SENDING, RECEIVING, COMPLETE, DECLINED, CANCELLED, FAILED }
+    data class Snapshot(val phase: Phase = Phase.IDLE, val name: String = "", val size: Long = 0,
+                        val transferred: Long = 0, val voice: Boolean = false)
+    var state = Snapshot()
+        private set
+    private var outbound: AttachmentOutbound? = null
+    private var inbound: AttachmentInbound? = null
+    private var offer: AttachmentSignalCodec.Frame.Offer? = null
+    private var deadline = 0L
+    var cleanupFailed = false
+        private set
+
+    /** A fresh random ID and private immutable snapshot are supplied by the owner. */
+    fun offer(source: AttachmentSignalCodec.Frame.Offer, openSnapshot: () -> InputStream, now: Long): List<AttachmentSignalCodec.Frame> {
+        if (state.phase != Phase.IDLE || now < 0 || runCatching { AttachmentSignalCodec.encode(source) }.isFailure) return emptyList()
+        val safe = source.copy(sha256 = source.sha256.copyOf())
+        offer = safe
+        outbound = AttachmentOutbound(peer, safe, openSnapshot, now)
+        state = Snapshot(Phase.OFFER_SENT, safe.name, safe.size, voice = safe.voice)
+        return listOf(safe.copy(sha256 = safe.sha256.copyOf()))
+    }
+
+    /** The local recipient chooses to receive; the caller creates a private temporary file first. */
+    fun accept(output: OutputStream, discard: () -> Unit, now: Long): List<AttachmentSignalCodec.Frame> {
+        if (state.phase != Phase.OFFER_RECEIVED || now < 0 || deadline <= now) {
+            // The supplied target was never taken; caller remains responsible for closing it.
+            return emptyList()
+        }
+        if (inbound?.accept(output, discard) != true) return emptyList()
+        deadline = after(now, PROGRESS_WAIT_MS)
+        state = state.copy(phase = Phase.RECEIVING)
+        return control(AttachmentSignalCodec.ControlKind.ACCEPT)
+    }
+    fun decline(): List<AttachmentSignalCodec.Frame> {
+        if (state.phase != Phase.OFFER_RECEIVED || inbound?.decline() != true) return emptyList()
+        state = state.copy(phase = Phase.DECLINED)
+        return control(AttachmentSignalCodec.ControlKind.DECLINE)
+    }
+
+    /** Ignore stale session frames. Recognized frame validity is checked by the codec on receive. */
+    fun receive(from: VerifiedAttachmentChannel.Handle, frame: AttachmentSignalCodec.Frame, now: Long): List<AttachmentSignalCodec.Frame> {
+        if (from != peer || now < 0 || runCatching { AttachmentSignalCodec.encode(frame) }.isFailure) return emptyList()
+        if (frame is AttachmentSignalCodec.Frame.Offer) {
+            if (state.phase != Phase.IDLE) return listOf(AttachmentSignalCodec.Frame.Control(frame.id, AttachmentSignalCodec.ControlKind.DECLINE))
+            val safe = frame.copy(sha256 = frame.sha256.copyOf())
+            offer = safe; inbound = AttachmentInbound(peer, safe); deadline = after(now, OFFER_WAIT_MS)
+            state = Snapshot(Phase.OFFER_RECEIVED, safe.name, safe.size, voice = safe.voice)
+            return emptyList()
+        }
+        if (offer?.id != frame.id) return emptyList()
+        if (tick(now).isNotEmpty()) return control(AttachmentSignalCodec.ControlKind.CANCEL)
+        return when (frame) {
+            is AttachmentSignalCodec.Frame.Control -> when (frame.kind) {
+                AttachmentSignalCodec.ControlKind.ACCEPT -> {
+                    if (state.phase != Phase.OFFER_SENT) emptyList()
+                    else if (outbound?.accept(peer, frame.id, now) == true) { state = state.copy(phase = Phase.SENDING); pump(now) }
+                    else failWithCancel()
+                }
+                AttachmentSignalCodec.ControlKind.DECLINE -> {
+                    if (state.phase == Phase.OFFER_SENT && outbound?.declined(peer, frame.id) == true) state = state.copy(phase = Phase.DECLINED)
+                    emptyList()
+                }
+                AttachmentSignalCodec.ControlKind.CANCEL -> { if (active()) cancelLocal(); emptyList() }
+                AttachmentSignalCodec.ControlKind.FINISH -> {
+                    if (state.phase != Phase.RECEIVING) emptyList()
+                    else if (inbound?.complete(peer, frame.id) == true) {
+                        state = state.copy(phase = Phase.COMPLETE); control(AttachmentSignalCodec.ControlKind.RECEIVED)
+                    } else failWithCancel()
+                }
+                AttachmentSignalCodec.ControlKind.RECEIVED -> {
+                    if (state.phase == Phase.SENDING && outbound?.received(peer, frame.id, now) == true) state = state.copy(phase = Phase.COMPLETE)
+                    emptyList()
+                }
+            }
+            is AttachmentSignalCodec.Frame.Chunk -> {
+                if (state.phase != Phase.RECEIVING) emptyList()
+                else if (inbound?.chunk(peer, frame) == true) {
+                    val next = frame.offset + frame.data.size
+                    deadline = after(now, PROGRESS_WAIT_MS)
+                    state = state.copy(transferred = next)
+                    listOf(AttachmentSignalCodec.Frame.Progress(frame.id, next))
+                } else failWithCancel()
+            }
+            is AttachmentSignalCodec.Frame.Progress -> {
+                if (state.phase != Phase.SENDING || outbound?.acknowledge(peer, frame, now) != true) emptyList()
+                else { state = state.copy(transferred = frame.nextOffset); pump(now) }
+            }
+            is AttachmentSignalCodec.Frame.Offer -> emptyList()
+        }
+    }
+
+    /** Drive timeouts from a monotonic clock. The returned cancel is best-effort. */
+    fun tick(now: Long): List<AttachmentSignalCodec.Frame> {
+        if (now < 0) return if (active()) failWithCancel() else emptyList()
+        val expired = when (state.phase) {
+            Phase.OFFER_SENT, Phase.SENDING -> outbound?.expire(now) == true
+            Phase.OFFER_RECEIVED, Phase.RECEIVING -> now >= deadline
+            else -> false
+        }
+        return if (expired) failWithCancel() else emptyList()
+    }
+    fun cancel(): List<AttachmentSignalCodec.Frame> {
+        if (!active()) return emptyList()
+        val message = control(AttachmentSignalCodec.ControlKind.CANCEL)
+        cancelLocal()
+        return message
+    }
+    /** A frame could not be queued into MLS: never report success or retain a partial file. */
+    fun transportFailed() { if (active()) { outbound?.fail(); inbound?.cancel(); markCleanup(); state = state.copy(phase = Phase.FAILED) } }
+    /** Call only after a terminal result has been shown; allows the next transfer in this chat. */
+    fun reset(): Boolean {
+        if (active()) return false
+        outbound = null; inbound = null; offer = null; deadline = 0
+        state = Snapshot(); return true
+    }
+    override fun close() { if (active()) cancelLocal() }
+
+    private fun pump(now: Long): List<AttachmentSignalCodec.Frame> {
+        val sender = outbound ?: return failWithCancel()
+        val next = sender.nextChunk(now)
+        if (next != null) return listOf(next)
+        val finish = sender.finishFrame(now)
+        if (finish != null) return listOf(finish)
+        return if (sender.phase == AttachmentOutbound.Phase.FAILED) failWithCancel() else emptyList()
+    }
+    private fun failWithCancel(): List<AttachmentSignalCodec.Frame> {
+        val message = control(AttachmentSignalCodec.ControlKind.CANCEL)
+        outbound?.fail(); inbound?.cancel(); markCleanup(); state = state.copy(phase = Phase.FAILED)
+        return message
+    }
+    private fun cancelLocal() { outbound?.cancel(); inbound?.cancel(); markCleanup(); state = state.copy(phase = Phase.CANCELLED) }
+    private fun markCleanup() { if (inbound?.cleanupFailed == true) cleanupFailed = true }
+    private fun active() = state.phase in setOf(Phase.OFFER_SENT, Phase.OFFER_RECEIVED, Phase.SENDING, Phase.RECEIVING)
+    private fun control(kind: AttachmentSignalCodec.ControlKind): List<AttachmentSignalCodec.Frame> =
+        offer?.id?.let { listOf(AttachmentSignalCodec.Frame.Control(it, kind)) } ?: emptyList()
+    private fun after(now: Long, duration: Long) = if (now > Long.MAX_VALUE - duration) Long.MAX_VALUE else now + duration
+    private companion object { const val OFFER_WAIT_MS = 90_000L; const val PROGRESS_WAIT_MS = 30_000L }
+}

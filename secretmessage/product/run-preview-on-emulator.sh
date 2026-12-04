@@ -132,8 +132,9 @@ for node in ET.parse(path).getroot().iter("node"):
         match = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
         if match:
             x1, y1, x2, y2 = map(int, match.groups())
-            print((x1 + x2) // 2, (y1 + y2) // 2)
-            sys.exit(0)
+            if x2 > x1 and y2 > y1:
+                print((x1 + x2) // 2, (y1 + y2) // 2)
+                sys.exit(0)
 sys.exit(1)
 PY
 }
@@ -269,6 +270,13 @@ wait_for text "Not connected"
 wait_for text "NOT SECURE"
 
 STEP="built-in keyboard and send"
+wait_until_gone text "?123" equals 5
+tap content-desc "Message input"
+wait_for text "?123"
+"$ADB" shell input keyevent 4
+wait_until_gone text "?123" equals 10
+tap content-desc "Message input"
+wait_for text "?123"
 tap text "h"
 tap text "i"
 wait_for text "hi"
@@ -286,7 +294,8 @@ tap content-desc "Play Crystal Pulse"
 tap text "Back to chat"
 
 STEP="large drawing pads"
-tap text "Draw pad"
+tap content-desc "Message input"
+tap content-desc "Draw pad"
 # Owner request for 1.1.0: the pad opens in Picture mode. The pad controls must fit on a Pixel
 # 2-sized screen (an earlier layout pushed them off-screen).
 wait_for text "Send picture"
@@ -296,7 +305,7 @@ tap text "Letter"
 wait_for text "+ Insert letter"
 wait_for content-desc "Medium letter size"
 check_large_pad "Letter drawing pad" "+ Insert letter"
-tap text "English keyboard"
+tap text "Keyboard"
 wait_for text "?123"
 if (( $(date +%s) - sent_at < 25 )); then
   # Still inside the 30-second window: the unsent message must not have disappeared early.
@@ -310,7 +319,7 @@ wait_until_gone text "Not delivered · removed in" contains "$remaining"
 wait_for text "Your preview chat"
 
 STEP="draw, insert and send on the large pads"
-tap text "Draw pad"
+tap content-desc "Draw pad"
 tap text "Letter"
 swipe_across "Letter drawing pad"
 tap text "+ Insert letter"
@@ -319,7 +328,7 @@ tap text "Send"
 tap text "Picture"
 swipe_across "Picture drawing pad"
 tap text "Send picture"
-tap text "English keyboard"
+tap text "Keyboard"
 wait_for text "Not delivered · removed in" contains 10
 wait_for content-desc "Drawn picture"
 

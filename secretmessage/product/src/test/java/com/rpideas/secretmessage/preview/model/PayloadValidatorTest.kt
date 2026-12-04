@@ -19,11 +19,14 @@ class PayloadValidatorTest {
     }
 
     @Test
-    fun rejectsMalformedIdentifiersAndNonAsciiOrControlText() {
+    fun acceptsTamilAndEmojiButRejectsMalformedIdentifiersAndControls() {
         assertFalse(PayloadValidator.isValidMessageId(""))
         assertFalse(PayloadValidator.isValidMessageId("has space"))
         assertFalse(PayloadValidator.isValidMessageId("a".repeat(65)))
-        listOf("\u202Eabc", "tab\there", "line\nbreak", "தமிழ்", "emoji \uD83D\uDE00").forEach { text ->
+        listOf("தமிழ்", "emoji \uD83D\uDE00", "க்ஷ", "கௌ").forEach { text ->
+            assertTrue(text, PayloadValidator.isValidContent(MessageContent(listOf(InlineSegment.EnglishText(text)))))
+        }
+        listOf("\u202Eabc", "\u200D", "tab\there", "line\nbreak", "\uD83D", "\uDE00", "\uFFFD").forEach { text ->
             assertFalse(text, PayloadValidator.isValidContent(MessageContent(listOf(InlineSegment.EnglishText(text)))))
         }
         assertFalse(PayloadValidator.isValidContent(MessageContent(listOf(InlineSegment.EnglishText("   ")))))

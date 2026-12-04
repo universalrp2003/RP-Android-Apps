@@ -5,6 +5,143 @@ package com.rpideas.secretmessage.wifitest
 /** Tamil for the app's English texts ([Tr]); a text without an entry stays in English. */
 internal object TamilText {
     val words: Map<String, String> = hashMapOf(
+        "Video call" to "காணொளி அழைப்பு",
+        "Video call alerts" to "காணொளி அழைப்பு அறிவிப்புகள்",
+        "Incoming video calls while a chat is open." to "உரையாடல் திறந்திருக்கும் போது வரும் காணொளி அழைப்புகள்.",
+        "Incoming video call" to "வரும் காணொளி அழைப்பு",
+        "Camera and microphone permissions are required for video calls." to "காணொளி அழைப்புக்கு கேமரா மற்றும் ஒலிவாங்கி அனுமதிகள் தேவை.",
+        "Could not start video. Check permissions and end any other call or recording." to "காணொளியைத் தொடங்க முடியவில்லை. அனுமதிகளைச் சரிபார்த்து மற்ற அழைப்பு அல்லது பதிவை முடிக்கவும்.",
+        "Start video call?" to "காணொளி அழைப்பைத் தொடங்கவா?",
+        "Both people must accept. After connection, your front camera and microphone turn on. The other person may record; audio may play on the speaker. Video ends when you leave this screen. Direct calling may fail on some networks; Cloudflare and Google STUN may see IP addresses." to "இருவரும் ஏற்க வேண்டும். இணைந்ததும் உங்கள் முன் கேமராவும் ஒலிவாங்கியும் இயங்கும். மறுமுனை நபர் பதிவு செய்யலாம்; ஒலி ஸ்பீக்கரில் வரலாம். இந்தத் திரையை விட்டுச் சென்றால் காணொளி முடியும். சில இணையங்களில் நேரடி அழைப்பு இயங்காமல் போகலாம்; Cloudflare மற்றும் Google STUN ஐபி முகவரிகளைக் காணலாம்.",
+        "Start" to "தொடங்கு",
+        "Video connection failed." to "காணொளி இணைப்பு தோல்வியடைந்தது.",
+        "Video connected" to "காணொளி இணைக்கப்பட்டது",
+        "Connecting video…" to "காணொளியை இணைக்கிறது…",
+        "Checking video support…" to "காணொளி ஆதரவைச் சரிபார்க்கிறது…",
+        "No answer or video is unavailable on the other phone." to "பதில் இல்லை அல்லது மற்ற போனில் காணொளி வசதி இல்லை.",
+        "Video call declined" to "காணொளி அழைப்பு மறுக்கப்பட்டது",
+        "Video call ended" to "காணொளி அழைப்பு முடிந்தது",
+        "Video ready in this chat" to "இந்த உரையாடலில் காணொளி தயார்",
+        "Accepting shares your front camera and microphone when connected. The other person may record; audio may play on the speaker. Video ends when you leave this screen." to "ஏற்றால் இணைந்ததும் உங்கள் முன் கேமராவும் ஒலிவாங்கியும் பகிரப்படும். மறுமுனை நபர் பதிவு செய்யலாம்; ஒலி ஸ்பீக்கரில் வரலாம். இந்தத் திரையை விட்டுச் சென்றால் காணொளி முடியும்.",
+        "Accept video call" to "காணொளி அழைப்பை ஏறு",
+        "Could not turn on the front camera." to "முன் கேமராவை இயக்க முடியவில்லை.",
+        "Turn camera off" to "கேமராவை அணை",
+        "Turn camera on" to "கேமராவை இயக்கு",
+        "The other camera is unavailable." to "மற்ற கேமரா கிடைக்கவில்லை.",
+        "Switch to rear camera" to "பின் கேமராவுக்கு மாற்று",
+        "Switch to front camera" to "முன் கேமராவுக்கு மாற்று",
+        "Decline video call" to "காணொளி அழைப்பை மறுக்கவும்",
+        "End video call" to "காணொளி அழைப்பை முடி",
+        "Use loudspeaker" to "ஸ்பீக்கரைப் பயன்படுத்து",
+        "Loudspeaker requested · tap for automatic audio" to "ஸ்பீக்கர் கோரப்பட்டது · தானியங்கி ஒலிக்கு அழுத்தவும்",
+        "Loudspeaker is unavailable on this phone." to "இந்த போனில் ஸ்பீக்கரைப் பயன்படுத்த முடியவில்லை.",
+        "Could not save the screen capture setting. Capture is blocked for now; check the setting again after restarting." to "திரைப் பதிவு அமைப்பைச் சேமிக்க முடியவில்லை. இப்போது பதிவு தடுக்கப்பட்டுள்ளது; மீண்டும் தொடங்கிய பின் அமைப்பைச் சரிபார்க்கவும்.",
+        "Accepted files are saved to Downloads and remain after the chat. Other apps may access them." to "ஏற்ற கோப்புகள் Downloads-இல் சேமிக்கப்பட்டு உரையாடலுக்குப் பிறகும் இருக்கும். மற்ற செயலிகள் அவற்றைப் பார்க்கலாம்.",
+        "Android 8–9 require shared-storage permission." to "Android 8–9-இல் பகிரப்பட்ட சேமிப்பக அனுமதி தேவை.",
+        "Storage allowed. Tap Receive again." to "சேமிப்பகம் அனுமதிக்கப்பட்டது. மீண்டும் பெறு என்பதைத் தட்டவும்.",
+        "Storage permission is needed to save to Downloads on this Android version." to "இந்த Android பதிப்பில் Downloads-இல் சேமிக்க சேமிப்பக அனுமதி தேவை.",
+        "Type in Tamil or English, or draw letters in any language" to "தமிழில் அல்லது ஆங்கிலத்தில் தட்டச்சு செய்யவும்; அல்லது எந்த மொழியிலும் எழுத்துகளை வரையவும்",
+        "Keyboard" to "விசைப்பலகை",
+        "Active voice call" to "நடப்பிலுள்ள குரல் அழைப்பு",
+        "Voice call active" to "குரல் அழைப்பு நடக்கிறது",
+        "Voice could not connect. The network or the app may be responsible. Try Wi-Fi." to "குரல் அழைப்பை இணைக்க முடியவில்லை. வலையமைப்பு அல்லது செயலியில் சிக்கல் இருக்கலாம். வைஃபை முயற்சிக்கவும்.",
+        "Local diagnostic code: {0}. A dash means no local failure was recorded; it does not mean the call worked." to "இந்தச் சாதனத்தின் சோதனைக் குறியீடு: {0}. கோடு இருந்தால் இங்கே பிழை பதிவாகவில்லை என்று பொருள்; அழைப்பு வேலை செய்தது என்று பொருளல்ல.",
+        "Setup counts (queued / received): descriptions {0} / {1}, candidates {2} / {3}, STUN candidates {4} / {5}. No addresses or audio are shown." to "இணைப்பு எண்ணிக்கை (அனுப்பக் காத்திருப்பவை / பெறப்பட்டவை): விவரங்கள் {0} / {1}, இணைப்புத் தேர்வுகள் {2} / {3}, STUN தேர்வுகள் {4} / {5}. முகவரிகளோ ஒலியோ காட்டப்படாது.",
+        "Voice could not connect. Some mobile networks block direct calls. Try Wi-Fi; messages can still work." to "குரல் அழைப்பை இணைக்க முடியவில்லை. சில செல்பேசி வலையமைப்புகள் நேரடி அழைப்புகளைத் தடுக்கின்றன. வைஃபை முயற்சிக்கவும்; செய்திகள் தொடர்ந்து செயல்படலாம்.",
+        "Shown while a voice call is active. It contains no contact names or messages." to "குரல் அழைப்பின்போது காட்டப்படும். தொடர்புப் பெயர்களோ செய்திகளோ இதில் இருக்காது.",
+        "An ongoing call may use the microphone in the background. Use the call notification to end it." to "நடப்பிலுள்ள அழைப்பு பின்னணியில் ஒலிவாங்கியைப் பயன்படுத்தலாம். அதை முடிக்க அழைப்பு அறிவிப்பைப் பயன்படுத்தவும்.",
+        "Background calling needs notifications. The call will end when you leave the chat." to "பின்னணி அழைப்புக்கு அறிவிப்புகள் தேவை. உரையாடலை விட்டு வெளியேறும்போது அழைப்பு முடியும்.",
+        "Background calling is unavailable. The call will end when you leave the chat." to "பின்னணி அழைப்பு கிடைக்கவில்லை. உரையாடலை விட்டு வெளியேறும்போது அழைப்பு முடியும்.",
+        "Call notification unavailable. The voice call ended." to "அழைப்பு அறிவிப்பு கிடைக்கவில்லை. குரல் அழைப்பு முடிந்தது.",
+        "Starting call service…" to "அழைப்புச் சேவையைத் தொடங்குகிறது…",
+        "The other phone has not confirmed support for this text. Update both phones and try again." to "இந்த எழுத்துகளை ஆதரிப்பதை மற்ற தொலைபேசி உறுதிப்படுத்தவில்லை. இரு தொலைபேசிகளையும் புதுப்பித்து மீண்டும் முயற்சிக்கவும்.",
+        "A call first connects a verified chat; the other phone must answer both requests." to "அழைப்பு முதலில் சரிபார்க்கப்பட்ட உரையாடலை இணைக்கும்; மற்ற தொலைபேசியில் இரு கோரிக்கைகளையும் ஏற்க வேண்டும்.",
+        "One voice message at a time. Tap Done to remove it and receive another." to "ஒரு நேரத்தில் ஒரு குரல் செய்தி மட்டும். அதை நீக்கி அடுத்ததைப் பெற முடிந்தது என்பதைத் தட்டவும்.",
+        "File saved to Downloads." to "கோப்பு Downloads-இல் சேமிக்கப்பட்டது.",
+        "Could not save to Downloads. Use Save file to retry." to "Downloads-இல் சேமிக்க முடியவில்லை. மீண்டும் முயற்சிக்க கோப்பைச் சேமி என்பதைப் பயன்படுத்தவும்.",
+        "Invitation code" to "அழைப்புக் குறியீடு",
+        "Paste invitation" to "அழைப்பை ஒட்டு",
+        "Copy a valid invitation first." to "முதலில் சரியான அழைப்பை நகலெடுக்கவும்.",
+        "Join" to "சேர்",
+        "Chats" to "உரையாடல்கள்",
+        "Calls" to "அழைப்புகள்",
+        "Open a chat first to start a voice call." to "குரல் அழைப்பைத் தொடங்க முதலில் உரையாடலைத் திறக்கவும்.",
+        "Online status unavailable" to "இணைய நிலை தெரியவில்லை",
+        "Status updates about every 45 seconds and can change." to "நிலை சுமார் 45 நொடிகளுக்கு ஒருமுறை புதுப்பிக்கப்படும்; மாறலாம்.",
+        "No remembered phones yet. Tap + to start or join a chat." to "நினைவில் வைத்த தொலைபேசிகள் இல்லை. உரையாடலைத் தொடங்க அல்லது சேர + தட்டவும்.",
+        "Record voice message" to "குரல் செய்தியைப் பதிவு செய்",
+        "Recording · up to 60 seconds" to "பதிவு நடக்கிறது · அதிகபட்சம் 60 நொடிகள்",
+        "Stop recording" to "பதிவை நிறுத்து",
+        "Discard" to "நீக்கு",
+        "Voice message ready. Both phones must stay online." to "குரல் செய்தி தயார். இரு தொலைபேசிகளும் இணையத்தில் இருக்க வேண்டும்.",
+        "Send voice message" to "குரல் செய்தியை அனுப்பு",
+        "Incoming voice message" to "குரல் செய்தி வருகிறது",
+        "Voice message received." to "குரல் செய்தி பெறப்பட்டது.",
+        "Voice message sent." to "குரல் செய்தி அனுப்பப்பட்டது.",
+        "Play voice message" to "குரல் செய்தியைக் கேள்",
+        "Stop playback" to "ஒலிப்பதை நிறுத்து",
+        "Voice message is unavailable." to "குரல் செய்தி கிடைக்கவில்லை.",
+        "Could not remove a temporary voice message." to "தற்காலிக குரல் செய்தியை நீக்க முடியவில்லை.",
+        "Recording stopped or failed." to "பதிவு நிறுத்தப்பட்டது அல்லது தோல்வியடைந்தது.",
+        "Microphone allowed. Tap Record again to start." to "ஒலிவாங்கி அனுமதிக்கப்பட்டது. தொடங்க மீண்டும் பதிவு என்பதைத் தட்டவும்.",
+        "Microphone permission is required for voice messages." to "குரல் செய்திகளுக்கு ஒலிவாங்கி அனுமதி தேவை.",
+        "End the call or stop playback before recording." to "பதிவு செய்யும் முன் அழைப்பை முடிக்கவும் அல்லது ஒலிப்பதை நிறுத்தவும்.",
+        "Could not start recording." to "பதிவைத் தொடங்க முடியவில்லை.",
+        "Could not send the voice message. Try again." to "குரல் செய்தியை அனுப்ப முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
+        "End the call or stop recording before playback." to "கேட்கும் முன் அழைப்பை முடிக்கவும் அல்லது பதிவை நிறுத்தவும்.",
+        "Could not play the voice message." to "குரல் செய்தியை ஒலிக்க முடியவில்லை.",
+        "Could not stop voice playback." to "குரல் செய்தி ஒலிப்பதை நிறுத்த முடியவில்லை.",
+        "Screenshots" to "திரைப் படங்கள்",
+        "Allow screenshots and screen recording" to "திரைப் படம் மற்றும் திரைப் பதிவை அனுமதி",
+        "On while the app is unlocked" to "செயலி திறந்திருக்கும் போது இயங்கும்",
+        "Off: screen capture is blocked" to "அணைப்பு: திரைப் பதிவு தடுக்கப்பட்டுள்ளது",
+        "Screenshots can expose private messages and stay in your gallery. Locks and background remain protected where Android supports it." to "திரைப் படங்களில் தனிப்பட்ட செய்திகள் தெரியலாம்; அவை Gallery-யில் இருக்கும். Android ஆதரிக்கும் இடங்களில் பூட்டுத் திரையும் பின்னணியும் பாதுகாக்கப்படும்.",
+        "Allow screen capture?" to "திரைப் பதிவை அனுமதிக்கவா?",
+        "Screenshots and screen recordings can save private messages and be seen by other apps. Turn this on only if you accept that risk." to "திரைப் படங்களும் பதிவுகளும் தனிப்பட்ட செய்திகளைச் சேமித்து மற்ற செயலிகளுக்குக் காட்டலாம். இந்த ஆபத்தை ஏற்றால் மட்டுமே இயக்கவும்.",
+        "Allow screenshots" to "திரைப் படங்களை அனுமதி",
+        "Files" to "கோப்புகள்",
+        "Hide files" to "கோப்புகளை மறை",
+        "Both phones must be connected. Maximum file size is 8 MB." to "இரண்டு போன்களும் இணைந்திருக்க வேண்டும். அதிகபட்ச கோப்பு அளவு 8 MB.",
+        "Choose file" to "கோப்பைத் தேர்வு செய்",
+        "Preparing file…" to "கோப்பு தயாராகிறது…",
+        "Incoming file: {0}" to "வரும் கோப்பு: {0}",
+        "Receive only if you trust the sender and file." to "அனுப்பியவரையும் கோப்பையும் நம்பினால் மட்டுமே பெறவும்.",
+        "Receive" to "பெறு",
+        "File transfer: {0} / {1} bytes" to "கோப்பு பரிமாற்றம்: {0} / {1} பைட்டுகள்",
+        "File received." to "கோப்பு பெறப்பட்டது.",
+        "File sent." to "கோப்பு அனுப்பப்பட்டது.",
+        "Saving creates a copy outside this app; it will remain after the chat ends." to "சேமித்தால் செயலிக்கு வெளியே நகல் உருவாகும்; உரையாடல் முடிந்த பின்னும் அது இருக்கும்.",
+        "Save file" to "கோப்பைச் சேமி",
+        "File request declined." to "கோப்புக் கோரிக்கை மறுக்கப்பட்டது.",
+        "File transfer cancelled." to "கோப்பு பரிமாற்றம் ரத்து செய்யப்பட்டது.",
+        "File transfer failed or timed out." to "கோப்பு பரிமாற்றம் தோல்வியடைந்தது அல்லது நேரம் முடிந்தது.",
+        "Could not prepare the file. Check its size and try again." to "கோப்பைத் தயாரிக்க முடியவில்லை. அளவைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.",
+        "Could not remove a temporary file." to "தற்காலிகக் கோப்பை நீக்க முடியவில்லை.",
+        "File saved." to "கோப்பு சேமிக்கப்பட்டது.",
+        "Could not save the file." to "கோப்பைச் சேமிக்க முடியவில்லை.",
+        "Voice call alerts" to "குரல் அழைப்பு அறிவிப்புகள்",
+        "Incoming voice calls while a chat is open." to "உரையாடல் திறந்திருக்கும் போது வரும் குரல் அழைப்புகள்.",
+        "Turn off to stop background readiness and its notification when no chat is open. You may miss chat requests." to "உரையாடல் திறக்காதபோது பின்னணித் தயார் நிலையையும் அதன் அறிவிப்பையும் நிறுத்த இதை அணைக்கவும். உரையாடல் அழைப்புகள் தவறவிடப்படலாம்.",
+        "Direct call details" to "நேரடி அழைப்பு விவரங்கள்",
+        "Direct call · Some networks may not connect" to "நேரடி அழைப்பு · சில இணையங்களில் இணையாமல் போகலாம்",
+        "Details" to "விவரங்கள்",
+        "Direct calls: Cloudflare and Google STUN may see IP addresses; your peer may see them too. Some networks cannot connect. Audio may use the speaker." to "நேரடி அழைப்பு: Cloudflare மற்றும் Google STUN IP முகவரிகளைக் காணலாம்; மறுமுனை நபரும் அவற்றைக் காணலாம். சில நெட்வொர்க்குகளில் இணைக்க முடியாது. ஒலி ஸ்பீக்கரில் வரலாம்.",
+        "Microphone permission is required for voice calls." to "குரல் அழைப்புக்கு ஒலிவாங்கி அனுமதி தேவை.",
+        "The call could not start. Try again." to "அழைப்பைத் தொடங்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
+        "Voice connection failed." to "குரல் இணைப்பு தோல்வியடைந்தது.",
+        "Voice connected — muted" to "குரல் இணைக்கப்பட்டது — ஒலி முடக்கப்பட்டது",
+        "Voice connected" to "குரல் இணைக்கப்பட்டது",
+        "Connecting voice…" to "குரல் இணைக்கப்படுகிறது…",
+        "Incoming voice call" to "வரும் குரல் அழைப்பு",
+        "Checking voice support…" to "குரல் வசதி சரிபார்க்கப்படுகிறது…",
+        "Voice call ended" to "குரல் அழைப்பு முடிந்தது",
+        "No answer or voice is unavailable on the other phone." to "பதில் இல்லை அல்லது மறுமுனை போனில் குரல் வசதி இல்லை.",
+        "Voice call declined" to "குரல் அழைப்பு மறுக்கப்பட்டது",
+        "Voice ready in this chat" to "இந்த உரையாடலில் குரல் தயார்",
+        "Voice call" to "குரல் அழைப்பு",
+        "End voice" to "குரலை முடி",
+        "Mute" to "ஒலி முடக்கு",
+        "Unmute" to "ஒலி இயக்கு",
         "Calculator mode" to "கணிப்பான் முறை",
         "Open as a calculator" to "கணிப்பானாகத் திற",
         "Enter your PIN and tap equals to open Secret Message." to "Secret Message திறக்க உங்கள் PIN எண்ணை இட்டு சமம் குறியை அழுத்தவும்.",
@@ -15,6 +152,7 @@ internal object TamilText {
         "Open" to "திற",
         "While ready, Android shows a background notification; calculator mode makes it generic. On Xiaomi, Redmi and POCO phones also turn on Autostart for Calculator (see the guide)." to "தயார் நிலையில் Android பின்னணி அறிவிப்பைக் காட்டும்; கணிப்பான் முறையில் அது பொதுவாக இருக்கும். Xiaomi, Redmi, POCO போன்களில் Calculator-க்கு Autostart-ஐ இயக்கவும் (வழிகாட்டியைப் பார்க்கவும்).",
         "The chosen tone plays when a message arrives. A background notification keeps the connection when you switch apps. Calculator mode makes it generic; it never shows names or messages." to "செய்தி வரும்போது தேர்ந்த ஒலி ஒலிக்கும். செயலியை மாற்றும்போது பின்னணி அறிவிப்பு இணைப்பைத் தொடர உதவும். கணிப்பான் முறையில் அறிவிப்பு பொதுவாக இருக்கும்; பெயர்களையோ செய்திகளையோ காட்டாது.",
+        "The chosen tone plays when a message arrives. A required ongoing notification can keep the connection when you switch apps." to "செய்தி வரும்போது தேர்ந்த ஒலி ஒலிக்கும். பின்னணியில் செயலியை மாற்றும்போதும் இணைப்பைத் தொடர நிலையான அறிவிப்பு தேவைப்படலாம்.",
         "Set calculator PIN" to "கணிப்பான் PIN அமைக்கவும்",
         "Use 6 to 16 digits. There is no PIN recovery. If you forget it, clearing app data may be necessary and deletes local identity and settings." to "6 முதல் 16 இலக்கங்களைப் பயன்படுத்துங்கள். PIN மீட்பு இல்லை. மறந்தால் செயலித் தரவை அழிக்க நேரலாம்; அதில் உள்ள அடையாளமும் அமைப்புகளும் அழியும்.",
         "PIN" to "PIN எண்",
@@ -204,8 +342,36 @@ internal object TamilText {
             "பெயர்",
         "Name this phone" to
             "இந்தத் தொலைபேசிக்குப் பெயர் வை",
+        "Network changed. Start a new voice call." to
+            "இணையம் மாறியுள்ளது. புதிய குரல் அழைப்பைத் தொடங்கவும்.",
+        "Message input" to
+            "செய்தி உள்ளீடு",
         "New chat request" to
             "புதிய உரையாடல் அழைப்பு",
+        "Chat request notifications" to
+            "உரையாடல் கோரிக்கை அறிவிப்புகள்",
+        "Android keeps the sound you chose for existing notifications. Change it in Android settings; new installs use Stealth Double-Tap by default." to
+            "ஏற்கனவே உள்ள அறிவிப்புகளுக்கு நீங்கள் தேர்ந்தெடுத்த ஒலியை Android வைத்திருக்கும். Android அமைப்புகளில் மாற்றலாம்; புதிய நிறுவல்களில் இயல்பாக Stealth Double-Tap பயன்படும்.",
+        "Open chat request notification settings" to
+            "உரையாடல் கோரிக்கை அறிவிப்பு அமைப்புகளைத் திற",
+        "File and voice message transfers" to
+            "கோப்பு மற்றும் குரல் செய்தி பரிமாற்றங்கள்",
+        "Voice calls" to
+            "குரல் அழைப்புகள்",
+        "Chat message sound" to
+            "உரையாடல் செய்தி ஒலி",
+        "Screenshots allowed on this phone" to
+            "இந்தத் தொலைபேசியில் திரைப் படங்கள் அனுமதிக்கப்பட்டுள்ளன",
+        "The other phone has requested loudspeaker." to
+            "மற்ற தொலைபேசியில் ஒலிபெருக்கி கோரப்பட்டுள்ளது.",
+        "The chat ended after 3 minutes away. Start a chat to continue." to
+            "நீங்கள் 3 நிமிடங்கள் வராததால் உரையாடல் முடிந்தது. தொடர புதிய உரையாடலைத் தொடங்குங்கள்.",
+        "Answering ends the current chat, call and file transfer. Answer within about 3 minutes." to
+            "பதிலளித்தால் தற்போதைய உரையாடல், அழைப்பு மற்றும் கோப்புப் பரிமாற்றம் முடியும். சுமார் 3 நிமிடங்களில் பதிலளிக்கவும்.",
+        "End chat and answer" to
+            "உரையாடலை முடித்துப் பதிலளி",
+        "Request sent to the other phone's relay. Waiting for an answer…" to
+            "மற்ற தொலைபேசியின் ரிலேக்கு கோரிக்கை அனுப்பப்பட்டது. பதிலுக்குக் காத்திருக்கிறது…",
         "New key created. Phones that remembered this phone will show a key-change warning." to
             "புதிய சாவி உருவாக்கப்பட்டது. இந்தத் தொலைபேசியை நினைவில் வைத்த தொலைபேசிகளில் சாவி மாற்ற எச்சரிக்கை வரும்.",
         "New phone (device {0}). If the codes match, this phone will remember its key." to
@@ -270,8 +436,8 @@ internal object TamilText {
             "{0} இயக்கு",
         "Project development: Ramesh prathap .R · universalrp2003@gmail.com" to
             "திட்ட உருவாக்கம்: Ramesh prathap .R · universalrp2003@gmail.com",
-        "RP Ideas apps" to
-            "RP Ideas செயலிகள்",
+        "All RP Ideas apps" to
+            "அனைத்து RP Ideas செயலிகள்",
         "Ready for chats" to
             "உரையாடலுக்குத் தயார்",
         "Ready for chats from remembered phones" to
@@ -334,6 +500,19 @@ internal object TamilText {
             "நீங்கள் நினைவில் வைத்த ஒருவர் உரையாட அழைக்கிறார். பதிலளிக்கத் தொடவும்.",
         "Source code — InternetRadio" to
             "மூலக் குறியீடு — InternetRadio",
+        "Phone to Phone source code" to "Phone to Phone மூலக் குறியீடு",
+        "Phone to Phone app module source" to "Phone to Phone செயலி தொகுதி மூலக் குறியீடு",
+        "Shared chat, voice and attachment source" to "பகிரப்பட்ட அரட்டை, குரல், கோப்பு மூலக் குறியீடு",
+        "Phone to Phone website and guide" to "Phone to Phone இணையதளமும் வழிகாட்டியும்",
+        "Calculator mode belongs to Secret Message only; Phone to Phone stays plainly branded." to
+            "கணிப்பான் முறை Secret Message-இல் மட்டும் உள்ளது; Phone to Phone வெளிப்படையாகத் தனது பெயரிலேயே இருக்கும்.",
+        "Optional Calculator mode is available in Secret Message Settings." to
+            "விருப்பமான கணிப்பான் முறை Secret Message அமைப்புகளில் கிடைக்கும்.",
+        "All RP Ideas apps, guides and source code" to
+            "அனைத்து RP Ideas செயலிகள், வழிகாட்டிகள் மற்றும் மூலக் குறியீடு",
+        "All RP Ideas apps" to "அனைத்து RP Ideas செயலிகள்",
+        "Each official app listing has its current guide, downloads and app-specific source link." to
+            "ஒவ்வொரு அதிகாரப்பூர்வ செயலிப் பட்டியலிலும் தற்போதைய வழிகாட்டி, பதிவிறக்கங்கள், அந்தச் செயலிக்கான மூலக் குறியீட்டு இணைப்பு உள்ளன.",
         "Start a chat" to
             "உரையாடலைத் தொடங்கு",
         "Start a chat and send the invite; the other phone joins. Then you both compare a 20-digit safety code." to
@@ -358,8 +537,8 @@ internal object TamilText {
             "அந்த உரையாடல் அழைப்பு காலாவதியானது. மற்ற தொலைபேசியை மீண்டும் அழைக்கச் சொல்லுங்கள்.",
         "The chat ended." to
             "உரையாடல் முடிந்தது.",
-        "The chat keyboard stays English. Drawn letters and pictures work in any language." to
-            "உரையாடல் விசைப்பலகை ஆங்கிலத்திலேயே இருக்கும். வரைந்த எழுத்துகளும் படங்களும் எந்த மொழியிலும் வேலை செய்யும்.",
+        "The built-in keyboard supports Tamil and English. The drawing pad works in any language." to
+            "உள்ளமைந்த விசைப்பலகை தமிழ் மற்றும் ஆங்கிலத்தை ஆதரிக்கிறது. வரைபலகையை எந்த மொழியிலும் பயன்படுத்தலாம்.",
         "The chosen tone plays when a message arrives. While a chat is open or the app is ready for chats, a notification that says only \"Secret Message\" and its state keeps the connection when you switch apps; it never shows names or messages." to
             "செய்தி வரும்போது தேர்ந்தெடுத்த ஒலி இயங்கும். உரையாடல் திறந்திருக்கும்போதோ செயலி உரையாடலுக்குத் தயாராக இருக்கும்போதோ, \"Secret Message\", அதன் நிலை ஆகியவற்றை மட்டும் காட்டும் அறிவிப்பு, நீங்கள் வேறு செயலிக்கு மாறும்போதும் இணைப்பைத் தக்கவைக்கும்; அது பெயர்களையோ செய்திகளையோ ஒருபோதும் காட்டாது.",
         "The clipboard is empty. Copy the whole invite link from the message first." to
@@ -496,7 +675,7 @@ internal object TamilText {
             return "இணைப்புச் சேவையகம் இணைப்பை மறுத்தது (HTTP ${it.groupValues[1]})."
         }
         UNREACHABLE.matchEntire(english)?.let {
-            return "Secret Message இணைப்புச் சேவையகத்தை அடைய முடியவில்லை (${it.groupValues[1]}). இந்தத் தொலைபேசி இணையத்தில் உள்ளதா எனப் பாருங்கள்."
+            return "${it.groupValues[1]} இணைப்புச் சேவையகத்தை அடைய முடியவில்லை (${it.groupValues[2]}). இந்தத் தொலைபேசி இணையத்தில் உள்ளதா எனப் பாருங்கள்."
         }
         return null
     }
@@ -506,5 +685,5 @@ internal object TamilText {
             "(?: \\(device (.+)\\))?\\.$",
     )
     private val HTTP_REFUSED = Regex("^The relay refused the connection \\(HTTP (\\d+)\\)\\.$")
-    private val UNREACHABLE = Regex("^Could not reach the Secret Message relay \\((.+)\\)\\. Check that this phone is online\\.$")
+    private val UNREACHABLE = Regex("^Could not reach the (.+) relay \\((.+)\\)\\. Check that this phone is online\\.$")
 }

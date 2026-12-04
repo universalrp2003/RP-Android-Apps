@@ -1,3 +1,9 @@
+.source-code-link { margin: 0 0 .25rem; color: #b2c7d9; font-size: .78rem; line-height: 1.4; overflow-wrap: anywhere; }
+.source-code-link a { color: #67e8f9; }
+.phone-preview { margin: 1rem 0 1.5rem; padding: clamp(1rem, 3vw, 1.5rem); border: 1px solid #41627e; border-left: 4px solid #29d3e8; border-radius: 16px; background: #0e1b29; color: #eef6fc; }
+.phone-preview h2 { font-size: clamp(1.2rem, 4vw, 1.65rem); line-height: 1.35; }
+.phone-preview p { max-width: 78ch; line-height: 1.65; }
+.phone-preview a { color: #67e8f9; overflow-wrap: anywhere; }
 /* Progressive controls: the complete bilingual catalogue remains readable without JS. */
 [hidden] { display: none !important; }
 .js-only { display: none; }

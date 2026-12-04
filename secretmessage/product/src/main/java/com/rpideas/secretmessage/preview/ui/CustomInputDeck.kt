@@ -1,5 +1,6 @@
 package com.rpideas.secretmessage.preview.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -37,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -50,7 +52,7 @@ import com.rpideas.secretmessage.preview.model.PayloadLimits
 import com.rpideas.secretmessage.preview.model.PayloadValidator
 import com.rpideas.secretmessage.preview.model.VectorStroke
 
-internal enum class InputDeckMode { ENGLISH_KEYBOARD, DRAWING_PAD }
+internal enum class InputDeckMode { KEYBOARD, DRAWING_PAD }
 
 internal enum class DrawingPadSubMode {
     /** Draw a letter or word in any script and insert it inline with typed text. */
@@ -81,15 +83,15 @@ internal const val LINE_WIDTH_REFERENCE_PAD_DP = 140f
 private const val DEFAULT_LINE_WIDTH_DP = 5f
 
 /**
- * WhisperPad built-in English keyboard plus switchable drawing pad. It never opens the system
- * keyboard, transmits strokes rather than recognized words, and uses no translation or fonts.
+ * The embedded Tamilan Keyboard has a Draw pad key; no system keyboard is opened.
+ * Drawings are transmitted as strokes rather than recognized text.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CustomInputDeck(
     composerSegments: List<InlineSegment>,
     canSend: Boolean,
-    onTypeEnglishChar: (String) -> Unit,
+    onReplaceTrailingText: (String) -> Boolean,
     onBackspace: () -> Unit,
     onInsertInlineGlyph: (List<VectorStroke>, Float) -> Unit,
     onSendInlineMessage: () -> Unit,
@@ -98,9 +100,10 @@ internal fun CustomInputDeck(
     modifier: Modifier = Modifier,
     compact: Boolean = false,
 ) {
-    var deckMode by remember { mutableStateOf(InputDeckMode.ENGLISH_KEYBOARD) }
-    var isShifted by remember { mutableStateOf(false) }
-    var isSymbolLayer by remember { mutableStateOf(false) }
+    var deckMode by remember { mutableStateOf(InputDeckMode.KEYBOARD) }
+    var deckVisible by remember { mutableStateOf(false) }
+    // The internal keyboard is not a system IME. Consume Back here before the chat's Back handler.
+    BackHandler(enabled = deckVisible) { deckVisible = false }
     var drawSubMode by remember { mutableStateOf(DrawingPadSubMode.FULL_PICTURE) }
     var lineWidthDp by remember { mutableFloatStateOf(DEFAULT_LINE_WIDTH_DP) }
     var letterSizePreset by remember { mutableStateOf(DrawnLetterSizePreset.MEDIUM) }
@@ -123,12 +126,14 @@ internal fun CustomInputDeck(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(max = if (compact) 44.dp else 72.dp)
+                    .heightIn(min = 40.dp, max = if (compact) 44.dp else 72.dp)
+                    .clickable { deckMode = InputDeckMode.KEYBOARD; deckVisible = true }
+                    .semantics { contentDescription = t("Message input") }
                     .verticalScroll(rememberScrollState()),
             ) {
                 if (composerSegments.isEmpty()) {
                     Text(
-                        text = t("Type with the built-in English keyboard or draw letters in any language"),
+                        text = t("Type in Tamil or English, or draw letters in any language"),
                         color = Muted,
                         fontSize = 13.sp,
                     )
@@ -162,22 +167,19 @@ internal fun CustomInputDeck(
             }
         }
 
-        Spacer(Modifier.height(6.dp))
+        if (deckVisible) Spacer(Modifier.height(6.dp))
 
-        if (deckMode == InputDeckMode.ENGLISH_KEYBOARD) {
-            EnglishKeyboardLayout(
-                isShifted = isShifted,
-                isSymbolLayer = isSymbolLayer,
-                onKeyPress = { key ->
-                    onTypeEnglishChar(key)
-                    if (isShifted) isShifted = false
-                },
-                onToggleShift = { isShifted = !isShifted },
-                onToggleSymbols = { isSymbolLayer = !isSymbolLayer },
+        if (deckMode == InputDeckMode.KEYBOARD) {
+            EmbeddedTamilanKeyboard(
+                segments = composerSegments,
+                onReplaceTrailingText = onReplaceTrailingText,
                 onBackspace = onBackspace,
-                onSwitchToDrawPad = { deckMode = InputDeckMode.DRAWING_PAD },
+                onSend = onSendInlineMessage,
+                onDraw = { deckMode = InputDeckMode.DRAWING_PAD },
+                modifier = if (deckVisible) Modifier else Modifier.height(0.dp).clearAndSetSemantics { },
+                visible = deckVisible,
             )
-        } else {
+        } else if (deckVisible) {
             val strokeLimit = if (drawSubMode == DrawingPadSubMode.INLINE_LETTER) {
                 PayloadLimits.MAX_STROKES_PER_GLYPH
             } else {
@@ -199,9 +201,9 @@ internal fun CustomInputDeck(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 DeckButton(
-                    label = t("English keyboard"),
+                    label = t("Keyboard"),
                     background = KeyBorder,
-                    onClick = { deckMode = InputDeckMode.ENGLISH_KEYBOARD },
+                    onClick = { deckMode = InputDeckMode.KEYBOARD },
                 )
                 DeckToggle(
                     label = t("Picture"),
@@ -362,121 +364,6 @@ internal fun InlineGlyph(glyph: InlineSegment.DrawnGlyph, modifier: Modifier = M
             .border(0.5.dp, StrokeInk, RoundedCornerShape(4.dp))
             .padding(2.dp),
     )
-}
-
-@Composable
-private fun EnglishKeyboardLayout(
-    isShifted: Boolean,
-    isSymbolLayer: Boolean,
-    onKeyPress: (String) -> Unit,
-    onToggleShift: () -> Unit,
-    onToggleSymbols: () -> Unit,
-    onBackspace: () -> Unit,
-    onSwitchToDrawPad: () -> Unit,
-) {
-    val rows = if (!isSymbolLayer) {
-        listOf(
-            listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
-            listOf("a", "s", "d", "f", "g", "h", "j", "k", "l"),
-            listOf("z", "x", "c", "v", "b", "n", "m"),
-        )
-    } else {
-        listOf(
-            listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
-            listOf("@", "#", "$", "%", "&", "*", "-", "+", "(", ")"),
-            listOf("!", "\"", "'", ":", ";", "/", "?", "=", "_"),
-        )
-    }
-
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        rows.forEachIndexed { rowIndex, keys ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-            ) {
-                if (rowIndex == 2 && !isSymbolLayer) {
-                    KeyButton(
-                        label = "⇧",
-                        modifier = Modifier.weight(1.4f),
-                        background = if (isShifted) InsertBlue else KeyModifier,
-                        onClick = onToggleShift,
-                    )
-                }
-                keys.forEach { key ->
-                    val displayKey = if (isShifted && !isSymbolLayer) key.uppercase() else key
-                    KeyButton(
-                        label = displayKey,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onKeyPress(displayKey) },
-                    )
-                }
-                if (rowIndex == 2) {
-                    KeyButton(
-                        label = "⌫",
-                        modifier = Modifier.weight(1.4f),
-                        background = KeyDelete,
-                        onClick = onBackspace,
-                    )
-                }
-            }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            KeyButton(
-                label = if (isSymbolLayer) "ABC" else "?123",
-                modifier = Modifier.weight(1.3f),
-                background = KeyModifier,
-                onClick = onToggleSymbols,
-            )
-            KeyButton(
-                label = t("Draw pad"),
-                modifier = Modifier.weight(1.9f),
-                background = DrawPurple,
-                onClick = onSwitchToDrawPad,
-            )
-            KeyButton(
-                label = "space",
-                modifier = Modifier.weight(3.0f),
-                onClick = { onKeyPress(" ") },
-            )
-            KeyButton(label = ",", modifier = Modifier.weight(0.8f), onClick = { onKeyPress(",") })
-            KeyButton(label = ".", modifier = Modifier.weight(0.8f), onClick = { onKeyPress(".") })
-        }
-    }
-}
-
-/** Keys about as tall as a phone's own keyboard (owner request after the 0.4.0 Internet test). */
-private val KEY_HEIGHT = 54.dp
-
-@Composable
-private fun KeyButton(
-    label: String,
-    modifier: Modifier = Modifier,
-    background: Color = KeyBackground,
-    onClick: () -> Unit,
-) {
-    Box(
-        modifier = modifier
-            .height(KEY_HEIGHT)
-            .clip(RoundedCornerShape(6.dp))
-            .background(background)
-            .border(0.5.dp, KeyBorder, RoundedCornerShape(6.dp))
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            color = Color.White,
-            fontSize = if (label.length > 2) 14.sp else 22.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-        )
-    }
 }
 
 @Composable

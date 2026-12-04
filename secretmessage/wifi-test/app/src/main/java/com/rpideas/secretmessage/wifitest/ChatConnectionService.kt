@@ -16,6 +16,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import com.rpideas.secretmessage.preview.BuildConfig
 
 /**
  * Keeps the chat's connection while a person briefly switches apps, and (from 1.1.0) keeps this
@@ -156,7 +157,7 @@ class ChatConnectionService : Service() {
             val discreet = NotificationAppearance.discreet(context)
             val channel = NotificationChannel(CHANNEL_ID, if (discreet) "Background connection" else "Chat connection", NotificationManager.IMPORTANCE_LOW)
             channel.description = if (discreet) "Background connection notifications." else
-                "Shown while a Secret Message chat is open or the app is ready for chats. It never shows names or messages."
+                "Shown while a ${BuildConfig.APP_BRAND} chat is open or the app is ready for chats. It never shows names or messages."
             channel.setShowBadge(false)
             // Creating with the same ID updates the name/description without resetting user importance.
             manager.createNotificationChannel(channel)

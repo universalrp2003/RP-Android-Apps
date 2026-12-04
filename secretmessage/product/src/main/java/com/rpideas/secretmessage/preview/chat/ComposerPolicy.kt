@@ -16,13 +16,23 @@ object ComposerPolicy {
             if (segment is InlineSegment.DrawnGlyph) PayloadValidator.pointCount(segment.strokes) else 0
         }
 
-    /** Append printable ASCII from the built-in keyboard, up to the message text limit. */
+    /** Append safe text without splitting UTF-16 surrogate pairs at the size limit. */
     fun type(segments: List<InlineSegment>, typed: String): List<InlineSegment> {
-        val accepted = typed.filter { PayloadValidator.isPrintableAscii(it.toString()) }
-        if (accepted.isEmpty()) return segments
         val room = PayloadLimits.MAX_TEXT_CHARS - textLength(segments)
         if (room <= 0) return segments
-        val addition = accepted.take(room)
+        val accepted = StringBuilder()
+        var i = 0
+        while (i < typed.length) {
+            val cp = Character.codePointAt(typed, i)
+            val length = Character.charCount(cp)
+            if (PayloadValidator.isAllowedTextCodePoint(cp)) {
+                if (accepted.length + length > room) break
+                accepted.appendCodePoint(cp)
+            }
+            i += length
+        }
+        if (accepted.isEmpty()) return segments
+        val addition = accepted.toString()
         val last = segments.lastOrNull()
         if (last is InlineSegment.EnglishText) {
             return segments.dropLast(1) + InlineSegment.EnglishText(last.text + addition)
@@ -31,12 +41,25 @@ object ComposerPolicy {
         return segments + InlineSegment.EnglishText(addition)
     }
 
+    /** The built-in editor may replace only the trailing text, never a drawn glyph. */
+    fun replaceTrailingText(segments: List<InlineSegment>, text: String): List<InlineSegment>? {
+        if (!PayloadValidator.isAllowedText(text)) return null
+        val tail = segments.lastOrNull() as? InlineSegment.EnglishText
+        val prefix = if (tail != null) segments.dropLast(1) else segments
+        if (textLength(prefix) + text.length > PayloadLimits.MAX_TEXT_CHARS) return null
+        if (text.isEmpty()) return prefix
+        if (prefix.size >= PayloadLimits.MAX_SEGMENTS) return null
+        return prefix + InlineSegment.EnglishText(text)
+    }
+
     /** Remove the last typed character, or the last inline glyph. */
     fun backspace(segments: List<InlineSegment>): List<InlineSegment> {
         val last = segments.lastOrNull() ?: return segments
         return when (last) {
             is InlineSegment.EnglishText -> {
-                val shorter = last.text.dropLast(1)
+                if (last.text.isEmpty()) return segments.dropLast(1)
+                val end = last.text.offsetByCodePoints(last.text.length, -1)
+                val shorter = last.text.substring(0, end)
                 if (shorter.isEmpty()) segments.dropLast(1) else segments.dropLast(1) + InlineSegment.EnglishText(shorter)
             }
             is InlineSegment.DrawnGlyph -> segments.dropLast(1)

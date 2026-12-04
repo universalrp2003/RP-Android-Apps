@@ -26,30 +26,30 @@ async function test(name, run, options = {}) {
 }
 const count = page => page.locator('article.card:visible').count();
 try {
-  await test('all 20 cards and real publication dates; default Both', async page => {
+  await test('all 21 cards and real publication dates; default Both', async page => {
     await page.goto(base);
     assert.equal(await page.locator('#site-language').inputValue(), 'both');
-    assert.equal(await count(page), 20);
-    assert.equal(await page.locator('.latest tbody time[data-release-tag]').count(), 20);
-    assert.equal(await page.locator('.card-date').count(), 20);
+    assert.equal(await count(page), 21);
+    assert.equal(await page.locator('.latest tbody time[data-release-tag]').count(), 21);
+    assert.equal(await page.locator('.card-date').count(), 21);
     assert.equal(await page.locator('.trust-ticker').count(), 1);
-    assert.equal(await page.locator('.release-brief').count(), 20);
-    assert.equal(await page.locator('a[data-apk][aria-label]').count(), 40);
-    assert.equal(await page.locator('[data-copy-sha]').count(), 20);
+    assert.equal(await page.locator('.release-brief').count(), 21);
+    assert.equal(await page.locator('a[data-apk][aria-label]').count(), 42);
+    assert.equal(await page.locator('[data-copy-sha]').count(), 21);
   });
   await test('cards and release table are ordered newest release first', async page => {
     await page.goto(base);
-    // The optional Store has its own section and its own date, so this checks the 19 regular cards.
-    const dates = await page.locator('section[aria-label="19 regular Android applications"] article.card time[data-release-tag]').evaluateAll(nodes => nodes.map(n => n.getAttribute('datetime')));
-    assert.equal(dates.length, 19);
+    // The optional Store has its own section and its own date, so this checks the 20 regular cards.
+    const dates = await page.locator('section[aria-label="20 regular Android applications"] article.card time[data-release-tag]').evaluateAll(nodes => nodes.map(n => n.getAttribute('datetime')));
+    assert.equal(dates.length, 20);
     assert.deepEqual([...dates].sort().reverse(), dates, 'cards run newest first');
     const rows = await page.locator('.latest tbody time[data-release-tag]').evaluateAll(nodes => nodes.map(n => n.getAttribute('datetime')));
-    assert.equal(rows.length, 20);
+    assert.equal(rows.length, 21);
     assert.deepEqual([...rows].sort().reverse(), rows, 'release table runs newest first');
     assert.equal(await page.locator('#list-order').innerText().then(t => /Most recently updated first/.test(t) || /சமீபத்தில்/.test(t)), true);
   });
   for (const width of [320, 390, 768]) {
-    await test(`all 40 APK buttons have correct visible unwrapped versions at ${width}px`, async page => {
+    await test(`all 42 APK buttons have correct visible unwrapped versions at ${width}px`, async page => {
       await page.setViewportSize({ width, height: 844 });
       await page.goto(base);
       const buttons = await page.locator('a[data-apk]').evaluateAll(nodes => nodes.map(a => ({
@@ -57,7 +57,7 @@ try {
         wraps: getComputedStyle(a).whiteSpace,
         clipped: a.scrollWidth > a.clientWidth + 1,
       })));
-      assert.equal(buttons.length, 40);
+      assert.equal(buttons.length, 42);
       for (const button of buttons) {
         const version = button.apk.match(/-v([0-9.]+)\.apk$/)[1];
         assert.equal(button.label, `APK · v${version}`);
@@ -78,7 +78,7 @@ try {
                  mobileVisible: getComputedStyle(mobile).display !== 'none',
                  desktopVisible: getComputedStyle(desktop).display !== 'none' };
       }));
-      assert.equal(sizes.length, 20);
+      assert.equal(sizes.length, 21);
       for (const size of sizes) {
         assert.match(size.mobile, /^\d+\.\d MB$/);
         assert.equal(size.mobile, size.desktop);
@@ -90,12 +90,12 @@ try {
   });
   await test('mobile APK sizes remain visible without JavaScript', async page => {
     await page.goto(base);
-    assert.equal(await page.locator('.latest tbody .apk-size-mobile:visible').count(), 20);
+    assert.equal(await page.locator('.latest tbody .apk-size-mobile:visible').count(), 21);
     assert.equal(await page.locator('.latest tbody tr').filter({ has: page.locator('a[data-apk*="Weekly-Money"]') }).locator('.apk-size-mobile').innerText(), '7.5 MB');
   }, { javaScriptEnabled: false });
   await test('filters and table agree, and jump reveals/focuses a hidden app', async page => {
     await page.goto(base);
-    for (const [category, expected] of [['security',3],['media',4],['productivity',5],['utility',8]]) {
+    for (const [category, expected] of [['security',4],['media',4],['productivity',5],['utility',8]]) {
       await page.locator(`[data-category-filter="${category}"]`).click();
       assert.equal(await count(page), expected);
       assert.equal(await page.locator('.latest tbody tr:visible').count(), expected);
@@ -110,7 +110,7 @@ try {
     assert.equal(await page.evaluate(() => document.activeElement.id), 'app-kurippu');
     assert.equal(await page.locator('.latest tbody tr').filter({ has: page.locator('a[href="#app-kurippu"]') }).count(), 1);
     await page.selectOption('#jump-app', 'app-live-guard');
-    assert.equal(await count(page), 20);
+    assert.equal(await count(page), 21);
     await page.waitForURL('**/#app-live-guard');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'app-live-guard');
   });
@@ -154,7 +154,7 @@ try {
     await page.goto(base);
     await page.route('**/apks/*.apk', route => route.fulfill({ body: 'synthetic-corrupt-fixture' }));
     let downloads = 0; page.on('download', () => downloads++);
-    await page.locator('.latest a[data-apk][data-status="st-latest"]').first().click();
+    await page.locator('.latest a[data-apk="apks/Phone-to-Phone-v1.0.0.apk"]').click();
     await page.waitForFunction(() => Array.from(document.querySelectorAll('.latest tr .apk-download-status')).some(node => node.textContent.includes('File hash mismatch')));
     assert.equal(downloads, 0);
     assert.equal(new URL(page.url()).origin, new URL(base).origin);
@@ -164,7 +164,7 @@ try {
     const fixture = 'synthetic-not-an-apk';
     const hash = createHash('sha256').update(fixture).digest('hex');
     await page.route('**/apks/*.apk', route => route.fulfill({ body: fixture }));
-    const link = page.locator('.latest a[data-apk][data-status="st-latest"]').first();
+    const link = page.locator('.latest a[data-apk="apks/Phone-to-Phone-v1.0.0.apk"]');
     await link.evaluate((node, value) => { node.dataset.sha = value; }, hash);
     await link.click();
     await page.waitForFunction(() => Array.from(document.querySelectorAll('.latest tr .apk-download-status')).some(node => node.textContent.includes('not a safety approval')));
@@ -241,18 +241,18 @@ try {
     assert.equal(await page.locator('#app-live-guard').isVisible(), true);
     await page.locator('[data-category-filter="all"]').focus();
     await page.keyboard.press('Tab'); await page.keyboard.press('Enter');
-    assert.equal(await count(page), 3);
+    assert.equal(await count(page), 4);
     assert.notEqual(await page.locator('[data-category-filter="security"]').evaluate(node => getComputedStyle(node).outlineStyle), 'none');
   });
   await test('without JavaScript all releases, warnings and anchors remain readable', async page => {
     await page.goto(base);
-    assert.equal(await count(page), 20);
+    assert.equal(await count(page), 21);
     assert.equal(await page.locator('.site-tools').isVisible(), false);
     assert.equal(await page.locator('.migration-notice').count(), 0);
     assert.equal(await page.locator('#signing-limitation p:visible').count(), 0);
     await page.locator('#signing-limitation summary').click();
     assert.equal(await page.locator('#signing-limitation p:visible').count(), 2);
-    assert.equal(await page.locator('.latest tbody tr').count(), 20);
+    assert.equal(await page.locator('.latest tbody tr').count(), 21);
     await page.locator('a[href="#app-live-guard"]').first().click();
     await page.waitForURL('**/#app-live-guard');
     assert.equal(await page.locator('#app-live-guard').isVisible(), true);

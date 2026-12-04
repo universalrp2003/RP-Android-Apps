@@ -90,6 +90,12 @@ class ChatViewModel @JvmOverloads constructor(
         mutableComposer.value = ComposerPolicy.backspace(mutableComposer.value)
     }
 
+    fun replaceTrailingText(text: String): Boolean {
+        val next = ComposerPolicy.replaceTrailingText(mutableComposer.value, text) ?: return false
+        mutableComposer.value = next
+        return true
+    }
+
     fun insertGlyph(strokes: List<VectorStroke>, displayHeightDp: Float) {
         mutableComposer.value = ComposerPolicy.insertGlyph(
             mutableComposer.value,
@@ -115,6 +121,10 @@ class ChatViewModel @JvmOverloads constructor(
 
     fun selectTone(sound: BuiltInNotificationSound) {
         updateSettings(mutableSettings.value.copy(toneId = sound.id))
+    }
+
+    fun setChatSoundEnabled(enabled: Boolean) {
+        updateSettings(mutableSettings.value.copy(chatSoundEnabled = enabled))
     }
 
     fun previewTone(sound: BuiltInNotificationSound) {
@@ -159,7 +169,7 @@ class ChatViewModel @JvmOverloads constructor(
             mutableMessages.value.none { it.id == payload.messageId }
         val transition = ChatStateMachine.receive(mutableMessages.value, payload, now(), recipientIsViewing())
         commit(transition)
-        if (isNewMessage && transition.outbound.isNotEmpty()) TonePlayer.play(mutableSettings.value.tone)
+        if (isNewMessage && transition.outbound.isNotEmpty() && mutableSettings.value.chatSoundEnabled) TonePlayer.play(mutableSettings.value.tone)
     }
 
     private fun commit(transition: ChatTransition) {

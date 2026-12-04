@@ -1,0 +1,180 @@
+package com.rpideas.secretmessage.wifitest
+
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/**
+ * Serializes a transfer engine and its verified MLS channel on one worker.
+ * The caller owns private snapshots, storage limits, UI consent,
+ * and final save/delete actions. The receiver target factory runs only after explicit accept().
+ */
+internal class AttachmentTransferWorker(
+    private val channel: VerifiedAttachmentChannel,
+    private val handle: VerifiedAttachmentChannel.Handle,
+    private val afterClose: () -> Unit = {},
+    private val onCompleted: (AttachmentTransferEngine.Snapshot) -> String? = { null },
+    private val enabled: () -> Boolean = { true },
+    private val now: () -> Long,
+) : VerifiedAttachmentChannel.Listener, AutoCloseable {
+    data class ReceiveTarget(val output: OutputStream, val discard: () -> Unit)
+    private val worker = Executors.newSingleThreadScheduledExecutor()
+    private val engine = AttachmentTransferEngine(handle)
+    private val closed = AtomicBoolean(false)
+    private val incomingQueued = AtomicInteger(0)
+    private val overflow = AtomicBoolean(false)
+    private val mutableState = MutableStateFlow(engine.state)
+    val state: StateFlow<AttachmentTransferEngine.Snapshot> = mutableState.asStateFlow()
+    private val mutableIssue = MutableStateFlow<String?>(null)
+    val issue: StateFlow<String?> = mutableIssue.asStateFlow()
+    private val preparingFlag = AtomicBoolean(false)
+    private val mutablePreparing = MutableStateFlow(false)
+    val preparing: StateFlow<Boolean> = mutablePreparing.asStateFlow()
+    @Volatile var cleanupFailed = false
+        private set
+    private var timer: ScheduledFuture<*>? = null
+    private var completionHandled = false
+
+    /** Only attach once and only to the current verified session. */
+    fun start(): Boolean {
+        if (closed.get() || timer != null || !channel.attach(handle, this)) return false
+        return try {
+            timer = worker.scheduleAtFixedRate({ execute { engine.tick(now()) } }, 1, 1, TimeUnit.SECONDS)
+            true
+        } catch (_: RejectedExecutionException) { channel.detach(handle, this); false }
+    }
+    fun offer(offer: AttachmentSignalCodec.Frame.Offer, openSnapshot: () -> InputStream): Boolean =
+        post { if (enabled()) engine.offer(offer, openSnapshot, now()) else emptyList() }
+
+    /** Copy and validate on the worker so file-provider I/O never blocks the chat UI. */
+    fun prepareAndOffer(prepare: () -> AttachmentStorage.Prepared, discard: (AttachmentStorage.Prepared) -> Unit,
+                        finished: (Boolean) -> Unit = {}): Boolean {
+        if (!enabled() || !preparingFlag.compareAndSet(false, true)) return false
+        mutablePreparing.value = true
+        val queued = post {
+            var offered = false
+            try {
+                if (!enabled() || engine.state.phase != AttachmentTransferEngine.Phase.IDLE) return@post emptyList()
+                mutableIssue.value = null
+                val prepared = try { prepare() } catch (_: Exception) {
+                    mutableIssue.value = "Could not prepare the file. Check its size and try again."
+                    return@post emptyList()
+                }
+                val result = if (closed.get() || !enabled()) emptyList() else engine.offer(prepared.offer, { prepared.file.inputStream() }, now())
+                if (result.isEmpty() && runCatching { discard(prepared) }.isFailure) cleanupFailed = true
+                offered = result.isNotEmpty()
+                result
+            } finally {
+                preparingFlag.set(false); mutablePreparing.value = false
+                runCatching { finished(offered) }
+            }
+        }
+        if (!queued) { preparingFlag.set(false); mutablePreparing.value = false }
+        return queued
+    }
+    fun accept(openTarget: () -> ReceiveTarget): Boolean = post {
+        if (!enabled() || engine.state.phase != AttachmentTransferEngine.Phase.OFFER_RECEIVED) return@post emptyList()
+        val target = openTarget()
+        val result = engine.accept(target.output, target.discard, now())
+        if (result.isEmpty()) {
+            runCatching { target.output.close() }
+            if (runCatching { target.discard() }.isFailure) cleanupFailed = true
+        }
+        result
+    }
+    /** Saves an already completed receiver file to a destination chosen by the local user. */
+    fun saveCompleted(save: () -> Unit): Boolean = post {
+        if (engine.state.phase != AttachmentTransferEngine.Phase.COMPLETE) return@post emptyList()
+        mutableIssue.value = try { save(); "File saved." } catch (_: Exception) { "Could not save the file." }
+        emptyList()
+    }
+    fun decline(): Boolean = post { engine.decline() }
+    fun cancel(): Boolean = post { engine.cancel() }
+    fun reset(): Boolean = post { engine.reset(); emptyList() }
+    fun resetAndCleanup(clear: () -> Boolean): Boolean = post {
+        if (engine.reset()) {
+            if (!clear()) {
+                cleanupFailed = true
+                mutableIssue.value = "Could not remove a temporary file."
+            } else mutableIssue.value = null
+        }
+        emptyList()
+    }
+
+    override fun onFrame(handle: VerifiedAttachmentChannel.Handle, frame: AttachmentSignalCodec.Frame) {
+        if (handle != this.handle || closed.get()) return
+        if (incomingQueued.incrementAndGet() > MAX_PENDING_FRAMES) {
+            incomingQueued.decrementAndGet()
+            // Bound memory even if a malicious peer ignores the stop-and-wait protocol.
+            if (overflow.compareAndSet(false, true)) post { engine.cancel() }
+            return
+        }
+        if (!post {
+                try {
+                    if (!enabled() && frame is AttachmentSignalCodec.Frame.Offer)
+                        listOf(AttachmentSignalCodec.Frame.Control(frame.id, AttachmentSignalCodec.ControlKind.DECLINE))
+                    else if (!enabled()) engine.cancel()
+                    else engine.receive(handle, frame, now())
+                }
+                finally { incomingQueued.decrementAndGet() }
+            }) incomingQueued.decrementAndGet()
+    }
+    override fun onClosed(handle: VerifiedAttachmentChannel.Handle) { if (handle == this.handle) close() }
+
+    override fun close() {
+        if (!closed.compareAndSet(false, true)) return
+        channel.detach(handle, this)
+        preparingFlag.set(false); mutablePreparing.value = false
+        timer?.cancel(false)
+        try {
+            worker.execute {
+                engine.close()
+                if (runCatching { afterClose() }.isFailure) cleanupFailed = true
+                refresh(); worker.shutdown()
+            }
+        } catch (_: RejectedExecutionException) {
+            if (runCatching { afterClose() }.isFailure) cleanupFailed = true
+            worker.shutdown()
+        }
+    }
+    private fun post(action: () -> List<AttachmentSignalCodec.Frame>): Boolean {
+        if (closed.get()) return false
+        return try {
+            worker.execute { if (!closed.get()) execute(action) }
+            true
+        } catch (_: RejectedExecutionException) { false }
+    }
+    private fun execute(action: () -> List<AttachmentSignalCodec.Frame>) {
+        if (closed.get()) return
+        try {
+            for (frame in action()) {
+                if (!channel.send(handle, frame)) { engine.transportFailed(); break }
+            }
+        } catch (_: Exception) { engine.transportFailed() }
+        // Only after FINISH verified the digest and closed the private file. Complete the local
+        // save before publishing COMPLETE, so Done cannot race a queued export.
+        if (engine.state.phase == AttachmentTransferEngine.Phase.COMPLETE) {
+            if (!completionHandled) {
+                completionHandled = true
+                mutableIssue.value = try { onCompleted(engine.state) } catch (_: Exception) { "Could not save to Downloads. Use Save file to retry." }
+            }
+        } else completionHandled = false
+        refresh()
+    }
+    private fun refresh() {
+        mutableState.value = engine.state
+        if (engine.cleanupFailed) {
+            cleanupFailed = true
+            mutableIssue.value = "Could not remove a temporary file."
+        }
+    }
+    private companion object { const val MAX_PENDING_FRAMES = 32 }
+}

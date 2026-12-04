@@ -17,9 +17,9 @@ object PayloadLimits {
 }
 
 /**
- * Strict checks applied before content is accepted. The preview keyboard produces printable ASCII
- * only, so text containing control, bidirectional-override or other non-ASCII characters is
- * rejected rather than displayed.
+ * Strict checks applied before content is accepted. Unicode letters, combining marks, symbols,
+ * punctuation and numbers are allowed, but invisible controls, formatting and invalid code points
+ * are not. Transport implementations must negotiate Unicode support with older peers before send.
  */
 object PayloadValidator {
     private val messageIdPattern = Regex("^[A-Za-z0-9-]{1,64}$")
@@ -27,6 +27,33 @@ object PayloadValidator {
     fun isValidMessageId(id: String): Boolean = messageIdPattern.matches(id)
 
     fun isPrintableAscii(text: String): Boolean = text.all { it in ' '..'~' }
+
+    /** For text from the keyboard or an authenticated peer; no bidi/zero-width formatting. */
+    fun isAllowedTextCodePoint(codePoint: Int): Boolean {
+        if (codePoint in 0x20..0x7e) return true
+        if (!Character.isValidCodePoint(codePoint) || codePoint == 0xfffd) return false
+        return when (Character.getType(codePoint)) {
+            Character.UPPERCASE_LETTER.toInt(), Character.LOWERCASE_LETTER.toInt(),
+            Character.TITLECASE_LETTER.toInt(), Character.MODIFIER_LETTER.toInt(), Character.OTHER_LETTER.toInt(),
+            Character.NON_SPACING_MARK.toInt(), Character.COMBINING_SPACING_MARK.toInt(), Character.ENCLOSING_MARK.toInt(),
+            Character.DECIMAL_DIGIT_NUMBER.toInt(), Character.LETTER_NUMBER.toInt(), Character.OTHER_NUMBER.toInt(),
+            Character.CONNECTOR_PUNCTUATION.toInt(), Character.DASH_PUNCTUATION.toInt(),
+            Character.START_PUNCTUATION.toInt(), Character.END_PUNCTUATION.toInt(),
+            Character.INITIAL_QUOTE_PUNCTUATION.toInt(), Character.FINAL_QUOTE_PUNCTUATION.toInt(), Character.OTHER_PUNCTUATION.toInt(),
+            Character.MATH_SYMBOL.toInt(), Character.CURRENCY_SYMBOL.toInt(), Character.MODIFIER_SYMBOL.toInt(), Character.OTHER_SYMBOL.toInt() -> true
+            else -> false
+        }
+    }
+
+    fun isAllowedText(text: String): Boolean {
+        var i = 0
+        while (i < text.length) {
+            val cp = Character.codePointAt(text, i)
+            if (!isAllowedTextCodePoint(cp)) return false
+            i += Character.charCount(cp)
+        }
+        return true
+    }
 
     fun isValidStroke(stroke: VectorStroke): Boolean {
         if (stroke.points.isEmpty() || stroke.points.size > PayloadLimits.MAX_POINTS_PER_STROKE) return false
@@ -84,7 +111,7 @@ object PayloadValidator {
         for (segment in segments) {
             when (segment) {
                 is InlineSegment.EnglishText -> {
-                    if (segment.text.isEmpty() || !isPrintableAscii(segment.text)) return false
+                    if (segment.text.isEmpty() || !isAllowedText(segment.text)) return false
                     textChars += segment.text.length
                     if (segment.text.isNotBlank()) hasVisibleItem = true
                 }

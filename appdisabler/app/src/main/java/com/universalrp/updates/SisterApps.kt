@@ -104,7 +104,7 @@ object SisterApps {
             name = "Secret Message",
             tamilName = "இரகசிய செய்தி",
             tagPrefix = "secret-message",
-            version = "1.1.3",
+            version = "1.2.0",
             packageName = "com.rpideas.secretmessage",
             aboutLabel = "Secret Message — GitHub release",
         ),
@@ -183,7 +183,7 @@ object SisterApps {
         ),
         SisterApp(
             id = "tamilanstore", name = "Tamilan Store", tamilName = "தமிழன்",
-            tagPrefix = "tamilan-store", version = "0.20", publishedVersion = "0.20",
+            tagPrefix = "tamilan-store", version = "0.21", publishedVersion = "0.20",
             packageName = "com.universalrp.tamilanstore", aboutLabel = "தமிழன் / Tamilan Store — GitHub release",
         ),
         SisterApp(

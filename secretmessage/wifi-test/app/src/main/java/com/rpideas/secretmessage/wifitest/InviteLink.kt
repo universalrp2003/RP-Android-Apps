@@ -1,5 +1,7 @@
 package com.rpideas.secretmessage.wifitest
 
+import com.rpideas.secretmessage.preview.BuildConfig
+
 /**
  * A short-lived invite for one chat: over the Internet, a random room on the owner's relay; on
  * the same Wi-Fi, the host phone's private IPv4 address and listening port. Both carry a one-time
@@ -22,9 +24,12 @@ internal sealed class InviteLink {
     }
 
     companion object {
-        const val SCHEME = "secretmessage"
+        const val SCHEME = BuildConfig.INVITE_SCHEME
+        const val LEGACY_SCHEME = "secretmessage"
         const val HOST = "chat"
         const val PREFIX = "$SCHEME://$HOST"
+
+        fun acceptsScheme(scheme: String?): Boolean = scheme == SCHEME || scheme == LEGACY_SCHEME
 
         /**
          * The invite format. Version 2 added Internet invites; bump it when the invite format
@@ -35,12 +40,14 @@ internal sealed class InviteLink {
 
         /** Finds the invite in pasted or shared text; the message of the exception is for the screen. */
         fun parse(text: String): InviteLink {
-            val start = text.indexOf(PREFIX)
-            require(start >= 0) {
+            val prefixes = listOf(PREFIX, "$LEGACY_SCHEME://$HOST").distinct()
+            val matched = prefixes.firstNotNullOfOrNull { prefix -> text.indexOf(prefix).takeIf { it >= 0 }?.let { it to prefix } }
+            val start = matched?.first ?: -1
+            require(matched != null) {
                 if (text.contains("secretmessage://join")) {
-                    "That invite is for the separate MLS smoke test app. Create the invite in Secret Message."
+                    "That invite is for the separate MLS smoke test app. Create the invite in ${BuildConfig.APP_BRAND}."
                 } else {
-                    "No Secret Message invite was found. Copy the whole secretmessage://chat link and try again."
+                    "No ${BuildConfig.APP_BRAND} invite was found. Copy the whole ${PREFIX} link and try again."
                 }
             }
             val link = text.substring(start).trim().split(' ', '\n', '\r', '\t').first().trimEnd('.', ',', ')', ']')
@@ -52,7 +59,7 @@ internal sealed class InviteLink {
                 }
                 .toMap()
             require(parameters["v"] == VERSION) {
-                "This invite comes from a different version of Secret Message. Install the same version on both " +
+                "This invite comes from a different version of ${BuildConfig.APP_BRAND}. Install the same version on both " +
                     "phones and create a new invite."
             }
             val token = parameters["token"].orEmpty()

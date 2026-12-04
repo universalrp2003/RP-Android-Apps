@@ -1,3 +1,8 @@
+## Secret Message 1.2.0 — owner-authorized About/catalog update
+
+- [Secret-Message-v1.2.0.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/secret-message-v1.2.0/Secret-Message-v1.2.0.apk): 78,457,786 bytes; SHA-256 `076e15bb9968a84b89829f20cb94cfaaa3d691a24c9ae6c4f72bbffbcc440ada`.
+- Built, signed, unit-tested and exercised in the Android 15 emulator in [run 47352173654](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/47352173654); the exact artifact was published and hash-verified on the RP-Android-Apps release page by the same workflow. Phone to Phone remains a separate unreleased candidate. [Release notes](../secretmessage/releases/secret-message-v1.2.0.md).
+
 ## Live Guard 3.13 — owner-authorized signed release
 
 - [CleanSweep-v3.13.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.13/CleanSweep-v3.13.apk): 14,849,199 bytes; SHA-256 `925d5ee1019d31249ff7be8bfd8043d5ee084e91b31809d4d84746151393cece`.

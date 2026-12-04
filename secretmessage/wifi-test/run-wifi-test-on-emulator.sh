@@ -9,7 +9,8 @@
 # Rust loopback and relay tests and by device tests. This is not a device test.
 set -Eeuo pipefail
 
-APK="${1:?usage: run-wifi-test-on-emulator.sh <apk>}"
+APK="${1:?usage: run-wifi-test-on-emulator.sh <apk> [phone-to-phone-debug-apk]}"
+PHONE_TO_PHONE_APK="${2:-}"
 ACTIVITY="com.rpideas.secretmessage.wifitest.WifiTestActivity"
 SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
 # The release APK is com.rpideas.secretmessage and the debug APK com.rpideas.secretmessage.debug.
@@ -23,14 +24,18 @@ unset ANDROID_SDK_HOME ANDROID_EMULATOR_HOME
 export ANDROID_USER_HOME ANDROID_AVD_HOME
 WORK="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/secretmessage-wifi-test-smoke"
 mkdir -p "$WORK"
+SCREENSHOTS="$WORK/screenshots"
+mkdir -p "$SCREENSHOTS"
 EMULATOR_LOG="$WORK/emulator.log"
 UI_XML="$WORK/window.xml"
 STEP="setup"
+echo "::notice title=Emulator step::${STEP}"
 
 emit_failure() {
   local details="$1"
   details+=$'\n--- crash buffer ---\n'
-  details+="$("${ADB:-adb}" logcat -d -b crash 2>/dev/null | tail -n 60 || true)"
+  # Keep the crash reason and top native frames, not only the end of a long stack trace.
+  details+="$("${ADB:-adb}" logcat -d -b crash 2>/dev/null | head -n 35 || true)"
   details+=$'\n--- recent log ---\n'
   details+="$("${ADB:-adb}" logcat -d -t 80 2>/dev/null | grep -v -E 'chatty|GnssHAL' | tail -n 50 || true)"
   if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
@@ -62,10 +67,15 @@ SDK_MANAGER="${ANDROID_SDK_MANAGER:-$(find "$SDK_ROOT/cmdline-tools" -type f -na
 [[ -s "$APK" ]] || fail "APK not found: $APK"
 [[ "$PACKAGE" == com.rpideas.secretmessage || "$PACKAGE" == com.rpideas.secretmessage.debug ]] \
   || fail "Unexpected package in $APK: '$PACKAGE'"
+if [[ -n "$PHONE_TO_PHONE_APK" ]]; then
+  [[ -s "$PHONE_TO_PHONE_APK" ]] || fail "Phone to Phone APK not found: $PHONE_TO_PHONE_APK"
+fi
 [[ -e /dev/kvm ]] || fail "KVM is unavailable; refusing a slow software-emulated run."
 sudo chmod 666 /dev/kvm
 
 STEP="install emulator packages"
+
+echo "::notice title=Emulator step::${STEP}"
 yes 2>/dev/null | head -n 100 | "$SDK_MANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
 "$SDK_MANAGER" --sdk_root="$SDK_ROOT" --install "platform-tools" "platforms;android-35" "emulator" "$IMAGE" > "$WORK/sdkmanager.log" 2>&1 \
   || fail "$(tail -n 40 "$WORK/sdkmanager.log")"
@@ -74,11 +84,15 @@ EMULATOR="$SDK_ROOT/emulator/emulator"
 AVDMANAGER="$(dirname "$SDK_MANAGER")/avdmanager"
 
 STEP="create AVD"
+
+echo "::notice title=Emulator step::${STEP}"
 mkdir -p "$ANDROID_AVD_HOME"
 printf 'no\n' | "$AVDMANAGER" create avd --force --name "$AVD_NAME" --package "$IMAGE" --device "pixel_2" \
   --path "$ANDROID_AVD_HOME/$AVD_NAME.avd" > "$WORK/avd.log" 2>&1 || fail "$(cat "$WORK/avd.log")"
 
 STEP="boot emulator"
+
+echo "::notice title=Emulator step::${STEP}"
 "$ADB" kill-server >/dev/null 2>&1 || true
 "$ADB" start-server >/dev/null 2>&1
 emulator_pid=""
@@ -90,7 +104,7 @@ cleanup() {
 }
 trap cleanup EXIT
 "$EMULATOR" -avd "$AVD_NAME" -port 5554 -accel on -no-window -gpu swiftshader_indirect -no-audio \
-  -no-boot-anim -no-snapshot-load -no-snapshot-save -camera-back none -wipe-data > "$EMULATOR_LOG" 2>&1 &
+  -no-boot-anim -no-snapshot-load -no-snapshot-save -camera-front emulated -camera-back none -wipe-data > "$EMULATOR_LOG" 2>&1 &
 emulator_pid=$!
 sleep 5
 kill -0 "$emulator_pid" 2>/dev/null || fail "Emulator exited early: $(tail -n 60 "$EMULATOR_LOG")"
@@ -152,6 +166,12 @@ sys.exit(1)
 PY
 }
 
+# Real emulator screenshots, containing only test-created state and no real contacts.
+capture_screen() {
+  "$ADB" exec-out screencap -p > "$SCREENSHOTS/$1.png"
+  [[ -s "$SCREENSHOTS/$1.png" ]] || fail "Could not capture screenshot: $1"
+}
+
 app_alive() {
   [[ -n "$("$ADB" shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r')" ]]
 }
@@ -171,7 +191,7 @@ wait_for() {
     # A fresh hosted emulator can leave Pixel Launcher's own startup ANR over the
     # healthy target app. Recover ONLY that system launcher, once, only at startup
     # on a GitHub emulator. Target-app crashes/ANRs and every UI assertion still fail.
-    if [[ "$STEP" == "start screen in Tamil, then English" && "$LAUNCHER_RECOVERY_USED" == false
+    if [[ "$STEP" == "start screen in English, then check Tamil" && "$LAUNCHER_RECOVERY_USED" == false
           && "${CI:-}" == true && "${GITHUB_ACTIONS:-}" == true ]] &&
        [[ "$("$ADB" get-serialno)" == emulator-* ]] &&
        grep -Fq "Pixel Launcher isn't responding" "$UI_XML"; then
@@ -224,24 +244,179 @@ tap() {
   sleep 1
 }
 
+STEP="WebRTC native startup and audio-only SDP (no microphone)"
+
+echo "::notice title=Emulator step::${STEP}"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DEBUG_APK="$ROOT/app/build/outputs/apk/debug/app-debug.apk"
+TEST_APK="$ROOT/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+[[ -s "$DEBUG_APK" && -s "$TEST_APK" ]] || fail "Missing debug app or WebRTC instrumentation APK"
+"$ADB" install -r "$DEBUG_APK" > "$WORK/voice-install.log" 2>&1 || fail "$(cat "$WORK/voice-install.log")"
+"$ADB" install -r "$TEST_APK" >> "$WORK/voice-install.log" 2>&1 || fail "$(cat "$WORK/voice-install.log")"
+"$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VoiceMediaNativeTest \
+  com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/voice-test.log" 2>&1 \
+  || fail "$(cat "$WORK/voice-test.log")"
+grep -q 'OK (3 tests)' "$WORK/voice-test.log" || fail "$(cat "$WORK/voice-test.log")"
+
+STEP="video camera permission boundary (no camera capture)"
+
+echo "::notice title=Emulator step::${STEP}"
+"$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.ForegroundVideoCameraNativeTest \
+  com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/video-camera-test.log" 2>&1 \
+  || fail "$(cat "$WORK/video-camera-test.log")"
+grep -q 'OK (2 tests)' "$WORK/video-camera-test.log" || fail "$(cat "$WORK/video-camera-test.log")"
+
+STEP="native audio and video SDP and local transport without camera capture"
+
+echo "::notice title=Emulator step::${STEP}"
+"$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VideoSdpNativeTest \
+  com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/video-sdp-test.log" 2>&1 \
+  || fail "$(cat "$WORK/video-sdp-test.log")"
+grep -q 'OK (1 test)' "$WORK/video-sdp-test.log" || fail "$(cat "$WORK/video-sdp-test.log")"
+
+STEP="synthetic front-camera start and stop, emulator only"
+
+echo "::notice title=Emulator step::${STEP}"
+"$ADB" shell pm grant com.rpideas.secretmessage.debug android.permission.CAMERA \
+  || fail "Could not grant debug camera permission"
+timeout 120 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VideoCameraCaptureNativeTest \
+  com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/video-capture-test.log" 2>&1 \
+  || fail "$(cat "$WORK/video-capture-test.log")"
+grep -q 'OK (1 test)' "$WORK/video-capture-test.log" || fail "$(cat "$WORK/video-capture-test.log")"
+
+STEP="native video adapter to local peer with synthetic camera"
+
+echo "::notice title=Emulator step::${STEP}"
+"$ADB" shell pm grant com.rpideas.secretmessage.debug android.permission.RECORD_AUDIO \
+  || fail "Could not grant debug microphone permission"
+timeout 180 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VideoMediaIntegrationNativeTest \
+  com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/video-integration-test.log" 2>&1 \
+  || fail "$(cat "$WORK/video-integration-test.log")"
+grep -q 'OK (1 test)' "$WORK/video-integration-test.log" || fail "$(cat "$WORK/video-integration-test.log")"
+"$ADB" shell pm revoke com.rpideas.secretmessage.debug android.permission.CAMERA \
+  || fail "Could not revoke debug camera permission"
+
+STEP="two native voice coordinators, emulator only"
+
+echo "::notice title=Emulator step::${STEP}"
+# First the no-permission smoke above, then temporarily grant the debug app microphone for this
+# in-process two-peer integration. Revoking from inside instrumentation can kill its process.
+"$ADB" shell pm grant com.rpideas.secretmessage.debug android.permission.RECORD_AUDIO \
+  || fail "Could not grant the debug app microphone permission"
+# Repeat in fresh instrumentation processes to catch native startup races, not only one lucky run.
+for attempt in 1 2 3; do
+  STEP="two native voice coordinators, emulator only (attempt $attempt)"
+  echo "::notice title=Emulator step::${STEP}"
+  log="$WORK/voice-integration-$attempt.log"
+  "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VoiceCallIntegrationNativeTest \
+    com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$log" 2>&1 \
+    || fail "$(cat "$log")"
+  grep -q 'OK (1 test)' "$log" || fail "$(cat "$log")"
+done
+STEP="incoming voice notification lifecycle, emulator only"
+echo "::notice title=Emulator step::${STEP}"
+"$ADB" shell pm grant com.rpideas.secretmessage.debug android.permission.POST_NOTIFICATIONS \
+  || fail "Could not grant the debug app notification permission"
+"$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VoiceIncomingNotificationTest \
+  com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/voice-notification.log" 2>&1 \
+  || fail "$(cat "$WORK/voice-notification.log")"
+grep -q 'OK (2 tests)' "$WORK/voice-notification.log" || fail "$(cat "$WORK/voice-notification.log")"
+STEP="explicit speaker route and cleanup, emulator only"
+echo "::notice title=Emulator step::${STEP}"
+"$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VoiceSpeakerRouteNativeTest \
+  com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/voice-speaker.log" 2>&1 \
+  || fail "$(cat "$WORK/voice-speaker.log")"
+grep -q 'OK (1 test)' "$WORK/voice-speaker.log" || fail "$(cat "$WORK/voice-speaker.log")"
+STEP="synthetic attachment consent, private cache and document save, emulator only"
+echo "::notice title=Emulator step::${STEP}"
+"$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.AttachmentUiNativeTest \
+  com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/attachment-ui.log" 2>&1 \
+  || fail "$(cat "$WORK/attachment-ui.log")"
+grep -q 'OK (3 tests)' "$WORK/attachment-ui.log" || fail "$(cat "$WORK/attachment-ui.log")"
+STEP="short private voice-note recording, emulator microphone (not an audible or two-phone test)"
+echo "::notice title=Emulator step::${STEP}"
+"$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VoiceNoteRecordingNativeTest \
+  com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/voice-note-recording.log" 2>&1 \
+  || fail "$(cat "$WORK/voice-note-recording.log")"
+grep -q 'OK (1 test)' "$WORK/voice-note-recording.log" || fail "$(cat "$WORK/voice-note-recording.log")"
+STEP="private voice-note draft cleanup, emulator only (no audio capture)"
+echo "::notice title=Emulator step::${STEP}"
+"$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VoiceNoteStorageNativeTest \
+  com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/voice-note-storage.log" 2>&1 \
+  || fail "$(cat "$WORK/voice-note-storage.log")"
+grep -q 'OK (1 test)' "$WORK/voice-note-storage.log" || fail "$(cat "$WORK/voice-note-storage.log")"
+STEP="embedded Tamilan keyboard, emulator only"
+echo "::notice title=Emulator step::${STEP}"
+"$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.preview.ui.EmbeddedKeyboardNativeTest \
+  com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/embedded-keyboard.log" 2>&1 \
+  || fail "$(cat "$WORK/embedded-keyboard.log")"
+grep -q 'OK (2 tests)' "$WORK/embedded-keyboard.log" || fail "$(cat "$WORK/embedded-keyboard.log")"
+STEP="screenshot preference and window privacy, emulator only"
+echo "::notice title=Emulator step::${STEP}"
+"$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.ScreenshotPrivacyNativeTest \
+  com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/screenshot-privacy.log" 2>&1 \
+  || fail "$(cat "$WORK/screenshot-privacy.log")"
+grep -q 'OK (1 test)' "$WORK/screenshot-privacy.log" || fail "$(cat "$WORK/screenshot-privacy.log")"
+"$ADB" shell pm revoke com.rpideas.secretmessage.debug android.permission.RECORD_AUDIO
+"$ADB" uninstall com.rpideas.secretmessage.debug.test >/dev/null
+"$ADB" uninstall com.rpideas.secretmessage.debug >/dev/null
+
+if [[ -n "$PHONE_TO_PHONE_APK" ]]; then
+  STEP="Phone to Phone separate package, brand and invite launcher smoke"
+  echo "::notice title=Emulator step::${STEP}"
+  PHONE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../phone-to-phone" && pwd)"
+  PHONE_TEST_APK="$PHONE_ROOT/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+  [[ -s "$PHONE_TEST_APK" ]] || fail "Missing Phone to Phone instrumentation APK"
+  "$ADB" install -r "$PHONE_TO_PHONE_APK" > "$WORK/phone-to-phone-install.log" 2>&1 \
+    || fail "$(cat "$WORK/phone-to-phone-install.log")"
+  "$ADB" install -r "$PHONE_TEST_APK" >> "$WORK/phone-to-phone-install.log" 2>&1 \
+    || fail "$(cat "$WORK/phone-to-phone-install.log")"
+  timeout 120 "$ADB" shell am instrument -w -r \
+    -e class com.rpideas.secretmessage.wifitest.PhoneToPhoneBrandNativeTest \
+    com.rpideas.phonetophone.debug.test/androidx.test.runner.AndroidJUnitRunner \
+    > "$WORK/phone-to-phone-brand-test.log" 2>&1 \
+    || fail "$(cat "$WORK/phone-to-phone-brand-test.log")"
+  grep -q 'OK (1 test)' "$WORK/phone-to-phone-brand-test.log" || fail "$(cat "$WORK/phone-to-phone-brand-test.log")"
+  "$ADB" uninstall com.rpideas.phonetophone.debug.test >/dev/null
+  "$ADB" uninstall com.rpideas.phonetophone.debug >/dev/null
+fi
+
 STEP="install and launch"
+
+echo "::notice title=Emulator step::${STEP}"
 "$ADB" install -r "$APK" > "$WORK/install.log" 2>&1 || fail "$(cat "$WORK/install.log")"
 # Grant the notification permission up front so its system dialog does not cover the screen.
 "$ADB" shell pm grant "$PACKAGE" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
 "$ADB" logcat -c
 "$ADB" shell am start -W -n "$PACKAGE/$ACTIVITY" > "$WORK/start.log" 2>&1 || fail "$(cat "$WORK/start.log")"
 
-STEP="start screen in Tamil, then English"
-# From 1.1.0 the app starts in Tamil (owner request); the rest of this test uses English.
-wait_for text "உரையாடலைத் தொடங்கு அல்லது இணை" equals 40
-wait_for text "முழுக் குறியாக்கம்"
+STEP="start screen in English, then check Tamil"
+
+echo "::notice title=Emulator step::${STEP}"
+# New installs default to English; the language control still supports Tamil.
+wait_for text "No remembered phones yet." contains 40
+tap content-desc "Settings"
+scroll_until text "தமிழ்"
+tap text "தமிழ்"
+wait_for text "மொழி" equals 20
+scroll_until text "English"
 tap text "English"
+"$ADB" shell input keyevent 4
+sleep 1
+wait_for text "No remembered phones yet." contains 20
+tap content-desc "Calls"
+wait_for text "A call first connects a verified chat; the other phone must answer both requests."
+tap content-desc "Chats"
+tap content-desc "New chat"
 wait_for text "Start or join a chat" equals 20
 wait_for text "End-to-end encrypted"
-# The app says plainly that it has not been independently security-reviewed.
-wait_for text "Not independently security-reviewed" contains 10
+# The invitation page retains the security disclosure even on a short viewport.
+scroll_until text "Not independently security-reviewed" contains
+scroll up
 
 STEP="host a chat through the Internet relay and stop waiting"
+
+echo "::notice title=Emulator step::${STEP}"
 tap text "Start a chat"
 wait_for text "Waiting for the other phone (up to 3 minutes)" equals 40
 wait_for text "secretmessage://chat?relay=" contains 10
@@ -252,6 +427,8 @@ tap text "Stop waiting"
 wait_for text "You stopped waiting for the other phone." equals 20
 
 STEP="host a chat on the same Wi-Fi and stop waiting"
+
+echo "::notice title=Emulator step::${STEP}"
 scroll down
 tap text "Start on the same Wi-Fi, without the relay"
 scroll up
@@ -263,14 +440,26 @@ wait_for text "Start a chat"
 scroll up
 
 STEP="settings"
+
+echo "::notice title=Emulator step::${STEP}"
 tap content-desc "Settings"
 wait_for text "Recipient view timer"
 # The app's wording replaces the preview's ("This preview cannot deliver messages …").
 wait_for text "It starts on both phones when the other person views your message." contains
+scroll_until content-desc "Allow screenshots"
+wait_for text "Off: screen capture is blocked"
+tap content-desc "Allow screenshots"
+wait_for text "Allow screen capture?"
+tap text "Allow screenshots"
+wait_for text "On while the app is unlocked"
+tap content-desc "Allow screenshots"
+wait_for text "Off: screen capture is blocked"
 scroll_until text "About Secret Message"
 scroll_until text "has not been independently security-reviewed" contains
 
 STEP="app settings (1.1.0): ready for chats, this phone, guide and About"
+
+echo "::notice title=Emulator step::${STEP}"
 scroll_until text "Ready for chats"
 scroll_until text "Remembered phones can call this phone"
 # Hosting created this install's identity, stored encrypted under an Android Keystore key.
@@ -282,7 +471,6 @@ scroll_until text "Reset this phone's key"
 scroll_until text "Open the guide"
 tap text "Open the guide"
 wait_for text "1. Start a chat with a new phone" equals 15
-wait_for text "தமிழ்"
 "$ADB" shell input keyevent 4
 sleep 1
 # About explains the read-only release-metadata check and offers the official website in a browser;
@@ -293,12 +481,14 @@ wait_for text "The official website opens in your browser." contains
 wait_for text "This app never downloads or installs APKs." contains
 scroll_until text "Open official website"
 scroll_until text "Do not bypass an Android security warning." contains
-# About remains part of the settings screen; a single Back press returns to the chat screen.
+# About remains part of Settings; a single Back press returns to the phone list.
 "$ADB" shell input keyevent 4
 sleep 1
-wait_for text "Start a chat"
+wait_for content-desc "New chat"
 
 STEP="calculator mode setup and launcher replacement"
+
+echo "::notice title=Emulator step::${STEP}"
 tap content-desc "Settings"
 scroll_until content-desc "Calculator mode"
 tap content-desc "Calculator mode"
@@ -319,7 +509,13 @@ launcher="$("$ADB" shell cmd package resolve-activity --brief -a android.intent.
 "$ADB" shell am force-stop "$PACKAGE"
 "$ADB" shell am start -W -n "$PACKAGE/$ACTIVITY" > "$WORK/calculator-start.log" 2>&1
 STEP="calculator arithmetic, wrong PIN, correct PIN"
+echo "::notice title=Emulator step::${STEP}"
 wait_for text "AC" equals 30
+wait_for text "0" equals 10
+tap text "1"
+tap text "0"
+wait_for content-desc "Result 10" equals 10
+tap text "AC"
 tap text "1"
 tap text "+"
 tap text "2"
@@ -332,7 +528,9 @@ wait_for text "AC"
 tap text "AC"
 for digit in 1 3 5 7 9 0; do tap text "$digit"; done
 tap text "="
-wait_for text "Start a chat" equals 30
+wait_for content-desc "New chat" equals 30
+tap content-desc "New chat"
+wait_for text "Start a chat" equals 20
 # Check the ongoing notification emitted by the real foreground service while a chat is starting.
 tap text "Start a chat"
 wait_for text "Waiting for the other phone (up to 3 minutes)" equals 40
@@ -341,6 +539,7 @@ grep -Fq "Background connection active" "$WORK/calculator-notifications.txt" || 
 tap text "Stop waiting"
 wait_for text "You stopped waiting for the other phone." equals 20
 STEP="disable calculator mode"
+echo "::notice title=Emulator step::${STEP}"
 tap content-desc "Settings"
 scroll_until content-desc "Calculator mode"
 tap content-desc "Calculator mode"
@@ -349,11 +548,56 @@ launcher="$("$ADB" shell cmd package resolve-activity --brief -a android.intent.
 "$ADB" shell input keyevent 3
 "$ADB" shell am force-stop "$PACKAGE"
 "$ADB" shell am start -W -n "$PACKAGE/$ACTIVITY" > "$WORK/normal-start.log" 2>&1
-wait_for text "Start a chat" equals 30
+wait_for content-desc "New chat" equals 30
 
 STEP="crash check"
+
+echo "::notice title=Emulator step::${STEP}"
 app_alive || fail "The app exited during the smoke test"
 if "$ADB" logcat -d -b crash 2>/dev/null | grep -q "$PACKAGE"; then
   fail "The crash buffer contains an entry for $PACKAGE"
 fi
-echo "PASS: $PACKAGE launched on API 35, showed its start screen in Tamil and switched to English, showed the not-reviewed note, hosted a chat through the deployed Internet relay (connected over TLS) and on the same Wi-Fi, stopped waiting on request each time, created its Keystore-wrapped identity, loaded the MLS engine (secretmessage-wifi-chat/1), opened settings with ready mode, this phone, the guide and About with a read-only release-metadata explanation and an official website browser link that does not download or install APKs, and did not crash."
+# Screen captures use the debug APK on an emulator only; signed release retains FLAG_SECURE.
+# All content is fresh synthetic data. The extra is accepted only by debug builds on emulator.
+STEP="capture synthetic interface screenshots"
+echo "::notice title=Emulator step::${STEP}"
+"$ADB" install -r "$DEBUG_APK" > "$WORK/screenshot-install.log" 2>&1 || fail "$(cat "$WORK/screenshot-install.log")"
+PACKAGE=com.rpideas.secretmessage.debug
+# Toggling readiness requests notification permission; do not let the OS dialog cover screenshots.
+"$ADB" shell pm grant "$PACKAGE" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+"$ADB" shell am start -W -n "$PACKAGE/$ACTIVITY" --ez com.rpideas.secretmessage.TEST_SCREENSHOTS true > "$WORK/screenshot-start.log" 2>&1
+wait_for text "No remembered phones yet." contains 40
+capture_screen "01-home"
+tap content-desc "New chat"
+wait_for text "Start or join a chat"
+capture_screen "01b-invitations"
+"$ADB" shell input keyevent 4
+sleep 1
+tap content-desc "Settings"
+scroll_until content-desc "Ready for chats"
+capture_screen "02-ready-on"
+tap content-desc "Ready for chats"
+wait_for text "Off: remembered phones see this phone as not reachable." equals 10
+capture_screen "03-ready-off"
+tap content-desc "Ready for chats"
+scroll_until content-desc "Calculator mode"
+capture_screen "04-calculator-mode-off"
+tap content-desc "Calculator mode"
+wait_for text "Set calculator PIN"
+tap text "PIN"
+"$ADB" shell input text 135790
+tap text "Confirm PIN"
+"$ADB" shell input text 135790
+"$ADB" shell input keyevent 4
+sleep 1
+tap text "Enable"
+wait_for content-desc "Calculator mode" equals 20
+capture_screen "05-calculator-mode-on"
+"$ADB" shell input keyevent 3
+"$ADB" shell am force-stop "$PACKAGE"
+"$ADB" shell am start -W -n "$PACKAGE/$ACTIVITY" --ez com.rpideas.secretmessage.TEST_SCREENSHOTS true > "$WORK/screenshot-calculator.log" 2>&1
+wait_for text "AC" equals 30
+# The calculator is a lock screen; even synthetic capture must not bypass its secure flag.
+"$ADB" uninstall "$PACKAGE" >/dev/null
+
+echo "PASS: Secret Message launched on API 35, showed its start screen in English and checked switching languages, showed the not-reviewed note, hosted a chat through the deployed Internet relay (connected over TLS) and on the same Wi-Fi, stopped waiting on request each time, created its Keystore-wrapped identity, loaded the MLS engine (secretmessage-wifi-chat/1), opened settings with ready mode, this phone, the guide and About with a read-only release-metadata explanation and an official website browser link that does not download or install APKs, and did not crash."

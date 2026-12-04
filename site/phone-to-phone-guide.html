@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#073f3b">
+  <meta name="description" content="Phone to Phone 1.0.0 guide in English and Tamil. Separate published app for private two-phone chat, voice calls and file attachments; no video calling or camera permission.">
+  <meta name="keywords" content="Phone to Phone Android, two phone private chat, voice call, secure file attachments, Tamil Android app">
+  <title>Phone to Phone — Guide, About &amp; status · RP Android Apps</title>
+  <link rel="canonical" href="https://universalrp2003.github.io/RP-Android-Apps/phone-to-phone-guide.html">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <style>
+    :root{color-scheme:light;--ink:#142b35;--muted:#46616b;--teal:#087e77;--line:#cadddc;--paper:#fff;--wash:#f0f7f6}
+    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--wash);color:var(--ink);overflow-wrap:anywhere;font:1.0625rem/1.7 system-ui,-apple-system,"Noto Sans Tamil",sans-serif}
+    a{color:#00695f;text-underline-offset:3px}a:focus-visible{outline:3px solid #db8d0d;outline-offset:4px}
+    header{background:#073f3b;color:#fff;padding:clamp(1.5rem,6vw,3rem) max(1.2rem,calc((100vw - 980px)/2))}
+    header a{color:#b6fff0}.eyebrow{font-size:.85rem;letter-spacing:.12em;text-transform:uppercase;color:#a8e8d9}h1{font-size:clamp(2rem,6vw,3.2rem);line-height:1.15;margin:.4rem 0 1rem}h2{font-size:clamp(1.35rem,4vw,1.8rem);line-height:1.3;margin-top:0}.lead{max-width:780px;color:#e1f4f1}
+    main{max-width:980px;margin:auto;padding:1rem}section,nav,aside{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:clamp(1rem,3vw,1.8rem);margin:1rem 0}.status{border-left:5px solid #d39118;background:#fff7df}.status strong{color:#664300}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:1rem}.grid article{border:1px solid var(--line);border-radius:12px;padding:1rem;background:#f8fcfb}.grid h3{margin:.15rem 0}.tag{display:inline-block;border:1px solid #8cc7bc;border-radius:99px;padding:.2rem .75rem;margin:.2rem .3rem .2rem 0;font-size:.9rem;background:#f4fbfa}.actions{display:flex;flex-wrap:wrap;gap:.7rem}.actions a{display:inline-block;max-width:100%;border:1px solid #087e77;border-radius:9px;padding:.55rem .8rem;overflow-wrap:anywhere}ol,ul{padding-left:1.4rem}li{margin:.4rem 0}.small{color:var(--muted);font-size:.92rem}footer{max-width:980px;margin:auto;padding:1.3rem;color:var(--muted)}[lang="ta"]{font-family:system-ui,"Noto Sans Tamil",sans-serif}
+  </style>
+</head>
+<body>
+<header>
+  <a href="./">← RP Android Apps · அனைத்து செயலிகளும்</a>
+  <div class="eyebrow">About · Guide · Development status</div>
+  <h1>📞 Phone to Phone</h1>
+  <p class="lead"><strong>A separate Android app for two-phone private chat, voice calls and file attachments.</strong> It has its own application ID, launcher identity, settings and app data. It does not replace Secret Message.</p>
+  <p class="lead" lang="ta">இரண்டு தொலைபேசிகளுக்கான தனி Android செயலி: தனிப்பட்ட அரட்டை, குரல் அழைப்பு, கோப்பு இணைப்புகள். இதற்குத் தனி செயலி ID, முகப்புச் சின்னம், அமைப்புகள், செயலித் தரவு உண்டு. இது Secret Message-ஐ மாற்றாது.</p>
+  <span class="tag">Android 8.0+</span><span class="tag">English · தமிழ்</span><span class="tag">Voice calls</span><span class="tag">File attachments</span><span class="tag">No video in v1</span>
+</header>
+<main>
+  <aside class="status" aria-label="Release status">
+    <h2>Release status · வெளியீட்டு நிலை</h2>
+    <p><strong>Phone to Phone 1.0.0 is publicly released.</strong> Download the <a href="https://github.com/universalrp2003/RP-Android-Apps/releases/download/phone-to-phone-v1.0.0/Phone-to-Phone-v1.0.0.apk">signed APK</a> or open its <a href="https://github.com/universalrp2003/RP-Android-Apps/releases/tag/phone-to-phone-v1.0.0">release page and SHA-256</a>. The owner reports clear two-phone voice on BSNL fibre Wi-Fi and on a BSNL Wi-Fi ↔ Airtel mobile-data path, plus attachment transfer on BSNL Wi-Fi, and confirms required physical-device verification is complete. Version 1.0.0 has no video calling or camera permission. Phone to Phone is a separate app; Calculator mode remains Secret Message-only. Read the limitations below and stop if Android or Play Protect warns.</p>
+    <p lang="ta"><strong>Phone to Phone 1.0.0 பொதுவாக வெளியிடப்பட்டுள்ளது.</strong> <a href="https://github.com/universalrp2003/RP-Android-Apps/releases/download/phone-to-phone-v1.0.0/Phone-to-Phone-v1.0.0.apk">கையொப்பமிட்ட APK</a>-ஐப் பதிவிறக்கவும் அல்லது <a href="https://github.com/universalrp2003/RP-Android-Apps/releases/tag/phone-to-phone-v1.0.0">வெளியீட்டு பக்கம் மற்றும் SHA-256</a>-ஐப் பார்க்கவும். BSNL fibre Wi-Fi மற்றும் BSNL Wi-Fi ↔ Airtel mobile-data வழியில் இரண்டு தொலைபேசிகளிலும் தெளிவான குரலும், BSNL Wi-Fi-இல் கோப்பு பரிமாற்றமும் நடந்ததாக உரிமையாளர் தெரிவித்து, தேவையான நேரடி தொலைபேசிச் சரிபார்ப்புகள் முடிந்ததை உறுதிப்படுத்துகிறார். பதிப்பு 1.0.0-இல் காணொளி அழைப்பும் கேமரா அனுமதியும் இல்லை. Phone to Phone தனிச் செயலி; Calculator mode Secret Message-இல் மட்டுமே உள்ளது. கீழுள்ள வரம்புகளைப் படியுங்கள்; Android அல்லது Play Protect எச்சரித்தால் நிறுத்துங்கள்.</p>
+  </aside>
+  <nav aria-label="Page links"><strong>Quick links · விரைவு இணைப்புகள்</strong><div class="actions">
+    <a href="./">Official website and all published apps</a>
+    <a href="https://github.com/universalrp2003/RP-Android-Apps/tree/main/secretmessage/phone-to-phone">Phone to Phone app module source code</a>
+    <a href="https://github.com/universalrp2003/RP-Android-Apps/tree/main/secretmessage/wifi-test">Shared chat, voice and attachment sources</a>
+    <a href="https://github.com/universalrp2003/RP-Android-Apps/tree/main/secretmessage/product">Shared chat UI and model sources</a>
+    <a href="https://github.com/universalrp2003/RP-Android-Apps">All application source repository</a>
+  </div></nav>
+  <section>
+    <h2>What the first version is intended to include · முதல் பதிப்பின் திட்டம்</h2>
+    <div class="grid">
+      <article><h3>Two-person chat</h3><p>Invite a second phone, compare the safety code together, then chat one-to-one. The product is not a group messenger.</p><p lang="ta">மற்றொரு தொலைபேசிக்கு அழைப்பிதழ் அனுப்பி, பாதுகாப்புக் குறியீட்டை இருவரும் ஒப்பிட்ட பிறகு ஒருவருடன் ஒருவர் உரையாடலாம். குழு அரட்டை அல்ல.</p></article>
+      <article><h3>Voice calls</h3><p>Voice calls are intended to start from a verified chat, with explicit microphone permission and a clear call-end control. Direct media can fail on restrictive networks; STUN is used, but there is no TURN media relay in the current design.</p><p lang="ta">சரிபார்த்த உரையாடலிலிருந்து, வெளிப்படையான ஒலிவாங்கி அனுமதியுடன் குரல் அழைப்பைத் தொடங்கும் வகையில் திட்டமிடப்பட்டுள்ளது. கட்டுப்பாடுள்ள வலையமைப்புகளில் நேரடி ஒலி தோல்வியடையலாம்; STUN உண்டு, தற்போதைய வடிவில் TURN ஒலி relay இல்லை.</p></article>
+      <article><h3>File attachments</h3><p>Choose a file through Android’s document picker and transfer it within a verified chat. Review the sender and the file before opening it; an encrypted transfer does not prove a file is safe.</p><p lang="ta">Android கோப்பு தேர்வி வழியாகக் கோப்பைத் தேர்ந்து சரிபார்த்த உரையாடலில் அனுப்பும் திட்டம். திறப்பதற்கு முன் அனுப்பியவரையும் கோப்பையும் சரிபாருங்கள்; குறியாக்கம் கோப்பு பாதுகாப்பானது என்பதற்கான சான்றல்ல.</p></article>
+    </div>
+  </section>
+  <section class="status">
+    <h2>Video calling is deferred · காணொளி அழைப்பு பின்னர்</h2>
+    <p><strong>Phone to Phone 1.0.0 will not include video calling or request camera permission.</strong> The owner requested video for a later version. Keep video disabled in this first release; adding it later will require a new version and another full test cycle.</p>
+    <p lang="ta"><strong>Phone to Phone 1.0.0-இல் காணொளி அழைப்போ கேமரா அனுமதியோ இருக்காது.</strong> அடுத்த பதிப்பில் காணொளியைச் சேர்க்க உரிமையாளர் கேட்டுள்ளார். முதல் வெளியீட்டில் அதை முடக்கி வைத்திருக்க வேண்டும்; பின்னர் சேர்த்தால் புதிய பதிப்பும் முழுச் சோதனையும் தேவை.</p>
+  </section>
+  <section>
+    <h2>Calculator mode · கணிப்பான் முறை</h2>
+    <p>Optional Calculator mode belongs to Secret Message, not Phone to Phone. Phone to Phone remains plainly branded and does not include a calculator disguise. In Secret Message, Calculator mode changes the launcher presentation; package details, permissions and system indicators may still reveal the app.</p>
+    <p lang="ta">விருப்பமான கணிப்பான் முறை Secret Message-இல் மட்டுமே உள்ளது; Phone to Phone-இல் இல்லை. Phone to Phone தனது உண்மையான பெயரிலேயே இருக்கும்; கணிப்பான் வேடம் இல்லை. Secret Message-இல் கணிப்பான் முறை முகப்புத் தோற்றத்தை மாற்றும்; package விவரங்கள், அனுமதிகள் மற்றும் அமைப்பு குறியீடுகள் செயலியை வெளிப்படுத்தலாம்.</p>
+  </section>
+  <section>
+    <h2>Guide · வழிகாட்டி</h2>
+    <ol>
+      <li>Install only the signed release linked from this official website or Tamilan Store. Verify Android’s package name and install prompts; stop if Android or Play Protect warns.</li>
+      <li>Create a one-time invite and send it privately. Both phones must use compatible app versions.</li>
+      <li>Compare all safety-code digits face-to-face or over a trusted channel before accepting the identity.</li>
+      <li>Grant microphone permission only when starting a voice call. Choose attachments with Android’s picker and accept only files you trust.</li>
+      <li>For real use, test both phones and both network paths first. Same-Wi-Fi success does not guarantee calls over mobile data or restrictive NATs.</li>
+    </ol>
+    <ol lang="ta">
+      <li>இந்த அதிகாரப்பூர்வ இணையதளம் அல்லது தமிழன் அங்காடியில் வரும் வெளியீட்டை மட்டும் நிறுவுங்கள். Android காட்டும் package பெயர் மற்றும் அனுமதிகளைச் சரிபாருங்கள்; Android அல்லது Play Protect எச்சரித்தால் நிறுத்துங்கள்.</li>
+      <li>ஒருமுறை பயன்படும் அழைப்பிதழை உருவாக்கி தனிப்பட்ட முறையில் அனுப்புங்கள். இரு போன்களிலும் பொருந்தும் செயலிப் பதிப்பு தேவை.</li>
+      <li>அடையாளத்தை ஏற்கும் முன் பாதுகாப்புக் குறியீட்டின் எல்லா இலக்கங்களையும் நேரில் அல்லது நம்பகமான வழியில் ஒப்பிடுங்கள்.</li>
+      <li>குரல் அழைப்பைத் தொடங்கும்போது மட்டும் ஒலிவாங்கி அனுமதி அளியுங்கள். Android கோப்பு தேர்வியைப் பயன்படுத்தி, நம்பகமான கோப்புகளை மட்டும் ஏற்றுக்கொள்ளுங்கள்.</li>
+      <li>பயன்பாட்டுக்கு முன் இரு போன்களிலும் இரு வகை வலையமைப்புகளிலும் சோதியுங்கள். ஒரே Wi-Fi-யில் வேலை செய்வது mobile data அல்லது கட்டுப்பாடுள்ள NAT-இல் அழைப்பு வேலை செய்வதை உறுதி செய்யாது.</li>
+    </ol>
+  </section>
+  <section>
+    <h2>Privacy and limitations · தனியுரிமையும் வரம்புகளும்</h2>
+    <ul>
+      <li>The new package ID creates separate app storage and install identity. No migration from Secret Message is implemented.</li>
+      <li>The design uses a relay for chat setup and STUN-assisted direct voice media; network addresses and connection metadata may be visible to network or relay providers. No TURN media relay is provided.</li>
+      <li>Messages and calls require connectivity; no cross-network success or uninterrupted delivery is promised.</li>
+      <li>This app has not received an independent security review. Do not depend on it where physical safety depends on secrecy.</li>
+      <li>Physical two-phone checks, including voice, attachment handling, install/update, background behavior, Wi-Fi and mobile-data cases, remain required before release.</li>
+    </ul>
+    <p lang="ta">புதிய package ID-க்கு தனி செயலித் தரவும் நிறுவல் அடையாளமும் உண்டு; Secret Message-இலிருந்து தரவு மாற்றம் இல்லை. உரையாடல் அமைப்புக்கு relay, குரல் ஊடகத்திற்கு STUN உதவியுடன் நேரடி இணைப்பு பயன்படும்; வலையமைப்பு முகவரிகளும் இணைப்பு விவரங்களும் சேவை வழங்குநர்களுக்குத் தெரியலாம். TURN relay இல்லை. இணைய இணைப்பு தேவை; எல்லா வலையமைப்புகளிலும் வேலை செய்யும் உத்தரவாதம் இல்லை. சுயாதீனப் பாதுகாப்பு ஆய்வு செய்யப்படவில்லை. உண்மையான வெளியீட்டிற்கு முன் இரு தொலைபேசிகளிலும் குரல், கோப்பு, பின்னணி, Wi-Fi மற்றும் mobile-data சோதனைகள் தேவை.</p>
+  </section>
+  <p><a href="./">← RP Android Apps · All published apps · அனைத்து வெளியிடப்பட்ட செயலிகளும்</a></p>
+</main>
+<section aria-label="Support RP Ideas"><p>♡ <a href="https://github.com/sponsors/universalrp2003">Support this open-source work on GitHub · விருப்பமாக ஆதரவளிக்க</a></p></section>
+<footer>Phone to Phone 1.0.0 is a published app, separate from Secret Message. · Phone to Phone 1.0.0 வெளியிடப்பட்ட தனிச் செயலி; Secret Message-இலிருந்து வேறுபட்டது.</footer>
+</body>
+</html>

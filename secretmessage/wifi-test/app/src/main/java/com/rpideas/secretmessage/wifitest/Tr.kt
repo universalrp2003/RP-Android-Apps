@@ -27,11 +27,12 @@ import com.rpideas.secretmessage.preview.ui.Accent
 import com.rpideas.secretmessage.preview.ui.Ink
 import com.rpideas.secretmessage.preview.ui.KeyBorder
 import com.rpideas.secretmessage.preview.ui.Night
+import com.rpideas.secretmessage.preview.BuildConfig
 import com.rpideas.secretmessage.preview.ui.ProductText
 
 /**
- * The app's language: Tamil first, English on request (owner request for 1.1.0), like the other RP
- * Ideas apps. Only the interface changes: the chat keyboard stays English, and the copied report
+ * The app's language: English by default, with Tamil available, like the other RP
+ * Ideas apps. The interface language is independent of the built-in Tamilan keyboard; the copied report
  * stays English so it can be read the same way from every phone.
  *
  * The choice is Compose state, so every screen that calls [tr] while composing follows a change at
@@ -41,7 +42,7 @@ internal object Tr {
     private const val PREFS = "secretmessage_language"
     private const val KEY_TAMIL = "tamil"
 
-    private var tamilState by mutableStateOf(true)
+    private var tamilState by mutableStateOf(false)
 
     @Volatile
     private var loaded = false
@@ -55,7 +56,7 @@ internal object Tr {
                 if (!loaded) {
                     tamilState = context.applicationContext
                         .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                        .getBoolean(KEY_TAMIL, true)
+                        .getBoolean(KEY_TAMIL, false)
                     loaded = true
                 }
             }
@@ -69,11 +70,21 @@ internal object Tr {
             .edit().putBoolean(KEY_TAMIL, tamil).apply()
     }
 
-    /** [english] in the chosen language; text without a Tamil entry stays in English. */
-    fun tr(english: String): String {
-        if (!tamilState) return english
-        return TamilText.words[english] ?: TamilText.patterned(english) ?: english
+    /** Translate and adapt first-party brand mentions for a separately branded application. */
+    fun tr(english: String): String = displayBrand(translate(english))
+
+    /** Translate labels belonging to other products without rewriting their names. */
+    fun trExternal(english: String): String = translate(english)
+
+    fun displayBrand(text: String): String {
+        if (BuildConfig.APP_BRAND == "Secret Message") return text
+        val version = BuildConfig.VERSION_NAME.substringBefore('-')
+        return text.replace("Secret Message 1.1.0", "${BuildConfig.APP_BRAND} $version")
+            .replace("Secret Message", BuildConfig.APP_BRAND)
     }
+
+    private fun translate(english: String): String = if (!tamilState) english
+        else TamilText.words[english] ?: TamilText.patterned(english) ?: english
 
     /** [english] in the chosen language, then `{0}`, `{1}`… replaced by [args]. */
     fun tr(english: String, vararg args: Any): String {
@@ -85,6 +96,8 @@ internal object Tr {
 
 /** Shorthand used by the app's screens. */
 internal fun tr(english: String): String = Tr.tr(english)
+
+internal fun trExternal(english: String): String = Tr.trExternal(english)
 
 internal fun tr(english: String, vararg args: Any): String = Tr.tr(english, *args)
 

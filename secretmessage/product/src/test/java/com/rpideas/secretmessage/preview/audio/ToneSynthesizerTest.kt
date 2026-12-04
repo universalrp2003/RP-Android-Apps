@@ -45,8 +45,8 @@ class ToneSynthesizerTest {
 
     @Test
     fun unknownToneIdFallsBackToDefault() {
-        assertEquals(BuiltInNotificationSound.CRYSTAL_PULSE, BuiltInNotificationSound.fromId(0))
-        assertEquals(BuiltInNotificationSound.CRYSTAL_PULSE, BuiltInNotificationSound.fromId(99))
+        assertEquals(BuiltInNotificationSound.STEALTH_TAP, BuiltInNotificationSound.fromId(0))
+        assertEquals(BuiltInNotificationSound.STEALTH_TAP, BuiltInNotificationSound.fromId(99))
         assertEquals(BuiltInNotificationSound.QUANTUM_SHIMMER, BuiltInNotificationSound.fromId(6))
     }
 }

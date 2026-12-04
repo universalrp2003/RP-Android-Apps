@@ -1,0 +1,150 @@
+name: Publish the owner-tested Phone to Phone 1.0.0 candidate
+
+on:
+  push:
+    branches: [main, "arena/**"]
+    paths:
+      - ".github/workflows/phone-to-phone-publish.yml"
+      - "secretmessage/phone-to-phone/releases/phone-to-phone-v1.0.0.md"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish after validating the pinned, owner-tested candidate (must be explicitly enabled)
+        type: boolean
+        required: true
+        default: false
+      candidate_run:
+        description: Successful signed-candidate workflow run (pinned to the physically tested build)
+        type: string
+        required: true
+        default: "47352173654"
+      expected_sha256:
+        description: Exact SHA-256 the owner tested on physical phones
+        type: string
+        required: true
+        default: "a85c7651330ee445eca251c71537ff97229646ca540d8fcd940e613b41e7d036"
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: phone-to-phone-v1.0.0-publication
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify pinned signed candidate and publish only on explicit approval
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      CANDIDATE_RUN: ${{ inputs.candidate_run || '47352173654' }}
+      EXPECTED_SHA256: ${{ inputs.expected_sha256 || 'a85c7651330ee445eca251c71537ff97229646ca540d8fcd940e613b41e7d036' }}
+      PUBLISH: ${{ (github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-phone-to-phone]')) }}
+      SOURCE_COMMIT: b124ef3692bd272be9633848f61193f550771cde
+      TAG: phone-to-phone-v1.0.0
+      ASSET: Phone-to-Phone-v1.0.0.apk
+      APK_SIZE: "78415547"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Confirm the exact completed candidate run and its unexpired artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GH_REPO" == "universalrp2003/RP-Android-Apps" ]]
+          [[ "$CANDIDATE_RUN" == "47352173654" ]]
+          [[ "$EXPECTED_SHA256" == "a85c7651330ee445eca251c71537ff97229646ca540d8fcd940e613b41e7d036" ]]
+          test -s "secretmessage/phone-to-phone/releases/$TAG.md"
+          git cat-file -e "$SOURCE_COMMIT^{commit}"
+          run="$(gh api "repos/$GH_REPO/actions/runs/$CANDIDATE_RUN")"
+          python3 - "$run" "$SOURCE_COMMIT" <<'PY'
+          import json,sys
+          run=json.loads(sys.argv[1]); source=sys.argv[2]
+          assert run['status']=='completed' and run['conclusion']=='success'
+          assert run['head_sha']==source
+          assert run['path']=='.github/workflows/secret-message-wifi-test.yml'
+          assert run['head_branch'].startswith('arena/') or run['head_branch']=='main'
+          PY
+          artifacts="$(gh api "repos/$GH_REPO/actions/runs/$CANDIDATE_RUN/artifacts")"
+          python3 - "$artifacts" > "$RUNNER_TEMP/artifact-id" <<'PY'
+          import json,sys
+          body=json.loads(sys.argv[1])
+          matches=[a for a in body['artifacts'] if a['name']=='phone-to-phone-signed-candidate-1043']
+          assert len(matches)==1 and not matches[0]['expired']
+          print(matches[0]['id'])
+          PY
+          echo "CANDIDATE_ARTIFACT_ID=$(cat "$RUNNER_TEMP/artifact-id")" >> "$GITHUB_ENV"
+
+      - name: Install Android build tools for package and signer verification
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          [[ -n "$sdk" && -x "$sdk/cmdline-tools/latest/bin/sdkmanager" ]] || { echo "Android SDK command-line tools missing on runner." >&2; exit 2; }
+          "$sdk/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;35.0.0"
+
+      - name: Download the candidate artifact from the pinned Actions run
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/actions/artifacts/$CANDIDATE_ARTIFACT_ID/zip" > "$RUNNER_TEMP/candidate.zip"
+          python3 - "$RUNNER_TEMP/candidate.zip" "$RUNNER_TEMP/$ASSET" <<'PY'
+          import pathlib,sys,zipfile
+          archive=pathlib.Path(sys.argv[1]); output=pathlib.Path(sys.argv[2])
+          with zipfile.ZipFile(archive) as z:
+              candidates=[n for n in z.namelist() if n.endswith('.apk')]
+              assert len(candidates)==1
+              output.write_bytes(z.read(candidates[0]))
+          PY
+          size="$(stat -c %s "$RUNNER_TEMP/$ASSET")"
+          sha="$(sha256sum "$RUNNER_TEMP/$ASSET" | cut -d ' ' -f1)"
+          test "$size" = "$APK_SIZE"
+          test "$sha" = "$EXPECTED_SHA256"
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$tools/aapt" dump badging "$RUNNER_TEMP/$ASSET" > "$RUNNER_TEMP/badging"
+          grep -Fq "package: name='com.rpideas.phonetophone' versionCode='1' versionName='1.0.0'" "$RUNNER_TEMP/badging"
+          ! grep -q application-debuggable "$RUNNER_TEMP/badging"
+          "$tools/aapt" dump permissions "$RUNNER_TEMP/$ASSET" > "$RUNNER_TEMP/permissions"
+          ! grep -Fq 'android.permission.CAMERA' "$RUNNER_TEMP/permissions"
+          ! grep -Eq 'android.permission.(REQUEST_INSTALL_PACKAGES|INSTALL_PACKAGES)' "$RUNNER_TEMP/permissions"
+          "$tools/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/$ASSET" > "$RUNNER_TEMP/signer"
+          grep -Fq 'Verified using v2 scheme (APK Signature Scheme v2): true' "$RUNNER_TEMP/signer"
+          signer="$(sed -n 's/.*certificate SHA-256 digest:[[:space:]]*//p' "$RUNNER_TEMP/signer" | tr -d ' :\r' | tr 'A-F' 'a-f' | sort -u)"
+          test "$signer" = 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d
+          printf '%s  %s\n' "$sha" "$ASSET" > "$RUNNER_TEMP/$ASSET.sha256"
+          echo "Verified exact owner-tested candidate: $ASSET $size bytes SHA-256 $sha"
+
+      - name: Publish exact tested bytes without rebuilding or replacing a release
+        if: ${{ env.PUBLISH == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1 || gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "::error::Refusing to overwrite existing tag/release $TAG"
+            exit 1
+          fi
+          gh release create "$TAG" "$RUNNER_TEMP/$ASSET" "$RUNNER_TEMP/$ASSET.sha256" \
+            --draft --latest=false --target "$SOURCE_COMMIT" \
+            --title 'Phone to Phone 1.0.0' --notes-file "secretmessage/phone-to-phone/releases/$TAG.md"
+          mkdir "$RUNNER_TEMP/public-check"
+          gh release download "$TAG" --pattern "$ASSET" --dir "$RUNNER_TEMP/public-check"
+          echo "$EXPECTED_SHA256  $RUNNER_TEMP/public-check/$ASSET" | sha256sum --check
+          gh release edit "$TAG" --draft=false --latest=false
+          published="$(gh api "repos/$GH_REPO/releases/tags/$TAG")"
+          python3 - "$published" "$EXPECTED_SHA256" "$APK_SIZE" <<'PY'
+          import json,sys
+          release=json.loads(sys.argv[1]); sha=sys.argv[2]; size=int(sys.argv[3])
+          assets=[a for a in release['assets'] if a['name']=='Phone-to-Phone-v1.0.0.apk']
+          assert not release['draft'] and not release['prerelease'] and len(assets)==1
+          assert assets[0]['size']==size and assets[0]['digest']=='sha256:'+sha
+          print(f"PUBLISHED {release['html_url']} asset={assets[0]['id']} sha256={sha}")
+          PY
+
+      - name: Keep verification-only runs non-public
+        if: ${{ env.PUBLISH != 'true' }}
+        run: echo 'Exact candidate validated. No public release was created.'

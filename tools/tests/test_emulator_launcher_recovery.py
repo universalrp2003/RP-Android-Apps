@@ -8,7 +8,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 
 class EmulatorLauncherRecoveryTest(unittest.TestCase):
-    def run_probe(self, text, *, ci='true', actions='true', serial='emulator-5554', stage='start screen in Tamil, then English'):
+    def run_probe(self, text, *, ci='true', actions='true', serial='emulator-5554', stage='start screen in English, then check Tamil'):
         source = (ROOT/'secretmessage/wifi-test/run-wifi-test-on-emulator.sh').read_text()
         function = 'LAUNCHER_RECOVERY_USED=false\n' + source.split('LAUNCHER_RECOVERY_USED=false\n', 1)[1].split('\n# Scroll the connect screen:', 1)[0]
         with tempfile.TemporaryDirectory() as tmp:
