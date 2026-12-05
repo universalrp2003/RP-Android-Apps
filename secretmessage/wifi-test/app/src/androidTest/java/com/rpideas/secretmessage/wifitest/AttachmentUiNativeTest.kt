@@ -1,6 +1,7 @@
 package com.rpideas.secretmessage.wifitest
 
 import android.content.ContentValues
+import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -98,8 +99,21 @@ class AttachmentUiNativeTest {
                 if (item.first == 1 && frame is AttachmentSignalCodec.Frame.Control && frame.kind == AttachmentSignalCodec.ControlKind.RECEIVED) break
             }
             withTimeout(8_000) { receiving.worker.state.first { it.phase == AttachmentTransferEngine.Phase.COMPLETE } }
-            assertNull(receiving.lastDownload); assertTrue(receiving.canSave())
-            assertEquals("Could not save to Downloads. Use Save file to retry.", receiving.worker.issue.value)
+            // Accepting no longer touches storage outside the app, so a broken download target can
+            // no longer fail the transfer. That is the 1.2.0 rule and it is a real improvement: a
+            // received file must not depend on Downloads being writable.
+            assertNull(receiving.worker.issue.value)
+            assertNull(receiving.lastDownload)
+            assertTrue(receiving.canSave())
+            // A save to a destination that cannot be opened must fail cleanly and keep the copy, so
+            // the person can retry. This is what the old saveDownload-fails injection was testing;
+            // the failure is now exercised where saving actually happens.
+            // save() posts the work and reports whether it was queued, so the outcome is read from
+            // the issue channel rather than from the return value.
+            val badTarget = Uri.parse("content://com.rpideas.nonexistent.provider/nowhere")
+            assertTrue(receiving.save(badTarget))
+            withTimeout(8_000) { receiving.worker.issue.first { it == "Could not save the file." } }
+            assertTrue("a failed save must not lose the received file", receiving.canSave())
             assertTrue(receiving.save(target))
             withTimeout(8_000) { receiving.worker.issue.first { it == "File saved." } }
             assertArrayEquals(bytes, resolver.openInputStream(target)!!.use { it.readBytes() })
