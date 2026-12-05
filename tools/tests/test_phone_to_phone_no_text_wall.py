@@ -312,3 +312,54 @@ class InstrumentationTestUsesRealApisTest(unittest.TestCase):
             body = gradle.split("androidComponents", 1)[1]
             self.assertNotIn("tasks.named(", body,
                              "resolving tasks during variant configuration fails the build")
+
+
+class EmulatorTestCountsMatchTest(unittest.TestCase):
+    """The emulator script asserts an exact test count per instrumentation class.
+
+    That is a reasonable check, but a pinned count silently stops matching when a test is added —
+    and then a fully green run fails the step. It happened: the script waited for "OK (1 test)" in a
+    class that had two, so every run looked broken at the last step even though both tests passed.
+
+    This keeps the two in step. When a test is added to one of these classes, the script must be
+    updated in the same commit.
+    """
+
+    SCRIPT = REPO / "secretmessage/wifi-test/run-wifi-test-on-emulator.sh"
+    SEARCH_ROOTS = [
+        REPO / "secretmessage/wifi-test/app/src/androidTest",
+        REPO / "secretmessage/phone-to-phone/app/src/androidTest",
+        REPO / "secretmessage/product/src/androidTest",
+    ]
+
+    def _declared_counts(self):
+        counts = {}
+        for root in self.SEARCH_ROOTS:
+            for path in root.rglob("*.kt"):
+                n = len(re.findall(r"^\s*@Test\b", path.read_text(encoding="utf-8"), re.MULTILINE))
+                counts[path.stem] = n
+        return counts
+
+    def test_every_pinned_count_matches_its_class(self):
+        script = self.SCRIPT.read_text(encoding="utf-8")
+        counts = self._declared_counts()
+        mismatches = []
+        # Pair each `-e class <name>` with the OK (n test) assertion that follows it.
+        for match in re.finditer(
+            r"-e class (?:\S+\.)?(\w+)\s.*?grep -q 'OK \((\d+) tests?\)'",
+            script,
+            re.DOTALL,
+        ):
+            klass, expected = match.group(1), int(match.group(2))
+            actual = counts.get(klass)
+            if actual is not None and actual != expected:
+                mismatches.append(f"{klass}: script expects {expected}, class declares {actual}")
+        self.assertEqual([], mismatches, "\n".join(mismatches))
+
+    def test_the_brand_test_count_is_not_pinned_any_more(self):
+        script = self.SCRIPT.read_text(encoding="utf-8")
+        block = script.split("PhoneToPhoneBrandNativeTest", 1)
+        self.assertEqual(2, len(block), "the brand test invocation disappeared")
+        after = block[1].split("\nfi\n", 1)[0]
+        self.assertIn("BRAND_TESTS", after,
+                      "the brand test count should be derived from the source, not pinned")

@@ -371,12 +371,19 @@ if [[ -n "$PHONE_TO_PHONE_APK" ]]; then
     || fail "$(cat "$WORK/phone-to-phone-install.log")"
   "$ADB" install -r "$PHONE_TEST_APK" >> "$WORK/phone-to-phone-install.log" 2>&1 \
     || fail "$(cat "$WORK/phone-to-phone-install.log")"
+  # Count the tests the class actually declares instead of pinning a literal. This said
+  # "OK (1 test)" while the class had two, so a fully green run still failed the step — and adding a
+  # test to the class would have broken it again.
+  BRAND_TEST_FILE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/phone-to-phone/app/src/androidTest/java/com/rpideas/secretmessage/wifitest/PhoneToPhoneBrandNativeTest.kt"
+  BRAND_TESTS="$(grep -c '^\s*@Test' "$BRAND_TEST_FILE")"
+  [[ "$BRAND_TESTS" -gt 0 ]] || fail "Could not count Phone to Phone brand tests in $BRAND_TEST_FILE"
   timeout 120 "$ADB" shell am instrument -w -r \
     -e class com.rpideas.secretmessage.wifitest.PhoneToPhoneBrandNativeTest \
     com.rpideas.phonetophone.debug.test/androidx.test.runner.AndroidJUnitRunner \
     > "$WORK/phone-to-phone-brand-test.log" 2>&1 \
     || fail "$(cat "$WORK/phone-to-phone-brand-test.log")"
-  grep -q 'OK (1 test)' "$WORK/phone-to-phone-brand-test.log" || fail "$(cat "$WORK/phone-to-phone-brand-test.log")"
+  grep -q "OK ($BRAND_TESTS test" "$WORK/phone-to-phone-brand-test.log" \
+    || fail "$(cat "$WORK/phone-to-phone-brand-test.log")"
   "$ADB" uninstall com.rpideas.phonetophone.debug.test >/dev/null
   "$ADB" uninstall com.rpideas.phonetophone.debug >/dev/null
 fi
