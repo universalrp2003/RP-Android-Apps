@@ -217,7 +217,13 @@ internal object RingNotifier {
             Tr.init(context)
             ChatNotification.ensureMessageChannel(context.applicationContext)
             if (allowed(context)) {
-                val open = IncomingCallSurface.intent(context.applicationContext, ring.id)
+                // Tapping opens the app; the request is answered there, not from the shade.
+                val open = PendingIntent.getActivity(
+                    context.applicationContext,
+                    7,
+                    IncomingCallSurface.intent(context.applicationContext, ring.id),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                )
                 val notification = NotificationCompat.Builder(context, ChatNotification.CHANNEL_MESSAGES)
                     .setSmallIcon(NotificationAppearance.icon(context))
                     .setContentTitle(NotificationAppearance.title(context))

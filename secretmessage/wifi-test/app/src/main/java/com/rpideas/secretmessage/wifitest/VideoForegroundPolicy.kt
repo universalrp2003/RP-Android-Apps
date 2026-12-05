@@ -10,15 +10,4 @@ internal object VideoForegroundPolicy {
     }
     fun canCapture(resumed: Boolean, permissions: Boolean, callsEnabled: Boolean, closed: Boolean, current: Boolean) =
         resumed && permissions && callsEnabled && !closed && current
-
-    /**
-     * Whether this device can take part in a video call at all.
-     *
-     * The microphone is what makes a call a call. A camera only decides whether this side publishes
-     * a picture — a television has none and must still be able to answer, see the other person and
-     * speak. The old rule required both, which is why a TV could not join and the phone on the other
-     * end simply saw the call end.
-     */
-    fun canJoin(hasMicrophonePermission: Boolean, callsEnabled: Boolean, closed: Boolean) =
-        hasMicrophonePermission && callsEnabled && !closed
 }

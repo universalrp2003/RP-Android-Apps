@@ -54,14 +54,16 @@ internal class VideoCallHolder private constructor(
     private fun permissions(): Boolean =
         ContextCompat.checkSelfPermission(app, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
-    /** Whether this device has a camera at all, independent of whether permission was granted. */
-    private fun hasCamera(): Boolean =
-        app.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
 
-    /** The camera specifically, for publishing this side's picture. */
-    private fun cameraPermitted(): Boolean =
-        hasCamera() &&
-            ContextCompat.checkSelfPermission(app, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+    /**
+     * Whether this device has a camera at all, independent of whether permission was granted.
+     *
+     * Used to decide whether to ask for the camera permission. A television has no camera, so
+     * asking there produces a dialog that can never succeed — and previously a call that could
+     * never start.
+     */
+    fun hasCamera(): Boolean =
+        app.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
     private fun canCapture(): Boolean = VideoForegroundPolicy.canCapture(resumed.get(), permissions(),
         session.features.choices.value.calls, closed.get(), session.videoSignals.handle() == handle)
     private fun canSignal(): Boolean = VideoForegroundPolicy.canSignal(resumed.get(), permissionPrompt.get(),
