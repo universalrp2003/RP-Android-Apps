@@ -82,8 +82,11 @@ internal interface ConnectActions {
      * The owner tapped "Chat" on a phone that had never shared its doorbell and nothing happened,
      * which read as the app being broken. The phone can still be reached with an invite, so the
      * answer is the invite, not a refusal.
+     *
+     * Takes the phone id rather than the whole remembered phone: a public activity implements this
+     * interface, and it may not name an internal type in a member signature.
      */
-    fun explainMissingDoorbell(contact: Contact)
+    fun explainMissingDoorbell(deviceId: String)
     fun renameContact(deviceId: String, name: String)
     fun forgetContact(deviceId: String)
 

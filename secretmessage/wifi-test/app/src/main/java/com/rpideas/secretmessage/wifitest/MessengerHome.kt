@@ -153,7 +153,7 @@ internal fun MessengerHome(
                     Row(Modifier.fillMaxWidth().clickable {
                         when {
                             callingYou -> actions.answerRing()
-                            contact.card == null -> actions.explainMissingDoorbell(contact)
+                            contact.card == null -> actions.explainMissingDoorbell(contact.deviceId)
                             else -> actions.requestChat(contact.deviceId)
                         }
                     }.padding(start = 18.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
@@ -179,7 +179,7 @@ internal fun MessengerHome(
                                 onClick = {
                                     when {
                                         callingYou -> actions.answerRing()
-                                        contact.card == null -> actions.explainMissingDoorbell(contact)
+                                        contact.card == null -> actions.explainMissingDoorbell(contact.deviceId)
                                         else -> actions.requestChat(contact.deviceId)
                                     }
                                 },

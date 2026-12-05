@@ -219,7 +219,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         val answeredRecently = now - lastPeerActivity < PeerLivenessPolicy.ACTIVITY_GRACE_MILLIS
         val busy = VoiceCallHolders.hasOngoingCall(this) || VideoCallHolders.hasOngoingCall(this)
         val decision = PeerLivenessPolicy.update(
-            goneSince = peerSilentSince,
+            silentSince = peerSilentSince,
             signal = signal,
             answeredRecently = answeredRecently,
             enabled = AppSwitches.stopOnRestart(app),

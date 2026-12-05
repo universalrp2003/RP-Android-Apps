@@ -157,7 +157,6 @@ internal fun VoiceNotePanel(session: LanChatSession, controller: AttachmentUiCon
         }
     }
 
-    /** Stop, then send at once: releasing the microphone is the whole of the send gesture. */
     /**
      * Stop, then send. Used by the release half of the hold-to-record gesture.
      *
@@ -175,24 +174,28 @@ internal fun VoiceNotePanel(session: LanChatSession, controller: AttachmentUiCon
      */
     fun stopAndSend() {
         stop()
-        awaitReadyAndSend(attemptsLeft = READY_ATTEMPTS, delayMillis = READY_POLL_MILLIS)
-    }
-
-    /** Waits a short, bounded time for the recorder to finish writing, then sends once. */
-    fun awaitReadyAndSend(attemptsLeft: Int, delayMillis: Long) {
-        when (capture.phase) {
-            VoiceNoteCapture.Phase.READY -> sendReady()
-            VoiceNoteCapture.Phase.RECORDING -> {
-                // The file is still being written. Give it a moment rather than losing the words.
-                if (attemptsLeft <= 0) {
-                    notice = "⚠︎ not saved"
-                    cancel()
-                    return
+        // The waiting lives in an object so it can call itself. A local `fun` cannot be declared
+        // before it is used inside a composable body, which is why the first version of this
+        // retry did not compile.
+        val waiter = object {
+            fun awaitReadyAndSend(attemptsLeft: Int) {
+                when (capture.phase) {
+                    VoiceNoteCapture.Phase.READY -> sendReady()
+                    VoiceNoteCapture.Phase.RECORDING -> {
+                        // The file is still being written. Give it a moment rather than losing it.
+                        if (attemptsLeft <= 0) {
+                            notice = "⚠︎ not saved"
+                            cancel()
+                            return
+                        }
+                        handler.postDelayed({ awaitReadyAndSend(attemptsLeft - 1) }, READY_POLL_MILLIS)
+                    }
+                    // IDLE: stop() has already set a notice, and there is nothing to send.
+                    else -> Unit
                 }
-                handler.postDelayed({ awaitReadyAndSend(attemptsLeft - 1, delayMillis) }, delayMillis)
             }
-            else -> Unit // IDLE: stop() has already set a notice, and there is nothing to send.
         }
+        waiter.awaitReadyAndSend(READY_ATTEMPTS)
     }
 
     DisposableEffect(lifecycle, capture) {

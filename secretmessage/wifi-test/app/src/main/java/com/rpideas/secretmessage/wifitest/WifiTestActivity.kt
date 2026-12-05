@@ -372,7 +372,7 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
      * the app already knows how to send one. So this points at the button that works rather than
      * leaving the person with a dead row.
      */
-    override fun explainMissingDoorbell(contact: Contact) {
+    override fun explainMissingDoorbell(deviceId: String) {
         // One sentence, in one place, so the list and the session cannot tell different stories.
         notice = LanChatSession.DOORBELL_MISSING_NOTE
     }

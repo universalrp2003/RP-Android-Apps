@@ -252,7 +252,7 @@ class ChatGoesQuietTest(unittest.TestCase):
     def test_an_unreachable_phone_still_opens_something(self):
         # "not reachable device chat window not opening, cant send anything" — the row was disabled
         # and tapping did nothing at all.
-        self.assertIn('actions.explainMissingDoorbell(contact)', self.home)
+        self.assertIn('actions.explainMissingDoorbell(contact.deviceId)', self.home)
         self.assertNotIn('clickable(enabled = contact.card != null || callingYou)', self.home)
 
     def test_a_voice_note_is_not_lost_on_a_quick_release(self):
