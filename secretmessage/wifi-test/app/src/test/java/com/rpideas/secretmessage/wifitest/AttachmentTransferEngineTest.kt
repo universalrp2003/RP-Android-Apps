@@ -28,7 +28,9 @@ class AttachmentTransferEngineTest {
         while (toSender.isNotEmpty()) {
             val toReceiver = toSender.flatMap { sender.receive(bob, wire(it), 13) }
             toSender = toReceiver.flatMap { receiver.receive(alice, wire(it), 13) }
-            assertTrue(++frames < 10)
+            // Fewer round trips than before: the whole file travels in one burst rather than
+            // one chunk per exchange. The bound still catches a protocol that never terminates.
+            assertTrue(++frames < 6)
         }
         assertEquals(1, opens); assertEquals(0, deleted); assertArrayEquals(data, out.toByteArray())
         assertEquals(AttachmentTransferEngine.Phase.COMPLETE, sender.state.phase)
@@ -47,8 +49,10 @@ class AttachmentTransferEngineTest {
         sender.reset(); receiver.reset()
         receiver.receive(alice, wire(sender.offer(offer(), { opens++; ByteArrayInputStream(data) }, 10).single()), 10)
         val ack = receiver.accept(ByteArrayOutputStream(), { deleted++ }, 11).single()
-        val chunk = sender.receive(bob, wire(ack), 11).single()
-        receiver.receive(alice, wire(chunk), 11)
+        // The pump hands over everything the window allows, which for this small file is all of it.
+        val chunks = sender.receive(bob, wire(ack), 11)
+        assertTrue(chunks.size > 1)
+        receiver.receive(alice, wire(chunks.first()), 11)
         receiver.transportFailed(); assertEquals(1, deleted); assertEquals(AttachmentTransferEngine.Phase.FAILED, receiver.state.phase)
         assertEquals(1, sender.tick(30_011).size); assertEquals(AttachmentTransferEngine.Phase.FAILED, sender.state.phase)
     }
