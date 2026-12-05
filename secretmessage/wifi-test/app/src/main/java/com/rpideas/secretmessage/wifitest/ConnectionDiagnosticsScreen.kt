@@ -195,11 +195,15 @@ private fun ConnectionDiagramCard(facts: ConnectionFacts, reach: Reach) {
     val identity = remember(context) { NetworkIdentity(context) }
     var thisAddresses by remember { mutableStateOf<List<String>>(emptyList()) }
     var resolved by remember { mutableStateOf<List<String>>(emptyList()) }
+    var publicAddress by remember { mutableStateOf<String?>(null) }
 
     // The relay's addresses are looked up when it is actually the relay path; there is no point
-    // resolving a name this chat never used.
+    // resolving a name this chat never used. The public address is asked of a STUN server on both
+    // paths, because "which network am I on" is exactly what tells the two people whether a direct
+    // link is possible.
     LaunchedEffect(facts.sameWifi) {
         thisAddresses = withContext(Dispatchers.IO) { identity.localAddresses() }
+        identity.publicAddressAsync { found -> publicAddress = found }
         if (!facts.sameWifi) {
             identity.resolveAsync(NetworkIdentity.relayHost()) { found -> resolved = found }
         }
@@ -212,6 +216,7 @@ private fun ConnectionDiagramCard(facts: ConnectionFacts, reach: Reach) {
         relayHost = if (facts.sameWifi) null else NetworkIdentity.relayHost(),
         relayResolved = resolved,
         reach = reach,
+        thisPublicAddress = publicAddress,
     )
 
     Card {

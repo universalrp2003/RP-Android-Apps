@@ -45,6 +45,95 @@ internal class NetworkIdentity(private val context: Context) {
         InetAddress.getAllByName(host).mapNotNull { it.hostAddress }.take(4)
     }.getOrDefault(emptyList())
 
+    /**
+     * How the Internet sees this phone: the public address a STUN server reports.
+     *
+     * The owner asked for the real IP after the diagram showed a private address, then offered to
+     * have it hidden instead: "Cant find real ip just show xx hidden are not visible symbol are use
+     * phone are relay are related picture". So the address is shown the way the other person's
+     * phone would see it, but the last group is replaced by x. That is enough to tell "we are on the
+     * same carrier NAT" from "we are on different networks", and not enough to point anything at
+     * the phone.
+     *
+     * Blocking: call it off the main thread. Returns null when no server answers — the diagram then
+     * says so rather than showing a private address dressed up as public.
+     */
+    fun publicAddress(): String? = runCatching {
+        val socket = java.net.DatagramSocket()
+        try {
+            socket.soTimeout = 2500
+            // STUN is already the one protocol this app trusts with a lookup: the same servers
+            // answer call media, and they only ever report the address back to the phone.
+            val request = ByteArray(20)
+            java.nio.ByteBuffer.wrap(request).apply {
+                putShort(0x0001.toShort())      // Binding request
+                putShort(0x0000.toShort())      // No attributes
+                putInt(0x2112A442)              // Magic cookie, as RFC 5389 fixes it
+                putInt(java.util.Random().nextInt()) // 96-bit transaction id
+                putInt(java.util.Random().nextInt())
+                putInt(java.util.Random().nextInt())
+            }
+            val (host, port) = stunTarget()
+            val address = InetAddress.getByName(host)
+            socket.send(java.net.DatagramPacket(request, request.size, address, port))
+            val buffer = ByteArray(2048)
+            val reply = java.net.DatagramPacket(buffer, buffer.size)
+            socket.receive(reply)
+            xorMappedAddress(reply.data, reply.length)
+        } finally {
+            runCatching { socket.close() }
+        }
+    }.getOrNull()
+
+    /** Same, off the main thread, because a network lookup must never block the UI. */
+    fun publicAddressAsync(onResult: (String?) -> Unit) {
+        thread(name = "diagram-public-ip", isDaemon = true) {
+            val found = publicAddress()
+            runCatching { onResult(found) }
+        }
+    }
+
+    /** The STUN servers this app already names for call media, as host and port. */
+    private fun stunTarget(): Pair<String, Int> {
+        val first = ConnectionDiagram.STUN_SERVERS.firstOrNull() ?: "stun.cloudflare.com:3478"
+        val hostPart = first.substringAfter("stun:").substringBefore("?")
+        val host = hostPart.substringBeforeLast(":")
+        val port = hostPart.substringAfterLast(":").toIntOrNull() ?: 3478
+        return host to port
+    }
+
+    /** Pulls the mapped address out of a STUN binding response, XORed as RFC 5389 defines. */
+    private fun xorMappedAddress(data: ByteArray, length: Int): String? {
+        val buffer = java.nio.ByteBuffer.wrap(data, 0, length)
+        if (length < 20 || buffer.getShort(0) != 0x0101.toShort()) return null
+        var offset = 20
+        while (offset + 4 <= length) {
+            val type = buffer.getShort(offset).toInt() and 0xFFFF
+            val size = buffer.getShort(offset + 2).toInt() and 0xFFFF
+            val value = offset + 4
+            if (value + size > length) return null
+            // 0x0020 is XOR-MAPPED-ADDRESS; 0x0001 is its plain predecessor, kept for old servers.
+            if (type == 0x0020 && size >= 8) {
+                val family = data[value + 1].toInt() and 0xFF
+                if (family != 0x01) return null // IPv6 is not shown; a v6 literal is not readable here.
+                val rawPort = ((data[value + 2].toInt() and 0xFF) shl 8) or (data[value + 3].toInt() and 0xFF)
+                val port = rawPort xor 0x2112
+                val ip = ByteArray(4)
+                for (i in 0 until 4) ip[i] = (data[value + 4 + i].toInt() xor (MAGIC_BYTES[i].toInt() and 0xFF)).toByte()
+                return "${ip.joinToString(".") { (it.toInt() and 0xFF).toString() }}:$port"
+            }
+            if (type == 0x0001 && size >= 8) {
+                val family = data[value + 1].toInt() and 0xFF
+                if (family != 0x01) return null
+                val port = ((data[value + 2].toInt() and 0xFF) shl 8) or (data[value + 3].toInt() and 0xFF)
+                val ip = data.copyOfRange(value + 4, value + 8)
+                return "${ip.joinToString(".") { (it.toInt() and 0xFF).toString() }}:$port"
+            }
+            offset = value + ((size + 3) / 4) * 4
+        }
+        return null
+    }
+
     /** Same, off the main thread, because a name lookup must never block the UI. */
     fun resolveAsync(host: String, onResult: (List<String>) -> Unit) {
         thread(name = "diagram-dns", isDaemon = true) {
@@ -54,6 +143,25 @@ internal class NetworkIdentity(private val context: Context) {
     }
 
     companion object {
+        /** The STUN magic cookie, byte by byte, for un-XORing a mapped address. */
+        private val MAGIC_BYTES = byteArrayOf(0x21, 0x12, 0xA4, 0x42)
+
+        /**
+         * An address with its last group replaced by x, so it can be described without being
+         * pointed at: `203.0.113.44:51234` becomes `203.0.113.x`.
+         *
+         * The owner asked for this after asking for the real IP: "Cant find real ip just show xx
+         * hidden are not visible". Keeping the network part tells the two people whether they share
+         * a carrier, which is all the diagram needs; hiding the last part means a screenshot of the
+         * screen cannot be used to reach either phone, and the port is dropped for the same reason.
+         */
+        fun maskAddress(address: String): String {
+            val host = address.substringBeforeLast(':').ifEmpty { address }
+            val groups = host.split('.')
+            if (groups.size != 4) return "x.x.x.x"
+            return groups.take(3).joinToString(".") + ".x"
+        }
+
         /**
          * Usable addresses from [properties], IPv4 first. Loopback and link-local are dropped: they
          * say nothing about how the two phones reach each other.

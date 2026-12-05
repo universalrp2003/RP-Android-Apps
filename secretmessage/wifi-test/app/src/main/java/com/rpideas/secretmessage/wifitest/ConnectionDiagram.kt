@@ -87,6 +87,7 @@ internal object ConnectionDiagram {
      * @param relayHost the relay host name, when the relay path was used
      * @param relayResolved the relay's resolved addresses, when known
      * @param reach ONLINE/OFFLINE/UNKNOWN, so a dead end is stated rather than drawn as working
+     * @param thisPublicAddress the public address a STUN server reported for this phone, unmasked
      */
     fun picture(
         sameWifi: Boolean,
@@ -95,12 +96,24 @@ internal object ConnectionDiagram {
         relayHost: String?,
         relayResolved: List<String>,
         reach: Reach,
+        thisPublicAddress: String? = null,
     ): Picture {
+        // Each address says which box it belongs to, and where it was seen from: the LAN address is
+        // only meaningful on this Wi-Fi, the Internet one is how the outside world sees this phone.
+        // Both are this phone's, and the diagram says so rather than listing bare numbers.
+        val ownAddresses = thisAddresses.map { "Wi-Fi · this phone · $it" } +
+            listOfNotNull(thisPublicAddress?.let { "Internet · this phone · ${NetworkIdentity.maskAddress(it)}" })
         val thisPhone = Node(
             title = "This phone",
-            addresses = thisAddresses,
-            note = if (thisAddresses.isEmpty()) "No network address: this phone is offline."
-            else "Your phone. Messages are encrypted here before they leave.",
+            addresses = ownAddresses,
+            note = when {
+                ownAddresses.isEmpty() -> "No network address: this phone is offline."
+                thisPublicAddress == null -> "Your phone. Messages are encrypted here before they leave. " +
+                    "No STUN server answered, so the Internet-facing address is not known."
+                else -> "Your phone. Messages are encrypted here before they leave. The Internet address " +
+                    "ends in x on purpose: enough to tell which network you are on, not enough to " +
+                    "point anything at your phone."
+            },
             kind = Node.Kind.THIS_PHONE,
         )
         val otherPhone = Node(
@@ -108,8 +121,10 @@ internal object ConnectionDiagram {
             addresses = listOfNotNull(peerAddress),
             note = when {
                 peerAddress != null -> "The other phone. Only it can decrypt what you send."
-                sameWifi -> "On the same Wi-Fi, but its address was not captured."
-                else -> "Over the Internet its address is never visible to this phone."
+                sameWifi -> "On the same Wi-Fi. Its Wi-Fi address is not sent to this phone by the " +
+                    "chat, so there is nothing real to show here."
+                else -> "Over the Internet its address is never visible to this phone: the relay " +
+                    "pairs two separate connections, so neither phone learns the other's address."
             },
             kind = Node.Kind.OTHER_PHONE,
         )
@@ -152,7 +167,7 @@ internal object ConnectionDiagram {
         val host = relayHost ?: RelayLink.RELAY_URL.removePrefix("wss://")
         val dns = Node(
             title = "DNS",
-            addresses = relayResolved,
+            addresses = relayResolved.map { "answer · $it" },
             note = if (relayResolved.isEmpty()) {
                 "$host was looked up by Android's resolver; it does not report which address it " +
                     "chose back to the app."
@@ -163,7 +178,7 @@ internal object ConnectionDiagram {
         )
         val relay = Node(
             title = "Relay",
-            addresses = listOf(host),
+            addresses = listOf("relay · $host") + relayResolved.map { "relay IP · $it" },
             note = "A Cloudflare Worker. It pairs the two phones in one room and forwards sealed bytes " +
                 "in both directions. It has no key and cannot read anything.",
             kind = Node.Kind.RELAY,

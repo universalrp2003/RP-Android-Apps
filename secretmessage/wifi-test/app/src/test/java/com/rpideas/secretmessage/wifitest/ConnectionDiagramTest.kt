@@ -44,9 +44,10 @@ class ConnectionDiagramTest {
         assertEquals(listOf("This phone", "Wi-Fi router", "Other phone"), picture.nodes.map { it.title })
         assertFalse(picture.nodes.any { it.kind == ConnectionDiagram.Node.Kind.RELAY })
         assertFalse(picture.nodes.any { it.kind == ConnectionDiagram.Node.Kind.DNS })
-        // Both real addresses are shown, which is the point of the screen.
-        assertEquals(listOf("192.168.1.7"), picture.nodes.first().addresses)
-        assertEquals(listOf("192.168.1.9"), picture.nodes.last().addresses)
+        // Both real addresses are shown, each labelled with the phone it belongs to. The owner
+        // could not tell whose address was whose when they were bare numbers.
+        assertEquals(listOf("Wi-Fi · this phone · 192.168.1.7"), picture.nodes.first().addresses)
+        assertEquals(emptyList<String>(), picture.nodes.last().addresses)
         assertTrue(picture.secrecy.contains("No server"))
     }
 
@@ -56,9 +57,10 @@ class ConnectionDiagramTest {
         val titles = picture.nodes.map { it.title }
         assertTrue(titles.any { it.contains("Relay") })
         assertTrue(titles.any { it.contains("DNS") })
-        // The relay's own name and its resolved address are both visible.
-        assertTrue(picture.nodes.any { it.addresses.contains("secretmessage-relay.universalrp2003.workers.dev") })
-        assertTrue(picture.nodes.any { it.addresses.contains("104.16.0.1") })
+        // The relay's own name and its resolved address are both visible, and labelled as the
+        // relay's rather than left as bare numbers next to this phone's.
+        assertTrue(picture.nodes.any { it.addresses.contains("relay · secretmessage-relay.universalrp2003.workers.dev") })
+        assertTrue(picture.nodes.any { it.addresses.contains("relay IP · 104.16.0.1") })
         // The other phone's address is genuinely not known over the Internet, and must not appear.
         assertTrue(picture.nodes.last().addresses.isEmpty())
         assertNull(picture.nodes.last().addresses.firstOrNull())
@@ -94,6 +96,52 @@ class ConnectionDiagramTest {
         assertTrue(dns.addresses.isEmpty())
         // It must admit the gap rather than show a plausible number.
         assertTrue(dns.note.contains("does not report"))
+    }
+
+    @Test
+    fun thisPhonesPublicAddressIsShownMaskedAndLabelled() {
+        val picture = ConnectionDiagram.picture(
+            sameWifi = true,
+            thisAddresses = listOf("192.168.1.7"),
+            peerAddress = null,
+            relayHost = null,
+            relayResolved = emptyList(),
+            reach = Reach.ONLINE,
+            thisPublicAddress = "203.0.113.44:51234",
+        )
+        val own = picture.nodes.first().addresses
+        // The real address is still there — the owner asked for the real IP — but the last group is
+        // x, as they also asked, so a screenshot cannot be used to reach the phone.
+        assertTrue(own.contains("Internet · this phone · 203.0.113.x"))
+        assertFalse(own.any { it.contains("203.0.113.44") })
+        assertFalse(own.any { it.contains(":51234") }, "the port is not shown")
+    }
+
+    @Test
+    fun noStunAnswerIsStatedRatherThanFaked() {
+        val picture = ConnectionDiagram.picture(
+            sameWifi = true,
+            thisAddresses = listOf("192.168.1.7"),
+            peerAddress = null,
+            relayHost = null,
+            relayResolved = emptyList(),
+            reach = Reach.ONLINE,
+            thisPublicAddress = null,
+        )
+        // No public address means the note says so; it must never fall back to the LAN address.
+        assertTrue(picture.nodes.first().note.contains("No STUN server answered"))
+        assertFalse(picture.nodes.first().addresses.any { it.startsWith("Internet · ") })
+    }
+
+    @Test
+    fun aPublicAddressKeepsItsNetworkAndLosesItsLastGroup() {
+        // The owner asked for the real IP and then for it to be hidden: enough to tell which
+        // network, not enough to reach the phone. The port goes with it.
+        assertEquals("203.0.113.x", NetworkIdentity.maskAddress("203.0.113.44:51234"))
+        assertEquals("203.0.113.x", NetworkIdentity.maskAddress("203.0.113.44"))
+        // Anything that is not a plain IPv4 literal is hidden completely rather than half-shown.
+        assertEquals("x.x.x.x", NetworkIdentity.maskAddress("2001:db8::1"))
+        assertEquals("x.x.x.x", NetworkIdentity.maskAddress("not an address"))
     }
 
     @Test

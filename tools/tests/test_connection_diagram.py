@@ -11,6 +11,7 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 K = ROOT / "secretmessage" / "wifi-test" / "app" / "src" / "main" / "java" / "com" / "rpideas" / "secretmessage" / "wifitest"
+SRC = ROOT / "secretmessage" / "wifi-test" / "app" / "src" / "main" / "java" / "com" / "rpideas" / "secretmessage" / "wifitest"
 TEST = ROOT / "secretmessage" / "wifi-test" / "app" / "src" / "test" / "java" / "com" / "rpideas" / "secretmessage" / "wifitest"
 
 
@@ -85,6 +86,45 @@ class DiagramScreenTest(unittest.TestCase):
         self.assertIn("link.protocol", self.screen)
 
 
+class AddressesSayWhoseTheyAreTest(unittest.TestCase):
+    """The owner could not tell whose address was whose, so every one is labelled."""
+
+    def setUp(self):
+        self.diagram = (SRC / "ConnectionDiagram.kt").read_text(encoding="utf-8")
+        self.identity = (SRC / "NetworkIdentity.kt").read_text(encoding="utf-8")
+        self.screen = (SRC / "ConnectionDiagnosticsScreen.kt").read_text(encoding="utf-8")
+
+    def test_each_address_says_which_device_it_belongs_to(self):
+        for label in ("Wi-Fi · this phone · ", "Internet · this phone · ",
+                      "relay IP · ", "answer · "):
+            self.assertIn(label, self.diagram,
+                          f"an address shown without the label {label!r} is ambiguous")
+
+    def test_the_public_address_is_masked(self):
+        self.assertIn("fun maskAddress(", self.identity)
+        self.assertIn(".x\"", self.identity,
+                      "the last group must be replaced by x rather than shown")
+        self.assertIn("NetworkIdentity.maskAddress(", self.diagram,
+                      "the public address must go through the masker")
+        # A full public address must not reach the model: the diagram takes it, masks it, and the
+        # raw value is never put into a node's addresses.
+        self.assertNotIn("thisPublicAddress)", self.diagram,
+                         "the unmasked public address must not be listed directly")
+
+    def test_the_public_address_comes_from_a_real_server(self):
+        self.assertIn("fun publicAddress()", self.identity)
+        self.assertIn("DatagramSocket", self.identity,
+                      "the address must be what a STUN server reports, not a guess")
+        self.assertIn("STUN_SERVERS", self.identity,
+                      "the lookup must reuse the STUN servers the app already names")
+        self.assertIn("publicAddressAsync", self.screen,
+                      "the lookup must run off the main thread")
+
+    def test_no_private_address_is_dressed_up_as_public(self):
+        # When nothing answers, the node says so; it must never fall back to a LAN address.
+        self.assertIn("No STUN server answered", self.diagram)
+
+
 class DiagramTestsExistTest(unittest.TestCase):
     def test_the_pure_logic_has_unit_tests(self):
         tests = (TEST / "ConnectionDiagramTest.kt").read_text(encoding="utf-8")
@@ -94,6 +134,9 @@ class DiagramTestsExistTest(unittest.TestCase):
             "everyLinkCarriesTheRealProtocolAndIsMarkedSealed",
             "anUnknownRelayAddressSaysSoInsteadOfGuessing",
             "theProtocolListNamesWhatIsReallyUsed",
+            "thisPhonesPublicAddressIsShownMaskedAndLabelled",
+            "noStunAnswerIsStatedRatherThanFaked",
+            "aPublicAddressKeepsItsNetworkAndLosesItsLastGroup",
         ):
             self.assertIn(f"fun {name}(", tests)
 

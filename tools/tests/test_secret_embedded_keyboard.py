@@ -88,4 +88,43 @@ class KeyboardLayoutTest(unittest.TestCase):
                       "the name takes all the width the avatar leaves")
 
 
+class DrawingDeckLayoutTest(unittest.TestCase):
+    """The owner's second round of pad changes, pinned so they cannot creep back."""
+
+    def setUp(self):
+        self.deck = (P / 'src/main/java/com/rpideas/secretmessage/preview/ui/'
+                          'CustomInputDeck.kt').read_text()
+
+    def test_line_width_slider_is_gone(self):
+        # "remove line size slide set default to 2"
+        self.assertNotIn('Slider(', self.deck, "the line-width slider must not come back")
+        self.assertNotIn('t("Line {0}"', self.deck, "the slider's label must go with it")
+        self.assertIn('val lineWidthDp = DEFAULT_LINE_WIDTH_DP', self.deck,
+                      "the pen must be one fixed width")
+
+    def test_letter_size_buttons_are_gone(self):
+        # "letter default size is L ... remove s m l selection button"
+        self.assertNotIn('DrawnLetterSizePreset.entries', self.deck,
+                         "the S / M / L buttons must not be drawn")
+        self.assertIn('val letterSizePreset = DrawnLetterSizePreset.DEFAULT', self.deck,
+                      "inserted letters use the one size the app chose")
+        self.assertIn('val DEFAULT = LARGE', self.deck,
+                      "the default is Large, as the owner asked")
+
+    def test_tools_sit_below_the_pad(self):
+        # "The draw pad move that two to bottom": Undo / Clear / Del belong under the pad.
+        pad = self.deck.index('DrawingSurface(')
+        tools = self.deck.index('label = t("Undo")')
+        self.assertLess(pad, tools,
+                        "Undo, Clear and Del must be drawn after (below) the pad")
+
+    def test_embedded_keyboard_about_says_phone_to_phone(self):
+        # "Change the key board about message now its phone to phone"
+        editor = (P / 'src/main/java/com/rpideas/secretmessage/preview/ui/'
+                       'EmbeddedTamilanKeyboard.kt').read_text()
+        self.assertIn('Built into Phone to Phone', editor)
+        self.assertNotIn('Built into Secret Message', editor,
+                         "the About dialog must not carry the old brand")
+
+
 if __name__ == '__main__': unittest.main()

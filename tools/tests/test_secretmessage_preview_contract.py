@@ -148,7 +148,11 @@ class SecretMessagePreviewContractTest(unittest.TestCase):
 
     def test_whisperpad_product_modules_are_present(self):
         expected = {
-            "ui/CustomInputDeck.kt": ("INLINE_LETTER", "FULL_PICTURE", "valueRange = 2f..18f", "Draw pad"),
+            # The line-width slider and the S / M / L buttons were removed on the owner's
+            # instruction, so the deck is pinned on the fixed width and the single letter size
+            # instead of on a slider range that no longer exists.
+            "ui/CustomInputDeck.kt": ("INLINE_LETTER", "FULL_PICTURE", "DEFAULT_LINE_WIDTH_DP",
+                                      "DrawnLetterSizePreset.DEFAULT", "Draw pad"),
             # Owner request after testing 0.2.0 on two phones: a drawing pad about half the screen tall.
             "ui/DrawingPadLayout.kt": ("TARGET_HEIGHT_FRACTION = 0.5f",),
             "audio/BuiltInNotificationSound.kt": ("QUANTUM_SHIMMER",),
