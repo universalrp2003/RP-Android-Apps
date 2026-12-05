@@ -71,6 +71,8 @@ internal class VideoCallHolder private constructor(
             }
         }, audio) { next ->
             mutableState.value = next
+            // Feed the connection-check screen a real outcome rather than a separate guess.
+            session.report.noteCallState("video", next.connected, next.connecting, next.error)
             // Keep alert state and UI objects on the main thread.
             main.post { updateAlerts() }
         }

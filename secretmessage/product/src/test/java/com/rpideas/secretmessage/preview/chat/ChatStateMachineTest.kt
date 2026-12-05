@@ -29,7 +29,12 @@ class ChatStateMachineTest {
         assertTrue(message.isFromLocalUser)
         assertEquals(MessageDeliveryState.SENDING_UNDELIVERED, message.deliveryState)
         assertEquals(31_000L, message.deadlineElapsedMillis)
-        assertEquals(listOf(DecryptedChatPayload.ChatMessagePayload("m-1", 120, text)), sent.outbound)
+        // 1.2.0: the payload also carries the lifetime, which defaults to the short countdown when
+        // the caller does not choose one, so this call site still means "120 seconds".
+        assertEquals(
+            listOf(DecryptedChatPayload.ChatMessagePayload("m-1", 120, text, lifetimeSeconds = 120)),
+            sent.outbound,
+        )
 
         assertEquals(1, ChatStateMachine.expire(sent.messages, 30_999L).messages.size)
         val expired = ChatStateMachine.expire(sent.messages, 31_000L)

@@ -28,10 +28,19 @@ class ChatControlsTest(unittest.TestCase):
     def test_sound_defaults_respect_existing_android_channel(self):
         self.assertIn('DEFAULT: BuiltInNotificationSound = STEALTH_TAP', (P / 'audio/BuiltInNotificationSound.kt').read_text())
         self.assertIn('.getBoolean(KEY_TAMIL, false)', (K / 'Tr.kt').read_text())
+        # 1.1.0 moved the call channel out of Rings.kt into ChatNotification.kt, which owns both
+        # the message and the call alert so they cannot drift apart. The guardrails below still
+        # apply to the code that actually creates the channel.
+        notification = (K / 'ChatNotification.kt').read_text()
+        self.assertIn('/raw/secret_message_ring', notification,
+                      'a call channel must not ask for a silent sound')
+        self.assertNotIn('deleteNotificationChannel', notification)
+        self.assertIn('enableVibration(true)', notification)
         ring = (K / 'Rings.kt').read_text()
-        self.assertIn('/raw/stealth_double_tap', ring)
-        self.assertNotIn('deleteNotificationChannel', ring)
         self.assertIn('Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS', ring)
+        self.assertNotIn('deleteNotificationChannel', ring)
+        self.assertIn('ChatNotification.ensureCallChannel', ring,
+                      'the settings link must point at the channel that is actually used')
         self.assertIn('/raw/secret_message_ring', (K / 'VoiceIncomingAlert.kt').read_text())
         for name in ('stealth_double_tap.wav', 'secret_message_ring.wav'):
             with wave.open(str(RAW / name)) as sound:

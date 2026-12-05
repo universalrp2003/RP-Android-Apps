@@ -37,17 +37,100 @@ jobs:
       - name: Fetch the station directory
         run: python3 tools/fetch_stations.py radio/src/main/assets/stations_seed.json
 
-      - name: Show what we got
+      - name: Show what we got, and refuse a silent loss of reviewed rows
         run: |
           python3 - <<'PY'
           import json
-          data = json.load(open("radio/src/main/assets/stations_seed.json"))
-          print("generated at:", data["generatedAt"])
-          print("total stations:", len(data["stations"]))
-          for cat, count in sorted(data["counts"].items()):
+          import subprocess
+          import sys
+
+          SEED = "radio/src/main/assets/stations_seed.json"
+          new = json.load(open(SEED))
+
+          print("generated at:", new["generatedAt"])
+          print("total stations:", len(new["stations"]))
+          for cat, count in sorted(new["counts"].items()):
               print(f"  {cat}: {count}")
+
+          # The fetcher preserves reviewed reference rows by URL, so the counts of reviewed rows
+          # and of audit provenance must never go DOWN. On 1 December 2026 a refresh dropped 100
+          # stations and wiped all 103 reviewed rows without a single red mark anywhere; this is
+          # the check that would have caught it.
+          def stats(data):
+              rows = data.get("stations", [])
+              return {
+                  "total": len(rows),
+                  "reviewed": sum(1 for s in rows if s.get("source") in
+                                  ("reference-directory", "reference-manual")),
+                  "audit": sum(1 for s in rows if s.get("auditStatus")),
+                  "evidence": sum(1 for s in rows if s.get("referenceEvidence")),
+                  "verified": sum(1 for s in rows if s.get("verified")),
+              }
+
+          # The baseline is the *richest* seed we know of, not just HEAD. The fetcher rewrites the
+          # seed in place, so by the time this runs HEAD may already be the stripped file: on
+          # 5 December 2026 HEAD carried 0 reviewed rows while the previous good revision carried
+          # 103. Comparing only against HEAD would have read a fresh loss as "no change".
+          candidates = {}
+          try:
+              candidates["HEAD"] = json.loads(subprocess.run(
+                  ["git", "show", f"HEAD:{SEED}"],
+                  capture_output=True, text=True, check=True).stdout)
+          except (subprocess.CalledProcessError, ValueError):
+              pass
+          # Recent history: catch the case where HEAD itself is the file that was stripped.
+          try:
+              log = subprocess.run(
+                  ["git", "log", "-n", "200", "--format=%H", "--", SEED],
+                  capture_output=True, text=True, check=True).stdout.split()
+          except subprocess.CalledProcessError:
+              log = []
+          for sha in log:
+              if len(candidates) >= 12:
+                  break
+              try:
+                  blob = json.loads(subprocess.run(
+                      ["git", "show", f"{sha}:{SEED}"],
+                      capture_output=True, text=True, check=True).stdout)
+              except (subprocess.CalledProcessError, ValueError):
+                  continue
+              candidates[sha[:12]] = blob
+
+          if not candidates:
+              print("\nNo previous seed to compare against; nothing to guard.")
+              candidates["none"] = {"stations": []}
+
+          before = max((stats(d) for d in candidates.values()),
+                       key=lambda s: (s["reviewed"], s["audit"], s["evidence"], s["total"]))
+          baseline = max(candidates, key=lambda k: (stats(candidates[k])["reviewed"],
+                                                    stats(candidates[k])["audit"],
+                                                    stats(candidates[k])["evidence"]))
+          previous = candidates[baseline]
+          print(f"\nBaseline for comparison: {baseline}")
+          after = stats(new)
+          print("\n                 before -> after")
+          for key in ("total", "verified", "reviewed", "audit", "evidence"):
+              print(f"  {key:10s} {before[key]:6d} -> {after[key]:d}")
+
+          lost = [k for k in ("reviewed", "audit", "evidence")
+                  if after[k] < before[k]]
+          if lost:
+              print("::error title=refresh-stations::Reviewed station data was lost: "
+                    + ", ".join(f"{k} {before[k]}->{after[k]}" for k in lost))
+              sys.exit(1)
+
+          new_urls = {s.get("url") for s in new["stations"]}
+          dropped = [s for s in previous.get("stations", [])
+                     if s.get("url") not in new_urls]
+          print(f"\nStations that disappeared: {len(dropped)} of {before['total']}")
+          for s in dropped[:20]:
+              print(f"  - [{s.get('category')}] {s.get('name')} ({s.get('url')})")
+          if before["total"] and after["total"] < before["total"] * 0.9:
+              print("::warning title=refresh-stations::The seed shrank by more than 10% "
+                    f"({before['total']} -> {after['total']}). Check the fetcher before committing.")
+
           print("\nsample:")
-          for s in data["stations"][:12]:
+          for s in new["stations"][:12]:
               print(f"  [{s['category']}] {s['name']} ({s['codec']} {s['bitrate']}k, {s['country']})")
           PY
 

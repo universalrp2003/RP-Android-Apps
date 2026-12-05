@@ -48,11 +48,23 @@ class AttachmentPolicyTest(unittest.TestCase):
         legacy_read = [p for p in manifest.findall('uses-permission') if p.get(android+'name') == 'android.permission.READ_EXTERNAL_STORAGE']
         self.assertEqual(len(legacy_read), 1)
         self.assertEqual(legacy_read[0].get(android+'maxSdkVersion'), '28')
+        # 1.1.0 accepts a transfer automatically while the transfers switch is on (owner request:
+        # no per-message permission). The guarantee that must survive that change is unchanged:
+        # receiving does NOT write outside the app. Only an explicit Save exports, and it says so.
         self.assertIn('storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)', panel)
-        self.assertIn('Tap Receive again', panel)
-        self.assertIn('Other apps may access them', panel)
+        self.assertIn('Files stay inside', panel)
+        self.assertIn('Saving creates a copy outside this app', panel)
+        self.assertIn('onSave(name)', panel)
+        # A declined or switched-off transfer must still be able to say no without a rescue path
+        # that re-accepts silently.
+        self.assertIn('controller.decline()', panel)
         self.assertIn('engine.state.phase == AttachmentTransferEngine.Phase.COMPLETE', worker)
-        self.assertIn('if (file != null && !snapshot.voice)', controller)
+        # 1.2.0 (owner choice): nothing is written to Downloads automatically any more. A completed
+        # receive is kept in the encrypted store, and the only way a file becomes readable by other
+        # apps is an explicit Save. This is a stricter promise than 1.1.0's, not a looser one.
+        self.assertNotIn('lastDownload = saveDownload(app, file, snapshot.name)', controller)
+        self.assertIn('private fun keepEncryptedCopy()', controller)
+        self.assertIn('fun save(uri: Uri): Boolean', controller)
         self.assertIn('MediaStore.Downloads.IS_PENDING, 1', downloads)
         self.assertIn('MediaStore.Downloads.IS_PENDING, 0', downloads)
         self.assertIn('OsConstants.O_EXCL', downloads)

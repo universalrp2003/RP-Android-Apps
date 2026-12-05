@@ -20,4 +20,8 @@ class Keyboard11PublicationTest(unittest.TestCase):
         self.assertIn(f'("{current["tag"]}", "Tamilan-Keyboard-v1.5.apk", {current["bytes"]}, "{current["apk_sha256"]}")', pages)
         app = next(x for x in json.loads((ROOT/'site/catalog-v6.json').read_text())['apps'] if x['id'] == 'tamilkeyboard')
         self.assertEqual((app['version'], app['size'], app['sha256'], app['url']), (current['version'], current['bytes'], current['apk_sha256'], current['url']))
-        self.assertIn('if: ${{ false }}', (ROOT/'.github/workflows/publish-tamilan-keyboard-1-1.yml').read_text())
+        publisher = ROOT/'.github/workflows/publish-tamilan-keyboard-1-1.yml'
+        if publisher.exists():
+            self.assertIn('if: ${{ false }}', publisher.read_text())
+        for live in (ROOT/'.github/workflows').glob('*.yml'):
+            self.assertNotIn('publish-tamilan-keyboard-1-1', live.name)

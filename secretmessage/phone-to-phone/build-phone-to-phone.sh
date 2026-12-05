@@ -27,16 +27,26 @@ else RELEASE="$RELEASE_UNSIGNED"; RELEASE_SIGNED_OK=false; fi
 TEST="$APP/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
 for apk in "$DEBUG" "$RELEASE" "$TEST"; do [[ -s "$apk" ]] || { echo "Missing output: $apk" >&2; exit 1; }; done
 
+# Read the version from the build file once, so bumping the app cannot leave this script asserting
+# last release's numbers. It did exactly that between 1.0.0 and 1.2.0.
+VERSION_NAME="$(sed -n 's/^[[:space:]]*versionName = "\(.*\)"/\1/p' "$APP/build.gradle.kts" | tail -n 1)"
+VERSION_CODE="$(sed -n 's/^[[:space:]]*versionCode = \([0-9]*\)/\1/p' "$APP/build.gradle.kts" | tail -n 1)"
+[[ -n "$VERSION_NAME" && -n "$VERSION_CODE" ]] || { echo "Could not read the version from app/build.gradle.kts." >&2; exit 2; }
+echo "Building Phone to Phone $VERSION_NAME ($VERSION_CODE)"
+
 check_package() {
-  local apk="$1" expected="$2" label="$3" version="$4" badging
+  local apk="$1" expected="$2" label="$3" version="$4" code="$5" badging
   badging="$("$AAPT2" dump badging "$apk")"
-  grep -Fq "package: name='$expected' versionCode='1' versionName='$version'" <<<"$badging" || {
+  grep -Fq "package: name='$expected' versionCode='$code' versionName='$version'" <<<"$badging" || {
     echo "Unexpected package/version in $apk: $(head -n 1 <<<"$badging")" >&2
     exit 1
   }
   grep -Fq "application-label:'$label'" <<<"$badging" || { echo "Unexpected app label in $apk." >&2; exit 1; }
-  if grep -Fq "uses-permission: name='android.permission.CAMERA'" <<<"$badging"; then
-    echo "Phone to Phone unexpectedly requests CAMERA in $apk." >&2
+  # From 1.1.0 the app does request CAMERA, for video calls the owner asked for. The invariant that
+  # still matters is that the hardware is optional, so a TV or a camera-less device can install it.
+  if grep -Fq "uses-feature: name='android.hardware.camera'" <<<"$badging" &&
+     grep -Fq "uses-feature: name='android.hardware.camera' required='true'" <<<"$badging"; then
+    echo "Phone to Phone requires camera hardware in $apk; it must stay optional." >&2
     exit 1
   fi
   python3 - "$apk" <<'PY'
@@ -50,8 +60,8 @@ if missing:
     raise SystemExit(f"{apk} lacks shared native libraries: " + ", ".join(missing))
 PY
 }
-check_package "$DEBUG" com.rpideas.phonetophone.debug "Phone to Phone" "1.0.0-debug"
-check_package "$RELEASE" com.rpideas.phonetophone "Phone to Phone" "1.0.0"
+check_package "$DEBUG" com.rpideas.phonetophone.debug "Phone to Phone" "$VERSION_NAME-debug" "$VERSION_CODE"
+check_package "$RELEASE" com.rpideas.phonetophone "Phone to Phone" "$VERSION_NAME" "$VERSION_CODE"
 if [[ "$RELEASE_SIGNED_OK" == true ]]; then
   APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)"
   [[ -n "$APKSIGNER" && -x "$APKSIGNER" ]] || { echo "apksigner was not found under $SDK_ROOT/build-tools." >&2; exit 2; }
@@ -73,6 +83,6 @@ if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
     echo "release_apk=$RELEASE"
     echo "release_signed=$RELEASE_SIGNED_OK"
     echo "test_apk=$TEST"
-    echo "version=1.0.0"
+    echo "version=$VERSION_NAME"
   } >> "$GITHUB_OUTPUT"
 fi

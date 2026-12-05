@@ -87,7 +87,20 @@ internal class VoiceNoteCapture(private val create: (Long) -> Recorder) : AutoCl
 
     companion object {
         const val MIN_DURATION_MS = 500L
-        const val MAX_DURATION_MS = 60_000L
-        const val MAX_BYTES = 1_048_576L
+
+        /**
+         * Raised from 60 s when the owner asked for a voice message like WhatsApp's. 5 minutes of
+         * 16 kHz mono AAC is roughly 2.4 MB, so the byte cap below is the real limit and the
+         * duration cap is what a person actually hits.
+         */
+        const val MAX_DURATION_MS = 300_000L
+
+        /**
+         * 8 MiB covers a full 5-minute note with headroom. This is deliberately separate from
+         * [AttachmentReceiveGuard.MAX_BYTES] (64 MiB) so a voice draft cannot crowd out file
+         * attachments in the private cache, and so the recorder's platform limit stays far above
+         * anything a person will reach.
+         */
+        const val MAX_BYTES = 8L * 1024 * 1024
     }
 }

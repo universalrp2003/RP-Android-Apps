@@ -97,6 +97,17 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
             }
         }
         chatViewModel = ViewModelProvider(this, factory)[ChatViewModel::class.java]
+        // The encrypted store is installed only here, in the app that keeps a history. The preview
+        // build leaves it null and keeps its "nothing is ever written down" behaviour.
+        val conversationStore = EncryptedConversationStore(this)
+        chatViewModel.conversationStore = conversationStore
+        // Deletions that could not be delivered wait here, encrypted, until the other phone is back.
+        chatViewModel.deletionJournal = EncryptedDeletionJournal(this)
+        // The chat knows a conversation by its hashed key; the journal needs the device ID itself.
+        chatViewModel.peerLookup = { key -> conversationStore.deviceFor(key) }
+        // A deletion must erase the stored voice note or file too, not just the message text.
+        chatViewModel.attachmentEraser = { assetKey -> EncryptedMessageStore(this).deleteAsset(assetKey) }
+        session.onPeerOpened = { device -> chatViewModel.openConversation(device) }
         appLock = AppLockController(this)
         appLock.lockForStart(chatViewModel.settings.value.appLockEnabled)
         engineInfo = NativeBridge.load()
@@ -118,40 +129,59 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
                     deferredRing?.let { acceptRing(it) }
                     deferredRing = null
                 })
-            } else WifiTestApp(
-                viewModel = chatViewModel,
-                session = session,
-                contactBook = contactBook,
-                appLock = appLock,
-                versionLabel = BuildConfig.VERSION_NAME,
-                engineInfo = engineInfo,
-                pendingInvite = pendingInvite,
-                notice = notice,
-                settingsMessage = settingsMessage,
-                readyEnabled = readyEnabled,
-                calculatorEnabled = calculatorEnabled,
-                screenshotsAllowed = screenshotsAllowed,
-                onScreenshotsAllowed = { allowed -> setScreenshotSetting(allowed) },
-                onCalculatorEnabled = {
-                    calculatorEnabled = it
-                    updateTaskAppearance()
-                    NotificationAppearance.refresh(this)
-                },
-                resumeCount = resumeCount,
-                actions = this,
-                onUnlockRequest = ::requestUnlock,
-                onAppLockToggle = ::toggleAppLock,
-                onLeaveChatOpen = { moveTaskToBack(true) },
-                onChooseAttachment = {
-                    choosingFor = session.attachments.value
-                    if (choosingFor != null) chooseAttachment.launch(arrayOf("*/*"))
-                },
-                onSaveAttachment = { name ->
-                    savingFor = session.attachments.value
-                    if (savingFor != null) saveAttachment.launch(AttachmentUiController.safeName(name))
-                },
-                onSettingsClosed = { settingsMessage = null },
-            )
+            } else {
+                // Owner request, 1.1.0: an incoming chat request is answered on a full-screen
+                // surface with Answer and Decline, like a phone call, instead of making the person
+                // find the chat menu first. It only appears when this activity was opened for that
+                // ring, so it can never cover an existing chat or call.
+                val incomingRing = if (intent?.action == RingNotifier.ACTION_ANSWER) {
+                    Rings.pending.value?.takeIf { !it.expired() }
+                } else null
+                if (incomingRing != null) {
+                    IncomingCallScreen(
+                        ring = incomingRing,
+                        savedLabel = contactBook.find(incomingRing.invite.contact.deviceId)?.name,
+                        discreet = NotificationAppearance.discreet(this),
+                        onAnswer = { Rings.countAnswer(); acceptRing(Intent(this, WifiTestActivity::class.java)
+                            .setAction(RingNotifier.ACTION_ANSWER)
+                            .putExtra(RingNotifier.EXTRA_RING_ID, incomingRing.id)) },
+                        onDecline = { Rings.dismiss(this) },
+                    )
+                } else WifiTestApp(
+                    viewModel = chatViewModel,
+                    session = session,
+                    contactBook = contactBook,
+                    appLock = appLock,
+                    versionLabel = BuildConfig.VERSION_NAME,
+                    engineInfo = engineInfo,
+                    pendingInvite = pendingInvite,
+                    notice = notice,
+                    settingsMessage = settingsMessage,
+                    readyEnabled = readyEnabled,
+                    calculatorEnabled = calculatorEnabled,
+                    screenshotsAllowed = screenshotsAllowed,
+                    onScreenshotsAllowed = { allowed -> setScreenshotSetting(allowed) },
+                    onCalculatorEnabled = {
+                        calculatorEnabled = it
+                        updateTaskAppearance()
+                        NotificationAppearance.refresh(this)
+                    },
+                    resumeCount = resumeCount,
+                    actions = this,
+                    onUnlockRequest = ::requestUnlock,
+                    onAppLockToggle = ::toggleAppLock,
+                    onLeaveChatOpen = { moveTaskToBack(true) },
+                    onChooseAttachment = {
+                        choosingFor = session.attachments.value
+                        if (choosingFor != null) chooseAttachment.launch(arrayOf("*/*"))
+                    },
+                    onSaveAttachment = { name ->
+                        savingFor = session.attachments.value
+                        if (savingFor != null) saveAttachment.launch(AttachmentUiController.safeName(name))
+                    },
+                    onSettingsClosed = { settingsMessage = null },
+                )
+            }
         }
     }
 
@@ -210,6 +240,11 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         super.onStart()
         session.setAppVisible(true)
         appLock.onStart()
+        // Lets RingPresentation know the app is in use, so an incoming ring is allowed to raise it.
+        RingPresentation.markVisible()
+        // Coming back to the app is the moment a deletion chosen while the other phone was offline
+        // can finally be delivered. It is a no-op when nothing is queued.
+        chatViewModel.syncPendingDeletions()
     }
 
     override fun onResume() {
@@ -325,6 +360,8 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
     }
 
     override fun answerRing() {
+        // Answering from inside the app must silence the phone too, not only the notification path.
+        ChatNotification.stopRinging(this)
         val ring = Rings.take(this, null)
         notice = if (ring == null) RING_EXPIRED else session.answerRing(ring)
     }
@@ -366,6 +403,18 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
     }
 
     private fun handleRingIntent(intent: Intent?) {
+        // Declining from the notification must stop the continuous ring immediately, and must not
+        // leave the person dropped into an app they did not ask to open.
+        if (intent?.action == ChatNotification.ACTION_DECLINE_CALL) {
+            Rings.dismiss(this)
+            if (!calculatorLocked) finish()
+            return
+        }
+        // Opening "new message" clears the message alert; the chat itself is opened normally.
+        if (intent?.action == ChatNotification.ACTION_OPEN_INBOX) {
+            ChatNotification.cancelMessages(this)
+            return
+        }
         if (intent?.action != RingNotifier.ACTION_ANSWER) return
         if (calculatorEnabled && calculatorLocked) deferredRing = intent else acceptRing(intent)
     }
@@ -373,6 +422,8 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
     /** Answers the chat request that the person tapped in the notification. */
     private fun acceptRing(intent: Intent?) {
         if (intent?.action != RingNotifier.ACTION_ANSWER) return
+        // Answering ends the ringing sound before the chat begins.
+        ChatNotification.stopRinging(this)
         val id = intent.getStringExtra(RingNotifier.EXTRA_RING_ID)
         // While connected, opening the notification shows the dialog instead of silently ending
         // an existing chat or call. The user must explicitly confirm replacement there.

@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Belt-and-braces rules for Android 11 (API 30) and lower.
+
+  android:allowBackup="false" in the manifest is the primary control and matches PRIVACY.md.
+  These excludes stay in place for OEM/vendor tools that read the legacy rules anyway:
+  downloads can be fetched again, system transfer IDs are not portable across devices, and
+  the subscriptions/progress file is app-private user data that must not leave the phone.
+-->
 <full-backup-content>
-    <!-- Audio can be downloaded again. System transfer IDs are not portable across devices. -->
     <exclude domain="external" path="Podcasts/offline/" />
     <exclude domain="sharedpref" path="podcast_offline.xml" />
+    <exclude domain="sharedpref" path="podcast.xml" />
+    <exclude domain="sharedpref" path="podcast_permissions.xml" />
 </full-backup-content>

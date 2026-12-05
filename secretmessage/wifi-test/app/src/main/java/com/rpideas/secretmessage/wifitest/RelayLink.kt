@@ -63,6 +63,17 @@ internal class RelayLink(
     var summary: String = "Internet relay: not started"
         private set
 
+    /** Machine-readable timings for the connection-check screen. Same facts as [summary]. */
+    @Volatile var connectedAfterMillis: Long? = null
+        private set
+
+    @Volatile var pairedAfterMillis: Long? = null
+        private set
+
+    /** The plain-words reason this relay path ended, or null while it is still running. */
+    @Volatile var endedNote: String? = null
+        private set
+
     /**
      * Connects to the relay and waits up to [waitMillis] for the other phone (or until [cancelled]
      * says to stop), then runs [session], the blocking native call, and returns its status line.
@@ -100,9 +111,12 @@ internal class RelayLink(
                 pipe = null
                 runCatching { local.close() }
             }
+            connectedAfterMillis = if (connectedAt > 0) connectedAt - startedAt else null
+            pairedAfterMillis = if (pairedAt > 0) pairedAt - startedAt else null
+            endedNote = ended
             summary = RelayText.summary(
-                connectedAfterMillis = if (connectedAt > 0) connectedAt - startedAt else null,
-                pairedAfterMillis = if (pairedAt > 0) pairedAt - startedAt else null,
+                connectedAfterMillis = connectedAfterMillis,
+                pairedAfterMillis = pairedAfterMillis,
                 ended = ended,
             )
         }

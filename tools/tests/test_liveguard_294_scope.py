@@ -26,16 +26,20 @@ class LiveGuard294ScopeTests(unittest.TestCase):
         self.assertIn('heightIn(min = 48.dp)',c)
         self.assertNotIn('fontScale = 1',c)
     def test_dedicated_candidate_is_pinned_to_latest_public_baseline_and_new_native_tests(self):
-        s=(ROOT/'.github/workflows/liveguard-294-candidate.yml').read_text()
-        self.assertIn('arena/282fce0a-rp-android-apps',s)
-        self.assertIn('python3 tools/verify_liveguard_294_installed.py',s)
+        candidate=ROOT/'.github/workflows/liveguard-294-candidate.yml'
+        if candidate.exists():
+            s=candidate.read_text()
+            self.assertIn('arena/282fce0a-rp-android-apps',s)
+            self.assertIn('python3 tools/verify_liveguard_294_installed.py',s)
         gate=(ROOT/'tools/verify_liveguard_294_native.py').read_text()
         self.assertIn("('OfficialStatusNativeTest',5)",gate)
         self.assertIn("('PillDefaultsNativeTest',4)",gate)
         self.assertNotIn('subprocess',gate)
         self.assertIn('final_installed_apk_sha256',gate)
         self.assertIn('native_tests_assert_installed_sha256',gate)
-        self.assertLess(s.index('python3 tools/verify_liveguard_294_installed.py',s.index('script:')),s.index("bash -o pipefail -c 'python3 tools/run_liveguard_294_native.py"))
+        if candidate.exists():
+            # The retired per-release candidate ran its installed-APK check before instrumentation.
+            self.assertLess(s.index('python3 tools/verify_liveguard_294_installed.py',s.index('script:')),s.index("bash -o pipefail -c 'python3 tools/run_liveguard_294_native.py"))
         runner=(ROOT/'tools/run_liveguard_294_native.py').read_text()
         self.assertIn('-Pandroid.testInstrumentationRunnerArguments.expectedCandidateSha256=',runner)
         base=(ROOT/'cleaner/src/androidTest/java/com/universalrp/cleansweep/ExactCandidateNativeTest.kt').read_text()
@@ -44,7 +48,8 @@ class LiveGuard294ScopeTests(unittest.TestCase):
         self.assertIn('assertEquals("Instrumented target must be the exact archived APK bytes", expected, actual)',base)
         for name in ('OfficialStatusNativeTest','PillDefaultsNativeTest'):
             self.assertIn(': ExactCandidateNativeTest()', (ROOT/f'cleaner/src/androidTest/java/com/universalrp/cleansweep/{name}.kt').read_text())
-        self.assertIn('Live-Guard-2.94-signed-tested-candidate',s)
+        if candidate.exists():
+            self.assertIn('Live-Guard-2.94-signed-tested-candidate',s)
         p=(ROOT/'tools/inspect_liveguard_294_candidate.py').read_text()
         self.assertIn("'2.94', 99, 'live-guard-v2.93'",p)
         self.assertIn('9f8e7936ae98ed5fb43e9087acf6a6de87dc5837fd66c9a97faa0216aa55f012',p)

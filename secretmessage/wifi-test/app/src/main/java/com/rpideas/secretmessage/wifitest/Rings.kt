@@ -1,18 +1,12 @@
 package com.rpideas.secretmessage.wifitest
 
 import android.Manifest
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.media.AudioAttributes
-import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
-import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,8 +57,12 @@ internal object Rings {
             RingPolicy.Decision.SHOW, RingPolicy.Decision.SHOW_WHILE_CONNECTED -> {
                 shownCount++
                 mutablePending.value = incoming
+                // A phone can always be told by its notification; a television cannot, so the app
+                // asks to be brought to the front whenever a ring arrives and it is already running.
+                RingPresentation.request(context)
                 // A genuinely new request alerts again; cosmetic notification refreshes do not.
                 RingNotifier.cancel(context.applicationContext)
+                // RingNotifier.show forwards to the call notification, which rings continuously.
                 RingNotifier.show(context.applicationContext, incoming)
             }
             RingPolicy.Decision.ANSWER_NOW -> {
@@ -93,6 +91,7 @@ internal object Rings {
     fun dismiss(context: Context) {
         mutablePending.value = null
         RingNotifier.cancel(context.applicationContext)
+        ChatNotification.stopRinging(context.applicationContext)
     }
 }
 
@@ -138,59 +137,30 @@ internal object RingPolicy {
 internal object RingNotifier {
     const val ACTION_ANSWER = "com.rpideas.secretmessage.ANSWER_RING"
     const val EXTRA_RING_ID = "ring_id"
-    private const val CHANNEL_ID = "chat_requests"
+    private val CHANNEL_ID get() = ChatNotification.CHANNEL_CALLS
     private const val NOTIFICATION_ID = 42
 
+    /**
+     * One incoming request, one notification.
+     *
+     * This used to build its own notification on its own channel, which meant a call produced two
+     * alerts with two different sounds. The owner asked for chat and call alerts to look the same
+     * and for a call to ring continuously, so the drawing and the ringing now live in one place
+     * ([ChatNotification]) and this only forwards. [CHANNEL_ID] is kept for the settings link and
+     * for upgrade, so an existing user is not sent back to a fresh, silent channel.
+     */
     fun show(context: Context, ring: IncomingRing) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            return
-        }
         Tr.init(context)
-        updateChannel(context)
-        val discreet = NotificationAppearance.discreet(context)
-        val answer = PendingIntent.getActivity(
-            context,
-            2,
-            Intent(context, WifiTestActivity::class.java)
-                .setAction(ACTION_ANSWER)
-                .putExtra(EXTRA_RING_ID, ring.id)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        val publicVersion = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(NotificationAppearance.icon(context))
-            .setContentTitle(NotificationAppearance.title(context))
-            .setContentText(if (discreet) tr("New notification") else tr("New chat request"))
-            .build()
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(NotificationAppearance.icon(context))
-            .setContentTitle(NotificationAppearance.title(context))
-            .setContentText(if (discreet) tr("Tap to open") else tr("Someone you remember wants to chat. Tap to answer."))
-            .setContentIntent(answer)
-            .addAction(0, tr(if (discreet) "Open" else "Answer"), answer)
-            .setOnlyAlertOnce(true)
-            .setAutoCancel(true)
-            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setPublicVersion(publicVersion)
-            .setTimeoutAfter(Rings.ANSWER_WINDOW_MILLIS)
-            .build()
-        NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+        ChatNotification.showCall(context, ring)
     }
 
+    /**
+     * The channel is owned by [ChatNotification] now. It used to be built here with a different
+     * sound from the call alert, so a call could play two different tones or none. One channel, one
+     * owner, one sound.
+     */
     private fun updateChannel(context: Context) {
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        val discreet = NotificationAppearance.discreet(context)
-        val channel = NotificationChannel(CHANNEL_ID, if (discreet) "Notifications" else tr("Chat requests"), NotificationManager.IMPORTANCE_HIGH)
-        channel.description = if (discreet) "Incoming notifications." else tr("When a remembered phone wants to chat. It never shows names or messages.")
-        // Android keeps an existing channel's user-selected sound. This only sets the initial default.
-        channel.setSound(Uri.parse("android.resource://${context.packageName}/raw/stealth_double_tap"),
-            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-        manager.createNotificationChannel(channel)
+        ChatNotification.ensureCallChannel(context)
     }
 
     fun openSettings(context: Context) {
@@ -208,6 +178,9 @@ internal object RingNotifier {
     }
 
     fun cancel(context: Context) {
+        ChatNotification.stopRinging(context)
+        // 42 is the id older builds used for this notification. Cancelling it too means an update
+        // cannot leave a stale, unanswerable call notification on the lock screen.
         NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
     }
 

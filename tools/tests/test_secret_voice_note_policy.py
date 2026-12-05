@@ -13,8 +13,11 @@ class VoiceNotePolicy(unittest.TestCase):
                      'permission.launch(Manifest.permission.RECORD_AUDIO)', 'lease.acquire()',
                      'controller.sendVoice(draft)'):
             self.assertIn(text, panel)
-        self.assertIn('MAX_DURATION_MS = 60_000L', capture)
-        self.assertIn('MAX_BYTES = 1_048_576L', capture)
+        # 1.1.0 raised the note from 60 s / 1 MiB to a WhatsApp-like 5 min / 8 MiB. The bound must
+        # still exist and still be a constant, not a magic number copied into the recorder.
+        self.assertIn('MAX_DURATION_MS = 300_000L', capture)
+        self.assertIn('MAX_BYTES = 8L * 1024 * 1024', capture)
+        self.assertIn('MIN_DURATION_MS = 500L', capture)
         self.assertIn('!foreground || !permission || !verifiedChat || callActive', capture)
         self.assertIn('if (!capture.cleanupFailed) lease.release()', panel)
 

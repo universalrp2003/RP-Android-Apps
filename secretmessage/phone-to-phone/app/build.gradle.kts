@@ -28,12 +28,12 @@ android {
         minSdk = 26
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 3
+        versionName = "1.2.0"
         buildConfigField("String", "APP_BRAND", "\"Phone to Phone\"")
         buildConfigField("boolean", "CALCULATOR_MODE_AVAILABLE", "false")
         buildConfigField("String", "INVITE_SCHEME", "\"phonetophone\"")
-        buildConfigField("boolean", "VIDEO_CALL_AVAILABLE", "false")
+        buildConfigField("boolean", "VIDEO_CALL_AVAILABLE", "true")
     }
 
     sourceSets {

@@ -1,6 +1,8 @@
 package com.rpideas.secretmessage.preview.ui
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -34,7 +37,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,6 +53,11 @@ import com.rpideas.secretmessage.preview.model.InlineSegment
 import com.rpideas.secretmessage.preview.model.MessageDeliveryState
 import com.rpideas.secretmessage.preview.model.VectorStroke
 import com.rpideas.secretmessage.preview.transport.MlsSessionStatus
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 
 @Composable
 internal fun ChatScreen(
@@ -68,6 +75,8 @@ internal fun ChatScreen(
     onSendFullPicture: (List<VectorStroke>) -> Unit,
     onOpenSettings: () -> Unit,
     onChatVisibilityChanged: (Boolean) -> Unit,
+    /** Delete one message on both phones. Defaulted so existing callers still compile. */
+    onDeleteMessage: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     wording: ChatWording = ChatWording.Preview,
     /** Shows an End button in the header when a build can end a live session. */
@@ -143,7 +152,11 @@ internal fun ChatScreen(
                     }
                 } else {
                     items(messages, key = { it.id }) { message ->
-                        MessageBubble(message = message, nowElapsedMillis = nowElapsedMillis)
+                        MessageBubble(
+                            message = message,
+                            nowElapsedMillis = nowElapsedMillis,
+                            onDelete = onDeleteMessage,
+                        )
                     }
                 }
                 if (inlineItemVisible) item(key = "inline-attachment") { inlineItem() }
@@ -243,34 +256,35 @@ private fun LocalOnlyNotice(wording: ChatWording) {
 
 @Composable
 private fun ConnectionStatusCard(sessionStatus: MlsSessionStatus, statusDescription: String, pairingLabel: String) {
+    // Owner request, 1.2.0: the chat must not be full of text. This was a two-line card with a
+    // sentence under it; it is now a dot and one word. The sentence is still spoken to a screen
+    // reader through the content description, so nothing is lost for someone who needs it.
     val label = when (sessionStatus) {
-        MlsSessionStatus.DISCONNECTED -> t("Not connected")
-        MlsSessionStatus.AWAITING_MLS_WELCOME_OR_KEYPACKAGE -> t("Setting up session")
-        MlsSessionStatus.VERIFYING_MLS_EPOCH_AUTHENTICATION -> t("Verifying session")
-        MlsSessionStatus.CONNECTED_MLS_VERIFIED -> t("Connected")
-        MlsSessionStatus.ERROR -> t("Connection error")
+        MlsSessionStatus.DISCONNECTED -> t("Off")
+        MlsSessionStatus.AWAITING_MLS_WELCOME_OR_KEYPACKAGE -> t("Connecting")
+        MlsSessionStatus.VERIFYING_MLS_EPOCH_AUTHENTICATION -> t("Checking")
+        MlsSessionStatus.CONNECTED_MLS_VERIFIED -> t("Live")
+        MlsSessionStatus.ERROR -> t("Error")
     }
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = Panel,
-        modifier = Modifier.fillMaxWidth(),
+    val connected = sessionStatus == MlsSessionStatus.CONNECTED_MLS_VERIFIED
+    val spoken = listOf(label, pairingLabel, statusDescription).filter { it.isNotBlank() }.joinToString(". ")
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { contentDescription = spoken },
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val connected = sessionStatus == MlsSessionStatus.CONNECTED_MLS_VERIFIED
-                Surface(modifier = Modifier.size(8.dp), shape = CircleShape, color = if (connected) SendGreen else Warm) {}
-                Text(
-                    label,
-                    modifier = Modifier.padding(start = 8.dp),
-                    color = Ink,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                )
-                Spacer(Modifier.weight(1f))
-                Text(pairingLabel, color = Muted, fontSize = 11.sp)
-            }
-            Text(statusDescription, color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp))
-        }
+        Surface(
+            modifier = Modifier.size(7.dp),
+            shape = CircleShape,
+            color = if (connected) SendGreen else Warm,
+        ) {}
+        Text(
+            label,
+            modifier = Modifier.padding(start = 6.dp),
+            color = Muted,
+            fontSize = 11.sp,
+        )
     }
 }
 
@@ -294,14 +308,24 @@ private fun EmptyChatNotice(wording: ChatWording, modifier: Modifier = Modifier)
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
-private fun MessageBubble(message: EphemeralMessage, nowElapsedMillis: Long) {
+private fun MessageBubble(message: EphemeralMessage, nowElapsedMillis: Long, onDelete: (String) -> Unit = {}) {
     val alignment = if (message.isFromLocalUser) Arrangement.End else Arrangement.Start
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = alignment) {
         Column(
             modifier = Modifier
                 .widthIn(max = 300.dp)
+                // One long press deletes on both phones. The owner asked for no confirmation step:
+                // the dialog that used to sit here made a one-tap action take two taps.
+                .combinedClickable(onClick = {}, onLongClick = { onDelete(message.id) })
+                .semantics {
+                    contentDescription = if (message.isFromLocalUser) {
+                        t("Your message. Long press to delete.")
+                    } else {
+                        t("Message received. Long press to delete.")
+                    }
+                }
                 .clip(RoundedCornerShape(16.dp))
                 .background(if (message.isFromLocalUser) PanelRaised else Panel)
                 .padding(horizontal = 12.dp, vertical = 9.dp),
@@ -336,15 +360,65 @@ private fun MessageBubble(message: EphemeralMessage, nowElapsedMillis: Long) {
                     }
                 }
             }
-            Text(
-                text = statusLine(message, nowElapsedMillis),
+            Row(
                 modifier = Modifier.padding(top = 6.dp),
-                color = Muted,
-                fontSize = 10.sp,
-            )
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // WhatsApp-style ticks, next to the explanatory line rather than replacing it: the
+                // line carries the countdown (which a tick cannot), the ticks carry the receipt.
+                val ticks = MessageTicks.kind(message)
+                if (ticks != MessageTicks.Kind.INCOMING) {
+                    MessageTicksView(ticks)
+                    Spacer(Modifier.width(4.dp))
+                }
+                Text(
+                    text = statusLine(message, nowElapsedMillis),
+                    color = Muted,
+                    fontSize = 10.sp,
+                )
+            }
         }
     }
 }
+
+/**
+ * One tick, two ticks, or two blue ticks. Drawn with paths rather than icon assets so the shape is
+ * identical on every Android version and cannot silently change with an icon-set update.
+ */
+@Composable
+private fun MessageTicksView(kind: MessageTicks.Kind) {
+    val colour = if (kind == MessageTicks.Kind.READ) ReadTickBlue else Muted
+    val label = MessageTicks.describe(kind)
+    Row(Modifier.semantics { contentDescription = label }) {
+        Tick(colour)
+        if (kind != MessageTicks.Kind.SENT) {
+            // The second tick overlaps the first, as in WhatsApp. A negative Spacer width would be a
+            // runtime crash, so the overlap is a draw-time offset instead.
+            Tick(colour, overlap = true)
+        }
+    }
+}
+
+@Composable
+private fun Tick(colour: Color, overlap: Boolean = false) {
+    // The second tick leans left so the pair reads as one glyph, as it does in WhatsApp. Doing it
+    // with a translate keeps every measured width positive, which a negative Spacer would not.
+    val shift = if (overlap) (-5).dp else 0.dp
+    Canvas(Modifier.size(width = 12.dp, height = 10.dp).offset(x = shift)) {
+        val path = Path().apply {
+            moveTo(0f, size.height * 0.55f)
+            lineTo(size.width * 0.35f, size.height * 0.92f)
+            lineTo(size.width, size.height * 0.12f)
+        }
+        drawPath(
+            path = path,
+            color = colour,
+            style = Stroke(width = size.height * 0.18f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+        )
+    }
+}
+
+private val ReadTickBlue = Color(0xFF34B7F1)
 
 private fun statusLine(message: EphemeralMessage, nowElapsedMillis: Long): String {
     val deadline = message.deadlineElapsedMillis

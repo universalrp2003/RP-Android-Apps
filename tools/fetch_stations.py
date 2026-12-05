@@ -428,6 +428,39 @@ def load_curated():
     return payload.get("stations", [])
 
 
+# Sources that only the owner/reference workflow writes (see tools/radio_reference/). They
+# carry reviewed provenance fields - referenceScreen and auditStatus - that this directory
+# fetcher cannot regenerate, and tools/tests/test_radio_reference_catalogue.py asserts they
+# are present. They used to be dropped on every monthly refresh, which both lost reviewed
+# data and turned the test suite red on the 1st of each month.
+PRESERVED_SOURCES = ("reference-directory", "reference-manual")
+PRESERVED_FIELDS = ("referenceScreen", "auditStatus")
+
+
+def load_preserved(out_path):
+    """Reviewed stations from the previous seed, keyed by URL, plus their provenance.
+
+    Missing or unreadable previous output is treated as "nothing to preserve": a first run
+    must still work. Only records that actually carry their review provenance are kept, so a
+    half-written or older file cannot smuggle in unreviewed rows.
+    """
+    try:
+        with open(out_path, encoding="utf-8") as handle:
+            previous = json.load(handle)
+    except (OSError, ValueError):
+        return {}
+    preserved = {}
+    for station in previous.get("stations", []):
+        if station.get("source") not in PRESERVED_SOURCES:
+            continue
+        if any(station.get(field) in (None, "") for field in PRESERVED_FIELDS):
+            continue
+        url = (station.get("url") or "").strip()
+        if url:
+            preserved[key_of(url)] = station
+    return preserved
+
+
 def key_of(url):
     return re.sub(r"/+$", "", url.strip().lower())
 
@@ -436,11 +469,27 @@ def url_of(row):
     return (row.get("url_resolved") or row.get("url") or "").strip()
 
 
+def id_key(station_id):
+    """Key for the station's stable directory id.
+
+    The directory id lives in `stations` alongside the URL keys so that one station cannot be
+    shipped twice under its two HLS sibling URLs. `probe()` rewrites a row's URL to whichever
+    of playlist.m3u8 / master.m3u8 answered, so two rows for the same directory UUID ended up
+    with two different URL keys and both were written (the shipped seed carried AIR Madurai and
+    AIT Tirunelveli twice, which broke the id-uniqueness check).
+    """
+    value = (station_id or "").strip()
+    return f"id:{value}" if value else None
+
+
 def add_station(stations, counts, row, category, source="directory", verified=True):
-    """Deduplicate by URL, normalise and count. Returns 1 if it was really added."""
+    """Deduplicate by URL and by directory id, normalise and count. 1 if really added."""
     url = url_of(row)
     item_key = key_of(url)
     if not url or item_key in stations:
+        return 0
+    identity = id_key(row.get("stationuuid") or row.get("id"))
+    if identity and identity in stations:
         return 0
     row = dict(row)
     row["source"] = source
@@ -448,6 +497,8 @@ def add_station(stations, counts, row, category, source="directory", verified=Tr
     final_category = classify(row, category)
     item = normalise(row, final_category, verified=verified)
     stations[item_key] = item
+    if identity:
+        stations[identity] = item
     counts[final_category] = counts.get(final_category, 0) + 1
     return 1
 
@@ -457,6 +508,20 @@ def main():
     stations = {}
     counts = {}
     debug = []
+
+    # -------------------------------------------------- reviewed reference rows
+    # Seeded before anything else so a directory URL that matches a reviewed station keeps
+    # the reviewed record (add_station never overwrites an existing key) instead of replacing
+    # it with an unreviewed directory row.
+    preserved = load_preserved(out_path)
+    for item_key, station in preserved.items():
+        stations[item_key] = station
+        identity = id_key(station.get("id"))
+        if identity:
+            stations[identity] = station
+        counts[station["category"]] = counts.get(station["category"], 0) + 1
+    if preserved:
+        print(f"kept {len(preserved)} reviewed reference stations with their provenance")
 
     # ---------------------------------------------------------------- curated
     curated = load_curated()
@@ -478,8 +543,18 @@ def main():
             row["url"] = used_url
         row["source"] = "curated"
         row["order"] = 1000 - index
-        item_key = key_of(item["url"])
+        # Key by the URL that actually answered, not the stale one. Keying by the old URL while
+        # storing the swapped URL is how two different rows could claim one key and leave
+        # `counts` out of step with the station list (the shipped seed reported tamil:190 for
+        # 189 rows). A row that replaces an existing key must not be counted twice either.
+        item_key = key_of(row["url"])
+        replaced = stations.get(item_key)
+        if replaced is not None:
+            counts[replaced["category"]] = counts.get(replaced["category"], 0) - 1
         stations[item_key] = normalise(row, item.get("category", "tamil"), verified=True)
+        identity = id_key(stations[item_key].get("id"))
+        if identity:
+            stations[identity] = stations[item_key]
         curated_ok += 1
         counts[stations[item_key]["category"]] = counts.get(stations[item_key]["category"], 0) + 1
     print(f"   {curated_ok}/{len(curated)} curated streams answered")
@@ -559,8 +634,9 @@ def main():
         "world_news": 5,
         "english": 6,
     }
+    unique = list({id(station): station for station in stations.values()}.values())
     ordered = sorted(
-        stations.values(),
+        unique,
         key=lambda s: (
             category_order.get(s["category"], 9),
             0 if s["verified"] else 1,
@@ -569,8 +645,21 @@ def main():
             s["name"].lower(),
         ),
     )
-    ordered = ordered[:MAX_TOTAL]
+    # Reviewed rows are never truncated away: MAX_TOTAL caps generated directory content,
+    # not the owner's hand-checked reference catalogue.
+    reviewed = [s for s in ordered if s["source"] in PRESERVED_SOURCES]
+    generated = [s for s in ordered if s["source"] not in PRESERVED_SOURCES]
+    ordered = reviewed + generated[:max(0, MAX_TOTAL - len(reviewed))]
     verified = sum(1 for s in ordered if s["verified"])
+
+    # Derive the totals from the list that is actually written. The incremental `counts`
+    # accumulator above is only a progress readout: any overwrite, dedupe or truncation could
+    # leave it disagreeing with the stations array, and the shipped seed did exactly that
+    # (counts said tamil:190 for 189 rows).
+    final_counts = {}
+    for station in ordered:
+        final_counts[station["category"]] = final_counts.get(station["category"], 0) + 1
+    final_counts = dict(sorted(final_counts.items()))
 
     payload = {
         "source": "radio-browser.info + curated, probed list",
@@ -580,10 +669,12 @@ def main():
             "check or a build-time probe; the app marks the rest as unchecked. The app can "
             "also search the live directory for thousands more stations."
         ),
-        "counts": counts,
+        "counts": final_counts,
         "verifiedCount": verified,
         "total": len(ordered),
-        "debug": debug,
+        # The per-query `debug` log stays out of the shipped asset: it is a build diagnostic,
+        # the app only reads "stations", and 150-200 debug entries made every refresh a
+        # 13,000-line diff that hid the real change. It is printed to the CI log instead.
         "stations": ordered,
     }
 
@@ -591,7 +682,10 @@ def main():
     with open(out_path, "w", encoding="utf-8") as handle:
         json.dump(payload, handle, ensure_ascii=False, indent=0)
     print(f"wrote {len(ordered)} stations ({verified} verified) to {out_path}")
-    print("counts:", counts)
+    print("counts:", final_counts)
+    print(f"build diagnostics: {len(debug)} entries (logged only, not written to the asset)")
+    for entry in debug:
+        print("  diag:", json.dumps(entry, ensure_ascii=False)[:300])
 
 
 if __name__ == "__main__":

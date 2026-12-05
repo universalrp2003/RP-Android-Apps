@@ -1,0 +1,172 @@
+"""The owner's 1.2.0 rule: the app must not be a wall of text.
+
+Two separate promises are checked here, because they fail differently:
+
+* **De-texting** — inside the chat, long sentences were replaced by a glyph and a few words. A test
+  that only looked for the new symbols would pass just as happily if someone re-added a paragraph
+  next to them, so the length of the drawn strings is bounded too.
+* **Short is not silent** — shortening what is drawn must not shorten what is conveyed. Each
+  shortened notice keeps its full sentence available to a screen reader.
+
+The build-script checks at the bottom exist because of a concrete failure: the script hardcoded
+`versionCode='1' versionName='1.0.0'` and rejected the CAMERA permission, so once the app moved to
+1.2.0 with video calls the script could only ever fail. It read as "the build is broken" when the
+script was the thing that was wrong.
+"""
+
+import pathlib
+import re
+import unittest
+
+REPO = pathlib.Path(__file__).resolve().parents[2]
+PRODUCT = REPO / "secretmessage/product/src/main/java/com/rpideas/secretmessage/preview"
+WIFI = REPO / "secretmessage/wifi-test/app/src/main/java/com/rpideas/secretmessage/wifitest"
+P2P = REPO / "secretmessage/phone-to-phone"
+
+CHAT_SCREEN = PRODUCT / "ui/ChatScreen.kt"
+REMOVED = PRODUCT / "chat/RemovedNotice.kt"
+VIEW_MODEL = PRODUCT / "chat/ChatViewModel.kt"
+WIFI_APP = WIFI / "WifiTestApp.kt"
+BUILD_SH = P2P / "build-phone-to-phone.sh"
+
+# Strings the chat shows inline. Anything longer than this in the removed-notice or notice paths is
+# prose creeping back in.
+MAX_DRAWN_NOTICE_CHARS = 46
+
+
+def string_literals(source):
+    return re.findall(r'"((?:[^"\\]|\\.)*)"', source)
+
+
+class ChatDeleteIsOneTapTest(unittest.TestCase):
+    """Feature 15: one tap deletes on both phones, with no confirmation dialog."""
+
+    def setUp(self):
+        self.source = CHAT_SCREEN.read_text(encoding="utf-8")
+
+    def test_no_confirmation_dialog_remains(self):
+        self.assertNotIn("AlertDialog", self.source,
+                         "the delete confirmation dialog must not come back")
+
+    def test_long_press_deletes_directly(self):
+        self.assertRegex(self.source,
+                         r"onLongClick = \{ onDelete\(message\.id\) \}",
+                         "long press must delete the message itself, not open a prompt")
+
+    def test_no_stale_state_variable_is_left_behind(self):
+        self.assertNotIn("confirming", self.source,
+                         "leftover state after removing the dialog means dead code")
+
+
+class NoticesAreShortButSpokenTest(unittest.TestCase):
+    """Symbols over sentences, without losing the meaning for a screen reader."""
+
+    def setUp(self):
+        self.removed = REMOVED.read_text(encoding="utf-8")
+
+    def test_removed_notice_offers_a_long_spoken_form(self):
+        self.assertIn("fun spoken(", self.removed,
+                      "the full sentence must stay available to accessibility services")
+
+    def test_drawn_notices_are_short(self):
+        body = self.removed.split("fun text(", 1)[1].split("fun spoken(", 1)[0]
+        for literal in string_literals(body):
+            self.assertLessEqual(
+                len(literal), MAX_DRAWN_NOTICE_CHARS,
+                f"notice text is prose again ({len(literal)} chars): {literal!r}",
+            )
+
+    def test_drawn_notices_carry_a_glyph(self):
+        body = self.removed.split("fun text(", 1)[1].split("fun spoken(", 1)[0]
+        # Every branch should read as an icon plus a couple of words.
+        self.assertTrue(
+            any(ord(ch) > 0x2000 for literal in string_literals(body) for ch in literal),
+            "removed notices lost their symbols",
+        )
+
+    def test_pending_deletion_notice_is_short(self):
+        source = VIEW_MODEL.read_text(encoding="utf-8")
+        body = source.split("private fun pendingDeletionText()", 1)[1].split("\n", 1)[0]
+        literal = string_literals(body)
+        self.assertTrue(literal, "the pending-deletion notice disappeared")
+        self.assertLessEqual(len(literal[0]), MAX_DRAWN_NOTICE_CHARS,
+                             f"pending-deletion notice became a sentence: {literal[0]!r}")
+
+
+class StatusIsNotACardOfTextTest(unittest.TestCase):
+    """The connection strip must read as a dot and one word."""
+
+    def setUp(self):
+        self.source = CHAT_SCREEN.read_text(encoding="utf-8")
+        self.card = self.source.split("private fun ConnectionStatusCard(", 1)[1]
+
+    def test_status_description_is_not_drawn(self):
+        drawn = self.card.split("val spoken", 1)[0]
+        self.assertNotRegex(
+            drawn, r"Text\(\s*statusDescription",
+            "the long status sentence is drawn in the chat again",
+        )
+
+    def test_status_description_is_still_spoken(self):
+        self.assertIn("statusDescription", self.card.split("val spoken", 1)[1],
+                      "dropping the sentence from the screen must not drop it for accessibility")
+
+    def test_status_labels_are_one_word(self):
+        labels = re.findall(r'MlsSessionStatus\.\w+ -> t\("([^"]*)"\)', self.card)
+        self.assertTrue(labels, "status labels disappeared")
+        for label in labels:
+            self.assertLessEqual(len(label.split()), 2,
+                                 f"status label reads as a sentence: {label!r}")
+
+
+class WifiNoticesAreShortTest(unittest.TestCase):
+    """The send-failure notices shown under the composer."""
+
+    def test_chat_notices_are_short(self):
+        source = WIFI_APP.read_text(encoding="utf-8")
+        for literal in re.findall(r'chatNotice = tr\("([^"]*)"\)', source):
+            self.assertLessEqual(len(literal), MAX_DRAWN_NOTICE_CHARS,
+                                 f"chat notice is prose again: {literal!r}")
+
+
+class BuildScriptMatchesTheAppTest(unittest.TestCase):
+    """The build script must describe the app it is actually building."""
+
+    def setUp(self):
+        self.script = BUILD_SH.read_text(encoding="utf-8")
+        self.gradle = (P2P / "app/build.gradle.kts").read_text(encoding="utf-8")
+
+    def test_no_hardcoded_version_assertion(self):
+        # A literal version pin looks like versionName='1.0.0'; a variable is what we want, so the
+        # pattern demands a digit after the quote rather than matching the substitution itself.
+        self.assertNotRegex(
+            self.script, r"versionName='\d",
+            "the script pins a literal version instead of reading the app's",
+        )
+        self.assertNotIn("versionCode='1'", self.script,
+                         "a pinned versionCode makes the script fail on the next bump")
+
+    def test_version_is_read_from_gradle(self):
+        self.assertIn("app/build.gradle.kts", self.script)
+        self.assertIn("echo \"version=$VERSION_NAME\"", self.script)
+
+    def test_camera_permission_is_allowed_for_video_calls(self):
+        self.assertNotIn(
+            "Phone to Phone unexpectedly requests CAMERA", self.script,
+            "video calls need CAMERA; rejecting it fails every build",
+        )
+
+    def test_camera_hardware_stays_optional(self):
+        self.assertIn("android.hardware.camera", self.script)
+        manifest = (P2P / "app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+        self.assertNotRegex(manifest, r'<uses-feature[^>]*camera[^>]*required="true"',
+                            "a TV has no camera; requiring one would lock TV users out")
+
+    def test_gradle_version_is_a_plain_literal_the_script_can_read(self):
+        # The script parses `versionName = "x"`. A computed value would silently yield "".
+        self.assertRegex(self.gradle, r'versionName = "[^"$]+"')
+        self.assertRegex(self.gradle, r"versionCode = \d+")
+
+
+if __name__ == "__main__":
+    unittest.main()

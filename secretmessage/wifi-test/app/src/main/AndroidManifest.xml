@@ -35,6 +35,13 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Only requested for an explicit foreground video-call action. Camera hardware is optional. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!--
+        Android TV support (1.2.0). Declared in both app manifests because each one is its own
+        source manifest — the phone-to-phone build does not inherit this file. Leanback and
+        touchscreen are optional so a television can install the app and a phone still can too.
+    -->
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.front" android:required="false" />
     <!-- Never gain these through a library. -->

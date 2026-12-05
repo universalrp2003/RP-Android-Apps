@@ -96,6 +96,11 @@ internal class AttachmentTransferWorker(
         mutableIssue.value = try { save(); "File saved." } catch (_: Exception) { "Could not save the file." }
         emptyList()
     }
+    /** Fires once per completed inbound transfer, for the away notification. */
+    @Volatile
+    var onCompletedWhileAway: ((voice: Boolean, name: String) -> Unit)? = null
+    private var announced: String? = null
+
     fun decline(): Boolean = post { engine.decline() }
     fun cancel(): Boolean = post { engine.cancel() }
     fun reset(): Boolean = post { engine.reset(); emptyList() }
@@ -165,8 +170,19 @@ internal class AttachmentTransferWorker(
             if (!completionHandled) {
                 completionHandled = true
                 mutableIssue.value = try { onCompleted(engine.state) } catch (_: Exception) { "Could not save to Downloads. Use Save file to retry." }
+                // An inbound voice note or file that finished while the chat was closed announces
+                // itself. Keyed on the transfer identity so a repaint cannot alert twice.
+                val state = engine.state
+                val key = "${state.name}:${state.size}:${state.voice}"
+                if (key != announced) {
+                    announced = key
+                    onCompletedWhileAway?.let { runCatching { it(state.voice, state.name) } }
+                }
             }
-        } else completionHandled = false
+        } else {
+            completionHandled = false
+            announced = null
+        }
         refresh()
     }
     private fun refresh() {

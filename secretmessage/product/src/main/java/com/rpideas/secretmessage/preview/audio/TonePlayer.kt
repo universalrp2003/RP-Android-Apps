@@ -10,13 +10,35 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Plays a synthesized tone with notification audio attributes, so it follows the phone's
- * notification volume. A tone is optional feedback, so playback errors are ignored.
+ * Plays a synthesized tone, following the phone's notification volume where that makes sense.
+ *
+ * 1.2.0 added a second usage because of a report from an Android TV: the alert existed only on the
+ * notification stream, which many televisions route nowhere, so a message arrived in silence. On a
+ * device with no notification volume the tone is played on the alarm stream instead, which every
+ * such device does have. A tone is optional feedback, so playback errors are still ignored.
  */
 object TonePlayer {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    fun play(sound: BuiltInNotificationSound) {
+    /**
+     * Which stream to use. Chosen from the device's own volumes rather than its model name, because
+     * a TV stick and a projector do not advertise themselves consistently.
+     */
+    private fun usage(context: android.content.Context?): Int {
+        val manager = context?.getSystemService(android.media.AudioManager::class.java)
+            ?: return AudioAttributes.USAGE_NOTIFICATION
+        val notification = manager.getStreamVolume(android.media.AudioManager.STREAM_NOTIFICATION)
+        val max = manager.getStreamMaxVolume(android.media.AudioManager.STREAM_NOTIFICATION)
+        // No notification stream, or one at zero that cannot be raised: use the alarm stream, which
+        // is what a television actually has.
+        return if (max == 0 || (notification == 0 && manager.getStreamVolume(android.media.AudioManager.STREAM_ALARM) > 0)) {
+            AudioAttributes.USAGE_ALARM
+        } else {
+            AudioAttributes.USAGE_NOTIFICATION
+        }
+    }
+
+    fun play(sound: BuiltInNotificationSound, context: android.content.Context? = null) {
         scope.launch {
             val samples = ToneSynthesizer.synthesize(sound)
             var track: AudioTrack? = null
@@ -24,7 +46,7 @@ object TonePlayer {
                 val created = AudioTrack.Builder()
                     .setAudioAttributes(
                         AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                            .setUsage(usage(context))
                             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                             .build(),
                     )

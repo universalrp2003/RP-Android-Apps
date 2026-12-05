@@ -27,15 +27,28 @@ class CalculatorPresentation(unittest.TestCase):
         self.assertIn('updateTaskAppearance()', activity)
         self.assertIn('if (calculatorEnabled && calculatorLocked)', activity)
         service = (KOTLIN/'ChatConnectionService.kt').read_text()
+        # 1.1.0: the call channel is created in ChatNotification.kt, which both the call and the
+        # message alert now share, so that is the source that must stay calculator-aware.
+        notification = (KOTLIN/'ChatNotification.kt').read_text()
         rings = (KOTLIN/'Rings.kt').read_text()
-        for source in (service, rings):
-            self.assertIn('NotificationAppearance.discreet(context)', source)
-            self.assertIn('NotificationAppearance.title(context)', source)
+        for source in (service, notification):
+            # The parameter name differs (context vs app); what matters is that every channel is
+            # built through NotificationAppearance so calculator mode cannot leak a real title.
+            self.assertIn('NotificationAppearance.discreet(', source)
+            self.assertIn('NotificationAppearance.title(', source)
             self.assertIn('manager.createNotificationChannel(channel)', source)
             self.assertNotIn('deleteNotificationChannel', source)
         self.assertIn('if (discreet) tr("Background connection active") else tr(text)', service)
-        self.assertIn('if (discreet) tr("Tap to open")', rings)
-        self.assertIn('.setOnlyAlertOnce(true)', rings)
+        # The lock-screen cover version is always the neutral line, never the real one, so
+        # calculator mode cannot leak a real title through a public notification.
+        cover = notification.split('val publicVersion', 1)[1].split('.build()', 1)[0]
+        self.assertIn('setContentText(tr("New notification"))', cover,
+                      'the public notification must never say what the app really is')
+        # The visible line does respect calculator mode, through the inbox text helper.
+        self.assertIn('AwayInbox.notificationText(count, remainingMillis, discreet, from)', notification)
+        self.assertIn('discreet -> tr("{0} new message(s)', (KOTLIN/'AwayInbox.kt').read_text())
+        for source, label in ((notification, 'ChatNotification.kt'), (rings, 'Rings.kt')):
+            self.assertNotIn('deleteNotificationChannel', source, label)
 
     def test_screenshot_exception_is_debug_emulator_only(self):
         activity = (KOTLIN/'WifiTestActivity.kt').read_text()

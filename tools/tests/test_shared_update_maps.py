@@ -1,0 +1,97 @@
+"""The two update-path maps in `shared/` must describe the same apps.
+
+`shared/` has no Gradle module and therefore no Kotlin test source set, so nothing exercises
+`OfficialReleaseVersion.assetPrefixes` or `AppUpdates.ids`. They are the same fourteen apps written
+twice, in opposite directions:
+
+    assetPrefixes:  "smsguard" -> "SMS-Guard"     (app id -> release asset prefix)
+    ids:            "SMS-Guard" -> "smsguard"     (display prefix -> app id)
+
+They agree today. Nothing fails if they stop agreeing, and the failure mode is silent:
+`AppUpdates.Control` returns early on an unknown prefix, so the app simply stops telling users that
+an update exists. This test reads both literal maps and compares them.
+
+See docs/investigations/2026-12-shared-update-coverage.md.
+"""
+
+import pathlib
+import re
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+SHARED = ROOT / "shared" / "src" / "main" / "java" / "com" / "universalrp" / "updates"
+OFFICIAL = SHARED / "OfficialReleaseVersion.kt"
+APP_UPDATES = SHARED / "AppUpdates.kt"
+SISTER_APPS = SHARED / "SisterApps.kt"
+
+# `assetPrefixes` uses `"id" to "Prefix",` pairs inside a mapOf(...).
+ASSET_PAIR = re.compile(r'"([a-z]+)"\s+to\s+"([A-Za-z0-9-]+)"')
+# `ids` uses the same syntax with the two sides swapped in meaning.
+IDS_PAIR = re.compile(r'"([A-Za-z0-9-]+)"\s+to\s+"([a-z]+)"')
+SISTER_ID = re.compile(r'\bid\s*=\s*"([a-z]+)"')
+
+# Apps that deliberately do not take part in the automatic update check: Tamilan Store ships its
+# own StoreUpdateRouter, and these three are not distributed via the self-update notice.
+EXCLUDED_FROM_SELF_UPDATE = {"appdisabler", "tvguard", "tamilanstore", "weeklymoney"}
+
+
+def asset_prefixes():
+    """app id -> asset prefix."""
+    return dict(ASSET_PAIR.findall(OFFICIAL.read_text(encoding="utf-8")))
+
+
+def display_ids():
+    """display prefix -> app id."""
+    return dict(IDS_PAIR.findall(APP_UPDATES.read_text(encoding="utf-8")))
+
+
+def sister_app_ids():
+    return set(SISTER_ID.findall(SISTER_APPS.read_text(encoding="utf-8")))
+
+
+class SharedUpdateMapTest(unittest.TestCase):
+    def test_the_parser_actually_finds_the_maps(self):
+        """Guard against a regex that silently matches nothing and passes every check below."""
+        prefixes = asset_prefixes()
+        ids = display_ids()
+        self.assertGreaterEqual(len(prefixes), 14, f"parsed only {sorted(prefixes)}")
+        self.assertGreaterEqual(len(ids), 14, f"parsed only {sorted(ids)}")
+        self.assertGreaterEqual(len(sister_app_ids()), 18,
+                                f"parsed only {sorted(sister_app_ids())}")
+
+    def test_both_maps_name_the_same_apps(self):
+        by_prefix = set(asset_prefixes())
+        by_display = set(display_ids().values())
+        self.assertEqual(
+            by_prefix, by_display,
+            "OfficialReleaseVersion.assetPrefixes and AppUpdates.ids disagree: "
+            f"only in assetPrefixes={sorted(by_prefix - by_display)}, "
+            f"only in ids={sorted(by_display - by_prefix)}")
+
+    def test_every_self_updating_app_exists_in_sister_apps(self):
+        known = sister_app_ids()
+        for app_id in sorted(asset_prefixes()):
+            with self.subTest(app_id=app_id):
+                self.assertIn(app_id, known,
+                              f"assetPrefixes has {app_id!r}, which SisterApps does not list")
+
+    def test_only_the_expected_apps_are_left_out(self):
+        """An app silently dropping out of the update list is the failure this pins."""
+        missing = sister_app_ids() - set(asset_prefixes())
+        self.assertEqual(
+            EXCLUDED_FROM_SELF_UPDATE, missing,
+            "the set of apps excluded from the automatic update check changed; update "
+            "EXCLUDED_FROM_SELF_UPDATE and the investigation doc if that is intended")
+
+    def test_the_expected_asset_naming_convention_is_uniform(self):
+        """`expectedAssetName` hardcodes `-v<version>.apk`; the prefixes must not embed a version."""
+        for app_id, prefix in sorted(asset_prefixes().items()):
+            with self.subTest(app_id=app_id):
+                self.assertNotRegex(prefix, r"\d",
+                                    f"{app_id}: asset prefix {prefix!r} contains a digit, so it "
+                                    "cannot be combined with a version at runtime")
+                self.assertEqual(prefix, prefix.strip())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -6,6 +6,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.NetworkCheck
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -17,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -82,8 +87,35 @@ internal fun WifiTestApp(
     val statusDescription by viewModel.statusDescription.collectAsStateWithLifecycle()
     var showSettings by remember { mutableStateOf(false) }
     var showGuide by remember { mutableStateOf(false) }
+    var showConnectionCheck by remember { mutableStateOf(false) }
+    // Filled from the session's own timings when a chat is running; never persisted.
+    val lastConnectionFacts = remember(connection) {
+        val connected = connection as? ConnectionState.Connected
+        when {
+            connected == null -> ConnectionFacts()
+            else -> ConnectionFacts(
+                sameWifi = !connected.internet,
+                relayConnectedMillis = session.report.relayConnectedMillis(),
+                relayPairedMillis = session.report.relayPairedMillis(),
+                relayEnded = session.report.relayEndedNote(),
+                doorbell = when (Doorbell.link.value) {
+                    Doorbell.Link.ONLINE -> Doorbell.Presence.ONLINE
+                    Doorbell.Link.OFF -> Doorbell.Presence.OFFLINE
+                    else -> Doorbell.Presence.UNKNOWN
+                },
+                voiceMedia = session.report.voiceOutcome(),
+                videoMedia = session.report.videoOutcome(),
+            )
+        }
+    }
     var lockMessage by remember { mutableStateOf<String?>(null) }
     var chatNotice by remember { mutableStateOf<String?>(null) }
+    // "Your unread message was removed after 5 minutes" etc. Comes from the state machine so the
+    // wording is identical on both phones and never contains the removed text.
+    val removalNotice by viewModel.removalNotice.collectAsState()
+    LaunchedEffect(removalNotice) {
+        if (removalNotice != null) chatNotice = removalNotice
+    }
     val presence = remember { mutableStateMapOf<String, Doorbell.Presence>() }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var pendingVoice by remember { mutableStateOf<PendingVoiceStart?>(null) }
@@ -115,6 +147,33 @@ internal fun WifiTestApp(
     }
     val currentRing = ring?.takeIf { ringClock >= 0 && !it.expired() }
     var laterRingId by remember { mutableStateOf<String?>(null) }
+
+    // Owner report on Android TV, 1.2.0: a call had no way to reach the screen at all. A
+    // television has no notification shade, so the full-screen notification could never appear,
+    // and the in-app ring was only a small dialog. Now a ring in the window that is already open
+    // takes the whole screen, and the same happens while the app is merely on screen, so a person
+    // watching something else sees the app come to the front only when they open it themselves.
+    val ringTakeover = currentRing?.takeIf {
+        !appLock.locked && it.id != laterRingId &&
+            (connection is ConnectionState.Idle || connection is ConnectionState.Hosting ||
+                connection is ConnectionState.Connected)
+    }
+    if (ringTakeover != null) {
+        // Keep the screen awake for the whole ring: a TV that sleeps would ring to nobody.
+        val takeView = LocalView.current
+        DisposableEffect(ringTakeover.id) {
+            takeView.keepScreenOn = true
+            onDispose { takeView.keepScreenOn = false }
+        }
+        IncomingCallScreen(
+            ring = ringTakeover,
+            savedLabel = contactBook.find(ringTakeover.invite.contact.deviceId)?.name,
+            discreet = NotificationAppearance.discreet(LocalContext.current),
+            onAnswer = { actions.answerRing() },
+            onDecline = { actions.dismissRing() },
+        )
+        return
+    }
 
     // Keep the screen on while a chat starts or is open, as the LAN smoke test does.
     val view = LocalView.current
@@ -150,6 +209,12 @@ internal fun WifiTestApp(
                 when {
                     appLock.locked -> LockScreen(message = appLock.lastMessage, onUnlock = onUnlockRequest)
                     showGuide -> GuideScreen(onBack = { showGuide = false })
+                    showConnectionCheck -> ConnectionDiagnosticsScreen(
+                        inboxId = (connection as? ConnectionState.Connected)
+                            ?.let { Contacts.book(context).find(it.prompt.peerDevice)?.card?.inboxId },
+                        facts = lastConnectionFacts,
+                        onBack = { showConnectionCheck = false },
+                    )
                     showSettings -> SettingsScreen(
                         settings = settings,
                         appLockMessage = lockMessage ?: appLock.lastMessage,
@@ -160,6 +225,7 @@ internal fun WifiTestApp(
                             onSettingsClosed()
                         },
                         onViewSecondsChange = viewModel::setViewSeconds,
+                        onLifetimeChange = viewModel::setLifetimeSeconds,
                         onSelectTone = viewModel::selectTone,
                         onPreviewTone = viewModel::previewTone,
                         onAppLockChange = { enabled -> lockMessage = onAppLockToggle(enabled) },
@@ -199,24 +265,25 @@ internal fun WifiTestApp(
                                 sessionStatus = sessionStatus,
                                 statusDescription = tr(statusDescription),
                                 notice = chatNotice,
+                                onDeleteMessage = viewModel::deleteMessage,
                                 onReplaceTrailingText = { text -> chatNotice = null; viewModel.replaceTrailingText(text) },
                                 onBackspace = viewModel::backspace,
                                 onInsertInlineGlyph = { strokes, heightDp -> viewModel.insertGlyph(strokes, heightDp) },
                                 onSendInlineMessage = {
                                     chatNotice = if (!unicodePeer && TextCapability.requiresUnicode(
                                             com.rpideas.secretmessage.preview.model.MessageContent(inlineSegments = composer))) {
-                                        tr("The other phone has not confirmed support for this text. Update both phones and try again.")
+                                        tr("⚠︎ other phone cannot read this text · update it")
                                     } else if (viewModel.sendComposedMessage()) {
                                         null
                                     } else {
-                                        tr("This message is too large to send. Remove some drawings and try again.")
+                                        tr("⚠︎ too large · remove a drawing")
                                     }
                                 },
                                 onSendFullPicture = { strokes ->
                                     chatNotice = if (viewModel.sendPicture(strokes)) {
                                         null
                                     } else {
-                                        tr("This picture is too large to send. Clear it and draw a simpler one.")
+                                        tr("⚠︎ too large · simplify the picture")
                                     }
                                 },
                                 onOpenSettings = { showSettings = true },
@@ -233,6 +300,10 @@ internal fun WifiTestApp(
                                         lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) == true
                                     VoiceCallPanel(session, autoStart = autoStart, onAutoStartConsumed = { pendingVoice = null })
                                     if (BuildConfig.VIDEO_CALL_AVAILABLE) VideoCallPanel(session)
+                                    IconButton(onClick = { showConnectionCheck = true }) {
+                                        Icon(Icons.Default.NetworkCheck,
+                                            contentDescription = tr("Check the connection"))
+                                    }
                                 },
                                 headerTitle = (connection as ConnectionState.Connected).prompt.peerDevice.let { device ->
                                     contacts.firstOrNull { it.deviceId == device }?.label

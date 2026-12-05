@@ -50,6 +50,11 @@ sealed class DecryptedChatPayload {
         override val messageId: String,
         val viewDurationSeconds: Int,
         val content: MessageContent,
+        /**
+         * How long the message lives on both phones, in seconds, chosen by the sender. A default
+         * keeps every pre-1.2.0 construction valid: an old call site means "short countdown only".
+         */
+        val lifetimeSeconds: Long = viewDurationSeconds.toLong(),
     ) : DecryptedChatPayload()
 
     data class DeliveryAck(
@@ -59,6 +64,24 @@ sealed class DecryptedChatPayload {
     data class ViewedAck(
         override val messageId: String,
         val enforcedDurationSeconds: Int,
+    ) : DecryptedChatPayload()
+
+    /**
+     * "Remove this everywhere." Sent when either person deletes a message explicitly, as opposed to
+     * [PurgeNowSync], which carries an expiry. They are separate payloads because they are separate
+     * events: one happened because a clock ran out, the other because somebody chose it, and the
+     * chat must be able to say which.
+     */
+    data class DeleteEverywhere(
+        override val messageId: String,
+        /**
+         * Stored voice-note and file keys that arrived with this message, so the other phone
+         * deletes those too. The owner's rule is that text, voice and file go together — deleting
+         * only the text would leave a voice note with nothing to belong to.
+         */
+        val assetKeys: List<String> = emptyList(),
+        /** True when this is the receiver confirming it has finished deleting. */
+        val confirmed: Boolean = false,
     ) : DecryptedChatPayload()
 
     data class PurgeNowSync(
@@ -73,7 +96,7 @@ enum class MessageDeliveryState {
     /** Delivered (or received) and waiting for the recipient to view it. */
     DELIVERED_WAITING_VIEW,
 
-    /** Viewed by the recipient; the 60–300 second countdown is running on both phones. */
+    /** Viewed by the recipient; the lifetime countdown is running on both phones. */
     VIEWED_COUNTING_DOWN,
 }
 

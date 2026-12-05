@@ -157,7 +157,7 @@ The developer does not operate an app backend, ad network or analytics service. 
 
 ## Build
 
-The project uses JDK 17, Gradle 8.14.3, the Android SDK and NDK. Open the repository root in Android Studio or use the wrapper:
+The project uses JDK 17, Gradle 8.14.3, the Android SDK and NDK. Open the repository root in Android Studio or use the wrapper. [`CONTRIBUTING.md`](CONTRIBUTING.md) maps every Gradle module to the app it builds (the names differ — `:cleaner` is Live Guard, `:radio` is Ramesh Radio), and `python3 -m unittest discover -s tools/tests -p 'test_*.py'` runs the source-level guards that CI enforces. Only the modules listed below are exercised by these commands; each remaining app is built by its own workflow:
 
 ```sh
 ./gradlew :smsguard:testReleaseUnitTest :smsguard:lintRelease :smsguard:assembleRelease

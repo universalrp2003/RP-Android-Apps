@@ -66,6 +66,8 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
     private val app = context.applicationContext
     val identity = IdentityStore(app)
     val report = SessionReport()
+    /** One encrypted store for this process: conversations and received files share its key. */
+    private val store = EncryptedMessageStore(app)
 
     private val mutableConnection = MutableStateFlow<ConnectionState>(ConnectionState.Idle(null))
     val connection: StateFlow<ConnectionState> = mutableConnection.asStateFlow()
@@ -125,6 +127,9 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
     private val lock = Any()
     private var appVisible = false
     private var chatVisible = false
+
+    /** Called once when a chat acquires its peer, so the history for that contact can be loaded. */
+    var onPeerOpened: ((deviceId: String) -> Unit)? = null
     private var awaySince: Long? = null
     private var endedForInactivity = false
 
@@ -138,6 +143,13 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
     fun setChatVisible(visible: Boolean) = synchronized(lock) {
         if (visible && !chatVisible) checkChatAwayLocked(SystemClock.elapsedRealtime())
         chatVisible = visible
+        // Opening the chat delivers anything that arrived while it was closed, through the same
+        // listener the live path uses. The notification stops once the person is looking.
+        if (visible) {
+            AwayInboxSweeper.stop()
+            for (entry in AwayInbox.takeAll()) listener?.invoke(entry.payload)
+            ChatNotification.cancelMessages(app)
+        }
         checkChatAwayLocked(SystemClock.elapsedRealtime())
     }
     fun checkChatAway(now: Long = SystemClock.elapsedRealtime()) = synchronized(lock) { checkChatAwayLocked(now) }
@@ -201,7 +213,10 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         ) { identityText, pins ->
             link.run(HOST_WAIT_MILLIS, { stopRequested }) {
                 NativeBridge.nativeRunRelayHost(token, identityText, pins)
-            }.also { report.connection(link.summary) }
+            }.also {
+                report.connection(link.summary)
+                report.relaySummary(link.connectedAfterMillis, link.pairedAfterMillis, link.endedNote)
+            }
         }
     }
 
@@ -275,7 +290,10 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         ) { identityText, pins ->
             link.run(HOST_WAIT_MILLIS, { stopRequested }) {
                 NativeBridge.nativeRunRelayHost(token, identityText, pins)
-            }.also { report.connection(link.summary) }
+            }.also {
+                report.connection(link.summary)
+                report.relaySummary(link.connectedAfterMillis, link.pairedAfterMillis, link.endedNote)
+            }
         }
     }
 
@@ -324,7 +342,10 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         ) { identityText, pins ->
             link.run(GUEST_WAIT_MILLIS, { false }) {
                 NativeBridge.nativeRunRelayJoin(token, identityText, pins)
-            }.also { report.connection(link.summary) }
+            }.also {
+                report.connection(link.summary)
+                report.relaySummary(link.connectedAfterMillis, link.pairedAfterMillis, link.endedNote)
+            }
         }
     }
 
@@ -565,7 +586,16 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                     }
                 }
                 mutableAttachments.value = attachmentHandle?.let { handle ->
-                    runCatching { AttachmentUiController(app, attachmentSignals, handle, enabled = { features.choices.value.files }) }.getOrNull()
+                    runCatching { AttachmentUiController(app, attachmentSignals, handle, enabled = { features.choices.value.files }) }
+                        .getOrNull()
+                        ?.also { controller ->
+                            controller.encryptedStore = store
+                            // Owner request: a voice note or file must not need the chat to be open
+                            // to make itself known. Only announce when the chat is actually away.
+                            controller.onArrivedWhileAway = { voice, name ->
+                                if (!chatVisible) ArrivedAttachment.announce(app, voice, name)
+                            }
+                        }
                 }
                 mutableConnection.value = ConnectionState.Connected(prompt)
                 description.value = connectedDescription(prompt)
@@ -592,7 +622,18 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                 val payload = PayloadCodec.decode(text)
                 if (payload != null && PayloadValidator.isValidPayload(payload)) {
                     report.received(payload)
+                    val handled = listener != null && (appVisible && chatVisible)
                     listener?.invoke(payload)
+                    // Owner request, 1.1.0: a message that arrives while the chat is not on screen
+                    // is held so the person can be told about it, instead of being counted and
+                    // dropped. It still expires in 300 s and still never touches disk.
+                    if (!handled && payload is DecryptedChatPayload.ChatMessagePayload) {
+                        val device = peerDevice
+                        if (device != null) {
+                            AwayInbox.add(payload, device, contacts.find(device)?.name)
+                            AwayInboxSweeper.start(app)
+                        }
+                    }
                 } else {
                     report.refused()
                 }
@@ -663,6 +704,9 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
     private fun openDoorbell(device: String) {
         if (device.isEmpty()) return
         peerDevice = device
+        // A chat now belongs to a saved contact, so load whatever history that contact already has.
+        // Set by the activity; a session with no callback simply keeps the in-memory behaviour.
+        onPeerOpened?.invoke(device)
         contacts.refresh()
         pendingCard?.let { contacts.saveCard(device, it) }
         pendingCard = null

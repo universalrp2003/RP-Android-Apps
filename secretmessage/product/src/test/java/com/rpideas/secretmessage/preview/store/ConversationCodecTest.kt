@@ -1,0 +1,117 @@
+package com.rpideas.secretmessage.preview.store
+
+import com.rpideas.secretmessage.preview.model.EphemeralMessage
+import com.rpideas.secretmessage.preview.model.InlineSegment
+import com.rpideas.secretmessage.preview.model.MessageContent
+import com.rpideas.secretmessage.preview.model.MessageDeliveryState
+import com.rpideas.secretmessage.preview.model.NormalizedPoint
+import com.rpideas.secretmessage.preview.model.VectorStroke
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Saving and reloading a conversation. A round trip that loses a field loses a message. */
+class ConversationCodecTest {
+    private val stroke = VectorStroke(
+        points = listOf(NormalizedPoint(0f, 0f), NormalizedPoint(0.5f, 0.5f), NormalizedPoint(1f, 1f)),
+        widthFraction = 0.05f,
+    )
+
+    private fun message(
+        id: String = "m-1",
+        fromLocal: Boolean = true,
+        state: MessageDeliveryState = MessageDeliveryState.DELIVERED_WAITING_VIEW,
+        deadline: Long? = null,
+    ) = EphemeralMessage(
+        id = id,
+        isFromLocalUser = fromLocal,
+        content = MessageContent(
+            inlineSegments = listOf(
+                InlineSegment.EnglishText("Hello there"),
+                InlineSegment.DrawnGlyph(listOf(stroke), 32f),
+            ),
+        ),
+        configuredViewSeconds = 120,
+        deliveryState = state,
+        deadlineElapsedMillis = deadline,
+    )
+
+    private fun stored(
+        message: EphemeralMessage = message(),
+        storedAt: Long = 1_000L,
+        lifetime: Long = 300L,
+        remaining: Long = 250L,
+    ) = ConversationCodec.StoredMessage(message, storedAt, lifetime, remaining)
+
+    @Test
+    fun `a conversation survives a round trip`() {
+        val original = listOf(stored(), stored(message(id = "m-2", fromLocal = false)))
+        val decoded = ConversationCodec.decode(ConversationCodec.encode(original))
+        assertNotNull(decoded)
+        assertEquals(original, decoded)
+    }
+
+    @Test
+    fun `text and drawn glyphs both come back`() {
+        val decoded = ConversationCodec.decode(ConversationCodec.encode(listOf(stored())))!!
+        val segments = decoded.single().message.content.inlineSegments
+        assertEquals(2, segments.size)
+        assertTrue(segments[0] is InlineSegment.EnglishText)
+        assertTrue(segments[1] is InlineSegment.DrawnGlyph)
+        assertEquals(32f, (segments[1] as InlineSegment.DrawnGlyph).displayHeightDp, 0.001f)
+    }
+
+    @Test
+    fun `a deadline is preserved, and so is having none`() {
+        val withDeadline = ConversationCodec.decode(
+            ConversationCodec.encode(listOf(stored(message(deadline = 31_000L)))),
+        )!!
+        assertEquals(31_000L, withDeadline.single().message.deadlineElapsedMillis)
+        val without = ConversationCodec.decode(ConversationCodec.encode(listOf(stored())))!!
+        assertNull(without.single().message.deadlineElapsedMillis)
+    }
+
+    @Test
+    fun `the lifetime travels with the message`() {
+        val decoded = ConversationCodec.decode(
+            ConversationCodec.encode(listOf(stored(lifetime = 7 * 86_400L))),
+        )!!
+        assertEquals(7 * 86_400L, decoded.single().lifetimeSeconds)
+    }
+
+    @Test
+    fun `an unknown version is refused rather than guessed`() {
+        val bytes = ConversationCodec.encode(listOf(stored()))
+        bytes[0] = 99
+        assertNull(ConversationCodec.decode(bytes))
+    }
+
+    @Test
+    fun `a truncated file is refused`() {
+        val bytes = ConversationCodec.encode(listOf(stored()))
+        assertNull(ConversationCodec.decode(bytes.copyOf(bytes.size - 8)))
+    }
+
+    @Test
+    fun `an empty file is refused`() {
+        assertNull(ConversationCodec.decode(ByteArray(0)))
+    }
+
+    @Test
+    fun `a corrupted count does not allocate without bound`() {
+        // A negative or enormous message count must be rejected before any allocation loop runs.
+        val bytes = ConversationCodec.encode(listOf(stored()))
+        bytes[1] = 0x7f
+        bytes[2] = 0xff.toByte()
+        bytes[3] = 0xff.toByte()
+        bytes[4] = 0xff.toByte()
+        assertNull(ConversationCodec.decode(bytes))
+    }
+
+    @Test
+    fun `an empty conversation round trips`() {
+        assertEquals(emptyList<ConversationCodec.StoredMessage>(), ConversationCodec.decode(ConversationCodec.encode(emptyList())))
+    }
+}

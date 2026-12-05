@@ -20,6 +20,19 @@ internal class AttachmentUiController(
     @Volatile private var receivedFile: File? = null
     @Volatile internal var lastDownload: Uri? = null
         private set
+
+    /**
+     * Where a completed receive is kept so it survives the chat ending. Set by the session to the
+     * encrypted store; null keeps the 1.1.0 behaviour of discarding the file with the cache.
+     *
+     * The encrypted copy is what makes "play this voice note tomorrow" possible. The cache copy is
+     * still used for playback in this session, so nothing changes while the chat is open.
+     */
+    @Volatile var encryptedStore: EncryptedMessageStore? = null
+
+    /** The store key for the last completed receive, so Save and Delete can find it later. */
+    @Volatile var storedAssetKey: String? = null
+        private set
     val worker: AttachmentTransferWorker
 
     init {
@@ -29,12 +42,18 @@ internal class AttachmentUiController(
             storage.close()
             if (storage.cleanupFailed) throw IllegalStateException("Private cache cleanup failed")
         }, onCompleted = { snapshot ->
-            val file = receivedFile
-            if (file != null && !snapshot.voice) {
-                lastDownload = saveDownload(app, file, snapshot.name)
-                "File saved to Downloads."
-            } else null
+            // Owner choice for 1.2.0: nothing is written to Downloads automatically. A copy in
+            // public storage is readable by every other app, so it happens only when the person
+            // taps Save. The file is still received and kept encrypted in the meantime.
+            null
         }, enabled = enabled, now = SystemClock::elapsedRealtime)
+        // Relay completions to the session, which decides whether the chat was actually on screen.
+        worker.onCompletedWhileAway = { voice, name ->
+            // Keep an encrypted copy first: the cache file disappears when the chat ends, and the
+            // person may not have played the voice note yet.
+            keepEncryptedCopy()
+            onArrivedWhileAway?.invoke(voice, name)
+        }
         if (!worker.start()) {
             worker.close()
             error("Attachment channel unavailable")
@@ -71,6 +90,38 @@ internal class AttachmentUiController(
             it.isFile && it.length() in 1..VoiceNoteCapture.MAX_BYTES }
     }
 
+    /**
+     * Called once when an inbound transfer completes while the chat is not on screen, so a voice
+     * note or file announces itself instead of waiting to be discovered. Set by the session; null
+     * while the chat is visible, because then the panel already shows it.
+     */
+    @Volatile
+    var onArrivedWhileAway: ((voice: Boolean, name: String) -> Unit)? = null
+
+    /**
+     * Copy the verified receive into the encrypted store. Best-effort by design: a full or broken
+     * store must not fail the transfer that already succeeded, so the file stays playable from the
+     * cache for this session and only the long-term copy is missing.
+     */
+    private fun keepEncryptedCopy() {
+        val store = encryptedStore ?: return
+        val file = receivedFile ?: return
+        if (!file.isFile || file.length() !in 1..AttachmentReceiveGuard.MAX_BYTES) return
+        val key = storedAssetKey ?: EncryptedMessageStore.randomAssetKey()
+        val bytes = runCatching { file.readBytes() }.getOrNull() ?: return
+        if (store.writeAsset(key, bytes)) storedAssetKey = key
+    }
+
+    /** The stored copy of the last receive, for playback after the cache is gone. */
+    fun storedAsset(): ByteArray? = storedAssetKey?.let { encryptedStore?.readAsset(it) }
+
+    /** Delete the encrypted copy, so "delete" is not only cosmetic. */
+    fun deleteStoredAsset(): Boolean {
+        val key = storedAssetKey ?: return true
+        storedAssetKey = null
+        return encryptedStore?.deleteAsset(key) ?: true
+    }
+
     fun accept(): Boolean = worker.accept {
         lastDownload = null
         val created = storage.incoming()
@@ -82,9 +133,24 @@ internal class AttachmentUiController(
     }
     fun decline(): Boolean = worker.decline()
     fun cancel(): Boolean = worker.cancel()
-    fun canSave(): Boolean = receivedFile != null
+    /**
+     * Saving is possible while the cache copy exists, and afterwards from the encrypted copy.
+     * That is the point of keeping it: a voice note from yesterday can still be exported when the
+     * person decides they want it in Downloads.
+     */
+    fun canSave(): Boolean = receivedFile != null || storedAssetKey != null
+
     fun save(uri: Uri): Boolean {
         if (uri.scheme != "content") return false
+        // From the encrypted store, when the cache copy is already gone.
+        if (receivedFile == null) {
+            val bytes = storedAsset() ?: return false
+            return runCatching {
+                val output = app.contentResolver.openOutputStream(uri, "wt") ?: error("Destination unavailable")
+                output.use { it.write(bytes) }
+                true
+            }.getOrDefault(false)
+        }
         return worker.saveCompleted {
             val file = receivedFile ?: error("No received file")
             val output = app.contentResolver.openOutputStream(uri, "wt") ?: error("Destination unavailable")

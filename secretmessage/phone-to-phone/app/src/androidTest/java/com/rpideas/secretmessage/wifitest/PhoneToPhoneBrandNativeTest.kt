@@ -20,13 +20,15 @@ class PhoneToPhoneBrandNativeTest {
         assertEquals("com.rpideas.phonetophone.debug", app.packageName)
         assertEquals("Phone to Phone", BuildConfig.APP_BRAND)
         assertFalse(BuildConfig.CALCULATOR_MODE_AVAILABLE)
-        assertFalse(BuildConfig.VIDEO_CALL_AVAILABLE)
+        // From 1.1.0 the owner asked for video calls in this app, so the flag is now on and the
+        // camera permission ships with it. It is still requested at runtime, only for a video call.
+        assertTrue(BuildConfig.VIDEO_CALL_AVAILABLE)
         assertEquals("Phone to Phone", app.packageManager.getApplicationLabel(app.applicationInfo).toString())
         val requested = app.packageManager.getPackageInfo(
             app.packageName,
             PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong()),
         ).requestedPermissions.orEmpty()
-        assertFalse(Manifest.permission.CAMERA in requested)
+        assertTrue(Manifest.permission.CAMERA in requested)
         assertNotEquals(0, app.applicationInfo.icon)
         try {
             app.packageManager.getActivityInfo(
@@ -37,6 +39,22 @@ class PhoneToPhoneBrandNativeTest {
         } catch (_: PackageManager.NameNotFoundException) { }
         assertResolves(app.packageManager, app.packageName, "phonetophone://chat?relay=abc")
         assertResolves(app.packageManager, app.packageName, "secretmessage://chat?relay=abc")
+    }
+
+    @Test fun incomingCallSurfaceCanShowOverOtherAppsAndLockScreen() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
+        val activity = app.packageManager.getActivityInfo(
+            ComponentName(app.packageName, "com.rpideas.secretmessage.wifitest.WifiTestActivity"),
+            PackageManager.ComponentInfoFlags.of(0),
+        )
+        // A phone call must be answerable without hunting for the app in a chat menu.
+        assertTrue("showWhenLocked must be set", activity.showWhenLocked)
+        assertTrue("turnScreenOn must be set", activity.turnScreenOn)
+        val requested = app.packageManager.getPackageInfo(
+            app.packageName,
+            PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong()),
+        ).requestedPermissions.orEmpty()
+        assertTrue(Manifest.permission.USE_FULL_SCREEN_INTENT in requested)
     }
 
     private fun assertResolves(manager: PackageManager, packageName: String, uri: String) {
