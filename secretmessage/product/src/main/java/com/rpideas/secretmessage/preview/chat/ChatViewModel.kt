@@ -89,6 +89,12 @@ class ChatViewModel @JvmOverloads constructor(
      */
     private val firstStoredAt = mutableMapOf<String, Long>()
 
+    /**
+     * True while a conversation is closed but still saved, so the screen is empty on purpose and
+     * the background expiry loop must not write that emptiness over the history.
+     */
+    private var persistSuspended = false
+
     private val mutableSettings = MutableStateFlow(settingsStore.load())
     val settings: StateFlow<PreviewSettings> = mutableSettings.asStateFlow()
 
@@ -136,7 +142,9 @@ class ChatViewModel @JvmOverloads constructor(
             var wasConnected = false
             transport.sessionStatus.collect { status ->
                 val connected = status == MlsSessionStatus.CONNECTED_MLS_VERIFIED
-                if (wasConnected && !connected) clearConversation()
+                // Closing the session clears the screen, not the history. The saved conversation
+                // stays on disk until its lifetime runs out or somebody deletes it.
+                if (wasConnected && !connected) clearConversation(forgetSaved = false)
                 wasConnected = connected
             }
         }
@@ -156,8 +164,11 @@ class ChatViewModel @JvmOverloads constructor(
      * which is what "delete" means; without it the conversation is only closed, and reopening it
      * from the contact list brings it back.
      *
-     * The default erases, because the session-ended path must not leave readable text behind for
-     * the next person who picks up the phone.
+     * The session-ended path calls this with `forgetSaved = false`. It used to erase, and that was
+     * the owner's bug: "after end chat, come back, all messages gone — I think it's still using 300
+     * seconds but I clicked 7 days." Ending a call or a chat erased the entire saved conversation,
+     * so the lifetime setting never got the chance to matter. Ending a session closes the window;
+     * it does not shred the history. Only an explicit delete does that.
      */
     fun clearConversation(forgetSaved: Boolean = true) {
         mutableMessages.value = emptyList()
@@ -167,6 +178,10 @@ class ChatViewModel @JvmOverloads constructor(
             if (key != null) conversationStore?.deleteConversation(key)
             mutableConversationKey.value = null
             firstStoredAt.clear()
+            persistSuspended = false
+        } else if (mutableConversationKey.value != null) {
+            // Nothing on screen, but the saved conversation stays on disk for the next visit.
+            persistSuspended = true
         }
     }
 
@@ -329,6 +344,8 @@ class ChatViewModel @JvmOverloads constructor(
      */
     fun openConversation(deviceId: String) {
         val store = conversationStore ?: return
+        // Opening is the opposite of closing: saving is live again from here on.
+        persistSuspended = false
         val key = store.keyFor(deviceId)
         mutableConversationKey.value = key
         val saved = store.load(key)
@@ -340,7 +357,9 @@ class ChatViewModel @JvmOverloads constructor(
         val alive = saved
             .filterNot { it.remainingSecondsAtSave <= 0L }
             .filterNot { store.isExpired(it) }
-            .map { it.message }
+            .map { it.restoredDeadline(now()) }
+            // The same on-screen bound a live chat uses, so reopening shows what sending would.
+            .takeLast(MAX_MESSAGES_IN_MEMORY)
         mutableMessages.value = alive
         mutableNow.value = now()
         // Keep each message's original save time, so reopening a conversation does not grant it a
@@ -354,6 +373,9 @@ class ChatViewModel @JvmOverloads constructor(
 
     /** Write the current conversation, if there is a key and a store. Silently a no-op otherwise. */
     private fun persist() {
+        // While the conversation is closed, the empty screen must not be saved over the history
+        // that is waiting to be reopened. The expiry loop keeps committing after the session ends.
+        if (persistSuspended) return
         val store = conversationStore ?: return
         val key = mutableConversationKey.value ?: return
         val lifetime = mutableSettings.value.lifetimeSeconds

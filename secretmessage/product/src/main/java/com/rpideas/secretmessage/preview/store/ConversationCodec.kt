@@ -49,7 +49,20 @@ object ConversationCodec {
         val lifetimeSeconds: Long,
         /** How long the sender had left when this was saved, so a restart cannot extend its life. */
         val remainingSecondsAtSave: Long,
-    )
+    ) {
+        /**
+         * The same message, with its countdown re-based onto the new process's clock.
+         *
+         * The stored deadline is elapsed-realtime milliseconds from the process that wrote it, and
+         * elapsed time restarts at zero when the app is reopened. Replaying it unchanged left every
+         * restored message looking expired — or, worse, alive forever — depending on how long the
+         * phone had been up. What survived the restart is [remainingSecondsAtSave], so the deadline
+         * is rebuilt from that.
+         */
+        fun restoredDeadline(nowElapsedMillis: Long): EphemeralMessage =
+            message.copy(deadlineElapsedMillis = if (remainingSecondsAtSave <= 0L) null else
+                nowElapsedMillis + remainingSecondsAtSave * 1_000L)
+    }
 
     fun encode(messages: List<StoredMessage>): ByteArray {
         val bytes = ByteArrayOutputStream()

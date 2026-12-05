@@ -81,6 +81,27 @@ object MessageLifetime {
      */
     fun isShortLifetime(seconds: Long): Boolean = seconds <= SECONDS.last().toLong()
 
+    /**
+     * How long a message may be on screen once its countdown has started.
+     *
+     * This used to be the "view seconds" slider (60–300 s) for every message, whatever lifetime was
+     * chosen — so choosing 7 days still removed a message after five minutes of looking at it. The
+     * owner found exactly that: "it's still using 300 seconds but I clicked 7 days".
+     *
+     * The chosen lifetime is now what governs. Naming a lifetime and then deleting the message after
+     * five minutes of viewing means the setting does nothing, which is worse than not offering it.
+     *
+     * The slider keeps one honest job: while a message is unopened and nobody has said how long it
+     * should live, it is the short default. Once a lifetime is chosen, that is the answer.
+     */
+    fun onScreenSeconds(lifetimeSeconds: Long, viewSeconds: Int): Int {
+        val safe = clampLifetime(lifetimeSeconds)
+        if (isShortLifetime(safe)) return safe.toInt()
+        // Longer than the slider can express, so the countdown runs on the lifetime. Capped at
+        // Int's millisecond budget (about 24 days) after clamping to seven days above.
+        return safe.coerceAtMost(Int.MAX_VALUE / 1_000L).toInt()
+    }
+
     private fun describeSeconds(seconds: Int): String = when {
         seconds < 60 -> "$seconds seconds"
         seconds % 60 == 0 -> "${seconds / 60} ${plural(seconds / 60, "minute")}"

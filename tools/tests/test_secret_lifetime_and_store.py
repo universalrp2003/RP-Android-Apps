@@ -49,6 +49,56 @@ class LifetimeChoicesTest(unittest.TestCase):
                       "v1.1.0 stored 60..300 seconds and must not be reinterpreted")
 
 
+class LifetimeIsHonouredTest(unittest.TestCase):
+    """The owner: "after end chat, come back, all messages gone — I think it's still using 300
+    seconds but I clicked 7 days." Two different faults, both of which had to be fixed."""
+
+    def setUp(self):
+        self.machine = (PRODUCT / "chat" / "ChatStateMachine.kt").read_text(encoding="utf-8")
+        self.timer = (PRODUCT / "chat" / "ChatTimerPolicy.kt").read_text(encoding="utf-8")
+        self.lifetime = (PRODUCT / "chat" / "MessageLifetime.kt").read_text(encoding="utf-8")
+        self.view = (PRODUCT / "chat" / "ChatViewModel.kt").read_text(encoding="utf-8")
+
+    def test_the_chosen_lifetime_governs_the_countdown(self):
+        self.assertIn("fun onScreenSeconds(lifetimeSeconds: Long, viewSeconds: Int): Int", self.lifetime)
+        self.assertIn("MessageLifetime.onScreenSeconds(lifetime, viewSeconds)", self.machine,
+                      "the short view slider must not override a chosen lifetime")
+
+    def test_a_deadline_is_never_clamped_to_the_five_minute_slider(self):
+        # viewDeadline() clamped every deadline to 300 s, which is the exact bug: pick 7 days, and
+        # the message was deleted five minutes after being opened.
+        self.assertNotIn("fun viewDeadline(", self.timer,
+                         "a clamping deadline helper must not come back")
+        self.assertNotIn("ChatTimerPolicy.viewDeadline", self.machine)
+        self.assertNotIn("MAX_VIEW_SECONDS.toLong()) {", self.machine)
+
+    def test_a_long_message_is_not_immortalised_by_its_delivery_ack(self):
+        # Clearing the deadline on delivery is right for a waiting short message, but it made a
+        # long-lived one never expire at all.
+        delivered = self.machine.split("private fun markDelivered", 1)[1][:900]
+        self.assertIn("MessageLifetime.isShortLifetime", delivered)
+
+    def test_ending_a_chat_closes_the_screen_and_keeps_the_history(self):
+        self.assertIn("clearConversation(forgetSaved = false)", self.view,
+                      "ending a session used to erase the whole saved conversation")
+        self.assertNotRegex(self.view, r"clearConversation\(\)",
+                            "nothing may call the erasing default implicitly")
+        self.assertIn("persistSuspended", self.view,
+                      "the ticking expiry loop must not save an empty screen over the history")
+
+    def test_a_restored_message_counts_down_from_what_was_left(self):
+        codec = (PRODUCT / "store" / "ConversationCodec.kt").read_text(encoding="utf-8")
+        self.assertIn("fun restoredDeadline(nowElapsedMillis: Long): EphemeralMessage", codec,
+                      "elapsed-realtime restarts at zero, so the stored deadline is meaningless")
+        self.assertIn(".map { it.restoredDeadline(now()) }", self.view)
+
+    def test_a_saved_conversation_is_not_capped_at_forty_lines(self):
+        self.assertIn("const val MAX_MESSAGES_IN_MEMORY = 500", self.timer,
+                      "a 40-message cap quietly shortened every saved conversation")
+        opened = self.view.split("fun openConversation(deviceId: String)", 1)[1][:1_600]
+        self.assertIn("takeLast(MAX_MESSAGES_IN_MEMORY)", opened)
+
+
 class StoreFormatTest(unittest.TestCase):
     def setUp(self):
         self.format = (PRODUCT / "store" / "MessageStoreFormat.kt").read_text(encoding="utf-8")

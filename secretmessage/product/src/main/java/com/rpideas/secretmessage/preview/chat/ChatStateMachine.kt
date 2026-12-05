@@ -37,16 +37,27 @@ object ChatStateMachine {
         viewSeconds: Int,
         nowElapsedMillis: Long,
         /**
-         * The sender's chosen lifetime. Defaulted to the short countdown so existing callers and
-         * tests keep their exact behaviour; the app passes the person's real choice.
+         * The sender's chosen lifetime, or `0` when the caller has not chosen one.
+         *
+         * Zero means "short countdown only", which is what every call site from before the lifetime
+         * setting meant. The app always passes the person's real choice. It is deliberately not
+         * defaulted to [viewSeconds]: that already is the short countdown, and reusing it here made
+         * a caller's out-of-range slider value look like a deliberate two-hour lifetime.
          */
-        lifetimeSeconds: Long = viewSeconds.toLong(),
+        lifetimeSeconds: Long = 0L,
     ): ChatTransition {
         if (!PayloadValidator.isValidMessageId(messageId) || !PayloadValidator.isValidContent(content)) {
             return ChatTransition(messages)
         }
         if (messages.any { it.id == messageId }) return ChatTransition(messages)
-        val duration = ChatTimerPolicy.clampViewSeconds(viewSeconds)
+        // A caller that chose nothing means "the short countdown", exactly as before this setting
+        // existed. A caller that chose a lifetime means it, and the slider no longer overrules it —
+        // sending with a 7-day lifetime and removing the message five minutes after it was opened
+        // is what made the setting a lie.
+        val chosen = lifetimeSeconds > 0L
+        val lifetime = if (chosen) MessageLifetime.clampLifetime(lifetimeSeconds) else
+            ChatTimerPolicy.clampViewSeconds(viewSeconds).toLong()
+        val duration = if (chosen) MessageLifetime.onScreenSeconds(lifetime, viewSeconds) else lifetime.toInt()
         val message = EphemeralMessage(
             id = messageId,
             isFromLocalUser = true,
@@ -55,7 +66,6 @@ object ChatStateMachine {
             deliveryState = MessageDeliveryState.SENDING_UNDELIVERED,
             deadlineElapsedMillis = ChatTimerPolicy.undeliveredDeadline(nowElapsedMillis),
         )
-        val lifetime = MessageLifetime.clampLifetime(lifetimeSeconds)
         val payload = DecryptedChatPayload.ChatMessagePayload(messageId, duration, content, lifetime)
         return ChatTransition(bounded(messages + message), listOf(payload))
     }
@@ -103,10 +113,17 @@ object ChatStateMachine {
         val outbound = mutableListOf<DecryptedChatPayload>()
         val updated = messages.map { message ->
             if (!message.isFromLocalUser && message.deliveryState == MessageDeliveryState.DELIVERED_WAITING_VIEW) {
-                outbound.add(DecryptedChatPayload.ViewedAck(message.id, message.configuredViewSeconds))
+                // The ack's duration field is a 16-bit value on the wire, so it is clipped here
+                // rather than wrapped. Sending the raw seconds for a seven-day message made the ack
+                // claim 18 hours. The sender ignores this value — its own copy decides the deadline
+                // — so clipping changes nothing but the honesty of the field.
+                outbound.add(DecryptedChatPayload.ViewedAck(message.id, message.configuredViewSeconds.coerceIn(0, 0xFFFF)))
                 message.copy(
                     deliveryState = MessageDeliveryState.VIEWED_COUNTING_DOWN,
-                    deadlineElapsedMillis = ChatTimerPolicy.viewDeadline(nowElapsedMillis, message.configuredViewSeconds),
+                    // Straight arithmetic, not a view-deadline helper: that clamped to the
+                    // slider's 300-second ceiling, which would cut a seven-day message down to five
+                    // minutes the moment its recipient opened it.
+                    deadlineElapsedMillis = nowElapsedMillis + message.configuredViewSeconds * 1_000L,
                 )
             } else {
                 message
@@ -144,7 +161,15 @@ object ChatStateMachine {
         recipientIsViewing: Boolean,
     ): ChatTransition {
         if (messages.any { it.id == payload.messageId }) return ChatTransition(messages)
-        val duration = ChatTimerPolicy.clampViewSeconds(payload.viewDurationSeconds)
+        // The sender's lifetime governs here too, so both phones count the same duration. The
+        // payload value is still clamped into the slider's range only when it is a short one.
+        val lifetime = MessageLifetime.clampLifetime(payload.lifetimeSeconds)
+        val short = MessageLifetime.isShortLifetime(lifetime)
+        val duration = if (short) ChatTimerPolicy.clampViewSeconds(payload.viewDurationSeconds) else
+            MessageLifetime.onScreenSeconds(lifetime, payload.viewDurationSeconds)
+        // An unopened short message waits for its viewer, so it has no deadline yet. An unopened
+        // long one is already counting: with 7 days there may never be a viewing at all.
+        val armed = if (short) null else nowElapsedMillis + lifetime * 1_000L
         val message = EphemeralMessage(
             id = payload.messageId,
             isFromLocalUser = false,
@@ -156,23 +181,13 @@ object ChatStateMachine {
                 MessageDeliveryState.DELIVERED_WAITING_VIEW
             },
             deadlineElapsedMillis = if (recipientIsViewing) {
-                ChatTimerPolicy.viewDeadline(nowElapsedMillis, duration)
+                nowElapsedMillis + duration * 1_000L
             } else {
-                null
+                armed
             },
         )
         val outbound = mutableListOf<DecryptedChatPayload>(DecryptedChatPayload.DeliveryAck(payload.messageId))
         if (recipientIsViewing) outbound.add(DecryptedChatPayload.ViewedAck(payload.messageId, duration))
-        // Both phones must use the sender's lifetime, so it travels with the message. An unopened
-        // message gets its deadline from the moment it arrives, not from when it is opened: with a
-        // long lifetime the person may never open it, and "expires after 5 minutes" has to mean it.
-        val deadline = if (recipientIsViewing) {
-            ChatTimerPolicy.viewDeadline(nowElapsedMillis, duration)
-        } else if (payload.lifetimeSeconds > MAX_VIEW_SECONDS.toLong()) {
-            nowElapsedMillis + payload.lifetimeSeconds * 1_000L
-        } else {
-            null
-        }
         return ChatTransition(bounded(messages + message), outbound)
     }
 
@@ -182,7 +197,15 @@ object ChatStateMachine {
             message.deliveryState == MessageDeliveryState.SENDING_UNDELIVERED &&
             !ChatTimerPolicy.isExpired(nowElapsedMillis, message.deadlineElapsedMillis)
         return if (stillWaiting) {
-            message.copy(deliveryState = MessageDeliveryState.DELIVERED_WAITING_VIEW, deadlineElapsedMillis = null)
+            // Clearing the deadline is right for the short countdown: its clock has not started
+            // until the recipient opens it. A long lifetime is different — its clock starts when
+            // it is sent, so dropping the deadline here would have made it never expire at all.
+            val kept = if (MessageLifetime.isShortLifetime(message.configuredViewSeconds.toLong())) {
+                null
+            } else {
+                nowElapsedMillis + message.configuredViewSeconds * 1_000L
+            }
+            message.copy(deliveryState = MessageDeliveryState.DELIVERED_WAITING_VIEW, deadlineElapsedMillis = kept)
         } else {
             message
         }
@@ -196,10 +219,12 @@ object ChatStateMachine {
                     !ChatTimerPolicy.isExpired(nowElapsedMillis, message.deadlineElapsedMillis)
                 )
         if (!awaitingView) return message
-        // The sender's own configured duration governs; the peer's echo cannot extend it.
+        // The message's own duration governs; the peer's echo cannot extend or shorten it. That
+        // duration is the chosen lifetime, which for a long-lived message is far past 300 seconds —
+        // clamping it to the slider's range is what made a 7-day message die after five minutes.
         return message.copy(
             deliveryState = MessageDeliveryState.VIEWED_COUNTING_DOWN,
-            deadlineElapsedMillis = ChatTimerPolicy.viewDeadline(nowElapsedMillis, message.configuredViewSeconds),
+            deadlineElapsedMillis = nowElapsedMillis + message.configuredViewSeconds * 1_000L,
         )
     }
 

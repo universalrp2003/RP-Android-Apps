@@ -9,6 +9,7 @@ import com.rpideas.secretmessage.preview.model.NormalizedPoint
 import com.rpideas.secretmessage.preview.model.VectorStroke
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -115,6 +116,8 @@ class ChatStateMachineTest {
 
     @Test
     fun viewDurationIsClampedBetweenSixtyAndThreeHundredSeconds() {
+        // The 60–300 clamp is the short-timer rule. These calls carry the default lifetime, which
+        // is the short countdown, so they still mean exactly what they used to.
         assertEquals(60, ChatStateMachine.send(emptyList(), "a", text, 5, 0L).messages.single().configuredViewSeconds)
         assertEquals(300, ChatStateMachine.send(emptyList(), "b", text, 9_999, 0L).messages.single().configuredViewSeconds)
 
@@ -132,6 +135,58 @@ class ChatStateMachineTest {
             true,
         )
         assertEquals(300_000L, tooLong.messages.single().deadlineElapsedMillis)
+    }
+
+    @Test
+    fun aChosenLifetimeGovernsAndTheViewSliderDoesNotOverrideIt() {
+        // The owner's report: "after end chat, come back, all messages gone — I think it's still
+        // using 300 seconds but I clicked 7 days." A message sent with a seven-day lifetime was
+        // being given the slider's 300-second countdown as soon as it was viewed.
+        val sevenDays = MessageLifetime.DAYS.last() * 86_400L
+        val sent = ChatStateMachine.send(emptyList(), "m-1", text, 300, 0L, lifetimeSeconds = sevenDays)
+        val message = sent.messages.single()
+
+        // The message itself carries the whole lifetime, not the slider value.
+        assertEquals(sevenDays, message.configuredViewSeconds.toLong())
+        assertEquals(
+            listOf(DecryptedChatPayload.ChatMessagePayload("m-1", sevenDays.toInt(), text, sevenDays)),
+            sent.outbound,
+        )
+
+        // Delivered, then viewed much later: it must still have days left, not five minutes.
+        val delivered = ChatStateMachine.receive(sent.messages, DecryptedChatPayload.DeliveryAck("m-1"), 1_000L, false)
+        assertNotNull(delivered.messages.single().deadlineElapsedMillis)
+        val viewed = ChatStateMachine.receive(delivered.messages, DecryptedChatPayload.ViewedAck("m-1", 300), 60_000L, false)
+        val deadline = viewed.messages.single().deadlineElapsedMillis!!
+        assertEquals(60_000L + sevenDays * 1_000L, deadline)
+
+        // Five minutes after being viewed it is still there, which is the whole point.
+        assertEquals(1, ChatStateMachine.expire(viewed.messages, 60_000L + 300_000L).messages.size)
+        assertTrue(ChatStateMachine.expire(viewed.messages, deadline).messages.isEmpty())
+    }
+
+    @Test
+    fun anUnopenedLongLivedMessageStillExpiresOnItsLifetime() {
+        val sevenDays = MessageLifetime.DAYS.last() * 86_400L
+        val payload = DecryptedChatPayload.ChatMessagePayload("r-1", 300, text, lifetimeSeconds = sevenDays)
+        val received = ChatStateMachine.receive(emptyList(), payload, 0L, false)
+
+        // Nobody opened it, but a seven-day message must not sit there forever.
+        assertEquals(sevenDays * 1_000L, received.messages.single().deadlineElapsedMillis)
+        assertEquals(1, ChatStateMachine.expire(received.messages, sevenDays * 1_000L - 1).messages.size)
+        assertTrue(ChatStateMachine.expire(received.messages, sevenDays * 1_000L).messages.isEmpty())
+    }
+
+    @Test
+    fun theShortLifetimeKeepsItsOldExactBehaviour() {
+        // A regression guard: 60–300 second messages were working, and must not change.
+        val sixHours = MessageLifetime.DEFAULT_LIFETIME_SECONDS
+        val sent = ChatStateMachine.send(emptyList(), "m-1", text, 90, 0L, lifetimeSeconds = sixHours)
+        // Six hours is longer than the slider, so it governs the countdown.
+        assertEquals(sixHours, sent.messages.single().configuredViewSeconds.toLong())
+
+        val shortSent = ChatStateMachine.send(emptyList(), "m-2", text, 120, 0L, lifetimeSeconds = 120)
+        assertEquals(120, shortSent.messages.single().configuredViewSeconds)
     }
 
     @Test

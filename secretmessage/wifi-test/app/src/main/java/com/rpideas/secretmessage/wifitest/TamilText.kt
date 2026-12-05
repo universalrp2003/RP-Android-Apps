@@ -396,8 +396,8 @@ internal object TamilText {
             "இணைக்கப்படவில்லை.",
         "Not delivered · removed in {0}s" to
             "சேரவில்லை · {0} வி-இல் நீக்கப்படும்",
-        "Not independently security-reviewed · messages are never saved" to
-            "சுயாதீனப் பாதுகாப்பு மதிப்பாய்வு செய்யப்படவில்லை · செய்திகள் ஒருபோதும் சேமிக்கப்படுவதில்லை",
+        "Not independently security-reviewed · messages are kept until their lifetime ends" to
+            "சுயாதீனப் பாதுகாப்பு மதிப்பாய்வு செய்யப்படவில்லை · வாழ்நாள் முடியும் வரை செய்திகள் சேமிக்கப்படும்",
         "Not reachable now" to
             "இப்போது தொடர்பு கொள்ள முடியாது",
         "Not reachable now: the other phone is offline or not ready for chats. Try again later or send an invite." to
@@ -478,8 +478,8 @@ internal object TamilText {
             "சேமி",
         "Secret Message is locked" to
             "Secret Message பூட்டப்பட்டுள்ளது",
-        "Secret Message {0} sends text, drawn letters and pictures between two phones, end-to-end encrypted with MLS (mls-rs with AWS-LC). Both people compare a 20-digit safety code before the first chat; remembered phones with an unchanged key connect directly and can call each other. Messages are never saved and disappear after they are viewed. Over the Internet the phones connect through a relay that forwards only encrypted data and keeps nothing; on the same Wi-Fi they can connect directly. This app has not been independently security-reviewed, and mls-rs has not had a full third-party audit." to
-            "Secret Message {0} இரண்டு தொலைபேசிகளுக்கு இடையே உரை, வரைந்த எழுத்துகள், படங்களை MLS (AWS-LC உடன் mls-rs) மூலம் முழுமையாகக் குறியாக்கி அனுப்புகிறது. முதல் உரையாடலுக்கு முன் இருவரும் 20 இலக்கப் பாதுகாப்புக் குறியீட்டை ஒப்பிடுகிறார்கள்; சாவி மாறாத நினைவில் உள்ள தொலைபேசிகள் நேரடியாக இணையும், ஒன்றையொன்று அழைக்கவும் முடியும். செய்திகள் ஒருபோதும் சேமிக்கப்படுவதில்லை; பார்த்த பிறகு மறைந்துவிடும். இணையத்தில் தொலைபேசிகள் குறியாக்கப்பட்ட தரவை மட்டுமே அனுப்பி எதையும் சேமிக்காத இணைப்புச் சேவையகம் வழியாக இணைகின்றன; அதே Wi-Fi-இல் நேரடியாகவும் இணையலாம். இந்தச் செயலி சுயாதீனப் பாதுகாப்பு மதிப்பாய்வு செய்யப்படவில்லை; mls-rs முழுமையான மூன்றாம் தரப்புத் தணிக்கை செய்யப்படவில்லை.",
+        "Secret Message {0} sends text, drawn letters and pictures between two phones, end-to-end encrypted with MLS (mls-rs with AWS-LC). Both people compare a 20-digit safety code before the first chat; remembered phones with an unchanged key connect directly and can call each other. Messages are kept encrypted on the phone for the lifetime you choose, and are removed when that lifetime runs out; ending a chat does not delete them. Over the Internet the phones connect through a relay that forwards only encrypted data and keeps nothing; on the same Wi-Fi they can connect directly. This app has not been independently security-reviewed, and mls-rs has not had a full third-party audit." to
+            "Secret Message {0} இரண்டு தொலைபேசிகளுக்கு இடையே உரை, வரைந்த எழுத்துகள், படங்களை MLS (AWS-LC உடன் mls-rs) மூலம் முழுமையாகக் குறியாக்கி அனுப்புகிறது. முதல் உரையாடலுக்கு முன் இருவரும் 20 இலக்கப் பாதுகாப்புக் குறியீட்டை ஒப்பிடுகிறார்கள்; சாவி மாறாத நினைவில் உள்ள தொலைபேசிகள் நேரடியாக இணையும், ஒன்றையொன்று அழைக்கவும் முடியும். செய்திகள் நீங்கள் தேர்ந்தெடுக்கும் வாழ்நாள் வரை தொலைபேசியில் குறியாக்கப்பட்டே சேமிக்கப்படும்; வாழ்நாள் முடிந்ததும் நீக்கப்படும். உரையாடலை முடிப்பதால் அவை நீக்கப்படுவதில்லை. இணையத்தில் தொலைபேசிகள் குறியாக்கப்பட்ட தரவை மட்டுமே அனுப்பி எதையும் சேமிக்காத இணைப்புச் சேவையகம் வழியாக இணைகின்றன; அதே Wi-Fi-இல் நேரடியாகவும் இணையலாம். இந்தச் செயலி சுயாதீனப் பாதுகாப்பு மதிப்பாய்வு செய்யப்படவில்லை; mls-rs முழுமையான மூன்றாம் தரப்புத் தணிக்கை செய்யப்படவில்லை.",
         "Send" to
             "அனுப்பு",
         "Send picture" to

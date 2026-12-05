@@ -111,6 +111,19 @@ class ConversationCodecTest {
     }
 
     @Test
+    fun `a restored message counts down from what was left, not from the old process clock`() {
+        // Elapsed-realtime milliseconds restart at zero when the app is reopened, so a stored
+        // deadline is meaningless in the new process. Replaying it unchanged made a restored
+        // message look long expired — the "come back and everything is gone" report.
+        val saved = stored(message = message(deadline = 900_000L), remaining = 250L)
+        val restored = saved.restoredDeadline(nowElapsedMillis = 5_000L)
+        assertEquals(5_000L + 250_000L, restored.deadlineElapsedMillis)
+
+        // A message whose time had already run out when it was saved does not come back at all.
+        assertNull(stored(remaining = 0L).restoredDeadline(5_000L).deadlineElapsedMillis)
+    }
+
+    @Test
     fun `an empty conversation round trips`() {
         assertEquals(emptyList<ConversationCodec.StoredMessage>(), ConversationCodec.decode(ConversationCodec.encode(emptyList())))
     }
