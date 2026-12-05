@@ -86,3 +86,24 @@ returned before ringing when notifications were unavailable, and a TV cannot hav
 connection that already delivers chat requests in the background, and the queue logic is covered by
 JVM tests — but "the other phone was off, then came back, and the deletion arrived" has not been
 run on two real phones. Treat that specific path as unproven until it has.
+
+## The build that produced this candidate
+
+This is the first 1.2.0 build that compiled, and the fact that it took five attempts is itself worth
+recording: the app had never been compiled before, so sixteen compile errors and three stale
+expectations accumulated behind the source-only test suite.
+
+- Run [47490937096](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/47490937096),
+  all steps green.
+- Signed candidate: 78,481,435 bytes,
+  SHA-256 `8885c7401cf3e49387b7fdc3f5320168f4e96f7700ffd2aa921658e21820a634`.
+- Debug build: 84,483,354 bytes, SHA-256 `092f5185…fb19`.
+- Instrumentation on an Android 15 emulator: 134 tests in 36 classes, 0 failures.
+- The Secret Message 1.2.0 release APK from the same run is byte-identical across three consecutive
+  runs (SHA-256 `271e8104…336b`), so the build is reproducible.
+
+What the compile fixes were, since they matter for anyone reading the diff: a missing import that
+turned into eight misleading errors, a helper imported from the wrong module (product cannot depend
+on the app), four constants and imports that were never written, an array addition that does not
+compile, a composable called outside composition, and a lock-screen answer that was asserted in a
+test but never actually implemented.
