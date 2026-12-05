@@ -134,6 +134,89 @@ internal class NetworkIdentity(private val context: Context) {
         return null
     }
 
+    /**
+     * Every fact about this phone and its network that Android will state, labelled.
+     *
+     * The owner asked to "capture and show all possible details", so this is the whole list rather
+     * than the two addresses the diagram needs: the active network's type and state, whether it is
+     * metered, every interface address, the router, the DNS servers, and the servers this app is
+     * configured to use. Each value is what the platform reported; nothing is inferred, so a line
+     * reads "not reported" rather than showing a plausible guess.
+     *
+     * Blocking, because reading link properties and interface addresses is I/O; call it from a
+     * coroutine that is not on the main thread.
+     */
+    fun details(publicAddress: String?): List<Pair<String, String>> {
+        val manager = runCatching {
+            app.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        }.getOrNull()
+        val network = runCatching { manager?.activeNetwork }.getOrNull()
+        val properties = runCatching { network?.let { manager?.getLinkProperties(it) } }.getOrNull()
+        val capabilities = runCatching { network?.let { manager?.getNetworkCapabilities(it) } }.getOrNull()
+
+        fun orNotReported(value: String?): String = value?.takeIf { it.isNotBlank() } ?: "not reported"
+
+        return buildList {
+            add("Network type" to orNotReported(
+                when {
+                    capabilities == null -> null
+                    capabilities.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+                    capabilities.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "mobile data"
+                    capabilities.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
+                    capabilities.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) -> "VPN"
+                    else -> "other"
+                }
+            ))
+            add("Connected" to if (capabilities?.hasCapability(
+                    android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true) "yes, with Internet access"
+                else "no Internet access reported")
+            add("Metered" to when {
+                capabilities == null -> "not reported"
+                capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED) -> "no"
+                else -> "yes"
+            })
+            add("Interface" to orNotReported(properties?.interfaceName))
+            // Every interface the phone has, not only the active one: a phone on Wi-Fi often still
+            // holds a mobile address, and which of the two is used is exactly the confusion here.
+            add("All addresses" to interfaces().joinToString(", ").ifEmpty { "not reported" })
+            add("Router" to orNotReported(properties?.let { p ->
+                p.routes.firstOrNull { it.isDefaultRoute && it.gateway != null }?.gateway?.hostAddress
+            }))
+            add("DNS servers" to (properties?.dnsServers?.mapNotNull { it.hostAddress }?.joinToString(", ")
+                ?.ifEmpty { null } ?: "not reported"))
+            add("Private DNS" to orNotReported(properties?.privateDnsServerName?.let { "$it (strict)" }
+                ?: when {
+                    properties?.isPrivateDnsActive == true -> "active, name not reported"
+                    properties == null -> null
+                    else -> "off"
+                }))
+            add("Relay" to RelayLink.RELAY_URL)
+            add("Calls use STUN" to ConnectionDiagram.STUN_SERVERS.joinToString(", "))
+            // The honest gaps. Android gives none of these to an app, so saying so is the answer.
+            add("Other phone's address" to "not given to an app: the relay pairs two separate " +
+                "connections, and the same-Wi-Fi link does not report the far end")
+            add("This phone's MAC" to "not readable since Android 6")
+            add("Public address" to (publicAddress?.let { maskAddress(it) + " (last group hidden)" }
+                ?: "no STUN server answered"))
+        }
+    }
+
+    /** Addresses of every interface that is up, labelled by interface, blocking. */
+    private fun interfaces(): List<String> = runCatching {
+        java.net.NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+            .filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) }
+            .flatMap { nic ->
+                nic.inetAddresses.toList()
+                    .filterIsInstance<Inet4Address>()
+                    .mapNotNull { address -> address.hostAddress?.let { "${nic.name} · $it" } }
+            }
+    }.getOrDefault(emptyList())
+
+    /** One address for a name, blocking. Used where the caller already runs on a worker thread. */
+    fun resolveOne(host: String): String? = runCatching {
+        InetAddress.getAllByName(host).firstOrNull()?.hostAddress
+    }.getOrNull()
+
     /** Same, off the main thread, because a name lookup must never block the UI. */
     fun resolveAsync(host: String, onResult: (List<String>) -> Unit) {
         thread(name = "diagram-dns", isDaemon = true) {

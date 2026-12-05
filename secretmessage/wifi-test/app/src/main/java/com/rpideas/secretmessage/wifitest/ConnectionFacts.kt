@@ -30,7 +30,26 @@ internal data class ConnectionFacts(
     val doorbell: Doorbell.Presence = Doorbell.Presence.UNKNOWN,
     val voiceMedia: MediaOutcome = MediaOutcome.NOT_TRIED,
     val videoMedia: MediaOutcome = MediaOutcome.NOT_TRIED,
+    /** What the relay's TLS handshake stated, when the relay path was used. */
+    val tls: TlsHandshake? = null,
 ) {
+    /**
+     * What the relay connection stated about the far end, taken from the live handshake.
+     *
+     * Every field is nullable on purpose: Android and OkHttp do not populate all of them on all
+     * versions, and the screen prints "the server did not report it" instead of a blank or a guess.
+     */
+    data class TlsHandshake(
+        val httpStatus: Int? = null,
+        val httpProtocol: String? = null,
+        val server: String? = null,
+        val tlsVersion: String? = null,
+        val cipherSuite: String? = null,
+        val certificateSubject: String? = null,
+        val certificateIssuer: String? = null,
+        /** The address the relay name resolved to at the moment the socket opened. */
+        val remoteAddress: String? = null,
+    ) {
     enum class MediaOutcome { NOT_TRIED, CONNECTED, FAILED_NO_PATH, FAILED_TIMEOUT, FAILED_PERMISSION }
 
     /** One line per fact, each labelled so it is readable aloud over a phone. */

@@ -147,12 +147,29 @@ class DiagnosticsTest(unittest.TestCase):
         self.assertIn("Doorbell.link.value == Doorbell.Link.OFF", diag,
                       "this phone being offline must not be reported as the other phone being offline")
 
-    def test_diagnostics_never_report_an_address(self):
+    def test_diagnostics_show_only_addresses_that_are_real_or_masked(self):
+        # This test used to forbid addresses outright. The owner then asked for them twice: "need
+        # drawing and IP and next relay IP and this phone", followed by "capture and show all
+        # possible details". So the invariant is no longer "no addresses"; it is "no invented
+        # address, and this phone's own public address is masked".
         facts = (SHARED / "ConnectionFacts.kt").read_text(encoding="utf-8")
-        # The model takes no address-like input at all; this pins that shape.
-        for forbidden in ("ipAddress", "host:port", "remoteAddress", "socketAddress"):
-            self.assertNotIn(forbidden, facts,
-                             f"ConnectionFacts must not carry {forbidden} onto a screen people photograph")
+        self.assertIn("val remoteAddress: String?", facts,
+                      "the relay's real address belongs on the diagram")
+        self.assertIn("data class TlsHandshake", facts,
+                      "the handshake facts come from the live connection, not a guess")
+        # Everything in the handshake model is nullable: an absent field must stay absent rather
+        # than be filled with a plausible value.
+        block = facts.split("data class TlsHandshake", 1)[1].split(") {", 1)[0]
+        for line in block.splitlines():
+            if line.strip().startswith("val "):
+                self.assertIn("?", line, f"handshake field must be nullable: {line.strip()}")
+        identity = (SHARED / "NetworkIdentity.kt").read_text(encoding="utf-8")
+        self.assertIn("fun maskAddress(", identity,
+                      "this phone's own public address must never be shown in full")
+        screen = (SHARED / "ConnectionDiagnosticsScreen.kt").read_text(encoding="utf-8")
+        self.assertIn("NetworkIdentity.maskAddress", (SHARED / "ConnectionDiagram.kt").read_text(encoding="utf-8"))
+        self.assertNotIn("Log.", screen, "none of this may be logged")
+        self.assertNotIn("writeText", screen, "none of this may be written to a file")
 
     def test_the_verdict_never_promises_calls_from_messages(self):
         facts = (SHARED / "ConnectionFacts.kt").read_text(encoding="utf-8")

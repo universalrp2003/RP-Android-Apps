@@ -125,6 +125,39 @@ class AddressesSayWhoseTheyAreTest(unittest.TestCase):
         self.assertIn("No STUN server answered", self.diagram)
 
 
+class DeviceDetailsAreHonestTest(unittest.TestCase):
+    """The details card: everything readable, and an honest word where Android gives nothing."""
+
+    def setUp(self):
+        self.identity = (SRC / "NetworkIdentity.kt").read_text(encoding="utf-8")
+        self.screen = (SRC / "ConnectionDiagnosticsScreen.kt").read_text(encoding="utf-8")
+
+    def test_details_cover_what_android_really_reports(self):
+        for label in ("Network type", "Connected", "Metered", "Interface", "All addresses",
+                      "Router", "DNS servers", "Private DNS", "Relay", "Calls use STUN"):
+            self.assertIn(f'add("{label}" to', self.identity,
+                          f"the details card must state {label}")
+
+    def test_details_state_the_gaps_instead_of_filling_them(self):
+        # Where Android gives an app nothing, the line says so rather than showing a guess.
+        self.assertIn("Other phone's address", self.identity)
+        self.assertIn("not readable since Android 6", self.identity,
+                      "a MAC address is not obtainable and must not be invented")
+        self.assertIn("not reported", self.identity)
+
+    def test_details_do_not_block_the_main_thread(self):
+        self.assertIn("withContext(Dispatchers.IO) { identity.details(", self.screen,
+                      "reading link properties and interfaces is I/O")
+
+    def test_the_public_address_is_asked_once_for_the_whole_screen(self):
+        body = self.screen.split("internal fun ConnectionDiagnosticsScreen(", 1)[1].split("Scaffold(", 1)[0]
+        self.assertEqual(body.count("publicAddressAsync"), 1,
+                         "two lookups could disagree with each other on one screen")
+
+    def test_the_details_card_is_on_the_screen(self):
+        self.assertIn("DeviceDetailsCard(facts = facts, publicAddress = publicAddress)", self.screen)
+
+
 class DiagramTestsExistTest(unittest.TestCase):
     def test_the_pure_logic_has_unit_tests(self):
         tests = (TEST / "ConnectionDiagramTest.kt").read_text(encoding="utf-8")
@@ -137,6 +170,9 @@ class DiagramTestsExistTest(unittest.TestCase):
             "thisPhonesPublicAddressIsShownMaskedAndLabelled",
             "noStunAnswerIsStatedRatherThanFaked",
             "aPublicAddressKeepsItsNetworkAndLosesItsLastGroup",
+            "theRelayHandshakeIsShownFieldByField",
+            "aSilentHandshakeShowsNothingRatherThanUnknowns",
+            "theRelayNodeCarriesTheHandshakeDetail",
         ):
             self.assertIn(f"fun {name}(", tests)
 

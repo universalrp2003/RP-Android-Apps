@@ -46,6 +46,7 @@ internal class SessionReport {
         relayConnected = null
         relayPaired = null
         relayEnded = null
+        tls = null
         voice = ConnectionFacts.MediaOutcome.NOT_TRIED
         video = ConnectionFacts.MediaOutcome.NOT_TRIED
     }
@@ -93,6 +94,19 @@ internal class SessionReport {
         relayPaired = pairedMillis
         relayEnded = ended
     }
+
+    private var tls: ConnectionFacts.TlsHandshake? = null
+
+    /**
+     * What the relay's handshake stated. Held only in memory for the connection screen, like every
+     * other fact here: closing the screen or the app drops it.
+     */
+    @Synchronized
+    fun relayHandshake(handshake: ConnectionFacts.TlsHandshake?) {
+        tls = handshake
+    }
+
+    @Synchronized fun relayHandshake(): ConnectionFacts.TlsHandshake? = tls
 
     @Synchronized
     fun voiceOutcome(outcome: ConnectionFacts.MediaOutcome) {

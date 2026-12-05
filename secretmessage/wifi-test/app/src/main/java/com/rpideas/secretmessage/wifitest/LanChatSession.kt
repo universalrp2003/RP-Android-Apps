@@ -241,6 +241,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
             }.also {
                 report.connection(link.summary)
                 report.relaySummary(link.connectedAfterMillis, link.pairedAfterMillis, link.endedNote)
+                report.relayHandshake(link.handshake)
             }
         }
     }
@@ -328,6 +329,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
             }.also {
                 report.connection(link.summary)
                 report.relaySummary(link.connectedAfterMillis, link.pairedAfterMillis, link.endedNote)
+                report.relayHandshake(link.handshake)
             }
         }
             // The wait is over and we never paired: the other phone must stop ringing.
@@ -394,6 +396,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
             }.also {
                 report.connection(link.summary)
                 report.relaySummary(link.connectedAfterMillis, link.pairedAfterMillis, link.endedNote)
+                report.relayHandshake(link.handshake)
             }
         }
     }

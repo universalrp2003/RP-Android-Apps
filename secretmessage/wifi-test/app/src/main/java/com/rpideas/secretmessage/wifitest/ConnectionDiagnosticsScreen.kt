@@ -58,6 +58,13 @@ internal fun ConnectionDiagnosticsScreen(
     val context = appContext()
     val diagnostics = remember(context) { ConnectionDiagnostics(context) }
     var reach by remember { mutableStateOf(Reach.CHECKING) }
+    // Asked once, at the screen level: both the diagram and the details card describe the same
+    // phone, so they must not disagree by asking a server twice.
+    var publicAddress by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        val identity = NetworkIdentity(context)
+        identity.publicAddressAsync { publicAddress = it }
+    }
     var autoPing by remember { mutableStateOf(true) }
     var lastChecked by remember { mutableStateOf<String?>(null) }
 
@@ -132,7 +139,8 @@ internal fun ConnectionDiagnosticsScreen(
                 }
             }
 
-            ConnectionDiagramCard(facts = facts, reach = reach)
+            ConnectionDiagramCard(facts = facts, reach = reach, publicAddress = publicAddress)
+            DeviceDetailsCard(facts = facts, publicAddress = publicAddress)
 
             Card {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -190,12 +198,11 @@ internal fun ConnectionDiagnosticsScreen(
  * read aloud.
  */
 @Composable
-private fun ConnectionDiagramCard(facts: ConnectionFacts, reach: Reach) {
+private fun ConnectionDiagramCard(facts: ConnectionFacts, reach: Reach, publicAddress: String?) {
     val context = appContext()
     val identity = remember(context) { NetworkIdentity(context) }
     var thisAddresses by remember { mutableStateOf<List<String>>(emptyList()) }
     var resolved by remember { mutableStateOf<List<String>>(emptyList()) }
-    var publicAddress by remember { mutableStateOf<String?>(null) }
 
     // The relay's addresses are looked up when it is actually the relay path; there is no point
     // resolving a name this chat never used. The public address is asked of a STUN server on both
@@ -203,7 +210,6 @@ private fun ConnectionDiagramCard(facts: ConnectionFacts, reach: Reach) {
     // link is possible.
     LaunchedEffect(facts.sameWifi) {
         thisAddresses = withContext(Dispatchers.IO) { identity.localAddresses() }
-        identity.publicAddressAsync { found -> publicAddress = found }
         if (!facts.sameWifi) {
             identity.resolveAsync(NetworkIdentity.relayHost()) { found -> resolved = found }
         }
@@ -217,6 +223,7 @@ private fun ConnectionDiagramCard(facts: ConnectionFacts, reach: Reach) {
         relayResolved = resolved,
         reach = reach,
         thisPublicAddress = publicAddress,
+        handshake = facts.tls,
     )
 
     Card {
@@ -245,6 +252,47 @@ private fun ConnectionDiagramCard(facts: ConnectionFacts, reach: Reach) {
             Text(tr("What is used on each hop"), fontWeight = FontWeight.Bold)
             ConnectionDiagram.protocols().forEach { (label, value) ->
                 Text(tr("{0}: {1}", label, value), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+/**
+ * Everything else the app can honestly say about this phone and the networks it is on.
+ *
+ * The owner asked to "capture and show all possible details", so this covers what a person can
+ * check for themselves: which network is active, whether it is metered, the addresses Android
+ * reports for each interface, the router the phone was given, DNS servers, the relays and STUN
+ * servers the app is configured to use, and this app's own build.
+ *
+ * It stops where honesty stops. Android does not tell an app the other phone's address, the MAC
+ * address of its own Wi-Fi interface, or the carrier's real public address, so those lines say so
+ * instead of showing something that looks like an answer.
+ */
+@Composable
+private fun DeviceDetailsCard(facts: ConnectionFacts, publicAddress: String?) {
+    val context = appContext()
+    // Reading link properties and every interface is I/O, so it happens off the main thread and
+    // the card fills in when the answer arrives.
+    var details by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    LaunchedEffect(context, publicAddress) {
+        val identity = NetworkIdentity(context)
+        details = withContext(Dispatchers.IO) { identity.details(publicAddress) }
+    }
+    Card {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(tr("This phone and this network"), fontWeight = FontWeight.Bold)
+            details.forEach { (label, value) ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(tr(label), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(value, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                }
+            }
+            facts.tls?.let { tls ->
+                Text(tr("The relay connection"), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
+                ConnectionDiagram.handshakeDetails(tls).forEach { line ->
+                    Text(line, fontSize = 11.sp)
+                }
             }
         }
     }

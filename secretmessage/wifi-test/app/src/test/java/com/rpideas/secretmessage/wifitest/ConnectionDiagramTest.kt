@@ -145,6 +145,55 @@ class ConnectionDiagramTest {
     }
 
     @Test
+    fun theRelayHandshakeIsShownFieldByField() {
+        val handshake = ConnectionFacts.TlsHandshake(
+            httpStatus = 101,
+            httpProtocol = "HTTP_1_1",
+            server = "cloudflare",
+            tlsVersion = "TLSv1.3",
+            cipherSuite = "TLS_AES_128_GCM_SHA256",
+            certificateSubject = "CN=*.workers.dev",
+            certificateIssuer = "CN=Cloudflare Inc ECC CA-3",
+            remoteAddress = "104.16.0.1",
+        )
+        val lines = ConnectionDiagram.handshakeDetails(handshake)
+        // Everything the live handshake stated is on the screen, labelled.
+        assertTrue(lines.contains("connected to · 104.16.0.1"))
+        assertTrue(lines.contains("TLS · TLSv1.3"))
+        assertTrue(lines.contains("cipher · TLS_AES_128_GCM_SHA256"))
+        assertTrue(lines.contains("HTTP · HTTP_1_1"))
+        assertTrue(lines.contains("handshake · HTTP 101"))
+        assertTrue(lines.contains("server · cloudflare"))
+        assertTrue(lines.contains("certificate · CN=*.workers.dev"))
+        assertTrue(lines.contains("issued by · CN=Cloudflare Inc ECC CA-3"))
+    }
+
+    @Test
+    fun aSilentHandshakeShowsNothingRatherThanUnknowns() {
+        // A server that sends no Server header must produce no line at all: a row of "unknown"
+        // reads as a fault when it is only the server choosing to be quiet.
+        val lines = ConnectionDiagram.handshakeDetails(ConnectionFacts.TlsHandshake(httpStatus = 101))
+        assertEquals(listOf("handshake · HTTP 101"), lines)
+        assertTrue(ConnectionDiagram.handshakeDetails(null).isEmpty())
+    }
+
+    @Test
+    fun theRelayNodeCarriesTheHandshakeDetail() {
+        val picture = ConnectionDiagram.picture(
+            sameWifi = false,
+            thisAddresses = listOf("192.168.1.7"),
+            peerAddress = null,
+            relayHost = "secretmessage-relay.universalrp2003.workers.dev",
+            relayResolved = listOf("104.16.0.1"),
+            reach = Reach.ONLINE,
+            handshake = ConnectionFacts.TlsHandshake(tlsVersion = "TLSv1.3", remoteAddress = "104.16.0.1"),
+        )
+        val relay = picture.nodes.first { it.kind == ConnectionDiagram.Node.Kind.RELAY }
+        assertTrue(relay.addresses.contains("TLS · TLSv1.3"))
+        assertTrue(relay.addresses.contains("connected to · 104.16.0.1"))
+    }
+
+    @Test
     fun theOfflinePhoneIsNotDrawnAsConnected() {
         val picture = sameWifi(Reach.OFFLINE)
         assertTrue(picture.secrecy.contains("not answering"))

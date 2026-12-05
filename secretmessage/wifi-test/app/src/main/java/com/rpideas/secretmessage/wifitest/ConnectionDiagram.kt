@@ -88,6 +88,7 @@ internal object ConnectionDiagram {
      * @param relayResolved the relay's resolved addresses, when known
      * @param reach ONLINE/OFFLINE/UNKNOWN, so a dead end is stated rather than drawn as working
      * @param thisPublicAddress the public address a STUN server reported for this phone, unmasked
+     * @param handshake what the relay's own TLS handshake stated, when that path was used
      */
     fun picture(
         sameWifi: Boolean,
@@ -97,6 +98,7 @@ internal object ConnectionDiagram {
         relayResolved: List<String>,
         reach: Reach,
         thisPublicAddress: String? = null,
+        handshake: ConnectionFacts.TlsHandshake? = null,
     ): Picture {
         // Each address says which box it belongs to, and where it was seen from: the LAN address is
         // only meaningful on this Wi-Fi, the Internet one is how the outside world sees this phone.
@@ -130,7 +132,7 @@ internal object ConnectionDiagram {
         )
 
         return if (sameWifi) sameWifiPicture(thisPhone, otherPhone, reach)
-        else relayPicture(thisPhone, otherPhone, relayHost, relayResolved, reach)
+        else relayPicture(thisPhone, otherPhone, relayHost, relayResolved, reach, handshake)
     }
 
     private fun sameWifiPicture(thisPhone: Node, otherPhone: Node, reach: Reach): Picture {
@@ -163,6 +165,7 @@ internal object ConnectionDiagram {
         relayHost: String?,
         relayResolved: List<String>,
         reach: Reach,
+        handshake: ConnectionFacts.TlsHandshake?,
     ): Picture {
         val host = relayHost ?: RelayLink.RELAY_URL.removePrefix("wss://")
         val dns = Node(
@@ -178,7 +181,9 @@ internal object ConnectionDiagram {
         )
         val relay = Node(
             title = "Relay",
-            addresses = listOf("relay · $host") + relayResolved.map { "relay IP · $it" },
+            addresses = listOf("relay · $host") +
+                relayResolved.map { "relay IP · $it" } +
+                handshakeDetails(handshake),
             note = "A Cloudflare Worker. It pairs the two phones in one room and forwards sealed bytes " +
                 "in both directions. It has no key and cannot read anything.",
             kind = Node.Kind.RELAY,
@@ -203,6 +208,28 @@ internal object ConnectionDiagram {
                     "come back rather than being stored on the relay."
             },
         )
+    }
+
+    /**
+     * What the live relay connection said about itself, as labelled lines.
+     *
+     * Only what was actually observed is returned: a field the handshake left empty produces no
+     * line at all rather than a line saying "unknown", because a list of unknowns reads as a fault
+     * when it is only the server choosing not to send a header. The certificate is the one the phone
+     * validated, which is what makes this line worth trusting.
+     */
+    fun handshakeDetails(handshake: ConnectionFacts.TlsHandshake?): List<String> {
+        if (handshake == null) return emptyList()
+        return buildList {
+            handshake.remoteAddress?.let { add("connected to · $it") }
+            handshake.tlsVersion?.let { add("TLS · $it") }
+            handshake.cipherSuite?.let { add("cipher · $it") }
+            handshake.httpProtocol?.let { add("HTTP · $it") }
+            handshake.httpStatus?.let { add("handshake · HTTP $it") }
+            handshake.server?.let { add("server · $it") }
+            handshake.certificateSubject?.let { add("certificate · $it") }
+            handshake.certificateIssuer?.let { add("issued by · $it") }
+        }
     }
 
     /**
