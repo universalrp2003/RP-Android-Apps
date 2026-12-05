@@ -34,6 +34,39 @@ BUILD_SH = P2P / "build-phone-to-phone.sh"
 MAX_DRAWN_NOTICE_CHARS = 46
 
 
+def strip_non_code(source):
+    """Drop comments, string literals and `import` lines so only real references remain.
+
+    Deliberately forgiving: the goal is to remove false alarms, and a false negative here costs
+    less than a test that cries wolf on every comment.
+    """
+    out = []
+    i = 0
+    n = len(source)
+    while i < n:
+        if source.startswith("//", i):
+            j = source.find("\n", i)
+            i = n if j < 0 else j
+        elif source.startswith("/*", i):
+            j = source.find("*/", i)
+            i = n if j < 0 else j + 2
+        elif source.startswith('"""', i):
+            j = source.find('"""', i + 3)
+            i = n if j < 0 else j + 3
+            out.append(" ")
+        elif source[i] == '"':
+            i += 1
+            while i < n and source[i] != '"':
+                i += 2 if source[i] == "\\" else 1
+            i += 1
+            out.append(" ")
+        else:
+            out.append(source[i])
+            i += 1
+    text = "".join(out)
+    return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("import "))
+
+
 def string_literals(source):
     return re.findall(r'"((?:[^"\\]|\\.)*)"', source)
 
@@ -170,3 +203,56 @@ class BuildScriptMatchesTheAppTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DeclarationsResolveTest(unittest.TestCase):
+    """Everything a file names should be declared somewhere, or imported.
+
+    This is not a compiler. It catches the specific mistake that broke the 1.2.0 build: a class
+    (`PreviewSettingsStore`) used in `ChatViewModel.kt` with no import and no same-package
+    declaration. Kotlin reported it as eight unrelated "unresolved reference" errors downstream,
+    which is why the local source-assertion suite could not see it and only CI could.
+    """
+
+    MODULES = [
+        PRODUCT,
+        WIFI,
+    ]
+
+    def _packages(self):
+        """Map simple name -> set of packages declaring it, plus each file's own package."""
+        declared = {}
+        files = {}
+        for module in self.MODULES:
+            for path in module.rglob("*.kt"):
+                source = path.read_text(encoding="utf-8")
+                match = re.search(r"^package ([\w.]+)", source, re.MULTILINE)
+                package = match.group(1) if match else ""
+                files[path] = (package, source)
+                for name in re.findall(r"^(?:internal |private |abstract |open |sealed |data |enum |value )*"
+                                      r"(?:class|object|interface) (\w+)", source, re.MULTILINE):
+                    declared.setdefault(name, set()).add(package)
+        return declared, files
+
+    def test_classes_used_are_imported_or_local(self):
+        declared, files = self._packages()
+        offenders = []
+        for path, (package, source) in files.items():
+            imported = set(re.findall(r"^import [\w.]+\.(\w+)$", source, re.MULTILINE))
+            local = set(re.findall(r"^(?:internal |private |abstract |open |sealed |data |enum |value )*"
+                                   r"(?:class|object|interface) (\w+)", source, re.MULTILINE))
+            for name in declared:
+                if name in local or name in imported or len(name) < 6:
+                    continue
+                # Only the case that breaks compilation: the name is used and nothing brings it
+                # in. Strip better-than-nothing matches first — a name that only appears in a
+                # comment, a string, or as the tail of a fully qualified reference is fine.
+                code = strip_non_code(source)
+                if not re.search(rf"(?<![\w.]){name}\b", code):
+                    continue
+                if declared[name] <= {package}:
+                    continue
+                offenders.append(f"{path.name}: {name}")
+        self.assertEqual([], offenders,
+                         "these names are used but neither imported nor declared locally; Kotlin "
+                         "will refuse to compile:\n  " + "\n  ".join(offenders))

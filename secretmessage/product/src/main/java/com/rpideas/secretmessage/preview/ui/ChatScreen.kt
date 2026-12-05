@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rpideas.secretmessage.preview.chat.ChatTimerPolicy
+import com.rpideas.secretmessage.preview.chat.MessageTicks
 import com.rpideas.secretmessage.preview.model.EphemeralMessage
 import com.rpideas.secretmessage.preview.model.InlineSegment
 import com.rpideas.secretmessage.preview.model.MessageDeliveryState

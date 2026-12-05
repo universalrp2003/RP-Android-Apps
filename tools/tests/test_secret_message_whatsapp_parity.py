@@ -71,21 +71,40 @@ class AwayInboxTest(unittest.TestCase):
 
 
 class ExpiryPurgeTest(unittest.TestCase):
+    """An expired unread message must vanish from the sender's phone too.
+
+    The hook that carries the purge lives in the product module, not in the app: the app depends on
+    product, so product cannot import the app. An earlier version had it the other way round and
+    the app did not compile at all — hence the explicit ownership check below.
+    """
+
     def test_an_expired_unread_message_is_purged_on_the_sender_too(self):
         sweeper = (WIFI / "AwayInboxSweeper.kt").read_text(encoding="utf-8")
-        self.assertIn("PurgeNowSync(entry.id)", sweeper,
+        self.assertIn("PurgeNowSync(id)", sweeper,
                       "expiry must reach the sender, or the text lingers on their phone")
-        self.assertIn("AwayInboxPurge.dispatch", sweeper)
+        self.assertIn("OutboundPurge.dispatch", sweeper)
+
+    def test_the_hook_lives_in_the_module_everyone_can_import(self):
+        model = (PRODUCT / "chat" / "ChatViewModel.kt").read_text(encoding="utf-8")
+        self.assertIn("object OutboundPurge", model)
+        sweeper = (WIFI / "AwayInboxSweeper.kt").read_text(encoding="utf-8")
+        self.assertNotIn("object OutboundPurge", sweeper,
+                         "a second copy would silently receive nothing")
+        self.assertIn("import com.rpideas.secretmessage.preview.chat.OutboundPurge", sweeper)
 
     def test_purge_is_connected_to_the_real_transport(self):
         model = (PRODUCT / "chat" / "ChatViewModel.kt").read_text(encoding="utf-8")
-        self.assertIn("AwayInboxPurge.connect", model,
+        self.assertIn("OutboundPurge.connect", model,
                       "without this the purge never leaves the phone")
 
     def test_a_missing_transport_does_not_crash_the_sweep(self):
+        model = (PRODUCT / "chat" / "ChatViewModel.kt").read_text(encoding="utf-8")
+        self.assertIn("send?.invoke(payload) ?: false", model)
+
+    def test_the_purge_does_not_run_on_the_sweep_thread(self):
         sweeper = (WIFI / "AwayInboxSweeper.kt").read_text(encoding="utf-8")
-        self.assertIn("fun dispatch(payload: DecryptedChatPayload): Boolean = send?.invoke(payload) ?: false",
-                      sweeper)
+        self.assertIn("Dispatchers.Default", sweeper,
+                      "the transport call suspends; on the main-thread tick it would block the UI")
 
     def test_removal_is_explained_to_both_sides(self):
         notice = (PRODUCT / "chat" / "RemovedNotice.kt").read_text(encoding="utf-8")

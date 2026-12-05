@@ -4,7 +4,11 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import com.rpideas.secretmessage.preview.chat.OutboundPurge
 import com.rpideas.secretmessage.preview.model.DecryptedChatPayload
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 /**
  * Keeps the away inbox honest: updates the notification's countdown, and when an item reaches
@@ -22,6 +26,8 @@ internal object AwayInboxSweeper {
     private var app: Context? = null
     /** Which items have already made a sound, so a countdown tick is silent and an arrival is not. */
     private var alerted: Set<String> = emptySet()
+    /** Purges leave the main thread here; they suspend on the socket. */
+    private val queue = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     fun start(context: Context) {
         app = context.applicationContext
@@ -42,8 +48,11 @@ internal object AwayInboxSweeper {
             val now = SystemClock.elapsedRealtime()
             val expired = AwayInbox.sweep(now)
             // Tell the sender to drop its copy, so an unread message does not linger on their phone.
-            for (entry in expired) {
-                runCatching { AwayInboxPurge.dispatch(DecryptedChatPayload.PurgeNowSync(entry.id)) }
+            if (expired.isNotEmpty()) {
+                // The dispatch suspends on the socket, so it runs off the sweep's main-thread tick;
+                // the entries are already gone from the inbox either way.
+                val ids = expired.map { it.id }
+                queue.add { ids.forEach { id -> runCatching { OutboundPurge.dispatch(DecryptedChatPayload.PurgeNowSync(id)) } } }
             }
             val entries = AwayInbox.entries.value
             if (entries.isEmpty()) {
@@ -73,25 +82,3 @@ internal object AwayInboxSweeper {
     }
 }
 
-/**
- * How an expiry reaches the sender. Kept as its own object so the sweeper does not need a session
- * reference, and so a test can install a probe without starting Android.
- *
- * Without a connected dispatch, an expired item is removed from this phone only. That is a
- * deliberate safe default: failing to purge is better than crashing the sweep and leaving the
- * countdown stuck.
- */
-internal object AwayInboxPurge {
-    private var send: ((DecryptedChatPayload) -> Boolean)? = null
-
-    fun connect(dispatch: (DecryptedChatPayload) -> Boolean) {
-        send = dispatch
-    }
-
-    fun dispatch(payload: DecryptedChatPayload): Boolean = send?.invoke(payload) ?: false
-
-    /** Tests only: forget the connected transport. */
-    fun reset() {
-        send = null
-    }
-}

@@ -13,6 +13,7 @@ import com.rpideas.secretmessage.preview.model.MessageContent
 import com.rpideas.secretmessage.preview.model.MessageDeliveryState
 import com.rpideas.secretmessage.preview.model.VectorStroke
 import com.rpideas.secretmessage.preview.settings.PreviewSettings
+import com.rpideas.secretmessage.preview.settings.PreviewSettingsStore
 import com.rpideas.secretmessage.preview.store.ConversationCodec
 import com.rpideas.secretmessage.preview.transport.MlsSessionStatus
 import com.rpideas.secretmessage.preview.transport.SecretMessageMlsTransport
@@ -24,6 +25,28 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+
+/**
+ * How an expiry reaches the sender when this phone is the receiver.
+ *
+ * It lives in this module because the app depends on it, not the reverse; the app connects its
+ * transport here when a session comes up. With nothing connected, an expired item is removed from
+ * this phone only — failing to purge is better than crashing the sweep.
+ */
+object OutboundPurge {
+    private var send: (suspend (DecryptedChatPayload) -> Boolean)? = null
+
+    fun connect(dispatch: suspend (DecryptedChatPayload) -> Boolean) {
+        send = dispatch
+    }
+
+    suspend fun dispatch(payload: DecryptedChatPayload): Boolean = send?.invoke(payload) ?: false
+
+    /** Tests only: forget the connected transport. */
+    fun reset() {
+        send = null
+    }
+}
 
 /**
  * RAM-only chat state for the preview, adapted from the WhisperPad ChatViewModel. Messages and the
@@ -98,7 +121,10 @@ class ChatViewModel @JvmOverloads constructor(
         }
         // An away-inbox item that reached 300 seconds without being opened must disappear from the
         // sender's phone too, not just this one. This is the same purge the in-chat expiry uses.
-        AwayInboxPurge.connect { payload -> transport.sendMlsApplicationMessage(payload) }
+        //
+        // The hook is owned here rather than in the app, because this module must not depend on the
+        // app; the app connects its socket to it at start-up.
+        OutboundPurge.connect { payload -> transport.sendMlsApplicationMessage(payload) }
         viewModelScope.launch {
             while (isActive) {
                 commit(ChatStateMachine.expire(mutableMessages.value, now()))
