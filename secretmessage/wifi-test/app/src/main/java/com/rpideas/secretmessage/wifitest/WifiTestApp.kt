@@ -94,7 +94,7 @@ internal fun WifiTestApp(
         when {
             connected == null -> ConnectionFacts()
             else -> ConnectionFacts(
-                sameWifi = !connected.internet,
+                sameWifi = !session.usingInternetRelay,
                 relayConnectedMillis = session.report.relayConnectedMillis(),
                 relayPairedMillis = session.report.relayPairedMillis(),
                 relayEnded = session.report.relayEndedNote(),
@@ -112,7 +112,7 @@ internal fun WifiTestApp(
     var chatNotice by remember { mutableStateOf<String?>(null) }
     // "Your unread message was removed after 5 minutes" etc. Comes from the state machine so the
     // wording is identical on both phones and never contains the removed text.
-    val removalNotice by viewModel.removalNotice.collectAsState()
+    val removalNotice by viewModel.removalNotice.collectAsStateWithLifecycle()
     LaunchedEffect(removalNotice) {
         if (removalNotice != null) chatNotice = removalNotice
     }
@@ -211,7 +211,7 @@ internal fun WifiTestApp(
                     showGuide -> GuideScreen(onBack = { showGuide = false })
                     showConnectionCheck -> ConnectionDiagnosticsScreen(
                         inboxId = (connection as? ConnectionState.Connected)
-                            ?.let { Contacts.book(context).find(it.prompt.peerDevice)?.card?.inboxId },
+                            ?.let { Contacts.book(LocalContext.current).find(it.prompt.peerDevice)?.card?.inboxId },
                         facts = lastConnectionFacts,
                         onBack = { showConnectionCheck = false },
                     )

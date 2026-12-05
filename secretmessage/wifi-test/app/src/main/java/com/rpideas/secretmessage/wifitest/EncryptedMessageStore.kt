@@ -135,10 +135,10 @@ internal class EncryptedMessageStore(context: Context) {
         return removed
     }
 
-    fun totalBytes(): Long =
-        (conversations.listFiles().orEmpty() + assets.listFiles().orEmpty())
-            .filter { it.isFile }
-            .sumOf { it.length() }
+    fun totalBytes(): Long = buildList<File> {
+        addAll(conversations.listFiles().orEmpty())
+        addAll(assets.listFiles().orEmpty())
+    }.filter { it.isFile }.sumOf { it.length() }
 
     /** Remove everything. Used on sign-out, on a failed key, and by tests. */
     fun clearAll(): Boolean {

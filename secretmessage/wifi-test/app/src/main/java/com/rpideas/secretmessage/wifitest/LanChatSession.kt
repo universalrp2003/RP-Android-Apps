@@ -88,6 +88,14 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
     @Volatile
     private var via = VIA_WIFI
 
+    /**
+     * True when this chat is going over the internet relay rather than direct on the same Wi-Fi.
+     * Exposed because the connection check needs to say which path was used, and the connection
+     * state itself deliberately carries only the safety prompt.
+     */
+    val usingInternetRelay: Boolean
+        get() = via == VIA_INTERNET
+
     /** The other phone's device ID once the chat opened, for its doorbell card. */
     @Volatile
     private var peerDevice: String? = null
