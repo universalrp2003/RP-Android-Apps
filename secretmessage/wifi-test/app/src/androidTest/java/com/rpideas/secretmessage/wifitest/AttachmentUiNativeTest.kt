@@ -149,18 +149,22 @@ class AttachmentUiNativeTest {
             }
             withTimeout(8_000) { sending.worker.state.first { it.phase == AttachmentTransferEngine.Phase.COMPLETE } }
             withTimeout(8_000) { receiving.worker.state.first { it.phase == AttachmentTransferEngine.Phase.COMPLETE } }
-            val downloaded = receiving.lastDownload ?: error("Verified file was not saved to Downloads")
-            assertNotEquals(source, downloaded)
-            assertEquals("File saved to Downloads.", receiving.worker.issue.value)
-            assertArrayEquals(bytes, resolver.openInputStream(downloaded)!!.use { it.readBytes() })
-            resolver.query(downloaded, arrayOf(MediaStore.Downloads.RELATIVE_PATH, MediaStore.Downloads.IS_PENDING), null, null, null)!!.use {
+            // 1.2.0 rule: accepting a file receives it into encrypted storage and stops there.
+            // Nothing reaches Downloads until the person explicitly saves it, so lastDownload must
+            // still be null here. The earlier version of this test asserted the opposite and was
+            // checking for automatic export that no longer exists.
+            assertNull(receiving.lastDownload)
+            assertTrue("a received file must be savable", receiving.canSave())
+            assertTrue(receiving.save(destination))
+            withTimeout(8_000) { receiving.worker.issue.first { it == "File saved." } }
+            assertNotEquals(source, destination)
+            assertArrayEquals(bytes, resolver.openInputStream(destination)!!.use { it.readBytes() })
+            // Only an explicit save lands in Download/, and it is not left pending.
+            resolver.query(destination, arrayOf(MediaStore.Downloads.RELATIVE_PATH, MediaStore.Downloads.IS_PENDING), null, null, null)!!.use {
                 assertTrue(it.moveToFirst()); assertEquals("Download/", it.getString(0)); assertEquals(0, it.getInt(1))
             }
             // The duplicate source name must not have been overwritten.
             assertArrayEquals(bytes, resolver.openInputStream(source)!!.use { it.readBytes() })
-            assertTrue(receiving.canSave()); assertTrue(receiving.save(destination))
-            withTimeout(8_000) { receiving.worker.issue.first { it == "File saved." } }
-            assertArrayEquals(bytes, resolver.openInputStream(destination)!!.use { it.readBytes() })
         } finally {
             sender?.close(); receiver?.close(); a.close(); b.close()
             receiver?.lastDownload?.let { resolver.delete(it, null, null) }
