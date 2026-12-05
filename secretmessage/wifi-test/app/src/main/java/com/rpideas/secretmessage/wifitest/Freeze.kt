@@ -36,7 +36,7 @@ internal object Freeze {
     fun apply(context: Context) {
         val app = context.applicationContext
         wasReady = wasReady || ReadyMode.enabled(app)
-        val session = LanChatSession.existing()
+        val session = WifiChat.existing()
         endedChat = session?.isOpen() == true
         runCatching {
             // End the chat first: the relay socket, any in-flight ring and the microphone all hang

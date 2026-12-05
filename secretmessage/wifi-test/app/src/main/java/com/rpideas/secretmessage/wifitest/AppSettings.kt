@@ -97,7 +97,7 @@ internal fun AppSettingsSections(info: AppSettingsInfo, actions: ConnectActions,
         AppSwitches.setStopOnRestart(context, on)
         // Apply it now: the away timer is already scheduled or already cancelled, and a switch that
         // only takes effect on the next chat looks broken.
-        runCatching { LanChatSession.existing()?.reapplyAwayPolicy() }
+        runCatching { WifiChat.existing()?.reapplyAwayPolicy() }
     }
 
     AppSection(tr("Language")) {

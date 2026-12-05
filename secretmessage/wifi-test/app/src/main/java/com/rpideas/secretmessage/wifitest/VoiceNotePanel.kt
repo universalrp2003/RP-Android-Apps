@@ -179,7 +179,7 @@ internal fun VoiceNotePanel(session: LanChatSession, controller: AttachmentUiCon
     }
 
     /** Waits a short, bounded time for the recorder to finish writing, then sends once. */
-    private fun awaitReadyAndSend(attemptsLeft: Int, delayMillis: Long) {
+    fun awaitReadyAndSend(attemptsLeft: Int, delayMillis: Long) {
         when (capture.phase) {
             VoiceNoteCapture.Phase.READY -> sendReady()
             VoiceNoteCapture.Phase.RECORDING -> {

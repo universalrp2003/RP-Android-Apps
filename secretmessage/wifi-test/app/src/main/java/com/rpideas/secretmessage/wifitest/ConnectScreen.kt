@@ -51,7 +51,7 @@ import com.rpideas.secretmessage.preview.ui.PanelRaised
 import com.rpideas.secretmessage.preview.ui.Warm
 
 /** What the connect screen and the app's settings ask the activity to do. */
-interface ConnectActions {
+internal interface ConnectActions {
     /** Starts a chat through the Internet relay. */
     fun startHost()
 

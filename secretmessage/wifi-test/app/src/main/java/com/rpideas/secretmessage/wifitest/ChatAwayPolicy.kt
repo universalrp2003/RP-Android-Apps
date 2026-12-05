@@ -48,17 +48,17 @@ internal object PeerLivenessPolicy {
         UNKNOWN,
     }
 
-    data class Decision(val goneSince: Long?, val end: Boolean)
+    data class Decision(val silentSince: Long?, val end: Boolean)
 
     /**
-     * @param goneSince when the other phone was first positively reported gone, or null
+     * @param silentSince when the other phone was first positively reported gone, or null
      * @param signal what the last check said
      * @param answeredRecently true when anything at all just arrived from the other phone
      * @param enabled the person's "Start on restart" switch; without it nothing ends automatically
      * @param busy a call or a transfer is running, which is its own proof of life
      */
     fun update(
-        goneSince: Long?,
+        silentSince: Long?,
         signal: Signal,
         answeredRecently: Boolean,
         enabled: Boolean,
@@ -68,7 +68,7 @@ internal object PeerLivenessPolicy {
         // Anything short of "positively gone" clears the clock. This is what stops a quiet chat
         // from being killed while both people are simply reading.
         if (!enabled || busy || answeredRecently || signal != Signal.GONE) return Decision(null, false)
-        val start = goneSince?.takeIf { it <= now } ?: now
+        val start = silentSince?.takeIf { it <= now } ?: now
         return Decision(start, now - start >= SILENT_LIMIT_MS)
     }
 }

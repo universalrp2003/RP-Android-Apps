@@ -165,7 +165,7 @@ internal object Doorbell {
             .post(ring.toRequestBody("application/octet-stream".toMediaType()))
             .build()
         return try {
-            client.newCall(request).execute().use { response ->
+            httpClient.newCall(request).execute().use { response ->
                 when (response.code) {
                     200 -> RingResult.DELIVERED
                     404 -> RingResult.OFFLINE
