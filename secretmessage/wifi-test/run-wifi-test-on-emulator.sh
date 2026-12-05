@@ -415,7 +415,11 @@ tap text "English"
 sleep 1
 wait_for text "No remembered phones yet." contains 20
 tap content-desc "Calls"
+# The calling notes are behind a drop-down now (report 11 moved them off the page), so the
+# walk-through opens it and reads the sentence, exactly as a person would.
+tap content-desc "How calling and status work"
 wait_for text "A call first connects a verified chat; the other phone must answer both requests."
+tap content-desc "How calling and status work"
 tap content-desc "Chats"
 tap content-desc "New chat"
 wait_for text "Start or join a chat" equals 20
