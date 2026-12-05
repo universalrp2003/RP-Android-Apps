@@ -405,7 +405,9 @@ wait_for text "No remembered phones yet." contains 40
 tap content-desc "Settings"
 scroll_until text "தமிழ்"
 tap text "தமிழ்"
-wait_for text "மொழி" equals 20
+# Switching language rebuilds the page and keeps its scroll position, so the section heading this
+# proves the switch by can be above the viewport. Scroll for it, exactly as the English case does.
+scroll_until text "மொழி" equals
 scroll_until text "English"
 tap text "English"
 "$ADB" shell input keyevent 4
