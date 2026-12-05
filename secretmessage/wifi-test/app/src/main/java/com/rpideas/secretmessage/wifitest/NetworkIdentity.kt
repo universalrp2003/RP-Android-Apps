@@ -227,7 +227,8 @@ internal class NetworkIdentity(private val context: Context) {
 
     companion object {
         /** The STUN magic cookie, byte by byte, for un-XORing a mapped address. */
-        private val MAGIC_BYTES = byteArrayOf(0x21, 0x12, 0xA4, 0x42)
+        // byteArrayOf takes Bytes: the literals must say so, or the 0xA4 will not fit.
+        private val MAGIC_BYTES = byteArrayOf(0x21.toByte(), 0x12.toByte(), 0xA4.toByte(), 0x42.toByte())
 
         /**
          * An address with its last group replaced by x, so it can be described without being

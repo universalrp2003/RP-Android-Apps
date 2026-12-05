@@ -153,8 +153,11 @@ object ChatStateMachine {
         recipientIsViewing: Boolean,
     ): ChatTransition {
         if (messages.any { it.id == payload.messageId }) return ChatTransition(messages)
-        // The sender's lifetime governs here too, so both phones count the same duration.
-        val lifetime = MessageLifetime.clampLifetime(payload.lifetimeSeconds)
+        // The sender's lifetime governs here too, so both phones count the same duration. A payload
+        // that states none (0) gets the default; it must not fall back to the old view-timer field,
+        // which is what used to shorten a seven-day message to five minutes.
+        val lifetime = if (payload.lifetimeSeconds > 0L) MessageLifetime.clampLifetime(payload.lifetimeSeconds)
+        else MessageLifetime.DEFAULT_LIFETIME_SECONDS
         val duration = MessageLifetime.onScreenSeconds(lifetime)
         // The clock starts when the message arrives, not when it is opened: with 7 days there may
         // never be a viewing at all, and "seven days" has to mean seven days.

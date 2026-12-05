@@ -49,7 +49,8 @@ internal data class ConnectionFacts(
         val certificateIssuer: String? = null,
         /** The address the relay name resolved to at the moment the socket opened. */
         val remoteAddress: String? = null,
-    ) {
+    )
+
     enum class MediaOutcome { NOT_TRIED, CONNECTED, FAILED_NO_PATH, FAILED_TIMEOUT, FAILED_PERMISSION }
 
     /** One line per fact, each labelled so it is readable aloud over a phone. */

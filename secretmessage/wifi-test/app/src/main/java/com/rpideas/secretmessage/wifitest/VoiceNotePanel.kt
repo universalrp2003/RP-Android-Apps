@@ -137,6 +137,9 @@ internal fun VoiceNotePanel(session: LanChatSession, controller: AttachmentUiCon
     LaunchedEffect(verifiedStatus) {
         if (verifiedStatus != MlsSessionStatus.CONNECTED_MLS_VERIFIED) cancel()
     }
+    // The clock has to tick on its own: nothing else recomposes while a finger is held down.
+    // Declared before the effect that writes it: a Kotlin local must exist before it is used.
+    var tick by remember(capture) { mutableStateOf(0L) }
     LaunchedEffect(phase.value, startedAt) {
         if (phase.value != VoiceNoteCapture.Phase.RECORDING) return@LaunchedEffect
         while (capture.phase == VoiceNoteCapture.Phase.RECORDING) {
@@ -151,8 +154,6 @@ internal fun VoiceNotePanel(session: LanChatSession, controller: AttachmentUiCon
     // keep recording without holding. That is the gesture the owner asked for and the one everyone
     // already knows, and it replaces four taps and three lines of instructions.
     var drag by remember(capture) { mutableStateOf(Offset.Zero) }
-    // The clock has to tick on its own: nothing else recomposes while a finger is held down.
-    var tick by remember(capture) { mutableStateOf(0L) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         val recording = phase.value == VoiceNoteCapture.Phase.RECORDING
         val ready = phase.value == VoiceNoteCapture.Phase.READY

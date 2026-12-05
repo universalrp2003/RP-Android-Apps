@@ -51,10 +51,15 @@ sealed class DecryptedChatPayload {
         val viewDurationSeconds: Int,
         val content: MessageContent,
         /**
-         * How long the message lives on both phones, in seconds, chosen by the sender. A default
-         * keeps every pre-1.2.0 construction valid: an old call site means "short countdown only".
+         * How long the message lives on both phones, in seconds, chosen by the sender.
+         *
+         * `0` means the sender stated no lifetime, and the default lifetime then applies. It is
+         * deliberately *not* defaulted to [viewDurationSeconds]: that field is the old five-minute
+         * view timer, and letting it stand in as the lifetime is exactly the bug the owner reported
+         * — a message sent with 7 days was given a five-minute countdown. There is one lifetime in
+         * this app, and an unstated lifetime is the default, never the slider's value.
          */
-        val lifetimeSeconds: Long = viewDurationSeconds.toLong(),
+        val lifetimeSeconds: Long = 0L,
     ) : DecryptedChatPayload()
 
     data class DeliveryAck(

@@ -62,6 +62,10 @@ internal object PayloadCodec {
                 is DecryptedChatPayload.ChatMessagePayload -> {
                     out.writeByte(KIND_CHAT)
                     writeId(out, payload.messageId)
+                    // The legacy view-timer field is written as the lifetime itself, and never as
+                    // anything smaller. A receiver that predates the 32-bit field below therefore
+                    // expires the message at the right time instead of at the old five-minute
+                    // default, and a receiver that has the field ignores this one completely.
                     out.writeShort(payload.viewDurationSeconds.coerceIn(0, 0xFFFF))
                     // 1.2.0 appends the long lifetime as a 32-bit seconds value. An older build
                     // stops at the content and its trailing-bytes check rejects this message,

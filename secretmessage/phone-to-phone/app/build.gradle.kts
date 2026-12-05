@@ -28,8 +28,8 @@ android {
         minSdk = 26
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.3.0"
         buildConfigField("String", "APP_BRAND", "\"Phone to Phone\"")
         buildConfigField("boolean", "CALCULATOR_MODE_AVAILABLE", "false")
         buildConfigField("String", "INVITE_SCHEME", "\"phonetophone\"")

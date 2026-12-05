@@ -112,7 +112,12 @@ class ChatStateMachineTest {
     fun anUnopenedMessageStillExpiresOnItsLifetime() {
         // The lifetime clock runs from arrival, not from being opened. A message nobody ever opens
         // must not accumulate on either phone, whatever lifetime was chosen.
-        val payload = DecryptedChatPayload.ChatMessagePayload("r-1", 60, picture)
+        //
+        // The payload carries one lifetime. Its second argument is the legacy view-timer field, and
+        // it must NOT be read as the lifetime: that was the bug that cut a seven-day message down
+        // to five minutes. So this payload states a short 60 seconds explicitly, and 60 is what
+        // both phones must use.
+        val payload = DecryptedChatPayload.ChatMessagePayload("r-1", 60, picture, 60L)
         val received = ChatStateMachine.receive(emptyList(), payload, 0L, false)
 
         assertEquals(MessageDeliveryState.DELIVERED_WAITING_VIEW, received.messages.single().deliveryState)
@@ -130,6 +135,19 @@ class ChatStateMachineTest {
     }
 
     @Test
+    fun aLegacyViewTimerIsNeverTreatedAsTheLifetime() {
+        // The exact owner report, pinned: a payload whose old view-timer field says 5 minutes but
+        // which states no lifetime must get the default lifetime, never five minutes.
+        val legacy = DecryptedChatPayload.ChatMessagePayload("r-9", 300, text)
+        val received = ChatStateMachine.receive(emptyList(), legacy, 0L, false)
+        assertEquals(
+            MessageLifetime.DEFAULT_LIFETIME_SECONDS * 1_000L,
+            received.messages.single().deadlineElapsedMillis,
+            "the old view timer must not shorten the message's life",
+        )
+    }
+
+    @Test
     fun aMessageCarriesTheChosenLifetimeRatherThanASliderValue() {
         // There is no 60–300 second clamp any more: the lifetime is the timer. These two calls pass
         // no lifetime, so they get the default, not a slider value.
@@ -139,7 +157,7 @@ class ChatStateMachineTest {
         // An incoming payload that claims a lifetime is honoured, not clamped into a slider range.
         val received = ChatStateMachine.receive(
             emptyList(),
-            DecryptedChatPayload.ChatMessagePayload("c", 1, text),
+            DecryptedChatPayload.ChatMessagePayload("c", 1, text, MessageLifetime.DEFAULT_LIFETIME_SECONDS),
             0L,
             true,
         )
