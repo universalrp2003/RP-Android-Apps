@@ -60,7 +60,9 @@ class ConnectionDiagramTest {
         // The relay's own name and its resolved address are both visible, and labelled as the
         // relay's rather than left as bare numbers next to this phone's.
         assertTrue(picture.nodes.any { it.addresses.contains("relay · secretmessage-relay.universalrp2003.workers.dev") })
-        assertTrue(picture.nodes.any { it.addresses.contains("relay IP · 104.16.0.1") })
+        // The company that owns the address is now named on the same line, because the owner asked
+        // to be told who owns each address (report 12).
+        assertTrue(picture.nodes.any { it.addresses.contains("relay IP · 104.16.0.1 · Cloudflare") })
         // The other phone's address is genuinely not known over the Internet, and must not appear.
         assertTrue(picture.nodes.last().addresses.isEmpty())
         assertNull(picture.nodes.last().addresses.firstOrNull())
