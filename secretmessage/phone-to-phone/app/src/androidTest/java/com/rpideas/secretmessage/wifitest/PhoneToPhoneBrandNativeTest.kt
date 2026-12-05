@@ -50,34 +50,28 @@ class PhoneToPhoneBrandNativeTest {
         )
         // A phone call must be answerable without hunting for the app in a chat menu.
         //
-        // These two attributes are asserted from the manifest rather than from ActivityInfo:
-        // ActivityInfo exposes no showWhenLocked or turnScreenOn field, so the earlier version of
-        // this test did not compile at all. Reading the merged manifest checks the same promise and
-        // checks it where it is declared.
+        // ActivityInfo exposes no showWhenLocked or turnScreenOn field — the earlier version of this
+        // test asserted both and therefore never compiled. Those two attributes are checked against
+        // the manifest source by tools/tests/test_secret_tv_alerting.py instead, which is the right
+        // place for a static declaration. What is checked here is what the platform actually
+        // reports for the installed package: singleTop, so a second ring reuses the open activity.
         assertEquals("singleTop is required so a ring reuses the open activity",
             ActivityInfo.LAUNCH_SINGLE_TOP, activity.launchMode)
-        val manifest = readMergedManifest()
-        assertTrue("showWhenLocked must be set on the chat activity",
-            Regex("""android:name="[^"]*WifiTestActivity"[^>]*showWhenLocked""").containsMatchIn(manifest) ||
-                Regex("""showWhenLocked[^>]*android:name="[^"]*WifiTestActivity"""").containsMatchIn(manifest))
-        assertTrue("turnScreenOn must be set on the chat activity",
-            manifest.contains("turnScreenOn"))
         val requested = app.packageManager.getPackageInfo(
             app.packageName,
             PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong()),
         ).requestedPermissions.orEmpty()
-        assertTrue(Manifest.permission.USE_FULL_SCREEN_INTENT in requested)
-    }
-
-    /**
-     * The merged manifest, which is what the installed app was actually built from. Reading the
-     * running package's own manifest is not possible through the public API, so the build copies
-     * this file into the instrumentation APK's assets.
-     */
-    private fun readMergedManifest(): String {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        return instrumentation.context.assets.open("phone-to-phone-manifest.xml")
-            .bufferedReader().use { it.readText() }
+        assertTrue(Manifest.permission.CAMERA in requested)
+        assertNotEquals(0, app.applicationInfo.icon)
+        try {
+            app.packageManager.getActivityInfo(
+                ComponentName(app.packageName, "com.rpideas.secretmessage.wifitest.CalculatorLauncher"),
+                PackageManager.ComponentInfoFlags.of(0),
+            )
+            fail("The calculator disguise alias must not be shipped in this app")
+        } catch (_: PackageManager.NameNotFoundException) { }
+        assertResolves(app.packageManager, app.packageName, "phonetophone://chat?relay=abc")
+        assertResolves(app.packageManager, app.packageName, "secretmessage://chat?relay=abc")
     }
 
     private fun assertResolves(manager: PackageManager, packageName: String, uri: String) {

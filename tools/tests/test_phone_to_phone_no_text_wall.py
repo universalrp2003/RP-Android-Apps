@@ -256,3 +256,59 @@ class DeclarationsResolveTest(unittest.TestCase):
         self.assertEqual([], offenders,
                          "these names are used but neither imported nor declared locally; Kotlin "
                          "will refuse to compile:\n  " + "\n  ".join(offenders))
+
+
+class LockScreenAnswerTest(unittest.TestCase):
+    """A call must be answerable without unlocking the phone first.
+
+    These two attributes are static manifest declarations, so they are asserted here rather than in
+    the instrumentation test: ActivityInfo exposes no such fields, and an earlier version of that
+    test asserted them anyway and therefore never compiled.
+    """
+
+    def setUp(self):
+        self.manifest = (REPO / "secretmessage/wifi-test/app/src/main/AndroidManifest.xml").read_text(
+            encoding="utf-8")
+
+    def _activity(self):
+        match = re.search(r"<activity[^>]*WifiTestActivity.*?>", self.manifest, re.DOTALL)
+        self.assertIsNotNone(match, "the chat activity is gone from the manifest")
+        return match.group(0)
+
+    def test_activity_shows_when_locked(self):
+        self.assertIn('android:showWhenLocked="true"', self._activity(),
+                      "without this a call cannot be answered on a locked phone")
+
+    def test_activity_turns_the_screen_on(self):
+        self.assertIn('android:turnScreenOn="true"', self._activity(),
+                      "a ringing call must light the screen")
+
+    def test_activity_keeps_single_top(self):
+        self.assertIn('android:launchMode="singleTop"', self._activity(),
+                      "a second ring must reuse the open activity, not stack another")
+
+
+class InstrumentationTestUsesRealApisTest(unittest.TestCase):
+    """The instrumentation test must only assert what the platform actually exposes."""
+
+    def test_no_invented_activity_info_fields(self):
+        source = (P2P / "app/src/androidTest/java/com/rpideas/secretmessage/wifitest/"
+                         "PhoneToPhoneBrandNativeTest.kt").read_text(encoding="utf-8")
+        for field in ("activity.showWhenLocked", "activity.turnScreenOn"):
+            self.assertNotIn(field, source,
+                             f"{field} does not exist on ActivityInfo; it will not compile")
+
+    def test_no_duplicate_test_methods(self):
+        # A slice-based edit left two copies of one @Test, which Kotlin rejects outright.
+        source = (P2P / "app/src/androidTest/java/com/rpideas/secretmessage/wifitest/"
+                         "PhoneToPhoneBrandNativeTest.kt").read_text(encoding="utf-8")
+        names = re.findall(r"@Test fun (\w+)", source)
+        self.assertEqual(len(names), len(set(names)), f"duplicate test methods: {names}")
+
+    def test_gradle_does_not_configure_tasks_inside_on_variants(self):
+        # Resolving tasks by name inside onVariants is not dependable and failed the build in 10s.
+        gradle = (P2P / "app/build.gradle.kts").read_text(encoding="utf-8")
+        if "androidComponents" in gradle:
+            body = gradle.split("androidComponents", 1)[1]
+            self.assertNotIn("tasks.named(", body,
+                             "resolving tasks during variant configuration fails the build")
