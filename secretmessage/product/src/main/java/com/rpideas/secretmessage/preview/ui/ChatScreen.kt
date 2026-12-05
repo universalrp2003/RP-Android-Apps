@@ -88,6 +88,8 @@ internal fun ChatScreen(
     chatControls: @Composable () -> Unit = {},
     inlineItemVisible: Boolean = false,
     inlineItem: @Composable () -> Unit = {},
+    /** The microphone beside Send; empty when this chat cannot record. */
+    microphone: @Composable () -> Unit = {},
     headerTitle: String = "Secret Message",
 ) {
     val listState = rememberLazyListState()
@@ -186,6 +188,7 @@ internal fun ChatScreen(
                 onSendFullPicture = onSendFullPicture,
                 padSide = padSide,
                 compact = compact,
+                microphone = microphone,
             )
         }
     }

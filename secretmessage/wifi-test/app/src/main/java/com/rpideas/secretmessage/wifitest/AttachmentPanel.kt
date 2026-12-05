@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.unit.sp
 
-/** One transfer at a time; voice notes use the same consent and verified-session channel. */
+/** One transfer at a time; the microphone beside Send shares the same verified channel. */
 @Composable
 internal fun AttachmentPanel(session: LanChatSession, controller: AttachmentUiController, onChoose: () -> Unit, onSave: (String) -> Unit) {
     val snapshot by controller.worker.state.collectAsState()
@@ -122,7 +122,7 @@ internal fun AttachmentPanel(session: LanChatSession, controller: AttachmentUiCo
                     TextButton(onClick = { controller.done() }) { Text(tr("Done")) }
                 }
             }
-            VoiceNotePanel(session, controller)
+            // The microphone lives beside Send now; this panel is files only.
             storageNotice?.let { Text(tr(it), fontSize = 11.sp) }
             if (issue != null) Text(tr(issue!!), fontSize = 11.sp)
         }

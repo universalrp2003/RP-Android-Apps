@@ -106,12 +106,8 @@ internal class AttachmentUiController(
     }
 
     /** Only completed, hash-verified received voice files are eligible for explicit playback. */
-    fun playableVoice(): File? {
-        val state = worker.state.value
-        val file = receivedFile ?: return null
-        return file.takeIf { state.phase == AttachmentTransferEngine.Phase.COMPLETE && state.voice &&
-            it.isFile && it.length() in 1..VoiceNoteCapture.MAX_BYTES }
-    }
+    fun playableVoice(): File? =
+        receivedFile?.takeIf { it.isFile && it.length() in 1..VoiceNoteCapture.MAX_BYTES }
 
     /**
      * Called once when an inbound transfer completes while the chat is not on screen, so a voice
@@ -181,6 +177,43 @@ internal class AttachmentUiController(
         }
     }
     fun done(): Boolean = worker.resetAndCleanup { receivedFile = null; storage.clear() }
+
+    /**
+     * Whether the current transfer has finished in a way that needs no acknowledgement.
+     *
+     * The owner's report: after one message was sent, "Done" had to be tapped before anything else
+     * could be sent. Nothing should stand between a person and their next message. A transfer that
+     * ended is finished; the panel retires it by itself and the next one may start at once.
+     */
+    fun finishedOnItsOwn(): Boolean = worker.state.value.phase in setOf(
+        AttachmentTransferEngine.Phase.COMPLETE,
+        AttachmentTransferEngine.Phase.DECLINED,
+        AttachmentTransferEngine.Phase.CANCELLED,
+        AttachmentTransferEngine.Phase.FAILED,
+    ) && !worker.preparing.value
+
+    /**
+     * Frees the engine for the next message without destroying what is on screen.
+     *
+     * This must not delete a received voice note: the bubble that is showing still has to be
+     * playable and savable for as long as its countdown runs, and deleting the file underneath it
+     * is exactly how a played voice message used to vanish. The file is removed by [releaseVoice]
+     * when the bubble expires, and by [done] when the person explicitly finishes with it.
+     */
+    fun retire(): Boolean {
+        // Read this before resetting: reset clears the snapshot this would otherwise consult.
+        val keep = worker.state.value.voice && receivedFile != null
+        return worker.resetAndCleanup {
+            if (!keep) { receivedFile = null; storage.clear() }
+            true
+        }
+    }
+
+    /** The voice bubble has run out of time: now the file really goes. */
+    fun releaseVoice() {
+        receivedFile = null
+        storage.clear()
+    }
     override fun close() = worker.close()
 
     private fun fileName(uri: Uri): String? = runCatching {

@@ -123,6 +123,48 @@ internal fun WifiTestApp(
     LaunchedEffect(removalNotice) {
         if (removalNotice != null) chatNotice = removalNotice
     }
+    /**
+     * The voice message currently on screen, kept apart from the transfer that delivered it.
+     *
+     * A voice note used to be drawn straight from the transfer engine: it appeared only while the
+     * engine still held the file, so anything that retired the transfer — playing it, tapping Done,
+     * starting the next message — made the bubble vanish. The owner saw exactly that: "voice message
+     * not staying after played, it's disappearing."
+     *
+     * The bubble is now its own state. It is created when a voice transfer completes, keeps its own
+     * expiry clock, and only goes when that clock runs out.
+     */
+    var voiceBubble by remember { mutableStateOf(VoiceBubble()) }
+    // A bubble belongs to one chat. Leaving the chat takes it with it, so the next conversation
+    // does not open on the previous one's voice note.
+    LaunchedEffect(connection) { if (connection !is ConnectionState.Connected) voiceBubble = VoiceBubble() }
+    LaunchedEffect(attachmentState?.phase, attachmentState?.voice) {
+        val state = attachmentState ?: return@LaunchedEffect
+        // Only a note that actually arrived earns a bubble. A cancelled or declined transfer is
+        // still flagged as a voice transfer, and it has nothing to show.
+        if (!state.voice) return@LaunchedEffect
+        if (state.phase == AttachmentTransferEngine.Phase.COMPLETE) {
+            // A new note replaced whatever was showing, and the countdown starts now.
+            voiceBubble = VoiceBubble(visible = true, since = SystemClock.elapsedRealtime(), controller = attachments)
+        }
+    }
+    // The countdown: a voice message lasts as long as the chat's own view timer, like every other
+    // message, and is removed from the screen when it runs out.
+    val voiceViewSeconds = settings.viewSeconds
+    LaunchedEffect(voiceBubble) {
+        val bubble = voiceBubble
+        if (!bubble.visible) return@LaunchedEffect
+        while (true) {
+            delay(500)
+            if (SystemClock.elapsedRealtime() - bubble.since >= voiceViewSeconds * 1_000L) {
+                // Expiry is local and silent: the other phone runs the same clock on the same moment.
+                // Now the file can go; it is no longer on screen.
+                bubble.controller?.releaseVoice()
+                voiceBubble = VoiceBubble()
+                break
+            }
+        }
+    }
     val presence = remember { mutableStateMapOf<String, Doorbell.Presence>() }
     // A call attempt proves reachability better than a poll does, so its answer wins immediately.
     val learnedReachability by session.peerReachability.collectAsStateWithLifecycle()
@@ -364,8 +406,18 @@ internal fun WifiTestApp(
                                         session::setFilesEnabled, session::setCallsEnabled, viewModel::setChatSoundEnabled)
                                     attachments?.let { AttachmentPanel(session, it, onChooseAttachment, onSaveAttachment) }
                                 },
-                                inlineItemVisible = attachmentState?.let { it.voice && it.phase == AttachmentTransferEngine.Phase.COMPLETE } == true,
-                                inlineItem = { attachments?.let { InlineVoiceMessage(session, it, onSaveAttachment) } },
+                                inlineItemVisible = voiceBubble.visible,
+                                inlineItem = {
+                                    voiceBubble.playableController?.let { controller ->
+                                        InlineVoiceMessage(session, controller, isNewest = true, onSave = onSaveAttachment)
+                                    }
+                                },
+                                // Hold-to-talk, right beside Send, exactly where it is expected.
+                                // Hidden when transfers are switched off: a microphone that cannot
+                                // send anything is worse than no microphone.
+                                microphone = {
+                                    if (features.files) attachments?.let { VoiceNotePanel(session, it) }
+                                },
                             )
                         }
                     }
@@ -437,3 +489,27 @@ internal fun WifiTestApp(
 }
 
 private const val PRESENCE_REFRESH_MILLIS = 45_000L
+
+/**
+ * The voice message on screen, with its own countdown.
+ *
+ * Deliberately not derived from the transfer engine. The engine holds one file and is reused for
+ * every message; a bubble drawn from it disappears the moment that engine is reset, which is what
+ * made a played voice note vanish. This holds the moment it arrived and the controller that can
+ * still play it, and nothing else.
+ */
+private data class VoiceBubble(
+    val visible: Boolean = false,
+    val since: Long = 0L,
+    val controller: AttachmentUiController? = null,
+) {
+    /**
+     * The controller to draw the bubble with, or null when there is no bubble.
+     *
+     * Not gated on a received file: a voice note you sent has no received file at all, and the old
+     * gating hid exactly those. Whether this particular bubble can be played or saved is decided
+     * inside the bubble, from live state.
+     */
+    val playableController: AttachmentUiController?
+        get() = controller?.takeIf { visible }
+}

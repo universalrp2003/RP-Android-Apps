@@ -99,6 +99,14 @@ internal fun CustomInputDeck(
     padSide: Dp,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    /**
+     * The microphone, placed immediately left of Send.
+     *
+     * The owner asked for it here — "put mic button near right chat window above keyboard" — so a
+     * voice message is reachable without opening the attach panel first. Defaulted to nothing so
+     * the preview and the interface tests keep compiling unchanged.
+     */
+    microphone: @Composable () -> Unit = {},
 ) {
     var deckMode by remember { mutableStateOf(InputDeckMode.KEYBOARD) }
     var deckVisible by remember { mutableStateOf(false) }
@@ -157,6 +165,7 @@ internal fun CustomInputDeck(
                 }
             }
             Spacer(Modifier.width(8.dp))
+            microphone()
             Button(
                 onClick = onSendInlineMessage,
                 enabled = canSend,
