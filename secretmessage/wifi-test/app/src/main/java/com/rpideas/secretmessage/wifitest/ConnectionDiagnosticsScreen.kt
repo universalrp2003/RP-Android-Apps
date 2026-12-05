@@ -1,6 +1,7 @@
 package com.rpideas.secretmessage.wifitest
 
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,6 +13,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.NetworkCheck
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -64,6 +67,32 @@ internal fun ConnectionDiagnosticsScreen(
     LaunchedEffect(Unit) {
         val identity = NetworkIdentity(context)
         identity.publicAddressAsync { publicAddress = it }
+    }
+    // Who owns each address, and which network Android is really using. Both are read off the main
+    // thread because a reverse lookup can take a second, and both are asked once for the screen.
+    var owners by remember { mutableStateOf<List<NetworkOwners.Owner>>(emptyList()) }
+    var dnsServers by remember { mutableStateOf<List<NetworkOwners.Owner>>(emptyList()) }
+    var routing by remember { mutableStateOf<NetworkOwners.Routing?>(null) }
+    var carrier by remember { mutableStateOf<String?>(null) }
+    var deviceDetails by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    var wifiName by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(publicAddress) {
+        val identity = NetworkIdentity(context)
+        routing = withContext(Dispatchers.IO) { NetworkOwners.routing(context) }
+        carrier = withContext(Dispatchers.IO) { NetworkOwners.carrierName(context) }
+        wifiName = withContext(Dispatchers.IO) { NetworkOwners.wifiName(context) }
+        dnsServers = withContext(Dispatchers.IO) { NetworkOwners.dnsServers(context) }
+        // The same list the "everything" drop-down prints: type, metered, interface, addresses,
+        // router, DNS, private DNS. Reading link properties is I/O, so it stays off the main thread.
+        deviceDetails = withContext(Dispatchers.IO) { identity.details(publicAddress) }
+        owners = withContext(Dispatchers.IO) {
+            NetworkOwners.owners(
+                publicAddress = publicAddress,
+                // Taken from the same name the diagram resolved, so the two cannot disagree.
+                relayResolved = identity.resolve(NetworkIdentity.relayHost()),
+                stunHosts = ConnectionDiagram.STUN_SERVERS,
+            )
+        }
     }
     var autoPing by remember { mutableStateOf(true) }
     var lastChecked by remember { mutableStateOf<String?>(null) }
@@ -139,43 +168,45 @@ internal fun ConnectionDiagnosticsScreen(
                 }
             }
 
+            // The drawing, the companies, and one drop-down with everything else. The owner's
+            // report on this screen was the opposite: "More space on the connection check window
+            // remove it". So the cards that repeated the same paragraph are gone, the node boxes
+            // show only a name and its addresses, and every sentence moved into the one drop-down.
             ConnectionDiagramCard(facts = facts, reach = reach, publicAddress = publicAddress)
-            DeviceDetailsCard(facts = facts, publicAddress = publicAddress)
+            OwnersCard(owners = owners, dnsServers = dnsServers, routing = routing,
+                carrier = carrier, wifiName = wifiName, publicAddress = publicAddress)
 
+            var showEverything by remember { mutableStateOf(false) }
             Card {
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(tr("How the two phones are connected"), fontWeight = FontWeight.Bold)
-                    Text(ConnectionDiagnostics.pathLabel(facts), style = MaterialTheme.typography.bodyMedium)
-                    Text(
-                        tr("Voice and video calls use a different path from messages. Messages arriving " +
-                            "does not prove a call will connect."),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Text(tr("Voice: {0}", ConnectionDiagnostics.mediaLabel(facts.voiceMedia)),
-                            fontSize = 13.sp)
-                        Text(tr("Video: {0}", ConnectionDiagnostics.mediaLabel(facts.videoMedia)),
-                            fontSize = 13.sp)
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth().clickable { showEverything = !showEverything },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(tr("Every detail, in full"), fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f))
+                        Icon(
+                            if (showEverything) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = if (showEverything) tr("Hide the details") else tr("Show the details"),
+                        )
                     }
-                }
-            }
-
-            Card {
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(tr("Technical details"), fontWeight = FontWeight.Bold)
-                    facts.lines().forEach { line ->
-                        Text("• $line", style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            }
-
-            val advice = facts.advice()
-            if (advice.isNotEmpty()) {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(tr("What to try"), fontWeight = FontWeight.Bold)
-                        advice.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+                    if (showEverything) {
+                        deviceDetails.forEach { (label, value) ->
+                            Text("• " + tr(label) + " — " + value, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text(ConnectionDiagnostics.pathLabel(facts), style = MaterialTheme.typography.bodySmall)
+                        facts.lines().forEach { line ->
+                            Text("• $line", style = MaterialTheme.typography.bodySmall)
+                        }
+                        ConnectionDiagram.protocols().forEach { (label, value) ->
+                            Text("• " + tr("{0}: {1}", label, value), style = MaterialTheme.typography.bodySmall)
+                        }
+                        facts.advice().forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+                        facts.tls?.let { tls ->
+                            ConnectionDiagram.handshakeDetails(tls).forEach { line ->
+                                Text("• $line", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
                     }
                 }
             }
@@ -234,71 +265,70 @@ private fun ConnectionDiagramCard(facts: ConnectionFacts, reach: Reach, publicAd
             picture.nodes.forEachIndexed { index, node ->
                 DiagramNodeRow(node)
                 picture.links.getOrNull(index)?.let { link ->
+                    // Only the protocol name on the arrow: the whole suite on every hop was the
+                    // bulk of the text on this screen. It is printed in full in the drop-down.
                     Text(
-                        "      ↓  " + link.protocol,
+                        "      ↓  " + link.protocol.substringBefore(" · MLS"),
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 6.dp),
                     )
                 }
             }
-
-            Text(picture.secrecy, style = MaterialTheme.typography.bodySmall)
-        }
-    }
-
-    Card {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(tr("What is used on each hop"), fontWeight = FontWeight.Bold)
-            ConnectionDiagram.protocols().forEach { (label, value) ->
-                Text(tr("{0}: {1}", label, value), style = MaterialTheme.typography.bodySmall)
-            }
         }
     }
 }
 
 /**
- * Everything else the app can honestly say about this phone and the networks it is on.
+ * Who owns every address this phone is talking to, and which network it is actually using.
  *
- * The owner asked to "capture and show all possible details", so this covers what a person can
- * check for themselves: which network is active, whether it is metered, the addresses Android
- * reports for each interface, the router the phone was given, DNS servers, the relays and STUN
- * servers the app is configured to use, and this app's own build.
+ * The owner's request: *"Resolve every ip and tell which company own that like airtel bsnl
+ * cloudflare google next dns like all details"*, and, after switching between Wi-Fi and mobile
+ * data, *"I switched wifi and mobile data but it shows both its wifi"*.
  *
- * It stops where honesty stops. Android does not tell an app the other phone's address, the MAC
- * address of its own Wi-Fi interface, or the carrier's real public address, so those lines say so
- * instead of showing something that looks like an answer.
+ * So this card answers both questions in one line per address: the address, the company, what the
+ * app uses it for, and how the company was decided. The first line says which network is in use and
+ * that the other one is simply still up. An address nobody claims says so, because a named owner
+ * that is wrong is worse than an honest gap.
  */
 @Composable
-private fun DeviceDetailsCard(facts: ConnectionFacts, publicAddress: String?) {
-    val context = appContext()
-    // Reading link properties and every interface is I/O, so it happens off the main thread and
-    // the card fills in when the answer arrives.
-    var details by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
-    LaunchedEffect(context, publicAddress) {
-        val identity = NetworkIdentity(context)
-        details = withContext(Dispatchers.IO) { identity.details(publicAddress) }
-    }
+private fun OwnersCard(
+    owners: List<NetworkOwners.Owner>,
+    dnsServers: List<NetworkOwners.Owner>,
+    routing: NetworkOwners.Routing?,
+    carrier: String?,
+    wifiName: String?,
+    publicAddress: String?,
+) {
     Card {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(tr("This phone and this network"), fontWeight = FontWeight.Bold)
-            details.forEach { (label, value) ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(tr(label), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(value, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                }
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(tr("Who owns each address"), fontWeight = FontWeight.Bold)
+            routing?.let {
+                Text(it.sentence(), fontSize = 12.sp)
             }
-            facts.tls?.let { tls ->
-                Text(tr("The relay connection"), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
-                ConnectionDiagram.handshakeDetails(tls).forEach { line ->
-                    Text(line, fontSize = 11.sp)
-                }
+            val network = listOfNotNull(
+                wifiName?.let { tr("Wi-Fi network {0}", it) },
+                carrier?.let { tr("Mobile carrier {0}", it) },
+                publicAddress?.let { tr("Internet address {0}", NetworkIdentity.maskAddress(it)) },
+            )
+            if (network.isNotEmpty()) {
+                Text(network.joinToString(" · "), fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (owners.isEmpty()) {
+                Text(tr("Reading the addresses…"), fontSize = 12.sp)
+            }
+            owners.forEach { owner ->
+                Text(owner.line(), fontSize = 12.sp)
+            }
+            dnsServers.forEach { owner ->
+                Text(tr("DNS {0}", owner.line()), fontSize = 12.sp)
             }
         }
     }
 }
 
-/** One box: the hop's name, its addresses, and what it can and cannot see. */
+/** One box: the hop's name and its addresses. The sentences live in the drop-down. */
 @Composable
 private fun DiagramNodeRow(node: ConnectionDiagram.Node) {
     val border = when (node.kind) {
@@ -310,16 +340,18 @@ private fun DiagramNodeRow(node: ConnectionDiagram.Node) {
         Modifier
             .fillMaxWidth()
             .border(1.dp, border, RoundedCornerShape(8.dp))
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(1.dp),
     ) {
-        Text(node.title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-        if (node.addresses.isNotEmpty()) {
-            node.addresses.forEach { address ->
-                Text(address, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
-            }
+        Text(node.title, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+        node.addresses.forEach { address ->
+            Text(address, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
         }
-        Text(node.note, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // One short line only when the box would otherwise be blank, so nobody wonders.
+        if (node.addresses.isEmpty()) {
+            Text(node.note.substringBefore('.').take(90), fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

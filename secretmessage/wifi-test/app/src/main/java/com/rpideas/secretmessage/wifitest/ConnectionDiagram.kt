@@ -105,6 +105,16 @@ internal object ConnectionDiagram {
         // Both are this phone's, and the diagram says so rather than listing bare numbers.
         val ownAddresses = thisAddresses.map { "Wi-Fi · this phone · $it" } +
             listOfNotNull(thisPublicAddress?.let { "Internet · this phone · ${NetworkIdentity.maskAddress(it)}" })
+        // Who runs the network each address sits on. The owner asked for this by name: "tell which
+        // company own that like airtel bsnl cloudflare google next dns". A private address is the
+        // router in the room; a public one is the carrier, and the carrier is read from the SIM
+        // rather than guessed from a number.
+        val ownNetwork = thisAddresses.firstOrNull { NetworkOwners.isPrivate(it.substringBeforeLast(':')) }
+            ?.let { address ->
+                if (address.startsWith("100.")) "your mobile operator's own private network (CGNAT), so " +
+                    "the company in the path is your carrier, not a website"
+                else "your own Wi-Fi router, so no company is in the path at all"
+            }
         val thisPhone = Node(
             title = "This phone",
             addresses = ownAddresses,
@@ -115,7 +125,7 @@ internal object ConnectionDiagram {
                 else -> "Your phone. Messages are encrypted here before they leave. The Internet address " +
                     "ends in x on purpose: enough to tell which network you are on, not enough to " +
                     "point anything at your phone."
-            },
+            } + ownNetwork?.let { " This address is on $it." }.orEmpty(),
             kind = Node.Kind.THIS_PHONE,
         )
         val otherPhone = Node(
@@ -170,7 +180,7 @@ internal object ConnectionDiagram {
         val host = relayHost ?: RelayLink.RELAY_URL.removePrefix("wss://")
         val dns = Node(
             title = "DNS",
-            addresses = relayResolved.map { "answer · $it" },
+            addresses = relayResolved.map { "answer · $it" + NetworkOwners.blockOwner(it)?.let { owner -> " · $owner" }.orEmpty() },
             note = if (relayResolved.isEmpty()) {
                 "$host was looked up by Android's resolver; it does not report which address it " +
                     "chose back to the app."
@@ -182,7 +192,7 @@ internal object ConnectionDiagram {
         val relay = Node(
             title = "Relay",
             addresses = listOf("relay · $host") +
-                relayResolved.map { "relay IP · $it" } +
+                relayResolved.map { "relay IP · $it" + NetworkOwners.blockOwner(it)?.let { owner -> " · $owner" }.orEmpty() } +
                 handshakeDetails(handshake),
             note = "A Cloudflare Worker. It pairs the two phones in one room and forwards sealed bytes " +
                 "in both directions. It has no key and cannot read anything.",
@@ -271,7 +281,8 @@ internal object ConnectionDiagram {
         "Messages" to "MLS application messages, encrypted once for the two phones",
         "Over the Internet" to "TLS 1.3 WebSocket to the relay, with MLS sealed inside it",
         "Same Wi-Fi" to "Plain TCP on the private network, with MLS sealed inside it",
-        "Call media" to "WebRTC over STUN: " + STUN_SERVERS.joinToString(", ") + " (no TURN relay)",
+        "Call media" to "WebRTC over STUN: " + STUN_SERVERS.joinToString(", ") +
+            " — the address is reported back by Cloudflare and Google, nothing is relayed (no TURN)",
         "Stored on the relay" to "Nothing. It forwards bytes and keeps no copy.",
         "Stored on the phones" to "Encrypted, until the message lifetime you chose runs out.",
     )

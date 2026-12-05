@@ -156,7 +156,9 @@ class DeviceDetailsAreHonestTest(unittest.TestCase):
                          "two lookups could disagree with each other on one screen")
 
     def test_the_details_card_is_on_the_screen(self):
-        self.assertIn("DeviceDetailsCard(facts = facts, publicAddress = publicAddress)", self.screen)
+        self.assertIn("Every detail, in full", self.screen,
+                      "the one drop-down holds what used to be several cards")
+        self.assertIn("deviceDetails", self.screen, "the network facts must still be reachable")
 
 
 class KotlinAssertionsCompileTest(unittest.TestCase):
@@ -205,6 +207,107 @@ class DiagramTestsExistTest(unittest.TestCase):
             "theRelayNodeCarriesTheHandshakeDetail",
         ):
             self.assertIn(f"fun {name}(", tests)
+
+
+
+class Report12WhichCompanyTest(unittest.TestCase):
+    """Every address answers "who owns this", or says the phone cannot tell."""
+    def setUp(self):
+        self.owners = (SRC / "NetworkOwners.kt").read_text(encoding="utf-8")
+        self.diagram = (SRC / "ConnectionDiagram.kt").read_text(encoding="utf-8")
+        self.screen = (SRC / "ConnectionDiagnosticsScreen.kt").read_text(encoding="utf-8")
+
+    def test_the_owner_companies_named_are_the_ones_asked_for(self):
+        for name in ("Airtel", "Jio", "BSNL", "Cloudflare", "Google", "NextDNS"):
+            self.assertIn(name, self.owners, f"{name} must be nameable")
+
+    def test_a_private_address_is_named_as_the_local_network(self):
+        self.assertIn("fun isPrivate(", self.owners)
+        self.assertIn("Your own local network", self.owners)
+        # Carrier-grade NAT is named for what it is, not as a company.
+        self.assertIn("CGNAT", self.owners)
+
+    def test_an_unknown_owner_is_admitted_rather_than_invented(self):
+        self.assertIn("owner not reported by this phone", self.owners)
+        self.assertIn("no reverse DNS name came back", self.owners)
+
+    def test_the_evidence_for_a_name_is_shown(self):
+        for evidence in ("published address block", "reverse DNS", "private address range"):
+            self.assertIn(evidence, self.owners)
+
+    def test_the_lookup_is_off_the_main_thread_and_asks_no_stranger(self):
+        self.assertIn('thread(name = "network-owners", isDaemon = true)', self.owners)
+        # No third-party lookup service: that would hand a stranger this phone's peer list.
+        for forbidden in ("http://", "https://", "ipinfo", "ip-api", "maxmind"):
+            self.assertNotIn(forbidden, self.owners)
+
+    def test_the_relay_and_dns_answers_carry_the_company(self):
+        self.assertIn("NetworkOwners.blockOwner(", self.diagram)
+        self.assertIn("Cloudflare", self.diagram)
+
+    def test_the_card_prints_one_line_per_address_with_owner_and_role(self):
+        self.assertIn("fun line(): String", self.owners)
+        self.assertIn("owner.line()", self.screen)
+        self.assertIn('tr("Who owns each address")', self.screen)
+
+
+class Report12WhichNetworkIsInUseTest(unittest.TestCase):
+    """Both interfaces stay up; the screen must say which one Android is using."""
+    def setUp(self):
+        self.owners = (SRC / "NetworkOwners.kt").read_text(encoding="utf-8")
+        self.screen = (SRC / "ConnectionDiagnosticsScreen.kt").read_text(encoding="utf-8")
+
+    def test_the_active_network_decides_the_answer(self):
+        self.assertIn("fun routing(", self.owners)
+        self.assertIn("activeNetwork", self.owners)
+        self.assertIn("TRANSPORT_WIFI", self.owners)
+        self.assertIn("TRANSPORT_CELLULAR", self.owners)
+
+    def test_the_other_interface_is_called_out_as_unused(self):
+        self.assertIn("also up but not in use", self.owners)
+        self.assertIn("fun sentence()", self.owners)
+        self.assertIn("it.sentence()", self.screen)
+
+    def test_the_network_in_use_is_not_listed_as_another_one(self):
+        body = self.owners.split("fun routing(", 1)[1]
+        self.assertIn(".filter { it != using }", body,
+                      "the network carrying traffic must not also be listed as standing by")
+
+    def test_the_carrier_and_the_wifi_name_are_read_from_android(self):
+        self.assertIn("fun carrierName(", self.owners)
+        self.assertIn("networkOperatorName", self.owners)
+        self.assertIn("fun wifiName(", self.owners)
+
+
+class Report12LessSpaceTest(unittest.TestCase):
+    """The owner's words: "More space on the connection check window remove it"."""
+    def setUp(self):
+        self.screen = (SRC / "ConnectionDiagnosticsScreen.kt").read_text(encoding="utf-8")
+
+    def test_the_repeated_paragraph_cards_are_gone(self):
+        self.assertNotIn("DeviceDetailsCard(", self.screen)
+        self.assertNotIn('tr("Technical details")', self.screen)
+        self.assertNotIn('tr("How the two phones are connected")', self.screen)
+        self.assertNotIn('tr("What is used on each hop")', self.screen)
+
+    def test_one_drop_down_holds_everything_else(self):
+        self.assertIn('tr("Every detail, in full")', self.screen)
+        self.assertIn("showEverything = !showEverything", self.screen)
+        self.assertIn("if (showEverything)", self.screen)
+
+    def test_node_boxes_print_one_short_line(self):
+        body = self.screen.split("private fun DiagramNodeRow(", 1)[1]
+        # The long note is no longer printed in full inside every box.
+        self.assertNotIn("Text(node.note,", body)
+        self.assertIn("node.addresses.forEach", body)
+
+    def test_the_secrecy_paragraph_was_not_duplicated(self):
+        self.assertNotIn("Text(picture.secrecy", self.screen)
+        # It still reaches the reader: it is one line in the details card.
+        self.assertIn("picture.secrecy", (SRC / "ConnectionDiagram.kt").read_text(encoding="utf-8"))
+
+    def test_the_arrow_no_longer_repeats_the_whole_suite(self):
+        self.assertIn('link.protocol.substringBefore(" · MLS")', self.screen)
 
 
 if __name__ == '__main__':
