@@ -50,15 +50,30 @@ class VoiceNoteCaptureTest {
     }
 
     @Test fun interruptionOrLimitDiscardsAndNeverProducesDraft() {
-        for (time in listOf(999L, 1_100L, 61_000L, Long.MAX_VALUE)) {
+        // Derived from the constants rather than written out: this test previously hardcoded
+        // 61_000 as "past the limit", which was true when a note was capped at 60 seconds and
+        // false once the owner asked for 5 minutes. A literal would have gone stale again.
+        val at = 1_000L
+        val tooShort = at + VoiceNoteCapture.MIN_DURATION_MS - 1
+        val atLimit = at + VoiceNoteCapture.MAX_DURATION_MS
+        val pastLimit = atLimit + 1
+        for (time in listOf(at - 1, tooShort, atLimit, pastLimit, Long.MAX_VALUE)) {
             val f = fake(); val c = VoiceNoteCapture { f }
-            assertNotNull(start(c)); assertFalse(c.stop(time))
+            assertNotNull(start(c, at)); assertFalse(c.stop(time))
             assertFalse(f.file.exists()); assertNull(c.draft()); assertEquals(1, f.discards)
         }
+        // A note that is still inside its limits must be usable — the point of the raised cap.
+        val ok = fake(); val usable = VoiceNoteCapture { ok }
+        assertNotNull(start(usable, at))
+        assertTrue(usable.stop(at + VoiceNoteCapture.MAX_DURATION_MS - 1))
+        assertEquals(ok.file, usable.draft())
+        // tick() discards only once the deadline has actually passed.
         val f = fake(); val c = VoiceNoteCapture { f }
-        assertNotNull(start(c)); c.tick(61_000)
+        assertNotNull(start(c, at)); c.tick(at + VoiceNoteCapture.MAX_DURATION_MS - 1)
+        assertEquals(VoiceNoteCapture.Phase.RECORDING, c.phase)
+        c.tick(at + VoiceNoteCapture.MAX_DURATION_MS)
         assertEquals(VoiceNoteCapture.Phase.IDLE, c.phase); assertFalse(f.file.exists())
-        assertNotNull(start(c)); c.cancel()
+        assertNotNull(start(c, at)); c.cancel()
         assertFalse(f.file.exists()); assertNull(c.draft())
     }
 
