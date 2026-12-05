@@ -63,7 +63,11 @@ class MessageLifetimeTest {
 
     @Test
     fun `a custom value equal to a preset is not marked custom`() {
-        assertFalse(MessageLifetime.custom(300L).isCustom)
+        // Six hours is one of the three presets, so typing it must not be labelled as "yours".
+        assertFalse(MessageLifetime.custom(6 * 3_600L).isCustom)
+        // Five minutes used to be a preset. It is not any more, so it is now a custom value, and
+        // the screen should say so rather than pretending it is one of the offered choices.
+        assertTrue(MessageLifetime.custom(300L).isCustom)
     }
 
     @Test
