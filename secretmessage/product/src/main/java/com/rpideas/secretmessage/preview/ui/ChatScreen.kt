@@ -121,9 +121,12 @@ internal fun ChatScreen(
         // The drawing pad aims for about half of this screen's height (owner request after testing 0.2.0).
         val padSide = DrawingPadLayout.padSideDp(maxWidth.value, maxHeight.value).dp
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(vertical = 4.dp),
+            // No outer vertical padding: the header, controls and list sit close together. The
+            // owner circled the empty bands above and below the header twice — "the chat window
+            // still has more space, remove gaps". Three small gaps stacked up here (this padding,
+            // the list's content padding and the item spacing) and read as one wide band; the
+            // other two are tightened at the list below, and this one is simply gone.
+            modifier = Modifier.fillMaxSize(),
         ) {
             // The header and the messages are inset so they do not touch the screen edge. The
             // composer deliberately is not: the keyboard inside it is a full-width Android view,
@@ -141,8 +144,8 @@ internal fun ChatScreen(
                     .fillMaxWidth()
                     .weight(1f)
                     .padding(horizontal = 10.dp),
-                contentPadding = PaddingValues(vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(vertical = 2.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 if (showNoticeCard) {
                     item { LocalOnlyNotice(wording) }

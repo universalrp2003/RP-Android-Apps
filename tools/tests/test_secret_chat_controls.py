@@ -35,6 +35,12 @@ class ChatControlsTest(unittest.TestCase):
         self.assertIn('/raw/secret_message_ring', notification,
                       'a call channel must not ask for a silent sound')
         self.assertNotIn('deleteNotificationChannel', notification)
+        # The only deletion is the one-time removal of the pre-1.3.1 sounding message channel, in
+        # its own file, because Android cannot make an existing channel silent.
+        legacy = (K / 'LegacyChannels.kt').read_text()
+        self.assertIn('deleteNotificationChannel', legacy)
+        self.assertIn('CHANNEL_MESSAGES_LEGACY', legacy)
+        # A call still vibrates; a message must not, because it already makes its own single tone.
         self.assertIn('enableVibration(true)', notification)
         ring = (K / 'Rings.kt').read_text()
         self.assertIn('Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS', ring)

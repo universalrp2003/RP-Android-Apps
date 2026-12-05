@@ -1,6 +1,7 @@
 package com.rpideas.secretmessage.wifitest
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.NoPhotography
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Icon
@@ -33,15 +35,34 @@ import com.rpideas.secretmessage.preview.ui.PanelRaised
 @Composable
 internal fun ChatFeatureControls(files: Boolean, calls: Boolean, sound: Boolean, screenshots: Boolean,
                                  onFiles: (Boolean) -> Unit, onCalls: (Boolean) -> Unit, onSound: (Boolean) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            FeatureSwitch(Icons.Default.AttachFile, tr("File and voice message transfers"), files, onFiles)
-            FeatureSwitch(Icons.Default.Call, tr("Voice calls"), calls, onCalls)
-            FeatureSwitch(Icons.Default.VolumeUp, tr("Chat message sound"), sound, onSound)
-        }
-        if (screenshots) Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.PhotoCamera, contentDescription = null, tint = Accent)
-            Text(tr("Screenshots allowed on this phone"), color = Muted, fontSize = 11.sp, modifier = Modifier.padding(start = 5.dp))
+    // One row, four things: the three switches and the screenshot state.
+    //
+    // The screenshot sentence used to sit on a line of its own under the switches, which cost a
+    // whole row of the chat's height for one line of small text. The owner circled that line with
+    // an orange arrow towards this row — "move screenshot camera to the voice call file attach on
+    // off line". The camera is now the fourth item and the sentence survives as what a screen
+    // reader says, so nothing the person is told has changed, only where it is drawn.
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FeatureSwitch(Icons.Default.AttachFile, tr("File and voice message transfers"), files, onFiles)
+        FeatureSwitch(Icons.Default.Call, tr("Voice calls"), calls, onCalls)
+        FeatureSwitch(Icons.Default.VolumeUp, tr("Chat message sound"), sound, onSound)
+        // A state, not a switch: screenshots are a phone setting, and the app only reports it.
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .semantics { contentDescription = tr("Screenshots allowed on this phone") },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                if (screenshots) Icons.Default.PhotoCamera else Icons.Default.NoPhotography,
+                contentDescription = null,
+                tint = if (screenshots) Accent else Muted,
+                modifier = Modifier.size(15.dp),
+            )
         }
     }
 }

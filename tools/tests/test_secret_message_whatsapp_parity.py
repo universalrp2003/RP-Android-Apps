@@ -125,7 +125,16 @@ class CallRingTest(unittest.TestCase):
         self.notif = (WIFI / "ChatNotification.kt").read_text(encoding="utf-8")
 
     def test_message_and_call_are_different_channels(self):
-        self.assertIn('CHANNEL_MESSAGES = "chat_messages"', self.notif)
+        # The message channel is silent by design: the app's own chosen tone is the only sound, so
+        # Android's notification sound cannot double it. Android remembers a channel's sound, so the
+        # id carries the promise and the old sounding channel is deleted at start.
+        self.assertIn('CHANNEL_MESSAGES = "chat_messages_silent"', self.notif)
+        self.assertIn('CHANNEL_MESSAGES_LEGACY = "chat_messages"', self.notif)
+        # The deletion lives in its own file: ChatNotification must never delete a channel, or a
+        # future edit could reset the sound somebody chose.
+        legacy = (WIFI / "LegacyChannels.kt").read_text(encoding="utf-8")
+        self.assertIn("deleteNotificationChannel", legacy)
+        self.assertNotIn("deleteNotificationChannel", self.notif)
         self.assertIn('CHANNEL_CALLS = "chat_requests"', self.notif,
                       "a call and a message must not share a channel: one rings, one does not")
 
@@ -197,8 +206,10 @@ class VoiceNoteWhileAwayTest(unittest.TestCase):
 
     def test_it_uses_the_same_message_channel_as_chat_messages(self):
         arrived = (WIFI / "ArrivedAttachment.kt").read_text(encoding="utf-8")
-        self.assertIn('"chat_messages"', arrived,
+        self.assertIn("ChatNotification.CHANNEL_MESSAGES", arrived,
                       "voice notes and messages should look like one app, not two")
+        # And it must not add a second sound on top of the notification.
+        self.assertIn("MessageAlert.play(app)", arrived)
 
 
 class NoOpenChatRequiredTest(unittest.TestCase):

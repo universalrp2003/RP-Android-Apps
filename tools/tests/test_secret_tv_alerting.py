@@ -109,8 +109,14 @@ class CallMustReachTheScreenTest(unittest.TestCase):
 class MessageMustBeAudibleTest(unittest.TestCase):
     def test_a_message_sounds_when_no_notification_can(self):
         notif = (WIFI / "ChatNotification.kt").read_text(encoding="utf-8")
-        block = notif.split("fun showMessages(", 1)[1][:700]
+        block = notif.split("fun showMessages(", 1)[1][:1200]
         self.assertIn("MessageAlert.play(context)", block)
+        # 1.3.1: the tone is now played for every arrival, not only when the notification cannot be
+        # shown, because the notification channel itself is silent (see the parity test). The
+        # television case still holds: the sound is played before the permission check returns.
+        self.assertIn("if (alert) MessageAlert.play(context)\n        if (!allowed(context)) return", block)
+        self.assertIn("setSound(null, null)", notif,
+                      "a sounding message channel would double the app's own tone")
 
     def test_the_message_sound_never_loops(self):
         alert = (WIFI / "MessageAlert.kt").read_text(encoding="utf-8")

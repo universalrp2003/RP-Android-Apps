@@ -35,7 +35,22 @@ import androidx.core.content.ContextCompat
  */
 internal object ChatNotification {
     /** Shared with [Rings] so a missed call lands on the same, already-created channel. */
-    internal const val CHANNEL_MESSAGES = "chat_messages"
+    /**
+     * The message channel, silent by design.
+     *
+     * Android remembers a channel's sound even after the code changes, so the id carries the
+     * promise: a channel ending in `_silent` created with no sound is the only way an existing
+     * install stops double-sounding. The old `chat_messages` channel is deleted on the next start
+     * so the phone's notification settings do not show two message channels.
+     */
+    internal const val CHANNEL_MESSAGES = "chat_messages_silent"
+
+    /**
+     * The channel id used before 1.3.1. It is only ever *deleted* (see [LegacyChannels]), never
+     * created: this file's rule is that it never deletes a channel of its own, because resetting a
+     * channel would undo the sound a person chose.
+     */
+    internal const val CHANNEL_MESSAGES_LEGACY = "chat_messages"
     // Deliberately the id the old RingNotifier used: a call channel is a call channel, and keeping
     // the id means an existing user keeps the sound they already chose for calls instead of getting
     // a new, silent channel after an update.
@@ -51,13 +66,17 @@ internal object ChatNotification {
      */
     fun showMessages(context: Context, count: Int, remainingMillis: Long, from: String?, alert: Boolean = true) {
         if (count <= 0) { cancelMessages(context); return }
-        if (!allowed(context)) {
-            // Same reasoning as a call: a television cannot show this at all, and a phone can have
-            // notifications switched off. Neither should make an arriving message silent, so the
-            // alert tone plays directly instead of relying on the notification to make a sound.
-            if (alert) MessageAlert.play(context)
-            return
-        }
+        // One sound, and it is the app's own chosen tone — played here, always, not only when the
+        // phone cannot show a notification.
+        //
+        // Before, the tone played only on a device that could not post a notification, and the
+        // notification channel made its own sound. So a normal phone heard Android's notification
+        // sound for every message and the chosen tone almost never; on top of that the channel
+        // also vibrated. The owner put it plainly: "Android already giving notification for
+        // message so this one makes double notification sound". The channel is now silent
+        // (CHANNEL_MESSAGES) and this is the single sound the person hears.
+        if (alert) MessageAlert.play(context)
+        if (!allowed(context)) return
         val app = context.applicationContext
         ensureChannel(app, CHANNEL_MESSAGES, call = false)
         val discreet = NotificationAppearance.discreet(app)
@@ -200,8 +219,16 @@ internal object ChatNotification {
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build(),
                 )
+                enableVibration(true)
+            } else {
+                // A message must make exactly one sound, and that sound is the app's chosen tone,
+                // played by MessageAlert. A sounding channel made Android play its own notification
+                // sound on top of it — the owner's "Android already gives a notification for the
+                // message, so this makes a double sound". Android keeps a user's earlier choice for
+                // an existing channel id, so the channel is created under a new id rather than
+                // edited: see MESSAGE_CHANNEL_SILENT.
+                setSound(null, null)
             }
-            enableVibration(true)
         }
         runCatching { manager.createNotificationChannel(channel) }
     }

@@ -19,6 +19,8 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -93,16 +95,45 @@ internal fun MessengerHome(
                             Text(tr("Join this chat"))
                         }
                     }
-                    if (calls) {
-                        Text(tr("A call first connects a verified chat; the other phone must answer both requests."), color = Muted, fontSize = 12.sp,
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
-                        Text(tr("An ongoing call may use the microphone in the background. Use the call notification to end it."), color = Muted, fontSize = 11.sp,
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
-                    }
-                    if (contacts.isNotEmpty()) Text(tr("Status updates about every 45 seconds and can change."), color = Muted,
-                        fontSize = 11.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
                     if (contacts.isEmpty()) Text(tr("No remembered phones yet. Tap + to start or join a chat."),
                         color = Muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp))
+                    // The explanations used to be four paragraphs above the phone list, so the list
+                    // started halfway down the screen. The owner asked for them to be "hidden in a
+                    // drop-down menu": one line that opens when someone wants to read it. Nothing
+                    // is deleted; the same sentences are one tap away, and a screen reader gets
+                    // the state through the content description.
+                    if (contacts.isNotEmpty()) {
+                        var showDetails by remember { mutableStateOf(false) }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showDetails = !showDetails }
+                                .padding(horizontal = 20.dp, vertical = 6.dp)
+                                .semantics { contentDescription = tr("How calling and status work") },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(tr("How calling and status work"), color = Muted, fontSize = 12.sp,
+                                modifier = Modifier.weight(1f))
+                            Icon(
+                                if (showDetails) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                contentDescription = null,
+                                tint = Muted,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        if (showDetails) {
+                            if (calls) {
+                                Text(tr("A call first connects a verified chat; the other phone must answer both requests."),
+                                    color = Muted, fontSize = 12.sp,
+                                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+                                Text(tr("An ongoing call may use the microphone in the background. Use the call notification to end it."),
+                                    color = Muted, fontSize = 11.sp,
+                                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+                            }
+                            Text(tr("Status updates about every 45 seconds and can change."), color = Muted,
+                                fontSize = 11.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+                        }
+                    }
                 }
                 items(contacts, key = { it.deviceId }) { contact ->
                     val callingYou = ring?.invite?.contact?.deviceId == contact.deviceId

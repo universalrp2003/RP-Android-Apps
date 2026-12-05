@@ -87,6 +87,10 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         runCatching { CalculatorMode.syncLauncher(this) }
         updateTaskAppearance()
         NotificationAppearance.refresh(this)
+        // 1.3.1 made the message channel silent. Android cannot remove a channel's sound, so the
+        // channel id changed; the old one is deleted here so the phone's notification settings show
+        // one message channel, not two.
+        LegacyChannels.drop(this)
         session = WifiChat.session(this)
         contactBook = Contacts.book(this)
         readyEnabled = ReadyMode.enabled(this)

@@ -190,11 +190,13 @@ class VersionBumpTest(unittest.TestCase):
         self.assertNotEqual(name.group(1), "1.0.0",
                             "1.0.0 is published; a new build must have its own version")
         # The version in the name and the code must move together, not drift apart. For major
-        # version 1 the convention is versionCode = minor + 1 (1.0.0 -> 1, 1.1.0 -> 2, 1.2.0 -> 3),
-        # which is what every published build so far has used.
-        major, minor, *_ = (int(part) for part in name.group(1).split("."))
+        # version 1 the convention is versionCode = minor + 1 + patch: 1.0.0 -> 1, 1.1.0 -> 2,
+        # 1.2.0 -> 3, 1.3.0 -> 4, 1.3.1 -> 5. The patch part was added for 1.3.1, because the older
+        # minor + 1 rule gave 1.3.1 the same code as 1.3.0 — and a phone will not install an update
+        # whose versionCode has not gone up, so the fix would have been undeliverable.
+        major, minor, patch, *_ = (int(part) for part in name.group(1).split("."))
         self.assertEqual(major, 1, "this convention only covers major version 1; update the test")
-        self.assertEqual(minor + 1, int(code.group(1)),
+        self.assertEqual(minor + 1 + patch, int(code.group(1)),
                          f"versionCode {code.group(1)} does not match versionName {name.group(1)}")
 
     def test_the_published_1_0_0_receipt_is_untouched(self):

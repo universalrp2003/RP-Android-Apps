@@ -37,7 +37,9 @@ internal object ArrivedAttachment {
             voice -> tr("Voice message received")
             else -> tr("File received")
         }
-        val notification = NotificationCompat.Builder(app, "chat_messages")
+        // One tone for one arrival, and the channel itself is silent: the same rule as a message.
+        MessageAlert.play(app)
+        val notification = NotificationCompat.Builder(app, ChatNotification.CHANNEL_MESSAGES)
             .setSmallIcon(NotificationAppearance.icon(app))
             .setContentTitle(NotificationAppearance.title(app))
             .setContentText(text)

@@ -266,4 +266,51 @@ class ChatGoesQuietTest(unittest.TestCase):
         self.assertIn('"Hold to record, then release to send"', self.voice)
 
 
+class Report10PresentationTest(unittest.TestCase):
+    """Message #10's second half: one sound, less empty space, text in a drop-down."""
+
+    def setUp(self):
+        self.notif = (ROOT / 'secretmessage/wifi-test/app/src/main/java/com/rpideas/secretmessage/wifitest/ChatNotification.kt').read_text()
+        self.home = (ROOT / 'secretmessage/wifi-test/app/src/main/java/com/rpideas/secretmessage/wifitest/MessengerHome.kt').read_text()
+        self.controls = (ROOT / 'secretmessage/wifi-test/app/src/main/java/com/rpideas/secretmessage/wifitest/ChatFeatureControls.kt').read_text()
+        self.chat = (ROOT / 'secretmessage/product/src/main/java/com/rpideas/secretmessage/preview/ui/ChatScreen.kt').read_text()
+
+    def test_a_message_makes_exactly_one_sound(self):
+        # "Android already gives a notification for the message, so this makes a double sound."
+        # The channel is silent, the app's own tone is the sound, and it plays on every arrival.
+        self.assertIn('CHANNEL_MESSAGES = "chat_messages_silent"', self.notif)
+        self.assertIn("setSound(null, null)", self.notif)
+        block = self.notif.split("fun showMessages(", 1)[1][:1200]
+        self.assertIn("if (alert) MessageAlert.play(context)", block)
+        # Played before the permission check, so a phone with notifications off still sounds.
+        self.assertIn("if (alert) MessageAlert.play(context)\n        if (!allowed(context)) return", block)
+        # A message must not vibrate as well as sound: vibration belongs to the call branch only.
+        channel = self.notif.split("private fun ensureChannel(", 1)[1].split("runCatching { manager.createNotificationChannel", 1)[0]
+        self.assertEqual(1, channel.count("enableVibration(true)"))
+        self.assertGreater(channel.index("enableVibration(true)"), channel.index("if (call) {"))
+
+    def test_the_screenshot_state_moved_into_the_switch_row(self):
+        self.assertIn("Icons.Default.PhotoCamera", self.controls)
+        self.assertIn("Screenshots allowed on this phone", self.controls)
+        # It is the fourth item in the same Row as the three switches, not a line of its own.
+        row = self.controls.split("Row(", 1)[1]
+        self.assertIn("FeatureSwitch(Icons.Default.AttachFile", row)
+        self.assertLess(row.index("FeatureSwitch(Icons.Default.VolumeUp"), row.index("Icons.Default.PhotoCamera"))
+        self.assertNotIn('Text(tr("Screenshots allowed on this phone")', self.controls)
+
+    def test_the_chat_has_no_wide_bands_of_empty_space(self):
+        self.assertNotIn("padding(vertical = 4.dp)", self.chat)
+        self.assertIn("contentPadding = PaddingValues(vertical = 2.dp)", self.chat)
+        self.assertIn("Arrangement.spacedBy(6.dp)", self.chat)
+
+    def test_the_explanations_are_behind_one_drop_down(self):
+        # "Hide call window lot of text to drop down menu."
+        self.assertIn('tr("How calling and status work")', self.home)
+        self.assertIn("Icons.Outlined.ExpandMore", self.home)
+        # Collapsed by default, and the sentences are still there when it opens.
+        self.assertIn("var showDetails by remember { mutableStateOf(false) }", self.home)
+        self.assertIn("if (showDetails) {", self.home)
+        self.assertIn("A call first connects a verified chat", self.home)
+
+
 if __name__ == '__main__': unittest.main()
