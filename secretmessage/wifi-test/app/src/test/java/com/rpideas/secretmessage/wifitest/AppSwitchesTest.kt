@@ -77,17 +77,17 @@ class AppSwitchesTest {
     @Test
     fun aShortAbsenceIsNotEnoughToEndAChat() {
         val decision = PeerLivenessPolicy.update(
-            goneSince = 0L, signal = PeerLivenessPolicy.Signal.GONE, answeredRecently = false,
+            silentSince = 0L, signal = PeerLivenessPolicy.Signal.GONE, answeredRecently = false,
             enabled = true, busy = false, now = PeerLivenessPolicy.SILENT_LIMIT_MS - 1,
         )
         assertFalse(decision.end)
-        assertNotNull(decision.goneSince)
+        assertNotNull(decision.silentSince)
     }
 
     @Test
     fun threeMinutesOfConfirmedAbsenceEndsTheChat() {
         val decision = PeerLivenessPolicy.update(
-            goneSince = 1_000L, signal = PeerLivenessPolicy.Signal.GONE, answeredRecently = false,
+            silentSince = 1_000L, signal = PeerLivenessPolicy.Signal.GONE, answeredRecently = false,
             enabled = true, busy = false, now = 1_000L + PeerLivenessPolicy.SILENT_LIMIT_MS,
         )
         assertTrue(decision.end)
@@ -97,34 +97,34 @@ class AppSwitchesTest {
     fun silenceAloneNeverEndsAChat() {
         // The rule that matters most: a quiet chat is a quiet chat, not a dead one.
         val nothingKnown = PeerLivenessPolicy.update(
-            goneSince = 0L, signal = PeerLivenessPolicy.Signal.UNKNOWN, answeredRecently = false,
+            silentSince = 0L, signal = PeerLivenessPolicy.Signal.UNKNOWN, answeredRecently = false,
             enabled = true, busy = false, now = 100 * PeerLivenessPolicy.SILENT_LIMIT_MS,
         )
         assertFalse(nothingKnown.end)
-        assertNull("a doubt must also clear the clock", nothingKnown.goneSince)
+        assertNull("a doubt must also clear the clock", nothingKnown.silentSince)
     }
 
     @Test
     fun anySignOfLifeResetsTheClock() {
         val alive = PeerLivenessPolicy.update(
-            goneSince = 0L, signal = PeerLivenessPolicy.Signal.ALIVE, answeredRecently = false,
+            silentSince = 0L, signal = PeerLivenessPolicy.Signal.ALIVE, answeredRecently = false,
             enabled = true, busy = false, now = 10 * PeerLivenessPolicy.SILENT_LIMIT_MS,
         )
         assertFalse(alive.end)
-        assertNull(alive.goneSince)
+        assertNull(alive.silentSince)
 
         val spoke = PeerLivenessPolicy.update(
-            goneSince = 0L, signal = PeerLivenessPolicy.Signal.GONE, answeredRecently = true,
+            silentSince = 0L, signal = PeerLivenessPolicy.Signal.GONE, answeredRecently = true,
             enabled = true, busy = false, now = 10 * PeerLivenessPolicy.SILENT_LIMIT_MS,
         )
         assertFalse(spoke.end)
-        assertNull(spoke.goneSince)
+        assertNull(spoke.silentSince)
     }
 
     @Test
     fun aCallOrTransferCountsAsProofOfLife() {
         val decision = PeerLivenessPolicy.update(
-            goneSince = 0L, signal = PeerLivenessPolicy.Signal.GONE, answeredRecently = false,
+            silentSince = 0L, signal = PeerLivenessPolicy.Signal.GONE, answeredRecently = false,
             enabled = true, busy = true, now = 10 * PeerLivenessPolicy.SILENT_LIMIT_MS,
         )
         assertFalse(decision.end)
@@ -134,11 +134,11 @@ class AppSwitchesTest {
     fun nothingEndsWhenTheSwitchIsOff() {
         // The default: a chat stays open as long as the person wants it to.
         val decision = PeerLivenessPolicy.update(
-            goneSince = 0L, signal = PeerLivenessPolicy.Signal.GONE, answeredRecently = false,
+            silentSince = 0L, signal = PeerLivenessPolicy.Signal.GONE, answeredRecently = false,
             enabled = false, busy = false, now = 100 * PeerLivenessPolicy.SILENT_LIMIT_MS,
         )
         assertFalse(decision.end)
-        assertNull(decision.goneSince)
+        assertNull(decision.silentSince)
     }
 
     @Test
