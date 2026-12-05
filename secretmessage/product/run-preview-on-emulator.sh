@@ -286,8 +286,9 @@ sent_at=$(date +%s)
 
 STEP="settings and tone preview"
 tap content-desc "Preview settings"
-wait_for text "Recipient view timer"
-wait_for text "60 seconds"
+# The 60–300 second slider is gone; the lifetime choices are the only duration control.
+wait_for text "How long each message lasts"
+wait_for text "6 hours"
 wait_for text "Crystal Pulse"
 wait_for text "Notification tone"
 tap content-desc "Play Crystal Pulse"

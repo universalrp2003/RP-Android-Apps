@@ -452,9 +452,10 @@ STEP="settings"
 
 echo "::notice title=Emulator step::${STEP}"
 tap content-desc "Settings"
-wait_for text "Recipient view timer"
-# The app's wording replaces the preview's ("This preview cannot deliver messages …").
-wait_for text "It starts on both phones when the other person views your message." contains
+# There is one timer now, and the settings screen says so. The 60–300 second slider that used to
+# own this wording was removed on the owner's instruction, so this asserts the live screen instead.
+wait_for text "How long each message lasts"
+wait_for text "This is the only timer" contains
 scroll_until content-desc "Allow screenshots"
 wait_for text "Off: screen capture is blocked"
 tap content-desc "Allow screenshots"

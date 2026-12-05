@@ -8,18 +8,14 @@ import org.junit.Test
 /** The lifetime choices the owner asked for, and the rules that stop them surprising anyone. */
 class MessageLifetimeTest {
     @Test
-    fun `seconds hours and days are all offered`() {
-        // The exact list the owner asked for. An hour used to be asserted here; it was never in the
-        // agreed set (60–300 s, then 6 hours, then days), so the test was describing a screen that
-        // does not exist. Six hours is the first long value.
-        val presets = MessageLifetime.presets().map { it.seconds }
-        for (seconds in listOf(60L, 120L, 180L, 240L, 300L)) {
-            assertTrue("$seconds s must be offered", seconds in presets)
-        }
-        assertTrue("six hours must be offered", 6 * 3_600L in presets)
-        assertTrue("a day must be offered", 86_400L in presets)
-        assertTrue("a week must be offered", 7 * 86_400L in presets)
-        assertFalse("an hour was never in the agreed set", 3_600L in presets)
+    fun `exactly three lifetime choices are offered`() {
+        // The owner's list: 6 hours, 1 day, 7 days. The five short 1–5 minute presets used to sit
+        // in front of these and are gone — they were left over from the deleted slider and made
+        // the settings screen look like there were two competing timers.
+        assertEquals(listOf(6 * 3_600L, 86_400L, 7 * 86_400L), MessageLifetime.presets().map { it.seconds })
+        assertFalse("an hour was never in the agreed set", 3_600L in MessageLifetime.presets().map { it.seconds })
+        assertTrue("a shorter life is still possible through the custom field",
+            MessageLifetime.custom(120L).seconds == 120L)
     }
 
     @Test
@@ -37,11 +33,11 @@ class MessageLifetimeTest {
     }
 
     @Test
-    fun `nothing between five minutes and six hours is offered`() {
-        // A deliberate gap, not an oversight: the short values mean "while we talk", the long ones
-        // mean "later". A 90 minute option would be neither.
+    fun `nothing between a minute and six hours is offered as a preset`() {
+        // A deliberate gap, not an oversight: shorter lives are the person's own choice through the
+        // custom field, and the presets are the three planned-conversation lengths.
         val presets = MessageLifetime.presets().map { it.seconds }
-        assertTrue(presets.none { it > 300L && it < 6 * 3_600L })
+        assertTrue(presets.none { it > 60L && it < 6 * 3_600L })
     }
 
     @Test

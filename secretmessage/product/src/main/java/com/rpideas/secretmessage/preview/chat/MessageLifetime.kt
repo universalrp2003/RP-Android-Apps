@@ -11,22 +11,21 @@ package com.rpideas.secretmessage.preview.chat
  * no "off". There is a visibly long maximum, chosen on purpose, and the setting is shared so both
  * phones use the same one.
  *
- * Two scales, deliberately:
- *  - SECONDS — the short chat countdown (60 s … 5 min), still the everyday default.
- *  - DURATIONS — whole hours, days and weeks for planned conversations.
+ * Three choices, deliberately: 6 hours, 1 day and 7 days. There used to be five short presets
+ * (60 s … 5 min) as well, left over from the deleted slider, and the settings screen showed ten
+ * buttons where three would do — the owner asked for the numbers to stop competing with each other.
+ * A shorter life than six hours is still possible through the custom field, which is what a
+ * one-time code needs.
  *
  * The cap is seven days. Beyond that "temporary" stops describing the message, and the honest way
  * to keep a copy is to save it to Downloads, not to pretend it is ephemeral. That is the owner's
  * rule for this version: a saved file is the only thing that survives.
  */
 object MessageLifetime {
-    /** The choices offered, in order. Nothing here is "forever". */
-    val SECONDS: List<Int> = listOf(60, 120, 180, 240, 300)
-
     /**
-     * One fixed step: 6 hours. The owner asked for exactly this list, short values first. There is
-     * a gap on purpose — nothing between five minutes and six hours — because a lifetime people
-     * pick in that range is really "until we finish talking", which is what the short values mean.
+     * One fixed step: 6 hours. The owner asked for exactly this list. The short 1–5 minute presets
+     * that used to sit before it are gone: they were the slider's leftovers, and they made the
+     * screen look like there were two competing timers again.
      */
     val HOURS: List<Int> = listOf(6)
 
@@ -58,7 +57,6 @@ object MessageLifetime {
 
     /** Every preset, seconds-scale first so the everyday choice is nearest the top. */
     fun presets(): List<Choice> = buildList {
-        SECONDS.forEach { add(Choice(it.toLong(), describeSeconds(it))) }
         HOURS.forEach { add(Choice(it * 3_600L, describeHours(it))) }
         DAYS.forEach { add(Choice(it * 86_400L, describeDays(it))) }
     }

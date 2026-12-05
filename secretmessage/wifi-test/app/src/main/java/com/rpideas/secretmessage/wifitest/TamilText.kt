@@ -442,8 +442,6 @@ internal object TamilText {
             "நினைவில் உள்ள தொலைபேசிகளின் உரையாடலுக்குத் தயார்",
         "Ready: connected to the relay." to
             "தயார்: இணைப்புச் சேவையகத்துடன் இணைந்துள்ளது.",
-        "Recipient view timer" to
-            "பெறுநர் பார்க்கும் நேரம்",
         "Release source" to
             "வெளியீட்டு மூலம்",
         "Remembered phone" to
