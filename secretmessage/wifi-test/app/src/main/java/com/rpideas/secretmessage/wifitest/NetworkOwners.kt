@@ -131,9 +131,21 @@ internal object NetworkOwners {
             owners += describe(it, "This phone, as the Internet sees it", shown = NetworkIdentity.maskAddress(it))
         }
         relayResolved.forEach { owners += describe(it, "Relay (secretmessage-relay Worker)") }
+        // The STUN servers are the two this app is configured with, so their owner is known from
+        // the name itself. Resolving them would add two more lookups for an answer already known.
         stunHosts.forEach { host ->
             val name = host.substringAfter("stun:").substringBefore(":")
-            resolve(name).forEach { owners += describe(it, "STUN server · $name") }
+            val company = when {
+                name.contains("cloudflare") -> "Cloudflare"
+                name.contains("google") -> "Google"
+                else -> "owner not reported by this phone"
+            }
+            owners += Owner(
+                address = name,
+                role = "STUN server (only reports this phone's address back)",
+                owner = company,
+                evidence = if (company == "owner not reported by this phone") "no name match" else "configured server name",
+            )
         }
         return owners.distinctBy { it.address + it.role }
     }
