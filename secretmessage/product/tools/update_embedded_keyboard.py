@@ -7,7 +7,7 @@ SRC = ROOT / 'tamilkeyboard/app/src/main/java/com/universalrp/tamilkeyboard'
 OUT = ROOT / 'secretmessage/product/src/main/java/com/universalrp/tamilkeyboard'
 ASSETS = ROOT / 'tamilkeyboard/app/src/main/assets'
 ASSET_OUT = ROOT / 'secretmessage/product/src/main/assets/tamilan-keyboard'
-DEPS = ('CompactCalculator', 'FittingKeyButton', 'KeyboardPreferences', 'KeyboardSizing',
+DEPS = ('ClipboardText', 'CompactCalculator', 'FittingKeyButton', 'KeyboardPreferences', 'KeyboardSizing',
         'KeyboardThemes', 'SymbolLayout', 'SuggestionEngine', 'TamilLayout', 'TypingPolicy', 'WordSpaceTiming')
 
 def replace_once(text, old, new):
