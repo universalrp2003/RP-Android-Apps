@@ -306,6 +306,10 @@ class Report10PresentationTest(unittest.TestCase):
     def test_the_explanations_are_behind_one_drop_down(self):
         # "Hide call window lot of text to drop down menu."
         self.assertIn('tr("How calling and status work")', self.home)
+        # On a fresh install there are no remembered phones; the one line explaining calling used
+        # to be hidden until one was, so the emulator walk-through could not find it.
+        self.assertNotIn("if (contacts.isNotEmpty()) {", self.home,
+                         "the drop-down must be there even with no remembered phones")
         self.assertIn("Icons.Outlined.ExpandMore", self.home)
         # Collapsed by default, and the sentences are still there when it opens.
         self.assertIn("var showDetails by remember { mutableStateOf(false) }", self.home)

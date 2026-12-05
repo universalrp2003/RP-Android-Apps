@@ -102,7 +102,10 @@ internal fun MessengerHome(
                     // drop-down menu": one line that opens when someone wants to read it. Nothing
                     // is deleted; the same sentences are one tap away, and a screen reader gets
                     // the state through the content description.
-                    if (contacts.isNotEmpty()) {
+                    // The drop-down is always here, even with no remembered phones. It used to be
+                    // hidden until a phone was remembered, which made the one line that explains
+                    // calling invisible on a fresh install — and the walk-through caught it.
+                    run {
                         var showDetails by remember { mutableStateOf(false) }
                         Row(
                             modifier = Modifier
