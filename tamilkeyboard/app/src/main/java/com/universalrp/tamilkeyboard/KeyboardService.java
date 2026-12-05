@@ -409,26 +409,26 @@ public final class KeyboardService extends InputMethodService {
      * this offers only what the system clipboard holds right now.
      */
     private void renderClipboardRow() {
-        String text = "";
-        int selStart = 0;
-        int selEnd = 0;
         InputConnection ic = getCurrentInputConnection();
         CharSequence selected = null;
+        boolean hasText = false;
         if (ic != null) {
             try {
-                CharSequence current = ic.getTextBeforeCursor(MAX_CLIPBOARD_SCAN, 0);
-                CharSequence after = ic.getTextAfterCursor(MAX_CLIPBOARD_SCAN, 0);
                 selected = ic.getSelectedText(0);
-                text = (current == null ? "" : current.toString()) + (after == null ? "" : after.toString());
-                selStart = 0;
-                selEnd = selected == null ? 0 : selected.length();
+                // A selection is text too: selecting the whole message leaves nothing before or
+                // after the cursor, and "select all" must not disappear in that state.
+                CharSequence before = ic.getTextBeforeCursor(1, 0);
+                CharSequence after = ic.getTextAfterCursor(1, 0);
+                hasText = (before != null && before.length() > 0) || (after != null && after.length() > 0)
+                        || (selected != null && selected.length() > 0);
             } catch (RuntimeException ignored) {
                 // An editor that cannot answer gets the paste-only row.
             }
         }
         boolean hasSelection = selected != null && selected.length() > 0;
-        boolean hasText = !text.isEmpty();
         CharSequence clip = clipboardText();
+        // The key lambdas run later, so they need a value that cannot be reassigned.
+        final CharSequence selection = selected;
 
         LinearLayout row = row();
         boolean pasteable = ClipboardText.isPasteable(clip);
@@ -446,7 +446,7 @@ public final class KeyboardService extends InputMethodService {
         for (String action : ClipboardText.actions(hasSelection, hasText)) {
             if ("paste".equals(action)) continue;
             String label = "all".equals(action) ? "⩏" : ("copy".equals(action) ? "⧉" : "✂");
-            Button key = add(row, label, 1f, () -> runClipboardAction(action, selected));
+            Button key = add(row, label, 1f, () -> runClipboardAction(action, selection));
             key.setContentDescription(
                     "all".equals(action) ? "Select all" : ("copy".equals(action) ? "Copy" : "Cut"));
         }
