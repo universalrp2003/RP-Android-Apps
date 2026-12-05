@@ -140,12 +140,10 @@ class ChatStateMachineTest {
         // which states no lifetime must get the default lifetime, never five minutes.
         val legacy = DecryptedChatPayload.ChatMessagePayload("r-9", 300, text)
         val received = ChatStateMachine.receive(emptyList(), legacy, 0L, false)
-        // ?: -1 so both sides are plain Long: assertEquals(Long, Long?, String) is ambiguous in
-        // JUnit and will not compile.
+        // Both sides plain Long: assertEquals(Long, Long?, String) has no matching overload.
         assertEquals(
             MessageLifetime.DEFAULT_LIFETIME_SECONDS * 1_000L,
             received.messages.single().deadlineElapsedMillis ?: -1L,
-            "the old view timer must not shorten the message's life",
         )
     }
 

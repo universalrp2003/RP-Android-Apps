@@ -114,7 +114,8 @@ class ConnectionDiagramTest {
         // x, as they also asked, so a screenshot cannot be used to reach the phone.
         assertTrue(own.contains("Internet · this phone · 203.0.113.x"))
         assertFalse(own.any { it.contains("203.0.113.44") })
-        assertFalse(own.any { it.contains(":51234") }, "the port is not shown")
+        // org.junit.Assert.assertFalse takes no message: the reason goes in the test name.
+        assertFalse(own.any { it.contains(":51234") })
     }
 
     @Test
