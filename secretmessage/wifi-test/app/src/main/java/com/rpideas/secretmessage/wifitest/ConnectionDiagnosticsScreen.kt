@@ -51,7 +51,8 @@ internal fun ConnectionDiagnosticsScreen(
     facts: ConnectionFacts,
     onBack: () -> Unit,
 ) {
-    val diagnostics = remember { ConnectionDiagnostics(appContext()) }
+    val context = appContext()
+    val diagnostics = remember(context) { ConnectionDiagnostics(context) }
     var reach by remember { mutableStateOf(ConnectionDiagnostics.Reach.CHECKING) }
     var autoPing by remember { mutableStateOf(true) }
     var lastChecked by remember { mutableStateOf<String?>(null) }

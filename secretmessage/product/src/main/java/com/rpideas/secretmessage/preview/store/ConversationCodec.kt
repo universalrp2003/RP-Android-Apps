@@ -30,6 +30,11 @@ import java.io.IOException
 object ConversationCodec {
     private const val FORMAT = 1
 
+    // The two segment types an inline message can hold. Named constants rather than a bare 0/1 so
+    // a third segment type cannot silently reuse a number that is already on disk.
+    private const val SEGMENT_TEXT = 0
+    private const val SEGMENT_GLYPH = 1
+
     private const val MAX_ID_BYTES = 128
     private const val MAX_TEXT_BYTES = 64 * 1024
     private const val MAX_STROKES = 4_096

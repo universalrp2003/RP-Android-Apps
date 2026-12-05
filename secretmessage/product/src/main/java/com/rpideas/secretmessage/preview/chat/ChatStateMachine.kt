@@ -168,7 +168,7 @@ object ChatStateMachine {
         // long lifetime the person may never open it, and "expires after 5 minutes" has to mean it.
         val deadline = if (recipientIsViewing) {
             ChatTimerPolicy.viewDeadline(nowElapsedMillis, duration)
-        } else if (payload.lifetimeSeconds > ChatTimerPolicy.MAX_VIEW_SECONDS.toLong()) {
+        } else if (payload.lifetimeSeconds > MAX_VIEW_SECONDS.toLong()) {
             nowElapsedMillis + payload.lifetimeSeconds * 1_000L
         } else {
             null

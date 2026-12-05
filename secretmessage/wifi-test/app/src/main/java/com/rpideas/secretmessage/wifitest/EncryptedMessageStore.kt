@@ -96,8 +96,13 @@ internal class EncryptedMessageStore(context: Context) {
         var removed = 0
         var total = totalBytes()
         if (total <= MessageStoreFormat.MAX_STORE_BYTES) return 0
-        val oldestFirst = (conversations.listFiles().orEmpty() + assets.listFiles().orEmpty())
-            .filter { it.isFile }
+        // Built as a list rather than `array + array`: `listFiles().orEmpty()` is
+        // `Array<out File>`, and the array `plus` overload wants an invariant `Array<T>`, so the
+        // addition does not compile. There is no reason to care which container this is.
+        val oldestFirst = buildList<File> {
+            addAll(conversations.listFiles().orEmpty())
+            addAll(assets.listFiles().orEmpty())
+        }.filter { it.isFile }
             .sortedBy { it.lastModified() }
         for (file in oldestFirst) {
             if (total <= MessageStoreFormat.MAX_STORE_BYTES) break
