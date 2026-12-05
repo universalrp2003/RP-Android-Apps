@@ -333,6 +333,7 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
     }
 
     override fun callContact(deviceId: String) {
+        if (refusedWhenFrozen(AppSwitches.Action.START_CALL)) return
         // Chat on a phone that is calling this phone answers that call instead of calling back.
         val ringing = Rings.pending.value?.takeIf { !it.expired() && it.invite.contact.deviceId == deviceId }
         if (ringing != null) {
@@ -349,6 +350,7 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
      * and showed an answer screen for a text conversation — the owner's bug 3.
      */
     override fun requestChat(deviceId: String) {
+        if (refusedWhenFrozen(AppSwitches.Action.START_CHAT)) return
         val ringing = Rings.pending.value?.takeIf { !it.expired() && it.invite.contact.deviceId == deviceId }
         if (ringing != null) {
             answerRing()
@@ -357,6 +359,18 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         val contact = contactBook.find(deviceId) ?: return
         askForNotificationsOnce()
         notice = session.requestChat(contact)
+    }
+
+    /**
+     * A remembered phone with no doorbell gets an honest sentence and one way forward.
+     *
+     * Saying "not reachable" and stopping was the bug: the phone *is* reachable, with an invite, and
+     * the app already knows how to send one. So this points at the button that works rather than
+     * leaving the person with a dead row.
+     */
+    override fun explainMissingDoorbell(contact: Contact) {
+        // One sentence, in one place, so the list and the session cannot tell different stories.
+        notice = LanChatSession.DOORBELL_MISSING_NOTE
     }
 
     override fun renameContact(deviceId: String, name: String) {
@@ -374,6 +388,7 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
     }
 
     override fun answerRing() {
+        if (refusedWhenFrozen(AppSwitches.Action.ANSWER_CHAT)) return
         // Answering from inside the app must silence the phone too, not only the notification path.
         ChatNotification.stopRinging(this)
         val ring = Rings.take(this, null)
@@ -388,6 +403,19 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         readyEnabled = enabled
         if (enabled) askForNotificationsOnce()
         ReadyMode.setEnabled(this, enabled)
+    }
+
+    /**
+     * Refuses an action while the app is frozen, and says why.
+     *
+     * One helper rather than a check in each place: the point of Freeze is that nothing gets out,
+     * and a rule repeated in five places is a rule with four chances to be forgotten. Ending a chat
+     * is deliberately not routed through here, so Freeze can never trap someone inside the app.
+     */
+    private fun refusedWhenFrozen(action: AppSwitches.Action): Boolean {
+        if (!AppSwitches.blocked(Freeze.isFrozen(this), action)) return false
+        notice = FROZEN_NOTE
+        return true
     }
 
     override fun openBatterySettings() {
@@ -526,6 +554,7 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
 
     private companion object {
         const val RING_EXPIRED = "That chat request has expired. Ask the other phone to call again."
+        const val FROZEN_NOTE = "Freeze is on. Turn it off in Settings to send, call or receive."
     }
 
     private fun turnOffUnavailableLock() {

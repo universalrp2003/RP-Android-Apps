@@ -172,7 +172,7 @@ class KotlinAssertionsCompileTest(unittest.TestCase):
         for path in pathlib.Path(ROOT / "secretmessage").rglob("*Test.kt"):
             lines = path.read_text(encoding="utf-8").splitlines()
             for index, line in enumerate(lines):
-                if not re.search(r"assert(True|False)\(", line):
+                if not re.search(r"assert(True|False|Null|NotNull)\(", line):
                     continue
                 call, depth, cursor = line, 0, index
                 while True:
@@ -184,7 +184,7 @@ class KotlinAssertionsCompileTest(unittest.TestCase):
                 if re.search(r',\s*"[^"]*"\s*\)\s*$', call):
                     offenders.append(f"{path.name}:{index + 1}")
         self.assertEqual([], offenders,
-                         "assertTrue/assertFalse take no message argument: " + ", ".join(offenders))
+                         "assertTrue/assertFalse/assertNull take no message argument: " + ", ".join(offenders))
 
 
 class DiagramTestsExistTest(unittest.TestCase):

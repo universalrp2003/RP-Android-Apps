@@ -127,4 +127,143 @@ class DrawingDeckLayoutTest(unittest.TestCase):
                          "the About dialog must not carry the old brand")
 
 
+class FreezeAndRestartTest(unittest.TestCase):
+    """The owner's two new switches: Freeze, and Start on restart."""
+
+    def setUp(self):
+        base = ROOT / 'secretmessage/wifi-test/app/src/main/java/com/rpideas/secretmessage/wifitest'
+        self.switches = (base / 'AppSwitches.kt').read_text()
+        self.freeze = (base / 'Freeze.kt').read_text()
+        self.settings = (base / 'AppSettings.kt').read_text()
+        self.service = (base / 'ChatConnectionService.kt').read_text()
+        self.doorbell = (base / 'Doorbell.kt').read_text()
+        self.session = (base / 'LanChatSession.kt').read_text()
+        self.activity = (base / 'WifiTestActivity.kt').read_text()
+
+    def test_freeze_refuses_every_outgoing_action(self):
+        for action in ('SEND_MESSAGE', 'RING', 'START_CHAT', 'ANSWER_CHAT', 'RECORD_VOICE',
+                       'START_CALL', 'ANSWER_CALL', 'RECEIVE_ALERT', 'RECEIVE_CALL_ALERT'):
+            self.assertIn(f'{action}(true)', self.switches, f'{action} must quieten while frozen')
+
+    def test_freeze_never_blocks_leaving_or_unfreezing(self):
+        for action in ('OPEN_CHAT', 'END_CHAT', 'TURN_FREEZE_OFF'):
+            self.assertIn(f'{action}(false)', self.switches, f'{action} must still work while frozen')
+
+    def test_freeze_actually_lets_go_of_the_network(self):
+        # The switch is a promise, so the release work must really be wired up.
+        self.assertIn('endChat()', self.freeze)
+        self.assertIn('ReadyMode.setEnabled(app, false)', self.freeze)
+        self.assertIn('ChatConnectionService.stop(app)', self.freeze)
+        # And it must not delete anything: freeze is quiet, not a wipe.
+        self.assertNotIn('forgetPhones', self.freeze)
+        self.assertNotIn('resetKey', self.freeze)
+
+    def test_freeze_is_silent_as_well_as_quiet(self):
+        # A frozen phone must not beep for someone else's message or call.
+        base = ROOT / 'secretmessage/wifi-test/app/src/main/java/com/rpideas/secretmessage/wifitest'
+        self.assertIn('AppSwitches.Action.RECEIVE_ALERT', (base / 'MessageAlert.kt').read_text())
+        self.assertIn('AppSwitches.Action.RECEIVE_CALL_ALERT', (base / 'VoiceIncomingAlert.kt').read_text())
+
+    def test_a_frozen_app_stops_waking_itself(self):
+        # The keep-alive tick is how the app wakes itself every few minutes; freeze must stop that
+        # before the wake lock is even taken.
+        self.assertIn('if (AppSwitches.frozen(context)) return', self.doorbell)
+
+    def test_a_frozen_app_can_be_started_again_but_does_nothing(self):
+        # Android may restart the sticky service; the first thing it does is check Freeze.
+        head = self.service.split('override fun onStartCommand', 1)[1].split('val ready', 1)[0]
+        self.assertIn('AppSwitches.frozen(this)', head)
+        self.assertIn('stopSelf()', head)
+
+    def test_the_restart_switch_is_disabled_while_frozen(self):
+        self.assertIn('fun stopOnRestartAvailable(frozen: Boolean): Boolean = !frozen', self.switches)
+        self.assertIn('enabled = available', self.settings)
+
+    def test_restart_brings_the_app_back_when_asked(self):
+        self.assertIn('RestartPolicy.shouldResumeAfterBoot', self.doorbell)
+        self.assertIn('WifiTestActivity::class.java', self.doorbell)
+        # Freeze outranks restart, in the receiver as well as in the rule.
+        self.assertIn('if (!frozen) ChatConnectionService.ensureReady(app)', self.doorbell)
+
+    def test_both_switches_are_on_the_settings_screen(self):
+        self.assertIn('private fun FreezeSection(frozen: Boolean', self.settings)
+        self.assertIn('private fun StartOnRestartSection(frozen: Boolean, restart: Boolean', self.settings)
+        self.assertIn('FreezeSection(frozen)', self.settings)
+        self.assertIn('StartOnRestartSection(frozen, restartOn)', self.settings)
+
+    def test_turning_freeze_on_disables_the_restart_switch_at_once(self):
+        # The two sections must read one piece of state; separate copies left the restart switch
+        # looking usable until the settings screen was reopened.
+        self.assertIn('var frozen by remember { mutableStateOf(AppSwitches.frozen(context)) }', self.settings)
+        self.assertEqual(1, self.settings.count('mutableStateOf(AppSwitches.frozen(context))'))
+        self.assertIn('enabled = available', self.settings)
+        self.assertIn('checked = available && restart', self.settings)
+
+    def test_freezing_leaves_the_screen(self):
+        # Compose wraps the context, so a plain cast would silently skip this step.
+        self.assertIn('fun activityOf(context: Context): Activity?', self.freeze)
+        self.assertIn('Freeze.activityOf(context)?.let { Freeze.leaveScreen(it) }', self.settings)
+        self.assertIn('moveTaskToBack(true)', self.freeze)
+
+
+class ChatGoesQuietTest(unittest.TestCase):
+    """The three reports about a chat that stopped working on its own."""
+
+    def setUp(self):
+        base = ROOT / 'secretmessage/wifi-test/app/src/main/java/com/rpideas/secretmessage/wifitest'
+        self.session = (base / 'LanChatSession.kt').read_text()
+        self.policy = (base / 'ChatAwayPolicy.kt').read_text()
+        self.alarm = (base / 'ChatAwayAlarm.kt').read_text()
+        self.voice = (base / 'VoiceNotePanel.kt').read_text()
+        self.home = (base / 'MessengerHome.kt').read_text()
+
+    def test_leaving_the_app_no_longer_ends_the_chat_by_itself(self):
+        # "if chat not ended and one phone clicks home it goes silent" — the three-minute away
+        # timer was ending the chat in the background.
+        self.assertIn('if (!endsWhenAway) ChatAwayPolicy.Decision(null, false)', self.session)
+        self.assertIn('val endsWhenAway = AppSwitches.stopOnRestart(app)', self.session)
+
+    def test_a_dead_chat_is_released_when_the_person_asks(self):
+        self.assertIn('fun checkPeerLiveness', self.session)
+        self.assertIn('object PeerLivenessPolicy', self.policy)
+        # Silence is not evidence of death: only a positive "gone" answer may end a chat.
+        self.assertIn('signal != Signal.GONE', self.policy)
+        self.assertIn('Doorbell.Presence.OFFLINE -> PeerLivenessPolicy.Signal.GONE', self.session)
+        self.assertIn('session.checkPeerLiveness(now)', self.alarm)
+        # The alarm keeps asking while there is a chat and the switch is on.
+        self.assertIn('ChatAwayAlarm.scheduleLiveness(context)', self.alarm)
+
+    def test_an_opened_chat_clears_the_background_alert(self):
+        # A notification that keeps counting down messages the person is reading is a lie.
+        self.assertIn('AwayInbox.clearForPeer(peerDevice)', self.session)
+        self.assertIn('AwayInboxSweeper.stop()', self.session)
+        self.assertIn('ChatNotification.cancelMessages(app)', self.session)
+
+    def test_a_slow_network_is_not_an_answer(self):
+        # The liveness question can end a chat, so it must time out into "I do not know".
+        self.assertIn('fun presence(inboxId: String, timeoutMillis: Long = PRESENCE_TIMEOUT_MILLIS)',
+                      (ROOT / 'secretmessage/wifi-test/app/src/main/java/com/rpideas/secretmessage/wifitest/Doorbell.kt').read_text())
+        self.assertIn('Doorbell.presence(it, Doorbell.PRESENCE_TIMEOUT_MILLIS)', self.session)
+
+    def test_a_silent_chat_reports_why_it_ended(self):
+        self.assertIn('PEER_SILENT_NOTE', self.session)
+        self.assertIn('stopped answering', self.session)
+
+    def test_an_unreachable_phone_still_opens_something(self):
+        # "not reachable device chat window not opening, cant send anything" — the row was disabled
+        # and tapping did nothing at all.
+        self.assertIn('actions.explainMissingDoorbell(contact)', self.home)
+        self.assertNotIn('clickable(enabled = contact.card != null || callingYou)', self.home)
+
+    def test_a_voice_note_is_not_lost_on_a_quick_release(self):
+        self.assertIn('awaitReadyAndSend', self.voice)
+        self.assertIn('READY_ATTEMPTS', self.voice)
+        # A double release must not queue the same note twice.
+        self.assertIn('if (sending) return', self.voice)
+        # A successful send must clear the panel; the old draft comparison silently skipped it.
+        self.assertNotIn('if (capture.draft() == draft)', self.voice)
+        # And a very quick press must say so, rather than reading as a broken recorder.
+        self.assertIn('"Hold to record, then release to send"', self.voice)
+
+
 if __name__ == '__main__': unittest.main()

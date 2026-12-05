@@ -108,15 +108,23 @@ internal fun MessengerHome(
                     val callingYou = ring?.invite?.contact?.deviceId == contact.deviceId
                     val status = when {
                         callingYou -> tr("Calling you now")
-                        contact.card == null -> tr("Chat once with an invite to call this phone")
+                        contact.card == null -> tr("Tap to send an invite and start a chat")
                         presence[contact.deviceId] == Doorbell.Presence.ONLINE -> tr("Online · ready for chats")
                         presence[contact.deviceId] == Doorbell.Presence.OFFLINE -> tr("Not reachable now")
                         presence[contact.deviceId] == Doorbell.Presence.UNKNOWN -> tr("Online status unavailable")
                         else -> tr("Checking…")
                     }
-                    // Tapping the row opens the conversation. Only the phone icon places a call.
-                    Row(Modifier.fillMaxWidth().clickable(enabled = contact.card != null || callingYou) {
-                        if (callingYou) actions.answerRing() else actions.requestChat(contact.deviceId)
+                    // Tapping the row always does something. It used to be disabled when the phone
+                    // had never shared its doorbell, so a person tapped a remembered phone and
+                    // nothing happened at all — the owner's "not reachable device chat window not
+                    // opening, can't send anything". Now the tap explains what is missing instead
+                    // of silently ignoring the person.
+                    Row(Modifier.fillMaxWidth().clickable {
+                        when {
+                            callingYou -> actions.answerRing()
+                            contact.card == null -> actions.explainMissingDoorbell(contact)
+                            else -> actions.requestChat(contact.deviceId)
+                        }
                     }.padding(start = 18.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(52.dp).background(PanelRaised, CircleShape), contentAlignment = Alignment.Center) {
@@ -136,8 +144,16 @@ internal fun MessengerHome(
                                 Icon(Icons.Outlined.Call, contentDescription = null, tint = if (contact.card != null) Accent else Muted)
                             }
                         } else {
-                            TextButton(onClick = { actions.requestChat(contact.deviceId) }, enabled = contact.card != null || callingYou,
-                                modifier = Modifier.semantics { contentDescription = "Chat with ${contact.label}" }) {
+                            TextButton(
+                                onClick = {
+                                    when {
+                                        callingYou -> actions.answerRing()
+                                        contact.card == null -> actions.explainMissingDoorbell(contact)
+                                        else -> actions.requestChat(contact.deviceId)
+                                    }
+                                },
+                                modifier = Modifier.semantics { contentDescription = "Chat with ${contact.label}" },
+                            ) {
                                 Text(tr(if (callingYou) "Answer" else "Chat"))
                             }
                         }

@@ -587,8 +587,32 @@ internal object TamilText {
             "இந்தத் தொலைபேசி",
         "This phone gets a new key and a new doorbell. Remembered phones will show a key-change warning and need the safety-code comparison in the next chat." to
             "இந்தத் தொலைபேசிக்குப் புதிய சாவியும் புதிய அழைப்பு மணியும் கிடைக்கும். நினைவில் உள்ள தொலைபேசிகளில் சாவி மாற்ற எச்சரிக்கை வரும்; அடுத்த உரையாடலில் பாதுகாப்புக் குறியீட்டை ஒப்பிட வேண்டும்.",
-        "This phone has not shared its doorbell yet. Chat once with an invite, then you can call it." to
-            "இந்தத் தொலைபேசி இன்னும் தன் அழைப்பு மணியைப் பகிரவில்லை. அழைப்பிதழ் மூலம் ஒருமுறை உரையாடிய பிறகு அழைக்கலாம்.",
+        "This phone has not shared its doorbell yet. Start a chat with an invite, and it will be able to be reached next time." to
+            "இந்தத் தொலைபேசி இன்னும் தன் அழைப்பு மணியைப் பகிரவில்லை. அழைப்பிதழ் மூலம் ஒருமுறை உரையாடிய பிறகு அதை அணுக முடியும்.",
+        "A chat is already open on this phone. End it first, then start this one." to
+            "இந்தத் தொலைபேசியில் ஏற்கனவே ஒரு உரையாடல் திறந்திருக்கிறது. முதலில் அதை முடித்துவிட்டு இதைத் தொடங்குங்கள்.",
+        "The other phone stopped answering, so this chat was ended. Start it again when it is back." to
+            "மறுமுனைத் தொலைபேசி பதில் தருவதை நிறுத்தியதால் இந்த உரையாடல் முடிக்கப்பட்டது. அது திரும்பியதும் மீண்டும் தொடங்குங்கள்.",
+        "Freeze this app" to
+            "இந்தச் செயலியை முடக்கு",
+        "Frozen: nothing is sent, received or notified" to
+            "முடக்கப்பட்டுள்ளது: எதுவும் அனுப்பப்படவோ பெறப்படவோ அறிவிக்கப்படவோ இல்லை",
+        "Off: the app works normally" to
+            "நிறுத்தப்பட்டுள்ளது: செயலி வழக்கம்போல் இயங்குகிறது",
+        "While frozen the app sends nothing, receives nothing, shows no notification, and touches no microphone or camera. Chat history already on this phone is kept and comes back when you turn Freeze off." to
+            "முடக்கப்பட்டிருக்கும் போது செயலி எதையும் அனுப்பாது, பெறாது, அறிவிப்புக் காட்டாது, ஒலிவாங்கி அல்லது கேமராவைத் தொடாது. இந்தத் தொலைபேசியில் உள்ள உரையாடல் வரலாறு அப்படியே இருக்கும்; முடக்கத்தை நீக்கியதும் திரும்பி வரும்.",
+        "Turn Freeze off to use this" to
+            "இதைப் பயன்படுத்த முடக்கத்தை நீக்குங்கள்",
+        "On: comes back by itself, and ends a chat that has gone silent" to
+            "இயக்கத்தில்: தானாகவே திரும்பி வரும், பதில் இல்லாத உரையாடலை முடிக்கும்",
+        "When on, this phone comes back after a restart and after Android closes it, instead of waiting to be opened. It also ends a chat whose other phone has not answered for three minutes, so a new chat can start. Turn it off to keep a chat open as long as you like." to
+            "இயக்கத்தில் இருக்கும்போது, இந்தத் தொலைபேசி மீண்டும் தொடங்கிய பிறகும் Android மூடிய பிறகும் தானாகவே திரும்பி வரும். மறுமுனை மூன்று நிமிடம் பதில் தராத உரையாடலையும் முடிக்கும்; அதனால் புதிய உரையாடலைத் தொடங்கலாம். உரையாடலை விரும்பிய அளவு திறந்தே வைக்க இதை நிறுத்துங்கள்.",
+        "Freeze is on. Turn it off in Settings to send, call or receive." to
+            "முடக்கம் இயக்கத்தில் உள்ளது. அனுப்ப, அழைக்க அல்லது பெற அமைப்புகளில் அதை நீக்குங்கள்.",
+        "Freeze is on" to
+            "முடக்கம் இயக்கத்தில் உள்ளது",
+        "Hold to record, then release to send" to
+            "பதிவு செய்ய அழுத்திப் பிடித்து, அனுப்ப விடுங்கள்",
         "This picture is too large to send. Clear it and draw a simpler one." to
             "இந்தப் படம் அனுப்ப மிகப் பெரியது. அழித்துவிட்டு எளிய படத்தை வரையுங்கள்.",
         "This takes a few seconds on the same Wi-Fi." to

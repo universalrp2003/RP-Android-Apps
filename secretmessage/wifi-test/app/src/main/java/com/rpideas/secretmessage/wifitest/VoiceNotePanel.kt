@@ -47,6 +47,18 @@ import com.rpideas.secretmessage.preview.ui.Warm
 import kotlinx.coroutines.delay
 
 /** Foreground recording only; nothing is sent until the user taps Send and the peer accepts. */
+/**
+ * How long the release waits for the recorder to finish writing, and how often it looks.
+ *
+ * Ten tries at 120 ms is 1.2 seconds: long enough for a file to be closed on a busy phone, short
+ * enough that a release which genuinely recorded nothing does not sit there looking stuck.
+ */
+/** What the panel says while the app is frozen. Short, because it replaces the recording row. */
+private const val FROZEN_NOTE = "Freeze is on"
+
+private const val READY_ATTEMPTS = 10
+private const val READY_POLL_MILLIS = 120L
+
 @Composable
 internal fun VoiceNotePanel(session: LanChatSession, controller: AttachmentUiController) {
     val context = LocalContext.current
@@ -55,6 +67,8 @@ internal fun VoiceNotePanel(session: LanChatSession, controller: AttachmentUiCon
     val lease = remember(controller) { session.audioUseGate.newLease() }
     val phase = remember(controller) { mutableStateOf(VoiceNoteCapture.Phase.IDLE) }
     var notice by remember(controller) { mutableStateOf<String?>(null) }
+    // One send per hold. Without it a fast double release queued the same draft twice.
+    var sending by remember(controller) { mutableStateOf(false) }
     var startedAt by remember(controller) { mutableStateOf(0L) }
     val preparing by controller.worker.preparing.collectAsState()
     val transfer by controller.worker.state.collectAsState()
@@ -80,9 +94,18 @@ internal fun VoiceNotePanel(session: LanChatSession, controller: AttachmentUiCon
         if (capture.cleanupFailed) notice = "Could not remove a temporary voice message."
     }
     fun stop() {
-        val ok = capture.stop(SystemClock.elapsedRealtime())
+        val now = SystemClock.elapsedRealtime()
+        // Measured before stopping, because stopping discards the start time.
+        val tooShort = startedAt > 0 && now - startedAt < VoiceNoteCapture.MIN_DURATION_MS
+        val ok = capture.stop(now)
         if (!capture.cleanupFailed) lease.release(); phase.value = capture.phase
-        if (!ok) notice = if (capture.cleanupFailed) "Could not remove a temporary voice message." else "Recording stopped or failed."
+        if (!ok) notice = when {
+            capture.cleanupFailed -> "Could not remove a temporary voice message."
+            // "It did nothing" and "it failed" are different things, and the owner reported the
+            // first as a fault. A very quick press is a press, not a broken recorder.
+            tooShort -> "Hold to record, then release to send"
+            else -> "Recording stopped or failed."
+        }
     }
     fun permitted() = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -91,6 +114,11 @@ internal fun VoiceNotePanel(session: LanChatSession, controller: AttachmentUiCon
     }
     /** Starts capture. Returns true only if recording is genuinely running now. */
     fun record(): Boolean {
+        // Freeze outranks every other precondition: while it is on, the microphone is not touched.
+        if (AppSwitches.blocked(AppSwitches.frozen(context), AppSwitches.Action.RECORD_VOICE)) {
+            notice = FROZEN_NOTE
+            return false
+        }
         if (!session.features.choices.value.files || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) ||
             session.sessionStatus.value != MlsSessionStatus.CONNECTED_MLS_VERIFIED || session.attachments.value !== controller ||
             transfer.phase != AttachmentTransferEngine.Phase.IDLE || preparing) return false
@@ -107,22 +135,64 @@ internal fun VoiceNotePanel(session: LanChatSession, controller: AttachmentUiCon
         return id != null
     }
     fun sendReady() {
-        val draft = capture.draft() ?: return
-        if (!features.files || preparing || transfer.phase != AttachmentTransferEngine.Phase.IDLE) return
+        // Never send twice for the same hold: a double release is common with a physical button.
+        if (sending) return
+        val draft = capture.draft() ?: run { notice = "⚠︎ nothing recorded"; return }
+        if (!features.files || preparing || transfer.phase != AttachmentTransferEngine.Phase.IDLE) {
+            notice = "⚠︎ send failed"
+            return
+        }
+        sending = true
         val queued = controller.sendVoice(draft) { offered -> handler.post {
-            if (capture.draft() == draft) {
-                if (offered) { cancel(); notice = null }
-                // The note is still recorded; one more hold retries rather than losing the words.
-                else notice = "⚠︎ send failed"
-            }
+            sending = false
+            // The callback runs after the capture may have been cleared, so it must not compare
+            // draft objects: a successful send used to be ignored for exactly that reason.
+            if (offered) { cancel(); notice = null }
+            // The note is still recorded; one more hold retries rather than losing the words.
+            else notice = "⚠︎ send failed"
         } }
-        if (!queued) notice = "⚠︎ send failed"
+        if (!queued) {
+            sending = false
+            notice = "⚠︎ send failed"
+        }
     }
 
     /** Stop, then send at once: releasing the microphone is the whole of the send gesture. */
+    /**
+     * Stop, then send. Used by the release half of the hold-to-record gesture.
+     *
+     * The owner reported that a note sometimes sends and then disappears on both phones, and that
+     * the gesture sometimes does nothing at all. Two causes, both here:
+     *
+     *  - The old version only sent when the phase was already READY. The recorder finalises its
+     *    file on its own thread, so a quick press-and-release could release while the phase was
+     *    still RECORDING, and the recording was then simply dropped. It now retries until the
+     *    recorder is ready or the attempt stops being sensible.
+     *  - The send callback compared the draft object to the one held when sending. Once the capture
+     *    cleared, that comparison was false, so a *successful* send left the panel showing the
+     *    ready state and the note was never acknowledged. The callback now always finishes the
+     *    gesture: a sent note is cleared, a failed one stays and says so.
+     */
     fun stopAndSend() {
         stop()
-        if (capture.phase == VoiceNoteCapture.Phase.READY) sendReady()
+        awaitReadyAndSend(attemptsLeft = READY_ATTEMPTS, delayMillis = READY_POLL_MILLIS)
+    }
+
+    /** Waits a short, bounded time for the recorder to finish writing, then sends once. */
+    private fun awaitReadyAndSend(attemptsLeft: Int, delayMillis: Long) {
+        when (capture.phase) {
+            VoiceNoteCapture.Phase.READY -> sendReady()
+            VoiceNoteCapture.Phase.RECORDING -> {
+                // The file is still being written. Give it a moment rather than losing the words.
+                if (attemptsLeft <= 0) {
+                    notice = "⚠︎ not saved"
+                    cancel()
+                    return
+                }
+                handler.postDelayed({ awaitReadyAndSend(attemptsLeft - 1, delayMillis) }, delayMillis)
+            }
+            else -> Unit // IDLE: stop() has already set a notice, and there is nothing to send.
+        }
     }
 
     DisposableEffect(lifecycle, capture) {

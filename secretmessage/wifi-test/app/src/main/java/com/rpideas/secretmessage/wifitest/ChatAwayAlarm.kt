@@ -21,11 +21,42 @@ internal object ChatAwayAlarm {
     fun cancel(context: Context) {
         runCatching { context.getSystemService(AlarmManager::class.java)?.cancel(pending(context)) }
     }
+
+    /**
+     * The repeating tick that asks the liveness question while "Start on restart" is on.
+     *
+     * Reuses the same receiver, so there is one alarm class to reason about and no new broadcast.
+     * The interval is the presence poll's own 45 seconds: asking more often costs battery and
+     * asking less often makes the three-minute limit approximate.
+     */
+    fun scheduleLiveness(context: Context) {
+        val alarms = context.getSystemService(AlarmManager::class.java) ?: return
+        runCatching {
+            alarms.setAndAllowWhileIdle(
+                AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                SystemClock.elapsedRealtime() + LIVENESS_INTERVAL_MILLIS,
+                pending(context),
+            )
+        }
+    }
+
+    private const val LIVENESS_INTERVAL_MILLIS = 45_000L
 }
 
-/** A stale alarm can only trigger a fresh policy check; it can never end a new session directly. */
+/**
+ * A stale alarm can only trigger a fresh policy check; it can never end a new session directly.
+ *
+ * Both questions are asked here, and both are rules rather than timers: the away check ends a chat
+ * the person has left (only when they asked for that), and the liveness check ends a chat whose
+ * other phone has stopped answering (also only when they asked for that).
+ */
 class ChatAwayReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
-        WifiChat.existing()?.checkChatAway(SystemClock.elapsedRealtime())
+        val session = WifiChat.existing() ?: return
+        val now = SystemClock.elapsedRealtime()
+        session.checkChatAway(now)
+        session.checkPeerLiveness(now)
+        // Keep asking while there is a chat to ask about and the switch is still on.
+        if (session.isOpen() && AppSwitches.stopOnRestart(context)) ChatAwayAlarm.scheduleLiveness(context)
     }
 }

@@ -100,6 +100,9 @@ internal object ChatNotification {
      */
     fun showCall(context: Context, ring: IncomingRing) {
         val app = context.applicationContext
+        // A frozen phone neither rings nor notifies. Refusing here covers the case a ring somehow
+        // arrives at a frozen app: the invitation stays pending and appears when freeze is lifted.
+        if (AppSwitches.blocked(AppSwitches.frozen(app), AppSwitches.Action.RECEIVE_CALL_ALERT)) return
         // Ringing and notifying are two different abilities. A television cannot show a notification
         // at all, and a phone can have notifications switched off — neither should make a call
         // silent. The sound is started below regardless; only the notification is skipped.

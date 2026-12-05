@@ -6,6 +6,24 @@ Before that, it built **Secret Message TEST** (`com.rpideas.secretmessage.wifite
 
 The offline preview (`../product`, `com.rpideas.secretmessage.preview`) is unchanged in behaviour: it still has no network permission, no native library and only the unconnected transport, and its own workflow keeps checking that. This build compiles the same product sources and adds the Wi-Fi connection here; the two can be installed side by side.
 
+## Unreleased fixes for bug report #10
+
+- **Voice note press and release** sent the note and then it vanished from both phones: a quick
+  release dropped the recording before it was written, and a successful send was never
+  acknowledged. Both fixed in `VoiceNotePanel.kt`, with "Hold to record, then release to send"
+  for a genuinely too-quick press.
+- **Home with a chat open**: the three-minute away timer was ending the chat in the background,
+  which also blocked every new chat. It now runs only when **Start on restart** is on.
+- **"Not reachable": nothing to tap**: a remembered phone without a doorbell card had a disabled
+  row. The row always acts now and explains the invite.
+- **Freeze** (new): while on, the app sends nothing, receives nothing, shows no notification,
+  rings for nothing, takes no wake lock and is not restarted by Android; ending a chat and
+  turning Freeze off always work. It deletes nothing.
+- **Start on restart** (new): brings the app back after a restart when asked, ends a chat whose
+  other phone has been positively gone for three minutes, and is only usable while Freeze is off.
+
+Details: [docs/secret-message-bug-report-10.md](../../docs/secret-message-bug-report-10.md).
+
 ## 1.1.0 (published on 18 October 2026)
 
 Owner requests after testing 1.0.0 on two phones, with the owner's choices of 17 October 2026:

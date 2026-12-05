@@ -75,6 +75,15 @@ interface ConnectActions {
      * rather than a continuous ring — a chat request is not a call.
      */
     fun requestChat(deviceId: String)
+
+    /**
+     * Explains why a remembered phone cannot be called yet, instead of doing nothing.
+     *
+     * The owner tapped "Chat" on a phone that had never shared its doorbell and nothing happened,
+     * which read as the app being broken. The phone can still be reached with an invite, so the
+     * answer is the invite, not a refusal.
+     */
+    fun explainMissingDoorbell(contact: Contact)
     fun renameContact(deviceId: String, name: String)
     fun forgetContact(deviceId: String)
 

@@ -25,6 +25,9 @@ internal object MessageAlert {
     @Synchronized
     fun play(context: Context) {
         val app = context.applicationContext
+        // A frozen app is silent even when a message somehow arrives: the owner asked for "dead
+        // until I turn it off", and a phone that beeps during that has not frozen anything.
+        if (AppSwitches.blocked(AppSwitches.frozen(app), AppSwitches.Action.RECEIVE_ALERT)) return
         // Never overlap with a call ringing: two sounds at once is how people miss both.
         if (RingPlayer.isRinging()) return
         runCatching { player?.release() }

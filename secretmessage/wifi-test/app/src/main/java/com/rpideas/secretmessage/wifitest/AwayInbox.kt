@@ -103,6 +103,18 @@ internal object AwayInbox {
 
     fun clear() = synchronized(this) { mutable.value = emptyList() }
 
+    /**
+     * Drops the held messages from one phone, because that chat is now on screen.
+     *
+     * Entries are held only when the person could not see them. Once the chat is open they are
+     * visible, so holding them would leave a notification counting down messages already read.
+     * Other phones' entries are untouched.
+     */
+    fun clearForPeer(deviceId: String?) = synchronized(this) {
+        if (deviceId == null) return@synchronized
+        mutable.value = mutable.value.filterNot { it.fromDeviceId == deviceId }
+    }
+
     fun count(): Int = mutable.value.size
 
     /**
