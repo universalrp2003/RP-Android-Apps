@@ -30,6 +30,17 @@ internal class VideoCallHolder private constructor(
     private val activePeers = AtomicInteger(0)
     private val audio = session.audioUseGate.newLease()
     private val mutableState = MutableStateFlow(VideoCallCoordinator.State())
+    /**
+     * A video call uses the loudspeaker for its whole length, with no toggle.
+     *
+     * A video call is held at arm's length in front of the face: the earpiece is the wrong speaker
+     * for it, and every other video-calling app routes to the loudspeaker for the same reason. The
+     * owner's report was simply "video call must use loudspeaker automatically". The route is taken
+     * when the call becomes connected and released when the holder closes, so it cannot leak into
+     * the next call or into music playback.
+     */
+    private val speakerRoute = VoiceSpeakerRoute(AndroidVoiceSpeakerRoute(app))
+    private var speakerHeld = false
     val state: StateFlow<VideoCallCoordinator.State> = mutableState.asStateFlow()
     private val mutableFront = MutableStateFlow(true)
     val front: StateFlow<Boolean> = mutableFront.asStateFlow()
@@ -91,6 +102,7 @@ internal class VideoCallHolder private constructor(
             }
         }, audio) { next ->
             mutableState.value = next
+            applyVideoSpeaker(next.connected)
             // Feed the connection-check screen a real outcome rather than a separate guess.
             session.report.noteCallState("video", next.connected, next.connecting, next.error)
             // Keep alert state and UI objects on the main thread.
@@ -154,9 +166,17 @@ internal class VideoCallHolder private constructor(
     fun cameraOff() = coordinator.turnCameraOff()
     fun cameraOn() = coordinator.turnCameraOn()
     fun switchCamera() = coordinator.switchCamera()
+    /** Route to the loudspeaker while connected; release it the moment the call is not. */
+    private fun applyVideoSpeaker(connected: Boolean) {
+        if (connected && !speakerHeld) speakerHeld = runCatching { speakerRoute.setSpeaker(true) }.getOrDefault(false)
+        else if (!connected && speakerHeld) { runCatching { speakerRoute.close() }; speakerHeld = false }
+    }
+
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
         resumed.set(false); permissionPrompt.set(false); main.removeCallbacks(timer)
+        // Always hand the audio route back, whoever took it last.
+        runCatching { speakerRoute.close() }; speakerHeld = false
         coordinator.hangup(); coordinator.shutdown()
         incoming.close(); ringback.close()
         main.post { releaseGraphicsIfClosed() }

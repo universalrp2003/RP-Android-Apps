@@ -124,6 +124,12 @@ internal fun WifiTestApp(
         if (removalNotice != null) chatNotice = removalNotice
     }
     val presence = remember { mutableStateMapOf<String, Doorbell.Presence>() }
+    // A call attempt proves reachability better than a poll does, so its answer wins immediately.
+    val learnedReachability by session.peerReachability.collectAsStateWithLifecycle()
+    LaunchedEffect(learnedReachability) {
+        val (deviceId, online) = learnedReachability ?: return@LaunchedEffect
+        presence[deviceId] = if (online) Doorbell.Presence.ONLINE else Doorbell.Presence.OFFLINE
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var pendingVoice by remember { mutableStateOf<PendingVoiceStart?>(null) }
     DisposableEffect(lifecycle) {
@@ -193,10 +199,18 @@ internal fun WifiTestApp(
         onDispose { view.keepScreenOn = false }
     }
 
-    // While the start screen shows, ask the relay now and then which remembered phones are ready.
-    val onStartScreen = !appLock.locked && !showSettings && !showGuide && connection is ConnectionState.Idle
-    LaunchedEffect(onStartScreen, contacts, resumeCount, doorbell) {
-        if (!onStartScreen) return@LaunchedEffect
+    /**
+     * While a phone list is on screen, ask the relay which remembered phones are really ready.
+     *
+     * This is a live question, not a status line to be remembered. Before, it only ran on the start
+     * screen: once a chat was open and the person stepped back to the list, the answers froze at
+     * whatever they had been. That is why an Android TV that had been switched off still showed
+     * "Online · ready for chats" — the phone was displaying a fact it had stopped checking.
+     */
+    val showingPhoneList = !appLock.locked && !showSettings && !showGuide &&
+        (connection is ConnectionState.Idle || (connection is ConnectionState.Connected && chatHidden))
+    LaunchedEffect(showingPhoneList, contacts, resumeCount, doorbell) {
+        if (!showingPhoneList) return@LaunchedEffect
         while (true) {
             contacts.forEach { contact ->
                 val inbox = contact.card?.inboxId ?: return@forEach

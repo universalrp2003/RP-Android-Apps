@@ -133,6 +133,15 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         }
     }
     private val lock = Any()
+
+    /**
+     * A reachability fact learned from an actual call attempt, as (deviceId, online). The phone list
+     * applies it immediately instead of waiting for its next presence poll.
+     */
+    private val mutablePeerReachability = MutableStateFlow<Pair<String, Boolean>?>(null)
+    /** Guards [finish] against re-entry through the event queue. */
+    private val finishing = AtomicBoolean(false)
+    val peerReachability: StateFlow<Pair<String, Boolean>?> = mutablePeerReachability.asStateFlow()
     private var appVisible = false
     private var chatVisible = false
 
@@ -296,11 +305,16 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         val token = IdentityStore.randomHex(16)
         val invite = InviteLink.Internet(room, token).toUri()
         val rang = AtomicBoolean(false)
+        // Set once the ring actually reached the other phone, so a withdrawal is only sent when
+        // there is something on that phone to withdraw.
+        val delivered = AtomicBoolean(false)
         val link = RelayLink(RelayLink.RELAY_URL, room, RelayLink.Role.HOST) { text ->
             showLink(text)
             // Ring once this phone waits in the room, so the other phone can join at once.
             if (text == RelayText.WAITING && rang.compareAndSet(false, true)) {
-                thread(name = "secretmessage-ring") { ring(contact, room, token, kind) }
+                thread(name = "secretmessage-ring") {
+                    if (ring(contact, room, token, kind)) delivered.set(true)
+                }
             }
         }
         return begin(
@@ -316,6 +330,19 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                 report.relaySummary(link.connectedAfterMillis, link.pairedAfterMillis, link.endedNote)
             }
         }
+            // The wait is over and we never paired: the other phone must stop ringing.
+            .also { problem -> withdrawIfStillRinging(contact, kind, delivered.get(), problem) }
+    }
+
+    /**
+     * Withdraw a ring that reached a phone we then failed to pair with.
+     *
+     * Only for an outgoing request that actually landed, only when the journey ended without a
+     * session, and never for a withdrawal itself.
+     */
+    private fun withdrawIfStillRinging(contact: Contact, kind: RingKind, delivered: Boolean, problem: String?) {
+        if (!delivered || problem != null || running.get() || kind == RingKind.CANCEL) return
+        thread(name = "secretmessage-ring-cancel") { cancelRing(contact) }
     }
 
     /**
@@ -371,17 +398,54 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         }
     }
 
-    private fun ring(contact: Contact, room: String, token: String, kind: RingKind) {
+    private fun ring(contact: Contact, room: String, token: String, kind: RingKind): Boolean {
         val inboxId = contact.card?.inboxId
         val sealed = runCatching { contacts.sealRing(contact, room, token, System.currentTimeMillis(), kind) }.getOrNull()
         val result = if (inboxId == null || sealed == null) Doorbell.RingResult.FAILED else Doorbell.ring(inboxId, sealed)
         report.rang(result.name.lowercase(Locale.ROOT))
+        val reached = result == Doorbell.RingResult.DELIVERED
         when (result) {
             Doorbell.RingResult.DELIVERED -> showLink(RING_DELIVERED)
-            Doorbell.RingResult.OFFLINE -> stopCalling(RING_OFFLINE)
+            Doorbell.RingResult.OFFLINE -> {
+                // The relay has just told us this phone is not there. Saying so at once stops the
+                // list showing "Online" for up to a minute after the fact — which is what made an
+                // Android TV that had been switched off still look ready for chats.
+                reportPeerReachability(contact.deviceId, online = false)
+                stopCalling(RING_OFFLINE)
+            }
             Doorbell.RingResult.BUSY -> stopCalling(RING_BUSY)
-            Doorbell.RingResult.FAILED -> stopCalling(RING_FAILED)
+            Doorbell.RingResult.FAILED -> {
+                // A failed delivery says nothing either way, so the next presence poll decides.
+                stopCalling(RING_FAILED)
+            }
         }
+        return reached
+    }
+
+    /**
+     * Tell a phone that is still ringing to stop, because this one gave up.
+     *
+     * Leaving the screen, pressing Stop calling, or the three-minute wait running out all end the
+     * attempt on this side only. Without a withdrawal the other phone rings until its own window
+     * expires — the owner ended a call and the other phone kept ringing. This is a sealed ring of
+     * kind CANCEL on the same doorbell: authenticated, and meaningless to anyone else.
+     */
+    private fun cancelRing(contact: Contact) {
+        val inboxId = contact.card?.inboxId ?: return
+        val sealed = runCatching {
+            contacts.sealRing(contact, "", "", System.currentTimeMillis(), RingKind.CANCEL)
+        }.getOrNull() ?: return
+        runCatching { Doorbell.ring(inboxId, sealed) }
+    }
+
+    /**
+     * Tell the UI what a real delivery attempt just proved about the other phone.
+     *
+     * The list keeps its own copy of presence; without this it would keep showing the answer to a
+     * question asked before the attempt, for a whole refresh interval.
+     */
+    private fun reportPeerReachability(deviceId: String, online: Boolean) {
+        mutablePeerReachability.value = deviceId to online
     }
 
     private fun stopCalling(note: String) {
@@ -584,6 +648,10 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         val rest = event.substringAfter('|', "")
         when (kind) {
             "OPEN" -> {
+                // A chat opened, so any request still showing has been answered by events. Leaving
+                // it pending kept the other phone's ring going after this one had already connected
+                // — the owner ended a call and the other phone kept ringing.
+                Rings.dismiss(app)
                 val verifiedPeer = runCatching { NativeBridge.nativeTakeVerifiedPeer() }.getOrDefault("")
                 if (verifiedPeer.isNotEmpty()) identity.remember(verifiedPeer)
                 val prompt = (mutableConnection.value as? ConnectionState.Comparing)?.prompt
@@ -662,19 +730,40 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
             }
             "DELIVERED" -> report.engineAcknowledged()
             "ENDED" -> {
+                // The session is over; say so once, completely.
+                //
+                // This used to set ConnectionState.Ending and stop there. Nothing called finish(),
+                // so `running` stayed true for the life of the process: the poll loop that reads
+                // native events had already been the only thing that could end it, and every later
+                // attempt to open a chat was refused with "A chat is already starting or open on
+                // this phone." The owner saw exactly that after ending a call — the list showed the
+                // other phone as not reachable and no chat could be entered.
+                //
+                // Close the media channels before the session is torn down, so nothing can route
+                // into a dead session while finish() is running; finish() closes them again
+                // harmlessly.
                 voiceSignals.close()
                 videoSignals.close()
                 closeAttachments()
-                report.chatEnded(rest)
-                mutableConnection.value = ConnectionState.Ending(SessionText.chatEnd(rest))
-                status.value = MlsSessionStatus.DISCONNECTED
-                description.value = IDLE_DESCRIPTION
+                // finish() drains events, ends attachments and clears `running`.
+                finish(SessionText.chatEnd(rest))
             }
             else -> Unit
         }
     }
 
     private fun finish(result: String) {
+        // finish() drains events, and an event may itself end the session, so it must not recurse.
+        // The first reason wins: it is the one the person is shown.
+        if (!finishing.compareAndSet(false, true)) return
+        try {
+            completeFinish(result)
+        } finally {
+            finishing.set(false)
+        }
+    }
+
+    private fun completeFinish(result: String) {
         val answer = synchronized(lock) {
             drainEvents()
             voiceSignals.close()

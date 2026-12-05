@@ -50,11 +50,27 @@ internal object Rings {
     var busyCount = 0
         private set
 
+    /** Requests the caller withdrew while this phone was still ringing. */
+    @Volatile
+    var cancelledCount = 0
+        private set
+
     /** Handles a ring from the relay; returns false if it was not a valid ring from a remembered phone. */
     fun received(context: Context, ring: ByteArray): Boolean {
         val invite = Contacts.book(context).openRing(ring, System.currentTimeMillis()) ?: return false
         val session = WifiChat.session(context)
         val incoming = IncomingRing(IdentityStore.randomHex(8), invite, SystemClock.elapsedRealtime())
+        if (invite.kind == RingKind.CANCEL) {
+            // The caller gave up. Stop at once rather than waiting for this phone's own window.
+            // Only a withdrawal for the ring actually showing is acted on, so a late or replayed
+            // one cannot silence a request that has just arrived.
+            val current = mutablePending.value
+            if (current != null && current.invite.contact.deviceId == invite.contact.deviceId) {
+                cancelledCount++
+                dismiss(context)
+            }
+            return true
+        }
         when (session.ringDecision(invite.contact.deviceId, invite.kind)) {
             RingPolicy.Decision.SHOW, RingPolicy.Decision.SHOW_WHILE_CONNECTED -> {
                 shownCount++

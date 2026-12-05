@@ -46,7 +46,25 @@ internal data class RingInvite(val contact: Contact, val room: String, val token
  * and it could not be told apart even in principle. The kind now travels inside the sealed payload,
  * so it is authenticated by the same key as the room and cannot be altered in flight.
  */
-internal enum class RingKind { CHAT, CALL }
+internal enum class RingKind { CHAT, CALL, CANCEL }
+
+/**
+ * What the single kind byte means on the wire. CANCEL is carried by the same sealed envelope, so a
+ * withdrawal is authenticated exactly like the request it withdraws and nobody else can forge one.
+ */
+internal object RingKindCode {
+    fun wire(kind: RingKind): Int = when (kind) {
+        RingKind.CHAT -> 0
+        RingKind.CALL -> 1
+        RingKind.CANCEL -> 2
+    }
+
+    fun from(b: Int): RingKind = when (b) {
+        1 -> RingKind.CALL
+        2 -> RingKind.CANCEL
+        else -> RingKind.CHAT
+    }
+}
 
 /**
  * Remembered phones with their local names and doorbells, and this install's own doorbell. Kept
@@ -216,11 +234,14 @@ internal class ContactBook(context: Context) {
         ): ByteArray {
             require(nonce.size == NONCE_BYTES) { "nonce size" }
             val pairKey = pairKey(ownKey, recipient.inboxKey)
+            // The payload is a fixed 41 bytes. A withdrawal carries no room or token, so it sends
+            // sixteen zero bytes in their place rather than shortening the layout — the receiver
+            // only ever looks at the kind for one of these.
             val plain = ByteBuffer.allocate(PLAIN_BYTES)
-                .put(hexBytes(room))
-                .put(hexBytes(token))
+                .put(fixedHex(room, 16))
+                .put(fixedHex(token, 16))
                 .putLong(nowMillis)
-                .put(if (kind == RingKind.CALL) 1 else 0)
+                .put(RingKindCode.wire(kind).toByte())
                 .array()
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(hmac(pairKey, "ring key"), "AES"), GCMParameterSpec(128, nonce))
@@ -251,9 +272,8 @@ internal class ContactBook(context: Context) {
                 val sentAt = buffer.getLong()
                 // Absent only if a peer predates this field; then it is the chat request every ring
                 // used to be, which is the safe reading.
-                val kind = if (buffer.remaining() >= 1) {
-                    if (buffer.get().toInt() == 1) RingKind.CALL else RingKind.CHAT
-                } else RingKind.CHAT
+                val kind = if (buffer.remaining() >= 1) RingKindCode.from(buffer.get().toInt())
+                else RingKind.CHAT
                 if (kotlin.math.abs(nowMillis - sentAt) > MAX_CLOCK_SKEW_MILLIS) return null
                 if (!seen.firstTime(hex(nonce), nowMillis)) return null
                 return RingInvite(contact, hex(room), hex(token), kind)
@@ -272,6 +292,14 @@ internal class ContactBook(context: Context) {
         fun pairKey(keyA: String, keyB: String): ByteArray {
             val (first, second) = if (keyA <= keyB) keyA to keyB else keyB to keyA
             return hmac(hexBytes(first) + hexBytes(second), "secretmessage pair v1")
+        }
+
+        /** Exactly [len] raw bytes from a hex string; shorter input is zero-padded on the right. */
+        private fun fixedHex(hex: String, len: Int): ByteArray {
+            val out = ByteArray(len)
+            val raw = runCatching { hexBytes(hex) }.getOrDefault(ByteArray(0))
+            raw.copyInto(out, 0, 0, minOf(raw.size, len))
+            return out
         }
 
         private fun pairId(pairKey: ByteArray): ByteArray = hmac(pairKey, "kid").copyOf(PAIR_ID_BYTES)

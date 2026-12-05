@@ -48,6 +48,17 @@ class DoorbellCryptoTest {
     }
 
     @Test
+    fun aWithdrawalIsSealedLikeAnyOtherRingAndSaysSo() {
+        val contact = listOf(Contact("aaaa000000000001", "Alice", alice))
+        // A withdrawal carries no room or token, so it must still be exactly the fixed size and
+        // must round-trip as CANCEL rather than decaying into a chat request.
+        val cancel = ContactBook.seal(alice.inboxKey, bob, "", "", now, nonce, RingKind.CANCEL)
+        assertEquals(ContactBook.RING_BYTES, cancel.size)
+        val opened = ContactBook.open(bob, contact, cancel, now, SeenNonces())
+        assertEquals(RingKind.CANCEL, opened!!.kind)
+    }
+
+    @Test
     fun aRingFromARememberedPhoneOpensWithItsRoomAndToken() {
         val ring = ContactBook.seal(alice.inboxKey, bob, room, token, now, nonce)
         assertEquals(ContactBook.RING_BYTES, ring.size)
