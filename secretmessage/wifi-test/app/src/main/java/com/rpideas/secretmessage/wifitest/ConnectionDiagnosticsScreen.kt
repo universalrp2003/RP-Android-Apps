@@ -1,5 +1,6 @@
 package com.rpideas.secretmessage.wifitest
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -36,7 +38,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /**
  * "Check the connection" (owner request). Shows the plain facts about how this phone reached the
@@ -53,14 +57,14 @@ internal fun ConnectionDiagnosticsScreen(
 ) {
     val context = appContext()
     val diagnostics = remember(context) { ConnectionDiagnostics(context) }
-    var reach by remember { mutableStateOf(ConnectionDiagnostics.Reach.CHECKING) }
+    var reach by remember { mutableStateOf(Reach.CHECKING) }
     var autoPing by remember { mutableStateOf(true) }
     var lastChecked by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(inboxId, autoPing) {
         if (!autoPing) return@LaunchedEffect
         while (true) {
-            reach = ConnectionDiagnostics.Reach.CHECKING
+            reach = Reach.CHECKING
             diagnostics.autoCheck(inboxId) { result ->
                 reach = result
                 lastChecked = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT)
@@ -93,7 +97,7 @@ internal fun ConnectionDiagnosticsScreen(
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (reach == ConnectionDiagnostics.Reach.CHECKING) {
+                        if (reach == Reach.CHECKING) {
                             CircularProgressIndicator(Modifier.padding(end = 10.dp), strokeWidth = 2.dp)
                         }
                         Text(
@@ -114,7 +118,7 @@ internal fun ConnectionDiagnosticsScreen(
                     }
                     AssistChip(
                         onClick = {
-                            reach = ConnectionDiagnostics.Reach.CHECKING
+                            reach = Reach.CHECKING
                             diagnostics.autoCheck(inboxId) { result ->
                                 reach = result
                                 lastChecked = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT)
@@ -127,6 +131,8 @@ internal fun ConnectionDiagnosticsScreen(
                     )
                 }
             }
+
+            ConnectionDiagramCard(facts = facts, reach = reach)
 
             Card {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -171,6 +177,96 @@ internal fun ConnectionDiagnosticsScreen(
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(tr("Back to the chat")) }
         }
+    }
+}
+
+/**
+ * The drawn route between the two phones: a box per hop, an arrow per link, with the real address
+ * and the real protocol on each one.
+ *
+ * The owner asked for this by name: "need drawing and IP and next relay IP and this phone, full
+ * diagram and used protocol, DNS etc, so both users will know everything". It is drawn with boxes
+ * and arrows rather than a picture so it stays readable at any font size and can be selected and
+ * read aloud.
+ */
+@Composable
+private fun ConnectionDiagramCard(facts: ConnectionFacts, reach: Reach) {
+    val context = appContext()
+    val identity = remember(context) { NetworkIdentity(context) }
+    var thisAddresses by remember { mutableStateOf<List<String>>(emptyList()) }
+    var resolved by remember { mutableStateOf<List<String>>(emptyList()) }
+
+    // The relay's addresses are looked up when it is actually the relay path; there is no point
+    // resolving a name this chat never used.
+    LaunchedEffect(facts.sameWifi) {
+        thisAddresses = withContext(Dispatchers.IO) { identity.localAddresses() }
+        if (!facts.sameWifi) {
+            identity.resolveAsync(NetworkIdentity.relayHost()) { found -> resolved = found }
+        }
+    }
+
+    val picture = ConnectionDiagram.picture(
+        sameWifi = facts.sameWifi,
+        thisAddresses = thisAddresses,
+        peerAddress = null,
+        relayHost = if (facts.sameWifi) null else NetworkIdentity.relayHost(),
+        relayResolved = resolved,
+        reach = reach,
+    )
+
+    Card {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(tr("The route your messages take"), fontWeight = FontWeight.Bold)
+            Text(picture.route(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+
+            picture.nodes.forEachIndexed { index, node ->
+                DiagramNodeRow(node)
+                picture.links.getOrNull(index)?.let { link ->
+                    Text(
+                        "      ↓  " + link.protocol,
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 6.dp),
+                    )
+                }
+            }
+
+            Text(picture.secrecy, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+
+    Card {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(tr("What is used on each hop"), fontWeight = FontWeight.Bold)
+            ConnectionDiagram.protocols().forEach { (label, value) ->
+                Text(tr("{0}: {1}", label, value), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+/** One box: the hop's name, its addresses, and what it can and cannot see. */
+@Composable
+private fun DiagramNodeRow(node: ConnectionDiagram.Node) {
+    val border = when (node.kind) {
+        ConnectionDiagram.Node.Kind.THIS_PHONE, ConnectionDiagram.Node.Kind.OTHER_PHONE ->
+            MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.outlineVariant
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .border(1.dp, border, RoundedCornerShape(8.dp))
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(node.title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        if (node.addresses.isNotEmpty()) {
+            node.addresses.forEach { address ->
+                Text(address, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+        Text(node.note, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

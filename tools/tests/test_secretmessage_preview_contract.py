@@ -110,16 +110,18 @@ class SecretMessagePreviewContractTest(unittest.TestCase):
     def test_timers_use_elapsed_realtime_and_owner_selected_limits(self):
         policy = read(SOURCE_ROOT / "chat/ChatTimerPolicy.kt")
         self.assertIn("UNDELIVERED_TTL_MILLIS = 30_000L", policy)
-        self.assertIn("MIN_VIEW_SECONDS = 60", policy)
-        self.assertIn("MAX_VIEW_SECONDS = 300", policy)
+        # The 60–300 second "recipient view timer" was removed at the owner's request: it competed
+        # with the chosen lifetime and silently won. One timer is the truth now.
+        self.assertNotIn("MIN_VIEW_SECONDS", policy)
+        self.assertNotIn("MAX_VIEW_SECONDS", policy)
         self.assertIn("SystemClock.elapsedRealtime()", read(SOURCE_ROOT / "chat/ChatViewModel.kt"))
         tests = read(TEST_ROOT / "chat/ChatStateMachineTest.kt")
         for name in (
             "sendStartsThirtySecondUndeliveredTimerAndExpiresWithoutDelivery",
             "deliveryAckStopsUndeliveredTimerAndWaitsForView",
             "viewedAckStartsSenderCountdownWithOwnConfiguredDuration",
-            "incomingMessageWhileNotViewingWaitsUntilRecipientViews",
-            "viewDurationIsClampedBetweenSixtyAndThreeHundredSeconds",
+            "anUnopenedMessageStillExpiresOnItsLifetime",
+            "aChosenLifetimeGovernsAndTheViewSliderDoesNotOverrideIt",
         ):
             self.assertIn(f"fun {name}()", tests)
 

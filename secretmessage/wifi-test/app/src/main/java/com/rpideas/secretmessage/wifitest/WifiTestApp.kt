@@ -281,7 +281,6 @@ internal fun WifiTestApp(
                             lockMessage = null
                             onSettingsClosed()
                         },
-                        onViewSecondsChange = viewModel::setViewSeconds,
                         onLifetimeChange = viewModel::setLifetimeSeconds,
                         onSelectTone = viewModel::selectTone,
                         onPreviewTone = viewModel::previewTone,

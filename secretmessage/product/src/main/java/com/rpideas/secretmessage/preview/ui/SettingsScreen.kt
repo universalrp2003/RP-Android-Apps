@@ -40,13 +40,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rpideas.secretmessage.preview.audio.BuiltInNotificationSound
-import com.rpideas.secretmessage.preview.chat.ChatTimerPolicy
-import com.rpideas.secretmessage.preview.chat.MAX_VIEW_SECONDS
-import com.rpideas.secretmessage.preview.chat.MIN_VIEW_SECONDS
 import com.rpideas.secretmessage.preview.chat.MessageLifetime
-import com.rpideas.secretmessage.preview.chat.VIEW_SECONDS_STEP
 import com.rpideas.secretmessage.preview.settings.PreviewSettings
-import kotlin.math.roundToInt
 
 @Composable
 internal fun SettingsScreen(
@@ -54,7 +49,6 @@ internal fun SettingsScreen(
     appLockMessage: String?,
     versionLabel: String,
     onBack: () -> Unit,
-    onViewSecondsChange: (Int) -> Unit,
     onSelectTone: (BuiltInNotificationSound) -> Unit,
     onPreviewTone: (BuiltInNotificationSound) -> Unit,
     onAppLockChange: (Boolean) -> Unit,
@@ -65,9 +59,6 @@ internal fun SettingsScreen(
     extraContent: (@Composable () -> Unit)? = null,
 ) {
     BackHandler(onBack = onBack)
-    var sliderSeconds by remember(settings.viewSeconds) { mutableFloatStateOf(settings.viewSeconds.toFloat()) }
-    val shownSeconds = ChatTimerPolicy.snapViewSeconds(sliderSeconds.roundToInt())
-    val sliderSteps = (MAX_VIEW_SECONDS - MIN_VIEW_SECONDS) / VIEW_SECONDS_STEP - 1
 
     Column(
         modifier = modifier
@@ -82,26 +73,17 @@ internal fun SettingsScreen(
             TextButton(onClick = onBack) { Text(t("Back to chat")) }
         }
 
-        SettingsSection(title = t("Recipient view timer")) {
-            Text(t("{0} seconds", shownSeconds), color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Slider(
-                value = sliderSeconds,
-                onValueChange = { sliderSeconds = it },
-                valueRange = MIN_VIEW_SECONDS.toFloat()..MAX_VIEW_SECONDS.toFloat(),
-                steps = sliderSteps,
-                onValueChangeFinished = {
-                    onViewSecondsChange(ChatTimerPolicy.snapViewSeconds(sliderSeconds.roundToInt()))
-                },
-            )
-            SettingsNote(wording.timerNote)
-        }
+        // The "recipient view timer" slider used to live here. It counted 60–300 seconds from the
+        // moment the other person opened a message, and it overrode the lifetime chosen below — the
+        // owner's exact report was "it's still using 300 seconds but I clicked 7 days". Two timers
+        // cannot both be true, so this one is gone and the lifetime is the only timer.
 
         SettingsSection(title = t("How long each message lasts")) {
             Text(
                 t("Applies to both phones. There is no \"off\": the longest choice is {0}, and a "
                     + "message that never ended would be one phone keeping what the other deleted. "
-                    + "This is what decides how long a message lasts; the timer above only applies "
-                    + "until you choose one. Only a file you save to Downloads survives this."),
+                    + "This is the only timer: a message lasts exactly this long, whether or not it "
+                    + "is opened. Only a file you save to Downloads survives it."),
                 color = Muted,
                 fontSize = 11.sp,
             )

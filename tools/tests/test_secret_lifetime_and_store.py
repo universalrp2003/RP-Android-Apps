@@ -44,9 +44,12 @@ class LifetimeChoicesTest(unittest.TestCase):
         self.assertIn("isCustom = safe !in presets()", self.source,
                       "7 minutes must stay 7 minutes, not become 5 or 10")
 
-    def test_old_second_only_settings_still_work(self):
-        self.assertIn("fun isShortLifetime", self.source,
-                      "v1.1.0 stored 60..300 seconds and must not be reinterpreted")
+    def test_the_short_view_timer_is_gone(self):
+        # The owner asked for the 60–300 s slider to be removed: it conflicted with the lifetime
+        # choices below it. An old stored value must not bring the behaviour back either.
+        self.assertNotIn("fun isShortLifetime", self.source)
+        self.assertNotIn("isShortLifetime", self.machine if hasattr(self, "machine") else "",
+                         "nothing may still branch on the removed short range")
 
 
 class LifetimeIsHonouredTest(unittest.TestCase):
@@ -60,9 +63,11 @@ class LifetimeIsHonouredTest(unittest.TestCase):
         self.view = (PRODUCT / "chat" / "ChatViewModel.kt").read_text(encoding="utf-8")
 
     def test_the_chosen_lifetime_governs_the_countdown(self):
-        self.assertIn("fun onScreenSeconds(lifetimeSeconds: Long, viewSeconds: Int): Int", self.lifetime)
-        self.assertIn("MessageLifetime.onScreenSeconds(lifetime, viewSeconds)", self.machine,
-                      "the short view slider must not override a chosen lifetime")
+        self.assertIn("fun onScreenSeconds(lifetimeSeconds: Long): Int", self.lifetime)
+        self.assertIn("MessageLifetime.onScreenSeconds(lifetime)", self.machine,
+                      "the lifetime is the only timer; there is nothing left to override it")
+        self.assertNotIn("viewSeconds", self.machine,
+                         "the removed view slider must not creep back into the timer arithmetic")
 
     def test_a_deadline_is_never_clamped_to_the_five_minute_slider(self):
         # viewDeadline() clamped every deadline to 300 s, which is the exact bug: pick 7 days, and
@@ -72,11 +77,11 @@ class LifetimeIsHonouredTest(unittest.TestCase):
         self.assertNotIn("ChatTimerPolicy.viewDeadline", self.machine)
         self.assertNotIn("MAX_VIEW_SECONDS.toLong()) {", self.machine)
 
-    def test_a_long_message_is_not_immortalised_by_its_delivery_ack(self):
-        # Clearing the deadline on delivery is right for a waiting short message, but it made a
-        # long-lived one never expire at all.
+    def test_a_delivered_message_keeps_its_lifetime_deadline(self):
+        # The lifetime clock runs from Send. Clearing the deadline on delivery made a long-lived
+        # message never expire at all.
         delivered = self.machine.split("private fun markDelivered", 1)[1][:900]
-        self.assertIn("MessageLifetime.isShortLifetime", delivered)
+        self.assertIn("nowElapsedMillis + message.configuredViewSeconds * 1_000L", delivered)
 
     def test_ending_a_chat_closes_the_screen_and_keeps_the_history(self):
         self.assertIn("clearConversation(forgetSaved = false)", self.view,

@@ -4,6 +4,14 @@ import android.content.Context
 import kotlin.concurrent.thread
 
 /**
+ * What the doorbell says about the other phone right now.
+ *
+ * Top-level, and free of Android, because it is an input to the connection diagram — and the
+ * diagram's rules are unit-tested without a device.
+ */
+internal enum class Reach { CHECKING, ONLINE, OFFLINE, UNKNOWN }
+
+/**
  * The "check the connection" button. It answers the two questions the owner actually asked:
  *
  *  1. **Is the other phone reachable right now?** — asked by ringing that phone's doorbell and
@@ -18,8 +26,6 @@ import kotlin.concurrent.thread
  */
 internal class ConnectionDiagnostics(private val context: Context) {
     private val app = context.applicationContext
-
-    enum class Reach { CHECKING, ONLINE, OFFLINE, UNKNOWN }
 
     data class Snapshot(
         val reach: Reach = Reach.UNKNOWN,

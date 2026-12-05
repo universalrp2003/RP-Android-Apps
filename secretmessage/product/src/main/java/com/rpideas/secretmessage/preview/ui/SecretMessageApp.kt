@@ -51,7 +51,6 @@ internal fun SecretMessageApp(
                             showSettings = false
                             settingsMessage = null
                         },
-                        onViewSecondsChange = viewModel::setViewSeconds,
                         onSelectTone = viewModel::selectTone,
                         onPreviewTone = viewModel::previewTone,
                         onAppLockChange = { enabled -> settingsMessage = onAppLockToggle(enabled) },

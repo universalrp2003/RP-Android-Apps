@@ -439,10 +439,6 @@ class ChatViewModel @JvmOverloads constructor(
     fun sendPicture(strokes: List<VectorStroke>): Boolean =
         dispatchSend(MessageContent(fullPictureStrokes = strokes))
 
-    fun setViewSeconds(seconds: Int) {
-        updateSettings(mutableSettings.value.copy(viewSeconds = seconds))
-    }
-
     /** The long lifetime both phones share. Clamped, never "off". */
     fun setLifetimeSeconds(seconds: Long) {
         updateSettings(mutableSettings.value.copy(lifetimeSeconds = seconds))
@@ -493,7 +489,6 @@ class ChatViewModel @JvmOverloads constructor(
             messages = mutableMessages.value,
             messageId = UUID.randomUUID().toString(),
             content = content,
-            viewSeconds = mutableSettings.value.viewSeconds,
             nowElapsedMillis = now(),
             lifetimeSeconds = mutableSettings.value.lifetimeSeconds,
         )

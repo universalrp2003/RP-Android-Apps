@@ -71,15 +71,6 @@ class MessageLifetimeTest {
     }
 
     @Test
-    fun `old short seconds are still recognised as short`() {
-        // v1.1.0 only ever stored 60..300 seconds.
-        assertTrue(MessageLifetime.isShortLifetime(60L))
-        assertTrue(MessageLifetime.isShortLifetime(300L))
-        assertFalse(MessageLifetime.isShortLifetime(301L))
-        assertFalse(MessageLifetime.isShortLifetime(86_400L))
-    }
-
-    @Test
     fun `descriptions read the way a person would say them`() {
         assertEquals("5 minutes", MessageLifetime.describe(300L))
         assertEquals("1 minute", MessageLifetime.describe(60L))

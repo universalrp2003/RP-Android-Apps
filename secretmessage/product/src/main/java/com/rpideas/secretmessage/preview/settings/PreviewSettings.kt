@@ -2,27 +2,22 @@ package com.rpideas.secretmessage.preview.settings
 
 import android.content.Context
 import com.rpideas.secretmessage.preview.audio.BuiltInNotificationSound
-import com.rpideas.secretmessage.preview.chat.ChatTimerPolicy
-import com.rpideas.secretmessage.preview.chat.DEFAULT_VIEW_SECONDS
 import com.rpideas.secretmessage.preview.chat.MessageLifetime
 
 /**
- * Non-content preferences only. Names, lifetimes and sounds live here; message text, drawings,
- * keys and received files never do.
+ * Non-content preferences only. Lifetimes and sounds live here; message text, drawings, keys and
+ * received files never do.
  *
- * Two lifetimes, because they are two different promises:
- *  - [viewSeconds] is the *short* chat countdown (60–300 s) that starts when a message is opened.
- *    It keeps its v1.1.0 meaning and range so no stored setting changes behaviour on update.
- *  - [lifetimeSeconds] is the long, person-chosen life of a message (minutes … 30 days) that both
- *    phones share, whether or not it is ever opened.
- *
- * Storing [lifetimeSeconds] as a separate key rather than reusing `view_seconds` is deliberate. A
- * v1.1.0 setting of `300` means "five minutes counting from when you open it"; a 1.2.0 setting of
- * `300` means "five minutes of life". Reusing the key would silently reinterpret an existing
- * choice, which is exactly the sort of quiet change a person would never think to check.
+ * There is exactly one lifetime now: [lifetimeSeconds], the life of a message that both phones
+ * share whether or not it is ever opened. There used to be a second, shorter "recipient view timer"
+ * (60–300 s) from the old Secret Message app, and it fought this one: picking 7 days and then having
+ * the message deleted five minutes after it was opened is what the owner reported. Two timers
+ * cannot both be the truth, so the short one is gone — see [MessageLifetime] for the choices that
+ * replaced it.
  */
 data class PreviewSettings(
-    val viewSeconds: Int = DEFAULT_VIEW_SECONDS,
+    /** Kept only so an old saved setting still loads; it no longer affects anything. */
+    val viewSeconds: Int = 0,
     val toneId: Int = BuiltInNotificationSound.DEFAULT.id,
     val appLockEnabled: Boolean = false,
     val chatSoundEnabled: Boolean = true,
@@ -41,7 +36,6 @@ data class PreviewSettings(
         get() = BuiltInNotificationSound.fromId(toneId)
 
     fun sanitized(): PreviewSettings = copy(
-        viewSeconds = ChatTimerPolicy.snapViewSeconds(viewSeconds),
         toneId = BuiltInNotificationSound.fromId(toneId).id,
         lifetimeSeconds = MessageLifetime.clampLifetime(lifetimeSeconds),
         fileLifetimeSeconds = MessageLifetime.clampLifetime(fileLifetimeSeconds),
@@ -67,7 +61,9 @@ class PreviewSettingsStore(context: Context) {
     fun load(): PreviewSettings {
         val defaults = PreviewSettings()
         return PreviewSettings(
-            viewSeconds = preferences.getInt(KEY_VIEW_SECONDS, DEFAULT_VIEW_SECONDS),
+            // Read and ignored: the key is left in place so an older build can still be downgraded
+            // to, but the short view timer it described no longer exists.
+            viewSeconds = 0,
             toneId = preferences.getInt(KEY_TONE_ID, BuiltInNotificationSound.DEFAULT.id),
             appLockEnabled = preferences.getBoolean(KEY_APP_LOCK, false),
             chatSoundEnabled = preferences.getBoolean(KEY_CHAT_SOUND, true),

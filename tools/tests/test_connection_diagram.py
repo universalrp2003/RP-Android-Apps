@@ -1,0 +1,102 @@
+"""The connection diagram: what the person sees when they tap the ping button.
+
+The owner asked, by name, to see "how both phone connected — drawing and IP and next relay IP and
+this phone, full diagram, and used protocol, DNS etc, full real way diagram and details so both
+users will know everything". These tests hold the two things that make such a screen worth trusting:
+it shows real observed values, and it says so when a value is unknown instead of inventing one.
+"""
+
+import pathlib
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+K = ROOT / "secretmessage" / "wifi-test" / "app" / "src" / "main" / "java" / "com" / "rpideas" / "secretmessage" / "wifitest"
+TEST = ROOT / "secretmessage" / "wifi-test" / "app" / "src" / "test" / "java" / "com" / "rpideas" / "secretmessage" / "wifitest"
+
+
+class DiagramModelTest(unittest.TestCase):
+    def setUp(self):
+        self.diagram = (K / "ConnectionDiagram.kt").read_text(encoding="utf-8")
+
+    def test_both_paths_are_modelled_with_real_nodes(self):
+        for node in ("THIS_PHONE", "OTHER_PHONE", "ROUTER", "RELAY", "DNS"):
+            self.assertIn(node, self.diagram, f"the diagram must have a {node} node")
+        self.assertIn("fun picture(", self.diagram)
+
+    def test_the_real_protocols_are_named(self):
+        self.assertIn("MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519", self.diagram,
+                      "the suite must be the one the native engine negotiates")
+        self.assertIn("TLS 1.3", self.diagram)
+        self.assertIn("stun:stun.cloudflare.com:3478", self.diagram)
+        # There is no TURN relay, and saying otherwise would be a lie about how calls work.
+        self.assertIn("no TURN", self.diagram)
+
+    def test_the_relay_is_described_as_unable_to_read_anything(self):
+        self.assertIn("cannot read", self.diagram)
+        self.assertIn("Nothing. It forwards bytes and keeps no copy.", self.diagram)
+
+    def test_an_unknown_address_is_admitted_not_invented(self):
+        # The app cannot ask Android's resolver which address it used, so the screen must say that
+        # rather than show a number that looks authoritative and is not.
+        self.assertIn("does not report", self.diagram)
+
+    def test_nothing_is_logged_or_persisted(self):
+        self.assertNotIn("Log.", self.diagram)
+        self.assertNotIn("writeText", self.diagram)
+        self.assertNotIn("SharedPreferences", self.diagram)
+        self.assertNotIn("Log.", (K / "NetworkIdentity.kt").read_text(encoding="utf-8"))
+
+
+class NetworkIdentityTest(unittest.TestCase):
+    def setUp(self):
+        self.identity = (K / "NetworkIdentity.kt").read_text(encoding="utf-8")
+
+    def test_it_reads_the_default_network_rather_than_guessing_one(self):
+        self.assertIn("activeNetwork", self.identity)
+        self.assertIn("getLinkProperties", self.identity)
+
+    def test_name_lookup_is_off_the_main_thread(self):
+        # A DNS lookup on the UI thread is an ANR waiting to happen.
+        self.assertIn("thread(name = \"diagram-dns\", isDaemon = true)", self.identity)
+
+    def test_loopback_and_link_local_addresses_are_excluded(self):
+        self.assertIn("isLoopbackAddress", self.identity)
+        self.assertIn("isLinkLocalAddress", self.identity)
+
+    def test_the_relay_host_comes_from_the_real_url(self):
+        self.assertIn("RelayLink.RELAY_URL", self.identity)
+        self.assertIn("fun relayHost(", self.identity)
+
+
+class DiagramScreenTest(unittest.TestCase):
+    def setUp(self):
+        self.screen = (K / "ConnectionDiagnosticsScreen.kt").read_text(encoding="utf-8")
+
+    def test_the_diagram_is_drawn_on_the_ping_screen(self):
+        self.assertIn("ConnectionDiagramCard(", self.screen)
+        self.assertIn("picture.route()", self.screen)
+        self.assertIn("DiagramNodeRow(", self.screen)
+        # Every hop is drawn as its own box with its addresses.
+        self.assertIn("picture.nodes.forEachIndexed", self.screen)
+        self.assertIn("node.addresses.forEach", self.screen)
+
+    def test_each_link_shows_its_protocol_and_arrow(self):
+        self.assertIn("picture.links.getOrNull(index)", self.screen)
+        self.assertIn("link.protocol", self.screen)
+
+
+class DiagramTestsExistTest(unittest.TestCase):
+    def test_the_pure_logic_has_unit_tests(self):
+        tests = (TEST / "ConnectionDiagramTest.kt").read_text(encoding="utf-8")
+        for name in (
+            "theSameWifiRouteIsPhoneRouterPhoneWithNoServer",
+            "theInternetRouteShowsRelayAndAddressesButNeverTheeOtherAddress",
+            "everyLinkCarriesTheRealProtocolAndIsMarkedSealed",
+            "anUnknownRelayAddressSaysSoInsteadOfGuessing",
+            "theProtocolListNamesWhatIsReallyUsed",
+        ):
+            self.assertIn(f"fun {name}(", tests)
+
+
+if __name__ == '__main__':
+    unittest.main()

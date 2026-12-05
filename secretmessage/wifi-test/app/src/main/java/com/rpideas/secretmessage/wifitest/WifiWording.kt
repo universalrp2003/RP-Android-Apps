@@ -30,14 +30,6 @@ internal object WifiWording {
     val settings: SettingsWording
         get() = SettingsWording(
             title = tr("Settings"),
-            // These two settings used to contradict each other: the slider said 60–300 seconds and
-            // silently overruled a lifetime of 7 days. Now the lifetime below decides, and the
-            // slider is what "not chosen yet" means. The words have to say that.
-            timerNote = tr(
-                "60 to 300 seconds, used when no lifetime is chosen below. It starts on both phones when " +
-                    "the other person views your message. Choose a lifetime and that is what applies instead, " +
-                    "even while you are looking at the message. Undelivered messages are removed after 30 seconds.",
-            ),
             toneNote = if (BuildConfig.CALCULATOR_MODE_AVAILABLE) tr(
                 "The chosen tone plays when a message arrives. A background notification keeps the connection when you switch apps. " +
                     "Calculator mode makes it generic; it never shows names or messages.",
@@ -51,10 +43,11 @@ internal object WifiWording {
                         "encrypted with MLS (mls-rs with AWS-LC). Both people compare a 20-digit safety code before " +
                         "the first chat; remembered phones with an unchanged key connect directly and can call each " +
                         "other. Messages are kept encrypted on the phone for the lifetime you choose, and are " +
-                        "removed when that lifetime runs out; ending a chat does not delete them. Over the Internet the " +
-                        "phones connect through a relay that forwards only encrypted data and keeps nothing; on the " +
-                        "same Wi-Fi they can connect directly. This app has not been independently security-reviewed, " +
-                        "and mls-rs has not had a full third-party audit.",
+                        "removed when that lifetime runs out; ending a chat does not delete them. No server keeps " +
+                        "your messages or files: they exist only on the two phones, encrypted. Over the Internet the " +
+                        "phones connect through a relay that forwards only sealed data and stores no copy, and that " +
+                        "relay cannot read anything; on the same Wi-Fi no server is involved at all. This app has not " +
+                        "been independently security-reviewed, and mls-rs has not had a full third-party audit.",
                     versionLabel,
                 )
             },

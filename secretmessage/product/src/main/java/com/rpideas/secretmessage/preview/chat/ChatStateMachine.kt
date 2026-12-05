@@ -34,15 +34,10 @@ object ChatStateMachine {
         messages: List<EphemeralMessage>,
         messageId: String,
         content: MessageContent,
-        viewSeconds: Int,
         nowElapsedMillis: Long,
         /**
-         * The sender's chosen lifetime, or `0` when the caller has not chosen one.
-         *
-         * Zero means "short countdown only", which is what every call site from before the lifetime
-         * setting meant. The app always passes the person's real choice. It is deliberately not
-         * defaulted to [viewSeconds]: that already is the short countdown, and reusing it here made
-         * a caller's out-of-range slider value look like a deliberate two-hour lifetime.
+         * The sender's chosen lifetime, or `0` when the caller has not chosen one. Zero means the
+         * default lifetime, not "no lifetime": nothing in this app lives forever.
          */
         lifetimeSeconds: Long = 0L,
     ): ChatTransition {
@@ -50,14 +45,11 @@ object ChatStateMachine {
             return ChatTransition(messages)
         }
         if (messages.any { it.id == messageId }) return ChatTransition(messages)
-        // A caller that chose nothing means "the short countdown", exactly as before this setting
-        // existed. A caller that chose a lifetime means it, and the slider no longer overrules it —
-        // sending with a 7-day lifetime and removing the message five minutes after it was opened
-        // is what made the setting a lie.
-        val chosen = lifetimeSeconds > 0L
-        val lifetime = if (chosen) MessageLifetime.clampLifetime(lifetimeSeconds) else
-            ChatTimerPolicy.clampViewSeconds(viewSeconds).toLong()
-        val duration = if (chosen) MessageLifetime.onScreenSeconds(lifetime, viewSeconds) else lifetime.toInt()
+        // One lifetime, and it is the one the person chose. There is no second shorter timer to
+        // disagree with it any more.
+        val lifetime = if (lifetimeSeconds > 0L) MessageLifetime.clampLifetime(lifetimeSeconds) else
+            MessageLifetime.DEFAULT_LIFETIME_SECONDS
+        val duration = MessageLifetime.onScreenSeconds(lifetime)
         val message = EphemeralMessage(
             id = messageId,
             isFromLocalUser = true,
@@ -161,15 +153,12 @@ object ChatStateMachine {
         recipientIsViewing: Boolean,
     ): ChatTransition {
         if (messages.any { it.id == payload.messageId }) return ChatTransition(messages)
-        // The sender's lifetime governs here too, so both phones count the same duration. The
-        // payload value is still clamped into the slider's range only when it is a short one.
+        // The sender's lifetime governs here too, so both phones count the same duration.
         val lifetime = MessageLifetime.clampLifetime(payload.lifetimeSeconds)
-        val short = MessageLifetime.isShortLifetime(lifetime)
-        val duration = if (short) ChatTimerPolicy.clampViewSeconds(payload.viewDurationSeconds) else
-            MessageLifetime.onScreenSeconds(lifetime, payload.viewDurationSeconds)
-        // An unopened short message waits for its viewer, so it has no deadline yet. An unopened
-        // long one is already counting: with 7 days there may never be a viewing at all.
-        val armed = if (short) null else nowElapsedMillis + lifetime * 1_000L
+        val duration = MessageLifetime.onScreenSeconds(lifetime)
+        // The clock starts when the message arrives, not when it is opened: with 7 days there may
+        // never be a viewing at all, and "seven days" has to mean seven days.
+        val armed = nowElapsedMillis + lifetime * 1_000L
         val message = EphemeralMessage(
             id = payload.messageId,
             isFromLocalUser = false,
@@ -197,15 +186,12 @@ object ChatStateMachine {
             message.deliveryState == MessageDeliveryState.SENDING_UNDELIVERED &&
             !ChatTimerPolicy.isExpired(nowElapsedMillis, message.deadlineElapsedMillis)
         return if (stillWaiting) {
-            // Clearing the deadline is right for the short countdown: its clock has not started
-            // until the recipient opens it. A long lifetime is different — its clock starts when
-            // it is sent, so dropping the deadline here would have made it never expire at all.
-            val kept = if (MessageLifetime.isShortLifetime(message.configuredViewSeconds.toLong())) {
-                null
-            } else {
-                nowElapsedMillis + message.configuredViewSeconds * 1_000L
-            }
-            message.copy(deliveryState = MessageDeliveryState.DELIVERED_WAITING_VIEW, deadlineElapsedMillis = kept)
+            // The lifetime clock runs from Send, so delivering the message must not clear it —
+            // clearing it here is what made a long-lived message never expire at all.
+            message.copy(
+                deliveryState = MessageDeliveryState.DELIVERED_WAITING_VIEW,
+                deadlineElapsedMillis = nowElapsedMillis + message.configuredViewSeconds * 1_000L,
+            )
         } else {
             message
         }
