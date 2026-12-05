@@ -170,6 +170,7 @@ class DiagramTestsExistTest(unittest.TestCase):
             "thisPhonesPublicAddressIsShownMaskedAndLabelled",
             "noStunAnswerIsStatedRatherThanFaked",
             "aPublicAddressKeepsItsNetworkAndLosesItsLastGroup",
+            "anUnknownPeerAddressIsStatedRatherThanLeftBlank",
             "theRelayHandshakeIsShownFieldByField",
             "aSilentHandshakeShowsNothingRatherThanUnknowns",
             "theRelayNodeCarriesTheHandshakeDetail",

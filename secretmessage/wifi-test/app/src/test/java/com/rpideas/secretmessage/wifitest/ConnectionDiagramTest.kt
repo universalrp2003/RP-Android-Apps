@@ -47,7 +47,7 @@ class ConnectionDiagramTest {
         // Both real addresses are shown, each labelled with the phone it belongs to. The owner
         // could not tell whose address was whose when they were bare numbers.
         assertEquals(listOf("Wi-Fi · this phone · 192.168.1.7"), picture.nodes.first().addresses)
-        assertEquals(emptyList<String>(), picture.nodes.last().addresses)
+        assertEquals(listOf("192.168.1.9"), picture.nodes.last().addresses)
         assertTrue(picture.secrecy.contains("No server"))
     }
 
@@ -143,6 +143,24 @@ class ConnectionDiagramTest {
         // Anything that is not a plain IPv4 literal is hidden completely rather than half-shown.
         assertEquals("x.x.x.x", NetworkIdentity.maskAddress("2001:db8::1"))
         assertEquals("x.x.x.x", NetworkIdentity.maskAddress("not an address"))
+    }
+
+    @Test
+    fun anUnknownPeerAddressIsStatedRatherThanLeftBlank() {
+        // The chat does not currently report the far end of the same-Wi-Fi socket, so the common
+        // case on a real phone is "no address captured". That must read as a sentence, not a gap.
+        val picture = ConnectionDiagram.picture(
+            sameWifi = true,
+            thisAddresses = listOf("192.168.1.7"),
+            peerAddress = null,
+            relayHost = null,
+            relayResolved = emptyList(),
+            reach = Reach.ONLINE,
+        )
+        val other = picture.nodes.last()
+        assertTrue(other.addresses.isEmpty())
+        assertTrue(other.note.contains("not sent to this phone"),
+            "an absent address must say why it is absent")
     }
 
     @Test
