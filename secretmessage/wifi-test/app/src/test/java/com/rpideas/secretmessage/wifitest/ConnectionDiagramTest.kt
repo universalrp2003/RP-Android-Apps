@@ -159,8 +159,8 @@ class ConnectionDiagramTest {
         )
         val other = picture.nodes.last()
         assertTrue(other.addresses.isEmpty())
-        assertTrue(other.note.contains("not sent to this phone"),
-            "an absent address must say why it is absent")
+        // org.junit.Assert.assertFalse/assertTrue take no message argument; the reason is the name.
+        assertTrue(other.note.contains("not sent to this phone"))
     }
 
     @Test

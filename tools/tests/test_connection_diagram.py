@@ -7,6 +7,7 @@ it shows real observed values, and it says so when a value is unknown instead of
 """
 
 import pathlib
+import re
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -156,6 +157,34 @@ class DeviceDetailsAreHonestTest(unittest.TestCase):
 
     def test_the_details_card_is_on_the_screen(self):
         self.assertIn("DeviceDetailsCard(facts = facts, publicAddress = publicAddress)", self.screen)
+
+
+class KotlinAssertionsCompileTest(unittest.TestCase):
+    """
+    JUnit's assertTrue/assertFalse take no message argument.
+
+    Passing one is a compile error, which costs a full CI round trip to find. This catches it in
+    the one-second gate instead, before the build is ever pushed.
+    """
+
+    def test_no_kotlin_assert_passes_a_message(self):
+        offenders = []
+        for path in pathlib.Path(ROOT / "secretmessage").rglob("*Test.kt"):
+            lines = path.read_text(encoding="utf-8").splitlines()
+            for index, line in enumerate(lines):
+                if not re.search(r"assert(True|False)\(", line):
+                    continue
+                call, depth, cursor = line, 0, index
+                while True:
+                    depth += call.count("(") - call.count(")")
+                    if depth <= 0 or cursor + 1 >= len(lines):
+                        break
+                    cursor += 1
+                    call += "\n" + lines[cursor]
+                if re.search(r',\s*"[^"]*"\s*\)\s*$', call):
+                    offenders.append(f"{path.name}:{index + 1}")
+        self.assertEqual([], offenders,
+                         "assertTrue/assertFalse take no message argument: " + ", ".join(offenders))
 
 
 class DiagramTestsExistTest(unittest.TestCase):
