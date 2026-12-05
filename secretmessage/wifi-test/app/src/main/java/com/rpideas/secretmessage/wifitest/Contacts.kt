@@ -133,7 +133,7 @@ internal class ContactBook(context: Context) {
     fun sealRing(contact: Contact, room: String, token: String, nowMillis: Long,
                  kind: RingKind = RingKind.CHAT): ByteArray? {
         val card = contact.card ?: return null
-        return seal(ownCard().inboxKey, card, room, token, nowMillis, kind)
+        return seal(ownCard().inboxKey, card, room, token, nowMillis, kind = kind)
     }
 
     /**
@@ -210,8 +210,9 @@ internal class ContactBook(context: Context) {
             room: String,
             token: String,
             nowMillis: Long,
-            kind: RingKind = RingKind.CHAT,
+            // Declared after the nonce so every existing positional call keeps working unchanged.
             nonce: ByteArray = ByteArray(NONCE_BYTES).also { SecureRandom().nextBytes(it) },
+            kind: RingKind = RingKind.CHAT,
         ): ByteArray {
             require(nonce.size == NONCE_BYTES) { "nonce size" }
             val pairKey = pairKey(ownKey, recipient.inboxKey)
