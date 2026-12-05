@@ -81,9 +81,21 @@ class PhoneToPhoneBuildContract(unittest.TestCase):
         self.assertIn('expected - set(z.namelist())', build)
 
     def test_about_keeps_calculator_mode_separate_and_links_all_apps_and_sources(self):
+        """Phone to Phone must not describe a Calculator feature it does not ship.
+
+        The build already declares CALCULATOR_MODE_AVAILABLE (as "false" for Phone to Phone), so the
+        brand comparison that used to guard a disclaimer line is gone. The disclaimer named a feature
+        from another app in a screen the owner would read on his own phone, which is what he
+        reported as an unrelated text bug in the About section.
+        """
         settings = (WIFI / 'app/src/main/java/com/rpideas/secretmessage/wifitest/AppSettings.kt').read_text()
-        self.assertIn('Calculator mode belongs to Secret Message only; Phone to Phone stays plainly branded.', settings)
-        self.assertIn('Optional Calculator mode is available in Secret Message Settings.', settings)
+        self.assertNotIn(
+            'Calculator mode belongs to Secret Message only; Phone to Phone stays plainly branded.', settings,
+            'Phone to Phone About must not talk about Calculator mode at all')
+        # The note that does remain is gated on the build actually offering the feature.
+        calculator_note = settings.split('Optional Calculator mode is available in Secret Message Settings.')[0]
+        self.assertIn('if (BuildConfig.CALCULATOR_MODE_AVAILABLE)', calculator_note.rsplit('\n', 2)[0] + "\n" + calculator_note.rsplit('\n', 1)[-1],
+                      'the Calculator note must be behind the CALCULATOR_MODE_AVAILABLE check')
         self.assertIn('BuildConfig.APP_BRAND == "Phone to Phone"', settings)
         self.assertIn('BuildConfig.CALCULATOR_MODE_AVAILABLE', settings)
         self.assertIn('All RP Ideas apps, guides and source code', settings)

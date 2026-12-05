@@ -192,9 +192,11 @@ private fun AboutSection(versionLabel: String, context: Context) {
         Text(tr("Contributors"), color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         AppNote(tr("Project development: Ramesh prathap .R · universalrp2003@gmail.com"))
         AppNote(tr("AI software assistance: Arena.ai Agent Mode"))
-        if (BuildConfig.APP_BRAND == "Phone to Phone") {
-            AppNote(tr("Calculator mode belongs to Secret Message only; Phone to Phone stays plainly branded."))
-        } else if (BuildConfig.CALCULATOR_MODE_AVAILABLE) {
+        // No Calculator line at all here unless this build actually has Calculator mode. The
+        // previous version printed "Calculator mode belongs to Secret Message only…" in Phone to
+        // Phone, which told the owner about a feature that is not in the app he was holding. A
+        // note that only says what an app does not have is not information; it reads as a bug.
+        if (BuildConfig.CALCULATOR_MODE_AVAILABLE) {
             AppNote(tr("Optional Calculator mode is available in Secret Message Settings."))
         }
         HorizontalDivider(color = Muted.copy(alpha = 0.3f))

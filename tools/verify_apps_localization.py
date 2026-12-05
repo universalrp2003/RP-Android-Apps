@@ -823,11 +823,22 @@ def verify_about_links() -> None:
         "https://universalrp2003.github.io/RP-Android-Apps/#regular-apps-title",
         "All RP Ideas apps, guides and source code",
         "Phone to Phone website and guide",
-        "Calculator mode belongs to Secret Message only; Phone to Phone stays plainly branded.",
         "Optional Calculator mode is available in Secret Message Settings.",
     ):
         if required not in secret_about:
             raise ValueError(f"Secret Message About is missing required app/guide/Calculator information: {required}")
+    # The shared About screen serves both apps, so it must not name a feature the reader's app does
+    # not have. The Calculator disclaimer used to be printed unconditionally in Phone to Phone, and
+    # the owner reported it as unrelated text in the About section.
+    # Compare against code only: a comment explaining why the line was removed naturally quotes it.
+    secret_about_code = "\n".join(
+        line for line in secret_about.splitlines() if not line.lstrip().startswith("//")
+    )
+    if "Calculator mode belongs to Secret Message only" in secret_about_code:
+        raise ValueError(
+            "About must not carry the Phone to Phone Calculator disclaimer: that app has no Calculator "
+            "mode, so the line describes a feature the reader cannot see."
+        )
 
 
 def verify_kotlin_format_strings() -> int:
