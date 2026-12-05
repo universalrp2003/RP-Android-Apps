@@ -170,7 +170,6 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
                     actions = this,
                     onUnlockRequest = ::requestUnlock,
                     onAppLockToggle = ::toggleAppLock,
-                    onLeaveChatOpen = { moveTaskToBack(true) },
                     onChooseAttachment = {
                         choosingFor = session.attachments.value
                         if (choosingFor != null) chooseAttachment.launch(arrayOf("*/*"))

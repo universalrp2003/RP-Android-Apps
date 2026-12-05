@@ -58,8 +58,11 @@ internal fun MessengerHome(
     lastResult: String?,
     actions: ConnectActions,
     onOpenSettings: () -> Unit,
-    onInvitation: () -> Unit,
+    /** Start a new chat; null hides the button, e.g. while an existing chat is still open. */
+    onInvitation: (() -> Unit)?,
     onVoiceContact: (String) -> Unit,
+    /** Return to the chat that is still open; null when no chat is running. */
+    onResumeChat: (() -> Unit)? = null,
 ) {
     var calls by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Contact?>(null) }
@@ -74,6 +77,15 @@ internal fun MessengerHome(
         Box(Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 90.dp)) {
                 item {
+                    // The chat is still connected; this is the way back into it. Without this row,
+                    // stepping out with Back would leave the conversation running and unreachable.
+                    if (onResumeChat != null) {
+                        TextButton(onClick = onResumeChat, modifier = Modifier
+                            .padding(start = 12.dp, top = 4.dp)
+                            .semantics { contentDescription = "Back to the open chat" }) {
+                            Text(tr("← Back to chat"), color = Accent, fontSize = 15.sp)
+                        }
+                    }
                     if (notice != null) Text(tr(notice), color = Warm, fontSize = 13.sp, modifier = Modifier.padding(16.dp))
                     if (lastResult != null) Text(tr(lastResult), color = Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp))
                     if (pendingInvite != null) {
@@ -132,10 +144,14 @@ internal fun MessengerHome(
                     }
                 }
             }
-            FloatingActionButton(onClick = onInvitation, containerColor = Accent, contentColor = Night,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 16.dp)
-                    .semantics { contentDescription = "New chat" }) {
-                Icon(Icons.Outlined.Add, contentDescription = null)
+            // One chat at a time: a second one cannot start while this one is live, so the button
+            // that would do nothing is not shown.
+            if (onInvitation != null) {
+                FloatingActionButton(onClick = onInvitation, containerColor = Accent, contentColor = Night,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 16.dp)
+                        .semantics { contentDescription = "New chat" }) {
+                    Icon(Icons.Outlined.Add, contentDescription = null)
+                }
             }
         }
         Row(Modifier.fillMaxWidth().background(Color(0xFF0D1519)).padding(vertical = 5.dp),

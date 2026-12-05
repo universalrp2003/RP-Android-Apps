@@ -69,7 +69,6 @@ internal fun WifiTestApp(
     actions: ConnectActions,
     onUnlockRequest: () -> Unit,
     onAppLockToggle: (Boolean) -> String?,
-    onLeaveChatOpen: () -> Unit,
     onChooseAttachment: () -> Unit,
     onSaveAttachment: (String) -> Unit,
     onSettingsClosed: () -> Unit,
@@ -91,6 +90,11 @@ internal fun WifiTestApp(
     var showSettings by remember { mutableStateOf(false) }
     var showGuide by remember { mutableStateOf(false) }
     var showConnectionCheck by remember { mutableStateOf(false) }
+    // True while the person has stepped out of an open chat to look at the phone list. The chat
+    // stays connected underneath, so going back in costs nothing and nothing is lost.
+    var chatHidden by remember { mutableStateOf(false) }
+    // A new session always shows its chat: the flag is about this chat, not the next one.
+    LaunchedEffect(connection) { if (connection !is ConnectionState.Connected) chatHidden = false }
     // Filled from the session's own timings when a chat is running; never persisted.
     val lastConnectionFacts = remember(connection) {
         val connected = connection as? ConnectionState.Connected
@@ -249,9 +253,44 @@ internal fun WifiTestApp(
                             )
                         },
                     )
+                    // Connected but stepped out: the phone list, with the chat still live behind it.
+                    // Back from here returns to the chat, and tapping the row does too — the list
+                    // is a place you can see the phones from without losing the conversation.
+                    connection is ConnectionState.Connected && chatHidden -> {
+                        BackHandler(onBack = { chatHidden = false })
+                        MessengerHome(
+                            contacts = contacts,
+                            presence = presence,
+                            ring = currentRing,
+                            pendingInvite = pendingInvite,
+                            notice = notice,
+                            lastResult = chatNotice,
+                            actions = actions,
+                            onOpenSettings = { showSettings = true },
+                            onInvitation = null,
+                            onVoiceContact = { deviceId ->
+                                val callingYou = currentRing?.invite?.contact?.deviceId == deviceId
+                                if (features.calls && !callingYou && session.connection.value is ConnectionState.Idle &&
+                                    contacts.any { it.deviceId == deviceId && it.card != null }) {
+                                    pendingVoice = PendingVoiceStart(deviceId, SystemClock.elapsedRealtime())
+                                    actions.callContact(deviceId)
+                                    if (session.connection.value !is ConnectionState.Hosting) pendingVoice = null
+                                } else if (features.calls && callingYou) actions.callContact(deviceId)
+                            },
+                            onResumeChat = { chatHidden = false },
+                        )
+                    }
                     connection is ConnectionState.Connected -> {
-                        // Back keeps the chat briefly; inactivity closes it after three minutes.
-                        BackHandler(onBack = onLeaveChatOpen)
+                        // Back closes the chat and returns to the phone list — one step back, like
+                        // every other screen. It used to call moveTaskToBack, which sent the entire
+                        // app to the home screen: the owner pressed back once inside a chat and the
+                        // app vanished, and coming back landed on the chat with nothing explaining
+                        // where the phone list had gone.
+                        //
+                        // The session is deliberately untouched. Leaving the chat does not hang up
+                        // (the seven-minute away policy does that, and it is suspended while a
+                        // transfer is running); this only changes what is on screen.
+                        BackHandler(onBack = { chatHidden = true })
                         Column(Modifier.fillMaxSize()) {
                             ChatScreen(
                                 modifier = Modifier.weight(1f),
