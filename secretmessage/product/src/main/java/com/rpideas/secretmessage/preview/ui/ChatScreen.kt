@@ -38,7 +38,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +50,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rpideas.secretmessage.preview.chat.ChatTimerPolicy
@@ -119,17 +123,24 @@ internal fun ChatScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 10.dp, vertical = 4.dp),
+                .padding(vertical = 4.dp),
         ) {
-            PreviewHeader(wording = wording, onOpenSettings = onOpenSettings, onEndChat = onEndChat,
-                headerActions = headerActions, headerTitle = headerTitle)
-            chatControls()
+            // The header and the messages are inset so they do not touch the screen edge. The
+            // composer deliberately is not: the keyboard inside it is a full-width Android view,
+            // and this horizontal padding was the strip of empty space the owner saw down both
+            // sides of the keys.
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
+                PreviewHeader(wording = wording, onOpenSettings = onOpenSettings, onEndChat = onEndChat,
+                    headerActions = headerActions, headerTitle = headerTitle)
+                chatControls()
+            }
 
             LazyColumn(
                 state = listState,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f),
+                    .weight(1f)
+                    .padding(horizontal = 10.dp),
                 contentPadding = PaddingValues(vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -197,40 +208,63 @@ internal fun ChatScreen(
 @Composable
 private fun PreviewHeader(wording: ChatWording, onOpenSettings: () -> Unit, onEndChat: (() -> Unit)?,
                           headerActions: @Composable () -> Unit, headerTitle: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Surface(
-            modifier = Modifier.size(36.dp),
-            shape = RoundedCornerShape(12.dp),
-            color = PanelRaised,
+    Column(Modifier.fillMaxWidth()) {
+        // Row one is the other phone's name, alone and across the full width. The name used to
+        // share a row with six controls, so "சசிகலா" was cut to "சசிக" — a person's own name is the
+        // one thing in this bar that must always be readable in full.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Surface(
+                modifier = Modifier.size(36.dp),
+                shape = RoundedCornerShape(12.dp),
+                color = PanelRaised,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null, tint = Accent)
+                }
+            }
+            Text(
+                headerTitle,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 10.dp),
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = Ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (wording.badge.isNotBlank()) {
+                Surface(shape = CircleShape, color = Color(0xFF3A3026)) {
+                    Text(
+                        wording.badge,
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                        color = Warm,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+            if (onEndChat != null) {
+                TextButton(onClick = onEndChat) { Text(t("End"), color = Warm, fontWeight = FontWeight.Bold) }
+            }
+            IconButton(onClick = onOpenSettings) {
+                Icon(Icons.Outlined.Settings, contentDescription = wording.settingsButtonDescription, tint = Accent)
+            }
+        }
+        // Row two: the call, video and diagnostics controls, which are what crowded the name out.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null, tint = Accent)
-            }
-        }
-        Column(modifier = Modifier.weight(1f).padding(start = 10.dp)) {
-            Text(headerTitle, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink, maxLines = 1)
-            Text(wording.subtitle, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Muted, maxLines = 1)
-        }
-        if (wording.badge.isNotBlank()) {
-            Surface(shape = CircleShape, color = Color(0xFF3A3026)) {
-                Text(
-                    wording.badge,
-                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-                    color = Warm,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-        }
-        headerActions()
-        if (onEndChat != null) {
-            TextButton(onClick = onEndChat) { Text(t("End"), color = Warm, fontWeight = FontWeight.Bold) }
-        }
-        IconButton(onClick = onOpenSettings) {
-            Icon(Icons.Outlined.Settings, contentDescription = wording.settingsButtonDescription, tint = Accent)
+            Text(
+                wording.subtitle,
+                modifier = Modifier.weight(1f).padding(start = 2.dp),
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Muted,
+                maxLines = 1,
+            )
+            headerActions()
         }
     }
 }
@@ -318,18 +352,25 @@ private fun EmptyChatNotice(wording: ChatWording, modifier: Modifier = Modifier)
 @Composable
 private fun MessageBubble(message: EphemeralMessage, nowElapsedMillis: Long, onDelete: (String) -> Unit = {}) {
     val alignment = if (message.isFromLocalUser) Arrangement.End else Arrangement.Start
+    // Long press selects the message and reveals Delete; tapping Delete removes it on both phones.
+    // Deleting straight from a long press was too easy to do by accident — the owner asked for the
+    // two-step version, which is also how every other messenger behaves.
+    var showDelete by remember(message.id) { mutableStateOf(false) }
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = alignment) {
         Column(
             modifier = Modifier
                 .widthIn(max = 300.dp)
-                // One long press deletes on both phones. The owner asked for no confirmation step:
-                // the dialog that used to sit here made a one-tap action take two taps.
-                .combinedClickable(onClick = {}, onLongClick = { onDelete(message.id) })
+                .combinedClickable(
+                    onClick = { if (showDelete) showDelete = false },
+                    onLongClick = { showDelete = true },
+                )
                 .semantics {
-                    contentDescription = if (message.isFromLocalUser) {
-                        t("Your message. Long press to delete.")
+                    contentDescription = if (showDelete) {
+                        t("Delete this message")
+                    } else if (message.isFromLocalUser) {
+                        t("Your message. Long press for delete.")
                     } else {
-                        t("Message received. Long press to delete.")
+                        t("Message received. Long press for delete.")
                     }
                 }
                 .clip(RoundedCornerShape(16.dp))
@@ -382,6 +423,22 @@ private fun MessageBubble(message: EphemeralMessage, nowElapsedMillis: Long, onD
                     color = Muted,
                     fontSize = 10.sp,
                 )
+            }
+            if (showDelete) {
+                Row(
+                    modifier = Modifier
+                        .padding(top = 6.dp)
+                        .fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(onClick = { showDelete = false }) {
+                        Text(t("Cancel"), color = Muted, fontSize = 12.sp)
+                    }
+                    TextButton(onClick = { showDelete = false; onDelete(message.id) }) {
+                        Text(t("Delete"), color = Warm, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
         }
     }

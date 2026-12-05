@@ -23,7 +23,10 @@ internal object WifiWording {
             pairingLabel = tr("Safety code confirmed"),
             footer = "",
             emptyTitle = tr("Connected"),
-            emptyBody = tr("Messages disappear from both phones after they are viewed and their timer ends."),
+            // This said "after they are viewed and their timer ends" — the old Secret Message rule.
+            // Messages here are kept, encrypted, on both phones for the lifetime chosen, whether or
+            // not they are ever opened, and no server keeps a copy.
+            emptyBody = tr("Messages stay encrypted on the two phones until their lifetime ends. No server keeps a copy."),
             settingsButtonDescription = "Settings",
         )
 

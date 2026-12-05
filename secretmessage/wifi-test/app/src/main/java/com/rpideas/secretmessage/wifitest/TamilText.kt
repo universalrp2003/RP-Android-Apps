@@ -334,8 +334,8 @@ internal object TamilText {
             "நடுத்தர",
         "Messages are removed from both phones." to
             "இரண்டு தொலைபேசிகளிலிருந்தும் செய்திகள் நீக்கப்படும்.",
-        "Messages disappear from both phones after they are viewed and their timer ends." to
-            "செய்திகள் பார்க்கப்பட்டு அவற்றின் நேரம் முடிந்ததும் இரண்டு தொலைபேசிகளிலிருந்தும் மறைந்துவிடும்.",
+        "Messages stay encrypted on the two phones until their lifetime ends. No server keeps a copy." to
+            "செய்திகள் தங்கள் வாழ்நாள் முடியும் வரை இரண்டு தொலைபேசிகளிலும் குறியாக்கப்பட்டே இருக்கும். சேவையகம் எதையும் சேமிக்காது.",
         "Name" to
             "பெயர்",
         "Name this phone" to

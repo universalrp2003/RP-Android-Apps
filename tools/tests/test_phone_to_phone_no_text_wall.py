@@ -81,10 +81,24 @@ class ChatDeleteIsOneTapTest(unittest.TestCase):
         self.assertNotIn("AlertDialog", self.source,
                          "the delete confirmation dialog must not come back")
 
-    def test_long_press_deletes_directly(self):
-        self.assertRegex(self.source,
-                         r"onLongClick = \{ onDelete\(message\.id\) \}",
-                         "long press must delete the message itself, not open a prompt")
+    def test_long_press_reveals_delete_rather_than_deleting(self):
+        # This test used to pin instant deletion. The owner reversed that: "Long press delete
+        # message is not good after long press show delete then click to delete not only long
+        # press." A long press must now only *reveal* the control.
+        self.assertNotRegex(
+            self.source,
+            r"onLongClick = \{ onDelete\(message\.id\) \}",
+            "long press must not delete on its own; it reveals Delete and a tap deletes",
+        )
+        self.assertIn("onLongClick = { showDelete = true }", self.source,
+                      "long press must select the message and show the Delete control")
+        self.assertRegex(
+            self.source,
+            r"onDelete\(message\.id\) \}",
+            "a separate tap on Delete must do the deleting",
+        )
+        self.assertIn('t("Delete")', self.source,
+                      "the revealed control must say Delete")
 
     def test_no_stale_state_variable_is_left_behind(self):
         self.assertNotIn("confirming", self.source,
