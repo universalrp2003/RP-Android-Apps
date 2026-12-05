@@ -212,11 +212,6 @@ internal class NetworkIdentity(private val context: Context) {
             }
     }.getOrDefault(emptyList())
 
-    /** One address for a name, blocking. Used where the caller already runs on a worker thread. */
-    fun resolveOne(host: String): String? = runCatching {
-        InetAddress.getAllByName(host).firstOrNull()?.hostAddress
-    }.getOrNull()
-
     /** Same, off the main thread, because a name lookup must never block the UI. */
     fun resolveAsync(host: String, onResult: (List<String>) -> Unit) {
         thread(name = "diagram-dns", isDaemon = true) {
@@ -226,6 +221,16 @@ internal class NetworkIdentity(private val context: Context) {
     }
 
     companion object {
+        /**
+         * One address for a name, blocking.
+         *
+         * In the companion because the caller is the relay socket's own handshake reader, which
+         * has no `Context` and no instance to hang it off. Call it from a worker thread.
+         */
+        fun resolveOne(host: String): String? = runCatching {
+            InetAddress.getAllByName(host).firstOrNull()?.hostAddress
+        }.getOrNull()
+
         /** The STUN magic cookie, byte by byte, for un-XORing a mapped address. */
         // byteArrayOf takes Bytes: the literals must say so, or the 0xA4 will not fit.
         private val MAGIC_BYTES = byteArrayOf(0x21.toByte(), 0x12.toByte(), 0xA4.toByte(), 0x42.toByte())
