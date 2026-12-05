@@ -96,17 +96,29 @@ class SourceDownloadTest(unittest.TestCase):
         self.assertIn('Phone to Phone 1.0.0 — released', block)
         self.assertIn('Phone-to-Phone-v1.0.0.apk', block)
         self.assertIn('App source code', block)
-        self.assertIn('Version 1.0.0 excludes video calling and does not request camera permission', block)
-        self.assertIn('Calculator mode remains Secret Message-only', block)
-        self.assertIn('physical-phone checks', block)
+        card = html.split('id="app-phone-to-phone"', 1)[1].split('<!-- Secret Message -->', 1)[0]
+        for detail in ('MLS end-to-end encryption protects chat messages', '20-digit safety code',
+                       'text, drawings and pictures', '60–300-second timer',
+                       'verified chat after both people accept', 'recipient approval',
+                       'has not been independently security-audited'):
+            self.assertIn(detail, card)
+        self.assertNotIn('video calling', card)
+        self.assertNotIn('camera permission', card)
         guide = (root / 'site/phone-to-phone-guide.html').read_text(encoding='utf-8')
         self.assertIn('<meta name="viewport"', guide)
         self.assertIn('Phone to Phone 1.0.0 is publicly released', guide)
         self.assertIn('required physical-device verification is complete', guide)
         self.assertIn('clear two-phone voice on BSNL fibre Wi-Fi', guide)
         self.assertIn('clear two-phone voice on BSNL fibre Wi-Fi and on a BSNL Wi-Fi ↔ Airtel mobile-data path', guide)
-        self.assertIn('will not include video calling or request camera permission', guide)
-        self.assertIn('Calculator mode belongs to Secret Message, not Phone to Phone', guide)
+        for detail in ('MLS (RFC 9420, mls-rs with AWS-LC)', '20-digit safety code',
+                       '60–300-second timer', 'both people accept before audio starts',
+                       'the other person sees an offer and must accept it', 'bounded to 8 MiB',
+                       'AES-256-GCM', 'invite-token, device-ID and public-key metadata',
+                       'MLS signing key is a software key decrypted into app memory'):
+            self.assertIn(detail, guide)
+        self.assertNotIn('What the first version is intended to include', guide)
+        self.assertNotIn('remain required before release', guide)
+        self.assertNotIn('will not include video calling or request camera permission', guide)
         self.assertIn('phone-to-phone-v1.0.0/Phone-to-Phone-v1.0.0.apk', guide)
         self.assertIn('secretmessage/phone-to-phone', guide)
         self.assertIn('phone-to-phone-guide.html', (root / 'site/sitemap.xml').read_text())
