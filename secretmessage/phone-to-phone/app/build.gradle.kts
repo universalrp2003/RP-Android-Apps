@@ -131,3 +131,27 @@ dependencies {
 }
 
 tasks.named("preBuild").configure { dependsOn(generateStoreHandoff) }
+
+/*
+ * The instrumentation test checks that the chat activity can be answered from the lock screen. There
+ * is no public API to read a running package's own manifest, so the merged manifest is copied into
+ * the test APK's assets and read from there. This task runs after the manifest merger has produced
+ * the file, so what the test reads is what the app was built from, not the source fragment.
+ */
+val copyMergedManifestForTests = tasks.register<Copy>("copyMergedManifestForTests") {
+    from(layout.buildDirectory.file("intermediates/merged_manifest/debug/processDebugMainManifest/AndroidManifest.xml"))
+    into(layout.buildDirectory.dir("generated/merged-manifest-asset"))
+    rename { "phone-to-phone-manifest.xml" }
+}
+
+androidComponents {
+    onVariants { variant ->
+        if (variant.buildType == "debug") {
+            val name = variant.name.replaceFirstChar { it.uppercase() }
+            tasks.named("pre${name}Build").configure { dependsOn(copyMergedManifestForTests) }
+            android.sourceSets.getByName("androidTest").assets.srcDir(
+                layout.buildDirectory.dir("generated/merged-manifest-asset"),
+            )
+        }
+    }
+}
