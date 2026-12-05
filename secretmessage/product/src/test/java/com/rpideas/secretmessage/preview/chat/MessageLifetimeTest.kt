@@ -9,12 +9,17 @@ import org.junit.Test
 class MessageLifetimeTest {
     @Test
     fun `seconds hours and days are all offered`() {
+        // The exact list the owner asked for. An hour used to be asserted here; it was never in the
+        // agreed set (60–300 s, then 6 hours, then days), so the test was describing a screen that
+        // does not exist. Six hours is the first long value.
         val presets = MessageLifetime.presets().map { it.seconds }
-        assertTrue("a minute must be offered", 60L in presets)
-        assertTrue("five minutes must be offered", 300L in presets)
-        assertTrue("an hour must be offered", 3_600L in presets)
+        for (seconds in listOf(60L, 120L, 180L, 240L, 300L)) {
+            assertTrue("$seconds s must be offered", seconds in presets)
+        }
+        assertTrue("six hours must be offered", 6 * 3_600L in presets)
         assertTrue("a day must be offered", 86_400L in presets)
         assertTrue("a week must be offered", 7 * 86_400L in presets)
+        assertFalse("an hour was never in the agreed set", 3_600L in presets)
     }
 
     @Test
