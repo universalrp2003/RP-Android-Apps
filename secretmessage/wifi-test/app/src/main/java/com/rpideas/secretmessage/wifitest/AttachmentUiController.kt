@@ -63,6 +63,16 @@ internal class AttachmentUiController(
     /** Android's document picker grants a URI; file data is copied only on the transfer worker. */
     fun send(uri: Uri): Boolean {
         if (!enabled() || uri.scheme != "content") return false
+        // Check the size the picker already knows before copying anything. Reading 78 MB into the
+        // private cache only to discover it is over the limit wastes the person's time and storage,
+        // and the old message ("Check its size") asked them to guess the number the app knows.
+        val declared = declaredSize(uri)
+        if (declared != null && declared > AttachmentReceiveGuard.MAX_BYTES) {
+            worker.reportIssue(
+                "⚠\uFE0E " + megabytes(declared) + " MB · limit " + megabytes(AttachmentReceiveGuard.MAX_BYTES) + " MB",
+            )
+            return false
+        }
         return worker.prepareAndOffer(prepare = {
             val name = safeName(fileName(uri))
             val mime = safeMime(runCatching { app.contentResolver.getType(uri) }.getOrNull())
@@ -71,6 +81,19 @@ internal class AttachmentUiController(
         }, discard = { storage.remove(it.file) })
     }
     /** Snapshot a locally recorded private draft, then offer it only on this verified channel. */
+    /**
+     * The document's size from its provider, without opening it. Null when the provider does not
+     * declare one; the streaming check inside AttachmentStorage still protects that case.
+     */
+    private fun declaredSize(uri: Uri): Long? = runCatching {
+        app.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)
+            ?.use { cursor ->
+                if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else null
+            }
+    }.getOrNull()?.takeIf { it > 0 }
+
+    private fun megabytes(bytes: Long): Long = Math.round(bytes / (1024.0 * 1024.0))
+
     fun sendVoice(file: File, finished: (Boolean) -> Unit): Boolean {
         if (!enabled()) return false
         val allowedDirectory = File(app.cacheDir, "secret-voice-notes")

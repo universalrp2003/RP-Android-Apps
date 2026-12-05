@@ -72,11 +72,22 @@ internal class VideoMediaPeer private constructor(
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private val pendingIce = ArrayList<IceCandidate>()
 
+    /**
+     * What this peer needs in order to keep a call open: the microphone, and the permission to use
+     * it. The camera is checked separately by [cameraPermitted], because a television has none and
+     * must still be able to take part.
+     */
     private fun permitted(): Boolean = runCatching {
         !closed.get() && allowed() &&
-            ContextCompat.checkSelfPermission(app, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED &&
             ContextCompat.checkSelfPermission(app, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     }.getOrDefault(false)
+
+    /** True only when this device actually has a camera and may use it. */
+    private fun cameraPermitted(): Boolean = hasCamera() &&
+        ContextCompat.checkSelfPermission(app, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+
+    private fun hasCamera(): Boolean =
+        app.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY)
     private fun post(action: () -> Unit) {
         if (closed.get()) return
         try { worker.execute { if (!closed.get()) try { action() } catch (_: Exception) { fail() } } }
@@ -101,8 +112,13 @@ internal class VideoMediaPeer private constructor(
         val videoInput = f.createVideoSource(false).also { videoSource = it }
         val video = f.createVideoTrack("video", videoInput).also { localVideo = it; it.setEnabled(false); check(!it.enabled()) }
         if (connection.addTrack(microphone, listOf("call")) == null || connection.addTrack(video, listOf("call")) == null) { fail(); return@post }
-        camera = ForegroundVideoCamera(app, graphics.eglBaseContext, videoInput, video,
-            { permitted() && connected.get() }, { post { fail() } }, { facing -> post { onFacingChanged(facing) } })
+        // No camera: skip the capture object entirely. The video track stays in the session but
+        // disabled, so the call still connects and this side simply publishes nothing. A missing
+        // camera must not be able to fail a call.
+        if (cameraPermitted()) {
+            camera = ForegroundVideoCamera(app, graphics.eglBaseContext, videoInput, video,
+                { permitted() && connected.get() }, { post { fail() } }, { facing -> post { onFacingChanged(facing) } })
+        }
         if (!permitted()) { fail(); return@post }
         runCatching { onEglContext(graphics.eglBaseContext) }.onFailure { fail(); return@post }
         if (initiator) createDescription(true)
@@ -285,8 +301,13 @@ internal class VideoMediaPeer private constructor(
                   onEglContext: (EglBase.Context) -> Unit, onFacingChanged: (Boolean) -> Unit,
                   sharedEglContext: EglBase.Context? = null): VideoMediaPeer? {
             val app = context.applicationContext
+            // The microphone is the baseline; a camera is optional.
+            //
+            // This used to require CAMERA as well, so a television — which has no camera and never
+            // will — could not join a video call at all, and the sender saw "Video call ended". A
+            // TV can receive video and send audio perfectly well. Whether this side publishes a
+            // camera track is decided inside the peer, not here.
             if (!verifiedPeer || !localAcceptedVideo || !remoteAcceptedVideo ||
-                ContextCompat.checkSelfPermission(app, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED ||
                 ContextCompat.checkSelfPermission(app, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED ||
                 !runCatching { allowed() }.getOrDefault(false)) return null
             return VideoMediaPeer(app, initiator, sharedEglContext, allowed, events, onEglContext, onFacingChanged).also { it.initialize() }

@@ -1,5 +1,7 @@
 package com.universalrp.tamilkeyboard;
 
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.graphics.Color;
 import android.graphics.Point;
 import android.graphics.drawable.GradientDrawable;
@@ -198,6 +200,9 @@ public final class KeyboardService extends InputMethodService {
         } else if (shiftChanged && !settingsOpen && !backspaceHeld) render();
         else if (!backspaceHeld) updateSuggestions();
     }
+    /** How far the keyboard looks for surrounding text; past this the "all" key gives up quietly. */
+    private static final int MAX_CLIPBOARD_SCAN = 20_000;
+
     private Button button(String label, Runnable action) {
         Button b = new FittingKeyButton(this, fontSize, landscape); b.setText(label); b.setTextColor(textColor);
         if (landscape) {
@@ -393,6 +398,105 @@ public final class KeyboardService extends InputMethodService {
             render();
         });
         moreSuggestions.setContentDescription("More suggestions: " + (more ? "On" : "Off"));
+        renderClipboardRow();
+    }
+
+    /**
+     * Paste, and — when there is something to act on — copy, cut and select-all.
+     *
+     * <p>The clipboard is read here, while the keys are drawn, and never kept. A clipboard history
+     * inside a keyboard whose whole point is to leave no readable trace would defeat the point, so
+     * this offers only what the system clipboard holds right now.
+     */
+    private void renderClipboardRow() {
+        String text = "";
+        int selStart = 0;
+        int selEnd = 0;
+        InputConnection ic = getCurrentInputConnection();
+        CharSequence selected = null;
+        if (ic != null) {
+            try {
+                CharSequence current = ic.getTextBeforeCursor(MAX_CLIPBOARD_SCAN, 0);
+                CharSequence after = ic.getTextAfterCursor(MAX_CLIPBOARD_SCAN, 0);
+                selected = ic.getSelectedText(0);
+                text = (current == null ? "" : current.toString()) + (after == null ? "" : after.toString());
+                selStart = 0;
+                selEnd = selected == null ? 0 : selected.length();
+            } catch (RuntimeException ignored) {
+                // An editor that cannot answer gets the paste-only row.
+            }
+        }
+        boolean hasSelection = selected != null && selected.length() > 0;
+        boolean hasText = !text.isEmpty();
+        CharSequence clip = clipboardText();
+
+        LinearLayout row = row();
+        boolean pasteable = ClipboardText.isPasteable(clip);
+        final CharSequence paste = clip;
+        Button pasteKey = add(row, pasteable ? ClipboardText.pasteLabel(paste.toString()) : ClipboardText.NOTHING, 3f,
+                () -> {
+                    if (!ClipboardText.isPasteable(paste)) return;
+                    InputConnection target = getCurrentInputConnection();
+                    // commitText replaces the selection, which is what a paste means.
+                    if (target != null) target.commitText(paste, 1);
+                });
+        pasteKey.setContentDescription(pasteable ? "Paste from clipboard" : "Clipboard is empty");
+        pasteKey.setEnabled(pasteable);
+
+        for (String action : ClipboardText.actions(hasSelection, hasText)) {
+            if ("paste".equals(action)) continue;
+            String label = "all".equals(action) ? "⩏" : ("copy".equals(action) ? "⧉" : "✂");
+            Button key = add(row, label, 1f, () -> runClipboardAction(action, selected));
+            key.setContentDescription(
+                    "all".equals(action) ? "Select all" : ("copy".equals(action) ? "Copy" : "Cut"));
+        }
+    }
+
+    /**
+     * Applies a copy/cut/select-all key. Only ever touches the editor it is drawn over.
+     *
+     * <p>Select-all deliberately selects rather than copies. A key that both selected and copied
+     * would put text on the clipboard the person did not ask to copy, and in an app like this a
+     * surprise clipboard entry outlives the app.
+     */
+    private void runClipboardAction(String action, CharSequence selected) {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        if ("all".equals(action)) {
+            // Select backwards from the cursor to the start, then forwards to the end.
+            ic.setSelection(0, 0);
+            CharSequence before = ic.getTextBeforeCursor(MAX_CLIPBOARD_SCAN, 0);
+            ic.setSelection(0, before == null ? 0 : before.length());
+            return;
+        }
+        String copied = ClipboardText.copiedBy(action,
+                selected == null ? null : selected.toString(), 0, selected == null ? 0 : selected.length());
+        if (copied == null) return;
+        copyToClipboard(copied);
+        // commitText("") with an active selection deletes exactly that selection, and only on cut.
+        if ("cut".equals(action)) ic.commitText("", 1);
+    }
+
+    private CharSequence clipboardText() {
+        try {
+            ClipboardManager manager = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (manager == null || !manager.hasPrimaryClip()) return null;
+            ClipData clip = manager.getPrimaryClip();
+            if (clip == null || clip.getItemCount() == 0) return null;
+            ClipData.Item item = clip.getItemAt(0);
+            return item == null ? null : item.coerceToText(this);
+        } catch (RuntimeException refused) {
+            // Some Android versions refuse clipboard reads to background apps. Show "none" quietly.
+            return null;
+        }
+    }
+
+    private void copyToClipboard(CharSequence text) {
+        if (text == null || text.length() == 0) return;
+        try {
+            ClipboardManager manager = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (manager != null) manager.setPrimaryClip(ClipData.newPlainText("Tamilan Keyboard", text));
+        } catch (RuntimeException ignored) { }
     }
     private void renderCalculator() {
         suggestionRow = null; toolbarControls = null;

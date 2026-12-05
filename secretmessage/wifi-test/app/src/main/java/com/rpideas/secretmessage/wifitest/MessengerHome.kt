@@ -102,8 +102,9 @@ internal fun MessengerHome(
                         presence[contact.deviceId] == Doorbell.Presence.UNKNOWN -> tr("Online status unavailable")
                         else -> tr("Checking…")
                     }
+                    // Tapping the row opens the conversation. Only the phone icon places a call.
                     Row(Modifier.fillMaxWidth().clickable(enabled = contact.card != null || callingYou) {
-                        if (calls && !callingYou) onVoiceContact(contact.deviceId) else actions.callContact(contact.deviceId)
+                        if (callingYou) actions.answerRing() else actions.requestChat(contact.deviceId)
                     }.padding(start = 18.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(52.dp).background(PanelRaised, CircleShape), contentAlignment = Alignment.Center) {
@@ -123,7 +124,7 @@ internal fun MessengerHome(
                                 Icon(Icons.Outlined.Call, contentDescription = null, tint = if (contact.card != null) Accent else Muted)
                             }
                         } else {
-                            TextButton(onClick = { actions.callContact(contact.deviceId) }, enabled = contact.card != null || callingYou,
+                            TextButton(onClick = { actions.requestChat(contact.deviceId) }, enabled = contact.card != null || callingYou,
                                 modifier = Modifier.semantics { contentDescription = "Chat with ${contact.label}" }) {
                                 Text(tr(if (callingYou) "Answer" else "Chat"))
                             }

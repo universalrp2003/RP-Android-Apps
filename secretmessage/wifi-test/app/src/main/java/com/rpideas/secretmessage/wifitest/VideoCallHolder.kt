@@ -43,9 +43,25 @@ internal class VideoCallHolder private constructor(
     private var ringing = false
     private var calling = false
 
+    /**
+     * Video needs the microphone; the camera is optional.
+     *
+     * Requiring both was what kept a television out of every video call: a TV has no camera, the
+     * permission can never be granted, `prepare()` failed, and the other phone was told the call had
+     * ended. `hasCamera` is reported separately so the screen can say "no camera" instead of
+     * "connection failed".
+     */
     private fun permissions(): Boolean =
-        ContextCompat.checkSelfPermission(app, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED &&
-            ContextCompat.checkSelfPermission(app, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        ContextCompat.checkSelfPermission(app, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+    /** Whether this device has a camera at all, independent of whether permission was granted. */
+    private fun hasCamera(): Boolean =
+        app.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
+
+    /** The camera specifically, for publishing this side's picture. */
+    private fun cameraPermitted(): Boolean =
+        hasCamera() &&
+            ContextCompat.checkSelfPermission(app, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
     private fun canCapture(): Boolean = VideoForegroundPolicy.canCapture(resumed.get(), permissions(),
         session.features.choices.value.calls, closed.get(), session.videoSignals.handle() == handle)
     private fun canSignal(): Boolean = VideoForegroundPolicy.canSignal(resumed.get(), permissionPrompt.get(),
@@ -56,6 +72,8 @@ internal class VideoCallHolder private constructor(
             val local = localRenderer ?: return@MediaFactory null
             val remote = remoteRenderer ?: return@MediaFactory null
             activePeers.incrementAndGet()
+            // A device without a camera still joins: it just does not publish a video track.
+            // `canCapture` already reports false for it, and the peer starts audio-only.
             val peer = VideoMediaPeer.start(app, initiator, true, true, true, ::canCapture, events,
                 {}, { front -> main.post { if (!closed.get()) { mutableFront.value = front; local.setMirror(front) } } }, root.eglBaseContext)
             if (peer == null) { activePeers.decrementAndGet(); return@MediaFactory null }
@@ -94,7 +112,7 @@ internal class VideoCallHolder private constructor(
             localRenderer?.clearImage(); remoteRenderer?.clearImage()
         }
     }
-    /** Called on main, only after an explicit start/accept and both permissions. */
+    /** Called on main, only after an explicit start/accept and the microphone permission. */
     fun prepare(): Boolean {
         check(Looper.myLooper() == Looper.getMainLooper())
         if (!canCapture()) return false

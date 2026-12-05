@@ -53,7 +53,7 @@ internal object Rings {
         val invite = Contacts.book(context).openRing(ring, System.currentTimeMillis()) ?: return false
         val session = WifiChat.session(context)
         val incoming = IncomingRing(IdentityStore.randomHex(8), invite, SystemClock.elapsedRealtime())
-        when (session.ringDecision(invite.contact.deviceId)) {
+        when (session.ringDecision(invite.contact.deviceId, invite.kind)) {
             RingPolicy.Decision.SHOW, RingPolicy.Decision.SHOW_WHILE_CONNECTED -> {
                 shownCount++
                 mutablePending.value = incoming
@@ -62,8 +62,18 @@ internal object Rings {
                 RingPresentation.request(context)
                 // A genuinely new request alerts again; cosmetic notification refreshes do not.
                 RingNotifier.cancel(context.applicationContext)
-                // RingNotifier.show forwards to the call notification, which rings continuously.
-                RingNotifier.show(context.applicationContext, incoming)
+                if (incoming.invite.kind == RingKind.CALL) {
+                    // A call rings continuously, and the sound must stop by itself: nothing else
+                    // enforces the window when no screen is open, which is the case on a television
+                    // and with the app closed.
+                    RingNotifier.show(context.applicationContext, incoming)
+                    RingDeadline.schedule(context.applicationContext, incoming.id, incoming.receivedAtElapsed)
+                } else {
+                    // A chat request is a message, not a telephone call. The owner's complaint was
+                    // exactly this: "the chat is ringing like a call". It gets one short, quiet
+                    // tone and no continuous ring, and no full-screen takeover.
+                    RingNotifier.chatRequest(context.applicationContext, incoming)
+                }
             }
             RingPolicy.Decision.ANSWER_NOW -> {
                 bothCallingCount++
@@ -89,9 +99,29 @@ internal object Rings {
     }
 
     fun dismiss(context: Context) {
+        mutablePending.value?.let { RingDeadline.cancel(context.applicationContext, it.id) }
         mutablePending.value = null
         RingNotifier.cancel(context.applicationContext)
         ChatNotification.stopRinging(context.applicationContext)
+    }
+
+    /**
+     * The ring's own deadline fired. Only the ring it names is stopped, so a stale alarm cannot
+     * silence a ring that has just arrived.
+     */
+    fun expire(context: Context, ringId: String, now: Long) {
+        val current = mutablePending.value ?: return
+        // Only the ring this alarm was armed for. A stale alarm must not silence a newer one.
+        if (current.id != ringId) return
+        // `expired()` is strict (>), and an alarm may fire a millisecond early after a Doze wake.
+        // Treating "at or past the window" as expired is what makes this the last word: otherwise
+        // the alarm could fire, decide the ring had not expired yet, and never be rescheduled —
+        // which is the very bug this exists to fix.
+        if (now - current.receivedAtElapsed < Rings.ANSWER_WINDOW_MILLIS) return
+        dismiss(context)
+        // A ring nobody answered is a missed call, and saying so is the honest end to it. The
+        // wording is already used for the notification so the two agree.
+        runCatching { RingNotifier.missed(context) }
     }
 }
 
@@ -119,9 +149,18 @@ internal object RingPolicy {
         BUSY,
     }
 
-    fun decide(state: ConnectionState, running: Boolean, calling: String?, caller: String, own: String?): Decision =
+    fun decide(state: ConnectionState, running: Boolean, calling: String?, caller: String, own: String?,
+               kind: RingKind = RingKind.CALL): Decision =
         when (state) {
-            is ConnectionState.Idle -> if (running) Decision.BUSY else Decision.SHOW
+            is ConnectionState.Idle -> when {
+                running -> Decision.BUSY
+                // A chat request to a phone that is doing nothing is a chat waiting to happen, and
+                // the owner asked for both phones online to open it straight away. Asking "may I
+                // chat?" first is a step WhatsApp does not have and the owner does not want. A call
+                // is different: it takes over the screen and plays a ring, so it still asks.
+                kind == RingKind.CHAT -> Decision.ANSWER_NOW
+                else -> Decision.SHOW
+            }
             is ConnectionState.Hosting -> when {
                 // Someone already joined this phone's room; the chat is starting.
                 state.link == RelayText.PAIRED -> Decision.BUSY
@@ -161,6 +200,62 @@ internal object RingNotifier {
      */
     private fun updateChannel(context: Context) {
         ChatNotification.ensureCallChannel(context)
+    }
+
+    /**
+     * A chat request: one soft, short tone and a message notification.
+     *
+     * Deliberately not the call path. A call and a chat request arrive through the same doorbell, so
+     * both used to produce the continuous ring and the full-screen answer screen — for a text chat.
+     * This uses the message category, so it never rings, never takes over the screen, and looks like
+     * what it is: someone wants to talk.
+     */
+    fun chatRequest(context: Context, ring: IncomingRing) {
+        runCatching {
+            Tr.init(context)
+            ChatNotification.ensureMessageChannel(context.applicationContext)
+            if (allowed(context)) {
+                val open = IncomingCallSurface.intent(context.applicationContext, ring.id)
+                val notification = NotificationCompat.Builder(context, ChatNotification.CHANNEL_MESSAGES)
+                    .setSmallIcon(NotificationAppearance.icon(context))
+                    .setContentTitle(NotificationAppearance.title(context))
+                    .setContentText(tr("Chat request"))
+                    .setContentIntent(open)
+                    .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                    .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                    .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                    .setAutoCancel(true)
+                    .setOnlyAlertOnce(true)
+                    .build()
+                NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+            }
+        }
+    }
+
+    /** The quiet end of a ring nobody answered. No sound: the ringing already stopped. */
+    fun missed(context: Context) {
+        runCatching {
+            // No ring to open: a missed call opens the app, not a stale answer screen.
+            val open = Intent(context.applicationContext, WifiTestActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            val notification = NotificationCompat.Builder(context, ChatNotification.CHANNEL_MESSAGES)
+                .setSmallIcon(NotificationAppearance.icon(context))
+                .setContentTitle(NotificationAppearance.title(context))
+                .setContentText(tr("Missed call"))
+                .setContentIntent(PendingIntent.getActivity(
+                    context.applicationContext, 6, open,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                ))
+                .setCategory(NotificationCompat.CATEGORY_MISSED_CALL)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setAutoCancel(true)
+                .setOnlyAlertOnce(true)
+                .build()
+            if (allowed(context)) {
+                NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+            }
+        }
     }
 
     fun openSettings(context: Context) {

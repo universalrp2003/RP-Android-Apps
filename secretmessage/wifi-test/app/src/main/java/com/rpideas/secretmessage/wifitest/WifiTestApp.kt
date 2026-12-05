@@ -2,6 +2,9 @@ package com.rpideas.secretmessage.wifitest
 
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -209,12 +212,6 @@ internal fun WifiTestApp(
                 when {
                     appLock.locked -> LockScreen(message = appLock.lastMessage, onUnlock = onUnlockRequest)
                     showGuide -> GuideScreen(onBack = { showGuide = false })
-                    showConnectionCheck -> ConnectionDiagnosticsScreen(
-                        inboxId = (connection as? ConnectionState.Connected)
-                            ?.let { Contacts.book(LocalContext.current).find(it.prompt.peerDevice)?.card?.inboxId },
-                        facts = lastConnectionFacts,
-                        onBack = { showConnectionCheck = false },
-                    )
                     showSettings -> SettingsScreen(
                         settings = settings,
                         appLockMessage = lockMessage ?: appLock.lastMessage,
@@ -339,6 +336,31 @@ internal fun WifiTestApp(
                                     if (session.connection.value !is ConnectionState.Hosting) pendingVoice = null
                                 } else if (features.calls && callingYou) actions.callContact(deviceId)
                             },
+                        )
+                    }
+                }
+                // The connection check floats above whatever is showing, including an open chat.
+                //
+                // It used to be a branch of the `when` above, so opening it removed the chat from
+                // composition. That cleared the chat's ViewModel, which hung up on the other phone
+                // and killed a running file transfer — the owner lost a 14 MB transfer by tapping
+                // this icon. A diagnostic that can end the thing it is diagnosing is not a
+                // diagnostic, so it no longer replaces anything.
+                if (showConnectionCheck) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Night)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                            ) { },
+                    ) {
+                        ConnectionDiagnosticsScreen(
+                            inboxId = (connection as? ConnectionState.Connected)
+                                ?.let { Contacts.book(LocalContext.current).find(it.prompt.peerDevice)?.card?.inboxId },
+                            facts = lastConnectionFacts,
+                            onBack = { showConnectionCheck = false },
                         )
                     }
                 }

@@ -110,6 +110,10 @@
         <receiver
             android:name="com.rpideas.secretmessage.wifitest.ChatAwayReceiver"
             android:exported="false" />
+        <!-- Ends a ring nobody answered, so a call cannot sound forever with no screen open. -->
+        <receiver
+            android:name="com.rpideas.secretmessage.wifitest.RingDeadlineReceiver"
+            android:exported="false" />
         <!-- The system sends these broadcasts; other apps cannot reach the receivers. -->
         <receiver
             android:name="com.rpideas.secretmessage.wifitest.ReadyStartReceiver"

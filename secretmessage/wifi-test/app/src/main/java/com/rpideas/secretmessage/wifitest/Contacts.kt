@@ -36,14 +36,26 @@ internal data class Contact(val deviceId: String, val name: String, val card: Co
 }
 
 /** What a ring carries: the relay room the caller waits in and the token for the MLS session. */
-internal data class RingInvite(val contact: Contact, val room: String, val token: String)
+internal data class RingInvite(val contact: Contact, val room: String, val token: String, val kind: RingKind)
+
+/**
+ * What a ring is asking for.
+ *
+ * The wire used to carry no intent at all, so a chat request and a phone call were the same
+ * 84 bytes. The receiving phone therefore rang like a phone for a chat invite — the owner's bug —
+ * and it could not be told apart even in principle. The kind now travels inside the sealed payload,
+ * so it is authenticated by the same key as the room and cannot be altered in flight.
+ */
+internal enum class RingKind { CHAT, CALL }
 
 /**
  * Remembered phones with their local names and doorbells, and this install's own doorbell. Kept
  * in app-private storage until Forget or Reset (owner request for 1.1.0). The own doorbell gets a
  * new inbox and key when this phone's key is reset.
  *
- * Ring format (76 bytes): pair ID (8) ‖ nonce (12) ‖ AES-256-GCM(room 16 ‖ token 16 ‖ time 8),
+ * A chat request and a call share this envelope and are told apart by [RingKind] inside it.
+ *
+ * Ring format (77 bytes): pair ID (8) ‖ nonce (12) ‖ AES-256-GCM(room 16 ‖ token 16 ‖ time 8 ‖ kind 1),
  * with the recipient's inbox ID as associated data. The pair key is HMAC-SHA256 over both phones'
  * inbox keys in sorted order, so either phone derives the same key and nobody else can.
  */
@@ -118,9 +130,10 @@ internal class ContactBook(context: Context) {
     }
 
     /** A ring for [contact], or null if it has no doorbell yet. */
-    fun sealRing(contact: Contact, room: String, token: String, nowMillis: Long): ByteArray? {
+    fun sealRing(contact: Contact, room: String, token: String, nowMillis: Long,
+                 kind: RingKind = RingKind.CHAT): ByteArray? {
         val card = contact.card ?: return null
-        return seal(ownCard().inboxKey, card, room, token, nowMillis)
+        return seal(ownCard().inboxKey, card, room, token, nowMillis, kind)
     }
 
     /**
@@ -184,7 +197,8 @@ internal class ContactBook(context: Context) {
         const val MAX_NAME_CHARS = 40
         private const val PAIR_ID_BYTES = 8
         private const val NONCE_BYTES = 12
-        private const val PLAIN_BYTES = 40
+        // room (16) + token (16) + sent time (8) + kind (1)
+        private const val PLAIN_BYTES = 41
         const val RING_BYTES = PAIR_ID_BYTES + NONCE_BYTES + PLAIN_BYTES + 16
         private const val MAX_CLOCK_SKEW_MILLIS = 5 * 60_000L
         private val seenNonces = SeenNonces()
@@ -196,6 +210,7 @@ internal class ContactBook(context: Context) {
             room: String,
             token: String,
             nowMillis: Long,
+            kind: RingKind = RingKind.CHAT,
             nonce: ByteArray = ByteArray(NONCE_BYTES).also { SecureRandom().nextBytes(it) },
         ): ByteArray {
             require(nonce.size == NONCE_BYTES) { "nonce size" }
@@ -204,6 +219,7 @@ internal class ContactBook(context: Context) {
                 .put(hexBytes(room))
                 .put(hexBytes(token))
                 .putLong(nowMillis)
+                .put(if (kind == RingKind.CALL) 1 else 0)
                 .array()
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(hmac(pairKey, "ring key"), "AES"), GCMParameterSpec(128, nonce))
@@ -232,9 +248,14 @@ internal class ContactBook(context: Context) {
                 val room = ByteArray(16).also { buffer.get(it) }
                 val token = ByteArray(16).also { buffer.get(it) }
                 val sentAt = buffer.getLong()
+                // Absent only if a peer predates this field; then it is the chat request every ring
+                // used to be, which is the safe reading.
+                val kind = if (buffer.remaining() >= 1) {
+                    if (buffer.get().toInt() == 1) RingKind.CALL else RingKind.CHAT
+                } else RingKind.CHAT
                 if (kotlin.math.abs(nowMillis - sentAt) > MAX_CLOCK_SKEW_MILLIS) return null
                 if (!seen.firstTime(hex(nonce), nowMillis)) return null
-                return RingInvite(contact, hex(room), hex(token))
+                return RingInvite(contact, hex(room), hex(token), kind)
             }
             return null
         }

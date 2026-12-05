@@ -14,25 +14,28 @@ class AttachmentOutboundTest {
     private fun offer() = AttachmentSignalCodec.Frame.Offer(id, "file.bin", "application/octet-stream", data.size.toLong(),
         MessageDigest.getInstance("SHA-256").digest(data), false)
 
-    @Test fun consentOneChunkAtATimeAndVerifiedReceipt() {
+    @Test fun consentWindowedChunksAndVerifiedReceipt() {
         var opens = 0; val sender = AttachmentOutbound(peer, offer(), { opens++; ByteArrayInputStream(data) }, 10)
         val receiver = AttachmentInbound(peer, offer()); val output = ByteArrayOutputStream(); var deleted = 0
         assertNull(sender.nextChunk(11)); assertEquals(0, opens)
         assertFalse(sender.accept(stale, id, 11)); assertEquals(0, opens)
         assertTrue(receiver.accept(output) { deleted++ }); assertTrue(sender.accept(peer, id, 11)); assertEquals(1, opens)
-        var count = 0
-        while (true) {
-            val chunk = sender.nextChunk(12) ?: break
-            count++
-            assertNull(sender.nextChunk(12)) // backpressure until the exact ACK
-            assertTrue(receiver.chunk(peer, chunk))
-            val ack = AttachmentSignalCodec.Frame.Progress(id, chunk.offset + chunk.data.size)
-            assertFalse(sender.acknowledge(stale, ack, 12))
-            assertFalse(sender.acknowledge(peer, ack.copy(nextOffset = ack.nextOffset + 1), 12))
-            assertTrue(sender.acknowledge(peer, ack, 12))
-            assertFalse(sender.acknowledge(peer, ack, 12))
-        }
-        assertEquals(3, count)
+        // The whole (small) file fits in one window, so the sender may run ahead of the receiver.
+        // That is the fix: waiting for each acknowledgement capped a transfer at one chunk per RTT.
+        val chunks = generateSequence { sender.nextChunk(12) }.toList()
+        assertEquals(3, chunks.size)
+        assertEquals(listOf(0L, AttachmentReceiveGuard.MAX_CHUNK.toLong(), 2L * AttachmentReceiveGuard.MAX_CHUNK),
+            chunks.map { it.offset })
+        // Nothing is acknowledged yet, so FINISH must wait even though every byte was read.
+        assertNull(sender.finishFrame(12))
+        for (chunk in chunks) assertTrue(receiver.chunk(peer, chunk))
+        val last = AttachmentSignalCodec.Frame.Progress(id, data.size.toLong())
+        assertFalse(sender.acknowledge(stale, last, 12))
+        assertFalse(sender.acknowledge(peer, last.copy(nextOffset = last.nextOffset + 1), 12))
+        // One cumulative acknowledgement releases everything below it, and a duplicate changes nothing.
+        assertTrue(sender.acknowledge(peer, last, 12))
+        assertFalse(sender.acknowledge(peer, last, 12))
+        assertNull(sender.nextChunk(12))
         assertNotNull(sender.finishFrame(12))
         assertTrue(receiver.complete(peer, id))
         assertFalse(sender.received(stale, id, 12)); assertTrue(sender.received(peer, id, 12))

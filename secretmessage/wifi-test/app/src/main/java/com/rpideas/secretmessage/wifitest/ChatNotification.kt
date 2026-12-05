@@ -34,7 +34,8 @@ import androidx.core.content.ContextCompat
  * setting. The words are in the chat, not on the lock screen.
  */
 internal object ChatNotification {
-    private const val CHANNEL_MESSAGES = "chat_messages"
+    /** Shared with [Rings] so a missed call lands on the same, already-created channel. */
+    internal const val CHANNEL_MESSAGES = "chat_messages"
     // Deliberately the id the old RingNotifier used: a call channel is a call channel, and keeping
     // the id means an existing user keeps the sound they already chose for calls instead of getting
     // a new, silent channel after an update.
@@ -161,6 +162,12 @@ internal object ChatNotification {
 
     /** Creates the call channel if it does not exist. Safe to call repeatedly; never resets sound. */
     fun ensureCallChannel(context: Context) = ensureChannel(context.applicationContext, CHANNEL_CALLS, call = true)
+
+    /**
+     * The ordinary message channel. A chat request uses it so it sounds like a message and not like
+     * a telephone, without duplicating the channel that text messages already use.
+     */
+    fun ensureMessageChannel(context: Context) = ensureChannel(context.applicationContext, CHANNEL_MESSAGES, call = false)
 
     private fun ensureChannel(context: Context, id: String, call: Boolean) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return

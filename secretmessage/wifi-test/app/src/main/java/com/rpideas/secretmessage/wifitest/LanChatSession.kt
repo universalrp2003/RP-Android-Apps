@@ -163,8 +163,16 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
     fun checkChatAway(now: Long = SystemClock.elapsedRealtime()) = synchronized(lock) { checkChatAwayLocked(now) }
     private fun checkChatAwayLocked(now: Long) {
         val worker = mutableAttachments.value?.worker
+        // A transfer in flight keeps the session alive even while the person browses another screen
+        // (settings, the guide, the connection check). Ending a chat mid-transfer used to lose the
+        // file and leave the other phone wondering what happened.
         val transferActive = worker?.preparing?.value == true || worker?.state?.value?.phase in
-            setOf(AttachmentTransferEngine.Phase.SENDING, AttachmentTransferEngine.Phase.RECEIVING)
+            setOf(
+                AttachmentTransferEngine.Phase.OFFER_SENT,
+                AttachmentTransferEngine.Phase.OFFER_RECEIVED,
+                AttachmentTransferEngine.Phase.SENDING,
+                AttachmentTransferEngine.Phase.RECEIVING,
+            )
         val busy = VoiceCallHolders.hasOngoingCall(this) || VideoCallHolders.hasOngoingCall(this) || transferActive
         val decision = ChatAwayPolicy.update(awaySince, mutableConnection.value is ConnectionState.Connected,
             appVisible && chatVisible, busy, now)
@@ -275,7 +283,12 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
      * Calls a remembered phone (1.1.0): waits in a new relay room and rings the phone's doorbell
      * with the room and token, encrypted for that phone. Returns a message if it could not start.
      */
-    fun callContact(contact: Contact): String? {
+    fun callContact(contact: Contact): String? = startOutgoing(contact, RingKind.CALL)
+
+    /** A chat request: same doorbell, same waiting, but it must not ring like a telephone. */
+    fun requestChat(contact: Contact): String? = startOutgoing(contact, RingKind.CHAT)
+
+    private fun startOutgoing(contact: Contact, kind: RingKind): String? {
         if (contact.card == null) {
             return "This phone has not shared its doorbell yet. Chat once with an invite, then you can call it."
         }
@@ -287,7 +300,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
             showLink(text)
             // Ring once this phone waits in the room, so the other phone can join at once.
             if (text == RelayText.WAITING && rang.compareAndSet(false, true)) {
-                thread(name = "secretmessage-ring") { ring(contact, room, token) }
+                thread(name = "secretmessage-ring") { ring(contact, room, token, kind) }
             }
         }
         return begin(
@@ -336,8 +349,9 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
     }
 
     /** What to do with a call from [callerDevice] that just arrived (see [RingPolicy]). */
-    fun ringDecision(callerDevice: String): RingPolicy.Decision = synchronized(lock) {
-        RingPolicy.decide(mutableConnection.value, running.get(), callingDevice, callerDevice, identity.deviceId())
+    fun ringDecision(callerDevice: String, kind: RingKind = RingKind.CALL): RingPolicy.Decision = synchronized(lock) {
+        RingPolicy.decide(mutableConnection.value, running.get(), callingDevice, callerDevice,
+            identity.deviceId(), kind)
     }
 
     private fun joinRelay(room: String, token: String, role: String, answeringRing: Boolean = false): String? {
@@ -357,9 +371,9 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         }
     }
 
-    private fun ring(contact: Contact, room: String, token: String) {
+    private fun ring(contact: Contact, room: String, token: String, kind: RingKind) {
         val inboxId = contact.card?.inboxId
-        val sealed = runCatching { contacts.sealRing(contact, room, token, System.currentTimeMillis()) }.getOrNull()
+        val sealed = runCatching { contacts.sealRing(contact, room, token, System.currentTimeMillis(), kind) }.getOrNull()
         val result = if (inboxId == null || sealed == null) Doorbell.RingResult.FAILED else Doorbell.ring(inboxId, sealed)
         report.rang(result.name.lowercase(Locale.ROOT))
         when (result) {

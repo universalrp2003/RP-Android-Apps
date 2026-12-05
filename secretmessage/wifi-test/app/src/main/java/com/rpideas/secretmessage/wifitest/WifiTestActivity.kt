@@ -345,6 +345,21 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         notice = session.callContact(contact)
     }
 
+    /**
+     * "Chat" asks for a chat. It used to call [callContact], so the other phone rang continuously
+     * and showed an answer screen for a text conversation — the owner's bug 3.
+     */
+    override fun requestChat(deviceId: String) {
+        val ringing = Rings.pending.value?.takeIf { !it.expired() && it.invite.contact.deviceId == deviceId }
+        if (ringing != null) {
+            answerRing()
+            return
+        }
+        val contact = contactBook.find(deviceId) ?: return
+        askForNotificationsOnce()
+        notice = session.requestChat(contact)
+    }
+
     override fun renameContact(deviceId: String, name: String) {
         contactBook.rename(deviceId, name)
     }

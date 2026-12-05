@@ -67,8 +67,14 @@ interface ConnectActions {
     fun resetKey()
     fun forgetPhones()
 
-    /** Calls a remembered phone through its doorbell (1.1.0). */
+    /** Calls a remembered phone through its doorbell (1.1.0). Rings like a telephone. */
     fun callContact(deviceId: String)
+
+    /**
+     * Asks a remembered phone for a chat. Same doorbell, but the other phone gets a message alert
+     * rather than a continuous ring — a chat request is not a call.
+     */
+    fun requestChat(deviceId: String)
     fun renameContact(deviceId: String, name: String)
     fun forgetContact(deviceId: String)
 

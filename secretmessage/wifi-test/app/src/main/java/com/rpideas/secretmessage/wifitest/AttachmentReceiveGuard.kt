@@ -16,13 +16,18 @@ internal class AttachmentReceiveGuard(
 ) {
     companion object {
         /**
-         * The largest file either phone will accept. Raised from 8 MiB when the owner asked for
-         * "max the file attachment size": 8 MiB excluded almost every photo and any short video.
-         * The cap still exists because the receiver writes the whole file into its own private
-         * cache before handing it over, so it also bounds how much space one unsolicited transfer
-         * can occupy. Change this one constant; the codec, storage guard and UI all read it.
+         * The largest file either phone will accept: 128 MB.
+         *
+         * 64 MB was chosen when a 1 MiB window did not exist and a transfer crawled, so the cap also
+         * bounded how long the app could be stuck. With the window fixed a 78 MB file now takes a
+         * fraction of the time, and 64 MB refused the owner's own APK — the first thing he tried to
+         * send. 128 MB covers an app package, a long video and a photo burst, while still bounding
+         * what one unsolicited transfer can occupy on the receiving phone.
+         *
+         * The receiver streams to a private cache file rather than buffering it in memory, so this
+         * number costs no RAM. Change this one constant; the codec, storage guard and UI all read it.
          */
-        const val MAX_BYTES = 64L * 1024 * 1024
+        const val MAX_BYTES = 128L * 1024 * 1024
 
         /**
          * Bytes per signal frame. The chat engine carries these inside the MLS session, so a chunk

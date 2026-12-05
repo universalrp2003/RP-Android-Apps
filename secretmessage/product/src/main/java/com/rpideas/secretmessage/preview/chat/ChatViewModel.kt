@@ -530,9 +530,22 @@ class ChatViewModel @JvmOverloads constructor(
         const val TICK_MILLIS = 250L
     }
 
+    /**
+     * The ViewModel leaving scope is a UI event, not a decision to hang up.
+     *
+     * This used to call `transport.closeSession()`, which ends the relay session on a Connected
+     * state. Any screen that replaced the chat — the connection check, the guide, settings — removed
+     * the chat composable, cleared this ViewModel, and silently hung up on the other phone; a file
+     * transfer in flight died with it. The owner found that by tapping the connection-check icon
+     * during a 14 MB transfer.
+     *
+     * Ending a chat is now only ever an explicit act: the inactivity policy in the session, the
+     * transport owner, or process death. [clearConversation] still runs whenever the session itself
+     * reports that it is no longer connected, so nothing is left on screen after a real hang-up.
+     * Nothing is cleared here either: if the ViewModel is recreated, the saved conversation is still
+     * on disk to reopen.
+     */
     override fun onCleared() {
-        transport.closeSession()
-        mutableMessages.value = emptyList()
         mutableComposer.value = emptyList()
         super.onCleared()
     }

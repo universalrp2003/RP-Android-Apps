@@ -35,6 +35,12 @@ internal class AttachmentTransferWorker(
     val state: StateFlow<AttachmentTransferEngine.Snapshot> = mutableState.asStateFlow()
     private val mutableIssue = MutableStateFlow<String?>(null)
     val issue: StateFlow<String?> = mutableIssue.asStateFlow()
+
+    /**
+     * Say why a file was refused before any transfer started. Used by the early size check, so the
+     * chat can show the real number instead of asking the person to guess it.
+     */
+    fun reportIssue(text: String) { mutableIssue.value = text }
     private val preparingFlag = AtomicBoolean(false)
     private val mutablePreparing = MutableStateFlow(false)
     val preparing: StateFlow<Boolean> = mutablePreparing.asStateFlow()
@@ -65,7 +71,10 @@ internal class AttachmentTransferWorker(
                 if (!enabled() || engine.state.phase != AttachmentTransferEngine.Phase.IDLE) return@post emptyList()
                 mutableIssue.value = null
                 val prepared = try { prepare() } catch (_: Exception) {
-                    mutableIssue.value = "Could not prepare the file. Check its size and try again."
+                    // A file with no declared size can only be rejected while streaming it, but the
+                    // limit is known, so it is stated rather than hinted at.
+                    mutableIssue.value = "⚠\uFE0E file too large · limit " +
+                        (AttachmentReceiveGuard.MAX_BYTES / (1024 * 1024)) + " MB"
                     return@post emptyList()
                 }
                 val result = if (closed.get() || !enabled()) emptyList() else engine.offer(prepared.offer, { prepared.file.inputStream() }, now())
@@ -118,7 +127,7 @@ internal class AttachmentTransferWorker(
         if (handle != this.handle || closed.get()) return
         if (incomingQueued.incrementAndGet() > MAX_PENDING_FRAMES) {
             incomingQueued.decrementAndGet()
-            // Bound memory even if a malicious peer ignores the stop-and-wait protocol.
+            // Bound memory even if a malicious peer ignores the flow-control window.
             if (overflow.compareAndSet(false, true)) post { engine.cancel() }
             return
         }
@@ -192,5 +201,15 @@ internal class AttachmentTransferWorker(
             mutableIssue.value = "Could not remove a temporary file."
         }
     }
-    private companion object { const val MAX_PENDING_FRAMES = 32 }
+    private companion object {
+        /**
+         * Frames that may be queued before the transfer is treated as abused.
+         *
+         * This has to be comfortably larger than the sender's burst (64 frames) or a legitimate
+         * burst would look like a hostile one and cancel itself. Memory stays bounded: 256 half-
+         * processed frames of at most 16 KiB is a few megabytes at worst, and the sender may only
+         * hold 1 MiB unacknowledged in the first place.
+         */
+        const val MAX_PENDING_FRAMES = 256
+    }
 }

@@ -102,10 +102,11 @@ class IncomingCallSurfaceTest(unittest.TestCase):
 
 
 class AttachmentAndVoiceSizeTest(unittest.TestCase):
-    def test_file_cap_was_raised_to_sixty_four_mebibytes(self):
+    def test_file_cap_was_raised_to_one_hundred_and_twenty_eight_mebibytes(self):
         guard = (SHARED / "AttachmentReceiveGuard.kt").read_text(encoding="utf-8")
-        self.assertIn("const val MAX_BYTES = 64L * 1024 * 1024", guard,
-                      "the 8 MiB cap the owner complained about is still in place")
+        # 64 MiB refused the owner's own 78 MB app package, the first file he tried to send.
+        self.assertIn("const val MAX_BYTES = 128L * 1024 * 1024", guard,
+                      "the file cap is not the 128 MiB the 78 MB report required")
 
     def test_the_cap_is_still_a_cap(self):
         """Raising it must not turn it into 'unlimited': the receive guard checks it."""
