@@ -71,6 +71,8 @@ internal object AwayInbox {
         val fields = fromPeerPin.split(' ')
         if (fields.size != 2 || !fields[0].matches(Regex("[0-9a-f]{16}")) ||
             !fields[1].matches(Regex("[0-9a-f]{64}"))) return null
+        // Retransmission cannot extend the original unread deadline or replace pending content.
+        mutable.value.firstOrNull { it.id == payload.messageId && it.fromPeerPin == fromPeerPin }?.let { return it }
         val picture = payload.content.fullPictureStrokes.isNotEmpty()
         val entry = Entry(payload.messageId, fields[0], fromPeerPin, fromLabel, false, picture, nowElapsed, payload)
         val current = mutable.value.filterNot { it.id == entry.id && it.fromPeerPin == entry.fromPeerPin }
@@ -94,11 +96,18 @@ internal object AwayInbox {
         return expired
     }
 
-    /** Take only live items from the verified peer; leave other peers and expired items for the sweeper. */
-    fun takeForPeer(peerPin: String, nowElapsed: Long = SystemClock.elapsedRealtime()): List<Entry> = synchronized(this) {
-        val (selected, remaining) = mutable.value.partition { it.fromPeerPin == peerPin && !it.expired(nowElapsed) }
-        mutable.value = remaining
-        selected
+    /** Snapshot only live items for the exact key; a snapshot does not consume them. */
+    fun pendingForPeer(peerPin: String, nowElapsed: Long = SystemClock.elapsedRealtime()): List<Entry> = synchronized(this) {
+        mutable.value.filter { it.fromPeerPin == peerPin && !it.expired(nowElapsed) }
+    }
+
+    /** Acknowledge only this exact snapshot, not a newer same-ID arrival that replaced it. */
+    fun acknowledge(entry: Entry): Boolean = synchronized(this) {
+        val index = mutable.value.indexOfFirst { it === entry }
+        if (index < 0) false else {
+            mutable.value = mutable.value.toMutableList().apply { removeAt(index) }
+            true
+        }
     }
 
     fun clear() = synchronized(this) { mutable.value = emptyList() }

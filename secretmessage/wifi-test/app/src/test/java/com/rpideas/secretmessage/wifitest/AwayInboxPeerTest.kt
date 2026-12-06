@@ -4,8 +4,7 @@ import com.rpideas.secretmessage.preview.model.DecryptedChatPayload
 import com.rpideas.secretmessage.preview.model.InlineSegment
 import com.rpideas.secretmessage.preview.model.MessageContent
 import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
+import org.junit.Assert.*
 import org.junit.Test
 
 class AwayInboxPeerTest {
@@ -18,31 +17,46 @@ class AwayInboxPeerTest {
 
     @After fun clear() = AwayInbox.clear()
 
-    @Test fun replayRemovesOnlyLiveEntriesFromTheSelectedPeer() {
+    @Test fun snapshotDoesNotConsumeAndAckRemovesOnlyTheExactLiveEntry() {
         AwayInbox.clear()
         AwayInbox.add(message("same"), alice, null, 0)
         AwayInbox.add(message("same"), bob, null, 0)
         AwayInbox.add(message("expired"), alice, null, 0)
-        AwayInbox.add(message("live"), alice, null, 300_000)
-        assertEquals(listOf("live"), AwayInbox.takeForPeer(alice, 300_001).map { it.id })
+        val live = checkNotNull(AwayInbox.add(message("live"), alice, null, 300_000))
+        assertEquals(listOf(live), AwayInbox.pendingForPeer(alice, 300_001))
+        assertEquals(4, AwayInbox.count()) // even an attempted delivery did not consume it
+        assertTrue(AwayInbox.acknowledge(live))
+        assertFalse(AwayInbox.acknowledge(live))
         assertEquals(listOf(alice, bob, alice), AwayInbox.entries.value.map { it.fromPeerPin })
         assertEquals(3, AwayInbox.sweep(300_001).size)
     }
 
-    @Test fun replayDoesNotConsumeAnotherPeersMessageWithTheSameId() {
+    @Test fun ackCannotConsumeAnotherPeersMessageWithTheSameId() {
         AwayInbox.clear()
-        AwayInbox.add(message("same"), alice, null, 100)
+        val first = checkNotNull(AwayInbox.add(message("same"), alice, null, 100))
         AwayInbox.add(message("same"), bob, null, 100)
-        assertEquals(listOf(alice), AwayInbox.takeForPeer(alice, 101).map { it.fromPeerPin })
+        assertTrue(AwayInbox.acknowledge(first))
         assertEquals(listOf(bob), AwayInbox.entries.value.map { it.fromPeerPin })
     }
 
     @Test fun changedSigningKeyCannotReplayOrReplaceTheOldKeyInbox() {
         AwayInbox.clear()
         AwayInbox.add(message("same"), alice, null, 100)
-        AwayInbox.add(message("same"), changedAlice, null, 100)
-        assertEquals(listOf(changedAlice), AwayInbox.takeForPeer(changedAlice, 101).map { it.fromPeerPin })
+        val changed = checkNotNull(AwayInbox.add(message("same"), changedAlice, null, 100))
+        assertEquals(listOf(changed), AwayInbox.pendingForPeer(changedAlice, 101))
+        assertTrue(AwayInbox.acknowledge(changed))
         assertEquals(listOf(alice), AwayInbox.entries.value.map { it.fromPeerPin })
         assertNull(AwayInbox.add(message("bad"), "0123456789abcdef invalid", null, 100))
+    }
+
+    @Test fun retryDoesNotResetExpiryOrLetOldCallbackRemoveNewArrival() {
+        AwayInbox.clear()
+        val first = checkNotNull(AwayInbox.add(message("same"), alice, null, 100))
+        assertSame(first, AwayInbox.add(message("same"), alice, null, 200))
+        assertEquals(100L, first.receivedAtElapsed)
+        AwayInbox.clear()
+        val replacement = checkNotNull(AwayInbox.add(message("same"), alice, null, 200))
+        assertFalse(AwayInbox.acknowledge(first))
+        assertEquals(listOf(replacement), AwayInbox.pendingForPeer(alice, 201))
     }
 }

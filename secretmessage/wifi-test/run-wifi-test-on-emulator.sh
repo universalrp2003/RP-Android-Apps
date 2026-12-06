@@ -357,7 +357,7 @@ echo "::notice title=Emulator step::${STEP}"
 timeout 900 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.OfflineTextPersistenceNativeTest \
   com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/offline-text-persistence.log" 2>&1 \
   || fail "$(cat "$WORK/offline-text-persistence.log")"
-grep -q 'OK (17 tests)' "$WORK/offline-text-persistence.log" || fail "$(cat "$WORK/offline-text-persistence.log")"
+grep -q 'OK (18 tests)' "$WORK/offline-text-persistence.log" || fail "$(cat "$WORK/offline-text-persistence.log")"
 STEP="embedded Tamilan keyboard, emulator only"
 echo "::notice title=Emulator step::${STEP}"
 timeout 900 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.preview.ui.EmbeddedKeyboardNativeTest \

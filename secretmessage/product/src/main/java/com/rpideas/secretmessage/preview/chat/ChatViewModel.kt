@@ -149,6 +149,19 @@ class ChatViewModel @JvmOverloads constructor(
                 handleIncoming(payload, peer, peerPin)
             }
         }
+        transport.setIncomingReplayListener { peerPin, payload, expiresAtElapsed, complete ->
+            // Completion is reported once even if this ViewModel is cancelled before dispatch.
+            val answered = AtomicBoolean(false)
+            fun answer(saved: Boolean) { if (answered.compareAndSet(false, true)) complete(saved) }
+            val job = viewModelScope.launch {
+                val peer = peerPin.substringBefore(' ')
+                if (now() >= expiresAtElapsed || !transport.isCurrentPeer(peerPin) || (conversationStore != null &&
+                    (persistSuspended || mutableConversationKey.value?.let { peerDeviceIdFor(it) } != peer))) {
+                    answer(false)
+                } else answer(handleIncoming(payload, peer, peerPin))
+            }
+            job.invokeOnCompletion { answer(false) }
+        }
         // An away-inbox expiry attempts a purge only to the matching verified sender. If the
         // sender is not connected, this best-effort dispatch cannot promise remote deletion.
         //
@@ -671,24 +684,29 @@ class ChatViewModel @JvmOverloads constructor(
             transport.sendMlsApplicationMessageToPeer(payload, deviceId)
         }
 
-    private fun handleIncoming(payload: DecryptedChatPayload, peer: String, peerPin: String) {
+    private fun handleIncoming(payload: DecryptedChatPayload, peer: String, peerPin: String): Boolean {
         // A retry must not resurrect a message whose local deletion is awaiting confirmation.
         if (payload is DecryptedChatPayload.ChatMessagePayload && mutablePendingDeletions.value.any {
                 it.peerDeviceId == peer && it.messageId == payload.messageId
             }) {
             retryPendingDeletions()
-            return
+            return true // already durably suppressed by a deletion intent
         }
         // A remote deletion needs to erase attachments and confirm, so it has its own path.
         if (payload is DecryptedChatPayload.DeleteEverywhere) {
             viewModelScope.launch { applyRemoteDeletion(payload, peerPin) }
-            return
+            return true
         }
         val isNewMessage = payload is DecryptedChatPayload.ChatMessagePayload &&
             mutableMessages.value.none { it.id == payload.messageId }
         val transition = ChatStateMachine.receive(mutableMessages.value, payload, now(), recipientIsViewing())
         val committed = commit(transition)
         if (committed && isNewMessage && transition.outbound.isNotEmpty() && mutableSettings.value.chatSoundEnabled) TonePlayer.play(mutableSettings.value.tone, getApplication())
+        // A no-op transition can mean an ID conflict or a full conversation. A successful save
+        // of that unchanged state does not mean the replayed message was retained.
+        return committed && (payload !is DecryptedChatPayload.ChatMessagePayload || mutableMessages.value.any {
+            !it.isFromLocalUser && it.id == payload.messageId && it.content == payload.content
+        })
     }
 
     private fun commit(transition: ChatTransition): Boolean {

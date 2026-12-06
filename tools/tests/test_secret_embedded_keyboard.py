@@ -239,8 +239,9 @@ class ChatGoesQuietTest(unittest.TestCase):
         self.assertIn('ChatAwayAlarm.scheduleLiveness(context)', self.alarm)
 
     def test_an_opened_chat_clears_the_background_alert(self):
-        # A notification that keeps counting down messages the person is reading is a lie.
-        self.assertIn('AwayInbox.takeForPeer("${handle.peerId} ${handle.peerKey}")', self.session)
+        # Do not clear the alert until a replay has been committed.
+        self.assertIn('AwayInbox.pendingForPeer("${handle.peerId} ${handle.peerKey}")', self.session)
+        self.assertIn('if (saved) AwayInbox.acknowledge(entry)', self.session)
         self.assertIn('AwayInboxSweeper.stop()', self.session)
         self.assertIn('ChatNotification.cancelMessages(app)', self.session)
 

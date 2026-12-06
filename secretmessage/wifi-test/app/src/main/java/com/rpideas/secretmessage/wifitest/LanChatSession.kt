@@ -81,6 +81,10 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
 
     @Volatile
     private var listener: ((String, DecryptedChatPayload) -> Unit)? = null
+    @Volatile
+    private var replayListener: ((String, DecryptedChatPayload.ChatMessagePayload, Long, (Boolean) -> Unit) -> Unit)? = null
+    private val replayInFlight = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<AwayInbox.Entry, Boolean>())
+    private var replayRetry: Job? = null
     private val running = AtomicBoolean(false)
     @Volatile private var sessionGeneration = 0L
 
@@ -191,14 +195,43 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         checkChatAwayLocked(SystemClock.elapsedRealtime())
     }
 
-    /** Main thread only: keep other peers' unread items and notifications intact. */
+    /** A replay is removed only after the matching conversation has durably accepted it. */
     private fun replayAwayForCurrentPeer() = synchronized(lock) {
         val handle = voiceSignals.handle()
-        val receiver = listener
+        val receiver = replayListener
         if (appVisible && chatVisible && status.value == MlsSessionStatus.CONNECTED_MLS_VERIFIED &&
             handle != null && peerDevice == handle.peerId && receiver != null) {
-            for (entry in AwayInbox.takeForPeer("${handle.peerId} ${handle.peerKey}")) receiver(entry.fromPeerPin, entry.payload)
+            for (entry in AwayInbox.pendingForPeer("${handle.peerId} ${handle.peerKey}")) {
+                if (!replayInFlight.add(entry)) continue
+                try {
+                    receiver(entry.fromPeerPin, entry.payload, entry.receivedAtElapsed + AwayInbox.EXPIRY_MILLIS) { saved ->
+                        synchronized(lock) {
+                            replayInFlight.remove(entry)
+                            if (saved) AwayInbox.acknowledge(entry)
+                            if (!saved) scheduleAwayReplayRetryLocked()
+                            scope.launch(Dispatchers.Main) { refreshAwayNotification() }
+                        }
+                    }
+                } catch (_: Exception) {
+                    replayInFlight.remove(entry)
+                    scheduleAwayReplayRetryLocked()
+                }
+            }
         }
+        refreshAwayNotification()
+    }
+
+    private fun scheduleAwayReplayRetryLocked() {
+        if (replayRetry?.isActive == true) return
+        replayRetry = scope.launch {
+            delay(5_000L)
+            synchronized(lock) { replayRetry = null }
+            withContext(Dispatchers.Main) { replayAwayForCurrentPeer() }
+        }
+    }
+
+    /** Notification helpers are main-thread-only; a failed save must keep the reminder alive. */
+    private fun refreshAwayNotification() {
         if (AwayInbox.count() == 0) {
             AwayInboxSweeper.stop()
             ChatNotification.cancelMessages(app)
@@ -819,9 +852,15 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         this.listener = listener
     }
 
+    override fun setIncomingReplayListener(listener: (String, DecryptedChatPayload.ChatMessagePayload, Long, (Boolean) -> Unit) -> Unit) {
+        replayListener = listener
+    }
+
     /** Called when the chat screen goes away for good (the app was closed). */
     override fun closeSession() {
         listener = null
+        replayListener = null
+        synchronized(lock) { replayRetry?.cancel(); replayRetry = null; replayInFlight.clear() }
         when (mutableConnection.value) {
             is ConnectionState.Connected -> endChat()
             is ConnectionState.Hosting -> stopWaiting()

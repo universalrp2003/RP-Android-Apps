@@ -78,6 +78,7 @@ class OfflineTextPersistenceNativeTest {
         override val sessionStatus = MutableStateFlow(MlsSessionStatus.DISCONNECTED)
         override val statusDescription = MutableStateFlow("")
         lateinit var listener: (String, DecryptedChatPayload) -> Unit
+        lateinit var replayListener: (String, DecryptedChatPayload.ChatMessagePayload, Long, (Boolean) -> Unit) -> Unit
         val sent = mutableListOf<DecryptedChatPayload>()
         var receiptHadSavedMessage = false
         var deletionHadSavedRemoval = false
@@ -103,6 +104,7 @@ class OfflineTextPersistenceNativeTest {
             if (peerPin == currentPeerPin) sendMlsApplicationMessageToPeer(payload, peerPin.substringBefore(' ')) else false
         override fun isCurrentPeer(peerPin: String) = peerPin == currentPeerPin
         override fun setIncomingPayloadListener(listener: (String, DecryptedChatPayload) -> Unit) { this.listener = listener }
+        override fun setIncomingReplayListener(listener: (String, DecryptedChatPayload.ChatMessagePayload, Long, (Boolean) -> Unit) -> Unit) { this.replayListener = listener }
         override fun closeSession() = Unit
     }
 
@@ -189,6 +191,51 @@ class OfflineTextPersistenceNativeTest {
         } finally {
             instrumentation.runOnMainSync { view?.viewModelScope?.cancel() }
         }
+    }
+
+    @Test fun replayIsOnlyAcknowledgedAfterSavingAndNeverForExpiredOrChangedPeer() {
+        val store = Store().apply { failWrites = true }
+        val transport = Transport(store)
+        var view: ChatViewModel? = null
+        val results = mutableListOf<Boolean>()
+        try {
+            instrumentation.runOnMainSync {
+                val current = ChatViewModel(app, transport)
+                view = current; current.conversationStore = store; current.peerLookup = { it }
+                current.setChatSoundEnabled(false); current.openConversation("peer")
+                val deadline = android.os.SystemClock.elapsedRealtime() + 60_000
+                transport.replayListener("peer key", incoming, deadline) { results.add(it) }
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                assertEquals(listOf(false), results)
+                assertTrue(store.saved.isEmpty()); assertTrue(transport.sent.isEmpty())
+                store.failWrites = false
+                transport.replayListener("peer key", incoming, 0L) { results.add(it) }
+                transport.currentPeerPin = "peer other-key"
+                transport.replayListener("peer key", incoming, android.os.SystemClock.elapsedRealtime() + 60_000) { results.add(it) }
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                assertEquals(listOf(false, false, false), results)
+                assertTrue(store.saved.isEmpty()); assertTrue(transport.sent.isEmpty())
+                transport.currentPeerPin = "peer key"
+                transport.replayListener("peer key", incoming, android.os.SystemClock.elapsedRealtime() + 60_000) { results.add(it) }
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                assertEquals(listOf(false, false, false, true), results)
+                assertEquals("m-1", store.saved.single().message.id)
+                assertTrue(transport.receiptHadSavedMessage)
+                val conflict = incoming.copy(content = MessageContent(inlineSegments = listOf(InlineSegment.EnglishText("different"))))
+                transport.replayListener("peer key", conflict, android.os.SystemClock.elapsedRealtime() + 60_000) { results.add(it) }
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                assertEquals(listOf(false, false, false, true, false), results)
+                assertEquals(text, store.saved.single().message.content)
+            }
+        } finally { instrumentation.runOnMainSync { view?.viewModelScope?.cancel() } }
     }
 
     @Test fun unreadableHistoryCannotBeOverwrittenOrAcknowledged() {

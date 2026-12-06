@@ -43,6 +43,9 @@ interface SecretMessageMlsTransport {
     /** Capture the complete verified sender pin at receipt, before dispatching to another thread. */
     fun setIncomingPayloadListener(listener: (String, DecryptedChatPayload) -> Unit)
 
+    /** A replay stays in the transport inbox until completion reports a durable local commit. */
+    fun setIncomingReplayListener(listener: (String, DecryptedChatPayload.ChatMessagePayload, Long, (Boolean) -> Unit) -> Unit) = Unit
+
     /** Wipe ephemeral session state from memory and close the transport. */
     fun closeSession()
 }
