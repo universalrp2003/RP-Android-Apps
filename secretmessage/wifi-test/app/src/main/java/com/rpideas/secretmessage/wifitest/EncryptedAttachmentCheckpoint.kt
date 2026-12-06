@@ -149,27 +149,7 @@ internal class EncryptedAttachmentCheckpoint(
     private data class Receipt(val completedAt: Long, val lifetimeSeconds: Long)
 
     /** Verify the authenticated receipt and bind its expiration to the original offer. */
-    private fun receipt(): Receipt? {
-        val marker = File(folder, RECEIPT)
-        if (!marker.exists()) return null
-        if (!marker.isFile || marker.length() !in 1..MAX_META_SEALED) throw IOException("Invalid checkpoint receipt")
-        val saved = RandomAccessFile(marker, "r").use { file ->
-            val value = readRecord(file, "receipt", 0, 48)
-            if (file.filePointer != file.length()) throw IOException("Trailing checkpoint receipt")
-            value
-        }
-        if (saved.size !in setOf(32, 48) || !MessageDigest.isEqual(saved.copyOfRange(0, 32), offer.sha256))
-            throw IOException("Checkpoint receipt does not match")
-        val (timestamp, lifetime) = if (saved.size == 32) {
-            // Development markers without an embedded clock: do not silently grant a fresh life.
-            marker.lastModified().coerceAtLeast(0L) to offer.lifetimeSeconds
-        } else {
-            DataInputStream(ByteArrayInputStream(saved, 32, 16)).use { input -> input.readLong() to input.readLong() }
-        }
-        if (timestamp < 0 || lifetime != offer.lifetimeSeconds || lifetime !in setOf(10_080L, 86_400L, 604_800L))
-            throw IOException("Invalid checkpoint lifetime")
-        return Receipt(timestamp, lifetime)
-    }
+    private fun receipt(): Receipt? = readReceipt(folder, key, offer)
 
     /** Re-check authenticated marker and file contents before publishing a completed item. */
     @Synchronized fun isComplete(): Boolean = synchronized(STORAGE_LOCK) {
@@ -204,7 +184,8 @@ internal class EncryptedAttachmentCheckpoint(
                     out.flush(); file.fd.sync()
                 }
             }
-            if (storedBytes() > maxStoredBytes) throw IOException("Checkpoint storage is full")
+            // Allow this small fixed-size marker even at quota: it must be committed before
+            // deleting the much larger payload, or a lost receipt could resurrect expired data.
             if (!pending.renameTo(target)) throw IOException("Cannot commit expiry marker")
             tombstoned = true
             if (data.exists() && !data.delete()) throw IOException("Cannot remove expired attachment")
@@ -409,6 +390,62 @@ internal class EncryptedAttachmentCheckpoint(
                     metadata.offer.copy(sha256 = metadata.offer.sha256.copyOf())
                 }
             }
+
+        private fun readReceipt(folder: File, key: () -> SecretKey, offer: AttachmentSignalCodec.Frame.Offer): Receipt? {
+        val marker = File(folder, RECEIPT)
+        if (!marker.exists()) return null
+        if (!marker.isFile || marker.length() !in 1..MAX_META_SEALED) throw IOException("Invalid checkpoint receipt")
+        val saved = RandomAccessFile(marker, "r").use { file ->
+            val value = readRecord(file, key, offer.id, "receipt", 0, 48)
+            if (file.filePointer != file.length()) throw IOException("Trailing checkpoint receipt")
+            value
+        }
+        if (saved.size !in setOf(32, 48) || !MessageDigest.isEqual(saved.copyOfRange(0, 32), offer.sha256))
+            throw IOException("Checkpoint receipt does not match")
+        val (timestamp, lifetime) = if (saved.size == 32) {
+            // Development markers without an embedded clock: do not silently grant a fresh life.
+            marker.lastModified().coerceAtLeast(0L) to offer.lifetimeSeconds
+        } else {
+            DataInputStream(ByteArrayInputStream(saved, 32, 16)).use { input -> input.readLong() to input.readLong() }
+        }
+        if (timestamp < 0 || lifetime != offer.lifetimeSeconds || lifetime !in setOf(10_080L, 86_400L, 604_800L))
+            throw IOException("Invalid checkpoint lifetime")
+        return Receipt(timestamp, lifetime)
+    }
+
+
+        /**
+         * Sweep all completed peers on a worker, including chats not currently selected. The return
+         * value is the number newly expired. Partials and active appenders are never touched.
+         */
+        fun sweepExpired(root: File, key: () -> SecretKey, nowMillis: Long): Int = synchronized(STORAGE_LOCK) {
+            require(nowMillis >= 0)
+            if (!root.exists()) return@synchronized 0
+            if (!root.isDirectory) throw IOException("Invalid checkpoint directory")
+            var expired = 0
+            var failure: IOException? = null
+            val folders = root.listFiles() ?: throw IOException("Cannot inspect checkpoints")
+            for (folder in folders.filter { it.isDirectory && ID.matches(it.name) }) {
+                if (folder.canonicalPath in OPEN_APPENDERS || !File(folder, RECEIPT).exists()) continue
+                try {
+                    val metadata = readMetadata(folder, key, folder.name)
+                    val record = readReceipt(folder, key, metadata.offer) ?: continue
+                    val duration = record.lifetimeSeconds * 1_000L
+                    val deadline = if (record.completedAt > Long.MAX_VALUE - duration) Long.MAX_VALUE else record.completedAt + duration
+                    // Opening a checkpoint recovers and verifies all its bytes, so avoid doing
+                    // that work on every timer tick for files whose deadline has not arrived.
+                    if (nowMillis < deadline && !File(folder, TOMBSTONE).exists()) continue
+                    val peer = VerifiedAttachmentChannel.Handle(0, metadata.peerId, metadata.peerKey)
+                    val checkpoint = EncryptedAttachmentCheckpoint(root, key, peer, metadata.offer)
+                    if (!checkpoint.isTombstoned() && checkpoint.expireIfDue(nowMillis)) expired++
+                } catch (problem: Exception) {
+                    val wrapped = IOException("Could not expire a saved attachment", problem)
+                    if (failure == null) failure = wrapped else failure.addSuppressed(wrapped)
+                }
+            }
+            if (failure != null) throw failure
+            expired
+        }
 
         /** Open an authenticated completed item for a matching remembered pin; never partial data. */
         fun openCompleted(root: File, key: () -> SecretKey, peerPin: String,

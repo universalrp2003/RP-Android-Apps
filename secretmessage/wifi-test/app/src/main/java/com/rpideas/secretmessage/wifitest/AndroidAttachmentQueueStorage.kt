@@ -35,6 +35,10 @@ internal class AndroidAttachmentQueueStorage private constructor(
     fun openCompleted(peerPin: String, offer: AttachmentSignalCodec.Frame.Offer): java.io.InputStream =
         EncryptedAttachmentCheckpoint.openCompleted(File(root, "checkpoints"), { secret }, peerPin, offer)
 
+    /** Expire authenticated completed files across peers; partial receives stay intact. */
+    fun sweepExpired(nowMillis: Long): Int =
+        EncryptedAttachmentCheckpoint.sweepExpired(File(root, "checkpoints"), { secret }, nowMillis)
+
     /** Create alongside a worker bound to this exact verified handle. */
     fun receiver(peer: VerifiedAttachmentChannel.Handle): DurableAttachmentReceiver =
         DurableAttachmentReceiver { offer -> checkpoint(peer, offer) }
@@ -42,6 +46,8 @@ internal class AndroidAttachmentQueueStorage private constructor(
     companion object {
         private const val DIRECTORY = "phone-to-phone-attachment-queue-v1"
         private const val KEY_ALIAS = "phone_to_phone_attachment_queue_v1"
+
+        fun exists(context: Context): Boolean = File(context.applicationContext.noBackupFilesDir, DIRECTORY).exists()
 
         /** No storage is created just by starting the app. Use only from a background worker. */
         fun open(context: Context): AndroidAttachmentQueueStorage =

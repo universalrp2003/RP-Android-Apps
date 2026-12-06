@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,12 +34,27 @@ internal class AttachmentMailbox(
         val notice: String? = null,
     )
     private val app = context.applicationContext
-    private val worker = Executors.newSingleThreadExecutor()
+    private val worker = Executors.newSingleThreadScheduledExecutor()
     private val lock = Any()
     private var generation = 0L
     private val notices = mutableMapOf<String, String>()
     private val mutable = MutableStateFlow(Snapshot())
     val state: StateFlow<Snapshot> = mutable.asStateFlow()
+
+    init {
+        // Best effort while this process is alive; discovery also expires on each inbox read.
+        // Startup does not create a queue key when the app has never used attachments.
+        worker.scheduleWithFixedDelay({
+            if (AndroidAttachmentQueueStorage.exists(app)) {
+                val result = runCatching { storageFactory().sweepExpired(System.currentTimeMillis()) }
+                if (result.getOrDefault(0) > 0) mutable.value.peerPin?.let(::refresh)
+                if (result.isFailure) synchronized(lock) {
+                    if (mutable.value.peerPin != null)
+                        mutable.value = mutable.value.copy(issue = "Could not read saved files. They were not removed.")
+                }
+            }
+        }, 0, 60, TimeUnit.SECONDS)
+    }
 
     fun select(peerPin: String?) {
         require(peerPin == null || validPin(peerPin))

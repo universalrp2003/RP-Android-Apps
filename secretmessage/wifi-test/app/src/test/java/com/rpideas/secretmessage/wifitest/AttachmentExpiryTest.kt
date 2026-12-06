@@ -48,6 +48,29 @@ class AttachmentExpiryTest {
         }
     }
 
+    @Test fun sweepExpiresAllPeersWithoutTouchingActiveOrPartialReceives() {
+        val root = temp.newFolder()
+        val other = peer.copy(peerId = "bbbbbbbbbbbbbbbb", peerKey = "b".repeat(64))
+        val firstOffer = offer("1".repeat(32), 10_080L)
+        val secondOffer = offer("2".repeat(32), 86_400L)
+        val partialOffer = offer("3".repeat(32), 10_080L)
+        val first = EncryptedAttachmentCheckpoint(root, { key }, peer, firstOffer, nowMillis = { 0L })
+        first.openAppender().use { it.write(bytes) }; assertTrue(first.markComplete())
+        val second = EncryptedAttachmentCheckpoint(root, { key }, other, secondOffer, nowMillis = { 0L })
+        second.openAppender().use { it.write(bytes) }; assertTrue(second.markComplete())
+        val partial = EncryptedAttachmentCheckpoint(root, { key }, peer, partialOffer, nowMillis = { 0L })
+        val appender = partial.openAppender()
+        try {
+            appender.write(bytes, 0, 2)
+            assertEquals(1, EncryptedAttachmentCheckpoint.sweepExpired(root, { key }, 10_080_000L))
+            assertFalse(File(root, "${firstOffer.id}/data").exists())
+            assertTrue(File(root, "${secondOffer.id}/data").exists())
+            assertTrue(File(root, "${partialOffer.id}/data").exists())
+            assertEquals(1, EncryptedAttachmentCheckpoint.sweepExpired(root, { key }, 86_400_000L))
+            assertTrue(File(root, "${partialOffer.id}/data").exists())
+        } finally { appender.close() }
+    }
+
     @Test fun partialAndCorruptDataAreNeverTurnedIntoSuccessfulExpiryReceipts() {
         val root = temp.newFolder()
         val offer = offer()
