@@ -53,12 +53,18 @@ internal object MediaOpener {
             ?: return Result.Unavailable("This file cannot be shared with another app.")
         val type = mimeTypeOf(file)
         val view = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, type)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            // The viewer must not be able to keep the grant after its own task ends.
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            .setClipData(ClipData.newRawUri(file.name, uri))
-        val resolvable = view.resolveActivity(context.packageManager) != null
+        // Written as statements rather than one chain: setClipData is the call whose return value
+        // this code does not need, and a chain is only worth reading when every step returns the
+        // same thing.
+        view.setDataAndType(uri, type)
+        view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        // The viewer must not be able to keep the grant after its own task ends.
+        view.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        view.clipData = ClipData.newRawUri(file.name, uri)
+        // resolveActivity needs its flags argument; there is no one-argument form.
+        val resolvable = runCatching {
+            context.packageManager.resolveActivity(view, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
+        }.getOrNull() != null
         if (!resolvable) return Result.NoViewer
         return runCatching {
             context.startActivity(view)
@@ -72,11 +78,11 @@ internal object MediaOpener {
         val uri = runCatching { FileProvider.getUriForFile(context, authority, file) }.getOrNull()
             ?: return Result.Unavailable("This file cannot be shared with another app.")
         val send = Intent(Intent.ACTION_SEND)
-            .setType(mimeTypeOf(file))
-            .putExtra(Intent.EXTRA_STREAM, uri)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            .setClipData(ClipData.newRawUri(file.name, uri))
+        send.type = mimeTypeOf(file)
+        send.putExtra(Intent.EXTRA_STREAM, uri)
+        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        send.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        send.clipData = ClipData.newRawUri(file.name, uri)
         return runCatching {
             context.startActivity(Intent.createChooser(send, title))
             Result.Opened

@@ -255,8 +255,10 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
      */
     private fun handleShare(intent: Intent?) {
         val received = SharedInbox.read(intent) ?: return
-        // The share was consumed; re-reading it after a rotation must not attach it twice.
-        intent?.action = null
+        // The share was consumed. A re-created activity reads the same Intent again, so the action
+        // is cleared to keep one share from being attached twice. setAction is the setter: Intent
+        // does not expose its action as a mutable Kotlin property.
+        intent?.setAction(null)
         when (received) {
             is SharedInbox.Received.Text -> {
                 val invite = if (received.invite) SharedInbox.inviteIn(received.value) else null
@@ -518,10 +520,10 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
      * decrypted temporary of the stored copy when the cache is gone, deleted as soon as the answer
      * comes back. The viewer only ever sees one file, for one request.
      */
-    private fun materialiseIfNeeded(controller: AttachmentUiController, action: (java.io.File?) -> Unit) {
-        controller.openableFile()?.let { action(it); return }
+    private fun materialiseIfNeeded(controller: AttachmentUiController, use: (java.io.File?) -> Unit) {
+        controller.openableFile()?.let { file -> use(file); return }
         val temporary = controller.materialiseStored()
-        action(temporary)
+        use(temporary)
         controller.discardTemporary(temporary)
     }
 

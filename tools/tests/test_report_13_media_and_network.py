@@ -108,7 +108,7 @@ class ShareTargetTest(unittest.TestCase):
     def test_a_share_is_read_and_acted_on_once(self):
         self.assertIn("fun read(", self.inbox)
         self.assertIn("handleShare(", self.host)
-        self.assertIn("intent?.action = null", self.host,
+        self.assertIn("intent?.setAction(null)", self.host,
                       "a re-created activity must not attach the same shared file twice")
 
     def test_a_file_with_no_chat_open_says_so_rather_than_vanishing(self):

@@ -155,6 +155,9 @@ internal class AttachmentUiController(
 
     fun accept(): Boolean = worker.accept {
         lastDownload = null
+        // The sender's own name, kept so the phone's viewer titles the file the way the other
+        // person named it — the cache name is an internal detail.
+        receivedName = safeName(worker.state.value.name)
         val created = storage.incoming()
         receivedFile = created.file
         AttachmentTransferWorker.ReceiveTarget(created.output) {
@@ -196,19 +199,29 @@ internal class AttachmentUiController(
      * [discardTemporary] straight after — it exists so the phone's own viewer can read it, nothing
      * more.
      */
-    fun materialiseStored(): java.io.File? {
+    fun materialiseStored(): File? {
         val bytes = storedAsset() ?: return null
-        val directory = java.io.File(app.cacheDir, "secret-attachments")
-        if (!directory.isDirectory && !directory.mkdirs()) return null
-        val file = java.io.File(directory, safeName(receivedName ?: "received-file"))
-        return runCatching { file.writeBytes(bytes); file }.getOrNull()
+        // Through the session's own storage, so the temporary is owned, bounded and deleted like
+        // every other file this chat handles rather than written loose into the cache directory.
+        val prepared = runCatching {
+            storage.prepare(
+                bytes.inputStream(),
+                IdentityStore.randomHex(16),
+                safeName(receivedName ?: "received-file"),
+                // The same validation every other attachment goes through.
+                safeMime(runCatching { android.webkit.MimeTypeMap.getSingleton()
+                    .getMimeTypeFromExtension((receivedName ?: "").substringAfterLast('.', "").lowercase()) }
+                    .getOrNull()),
+                voice = false,
+            )
+        }.getOrNull() ?: return null
+        return prepared.file
     }
 
     /** Deletes a temporary made by [materialiseStored] once the viewer has had its answer. */
-    fun discardTemporary(file: java.io.File?) {
+    fun discardTemporary(file: File?) {
         if (file == null) return
-        val directory = java.io.File(app.cacheDir, "secret-attachments")
-        if (file.parentFile == directory) runCatching { file.delete() }
+        runCatching { storage.remove(file) }
     }
 
     fun done(): Boolean = worker.resetAndCleanup { receivedFile = null; storage.clear() }
