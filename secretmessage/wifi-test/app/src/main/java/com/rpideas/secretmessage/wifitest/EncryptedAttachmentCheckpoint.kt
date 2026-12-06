@@ -29,23 +29,33 @@ internal class EncryptedAttachmentCheckpoint(
     private val key: () -> SecretKey,
     private val peer: VerifiedAttachmentChannel.Handle,
     offer: AttachmentSignalCodec.Frame.Offer,
+    private val maxStoredBytes: Long = DEFAULT_QUOTA,
+    private val maxCheckpoints: Int = DEFAULT_COUNT,
 ) {
     private val offer = offer.copy(sha256 = offer.sha256.copyOf())
     private val folder: File
     private val data: File
     private var position = 0L
     private var records = 0
+    private var dataLength = 0L
     private var outputOpen = false
 
     init {
         require(peer.peerId.matches(Regex("[0-9a-f]{16}")) && peer.peerKey.matches(Regex("[0-9a-f]{64}")))
+        require(maxStoredBytes > 0 && maxCheckpoints > 0)
         AttachmentSignalCodec.encode(offer)
-        check(root.isDirectory || root.mkdirs()) { "Cannot create checkpoint directory" }
         folder = File(root, offer.id)
         data = File(folder, DATA)
-        if (!folder.exists()) create()
-        verifyMetadata()
-        recover()
+        synchronized(STORAGE_LOCK) {
+            check(root.isDirectory || root.mkdirs()) { "Cannot create checkpoint directory" }
+            if (!folder.exists()) {
+                val folders = root.listFiles() ?: throw IOException("Cannot inspect checkpoints")
+                if (folders.count { it.isDirectory && ID.matches(it.name) } >= maxCheckpoints) throw IOException("Checkpoint storage is full")
+                create()
+            }
+            verifyMetadata()
+            recover()
+        }
     }
 
     @Synchronized fun offset(): Long = position
@@ -84,7 +94,7 @@ internal class EncryptedAttachmentCheckpoint(
     /** Remove only after explicit cancellation or after the caller has safely retained the result. */
     @Synchronized fun delete(): Boolean {
         if (outputOpen) return false
-        return folder.deleteRecursively() && !folder.exists()
+        return synchronized(STORAGE_LOCK) { folder.deleteRecursively() && !folder.exists() }
     }
 
     private fun create() {
@@ -104,6 +114,7 @@ internal class EncryptedAttachmentCheckpoint(
             FileOutputStream(File(stage, DATA)).use { file ->
                 DataOutputStream(file).use { out -> out.writeInt(MAGIC); out.flush(); file.fd.sync() }
             }
+            if (storedBytes() > maxStoredBytes) throw IOException("Checkpoint storage is full")
             if (!stage.renameTo(folder)) throw IOException("Cannot commit checkpoint")
         } catch (failure: Exception) {
             if (!stage.deleteRecursively() && stage.exists()) failure.addSuppressed(IOException("Cannot remove incomplete checkpoint"))
@@ -149,7 +160,7 @@ internal class EncryptedAttachmentCheckpoint(
                 if (plain.size.toLong() > offer.size - total) throw IOException("Checkpoint exceeds offered size")
                 total += plain.size; count++
             }
-            records = count; position = total
+            records = count; position = total; dataLength = input.length()
         }
     }
 
@@ -160,16 +171,28 @@ internal class EncryptedAttachmentCheckpoint(
             bytes.size.toLong() > offer.size - position) throw IOException("Invalid checkpoint append")
         val buffer = ByteArrayOutputStream()
         DataOutputStream(buffer).use { writeRecord(it, "data", records, bytes) }
-        RandomAccessFile(data, "rw").use { file ->
-            val before = file.length()
-            try {
-                file.seek(before); file.write(buffer.toByteArray()); file.fd.sync()
-            } catch (failure: Exception) {
-                runCatching { truncate(file, before) }.onFailure { failure.addSuppressed(it) }
-                throw failure
+        synchronized(STORAGE_LOCK) {
+            RandomAccessFile(data, "rw").use { file ->
+                val before = file.length()
+                if (before != dataLength) throw IOException("Checkpoint changed in another session")
+                if (storedBytes() + buffer.size() > maxStoredBytes) throw IOException("Checkpoint storage is full")
+                try {
+                    file.seek(before); file.write(buffer.toByteArray()); file.fd.sync()
+                } catch (failure: Exception) {
+                    runCatching { truncate(file, before) }.onFailure { failure.addSuppressed(it) }
+                    throw failure
+                }
+                dataLength = file.length()
             }
+            position += bytes.size; records++
         }
-        position += bytes.size; records++
+    }
+
+    private fun storedBytes(): Long {
+        val folders = root.listFiles() ?: throw IOException("Cannot inspect checkpoints")
+        return folders.filter { it.isDirectory }.sumOf { folder ->
+            (folder.listFiles() ?: throw IOException("Cannot inspect checkpoints")).filter { it.isFile }.sumOf { it.length() }
+        }
     }
 
     private fun aad(kind: String, index: Int) =
@@ -237,5 +260,9 @@ internal class EncryptedAttachmentCheckpoint(
         const val TAG = 16
         const val MAX_META = 4096
         const val MAX_META_SEALED = MAX_META + 4L + NONCE + TAG
+        const val DEFAULT_QUOTA = 512L * 1024 * 1024
+        const val DEFAULT_COUNT = 32
+        val ID = Regex("[0-9a-f]{32}")
+        val STORAGE_LOCK = Any()
     }
 }

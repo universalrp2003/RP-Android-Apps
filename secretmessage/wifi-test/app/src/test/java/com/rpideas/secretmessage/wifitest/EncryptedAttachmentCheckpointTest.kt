@@ -74,4 +74,27 @@ class EncryptedAttachmentCheckpointTest {
         assertFalse(folder.resolve("data").readBytes().toString(Charsets.ISO_8859_1).contains(bytes.copyOf(30).toString(Charsets.ISO_8859_1)))
         assertTrue(checkpoint.delete())
     }
+    @Test fun quotaAndCountLimitsNeverDiscardAnExistingCheckpoint() {
+        val first = EncryptedAttachmentCheckpoint(temp.root, { key }, peer, offer, maxStoredBytes = 1024, maxCheckpoints = 1)
+        first.openAppender().use { it.write(bytes, 0, 100) }
+        assertThrows(IOException::class.java) {
+            EncryptedAttachmentCheckpoint(temp.root, { key }, peer, offer.copy(id = "f".repeat(32)),
+                maxStoredBytes = 1024, maxCheckpoints = 1)
+        }
+        first.openAppender().use { output ->
+            assertThrows(IOException::class.java) { output.write(bytes, 0, 1024) }
+        }
+        assertEquals(100L, open().offset())
+        assertArrayEquals(bytes.copyOf(100), open().openPrefix().use { it.readBytes() })
+    }
+
+    @Test fun staleConcurrentAppenderCannotWriteOverAnotherSession() {
+        val first = open()
+        val stale = open(peer.copy(generation = 2))
+        first.openAppender().use { it.write(bytes, 0, 100) }
+        stale.openAppender().use { output ->
+            assertThrows(IOException::class.java) { output.write(bytes, 0, 100) }
+        }
+        assertEquals(100L, open().offset())
+    }
 }

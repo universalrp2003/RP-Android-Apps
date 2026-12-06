@@ -35,7 +35,7 @@ internal class EncryptedAttachmentOutbox(
 
     /** Copies and closes [source]. Throws on an unavailable source, invalid metadata or full disk. */
     @Synchronized fun enqueue(peer: String, name: String, mime: String, voice: Boolean, source: InputStream): Item =
-        source.use { enqueueOpen(peer, name, mime, voice, it) }
+        source.use { input -> synchronized(STORAGE_LOCK) { enqueueOpen(peer, name, mime, voice, input) } }
 
     private fun enqueueOpen(peer: String, name: String, mime: String, voice: Boolean, input: InputStream): Item {
         require(PEER.matches(peer)) { "Invalid target phone" }
@@ -120,22 +120,22 @@ internal class EncryptedAttachmentOutbox(
     }
 
     /** Delete only on an explicit user cancellation or a verified receipt, never on disconnect. */
-    @Synchronized fun delete(peer: String, id: String): Boolean {
+    @Synchronized fun delete(peer: String, id: String): Boolean = synchronized(STORAGE_LOCK) {
         val item = readItem(id)
         require(item.peer == peer) { "Attachment belongs to another phone" }
         val folder = File(directory, id)
-        return folder.deleteRecursively() && !folder.exists()
+        folder.deleteRecursively() && !folder.exists()
     }
 
     /** Remove only abandoned staging directories, not committed queue items. */
-    @Synchronized fun removeIncomplete(): Boolean {
-        if (!directory.exists()) return true
-        val folders = directory.listFiles() ?: return false
+    @Synchronized fun removeIncomplete(): Boolean = synchronized(STORAGE_LOCK) {
+        if (!directory.exists()) return@synchronized true
+        val folders = directory.listFiles() ?: return@synchronized false
         var ok = true
         for (folder in folders) {
             if (folder.isDirectory && STAGING.matches(folder.name) && !folder.deleteRecursively()) ok = false
         }
-        return ok
+        ok
     }
 
     private fun readItem(id: String): Item {
@@ -239,5 +239,6 @@ internal class EncryptedAttachmentOutbox(
         val ID = Regex("[0-9a-f]{32}")
         val PEER = Regex("[0-9a-f]{16}")
         val STAGING = Regex("\\.[0-9a-f]{32}\\.pending")
+        val STORAGE_LOCK = Any()
     }
 }

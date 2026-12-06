@@ -79,4 +79,22 @@ class EncryptedAttachmentOutboxTest {
         assertThrows(IOException::class.java) { store.enqueue(alice, "g.bin", "application/octet-stream", false, payload.inputStream()) }
         assertEquals(item.offer.id, store.list(alice).single().offer.id)
     }
+    @Test fun queueLimitIsSharedAcrossConcurrentInstances() {
+        val gate = java.util.concurrent.CountDownLatch(1)
+        val results = java.util.Collections.synchronizedList(mutableListOf<Boolean>())
+        val threads = (1..2).map { index ->
+            Thread {
+                gate.await()
+                results.add(runCatching {
+                    outbox(items = 1).enqueue(alice, "f$index.bin", "application/octet-stream", false, payload.inputStream())
+                }.isSuccess)
+            }.also { it.start() }
+        }
+        gate.countDown()
+        threads.forEach { it.join(5_000) }
+        assertTrue(threads.none { it.isAlive })
+        assertEquals(1, results.count { it })
+        assertEquals(1, results.count { !it })
+        assertEquals(1, outbox().list(alice).size)
+    }
 }
