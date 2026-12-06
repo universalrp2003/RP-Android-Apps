@@ -197,7 +197,7 @@ internal class AttachmentTransferWorker(
                 // receiver result first; an I/O failure withholds the receipt for a later retry.
                 if (frame is AttachmentSignalCodec.Frame.Control &&
                     frame.kind == AttachmentSignalCodec.ControlKind.RECEIVED && beforeReceipt != null &&
-                    !runCatching { beforeReceipt.invoke(engine.state) }.getOrDefault(false)) {
+                    !runCatching { beforeReceipt?.invoke(engine.state) == true }.getOrDefault(false)) {
                     engine.localCommitFailed()
                     mutableIssue.value = "Could not save the received file. It will need to be retried."
                     break
