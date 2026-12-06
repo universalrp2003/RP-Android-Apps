@@ -181,8 +181,14 @@ jobs:
                   assert len(release) == 1, f'cannot pick the release APK from {apks}'
                   chosen = release[0]
               output.write_bytes(z.read(chosen))
-              checks = [n for n in names if n.endswith('.sha256')]
-              assert len(checks) == 1, f'expected one .sha256 in {names}'
+              # The candidate writes its digest list as <APK>.apk.sha256 or sha256.txt depending on
+              # the workflow; take the pinned name, else the single list there is.
+              preferred = f'{wanted}.sha256'
+              if preferred in names:
+                  checks = [preferred]
+              else:
+                  checks = [n for n in names if n.endswith('.sha256') or n.endswith('sha256.txt')]
+              assert len(checks) == 1, f'expected one digest list in {names}'
               sha_file.write_text(z.read(checks[0]).decode())
               print('took', chosen, 'from', names, file=sys.stderr)
           PY
@@ -207,6 +213,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/previous"
           if ! gh release download "$PREVIOUS_TAG" --pattern "$PREVIOUS_APK" --dir "$RUNNER_TEMP/previous" 2>"$RUNNER_TEMP/err"; then diag "Cannot download the published baseline" "$(cat "$RUNNER_TEMP/err")"; exit 1; fi
           shasum_check "$PREVIOUS_SHA  $RUNNER_TEMP/previous/$PREVIOUS_APK"
+          "$tools/aapt" dump badging "$RUNNER_TEMP/previous/$PREVIOUS_APK" > "$RUNNER_TEMP/previous-badging"
           # The update must be installable over what the phone already has, so the new APK has to be
           # strictly newer than the published one.
           if ! python3 - "$RUNNER_TEMP" "$VERSION_CODE" 2>"$RUNNER_TEMP/err" <<'PY'
@@ -217,7 +224,6 @@ jobs:
           assert code > previous, (code, previous)
           PY
           then diag "Version comparison failed" "$(cat "$RUNNER_TEMP/err")"; exit 1; fi
-          "$tools/aapt" dump badging "$RUNNER_TEMP/previous/$PREVIOUS_APK" > "$RUNNER_TEMP/previous-badging"
           if ! python3 - "$RUNNER_TEMP" 2>"$RUNNER_TEMP/err" <<'PY'
           import pathlib, sys
           sys.path.insert(0, 'tools')
