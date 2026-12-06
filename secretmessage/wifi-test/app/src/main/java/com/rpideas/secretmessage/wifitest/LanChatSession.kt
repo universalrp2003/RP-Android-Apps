@@ -15,6 +15,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -80,6 +82,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
     @Volatile
     private var listener: ((DecryptedChatPayload) -> Unit)? = null
     private val running = AtomicBoolean(false)
+    @Volatile private var sessionGeneration = 0L
 
     @Volatile
     private var stopRequested = false
@@ -148,8 +151,6 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
      * applies it immediately instead of waiting for its next presence poll.
      */
     private val mutablePeerReachability = MutableStateFlow<Pair<String, Boolean>?>(null)
-    /** Guards [finish] against re-entry through the event queue. */
-    private val finishing = AtomicBoolean(false)
     val peerReachability: StateFlow<Pair<String, Boolean>?> = mutablePeerReachability.asStateFlow()
     private var appVisible = false
     private var chatVisible = false
@@ -393,6 +394,8 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
     /** Something to send the moment a real session opens for the phone this chat is waiting on. */
     @Volatile
     private var connectionWanted = false
+    private var awayPoll: Job? = null
+    private var awayPollGeneration = 0L // guarded by lock
 
     fun isWaitingForPeer(): Boolean = awayPeer != null
     fun waitingPeer(): String? = awayPeer
@@ -409,37 +412,41 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
      * real session exists. Returns a message only when the chat cannot open at all.
      */
     fun openAwayChat(contact: Contact): String? {
-        if (awayPeer != null) return if (awayPeer == contact.deviceId) null else CHAT_OPEN_NOTE
-        if (isOpen()) return CHAT_OPEN_NOTE
-        if (running.get()) return "Wait until the chat that is starting has finished."
-        // A remembered conversation remains readable even if its doorbell card is missing.
-        // Reconnection still requires a card or an invitation; opening the history does not.
-        awayPeer = contact.deviceId
-        connectionWanted = true
-        // No code: this phone has verified nothing, and showing a placeholder code would be worse
-        // than showing none. The chat screen reads [isWaitingForPeer] to say so.
         synchronized(lock) {
+            if (awayPeer != null) return if (awayPeer == contact.deviceId) null else CHAT_OPEN_NOTE
+            if (isOpen()) return CHAT_OPEN_NOTE
+            if (running.get()) return "Wait until the chat that is starting has finished."
+            // History is still readable without a doorbell; no session has been verified yet.
+            awayPeer = contact.deviceId
+            connectionWanted = true
             mutableConnection.value = ConnectionState.Connected(
                 SafetyPrompt(code = "", peerStatus = PeerStatus.KNOWN, peerDevice = contact.deviceId),
             )
         }
         onPeerOpened?.invoke(contact.deviceId)
-        // Presence is only a hint; no message is sent until the MLS peer is verified. Poll off the
-        // UI thread so even an unavailable relay cannot delay opening the conversation.
-        scope.launch {
-            while (connectionWanted && awayPeer == contact.deviceId) {
-                val inbox = contacts.find(contact.deviceId)?.card?.inboxId
+        startAwayPolling(contact.deviceId)
+        return null
+    }
+
+    /** One polling job per waiting conversation. A canceled old poll cannot reconnect it later. */
+    private fun startAwayPolling(device: String) = synchronized(lock) {
+        if (!connectionWanted || awayPeer != device) return@synchronized
+        awayPoll?.cancel()
+        val generation = ++awayPollGeneration
+        awayPoll = scope.launch {
+            while (isActive && connectionWanted && awayPeer == device) {
+                val inbox = contacts.find(device)?.card?.inboxId
                 if (inbox != null && !running.get() &&
                     !AppSwitches.blocked(AppSwitches.frozen(app), AppSwitches.Action.START_CHAT)) {
                     val presence = runCatching { Doorbell.presence(inbox) }.getOrDefault(Doorbell.Presence.UNKNOWN)
-                    if (presence == Doorbell.Presence.ONLINE && connectionWanted && awayPeer == contact.deviceId) {
-                        connectAwayChat()
+                    if (isActive && presence == Doorbell.Presence.ONLINE) synchronized(lock) {
+                        if (isActive && generation == awayPollGeneration && connectionWanted && awayPeer == device &&
+                            !AppSwitches.blocked(AppSwitches.frozen(app), AppSwitches.Action.START_CHAT)) connectAwayChat()
                     }
                 }
                 delay(10_000L)
             }
         }
-        return null
     }
 
     /**
@@ -669,6 +676,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
             synchronized(lock) {
                 awayPeer = null
                 connectionWanted = false
+                awayPoll?.cancel(); awayPoll = null; awayPollGeneration++
                 if (running.get()) {
                     stopRequested = true
                     runCatching { NativeBridge.nativeCancelHostWait() }
@@ -775,9 +783,10 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         calling: String? = null,
         answeringRing: Boolean = false,
         run: (identityText: String, pins: String) -> String,
-    ): String? {
-        NativeBridge.load()?.let { return it }
-        if (!running.compareAndSet(false, true)) return "A chat is already starting or open on this phone."
+    ): String? = synchronized(lock) {
+        NativeBridge.load()?.let { return@synchronized it }
+        if (!running.compareAndSet(false, true)) return@synchronized "A chat is already starting or open on this phone."
+        val generation = ++sessionGeneration
         // Keep the waiting conversation selected during connection setup. Its messages may only
         // leave after the verified peer is checked in OPEN.
         mutableUnicodePeer.value = false
@@ -808,21 +817,21 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
             finish(result)
         }
         scope.launch {
-            while (running.get()) {
-                poll()
+            while (running.get() && sessionGeneration == generation) {
+                poll(generation)
                 delay(POLL_MILLIS)
             }
         }
-        return null
+        null
     }
 
-    private fun poll() {
-        if (stopRequested && mutableConnection.value is ConnectionState.Hosting) {
-            runCatching { NativeBridge.nativeCancelHostWait() }
-        }
-        val promptText = runCatching { NativeBridge.nativeSafetyPrompt() }.getOrDefault("")
+    private fun poll(generation: Long) {
         synchronized(lock) {
-            if (!running.get()) return
+            if (!running.get() || sessionGeneration != generation) return
+            if (stopRequested && mutableConnection.value is ConnectionState.Hosting) {
+                runCatching { NativeBridge.nativeCancelHostWait() }
+            }
+            val promptText = runCatching { NativeBridge.nativeSafetyPrompt() }.getOrDefault("")
             SafetyPrompt.parse(promptText)?.let { showPrompt(it) }
             drainEvents()
             checkChatAwayLocked(SystemClock.elapsedRealtime())
@@ -919,6 +928,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                 }
                 awayPeer = null
                 connectionWanted = false
+                awayPoll?.cancel(); awayPoll = null; awayPollGeneration++
                 mutableConnection.value = ConnectionState.Connected(prompt)
                 // A chat is open: start asking whether the other phone is still there, when the
                 // person asked for that. Without it, a chat whose far end went silent would sit
@@ -986,48 +996,45 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
             }
             "DELIVERED" -> report.engineAcknowledged()
             "ENDED" -> {
-                // The session is over; say so once, completely.
-                //
-                // This used to set ConnectionState.Ending and stop there. Nothing called finish(),
-                // so `running` stayed true for the life of the process: the poll loop that reads
-                // native events had already been the only thing that could end it, and every later
-                // attempt to open a chat was refused with "A chat is already starting or open on
-                // this phone." The owner saw exactly that after ending a call — the list showed the
-                // other phone as not reachable and no chat could be entered.
-                //
-                // Close the media channels before the session is torn down, so nothing can route
-                // into a dead session while finish() is running; finish() closes them again
-                // harmlessly.
+                // ENDED precedes return from the blocking native call. Do not release running or
+                // start another native session until the old session and relay cleanup return.
+                report.chatEnded(rest)
+                val device = peerDevice
+                val reconnect = SessionText.shouldReconnect(
+                    summary = rest,
+                    remembered = device != null && contacts.find(device) != null,
+                    verified = status.value == MlsSessionStatus.CONNECTED_MLS_VERIFIED,
+                    open = mutableConnection.value is ConnectionState.Connected,
+                    stopRequested = stopRequested, inactive = endedForInactivity,
+                    replacing = queuedAnswer != null,
+                    frozen = AppSwitches.blocked(AppSwitches.frozen(app), AppSwitches.Action.START_CHAT),
+                )
+                if (reconnect) {
+                    awayPeer = device
+                    connectionWanted = true
+                }
                 voiceSignals.close()
                 videoSignals.close()
                 closeAttachments()
-                // finish() drains events, ends attachments and clears `running`.
-                finish(SessionText.chatEnd(rest))
+                status.value = MlsSessionStatus.DISCONNECTED
+                mutableConnection.value = ConnectionState.Ending(SessionText.chatEnd(rest))
             }
             else -> Unit
         }
     }
 
+    // Only the blocking native worker calls this, after its run (including relay cleanup) returns.
     private fun finish(result: String) {
-        // finish() drains events, and an event may itself end the session, so it must not recurse.
-        // The first reason wins: it is the one the person is shown.
-        if (!finishing.compareAndSet(false, true)) return
-        try {
-            completeFinish(result)
-        } finally {
-            finishing.set(false)
-        }
-    }
-
-    private fun completeFinish(result: String) {
-        val answer = synchronized(lock) {
+        val resumeWaiting = synchronized(lock) {
             drainEvents()
             voiceSignals.close()
             videoSignals.close()
             closeAttachments()
             awaySince = null
             ChatAwayAlarm.cancel(app)
-            running.set(false)
+            // Stop the old service before allowing a new session to start, or the old teardown
+            // can stop the service started by the replacement session.
+            ChatConnectionService.stop(app)
             stopRequested = false
             if (result.startsWith("PASS")) {
                 runCatching { NativeBridge.nativeTakeVerifiedPeer() }.getOrNull()
@@ -1044,15 +1051,17 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
             contacts.refresh()
             status.value = if (result.startsWith("FAIL")) MlsSessionStatus.ERROR else MlsSessionStatus.DISCONNECTED
             description.value = IDLE_DESCRIPTION
-            next
+            running.set(false)
+            // Reserve a queued answer under the same lock as begin(), so a competing start cannot
+            // slip in between releasing the old session and answering its already accepted ring.
+            if (next != null) {
+                val problem = joinRelay(next.invite.room, next.invite.token, ANSWER_ROLE, answeringRing = true)
+                if (problem != null) mutableConnection.value = ConnectionState.Idle(problem)
+                null
+            } else waiting?.takeIf { connectionWanted }
         }
-        // This phone stopped its own waiting to answer a call: join the caller now.
-        if (answer != null) {
-            val problem = joinRelay(answer.invite.room, answer.invite.token, ANSWER_ROLE, answeringRing = true)
-            if (problem == null) return
-            synchronized(lock) { mutableConnection.value = ConnectionState.Idle(problem) }
-        }
-        ChatConnectionService.stop(app)
+        // The previous native session and relay cleanup have returned before this retry starts.
+        if (resumeWaiting != null) startAwayPolling(resumeWaiting)
     }
 
     /** The line the start screen shows after a session, with wording for calls. */

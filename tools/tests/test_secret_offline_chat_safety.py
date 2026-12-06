@@ -53,6 +53,21 @@ class OfflineChatSafety(unittest.TestCase):
         self.assertIn('store.conversationExists(key)', store)
         self.assertIn('ConversationLoadResult.Unreadable', store)
 
+    def test_disconnect_reconnect_waits_for_native_teardown_and_old_polls_are_guarded(self):
+        session = (WIFI / 'LanChatSession.kt').read_text()
+        event = session.split('            "ENDED" -> {', 1)[1].split('            else -> Unit', 1)[0]
+        self.assertIn('SessionText.shouldReconnect(', event)
+        self.assertIn('report.chatEnded(rest)', event)
+        self.assertNotIn('finish(', event)
+        worker = session.split('thread(name = "secretmessage-wifi-chat")', 1)[1].split('scope.launch', 1)[0]
+        self.assertIn('finish(result)', worker)
+        finish = session.split('private fun finish(result: String)', 1)[1].split('private fun shownResult', 1)[0]
+        self.assertLess(finish.index('ChatConnectionService.stop(app)'), finish.index('running.set(false)'))
+        self.assertGreater(finish.index('startAwayPolling(resumeWaiting)'), finish.index('running.set(false)'))
+        self.assertIn('sessionGeneration != generation', session)
+        self.assertIn('generation == awayPollGeneration', session)
+        self.assertIn('awayPoll?.cancel(); awayPoll = null; awayPollGeneration++', session)
+
     def test_unicode_can_be_queued_before_capabilities_are_known(self):
         app = (WIFI / 'WifiTestApp.kt').read_text()
         self.assertIn('sessionStatus == MlsSessionStatus.CONNECTED_MLS_VERIFIED && !unicodePeer', app)

@@ -94,6 +94,17 @@ internal object SessionText {
         return placed.removeSuffix(" TEST ONLY.").trim()
     }
 
+    /** Only known transport failures trigger reconnect; MLS and protocol failures do not. */
+    fun isConnectionLoss(summary: String): Boolean =
+        summary.startsWith("Stopped. The other phone closed the connection without ending the typed test.") ||
+            summary.startsWith("Stopped. Could not read a typed test message:") ||
+            summary.startsWith("Stopped. Could not send the LAN test frame:")
+
+    /** A loss is retryable only for a remembered, verified chat that was not deliberately ended. */
+    fun shouldReconnect(summary: String, remembered: Boolean, verified: Boolean, open: Boolean,
+                        stopRequested: Boolean, inactive: Boolean, replacing: Boolean, frozen: Boolean): Boolean =
+        remembered && verified && open && !stopRequested && !inactive && !replacing && !frozen && isConnectionLoss(summary)
+
     /** How a chat ended, from the native summary (`Ended on this phone. Sent …`). */
     fun chatEnd(summary: String): String = when {
         summary.startsWith("Ended on this phone") -> "You ended the chat."

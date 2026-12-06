@@ -155,4 +155,26 @@ class InviteAndTextTest {
         assertEquals("Internet relay: not connected", RelayText.summary(null, null, null))
         assertTrue(RelayLink.RELAY_URL.startsWith("wss://") && RelayLink.RELAY_URL.endsWith(".workers.dev"))
     }
+    @Test fun reconnectPolicyOnlyRetriesKnownConnectionLossForAnUninterruptedVerifiedChat() {
+        val lost = "Stopped. The other phone closed the connection without ending the typed test. Sent 0 (0 delivered), received 0, in 3 s."
+        fun decide(summary: String = lost, remembered: Boolean = true, verified: Boolean = true,
+                   open: Boolean = true, stopped: Boolean = false, inactive: Boolean = false,
+                   replacing: Boolean = false, frozen: Boolean = false) =
+            SessionText.shouldReconnect(summary, remembered, verified, open, stopped, inactive, replacing, frozen)
+        assertTrue(decide())
+        assertTrue(decide(summary = "Stopped. Could not read a typed test message: reset. Sent 0"))
+        assertTrue(decide(summary = "Stopped. Could not send the LAN test frame: broken pipe. Sent 0"))
+        assertFalse(decide(remembered = false))
+        assertFalse(decide(verified = false))
+        assertFalse(decide(open = false))
+        assertFalse(decide(stopped = true))
+        assertFalse(decide(inactive = true))
+        assertFalse(decide(replacing = true))
+        assertFalse(decide(frozen = true))
+        for (end in listOf("Ended on this phone.", "Ended on the other phone.", "Ended at the 30-minute test limit.",
+            "Stopped. Rejected the other phone's MLS typed test message: bad MAC.",
+            "Stopped. The other phone sent an oversized typed-test frame.", "Stopped. Unknown error.")) {
+            assertFalse(end, decide(summary = end))
+        }
+    }
 }
