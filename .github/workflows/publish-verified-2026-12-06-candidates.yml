@@ -6,6 +6,16 @@ name: Publish the owner-approved Live Guard or Tamilan Keyboard candidate
 # it downloads the pinned signed candidate, re-checks identity, signer, permissions and the exact
 # SHA-256 the owner installed, and only creates the public release when `publish` is true.
 on:
+  # The repo's own publication workflows carry both triggers: the push trigger is what makes a
+  # workflow_dispatch-only file register services from a feature branch (proved on 6 December 2026,
+  # when a dispatch-only workflow stayed invisible here). A push verifies and never publishes.
+  push:
+    branches: [main, "arena/**"]
+    paths:
+      - ".github/workflows/publish-verified-2026-12-06-candidates.yml"
+      - "docs/approved-2026-12-06-candidates.json"
+      - "releases/live-guard-v3.14.md"
+      - "releases/tamilan-keyboard-v1.6.md"
   workflow_dispatch:
     inputs:
       app:
@@ -176,7 +186,7 @@ jobs:
           printf '%s  %s\n' "$SHA" "$APK_NAME" > "$RUNNER_TEMP/$APK_NAME.sha256"
 
       - name: Publish exactly the tested bytes
-        if: ${{ inputs.publish }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
         shell: bash
         run: |
           set -euo pipefail
@@ -214,7 +224,7 @@ jobs:
           echo "::notice title=Published $APK_NAME::$(tr -d '\n' < "$RUNNER_TEMP/receipt.json")"
 
       - name: Keep verification-only runs non-public
-        if: ${{ !inputs.publish }}
+        if: ${{ github.event_name != 'workflow_dispatch' || !inputs.publish }}
         shell: bash
         run: |
           set -euo pipefail
