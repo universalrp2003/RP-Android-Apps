@@ -272,6 +272,14 @@ internal class AttachmentTransferWorker(
                             releasePaused?.invoke(engine.state) == true) {
                             engine.reopenPaused()
                         }
+                        // A matching receipt may have just committed and removed the queued item.
+                        // Retire that completed sender before handling the next inbound offer; the
+                        // periodic pump may not have run yet, and otherwise it spuriously says BUSY.
+                        if (frame is AttachmentSignalCodec.Frame.Offer && frame.durable && queueDelivered &&
+                            queuedId != null && engine.state.phase == AttachmentTransferEngine.Phase.COMPLETE &&
+                            engine.state.transferId == queuedId && engine.reset()) {
+                            queuedId = null; queueDelivered = false; timeoutRetryAt = null
+                        }
                         // Both phones can wake their queues at once. A stable ID ordering lets the
                         // lower offer win; BUSY can arrive before the winning offer, so yield either
                         // from OFFER_SENT or the corresponding busy terminal state. No local file is
