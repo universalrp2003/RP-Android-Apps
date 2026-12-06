@@ -223,7 +223,7 @@ class PersistenceTest(unittest.TestCase):
         # queue exists to protect.
         self.assertIn("store.isExpired(it)", block)
         self.assertIn("ChatTimerPolicy.isQueued(it.message.isFromLocalUser, it.message.deliveryState)", block)
-        self.assertIn("if (alive.size != saved.size) persist()", block,
+        self.assertIn("if (alive.size != saved.size && !persist())", block,
                       "hiding an expired message but keeping the file defeats the lifetime")
 
 
@@ -244,8 +244,10 @@ class OfflineDeleteSyncTest(unittest.TestCase):
 
     def test_the_local_message_goes_before_any_network_call(self):
         block = self.view.split("fun deleteMessage(messageId: String)", 1)[1].split("private suspend fun applyRemoteDeletion", 1)[0]
-        self.assertLess(block.index("filterNot { it.id == messageId }"), block.index("queueDeletion("),
-                        "the person must see it gone even with no connection")
+        self.assertLess(block.index("queueDeletion("), block.index("filterNot { it.id == messageId }"),
+                        "the durable deletion intent must precede local removal")
+        self.assertLess(block.index("filterNot { it.id == messageId }"), block.index("deliverDeletion("),
+                        "the local copy must be removed before any network send")
 
     def test_the_queue_survives_a_restart(self):
         self.assertIn("interface DeletionJournalStore", (PRODUCT / "chat" / "DeletionJournalStore.kt").read_text(encoding="utf-8"))
@@ -287,7 +289,7 @@ class OfflineDeleteSyncTest(unittest.TestCase):
 
     def test_the_queue_is_bounded(self):
         self.assertIn("MAX_ENTRIES = 500", self.journal)
-        self.assertIn("takeLast(MAX_ENTRIES)", self.journal)
+        self.assertIn("entries.size >= MAX_ENTRIES) return entries", self.journal)
 
     def test_the_wire_payload_carries_keys_and_confirmation(self):
         codec = (WIFI / "PayloadCodec.kt").read_text(encoding="utf-8")
@@ -342,7 +344,7 @@ class StoreQuotaTest(unittest.TestCase):
     def test_trimming_reports_what_it_removed(self):
         store = (WIFI / "EncryptedMessageStore.kt").read_text(encoding="utf-8")
         self.assertIn("fun trimToQuota(): Int", store)
-        block = store.split("fun trimToQuota(): Int", 1)[1][:700]
+        block = store.split("fun trimToQuota(): Int", 1)[1].split("fun readDeletions()", 1)[0]
         self.assertIn("sortedBy { it.lastModified() }", block,
                       "the oldest should go first, not an arbitrary file")
 

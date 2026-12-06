@@ -682,6 +682,8 @@ internal object TamilText {
             "இணைப்பு விவரங்கள் இல்லை · உரையாடலைத் திறக்கத் தொடவும்",
         "Could not save or send the message. Check storage and message size." to
             "செய்தியைச் சேமிக்கவோ அனுப்பவோ முடியவில்லை. சேமிப்பிடத்தையும் செய்தியின் அளவையும் சரிபார்க்கவும்.",
+        "Deletion is waiting for storage recovery. Reopen this chat to retry." to
+            "நீக்கம் சேமிப்பிடம் சரியாகும் வரை காத்திருக்கிறது. மீண்டும் முயல இந்த உரையாடலைத் திறக்கவும்.",
         "Waiting for the other phone" to
             "மற்ற தொலைபேசிக்காகக் காத்திருக்கிறது",
         "Waiting for the other phone (up to 3 minutes)" to

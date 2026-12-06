@@ -2,6 +2,7 @@ package com.rpideas.secretmessage.wifitest
 
 import android.content.Context
 import com.rpideas.secretmessage.preview.chat.DeletionJournalStore
+import com.rpideas.secretmessage.preview.chat.DeletionJournalLoadResult
 import com.rpideas.secretmessage.preview.chat.PendingDeletion
 import com.rpideas.secretmessage.preview.store.DeletionJournalCodec
 
@@ -20,12 +21,14 @@ import com.rpideas.secretmessage.preview.store.DeletionJournalCodec
 internal class EncryptedDeletionJournal(context: Context) : DeletionJournalStore {
     private val store = EncryptedMessageStore(context)
 
-    override fun load(): List<PendingDeletion> {
-        val bytes = store.readDeletions() ?: return emptyList()
-        // An unreadable journal is treated as empty rather than as "everything is fine": the only
-        // cost of losing it is that a deletion may have to be made again.
-        return DeletionJournalCodec.decode(bytes).orEmpty()
-    }
+    override fun load(): List<PendingDeletion> =
+        (loadResult() as? DeletionJournalLoadResult.Loaded)?.entries.orEmpty()
+
+    override fun loadResult(): DeletionJournalLoadResult = try {
+        if (!store.deletionsExist()) DeletionJournalLoadResult.Missing
+        else store.readDeletions()?.let { DeletionJournalCodec.decode(it) }
+            ?.let { DeletionJournalLoadResult.Loaded(it) } ?: DeletionJournalLoadResult.Unreadable
+    } catch (_: Exception) { DeletionJournalLoadResult.Unreadable }
 
     override fun save(entries: List<PendingDeletion>): Boolean {
         if (entries.isEmpty()) {

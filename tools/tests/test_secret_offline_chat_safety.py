@@ -26,6 +26,8 @@ class OfflineChatSafety(unittest.TestCase):
         self.assertLess(send.index('if (!persist())'), send.index('sendOnce('))
         flush = view.split('fun flushQueuedForPeer(deviceId: String)', 1)[1].split('private fun handleIncoming', 1)[0]
         self.assertIn('peerDeviceIdFor(key) != deviceId', flush)
+        self.assertIn('sendQueuedMessage(payload, deviceId)', flush)
+        self.assertIn('textSendMutex.withLock', flush)
         self.assertIn('sendMlsApplicationMessageToPeer(payload, deviceId)', flush)
         session = (WIFI / 'LanChatSession.kt').read_text()
         self.assertIn('verifiedPeer.substringBefore(\' \') != expected', session)
@@ -119,8 +121,13 @@ class DeletionPeerBindingTest(unittest.TestCase):
     def test_every_deletion_and_confirmation_uses_its_captured_peer(self):
         text = (PRODUCT / 'chat' / 'ChatViewModel.kt').read_text(encoding='utf-8')
         for method, end in [('private suspend fun applyRemoteDeletion', '/** Erases a stored voice'),
-                            ('private suspend fun deliverDeletion', '/**\n     * Deliver anything'),
-                            ('private fun retryPendingDeletions()', 'private fun reloadJournal()')]:
+                            ('private suspend fun deliverDeletion', '/**\n     * Deliver anything')]:
             body = text.split(method, 1)[1].split(end, 1)[0]
             self.assertIn('transport.sendMlsApplicationMessageToPeer(', body)
             self.assertNotIn('transport.sendMlsApplicationMessage(', body)
+
+    def test_deletion_retries_use_the_serialized_peer_bound_sender(self):
+        text = (PRODUCT / 'chat' / 'ChatViewModel.kt').read_text(encoding='utf-8')
+        retry = text.split('private fun retryPendingDeletions()', 1)[1].split('private fun reloadJournal()', 1)[0]
+        self.assertIn('deliverDeletion(peer, entry.messageId, entry.assetKeys)', retry)
+        self.assertIn('textSendMutex.withLock', text)

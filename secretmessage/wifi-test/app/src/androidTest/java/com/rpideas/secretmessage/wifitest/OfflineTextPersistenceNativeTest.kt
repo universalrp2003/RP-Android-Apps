@@ -1,12 +1,17 @@
 package com.rpideas.secretmessage.wifitest
 
 import android.app.Application
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.lifecycle.viewModelScope
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.rpideas.secretmessage.preview.chat.ChatViewModel
 import com.rpideas.secretmessage.preview.chat.ConversationLoadResult
 import com.rpideas.secretmessage.preview.chat.ConversationStore
+import com.rpideas.secretmessage.preview.chat.DeletionJournalStore
+import com.rpideas.secretmessage.preview.chat.DeletionJournalLoadResult
+import com.rpideas.secretmessage.preview.chat.PendingDeletion
 import com.rpideas.secretmessage.preview.model.DecryptedChatPayload
 import com.rpideas.secretmessage.preview.model.InlineSegment
 import com.rpideas.secretmessage.preview.model.MessageContent
@@ -16,6 +21,7 @@ import com.rpideas.secretmessage.preview.transport.MlsSessionStatus
 import com.rpideas.secretmessage.preview.transport.SecretMessageMlsTransport
 import java.io.File
 import java.util.UUID
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.*
@@ -33,11 +39,13 @@ class OfflineTextPersistenceNativeTest {
     private class Store : ConversationStore {
         var failWrites = false
         var unreadable = false
+        var returnSaved = false
         var saved = emptyList<ConversationCodec.StoredMessage>()
         override fun keyFor(deviceId: String) = deviceId
         override fun load(key: String): List<ConversationCodec.StoredMessage>? = null
         override fun loadResult(key: String): ConversationLoadResult =
-            if (unreadable) ConversationLoadResult.Unreadable else ConversationLoadResult.Missing
+            if (unreadable) ConversationLoadResult.Unreadable
+            else if (returnSaved) ConversationLoadResult.Loaded(saved) else ConversationLoadResult.Missing
         override fun save(key: String, messages: List<ConversationCodec.StoredMessage>): Boolean {
             if (failWrites) return false
             saved = messages.toList()
@@ -48,18 +56,45 @@ class OfflineTextPersistenceNativeTest {
         override fun nowWallClockMillis() = 1_000_000L
     }
 
+    private class Journal : DeletionJournalStore {
+        var unreadable = false
+        var failWrites = false
+        var failOnSave = -1
+        var saveCalls = 0
+        var entries = emptyList<PendingDeletion>()
+        override fun load(): List<PendingDeletion> = entries
+        override fun loadResult(): DeletionJournalLoadResult =
+            if (unreadable) DeletionJournalLoadResult.Unreadable else DeletionJournalLoadResult.Loaded(entries)
+        override fun save(entries: List<PendingDeletion>): Boolean {
+            saveCalls++
+            if (failWrites || saveCalls == failOnSave) return false
+            this.entries = entries.toList()
+            return true
+        }
+        override fun nowWallClockMillis() = 1_000_000L
+    }
+
     private class Transport(private val store: Store) : SecretMessageMlsTransport {
         override val sessionStatus = MutableStateFlow(MlsSessionStatus.DISCONNECTED)
         override val statusDescription = MutableStateFlow("")
         lateinit var listener: (String, DecryptedChatPayload) -> Unit
         val sent = mutableListOf<DecryptedChatPayload>()
         var receiptHadSavedMessage = false
+        var deletionHadSavedRemoval = false
+        var textGate: CompletableDeferred<Unit>? = null
+        var textStarted = 0
         override suspend fun sendMlsApplicationMessage(payload: DecryptedChatPayload): Boolean {
             throw AssertionError("Saved conversation must use peer-bound transport")
         }
         override suspend fun sendMlsApplicationMessageToPeer(payload: DecryptedChatPayload, deviceId: String): Boolean {
             assertEquals("peer", deviceId)
+            if (payload is DecryptedChatPayload.ChatMessagePayload) {
+                textStarted++
+                textGate?.await()
+            }
             if (payload is DecryptedChatPayload.DeliveryAck) receiptHadSavedMessage = store.saved.any { it.message.id == payload.messageId }
+            if (payload is DecryptedChatPayload.DeleteEverywhere && !payload.confirmed)
+                deletionHadSavedRemoval = store.saved.none { it.message.id == payload.messageId }
             sent.add(payload)
             return true
         }
@@ -203,11 +238,12 @@ class OfflineTextPersistenceNativeTest {
     @Test fun failedLocalDeleteLeavesTheMessageSavedAndVisible() {
         val store = Store()
         val transport = Transport(store)
+        val journal = Journal()
         var view: ChatViewModel? = null
         try {
             instrumentation.runOnMainSync {
                 val current = ChatViewModel(app, transport)
-                view = current; current.conversationStore = store; current.peerLookup = { it }
+                view = current; current.conversationStore = store; current.peerLookup = { it }; current.deletionJournal = journal
                 current.setChatSoundEnabled(false); current.openConversation("peer")
                 transport.listener("peer", incoming)
             }
@@ -217,9 +253,270 @@ class OfflineTextPersistenceNativeTest {
                 assertFalse(checkNotNull(view).deleteMessage("m-1"))
                 assertEquals(1, checkNotNull(view).messages.value.size)
                 assertEquals(1, store.saved.size)
+                assertTrue(journal.entries.isEmpty())
                 assertTrue(transport.sent.isEmpty())
             }
         } finally { instrumentation.runOnMainSync { view?.viewModelScope?.cancel() } }
+    }
+
+    @Test fun failedJournalWriteDoesNotRemoveOrSendTheMessage() {
+        val store = Store()
+        val transport = Transport(store)
+        val journal = Journal()
+        var view: ChatViewModel? = null
+        try {
+            instrumentation.runOnMainSync {
+                val current = ChatViewModel(app, transport)
+                view = current; current.conversationStore = store; current.peerLookup = { it }
+                current.deletionJournal = journal; current.setChatSoundEnabled(false); current.openConversation("peer")
+                transport.listener("peer", incoming)
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                transport.sent.clear(); journal.failWrites = true
+                assertFalse(checkNotNull(view).deleteMessage("m-1"))
+                assertEquals(1, checkNotNull(view).messages.value.size)
+                assertEquals(1, store.saved.size)
+                assertTrue(journal.entries.isEmpty())
+                assertTrue(transport.sent.isEmpty())
+            }
+        } finally { instrumentation.runOnMainSync { view?.viewModelScope?.cancel() } }
+    }
+
+    @Test fun failedRollbackKeepsIntentAndBlocksSendingUntilLocalRecovery() {
+        val store = Store()
+        val transport = Transport(store)
+        val journal = Journal().apply { failOnSave = 2 }
+        var view: ChatViewModel? = null
+        try {
+            instrumentation.runOnMainSync {
+                val current = ChatViewModel(app, transport)
+                view = current; current.conversationStore = store; current.peerLookup = { it }
+                current.deletionJournal = journal; current.setChatSoundEnabled(false); current.openConversation("peer")
+                transport.listener("peer", incoming)
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                transport.sent.clear(); store.failWrites = true
+                val current = checkNotNull(view)
+                assertFalse(current.deleteMessage("m-1"))
+                assertEquals(1, journal.entries.size)
+                assertEquals(1, store.saved.size)
+                assertTrue(current.removalNotice.value.orEmpty().contains("storage recovery"))
+                current.syncPendingDeletions()
+                assertTrue(transport.sent.isEmpty())
+                store.failWrites = false; store.returnSaved = true
+                current.openConversation("peer")
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                assertTrue(store.saved.isEmpty())
+                assertTrue(transport.deletionHadSavedRemoval)
+                assertTrue(transport.sent.any { it is DecryptedChatPayload.DeleteEverywhere })
+            }
+        } finally { instrumentation.runOnMainSync { view?.viewModelScope?.cancel() } }
+    }
+
+    @Test fun writeAheadDeletionIsLoadedAfterInjectionAndRecoveredBeforeSending() {
+        val store = Store()
+        val transport = Transport(store)
+        val journal = Journal()
+        var first: ChatViewModel? = null
+        var reopened: ChatViewModel? = null
+        try {
+            instrumentation.runOnMainSync {
+                first = ChatViewModel(app, transport).also { current ->
+                    current.conversationStore = store; current.peerLookup = { it }
+                    current.setChatSoundEnabled(false); current.openConversation("peer")
+                }
+                transport.listener("peer", incoming)
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                assertEquals(1, store.saved.size)
+                first?.viewModelScope?.cancel()
+                store.returnSaved = true
+                journal.entries = listOf(PendingDeletion("peer", "m-1", emptyList(), 1_000_000L))
+                transport.sent.clear()
+                val current = ChatViewModel(app, transport)
+                reopened = current; current.conversationStore = store; current.peerLookup = { it }
+                current.deletionJournal = journal
+                assertEquals(1, current.pendingDeletions.value.size)
+                current.setChatSoundEnabled(false); current.openConversation("peer")
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                assertTrue(checkNotNull(reopened).messages.value.isEmpty())
+                assertTrue(store.saved.isEmpty())
+                assertTrue(transport.sent.any { it is DecryptedChatPayload.DeleteEverywhere && !it.confirmed })
+                assertTrue(transport.deletionHadSavedRemoval)
+                transport.sent.clear()
+                transport.listener("peer", incoming) // a late retry cannot resurrect the deletion
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                assertTrue(checkNotNull(reopened).messages.value.isEmpty())
+                assertTrue(transport.sent.none { it is DecryptedChatPayload.DeliveryAck })
+            }
+        } finally { instrumentation.runOnMainSync { first?.viewModelScope?.cancel(); reopened?.viewModelScope?.cancel() } }
+    }
+
+    @Test fun failedRecoveryWithholdsRemoteDeletionUntilStorageWorks() {
+        val store = Store()
+        val transport = Transport(store)
+        val journal = Journal()
+        var first: ChatViewModel? = null
+        var reopened: ChatViewModel? = null
+        try {
+            instrumentation.runOnMainSync {
+                first = ChatViewModel(app, transport).also { current ->
+                    current.conversationStore = store; current.peerLookup = { it }
+                    current.setChatSoundEnabled(false); current.openConversation("peer")
+                }
+                transport.listener("peer", incoming)
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                first?.viewModelScope?.cancel()
+                store.returnSaved = true; store.failWrites = true
+                journal.entries = listOf(PendingDeletion("peer", "m-1", emptyList(), 1_000_000L))
+                transport.sent.clear()
+                val current = ChatViewModel(app, transport)
+                reopened = current; current.conversationStore = store; current.peerLookup = { it }
+                current.deletionJournal = journal; current.openConversation("peer"); current.syncPendingDeletions()
+                assertEquals(1, store.saved.size)
+                assertTrue(transport.sent.isEmpty())
+                store.failWrites = false
+                current.openConversation("peer")
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                assertTrue(store.saved.isEmpty())
+                assertTrue(transport.deletionHadSavedRemoval)
+                assertTrue(transport.sent.any { it is DecryptedChatPayload.DeleteEverywhere })
+            }
+        } finally { instrumentation.runOnMainSync { first?.viewModelScope?.cancel(); reopened?.viewModelScope?.cancel() } }
+    }
+
+    @Test fun unreadableJournalDoesNotOverwriteHistoryOrRetryDeletion() {
+        val store = Store()
+        val transport = Transport(store)
+        val journal = Journal().apply { unreadable = true }
+        var view: ChatViewModel? = null
+        try {
+            instrumentation.runOnMainSync {
+                val current = ChatViewModel(app, transport)
+                view = current; current.conversationStore = store; current.peerLookup = { it }
+                current.deletionJournal = journal; current.openConversation("peer")
+                transport.listener("peer", incoming); current.syncPendingDeletions()
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                assertTrue(store.saved.isEmpty())
+                assertTrue(transport.sent.isEmpty())
+                assertNotNull(checkNotNull(view).removalNotice.value)
+            }
+        } finally { instrumentation.runOnMainSync { view?.viewModelScope?.cancel() } }
+    }
+
+    @Test fun deletingQueuedMessageStillRecordsIntentInCaseAcknowledgementWasLost() {
+        val store = Store()
+        val transport = Transport(store)
+        val journal = Journal()
+        var view: ChatViewModel? = null
+        try {
+            instrumentation.runOnMainSync {
+                val current = ChatViewModel(app, transport)
+                view = current; current.conversationStore = store; current.peerLookup = { it }
+                current.deletionJournal = journal; current.setChatSoundEnabled(false); current.openConversation("peer")
+                current.typeText("queued")
+                assertTrue(current.sendComposedMessage())
+                val id = current.messages.value.single().id
+                assertTrue(current.deleteMessage(id))
+                assertEquals(id, journal.entries.single().messageId)
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                assertTrue(checkNotNull(view).messages.value.isEmpty())
+                assertTrue(transport.sent.any { it is DecryptedChatPayload.DeleteEverywhere })
+            }
+        } finally { instrumentation.runOnMainSync { view?.viewModelScope?.cancel() } }
+    }
+
+    @Test fun deletionCannotOvertakeAnInFlightMessageOrBeFollowedByADeletedQueuedMessage() {
+        val store = Store()
+        val transport = Transport(store)
+        val journal = Journal()
+        val gate = CompletableDeferred<Unit>()
+        transport.textGate = gate
+        var firstId = ""
+        var secondId = ""
+        var view: ChatViewModel? = null
+        try {
+            instrumentation.runOnMainSync {
+                val current = ChatViewModel(app, transport)
+                view = current; current.conversationStore = store; current.peerLookup = { it }
+                current.deletionJournal = journal; current.setChatSoundEnabled(false); current.openConversation("peer")
+                current.typeText("first"); assertTrue(current.sendComposedMessage())
+                firstId = current.messages.value.single().id
+                assertEquals(1, transport.textStarted)
+                current.typeText("second"); assertTrue(current.sendComposedMessage())
+                secondId = current.messages.value.last().id
+                assertTrue(current.deleteMessage(firstId))
+                assertTrue(current.deleteMessage(secondId))
+                assertTrue(transport.sent.isEmpty())
+                gate.complete(Unit)
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                val messages = transport.sent.filterIsInstance<DecryptedChatPayload.ChatMessagePayload>()
+                assertEquals(listOf(firstId), messages.map { it.messageId })
+                val deletions = transport.sent.filterIsInstance<DecryptedChatPayload.DeleteEverywhere>()
+                assertEquals(setOf(firstId, secondId), deletions.map { it.messageId }.toSet())
+                assertTrue(transport.sent.indexOf(messages.single()) < transport.sent.indexOfFirst {
+                    it is DecryptedChatPayload.DeleteEverywhere && it.messageId == firstId
+                })
+                assertTrue(checkNotNull(view).messages.value.isEmpty())
+            }
+        } finally { gate.complete(Unit); instrumentation.runOnMainSync { view?.viewModelScope?.cancel() } }
+    }
+
+    @Test fun corruptDeletionJournalIsNotTreatedAsAnEmptyJournal() {
+        val folder = File(app.cacheDir, "journal-test-" + UUID.randomUUID())
+        val isolated = object : ContextWrapper(app) {
+            override fun getApplicationContext(): Context = this
+            override fun getFilesDir(): File = folder
+        }
+        try {
+            val journal = EncryptedDeletionJournal(isolated)
+            assertEquals(DeletionJournalLoadResult.Missing, journal.loadResult())
+            val file = File(folder, "secret-store/conversations/deletions.bin")
+            check(file.parentFile?.isDirectory == true || file.parentFile?.mkdirs() == true)
+            file.writeBytes(byteArrayOf(1, 2, 3))
+            assertEquals(DeletionJournalLoadResult.Unreadable, journal.loadResult())
+            assertTrue(file.exists())
+        } finally { folder.deleteRecursively() }
+    }
+
+    @Test fun deletionErasesAllAtomicRecoverySidecars() {
+        val folder = File(app.cacheDir, "erase-test-" + UUID.randomUUID())
+        val isolated = object : ContextWrapper(app) {
+            override fun getApplicationContext(): Context = this
+            override fun getFilesDir(): File = folder
+        }
+        try {
+            val store = EncryptedMessageStore(isolated)
+            val key = "a".repeat(32)
+            val conversation = File(folder, "secret-store/conversations/" + MessageStoreFormat.conversationFileName(key))
+            val asset = File(folder, "secret-store/assets/asset1")
+            val files = listOf(conversation, asset).flatMap { base ->
+                listOf(base, File(base.path + ".bak"), File(base.path + ".new"))
+            }
+            files.forEach { it.writeBytes(byteArrayOf(1)) }
+            assertTrue(store.deleteConversation(key))
+            assertTrue(store.deleteAsset("asset1"))
+            assertTrue(files.none { it.exists() })
+        } finally { folder.deleteRecursively() }
     }
 
     @Test fun corruptEncryptedRecordIsUnreadableRatherThanMissing() {

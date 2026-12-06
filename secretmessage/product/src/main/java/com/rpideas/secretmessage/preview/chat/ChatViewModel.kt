@@ -26,6 +26,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * How an expiry reaches the sender when this phone is the receiver.
@@ -73,7 +75,16 @@ class ChatViewModel @JvmOverloads constructor(
      * Where deletions that could not be delivered are kept, so they survive a restart and reach the
      * other phone whenever it next comes back. Null in builds that keep nothing, like the store.
      */
+    private var deletionJournalHealthy = false
     var deletionJournal: DeletionJournalStore? = null
+        set(value) {
+            field = value
+            // The Activity installs this after ViewModel construction. Loading in init races that
+            // installation and silently loses the queue after process restart.
+            val loaded = if (value == null) null else reloadJournal()
+            deletionJournalHealthy = loaded != null
+            mutablePendingDeletions.value = loaded.orEmpty()
+        }
 
     /** Deletions waiting to reach a specific phone. Exposed so the chat can say so honestly. */
     private val mutablePendingDeletions = MutableStateFlow<List<PendingDeletion>>(emptyList())
@@ -119,6 +130,9 @@ class ChatViewModel @JvmOverloads constructor(
     val sessionStatus: StateFlow<MlsSessionStatus> = transport.sessionStatus
     val statusDescription: StateFlow<String> = transport.statusDescription
 
+    // Sends of queued text and its deletions must be ordered: a delayed text must never follow
+    // its delete merely because the two background coroutines reached the native socket in reverse.
+    private val textSendMutex = Mutex()
     private val flushingQueue = AtomicBoolean(false)
     private var foreground = false
     private var chatOnScreen = false
@@ -167,10 +181,7 @@ class ChatViewModel @JvmOverloads constructor(
             }
         }
         viewModelScope.launch {
-            // The journal is loaded once, pruned of anything too old to matter, and then retried on
-            // every connection. This is the "when the other phone comes back, the two phones sync"
-            // half of the owner's rule; the local deletion already happened when delete was chosen.
-            mutablePendingDeletions.value = reloadJournal()
+            // Installation loads the journal; every verified connection retries its saved intents.
             transport.sessionStatus.collect { status ->
                 if (status == MlsSessionStatus.CONNECTED_MLS_VERIFIED) retryPendingDeletions()
             }
@@ -210,36 +221,46 @@ class ChatViewModel @JvmOverloads constructor(
      * "delete for me" — a copy left on the other phone after this person removed it would be a
      * worse surprise than the deletion itself, and the message said so in the UI.
      *
-     * The local removal happens first, so the person sees it go even with no connection. The
-     * outbound [DecryptedChatPayload.DeleteEverywhere] is best-effort: if it never arrives, the
-     * other copy still expires on its own lifetime, and this is reported rather than hidden.
+     * Persist the retry intent before local removal, then attempt delivery. After a crash the
+     * intent is applied locally before it can be retried to the peer.
      */
     fun deleteMessage(messageId: String): Boolean {
         val existing = mutableMessages.value.firstOrNull { it.id == messageId } ?: return false
+        val peer = mutableConversationKey.value?.let { peerDeviceIdFor(it) }
+        // Even a queued message may already have reached the peer if its acknowledgement was lost.
+        val needsJournal = conversationStore != null
+        val previousPending = mutablePendingDeletions.value
+        // Write-ahead intent: a crash must never leave a locally removed delivered message without
+        // a durable retry record. Recovery on open completes the local removal before retrying it.
+        if (needsJournal && (peer == null || !queueDeletion(peer, messageId, emptyList()))) {
+            mutableNotice.value = "Could not save or send the message. Check storage and message size."
+            return false
+        }
         val previousMessages = mutableMessages.value
         val previousTimestamps = firstStoredAt.toMap()
-        val removed = mutableMessages.value.filterNot { it.id == messageId }
-        mutableMessages.value = removed
+        mutableMessages.value = mutableMessages.value.filterNot { it.id == messageId }
         mutableNow.value = now()
         if (!persist()) {
             mutableMessages.value = previousMessages
             firstStoredAt.clear(); firstStoredAt.putAll(previousTimestamps)
+            if (needsJournal) {
+                val rolledBack = deletionJournal?.let { runCatching { it.save(previousPending) }.getOrDefault(false) } == true
+                if (rolledBack) mutablePendingDeletions.value = previousPending
+                else {
+                    // The intent may survive: block sends until reopening can finish the local
+                    // deletion. Do not pretend rollback succeeded or overwrite the tombstone.
+                    persistSuspended = true
+                    mutableNotice.value = "Deletion is waiting for storage recovery. Reopen this chat to retry."
+                    return false
+                }
+            }
             mutableNotice.value = "Could not save or send the message. Check storage and message size."
             return false
         }
         notifyRemoval(RemovedNotice.text(RemovedNotice.Reason.REMOVED_BY_OTHER, existing.isFromLocalUser))
-        // The other phone must lose it too, so the intent is recorded before any attempt. If the
-        // attempt fails, or there is no connection at all, the entry waits and is retried on the
-        // next connection — that is how an offline delete still reaches the other phone later.
-        val peer = mutableConversationKey.value?.let { key -> peerDeviceIdFor(key) }
-        if (peer != null && existing.deliveryState != MessageDeliveryState.SENDING_UNDELIVERED &&
-            existing.deliveryState != MessageDeliveryState.QUEUED_FOR_PEER) {
-            queueDeletion(peer, messageId, assetKeys = emptyList())
+        if (needsJournal && peer != null) {
             viewModelScope.launch {
-                if (!deliverDeletion(peer, messageId, emptyList())) {
-                    // Still queued; the chat tells the person rather than pretending it is done.
-                    notifyRemoval(pendingDeletionText())
-                }
+                if (!deliverDeletion(peer, messageId, emptyList())) notifyRemoval(pendingDeletionText())
             }
         }
         return true
@@ -321,12 +342,17 @@ class ChatViewModel @JvmOverloads constructor(
         }
     }
 
-    private fun queueDeletion(peer: String, messageId: String, assetKeys: List<String>) {
-        val store = deletionJournal
-        val now = store?.nowWallClockMillis() ?: return
-        val next = DeletionJournal.add(mutablePendingDeletions.value, peer, messageId, assetKeys, now)
+    private fun queueDeletion(peer: String, messageId: String, assetKeys: List<String>): Boolean {
+        val store = deletionJournal ?: return false
+        if (!deletionJournalHealthy || peer.isEmpty() || messageId.isEmpty()) return false
+        val now = runCatching { store.nowWallClockMillis() }.getOrNull() ?: return false
+        val previous = mutablePendingDeletions.value
+        val isExisting = previous.any { it.peerDeviceId == peer && it.messageId == messageId }
+        if (!isExisting && previous.size >= DeletionJournal.MAX_ENTRIES) return false
+        val next = DeletionJournal.add(previous, peer, messageId, assetKeys, now)
+        if (!runCatching { store.save(next) }.getOrDefault(false)) return false
         mutablePendingDeletions.value = next
-        store.save(next)
+        return true
     }
 
     /**
@@ -335,11 +361,15 @@ class ChatViewModel @JvmOverloads constructor(
      * by this return value.
      */
     private suspend fun deliverDeletion(peer: String, messageId: String, assetKeys: List<String>): Boolean =
-        runCatching {
-            transport.sendMlsApplicationMessageToPeer(
-                DecryptedChatPayload.DeleteEverywhere(messageId, assetKeys, confirmed = false), peer,
-            )
-        }.getOrDefault(false)
+        textSendMutex.withLock {
+            if (persistSuspended || mutableConversationKey.value?.let { peerDeviceIdFor(it) } != peer ||
+                mutablePendingDeletions.value.none { it.peerDeviceId == peer && it.messageId == messageId }) return@withLock false
+            runCatching {
+                transport.sendMlsApplicationMessageToPeer(
+                    DecryptedChatPayload.DeleteEverywhere(messageId, assetKeys, confirmed = false), peer,
+                )
+            }.getOrDefault(false)
+        }
 
     /**
      * Deliver anything still queued. Safe to call at any time; it does nothing unless there is a
@@ -355,29 +385,34 @@ class ChatViewModel @JvmOverloads constructor(
     private fun retryPendingDeletions() {
         val peer = mutableConversationKey.value?.let { peerDeviceIdFor(it) } ?: return
         val store = deletionJournal ?: return
-        val now = store.nowWallClockMillis()
+        if (!deletionJournalHealthy || persistSuspended) return
+        val now = runCatching { store.nowWallClockMillis() }.getOrNull() ?: return
         val outbound = DeletionSync.toSend(mutablePendingDeletions.value, peer, now)
         if (outbound.isEmpty()) return
         viewModelScope.launch {
             for (entry in outbound) {
+                if (persistSuspended || mutableConversationKey.value?.let { peerDeviceIdFor(it) } != peer) break
                 // Best-effort. A sent payload still waits for the other phone's confirmation, so
                 // nothing is removed from the journal here — only a confirmation clears an entry.
-                runCatching {
-                    transport.sendMlsApplicationMessageToPeer(
-                        DecryptedChatPayload.DeleteEverywhere(entry.messageId, entry.assetKeys, confirmed = false), peer,
-                    )
-                }
+                deliverDeletion(peer, entry.messageId, entry.assetKeys)
                 mutablePendingDeletions.value = DeletionSync.afterFailedAttempt(
                     mutablePendingDeletions.value, peer, entry.messageId,
                 )
             }
-            deletionJournal?.save(mutablePendingDeletions.value)
+            deletionJournal?.let { runCatching { it.save(mutablePendingDeletions.value) } }
         }
     }
 
-    private fun reloadJournal(): List<PendingDeletion> {
-        val store = deletionJournal ?: return emptyList()
-        return DeletionJournal.prune(store.load(), store.nowWallClockMillis())
+    private fun reloadJournal(): List<PendingDeletion>? {
+        val store = deletionJournal ?: return null
+        return runCatching {
+            val entries = when (val result = store.loadResult()) {
+                DeletionJournalLoadResult.Missing -> emptyList()
+                DeletionJournalLoadResult.Unreadable -> return null
+                is DeletionJournalLoadResult.Loaded -> result.entries
+            }
+            DeletionJournal.prune(entries, store.nowWallClockMillis())
+        }.getOrNull()
     }
 
     /**
@@ -391,10 +426,17 @@ class ChatViewModel @JvmOverloads constructor(
         val key = store.keyFor(deviceId)
         mutableConversationKey.value = key
         firstStoredAt.clear()
+        if (deletionJournal != null && !deletionJournalHealthy) {
+            mutableMessages.value = emptyList()
+            persistSuspended = true
+            mutableNotice.value = "Could not save or send the message. Check storage and message size."
+            return
+        }
         val saved = when (val result = runCatching { store.loadResult(key) }.getOrDefault(ConversationLoadResult.Unreadable)) {
             ConversationLoadResult.Missing -> {
                 mutableMessages.value = emptyList()
                 mutableNow.value = now()
+                retryPendingDeletions()
                 return
             }
             ConversationLoadResult.Unreadable -> {
@@ -408,7 +450,10 @@ class ChatViewModel @JvmOverloads constructor(
             }
             is ConversationLoadResult.Loaded -> result.messages
         }
+        val pendingIds = mutablePendingDeletions.value.filter { it.peerDeviceId == deviceId }.map { it.messageId }.toSet()
         val alive = ChatStateMachine.boundRestored(saved
+            // A write-ahead intent can outlive a crash before the conversation was rewritten.
+            .filterNot { it.message.id in pendingIds }
             // A queued message has no clock, so reopening the chat must not sweep it away: it is
             // still waiting for a phone that has not come back yet.
             .filterNot { !ChatTimerPolicy.isQueued(it.message.isFromLocalUser, it.message.deliveryState) && it.remainingSecondsAtSave <= 0L }
@@ -421,8 +466,13 @@ class ChatViewModel @JvmOverloads constructor(
         firstStoredAt.clear()
         saved.filter { stored -> alive.any { it.id == stored.message.id } }
             .forEach { firstStoredAt[it.message.id] = it.storedAtMillis }
-        // A save is a promise: anything already past its lifetime is erased, not just hidden.
-        if (alive.size != saved.size) persist()
+        // Expiry and write-ahead deletion recovery must be saved before any retry is sent.
+        if (alive.size != saved.size && !persist()) {
+            persistSuspended = true
+            mutableNotice.value = "Could not save or send the message. Check storage and message size."
+            return
+        }
+        retryPendingDeletions()
     }
 
     /** Write the current conversation; false means a configured store could not save it. */
@@ -590,13 +640,28 @@ class ChatViewModel @JvmOverloads constructor(
                     )
                     // Transport success only means the frame was queued locally, not that the peer
                     // received it. Keep it until an authenticated DeliveryAck arrives.
-                    if (!transport.sendMlsApplicationMessageToPeer(payload, deviceId)) break
+                    if (!sendQueuedMessage(payload, deviceId)) break
                 }
             } finally { flushingQueue.set(false) }
         }
     }
 
+    private suspend fun sendQueuedMessage(payload: DecryptedChatPayload.ChatMessagePayload, deviceId: String): Boolean =
+        textSendMutex.withLock {
+            // Check again after waiting for the send lock, not only when the job was scheduled.
+            if (persistSuspended || mutableConversationKey.value?.let { peerDeviceIdFor(it) } != deviceId ||
+                mutableMessages.value.none { it.id == payload.messageId && ChatTimerPolicy.isQueued(it.isFromLocalUser, it.deliveryState) }) return@withLock false
+            transport.sendMlsApplicationMessageToPeer(payload, deviceId)
+        }
+
     private fun handleIncoming(payload: DecryptedChatPayload, peer: String) {
+        // A retry must not resurrect a message whose local deletion is awaiting confirmation.
+        if (payload is DecryptedChatPayload.ChatMessagePayload && mutablePendingDeletions.value.any {
+                it.peerDeviceId == peer && it.messageId == payload.messageId
+            }) {
+            retryPendingDeletions()
+            return
+        }
         // A remote deletion needs to erase attachments and confirm, so it has its own path.
         if (payload is DecryptedChatPayload.DeleteEverywhere) {
             viewModelScope.launch { applyRemoteDeletion(payload, peer) }
@@ -661,7 +726,10 @@ class ChatViewModel @JvmOverloads constructor(
         viewModelScope.launch {
             payloads.forEach { payload ->
                 if (requireQueuedMessagePeer) {
-                    if (queuedMessagePeer != null) transport.sendMlsApplicationMessageToPeer(payload, queuedMessagePeer)
+                    if (queuedMessagePeer != null) {
+                        if (payload is DecryptedChatPayload.ChatMessagePayload) sendQueuedMessage(payload, queuedMessagePeer)
+                        else transport.sendMlsApplicationMessageToPeer(payload, queuedMessagePeer)
+                    }
                 } else transport.sendMlsApplicationMessage(payload)
             }
         }
