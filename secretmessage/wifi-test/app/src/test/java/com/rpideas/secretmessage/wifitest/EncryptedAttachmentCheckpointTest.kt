@@ -1,0 +1,77 @@
+package com.rpideas.secretmessage.wifitest
+
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.IOException
+import java.security.MessageDigest
+import javax.crypto.spec.SecretKeySpec
+
+class EncryptedAttachmentCheckpointTest {
+    @get:Rule val temp = TemporaryFolder()
+    private val key = SecretKeySpec(ByteArray(32) { (it + 8).toByte() }, "AES")
+    private val peer = VerifiedAttachmentChannel.Handle(1, "0123456789abcdef", "a".repeat(64))
+    private val bytes = ByteArray(16 * 1024 + 21) { (it * 7).toByte() }
+    private val offer = AttachmentSignalCodec.Frame.Offer(
+        "0123456789abcdef0123456789abcdef", "private.txt", "text/plain", bytes.size.toLong(),
+        MessageDigest.getInstance("SHA-256").digest(bytes), false,
+    )
+    private fun open(handle: VerifiedAttachmentChannel.Handle = peer, sent: AttachmentSignalCodec.Frame.Offer = offer) =
+        EncryptedAttachmentCheckpoint(temp.root, { key }, handle, sent)
+
+    @Test fun durablePrefixSurvivesNewSessionAndCanBeAppended() {
+        val first = open()
+        first.openAppender().use { it.write(bytes, 0, 16 * 1024) }
+        assertEquals(16 * 1024L, first.offset())
+        val reopened = open(peer.copy(generation = 2))
+        assertEquals(16 * 1024L, reopened.offset())
+        assertArrayEquals(bytes.copyOf(16 * 1024), reopened.openPrefix().use { it.readBytes() })
+        reopened.openAppender().use { it.write(bytes, 16 * 1024, 21) }
+        assertEquals(bytes.size.toLong(), reopened.offset())
+        assertArrayEquals(bytes, open().openPrefix().use { it.readBytes() })
+    }
+
+    @Test fun interruptedTrailingRecordIsDiscardedWithoutLosingDurablePrefix() {
+        val first = open()
+        first.openAppender().use { it.write(bytes, 0, 100) }
+        val file = temp.root.resolve(offer.id).resolve("data")
+        val previousLength = file.length()
+        file.appendBytes(byteArrayOf(0, 0, 0, 20, 1, 2, 3))
+        val reopened = open()
+        assertEquals(100L, reopened.offset())
+        assertEquals(previousLength, file.length())
+        assertArrayEquals(bytes.copyOf(100), reopened.openPrefix().use { it.readBytes() })
+    }
+
+    @Test fun alteredChunkOrMetadataIsNeverSilentlyAccepted() {
+        val first = open()
+        first.openAppender().use { it.write(bytes, 0, 100) }
+        val file = temp.root.resolve(offer.id).resolve("data")
+        val encrypted = file.readBytes()
+        encrypted[encrypted.lastIndex] = (encrypted.last().toInt() xor 1).toByte()
+        file.writeBytes(encrypted)
+        assertThrows(IOException::class.java) { open() }
+        assertTrue(file.exists())
+    }
+
+    @Test fun checkpointCannotBeReusedForAnotherKeyPeerOrOffer() {
+        open()
+        assertThrows(IOException::class.java) { open(peer.copy(peerKey = "b".repeat(64))) }
+        assertThrows(IOException::class.java) { open(peer.copy(peerId = "fedcba9876543210")) }
+        assertThrows(IOException::class.java) { open(sent = offer.copy(size = offer.size - 1)) }
+    }
+
+    @Test fun outputIsBoundedAndDoesNotRevealPlaintext() {
+        val checkpoint = open()
+        checkpoint.openAppender().use { output ->
+            assertThrows(IOException::class.java) { output.write(ByteArray(16 * 1024 + 1)) }
+            output.write(bytes, 0, 100)
+            assertFalse(checkpoint.delete())
+        }
+        val folder = temp.root.resolve(offer.id)
+        assertFalse(folder.resolve("meta").readBytes().toString(Charsets.ISO_8859_1).contains("private.txt"))
+        assertFalse(folder.resolve("data").readBytes().toString(Charsets.ISO_8859_1).contains(bytes.copyOf(30).toString(Charsets.ISO_8859_1)))
+        assertTrue(checkpoint.delete())
+    }
+}
