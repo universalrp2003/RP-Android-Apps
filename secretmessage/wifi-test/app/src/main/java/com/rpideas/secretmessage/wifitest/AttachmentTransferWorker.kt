@@ -26,6 +26,8 @@ internal class AttachmentTransferWorker(
     private val beforeReceipt: ((AttachmentTransferEngine.Snapshot) -> Boolean)? = null,
     /** Optional standing consent for durable offers, evaluated and opened on this worker. */
     private val autoDurableTarget: ((AttachmentSignalCodec.Frame.Offer) -> ResumeTarget)? = null,
+    /** Releases the previous receiver owner before reopening a paused checkpoint in this session. */
+    private val releasePaused: ((AttachmentTransferEngine.Snapshot) -> Boolean)? = null,
     /** Opt-in only: open Keystore/storage on this worker, never on the UI thread. */
     private val queuedOutbox: (() -> EncryptedAttachmentOutbox)? = null,
     private val enabled: () -> Boolean = { true },
@@ -64,6 +66,7 @@ internal class AttachmentTransferWorker(
     private var queueDelivered = false
     private var queueStopped = false
     private var nextQueueCheck = 0L
+    private var timeoutRetryAt: Long? = null
 
     /** Only attach once and only to the current verified session. */
     fun start(): Boolean {
@@ -98,7 +101,7 @@ internal class AttachmentTransferWorker(
                     AttachmentTransferEngine.Phase.DECLINED) &&
                 (engine.state.phase == AttachmentTransferEngine.Phase.IDLE || engine.state.transferId == queuedId)) {
                 if (engine.state.phase != AttachmentTransferEngine.Phase.IDLE && !engine.reset()) return@post emptyList()
-                queuedId = null; queueStopped = false; nextQueueCheck = 0L
+                queuedId = null; queueStopped = false; nextQueueCheck = 0L; timeoutRetryAt = null
                 nextQueuedOffer(now())
             } else emptyList()
         }
@@ -116,15 +119,24 @@ internal class AttachmentTransferWorker(
                 }
                 queuedId = null; queueDelivered = false
             } else {
-                if (engine.state.transferId != queuedId || engine.state.phase in setOf(AttachmentTransferEngine.Phase.FAILED,
+                if (engine.state.transferId == queuedId && engine.state.phase == AttachmentTransferEngine.Phase.FAILED &&
+                    engine.outgoingTimedOut) {
+                    // A quiet but nominally open channel can recover without a new session. Give
+                    // the receiver time to pause its checkpoint before offering the same ID again.
+                    val retryAt = timeoutRetryAt ?: (if (time > Long.MAX_VALUE - TIMEOUT_RETRY_MS) Long.MAX_VALUE
+                        else time + TIMEOUT_RETRY_MS).also { timeoutRetryAt = it }
+                    if (time < retryAt || !enabled() || !channel.peerSupportsResume(handle)) return emptyList()
+                    if (!engine.reset()) return emptyList()
+                    queuedId = null; timeoutRetryAt = null; nextQueueCheck = 0L
+                } else if (engine.state.transferId != queuedId || engine.state.phase in setOf(AttachmentTransferEngine.Phase.FAILED,
                         AttachmentTransferEngine.Phase.CANCELLED, AttachmentTransferEngine.Phase.DECLINED,
                         AttachmentTransferEngine.Phase.IDLE)) {
                     // A failed or declined offer remains encrypted. Do not repeatedly bother the
                     // recipient in the same session; the owner can explicitly retry later.
                     queueStopped = true
                     mutableIssue.value = "A waiting file was not delivered; it is still saved on this phone."
-                }
-                return emptyList()
+                    return emptyList()
+                } else return emptyList()
             }
         }
         if (!enabled() || engine.state.phase != AttachmentTransferEngine.Phase.IDLE ||
@@ -243,6 +255,17 @@ internal class AttachmentTransferWorker(
                         listOf(AttachmentSignalCodec.Frame.Control(frame.id, AttachmentSignalCodec.ControlKind.DECLINE))
                     else if (!enabled()) engine.cancel()
                     else {
+                        // Expire a silent receive before checking a retransmitted offer. Otherwise
+                        // a timer queued just behind this frame could incorrectly decline it.
+                        if (frame is AttachmentSignalCodec.Frame.Offer && frame.durable &&
+                            engine.state.phase == AttachmentTransferEngine.Phase.RECEIVING &&
+                            engine.state.transferId == frame.id) engine.tick(now())
+                        if (frame is AttachmentSignalCodec.Frame.Offer && frame.durable && autoDurableTarget != null &&
+                            engine.state.phase == AttachmentTransferEngine.Phase.PAUSED &&
+                            engine.state.transferId == frame.id && !engine.pauseCloseFailed &&
+                            releasePaused?.invoke(engine.state) == true) {
+                            engine.reopenPaused()
+                        }
                         val response = engine.receive(handle, frame, now())
                         if (frame is AttachmentSignalCodec.Frame.Offer && frame.durable && response.isEmpty() &&
                             engine.state.phase == AttachmentTransferEngine.Phase.OFFER_RECEIVED &&
@@ -397,5 +420,6 @@ internal class AttachmentTransferWorker(
          */
         const val MAX_PENDING_FRAMES = 256
         const val QUEUE_CHECK_MS = 10_000L
+        const val TIMEOUT_RETRY_MS = 10_000L
     }
 }

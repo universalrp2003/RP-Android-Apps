@@ -19,6 +19,67 @@ class DurableAttachmentOutboxWorkerTest {
     private val senderKey = SecretKeySpec(ByteArray(32) { (it + 1).toByte() }, "AES")
     private val receiverKey = SecretKeySpec(ByteArray(32) { (it + 40).toByte() }, "AES")
 
+    @Test fun quietSameSessionAutomaticallyRetriesFromTheDurablePrefix() = runBlocking {
+        val clock = java.util.concurrent.atomic.AtomicLong(1)
+        val wires = LinkedBlockingQueue<Pair<Int, String>>()
+        val a = VerifiedAttachmentChannel { wires.offer(0 to it) }
+        val b = VerifiedAttachmentChannel { wires.offer(1 to it) }
+        val senderHandle = a.openVerified(pinB)!!
+        val receiverHandle = b.openVerified(pinA)!!
+        val outbox = EncryptedAttachmentOutbox(temp.newFolder(), { senderKey })
+        val root = temp.newFolder()
+        val bytes = ByteArray(25_000) { it.toByte() }
+        val item = outbox.enqueue(pinB, "file.bin", "application/octet-stream", false, bytes.inputStream())
+        val owner = DurableAttachmentReceiver { offer -> EncryptedAttachmentCheckpoint(root, { receiverKey }, receiverHandle, offer) }
+        val sender = AttachmentTransferWorker(a, senderHandle, queuedOutbox = { outbox }, tickIntervalMillis = 10, now = clock::get)
+        val receiver = AttachmentTransferWorker(b, receiverHandle, beforeReceipt = owner::commitBeforeReceipt,
+            autoDurableTarget = owner::openTarget, releasePaused = owner::release,
+            onCompleted = { snapshot -> checkNotNull(owner.completed(snapshot)); check(owner.release(snapshot)); null },
+            tickIntervalMillis = 10, now = clock::get)
+        fun next(): Pair<Int, AttachmentSignalCodec.Frame> {
+            val (side, wire) = wires.poll(5, TimeUnit.SECONDS) ?: error("transfer stalled")
+            return side to checkNotNull(AttachmentSignalCodec.decode(wire))
+        }
+        try {
+            assertTrue(sender.start()); assertTrue(receiver.start())
+            val capability = java.util.Base64.getEncoder().encodeToString(byteArrayOf(1, 9, 1, 1))
+            assertTrue(a.receiveCapability(senderHandle, capability)); assertTrue(sender.wakeOutbox())
+            val firstOffer = next(); assertEquals(0, firstOffer.first)
+            assertEquals(item.offer.id, (firstOffer.second as AttachmentSignalCodec.Frame.Offer).id)
+            assertTrue(b.receive(AttachmentSignalCodec.encode(firstOffer.second)))
+            val resume = next(); assertEquals(AttachmentSignalCodec.Frame.Resume(item.offer.id, 0), resume.second)
+            assertTrue(a.receive(AttachmentSignalCodec.encode(resume.second)))
+            val first = next(); assertEquals(0, first.first)
+            val chunk = first.second as AttachmentSignalCodec.Frame.Chunk
+            assertEquals(0L, chunk.offset)
+            assertTrue(b.receive(AttachmentSignalCodec.encode(chunk)))
+            // Drop all outstanding traffic, including progress, but leave the channels open.
+            withTimeout(5_000) { receiver.state.first { it.transferred == chunk.data.size.toLong() } }
+            clock.set(30_001)
+            withTimeout(5_000) { sender.state.first { it.phase == AttachmentTransferEngine.Phase.FAILED } }
+            withTimeout(5_000) { receiver.state.first { it.phase == AttachmentTransferEngine.Phase.PAUSED } }
+            wires.clear()
+            clock.set(40_002)
+            val retry = next(); assertEquals(0, retry.first)
+            assertEquals(item.offer.id, (retry.second as AttachmentSignalCodec.Frame.Offer).id)
+            assertTrue(b.receive(AttachmentSignalCodec.encode(retry.second)))
+            val recovered = next(); assertEquals(1, recovered.first)
+            assertEquals(AttachmentSignalCodec.Frame.Resume(item.offer.id, chunk.data.size.toLong()), recovered.second)
+            assertTrue(a.receive(AttachmentSignalCodec.encode(recovered.second)))
+            var rounds = 0
+            while (true) {
+                val (side, frame) = next()
+                assertTrue(if (side == 0) b.receive(AttachmentSignalCodec.encode(frame)) else a.receive(AttachmentSignalCodec.encode(frame)))
+                if (side == 1 && frame is AttachmentSignalCodec.Frame.Control && frame.kind == AttachmentSignalCodec.ControlKind.RECEIVED) break
+                assertTrue(++rounds < 20)
+            }
+            withTimeout(5_000) { sender.state.first { it.phase == AttachmentTransferEngine.Phase.COMPLETE } }
+            assertTrue(outbox.list(pinB).isEmpty())
+            val saved = EncryptedAttachmentCheckpoint.completed(root, { receiverKey }, pinA).single()
+            assertArrayEquals(bytes, EncryptedAttachmentCheckpoint.openCompleted(root, { receiverKey }, pinA, saved).use { it.readBytes() })
+        } finally { sender.close(); receiver.close(); a.close(); b.close() }
+    }
+
     @Test fun oldPeerAndChangedKeyCannotReceiveTheWaitingQueue() {
         val store = EncryptedAttachmentOutbox(temp.newFolder(), { senderKey })
         val item = store.enqueue(pinB, "file.bin", "application/octet-stream", false, byteArrayOf(1, 2).inputStream())

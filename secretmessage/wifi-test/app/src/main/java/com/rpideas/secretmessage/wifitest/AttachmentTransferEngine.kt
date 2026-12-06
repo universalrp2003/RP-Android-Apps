@@ -27,6 +27,9 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
         private set
     var pauseCloseFailed = false
         private set
+    /** This failure is a timeout, not a decline, explicit cancellation or invalid snapshot. */
+    var outgoingTimedOut = false
+        private set
 
     /** A fresh random ID and private immutable snapshot are supplied by the owner. */
     fun offer(source: AttachmentSignalCodec.Frame.Offer, openSnapshot: () -> InputStream, now: Long): List<AttachmentSignalCodec.Frame> {
@@ -96,7 +99,7 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
                     if (state.phase == Phase.OFFER_SENT && outbound?.declined(peer, frame.id) == true) state = state.copy(phase = Phase.DECLINED)
                     emptyList()
                 }
-                AttachmentSignalCodec.ControlKind.CANCEL -> { if (active()) cancelLocal(); emptyList() }
+                AttachmentSignalCodec.ControlKind.CANCEL -> { if (active() || state.phase == Phase.PAUSED) cancelLocal(); emptyList() }
                 AttachmentSignalCodec.ControlKind.FINISH -> {
                     if (state.phase != Phase.RECEIVING) emptyList()
                     else if (inbound?.complete(peer, frame.id) == true) {
@@ -151,6 +154,7 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
             // A timeout is not a person's cancellation. A CANCEL here would cause a still-live
             // receiver to erase the very checkpoint needed when this connection recovers.
             // The queued sender snapshot remains owned by the outbox for a later retry.
+            outgoingTimedOut = true
             state = state.copy(phase = Phase.FAILED)
             return emptyList()
         }
@@ -182,6 +186,13 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
         state = state.copy(phase = Phase.PAUSED)
         return closed
     }
+    /** Reopen a paused durable receive for the same offer without invoking its discard callback. */
+    fun reopenPaused(): Boolean {
+        if (state.phase != Phase.PAUSED || !durableIncoming || pauseCloseFailed) return false
+        inbound = null; outbound = null; offer = null; deadline = 0; durableIncoming = false
+        state = Snapshot()
+        return true
+    }
     /** Defensive copy for a receiver preparing a peer-bound checkpoint. */
     fun pendingOffer(): AttachmentSignalCodec.Frame.Offer? =
         offer?.takeIf { state.phase == Phase.OFFER_RECEIVED }?.let { it.copy(sha256 = it.sha256.copyOf()) }
@@ -196,7 +207,7 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
     /** Call only after a terminal result has been shown; allows the next transfer in this chat. */
     fun reset(): Boolean {
         if (active() || state.phase == Phase.PAUSED) return false
-        outbound = null; inbound = null; offer = null; deadline = 0; durableIncoming = false; pauseCloseFailed = false
+        outbound = null; inbound = null; offer = null; deadline = 0; durableIncoming = false; pauseCloseFailed = false; outgoingTimedOut = false
         state = Snapshot(); return true
     }
     override fun close() { if (active()) cancelLocal() }
