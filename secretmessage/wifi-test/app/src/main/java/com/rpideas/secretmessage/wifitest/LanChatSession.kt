@@ -301,8 +301,13 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
     }
     // Attachment frames are bound to the same authenticated MLS peer and session. No file data
     // is stored or logged by the session. The transfer controller is bound to this verified handle.
-    val attachmentSignals = VerifiedAttachmentChannel { encoded ->
-        if (status.value != MlsSessionStatus.CONNECTED_MLS_VERIFIED) false
+    val attachmentSignals = VerifiedAttachmentChannel.withBoundSend(::sendAttachmentBound)
+    private fun sendAttachmentBound(handle: VerifiedAttachmentChannel.Handle, encoded: String): Boolean = synchronized(lock) {
+        // The channel monitor is not held here. The same session lock is used by OPEN/close, so an
+        // old worker cannot send into a replacement session even when it raced channel teardown.
+        if (status.value != MlsSessionStatus.CONNECTED_MLS_VERIFIED || attachmentSignals.handle() != handle ||
+            attachmentPinFor(handle.peerId) != "${handle.peerId} ${handle.peerKey}" ||
+            !features.choices.value.files || AppSwitches.blocked(AppSwitches.frozen(app), AppSwitches.Action.SEND_MESSAGE)) false
         else runCatching { NativeBridge.nativeChatSend(encoded).startsWith("OK|") }.getOrDefault(false)
     }
     private val mutableAttachments = MutableStateFlow<AttachmentUiController?>(null)
@@ -929,7 +934,9 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                 }
                 mutableAttachments.value = attachmentHandle?.let { handle ->
                     runCatching {
-                        AttachmentUiController(app, attachmentSignals, handle, enabled = { features.choices.value.files },
+                        AttachmentUiController(app, attachmentSignals, handle, enabled = { features.choices.value.files &&
+                                !AppSwitches.blocked(AppSwitches.frozen(app), AppSwitches.Action.SEND_MESSAGE) &&
+                                attachmentPinFor(handle.peerId) == "${handle.peerId} ${handle.peerKey}" },
                             durableReceiverFactory = { AndroidAttachmentQueueStorage.open(app).receiver(handle) },
                             onDurableArrived = { snapshot, alreadyCompleted ->
                                 val pin = "${handle.peerId} ${handle.peerKey}"

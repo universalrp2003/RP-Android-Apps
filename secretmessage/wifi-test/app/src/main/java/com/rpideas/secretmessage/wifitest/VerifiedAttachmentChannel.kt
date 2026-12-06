@@ -5,7 +5,10 @@ package com.rpideas.secretmessage.wifitest
  * The owner may open it only after the native verified MLS OPEN event and must close it on every
  * session end. It transfers no files on its own, never stores media, and never exposes peer data.
  */
-internal class VerifiedAttachmentChannel(private val sendMls: (String) -> Boolean) {
+internal class VerifiedAttachmentChannel private constructor(private val sendBound: (Handle, String) -> Boolean) {
+    /** Simple transport for tests; production must use [withBoundSend] with atomic session checks. */
+    constructor(sendMls: (String) -> Boolean) : this({ _, wire -> sendMls(wire) })
+
     data class Handle(val generation: Long, val peerId: String, val peerKey: String)
     interface Listener {
         fun onFrame(handle: Handle, frame: AttachmentSignalCodec.Frame)
@@ -29,10 +32,7 @@ internal class VerifiedAttachmentChannel(private val sendMls: (String) -> Boolea
      * commit. It must be sent inside the currently verified MLS session; this method does not
      * infer readiness. Older peers ignore the unknown message. Not called by production yet.
      */
-    @Synchronized fun announceResume(handle: Handle): Boolean {
-        if (handle != current) return false
-        return runCatching { sendMls(RESUME_CAPABILITY) }.getOrDefault(false)
-    }
+    fun announceResume(handle: Handle): Boolean = sendWire(handle, RESUME_CAPABILITY)
 
     /** Recognition is bound to the exact verified session, never a remembered device alone. */
     @Synchronized fun receiveCapability(handle: Handle?, wire: String): Boolean {
@@ -50,10 +50,16 @@ internal class VerifiedAttachmentChannel(private val sendMls: (String) -> Boolea
     @Synchronized fun detach(handle: Handle, receiver: Listener) {
         if (handle == current && listener === receiver) listener = null
     }
-    @Synchronized fun send(handle: Handle, frame: AttachmentSignalCodec.Frame): Boolean {
-        if (handle != current) return false
+    fun send(handle: Handle, frame: AttachmentSignalCodec.Frame): Boolean {
         val encoded = runCatching { AttachmentSignalCodec.encode(frame) }.getOrNull() ?: return false
-        return runCatching { sendMls(encoded) }.getOrDefault(false)
+        return sendWire(handle, encoded)
+    }
+    private fun sendWire(handle: Handle, encoded: String): Boolean {
+        if (synchronized(this) { handle != current }) return false
+        // Never call the transport while holding the channel monitor: session teardown takes its
+        // own lock before closing this channel. The production callback rechecks the exact handle
+        // under that session lock, atomically with the native send.
+        return runCatching { sendBound(handle, encoded) }.getOrDefault(false)
     }
     /** Returns true for recognized frames, even if detached: never show transfer data as chat. */
     fun receive(encoded: String): Boolean {
@@ -76,8 +82,11 @@ internal class VerifiedAttachmentChannel(private val sendMls: (String) -> Boolea
         }
         runCatching { target.second?.onClosed(target.first) }
     }
-    private companion object {
+    companion object {
+        /** Callback must atomically verify this handle and send against session replacement. */
+        fun withBoundSend(send: (Handle, String) -> Boolean) = VerifiedAttachmentChannel(send)
+
         // Format 1, kind 9, version 1, durable checkpoint resume and receipt support.
-        val RESUME_CAPABILITY: String = java.util.Base64.getEncoder().encodeToString(byteArrayOf(1, 9, 1, 1))
+        private val RESUME_CAPABILITY: String = java.util.Base64.getEncoder().encodeToString(byteArrayOf(1, 9, 1, 1))
     }
 }

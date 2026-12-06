@@ -36,6 +36,31 @@ class VerifiedAttachmentChannelTest {
         channel.close(); assertEquals(2, listener.closes)
     }
 
+    @Test fun oldSendBlockedAtSessionLockCannotEnterReplacementSession() {
+        val sessionLock = Any()
+        val entered = java.util.concurrent.CountDownLatch(1)
+        val finished = java.util.concurrent.CountDownLatch(1)
+        var sent = false
+        var result = true
+        lateinit var channel: VerifiedAttachmentChannel
+        channel = VerifiedAttachmentChannel.withBoundSend { handle, _ ->
+            entered.countDown()
+            synchronized(sessionLock) {
+                if (channel.handle() != handle) false else { sent = true; true }
+            }
+        }
+        val first = channel.openVerified(peer)!!
+        synchronized(sessionLock) {
+            Thread { result = channel.send(first, frame); finished.countDown() }.start()
+            assertTrue(entered.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            channel.close()
+            assertNotEquals(first, channel.openVerified(peer))
+        }
+        assertTrue(finished.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        assertFalse(result); assertFalse(sent)
+        channel.close()
+    }
+
     @Test fun invalidFramesNeverReachMlsAndFailureIsReported() {
         var calls = 0
         val channel = VerifiedAttachmentChannel { calls++; false }
