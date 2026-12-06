@@ -68,6 +68,14 @@ class OfflineChatSafety(unittest.TestCase):
         self.assertIn('generation == awayPollGeneration', session)
         self.assertIn('awayPoll?.cancel(); awayPoll = null; awayPollGeneration++', session)
 
+    def test_resume_capability_is_not_advertised_before_durable_inbox_is_wired(self):
+        session = (WIFI / 'LanChatSession.kt').read_text()
+        channel = (WIFI / 'VerifiedAttachmentChannel.kt').read_text()
+        self.assertIn('attachmentSignals.receiveCapability(attachmentSignals.handle(), text)', session)
+        self.assertNotIn('attachmentSignals.announceResume(', session)
+        self.assertIn('handle != null && handle == current', channel)
+        self.assertIn('current = null; listener = null; remoteResume = false', channel)
+
     def test_unicode_can_be_queued_before_capabilities_are_known(self):
         app = (WIFI / 'WifiTestApp.kt').read_text()
         self.assertIn('sessionStatus == MlsSessionStatus.CONNECTED_MLS_VERIFIED && !unicodePeer', app)

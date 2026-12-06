@@ -45,4 +45,44 @@ class VerifiedAttachmentChannelTest {
         assertFalse(channel.send(handle, frame)); assertEquals(1, calls)
         channel.close()
     }
+    @Test fun resumeCapabilityIsBoundToOneVerifiedSessionAndNeverAssumed() {
+        val sent = ArrayList<String>()
+        val channel = VerifiedAttachmentChannel { sent.add(it); true }
+        val first = channel.openVerified(peer)!!
+        assertFalse(channel.peerSupportsResume(first))
+        assertFalse(channel.receiveCapability(first, "invalid"))
+        assertTrue(channel.announceResume(first))
+        val announcement = sent.single()
+        assertNull(PayloadCodec.decode(announcement)) // never a chat payload to old decoders
+        assertNull(AttachmentSignalCodec.decode(announcement))
+        assertTrue(channel.receiveCapability(null, announcement))
+        assertFalse(channel.peerSupportsResume(first))
+        assertTrue(channel.receiveCapability(first.copy(generation = 99), announcement))
+        assertFalse(channel.peerSupportsResume(first))
+        assertTrue(channel.receiveCapability(first, announcement))
+        assertTrue(channel.peerSupportsResume(first))
+        channel.close()
+        assertFalse(channel.peerSupportsResume(first))
+        assertFalse(channel.announceResume(first))
+        val second = channel.openVerified(peer)!!
+        assertFalse(channel.peerSupportsResume(second))
+        assertTrue(channel.receiveCapability(first, announcement)) // stale dispatch cannot enable it
+        assertFalse(channel.peerSupportsResume(second))
+        assertTrue(channel.receiveCapability(second, announcement))
+        assertTrue(channel.peerSupportsResume(second))
+        channel.close()
+        val changedKey = channel.openVerified("0123456789abcdef " + "b".repeat(64))!!
+        assertFalse(channel.peerSupportsResume(changedKey))
+        assertTrue(channel.receiveCapability(second, announcement))
+        assertFalse(channel.peerSupportsResume(changedKey))
+        channel.close()
+    }
+
+    @Test fun capabilitySendFailureDoesNotCreateRemoteSupport() {
+        val channel = VerifiedAttachmentChannel { false }
+        val handle = channel.openVerified(peer)!!
+        assertFalse(channel.announceResume(handle))
+        assertFalse(channel.peerSupportsResume(handle))
+        channel.close()
+    }
 }

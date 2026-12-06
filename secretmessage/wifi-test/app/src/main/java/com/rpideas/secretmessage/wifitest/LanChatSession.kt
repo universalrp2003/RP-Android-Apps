@@ -962,7 +962,8 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                     }
                     return
                 }
-                if (voiceSignals.receive(text) ||
+                if (attachmentSignals.receiveCapability(attachmentSignals.handle(), text) ||
+                    voiceSignals.receive(text) ||
                     (BuildConfig.VIDEO_CALL_AVAILABLE && videoSignals.receive(text)) ||
                     attachmentSignals.receive(text)
                 ) return
