@@ -46,7 +46,8 @@ internal class AttachmentUiController(
             // public storage is readable by every other app, so it happens only when the person
             // taps Save. The file is still received and kept encrypted in the meantime.
             null
-        }, enabled = enabled, now = SystemClock::elapsedRealtime)
+        }, queuedOutbox = { AndroidAttachmentQueueStorage.open(app).outbox() },
+            enabled = enabled, now = SystemClock::elapsedRealtime)
         // Relay completions to the session, which decides whether the chat was actually on screen.
         worker.onCompletedWhileAway = { voice, name ->
             // Keep an encrypted copy first: the cache file disappears when the chat ends, and the

@@ -962,8 +962,13 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                     }
                     return
                 }
-                if (attachmentSignals.receiveCapability(attachmentSignals.handle(), text) ||
-                    voiceSignals.receive(text) ||
+                if (attachmentSignals.receiveCapability(attachmentSignals.handle(), text)) {
+                    // Only an announcement inside this verified handle can wake the sender's
+                    // peer-pinned outbox. This app does not yet advertise receiver support.
+                    mutableAttachments.value?.worker?.wakeOutbox()
+                    return
+                }
+                if (voiceSignals.receive(text) ||
                     (BuildConfig.VIDEO_CALL_AVAILABLE && videoSignals.receive(text)) ||
                     attachmentSignals.receive(text)
                 ) return

@@ -9,6 +9,11 @@ import java.util.UUID
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 
 /** Real Android Keystore and private files, without network or a second phone. */
 @RunWith(AndroidJUnit4::class)
@@ -69,6 +74,43 @@ class AttachmentQueueKeystoreNativeTest {
             assertFalse(keystore.containsAlias(alias))
             assertArrayEquals(before, metadata.readBytes())
         } finally {
+            root.deleteRecursively()
+            KeyStore.getInstance("AndroidKeyStore").apply { load(null); deleteEntry(alias) }
+        }
+    }
+    @Test fun keystoreOutboxWorkerWaitsForCapabilityAndRemovesOnlyOnReceipt() = runBlocking {
+        val unique = UUID.randomUUID().toString()
+        val alias = "test_attachment_queue_$unique"
+        val root = File(app.noBackupFilesDir, "test-attachment-queue-$unique")
+        val wires = LinkedBlockingQueue<String>()
+        val channel = VerifiedAttachmentChannel { wires.offer(it) }
+        val handle = channel.openVerified(peerPin)!!
+        val store = AndroidAttachmentQueueStorage.openAt(root, alias).outbox()
+        val data = byteArrayOf(1, 2, 3, 4)
+        val item = store.enqueue(peerPin, "file.bin", "application/octet-stream", false, data.inputStream())
+        val worker = AttachmentTransferWorker(channel, handle,
+            queuedOutbox = { AndroidAttachmentQueueStorage.openAt(root, alias).outbox() },
+            now = android.os.SystemClock::elapsedRealtime)
+        try {
+            assertTrue(worker.start()); assertTrue(worker.wakeOutbox())
+            assertNull(wires.poll(300, TimeUnit.MILLISECONDS))
+            val capability = java.util.Base64.getEncoder().encodeToString(byteArrayOf(1, 9, 1, 1))
+            assertTrue(channel.receiveCapability(handle, capability))
+            assertTrue(worker.wakeOutbox())
+            val offer = AttachmentSignalCodec.decode(wires.poll(5, TimeUnit.SECONDS)!!) as AttachmentSignalCodec.Frame.Offer
+            assertEquals(item.offer.id, offer.id)
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Control(offer.id, AttachmentSignalCodec.ControlKind.ACCEPT))))
+            val chunk = AttachmentSignalCodec.decode(wires.poll(5, TimeUnit.SECONDS)!!) as AttachmentSignalCodec.Frame.Chunk
+            assertArrayEquals(data, chunk.data)
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Progress(offer.id, data.size.toLong()))))
+            assertEquals(AttachmentSignalCodec.Frame.Control(offer.id, AttachmentSignalCodec.ControlKind.FINISH),
+                AttachmentSignalCodec.decode(wires.poll(5, TimeUnit.SECONDS)!!))
+            assertEquals(1, store.list(peerPin).size)
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Control(offer.id, AttachmentSignalCodec.ControlKind.RECEIVED))))
+            withTimeout(5_000) { worker.state.first { it.phase == AttachmentTransferEngine.Phase.COMPLETE } }
+            assertTrue(store.list(peerPin).isEmpty())
+        } finally {
+            worker.close(); channel.close()
             root.deleteRecursively()
             KeyStore.getInstance("AndroidKeyStore").apply { load(null); deleteEntry(alias) }
         }

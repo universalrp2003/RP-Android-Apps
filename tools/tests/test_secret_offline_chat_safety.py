@@ -75,6 +75,9 @@ class OfflineChatSafety(unittest.TestCase):
         self.assertNotIn('attachmentSignals.announceResume(', session)
         self.assertIn('handle != null && handle == current', channel)
         self.assertIn('current = null; listener = null; remoteResume = false', channel)
+        controller = (WIFI / 'AttachmentUiController.kt').read_text()
+        self.assertIn('queuedOutbox = { AndroidAttachmentQueueStorage.open(app).outbox() }', controller)
+        self.assertIn('mutableAttachments.value?.worker?.wakeOutbox()', session)
 
     def test_unicode_can_be_queued_before_capabilities_are_known(self):
         app = (WIFI / 'WifiTestApp.kt').read_text()
