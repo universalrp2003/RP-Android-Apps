@@ -110,6 +110,11 @@ class DrawingDeckLayoutTest(unittest.TestCase):
                       "inserted letters use the one size the app chose")
         self.assertIn('val DEFAULT = LARGE', self.deck,
                       "the default is Large, as the owner asked")
+        emulator = (P / 'run-preview-on-emulator.sh').read_text()
+        self.assertNotIn('wait_for content-desc "Medium letter size"', emulator,
+                         "the emulator must not expect a removed selector")
+        self.assertIn('find_node content-desc "$size letter size"', emulator,
+                      "the emulator checks that size selectors stay absent")
 
     def test_tools_sit_below_the_pad(self):
         # "The draw pad move that two to bottom": Undo / Clear / Del belong under the pad.

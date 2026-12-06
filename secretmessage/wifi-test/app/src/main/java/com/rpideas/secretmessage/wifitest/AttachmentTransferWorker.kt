@@ -205,6 +205,14 @@ internal class AttachmentTransferWorker(
     fun decline(): Boolean = post { engine.decline() }
     fun cancel(): Boolean = post { engine.cancel() }
     fun reset(): Boolean = post { engine.reset(); emptyList() }
+    /** Delete one owned temporary without resetting or disturbing a newer active transfer. */
+    fun cleanupTemporary(cleanup: () -> Unit): Boolean = post {
+        if (runCatching { cleanup() }.isFailure) {
+            cleanupFailed = true
+            mutableIssue.value = "Could not remove a temporary file."
+        }
+        emptyList()
+    }
     fun resetAndCleanup(clear: () -> Boolean): Boolean = post {
         if (engine.reset()) {
             if (!clear()) {

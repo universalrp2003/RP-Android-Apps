@@ -32,10 +32,13 @@ class VoiceNotePolicy(unittest.TestCase):
         # transfer cleared that phase. The bubble now has its own `visible` flag and countdown.
         self.assertIn('var voiceBubble by remember', app)
         self.assertIn('inlineItemVisible = voiceBubble.visible', app)
-        self.assertIn('InlineVoiceMessage(session, controller, isNewest = true, onSave = onSaveAttachment)', app)
+        self.assertIn('InlineVoiceMessage(session, controller, incoming = voiceBubble.incoming, expectedFile = voiceBubble.file,', app)
         self.assertNotIn('it.voice && it.phase == AttachmentTransferEngine.Phase.COMPLETE', app)
         self.assertIn('if (inlineItemVisible) item', chat)
-        self.assertIn('VoiceNotePlayer(session, controller)', inline)
+        self.assertIn('VoiceNotePlayer(session, controller, it)', inline)
+        player = (K / 'VoiceNotePlayer.kt').read_text()
+        self.assertIn('controller.playableVoice() == expectedFile', player)
+        self.assertIn('takeIf { it == expectedFile }', player)
         # A finished transfer retires itself so the next message needs no tap; that must not take
         # the bubble with it, and the owner asked for no "Done" button in the conversation.
         self.assertIn('if (isNewest && controller.finishedOnItsOwn()) controller.retire()', inline)
@@ -50,9 +53,13 @@ class VoiceNotePolicy(unittest.TestCase):
         # Retiring frees the engine for the next message but must not delete a voice file the
         # bubble is still showing: that deletion is what made a played note vanish.
         self.assertIn('val keep = worker.state.value.voice && receivedFile != null', controller)
-        self.assertIn('fun releaseVoice()', controller)
+        self.assertIn('fun releaseVoice(expected: File?)', controller)
         # Expiry, and only expiry, releases the file.
-        self.assertIn('bubble.controller?.releaseVoice()', app)
+        self.assertIn('bubble.controller?.releaseVoice(bubble.file)', app)
+        self.assertIn('bubble.lifetimeSeconds * 1_000L', app)
+        self.assertNotIn('voiceViewSeconds = settings.viewSeconds', app)
+        self.assertIn('if (receivedFile == expected)', controller)
+        self.assertNotIn('storage.clear()', controller.split('fun releaseVoice(expected: File?)', 1)[1].split('override fun close()', 1)[0])
 
     def test_microphone_lives_inside_the_plus_in_the_corner(self):
         deck = (ROOT / 'secretmessage/product/src/main/java/com/rpideas/secretmessage/preview/ui/CustomInputDeck.kt').read_text()

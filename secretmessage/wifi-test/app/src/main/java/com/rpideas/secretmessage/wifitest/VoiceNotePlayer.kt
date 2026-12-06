@@ -18,11 +18,11 @@ import com.rpideas.secretmessage.preview.transport.MlsSessionStatus
 
 /** Play only on a deliberate tap after consent, transfer completion and digest verification. */
 @Composable
-internal fun VoiceNotePlayer(session: LanChatSession, controller: AttachmentUiController) {
+internal fun VoiceNotePlayer(session: LanChatSession, controller: AttachmentUiController, expectedFile: java.io.File) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val lease = remember(controller) { session.audioUseGate.newLease() }
-    var player by remember(controller) { mutableStateOf<MediaPlayer?>(null) }
-    var notice by remember(controller) { mutableStateOf<String?>(null) }
+    val lease = remember(controller, expectedFile) { session.audioUseGate.newLease() }
+    var player by remember(controller, expectedFile) { mutableStateOf<MediaPlayer?>(null) }
+    var notice by remember(controller, expectedFile) { mutableStateOf<String?>(null) }
     fun stop() {
         val old = player; player = null
         if (old != null) {
@@ -31,7 +31,7 @@ internal fun VoiceNotePlayer(session: LanChatSession, controller: AttachmentUiCo
             else notice = "Could not stop voice playback."
         }
     }
-    DisposableEffect(lifecycle, controller) {
+    DisposableEffect(lifecycle, controller, expectedFile) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_PAUSE) stop() }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer); stop() }
@@ -40,7 +40,8 @@ internal fun VoiceNotePlayer(session: LanChatSession, controller: AttachmentUiCo
         if (player != null) { stop(); return@TextButton }
         if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) ||
             session.sessionStatus.value != MlsSessionStatus.CONNECTED_MLS_VERIFIED || session.attachments.value !== controller) return@TextButton
-        val file = controller.playableVoice() ?: run { notice = "Voice message is unavailable."; return@TextButton }
+        val file = controller.playableVoice()?.takeIf { it == expectedFile }
+            ?: run { notice = "Voice message is unavailable."; return@TextButton }
         if (!lease.acquire()) { notice = "End the call or stop recording before playback."; return@TextButton }
         val p = runCatching { MediaPlayer() }.getOrNull() ?: run {
             lease.release(); notice = "Could not play the voice message."; return@TextButton
@@ -53,7 +54,7 @@ internal fun VoiceNotePlayer(session: LanChatSession, controller: AttachmentUiCo
             p.setOnPreparedListener {
                 if (player === p && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
                     session.sessionStatus.value == MlsSessionStatus.CONNECTED_MLS_VERIFIED &&
-                    session.attachments.value === controller && controller.playableVoice() != null) {
+                    session.attachments.value === controller && controller.playableVoice() == expectedFile) {
                     runCatching { p.start() }.onFailure { stop(); notice = "Could not play the voice message." }
                 } else if (player === p) stop()
             }

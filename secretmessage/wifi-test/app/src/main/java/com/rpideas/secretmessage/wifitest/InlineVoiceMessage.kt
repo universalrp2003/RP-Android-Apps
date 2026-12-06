@@ -42,6 +42,8 @@ import com.rpideas.secretmessage.preview.ui.PanelRaised
 internal fun InlineVoiceMessage(
     session: LanChatSession,
     controller: AttachmentUiController,
+    incoming: Boolean,
+    expectedFile: java.io.File?,
     isNewest: Boolean,
     onSave: (String) -> Unit,
 ) {
@@ -49,11 +51,9 @@ internal fun InlineVoiceMessage(
     // only a trigger: whether the note can be played depends on the file existing, not on the
     // transfer still being in any particular phase — a finished transfer retires itself at once.
     controller.worker.state.collectAsState()
-    // Direction comes from the file itself. `canSave()` is about the encrypted spare copy, which
-    // can outlive a message, so using it here made a note you sent look like a note you received.
-    val received = controller.playableVoice()
-    val incoming = received != null
-    val playable = isNewest && received != null
+    // Bind this bubble to the exact incoming file. An outgoing bubble must never play a previously
+    // received note, and a later receive must not silently replace the audio behind this bubble.
+    val playable = incoming && isNewest && expectedFile != null && controller.playableVoice() == expectedFile
 
     // A finished transfer keeps the engine busy until it is retired, and the owner must not have to
     // tap anything to send the next message — so it retires here, by itself. Retiring frees the
@@ -77,7 +77,7 @@ internal fun InlineVoiceMessage(
                     modifier = Modifier.semantics { contentDescription = "Voice message" },
                 )
                 if (playable) {
-                    VoiceNotePlayer(session, controller)
+                    expectedFile?.let { VoiceNotePlayer(session, controller, it) }
                 } else {
                     // No words: the microphone already says what kind of message this is.
                     Text(text = tr(if (incoming) "▶" else "▸"), color = Muted, fontSize = 16.sp)
@@ -86,7 +86,7 @@ internal fun InlineVoiceMessage(
             // Only the message still held by the engine can be saved: the app keeps no history,
             // so an older bubble has nothing behind it. One tap copies it to Downloads, where it
             // survives the chat, exactly as the owner asked.
-            if (isNewest && incoming && controller.lastDownload == null) {
+            if (playable && controller.lastDownload == null) {
                 TextButton(
                     onClick = { onSave("voice-note.m4a") },
                     modifier = Modifier.semantics { contentDescription = "Save voice message" },

@@ -16,6 +16,28 @@ import java.util.concurrent.TimeUnit
 
 class AttachmentTransferWorkerTest {
     @get:Rule val temp = TemporaryFolder()
+    @Test fun temporaryCleanupDoesNotResetOrCancelAnActiveTransfer() = runBlocking {
+        val outgoing = LinkedBlockingQueue<String>()
+        val channel = VerifiedAttachmentChannel { outgoing.offer(it) }
+        val handle = channel.openVerified("bbbbbbbbbbbbbbbb " + "b".repeat(64))!!
+        val worker = AttachmentTransferWorker(channel, handle, now = { 10L })
+        val file = temp.newFile("old-voice")
+        val data = byteArrayOf(1, 2, 3)
+        val offer = AttachmentSignalCodec.Frame.Offer("0123456789abcdef0123456789abcdef", "next.bin",
+            "application/octet-stream", data.size.toLong(), MessageDigest.getInstance("SHA-256").digest(data), false)
+        val cleaned = LinkedBlockingQueue<Boolean>()
+        try {
+            assertTrue(worker.start())
+            assertTrue(worker.offer(offer) { data.inputStream() })
+            assertEquals(offer.id, (AttachmentSignalCodec.decode(outgoing.poll(5, TimeUnit.SECONDS)!!) as AttachmentSignalCodec.Frame.Offer).id)
+            withTimeout(5_000) { worker.state.first { it.phase == AttachmentTransferEngine.Phase.OFFER_SENT } }
+            assertTrue(worker.cleanupTemporary { cleaned.offer(file.delete()) })
+            assertEquals(true, cleaned.poll(5, TimeUnit.SECONDS))
+            assertEquals(AttachmentTransferEngine.Phase.OFFER_SENT, worker.state.value.phase)
+            assertEquals(offer.id, worker.state.value.transferId)
+        } finally { worker.close(); channel.close() }
+    }
+
     @Test fun disabledTransfersDeclineOffersWithoutOpeningFiles() {
         val outgoing = LinkedBlockingQueue<String>()
         val channel = VerifiedAttachmentChannel { outgoing.offer(it) }

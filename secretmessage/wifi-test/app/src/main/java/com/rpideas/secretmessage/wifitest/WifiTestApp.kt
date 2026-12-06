@@ -154,21 +154,22 @@ internal fun WifiTestApp(
         if (!state.voice) return@LaunchedEffect
         if (state.phase == AttachmentTransferEngine.Phase.COMPLETE) {
             // A new note replaced whatever was showing, and the countdown starts now.
-            voiceBubble = VoiceBubble(visible = true, since = SystemClock.elapsedRealtime(), controller = attachments)
+            voiceBubble = VoiceBubble(visible = true, since = SystemClock.elapsedRealtime(), controller = attachments,
+                lifetimeSeconds = settings.lifetimeSeconds, incoming = !state.outgoing,
+                file = if (state.outgoing) null else attachments?.playableVoice())
         }
     }
-    // The countdown: a voice message lasts as long as the chat's own view timer, like every other
-    // message, and is removed from the screen when it runs out.
-    val voiceViewSeconds = settings.viewSeconds
+    // Capture the selected lifetime at arrival. The legacy viewSeconds setting is always zero;
+    // using it here removed a newly received note immediately.
     LaunchedEffect(voiceBubble) {
         val bubble = voiceBubble
         if (!bubble.visible) return@LaunchedEffect
         while (true) {
             delay(500)
-            if (SystemClock.elapsedRealtime() - bubble.since >= voiceViewSeconds * 1_000L) {
+            if (SystemClock.elapsedRealtime() - bubble.since >= bubble.lifetimeSeconds * 1_000L) {
                 // Expiry is local and silent: the other phone runs the same clock on the same moment.
                 // Now the file can go; it is no longer on screen.
-                bubble.controller?.releaseVoice()
+                bubble.controller?.releaseVoice(bubble.file)
                 voiceBubble = VoiceBubble()
                 break
             }
@@ -432,7 +433,8 @@ internal fun WifiTestApp(
                                 inlineItemVisible = voiceBubble.visible,
                                 inlineItem = {
                                     voiceBubble.playableController?.let { controller ->
-                                        InlineVoiceMessage(session, controller, isNewest = true, onSave = onSaveAttachment)
+                                        InlineVoiceMessage(session, controller, incoming = voiceBubble.incoming, expectedFile = voiceBubble.file,
+                                            isNewest = true, onSave = onSaveAttachment)
                                     }
                                 },
                                 // One "+" in the corner: a file, or hold-to-record voice. Hidden
@@ -527,6 +529,9 @@ private data class VoiceBubble(
     val visible: Boolean = false,
     val since: Long = 0L,
     val controller: AttachmentUiController? = null,
+    val lifetimeSeconds: Long = 0L,
+    val incoming: Boolean = false,
+    val file: java.io.File? = null,
 ) {
     /**
      * The controller to draw the bubble with, or null when there is no bubble.

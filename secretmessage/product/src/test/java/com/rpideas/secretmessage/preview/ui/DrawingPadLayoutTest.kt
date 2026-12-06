@@ -7,6 +7,12 @@ import org.junit.Test
 
 class DrawingPadLayoutTest {
     @Test
+    fun insertedLettersUseTheFixedLargeSize() {
+        assertEquals(DrawnLetterSizePreset.LARGE, DrawnLetterSizePreset.DEFAULT)
+        assertEquals(54f, DrawnLetterSizePreset.DEFAULT.heightDp, 0.01f)
+    }
+
+    @Test
     fun ownerPhoneSizesGetAPadAboutHalfTheScreenTall() {
         // About 360 x 682 dp usable: the pad is as wide as the deck allows.
         val narrowPhone = DrawingPadLayout.padSideDp(screenWidthDp = 360f, screenHeightDp = 682f)

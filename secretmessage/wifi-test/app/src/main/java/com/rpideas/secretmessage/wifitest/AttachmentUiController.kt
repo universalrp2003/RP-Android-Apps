@@ -258,10 +258,15 @@ internal class AttachmentUiController(
         }
     }
 
-    /** The voice bubble has run out of time: now the file really goes. */
-    fun releaseVoice() {
-        receivedFile = null
-        storage.clear()
+    /** Expire only the exact received voice shown by this bubble, never a newer transfer. */
+    fun releaseVoice(expected: File?) {
+        if (expected == null) return
+        worker.cleanupTemporary {
+            if (receivedFile == expected) {
+                storage.remove(expected)
+                receivedFile = null
+            }
+        }
     }
     override fun close() = worker.close()
 
