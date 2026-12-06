@@ -65,9 +65,7 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
     # left the bottom row for this host's drawing pad switch, so the toolbar key has nothing to
     # redirect. The embedded copy keeps the glyph and description only for layout parity; the host
     # supplies its own pad button in the deck.
-    s = replace_once(s, '''        Button globe = button(KeyLayoutPolicy.DRAW_KEY_LABEL, this::openDrawingPad);
-        globe.setContentDescription(KeyLayoutPolicy.DRAW_KEY_DESCRIPTION);''', '''        Button globe = button("✎", () -> { cancelWordSpace(); restoreAfterDelete = false; finishTamilComposition(); host.showDrawingPad(); });
-        globe.setContentDescription("Draw pad");''')
+    s = replace_once(s, '''        Button globe = button(KeyLayoutPolicy.DRAW_KEY_LABEL, this::openDrawingPad);''', '''        Button globe = button("✎", () -> { cancelWordSpace(); restoreAfterDelete = false; finishTamilComposition(); host.showDrawingPad(); });''')
     s = replace_once(s, '''            Intent intent = new Intent(this, AboutActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(intent);''', '            host.showAbout();')
     s = replace_once(s, '} else sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);', '} else host.backspace();')

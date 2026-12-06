@@ -81,22 +81,20 @@ public class KeyboardDrawPadTest {
 
         // The bottom row, left to right, as the owner drew it.
         Rect symbols = find("?123").getVisibleBounds();
-        Rect pad = findDescription("Draw pad").getVisibleBounds();
+        Rect pad = findDescription(KeyLayoutPolicy.DRAW_KEY_DESCRIPTION).getVisibleBounds();
         Rect space = find("space").getVisibleBounds();
         Rect language = findDescription("Switch Tamil and English").getVisibleBounds();
         assertTrue("The draw-pad key must be right of ?123: pad=" + pad + " symbols=" + symbols,
                 pad.centerX() > symbols.centerX());
         assertTrue("The draw-pad key must be left of the space bar: pad=" + pad + " space=" + space,
                 pad.centerX() < space.centerX());
-        assertTrue("The language key must be left of the space bar now: language=" + language,
-                language.centerX() < space.centerX());
         assertTrue("The language key takes the comma's place at the right-hand end: language=" + language
                         + " space=" + space + " symbols=" + symbols,
                 language.centerX() > space.centerX());
 
         // The pad opens, is drawn on, and copies a real picture without typing anything.
         String before = fieldText();
-        pad = findDescription("Draw pad").getVisibleBounds();
+        pad = findDescription(KeyLayoutPolicy.DRAW_KEY_DESCRIPTION).getVisibleBounds();
         device.click(pad.centerX(), pad.centerY());
         Thread.sleep(400);
         assertNotNull("The pad must open", device.wait(Until.findObject(By.text("✎ Draw")), 5000));

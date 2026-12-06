@@ -356,7 +356,9 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
         toolbarControls = new LinearLayout(this); toolbarControls.setOrientation(LinearLayout.HORIZONTAL);
         toolbar.addView(toolbarControls, new LinearLayout.LayoutParams(-2, -1));
         Button globe = button("✎", () -> { cancelWordSpace(); restoreAfterDelete = false; finishTamilComposition(); host.showDrawingPad(); });
-        globe.setContentDescription("Draw pad"); toolbarControls.addView(globe, new LinearLayout.LayoutParams(dp(38), dp(toolbarHeight - 2)));
+        // A different description from the bottom-row key: two controls with one name
+        // cannot be told apart by a screen reader or by the tests that check the layout.
+        globe.setContentDescription("Draw pad (top bar)"); toolbarControls.addView(globe, new LinearLayout.LayoutParams(dp(38), dp(toolbarHeight - 2)));
         Button calc = button("▦", () -> { cancelWordSpace(); finishTamilComposition(); restoreAfterDelete = false; calculator.clear(); calculatorOpen = true; render(); });
         calc.setContentDescription("Calculator / கணிப்பான்"); toolbarControls.addView(calc, new LinearLayout.LayoutParams(dp(38), dp(toolbarHeight - 2)));
         Button settings = button("⚙", () -> { cancelWordSpace(); finishTamilComposition(); restoreAfterDelete = false; settingsOpen = true; render(); });

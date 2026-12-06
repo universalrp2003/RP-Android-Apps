@@ -149,9 +149,10 @@ public class KeyboardInteractionTest {
         }
         assertVisibleInk("q", false);
         int firstKeyTop = text("q").getVisibleBounds().top;
-        // 6 Dec 2026: the toolbar's first key is now the draw pad, and the language key moved
-        // to the bottom row — both are still above the letter rows.
-        for (String desc : new String[]{"Draw pad", "Switch Tamil and English", "Keyboard settings"}) {
+        // 6 Dec 2026: the toolbar's first key is now the draw pad (a second, separately named
+        // control from the bottom-row pad key), and the language key moved to the bottom row, so
+        // only the toolbar controls are checked here for being above the letter rows.
+        for (String desc : new String[]{"Draw pad (top bar)", "Calculator / கணிப்பான்", "Keyboard settings"}) {
             UiObject2 control = device.wait(Until.findObject(By.desc(desc)), 5000);
             assertNotNull(control);
             assertTrue(desc + " should be above keys", control.getVisibleBounds().bottom <= firstKeyTop);
