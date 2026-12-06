@@ -47,7 +47,8 @@ internal class AttachmentMailbox(
         worker.scheduleWithFixedDelay({
             if (AndroidAttachmentQueueStorage.exists(app)) {
                 val result = runCatching { storageFactory().sweepExpired(System.currentTimeMillis()) }
-                if (result.getOrDefault(0) > 0) mutable.value.peerPin?.let(::refresh)
+                // Some peers may have expired even when another checkpoint was corrupt.
+                if (result.isFailure || result.getOrDefault(0) > 0) mutable.value.peerPin?.let(::refresh)
                 if (result.isFailure) synchronized(lock) {
                     if (mutable.value.peerPin != null)
                         mutable.value = mutable.value.copy(issue = "Could not read saved files. They were not removed.")

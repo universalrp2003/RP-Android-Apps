@@ -71,6 +71,23 @@ class AttachmentExpiryTest {
         } finally { appender.close() }
     }
 
+    @Test fun corruptItemDoesNotStopAnotherPeersExpiry() {
+        val root = temp.newFolder()
+        val brokenOffer = offer("1".repeat(32))
+        val goodOffer = offer("2".repeat(32))
+        for (item in listOf(brokenOffer, goodOffer)) {
+            val checkpoint = EncryptedAttachmentCheckpoint(root, { key }, peer, item, nowMillis = { 0L })
+            checkpoint.openAppender().use { it.write(bytes) }
+            assertTrue(checkpoint.markComplete())
+        }
+        val receipt = File(root, "${brokenOffer.id}/receipt")
+        receipt.writeBytes(receipt.readBytes().also { it[it.lastIndex] = (it.last().toInt() xor 1).toByte() })
+        assertThrows(IOException::class.java) { EncryptedAttachmentCheckpoint.sweepExpired(root, { key }, 10_080_000L) }
+        assertTrue(File(root, "${brokenOffer.id}/data").exists())
+        assertFalse(File(root, "${goodOffer.id}/data").exists())
+        assertTrue(File(root, "${goodOffer.id}/expired").exists())
+    }
+
     @Test fun partialAndCorruptDataAreNeverTurnedIntoSuccessfulExpiryReceipts() {
         val root = temp.newFolder()
         val offer = offer()
