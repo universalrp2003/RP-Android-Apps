@@ -14,7 +14,8 @@ import java.io.OutputStream
 internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChannel.Handle) : AutoCloseable {
     enum class Phase { IDLE, OFFER_SENT, OFFER_RECEIVED, SENDING, RECEIVING, COMPLETE, DECLINED, CANCELLED, FAILED }
     data class Snapshot(val phase: Phase = Phase.IDLE, val name: String = "", val size: Long = 0,
-                        val transferred: Long = 0, val voice: Boolean = false)
+                        val transferred: Long = 0, val voice: Boolean = false,
+                        val transferId: String = "", val outgoing: Boolean = false)
     var state = Snapshot()
         private set
     private var outbound: AttachmentOutbound? = null
@@ -30,7 +31,7 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
         val safe = source.copy(sha256 = source.sha256.copyOf())
         offer = safe
         outbound = AttachmentOutbound(peer, safe, openSnapshot, now)
-        state = Snapshot(Phase.OFFER_SENT, safe.name, safe.size, voice = safe.voice)
+        state = Snapshot(Phase.OFFER_SENT, safe.name, safe.size, voice = safe.voice, transferId = safe.id, outgoing = true)
         return listOf(safe.copy(sha256 = safe.sha256.copyOf()))
     }
 
@@ -51,7 +52,11 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
             runCatching { prefix.close() }
             return emptyList()
         }
-        if (inbound?.resume(output, prefix, checkpoint, discard) != true) return emptyList()
+        if (inbound?.resume(output, prefix, checkpoint, discard) != true) {
+            markCleanup()
+            state = state.copy(phase = Phase.FAILED)
+            return control(AttachmentSignalCodec.ControlKind.CANCEL)
+        }
         deadline = after(now, PROGRESS_WAIT_MS)
         state = state.copy(phase = Phase.RECEIVING, transferred = checkpoint)
         return offer?.id?.let { listOf(AttachmentSignalCodec.Frame.Resume(it, checkpoint)) } ?: emptyList()
@@ -69,7 +74,7 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
             if (state.phase != Phase.IDLE) return listOf(AttachmentSignalCodec.Frame.Control(frame.id, AttachmentSignalCodec.ControlKind.DECLINE))
             val safe = frame.copy(sha256 = frame.sha256.copyOf())
             offer = safe; inbound = AttachmentInbound(peer, safe); deadline = after(now, OFFER_WAIT_MS)
-            state = Snapshot(Phase.OFFER_RECEIVED, safe.name, safe.size, voice = safe.voice)
+            state = Snapshot(Phase.OFFER_RECEIVED, safe.name, safe.size, voice = safe.voice, transferId = safe.id)
             return emptyList()
         }
         if (offer?.id != frame.id) return emptyList()
@@ -137,6 +142,15 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
         cancelLocal()
         return message
     }
+    /** Defensive copy for a receiver preparing a peer-bound checkpoint. */
+    fun pendingOffer(): AttachmentSignalCodec.Frame.Offer? =
+        offer?.takeIf { state.phase == Phase.OFFER_RECEIVED }?.let { it.copy(sha256 = it.sha256.copyOf()) }
+
+    /** Do not claim completion when the receiver could not durably commit its receipt. */
+    fun localCommitFailed() {
+        if (state.phase == Phase.COMPLETE && !state.outgoing) state = state.copy(phase = Phase.FAILED)
+    }
+
     /** A frame could not be queued into MLS: never report success or retain a partial file. */
     fun transportFailed() { if (active()) { outbound?.fail(); inbound?.cancel(); markCleanup(); state = state.copy(phase = Phase.FAILED) } }
     /** Call only after a terminal result has been shown; allows the next transfer in this chat. */

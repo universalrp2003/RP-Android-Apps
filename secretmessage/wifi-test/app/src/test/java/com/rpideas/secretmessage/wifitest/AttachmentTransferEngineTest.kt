@@ -97,7 +97,9 @@ class AttachmentTransferEngineTest {
         receiver.receive(alice, wire(sentOffer), 1)
         var removed = false
         val output = ByteArrayOutputStream()
-        assertTrue(receiver.resume(output, ByteArrayInputStream(byteArrayOf(1)), 2, { removed = true }, 2).isEmpty())
+        val cancel = receiver.resume(output, ByteArrayInputStream(byteArrayOf(1)), 2, { removed = true }, 2)
+        assertEquals(listOf(AttachmentSignalCodec.Frame.Control(id, AttachmentSignalCodec.ControlKind.CANCEL)), cancel)
+        assertEquals(AttachmentTransferEngine.Phase.FAILED, receiver.state.phase)
         assertTrue(removed)
         val foreign = AttachmentSignalCodec.Frame.Resume(id, 1L)
         assertTrue(sender.receive(bob.copy(generation = 2), foreign, 3).isEmpty())

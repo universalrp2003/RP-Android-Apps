@@ -140,4 +140,74 @@ class AttachmentTransferWorkerTest {
             assertTrue(first.start()); assertFalse(second.start())
         } finally { first.close(); second.close(); channel.close() }
     }
+    @Test fun checkpointResumeRequiresPeerCapabilityAndCommitsBeforeReceipt() = runBlocking {
+        val outgoing = LinkedBlockingQueue<String>()
+        val durable = java.util.concurrent.atomic.AtomicBoolean(false)
+        val receiptBeforeCommit = java.util.concurrent.atomic.AtomicBoolean(false)
+        val channel = VerifiedAttachmentChannel { encoded ->
+            val frame = AttachmentSignalCodec.decode(encoded)
+            if (frame is AttachmentSignalCodec.Frame.Control && frame.kind == AttachmentSignalCodec.ControlKind.RECEIVED && !durable.get()) {
+                receiptBeforeCommit.set(true)
+            }
+            outgoing.offer(encoded)
+        }
+        val handle = channel.openVerified("aaaaaaaaaaaaaaaa " + "a".repeat(64))!!
+        val id = "0123456789abcdef0123456789abcdef"
+        val bytes = byteArrayOf(1, 2, 3, 4, 5)
+        val offer = AttachmentSignalCodec.Frame.Offer(id, "file.bin", "application/octet-stream", bytes.size.toLong(),
+            MessageDigest.getInstance("SHA-256").digest(bytes), false)
+        val output = ByteArrayOutputStream().also { it.write(bytes, 0, 2) }
+        val receiver = AttachmentTransferWorker(channel, handle, beforeReceipt = { snapshot ->
+            assertEquals(id, snapshot.transferId)
+            assertFalse(snapshot.outgoing)
+            durable.set(true)
+            true
+        }, now = { 10L })
+        try {
+            assertTrue(receiver.start())
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(offer)))
+            withTimeout(5_000) { receiver.state.first { it.phase == AttachmentTransferEngine.Phase.OFFER_RECEIVED } }
+            var opened = false
+            assertFalse(receiver.resume(false) { opened = true; error("legacy peer must not get resume") })
+            assertFalse(opened)
+            assertTrue(receiver.resume(true) { selected ->
+                assertEquals(id, selected.id)
+                AttachmentTransferWorker.ResumeTarget(output, ByteArrayInputStream(bytes.copyOf(2)), 2) {}
+            })
+            val resume = AttachmentSignalCodec.decode(outgoing.poll(5, TimeUnit.SECONDS)!!)
+            assertEquals(AttachmentSignalCodec.Frame.Resume(id, 2), resume)
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Chunk(id, 2, bytes.copyOfRange(2, 5)))))
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Control(id, AttachmentSignalCodec.ControlKind.FINISH))))
+            assertEquals(AttachmentSignalCodec.Frame.Progress(id, 5), AttachmentSignalCodec.decode(outgoing.poll(5, TimeUnit.SECONDS)!!))
+            assertEquals(AttachmentSignalCodec.Frame.Control(id, AttachmentSignalCodec.ControlKind.RECEIVED),
+                AttachmentSignalCodec.decode(outgoing.poll(5, TimeUnit.SECONDS)!!))
+            withTimeout(5_000) { receiver.state.first { it.phase == AttachmentTransferEngine.Phase.COMPLETE } }
+            assertTrue(durable.get()); assertFalse(receiptBeforeCommit.get())
+            assertArrayEquals(bytes, output.toByteArray())
+        } finally { receiver.close(); channel.close() }
+    }
+
+    @Test fun failedDurableCommitWithholdsReceiptSoSenderKeepsItsCopy() = runBlocking {
+        val outgoing = LinkedBlockingQueue<String>()
+        val channel = VerifiedAttachmentChannel { outgoing.offer(it) }
+        val handle = channel.openVerified("aaaaaaaaaaaaaaaa " + "a".repeat(64))!!
+        val id = "0123456789abcdef0123456789abcdef"
+        val bytes = byteArrayOf(1, 2, 3)
+        val offer = AttachmentSignalCodec.Frame.Offer(id, "file.bin", "application/octet-stream", 3,
+            MessageDigest.getInstance("SHA-256").digest(bytes), false)
+        val receiver = AttachmentTransferWorker(channel, handle, beforeReceipt = { false }, now = { 10L })
+        try {
+            assertTrue(receiver.start())
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(offer)))
+            withTimeout(5_000) { receiver.state.first { it.phase == AttachmentTransferEngine.Phase.OFFER_RECEIVED } }
+            assertTrue(receiver.resume(true) { AttachmentTransferWorker.ResumeTarget(ByteArrayOutputStream(), ByteArrayInputStream(byteArrayOf()), 0) {} })
+            assertEquals(AttachmentSignalCodec.Frame.Resume(id, 0), AttachmentSignalCodec.decode(outgoing.poll(5, TimeUnit.SECONDS)!!))
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Chunk(id, 0, bytes))))
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Control(id, AttachmentSignalCodec.ControlKind.FINISH))))
+            assertEquals(AttachmentSignalCodec.Frame.Progress(id, 3), AttachmentSignalCodec.decode(outgoing.poll(5, TimeUnit.SECONDS)!!))
+            withTimeout(5_000) { receiver.state.first { it.phase == AttachmentTransferEngine.Phase.FAILED } }
+            assertNull(outgoing.poll(300, TimeUnit.MILLISECONDS))
+            assertTrue(receiver.issue.value!!.contains("retried"))
+        } finally { receiver.close(); channel.close() }
+    }
 }
