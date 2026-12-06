@@ -27,6 +27,14 @@ internal class AndroidAttachmentQueueStorage private constructor(
     fun checkpoint(peer: VerifiedAttachmentChannel.Handle, offer: AttachmentSignalCodec.Frame.Offer): EncryptedAttachmentCheckpoint =
         EncryptedAttachmentCheckpoint(File(root, "checkpoints"), { secret }, peer, offer)
 
+    /** Completed encrypted receives recoverable after process death; call from a worker. */
+    fun completed(peerPin: String): List<AttachmentSignalCodec.Frame.Offer> =
+        EncryptedAttachmentCheckpoint.completed(File(root, "checkpoints"), { secret }, peerPin)
+
+    /** Stream a completed, peer-bound receive without loading it all in memory. */
+    fun openCompleted(peerPin: String, offer: AttachmentSignalCodec.Frame.Offer): java.io.InputStream =
+        EncryptedAttachmentCheckpoint.openCompleted(File(root, "checkpoints"), { secret }, peerPin, offer)
+
     /** Create alongside a worker bound to this exact verified handle. */
     fun receiver(peer: VerifiedAttachmentChannel.Handle): DurableAttachmentReceiver =
         DurableAttachmentReceiver { offer -> checkpoint(peer, offer) }

@@ -35,6 +35,16 @@ class AttachmentQueueKeystoreNativeTest {
             val checkpoint = reopened.checkpoint(peer.copy(generation = 2), item.offer)
             assertEquals(100L, checkpoint.offset())
             assertArrayEquals(data.copyOf(100), checkpoint.openPrefix().use { it.readBytes() })
+            checkpoint.openAppender().use { output ->
+                output.write(data, 100, 16 * 1024)
+                output.write(data, 100 + 16 * 1024, data.size - 100 - 16 * 1024)
+            }
+            assertTrue(checkpoint.markComplete())
+            val afterRestart = AndroidAttachmentQueueStorage.openAt(root, alias)
+            val completed = afterRestart.completed(peerPin)
+            assertEquals(listOf(item.offer.id), completed.map { it.id })
+            assertArrayEquals(data, afterRestart.openCompleted(peerPin, completed.single()).use { it.readBytes() })
+            assertTrue(afterRestart.completed("aaaaaaaaaaaaaaaa " + "b".repeat(64)).isEmpty())
             val metadata = File(root, "outbox/${item.offer.id}/meta").readBytes().toString(Charsets.ISO_8859_1)
             assertFalse(metadata.contains("private-name.bin"))
             assertFalse(metadata.contains(peerPin))

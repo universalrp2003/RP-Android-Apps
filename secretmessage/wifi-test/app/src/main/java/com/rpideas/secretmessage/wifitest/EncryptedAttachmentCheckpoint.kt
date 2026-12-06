@@ -99,9 +99,10 @@ internal class EncryptedAttachmentCheckpoint(
     }
 
     /**
-     * Durably record that the full file passed its digest. This permits a repeated offer after a
-     * lost receipt to be acknowledged without showing the user a second copy. No marker is made
-     * for a partial or damaged file. Call on a worker after the appender has closed.
+     * Durably record that the full file passed its digest. A retry after a lost receipt can reuse
+     * the completed bytes. The marker does not prove that a chat item or notification was shown;
+     * publication must be idempotent by transfer ID. No marker is made for a partial or damaged
+     * file. Call on a worker after the appender has closed.
      */
     @Synchronized fun markComplete(): Boolean {
         return synchronized(STORAGE_LOCK) {
@@ -126,7 +127,7 @@ internal class EncryptedAttachmentCheckpoint(
         }
     }
 
-    /** Re-check both the authenticated marker and file content before suppressing a duplicate. */
+    /** Re-check both the authenticated marker and file content before reusing a completed item. */
     @Synchronized fun isComplete(): Boolean = synchronized(STORAGE_LOCK) {
         if (storageKey in OPEN_APPENDERS) throw IOException("Checkpoint is in use")
         val marker = File(folder, RECEIPT)
@@ -187,23 +188,12 @@ internal class EncryptedAttachmentCheckpoint(
     }
 
     private fun verifyMetadata() {
-        val metadata = File(folder, META)
-        if (!metadata.isFile || metadata.length() !in 1..MAX_META_SEALED) throw IOException("Checkpoint metadata missing")
-        val plain = RandomAccessFile(metadata, "r").use { input ->
-            val value = readRecord(input, "meta", 0, MAX_META)
-            if (input.filePointer != input.length()) throw IOException("Trailing checkpoint metadata")
-            value
-        }
-        DataInputStream(ByteArrayInputStream(plain)).use { input ->
-            val id = input.readUTF()
-            val pin = input.readUTF()
-            val existing = AttachmentSignalCodec.decode(input.readUTF()) as? AttachmentSignalCodec.Frame.Offer
-                ?: throw IOException("Invalid checkpoint metadata")
-            if (input.read() != -1 || id != peer.peerId || pin != peer.peerKey || existing.id != offer.id ||
-                existing.name != offer.name || existing.mime != offer.mime || existing.voice != offer.voice ||
-                existing.size != offer.size || !MessageDigest.isEqual(existing.sha256, offer.sha256)) {
-                throw IOException("Checkpoint belongs to another peer or attachment")
-            }
+        val saved = readMetadata(folder, key, offer.id)
+        val existing = saved.offer
+        if (saved.peerId != peer.peerId || saved.peerKey != peer.peerKey ||
+            existing.name != offer.name || existing.mime != offer.mime || existing.voice != offer.voice ||
+            existing.size != offer.size || !MessageDigest.isEqual(existing.sha256, offer.sha256)) {
+            throw IOException("Checkpoint belongs to another peer or attachment")
         }
     }
 
@@ -271,19 +261,8 @@ internal class EncryptedAttachmentCheckpoint(
         out.writeInt(plain.size); out.write(cipher.iv); out.write(sealed)
     }
 
-    private fun readRecord(file: RandomAccessFile, kind: String, index: Int, maximum: Int): ByteArray {
-        try {
-            val length = file.readInt()
-            if (length !in 1..maximum) throw IOException("Invalid checkpoint record size")
-            val nonce = ByteArray(NONCE); file.readFully(nonce)
-            val sealed = ByteArray(length + TAG); file.readFully(sealed)
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, nonce))
-            cipher.updateAAD(aad(kind, index))
-            return cipher.doFinal(sealed)
-        } catch (failure: IOException) { throw failure }
-        catch (failure: Exception) { throw IOException("Checkpoint authentication failed", failure) }
-    }
+    private fun readRecord(file: RandomAccessFile, kind: String, index: Int, maximum: Int): ByteArray =
+        readRecord(file, key, offer.id, kind, index, maximum)
 
     private inner class PrefixInput(private val file: RandomAccessFile, private val count: Int, private val size: Long) : InputStream() {
         private var index = 0
@@ -316,20 +295,99 @@ internal class EncryptedAttachmentCheckpoint(
         override fun close() { if (!closed) { closed = true; file.close() } }
     }
 
-    private companion object {
-        const val DATA = "data"
-        const val META = "meta"
-        const val RECEIPT = "receipt"
-        const val MAGIC = 0x50544331
-        const val NONCE = 12
-        const val TAG = 16
-        const val MAX_META = 4096
-        const val MAX_META_SEALED = MAX_META + 4L + NONCE + TAG
-        const val DEFAULT_QUOTA = 512L * 1024 * 1024
-        const val DEFAULT_COUNT = 32
-        val ID = Regex("[0-9a-f]{32}")
-        val STORAGE_LOCK = Any()
+    companion object {
+        private data class Metadata(val peerId: String, val peerKey: String, val offer: AttachmentSignalCodec.Frame.Offer)
+
+        /**
+         * Discover durable completed receives for one full remembered pin, without relying on a
+         * live session or an in-memory UI callback. Call off the UI thread. An authenticated
+         * completion marker and full-file digest are checked before an item is returned. Partial
+         * and currently active checkpoints are not completed inbox items. Corruption is surfaced;
+         * it is never silently interpreted as an empty or successfully delivered item.
+         */
+        fun completed(root: File, key: () -> SecretKey, peerPin: String): List<AttachmentSignalCodec.Frame.Offer> =
+            synchronized(STORAGE_LOCK) {
+                val peer = peerHandle(peerPin)
+                if (!root.exists()) return@synchronized emptyList()
+                if (!root.isDirectory) throw IOException("Invalid checkpoint directory")
+                val folders = root.listFiles() ?: throw IOException("Cannot inspect checkpoints")
+                folders.filter { it.isDirectory && ID.matches(it.name) }.sortedBy { it.name }.mapNotNull { folder ->
+                    if (folder.canonicalPath in OPEN_APPENDERS || !File(folder, RECEIPT).exists()) return@mapNotNull null
+                    val metadata = readMetadata(folder, key, folder.name)
+                    if (metadata.peerId != peer.peerId || metadata.peerKey != peer.peerKey) return@mapNotNull null
+                    val checkpoint = EncryptedAttachmentCheckpoint(root, key, peer, metadata.offer)
+                    if (!checkpoint.isComplete()) throw IOException("Completed checkpoint failed verification")
+                    metadata.offer.copy(sha256 = metadata.offer.sha256.copyOf())
+                }
+            }
+
+        /** Open an authenticated completed item for a matching remembered pin; never partial data. */
+        fun openCompleted(root: File, key: () -> SecretKey, peerPin: String,
+                          offer: AttachmentSignalCodec.Frame.Offer): InputStream = synchronized(STORAGE_LOCK) {
+            val peer = peerHandle(peerPin)
+            // Do not let an invalid or missing item create a new checkpoint on a read path.
+            val folder = File(root, offer.id)
+            if (!ID.matches(offer.id) || !folder.isDirectory || !File(folder, RECEIPT).isFile)
+                throw IOException("Completed checkpoint not found")
+            val checkpoint = EncryptedAttachmentCheckpoint(root, key, peer, offer)
+            if (!checkpoint.isComplete()) throw IOException("Completed checkpoint failed verification")
+            checkpoint.openPrefix()
+        }
+
+        private fun peerHandle(pin: String): VerifiedAttachmentChannel.Handle {
+            val parts = pin.split(' ')
+            require(parts.size == 2 && parts[0].matches(Regex("[0-9a-f]{16}")) &&
+                parts[1].matches(Regex("[0-9a-f]{64}"))) { "Invalid target phone" }
+            return VerifiedAttachmentChannel.Handle(0, parts[0], parts[1])
+        }
+
+        private fun readMetadata(folder: File, key: () -> SecretKey, id: String): Metadata {
+            val metadata = File(folder, META)
+            if (!metadata.isFile || metadata.length() !in 1..MAX_META_SEALED) throw IOException("Checkpoint metadata missing")
+            val plain = RandomAccessFile(metadata, "r").use { input ->
+                val value = readRecord(input, key, id, "meta", 0, MAX_META)
+                if (input.filePointer != input.length()) throw IOException("Trailing checkpoint metadata")
+                value
+            }
+            return DataInputStream(ByteArrayInputStream(plain)).use { input ->
+                val peerId = input.readUTF()
+                val peerKey = input.readUTF()
+                val offer = AttachmentSignalCodec.decode(input.readUTF()) as? AttachmentSignalCodec.Frame.Offer
+                    ?: throw IOException("Invalid checkpoint metadata")
+                if (input.read() != -1 || offer.id != id || !peerId.matches(Regex("[0-9a-f]{16}")) ||
+                    !peerKey.matches(Regex("[0-9a-f]{64}"))) throw IOException("Invalid checkpoint metadata")
+                Metadata(peerId, peerKey, offer)
+            }
+        }
+
+        private fun readRecord(file: RandomAccessFile, key: () -> SecretKey, id: String,
+                               kind: String, index: Int, maximum: Int): ByteArray {
+            try {
+                val length = file.readInt()
+                if (length !in 1..maximum) throw IOException("Invalid checkpoint record size")
+                val nonce = ByteArray(NONCE); file.readFully(nonce)
+                val sealed = ByteArray(length + TAG); file.readFully(sealed)
+                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, nonce))
+                cipher.updateAAD("phone-to-phone-checkpoint-v1:$id:$kind:$index".toByteArray(Charsets.UTF_8))
+                return cipher.doFinal(sealed)
+            } catch (failure: IOException) { throw failure }
+            catch (failure: Exception) { throw IOException("Checkpoint authentication failed", failure) }
+        }
+
+        private const val DATA = "data"
+        private const val META = "meta"
+        private const val RECEIPT = "receipt"
+        private const val MAGIC = 0x50544331
+        private const val NONCE = 12
+        private const val TAG = 16
+        private const val MAX_META = 4096
+        private const val MAX_META_SEALED = MAX_META + 4L + NONCE + TAG
+        private const val DEFAULT_QUOTA = 512L * 1024 * 1024
+        private const val DEFAULT_COUNT = 32
+        private val ID = Regex("[0-9a-f]{32}")
+        private val STORAGE_LOCK = Any()
         // Process-local only. A stale instance must never delete another session's live appender.
-        val OPEN_APPENDERS = mutableSetOf<String>()
+        private val OPEN_APPENDERS = mutableSetOf<String>()
     }
 }

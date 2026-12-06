@@ -150,4 +150,75 @@ class EncryptedAttachmentCheckpointTest {
         assertTrue(older.markComplete())
         assertTrue(newer.isComplete())
     }
+    @Test fun completedInboxCanBeRediscoveredAndStreamedForTheSameFullPin() {
+        val pin = peer.peerId + " " + peer.peerKey
+        assertTrue(EncryptedAttachmentCheckpoint.completed(temp.root, { key }, pin).isEmpty())
+        val partial = open()
+        partial.openAppender().use { it.write(bytes, 0, 100) }
+        assertTrue(EncryptedAttachmentCheckpoint.completed(temp.root, { key }, pin).isEmpty())
+        assertThrows(IOException::class.java) {
+            EncryptedAttachmentCheckpoint.openCompleted(temp.root, { key }, pin, offer)
+        }
+        partial.openAppender().use { it.write(bytes, 100, bytes.size - 100) }
+        assertTrue(partial.markComplete())
+        val list = EncryptedAttachmentCheckpoint.completed(temp.root, { key }, pin)
+        assertEquals(listOf(offer.id), list.map { it.id })
+        assertArrayEquals(bytes, EncryptedAttachmentCheckpoint.openCompleted(temp.root, { key }, pin, list.single()).use { it.readBytes() })
+        assertTrue(EncryptedAttachmentCheckpoint.completed(temp.root, { key }, peer.peerId + " " + "b".repeat(64)).isEmpty())
+        assertTrue(EncryptedAttachmentCheckpoint.completed(temp.root, { key }, "fedcba9876543210 " + peer.peerKey).isEmpty())
+        assertThrows(IOException::class.java) {
+            EncryptedAttachmentCheckpoint.openCompleted(temp.root, { key }, peer.peerId + " " + "b".repeat(64), offer)
+        }
+        val changed = offer.copy(name = "different.txt")
+        assertThrows(IOException::class.java) {
+            EncryptedAttachmentCheckpoint.openCompleted(temp.root, { key }, pin, changed)
+        }
+        list.single().sha256[0] = (list.single().sha256[0].toInt() xor 1).toByte()
+        assertArrayEquals(offer.sha256, EncryptedAttachmentCheckpoint.completed(temp.root, { key }, pin).single().sha256)
+        assertTrue(open().isComplete())
+    }
+
+    @Test fun completedInboxFailsClosedOnCorruptionAndDoesNotCreateOnRead() {
+        val pin = peer.peerId + " " + peer.peerKey
+        val missing = temp.root.resolve("missing")
+        assertThrows(IOException::class.java) {
+            EncryptedAttachmentCheckpoint.openCompleted(missing, { key }, pin, offer)
+        }
+        assertFalse(missing.exists())
+        val checkpoint = open()
+        checkpoint.openAppender().use { output ->
+            output.write(bytes, 0, 16 * 1024)
+            output.write(bytes, 16 * 1024, bytes.size - 16 * 1024)
+        }
+        assertTrue(checkpoint.markComplete())
+        checkpoint.openAppender().use {
+            assertTrue(EncryptedAttachmentCheckpoint.completed(temp.root, { key }, pin).isEmpty())
+        }
+        assertEquals(1, EncryptedAttachmentCheckpoint.completed(temp.root, { key }, pin).size)
+        val stored = temp.root.resolve(offer.id).resolve("data")
+        val ciphertext = stored.readBytes()
+        ciphertext[ciphertext.lastIndex] = (ciphertext.last().toInt() xor 1).toByte()
+        stored.writeBytes(ciphertext)
+        assertThrows(IOException::class.java) { EncryptedAttachmentCheckpoint.completed(temp.root, { key }, pin) }
+        assertThrows(IOException::class.java) { EncryptedAttachmentCheckpoint.openCompleted(temp.root, { key }, pin, offer) }
+        assertArrayEquals(ciphertext, stored.readBytes())
+    }
+    @Test fun completedInboxRejectsTamperedMarkerOrWrongStorageKey() {
+        val pin = peer.peerId + " " + peer.peerKey
+        val checkpoint = open()
+        checkpoint.openAppender().use { output ->
+            output.write(bytes, 0, 16 * 1024)
+            output.write(bytes, 16 * 1024, bytes.size - 16 * 1024)
+        }
+        assertTrue(checkpoint.markComplete())
+        val wrongKey = SecretKeySpec(ByteArray(32) { 42 }, "AES")
+        assertThrows(IOException::class.java) { EncryptedAttachmentCheckpoint.completed(temp.root, { wrongKey }, pin) }
+        val marker = temp.root.resolve(offer.id).resolve("receipt")
+        val sealed = marker.readBytes()
+        sealed[sealed.lastIndex] = (sealed.last().toInt() xor 1).toByte()
+        marker.writeBytes(sealed)
+        assertThrows(IOException::class.java) { EncryptedAttachmentCheckpoint.completed(temp.root, { key }, pin) }
+        assertTrue(marker.exists())
+        assertTrue(temp.root.resolve(offer.id).resolve("data").exists())
+    }
 }
