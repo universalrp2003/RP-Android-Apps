@@ -1,18 +1,74 @@
-# Phone to Phone — Tamilan Store listing draft
+# Phone to Phone — Tamilan Store listing
 
-**State: not published; do not add to a live catalog or show an install button yet.** The signed release APK, release tag, exact byte size, SHA-256 and required real-phone checks do not exist yet. A live Tamilan Store entry requires those verified coordinates, followed by a compatible Store catalog update; never use a guessed URL, placeholder digest or debug APK.
+**State: published and listed.** The signed APK, its release page, its exact byte size and its
+SHA-256 all exist and are the ones below. The Tamilan Store reads them from the live catalog
+(`catalog-v7.json`, entry id `phonetophone`), so the listing and the download cannot drift apart.
 
 - **Display name:** Phone to Phone
+- **Tamil name:** தொலைபேசி தொடர்பு
 - **Package:** `com.rpideas.phonetophone`
-- **Initial version planned:** 1.0.0 (version code 1)
+- **Current version:** 1.3.3 (version code 7)
+- **Installs over:** 1.0.0, 1.1.0, 1.2.0, 1.3.0, 1.3.1 and 1.3.2 — same signing identity, so it is an
+  ordinary update. Nothing needs uninstalling, and chat history is kept.
 - **Category:** Communication
-- **Short description (English):** Private two-phone chat with voice calls and file attachments.
-- **Short description (Tamil):** இரண்டு தொலைபேசிகளுக்கான தனிப்பட்ட அரட்டை, குரல் அழைப்பு, கோப்பு இணைப்புகள்.
-- **Long description (English):** A separate app for one-to-one chat, voice calls and file attachments between two phones. Compare the safety code before trusting a new device. Internet voice media uses direct connections with STUN; there is no TURN media relay, so calls can fail on some networks. The first version does not include video calls or request camera access. The app has not had an independent security review. No offline message queue or group chat.
-- **Long description (Tamil):** இரண்டு தொலைபேசிகளுக்கிடையேயான தனி ஒருவருக்கு ஒருவர் அரட்டை, குரல் அழைப்பு, கோப்பு இணைப்புகள். புதிய சாதனத்தை நம்புவதற்கு முன் பாதுகாப்புக் குறியீட்டை ஒப்பிடுங்கள். இணைய குரல் ஊடகம் STUN உதவியுடன் நேரடி இணைப்பைப் பயன்படுத்துகிறது; TURN relay இல்லாததால் சில வலையமைப்புகளில் அழைப்பு தோல்வியடையலாம். முதல் பதிப்பில் காணொளி அழைப்பும் கேமரா அணுகலும் இல்லை. சுயாதீனப் பாதுகாப்பு ஆய்வு செய்யப்படவில்லை. ஆஃப்லைன் செய்தி வரிசையோ குழு அரட்டையோ இல்லை.
-- **Official guide / About:** https://universalrp2003.github.io/RP-Android-Apps/phone-to-phone-guide.html
-- **App module source:** https://github.com/universalrp2003/RP-Android-Apps/tree/main/secretmessage/phone-to-phone
-- **Shared communication source:** https://github.com/universalrp2003/RP-Android-Apps/tree/main/secretmessage/wifi-test
-- **Package permissions to disclose:** INTERNET, foreground-service/notification and background-ready features, microphone (person initiated), document-picker attachment flow. Camera must remain absent in v1.
+- **Minimum Android:** 8.0 (API 26)
 
-Before catalog inclusion: finish the signed release build and package/permission tests; exercise the signed candidate on real phones for chat, invites, identity comparison, voice, attachments, background behavior, Wi-Fi/mobile-data limitations and fresh install; record exact candidate artifact provenance; obtain owner acceptance of those test results; publish without rebuilding the approved bytes; then update Tamilan Store, the website catalog, digests and release receipts from the exact published APK metadata.
+## Verified download coordinates
+
+| Field | Value |
+|---|---|
+| Release page | https://github.com/universalrp2003/RP-Android-Apps/releases/tag/phone-to-phone-v1.3.3 |
+| Asset | `Phone-to-Phone-v1.3.3.apk` |
+| Bytes | 78563783 |
+| SHA-256 | `75f00a88ff8a9a100f3b6a3e5b3b7826ff7cebfc92cdbe3c3fdea255cf839e87` |
+| Signed by | the owner-backed fresh-install certificate (`7366d76d…29747d`) |
+| Signature scheme | APK Signature Scheme v2 (verified before publication) |
+| Candidate run | 47596498832 (built, tested and signed once; published without rebuilding) |
+
+## Short description
+
+- **English:** Private two-phone chat with voice calls, files and encrypted history.
+- **Tamil:** இரண்டு தொலைபேசிகளுக்கான தனிப்பட்ட அரட்டை, குரல் அழைப்பு, கோப்புகள், குறியாக்கிய வரலாறு.
+
+## Long description
+
+- **English:** A separate app for one-to-one chat between two phones. MLS end-to-end encryption
+  protects the messages; both people compare a 20-digit safety code when a new phone appears. Send
+  text, drawings, voice notes and files, or start a voice call from a verified chat. Received photos,
+  videos and files open in this phone's own viewer. Phone to Phone also appears in Android's Share
+  sheet. Chat history is encrypted on both phones and is kept for the lifetime you choose (6 hours,
+  1 day or 7 days). The Connection check shows which network is in use and who owns every address in
+  the route. Nothing is stored on a server. Internet voice media uses direct connections over STUN
+  with no TURN relay, so calls can fail on some networks. Messages are not queued while the other
+  phone is offline, and there is no group chat. The app has not had an independent security review.
+- **Tamil:** இரண்டு தொலைபேசிகளுக்கிடையேயான ஒருவருக்கு ஒருவர் அரட்டைக்கான தனி செயலி. MLS
+  end-to-end குறியாக்கம் செய்திகளைப் பாதுகாக்கிறது; புதிய தொலைபேசி தோன்றும்போது இருவரும் 20 இலக்க
+  பாதுகாப்புக் குறியீட்டை ஒப்பிடுவர். உரை, வரைபடம், குரல் குறிப்பு, கோப்புகளை அனுப்பலாம்; சரிபார்த்த
+  அரட்டையிலிருந்து குரல் அழைப்பைத் தொடங்கலாம். பெறப்பட்ட படம், காணொளி, கோப்புகள் இந்தத் தொலைபேசியின்
+  சொந்த பார்வையில் திறக்கும். Android Share பட்டியலிலும் Phone to Phone இடம்பெறும். அரட்டை வரலாறு
+  இரு தொலைபேசிகளிலும் குறியாக்கப்பட்டு, நீங்கள் தேர்ந்தெடுக்கும் காலத்திற்கு (6 மணி, 1 நாள், 7 நாள்)
+  வைக்கப்படும். எந்தச் சேவையகத்திலும் எதுவும் சேமிக்கப்படுவதில்லை. TURN relay இல்லாததால் சில
+  வலையமைப்புகளில் அழைப்பு தோல்வியடையலாம். மறு தொலைபேசி ஆஃப்லைனில் இருக்கும்போது செய்திகள் காத்திருக்காது;
+  குழு அரட்டை இல்லை. சுயாதீனப் பாதுகாப்பு ஆய்வு செய்யப்படவில்லை.
+
+## What changed in 1.3.3
+
+A received file opens in the phone's own viewer (Open and Share on the arrived file); Phone to Phone
+appears in Android's Share sheet for text, pictures, video, audio and files; the Connection check
+says which network is carrying traffic and what the open chat does about a Wi-Fi/mobile-data switch;
+the route is drawn as one real path from this phone to the other with each hop's address and owner;
+and the notification/Xiaomi paragraph in Settings moved behind a drop-down.
+
+## Permissions to disclose
+
+INTERNET; foreground service for the connection and for a call in progress; notifications;
+microphone, only when the person starts a voice call; the Android document picker for attachments;
+camera only when the person switches screenshots on. No contacts, SMS, location or storage-wide
+access.
+
+## Screenshots
+
+Ten real screens (chat, file/voice messages, calling, Connection check, the route drawing, the phone
+list, Settings, the guide) are expected for this listing. Until the owner supplies them the store
+shows the existing Phone to Phone illustration and **no screenshot is claimed** — an icon or drawing
+presented as a screenshot would be a false listing.
