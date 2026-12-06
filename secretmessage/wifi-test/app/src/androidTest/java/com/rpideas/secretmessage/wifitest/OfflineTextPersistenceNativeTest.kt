@@ -134,6 +134,69 @@ class OfflineTextPersistenceNativeTest {
         }
     }
 
+    @Test fun remoteDeletionWaitsForSavedRemovalAndAssetErasure() {
+        val store = Store()
+        val transport = Transport(store)
+        var view: ChatViewModel? = null
+        val deletion = DecryptedChatPayload.DeleteEverywhere("m-1", listOf("asset1"))
+        try {
+            instrumentation.runOnMainSync {
+                val current = ChatViewModel(app, transport)
+                view = current; current.conversationStore = store; current.peerLookup = { it }
+                current.setChatSoundEnabled(false); current.openConversation("peer")
+                transport.listener(incoming)
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                assertEquals(1, checkNotNull(view).messages.value.size)
+                transport.sent.clear()
+                store.failWrites = true
+                transport.listener(deletion)
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                assertEquals(1, checkNotNull(view).messages.value.size)
+                assertTrue(transport.sent.isEmpty())
+                store.failWrites = false
+                checkNotNull(view).attachmentEraser = { false }
+                transport.listener(deletion)
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                assertTrue(checkNotNull(view).messages.value.isEmpty())
+                assertTrue(transport.sent.isEmpty())
+                checkNotNull(view).attachmentEraser = { true }
+                transport.listener(deletion)
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                assertEquals(listOf(DecryptedChatPayload.DeleteEverywhere("m-1", emptyList(), true)), transport.sent)
+            }
+        } finally { instrumentation.runOnMainSync { view?.viewModelScope?.cancel() } }
+    }
+
+    @Test fun failedLocalDeleteLeavesTheMessageSavedAndVisible() {
+        val store = Store()
+        val transport = Transport(store)
+        var view: ChatViewModel? = null
+        try {
+            instrumentation.runOnMainSync {
+                val current = ChatViewModel(app, transport)
+                view = current; current.conversationStore = store; current.peerLookup = { it }
+                current.setChatSoundEnabled(false); current.openConversation("peer")
+                transport.listener(incoming)
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                transport.sent.clear(); store.failWrites = true
+                assertFalse(checkNotNull(view).deleteMessage("m-1"))
+                assertEquals(1, checkNotNull(view).messages.value.size)
+                assertEquals(1, store.saved.size)
+                assertTrue(transport.sent.isEmpty())
+            }
+        } finally { instrumentation.runOnMainSync { view?.viewModelScope?.cancel() } }
+    }
+
     @Test fun corruptEncryptedRecordIsUnreadableRatherThanMissing() {
         val store = EncryptedConversationStore(app)
         val key = store.keyFor(UUID.randomUUID().toString())

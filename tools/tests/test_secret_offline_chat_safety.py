@@ -114,3 +114,13 @@ class OfflineChatSafety(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+class DeletionPeerBindingTest(unittest.TestCase):
+    def test_every_deletion_and_confirmation_uses_its_captured_peer(self):
+        text = (PRODUCT / 'chat' / 'ChatViewModel.kt').read_text(encoding='utf-8')
+        for method, end in [('private suspend fun applyRemoteDeletion', '/** Erases a stored voice'),
+                            ('private suspend fun deliverDeletion', '/**\n     * Deliver anything'),
+                            ('private fun retryPendingDeletions()', 'private fun reloadJournal()')]:
+            body = text.split(method, 1)[1].split(end, 1)[0]
+            self.assertIn('transport.sendMlsApplicationMessageToPeer(', body)
+            self.assertNotIn('transport.sendMlsApplicationMessage(', body)

@@ -236,14 +236,14 @@ class OfflineDeleteSyncTest(unittest.TestCase):
         self.view = (PRODUCT / "chat" / "ChatViewModel.kt").read_text(encoding="utf-8")
 
     def test_a_deletion_is_journalled_before_it_is_sent(self):
-        block = self.view.split("fun deleteMessage(messageId: String)", 1)[1][:1_400]
+        block = self.view.split("fun deleteMessage(messageId: String)", 1)[1].split("private suspend fun applyRemoteDeletion", 1)[0]
         queue = block.index("queueDeletion(")
         deliver = block.index("deliverDeletion(")
         self.assertLess(queue, deliver,
                         "the intent must be recorded before the attempt, or a failure loses it")
 
     def test_the_local_message_goes_before_any_network_call(self):
-        block = self.view.split("fun deleteMessage(messageId: String)", 1)[1][:1_400]
+        block = self.view.split("fun deleteMessage(messageId: String)", 1)[1].split("private suspend fun applyRemoteDeletion", 1)[0]
         self.assertLess(block.index("filterNot { it.id == messageId }"), block.index("queueDeletion("),
                         "the person must see it gone even with no connection")
 
@@ -261,12 +261,12 @@ class OfflineDeleteSyncTest(unittest.TestCase):
     def test_only_a_confirmation_clears_an_entry(self):
         self.assertIn("fun confirm(", self.journal)
         self.assertIn("DeletionSync.afterConfirmed", self.view)
-        retry = self.view.split("private fun retryPendingDeletions()", 1)[1][:900]
+        retry = self.view.split("private fun retryPendingDeletions()", 1)[1].split("private fun reloadJournal()", 1)[0]
         self.assertIn("afterFailedAttempt", retry,
                       "sending is not deleting; a sent payload must stay queued until confirmed")
 
     def test_the_receiver_confirms_after_deleting(self):
-        block = self.view.split("private suspend fun applyRemoteDeletion", 1)[1][:1_800]
+        block = self.view.split("private suspend fun applyRemoteDeletion", 1)[1].split("/** Erases a stored voice", 1)[0]
         erase = block.index("payload.assetKeys.forEach")
         # The confirmation is the DeleteEverywhere(..., confirmed = true) call, which must come
         # after the erase loop in source order.
@@ -277,7 +277,7 @@ class OfflineDeleteSyncTest(unittest.TestCase):
     def test_attachments_go_with_the_message(self):
         model = (PRODUCT / "model" / "EphemeralMessage.kt").read_text(encoding="utf-8")
         self.assertIn("val assetKeys: List<String> = emptyList()", model)
-        block = self.view.split("private suspend fun applyRemoteDeletion", 1)[1][:1_400]
+        block = self.view.split("private suspend fun applyRemoteDeletion", 1)[1].split("/** Erases a stored voice", 1)[0]
         self.assertIn("payload.assetKeys.forEach", block)
 
     def test_stale_entries_are_dropped_not_sent(self):

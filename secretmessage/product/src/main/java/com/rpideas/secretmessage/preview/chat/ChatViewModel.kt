@@ -210,10 +210,17 @@ class ChatViewModel @JvmOverloads constructor(
      */
     fun deleteMessage(messageId: String): Boolean {
         val existing = mutableMessages.value.firstOrNull { it.id == messageId } ?: return false
+        val previousMessages = mutableMessages.value
+        val previousTimestamps = firstStoredAt.toMap()
         val removed = mutableMessages.value.filterNot { it.id == messageId }
         mutableMessages.value = removed
         mutableNow.value = now()
-        persist()
+        if (!persist()) {
+            mutableMessages.value = previousMessages
+            firstStoredAt.clear(); firstStoredAt.putAll(previousTimestamps)
+            mutableNotice.value = "Could not save or send the message. Check storage and message size."
+            return false
+        }
         notifyRemoval(RemovedNotice.text(RemovedNotice.Reason.REMOVED_BY_OTHER, existing.isFromLocalUser))
         // The other phone must lose it too, so the intent is recorded before any attempt. If the
         // attempt fails, or there is no connection at all, the entry waits and is retried on the
@@ -238,29 +245,42 @@ class ChatViewModel @JvmOverloads constructor(
      * outrun the deletion it claims.
      */
     private suspend fun applyRemoteDeletion(payload: DecryptedChatPayload.DeleteEverywhere, peer: String?) {
-        val existing = mutableMessages.value.firstOrNull { it.id == payload.messageId }
-        if (existing != null) {
-            // Read isFromLocalUser BEFORE removing it; afterwards the message is gone.
-            mutableMessages.value = mutableMessages.value.filterNot { it.id == payload.messageId }
-            mutableNow.value = now()
-            persist()
-            notifyRemoval(RemovedNotice.text(RemovedNotice.Reason.REMOVED_BY_OTHER, existing.isFromLocalUser))
-        }
-        // Attachments go with the message, on both phones.
-        payload.assetKeys.forEach { key -> runCatching { attachmentEraser?.invoke(key) } }
         if (payload.confirmed) {
-            // The other phone finished deleting, so its tombstone can go. This is the only path
-            // that clears an entry without it reaching the retention limit.
-            val next = DeletionSync.afterConfirmed(mutablePendingDeletions.value, peer ?: "", payload.messageId)
-            mutablePendingDeletions.value = next
-            deletionJournal?.save(next)
+            // A confirmation is not another deletion request. Do not remove unrelated local data.
+            if (peer == null) return
+            val next = DeletionSync.afterConfirmed(mutablePendingDeletions.value, peer, payload.messageId)
+            val store = deletionJournal
+            if (store == null || runCatching { store.save(next) }.getOrDefault(false))
+                mutablePendingDeletions.value = next
             return
         }
-        // Confirm so the sender can clear its journal. Only after the local work above.
+        // An unreadable or closed conversation must not produce a false deletion confirmation.
+        if (persistSuspended) return
+        val existing = mutableMessages.value.firstOrNull { it.id == payload.messageId }
+        if (existing != null) {
+            val previousMessages = mutableMessages.value
+            val previousTimestamps = firstStoredAt.toMap()
+            mutableMessages.value = mutableMessages.value.filterNot { it.id == payload.messageId }
+            mutableNow.value = now()
+            if (!persist()) {
+                mutableMessages.value = previousMessages
+                firstStoredAt.clear(); firstStoredAt.putAll(previousTimestamps)
+                mutableNotice.value = "Could not save or send the message. Check storage and message size."
+                return
+            }
+            notifyRemoval(RemovedNotice.text(RemovedNotice.Reason.REMOVED_BY_OTHER, existing.isFromLocalUser))
+        }
+        // Only confirm if every requested asset was actually erased. On failure the remote phone
+        // retains its journal and can retry; successful deletes are idempotent.
+        var assetsErased = true
+        payload.assetKeys.forEach { key ->
+            if (!runCatching { attachmentEraser?.invoke(key) == true }.getOrDefault(false)) assetsErased = false
+        }
+        if (!assetsErased) return
         if (peer != null) {
             runCatching {
-                transport.sendMlsApplicationMessage(
-                    DecryptedChatPayload.DeleteEverywhere(payload.messageId, emptyList(), confirmed = true),
+                transport.sendMlsApplicationMessageToPeer(
+                    DecryptedChatPayload.DeleteEverywhere(payload.messageId, emptyList(), confirmed = true), peer,
                 )
             }
         }
@@ -307,8 +327,8 @@ class ChatViewModel @JvmOverloads constructor(
      */
     private suspend fun deliverDeletion(peer: String, messageId: String, assetKeys: List<String>): Boolean =
         runCatching {
-            transport.sendMlsApplicationMessage(
-                DecryptedChatPayload.DeleteEverywhere(messageId, assetKeys, confirmed = false),
+            transport.sendMlsApplicationMessageToPeer(
+                DecryptedChatPayload.DeleteEverywhere(messageId, assetKeys, confirmed = false), peer,
             )
         }.getOrDefault(false)
 
@@ -334,8 +354,8 @@ class ChatViewModel @JvmOverloads constructor(
                 // Best-effort. A sent payload still waits for the other phone's confirmation, so
                 // nothing is removed from the journal here — only a confirmation clears an entry.
                 runCatching {
-                    transport.sendMlsApplicationMessage(
-                        DecryptedChatPayload.DeleteEverywhere(entry.messageId, entry.assetKeys, confirmed = false),
+                    transport.sendMlsApplicationMessageToPeer(
+                        DecryptedChatPayload.DeleteEverywhere(entry.messageId, entry.assetKeys, confirmed = false), peer,
                     )
                 }
                 mutablePendingDeletions.value = DeletionSync.afterFailedAttempt(
