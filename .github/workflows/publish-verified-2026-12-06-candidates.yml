@@ -58,9 +58,10 @@ jobs:
       fail-fast: false
       matrix:
         app: ["liveguard", "keyboard"]
-    # A dispatch names one app; a push verifies both pins and publishes nothing.
-    if: ${{ github.event_name == 'push' || inputs.app == matrix.app }}
+    # A dispatch names one app; a push verifies both pins and publishes nothing. (The app filter
+    # cannot be a job-level `if`: `matrix` is not available when that expression is evaluated.)
     env:
+      DISPATCH_MATCHES: ${{ github.event_name != 'workflow_dispatch' || inputs.app == matrix.app }}
       APP: ${{ matrix.app }}
       REQUESTED_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.candidate_run || '' }}
       REQUESTED_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.expected_sha256 || '' }}
@@ -72,7 +73,12 @@ jobs:
 
       # The table is the pin: run id, source commit, artifact, size, SHA-256, version and release
       # note. Editing it is the only way to publish a different file, and it is reviewed in a commit.
+      - name: Skip the app this dispatch did not name
+        if: ${{ env.DISPATCH_MATCHES != 'true' }}
+        run: echo "This dispatch named ${{ inputs.app }}; skipping ${{ matrix.app }}." && exit 0
+
       - name: Resolve the pinned release from docs/approved-2026-12-06-candidates.json
+        if: ${{ env.DISPATCH_MATCHES == 'true' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -110,6 +116,7 @@ jobs:
           PY
 
       - name: Confirm the pinned run succeeded at the pinned commit with the pinned artifact
+        if: ${{ env.DISPATCH_MATCHES == 'true' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -137,6 +144,7 @@ jobs:
           echo "ARTIFACT_RESOLVED=$(cat "$RUNNER_TEMP/artifact-id")" >> "$GITHUB_ENV"
 
       - name: Download, unpack and hash the exact candidate
+        if: ${{ env.DISPATCH_MATCHES == 'true' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -197,7 +205,7 @@ jobs:
           printf '%s  %s\n' "$SHA" "$APK_NAME" > "$RUNNER_TEMP/$APK_NAME.sha256"
 
       - name: Publish exactly the tested bytes
-        if: ${{ env.PUBLISH == 'true' }}
+        if: ${{ env.DISPATCH_MATCHES == 'true' && env.PUBLISH == 'true' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -235,7 +243,7 @@ jobs:
           echo "::notice title=Published $APK_NAME::$(tr -d '\n' < "$RUNNER_TEMP/receipt.json")"
 
       - name: Keep verification-only runs non-public
-        if: ${{ env.PUBLISH != 'true' }}
+        if: ${{ env.DISPATCH_MATCHES == 'true' && env.PUBLISH != 'true' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -243,6 +251,7 @@ jobs:
           echo 'No release was created because publish was false.'
 
       - uses: actions/upload-artifact@v4
+        if: ${{ env.DISPATCH_MATCHES == 'true' }}
         with:
           name: publication-receipt-${{ matrix.app }}
           path: ${{ runner.temp }}/receipt.json
