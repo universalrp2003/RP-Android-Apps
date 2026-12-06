@@ -35,6 +35,7 @@ internal class EncryptedAttachmentCheckpoint(
     private val offer = offer.copy(sha256 = offer.sha256.copyOf())
     private val folder: File
     private val data: File
+    private val storageKey: String
     private var position = 0L
     private var records = 0
     private var dataLength = 0L
@@ -46,6 +47,7 @@ internal class EncryptedAttachmentCheckpoint(
         AttachmentSignalCodec.encode(offer)
         folder = File(root, offer.id)
         data = File(folder, DATA)
+        storageKey = folder.canonicalPath
         synchronized(STORAGE_LOCK) {
             check(root.isDirectory || root.mkdirs()) { "Cannot create checkpoint directory" }
             if (!folder.exists()) {
@@ -73,8 +75,10 @@ internal class EncryptedAttachmentCheckpoint(
 
     /** The receive guard writes one chunk at a time. Only one appender may exist. */
     @Synchronized fun openAppender(): OutputStream {
-        check(!outputOpen) { "Checkpoint already open" }
-        outputOpen = true
+        synchronized(STORAGE_LOCK) {
+            check(!outputOpen && OPEN_APPENDERS.add(storageKey)) { "Checkpoint already open" }
+            outputOpen = true
+        }
         return object : OutputStream() {
             private var closed = false
             override fun write(value: Int) = write(byteArrayOf(value.toByte()), 0, 1)
@@ -86,7 +90,10 @@ internal class EncryptedAttachmentCheckpoint(
                 append(buffer.copyOfRange(offset, offset + length))
             }
             override fun close() = synchronized(this@EncryptedAttachmentCheckpoint) {
-                if (!closed) { closed = true; outputOpen = false }
+                if (!closed) {
+                    closed = true
+                    synchronized(STORAGE_LOCK) { outputOpen = false; OPEN_APPENDERS.remove(storageKey) }
+                }
             }
         }
     }
@@ -97,8 +104,8 @@ internal class EncryptedAttachmentCheckpoint(
      * for a partial or damaged file. Call on a worker after the appender has closed.
      */
     @Synchronized fun markComplete(): Boolean {
-        if (outputOpen || position != offer.size || !fullDigestMatches()) return false
         return synchronized(STORAGE_LOCK) {
+            if (storageKey in OPEN_APPENDERS || position != offer.size || !fullDigestMatches()) return@synchronized false
             val marker = File(folder, RECEIPT)
             if (marker.exists()) return@synchronized isComplete()
             val pending = File(folder, ".$RECEIPT.pending")
@@ -120,16 +127,17 @@ internal class EncryptedAttachmentCheckpoint(
     }
 
     /** Re-check both the authenticated marker and file content before suppressing a duplicate. */
-    @Synchronized fun isComplete(): Boolean {
+    @Synchronized fun isComplete(): Boolean = synchronized(STORAGE_LOCK) {
+        if (storageKey in OPEN_APPENDERS) throw IOException("Checkpoint is in use")
         val marker = File(folder, RECEIPT)
-        if (!marker.exists()) return false
+        if (!marker.exists()) return@synchronized false
         if (!marker.isFile || marker.length() !in 1..MAX_META_SEALED) throw IOException("Invalid checkpoint receipt")
         val saved = RandomAccessFile(marker, "r").use { file ->
             val value = readRecord(file, "receipt", 0, 32)
             if (file.filePointer != file.length()) throw IOException("Trailing checkpoint receipt")
             value
         }
-        return position == offer.size && MessageDigest.isEqual(saved, offer.sha256) && fullDigestMatches()
+        position == offer.size && MessageDigest.isEqual(saved, offer.sha256) && fullDigestMatches()
     }
 
     private fun fullDigestMatches(): Boolean {
@@ -148,8 +156,9 @@ internal class EncryptedAttachmentCheckpoint(
 
     /** Remove only after explicit cancellation or after the caller has safely retained the result. */
     @Synchronized fun delete(): Boolean {
-        if (outputOpen) return false
-        return synchronized(STORAGE_LOCK) { folder.deleteRecursively() && !folder.exists() }
+        return synchronized(STORAGE_LOCK) {
+            if (storageKey in OPEN_APPENDERS) false else folder.deleteRecursively() && !folder.exists()
+        }
     }
 
     private fun create() {
@@ -320,5 +329,7 @@ internal class EncryptedAttachmentCheckpoint(
         const val DEFAULT_COUNT = 32
         val ID = Regex("[0-9a-f]{32}")
         val STORAGE_LOCK = Any()
+        // Process-local only. A stale instance must never delete another session's live appender.
+        val OPEN_APPENDERS = mutableSetOf<String>()
     }
 }

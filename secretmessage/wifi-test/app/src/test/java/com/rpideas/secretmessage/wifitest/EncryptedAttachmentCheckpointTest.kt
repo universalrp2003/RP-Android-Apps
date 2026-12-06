@@ -123,4 +123,31 @@ class EncryptedAttachmentCheckpointTest {
         assertFalse(checkpoint.markComplete())
         assertFalse(checkpoint.isComplete())
     }
+    @Test fun staleInstanceCannotOpenOrDeleteAnotherSessionsLiveCheckpoint() {
+        val older = open()
+        val newer = open(peer.copy(generation = 2))
+        newer.openAppender().use { output ->
+            assertThrows(IllegalStateException::class.java) { older.openAppender() }
+            assertFalse(older.delete())
+            assertFalse(older.markComplete())
+            assertThrows(IOException::class.java) { older.isComplete() }
+            output.write(bytes, 0, 100)
+        }
+        assertEquals(100L, open().offset())
+        assertTrue(older.delete())
+    }
+    @Test fun markerCannotBeCommittedWhileAnotherSessionHasTheAppender() {
+        val older = open()
+        older.openAppender().use { output ->
+            output.write(bytes, 0, 16 * 1024)
+            output.write(bytes, 16 * 1024, 21)
+        }
+        val newer = open(peer.copy(generation = 2))
+        newer.openAppender().use {
+            assertFalse(older.markComplete())
+            assertThrows(IOException::class.java) { older.isComplete() }
+        }
+        assertTrue(older.markComplete())
+        assertTrue(newer.isComplete())
+    }
 }
