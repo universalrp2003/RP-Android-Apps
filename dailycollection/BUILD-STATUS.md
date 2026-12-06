@@ -1,7 +1,21 @@
-# Daily Collection candidate validation
+# Daily Collection test candidate — 6 December 2026
 
-- New app source: version 1.0 / code 1, not published.
-- Python checks: 12 passed locally (identity/resources/guide, daily schedule and 80-column source contracts, authenticated sample decryption/date/balance checks). These are not JVM or device tests.
-- Android build / JVM tests attempted with `./gradlew :dailycollection:testDebugUnitTest :dailycollection:assembleDebug`.
-- Blocked before Gradle startup: this workspace has no Java installation or JAVA_HOME. Android compilation, instrumentation, APK signing, installation and phone behavior are **not verified**.
-- Weekly Money source and public release/catalog assets remain unchanged.
+Version 1.0 / code 1, separate package `com.universalrp.dailycollection.preview.notebook`.
+
+Signed candidate build **passed** on GitHub Actions:
+https://github.com/universalrp2003/RP-Android-Apps/actions/runs/47670214957
+
+Exact build source: `f1ee0e7` (full commit available in the run).
+
+Observed successful steps:
+- 12 Python source/sample checks.
+- JVM unit tests, release lint, release APK assembly and Android test APK compilation.
+- Release package/version/non-debuggable checks and persistent owner certificate verification (SHA-256 `7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d`).
+- Candidate artifact upload: `Daily-Collection-v1.0-test`, artifact ID `15996841886`, compressed size 7,082,462 bytes. Contains `Daily-Collection-v1.0-test.apk`, SHA-256 file, signer and package evidence.
+
+Download (GitHub sign-in may be required):
+https://github.com/universalrp2003/RP-Android-Apps/actions/runs/47670214957/artifacts/15996841886
+
+The sandbox could not download artifact bytes because the artifact storage host is inaccessible here. APK byte digest is therefore supplied inside the CI artifact, not independently verified locally.
+
+No emulator or physical-phone execution performed for this candidate. Owner testing/approval is pending. No public release, catalog or website change. Weekly Money remains unchanged. Publication must wait for owner approval.
