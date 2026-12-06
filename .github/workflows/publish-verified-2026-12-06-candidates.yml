@@ -77,6 +77,12 @@ jobs:
         if: ${{ env.DISPATCH_MATCHES != 'true' }}
         run: echo "This dispatch named ${{ inputs.app }}; skipping ${{ matrix.app }}." && exit 0
 
+      # Every workflow that can create a release must gate on the pinned fresh-install signing
+      # policy first; the candidate signer below is only accepted because this passed.
+      - name: Verify the pinned fresh-install signing policy
+        if: ${{ env.DISPATCH_MATCHES == 'true' }}
+        run: python3 tools/verify_release_signing_policy.py --fresh-install
+
       - name: Resolve the pinned release from docs/approved-2026-12-06-candidates.json
         if: ${{ env.DISPATCH_MATCHES == 'true' }}
         shell: bash
@@ -289,3 +295,4 @@ jobs:
           name: publication-receipt-${{ matrix.app }}
           path: ${{ runner.temp }}/receipt.json
           if-no-files-found: warn
+          retention-days: 30
