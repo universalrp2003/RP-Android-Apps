@@ -100,7 +100,9 @@ final class DrawPadActions {
         try {
             android.view.inputmethod.InputContentInfo content = new android.view.inputmethod.InputContentInfo(
                     uri, new android.content.ClipDescription("Tamilan Keyboard drawing", new String[]{"image/png"}), uri);
-            return connection.commitContent(content, android.view.inputmethod.InputConnection.CONTENT_FLAG_NONE, null);
+            // 0 is "no content flags": the editor needs no extra grant beyond this one commit,
+            // and InputConnection has no CONTENT_FLAG_NONE constant (it failed to compile).
+            return connection.commitContent(content, 0, null);
         } catch (RuntimeException refused) {
             return false;
         }
