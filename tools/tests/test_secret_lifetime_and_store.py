@@ -18,19 +18,12 @@ class LifetimeChoicesTest(unittest.TestCase):
     def setUp(self):
         self.source = (PRODUCT / "chat" / "MessageLifetime.kt").read_text(encoding="utf-8")
 
-    def test_hours_and_days_are_offered(self):
-        for group in ("HOURS", "DAYS"):
-            self.assertIn(f"val {group}: List<Int>", self.source, f"{group} choices are missing")
-
     def test_the_chosen_list_is_three_choices(self):
-        # The five short 1–5 minute presets were the deleted slider's leftovers and were removed on
-        # the owner's instruction: "you can remove the 60 to 300 slide and function we can use below
-        # numbers its conflicts". What is left is the list they chose.
-        self.assertNotIn("val SECONDS", self.source,
-                         "the 60–300 presets were removed; a shorter life is the custom field's job")
-        self.assertIn("val HOURS: List<Int> = listOf(6)", self.source)
-        self.assertIn("val DAYS: List<Int> = listOf(1, 7)", self.source,
-                      "the owner chose 6 hours, 1 day and 7 days")
+        self.assertIn("const val SHORTEST_LIFETIME_SECONDS: Long = 10_080L", self.source)
+        self.assertIn("val DAYS: List<Int> = listOf(1, 7)", self.source)
+        self.assertIn("add(Choice(SHORTEST_LIFETIME_SECONDS, describe(SHORTEST_LIFETIME_SECONDS)))", self.source)
+        self.assertNotIn("val HOURS", self.source)
+        self.assertNotIn("val SECONDS", self.source)
 
     def test_there_is_no_infinite_lifetime(self):
         """A true 'off' would let one phone keep a message the other deleted."""

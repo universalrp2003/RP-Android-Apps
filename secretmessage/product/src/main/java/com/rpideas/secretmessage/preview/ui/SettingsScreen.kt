@@ -117,7 +117,7 @@ internal fun SettingsScreen(
             // competing timer beside three buttons that already say the whole story. The three
             // presets are the lifetime, so the box is gone rather than merely relabelled.
             Text(
-                t("Now: {0}", MessageLifetime.describe(settings.lifetimeSeconds)),
+                t("Now: {0}", t(MessageLifetime.describe(settings.lifetimeSeconds))),
                 color = Ink,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,

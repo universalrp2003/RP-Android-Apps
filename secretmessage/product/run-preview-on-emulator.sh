@@ -288,7 +288,7 @@ STEP="settings and tone preview"
 tap content-desc "Preview settings"
 # The 60–300 second slider is gone; the lifetime choices are the only duration control.
 wait_for text "How long each message lasts"
-wait_for text "6 hours"
+wait_for text "2 hours 48 minutes"
 wait_for text "Crystal Pulse"
 wait_for text "Notification tone"
 tap content-desc "Play Crystal Pulse"

@@ -155,6 +155,7 @@ internal fun ChatScreen(
                         sessionStatus = sessionStatus,
                         statusDescription = statusDescription,
                         pairingLabel = wording.pairingLabel,
+                        previewDisclosure = wording == ChatWording.Preview,
                     )
                 }
                 if (notice != null) {
@@ -298,12 +299,13 @@ private fun LocalOnlyNotice(wording: ChatWording) {
 }
 
 @Composable
-private fun ConnectionStatusCard(sessionStatus: MlsSessionStatus, statusDescription: String, pairingLabel: String) {
+private fun ConnectionStatusCard(sessionStatus: MlsSessionStatus, statusDescription: String, pairingLabel: String,
+                                 previewDisclosure: Boolean) {
     // Owner request, 1.2.0: the chat must not be full of text. This was a two-line card with a
     // sentence under it; it is now a dot and one word. The sentence is still spoken to a screen
     // reader through the content description, so nothing is lost for someone who needs it.
     val label = when (sessionStatus) {
-        MlsSessionStatus.DISCONNECTED -> t("Off")
+        MlsSessionStatus.DISCONNECTED -> if (previewDisclosure) t("Not connected") else t("Off")
         MlsSessionStatus.AWAITING_MLS_WELCOME_OR_KEYPACKAGE -> t("Connecting")
         MlsSessionStatus.VERIFYING_MLS_EPOCH_AUTHENTICATION -> t("Checking")
         MlsSessionStatus.CONNECTED_MLS_VERIFIED -> t("Live")
@@ -328,6 +330,10 @@ private fun ConnectionStatusCard(sessionStatus: MlsSessionStatus, statusDescript
             color = Muted,
             fontSize = 11.sp,
         )
+        if (previewDisclosure) {
+            Spacer(Modifier.weight(1f))
+            Text(pairingLabel, color = Muted, fontSize = 11.sp)
+        }
     }
 }
 

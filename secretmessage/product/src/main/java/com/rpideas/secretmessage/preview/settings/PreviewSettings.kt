@@ -44,7 +44,7 @@ data class PreviewSettings(
     )
 
     companion object {
-        /** Six hours, from [MessageLifetime]; kept here so settings has one source of truth. */
+        /** The shortest choice, from [MessageLifetime]; settings has one source of truth. */
         val DEFAULT_LIFETIME_SECONDS: Long = MessageLifetime.DEFAULT_LIFETIME_SECONDS
 
         /**

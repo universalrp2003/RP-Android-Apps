@@ -5,6 +5,7 @@ package com.rpideas.secretmessage.wifitest
 /** Tamil for the app's English texts ([Tr]); a text without an entry stays in English. */
 internal object TamilText {
     val words: Map<String, String> = hashMapOf(
+        "2 hours 48 minutes" to "2 மணி 48 நிமிடங்கள்",
         "Video call" to "காணொளி அழைப்பு",
         "Video call alerts" to "காணொளி அழைப்பு அறிவிப்புகள்",
         "Incoming video calls while a chat is open." to "உரையாடல் திறந்திருக்கும் போது வரும் காணொளி அழைப்புகள்.",

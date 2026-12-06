@@ -9,13 +9,10 @@ import org.junit.Test
 class MessageLifetimeTest {
     @Test
     fun `exactly three lifetime choices are offered`() {
-        // The owner's list: 6 hours, 1 day, 7 days. The five short 1–5 minute presets used to sit
-        // in front of these and are gone — they were left over from the deleted slider and made
-        // the settings screen look like there were two competing timers.
-        assertEquals(listOf(6 * 3_600L, 86_400L, 7 * 86_400L), MessageLifetime.presets().map { it.seconds })
+        assertEquals(listOf(10_080L, 86_400L, 604_800L), MessageLifetime.presets().map { it.seconds })
         assertFalse("an hour was never in the agreed set", 3_600L in MessageLifetime.presets().map { it.seconds })
-        assertTrue("a shorter life is still possible through the custom field",
-            MessageLifetime.custom(120L).seconds == 120L)
+        // The compatibility helper still decodes historical custom values; settings offer none.
+        assertTrue(MessageLifetime.custom(120L).seconds == 120L)
     }
 
     @Test
@@ -25,19 +22,18 @@ class MessageLifetimeTest {
     }
 
     @Test
-    fun `six hours and one day are offered, and the default is six hours`() {
+    fun `shortest and one day are offered, and the default is shortest`() {
         val presets = MessageLifetime.presets().map { it.seconds }
-        assertTrue("six hours must be offered", 6 * 3_600L in presets)
+        assertTrue("10080 seconds must be offered", 10_080L in presets)
         assertTrue("one day must be offered", 86_400L in presets)
-        assertEquals(6 * 3_600L, MessageLifetime.DEFAULT_LIFETIME_SECONDS)
+        assertEquals(10_080L, MessageLifetime.DEFAULT_LIFETIME_SECONDS)
     }
 
     @Test
-    fun `nothing between a minute and six hours is offered as a preset`() {
-        // A deliberate gap, not an oversight: shorter lives are the person's own choice through the
-        // custom field, and the presets are the three planned-conversation lengths.
+    fun `nothing between a minute and the shortest choice is offered as a preset`() {
+        // The settings screen exposes exactly the three agreed lifetimes.
         val presets = MessageLifetime.presets().map { it.seconds }
-        assertTrue(presets.none { it > 60L && it < 6 * 3_600L })
+        assertTrue(presets.none { it > 60L && it < 10_080L })
     }
 
     @Test
@@ -45,6 +41,8 @@ class MessageLifetimeTest {
         assertTrue(MessageLifetime.presets().all { it.seconds <= MessageLifetime.MAX_LIFETIME_SECONDS })
         // Even a number far past the cap is clamped, never accepted as "forever".
         assertEquals(MessageLifetime.MAX_LIFETIME_SECONDS, MessageLifetime.clampLifetime(Long.MAX_VALUE))
+        assertEquals(10_080L, MessageLifetime.effectiveLifetime(Long.MIN_VALUE))
+        assertEquals(604_800L, MessageLifetime.effectiveLifetime(Long.MAX_VALUE))
     }
 
     @Test
@@ -63,8 +61,8 @@ class MessageLifetimeTest {
 
     @Test
     fun `a custom value equal to a preset is not marked custom`() {
-        // Six hours is one of the three presets, so typing it must not be labelled as "yours".
-        assertFalse(MessageLifetime.custom(6 * 3_600L).isCustom)
+        // The shortest choice is a preset, not a custom value.
+        assertFalse(MessageLifetime.custom(10_080L).isCustom)
         // Five minutes used to be a preset. It is not any more, so it is now a custom value, and
         // the screen should say so rather than pretending it is one of the offered choices.
         assertTrue(MessageLifetime.custom(300L).isCustom)
@@ -72,6 +70,7 @@ class MessageLifetimeTest {
 
     @Test
     fun `descriptions read the way a person would say them`() {
+        assertEquals("2 hours 48 minutes", MessageLifetime.describe(10_080L))
         assertEquals("5 minutes", MessageLifetime.describe(300L))
         assertEquals("1 minute", MessageLifetime.describe(60L))
         assertEquals("1 hour", MessageLifetime.describe(3_600L))

@@ -2,7 +2,7 @@ package com.rpideas.secretmessage.preview.chat
 
 import com.rpideas.secretmessage.preview.model.MessageDeliveryState
 
-/** An unacknowledged sender copy is removed 30 seconds after Send. There is no offline queue. */
+/** Legacy online unacknowledged copies expire after 30 seconds; queued offline copies do not. */
 const val UNDELIVERED_TTL_MILLIS = 30_000L
 
 /*
