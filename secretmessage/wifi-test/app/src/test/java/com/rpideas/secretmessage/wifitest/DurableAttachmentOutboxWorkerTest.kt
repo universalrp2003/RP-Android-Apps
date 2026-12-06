@@ -120,6 +120,71 @@ class DurableAttachmentOutboxWorkerTest {
         } finally { sender.close(); receiver.close(); a.close(); b.close() }
     }
 
+    @Test fun crossingOutboxOffersDeliverBothEvenWhenBusyArrivesFirst() = runBlocking {
+        val clock = java.util.concurrent.atomic.AtomicLong(1)
+        val wires = LinkedBlockingQueue<Pair<Int, String>>()
+        val a = VerifiedAttachmentChannel { wires.offer(0 to it) }
+        val b = VerifiedAttachmentChannel { wires.offer(1 to it) }
+        val ah = a.openVerified(pinB)!!; val bh = b.openVerified(pinA)!!
+        val aOut = EncryptedAttachmentOutbox(temp.newFolder(), { senderKey })
+        val bOut = EncryptedAttachmentOutbox(temp.newFolder(), { receiverKey })
+        val aBytes = byteArrayOf(1, 2, 3); val bBytes = byteArrayOf(7, 8, 9)
+        val aItem = aOut.enqueue(pinB, "a.bin", "application/octet-stream", false, aBytes.inputStream())
+        val bItem = bOut.enqueue(pinA, "b.bin", "application/octet-stream", false, bBytes.inputStream())
+        assertNotEquals(aItem.offer.id, bItem.offer.id)
+        val aRoot = temp.newFolder(); val bRoot = temp.newFolder()
+        val aOwner = DurableAttachmentReceiver { offer -> EncryptedAttachmentCheckpoint(aRoot, { senderKey }, ah, offer) }
+        val bOwner = DurableAttachmentReceiver { offer -> EncryptedAttachmentCheckpoint(bRoot, { receiverKey }, bh, offer) }
+        fun worker(channel: VerifiedAttachmentChannel, handle: VerifiedAttachmentChannel.Handle,
+                   store: EncryptedAttachmentOutbox, owner: DurableAttachmentReceiver) =
+            AttachmentTransferWorker(channel, handle, queuedOutbox = { store }, beforeReceipt = owner::commitBeforeReceipt,
+                autoDurableTarget = owner::openTarget, autoDurableReceipt = { owner.alreadyReceived(it) },
+                releasePaused = owner::release, retireDurableIncoming = true,
+                onCompleted = { snapshot -> checkNotNull(owner.completed(snapshot)); check(owner.release(snapshot)); null },
+                tickIntervalMillis = 10, now = clock::get)
+        val aw = worker(a, ah, aOut, aOwner); val bw = worker(b, bh, bOut, bOwner)
+        try {
+            assertTrue(aw.start()); assertTrue(bw.start())
+            val capability = java.util.Base64.getEncoder().encodeToString(byteArrayOf(1, 9, 1, 1))
+            assertTrue(a.receiveCapability(ah, capability)); assertTrue(b.receiveCapability(bh, capability))
+            assertTrue(aw.wakeOutbox()); assertTrue(bw.wakeOutbox())
+            val first = checkNotNull(wires.poll(5, TimeUnit.SECONDS)); val second = checkNotNull(wires.poll(5, TimeUnit.SECONDS))
+            val offers = listOf(first, second).associateBy { it.first }
+            val smallerSide = if (aItem.offer.id < bItem.offer.id) 0 else 1
+            val largerSide = 1 - smallerSide
+            fun deliver(side: Int, wire: String) = if (side == 0) b.receive(wire) else a.receive(wire)
+            // Force the more difficult ordering: BUSY reaches the losing sender before it sees
+            // the winner's offer. Its item must remain on disk until the later real receipt.
+            assertTrue(deliver(largerSide, checkNotNull(offers[largerSide]).second))
+            val busy = checkNotNull(wires.poll(5, TimeUnit.SECONDS))
+            assertEquals(smallerSide, busy.first)
+            assertEquals(AttachmentSignalCodec.ControlKind.BUSY,
+                (AttachmentSignalCodec.decode(busy.second) as AttachmentSignalCodec.Frame.Control).kind)
+            assertTrue(deliver(busy.first, busy.second))
+            val losingWorker = if (largerSide == 0) aw else bw
+            withTimeout(5_000) { losingWorker.state.first { it.phase == AttachmentTransferEngine.Phase.FAILED } }
+            assertEquals(1, if (largerSide == 0) aOut.list(pinB).size else bOut.list(pinA).size)
+            assertTrue(deliver(smallerSide, checkNotNull(offers[smallerSide]).second))
+            val firstReceipt = java.util.concurrent.atomic.AtomicBoolean(false)
+            withTimeout(10_000) {
+                while (aOut.list(pinB).isNotEmpty() || bOut.list(pinA).isNotEmpty()) {
+                    val event = wires.poll(100, TimeUnit.MILLISECONDS)
+                    if (event != null) {
+                        val frame = AttachmentSignalCodec.decode(event.second)
+                        assertTrue(deliver(event.first, event.second))
+                        if (frame is AttachmentSignalCodec.Frame.Control && frame.kind == AttachmentSignalCodec.ControlKind.RECEIVED && firstReceipt.compareAndSet(false, true)) {
+                            clock.set(20_000)
+                        }
+                    } else kotlinx.coroutines.delay(5)
+                }
+            }
+            val aReceived = EncryptedAttachmentCheckpoint.completed(aRoot, { senderKey }, pinB).single()
+            val bReceived = EncryptedAttachmentCheckpoint.completed(bRoot, { receiverKey }, pinA).single()
+            assertArrayEquals(bBytes, EncryptedAttachmentCheckpoint.openCompleted(aRoot, { senderKey }, pinB, aReceived).use { it.readBytes() })
+            assertArrayEquals(aBytes, EncryptedAttachmentCheckpoint.openCompleted(bRoot, { receiverKey }, pinA, bReceived).use { it.readBytes() })
+        } finally { aw.close(); bw.close(); a.close(); b.close() }
+    }
+
     @Test fun oldPeerAndChangedKeyCannotReceiveTheWaitingQueue() {
         val store = EncryptedAttachmentOutbox(temp.newFolder(), { senderKey })
         val item = store.enqueue(pinB, "file.bin", "application/octet-stream", false, byteArrayOf(1, 2).inputStream())

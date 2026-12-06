@@ -126,8 +126,8 @@ internal class AttachmentTransferWorker(
                 queuedId = null; queueDelivered = false
             } else {
                 if (engine.state.transferId == queuedId && engine.state.phase == AttachmentTransferEngine.Phase.FAILED &&
-                    engine.outgoingTimedOut) {
-                    // A quiet but nominally open channel can recover without a new session. Give
+                    (engine.outgoingTimedOut || engine.outgoingBusy)) {
+                    // A quiet or busy but nominally open channel can recover without a new session. Give
                     // the receiver time to pause its checkpoint before offering the same ID again.
                     val retryAt = timeoutRetryAt ?: (if (time > Long.MAX_VALUE - TIMEOUT_RETRY_MS) Long.MAX_VALUE
                         else time + TIMEOUT_RETRY_MS).also { timeoutRetryAt = it }
@@ -271,6 +271,24 @@ internal class AttachmentTransferWorker(
                             engine.state.transferId == frame.id && !engine.pauseCloseFailed &&
                             releasePaused?.invoke(engine.state) == true) {
                             engine.reopenPaused()
+                        }
+                        // Both phones can wake their queues at once. A stable ID ordering lets the
+                        // lower offer win; BUSY can arrive before the winning offer, so yield either
+                        // from OFFER_SENT or the corresponding busy terminal state. No local file is
+                        // deleted and no CANCEL is sent to the other phone.
+                        if (frame is AttachmentSignalCodec.Frame.Offer && frame.durable &&
+                            queuedId != null && frame.id < checkNotNull(queuedId) &&
+                            engine.state.transferId == queuedId) {
+                            val yielded = if (engine.state.phase == AttachmentTransferEngine.Phase.OFFER_SENT)
+                                engine.yieldQueuedOffer()
+                            else if (engine.state.phase == AttachmentTransferEngine.Phase.FAILED && engine.outgoingBusy)
+                                engine.reset()
+                            else false
+                            if (yielded) {
+                                queuedId = null; queueDelivered = false; timeoutRetryAt = null
+                                val time = now()
+                                nextQueueCheck = if (time > Long.MAX_VALUE - TIMEOUT_RETRY_MS) Long.MAX_VALUE else time + TIMEOUT_RETRY_MS
+                            }
                         }
                         val response = engine.receive(handle, frame, now())
                         if (frame is AttachmentSignalCodec.Frame.Offer && frame.durable && response.isEmpty() &&

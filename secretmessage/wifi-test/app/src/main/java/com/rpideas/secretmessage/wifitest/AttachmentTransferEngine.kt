@@ -30,6 +30,9 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
     /** This failure is a timeout, not a decline, explicit cancellation or invalid snapshot. */
     var outgoingTimedOut = false
         private set
+    /** The other verified receiver is occupied; unlike decline, retry the saved item later. */
+    var outgoingBusy = false
+        private set
 
     /** A fresh random ID and private immutable snapshot are supplied by the owner. */
     fun offer(source: AttachmentSignalCodec.Frame.Offer, openSnapshot: () -> InputStream, now: Long): List<AttachmentSignalCodec.Frame> {
@@ -79,7 +82,8 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
     fun receive(from: VerifiedAttachmentChannel.Handle, frame: AttachmentSignalCodec.Frame, now: Long): List<AttachmentSignalCodec.Frame> {
         if (from != peer || now < 0 || runCatching { AttachmentSignalCodec.encode(frame) }.isFailure) return emptyList()
         if (frame is AttachmentSignalCodec.Frame.Offer) {
-            if (state.phase != Phase.IDLE) return listOf(AttachmentSignalCodec.Frame.Control(frame.id, AttachmentSignalCodec.ControlKind.DECLINE))
+            if (state.phase != Phase.IDLE) return listOf(AttachmentSignalCodec.Frame.Control(frame.id,
+                if (frame.durable) AttachmentSignalCodec.ControlKind.BUSY else AttachmentSignalCodec.ControlKind.DECLINE))
             val safe = frame.copy(sha256 = frame.sha256.copyOf())
             offer = safe; inbound = AttachmentInbound(peer, safe); deadline = after(now, OFFER_WAIT_MS)
             state = Snapshot(Phase.OFFER_RECEIVED, safe.name, safe.size, voice = safe.voice, transferId = safe.id)
@@ -108,6 +112,14 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
                 }
                 AttachmentSignalCodec.ControlKind.RECEIVED -> {
                     if (state.phase == Phase.SENDING && outbound?.received(peer, frame.id, now) == true) state = state.copy(phase = Phase.COMPLETE)
+                    emptyList()
+                }
+                AttachmentSignalCodec.ControlKind.BUSY -> {
+                    if (state.phase == Phase.OFFER_SENT && offer?.durable == true) {
+                        outbound?.cancel()
+                        outgoingBusy = true
+                        state = state.copy(phase = Phase.FAILED)
+                    }
                     emptyList()
                 }
                 AttachmentSignalCodec.ControlKind.ALREADY_RECEIVED -> {
@@ -201,6 +213,15 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
         state = state.copy(phase = Phase.PAUSED)
         return closed
     }
+    /** Yield a crossing durable offer without sending CANCEL or deleting the queued snapshot. */
+    fun yieldQueuedOffer(): Boolean {
+        if (state.phase != Phase.OFFER_SENT || !state.outgoing || offer?.durable != true) return false
+        outbound?.cancel()
+        outbound = null; inbound = null; offer = null; deadline = 0; outgoingTimedOut = false; outgoingBusy = false
+        state = Snapshot()
+        return true
+    }
+
     /** Reopen a paused durable receive for the same offer without invoking its discard callback. */
     fun reopenPaused(): Boolean {
         if (state.phase != Phase.PAUSED || !durableIncoming || pauseCloseFailed) return false
@@ -225,7 +246,7 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
     /** Call only after a terminal result has been shown; allows the next transfer in this chat. */
     fun reset(): Boolean {
         if (active() || state.phase == Phase.PAUSED) return false
-        outbound = null; inbound = null; offer = null; deadline = 0; durableIncoming = false; pauseCloseFailed = false; outgoingTimedOut = false
+        outbound = null; inbound = null; offer = null; deadline = 0; durableIncoming = false; pauseCloseFailed = false; outgoingTimedOut = false; outgoingBusy = false
         state = Snapshot(); return true
     }
     override fun close() { if (active()) cancelLocal() }
