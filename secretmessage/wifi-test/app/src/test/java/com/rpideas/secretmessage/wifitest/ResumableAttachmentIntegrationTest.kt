@@ -56,6 +56,8 @@ class ResumableAttachmentIntegrationTest {
         assertEquals(AttachmentTransferEngine.Phase.COMPLETE, retriedSender.state.phase)
         assertEquals(AttachmentTransferEngine.Phase.COMPLETE, retriedReceiver.state.phase)
         assertArrayEquals(payload, checkpoint.openPrefix().use { it.readBytes() })
+        assertTrue(checkpoint.markComplete())
+        assertTrue(EncryptedAttachmentCheckpoint(receiverRoot, { receiverKey }, aliceAgain, queued.offer).isComplete())
         assertTrue(outbox.delete(bob.peerId, queued.offer.id))
         assertTrue(outbox.list(bob.peerId).isEmpty())
     }

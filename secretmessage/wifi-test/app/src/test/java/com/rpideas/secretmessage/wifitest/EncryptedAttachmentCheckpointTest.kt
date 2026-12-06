@@ -97,4 +97,30 @@ class EncryptedAttachmentCheckpointTest {
         }
         assertEquals(100L, open().offset())
     }
+    @Test fun completionMarkerSurvivesLostReceiptButNotCorruption() {
+        val checkpoint = open()
+        assertFalse(checkpoint.markComplete())
+        checkpoint.openAppender().use { out ->
+            out.write(bytes, 0, 16 * 1024)
+            out.write(bytes, 16 * 1024, 21)
+        }
+        assertTrue(checkpoint.markComplete())
+        assertTrue(open(peer.copy(generation = 2)).isComplete())
+        val marker = temp.root.resolve(offer.id).resolve("receipt")
+        val altered = marker.readBytes()
+        altered[altered.lastIndex] = (altered.last().toInt() xor 1).toByte()
+        marker.writeBytes(altered)
+        assertThrows(IOException::class.java) { open().isComplete() }
+    }
+
+    @Test fun incorrectFullContentsCannotGetCompletionMarker() {
+        val checkpoint = open()
+        val wrong = bytes.copyOf().also { it[0] = (it[0].toInt() xor 1).toByte() }
+        checkpoint.openAppender().use { out ->
+            out.write(wrong, 0, 16 * 1024)
+            out.write(wrong, 16 * 1024, 21)
+        }
+        assertFalse(checkpoint.markComplete())
+        assertFalse(checkpoint.isComplete())
+    }
 }

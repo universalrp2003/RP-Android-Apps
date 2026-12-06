@@ -91,6 +91,61 @@ internal class EncryptedAttachmentCheckpoint(
         }
     }
 
+    /**
+     * Durably record that the full file passed its digest. This permits a repeated offer after a
+     * lost receipt to be acknowledged without showing the user a second copy. No marker is made
+     * for a partial or damaged file. Call on a worker after the appender has closed.
+     */
+    @Synchronized fun markComplete(): Boolean {
+        if (outputOpen || position != offer.size || !fullDigestMatches()) return false
+        return synchronized(STORAGE_LOCK) {
+            val marker = File(folder, RECEIPT)
+            if (marker.exists()) return@synchronized isComplete()
+            val pending = File(folder, ".$RECEIPT.pending")
+            try {
+                FileOutputStream(pending).use { file ->
+                    DataOutputStream(file).use { out ->
+                        writeRecord(out, "receipt", 0, offer.sha256)
+                        out.flush(); file.fd.sync()
+                    }
+                }
+                if (storedBytes() > maxStoredBytes) throw IOException("Checkpoint storage is full")
+                if (!pending.renameTo(marker)) throw IOException("Cannot commit checkpoint receipt")
+                true
+            } catch (failure: Exception) {
+                if (pending.exists() && !pending.delete()) failure.addSuppressed(IOException("Cannot remove incomplete receipt"))
+                throw failure
+            }
+        }
+    }
+
+    /** Re-check both the authenticated marker and file content before suppressing a duplicate. */
+    @Synchronized fun isComplete(): Boolean {
+        val marker = File(folder, RECEIPT)
+        if (!marker.exists()) return false
+        if (!marker.isFile || marker.length() !in 1..MAX_META_SEALED) throw IOException("Invalid checkpoint receipt")
+        val saved = RandomAccessFile(marker, "r").use { file ->
+            val value = readRecord(file, "receipt", 0, 32)
+            if (file.filePointer != file.length()) throw IOException("Trailing checkpoint receipt")
+            value
+        }
+        return position == offer.size && MessageDigest.isEqual(saved, offer.sha256) && fullDigestMatches()
+    }
+
+    private fun fullDigestMatches(): Boolean {
+        val digest = MessageDigest.getInstance("SHA-256")
+        openPrefix().use { input ->
+            val buffer = ByteArray(AttachmentReceiveGuard.MAX_CHUNK)
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                if (n == 0) throw IOException("Checkpoint did not progress")
+                digest.update(buffer, 0, n)
+            }
+        }
+        return MessageDigest.isEqual(digest.digest(), offer.sha256)
+    }
+
     /** Remove only after explicit cancellation or after the caller has safely retained the result. */
     @Synchronized fun delete(): Boolean {
         if (outputOpen) return false
@@ -255,6 +310,7 @@ internal class EncryptedAttachmentCheckpoint(
     private companion object {
         const val DATA = "data"
         const val META = "meta"
+        const val RECEIPT = "receipt"
         const val MAGIC = 0x50544331
         const val NONCE = 12
         const val TAG = 16
