@@ -54,7 +54,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 private enum class VideoAction { START, ACCEPT }
 private data class VideoPermissionRequest(val owner: VideoCallHolder, val action: VideoAction, val allowed: Boolean? = null)
 
-/** Video is visible-screen-only: Back, lock, app switch and chat close end the call. */
+/** Accepted video is visible-screen-only; an unanswered invitation may ring in the background. */
 @Composable
 internal fun VideoCallPanel(session: LanChatSession) {
     val context = LocalContext.current
@@ -81,11 +81,12 @@ internal fun VideoCallPanel(session: LanChatSession) {
      */
     fun hasCamera(): Boolean = context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
 
-    fun granted(): Boolean =
-        ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED &&
-            (!hasCamera() || ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
+    fun audioGranted(): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+    fun cameraGranted(): Boolean = !hasCamera() ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 
-    /** Only ask for what this device actually has. */
+    /** The microphone is required; the camera is offered but can be declined. */
     fun wantedPermissions(): Array<String> =
         if (hasCamera()) arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
         else arrayOf(Manifest.permission.RECORD_AUDIO)
@@ -95,30 +96,29 @@ internal fun VideoCallPanel(session: LanChatSession) {
         pending = null
         request.owner.setPermissionPrompt(false)
         if (holder !== request.owner || !request.owner.isResumed() || !request.owner.isCurrent()) return
-        if (request.allowed != true || !granted()) {
-            // Says which one is missing, because a camera-less device is normal and not an error.
-            notice = if (hasCamera()) tr("Camera and microphone permissions are required for video calls.")
-            else tr("Microphone permission is required for calls.")
+        if (request.allowed != true || !audioGranted()) {
+            notice = tr("Microphone permission is required for calls.")
             return
         }
         val success = if (request.action == VideoAction.START) request.owner.start() else request.owner.accept()
         if (!success) notice = tr("Could not start video. Check permissions and end any other call or recording.")
-        else { showCall = true; notice = null }
+        else {
+            showCall = true
+            notice = if (hasCamera() && !cameraGranted()) tr("Camera permission was not granted. The call can continue with audio and the other video.") else null
+        }
     }
-    val askPermissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        // A denied camera on a camera-less device must not count as a refusal.
-        pending = pending?.copy(allowed = result.all { (permission, ok) ->
-            ok || permission == Manifest.permission.CAMERA && !hasCamera()
-        } && granted())
+    val askPermissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        // Only microphone denial prevents joining; camera denial is an audio/receive-only call.
+        pending = pending?.copy(allowed = audioGranted())
         complete()
     }
     fun request(action: VideoAction) {
         val current = holder ?: return
         if (!current.isResumed() || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) || pending != null) return
-        val permitted = granted()
-        current.setPermissionPrompt(!permitted)
-        pending = VideoPermissionRequest(current, action, if (permitted) true else null)
-        if (permitted) complete() else askPermissions.launch(wantedPermissions())
+        val allRequestedGranted = audioGranted() && cameraGranted()
+        current.setPermissionPrompt(!allRequestedGranted)
+        pending = VideoPermissionRequest(current, action, if (allRequestedGranted) true else null)
+        if (allRequestedGranted) complete() else askPermissions.launch(wantedPermissions())
     }
     DisposableEffect(lifecycle, handle) {
         fun attach() {
@@ -126,7 +126,7 @@ internal fun VideoCallPanel(session: LanChatSession) {
         }
         fun stop() {
             pending = null
-            holder?.let { it.setPermissionPrompt(false); it.setResumed(false); it.close() }
+            holder?.let { it.setPermissionPrompt(false); it.setResumed(false) }
             holder = null
         }
         val observer = LifecycleEventObserver { _, event ->
@@ -205,7 +205,7 @@ internal fun VideoCallPanel(session: LanChatSession) {
                             IconButton(onClick = { holder?.mute(!state.muted) }) {
                                 Icon(if (state.muted) Icons.Default.MicOff else Icons.Default.Mic, tr(if (state.muted) "Unmute" else "Mute"), tint = Color.White)
                             }
-                            IconButton(onClick = { if (state.cameraOn) holder?.cameraOff() else if (holder?.cameraOn() != true) notice = tr("Could not turn on the camera.") }, enabled = hasCamera()) {
+                            IconButton(onClick = { if (state.cameraOn) holder?.cameraOff() else if (!cameraGranted()) notice = tr("Allow camera access in Android settings before starting another call.") else if (holder?.cameraOn() != true) notice = tr("Could not turn on the camera.") }, enabled = hasCamera()) {
                                 Icon(if (state.cameraOn) Icons.Default.Videocam else Icons.Default.VideocamOff,
                                     tr(if (state.cameraOn) "Turn camera off" else "Turn camera on"), tint = Color.White)
                             }

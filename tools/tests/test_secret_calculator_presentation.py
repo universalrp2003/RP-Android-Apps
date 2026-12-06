@@ -59,7 +59,8 @@ class CalculatorPresentation(unittest.TestCase):
         self.assertIn('ScreenshotPolicy.secure(', activity)
         self.assertIn('secure || !screenForeground || (calculatorEnabled && calculatorLocked) || appLock.locked', activity)
         policy = (KOTLIN/'ScreenshotSettings.kt').read_text()
-        self.assertIn('.getBoolean(ALLOW, false)', policy)
+        self.assertIn('prefs.getBoolean(ALLOW, defaultAllowed(BuildConfig.APP_BRAND))', policy)
+        self.assertIn('brand == "Phone to Phone"', policy)
         self.assertIn('!foreground || locked || (!allowed && !syntheticEmulator)', policy)
         for screen in ('ConnectScreen.kt', 'GuideScreen.kt'):
             self.assertNotIn('LanguageToggle()', (KOTLIN/screen).read_text())

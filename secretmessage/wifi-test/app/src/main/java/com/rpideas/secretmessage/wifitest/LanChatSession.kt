@@ -339,8 +339,14 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         else runCatching { NativeBridge.nativeChatSend(encoded).startsWith("OK|") }.getOrDefault(false)
     }
     // Video control frames use the same verified MLS boundary, never the chat payload display.
-    val videoSignals = VerifiedVideoChannel { encoded ->
-        if (status.value != MlsSessionStatus.CONNECTED_MLS_VERIFIED) false
+    // Dispatch video callbacks off the session lock; sends recheck the exact handle atomically.
+    val videoSignals = VerifiedVideoChannel.withBoundSend(::sendVideoBound) { action ->
+        android.os.Handler(android.os.Looper.getMainLooper()).post { action() }
+    }
+    private fun sendVideoBound(handle: VerifiedVideoChannel.Handle, encoded: String): Boolean = synchronized(lock) {
+        if (status.value != MlsSessionStatus.CONNECTED_MLS_VERIFIED || videoSignals.handle() != handle ||
+            attachmentPinFor(handle.peerId) != "${handle.peerId} ${handle.peerKey}" ||
+            !features.choices.value.calls || AppSwitches.blocked(AppSwitches.frozen(app), AppSwitches.Action.START_CALL)) false
         else runCatching { NativeBridge.nativeChatSend(encoded).startsWith("OK|") }.getOrDefault(false)
     }
     // Attachment frames are bound to the same authenticated MLS peer and session. No file data
@@ -1000,6 +1006,14 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                 if (BuildConfig.VIDEO_CALL_AVAILABLE) videoSignals.openVerified(verifiedPeer)
                 val attachmentHandle = attachmentSignals.openVerified(verifiedPeer)
                 status.value = MlsSessionStatus.CONNECTED_MLS_VERIFIED
+                // Listen for invitations even when the chat panel is not displayed. This creates
+                // no media and accepts nothing; the matching verified handle is checked again.
+                videoSignals.handle()?.let { videoHandle ->
+                    scope.launch(Dispatchers.Main) {
+                        if (status.value == MlsSessionStatus.CONNECTED_MLS_VERIFIED && videoSignals.handle() == videoHandle)
+                            VideoCallHolders.obtain(app, this@LanChatSession, videoHandle)
+                    }
+                }
                 // openDoorbell posted the conversation selection first. Replay on main after it.
                 scope.launch(Dispatchers.Main) { replayAwayForCurrentPeer() }
                 // Anything typed while this phone was away now has a verified session to travel

@@ -8,8 +8,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import com.rpideas.secretmessage.preview.BuildConfig
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.TimeUnit
@@ -68,7 +70,7 @@ internal object SelfUpdate {
      */
     fun checkInBackground(context: Context) {
         val app = context.applicationContext
-        if (AppSwitches.frozen(app)) return
+        if (BuildConfig.APP_BRAND != "Phone to Phone" || AppSwitches.frozen(app)) return
         if (ContextCompat.checkSelfPermission(app, Manifest.permission.INTERNET) != PackageManager.PERMISSION_GRANTED) return
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
@@ -81,8 +83,9 @@ internal object SelfUpdate {
             if (!isNewer(installed, latest.version)) return@thread
             if (prefs.getString(KEY_ANNOUNCED, null) == latest.version) return@thread
             if (AppSwitches.frozen(app)) return@thread
-            prefs.edit().putString(KEY_ANNOUNCED, latest.version).apply()
-            announce(app, latest)
+            // A denied permission, disabled channel or notification error must not mark this
+            // version as seen. The next eligible foreground check may try again.
+            if (announce(app, latest)) prefs.edit().putString(KEY_ANNOUNCED, latest.version).apply()
         }
     }
 
@@ -152,11 +155,11 @@ internal object SelfUpdate {
      * the person reads what changed and the checksum first, and Android's installer stays the only
      * thing that installs anything.
      */
-    private fun announce(context: Context, release: Release) {
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED) return
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        if (!manager.areNotificationsEnabled()) return
+    private fun announce(context: Context, release: Release): Boolean {
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED) return false
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return false
+        if (!manager.areNotificationsEnabled()) return false
         val channel = NotificationChannel(
             CHANNEL,
             "App updates · செயலி புதுப்பிப்பு",
@@ -167,7 +170,7 @@ internal object SelfUpdate {
             description = "A newer Phone to Phone is published. Tap to read what changed."
         }
         manager.createNotificationChannel(channel)
-        if (manager.getNotificationChannel(CHANNEL).importance == NotificationManager.IMPORTANCE_NONE) return
+        if (manager.getNotificationChannel(CHANNEL).importance == NotificationManager.IMPORTANCE_NONE) return false
         val open = PendingIntent.getActivity(
             context,
             0,
@@ -175,7 +178,7 @@ internal object SelfUpdate {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val tamil = Tr.tamil
-        manager.notify(
+        return runCatching { manager.notify(
             NOTIFICATION_ID,
             NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(android.R.drawable.stat_sys_download_done)
@@ -188,6 +191,6 @@ internal object SelfUpdate {
                 .setOnlyAlertOnce(true)
                 .setSilent(true)
                 .build(),
-        )
+        ); true }.getOrDefault(false)
     }
 }

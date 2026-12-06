@@ -152,7 +152,8 @@ private val ENGLISH_GUIDE = listOf(
     "10. Foreground video calls" to
         "In an open verified chat, tap the video-camera icon, review the notice and start. The other person must explicitly accept. " +
         "Both devices need a video-capable version and microphone permission. A device without a camera can still join and see the other video. " +
-        "Camera permission is needed where a camera exists; the front camera is preferred, or a rear camera if there is no front camera. " +
+        "Camera permission is optional: without it you can still hear and see the other person, but do not send video. " +
+        "With permission the front camera is preferred, or a rear camera if there is no front camera. " +
         "use the camera, switch-camera, microphone and hangup symbols to control it. Video ends on Back, Home, app lock or leaving the chat. " +
         "The other person may record; audio may play through a speaker. Direct video has no TURN relay, and may fail on some networks. " +
         "Cloudflare and Google STUN and the other phone may see IP addresses. Video calls are not independently security-reviewed.",
@@ -227,7 +228,8 @@ private val TAMIL_GUIDE = listOf(
     "10. முன்திரையில் காணொளி அழைப்புகள்" to
         "சரிபார்த்த உரையாடலில் காணொளிக் குறியீட்டைத் தொட்டு, அறிவிப்பைப் படித்துத் தொடங்கவும். மற்றவர் வெளிப்படையாக ஏற்க வேண்டும். " +
         "இரு சாதனங்களிலும் காணொளி வசதியுள்ள பதிப்பும் ஒலிவாங்கி அனுமதியும் தேவை. கேமரா இல்லாத சாதனமும் சேர்ந்து மற்றவரின் காணொளியைக் காணலாம். " +
-        "கேமரா உள்ள சாதனத்தில் கேமரா அனுமதி தேவை; முன் கேமராவுக்கு முன்னுரிமை, அது இல்லையெனில் பின் கேமரா பயன்படும். " +
+        "கேமரா அனுமதி விருப்பமானது: அது இல்லாமலும் மற்றவரின் ஒலியையும் காணொளியையும் பெறலாம், ஆனால் உங்கள் காணொளி அனுப்பப்படாது. " +
+        "அனுமதி இருந்தால் முன் கேமராவுக்கு முன்னுரிமை; அது இல்லையெனில் பின் கேமரா பயன்படும். " +
         "கேமரா, கேமரா மாற்றம், ஒலிவாங்கி, அழைப்பு முடிவு குறியீடுகளால் கட்டுப்படுத்தவும். Back, Home, செயலிப் பூட்டு அல்லது " +
         "உரையாடலை விட்டு வெளியேறினால் காணொளி முடியும். மற்றவர் பதிவு செய்யலாம்; ஒலி ஸ்பீக்கரில் வரலாம். TURN relay இல்லாத " +
         "நேரடி காணொளி சில வலையமைப்புகளில் தோல்வியடையலாம். Cloudflare, Google STUN மற்றும் மற்றவர் IP முகவரிகளைக் காணலாம். " +

@@ -95,7 +95,7 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         choosingPin = savedInstanceState?.getString("attachment-picker-pin")
         choosingLifetime = savedInstanceState?.getLong("attachment-picker-lifetime", 10_080L) ?: 10_080L
         // Start protected before any content is drawn. A debug-only emulator test may opt out;
-        // real users must explicitly enable capture, and locks/background remain protected.
+        // the saved/default capture choice applies only when unlocked and in the foreground.
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         val syntheticScreenshot = BuildConfig.DEBUG &&
             Build.HARDWARE in setOf("ranchu", "goldfish") &&
@@ -151,9 +151,6 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         if (savedInstanceState == null) handleShare(intent)
         // The app is on screen, so Android allows starting ready mode now.
         ChatConnectionService.ensureReady(this)
-        // Once a day, and only in the foreground: is there a newer Phone to Phone? The check says
-        // nothing at all when there is not, and a tap on its notification opens the release page.
-        SelfUpdate.checkInBackground(this)
         setContent {
             val locked = (calculatorEnabled && calculatorLocked) || appLock.locked
             val secure = ScreenshotPolicy.secure(screenshotsAllowed, screenForeground, locked, syntheticScreenshot)
@@ -344,6 +341,8 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
             turnOffUnavailableLock()
         }
         screenForeground = true
+        // Foreground checks are automatic and rate-limited, including after a long pause.
+        SelfUpdate.checkInBackground(this)
     }
 
     override fun onPause() {

@@ -82,7 +82,7 @@ internal fun SettingsScreen(
                 t("Applies to both phones. There is no \"off\": the longest choice is {0}, and a "
                     + "message that never ended would be one phone keeping what the other deleted. "
                     + "This is the only timer: a message lasts exactly this long, whether or not it "
-                    + "is opened. Only a file you save to Downloads survives it."),
+                    + "is opened. Only a file you save to Downloads survives it.", t("7 days")),
                 color = Muted,
                 fontSize = 11.sp,
             )

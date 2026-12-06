@@ -115,7 +115,8 @@ internal class VideoMediaPeer private constructor(
         // No camera: skip the capture object entirely. The video track stays in the session but
         // disabled, so the call still connects and this side simply publishes nothing. A missing
         // camera must not be able to fail a call.
-        if (cameraPermitted()) {
+        if (hasCamera()) {
+            // Constructing the disabled wrapper opens no camera. startFront rechecks permission.
             camera = ForegroundVideoCamera(app, graphics.eglBaseContext, videoInput, video,
                 { permitted() && connected.get() }, { post { fail() } }, { facing -> post { onFacingChanged(facing) } })
         }

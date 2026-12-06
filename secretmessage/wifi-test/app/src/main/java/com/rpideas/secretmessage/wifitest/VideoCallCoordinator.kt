@@ -16,6 +16,7 @@ internal class VideoCallCoordinator(
     private val audio: VoiceCallCoordinator.AudioReservation,
     private val onState: (State) -> Unit,
     private val hasCamera: () -> Boolean = { true },
+    private val cameraPermitted: () -> Boolean = { true },
 ) : VerifiedVideoChannel.Listener {
     enum class DescriptionType { OFFER, ANSWER }
     interface Media {
@@ -115,7 +116,7 @@ internal class VideoCallCoordinator(
     }
     /** Restarting capture is another explicit user action and rechecks every permission. */
     @Synchronized fun turnCameraOn(): Boolean {
-        if (!current() || !allowed() || !state.connected || state.cameraOn) return false
+        if (!current() || !allowed() || !state.connected || state.cameraOn || !cameraPermitted()) return false
         if (media?.startFrontCamera() != true) return false
         state = state.copy(cameraOn = true); announceCamera(); emit(); return true
     }
@@ -202,10 +203,10 @@ internal class VideoCallCoordinator(
                 if (!localDescriptionSent || !remoteDescriptionReceived) { abort("description"); return@synchronized }
                 val opened = media ?: run { abort("media"); return@synchronized }
                 if (!opened.startAudio()) { abort("media"); return@synchronized }
-                val cameraOn = hasCamera() && opened.startFrontCamera()
-                // A present camera that failed to start may hold resources; do not keep the call
-                // open unless its shutdown has been confirmed.
-                if (hasCamera() && !cameraOn && !opened.stopCamera()) { abort("camera"); return@synchronized }
+                val tryCamera = hasCamera() && cameraPermitted()
+                val cameraOn = tryCamera && opened.startFrontCamera()
+                // A failed camera start may hold resources; keep the call only when shutdown is confirmed.
+                if (tryCamera && !cameraOn && !opened.stopCamera()) { abort("camera"); return@synchronized }
                 deadline = 0; state = state.copy(connecting = false, connected = true, cameraOn = cameraOn)
                 announceCamera(); emit()
             }

@@ -9,7 +9,11 @@ class VideoForegroundPolicyTest {
         assertTrue(VideoForegroundPolicy.canSignal(false, true, ringing, false, true, false))
         assertFalse(VideoForegroundPolicy.canCapture(false, true, true, false, true))
         assertFalse(VideoForegroundPolicy.canSignal(false, true, VideoInvitation.Phase.ACCEPTED, true, true, false))
-        assertFalse(VideoForegroundPolicy.canSignal(false, false, ringing, true, true, false))
+        assertTrue(VideoForegroundPolicy.canSignal(false, false, ringing, false, true, false))
+        assertTrue(VideoForegroundPolicy.canSignal(false, false, VideoInvitation.Phase.IDLE, false, true, false))
+        assertTrue(VideoForegroundPolicy.canSignal(false, false, VideoInvitation.Phase.AWAITING_INVITE, false, true, false))
+        assertFalse(VideoForegroundPolicy.canSignal(false, false, VideoInvitation.Phase.PROBING, true, true, false))
+        assertFalse(VideoForegroundPolicy.canSignal(false, false, ringing, true, false, false))
     }
     @Test fun captureRequiresResumedBothPermissionsFeatureAndCurrentSession() {
         assertTrue(VideoForegroundPolicy.canCapture(true, true, true, false, true))

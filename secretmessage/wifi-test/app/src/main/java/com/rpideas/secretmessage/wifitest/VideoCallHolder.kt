@@ -17,7 +17,7 @@ import java.security.SecureRandom
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
-/** Foreground chat owns video. Never retain an Activity or continue capture on pause. */
+/** Session owns invitation signaling; media capture remains foreground-only. No Activity is retained. */
 internal class VideoCallHolder private constructor(
     context: Context,
     private val session: LanChatSession,
@@ -79,10 +79,14 @@ internal class VideoCallHolder private constructor(
      */
     fun hasCamera(): Boolean =
         app.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
+    private fun cameraPermitted(): Boolean = hasCamera() &&
+        ContextCompat.checkSelfPermission(app, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+    private fun callsAllowed(): Boolean = session.features.choices.value.calls &&
+        !AppSwitches.blocked(AppSwitches.frozen(app), AppSwitches.Action.RECEIVE_CALL_ALERT)
     private fun canCapture(): Boolean = VideoForegroundPolicy.canCapture(resumed.get(), permissions(),
-        session.features.choices.value.calls, closed.get(), session.videoSignals.handle() == handle)
+        callsAllowed(), closed.get(), session.videoSignals.handle() == handle)
     private fun canSignal(): Boolean = VideoForegroundPolicy.canSignal(resumed.get(), permissionPrompt.get(),
-        state.value.invitation.phase, permissions(), session.features.choices.value.calls, closed.get())
+        state.value.invitation.phase, permissions(), callsAllowed(), closed.get())
     private val coordinator = VideoCallCoordinator(session.videoSignals, handle, SystemClock::elapsedRealtime,
         ::canSignal, VideoCallCoordinator.MediaFactory { initiator, events ->
             val root = graphics ?: return@MediaFactory null
@@ -124,8 +128,9 @@ internal class VideoCallHolder private constructor(
                     frameSeen.set(false); mutableRemoteFrame.value = false; remoteRenderer?.clearImage()
                 }
                 updateAlerts()
+                if (next.error == "closed") close()
             }
-        }, ::hasCamera)
+        }, ::hasCamera, ::cameraPermitted)
     private val timer = object : Runnable {
         override fun run() {
             if (closed.get()) return
@@ -136,7 +141,7 @@ internal class VideoCallHolder private constructor(
     private fun updateAlerts() {
         if (closed.get()) return
         val next = state.value
-        val incomingCall = resumed.get() && next.invitation.phase == VideoInvitation.Phase.RINGING_IN
+        val incomingCall = callsAllowed() && next.invitation.phase == VideoInvitation.Phase.RINGING_IN
         val outgoingCall = resumed.get() && next.invitation.phase in setOf(VideoInvitation.Phase.PROBING, VideoInvitation.Phase.RINGING_OUT)
         if (incomingCall != ringing) { ringing = incomingCall; if (ringing) incoming.start() else incoming.stop() }
         if (outgoingCall != calling) { calling = outgoingCall; if (calling) ringback.start() else ringback.stop() }
@@ -167,7 +172,9 @@ internal class VideoCallHolder private constructor(
     fun setPermissionPrompt(value: Boolean) { permissionPrompt.set(value) }
     fun setResumed(value: Boolean) {
         resumed.set(value)
-        if (!value && (!permissionPrompt.get() || state.value.invitation.phase == VideoInvitation.Phase.ACCEPTED)) coordinator.foregroundLost()
+        if (!value && state.value.invitation.phase in setOf(VideoInvitation.Phase.PROBING,
+                VideoInvitation.Phase.RINGING_OUT, VideoInvitation.Phase.ACCEPTED) &&
+            (!permissionPrompt.get() || state.value.invitation.phase == VideoInvitation.Phase.ACCEPTED)) coordinator.foregroundLost()
         main.post { updateAlerts() }
     }
     fun isResumed() = resumed.get() && !closed.get()
@@ -218,11 +225,15 @@ internal class VideoCallHolder private constructor(
 
 internal object VideoCallHolders {
     @Volatile private var current: VideoCallHolder? = null
+    private val mutableCurrent = MutableStateFlow<VideoCallHolder?>(null)
+    val active: StateFlow<VideoCallHolder?> = mutableCurrent.asStateFlow()
     @Synchronized fun obtain(context: Context, session: LanChatSession, handle: VerifiedVideoChannel.Handle): VideoCallHolder? {
         current?.let { if (it.handle == handle && it.isCurrent() && it.owns(session)) return it else it.close() }
-        return VideoCallHolder.create(context, session, handle)?.also { current = it }
+        return VideoCallHolder.create(context, session, handle)?.also { current = it; mutableCurrent.value = it }
     }
     fun hasOngoingCall(session: LanChatSession): Boolean = current?.let { it.owns(session) && it.protectsChatFromTimeout() } == true
     fun disableCalls(session: LanChatSession) { current?.takeIf { it.owns(session) }?.hangup() }
-    @Synchronized fun remove(holder: VideoCallHolder) { if (current === holder) current = null }
+    @Synchronized fun remove(holder: VideoCallHolder) {
+        if (current === holder) { current = null; mutableCurrent.value = null }
+    }
 }

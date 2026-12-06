@@ -44,6 +44,10 @@ import com.rpideas.secretmessage.wifitest.updates.AppUpdates
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 /**
  * Root of the app: lock screen, settings and guide, the connect screen with the remembered phones,
@@ -181,6 +185,17 @@ internal fun WifiTestApp(
         presence[deviceId] = if (online) Doorbell.Presence.ONLINE else Doorbell.Presence.OFFLINE
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val videoHolder by VideoCallHolders.active.collectAsStateWithLifecycle()
+    val emptyVideoState = remember { kotlinx.coroutines.flow.MutableStateFlow(VideoCallCoordinator.State()) }
+    val incomingVideo by (videoHolder?.state ?: emptyVideoState).collectAsStateWithLifecycle()
+    LaunchedEffect(incomingVideo.invitation.phase, videoHolder, appLock.locked, resumeCount) {
+        // Opening the matching chat presents Accept/Decline; it never accepts or starts capture.
+        if (incomingVideo.invitation.phase == VideoInvitation.Phase.RINGING_IN && !appLock.locked &&
+            videoHolder?.owns(session) == true && videoHolder?.isCurrent() == true &&
+            lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            showSettings = false; showGuide = false; showConnectionCheck = false; chatHidden = false
+        }
+    }
     var pendingVoice by remember { mutableStateOf<PendingVoiceStart?>(null) }
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_PAUSE) pendingVoice = null }
@@ -262,9 +277,18 @@ internal fun WifiTestApp(
     LaunchedEffect(showingPhoneList, contacts, resumeCount, doorbell) {
         if (!showingPhoneList) return@LaunchedEffect
         while (true) {
-            contacts.forEach { contact ->
-                val inbox = contact.card?.inboxId ?: return@forEach
-                presence[contact.deviceId] = withContext(Dispatchers.IO) { Doorbell.presence(inbox) }
+            // Do not retain a previous positive answer while a new poll is pending. Bounded
+            // parallel requests prevent one slow device delaying all the other rows.
+            contacts.forEach { presence.remove(it.deviceId) }
+            coroutineScope {
+                val slots = Semaphore(4)
+                contacts.forEach { contact ->
+                    val inbox = contact.card?.inboxId ?: return@forEach
+                    launch {
+                        val result = slots.withPermit { withContext(Dispatchers.IO) { Doorbell.presence(inbox) } }
+                        presence[contact.deviceId] = result
+                    }
+                }
             }
             delay(PRESENCE_REFRESH_MILLIS)
         }
@@ -525,7 +549,7 @@ internal fun WifiTestApp(
     }
 }
 
-private const val PRESENCE_REFRESH_MILLIS = 45_000L
+private const val PRESENCE_REFRESH_MILLIS = 20_000L
 
 /**
  * The voice message on screen, with its own countdown.

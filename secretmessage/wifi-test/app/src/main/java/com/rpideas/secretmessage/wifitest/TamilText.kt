@@ -112,6 +112,7 @@ internal object TamilText {
         "Allow screenshots and screen recording" to "திரைப் படம் மற்றும் திரைப் பதிவை அனுமதி",
         "On while the app is unlocked" to "செயலி திறந்திருக்கும் போது இயங்கும்",
         "Off: screen capture is blocked" to "அணைப்பு: திரைப் பதிவு தடுக்கப்பட்டுள்ளது",
+        "Screen capture is allowed by default while this app is unlocked. You can turn it off here." to "இந்தச் செயலி திறந்திருக்கும்போது திரைப் பதிவு இயல்பாக அனுமதிக்கப்படுகிறது. அதை இங்கே முடக்கலாம்.",
         "Screenshots can expose private messages and stay in your gallery. Locks and background remain protected where Android supports it." to "திரைப் படங்களில் தனிப்பட்ட செய்திகள் தெரியலாம்; அவை Gallery-யில் இருக்கும். Android ஆதரிக்கும் இடங்களில் பூட்டுத் திரையும் பின்னணியும் பாதுகாக்கப்படும்.",
         "Allow screen capture?" to "திரைப் பதிவை அனுமதிக்கவா?",
         "Screenshots and screen recordings can save private messages and be seen by other apps. Turn this on only if you accept that risk." to "திரைப் படங்களும் பதிவுகளும் தனிப்பட்ட செய்திகளைச் சேமித்து மற்ற செயலிகளுக்குக் காட்டலாம். இந்த ஆபத்தை ஏற்றால் மட்டுமே இயக்கவும்.",
@@ -429,6 +430,8 @@ internal object TamilText {
             "குறுஞ்செய்தி காவலன் (SMS Guard)",
         "Secret Message" to
             "இரகசிய செய்தி (Secret Message)",
+        "Relay reports online · status may be delayed" to "இணைப்பில் இருப்பதாக இடைநிலை சேவையகம் தெரிவிக்கிறது · நிலை தாமதமாகலாம்",
+        "The relay status is checked roughly every 20 seconds and may be delayed; a phone reported online may already be offline." to "இடைநிலை சேவையகத்தின் நிலை சுமார் 20 வினாடிகளுக்கு ஒருமுறை சரிபார்க்கப்படும்; தாமதமாகலாம். இணைப்பில் உள்ளதாகக் காட்டும் தொலைபேசி ஏற்கனவே துண்டிக்கப்பட்டிருக்கலாம்.",
         "Online · ready for chats" to
             "இணைப்பில் · உரையாடலுக்குத் தயார்",
         "Oor Arivippu" to
@@ -690,6 +693,8 @@ internal object TamilText {
             "மறுமுனைத் திறவுகோல் சேமிக்கப்படாததால் சில பழைய நீக்கங்களைப் பாதுகாப்பாக ஒத்திசைக்க முடியாது.",
         "{0} days {1} hours" to "{0} நாட்கள் {1} மணிநேரம்",
         "{0} hours {1} minutes" to "{0} மணிநேரம் {1} நிமிடங்கள்",
+        "Camera permission was not granted. The call can continue with audio and the other video." to "கேமரா அனுமதி வழங்கப்படவில்லை. ஒலியுடனும் மற்றவரின் காணொளியுடனும் அழைப்பைத் தொடரலாம்.",
+        "Allow camera access in Android settings before starting another call." to "மற்றொரு அழைப்பைத் தொடங்கும்முன் Android அமைப்புகளில் கேமரா அணுகலை அனுமதிக்கவும்.",
         "Other device has no camera." to "மற்ற சாதனத்தில் கேமரா இல்லை.",
         "Other camera is off or unavailable." to "மற்ற கேமரா அணைக்கப்பட்டுள்ளது அல்லது கிடைக்கவில்லை.",
         "Waiting for other video…" to "மற்றவரின் காணொளிக்காகக் காத்திருக்கிறது…",

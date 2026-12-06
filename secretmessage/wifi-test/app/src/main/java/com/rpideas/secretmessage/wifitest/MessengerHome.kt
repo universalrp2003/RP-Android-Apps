@@ -133,7 +133,7 @@ internal fun MessengerHome(
                                     color = Muted, fontSize = 11.sp,
                                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
                             }
-                            Text(tr("Status updates about every 45 seconds and can change."), color = Muted,
+                            Text(tr("The relay status is checked roughly every 20 seconds and may be delayed; a phone reported online may already be offline."), color = Muted,
                                 fontSize = 11.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
                         }
                     }
@@ -143,7 +143,7 @@ internal fun MessengerHome(
                     val status = when {
                         callingYou -> tr("Calling you now")
                         contact.card == null -> tr("No connection details · tap to open chat")
-                        presence[contact.deviceId] == Doorbell.Presence.ONLINE -> tr("Online · ready for chats")
+                        presence[contact.deviceId] == Doorbell.Presence.ONLINE -> tr("Relay reports online · status may be delayed")
                         presence[contact.deviceId] == Doorbell.Presence.OFFLINE -> tr("Not reachable now")
                         presence[contact.deviceId] == Doorbell.Presence.UNKNOWN -> tr("Online status unavailable")
                         else -> tr("Checking…")

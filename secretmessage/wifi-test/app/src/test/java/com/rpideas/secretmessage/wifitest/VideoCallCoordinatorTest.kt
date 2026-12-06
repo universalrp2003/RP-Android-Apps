@@ -29,7 +29,9 @@ class VideoCallCoordinatorTest {
         override fun open(initiator: Boolean, events: VideoCallCoordinator.MediaEvents): VideoCallCoordinator.Media = FakeMedia(events).also { calls.add(it) }
     }
     private inner class Fixture {
-        var time = 100L; var allowA = true; var allowB = true; var cameraA = true; var cameraB = true
+        var time = 100L; var allowA = true; var allowB = true; var backgroundB = false
+        var bPhase = VideoInvitation.Phase.IDLE
+        var cameraA = true; var cameraB = true; var permissionA = true; var permissionB = true
         val toA = ArrayDeque<String>(); val toB = ArrayDeque<String>()
         var beforeASend: (VideoInvitationCodec.Signal) -> Unit = {}
         val a = VerifiedVideoChannel { encoded ->
@@ -38,8 +40,10 @@ class VideoCallCoordinatorTest {
         }
         val b = VerifiedVideoChannel { toA.add(it); true }
         val fa = Factory(); val fb = Factory(); val ga = AudioUseGate(); val gb = AudioUseGate()
-        val ca = VideoCallCoordinator(a, a.openVerified(pin)!!, { time }, { allowA }, fa, ga.newLease(), {}, { cameraA })
-        val cb = VideoCallCoordinator(b, b.openVerified(pin)!!, { time }, { allowB }, fb, gb.newLease(), {}, { cameraB })
+        val ca = VideoCallCoordinator(a, a.openVerified(pin)!!, { time }, { allowA }, fa, ga.newLease(), {}, { cameraA }, { permissionA })
+        val cb = VideoCallCoordinator(b, b.openVerified(pin)!!, { time }, {
+            allowB && VideoForegroundPolicy.canSignal(!backgroundB, false, bPhase, true, true, false)
+        }, fb, gb.newLease(), { bPhase = it.invitation.phase }, { cameraB }, { permissionB })
         init { assertTrue(ca.attach()); assertTrue(cb.attach()) }
         fun pump() {
             repeat(20) {
@@ -132,6 +136,18 @@ class VideoCallCoordinatorTest {
         assertTrue(f.ca.start(id)); f.close()
     }
 
+    @Test fun incomingInvitationCanRingBeforeMediaOrPermission() {
+        val f = Fixture(); f.backgroundB = true
+        assertTrue(f.ca.start(id)); f.pump()
+        assertEquals(VideoInvitation.Phase.RINGING_IN, f.cb.snapshot().invitation.phase)
+        assertTrue(f.fb.calls.isEmpty())
+        val lease = f.gb.newLease()
+        assertTrue(lease.acquire()); lease.release() // no audio reserved merely by ringing
+        f.cb.decline(); f.pump()
+        assertEquals(VideoInvitation.Failure.DECLINED, f.ca.snapshot().invitation.failure)
+        assertTrue(f.fb.calls.isEmpty()); f.close()
+    }
+
     @Test fun cameraLessPeerKeepsAudioAndReceivesVideoInEitherCallDirection() {
         for (cameraLessCaller in listOf(true, false)) {
             val f = Fixture()
@@ -153,6 +169,18 @@ class VideoCallCoordinatorTest {
             assertEquals(VideoCallCoordinator.RemoteCamera.ON, noCamera.snapshot().remoteCamera)
             f.close()
         }
+    }
+
+    @Test fun deniedCameraPermissionKeepsCallAndAudioWithoutOpeningCamera() {
+        val f = Fixture(); f.permissionB = false
+        f.inviteAndAccept(); f.descriptions()
+        val a = f.fa.calls.single(); val b = f.fb.calls.single()
+        a.events.connected(); b.events.connected(); f.pump()
+        assertTrue(f.ca.snapshot().connected); assertTrue(f.cb.snapshot().connected)
+        assertEquals(1, a.started); assertEquals(0, b.started); assertEquals(1, b.audioStarted)
+        assertFalse(f.cb.snapshot().cameraOn); assertFalse(f.cb.turnCameraOn())
+        assertEquals(VideoCallCoordinator.RemoteCamera.OFF, f.ca.snapshot().remoteCamera)
+        f.close()
     }
 
     @Test fun cameraStartFailureCanContinueOnlyAfterConfirmedCameraRelease() {

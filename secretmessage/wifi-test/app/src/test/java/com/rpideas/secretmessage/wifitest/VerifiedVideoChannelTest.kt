@@ -44,4 +44,33 @@ class VerifiedVideoChannelTest {
         assertFalse(channel.send(handle, signal)); assertFalse(channel.send(handle, signal.copy(callId = "invalid")))
         channel.close()
     }
+    @Test fun queuedCallbacksStayBoundToTheOriginalHandleAndDoNotBlockClose() {
+        val jobs = java.util.ArrayDeque<() -> Unit>()
+        val sent = mutableListOf<VerifiedVideoChannel.Handle>()
+        val channel = VerifiedVideoChannel.withBoundSend({ handle, _ -> sent.add(handle); true }, { jobs.add(it) })
+        val old = channel.openVerified(pin)!!
+        var oldFrames = 0; var oldCloses = 0; var newFrames = 0
+        val first = object : VerifiedVideoChannel.Listener {
+            override fun onSignal(handle: VerifiedVideoChannel.Handle, signal: VideoInvitationCodec.Signal) { oldFrames++ }
+            override fun onClosed(handle: VerifiedVideoChannel.Handle) { oldCloses++ }
+        }
+        val second = object : VerifiedVideoChannel.Listener {
+            override fun onSignal(handle: VerifiedVideoChannel.Handle, signal: VideoInvitationCodec.Signal) { newFrames++ }
+            override fun onClosed(handle: VerifiedVideoChannel.Handle) = Unit
+        }
+        assertTrue(channel.attach(old, first))
+        assertTrue(channel.receive(VideoInvitationCodec.encode(signal)))
+        channel.close()
+        val next = channel.openVerified(pin)!!
+        assertTrue(channel.attach(next, second))
+        assertFalse(channel.send(old, signal)); assertTrue(channel.send(next, signal))
+        while (jobs.isNotEmpty()) jobs.removeFirst().invoke()
+        assertEquals(0, oldFrames); assertEquals(0, newFrames); assertEquals(1, oldCloses)
+        assertEquals(listOf(next), sent)
+        assertTrue(channel.receive(VideoInvitationCodec.encode(signal)))
+        while (jobs.isNotEmpty()) jobs.removeFirst().invoke()
+        assertEquals(1, newFrames)
+        channel.close()
+    }
+
 }
