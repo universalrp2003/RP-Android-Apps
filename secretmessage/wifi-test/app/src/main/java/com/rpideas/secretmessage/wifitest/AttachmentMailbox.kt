@@ -1,0 +1,123 @@
+package com.rpideas.secretmessage.wifitest
+
+import android.content.Context
+import android.net.Uri
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/**
+ * Process-owned view of the encrypted attachment outbox and completed inbox. A completed
+ * checkpoint is itself the durable inbox record: its authenticated metadata and completion marker
+ * are rediscovered after restart, so publishing the same transfer twice cannot create a duplicate
+ * row. No public copy is made without an explicit user-chosen destination.
+ *
+ * A selection is a full remembered device-and-key pin, not just a display name or device ID.
+ * All storage/provider I/O runs off the UI thread. A delayed scan may never replace the view for a
+ * newer selection, and errors are shown instead of being interpreted as an empty mailbox.
+ */
+internal class AttachmentMailbox(
+    context: Context,
+    private val wake: (String) -> Unit,
+    private val storageFactory: () -> AndroidAttachmentQueueStorage = { AndroidAttachmentQueueStorage.open(context) },
+    private val capture: OfflineAttachmentQueue = OfflineAttachmentQueue(context),
+) : AutoCloseable {
+    data class Snapshot(
+        val peerPin: String? = null,
+        val loading: Boolean = false,
+        val waiting: List<AttachmentSignalCodec.Frame.Offer> = emptyList(),
+        val received: List<AttachmentSignalCodec.Frame.Offer> = emptyList(),
+        val issue: String? = null,
+    )
+    private val app = context.applicationContext
+    private val worker = Executors.newSingleThreadExecutor()
+    private val lock = Any()
+    private var generation = 0L
+    private val mutable = MutableStateFlow(Snapshot())
+    val state: StateFlow<Snapshot> = mutable.asStateFlow()
+
+    fun select(peerPin: String?) {
+        require(peerPin == null || validPin(peerPin))
+        synchronized(lock) {
+            if (mutable.value.peerPin == peerPin) return
+            generation++
+            mutable.value = Snapshot(peerPin = peerPin, loading = peerPin != null)
+        }
+        if (peerPin != null) refresh(peerPin)
+    }
+
+    /** Ask for a fresh view only if it is still the selected conversation. */
+    fun refresh(peerPin: String) {
+        val request = synchronized(lock) {
+            if (mutable.value.peerPin != peerPin) return
+            generation++
+            mutable.value = mutable.value.copy(loading = true)
+            generation
+        }
+        val accepted = submit {
+            val result = runCatching {
+                val store = storageFactory()
+                val waiting = store.outbox().list(peerPin).map { it.offer }
+                val received = store.completed(peerPin)
+                waiting to received
+            }
+            synchronized(lock) {
+                if (generation != request || mutable.value.peerPin != peerPin) return@synchronized
+                mutable.value = result.fold(
+                    onSuccess = { (waiting, received) -> Snapshot(peerPin, false, waiting, received) },
+                    onFailure = { mutable.value.copy(loading = false, issue = "Could not read saved files. They were not removed.") },
+                )
+            }
+        }
+        if (!accepted) synchronized(lock) {
+            if (generation == request && mutable.value.peerPin == peerPin)
+                mutable.value = mutable.value.copy(loading = false, issue = "Could not read saved files. They were not removed.")
+        }
+    }
+
+    /** A true return means accepted for copying, not yet saved. The callback reports the commit. */
+    fun enqueueDocument(peerPin: String, uri: Uri, finished: (OfflineAttachmentQueue.Result) -> Unit): Boolean =
+        capture.enqueueDocument(peerPin, uri) { result -> afterCapture(result, finished) }
+
+    /** The caller keeps this exact draft alive until the callback reports a committed snapshot. */
+    fun enqueueVoice(peerPin: String, file: java.io.File, finished: (OfflineAttachmentQueue.Result) -> Unit): Boolean =
+        capture.enqueueVoice(peerPin, file) { result -> afterCapture(result, finished) }
+
+    private fun afterCapture(result: OfflineAttachmentQueue.Result, finished: (OfflineAttachmentQueue.Result) -> Unit) {
+        if (result is OfflineAttachmentQueue.Result.Saved) {
+            runCatching { wake(result.peerPin) }
+            refresh(result.peerPin)
+        }
+        runCatching { finished(result) }
+    }
+
+    /** Export only a completed authenticated receive, and only after the person chooses a URI. */
+    fun export(peerPin: String, offer: AttachmentSignalCodec.Frame.Offer, uri: Uri,
+               finished: (Boolean) -> Unit): Boolean {
+        if (!validPin(peerPin) || uri.scheme != "content") return false
+        return submit {
+            val saved = runCatching {
+                val input = storageFactory().openCompleted(peerPin, offer)
+                input.use { source ->
+                    val output = app.contentResolver.openOutputStream(uri, "wt") ?: error("Destination unavailable")
+                    output.use { source.copyTo(it) }
+                }
+            }.isSuccess
+            runCatching { finished(saved) }
+        }
+    }
+
+    private fun submit(action: () -> Unit): Boolean = try {
+        worker.execute(action)
+        true
+    } catch (_: RejectedExecutionException) { false }
+
+    override fun close() {
+        capture.close() // previously accepted snapshot jobs still finish
+        worker.shutdown()
+    }
+
+    private fun validPin(pin: String) = pin.matches(Regex("[0-9a-f]{16} [0-9a-f]{64}"))
+}

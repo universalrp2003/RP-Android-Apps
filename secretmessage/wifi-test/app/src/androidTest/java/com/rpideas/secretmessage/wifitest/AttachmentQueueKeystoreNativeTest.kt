@@ -116,6 +116,56 @@ class AttachmentQueueKeystoreNativeTest {
             KeyStore.getInstance("AndroidKeyStore").apply { load(null); deleteEntry(alias) }
         }
     }
+    @Test fun mailboxRecoversOnlyTheSelectedFullPinAndWakesAfterCommittedCapture() = runBlocking {
+        val unique = UUID.randomUUID().toString()
+        val alias = "test_attachment_queue_$unique"
+        val root = File(app.noBackupFilesDir, "test-attachment-queue-$unique")
+        val otherPin = "bbbbbbbbbbbbbbbb " + "b".repeat(64)
+        val otherPeer = VerifiedAttachmentChannel.Handle(1, "bbbbbbbbbbbbbbbb", "b".repeat(64))
+        val bytes = byteArrayOf(5, 6, 7)
+        val store = AndroidAttachmentQueueStorage.openAt(root, alias)
+        val waiting = store.outbox().enqueue(peerPin, "waiting.bin", "application/octet-stream", false, bytes.inputStream())
+        val incoming = store.outbox().enqueue(otherPin, "received.bin", "application/octet-stream", false, bytes.inputStream())
+        val checkpoint = store.checkpoint(otherPeer, incoming.offer)
+        checkpoint.openAppender().use { it.write(bytes) }
+        assertTrue(checkpoint.markComplete())
+        val entered = java.util.concurrent.CountDownLatch(1)
+        val unblock = java.util.concurrent.CountDownLatch(1)
+        val first = java.util.concurrent.atomic.AtomicBoolean(true)
+        val wakes = LinkedBlockingQueue<String>()
+        val queue = OfflineAttachmentQueue(app) { AndroidAttachmentQueueStorage.openAt(root, alias).outbox() }
+        val mailbox = AttachmentMailbox(app, wake = { wakes.offer(it) }, storageFactory = {
+            if (first.compareAndSet(true, false)) { entered.countDown(); check(unblock.await(5, TimeUnit.SECONDS)) }
+            AndroidAttachmentQueueStorage.openAt(root, alias)
+        }, capture = queue)
+        val directory = File(app.cacheDir, "secret-voice-notes").apply { mkdirs() }
+        val voice = File.createTempFile("voice-note-", ".m4a", directory).apply { writeBytes(bytes) }
+        val callbacks = LinkedBlockingQueue<OfflineAttachmentQueue.Result>()
+        try {
+            mailbox.select(peerPin)
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            mailbox.select(otherPin)
+            unblock.countDown()
+            withTimeout(10_000) { mailbox.state.first { it.peerPin == otherPin && !it.loading } }
+            assertEquals(listOf(incoming.offer.id), mailbox.state.value.received.map { it.id })
+            assertEquals(listOf(incoming.offer.id), mailbox.state.value.waiting.map { it.id })
+            assertTrue(mailbox.enqueueVoice(peerPin, voice) { callbacks.offer(it) })
+            val result = callbacks.poll(10, TimeUnit.SECONDS) as OfflineAttachmentQueue.Result.Saved
+            assertEquals(peerPin, wakes.poll(5, TimeUnit.SECONDS))
+            assertEquals(peerPin, result.peerPin)
+            // A delayed completion for the old chat cannot put its data into the selected chat.
+            assertEquals(otherPin, mailbox.state.value.peerPin)
+            assertFalse(mailbox.state.value.waiting.any { it.id == waiting.offer.id || it.id == result.transferId })
+            mailbox.select(peerPin)
+            withTimeout(10_000) { mailbox.state.first { it.peerPin == peerPin && !it.loading } }
+            assertEquals(setOf(waiting.offer.id, result.transferId), mailbox.state.value.waiting.map { it.id }.toSet())
+            assertTrue(mailbox.state.value.received.isEmpty())
+        } finally {
+            unblock.countDown(); mailbox.close(); voice.delete(); root.deleteRecursively()
+            KeyStore.getInstance("AndroidKeyStore").apply { load(null); deleteEntry(alias) }
+        }
+    }
+
     @Test fun documentAndVoiceDraftAreEncryptedOnWorkerAndPinnedBeforeCallback() {
         val unique = UUID.randomUUID().toString()
         val alias = "test_attachment_queue_$unique"

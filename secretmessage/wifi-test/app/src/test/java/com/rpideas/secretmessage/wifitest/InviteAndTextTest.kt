@@ -13,6 +13,17 @@ class InviteAndTextTest {
 
     private val room = "fedcba9876543210fedcba9876543210"
 
+    @Test fun fullQueuePinMustBeValidAndUnambiguous() {
+        val device = "aaaaaaaaaaaaaaaa"
+        val pin = "$device ${"a".repeat(64)}"
+        val other = "bbbbbbbbbbbbbbbb ${"b".repeat(64)}"
+        assertEquals(pin, PeerPins.fullPinFor("$other\n$pin\n", device))
+        assertNull(PeerPins.fullPinFor("$pin\n$pin\n", device))
+        assertNull(PeerPins.fullPinFor("$device 1234\n", device))
+        assertNull(PeerPins.fullPinFor(pin, "AAAAAAAAAAAAAAAA"))
+        assertNull(PeerPins.fullPinFor(other, device))
+    }
+
     @Test
     fun invitesRoundTripAndAreFoundInSharedText() {
         val wifi = InviteLink.Wifi("192.168.1.20", 45123, token)

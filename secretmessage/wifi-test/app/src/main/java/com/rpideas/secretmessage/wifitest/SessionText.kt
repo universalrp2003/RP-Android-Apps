@@ -38,6 +38,15 @@ internal object PeerPins {
 
     fun count(pins: String): Int = pins.lineSequence().count { it.isNotBlank() }
 
+    /** A queue target must be one unambiguous, fully validated remembered device and key. */
+    fun fullPinFor(pins: String, deviceId: String): String? {
+        if (!deviceId.matches(Regex("[0-9a-f]{16}"))) return null
+        val matches = pins.lineSequence().map { it.trim() }
+            .filter { it.substringBefore(' ') == deviceId }.toList()
+        val pin = matches.singleOrNull() ?: return null
+        return pin.takeIf { it.matches(Regex("[0-9a-f]{16} [0-9a-f]{64}")) }
+    }
+
     /** `0123456789abcdef` as `0123 4567 89ab cdef`, as on the other phone's screen. */
     fun formatDeviceId(deviceId: String): String =
         if (deviceId.length != 16) deviceId else deviceId.chunked(4).joinToString(" ")

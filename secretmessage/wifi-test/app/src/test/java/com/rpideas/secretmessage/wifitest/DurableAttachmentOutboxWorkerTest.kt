@@ -73,8 +73,9 @@ class DurableAttachmentOutboxWorkerTest {
                 if (side == 1 && frame is AttachmentSignalCodec.Frame.Control && frame.kind == AttachmentSignalCodec.ControlKind.RECEIVED) break
                 assertTrue(++rounds < 20)
             }
-            withTimeout(5_000) { sender.state.first { it.phase == AttachmentTransferEngine.Phase.COMPLETE } }
-            assertTrue(outbox.list(pinB).isEmpty())
+            withTimeout(5_000) {
+                while (outbox.list(pinB).isNotEmpty()) kotlinx.coroutines.delay(10)
+            }
             val saved = EncryptedAttachmentCheckpoint.completed(root, { receiverKey }, pinA).single()
             assertArrayEquals(bytes, EncryptedAttachmentCheckpoint.openCompleted(root, { receiverKey }, pinA, saved).use { it.readBytes() })
         } finally { sender.close(); receiver.close(); a.close(); b.close() }
