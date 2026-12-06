@@ -27,6 +27,7 @@ internal class AttachmentTransferWorker(
     /** Opt-in only: open Keystore/storage on this worker, never on the UI thread. */
     private val queuedOutbox: (() -> EncryptedAttachmentOutbox)? = null,
     private val enabled: () -> Boolean = { true },
+    private val tickIntervalMillis: Long = 1_000L,
     private val now: () -> Long,
 ) : VerifiedAttachmentChannel.Listener, AutoCloseable {
     data class ReceiveTarget(val output: OutputStream, val discard: () -> Unit)
@@ -63,7 +64,7 @@ internal class AttachmentTransferWorker(
 
     /** Only attach once and only to the current verified session. */
     fun start(): Boolean {
-        if (closed.get() || timer != null || !channel.attach(handle, this)) return false
+        if (closed.get() || timer != null || tickIntervalMillis <= 0 || !channel.attach(handle, this)) return false
         return try {
             timer = worker.scheduleAtFixedRate({
                 val time = now()
@@ -71,7 +72,7 @@ internal class AttachmentTransferWorker(
                     val expired = engine.tick(time)
                     if (expired.isNotEmpty()) expired else nextQueuedOffer(time)
                 }
-            }, 1, 1, TimeUnit.SECONDS)
+            }, tickIntervalMillis, tickIntervalMillis, TimeUnit.MILLISECONDS)
             true
         } catch (_: RejectedExecutionException) { channel.detach(handle, this); false }
     }
@@ -91,7 +92,8 @@ internal class AttachmentTransferWorker(
             if (queuedId != null && !queueDelivered && engine.state.phase in setOf(
                     AttachmentTransferEngine.Phase.IDLE, AttachmentTransferEngine.Phase.COMPLETE,
                     AttachmentTransferEngine.Phase.FAILED, AttachmentTransferEngine.Phase.CANCELLED,
-                    AttachmentTransferEngine.Phase.DECLINED)) {
+                    AttachmentTransferEngine.Phase.DECLINED) &&
+                (engine.state.phase == AttachmentTransferEngine.Phase.IDLE || engine.state.transferId == queuedId)) {
                 if (engine.state.phase != AttachmentTransferEngine.Phase.IDLE && !engine.reset()) return@post emptyList()
                 queuedId = null; queueStopped = false; nextQueueCheck = 0L
                 nextQueuedOffer(now())
@@ -104,11 +106,14 @@ internal class AttachmentTransferWorker(
         if (queuedOutbox == null || closed.get() || queueStopped || time < 0) return emptyList()
         if (queuedId != null) {
             if (queueDelivered) {
-                if (engine.state.phase == AttachmentTransferEngine.Phase.COMPLETE && !engine.reset()) return emptyList()
-                if (engine.state.phase != AttachmentTransferEngine.Phase.IDLE) return emptyList()
+                // A UI may already have retired the completed queued transfer and started a
+                // different one. Never reset that newer transfer on behalf of the old item.
+                if (engine.state.transferId == queuedId) {
+                    if (engine.state.phase != AttachmentTransferEngine.Phase.COMPLETE || !engine.reset()) return emptyList()
+                }
                 queuedId = null; queueDelivered = false
             } else {
-                if (engine.state.phase in setOf(AttachmentTransferEngine.Phase.FAILED,
+                if (engine.state.transferId != queuedId || engine.state.phase in setOf(AttachmentTransferEngine.Phase.FAILED,
                         AttachmentTransferEngine.Phase.CANCELLED, AttachmentTransferEngine.Phase.DECLINED,
                         AttachmentTransferEngine.Phase.IDLE)) {
                     // A failed or declined offer remains encrypted. Do not repeatedly bother the

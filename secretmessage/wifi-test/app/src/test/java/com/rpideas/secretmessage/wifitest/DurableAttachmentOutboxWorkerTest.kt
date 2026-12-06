@@ -58,13 +58,13 @@ class DurableAttachmentOutboxWorkerTest {
         val second = outbox.enqueue(pinB, "voice.m4a", "audio/mp4", true, byteArrayOf(4, 5, 6).inputStream())
         val remaining = mutableSetOf(first.offer.id, second.offer.id)
         val owner = DurableAttachmentReceiver { offer -> EncryptedAttachmentCheckpoint(receiverRoot, { receiverKey }, bHandle, offer) }
-        var completed = 0
+        val completed = java.util.concurrent.CountDownLatch(2)
         val sender = AttachmentTransferWorker(a, aHandle, queuedOutbox = { outbox }, now = { 10L })
         val receiver = AttachmentTransferWorker(b, bHandle, beforeReceipt = owner::commitBeforeReceipt,
             onCompleted = { snapshot ->
                 checkNotNull(owner.completed(snapshot))
                 check(owner.release(snapshot))
-                completed++
+                completed.countDown()
                 null
             }, now = { 10L })
         try {
@@ -103,7 +103,7 @@ class DurableAttachmentOutboxWorkerTest {
                 remaining.remove(offer.id)
                 assertEquals(remaining, outbox.list(pinB).map { it.offer.id }.toSet())
             }
-            assertEquals(2, completed)
+            assertTrue(completed.await(5, TimeUnit.SECONDS))
             assertEquals(2, EncryptedAttachmentCheckpoint.completed(receiverRoot, { receiverKey }, pinA).size)
             assertTrue(outbox.list(pinB).isEmpty())
         } finally { sender.close(); receiver.close(); a.close(); b.close() }
@@ -191,5 +191,84 @@ class DurableAttachmentOutboxWorkerTest {
                 assertArrayEquals(payload, EncryptedAttachmentCheckpoint.openCompleted(root, { receiverKey }, pinA, completed).use { it.readBytes() })
             } finally { sender.close(); receiver.close(); a.close(); b.close() }
         }
+    }
+    @Test fun retiringAQueuedItemCannotResetANewerOrdinaryTransfer() = runBlocking {
+        val outbox = EncryptedAttachmentOutbox(temp.newFolder(), { senderKey })
+        val bytes = byteArrayOf(1, 2, 3)
+        val queued = outbox.enqueue(pinB, "queued.bin", "application/octet-stream", false, bytes.inputStream())
+        val wires = LinkedBlockingQueue<String>()
+        val channel = VerifiedAttachmentChannel { wires.offer(it) }
+        val handle = channel.openVerified(pinB)!!
+        val capability = java.util.Base64.getEncoder().encodeToString(byteArrayOf(1, 9, 1, 1))
+        assertTrue(channel.receiveCapability(handle, capability))
+        val delivered = java.util.concurrent.atomic.AtomicInteger(0)
+        val worker = AttachmentTransferWorker(channel, handle, queuedOutbox = { outbox },
+            onDelivered = { delivered.incrementAndGet() }, tickIntervalMillis = 60_000L, now = { 10L })
+        suspend fun finishOffer(id: String) {
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Control(id, AttachmentSignalCodec.ControlKind.ACCEPT))))
+            val chunk = AttachmentSignalCodec.decode(wires.poll(5, TimeUnit.SECONDS)!!) as AttachmentSignalCodec.Frame.Chunk
+            assertEquals(id, chunk.id)
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Progress(id, bytes.size.toLong()))))
+            assertEquals(AttachmentSignalCodec.Frame.Control(id, AttachmentSignalCodec.ControlKind.FINISH),
+                AttachmentSignalCodec.decode(wires.poll(5, TimeUnit.SECONDS)!!))
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Control(id, AttachmentSignalCodec.ControlKind.RECEIVED))))
+            withTimeout(5_000) { worker.state.first { it.phase == AttachmentTransferEngine.Phase.COMPLETE && it.transferId == id } }
+        }
+        try {
+            assertTrue(worker.start()); assertTrue(worker.wakeOutbox())
+            assertEquals(queued.offer.id, (AttachmentSignalCodec.decode(wires.poll(5, TimeUnit.SECONDS)!!) as AttachmentSignalCodec.Frame.Offer).id)
+            finishOffer(queued.offer.id)
+            assertTrue(outbox.list(pinB).isEmpty())
+            assertTrue(worker.reset())
+            val id = "f".repeat(32)
+            val ordinary = queued.offer.copy(id = id)
+            assertTrue(worker.offer(ordinary) { bytes.inputStream() })
+            assertEquals(id, (AttachmentSignalCodec.decode(wires.poll(5, TimeUnit.SECONDS)!!) as AttachmentSignalCodec.Frame.Offer).id)
+            assertTrue(worker.wakeOutbox())
+            finishOffer(id)
+            assertTrue(worker.wakeOutbox())
+            // Barrier: posting another normal offer while COMPLETE cannot send; it also waits for
+            // the prior wake on the worker. The ordinary completion must remain available to UI.
+            assertTrue(worker.offer(ordinary) { bytes.inputStream() })
+            assertNull(wires.poll(300, TimeUnit.MILLISECONDS))
+            assertEquals(AttachmentTransferEngine.Phase.COMPLETE, worker.state.value.phase)
+            assertEquals(id, worker.state.value.transferId)
+            assertEquals(1, delivered.get())
+        } finally { worker.close(); channel.close() }
+    }
+    @Test fun retryingFailedQueuedItemCannotResetNewerCompletedTransfer() = runBlocking {
+        val outbox = EncryptedAttachmentOutbox(temp.newFolder(), { senderKey })
+        val bytes = byteArrayOf(8)
+        val queued = outbox.enqueue(pinB, "queued.bin", "application/octet-stream", false, bytes.inputStream())
+        val ready = java.util.concurrent.atomic.AtomicBoolean(false)
+        val wires = LinkedBlockingQueue<String>()
+        val channel = VerifiedAttachmentChannel { ready.get() && wires.offer(it) }
+        val handle = channel.openVerified(pinB)!!
+        val capability = java.util.Base64.getEncoder().encodeToString(byteArrayOf(1, 9, 1, 1))
+        assertTrue(channel.receiveCapability(handle, capability))
+        val worker = AttachmentTransferWorker(channel, handle, queuedOutbox = { outbox },
+            tickIntervalMillis = 60_000L, now = { 10L })
+        try {
+            assertTrue(worker.start()); assertTrue(worker.wakeOutbox())
+            withTimeout(5_000) { worker.state.first { it.phase == AttachmentTransferEngine.Phase.FAILED } }
+            assertTrue(worker.reset())
+            ready.set(true)
+            val id = "e".repeat(32)
+            val ordinary = queued.offer.copy(id = id)
+            assertTrue(worker.offer(ordinary) { bytes.inputStream() })
+            assertEquals(id, (AttachmentSignalCodec.decode(wires.poll(5, TimeUnit.SECONDS)!!) as AttachmentSignalCodec.Frame.Offer).id)
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Control(id, AttachmentSignalCodec.ControlKind.ACCEPT))))
+            assertNotNull(wires.poll(5, TimeUnit.SECONDS))
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Progress(id, 1))))
+            assertNotNull(wires.poll(5, TimeUnit.SECONDS))
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Control(id, AttachmentSignalCodec.ControlKind.RECEIVED))))
+            withTimeout(5_000) { worker.state.first { it.phase == AttachmentTransferEngine.Phase.COMPLETE && it.transferId == id } }
+            assertTrue(worker.retryOutbox())
+            assertTrue(worker.offer(ordinary) { bytes.inputStream() }) // worker queue barrier
+            assertNull(wires.poll(300, TimeUnit.MILLISECONDS))
+            assertEquals(id, worker.state.value.transferId)
+            assertEquals(AttachmentTransferEngine.Phase.COMPLETE, worker.state.value.phase)
+            assertEquals(listOf(queued.offer.id), outbox.list(pinB).map { it.offer.id })
+        } finally { worker.close(); channel.close() }
     }
 }
