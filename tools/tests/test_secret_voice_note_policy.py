@@ -11,7 +11,7 @@ class VoiceNotePolicy(unittest.TestCase):
         capture = (K / 'VoiceNoteCapture.kt').read_text()
         for text in ('Lifecycle.Event.ON_PAUSE', 'capture.close()', 'CONNECTED_MLS_VERIFIED',
                      'permission.launch(Manifest.permission.RECORD_AUDIO)', 'lease.acquire()',
-                     'controller.sendVoice(draft)'):
+                     'controller.sendVoice(draft.file)'):
             self.assertIn(text, panel)
         # 1.1.0 raised the note from 60 s / 1 MiB to a WhatsApp-like 5 min / 8 MiB. The bound must
         # still exist and still be a constant, not a magic number copied into the recorder.
@@ -20,6 +20,8 @@ class VoiceNotePolicy(unittest.TestCase):
         self.assertIn('MIN_DURATION_MS = 500L', capture)
         self.assertIn('!foreground || !permission || !verifiedChat || callActive', capture)
         self.assertIn('if (!capture.cleanupFailed) lease.release()', panel)
+        self.assertIn('capture.discardReady(draft)', panel)
+        self.assertIn('readyDraft() != draft', capture)
 
     def test_verified_voice_playback_is_visible_in_chat(self):
         app = (K / 'WifiTestApp.kt').read_text()

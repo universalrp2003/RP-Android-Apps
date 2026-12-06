@@ -102,4 +102,26 @@ class VoiceNoteCaptureTest {
         assertNotNull(start(c)); c.cancel()
         assertTrue(c.cleanupFailed); assertNull(start(c)); assertNull(c.draft())
     }
+    @Test fun delayedSendCallbackCannotDeleteNewerRecordingOrDraft() {
+        val path = File(temp.root, "reused-draft")
+        val first = Fake(path)
+        val second = Fake(path)
+        val recorders = ArrayDeque(listOf(first, second))
+        val capture = VoiceNoteCapture { recorders.removeFirst() }
+        assertNotNull(start(capture)); assertTrue(capture.stop(1_600))
+        val old = capture.readyDraft()!!
+        capture.cancel()
+        assertNotNull(start(capture, 2_000))
+        assertFalse(capture.discardReady(old))
+        assertTrue(path.exists())
+        assertTrue(capture.stop(2_600))
+        val current = capture.readyDraft()!!
+        assertEquals(old.file, current.file)
+        assertNotEquals(old.generation, current.generation)
+        assertFalse(capture.discardReady(old))
+        assertTrue(path.exists())
+        assertTrue(capture.discardReady(current))
+        assertFalse(path.exists())
+        assertNull(capture.draft())
+    }
 }

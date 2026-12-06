@@ -260,8 +260,8 @@ class ChatGoesQuietTest(unittest.TestCase):
         self.assertIn('READY_ATTEMPTS', self.voice)
         # A double release must not queue the same note twice.
         self.assertIn('if (sending) return', self.voice)
-        # A successful send must clear the panel; the old draft comparison silently skipped it.
-        self.assertNotIn('if (capture.draft() == draft)', self.voice)
+        # A successful send clears only its own generation, never a later recording.
+        self.assertIn('capture.discardReady(draft)', self.voice)
         # And a very quick press must say so, rather than reading as a broken recorder.
         self.assertIn('"Hold to record, then release to send"', self.voice)
 
