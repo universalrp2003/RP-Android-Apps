@@ -97,6 +97,9 @@ jobs:
     steps:
       - name: Download project code
         uses: actions/checkout@v4
+        with:
+          # The release-receipt regression suite checks published tag history.
+          fetch-tags: true
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
