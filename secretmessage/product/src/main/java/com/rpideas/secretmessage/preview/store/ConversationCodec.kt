@@ -60,8 +60,10 @@ object ConversationCodec {
          * is rebuilt from that.
          */
         fun restoredDeadline(nowElapsedMillis: Long): EphemeralMessage =
-            message.copy(deadlineElapsedMillis = if (remainingSecondsAtSave <= 0L) null else
-                nowElapsedMillis + remainingSecondsAtSave * 1_000L)
+            message.copy(deadlineElapsedMillis = if (
+                (message.isFromLocalUser && message.deliveryState == MessageDeliveryState.QUEUED_FOR_PEER) ||
+                remainingSecondsAtSave <= 0L
+            ) null else nowElapsedMillis + remainingSecondsAtSave * 1_000L)
     }
 
     fun encode(messages: List<StoredMessage>): ByteArray {

@@ -124,6 +124,13 @@ class ConversationCodecTest {
     }
 
     @Test
+    fun `a queued message has no running deadline after reloading`() {
+        val queued = stored(message(state = MessageDeliveryState.QUEUED_FOR_PEER), remaining = 86_400L)
+        val decoded = ConversationCodec.decode(ConversationCodec.encode(listOf(queued)))!!.single()
+        assertNull(decoded.restoredDeadline(5_000L).deadlineElapsedMillis)
+    }
+
+    @Test
     fun `an empty conversation round trips`() {
         assertEquals(emptyList<ConversationCodec.StoredMessage>(), ConversationCodec.decode(ConversationCodec.encode(emptyList())))
     }

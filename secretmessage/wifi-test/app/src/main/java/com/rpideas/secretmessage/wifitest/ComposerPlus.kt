@@ -66,7 +66,6 @@ internal fun ComposerPlus(
                         .background(PanelRaised)
                         .clickable {
                             recording = !recording
-                            if (recording) open = false
                         }
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -100,7 +99,10 @@ internal fun ComposerPlus(
                     .size(36.dp)
                     .clip(CircleShape)
                     .background(Accent)
-                    .clickable { open = !open }
+                    .clickable {
+                        open = !open
+                        if (!open) recording = false
+                    }
                     .semantics { contentDescription = tr(if (open) "Close the send menu" else "Send a file or a voice message") },
                 contentAlignment = Alignment.Center,
             ) {

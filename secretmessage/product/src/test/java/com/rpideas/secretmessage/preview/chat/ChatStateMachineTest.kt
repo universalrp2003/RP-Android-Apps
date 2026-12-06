@@ -44,6 +44,26 @@ class ChatStateMachineTest {
     }
 
     @Test
+    fun queuedMessageWaitsWithoutExpiryUntilDeliveryAcknowledgement() {
+        val queued = ChatStateMachine.send(emptyList(), "queued-1", text, 0L, 86_400L, true)
+        assertEquals(MessageDeliveryState.QUEUED_FOR_PEER, queued.messages.single().deliveryState)
+        assertEquals(null, queued.messages.single().deadlineElapsedMillis)
+        assertEquals(queued.messages, ChatStateMachine.expire(queued.messages, 999_999_999L).messages)
+        val delivered = ChatStateMachine.receive(queued.messages, DecryptedChatPayload.DeliveryAck("queued-1"), 1_000L, false)
+        assertEquals(MessageDeliveryState.DELIVERED_WAITING_VIEW, delivered.messages.single().deliveryState)
+        assertEquals(86_401_000L, delivered.messages.single().deadlineElapsedMillis)
+    }
+
+    @Test
+    fun retryOfSameIncomingMessageReacknowledgesWithoutDuplicatingOrResettingDeadline() {
+        val payload = DecryptedChatPayload.ChatMessagePayload("r-1", 120, text, 86_400L)
+        val first = ChatStateMachine.receive(emptyList(), payload, 1_000L, false)
+        val retried = ChatStateMachine.receive(first.messages, payload, 20_000L, false)
+        assertEquals(first.messages, retried.messages)
+        assertEquals(listOf(DecryptedChatPayload.DeliveryAck("r-1")), retried.outbound)
+    }
+
+    @Test
     fun deliveryAckStopsUndeliveredTimerAndWaitsForView() {
         val sent = ChatStateMachine.send(emptyList(), "m-1", text, 0L).messages
         val delivered = ChatStateMachine.receive(sent, DecryptedChatPayload.DeliveryAck("m-1"), 5_000L, false)

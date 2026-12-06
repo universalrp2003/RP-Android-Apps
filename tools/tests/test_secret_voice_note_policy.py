@@ -69,6 +69,9 @@ class VoiceNotePolicy(unittest.TestCase):
         self.assertNotIn('microphone: @Composable () -> Unit = {}', deck)
         self.assertNotIn('VoiceNotePanel(session, controller)', panel)
         self.assertIn('VoiceNotePanel(session, controller)', plus)
+        # Selecting voice must leave the menu visible: the recorder is nested in it.
+        self.assertNotIn('if (recording) open = false', plus)
+        self.assertIn('if (!open) recording = false', plus)
 
     def test_voice_gesture_is_hold_to_talk_with_symbols_only(self):
         hold = (K / 'VoiceHold.kt').read_text()

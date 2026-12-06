@@ -161,7 +161,14 @@ object ChatStateMachine {
         nowElapsedMillis: Long,
         recipientIsViewing: Boolean,
     ): ChatTransition {
-        if (messages.any { it.id == payload.messageId }) return ChatTransition(messages)
+        val existing = messages.firstOrNull { it.id == payload.messageId }
+        if (existing != null) {
+            // A lost acknowledgement can cause a retry. Re-ack the exact same incoming content
+            // without adding a duplicate or restarting its lifetime. Never ack a conflicting ID.
+            return if (!existing.isFromLocalUser && existing.content == payload.content) {
+                ChatTransition(messages, listOf(DecryptedChatPayload.DeliveryAck(payload.messageId)))
+            } else ChatTransition(messages)
+        }
         // The sender's lifetime governs here too, so both phones count the same duration. A payload
         // that states none (0) gets the default; it must not fall back to the old view-timer field,
         // which is what used to shorten a seven-day message to five minutes.
