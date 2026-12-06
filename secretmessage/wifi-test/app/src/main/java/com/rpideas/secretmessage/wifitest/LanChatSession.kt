@@ -314,6 +314,12 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
             mutableAttachments.value?.worker?.wakeOutbox()
     })
     fun attachmentPinFor(deviceId: String): String? = PeerPins.fullPinFor(identity.pins(), deviceId)
+    val offlineVoiceDrafts = OfflineVoiceDrafts(app, audioUseGate, attachmentMailbox)
+    /** Recheck the selected remembered pin immediately before recording or snapshot submission. */
+    fun isSelectedAttachmentPin(pin: String): Boolean {
+        val device = awayPeer ?: (mutableConnection.value as? ConnectionState.Connected)?.prompt?.peerDevice
+        return device != null && attachmentPinFor(device) == pin
+    }
     private val mutableUnicodePeer = MutableStateFlow(false)
     val unicodePeer: StateFlow<Boolean> = mutableUnicodePeer.asStateFlow()
     private fun closeAttachments() {

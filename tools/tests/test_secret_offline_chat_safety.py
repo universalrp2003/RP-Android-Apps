@@ -92,6 +92,19 @@ class OfflineChatSafety(unittest.TestCase):
         self.assertIn('is OfflineAttachmentQueue.Result.Failed -> result.reason', activity)
         self.assertIn('outbox.enqueue(peerPin, name, mime, false, source)', queue)
 
+    def test_offline_voice_is_owned_by_pin_and_kept_until_snapshot_commit(self):
+        plus = (WIFI / 'ComposerPlus.kt').read_text()
+        panel = (WIFI / 'OfflineVoiceNotePanel.kt').read_text()
+        owner = (WIFI / 'OfflineVoiceDraft.kt').read_text()
+        drafts = (WIFI / 'OfflineVoiceDrafts.kt').read_text()
+        self.assertIn('OfflineVoiceNotePanel(session, peerPin)', plus)
+        self.assertIn('session.isSelectedAttachmentPin(peerPin)', panel)
+        self.assertIn('Lifecycle.Event.ON_PAUSE) owner.interruptRecording()', panel)
+        self.assertIn('if (inFlight != null) return false', owner)
+        self.assertIn('if (saved && capture.discardReady(draft))', owner)
+        self.assertIn('mailbox.enqueueVoice(pin, file)', drafts)
+        self.assertIn('if (result is OfflineAttachmentQueue.Result.Saved)', (WIFI / 'AttachmentMailbox.kt').read_text())
+
     def test_unicode_can_be_queued_before_capabilities_are_known(self):
         app = (WIFI / 'WifiTestApp.kt').read_text()
         self.assertIn('sessionStatus == MlsSessionStatus.CONNECTED_MLS_VERIFIED && !unicodePeer', app)

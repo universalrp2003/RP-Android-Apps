@@ -7,9 +7,11 @@ internal object TamilText {
     val words: Map<String, String> = hashMapOf(
         "2 hours 48 minutes" to "2 மணி 48 நிமிடங்கள்",
         "Saved files" to "சேமித்த கோப்புகள்",
-        "Voice messages require a live connection for now." to "இப்போதைக்கு குரல் செய்திகளுக்கு நேரடி இணைப்பு தேவை.",
         "Waiting for a verified connection. Files can be saved here while waiting." to "சரிபார்க்கப்பட்ட இணைப்புக்காகக் காத்திருக்கிறது. காத்திருக்கும்போது கோப்புகளை இங்கே சேமிக்கலாம்.",
         "Saving file on this phone…" to "கோப்பு இந்தத் தொலைபேசியில் சேமிக்கப்படுகிறது…",
+        "Saving voice message on this phone…" to "குரல் செய்தி இந்தத் தொலைபேசியில் சேமிக்கப்படுகிறது…",
+        "Voice message saved here and waiting to send." to "குரல் செய்தி இங்கே சேமிக்கப்பட்டு அனுப்பக் காத்திருக்கிறது.",
+        "Could not save the voice message. Tap Send to retry." to "குரல் செய்தியைச் சேமிக்க முடியவில்லை. மீண்டும் முயற்சிக்க அனுப்பு என்பதைத் தட்டவும்.",
         "File saved here and waiting to send. Both phones may need an update." to "கோப்பு இங்கே சேமிக்கப்பட்டு அனுப்பக் காத்திருக்கிறது. இரு தொலைபேசிகளையும் புதுப்பிக்க வேண்டியிருக்கலாம்.",
         "Could not save the attachment. Check its size and available storage, then retry." to "இணைப்பைச் சேமிக்க முடியவில்லை. அதன் அளவையும் காலி இடத்தையும் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.",
         "Checking saved files…" to "சேமித்த கோப்புகளைச் சரிபார்க்கிறது…",

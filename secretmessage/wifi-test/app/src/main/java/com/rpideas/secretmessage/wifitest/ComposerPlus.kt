@@ -91,8 +91,8 @@ internal fun ComposerPlus(
                 if (recording) {
                     // The recorder keeps its own background so the row reads as a mode, not a list.
                     Box(Modifier.clip(RoundedCornerShape(10.dp)).background(PanelRaised).padding(6.dp)) {
-                        if (controller != null) VoiceNotePanel(session, controller)
-                        else Text(tr("Voice messages require a live connection for now."), color = Ink, fontSize = 12.sp)
+                        if (peerPin != null) OfflineVoiceNotePanel(session, peerPin)
+                        else if (controller != null) VoiceNotePanel(session, controller)
                     }
                 }
             }

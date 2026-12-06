@@ -62,7 +62,8 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         val pin = choosingPin; choosingPin = null
         if (uri != null && pin != null) {
             val mailbox = session.attachmentMailbox
-            if (session.attachmentPinFor(pin.substringBefore(' ')) != pin || !session.features.choices.value.files) {
+            if (session.attachmentPinFor(pin.substringBefore(' ')) != pin || !session.features.choices.value.files ||
+                AppSwitches.blocked(AppSwitches.frozen(this), AppSwitches.Action.SEND_MESSAGE)) {
                 mailbox.notice(pin, "Could not save the attachment. Check its size and available storage, then retry.")
             } else {
                 mailbox.notice(pin, "Saving file on this phone…")
