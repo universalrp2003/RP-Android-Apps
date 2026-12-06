@@ -120,6 +120,9 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         acceptInvite(intent)
         // A configuration change re-creates the activity with the same intent: answer only once.
         if (savedInstanceState == null) handleRingIntent(intent)
+        // Something shared into Phone to Phone from another app. Read here, and acted on once the
+        // chat has opened (if a chat is open at all) — a shared photo has nowhere to go without one.
+        if (savedInstanceState == null) handleShare(intent)
         // The app is on screen, so Android allows starting ready mode now.
         ChatConnectionService.ensureReady(this)
         setContent {
@@ -182,6 +185,8 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
                         savingFor = session.attachments.value
                         if (savingFor != null) saveAttachment.launch(AttachmentUiController.safeName(name))
                     },
+                    onOpenAttachment = ::openReceivedAttachment,
+                    onShareAttachment = ::shareReceivedAttachment,
                     onSettingsClosed = { settingsMessage = null },
                 )
             }
@@ -237,6 +242,47 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         setIntent(intent)
         acceptInvite(intent)
         handleRingIntent(intent)
+        handleShare(intent)
+    }
+
+    /**
+     * A file or text shared into this app from Android's share sheet.
+     *
+     * The app now appears in that sheet (the owner's screenshot showed it missing). What it does
+     * with the share is deliberately small: text that is an invite becomes the invite, and a file is
+     * handed to the open chat's own attach path. With no chat open, a file cannot be sent — there is
+     * no server holding it — so the screen says to start a chat first instead of quietly dropping it.
+     */
+    private fun handleShare(intent: Intent?) {
+        val received = SharedInbox.read(intent) ?: return
+        // The share was consumed; re-reading it after a rotation must not attach it twice.
+        intent?.action = null
+        when (received) {
+            is SharedInbox.Received.Text -> {
+                val invite = if (received.invite) SharedInbox.inviteIn(received.value) else null
+                if (invite != null) {
+                    pendingInvite = invite
+                    notice = "Invite received. Tap Join this chat."
+                } else {
+                    notice = "Text was shared into Phone to Phone. Open a chat and paste it to send it."
+                }
+            }
+            is SharedInbox.Received.Files -> {
+                val owner = session.attachments.value
+                if (owner == null) {
+                    notice = "Start or open a chat first, then share the file again. Nothing is " +
+                        "stored on a server, so a shared file has nowhere to wait."
+                } else {
+                    // One at a time: the attach path holds one file, which is also what the other
+                    // phone expects to receive at once.
+                    owner.send(received.uris.first())
+                    if (received.uris.size > 1) {
+                        notice = "Sending ${received.names.first()}. Share the other files one at a time."
+                    }
+                }
+            }
+            is SharedInbox.Received.Unusable -> notice = received.why
+        }
     }
 
     override fun onStart() {
@@ -438,6 +484,45 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
     private fun join(inviteText: String) {
         askForNotificationsOnce()
         notice = session.join(inviteText)
+    }
+
+    /**
+     * Opens the file that just arrived with the phone's own viewer, the way WhatsApp does.
+     *
+     * The file is handed over through a FileProvider, so the viewer gets one file, read-only, for as
+     * long as it needs it — no storage permission, and no other file of this app's is reachable.
+     */
+    private fun openReceivedAttachment() {
+        val controller = session.attachments.value ?: return
+        materialiseIfNeeded(controller) { file ->
+            notice = when (val result = MediaOpener.open(this, file, "$packageName.files")) {
+                MediaOpener.Result.Opened -> null
+                MediaOpener.Result.NoViewer ->
+                    "This phone has no app that opens ${file?.name?.substringAfterLast('.')?.uppercase() ?: "this file"}."
+                is MediaOpener.Result.Unavailable -> result.why
+            }
+        }
+    }
+
+    /** Shares the file that just arrived with another app the owner picks, as WhatsApp does. */
+    private fun shareReceivedAttachment() {
+        val controller = session.attachments.value ?: return
+        materialiseIfNeeded(controller) { file ->
+            val result = MediaOpener.share(this, file, "$packageName.files", "Send this file on")
+            if (result is MediaOpener.Result.Unavailable) notice = result.why
+        }
+    }
+
+    /**
+     * Gives [action] a readable file: the live receive when it is still in the cache, or a
+     * decrypted temporary of the stored copy when the cache is gone, deleted as soon as the answer
+     * comes back. The viewer only ever sees one file, for one request.
+     */
+    private fun materialiseIfNeeded(controller: AttachmentUiController, action: (java.io.File?) -> Unit) {
+        controller.openableFile()?.let { action(it); return }
+        val temporary = controller.materialiseStored()
+        action(temporary)
+        controller.discardTemporary(temporary)
     }
 
     private fun acceptInvite(intent: Intent?) {

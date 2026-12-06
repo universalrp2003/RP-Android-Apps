@@ -105,6 +105,18 @@ internal class AttachmentUiController(
         }, discard = { storage.remove(it.file) }, finished = finished)
     }
 
+    /**
+     * The received file, for opening in the phone's own viewer.
+     *
+     * The owner asked for WhatsApp's behaviour by name: *"if clicked open default image viewer,
+     * video for video player other files to"*. Only a completed, hash-verified receive is offered,
+     * so a half-arrived file can never be handed to a viewer that will show it as broken.
+     */
+    fun openableFile(): File? = receivedFile?.takeIf { it.isFile && it.length() in 1L..AttachmentReceiveGuard.MAX_BYTES }
+
+    /** The sender's own file name for the last receive, so the viewer's title is readable. */
+    @Volatile var receivedName: String? = null
+
     /** Only completed, hash-verified received voice files are eligible for explicit playback. */
     fun playableVoice(): File? =
         receivedFile?.takeIf { it.isFile && it.length() in 1..VoiceNoteCapture.MAX_BYTES }
@@ -176,6 +188,29 @@ internal class AttachmentUiController(
             file.inputStream().use { input -> output.use { input.copyTo(it) } }
         }
     }
+    /**
+     * The stored copy as a readable file, so it can be opened or shared after the cache is gone.
+     *
+     * The encrypted copy is the reason a file received yesterday can still be opened today. A
+     * decrypted temporary is written only for the length of one viewer's request and deleted by
+     * [discardTemporary] straight after — it exists so the phone's own viewer can read it, nothing
+     * more.
+     */
+    fun materialiseStored(): java.io.File? {
+        val bytes = storedAsset() ?: return null
+        val directory = java.io.File(app.cacheDir, "secret-attachments")
+        if (!directory.isDirectory && !directory.mkdirs()) return null
+        val file = java.io.File(directory, safeName(receivedName ?: "received-file"))
+        return runCatching { file.writeBytes(bytes); file }.getOrNull()
+    }
+
+    /** Deletes a temporary made by [materialiseStored] once the viewer has had its answer. */
+    fun discardTemporary(file: java.io.File?) {
+        if (file == null) return
+        val directory = java.io.File(app.cacheDir, "secret-attachments")
+        if (file.parentFile == directory) runCatching { file.delete() }
+    }
+
     fun done(): Boolean = worker.resetAndCleanup { receivedFile = null; storage.clear() }
 
     /**

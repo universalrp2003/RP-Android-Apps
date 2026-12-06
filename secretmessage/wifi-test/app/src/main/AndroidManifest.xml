@@ -86,6 +86,34 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="secretmessage" android:host="chat" />
             </intent-filter>
+            <!--
+                Sharing into Phone to Phone. The owner's screenshot showed the Android share sheet
+                with no Phone to Phone row: "share not showing our application". A share target needs
+                SEND plus a text/* or */* type to appear there, and a SEND_MULTIPLE for several
+                files at once. The app already receives an invite by hand; this makes it a normal
+                choice in the sheet.
+            -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="application/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="application/*" />
+            </intent-filter>
         </activity>
         <activity-alias android:name="com.rpideas.secretmessage.wifitest.SecretMessageLauncher"
             android:targetActivity="com.rpideas.secretmessage.wifitest.WifiTestActivity"
@@ -126,6 +154,22 @@
         <receiver
             android:name="com.rpideas.secretmessage.wifitest.KeepAliveReceiver"
             android:exported="false" />
+        <!--
+            Opening a received photo, video or file with the phone's own viewer, and sharing one with
+            another app. The owner asked for WhatsApp's behaviour: "if clicked open default image
+            viewer, video for video player other files to". A FileProvider hands out one file,
+            read-only, for the one app the owner picked — no broad storage permission, and no copy
+            left somewhere another app can browse.
+        -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/phone_to_phone_files" />
+        </provider>
         <!-- Verified update APKs are shared with Android's installer from the app's cache only. -->
     </application>
 </manifest>

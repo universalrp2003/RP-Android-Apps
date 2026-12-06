@@ -73,12 +73,17 @@ internal fun ConnectionDiagnosticsScreen(
     var owners by remember { mutableStateOf<List<NetworkOwners.Owner>>(emptyList()) }
     var dnsServers by remember { mutableStateOf<List<NetworkOwners.Owner>>(emptyList()) }
     var routing by remember { mutableStateOf<NetworkOwners.Routing?>(null) }
+    var networks by remember { mutableStateOf<List<NetworkChoice.Option>>(emptyList()) }
     var carrier by remember { mutableStateOf<String?>(null) }
     var deviceDetails by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var wifiName by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(publicAddress) {
         val identity = NetworkIdentity(context)
         routing = withContext(Dispatchers.IO) { NetworkOwners.routing(context) }
+        // Every network that is up, with the one Android is using marked. The owner switched from
+        // Wi-Fi to mobile data and the screen kept naming Wi-Fi; both interfaces really are up, so
+        // the answer is to say which one is carrying traffic and what the chat is doing about it.
+        networks = withContext(Dispatchers.IO) { NetworkChoice.options(context) }
         carrier = withContext(Dispatchers.IO) { NetworkOwners.carrierName(context) }
         wifiName = withContext(Dispatchers.IO) { NetworkOwners.wifiName(context) }
         dnsServers = withContext(Dispatchers.IO) { NetworkOwners.dnsServers(context) }
@@ -172,8 +177,16 @@ internal fun ConnectionDiagnosticsScreen(
             // report on this screen was the opposite: "More space on the connection check window
             // remove it". So the cards that repeated the same paragraph are gone, the node boxes
             // show only a name and its addresses, and every sentence moved into the one drop-down.
-            ConnectionDiagramCard(facts = facts, reach = reach, publicAddress = publicAddress)
+            ConnectionDiagramCard(
+                facts = facts,
+                reach = reach,
+                publicAddress = publicAddress,
+                // Whether the way out is Wi-Fi or mobile data, as Android states it — the router
+                // box is labelled from this rather than from the shape of an address.
+                onWifiNetwork = networks.firstOrNull { it.isDefault }?.let { it.transport == "Wi-Fi" },
+            )
             OwnersCard(owners = owners, dnsServers = dnsServers, routing = routing,
+                networks = networks, chatOpen = facts.hasChat(), chatDirect = facts.sameWifi,
                 carrier = carrier, wifiName = wifiName, publicAddress = publicAddress)
 
             var showEverything by remember { mutableStateOf(false) }
@@ -229,7 +242,12 @@ internal fun ConnectionDiagnosticsScreen(
  * read aloud.
  */
 @Composable
-private fun ConnectionDiagramCard(facts: ConnectionFacts, reach: Reach, publicAddress: String?) {
+private fun ConnectionDiagramCard(
+    facts: ConnectionFacts,
+    reach: Reach,
+    publicAddress: String?,
+    onWifiNetwork: Boolean?,
+) {
     val context = appContext()
     val identity = remember(context) { NetworkIdentity(context) }
     var thisAddresses by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -255,6 +273,7 @@ private fun ConnectionDiagramCard(facts: ConnectionFacts, reach: Reach, publicAd
         reach = reach,
         thisPublicAddress = publicAddress,
         handshake = facts.tls,
+        onWifiNetwork = onWifiNetwork,
     )
 
     Card {
@@ -296,6 +315,9 @@ private fun OwnersCard(
     owners: List<NetworkOwners.Owner>,
     dnsServers: List<NetworkOwners.Owner>,
     routing: NetworkOwners.Routing?,
+    networks: List<NetworkChoice.Option>,
+    chatOpen: Boolean,
+    chatDirect: Boolean,
     carrier: String?,
     wifiName: String?,
     publicAddress: String?,
@@ -303,8 +325,17 @@ private fun OwnersCard(
     Card {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(tr("Who owns each address"), fontWeight = FontWeight.Bold)
-            routing?.let {
-                Text(it.sentence(), fontSize = 12.sp)
+            // One sentence, built from what Android reports plus what the chat is doing — the two
+            // together are the only honest answer to "why does it still say Wi-Fi".
+            routing?.let { route ->
+                Text(
+                    NetworkChoice.sentence(
+                        using = route.using,
+                        options = networks,
+                        chat = NetworkChoice.ChatState(open = chatOpen, direct = chatDirect),
+                    ),
+                    fontSize = 12.sp,
+                )
             }
             val network = listOfNotNull(
                 wifiName?.let { tr("Wi-Fi network {0}", it) },

@@ -33,7 +33,14 @@ import androidx.compose.ui.unit.sp
 
 /** One transfer at a time; the microphone beside Send shares the same verified channel. */
 @Composable
-internal fun AttachmentPanel(session: LanChatSession, controller: AttachmentUiController, onChoose: () -> Unit, onSave: (String) -> Unit) {
+internal fun AttachmentPanel(
+    session: LanChatSession,
+    controller: AttachmentUiController,
+    onChoose: () -> Unit,
+    onSave: (String) -> Unit,
+    onOpen: () -> Unit = {},
+    onShare: () -> Unit = {},
+) {
     val snapshot by controller.worker.state.collectAsState()
     val issue by controller.worker.issue.collectAsState()
     val preparing by controller.worker.preparing.collectAsState()
@@ -98,8 +105,21 @@ internal fun AttachmentPanel(session: LanChatSession, controller: AttachmentUiCo
                     TextButton(onClick = { controller.cancel() }) { Text(tr("Cancel")) }
                 }
                 AttachmentTransferEngine.Phase.COMPLETE -> {
+                    // A completed transfer no longer waits for "Done": the owner reported that one
+                    // message had to be acknowledged before the next could be sent. The panel
+                    // retires it by itself, so this branch is only drawn when there is something
+                    // left to say or do — so the tap-to-open row survives on its own.
                     if (!snapshot.voice) {
                         Text(tr(if (controller.canSave()) "File received." else "File sent."), fontSize = 12.sp)
+                        // Tapping the name opens it in whatever this phone already uses — the
+                        // gallery for a picture, the video player for a video, a reader for a PDF.
+                        // The owner asked for exactly that: "if clicked open default image viewer,
+                        // video for video player other files to".
+                        if (controller.canSave() && controller.openableFile() != null) {
+                            TextButton(onClick = { onOpen() }) {
+                                Text(tr("Tap to open in this phone's own viewer"))
+                            }
+                        }
                         if (controller.canSave() && controller.lastDownload == null) {
                             Text(tr("Saving creates a copy outside this app; it will remain after the chat ends."), fontSize = 11.sp)
                             TextButton(onClick = {
@@ -108,6 +128,11 @@ internal fun AttachmentPanel(session: LanChatSession, controller: AttachmentUiCo
                                     storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
                                 } else { storageNotice = null; onSave(name) }
                             }) { Text(tr("Save file")) }
+                        }
+                        // The same two actions WhatsApp offers on a file: open it, or send it on.
+                        if (controller.openableFile() != null) {
+                            TextButton(onClick = onOpen) { Text(tr("Open")) }
+                            TextButton(onClick = { onShare(); controller.done() }) { Text(tr("Share")) }
                         }
                         TextButton(onClick = { controller.done() }) { Text(tr("Done")) }
                     }

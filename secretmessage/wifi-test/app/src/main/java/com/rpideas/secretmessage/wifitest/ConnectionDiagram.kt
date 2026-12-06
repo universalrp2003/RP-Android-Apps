@@ -27,9 +27,11 @@ package com.rpideas.secretmessage.wifitest
  *    this phone ──Wi-Fi 192.168.1.7──▶ [ Wi-Fi router ] ◀──Wi-Fi 192.168.1.9── other phone
  *
  *  Over the Internet (the path when the phones are not on the same network):
- *    this phone ──TLS 1.3──▶ DNS ──TLS 1.3──▶ Cloudflare relay ──TLS 1.3──▶ other phone
- *    The two TLS sockets are separate. The relay joins them and forwards bytes it cannot read: the
- *    MLS session is between the phones, and its keys never reach the relay.
+ *    this phone ──Wi-Fi──▶ your router ──▶ Google Public DNS ──▶ Cloudflare relay ──▶ other phone
+ *    The diagram now starts at the phone and the router it is actually on — the owner asked to see
+ *    the real way, not a phone floating alone — and then follows the lookup and the socket. The two
+ *    TLS sockets to the relay are separate. The relay joins them and forwards bytes it cannot read:
+ *    the MLS session is between the phones, and its keys never reach the relay.
  */
 internal object ConnectionDiagram {
 
@@ -99,6 +101,7 @@ internal object ConnectionDiagram {
         reach: Reach,
         thisPublicAddress: String? = null,
         handshake: ConnectionFacts.TlsHandshake? = null,
+        onWifiNetwork: Boolean? = null,
     ): Picture {
         // Each address says which box it belongs to, and where it was seen from: the LAN address is
         // only meaningful on this Wi-Fi, the Internet one is how the outside world sees this phone.
@@ -141,8 +144,12 @@ internal object ConnectionDiagram {
             kind = Node.Kind.OTHER_PHONE,
         )
 
+        // Which kind of network the way out is. The screen knows this from Android; without it a
+        // carrier's 100.64/10 address would be labelled "Wi-Fi router", which is the same class of
+        // wrong answer the owner reported about the network line.
+        val onWifi = onWifiNetwork ?: !thisAddresses.any { it.startsWith("100.") }
         return if (sameWifi) sameWifiPicture(thisPhone, otherPhone, reach)
-        else relayPicture(thisPhone, otherPhone, relayHost, relayResolved, reach, handshake)
+        else relayPicture(thisPhone, otherPhone, relayHost, relayResolved, reach, handshake, thisAddresses, onWifi)
     }
 
     private fun sameWifiPicture(thisPhone: Node, otherPhone: Node, reach: Reach): Picture {
@@ -176,10 +183,33 @@ internal object ConnectionDiagram {
         relayResolved: List<String>,
         reach: Reach,
         handshake: ConnectionFacts.TlsHandshake?,
+        thisAddresses: List<String>,
+        onWifi: Boolean,
     ): Picture {
         val host = relayHost ?: RelayLink.RELAY_URL.removePrefix("wss://")
+        // The owner asked for one real map: "Maybe you can draw one real map diagram to show how
+        // each phone connected". A phone floating in space is not that map, so the Internet path
+        // starts where the phone actually is — on the Wi-Fi router or on the carrier's network —
+        // and then follows the lookup to the relay. Nothing new is looked up to draw it: the router
+        // is read from this phone's own address, and the carrier name comes from the SIM when the
+        // phone is on mobile data.
+        val router = Node(
+            title = if (onWifi) "Wi-Fi router" else "Mobile network",
+            addresses = listOfNotNull(
+                if (onWifi) gatewayAddress(thisAddresses)?.let { "gateway · $it" }
+                else thisAddresses.firstOrNull()?.let {
+                    "your operator's address · ${NetworkIdentity.maskAddress(it)}"
+                },
+            ),
+            note = if (onWifi) {
+                "Your own router, the way out to the Internet. It forwards encrypted bytes."
+            } else {
+                "Your mobile operator's network, the way out to the Internet."
+            },
+            kind = Node.Kind.ROUTER,
+        )
         val dns = Node(
-            title = "DNS",
+            title = "DNS resolver",
             addresses = relayResolved.map { "answer · $it" + NetworkOwners.blockOwner(it)?.let { owner -> " · $owner" }.orEmpty() },
             note = if (relayResolved.isEmpty()) {
                 "$host was looked up by Android's resolver; it does not report which address it " +
@@ -198,14 +228,20 @@ internal object ConnectionDiagram {
                 "in both directions. It has no key and cannot read anything.",
             kind = Node.Kind.RELAY,
         )
-        val nodes = listOf(thisPhone, dns, relay, dns.copy(title = "DNS (other side)", kind = Node.Kind.DNS), otherPhone)
-        // The relay is joined by two separate TLS sockets; DNS is a lookup, not a hop on the wire.
+        // The real order on one page: this phone, the way out of its network, the lookup, the
+        // Cloudflare relay that joins the two phones, and the other phone. The lookup is drawn once
+        // because it is one question asked once; the second "DNS (other side)" box that used to sit
+        // here said nothing the first one did not.
+        val nodes = listOf(thisPhone, router, dns, relay, otherPhone)
         val tls = "TLS 1.3 · WebSocket · MLS $MLS_SUITE · end-to-end encrypted"
         return Picture(
             nodes = nodes,
             links = listOf(
-                Link(thisPhone, relay, tls, true),
-                Link(relay, otherPhone, tls, true),
+                // The sealed socket starts on the phone, so the first hop carries it too.
+                Link(thisPhone, router, "${if (onWifi) "Wi-Fi" else "mobile data"} · TLS 1.3 · WebSocket", true),
+                Link(router, dns, "DNS lookup for $host", true),
+                Link(dns, relay, tls, true),
+                Link(relay, otherPhone, "TLS 1.3 · WebSocket · the other phone's own connection", true),
             ),
             path = "Over the Internet through the relay",
             secrecy = if (reach == Reach.ONLINE) {

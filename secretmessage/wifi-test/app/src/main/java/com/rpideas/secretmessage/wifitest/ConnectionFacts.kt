@@ -53,6 +53,9 @@ internal data class ConnectionFacts(
 
     enum class MediaOutcome { NOT_TRIED, CONNECTED, FAILED_NO_PATH, FAILED_TIMEOUT, FAILED_PERMISSION }
 
+    /** True when a chat has actually moved bytes: the only case where a path exists to describe. */
+    fun hasChat(): Boolean = sameWifi || relayConnectedMillis != null || relayPairedMillis != null
+
     /** One line per fact, each labelled so it is readable aloud over a phone. */
     fun lines(): List<String> = buildList {
         add("Chat path: " + when {

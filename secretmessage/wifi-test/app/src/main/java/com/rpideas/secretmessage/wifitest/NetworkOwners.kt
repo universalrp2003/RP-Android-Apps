@@ -60,6 +60,12 @@ internal object NetworkOwners {
         Block(74, 125..125, "Google", Kind.CLOUD),
         // NextDNS, the private resolver this phone was handed.
         Block(45, 90..90, "NextDNS", Kind.DNS),
+        // Quad9, OpenDNS and AdGuard: the other resolvers a phone is commonly handed, so a DNS line
+        // names a company instead of an address.
+        Block(9, 9..9, "Quad9 (public DNS resolver)", Kind.DNS),
+        Block(149, 112..112, "Quad9 (public DNS resolver)", Kind.DNS),
+        Block(208, 67..67, "OpenDNS (Cisco public DNS resolver)", Kind.DNS),
+        Block(94, 140..140, "AdGuard DNS", Kind.DNS),
         // Meta and Amazon: common hosts for Cloudflare-fronted services, named only when resolved.
         Block(31, 13..13, "Meta", Kind.OTHER),
         Block(157, 240..240, "Meta", Kind.OTHER),
@@ -347,7 +353,11 @@ internal object NetworkOwners {
         val network = runCatching { manager?.activeNetwork }.getOrNull() ?: return emptyList()
         val props: LinkProperties = runCatching { manager?.getLinkProperties(network) }.getOrNull()
             ?: return emptyList()
-        return props.dnsServers.mapNotNull { it.hostAddress }.map { describe(it, "DNS server") }
+        return props.dnsServers.mapNotNull { it.hostAddress }.map { address ->
+            // A resolver's owner is worth naming by itself: "the phone is asking 45.90.28.106" means
+            // nothing, "it is asking NextDNS" is the answer the owner asked for.
+            describe(address, "DNS server (this phone's resolver)")
+        }
     }
 
     /** Resolve a host name to addresses, blocking, capped so a slow resolver cannot stall a screen. */

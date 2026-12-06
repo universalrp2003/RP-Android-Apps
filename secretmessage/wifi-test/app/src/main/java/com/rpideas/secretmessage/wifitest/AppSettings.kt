@@ -4,14 +4,19 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.PowerManager
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -148,12 +153,26 @@ internal fun AppSettingsSections(info: AppSettingsInfo, actions: ConnectActions,
                 Text(tr("Allow background use"))
             }
         }
-        AppNote(
-            tr(
-                "While ready, Android shows a background notification; calculator mode makes it generic. On Xiaomi, Redmi " +
-                    "and POCO phones also turn on Autostart for Calculator (see the guide).",
-            ),
-        )
+        // The owner circled this paragraph: one screen of explanation about notifications and
+        // Xiaomi autostart is not what a person opens Settings to read. The short line stays; the
+        // detail is one tap away, in the same drop-down pattern used on the chat screen.
+        var readyDetailsShown by remember { mutableStateOf(false) }
+        Row(
+            Modifier.fillMaxWidth().clickable { readyDetailsShown = !readyDetailsShown },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(tr("Why a notification appears, and the Xiaomi step"), color = Muted, fontSize = 12.sp,
+                modifier = Modifier.weight(1f))
+            Icon(
+                if (readyDetailsShown) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                contentDescription = if (readyDetailsShown) tr("Hide") else tr("Show"),
+                tint = Muted,
+            )
+        }
+        if (readyDetailsShown) {
+            AppNote(tr("While ready, Android shows a background notification, and calculator mode makes it generic."))
+            AppNote(tr("On Xiaomi, Redmi and POCO phones, also turn on Autostart for Calculator. The guide has the steps."))
+        }
     }
 
     AppSection(tr("This phone")) {

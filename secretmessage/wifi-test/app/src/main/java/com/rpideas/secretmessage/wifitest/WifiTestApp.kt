@@ -71,6 +71,8 @@ internal fun WifiTestApp(
     onAppLockToggle: (Boolean) -> String?,
     onChooseAttachment: () -> Unit,
     onSaveAttachment: (String) -> Unit,
+    onOpenAttachment: () -> Unit,
+    onShareAttachment: () -> Unit,
     onSettingsClosed: () -> Unit,
 ) {
     val connection by session.connection.collectAsStateWithLifecycle()
@@ -403,7 +405,10 @@ internal fun WifiTestApp(
                                 chatControls = {
                                     ChatFeatureControls(features.files, features.calls, settings.chatSoundEnabled, screenshotsAllowed,
                                         session::setFilesEnabled, session::setCallsEnabled, viewModel::setChatSoundEnabled)
-                                    attachments?.let { AttachmentPanel(session, it, onChooseAttachment, onSaveAttachment) }
+                                    attachments?.let {
+                                        AttachmentPanel(session, it, onChooseAttachment, onSaveAttachment,
+                                            onOpenAttachment, onShareAttachment)
+                                    }
                                 },
                                 inlineItemVisible = voiceBubble.visible,
                                 inlineItem = {

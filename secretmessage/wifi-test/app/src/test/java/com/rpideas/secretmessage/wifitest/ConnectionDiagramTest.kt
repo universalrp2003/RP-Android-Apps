@@ -69,6 +69,46 @@ class ConnectionDiagramTest {
     }
 
     @Test
+    fun theInternetRouteIsOneRealPathFromThisPhoneToTheOther() {
+        // The owner asked for one real map: "draw one real map diagram to show how each phone
+        // connected". The order is the order on the wire: phone, its way out, the lookup, the
+        // Cloudflare relay, the other phone.
+        val picture = overInternet()
+        assertEquals(
+            listOf("This phone", "Wi-Fi router", "DNS resolver", "Relay", "Other phone"),
+            picture.nodes.map { it.title },
+        )
+        // One arrow per hop, so every step has its own protocol line.
+        assertEquals(picture.nodes.size - 1, picture.links.size)
+        assertEquals("DNS lookup for secretmessage-relay.universalrp2003.workers.dev", picture.links[1].protocol)
+    }
+
+    @Test
+    fun theWayOutIsNamedFromTheNetworkAndroidReports() {
+        // A phone on mobile data goes out through its carrier, not through a Wi-Fi router that is
+        // not in the path. Guessing from the address alone cannot tell these apart.
+        val mobile = ConnectionDiagram.picture(
+            sameWifi = false,
+            thisAddresses = listOf("100.99.40.211"),
+            peerAddress = null,
+            relayHost = "secretmessage-relay.universalrp2003.workers.dev",
+            relayResolved = listOf("104.16.0.1"),
+            reach = Reach.ONLINE,
+            onWifiNetwork = false,
+        )
+        assertEquals("Mobile network", mobile.nodes[1].title)
+        assertTrue(mobile.nodes[1].addresses.first().startsWith("your operator's address · 100.99.x"))
+    }
+
+    @Test
+    fun theLookupIsDrawnOnceNotTwice() {
+        // The second "DNS (other side)" box said nothing the first one did not: it is one question,
+        // asked once, and a name with two answers.
+        val picture = overInternet()
+        assertEquals(1, picture.nodes.count { it.kind == ConnectionDiagram.Node.Kind.DNS })
+    }
+
+    @Test
     fun theRelayIsDescribedAsUnableToReadAnything() {
         val picture = overInternet()
         assertTrue(picture.secrecy.contains("sealed"))

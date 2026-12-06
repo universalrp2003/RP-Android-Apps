@@ -189,6 +189,21 @@ class KotlinAssertionsCompileTest(unittest.TestCase):
                          "assertTrue/assertFalse/assertNull take no message argument: " + ", ".join(offenders))
 
 
+class NetworkChoiceTestsExistTest(unittest.TestCase):
+    def test_the_switch_sentence_has_unit_tests(self):
+        tests = (TEST / "NetworkChoiceTest.kt").read_text(encoding="utf-8")
+        for name in (
+            "theNetworkCarryingTrafficIsNamedFirstAndTheOtherOneExplained",
+            "withNoChatTheSentenceDoesNotPretendTheChatMoved",
+            "aSameWifiChatSaysPlainlyThatItDoesNotMove",
+            "aRelayChatSaysItFollowedTheSwitch",
+            "oneOtherInterfaceReadsAsOneNotAsAQuestion",
+            "theTransportIsNamedFromTheInterfaceNameWhenCapabilitiesGoMissing",
+            "aChatThatHasNotStartedHasNoPathToDescribe",
+        ):
+            self.assertIn(f"fun {name}(", tests)
+
+
 class DiagramTestsExistTest(unittest.TestCase):
     def test_the_pure_logic_has_unit_tests(self):
         tests = (TEST / "ConnectionDiagramTest.kt").read_text(encoding="utf-8")
@@ -205,6 +220,9 @@ class DiagramTestsExistTest(unittest.TestCase):
             "theRelayHandshakeIsShownFieldByField",
             "aSilentHandshakeShowsNothingRatherThanUnknowns",
             "theRelayNodeCarriesTheHandshakeDetail",
+            "theInternetRouteIsOneRealPathFromThisPhoneToTheOther",
+            "theWayOutIsNamedFromTheNetworkAndroidReports",
+            "theLookupIsDrawnOnceNotTwice",
         ):
             self.assertIn(f"fun {name}(", tests)
 
@@ -264,9 +282,23 @@ class Report12WhichNetworkIsInUseTest(unittest.TestCase):
         self.assertIn("TRANSPORT_CELLULAR", self.owners)
 
     def test_the_other_interface_is_called_out_as_unused(self):
-        self.assertIn("also up but not in use", self.owners)
-        self.assertIn("fun sentence()", self.owners)
-        self.assertIn("it.sentence()", self.screen)
+        # The sentence moved to its own file when the owner reported that it named the wrong
+        # network; it must still say, in words, that the other interface is up and not carrying
+        # traffic, and it must still be about the chat as well as the phone.
+        choice = (SRC / "NetworkChoice.kt").read_text(encoding="utf-8")
+        self.assertIn("also up", choice)
+        self.assertIn("fun sentence(", choice)
+        self.assertIn("fun routing(", self.owners)
+        self.assertIn("NetworkChoice.sentence(", self.screen)
+
+    def test_the_sentence_says_what_the_chat_does_about_the_switch(self):
+        choice = (SRC / "NetworkChoice.kt").read_text(encoding="utf-8")
+        # No chat yet: say so rather than implying the chat is on the default network.
+        self.assertIn("No chat is open, so nothing has picked a network yet.", choice)
+        # A same-Wi-Fi chat does not silently move to mobile data.
+        self.assertIn("does not move it", choice)
+        # A relay chat follows Android's choice.
+        self.assertIn("moved with you", choice)
 
     def test_the_network_in_use_is_not_listed_as_another_one(self):
         body = self.owners.split("fun routing(", 1)[1]

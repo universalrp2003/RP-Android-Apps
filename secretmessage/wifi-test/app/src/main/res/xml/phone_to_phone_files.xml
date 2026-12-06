@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The only files Phone to Phone hands to another app: a file the owner tapped open, or one they
+    chose to share. Both live in this app's private cache, so nothing else on the phone can read
+    them until the person asks for it — and the grant is one file, read-only, for one viewer.
+-->
+<paths>
+    <cache-path name="received_attachments" path="secret-attachments/" />
+    <cache-path name="received_voice_notes" path="secret-voice-notes/" />
+</paths>
