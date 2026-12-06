@@ -69,4 +69,20 @@ class AttachmentOutboundTest {
             assertNull(sender.finishFrame(2)); assertEquals(AttachmentOutbound.Phase.FAILED, sender.phase)
         }
     }
+    @Test fun windowNeverExceedsOneMebibyteEvenAfterPartialAcknowledgement() {
+        val big = ByteArray(1024 * 1024 + AttachmentReceiveGuard.MAX_CHUNK) { it.toByte() }
+        val bigOffer = offer().copy(size = big.size.toLong(), sha256 = MessageDigest.getInstance("SHA-256").digest(big))
+        val sender = AttachmentOutbound(peer, bigOffer, { ByteArrayInputStream(big) }, 0)
+        try {
+            assertTrue(sender.accept(peer, id, 1))
+            val first = generateSequence { sender.nextChunk(2) }.toList()
+            assertEquals(1024 * 1024, first.sumOf { it.data.size })
+            assertNull(sender.nextChunk(2))
+            assertTrue(sender.acknowledge(peer, AttachmentSignalCodec.Frame.Progress(id, 1), 3))
+            val oneByte = checkNotNull(sender.nextChunk(3))
+            assertEquals(1024 * 1024L, oneByte.offset)
+            assertEquals(1, oneByte.data.size)
+            assertNull(sender.nextChunk(3))
+        } finally { sender.close() }
+    }
 }

@@ -69,9 +69,12 @@ internal class AttachmentOutbound(
     @Synchronized fun nextChunk(now: Long): AttachmentSignalCodec.Frame.Chunk? {
         if (phase != Phase.READY && phase != Phase.SENDING) return null
         if (expired(now) || offset >= size) return null
-        if (offset - acknowledged > WINDOW_BYTES) return null
+        val available = WINDOW_BYTES - (offset - acknowledged)
+        if (available <= 0) return null
         return try {
-            val length = minOf(AttachmentReceiveGuard.MAX_CHUNK.toLong(), size - offset).toInt()
+            // A cumulative acknowledgement need not lie on a chunk boundary. Never let even a
+            // partial acknowledgement reopen more than the exact remaining window capacity.
+            val length = minOf(AttachmentReceiveGuard.MAX_CHUNK.toLong(), size - offset, available).toInt()
             val bytes = ByteArray(length)
             var n = 0
             while (n < length) {
