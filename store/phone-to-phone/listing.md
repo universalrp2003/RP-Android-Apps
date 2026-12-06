@@ -68,7 +68,27 @@ access.
 
 ## Screenshots
 
-Ten real screens (chat, file/voice messages, calling, Connection check, the route drawing, the phone
-list, Settings, the guide) are expected for this listing. Until the owner supplies them the store
-shows the existing Phone to Phone illustration and **no screenshot is claimed** — an icon or drawing
-presented as a screenshot would be a false listing.
+Eleven real screens, the owner's own Phone to Phone 1.3.3 captures, already published:
+
+1. This phone's chat list, with remembered phones and their online status
+2. Start or join a chat with an invitation code
+3. Settings — 6 hours / 1 day / 7 days and the notification tones
+4. Settings — About Phone to Phone 1.3.3, Freeze and Start on restart
+5. Settings — screenshots, chat-request notifications and readiness
+6. Chat with a drawn message and a text message
+7. A call where the other phone requested loudspeaker
+8. A connected two-way video call
+9. The route your messages take, hop by hop
+10. Who owns each address
+11. Connection check with every address labelled
+
+Full-size files are in `site/images/phone-to-phone/01-phones.jpg` … `11-connection-check.jpg`;
+the Store app carries 720 px copies as `phonetophone-1.jpg` … `phonetophone-11.jpg` and reaches
+them through `screenshots/index.json`. The crop method and the exact bytes are recorded in
+`docs/phone-to-phone-1.3.3-gallery-review.json`, and `tools/verify_live_three_releases.py`
+byte-checks all eleven against the deployed site after every deploy.
+
+Nothing was redacted: the app itself already masks the public address (`117.231.166.x`). The
+other addresses in the Connection check are this phone's private LAN address, its gateway, the
+Cloudflare relay addresses and the NextDNS resolvers — all public infrastructure, not personal
+data. Phone names visible in screen 1 are the owner's own names for their own phones.
