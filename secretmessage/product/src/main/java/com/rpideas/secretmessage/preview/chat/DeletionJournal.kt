@@ -34,6 +34,8 @@ data class PendingDeletion(
     val requestedAtMillis: Long,
     /** How many times delivery was attempted, for the report. Never shown as a count to a person. */
     val attempts: Int = 0,
+    /** Exact peer signing key captured when the intent was created; null for old journals. */
+    val peerPin: String? = null,
 )
 
 /** The rules for the pending-deletion queue, with no Android and no network. */
@@ -56,6 +58,7 @@ object DeletionJournal {
         messageId: String,
         assetKeys: List<String>,
         nowMillis: Long,
+        peerPin: String? = null,
     ): List<PendingDeletion> {
         if (peerDeviceId.isEmpty() || messageId.isEmpty()) return entries
         val existing = entries.any { it.peerDeviceId == peerDeviceId && it.messageId == messageId }
@@ -70,6 +73,7 @@ object DeletionJournal {
                 it.peerDeviceId == peerDeviceId && it.messageId == messageId
             }?.assetKeys.orEmpty()).distinct(),
             requestedAtMillis = nowMillis,
+            peerPin = peerPin,
         )
         return merged
     }

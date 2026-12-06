@@ -123,7 +123,7 @@ class DeletionPeerBindingTest(unittest.TestCase):
         for method, end in [('private suspend fun applyRemoteDeletion', '/** Erases a stored voice'),
                             ('private suspend fun deliverDeletion', '/**\n     * Deliver anything')]:
             body = text.split(method, 1)[1].split(end, 1)[0]
-            self.assertIn('transport.sendMlsApplicationMessageToPeer(', body)
+            self.assertIn('transport.sendMlsApplicationMessageToPinnedPeer(', body)
             self.assertNotIn('transport.sendMlsApplicationMessage(', body)
 
     def test_deletion_retries_use_the_serialized_peer_bound_sender(self):

@@ -83,7 +83,7 @@ class OfflineTextPersistenceNativeTest {
         var deletionHadSavedRemoval = false
         var textGate: CompletableDeferred<Unit>? = null
         var textStarted = 0
-        var currentPeerPin = "peer"
+        var currentPeerPin = "peer key"
         override suspend fun sendMlsApplicationMessage(payload: DecryptedChatPayload): Boolean {
             throw AssertionError("Saved conversation must use peer-bound transport")
         }
@@ -99,6 +99,8 @@ class OfflineTextPersistenceNativeTest {
             sent.add(payload)
             return true
         }
+        override suspend fun sendMlsApplicationMessageToPinnedPeer(payload: DecryptedChatPayload, peerPin: String): Boolean =
+            if (peerPin == currentPeerPin) sendMlsApplicationMessageToPeer(payload, peerPin.substringBefore(' ')) else false
         override fun isCurrentPeer(peerPin: String) = peerPin == currentPeerPin
         override fun setIncomingPayloadListener(listener: (String, DecryptedChatPayload) -> Unit) { this.listener = listener }
         override fun closeSession() = Unit
@@ -162,21 +164,21 @@ class OfflineTextPersistenceNativeTest {
                 current.peerLookup = { it }
                 current.setChatSoundEnabled(false)
                 current.openConversation("peer")
-                transport.listener("peer", incoming)
+                transport.listener("peer key", incoming)
             }
             instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync {
                 assertTrue(checkNotNull(view).messages.value.isEmpty())
                 assertTrue(transport.sent.isEmpty())
                 store.failWrites = false
-                transport.listener("peer", incoming)
+                transport.listener("peer key", incoming)
             }
             instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync {
                 assertEquals(1, checkNotNull(view).messages.value.size)
                 assertEquals(listOf(DecryptedChatPayload.DeliveryAck("m-1")), transport.sent)
                 assertTrue(transport.receiptHadSavedMessage)
-                transport.listener("peer", incoming)
+                transport.listener("peer key", incoming)
             }
             instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync {
@@ -203,7 +205,7 @@ class OfflineTextPersistenceNativeTest {
                 current.typeText("keep this draft")
                 assertFalse(current.sendComposedMessage())
                 assertFalse(current.composer.value.isEmpty())
-                transport.listener("peer", incoming)
+                transport.listener("peer key", incoming)
             }
             instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync {
@@ -227,14 +229,14 @@ class OfflineTextPersistenceNativeTest {
                 val current = ChatViewModel(app, transport)
                 view = current; current.conversationStore = store; current.peerLookup = { it }
                 current.setChatSoundEnabled(false); current.openConversation("peer")
-                transport.listener("peer", incoming)
+                transport.listener("peer key", incoming)
             }
             instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync {
                 assertEquals(1, checkNotNull(view).messages.value.size)
                 transport.sent.clear()
                 store.failWrites = true
-                transport.listener("peer", deletion)
+                transport.listener("peer key", deletion)
             }
             instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync {
@@ -242,7 +244,7 @@ class OfflineTextPersistenceNativeTest {
                 assertTrue(transport.sent.isEmpty())
                 store.failWrites = false
                 checkNotNull(view).attachmentEraser = { false }
-                transport.listener("peer", deletion)
+                transport.listener("peer key", deletion)
             }
             instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync {
@@ -250,7 +252,7 @@ class OfflineTextPersistenceNativeTest {
                 assertEquals("🗑 removed by them", checkNotNull(view).removalNotice.value)
                 assertTrue(transport.sent.isEmpty())
                 checkNotNull(view).attachmentEraser = { true }
-                transport.listener("peer", deletion)
+                transport.listener("peer key", deletion)
             }
             instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync {
@@ -267,9 +269,9 @@ class OfflineTextPersistenceNativeTest {
         try {
             instrumentation.runOnMainSync {
                 val current = ChatViewModel(app, transport)
-                view = current; current.conversationStore = store; current.peerLookup = { it }; current.deletionJournal = journal
+                view = current; current.conversationStore = store; current.peerLookup = { it }; current.peerPinLookup = { "$it key" }; current.deletionJournal = journal
                 current.setChatSoundEnabled(false); current.openConversation("peer")
-                transport.listener("peer", incoming)
+                transport.listener("peer key", incoming)
             }
             instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync {
@@ -292,8 +294,8 @@ class OfflineTextPersistenceNativeTest {
             instrumentation.runOnMainSync {
                 val current = ChatViewModel(app, transport)
                 view = current; current.conversationStore = store; current.peerLookup = { it }
-                current.deletionJournal = journal; current.setChatSoundEnabled(false); current.openConversation("peer")
-                transport.listener("peer", incoming)
+                current.peerPinLookup = { "$it key" }; current.deletionJournal = journal; current.setChatSoundEnabled(false); current.openConversation("peer")
+                transport.listener("peer key", incoming)
             }
             instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync {
@@ -316,8 +318,8 @@ class OfflineTextPersistenceNativeTest {
             instrumentation.runOnMainSync {
                 val current = ChatViewModel(app, transport)
                 view = current; current.conversationStore = store; current.peerLookup = { it }
-                current.deletionJournal = journal; current.setChatSoundEnabled(false); current.openConversation("peer")
-                transport.listener("peer", incoming)
+                current.peerPinLookup = { "$it key" }; current.deletionJournal = journal; current.setChatSoundEnabled(false); current.openConversation("peer")
+                transport.listener("peer key", incoming)
             }
             instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync {
@@ -353,18 +355,18 @@ class OfflineTextPersistenceNativeTest {
                     current.conversationStore = store; current.peerLookup = { it }
                     current.setChatSoundEnabled(false); current.openConversation("peer")
                 }
-                transport.listener("peer", incoming)
+                transport.listener("peer key", incoming)
             }
             instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync {
                 assertEquals(1, store.saved.size)
                 first?.viewModelScope?.cancel()
                 store.returnSaved = true
-                journal.entries = listOf(PendingDeletion("peer", "m-1", emptyList(), 1_000_000L))
+                journal.entries = listOf(PendingDeletion("peer", "m-1", emptyList(), 1_000_000L, peerPin = "peer key"))
                 transport.sent.clear()
                 val current = ChatViewModel(app, transport)
                 reopened = current; current.conversationStore = store; current.peerLookup = { it }
-                current.deletionJournal = journal
+                current.peerPinLookup = { "$it key" }; current.deletionJournal = journal
                 assertEquals(1, current.pendingDeletions.value.size)
                 current.setChatSoundEnabled(false); current.openConversation("peer")
             }
@@ -375,7 +377,7 @@ class OfflineTextPersistenceNativeTest {
                 assertTrue(transport.sent.any { it is DecryptedChatPayload.DeleteEverywhere && !it.confirmed })
                 assertTrue(transport.deletionHadSavedRemoval)
                 transport.sent.clear()
-                transport.listener("peer", incoming) // a late retry cannot resurrect the deletion
+                transport.listener("peer key", incoming) // a late retry cannot resurrect the deletion
             }
             instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync {
@@ -397,17 +399,17 @@ class OfflineTextPersistenceNativeTest {
                     current.conversationStore = store; current.peerLookup = { it }
                     current.setChatSoundEnabled(false); current.openConversation("peer")
                 }
-                transport.listener("peer", incoming)
+                transport.listener("peer key", incoming)
             }
             instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync {
                 first?.viewModelScope?.cancel()
                 store.returnSaved = true; store.failWrites = true
-                journal.entries = listOf(PendingDeletion("peer", "m-1", emptyList(), 1_000_000L))
+                journal.entries = listOf(PendingDeletion("peer", "m-1", emptyList(), 1_000_000L, peerPin = "peer key"))
                 transport.sent.clear()
                 val current = ChatViewModel(app, transport)
                 reopened = current; current.conversationStore = store; current.peerLookup = { it }
-                current.deletionJournal = journal; current.openConversation("peer"); current.syncPendingDeletions()
+                current.peerPinLookup = { "$it key" }; current.deletionJournal = journal; current.openConversation("peer"); current.syncPendingDeletions()
                 assertEquals(1, store.saved.size)
                 assertTrue(transport.sent.isEmpty())
                 store.failWrites = false
@@ -431,8 +433,8 @@ class OfflineTextPersistenceNativeTest {
             instrumentation.runOnMainSync {
                 val current = ChatViewModel(app, transport)
                 view = current; current.conversationStore = store; current.peerLookup = { it }
-                current.deletionJournal = journal; current.openConversation("peer")
-                transport.listener("peer", incoming); current.syncPendingDeletions()
+                current.peerPinLookup = { "$it key" }; current.deletionJournal = journal; current.openConversation("peer")
+                transport.listener("peer key", incoming); current.syncPendingDeletions()
             }
             instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync {
@@ -452,7 +454,7 @@ class OfflineTextPersistenceNativeTest {
             instrumentation.runOnMainSync {
                 val current = ChatViewModel(app, transport)
                 view = current; current.conversationStore = store; current.peerLookup = { it }
-                current.deletionJournal = journal; current.setChatSoundEnabled(false); current.openConversation("peer")
+                current.peerPinLookup = { "$it key" }; current.deletionJournal = journal; current.setChatSoundEnabled(false); current.openConversation("peer")
                 current.typeText("queued")
                 assertTrue(current.sendComposedMessage())
                 val id = current.messages.value.single().id
@@ -465,6 +467,38 @@ class OfflineTextPersistenceNativeTest {
                 assertTrue(checkNotNull(view).messages.value.isEmpty())
                 assertTrue(transport.sent.any { it is DecryptedChatPayload.DeleteEverywhere })
             }
+        } finally { instrumentation.runOnMainSync { view?.viewModelScope?.cancel() } }
+    }
+
+    @Test fun changedSigningKeyCannotReceiveOrConfirmSavedDeletion() {
+        val store = Store()
+        val transport = Transport(store).apply { currentPeerPin = "peer new-key" }
+        val journal = Journal().apply {
+            entries = listOf(PendingDeletion("peer", "m-1", emptyList(), 1_000_000L, peerPin = "peer old-key"))
+        }
+        var view: ChatViewModel? = null
+        try {
+            instrumentation.runOnMainSync {
+                val current = ChatViewModel(app, transport)
+                view = current; current.conversationStore = store; current.peerLookup = { it }
+                current.peerPinLookup = { "$it new-key" }; current.deletionJournal = journal
+                current.setChatSoundEnabled(false); current.openConversation("peer"); current.syncPendingDeletions()
+                transport.listener("peer new-key", DecryptedChatPayload.DeleteEverywhere("m-1", emptyList(), true))
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                assertTrue(transport.sent.filterIsInstance<DecryptedChatPayload.DeleteEverywhere>().isEmpty())
+                assertEquals("peer old-key", journal.entries.single().peerPin)
+                transport.currentPeerPin = "peer old-key"
+                checkNotNull(view).syncPendingDeletions()
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                assertTrue(transport.sent.any { it is DecryptedChatPayload.DeleteEverywhere && !it.confirmed })
+                transport.listener("peer old-key", DecryptedChatPayload.DeleteEverywhere("m-1", emptyList(), true))
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync { assertTrue(journal.entries.isEmpty()) }
         } finally { instrumentation.runOnMainSync { view?.viewModelScope?.cancel() } }
     }
 
@@ -481,7 +515,7 @@ class OfflineTextPersistenceNativeTest {
             instrumentation.runOnMainSync {
                 val current = ChatViewModel(app, transport)
                 view = current; current.conversationStore = store; current.peerLookup = { it }
-                current.deletionJournal = journal; current.setChatSoundEnabled(false); current.openConversation("peer")
+                current.peerPinLookup = { "$it key" }; current.deletionJournal = journal; current.setChatSoundEnabled(false); current.openConversation("peer")
                 current.typeText("first"); assertTrue(current.sendComposedMessage())
                 firstId = current.messages.value.single().id
                 assertEquals(1, transport.textStarted)

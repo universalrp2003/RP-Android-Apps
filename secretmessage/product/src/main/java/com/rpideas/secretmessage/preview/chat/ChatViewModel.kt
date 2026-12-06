@@ -146,7 +146,7 @@ class ChatViewModel @JvmOverloads constructor(
                 val peer = peerPin.substringBefore(' ')
                 if (!transport.isCurrentPeer(peerPin) || (conversationStore != null &&
                     (persistSuspended || mutableConversationKey.value?.let { peerDeviceIdFor(it) } != peer))) return@launch
-                handleIncoming(payload, peer)
+                handleIncoming(payload, peer, peerPin)
             }
         }
         // An away-inbox expiry attempts a purge only to the matching verified sender. If the
@@ -276,14 +276,14 @@ class ChatViewModel @JvmOverloads constructor(
      * attachments, and confirm — but only after both are actually gone, so a confirmation cannot
      * outrun the deletion it claims.
      */
-    private suspend fun applyRemoteDeletion(payload: DecryptedChatPayload.DeleteEverywhere, peer: String?) {
-        // This work may be scheduled after the receive callback; recheck the conversation then.
-        if (conversationStore != null && (peer == null || persistSuspended ||
-                mutableConversationKey.value?.let { peerDeviceIdFor(it) } != peer)) return
+    private suspend fun applyRemoteDeletion(payload: DecryptedChatPayload.DeleteEverywhere, peerPin: String) {
+        // This work may be scheduled after the receive callback; recheck the exact verified key.
+        val peer = peerPin.substringBefore(' ')
+        if (!transport.isCurrentPeer(peerPin) || (conversationStore != null && (persistSuspended ||
+                mutableConversationKey.value?.let { peerDeviceIdFor(it) } != peer))) return
         if (payload.confirmed) {
             // A confirmation is not another deletion request. Do not remove unrelated local data.
-            if (peer == null) return
-            val next = DeletionSync.afterConfirmed(mutablePendingDeletions.value, peer, payload.messageId)
+            val next = DeletionSync.afterConfirmed(mutablePendingDeletions.value, peer, payload.messageId, peerPin)
             val store = deletionJournal
             if (store == null || runCatching { store.save(next) }.getOrDefault(false)) {
                 mutablePendingDeletions.value = next
@@ -315,12 +315,10 @@ class ChatViewModel @JvmOverloads constructor(
             if (!runCatching { attachmentEraser?.invoke(key) == true }.getOrDefault(false)) assetsErased = false
         }
         if (!assetsErased) return
-        if (peer != null) {
-            runCatching {
-                transport.sendMlsApplicationMessageToPeer(
-                    DecryptedChatPayload.DeleteEverywhere(payload.messageId, emptyList(), confirmed = true), peer,
-                )
-            }
+        runCatching {
+            transport.sendMlsApplicationMessageToPinnedPeer(
+                DecryptedChatPayload.DeleteEverywhere(payload.messageId, emptyList(), confirmed = true), peerPin,
+            )
         }
     }
 
@@ -332,6 +330,9 @@ class ChatViewModel @JvmOverloads constructor(
      * the app, which is the layer that knows about device IDs and content hashes.
      */
     var peerLookup: ((String) -> String?)? = null
+
+    /** The saved signing-key pin, used to bind a durable deletion to the intended identity. */
+    var peerPinLookup: ((String) -> String?)? = null
 
     private fun peerDeviceIdFor(key: String): String? = peerLookup?.invoke(key)
 
@@ -353,11 +354,15 @@ class ChatViewModel @JvmOverloads constructor(
     private fun queueDeletion(peer: String, messageId: String, assetKeys: List<String>): Boolean {
         val store = deletionJournal ?: return false
         if (!deletionJournalHealthy || peer.isEmpty() || messageId.isEmpty()) return false
+        val pin = runCatching { peerPinLookup?.invoke(peer) }.getOrNull() ?: return false
+        if (pin.length > 128 || pin.substringBefore(' ') != peer || pin.count { it == ' ' } != 1 ||
+            pin.substringAfter(' ').isEmpty()) return false
         val now = runCatching { store.nowWallClockMillis() }.getOrNull() ?: return false
         val previous = mutablePendingDeletions.value
-        val isExisting = previous.any { it.peerDeviceId == peer && it.messageId == messageId }
-        if (!isExisting && previous.size >= DeletionJournal.MAX_ENTRIES) return false
-        val next = DeletionJournal.add(previous, peer, messageId, assetKeys, now)
+        val existing = previous.firstOrNull { it.peerDeviceId == peer && it.messageId == messageId }
+        if (existing != null && existing.peerPin != pin) return false
+        if (existing == null && previous.size >= DeletionJournal.MAX_ENTRIES) return false
+        val next = DeletionJournal.add(previous, peer, messageId, assetKeys, now, pin)
         if (!runCatching { store.save(next) }.getOrDefault(false)) return false
         mutablePendingDeletions.value = next
         return true
@@ -370,11 +375,14 @@ class ChatViewModel @JvmOverloads constructor(
      */
     private suspend fun deliverDeletion(peer: String, messageId: String, assetKeys: List<String>): Boolean =
         textSendMutex.withLock {
-            if (persistSuspended || mutableConversationKey.value?.let { peerDeviceIdFor(it) } != peer ||
-                mutablePendingDeletions.value.none { it.peerDeviceId == peer && it.messageId == messageId }) return@withLock false
+            if (persistSuspended || mutableConversationKey.value?.let { peerDeviceIdFor(it) } != peer) return@withLock false
+            // Old journals did not record a key. Keep them pending rather than guessing a binding.
+            val pin = mutablePendingDeletions.value.firstOrNull {
+                it.peerDeviceId == peer && it.messageId == messageId
+            }?.peerPin ?: return@withLock false
             runCatching {
-                transport.sendMlsApplicationMessageToPeer(
-                    DecryptedChatPayload.DeleteEverywhere(messageId, assetKeys, confirmed = false), peer,
+                transport.sendMlsApplicationMessageToPinnedPeer(
+                    DecryptedChatPayload.DeleteEverywhere(messageId, assetKeys, confirmed = false), pin,
                 )
             }.getOrDefault(false)
         }
@@ -663,7 +671,7 @@ class ChatViewModel @JvmOverloads constructor(
             transport.sendMlsApplicationMessageToPeer(payload, deviceId)
         }
 
-    private fun handleIncoming(payload: DecryptedChatPayload, peer: String) {
+    private fun handleIncoming(payload: DecryptedChatPayload, peer: String, peerPin: String) {
         // A retry must not resurrect a message whose local deletion is awaiting confirmation.
         if (payload is DecryptedChatPayload.ChatMessagePayload && mutablePendingDeletions.value.any {
                 it.peerDeviceId == peer && it.messageId == payload.messageId
@@ -673,7 +681,7 @@ class ChatViewModel @JvmOverloads constructor(
         }
         // A remote deletion needs to erase attachments and confirm, so it has its own path.
         if (payload is DecryptedChatPayload.DeleteEverywhere) {
-            viewModelScope.launch { applyRemoteDeletion(payload, peer) }
+            viewModelScope.launch { applyRemoteDeletion(payload, peerPin) }
             return
         }
         val isNewMessage = payload is DecryptedChatPayload.ChatMessagePayload &&

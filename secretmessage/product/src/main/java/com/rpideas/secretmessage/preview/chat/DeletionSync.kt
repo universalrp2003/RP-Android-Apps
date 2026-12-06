@@ -46,7 +46,10 @@ object DeletionSync {
         entries: List<PendingDeletion>,
         peerDeviceId: String,
         messageId: String,
-    ): List<PendingDeletion> = DeletionJournal.confirm(entries, peerDeviceId, messageId)
+        peerPin: String,
+    ): List<PendingDeletion> = entries.filterNot {
+        it.peerDeviceId == peerDeviceId && it.messageId == messageId && it.peerPin == peerPin
+    }
 
     /**
      * True when something is waiting for this phone. The chat shows "deleted here, waiting to

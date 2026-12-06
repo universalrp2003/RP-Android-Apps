@@ -686,6 +686,8 @@ internal object TamilText {
             "நீக்கம் சேமிப்பிடம் சரியாகும் வரை காத்திருக்கிறது. மீண்டும் முயல இந்த உரையாடலைத் திறக்கவும்.",
         "🗑 deleted here · waiting for the other phone" to
             "🗑 இங்கே நீக்கப்பட்டது · மறுமுனைத் தொலைபேசிக்காகக் காத்திருக்கிறது",
+        "Some older deletions cannot be synced safely because their peer key was not saved." to
+            "மறுமுனைத் திறவுகோல் சேமிக்கப்படாததால் சில பழைய நீக்கங்களைப் பாதுகாப்பாக ஒத்திசைக்க முடியாது.",
         "🗑 removed by them" to "🗑 மறுமுனை நபர் நீக்கினார்",
         "🗑 you removed this" to "🗑 இதை நீங்கள் நீக்கினீர்கள்",
         "Waiting for the other phone" to

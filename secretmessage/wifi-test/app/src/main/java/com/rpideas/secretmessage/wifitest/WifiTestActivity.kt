@@ -132,6 +132,7 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         chatViewModel.deletionJournal = EncryptedDeletionJournal(this)
         // The chat knows a conversation by its hashed key; the journal needs the device ID itself.
         chatViewModel.peerLookup = { key -> conversationStore.deviceFor(key) }
+        chatViewModel.peerPinLookup = session::attachmentPinFor
         // A deletion must erase the stored voice note or file too, not just the message text.
         chatViewModel.attachmentEraser = { assetKey -> EncryptedMessageStore(this).deleteAsset(assetKey) }
         session.onPeerOpened = { device -> runOnUiThread { chatViewModel.openConversation(device) } }

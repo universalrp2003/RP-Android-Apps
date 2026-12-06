@@ -375,7 +375,9 @@ internal fun WifiTestApp(
                                     } else statusDescription,
                                 ),
                                 notice = (chatNotice ?: if (attachmentPeer != null &&
-                                    pendingDeletions.any { it.peerDeviceId == attachmentPeer })
+                                    pendingDeletions.any { it.peerDeviceId == attachmentPeer && it.peerPin == null })
+                                    "Some older deletions cannot be synced safely because their peer key was not saved."
+                                else if (attachmentPeer != null && pendingDeletions.any { it.peerDeviceId == attachmentPeer })
                                     "🗑 deleted here · waiting for the other phone" else null)?.let { tr(it) },
                                 onDeleteMessage = viewModel::deleteMessage,
                                 onReplaceTrailingText = { text -> chatNotice = null; viewModel.replaceTrailingText(text) },
