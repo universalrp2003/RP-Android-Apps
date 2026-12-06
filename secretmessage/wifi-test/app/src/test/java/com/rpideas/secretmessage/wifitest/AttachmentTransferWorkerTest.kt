@@ -347,4 +347,85 @@ class AttachmentTransferWorkerTest {
             } finally { sender.close(); channel.close() }
         }
     }
+    @Test fun preparedOfferReportsSuccessOnlyAfterChannelAcceptsIt() {
+        for (channelAccepts in listOf(false, true)) {
+            val channel = VerifiedAttachmentChannel { channelAccepts }
+            val handle = channel.openVerified("aaaaaaaaaaaaaaaa " + "a".repeat(64))!!
+            val storage = AttachmentStorage(temp.newFolder())
+            val result = LinkedBlockingQueue<Boolean>()
+            val worker = AttachmentTransferWorker(channel, handle, now = { 10L })
+            try {
+                assertTrue(worker.start())
+                assertTrue(worker.prepareAndOffer(
+                    prepare = { storage.prepare(byteArrayOf(1).inputStream(), "1".repeat(32), "voice.m4a", "audio/mp4", true) },
+                    discard = { storage.remove(it.file) },
+                    finished = { result.offer(it) },
+                ))
+                assertEquals(channelAccepts, result.poll(5, TimeUnit.SECONDS))
+                assertFalse(worker.preparing.value)
+                assertEquals(if (channelAccepts) AttachmentTransferEngine.Phase.OFFER_SENT else AttachmentTransferEngine.Phase.FAILED,
+                    worker.state.value.phase)
+            } finally { worker.close(); channel.close(); storage.close() }
+        }
+    }
+
+    @Test fun closingWhilePreparingReportsFailureAndDiscardsOnlyTheTemporarySnapshot() {
+        val channel = VerifiedAttachmentChannel { error("A closed worker must not send") }
+        val handle = channel.openVerified("aaaaaaaaaaaaaaaa " + "a".repeat(64))!!
+        val storage = AttachmentStorage(temp.newFolder())
+        val preparing = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val result = LinkedBlockingQueue<Boolean>()
+        val discarded = java.util.concurrent.atomic.AtomicBoolean(false)
+        val worker = AttachmentTransferWorker(channel, handle, now = { 10L })
+        try {
+            assertTrue(worker.start())
+            assertTrue(worker.prepareAndOffer(
+                prepare = {
+                    preparing.countDown()
+                    check(release.await(5, TimeUnit.SECONDS))
+                    storage.prepare(byteArrayOf(1).inputStream(), "2".repeat(32), "voice.m4a", "audio/mp4", true)
+                },
+                discard = { storage.remove(it.file); discarded.set(true) },
+                finished = { result.offer(it) },
+            ))
+            assertTrue(preparing.await(5, TimeUnit.SECONDS))
+            worker.close()
+            release.countDown()
+            assertEquals(false, result.poll(5, TimeUnit.SECONDS))
+            assertTrue(discarded.get())
+            assertFalse(worker.preparing.value)
+        } finally { release.countDown(); worker.close(); channel.close(); storage.close() }
+    }
+
+    @Test fun closingBeforeQueuedPreparationStillCallsFinished() {
+        val entered = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val channel = VerifiedAttachmentChannel { true }
+        val handle = channel.openVerified("aaaaaaaaaaaaaaaa " + "a".repeat(64))!!
+        val worker = AttachmentTransferWorker(channel, handle, now = {
+            entered.countDown()
+            check(release.await(5, TimeUnit.SECONDS))
+            10L
+        })
+        val bytes = byteArrayOf(1)
+        val offer = AttachmentSignalCodec.Frame.Offer("3".repeat(32), "a.bin", "application/octet-stream", 1,
+            MessageDigest.getInstance("SHA-256").digest(bytes), false)
+        val result = LinkedBlockingQueue<Boolean>()
+        val prepared = java.util.concurrent.atomic.AtomicBoolean(false)
+        try {
+            assertTrue(worker.start())
+            assertTrue(worker.offer(offer) { bytes.inputStream() })
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            assertTrue(worker.prepareAndOffer(
+                prepare = { prepared.set(true); error("closed worker must not prepare") },
+                discard = {}, finished = { result.offer(it) },
+            ))
+            worker.close()
+            release.countDown()
+            assertEquals(false, result.poll(5, TimeUnit.SECONDS))
+            assertFalse(prepared.get())
+            assertFalse(worker.preparing.value)
+        } finally { release.countDown(); worker.close(); channel.close() }
+    }
 }

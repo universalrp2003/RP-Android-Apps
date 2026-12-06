@@ -69,26 +69,19 @@ internal class AttachmentTransferWorker(
                         finished: (Boolean) -> Unit = {}): Boolean {
         if (!enabled() || !preparingFlag.compareAndSet(false, true)) return false
         mutablePreparing.value = true
-        val queued = post {
-            var offered = false
-            try {
-                if (!enabled() || engine.state.phase != AttachmentTransferEngine.Phase.IDLE) return@post emptyList()
-                mutableIssue.value = null
-                val prepared = try { prepare() } catch (_: Exception) {
-                    // A file with no declared size can only be rejected while streaming it, but the
-                    // limit is known, so it is stated rather than hinted at.
-                    mutableIssue.value = "⚠\uFE0E file too large · limit " +
-                        (AttachmentReceiveGuard.MAX_BYTES / (1024 * 1024)) + " MB"
-                    return@post emptyList()
-                }
-                val result = if (closed.get() || !enabled()) emptyList() else engine.offer(prepared.offer, { prepared.file.inputStream() }, now())
-                if (result.isEmpty() && runCatching { discard(prepared) }.isFailure) cleanupFailed = true
-                offered = result.isNotEmpty()
-                result
-            } finally {
-                preparingFlag.set(false); mutablePreparing.value = false
-                runCatching { finished(offered) }
+        val queued = post(onFinished = { sent ->
+            preparingFlag.set(false); mutablePreparing.value = false
+            runCatching { finished(sent) }
+        }) {
+            if (!enabled() || engine.state.phase != AttachmentTransferEngine.Phase.IDLE) return@post emptyList()
+            mutableIssue.value = null
+            val prepared = try { prepare() } catch (_: Exception) {
+                mutableIssue.value = "Could not prepare the file. Check its size and storage, then retry."
+                return@post emptyList()
             }
+            val result = if (closed.get() || !enabled()) emptyList() else engine.offer(prepared.offer, { prepared.file.inputStream() }, now())
+            if (result.isEmpty() && runCatching { discard(prepared) }.isFailure) cleanupFailed = true
+            result
         }
         if (!queued) { preparingFlag.set(false); mutablePreparing.value = false }
         return queued
@@ -188,27 +181,38 @@ internal class AttachmentTransferWorker(
             worker.shutdown()
         }
     }
-    private fun post(action: () -> List<AttachmentSignalCodec.Frame>): Boolean {
+    private fun post(onFinished: ((Boolean) -> Unit)? = null, action: () -> List<AttachmentSignalCodec.Frame>): Boolean {
         if (closed.get()) return false
         return try {
-            worker.execute { if (!closed.get()) execute(action) }
+            worker.execute {
+                val sent = if (!closed.get()) execute(action) else false
+                // Accepted jobs must always finish, even if close raced the worker queue. In
+                // particular, a voice draft must not be discarded before its offer is sent.
+                onFinished?.let { runCatching { it(sent) } }
+            }
             true
         } catch (_: RejectedExecutionException) { false }
     }
-    private fun execute(action: () -> List<AttachmentSignalCodec.Frame>) {
-        if (closed.get()) return
+    /** True only when at least one frame was sent and every frame was accepted by the channel. */
+    private fun execute(action: () -> List<AttachmentSignalCodec.Frame>): Boolean {
+        if (closed.get()) return false
+        var sent = false
         try {
-            for (frame in action()) {
+            val frames = action()
+            sent = frames.isNotEmpty()
+            for (frame in frames) {
                 // RECEIVED permits the sender to delete its only queued copy. Persist the verified
                 // receiver result first; an I/O failure withholds the receipt for a later retry.
                 if (frame is AttachmentSignalCodec.Frame.Control &&
                     frame.kind == AttachmentSignalCodec.ControlKind.RECEIVED && beforeReceipt != null &&
                     !runCatching { beforeReceipt?.invoke(engine.state) == true }.getOrDefault(false)) {
+                    sent = false
                     engine.localCommitFailed()
                     mutableIssue.value = "Could not save the received file. It will need to be retried."
                     break
                 }
-                if (!channel.send(handle, frame)) {
+                if (closed.get() || !channel.send(handle, frame)) {
+                    sent = false
                     // For a checkpoint-backed receive, a lost progress/receipt channel is not a
                     // cancellation. Preserve the durable prefix; the next session authenticates it.
                     pauseCheckpoint()
@@ -216,7 +220,7 @@ internal class AttachmentTransferWorker(
                     break
                 }
             }
-        } catch (_: Exception) { engine.transportFailed() }
+        } catch (_: Exception) { sent = false; engine.transportFailed() }
         // Only after FINISH verified the digest and closed the private file. Complete the local
         // save before publishing COMPLETE, so Done cannot race a queued export.
         if (engine.state.phase == AttachmentTransferEngine.Phase.COMPLETE) {
@@ -246,6 +250,7 @@ internal class AttachmentTransferWorker(
             announced = null
         }
         refresh()
+        return sent
     }
     private fun pauseCheckpoint() {
         val closed = engine.pauseForDisconnect()
