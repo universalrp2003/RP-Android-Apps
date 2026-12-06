@@ -16,8 +16,9 @@ public class ClipboardTextTest {
     @Test public void aLongClipIsShortenedOnTheKeyButPastedInFull() {
         String longClip = "0123456789abcdefghijklmnopqrstuvwxyz";
         String label = ClipboardText.pasteLabel(longClip);
-        // A long clip must not stretch the key row and shift the whole keyboard.
-        assertTrue(label.length() <= 2 + ClipboardText.LABEL_CHARS);
+        // A long clip must not stretch the key row and shift the whole keyboard. Count characters,
+        // not UTF-16 units: the 📋 prefix is two units, which made this check fail on 6 Dec 2026.
+        assertTrue(label.codePointCount(0, label.length()) <= 2 + ClipboardText.LABEL_CHARS);
         assertTrue(label.endsWith("…"));
         // The shortening is cosmetic only; paste still uses the original text.
         assertEquals(longClip, "0123456789abcdefghijklmnopqrstuvwxyz");
