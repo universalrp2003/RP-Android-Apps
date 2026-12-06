@@ -35,13 +35,13 @@ import kotlinx.coroutines.launch
  * this phone only — failing to purge is better than crashing the sweep.
  */
 object OutboundPurge {
-    private var send: (suspend (DecryptedChatPayload) -> Boolean)? = null
+    @Volatile private var send: (suspend (String, DecryptedChatPayload) -> Boolean)? = null
 
-    fun connect(dispatch: suspend (DecryptedChatPayload) -> Boolean) {
+    fun connect(dispatch: suspend (String, DecryptedChatPayload) -> Boolean) {
         send = dispatch
     }
 
-    suspend fun dispatch(payload: DecryptedChatPayload): Boolean = send?.invoke(payload) ?: false
+    suspend fun dispatch(peer: String, payload: DecryptedChatPayload): Boolean = send?.invoke(peer, payload) ?: false
 
     /** Tests only: forget the connected transport. */
     fun reset() {
@@ -124,15 +124,21 @@ class ChatViewModel @JvmOverloads constructor(
     private var chatOnScreen = false
 
     init {
-        transport.setIncomingPayloadListener { payload ->
-            viewModelScope.launch { handleIncoming(payload) }
+        transport.setIncomingPayloadListener { peer, payload ->
+            viewModelScope.launch {
+                // The callback may have waited on the UI queue while another conversation opened.
+                // Never apply an old peer's message, acknowledgement or deletion to that chat.
+                if (conversationStore != null &&
+                    (persistSuspended || mutableConversationKey.value?.let { peerDeviceIdFor(it) } != peer)) return@launch
+                handleIncoming(payload, peer)
+            }
         }
-        // An away-inbox item that reached 300 seconds without being opened must disappear from the
-        // sender's phone too, not just this one. This is the same purge the in-chat expiry uses.
+        // An away-inbox expiry attempts a purge only to the matching verified sender. If the
+        // sender is not connected, this best-effort dispatch cannot promise remote deletion.
         //
         // The hook is owned here rather than in the app, because this module must not depend on the
         // app; the app connects its socket to it at start-up.
-        OutboundPurge.connect { payload -> transport.sendMlsApplicationMessage(payload) }
+        OutboundPurge.connect { peer, payload -> transport.sendMlsApplicationMessageToPeer(payload, peer) }
         viewModelScope.launch {
             while (isActive) {
                 commit(ChatStateMachine.expire(mutableMessages.value, now()))
@@ -245,6 +251,9 @@ class ChatViewModel @JvmOverloads constructor(
      * outrun the deletion it claims.
      */
     private suspend fun applyRemoteDeletion(payload: DecryptedChatPayload.DeleteEverywhere, peer: String?) {
+        // This work may be scheduled after the receive callback; recheck the conversation then.
+        if (conversationStore != null && (peer == null || persistSuspended ||
+                mutableConversationKey.value?.let { peerDeviceIdFor(it) } != peer)) return
         if (payload.confirmed) {
             // A confirmation is not another deletion request. Do not remove unrelated local data.
             if (peer == null) return
@@ -587,10 +596,10 @@ class ChatViewModel @JvmOverloads constructor(
         }
     }
 
-    private fun handleIncoming(payload: DecryptedChatPayload) {
+    private fun handleIncoming(payload: DecryptedChatPayload, peer: String) {
         // A remote deletion needs to erase attachments and confirm, so it has its own path.
         if (payload is DecryptedChatPayload.DeleteEverywhere) {
-            viewModelScope.launch { applyRemoteDeletion(payload, mutableConversationKey.value?.let { peerDeviceIdFor(it) }) }
+            viewModelScope.launch { applyRemoteDeletion(payload, peer) }
             return
         }
         val isNewMessage = payload is DecryptedChatPayload.ChatMessagePayload &&

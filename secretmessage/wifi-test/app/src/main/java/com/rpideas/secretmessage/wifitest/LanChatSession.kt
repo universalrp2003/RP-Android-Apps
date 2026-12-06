@@ -80,7 +80,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
     override val statusDescription: StateFlow<String> = description.asStateFlow()
 
     @Volatile
-    private var listener: ((DecryptedChatPayload) -> Unit)? = null
+    private var listener: ((String, DecryptedChatPayload) -> Unit)? = null
     private val running = AtomicBoolean(false)
     @Volatile private var sessionGeneration = 0L
 
@@ -179,6 +179,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         // Apply an overdue deadline before treating a late resume as an uninterrupted visit.
         if (visible && !appVisible) checkChatAwayLocked(SystemClock.elapsedRealtime())
         appVisible = visible
+        if (visible && chatVisible) replayAwayForCurrentPeer()
         checkChatAwayLocked(SystemClock.elapsedRealtime())
     }
     fun setChatVisible(visible: Boolean) = synchronized(lock) {
@@ -186,12 +187,22 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         chatVisible = visible
         // Opening the chat delivers anything that arrived while it was closed, through the same
         // listener the live path uses. The notification stops once the person is looking.
-        if (visible) {
-            AwayInboxSweeper.stop()
-            for (entry in AwayInbox.takeAll()) listener?.invoke(entry.payload)
-            ChatNotification.cancelMessages(app)
-        }
+        if (visible) replayAwayForCurrentPeer()
         checkChatAwayLocked(SystemClock.elapsedRealtime())
+    }
+
+    /** Main thread only: keep other peers' unread items and notifications intact. */
+    private fun replayAwayForCurrentPeer() = synchronized(lock) {
+        val handle = voiceSignals.handle()
+        val receiver = listener
+        if (appVisible && chatVisible && status.value == MlsSessionStatus.CONNECTED_MLS_VERIFIED &&
+            handle != null && peerDevice == handle.peerId && receiver != null) {
+            for (entry in AwayInbox.takeForPeer(handle.peerId)) receiver(entry.fromDeviceId, entry.payload)
+        }
+        if (AwayInbox.count() == 0) {
+            AwayInboxSweeper.stop()
+            ChatNotification.cancelMessages(app)
+        } else AwayInboxSweeper.start(app)
     }
     fun checkChatAway(now: Long = SystemClock.elapsedRealtime()) = synchronized(lock) { checkChatAwayLocked(now) }
 
@@ -779,7 +790,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         }
     }
 
-    override fun setIncomingPayloadListener(listener: (DecryptedChatPayload) -> Unit) {
+    override fun setIncomingPayloadListener(listener: (String, DecryptedChatPayload) -> Unit) {
         this.listener = listener
     }
 
@@ -916,6 +927,8 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                 if (BuildConfig.VIDEO_CALL_AVAILABLE) videoSignals.openVerified(verifiedPeer)
                 val attachmentHandle = attachmentSignals.openVerified(verifiedPeer)
                 status.value = MlsSessionStatus.CONNECTED_MLS_VERIFIED
+                // openDoorbell posted the conversation selection first. Replay on main after it.
+                scope.launch(Dispatchers.Main) { replayAwayForCurrentPeer() }
                 // Anything typed while this phone was away now has a verified session to travel
                 // in, so it is sent here rather than waiting for the next message to carry it.
                 voiceSignals.handle()?.peerId?.let { onVerified?.invoke(it) }
@@ -1003,25 +1016,16 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                 val payload = PayloadCodec.decode(text)
                 if (payload != null && PayloadValidator.isValidPayload(payload)) {
                     report.received(payload)
-                    val onScreen = appVisible && chatVisible
-                    val handled = listener != null && onScreen
-                    // The screen will show this message, so the background alert is answered:
-                    // clear it here, together with the held copy, or a notification would stay in
-                    // the shade counting down messages the person is already reading.
-                    if (onScreen) {
-                        AwayInbox.clearForPeer(peerDevice)
-                        AwayInboxSweeper.stop()
-                        ChatNotification.cancelMessages(app)
+                    // Capture the verified peer before dispatch to the UI thread.
+                    val sender = voiceSignals.handle()?.peerId?.takeIf {
+                        status.value == MlsSessionStatus.CONNECTED_MLS_VERIFIED && it == peerDevice
                     }
-                    listener?.invoke(payload)
-                    // Owner request, 1.1.0: a message that arrives while the chat is not on screen
-                    // is held so the person can be told about it, instead of being counted and
-                    // dropped. It still expires in 300 s and still never touches disk.
-                    if (!handled && payload is DecryptedChatPayload.ChatMessagePayload) {
-                        val device = peerDevice
-                        if (device != null) {
-                            AwayInbox.add(payload, device, contacts.find(device)?.name)
-                            AwayInboxSweeper.start(app)
+                    if (sender != null) {
+                        val handled = listener != null && appVisible && chatVisible
+                        listener?.invoke(sender, payload)
+                        if (!handled && payload is DecryptedChatPayload.ChatMessagePayload) {
+                            AwayInbox.add(payload, sender, contacts.find(sender)?.name)
+                            scope.launch(Dispatchers.Main) { AwayInboxSweeper.start(app) }
                         }
                     }
                 } else {

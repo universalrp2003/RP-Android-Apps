@@ -34,8 +34,8 @@ interface SecretMessageMlsTransport {
      */
     suspend fun sendMlsApplicationMessageToPeer(payload: DecryptedChatPayload, deviceId: String): Boolean = false
 
-    /** Receive only MLS-authenticated, decrypted application payloads. */
-    fun setIncomingPayloadListener(listener: (DecryptedChatPayload) -> Unit)
+    /** Capture the verified sender at receipt, before dispatching to another thread. */
+    fun setIncomingPayloadListener(listener: (String, DecryptedChatPayload) -> Unit)
 
     /** Wipe ephemeral session state from memory and close the transport. */
     fun closeSession()
@@ -54,7 +54,7 @@ class UnavailableMlsTransport : SecretMessageMlsTransport {
 
     override suspend fun sendMlsApplicationMessage(payload: DecryptedChatPayload): Boolean = false
 
-    override fun setIncomingPayloadListener(listener: (DecryptedChatPayload) -> Unit) {
+    override fun setIncomingPayloadListener(listener: (String, DecryptedChatPayload) -> Unit) {
         // No peer can deliver a payload to this preview, so the listener is never called.
     }
 

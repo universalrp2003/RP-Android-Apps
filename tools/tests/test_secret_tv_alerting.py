@@ -135,7 +135,8 @@ class MessageMustBeAudibleTest(unittest.TestCase):
                       "the sweeper refreshes every second; each tick must not chirp")
         sweeper = (WIFI / "AwayInboxSweeper.kt").read_text(encoding="utf-8")
         self.assertIn("alert = hasNew", sweeper)
-        self.assertIn("private var alerted: Set<String>", sweeper)
+        self.assertIn("private var alerted: Set<Pair<String, String>>", sweeper)
+        self.assertIn("!alerted.containsAll(ids)", sweeper)
 
 
 class CallersStillResolveTest(unittest.TestCase):

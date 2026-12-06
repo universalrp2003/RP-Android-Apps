@@ -51,7 +51,7 @@ class OfflineTextPersistenceNativeTest {
     private class Transport(private val store: Store) : SecretMessageMlsTransport {
         override val sessionStatus = MutableStateFlow(MlsSessionStatus.DISCONNECTED)
         override val statusDescription = MutableStateFlow("")
-        lateinit var listener: (DecryptedChatPayload) -> Unit
+        lateinit var listener: (String, DecryptedChatPayload) -> Unit
         val sent = mutableListOf<DecryptedChatPayload>()
         var receiptHadSavedMessage = false
         override suspend fun sendMlsApplicationMessage(payload: DecryptedChatPayload): Boolean {
@@ -63,8 +63,33 @@ class OfflineTextPersistenceNativeTest {
             sent.add(payload)
             return true
         }
-        override fun setIncomingPayloadListener(listener: (DecryptedChatPayload) -> Unit) { this.listener = listener }
+        override fun setIncomingPayloadListener(listener: (String, DecryptedChatPayload) -> Unit) { this.listener = listener }
         override fun closeSession() = Unit
+    }
+
+    @Test fun incomingFromAnotherPeerCannotChangeTheOpenConversation() {
+        val store = Store()
+        val transport = Transport(store)
+        var view: ChatViewModel? = null
+        try {
+            instrumentation.runOnMainSync {
+                val current = ChatViewModel(app, transport)
+                view = current
+                current.conversationStore = store
+                current.peerLookup = { it }
+                current.setChatSoundEnabled(false)
+                current.openConversation("peer")
+                transport.listener("other-peer", incoming)
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                assertTrue(checkNotNull(view).messages.value.isEmpty())
+                assertTrue(store.saved.isEmpty())
+                assertTrue(transport.sent.isEmpty())
+            }
+        } finally {
+            instrumentation.runOnMainSync { view?.viewModelScope?.cancel() }
+        }
     }
 
     @Test fun failedSaveWithholdsReceiptAndRetryOnlyAcknowledgesAfterSaving() {
@@ -79,21 +104,21 @@ class OfflineTextPersistenceNativeTest {
                 current.peerLookup = { it }
                 current.setChatSoundEnabled(false)
                 current.openConversation("peer")
-                transport.listener(incoming)
+                transport.listener("peer", incoming)
             }
             instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync {
                 assertTrue(checkNotNull(view).messages.value.isEmpty())
                 assertTrue(transport.sent.isEmpty())
                 store.failWrites = false
-                transport.listener(incoming)
+                transport.listener("peer", incoming)
             }
             instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync {
                 assertEquals(1, checkNotNull(view).messages.value.size)
                 assertEquals(listOf(DecryptedChatPayload.DeliveryAck("m-1")), transport.sent)
                 assertTrue(transport.receiptHadSavedMessage)
-                transport.listener(incoming)
+                transport.listener("peer", incoming)
             }
             instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync {
@@ -120,7 +145,7 @@ class OfflineTextPersistenceNativeTest {
                 current.typeText("keep this draft")
                 assertFalse(current.sendComposedMessage())
                 assertFalse(current.composer.value.isEmpty())
-                transport.listener(incoming)
+                transport.listener("peer", incoming)
             }
             instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync {
@@ -144,14 +169,14 @@ class OfflineTextPersistenceNativeTest {
                 val current = ChatViewModel(app, transport)
                 view = current; current.conversationStore = store; current.peerLookup = { it }
                 current.setChatSoundEnabled(false); current.openConversation("peer")
-                transport.listener(incoming)
+                transport.listener("peer", incoming)
             }
             instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync {
                 assertEquals(1, checkNotNull(view).messages.value.size)
                 transport.sent.clear()
                 store.failWrites = true
-                transport.listener(deletion)
+                transport.listener("peer", deletion)
             }
             instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync {
@@ -159,14 +184,14 @@ class OfflineTextPersistenceNativeTest {
                 assertTrue(transport.sent.isEmpty())
                 store.failWrites = false
                 checkNotNull(view).attachmentEraser = { false }
-                transport.listener(deletion)
+                transport.listener("peer", deletion)
             }
             instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync {
                 assertTrue(checkNotNull(view).messages.value.isEmpty())
                 assertTrue(transport.sent.isEmpty())
                 checkNotNull(view).attachmentEraser = { true }
-                transport.listener(deletion)
+                transport.listener("peer", deletion)
             }
             instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync {
@@ -184,7 +209,7 @@ class OfflineTextPersistenceNativeTest {
                 val current = ChatViewModel(app, transport)
                 view = current; current.conversationStore = store; current.peerLookup = { it }
                 current.setChatSoundEnabled(false); current.openConversation("peer")
-                transport.listener(incoming)
+                transport.listener("peer", incoming)
             }
             instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync {

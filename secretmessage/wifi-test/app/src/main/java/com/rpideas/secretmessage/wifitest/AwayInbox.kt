@@ -13,13 +13,14 @@ import java.util.concurrent.CopyOnWriteArrayList
  * The owner's complaint was that a chat has to be open to receive anything. Before this, an
  * incoming message only reached the UI through the open chat's listener; if the person had left the
  * chat, the payload was counted and dropped. Now a message or a voice note that arrives while the
- * chat is closed is held here — in memory only, never on disk — so the person can be told about it
- * and can open the chat from a notification.
+ * chat is closed is held here in memory so the person can be told about it and can open the chat
+ * from a notification. The separate conversation listener may also save the message encrypted.
  *
  * Expiry is deliberately short and honest: an unread message is **removed from both phones after
  * 300 seconds**. This is the same product rule as the in-chat countdown; the away inbox does not get
  * a longer life just because nobody was looking. When an entry expires the sender is told with a
- * `PurgeNowSync`, so the sender's copy disappears too and no stale text is left on either side.
+ * `PurgeNowSync` when the same sender is connected. If it cannot be sent, the sender's own
+ * expiry policy is responsible for removing its copy.
  *
  * Nothing here holds a message's text for display in a notification; the notification says only that
  * something arrived and from which saved label. The words are shown in the chat, not on the lock
@@ -68,7 +69,7 @@ internal object AwayInbox {
         // ever text or a drawing. Voice notes have their own path ([ArrivedAttachment]).
         val picture = payload.content.fullPictureStrokes.isNotEmpty()
         val entry = Entry(payload.messageId, fromDeviceId, fromLabel, false, picture, nowElapsed, payload)
-        val current = mutable.value.filterNot { it.id == entry.id }
+        val current = mutable.value.filterNot { it.id == entry.id && it.fromDeviceId == entry.fromDeviceId }
         val bounded = if (current.size >= MAX_ENTRIES) {
             droppedForLimit += 1
             current.drop(1)
@@ -89,31 +90,14 @@ internal object AwayInbox {
         return expired
     }
 
-    fun take(id: String): Entry? = synchronized(this) {
-        val entry = mutable.value.firstOrNull { it.id == id } ?: return null
-        mutable.value = mutable.value.filterNot { it.id == id }
-        entry
-    }
-
-    fun takeAll(): List<Entry> = synchronized(this) {
-        val all = mutable.value
-        mutable.value = emptyList()
-        all
+    /** Take only live items from the verified peer; leave other peers and expired items for the sweeper. */
+    fun takeForPeer(deviceId: String, nowElapsed: Long = SystemClock.elapsedRealtime()): List<Entry> = synchronized(this) {
+        val (selected, remaining) = mutable.value.partition { it.fromDeviceId == deviceId && !it.expired(nowElapsed) }
+        mutable.value = remaining
+        selected
     }
 
     fun clear() = synchronized(this) { mutable.value = emptyList() }
-
-    /**
-     * Drops the held messages from one phone, because that chat is now on screen.
-     *
-     * Entries are held only when the person could not see them. Once the chat is open they are
-     * visible, so holding them would leave a notification counting down messages already read.
-     * Other phones' entries are untouched.
-     */
-    fun clearForPeer(deviceId: String?) = synchronized(this) {
-        if (deviceId == null) return@synchronized
-        mutable.value = mutable.value.filterNot { it.fromDeviceId == deviceId }
-    }
 
     fun count(): Int = mutable.value.size
 
