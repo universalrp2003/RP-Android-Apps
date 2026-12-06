@@ -24,6 +24,8 @@ internal class AttachmentTransferWorker(
     private val onCompleted: (AttachmentTransferEngine.Snapshot) -> String? = { null },
     private val onDelivered: (AttachmentTransferEngine.Snapshot) -> Unit = {},
     private val beforeReceipt: ((AttachmentTransferEngine.Snapshot) -> Boolean)? = null,
+    /** Optional standing consent for durable offers, evaluated and opened on this worker. */
+    private val autoDurableTarget: ((AttachmentSignalCodec.Frame.Offer) -> ResumeTarget)? = null,
     /** Opt-in only: open Keystore/storage on this worker, never on the UI thread. */
     private val queuedOutbox: (() -> EncryptedAttachmentOutbox)? = null,
     private val enabled: () -> Boolean = { true },
@@ -33,6 +35,7 @@ internal class AttachmentTransferWorker(
     data class ReceiveTarget(val output: OutputStream, val discard: () -> Unit)
     data class ResumeTarget(val output: OutputStream, val prefix: InputStream, val checkpoint: Long,
                             val discard: () -> Unit)
+    init { require(autoDurableTarget == null || beforeReceipt != null) { "Durable receive requires a commit hook" } }
     private val worker = Executors.newSingleThreadScheduledExecutor()
     private val engine = AttachmentTransferEngine(handle)
     private val closed = AtomicBoolean(false)
@@ -239,7 +242,26 @@ internal class AttachmentTransferWorker(
                     if (!enabled() && frame is AttachmentSignalCodec.Frame.Offer)
                         listOf(AttachmentSignalCodec.Frame.Control(frame.id, AttachmentSignalCodec.ControlKind.DECLINE))
                     else if (!enabled()) engine.cancel()
-                    else engine.receive(handle, frame, now())
+                    else {
+                        val response = engine.receive(handle, frame, now())
+                        if (frame is AttachmentSignalCodec.Frame.Offer && frame.durable && response.isEmpty() &&
+                            engine.state.phase == AttachmentTransferEngine.Phase.OFFER_RECEIVED &&
+                            engine.state.transferId == frame.id && autoDurableTarget != null) {
+                            try {
+                                val pending = checkNotNull(engine.pendingOffer())
+                                val target = autoDurableTarget.invoke(pending)
+                                val resumed = engine.resume(target.output, target.prefix, target.checkpoint, target.discard, now())
+                                if (resumed.isEmpty()) {
+                                    runCatching { target.output.close() }
+                                    if (runCatching { target.discard() }.isFailure) cleanupFailed = true
+                                }
+                                resumed
+                            } catch (_: Exception) {
+                                mutableIssue.value = "Could not save the received file. It will need to be retried."
+                                engine.decline()
+                            }
+                        } else response
+                    }
                 }
                 finally { incomingQueued.decrementAndGet() }
             }) incomingQueued.decrementAndGet()

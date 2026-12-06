@@ -64,6 +64,70 @@ class DurableAttachmentReceiverTest {
         }
     }
 
+    @Test fun standingPermissionReceivesDurableOfferWithoutAnOpenPanel() = runBlocking {
+        val root = temp.newFolder("automatic")
+        val outgoing = LinkedBlockingQueue<String>()
+        val channel = VerifiedAttachmentChannel { outgoing.offer(it) }
+        val handle = channel.openVerified(pin)!!
+        val owner = DurableAttachmentReceiver { item -> EncryptedAttachmentCheckpoint(root, { key }, handle, item) }
+        val worker = AttachmentTransferWorker(channel, handle, beforeReceipt = owner::commitBeforeReceipt,
+            autoDurableTarget = owner::openTarget,
+            onCompleted = { snapshot -> checkNotNull(owner.completed(snapshot)); check(owner.release(snapshot)); null }, now = { 10L })
+        try {
+            assertTrue(worker.start())
+            val durable = offer().copy(durable = true)
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(durable)))
+            assertEquals(AttachmentSignalCodec.Frame.Resume(id, 0),
+                AttachmentSignalCodec.decode(outgoing.poll(5, TimeUnit.SECONDS)!!))
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Chunk(id, 0, bytes))))
+            assertEquals(AttachmentSignalCodec.Frame.Progress(id, bytes.size.toLong()),
+                AttachmentSignalCodec.decode(outgoing.poll(5, TimeUnit.SECONDS)!!))
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Control(id, AttachmentSignalCodec.ControlKind.FINISH))))
+            assertEquals(AttachmentSignalCodec.Frame.Control(id, AttachmentSignalCodec.ControlKind.RECEIVED),
+                AttachmentSignalCodec.decode(outgoing.poll(5, TimeUnit.SECONDS)!!))
+            withTimeout(5_000) { worker.state.first { it.phase == AttachmentTransferEngine.Phase.COMPLETE } }
+            val saved = EncryptedAttachmentCheckpoint.completed(root, { key }, pin).single()
+            assertArrayEquals(bytes, EncryptedAttachmentCheckpoint.openCompleted(root, { key }, pin, saved).use { it.readBytes() })
+        } finally { worker.close(); channel.close() }
+    }
+
+    @Test fun automaticReceiveRequiresCommitAndNeverChangesLegacyConsent() = runBlocking {
+        val channel = VerifiedAttachmentChannel { true }
+        val handle = channel.openVerified(pin)!!
+        assertThrows(IllegalArgumentException::class.java) {
+            AttachmentTransferWorker(channel, handle, autoDurableTarget = { error("must not open") }, now = { 10L })
+        }
+        var opened = false
+        val worker = AttachmentTransferWorker(channel, handle, beforeReceipt = { true },
+            autoDurableTarget = { opened = true; error("legacy must not use a checkpoint") }, now = { 10L })
+        try {
+            assertTrue(worker.start())
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(offer())))
+            withTimeout(5_000) { worker.state.first { it.phase == AttachmentTransferEngine.Phase.OFFER_RECEIVED } }
+            assertFalse(opened)
+        } finally { worker.close(); channel.close() }
+    }
+
+    @Test fun automaticReceiveFailsClosedOnStorageErrorAndDisabledPermission() = runBlocking {
+        for (enabled in listOf(true, false)) {
+            val outgoing = LinkedBlockingQueue<String>()
+            val channel = VerifiedAttachmentChannel { outgoing.offer(it) }
+            val handle = channel.openVerified(pin)!!
+            var opened = false
+            val worker = AttachmentTransferWorker(channel, handle, beforeReceipt = { error("cannot commit") },
+                autoDurableTarget = { opened = true; throw java.io.IOException("disk unavailable") },
+                enabled = { enabled }, now = { 10L })
+            try {
+                assertTrue(worker.start())
+                assertTrue(channel.receive(AttachmentSignalCodec.encode(offer().copy(durable = true))))
+                assertEquals(AttachmentSignalCodec.Frame.Control(id, AttachmentSignalCodec.ControlKind.DECLINE),
+                    AttachmentSignalCodec.decode(outgoing.poll(5, TimeUnit.SECONDS)!!))
+                assertEquals(enabled, opened)
+                assertNull(outgoing.poll(100, TimeUnit.MILLISECONDS))
+            } finally { worker.close(); channel.close() }
+        }
+    }
+
     @Test fun wrongPeerOrChangedOfferCannotOpenOrEraseCompletedCheckpoint() {
         val root = temp.newFolder("bound")
         val peer = VerifiedAttachmentChannel.Handle(1, "aaaaaaaaaaaaaaaa", "a".repeat(64))
