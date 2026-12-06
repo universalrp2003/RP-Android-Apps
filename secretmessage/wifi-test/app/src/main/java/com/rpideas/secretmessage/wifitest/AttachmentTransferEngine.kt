@@ -147,6 +147,13 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
             pauseForDisconnect()
             return emptyList()
         }
+        if (state.outgoing && offer?.durable == true && state.phase in setOf(Phase.OFFER_SENT, Phase.SENDING)) {
+            // A timeout is not a person's cancellation. A CANCEL here would cause a still-live
+            // receiver to erase the very checkpoint needed when this connection recovers.
+            // The queued sender snapshot remains owned by the outbox for a later retry.
+            state = state.copy(phase = Phase.FAILED)
+            return emptyList()
+        }
         return failWithCancel()
     }
     fun cancel(): List<AttachmentSignalCodec.Frame> {

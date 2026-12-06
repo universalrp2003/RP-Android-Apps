@@ -75,6 +75,31 @@ class AttachmentTransferEngineTest {
         assertEquals(1, sender.tick(30_011).size); assertEquals(AttachmentTransferEngine.Phase.FAILED, sender.state.phase)
     }
 
+    @Test fun durableSenderTimeoutDoesNotCancelReceiversResumablePrefix() {
+        val sender = AttachmentTransferEngine(bob)
+        val receiver = AttachmentTransferEngine(alice)
+        var deleted = 0
+        val durable = offer().copy(durable = true)
+        receiver.receive(alice, wire(sender.offer(durable, { ByteArrayInputStream(data) }, 0).single()), 0)
+        val out = ByteArrayOutputStream()
+        val reply = receiver.resume(out, ByteArrayInputStream(byteArrayOf()), 0, { deleted++ }, 1).single()
+        val chunks = sender.receive(bob, wire(reply), 1).filterIsInstance<AttachmentSignalCodec.Frame.Chunk>()
+        assertTrue(chunks.isNotEmpty())
+        receiver.receive(alice, wire(chunks.first()), 2)
+        // The sender lost progress, but the channel still accepted control messages. A timeout
+        // must not be translated to CANCEL, or it would erase the receiver's partial file.
+        assertTrue(sender.tick(30_001).isEmpty())
+        assertEquals(AttachmentTransferEngine.Phase.FAILED, sender.state.phase)
+        assertTrue(receiver.tick(30_002).isEmpty())
+        assertEquals(AttachmentTransferEngine.Phase.PAUSED, receiver.state.phase)
+        assertEquals(0, deleted)
+        assertEquals(chunks.first().data.size, out.size())
+        // An actual local cancel still removes the partial.
+        assertEquals(AttachmentSignalCodec.ControlKind.CANCEL,
+            (receiver.cancel().single() as AttachmentSignalCodec.Frame.Control).kind)
+        assertEquals(1, deleted)
+    }
+
     @Test fun wrongDigestOrOutOfOrderNeverCompleteAndTerminalCancelCannotUndoSuccess() {
         val receiver = AttachmentTransferEngine(alice); var deleted = 0
         receiver.receive(alice, offer(), 0); receiver.accept(ByteArrayOutputStream(), { deleted++ }, 1)
