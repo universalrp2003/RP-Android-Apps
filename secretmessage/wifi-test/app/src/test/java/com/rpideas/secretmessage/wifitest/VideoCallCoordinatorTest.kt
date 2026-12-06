@@ -12,14 +12,15 @@ class VideoCallCoordinatorTest {
         "m=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=rtcp-mux\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=rtcp-mux\r\n"
 
     private class FakeMedia(val events: VideoCallCoordinator.MediaEvents) : VideoCallCoordinator.Media {
-        var started = 0; var stops = 0; var switches = 0; var closed = 0; var muted = false; var cameraOk = true
+        var started = 0; var stops = 0; var switches = 0; var closed = 0; var muted = false; var cameraOk = true; var stopOk = true; var audioStarted = 0
         var releaseImmediately = true; var released: (() -> Unit)? = null
         val descriptions = mutableListOf<VideoCallCoordinator.DescriptionType>()
         override fun description(type: VideoCallCoordinator.DescriptionType, sdp: String) { descriptions.add(type) }
         override fun candidate(mid: String, line: Int, text: String) = Unit
+        override fun startAudio(): Boolean { audioStarted++; return true }
         override fun startFrontCamera(): Boolean { if (!cameraOk) return false; started++; return true }
         override fun switchCamera(): Boolean { switches++; return true }
-        override fun stopCamera(): Boolean { stops++; return true }
+        override fun stopCamera(): Boolean { stops++; return stopOk }
         override fun mute(value: Boolean) { muted = value }
         override fun closeWhenReleased(onReleased: () -> Unit) { stops++; closed++; if (releaseImmediately) onReleased() else released = onReleased }
     }
@@ -28,7 +29,7 @@ class VideoCallCoordinatorTest {
         override fun open(initiator: Boolean, events: VideoCallCoordinator.MediaEvents): VideoCallCoordinator.Media = FakeMedia(events).also { calls.add(it) }
     }
     private inner class Fixture {
-        var time = 100L; var allowA = true; var allowB = true
+        var time = 100L; var allowA = true; var allowB = true; var cameraA = true; var cameraB = true
         val toA = ArrayDeque<String>(); val toB = ArrayDeque<String>()
         var beforeASend: (VideoInvitationCodec.Signal) -> Unit = {}
         val a = VerifiedVideoChannel { encoded ->
@@ -37,8 +38,8 @@ class VideoCallCoordinatorTest {
         }
         val b = VerifiedVideoChannel { toA.add(it); true }
         val fa = Factory(); val fb = Factory(); val ga = AudioUseGate(); val gb = AudioUseGate()
-        val ca = VideoCallCoordinator(a, a.openVerified(pin)!!, { time }, { allowA }, fa, ga.newLease(), {})
-        val cb = VideoCallCoordinator(b, b.openVerified(pin)!!, { time }, { allowB }, fb, gb.newLease(), {})
+        val ca = VideoCallCoordinator(a, a.openVerified(pin)!!, { time }, { allowA }, fa, ga.newLease(), {}, { cameraA })
+        val cb = VideoCallCoordinator(b, b.openVerified(pin)!!, { time }, { allowB }, fb, gb.newLease(), {}, { cameraB })
         init { assertTrue(ca.attach()); assertTrue(cb.attach()) }
         fun pump() {
             repeat(20) {
@@ -131,9 +132,41 @@ class VideoCallCoordinatorTest {
         assertTrue(f.ca.start(id)); f.close()
     }
 
-    @Test fun cameraFailureStopsCallRatherThanCapturingOrFallbackSilently() {
+    @Test fun cameraLessPeerKeepsAudioAndReceivesVideoInEitherCallDirection() {
+        for (cameraLessCaller in listOf(true, false)) {
+            val f = Fixture()
+            f.cameraA = !cameraLessCaller; f.cameraB = cameraLessCaller
+            f.inviteAndAccept(); f.descriptions()
+            val a = f.fa.calls.single(); val b = f.fb.calls.single()
+            a.events.connected(); b.events.connected(); f.pump()
+            assertTrue(f.ca.snapshot().connected); assertTrue(f.cb.snapshot().connected)
+            assertEquals(1, a.audioStarted); assertEquals(1, b.audioStarted)
+            assertEquals(if (cameraLessCaller) 0 else 1, a.started)
+            assertEquals(if (cameraLessCaller) 1 else 0, b.started)
+            assertEquals(if (cameraLessCaller) VideoCallCoordinator.RemoteCamera.ON else VideoCallCoordinator.RemoteCamera.UNAVAILABLE, f.ca.snapshot().remoteCamera)
+            assertEquals(if (cameraLessCaller) VideoCallCoordinator.RemoteCamera.UNAVAILABLE else VideoCallCoordinator.RemoteCamera.ON, f.cb.snapshot().remoteCamera)
+            val withCamera = if (cameraLessCaller) f.cb else f.ca
+            val noCamera = if (cameraLessCaller) f.ca else f.cb
+            withCamera.turnCameraOff(); f.pump()
+            assertEquals(VideoCallCoordinator.RemoteCamera.OFF, noCamera.snapshot().remoteCamera)
+            assertTrue(withCamera.turnCameraOn()); f.pump()
+            assertEquals(VideoCallCoordinator.RemoteCamera.ON, noCamera.snapshot().remoteCamera)
+            f.close()
+        }
+    }
+
+    @Test fun cameraStartFailureCanContinueOnlyAfterConfirmedCameraRelease() {
         val f = Fixture(); f.inviteAndAccept(); f.descriptions()
         val a = f.fa.calls.single(); a.cameraOk = false; a.events.connected(); f.pump()
+        assertTrue(f.ca.snapshot().connected); assertFalse(f.ca.snapshot().cameraOn)
+        assertEquals(1, a.audioStarted); assertEquals(1, a.stops)
+        assertEquals(VideoCallCoordinator.RemoteCamera.OFF, f.cb.snapshot().remoteCamera)
+        f.close()
+    }
+
+    @Test fun cameraFailureStopsCallRatherThanCapturingOrFallbackSilently() {
+        val f = Fixture(); f.inviteAndAccept(); f.descriptions()
+        val a = f.fa.calls.single(); a.cameraOk = false; a.stopOk = false; a.events.connected(); f.pump()
         assertEquals("camera", f.ca.snapshot().error); assertEquals(0, a.started); assertEquals(1, a.closed)
         assertEquals(VideoInvitation.Phase.ENDED, f.cb.snapshot().invitation.phase); f.close()
     }

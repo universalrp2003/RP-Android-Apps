@@ -238,6 +238,36 @@ class OfflineTextPersistenceNativeTest {
         } finally { instrumentation.runOnMainSync { view?.viewModelScope?.cancel() } }
     }
 
+    @Test fun unreadSavedMessageSurvivesPrematurePeerExpiryAndReopen() {
+        val store = Store()
+        val transport = Transport(store)
+        var view: ChatViewModel? = null
+        val result = mutableListOf<Boolean>()
+        try {
+            instrumentation.runOnMainSync {
+                val current = ChatViewModel(app, transport)
+                view = current; current.conversationStore = store; current.peerLookup = { it }
+                current.setChatSoundEnabled(false); current.openConversation("peer")
+                // The chat is not visible: replay persists before acknowledging.
+                transport.replayListener("peer key", incoming, android.os.SystemClock.elapsedRealtime() + 86_400_000L) { result.add(it) }
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                assertEquals(listOf(true), result)
+                assertTrue(transport.receiptHadSavedMessage)
+                transport.listener("peer key", DecryptedChatPayload.PurgeNowSync("m-1"))
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                assertEquals("m-1", checkNotNull(view).messages.value.single().id)
+                assertEquals("m-1", store.saved.single().message.id)
+                store.returnSaved = true
+                checkNotNull(view).openConversation("peer")
+                assertEquals("m-1", checkNotNull(view).messages.value.single().id)
+            }
+        } finally { instrumentation.runOnMainSync { view?.viewModelScope?.cancel() } }
+    }
+
     @Test fun unreadableHistoryCannotBeOverwrittenOrAcknowledged() {
         val store = Store().apply { unreadable = true }
         val transport = Transport(store)

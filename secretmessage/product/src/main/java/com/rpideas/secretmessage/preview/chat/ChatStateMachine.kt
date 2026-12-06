@@ -98,10 +98,12 @@ object ChatStateMachine {
                 )
             }
             is DecryptedChatPayload.PurgeNowSync -> {
-                // The time ran out. Say so, rather than leaving a silent gap.
-                val gone = messages.firstOrNull { it.id == payload.messageId }
+                // An older peer may use a shorter timer. A purge is not a user deletion: never
+                // let it override this copy's selected lifetime or delete an undelivered queue.
+                val gone = messages.firstOrNull { it.id == payload.messageId &&
+                    ChatTimerPolicy.isExpired(nowElapsedMillis, it.deadlineElapsedMillis) }
                 ChatTransition(
-                    messages = messages.filterNot { it.id == payload.messageId },
+                    messages = if (gone == null) messages else messages.filterNot { it.id == gone.id },
                     notices = if (gone == null) emptyList() else listOf(
                         RemovalNotice(gone.id,
                             RemovedNotice.text(RemovedNotice.Reason.REMOVED_BY_OTHER, gone.isFromLocalUser))),

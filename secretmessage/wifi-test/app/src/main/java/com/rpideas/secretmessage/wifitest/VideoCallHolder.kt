@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.webrtc.EglBase
 import org.webrtc.SurfaceViewRenderer
+import org.webrtc.VideoSink
 import java.security.SecureRandom
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -44,6 +45,9 @@ internal class VideoCallHolder private constructor(
     val state: StateFlow<VideoCallCoordinator.State> = mutableState.asStateFlow()
     private val mutableFront = MutableStateFlow(true)
     val front: StateFlow<Boolean> = mutableFront.asStateFlow()
+    private val frameSeen = AtomicBoolean(false)
+    private val mutableRemoteFrame = MutableStateFlow(false)
+    val remoteFrame: StateFlow<Boolean> = mutableRemoteFrame.asStateFlow()
     @Volatile private var graphics: EglBase? = null
     @Volatile var localRenderer: SurfaceViewRenderer? = null
         private set
@@ -86,11 +90,19 @@ internal class VideoCallHolder private constructor(
             val remote = remoteRenderer ?: return@MediaFactory null
             activePeers.incrementAndGet()
             // A device without a camera still joins: it just does not publish a video track.
-            // `canCapture` already reports false for it, and the peer starts audio-only.
+            // Audio and video capture are authorized independently after the connection.
             val peer = VideoMediaPeer.start(app, initiator, true, true, true, ::canCapture, events,
                 {}, { front -> main.post { if (!closed.get()) { mutableFront.value = front; local.setMirror(front) } } }, root.eglBaseContext)
             if (peer == null) { activePeers.decrementAndGet(); return@MediaFactory null }
-            peer.setSinks(local, remote)
+            // Track actual frames as well as optional status hints so older peers without those
+            // hints still show their video rather than a permanent waiting overlay.
+            val remoteSink = VideoSink { frame ->
+                remote.onFrame(frame)
+                if (frameSeen.compareAndSet(false, true)) main.post {
+                    if (!closed.get()) mutableRemoteFrame.value = true
+                }
+            }
+            peer.setSinks(local, remoteSink)
             object : VideoCallCoordinator.Media by peer {
                 override fun closeWhenReleased(onReleased: () -> Unit) {
                     peer.closeWhenReleased {
@@ -100,14 +112,20 @@ internal class VideoCallHolder private constructor(
                     }
                 }
             }
-        }, audio) { next ->
+        }, audio, { next ->
             mutableState.value = next
             applyVideoSpeaker(next.connected)
             // Feed the connection-check screen a real outcome rather than a separate guess.
             session.report.noteCallState("video", next.connected, next.connecting, next.error)
             // Keep alert state and UI objects on the main thread.
-            main.post { updateAlerts() }
-        }
+            main.post {
+                if (!next.connected || next.remoteCamera == VideoCallCoordinator.RemoteCamera.OFF ||
+                    next.remoteCamera == VideoCallCoordinator.RemoteCamera.UNAVAILABLE) {
+                    frameSeen.set(false); mutableRemoteFrame.value = false; remoteRenderer?.clearImage()
+                }
+                updateAlerts()
+            }
+        }, ::hasCamera)
     private val timer = object : Runnable {
         override fun run() {
             if (closed.get()) return

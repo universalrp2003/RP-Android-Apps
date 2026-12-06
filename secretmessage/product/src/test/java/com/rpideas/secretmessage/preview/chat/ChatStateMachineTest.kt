@@ -239,13 +239,15 @@ class ChatStateMachineTest {
     }
 
     @Test
-    fun purgeNowSyncRemovesMessageImmediately() {
-        val sent = ChatStateMachine.send(emptyList(), "m-1", text, 0L).messages
-        val received = ChatStateMachine.receive(sent, DecryptedChatPayload.ChatMessagePayload("r-1", 60, text), 0L, false).messages
-
-        val purged = ChatStateMachine.receive(received, DecryptedChatPayload.PurgeNowSync("r-1"), 1L, false)
-        assertEquals(listOf("m-1"), purged.messages.map { it.id })
-        assertTrue(purged.outbound.isEmpty())
+    fun prematurePeerPurgeCannotEraseUnreadOrQueuedMessages() {
+        val queued = ChatStateMachine.send(emptyList(), "m-1", text, 0L, 604_800L, true).messages
+        val payload = DecryptedChatPayload.ChatMessagePayload("r-1", 60, text, 604_800L)
+        val received = ChatStateMachine.receive(queued, payload, 1_000L, false).messages
+        assertEquals(received, ChatStateMachine.receive(received, DecryptedChatPayload.PurgeNowSync("r-1"), 301_000L, false).messages)
+        assertEquals(received, ChatStateMachine.receive(received, DecryptedChatPayload.PurgeNowSync("m-1"), 999_999_999L, false).messages)
+        val due = ChatStateMachine.receive(received, DecryptedChatPayload.PurgeNowSync("r-1"), 604_801_000L, false)
+        assertEquals(listOf("m-1"), due.messages.map { it.id })
+        assertTrue(due.outbound.isEmpty())
     }
 
     @Test

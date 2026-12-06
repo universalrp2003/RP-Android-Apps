@@ -62,10 +62,12 @@ internal fun VideoCallPanel(session: LanChatSession) {
     val handle = session.videoSignals.handle()
     val empty = remember { MutableStateFlow(VideoCallCoordinator.State()) }
     val emptyFront = remember { MutableStateFlow(true) }
+    val emptyRemoteFrame = remember { MutableStateFlow(false) }
     val choices by session.features.choices.collectAsState()
     var holder by remember(handle) { mutableStateOf<VideoCallHolder?>(null) }
     val state by (holder?.state ?: empty).collectAsState()
     val front by (holder?.front ?: emptyFront).collectAsState()
+    val remoteFrame by (holder?.remoteFrame ?: emptyRemoteFrame).collectAsState()
     var pending by remember(handle) { mutableStateOf<VideoPermissionRequest?>(null) }
     var showConsent by remember(handle) { mutableStateOf(false) }
     var showCall by remember(handle) { mutableStateOf(false) }
@@ -152,7 +154,7 @@ internal fun VideoCallPanel(session: LanChatSession) {
     }
     if (showConsent) AlertDialog(onDismissRequest = { showConsent = false },
         title = { Text(tr("Start video call?")) },
-        text = { Text(tr("Both people must accept. After connection, your front camera and microphone turn on. The other person may record; audio may play on the speaker. Video ends when you leave this screen. Direct calling may fail on some networks; Cloudflare and Google STUN may see IP addresses.")) },
+        text = { Text(tr("Both people must accept. After connection, your microphone and available camera turn on; a rear camera may be used if there is no front camera. Devices without cameras can still join. The other person may record; audio may play on the speaker. Video ends when you leave this screen. Direct calling may fail on some networks; Cloudflare and Google STUN may see IP addresses.")) },
         confirmButton = { TextButton(onClick = { showConsent = false; request(VideoAction.START) }) { Text(tr("Start")) } },
         dismissButton = { TextButton(onClick = { showConsent = false }) { Text(tr("Cancel")) } })
     if (showCall) {
@@ -175,12 +177,21 @@ internal fun VideoCallPanel(session: LanChatSession) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(status, color = Color.White)
                     if (phase == VideoInvitation.Phase.RINGING_IN) {
-                        Text(tr("Accepting shares your front camera and microphone when connected. The other person may record; audio may play on the speaker. Video ends when you leave this screen."),
+                        Text(tr("Accepting shares your microphone and available camera when connected; a rear camera may be used if there is no front camera. Devices without cameras can still join. The other person may record; audio may play on the speaker. Video ends when you leave this screen."),
                             color = Color.LightGray, modifier = Modifier.padding(vertical = 12.dp))
                     }
                     if (state.connecting || state.connected) {
                         Box(Modifier.fillMaxWidth().aspectRatio(0.85f).background(Color.Black)) {
                             holder?.remoteRenderer?.let { renderer -> AndroidView(factory = { renderer }, modifier = Modifier.matchParentSize()) }
+                            val remoteMessage = when (state.remoteCamera) {
+                                VideoCallCoordinator.RemoteCamera.UNAVAILABLE -> "Other device has no camera."
+                                VideoCallCoordinator.RemoteCamera.OFF -> "Other camera is off or unavailable."
+                                VideoCallCoordinator.RemoteCamera.ON, null -> if (remoteFrame) null else "Waiting for other video…"
+                            }
+                            if (remoteMessage != null) Text(tr(remoteMessage), color = Color.White,
+                                modifier = Modifier.align(Alignment.Center).padding(12.dp))
+                            if (!hasCamera()) Text(tr("No camera on this device"), color = Color.White,
+                                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp))
                             if (state.cameraOn) holder?.localRenderer?.let { renderer ->
                                 AndroidView(factory = { renderer }, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(94.dp, 140.dp))
                             }
@@ -194,7 +205,7 @@ internal fun VideoCallPanel(session: LanChatSession) {
                             IconButton(onClick = { holder?.mute(!state.muted) }) {
                                 Icon(if (state.muted) Icons.Default.MicOff else Icons.Default.Mic, tr(if (state.muted) "Unmute" else "Mute"), tint = Color.White)
                             }
-                            IconButton(onClick = { if (state.cameraOn) holder?.cameraOff() else if (holder?.cameraOn() != true) notice = tr("Could not turn on the front camera.") }) {
+                            IconButton(onClick = { if (state.cameraOn) holder?.cameraOff() else if (holder?.cameraOn() != true) notice = tr("Could not turn on the camera.") }, enabled = hasCamera()) {
                                 Icon(if (state.cameraOn) Icons.Default.Videocam else Icons.Default.VideocamOff,
                                     tr(if (state.cameraOn) "Turn camera off" else "Turn camera on"), tint = Color.White)
                             }

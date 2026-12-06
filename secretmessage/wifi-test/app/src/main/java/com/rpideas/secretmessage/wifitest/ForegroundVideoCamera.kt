@@ -57,21 +57,23 @@ internal class ForegroundVideoCamera(
         allowed() && ContextCompat.checkSelfPermission(app, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
     }.getOrDefault(false)
 
-    /** Does not silently fall back to the rear camera when no front camera exists. */
+    /** Prefer the front camera; a rear-only device can still share its available camera. */
     @Synchronized fun startFront(): Boolean {
         if (!permitted() || capturer != null || helper != null) return false
         val generation = epoch.incrementAndGet()
         return try {
             val devices: CameraEnumerator = if (Camera2Enumerator.isSupported(app)) Camera2Enumerator(app) else Camera1Enumerator(true)
-            val front = devices.deviceNames.firstOrNull { devices.isFrontFacing(it) } ?: return false
+            val selected = devices.deviceNames.firstOrNull { devices.isFrontFacing(it) }
+                ?: devices.deviceNames.firstOrNull() ?: return false
             enumerator = devices
-            val camera = devices.createCapturer(front, events(generation)) ?: run { enumerator = null; return false }
+            val camera = devices.createCapturer(selected, events(generation)) ?: run { enumerator = null; return false }
             capturer = camera
             val texture = SurfaceTextureHelper.create("SecretVideoCamera", eglContext) ?: run { stop(); return false }
             helper = texture
             camera.initialize(texture, app, source.capturerObserver)
             if (!permitted()) { stop(); return false }
-            frontFacing = true
+            frontFacing = devices.isFrontFacing(selected)
+            runCatching { onFacingChanged(frontFacing) }
             active.set(true)
             captureRequested = true // even a partially failed start must be stopped before release
             camera.startCapture(640, 480, 24)

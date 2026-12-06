@@ -214,17 +214,21 @@ internal class VideoMediaPeer private constructor(
         localSink = local; remoteSink = remote
         local?.let { localVideo?.addSink(it) }; remote?.let { remoteVideo?.addSink(it) }
     }
+    override fun startAudio(): Boolean = synchronized(captureLock) {
+        if (!connected.get() || !permitted()) return@synchronized false
+        try {
+            peer?.setAudioRecording(true) ?: return@synchronized false
+            val track = audioTrack ?: return@synchronized false
+            track.setEnabled(!muted)
+            track.enabled() == !muted
+        } catch (_: Exception) { false }
+    }
     override fun startFrontCamera(): Boolean = synchronized(captureLock) {
         if (!connected.get() || !permitted()) return@synchronized false
         val device = camera ?: return@synchronized false
         if (!device.startFront()) return@synchronized false
         if (!permitted() || !connected.get()) { device.stop(); return@synchronized false }
-        try {
-            peer?.setAudioRecording(true) ?: run { device.stop(); return@synchronized false }
-            val track = audioTrack ?: run { device.stop(); return@synchronized false }
-            track.setEnabled(!muted)
-            if (track.enabled() != !muted) { device.stop(); false } else true
-        } catch (_: Exception) { device.stop(); false }
+        true
     }
     override fun switchCamera(): Boolean = permitted() && connected.get() && camera?.switchCamera() == true
     override fun stopCamera(): Boolean = camera?.stop() == true
