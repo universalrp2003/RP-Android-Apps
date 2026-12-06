@@ -27,6 +27,10 @@ internal class AndroidAttachmentQueueStorage private constructor(
     fun checkpoint(peer: VerifiedAttachmentChannel.Handle, offer: AttachmentSignalCodec.Frame.Offer): EncryptedAttachmentCheckpoint =
         EncryptedAttachmentCheckpoint(File(root, "checkpoints"), { secret }, peer, offer)
 
+    /** Create alongside a worker bound to this exact verified handle. */
+    fun receiver(peer: VerifiedAttachmentChannel.Handle): DurableAttachmentReceiver =
+        DurableAttachmentReceiver { offer -> checkpoint(peer, offer) }
+
     companion object {
         private const val DIRECTORY = "phone-to-phone-attachment-queue-v1"
         private const val KEY_ALIAS = "phone_to_phone_attachment_queue_v1"
