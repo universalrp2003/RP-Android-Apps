@@ -133,7 +133,7 @@ jobs:
           print('run', run['id'], run['path'], run['head_branch'])
           PY
           artifacts="$(gh api "repos/$GH_REPO/actions/runs/$CANDIDATE_RUN/artifacts")"
-          python3 - "$artifacts" <<'PY' > "$RUNNER_TEMP/artifact-id"
+          if ! python3 - "$artifacts" <<'PY' > "$RUNNER_TEMP/artifact-id" 2>"$RUNNER_TEMP/err"
           import json, sys
           body = json.loads(sys.argv[1])
           matches = [a for a in body['artifacts'] if a['name'] == __import__('os').environ['ARTIFACT']]
@@ -141,6 +141,11 @@ jobs:
           assert matches[0]['id'] == int(__import__('os').environ['ARTIFACT_ID']), matches[0]['id']
           print(matches[0]['id'])
           PY
+          then
+            echo "::error title=Candidate artifact missing::$(head -c 1000 "$RUNNER_TEMP/err" | tr '\n' ' ')"
+            echo "available: $(python3 -c 'import json,sys;print([a["name"] for a in json.loads(sys.argv[1])["artifacts"]])' "$artifacts")"
+            exit 1
+          fi
           echo "ARTIFACT_RESOLVED=$(cat "$RUNNER_TEMP/artifact-id")" >> "$GITHUB_ENV"
 
       - name: Download, unpack and hash the exact candidate
@@ -148,15 +153,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          trap 'echo "::error title=Download step line $LINENO::$(sed -n "${LINENO}p" "$0" 2>/dev/null)"' ERR
-          gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID/zip" > "$RUNNER_TEMP/candidate.zip"
+          # Any failure in this step must name itself: the job log is not always reachable, and a
+          # bare "exit code 1" cannot tell a digest mismatch from a missing asset.
+          diag() { echo "::error title=$1::$(printf '%s' "$2" | head -c 1200 | tr '\n' ' ')"; }
+          shasum_check() { if ! sha256sum --check <<< "$1" >"$RUNNER_TEMP/check.log" 2>&1; then diag "Checksum failed" "$(cat "$RUNNER_TEMP/check.log")"; exit 1; fi; }
+          if ! gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID/zip" > "$RUNNER_TEMP/candidate.zip" 2>"$RUNNER_TEMP/err"; then diag "Cannot download the candidate artifact" "$(cat "$RUNNER_TEMP/err")"; exit 1; fi
           # GitHub's own digest of the archive: if the bytes changed, this stops here.
           got="sha256:$(sha256sum "$RUNNER_TEMP/candidate.zip" | cut -d ' ' -f1)"
           if [ "$got" != "$ARTIFACT_DIGEST" ]; then
             echo "::error title=Artifact digest differs::downloaded $got, pinned $ARTIFACT_DIGEST ($(stat -c %s "$RUNNER_TEMP/candidate.zip") bytes)"
             exit 1
           fi
-          python3 - "$RUNNER_TEMP/candidate.zip" "$RUNNER_TEMP/$APK_NAME" "$RUNNER_TEMP/published-sha256" <<'PY'
+          if ! python3 - "$RUNNER_TEMP/candidate.zip" "$RUNNER_TEMP/$APK_NAME" "$RUNNER_TEMP/published-sha256" 2>"$RUNNER_TEMP/err" <<'PY'
           import os, pathlib, sys, zipfile
           archive, output, sha_file = map(pathlib.Path, sys.argv[1:4])
           wanted = os.environ['APK_NAME']
@@ -178,12 +186,13 @@ jobs:
               sha_file.write_text(z.read(checks[0]).decode())
               print('took', chosen, 'from', names, file=sys.stderr)
           PY
+          then diag "Cannot unpack the candidate" "$(cat "$RUNNER_TEMP/err")"; exit 1; fi
           if [ -z "$SHA" ]; then
             SHA="$(awk '{print $1}' "$RUNNER_TEMP/published-sha256")"
             echo "SHA=$SHA" >> "$GITHUB_ENV"
           fi
           grep -F "$SHA" "$RUNNER_TEMP/published-sha256"
-          echo "$SHA  $RUNNER_TEMP/$APK_NAME" | sha256sum --check
+          shasum_check "$SHA  $RUNNER_TEMP/$APK_NAME"
           SIZE="$(stat -c %s "$RUNNER_TEMP/$APK_NAME")"
           if [ "$APK_SIZE" != "0" ]; then test "$SIZE" = "$APK_SIZE"; fi
           echo "APK_SIZE=$SIZE" >> "$GITHUB_ENV"
@@ -195,19 +204,21 @@ jobs:
           grep -qi 'certificate SHA-256 digest: 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d' "$RUNNER_TEMP/signer"
           # Permissions must be identical to the version the phone is updating from: this update
           # may not quietly add an Android permission.
-          gh release download "$PREVIOUS_TAG" --pattern "$PREVIOUS_APK" --dir "$RUNNER_TEMP/previous"
-          echo "$PREVIOUS_SHA  $RUNNER_TEMP/previous/$PREVIOUS_APK" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/previous"
+          if ! gh release download "$PREVIOUS_TAG" --pattern "$PREVIOUS_APK" --dir "$RUNNER_TEMP/previous" 2>"$RUNNER_TEMP/err"; then diag "Cannot download the published baseline" "$(cat "$RUNNER_TEMP/err")"; exit 1; fi
+          shasum_check "$PREVIOUS_SHA  $RUNNER_TEMP/previous/$PREVIOUS_APK"
           # The update must be installable over what the phone already has, so the new APK has to be
           # strictly newer than the published one.
-          python3 - "$RUNNER_TEMP" "$VERSION_CODE" <<'PY'
+          if ! python3 - "$RUNNER_TEMP" "$VERSION_CODE" 2>"$RUNNER_TEMP/err" <<'PY'
           import pathlib, re, sys
           root, code = pathlib.Path(sys.argv[1]), int(sys.argv[2])
           text = (root / 'previous-badging').read_text()
           previous = int(re.search(r"versionCode='(\d+)'", text).group(1))
           assert code > previous, (code, previous)
           PY
+          then diag "Version comparison failed" "$(cat "$RUNNER_TEMP/err")"; exit 1; fi
           "$tools/aapt" dump badging "$RUNNER_TEMP/previous/$PREVIOUS_APK" > "$RUNNER_TEMP/previous-badging"
-          python3 - "$RUNNER_TEMP" <<'PY'
+          if ! python3 - "$RUNNER_TEMP" 2>"$RUNNER_TEMP/err" <<'PY'
           import pathlib, sys
           sys.path.insert(0, 'tools')
           from verify_release_permission_delta import parse_badging
@@ -217,6 +228,7 @@ jobs:
           assert not new - old, f'added permissions: {sorted(new - old)}'
           assert not old - new, f'removed permissions: {sorted(old - new)}'
           PY
+          then diag "Permission comparison failed" "$(cat "$RUNNER_TEMP/err")"; exit 1; fi
           printf '%s  %s\n' "$SHA" "$APK_NAME" > "$RUNNER_TEMP/$APK_NAME.sha256"
 
       - name: Publish exactly the tested bytes
