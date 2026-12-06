@@ -63,6 +63,28 @@ internal class RelayLink(
     var summary: String = "Internet relay: not started"
         private set
 
+    /** Machine-readable timings for the connection-check screen. Same facts as [summary]. */
+    @Volatile var connectedAfterMillis: Long? = null
+        private set
+
+    @Volatile var pairedAfterMillis: Long? = null
+        private set
+
+    /** The plain-words reason this relay path ended, or null while it is still running. */
+    @Volatile var endedNote: String? = null
+        private set
+
+    /**
+     * What the relay's own handshake reported, captured once the socket is open.
+     *
+     * This is the only place the app ever sees the address of the machine it is talking to: OkHttp
+     * hands the negotiated response here, so the resolved address, the HTTP status, the server's
+     * identity and the negotiated HTTP version all come from the live connection rather than from a
+     * separate lookup that might have gone somewhere else. Null when the socket never opened.
+     */
+    @Volatile var handshake: ConnectionFacts.TlsHandshake? = null
+        private set
+
     /**
      * Connects to the relay and waits up to [waitMillis] for the other phone (or until [cancelled]
      * says to stop), then runs [session], the blocking native call, and returns its status line.
@@ -100,9 +122,12 @@ internal class RelayLink(
                 pipe = null
                 runCatching { local.close() }
             }
+            connectedAfterMillis = if (connectedAt > 0) connectedAt - startedAt else null
+            pairedAfterMillis = if (pairedAt > 0) pairedAt - startedAt else null
+            endedNote = ended
             summary = RelayText.summary(
-                connectedAfterMillis = if (connectedAt > 0) connectedAt - startedAt else null,
-                pairedAfterMillis = if (pairedAt > 0) pairedAt - startedAt else null,
+                connectedAfterMillis = connectedAfterMillis,
+                pairedAfterMillis = pairedAfterMillis,
                 ended = ended,
             )
         }
@@ -159,6 +184,7 @@ internal class RelayLink(
     private val listener = object : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) {
             connectedAt = SystemClock.elapsedRealtime()
+            handshake = readHandshake(response)
         }
 
         override fun onMessage(webSocket: WebSocket, text: String) {
@@ -200,6 +226,33 @@ internal class RelayLink(
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
             end(RelayText.failed(role == Role.GUEST, response?.code, t.javaClass.simpleName, t.message))
         }
+    }
+
+    /**
+     * Everything the negotiated response states about the other end, in plain values.
+     *
+     * Only what the response itself carries: a field OkHttp did not populate stays null, and the
+     * screen says so rather than filling it in. The TLS facts come from the handshake OkHttp just
+     * performed, so the certificate named here is the one the phone actually validated — not a
+     * separate connection that might have gone somewhere else.
+     */
+    private fun readHandshake(response: Response): ConnectionFacts.TlsHandshake {
+        val handshake = response.handshake
+        val peer = handshake?.peerPrincipal?.name
+        val issuer = runCatching {
+            handshake?.peerCertificates?.firstOrNull()
+                ?.let { (it as? java.security.cert.X509Certificate)?.issuerX500Principal?.name }
+        }.getOrNull()
+        return ConnectionFacts.TlsHandshake(
+            httpStatus = response.code,
+            httpProtocol = response.protocol.name,
+            server = response.header("server"),
+            tlsVersion = handshake?.tlsVersion?.javaName,
+            cipherSuite = handshake?.cipherSuite?.javaName,
+            certificateSubject = peer,
+            certificateIssuer = issuer,
+            remoteAddress = NetworkIdentity.resolveOne(response.request.url.host),
+        )
     }
 
     companion object {

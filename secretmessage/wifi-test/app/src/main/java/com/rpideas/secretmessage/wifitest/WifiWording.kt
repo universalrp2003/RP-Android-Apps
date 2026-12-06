@@ -12,7 +12,7 @@ import com.rpideas.secretmessage.preview.ui.SettingsWording
  */
 internal object WifiWording {
     const val SUBTITLE = "End-to-end encrypted"
-    const val NOT_REVIEWED = "Not independently security-reviewed · messages are never saved"
+    const val NOT_REVIEWED = "Not independently security-reviewed · messages are kept until their lifetime ends"
 
     val chat: ChatWording
         get() = ChatWording(
@@ -23,17 +23,16 @@ internal object WifiWording {
             pairingLabel = tr("Safety code confirmed"),
             footer = "",
             emptyTitle = tr("Connected"),
-            emptyBody = tr("Messages disappear from both phones after they are viewed and their timer ends."),
+            // This said "after they are viewed and their timer ends" — the old Secret Message rule.
+            // Messages here are kept, encrypted, on both phones for the lifetime chosen, whether or
+            // not they are ever opened, and no server keeps a copy.
+            emptyBody = tr("Messages stay encrypted on the two phones until their lifetime ends. No server keeps a copy."),
             settingsButtonDescription = "Settings",
         )
 
     val settings: SettingsWording
         get() = SettingsWording(
             title = tr("Settings"),
-            timerNote = tr(
-                "60 to 300 seconds; it cannot be turned off. It starts on both phones when the other person " +
-                    "views your message. Undelivered messages are removed after 30 seconds.",
-            ),
             toneNote = if (BuildConfig.CALCULATOR_MODE_AVAILABLE) tr(
                 "The chosen tone plays when a message arrives. A background notification keeps the connection when you switch apps. " +
                     "Calculator mode makes it generic; it never shows names or messages.",
@@ -46,10 +45,12 @@ internal object WifiWording {
                     "Secret Message {0} sends text, drawn letters and pictures between two phones, end-to-end " +
                         "encrypted with MLS (mls-rs with AWS-LC). Both people compare a 20-digit safety code before " +
                         "the first chat; remembered phones with an unchanged key connect directly and can call each " +
-                        "other. Messages are never saved and disappear after they are viewed. Over the Internet the " +
-                        "phones connect through a relay that forwards only encrypted data and keeps nothing; on the " +
-                        "same Wi-Fi they can connect directly. This app has not been independently security-reviewed, " +
-                        "and mls-rs has not had a full third-party audit.",
+                        "other. Messages are kept encrypted on the phone for the lifetime you choose, and are " +
+                        "removed when that lifetime runs out; ending a chat does not delete them. No server keeps " +
+                        "your messages or files: they exist only on the two phones, encrypted. Over the Internet the " +
+                        "phones connect through a relay that forwards only sealed data and stores no copy, and that " +
+                        "relay cannot read anything; on the same Wi-Fi no server is involved at all. This app has not " +
+                        "been independently security-reviewed, and mls-rs has not had a full third-party audit.",
                     versionLabel,
                 )
             },

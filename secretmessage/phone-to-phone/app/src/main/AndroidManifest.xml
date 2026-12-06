@@ -23,13 +23,34 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
-    <!-- No video/camera permission in the first version; remove any library declaration too. -->
-    <uses-permission android:name="android.permission.CAMERA" tools:node="remove" />
-    <uses-feature android:name="android.hardware.camera" tools:node="remove" />
-    <uses-feature android:name="android.hardware.camera.front" tools:node="remove" />
+    <!--
+        From 1.1.0 (owner request) Phone to Phone has video calls. CAMERA is requested only when a
+        person starts or accepts a video call, and the camera is opened only after the verified
+        transport is connected; see VideoCallCoordinator. Both features are required="false" so a
+        phone without a front camera can still install the app and use voice and chat.
+        The audio-only call path never touches the camera.
+    -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!--
+        Android TV support (1.2.0). The app is not TV-only and must keep installing on phones, so
+        leanback and touchscreen are both optional. Declaring leanback is what puts the app in the
+        TV launcher's own list rather than only among sideloaded apps.
+    -->
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.front" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <!-- Used only while a person-initiated voice call continues in the background. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!--
+        Full-screen incoming call (owner request, 1.1.0): lets Android show the call surface over the
+        lock screen and over whatever app is open, the way a phone call appears. Android 14 grants
+        this automatically to calling apps; it is requested explicitly here too. Used only for an
+        incoming chat or call request from a remembered phone.
+    -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission
@@ -70,6 +91,9 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
             android:exported="true"
             android:launchMode="singleTop"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:excludeFromRecents="false"
             android:windowSoftInputMode="stateAlwaysHidden">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

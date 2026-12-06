@@ -1,0 +1,202 @@
+# Publish one owner-tested Phone to Phone build, byte for byte.
+#
+# The old publication workflow is pinned to 1.0.0 and refuses any other run, on purpose: it was
+# written to publish one physically tested build. This one does the same job for a later version
+# without loosening that pin — the candidate run, the version, the size, the SHA-256 and the
+# signing certificate are all inputs, and every one of them is checked before a release is created.
+#
+# It never rebuilds. The bytes that were signed in the candidate run are the bytes that are
+# published, verified twice: once from the downloaded artifact, once from the public release
+# afterwards. Publishing happens only when `publish` is explicitly true.
+name: Publish an owner-tested Phone to Phone candidate
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Create the public release (switch off for a verification-only run)
+        type: boolean
+        required: true
+        default: false
+      candidate_run:
+        description: Successful signed-candidate workflow run to publish from
+        type: string
+        required: true
+      version:
+        description: Version this APK reports (must match the APK)
+        type: string
+        required: true
+      expected_size:
+        description: Exact APK size in bytes
+        type: string
+        required: true
+      expected_sha256:
+        description: Exact APK SHA-256 the owner tested
+        type: string
+        required: true
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: phone-to-phone-publication
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  # The RP Ideas release certificate every published Phone to Phone build carries. The old,
+  # exposed signing identity is rejected outright.
+  RELEASE_SIGNER: 58e370e417cf6f33234689acd5bf379474f5a8c55f79181d9e892a321bc04f08
+
+jobs:
+  publish:
+    name: Verify the pinned candidate and publish only on explicit approval
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CANDIDATE_RUN: ${{ inputs.candidate_run }}
+      VERSION: ${{ inputs.version }}
+      APK_SIZE: ${{ inputs.expected_size }}
+      EXPECTED_SHA256: ${{ inputs.expected_sha256 }}
+      PUBLISH: ${{ inputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Refuse the exposed signing identity
+        run: python3 tools/verify_release_signing_policy.py --signer "$RELEASE_SIGNER"
+
+      - name: The candidate run really is a completed, signed Phone to Phone build
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GH_REPO" == "universalrp2003/RP-Android-Apps" ]]
+          [[ "$CANDIDATE_RUN" =~ ^[0-9]+$ ]]
+          run="$(gh api "repos/$GH_REPO/actions/runs/$CANDIDATE_RUN")"
+          python3 - "$run" <<'PY'
+          import json, sys
+          run = json.loads(sys.argv[1])
+          assert run['status'] == 'completed' and run['conclusion'] == 'success', 'the candidate run did not succeed'
+          assert run['path'] == '.github/workflows/secret-message-wifi-test.yml', run['path']
+          assert run['head_branch'].startswith('arena/') or run['head_branch'] == 'main'
+          print('candidate run', run['id'], 'at', run['head_sha'], 'on', run['head_branch'])
+          PY
+          artifacts="$(gh api "repos/$GH_REPO/actions/runs/$CANDIDATE_RUN/artifacts?per_page=100")"
+          python3 - "$artifacts" > "$RUNNER_TEMP/artifact-id" <<'PY'
+          import json, sys
+          body = json.loads(sys.argv[1])
+          matches = [a for a in body['artifacts']
+                     if a['name'].startswith('phone-to-phone-signed-candidate-') and not a['expired']]
+          assert len(matches) == 1, [a['name'] for a in body['artifacts']]
+          print(matches[0]['id'])
+          PY
+          echo "CANDIDATE_ARTIFACT_ID=$(cat "$RUNNER_TEMP/artifact-id")" >> "$GITHUB_ENV"
+
+      - name: Install the Android build tools used to read the APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          [[ -n "$sdk" && -x "$sdk/cmdline-tools/latest/bin/sdkmanager" ]] || { echo "Android SDK command-line tools missing on the runner." >&2; exit 2; }
+          "$sdk/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;35.0.0" >/dev/null
+
+      - name: Download the exact signed bytes and check them
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="Phone-to-Phone-v${VERSION}.apk"
+          gh api "repos/$GH_REPO/actions/artifacts/$CANDIDATE_ARTIFACT_ID/zip" > "$RUNNER_TEMP/candidate.zip"
+          python3 - "$RUNNER_TEMP/candidate.zip" "$RUNNER_TEMP/$apk" <<'PY'
+          import pathlib, sys, zipfile
+          archive, output = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+          with zipfile.ZipFile(archive) as z:
+              names = [n for n in z.namelist() if n.endswith('.apk')]
+              assert len(names) == 1, names
+              output.write_bytes(z.read(names[0]))
+          PY
+          size="$(stat -c %s "$RUNNER_TEMP/$apk")"
+          sha="$(sha256sum "$RUNNER_TEMP/$apk" | cut -d ' ' -f 1)"
+          [[ "$size" == "$APK_SIZE" ]] || { echo "::error::size $size is not the pinned $APK_SIZE"; exit 1; }
+          [[ "$sha" == "$EXPECTED_SHA256" ]] || { echo "::error::SHA-256 $sha is not the pinned $EXPECTED_SHA256"; exit 1; }
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$tools/aapt" dump badging "$RUNNER_TEMP/$apk" > "$RUNNER_TEMP/badging"
+          grep -Fq "package: name='com.rpideas.phonetophone' versionCode='7' versionName='$VERSION'" "$RUNNER_TEMP/badging" \
+            || { echo "::error::the APK does not report $VERSION / code 7"; exit 1; }
+          ! grep -q application-debuggable "$RUNNER_TEMP/badging" || { echo "::error::the APK is debuggable"; exit 1; }
+          "$tools/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/$apk" > "$RUNNER_TEMP/signer"
+          grep -Fq 'Verified using v2 scheme (APK Signature Scheme v2): true' "$RUNNER_TEMP/signer"
+          signer="$(sed -n 's/.*certificate SHA-256 digest:[[:space:]]*//p' "$RUNNER_TEMP/signer" | tr -d ' :\r' | tr 'A-F' 'a-f' | sort -u)"
+          [[ "$signer" == "$RELEASE_SIGNER" ]] || { echo "::error::signed by $signer, not the RP Ideas certificate"; exit 1; }
+          printf '%s  %s\n' "$sha" "$apk" > "$RUNNER_TEMP/$apk.sha256"
+          echo "APK=$RUNNER_TEMP/$apk" >> "$GITHUB_ENV"
+          echo "ASSET=$apk" >> "$GITHUB_ENV"
+          echo "Verified the pinned candidate: $apk, $size bytes, SHA-256 $sha, signer $signer"
+
+      - name: Create the draft release with exactly those bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="phone-to-phone-v${VERSION}"
+          notes="secretmessage/phone-to-phone/releases/phone-to-phone-v${VERSION}.md"
+          test -s "$notes" || { echo "::error::no release notes at $notes"; exit 1; }
+          if gh release view "$tag" >/dev/null 2>&1 || gh api "repos/$GH_REPO/git/ref/tags/$tag" >/dev/null 2>&1; then
+            echo "::error::release or tag $tag already exists; refusing to overwrite it."
+            exit 1
+          fi
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          echo "NOTES=$notes" >> "$GITHUB_ENV"
+          gh release create "$tag" "$APK" "$APK.sha256" --draft --latest=false \
+            --target "$GITHUB_SHA" --title "Phone to Phone $VERSION" --notes-file "$notes"
+
+      - name: Verify the draft asset before publication
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 12); do
+            if gh api "repos/$GH_REPO/releases/tags/$TAG" > "$RUNNER_TEMP/draft.json" && \
+               python3 - "$RUNNER_TEMP/draft.json" "$EXPECTED_SHA256" "$APK_SIZE" "$ASSET" <<'PY'
+          import json, sys
+          release = json.load(open(sys.argv[1])); sha, size, asset = sys.argv[2], int(sys.argv[3]), sys.argv[4]
+          assets = [a for a in release['assets'] if a['name'] == asset]
+          assert release['draft'], 'not a draft'
+          assert len(assets) == 1, [a['name'] for a in release['assets']]
+          assert assets[0]['size'] == size, (assets[0]['size'], size)
+          assert assets[0]['digest'] == 'sha256:' + sha, assets[0]['digest']
+          PY
+            then
+              exit 0
+            fi
+            echo "Waiting for GitHub's asynchronous digest ($attempt/12)…"
+            sleep 3
+          done
+          echo "::error::the draft asset could not be verified"
+          exit 1
+
+      - name: Publish, then verify the public release and its digest
+        if: ${{ env.PUBLISH == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release edit "$TAG" --draft=false --latest=false
+          gh api "repos/$GH_REPO/releases/tags/$TAG" > "$RUNNER_TEMP/public.json"
+          python3 - "$RUNNER_TEMP/public.json" "$EXPECTED_SHA256" "$APK_SIZE" "$ASSET" <<'PY'
+          import json, sys
+          release = json.load(open(sys.argv[1])); sha, size, asset = sys.argv[2], int(sys.argv[3]), sys.argv[4]
+          assets = [a for a in release['assets'] if a['name'] == asset]
+          assert not release['draft'], 'still a draft'
+          assert len(assets) == 1
+          assert assets[0]['size'] == size
+          assert assets[0]['digest'] == 'sha256:' + sha
+          print('PUBLISHED', release['html_url'], 'asset', assets[0]['id'], 'sha256', sha)
+          PY
+          {
+            echo "### Phone to Phone $VERSION published"
+            echo "- Asset: $ASSET ($APK_SIZE bytes)"
+            echo "- SHA-256: \`$EXPECTED_SHA256\`"
+            echo "- https://github.com/$GH_REPO/releases/tag/$TAG"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep a verification-only run non-public
+        if: ${{ env.PUBLISH != 'true' }}
+        run: echo 'Candidate verified against the pin. No public release was created.'

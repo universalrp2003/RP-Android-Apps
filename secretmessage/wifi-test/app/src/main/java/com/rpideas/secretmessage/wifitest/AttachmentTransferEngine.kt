@@ -4,10 +4,12 @@ import java.io.InputStream
 import java.io.OutputStream
 
 /**
- * One-transfer-at-a-time stop-and-wait protocol. The owner serializes all calls on a worker,
- * binds it to the current verified MLS handle, sends returned frames through that channel, calls
- * transportFailed() when a send fails, and calls tick() regularly. It never opens a file before
- * the receiver explicitly accepts. This core is not a UI and does not create or publish files.
+ * One-transfer-at-a-time protocol with a bounded sliding window. The owner serializes all calls on
+ * a worker, binds it to the current verified MLS handle, sends returned frames through that channel,
+ * calls transportFailed() when a send fails, and calls tick() regularly. Chunks are not limited to
+ * one per tick: send() returns everything the window allows, so throughput follows the link rather
+ * than the clock. It never opens a file before the receiver explicitly accepts. This core is not a
+ * UI and does not create or publish files.
  */
 internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChannel.Handle) : AutoCloseable {
     enum class Phase { IDLE, OFFER_SENT, OFFER_RECEIVED, SENDING, RECEIVING, COMPLETE, DECLINED, CANCELLED, FAILED }
@@ -129,8 +131,14 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
 
     private fun pump(now: Long): List<AttachmentSignalCodec.Frame> {
         val sender = outbound ?: return failWithCancel()
-        val next = sender.nextChunk(now)
-        if (next != null) return listOf(next)
+        // Keep filling the window instead of leaving one chunk per tick. A tick is a second; a chunk
+        // is 16 KiB; that alone capped the transfer at 16 KB/s no matter how fast the link was.
+        val batch = ArrayList<AttachmentSignalCodec.Frame>(MAX_BURST)
+        while (batch.size < MAX_BURST) {
+            val next = sender.nextChunk(now) ?: break
+            batch.add(next)
+        }
+        if (batch.isNotEmpty()) return batch
         val finish = sender.finishFrame(now)
         if (finish != null) return listOf(finish)
         return if (sender.phase == AttachmentOutbound.Phase.FAILED) failWithCancel() else emptyList()
@@ -146,5 +154,11 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
     private fun control(kind: AttachmentSignalCodec.ControlKind): List<AttachmentSignalCodec.Frame> =
         offer?.id?.let { listOf(AttachmentSignalCodec.Frame.Control(it, kind)) } ?: emptyList()
     private fun after(now: Long, duration: Long) = if (now > Long.MAX_VALUE - duration) Long.MAX_VALUE else now + duration
-    private companion object { const val OFFER_WAIT_MS = 90_000L; const val PROGRESS_WAIT_MS = 30_000L }
+    private companion object {
+        const val OFFER_WAIT_MS = 90_000L
+        const val PROGRESS_WAIT_MS = 30_000L
+
+        /** Frames handed over in one go; bounded so a single call cannot monopolise the thread. */
+        const val MAX_BURST = 64
+    }
 }

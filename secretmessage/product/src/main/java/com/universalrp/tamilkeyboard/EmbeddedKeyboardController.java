@@ -1,5 +1,7 @@
 package com.universalrp.tamilkeyboard;
 
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.graphics.Color;
 import android.graphics.Point;
 import android.graphics.drawable.GradientDrawable;
@@ -141,7 +143,9 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
         toolbarHeight = landscape ? 32 : 42;
         keyHeight = landscape ? KeyboardSizing.landscapeHeight(prefs.getInt("landscape_height_dp", 0), requested, screenDp, bottomPaddingDp)
             : KeyboardSizing.portraitHeight(requested, screenDp);
-        if (root != null) root.setPadding(dp(3), dp(3), dp(3), dp(bottomPaddingDp));
+        // No side padding: the owner reported "both left and right side have noticeable space",
+        // which was these 3 dp margins. Keys now reach both edges of the screen.
+        if (root != null) root.setPadding(0, dp(3), 0, dp(bottomPaddingDp));
         fontSize = KeyboardPreferences.LETTERS[KeyboardPreferences.index(prefs, "letters", KeyboardPreferences.LETTERS.length, 1)];
         int theme = KeyboardPreferences.index(prefs, "theme", KeyboardThemes.NAMES.length, 1);
         keyboardColor = KeyboardThemes.BACKGROUNDS[theme];
@@ -190,6 +194,21 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
         } else if (shiftChanged && !settingsOpen && !backspaceHeld) render();
         else if (!backspaceHeld) updateSuggestions();
     }
+    /** How far the keyboard looks for surrounding text; past this the "all" key gives up quietly. */
+    private static final int MAX_CLIPBOARD_SCAN = 20_000;
+
+    /** Tamil ⇄ English. The key that calls this lives on the bottom row, beside ?123. */
+    private void toggleLanguage() {
+        cancelWordSpace();
+        restoreAfterDelete = false;
+        finishTamilComposition();
+        tamil = !tamil;
+        symbols = false;
+        shifted = autoShift = manualShiftOverride = false;
+        lastShiftTap = 0;
+        refreshAutoShift();
+        render();
+    }
     private Button button(String label, Runnable action) {
         Button b = new FittingKeyButton(this, fontSize, landscape); b.setText(label); b.setTextColor(textColor);
         if (landscape) {
@@ -217,7 +236,73 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
             p = new LinearLayout.LayoutParams(0, dp(keyHeight) + 2 * dp(1), weight);
         }
         row.addView(b, p);
+        // Hold any key for the text menu: Select all, Copy, Cut, Paste. The owner asked for these
+        // after finding that holding a key did nothing. Backspace replaces this listener below with
+        // its own hold-to-delete one, which is unaffected.
+        b.setOnLongClickListener(view -> { showTextMenu(); return true; });
         return b;
+    }
+
+    /**
+     * The menu a long press opens: what the system offers when you hold text, but drawn by this
+     * keyboard because the chat's editor is a custom buffer with no ActionMode of its own.
+     *
+     * <p>Each entry is shown only when it can do something — Copy needs a selection, Select all
+     * needs any text, Paste needs a readable clipboard — so the menu never shows a dead key. The
+     * clipboard is read when the menu opens and never kept.
+     */
+    private void showTextMenu() {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        CharSequence selected = null;
+        boolean hasText = false;
+        try {
+            selected = ic.getSelectedText(0);
+            CharSequence before = ic.getTextBeforeCursor(1, 0);
+            CharSequence after = ic.getTextAfterCursor(1, 0);
+            hasText = (before != null && before.length() > 0) || (after != null && after.length() > 0)
+                    || (selected != null && selected.length() > 0);
+        } catch (RuntimeException ignored) {
+            // An editor that cannot answer still gets Paste.
+        }
+        boolean hasSelection = selected != null && selected.length() > 0;
+        CharSequence clip = clipboardText();
+        final CharSequence selection = selected;
+
+        LinearLayout menu = new LinearLayout(this);
+        menu.setOrientation(LinearLayout.HORIZONTAL);
+        menu.setBackgroundColor(keyboardColor);
+        menu.setPadding(dp(3), dp(3), dp(3), dp(3));
+        final android.widget.PopupWindow[] holder = new android.widget.PopupWindow[1];
+        Runnable close = () -> { if (holder[0] != null) holder[0].dismiss(); };
+
+        for (String action : ClipboardText.actions(hasSelection, hasText)) {
+            String label;
+            Runnable run;
+            if ("paste".equals(action)) {
+                // A clip that is not text cannot be pasted, so the key is shown but inert.
+                if (!ClipboardText.isPasteable(clip)) continue;
+                label = "Paste";
+                run = () -> {
+                    InputConnection target = getCurrentInputConnection();
+                    if (target != null) target.commitText(clip, 1);
+                };
+            } else {
+                label = "all".equals(action) ? "Select all" : ("copy".equals(action) ? "Copy" : "Cut");
+                run = () -> runClipboardAction(action, selection);
+            }
+            Button key = button(label, () -> { close.run(); run.run(); });
+            key.setContentDescription(label);
+            menu.addView(key, new LinearLayout.LayoutParams(0, dp(toolbarHeight + 8), 1f));
+        }
+        if (menu.getChildCount() == 0) return;
+
+        android.widget.PopupWindow popup = new android.widget.PopupWindow(
+                menu, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, true);
+        popup.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        popup.setOutsideTouchable(true);
+        holder[0] = popup;
+        popup.showAtLocation(root == null ? menu : root, Gravity.BOTTOM, 0, 0);
     }
     private void addBackspace(LinearLayout row, float weight) {
         Button key = add(row, "⌫", weight, this::backspace);
@@ -266,11 +351,6 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
         toolbar.addView(toolbarControls, new LinearLayout.LayoutParams(-2, -1));
         Button globe = button("✎", () -> { cancelWordSpace(); restoreAfterDelete = false; finishTamilComposition(); host.showDrawingPad(); });
         globe.setContentDescription("Draw pad"); toolbarControls.addView(globe, new LinearLayout.LayoutParams(dp(38), dp(toolbarHeight - 2)));
-        Button language = button(tamil ? "தமிழ்" : "EN", () -> {
-            cancelWordSpace(); restoreAfterDelete = false; finishTamilComposition(); tamil = !tamil; symbols = false;
-            shifted = autoShift = manualShiftOverride = false; lastShiftTap = 0; refreshAutoShift(); render();
-        });
-        language.setContentDescription("Switch Tamil and English"); toolbarControls.addView(language, new LinearLayout.LayoutParams(dp(44), dp(toolbarHeight - 2)));
         Button calc = button("▦", () -> { cancelWordSpace(); finishTamilComposition(); restoreAfterDelete = false; calculator.clear(); calculatorOpen = true; render(); });
         calc.setContentDescription("Calculator / கணிப்பான்"); toolbarControls.addView(calc, new LinearLayout.LayoutParams(dp(38), dp(toolbarHeight - 2)));
         Button settings = button("⚙", () -> { cancelWordSpace(); finishTamilComposition(); restoreAfterDelete = false; settingsOpen = true; render(); });
@@ -315,6 +395,9 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
         }
         LinearLayout r = row();
         add(r, symbols ? "ABC" : "?123", 1.1f, () -> { cancelWordSpace(); restoreAfterDelete = false; finishTamilComposition(); symbols = !symbols; symbolPage = 0; lastShiftTap = 0; refreshAutoShift(); render(); });
+        // The language key sits here, between ?123 and the comma, where the owner asked for it so
+        // the thumb can reach it without crossing the whole keyboard.
+        add(r, tamil ? "தமிழ்" : "EN", 1.1f, this::toggleLanguage);
         add(r, ",", .75f, () -> type(","));
         add(r, "space", 5.2f, () -> type(" "));
         add(r, ".", .75f, () -> type("."));
@@ -384,6 +467,105 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
             render();
         });
         moreSuggestions.setContentDescription("More suggestions: " + (more ? "On" : "Off"));
+        renderClipboardRow();
+    }
+
+    /**
+     * Paste, and — when there is something to act on — copy, cut and select-all.
+     *
+     * <p>The clipboard is read here, while the keys are drawn, and never kept. A clipboard history
+     * inside a keyboard whose whole point is to leave no readable trace would defeat the point, so
+     * this offers only what the system clipboard holds right now.
+     */
+    private void renderClipboardRow() {
+        InputConnection ic = getCurrentInputConnection();
+        CharSequence selected = null;
+        boolean hasText = false;
+        if (ic != null) {
+            try {
+                selected = ic.getSelectedText(0);
+                // A selection is text too: selecting the whole message leaves nothing before or
+                // after the cursor, and "select all" must not disappear in that state.
+                CharSequence before = ic.getTextBeforeCursor(1, 0);
+                CharSequence after = ic.getTextAfterCursor(1, 0);
+                hasText = (before != null && before.length() > 0) || (after != null && after.length() > 0)
+                        || (selected != null && selected.length() > 0);
+            } catch (RuntimeException ignored) {
+                // An editor that cannot answer gets the paste-only row.
+            }
+        }
+        boolean hasSelection = selected != null && selected.length() > 0;
+        CharSequence clip = clipboardText();
+        // The key lambdas run later, so they need a value that cannot be reassigned.
+        final CharSequence selection = selected;
+
+        LinearLayout row = row();
+        boolean pasteable = ClipboardText.isPasteable(clip);
+        final CharSequence paste = clip;
+        Button pasteKey = add(row, pasteable ? ClipboardText.pasteLabel(paste.toString()) : ClipboardText.NOTHING, 3f,
+                () -> {
+                    if (!ClipboardText.isPasteable(paste)) return;
+                    InputConnection target = getCurrentInputConnection();
+                    // commitText replaces the selection, which is what a paste means.
+                    if (target != null) target.commitText(paste, 1);
+                });
+        pasteKey.setContentDescription(pasteable ? "Paste from clipboard" : "Clipboard is empty");
+        pasteKey.setEnabled(pasteable);
+
+        for (String action : ClipboardText.actions(hasSelection, hasText)) {
+            if ("paste".equals(action)) continue;
+            String label = "all".equals(action) ? "⩏" : ("copy".equals(action) ? "⧉" : "✂");
+            Button key = add(row, label, 1f, () -> runClipboardAction(action, selection));
+            key.setContentDescription(
+                    "all".equals(action) ? "Select all" : ("copy".equals(action) ? "Copy" : "Cut"));
+        }
+    }
+
+    /**
+     * Applies a copy/cut/select-all key. Only ever touches the editor it is drawn over.
+     *
+     * <p>Select-all deliberately selects rather than copies. A key that both selected and copied
+     * would put text on the clipboard the person did not ask to copy, and in an app like this a
+     * surprise clipboard entry outlives the app.
+     */
+    private void runClipboardAction(String action, CharSequence selected) {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        if ("all".equals(action)) {
+            // Select backwards from the cursor to the start, then forwards to the end.
+            ic.setSelection(0, 0);
+            CharSequence before = ic.getTextBeforeCursor(MAX_CLIPBOARD_SCAN, 0);
+            ic.setSelection(0, before == null ? 0 : before.length());
+            return;
+        }
+        String copied = ClipboardText.copiedBy(action,
+                selected == null ? null : selected.toString(), 0, selected == null ? 0 : selected.length());
+        if (copied == null) return;
+        copyToClipboard(copied);
+        // commitText("") with an active selection deletes exactly that selection, and only on cut.
+        if ("cut".equals(action)) ic.commitText("", 1);
+    }
+
+    private CharSequence clipboardText() {
+        try {
+            ClipboardManager manager = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (manager == null || !manager.hasPrimaryClip()) return null;
+            ClipData clip = manager.getPrimaryClip();
+            if (clip == null || clip.getItemCount() == 0) return null;
+            ClipData.Item item = clip.getItemAt(0);
+            return item == null ? null : item.coerceToText(this);
+        } catch (RuntimeException refused) {
+            // Some Android versions refuse clipboard reads to background apps. Show "none" quietly.
+            return null;
+        }
+    }
+
+    private void copyToClipboard(CharSequence text) {
+        if (text == null || text.length() == 0) return;
+        try {
+            ClipboardManager manager = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (manager != null) manager.setPrimaryClip(ClipData.newPlainText("Tamilan Keyboard", text));
+        } catch (RuntimeException ignored) { }
     }
     private void renderCalculator() {
         suggestionRow = null; toolbarControls = null;

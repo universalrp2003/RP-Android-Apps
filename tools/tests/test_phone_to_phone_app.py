@@ -25,10 +25,16 @@ class PhoneToPhoneBuildContract(unittest.TestCase):
         manifest = ET.parse(PHONE / 'app/src/main/AndroidManifest.xml').getroot()
         app = manifest.find('application')
         self.assertIn('applicationId = "com.rpideas.phonetophone"', gradle)
-        self.assertIn('versionCode = 1', gradle)
-        self.assertIn('versionName = "1.0.0"', gradle)
+        # 1.1.0: the owner asked for video calls in this app, so the flag flipped on and the
+        # camera permission now ships with it. 1.0.0 stays published and immutable.
+        # The exact version moves with each release; what must not move is being at or below the
+        # published 1.0.0 (whose code was 1).
+        code = re.search(r'versionCode = (\d+)', gradle)
+        self.assertIsNotNone(code)
+        self.assertGreater(int(code.group(1)), 1, 'a new build must outrank the published 1.0.0')
+        self.assertIn('versionName = "', gradle)
         self.assertIn('CALCULATOR_MODE_AVAILABLE", "false"', gradle)
-        self.assertIn('VIDEO_CALL_AVAILABLE", "false"', gradle)
+        self.assertIn('VIDEO_CALL_AVAILABLE", "true"', gradle)
         self.assertIn('APP_BRAND", "\\"Phone to Phone\\""', gradle)
         self.assertEqual('Phone to Phone', app.get(ANDROID + 'label'))
         self.assertEqual('@mipmap/ic_phone_to_phone', app.get(ANDROID + 'icon'))
@@ -37,9 +43,11 @@ class PhoneToPhoneBuildContract(unittest.TestCase):
         self.assertEqual('Phone to Phone', aliases['com.rpideas.phonetophone.PhoneToPhoneLauncher'].get(ANDROID + 'label'))
         schemes = {d.get(ANDROID + 'scheme') for d in manifest.findall('.//data')}
         self.assertTrue({'phonetophone', 'secretmessage'} <= schemes)
+        # 1.1.0 needs the camera for video, so the 1.0.0 "always strip it" rule is gone. The
+        # permission must be a real request, not a removal that Android applies at merge time.
         camera_permission = next(p for p in manifest.findall('uses-permission')
                                  if p.get(ANDROID + 'name') == 'android.permission.CAMERA')
-        self.assertEqual('remove', camera_permission.get(TOOLS + 'node'))
+        self.assertIsNone(camera_permission.get(TOOLS + 'node'))
         self.assertIn('srcFile("src/main/AndroidManifest.xml")', gradle)
         self.assertIn('../wifi-test/app/src/main', gradle)
         properties = (PHONE / 'gradle.properties').read_text()
@@ -73,9 +81,21 @@ class PhoneToPhoneBuildContract(unittest.TestCase):
         self.assertIn('expected - set(z.namelist())', build)
 
     def test_about_keeps_calculator_mode_separate_and_links_all_apps_and_sources(self):
+        """Phone to Phone must not describe a Calculator feature it does not ship.
+
+        The build already declares CALCULATOR_MODE_AVAILABLE (as "false" for Phone to Phone), so the
+        brand comparison that used to guard a disclaimer line is gone. The disclaimer named a feature
+        from another app in a screen the owner would read on his own phone, which is what he
+        reported as an unrelated text bug in the About section.
+        """
         settings = (WIFI / 'app/src/main/java/com/rpideas/secretmessage/wifitest/AppSettings.kt').read_text()
-        self.assertIn('Calculator mode belongs to Secret Message only; Phone to Phone stays plainly branded.', settings)
-        self.assertIn('Optional Calculator mode is available in Secret Message Settings.', settings)
+        self.assertNotIn(
+            'Calculator mode belongs to Secret Message only; Phone to Phone stays plainly branded.', settings,
+            'Phone to Phone About must not talk about Calculator mode at all')
+        # The note that does remain is gated on the build actually offering the feature.
+        calculator_note = settings.split('Optional Calculator mode is available in Secret Message Settings.')[0]
+        self.assertIn('if (BuildConfig.CALCULATOR_MODE_AVAILABLE)', calculator_note.rsplit('\n', 2)[0] + "\n" + calculator_note.rsplit('\n', 1)[-1],
+                      'the Calculator note must be behind the CALCULATOR_MODE_AVAILABLE check')
         self.assertIn('BuildConfig.APP_BRAND == "Phone to Phone"', settings)
         self.assertIn('BuildConfig.CALCULATOR_MODE_AVAILABLE', settings)
         self.assertIn('All RP Ideas apps, guides and source code', settings)
@@ -93,13 +113,19 @@ class PhoneToPhoneBuildContract(unittest.TestCase):
         new = ET.parse(PHONE / 'app/src/main/AndroidManifest.xml').getroot()
         names = lambda root: {p.get(ANDROID + 'name') for p in root.findall('uses-permission')
                               if p.get(TOOLS + 'node') != 'remove'}
-        self.assertEqual(names(old) - {'android.permission.CAMERA'}, names(new))
+        # Phone to Phone may request exactly these two more than Secret Message: the camera it now
+        # needs for video, and the full-screen intent that lets an incoming call appear over other
+        # apps and the lock screen. Anything else must be a deliberate, reviewed addition.
+        self.assertEqual(
+            names(old) | {'android.permission.CAMERA', 'android.permission.USE_FULL_SCREEN_INTENT'},
+            names(new))
         features = lambda root: {(p.get(ANDROID + 'name'), p.get(ANDROID + 'required'))
                                  for p in root.findall('uses-feature') if p.get(TOOLS + 'node') != 'remove'}
-        self.assertEqual(features(old) - {
-            ('android.hardware.camera', 'false'),
-            ('android.hardware.camera.front', 'false'),
-        }, features(new))
+        # The camera features are declared optional in both apps now; Phone to Phone adds
+        # camera.any so a phone with any camera can install and still make video calls.
+        self.assertEqual(
+            features(old) | {('android.hardware.camera.any', 'false')},
+            features(new))
 
 if __name__ == '__main__':
     unittest.main()

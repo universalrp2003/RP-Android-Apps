@@ -51,7 +51,7 @@ import com.rpideas.secretmessage.preview.ui.PanelRaised
 import com.rpideas.secretmessage.preview.ui.Warm
 
 /** What the connect screen and the app's settings ask the activity to do. */
-interface ConnectActions {
+internal interface ConnectActions {
     /** Starts a chat through the Internet relay. */
     fun startHost()
 
@@ -67,8 +67,26 @@ interface ConnectActions {
     fun resetKey()
     fun forgetPhones()
 
-    /** Calls a remembered phone through its doorbell (1.1.0). */
+    /** Calls a remembered phone through its doorbell (1.1.0). Rings like a telephone. */
     fun callContact(deviceId: String)
+
+    /**
+     * Asks a remembered phone for a chat. Same doorbell, but the other phone gets a message alert
+     * rather than a continuous ring — a chat request is not a call.
+     */
+    fun requestChat(deviceId: String)
+
+    /**
+     * Explains why a remembered phone cannot be called yet, instead of doing nothing.
+     *
+     * The owner tapped "Chat" on a phone that had never shared its doorbell and nothing happened,
+     * which read as the app being broken. The phone can still be reached with an invite, so the
+     * answer is the invite, not a refusal.
+     *
+     * Takes the phone id rather than the whole remembered phone: a public activity implements this
+     * interface, and it may not name an internal type in a member signature.
+     */
+    fun explainMissingDoorbell(deviceId: String)
     fun renameContact(deviceId: String, name: String)
     fun forgetContact(deviceId: String)
 

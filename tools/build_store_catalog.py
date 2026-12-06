@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Generate Store's live feed from canonical public GitHub releases, not CI artifacts."""
+import argparse
 import json
 import os
 import re
@@ -82,9 +83,44 @@ def main():
             break
     else:
         raise ValueError('Release feed exceeded pagination limit')
-    snapshot = json.loads((ROOT/'tamilanstore/src/main/assets/catalog.json').read_text())
+    # The snapshot supplies which apps are listed, their package ids and their release-tag
+    # prefixes; every version, URL, size and hash below is re-derived from the canonical public
+    # release feed. Defaulting to the bundled asset means a stale bundled catalog silently
+    # produces a *rolled-back* `updated` date and stale versions, which is exactly how
+    # tamilanstore/assets/catalog.json drifted (radio 1.31 vs 1.33, secretmessage 1.1.3 vs
+    # 1.2.0, tamilkeyboard 1.1 vs 1.5, tvguard 1.5.3 vs 1.5.6) while every consumer kept
+    # reading the live feed. Pass --snapshot site/catalog-v7.json to start from the live one.
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--snapshot', default='tamilanstore/src/main/assets/catalog.json',
+                        help='catalog JSON whose app list and identities are authoritative')
+    parser.add_argument('--out', default='site', help='directory to write the versioned catalogs')
+    parser.add_argument('--also-write-bundled', action='store_true',
+                        help='also write tamilanstore/src/main/assets/catalog.json (the shipped '
+                             'offline fallback). DANGEROUS: see the freeze note below')
+    args = parser.parse_args()
+
+    snapshot = json.loads((ROOT / args.snapshot).read_text())
     result = generate(snapshot, releases)
-    write_catalogs(result, ROOT/'site')
+    write_catalogs(result, ROOT / args.out)
+    if args.also_write_bundled:
+        # The bundled asset is a deliberately FROZEN fallback, not a stale copy to be refreshed.
+        # Store 0.18/0.20 pin it to Keyboard 1.1, Radio 1.31 and Secret Message 1.1.3, and
+        # tools/tests/test_store_live_catalog.py + test_store_certificate_regression.py assert
+        # that those ids stay behind the live feed. Overwriting it with the live result changes
+        # the offline fallback of an already-published Store, so every affected test fails.
+        # Only use this together with a version bump of tamilanstore and an updated pin test.
+        bundled = ROOT/'tamilanstore/src/main/assets/catalog.json'
+        before = json.loads(bundled.read_text())
+        before_versions = {a['id']: a['version'] for a in before['apps']}
+        after_versions = {a['id']: a['version'] for a in result['apps']}
+        changed = sorted(i for i in before_versions if before_versions[i] != after_versions.get(i))
+        if changed:
+            raise SystemExit(
+                'refusing to overwrite the frozen bundled fallback: versions would change for '
+                + ', '.join(f'{i} {before_versions[i]}->{after_versions.get(i)}' for i in changed)
+                + '. Bump tamilanstore and update the pin tests first, or omit --also-write-bundled.')
+        bundled.write_text(json.dumps(result, ensure_ascii=False, indent=2) + '\n')
+        print('wrote', bundled)
 
 if __name__ == '__main__':
     main()

@@ -3,6 +3,7 @@ package com.rpideas.secretmessage.wifitest
 import android.Manifest
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -20,13 +21,47 @@ class PhoneToPhoneBrandNativeTest {
         assertEquals("com.rpideas.phonetophone.debug", app.packageName)
         assertEquals("Phone to Phone", BuildConfig.APP_BRAND)
         assertFalse(BuildConfig.CALCULATOR_MODE_AVAILABLE)
-        assertFalse(BuildConfig.VIDEO_CALL_AVAILABLE)
+        // From 1.1.0 the owner asked for video calls in this app, so the flag is now on and the
+        // camera permission ships with it. It is still requested at runtime, only for a video call.
+        assertTrue(BuildConfig.VIDEO_CALL_AVAILABLE)
         assertEquals("Phone to Phone", app.packageManager.getApplicationLabel(app.applicationInfo).toString())
         val requested = app.packageManager.getPackageInfo(
             app.packageName,
             PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong()),
         ).requestedPermissions.orEmpty()
-        assertFalse(Manifest.permission.CAMERA in requested)
+        assertTrue(Manifest.permission.CAMERA in requested)
+        assertNotEquals(0, app.applicationInfo.icon)
+        try {
+            app.packageManager.getActivityInfo(
+                ComponentName(app.packageName, "com.rpideas.secretmessage.wifitest.CalculatorLauncher"),
+                PackageManager.ComponentInfoFlags.of(0),
+            )
+            fail("The calculator disguise alias must not be shipped in this app")
+        } catch (_: PackageManager.NameNotFoundException) { }
+        assertResolves(app.packageManager, app.packageName, "phonetophone://chat?relay=abc")
+        assertResolves(app.packageManager, app.packageName, "secretmessage://chat?relay=abc")
+    }
+
+    @Test fun incomingCallSurfaceCanShowOverOtherAppsAndLockScreen() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
+        val activity = app.packageManager.getActivityInfo(
+            ComponentName(app.packageName, "com.rpideas.secretmessage.wifitest.WifiTestActivity"),
+            PackageManager.ComponentInfoFlags.of(0),
+        )
+        // A phone call must be answerable without hunting for the app in a chat menu.
+        //
+        // ActivityInfo exposes no showWhenLocked or turnScreenOn field — the earlier version of this
+        // test asserted both and therefore never compiled. Those two attributes are checked against
+        // the manifest source by tools/tests/test_secret_tv_alerting.py instead, which is the right
+        // place for a static declaration. What is checked here is what the platform actually
+        // reports for the installed package: singleTop, so a second ring reuses the open activity.
+        assertEquals("singleTop is required so a ring reuses the open activity",
+            ActivityInfo.LAUNCH_SINGLE_TOP, activity.launchMode)
+        val requested = app.packageManager.getPackageInfo(
+            app.packageName,
+            PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong()),
+        ).requestedPermissions.orEmpty()
+        assertTrue(Manifest.permission.CAMERA in requested)
         assertNotEquals(0, app.applicationInfo.icon)
         try {
             app.packageManager.getActivityInfo(

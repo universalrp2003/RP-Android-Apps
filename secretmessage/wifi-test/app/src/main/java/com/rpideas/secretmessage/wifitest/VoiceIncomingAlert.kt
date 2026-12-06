@@ -53,6 +53,9 @@ internal class AndroidIncomingVoiceAlert(context: Context, private val video: Bo
 
     @Synchronized override fun start() {
         if (closed || scheduler != null) return
+        live.add(this)
+        // Frozen means the phone stays quiet: no ringtone, no notification, no vibration.
+        if (AppSwitches.blocked(AppSwitches.frozen(app), AppSwitches.Action.RECEIVE_CALL_ALERT)) return
         // Notification permission, a blocked channel, silent/vibrate and DND are user choices.
         val manager = app.getSystemService(NotificationManager::class.java) ?: return
         ensureChannel(manager)
@@ -94,6 +97,7 @@ internal class AndroidIncomingVoiceAlert(context: Context, private val video: Bo
         if (closed) return
         closed = true
         stop()
+        live.remove(this)
     }
 
     private fun notificationsAllowed() = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
@@ -132,5 +136,21 @@ internal class AndroidIncomingVoiceAlert(context: Context, private val video: Bo
         const val NOTIFICATION_ID = 43
         const val VIDEO_CHANNEL_ID = "video_incoming"
         const val VIDEO_NOTIFICATION_ID = 44
+
+        /**
+         * Every alert that is currently able to make a sound.
+         *
+         * Freeze needs a way to silence what is already ringing: switching it on while a call rings
+         * would otherwise leave the ringtone playing with nothing on screen to answer, which is the
+         * opposite of what the switch promises.
+         */
+        private val live = java.util.Collections.newSetFromMap(
+            java.util.concurrent.ConcurrentHashMap<AndroidIncomingVoiceAlert, Boolean>(),
+        )
+
+        /** Stops every alert that is sounding now, without closing the objects that own them. */
+        fun silenceAll() {
+            live.toList().forEach { alert -> runCatching { alert.stop() } }
+        }
     }
 }

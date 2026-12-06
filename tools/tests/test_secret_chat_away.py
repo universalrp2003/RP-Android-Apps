@@ -15,7 +15,11 @@ class ChatAwayGuardrails(unittest.TestCase):
         self.assertIn('session.setChatVisible(visible)', ui)
         self.assertIn('VoiceCallHolders.hasOngoingCall(this)', session)
         self.assertIn('AttachmentTransferEngine.Phase.SENDING', session)
-        self.assertIn('WifiChat.existing()?.checkChatAway', alarm)
+        # The receiver now asks two questions on the same tick: the away check, and whether the
+        # other phone has stopped answering. Pinned as call sites rather than the old one-liner.
+        self.assertIn('session.checkChatAway(now)', alarm)
+        self.assertIn('session.checkPeerLiveness(now)', alarm)
+        self.assertIn('WifiChat.existing()', alarm)
         self.assertIn('android:name="com.rpideas.secretmessage.wifitest.ChatAwayReceiver"', manifest)
         receiver = manifest.split('android:name="com.rpideas.secretmessage.wifitest.ChatAwayReceiver"', 1)[1].split('/>', 1)[0]
         self.assertIn('android:exported="false"', receiver)

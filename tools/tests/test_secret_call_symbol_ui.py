@@ -32,9 +32,12 @@ class CallSymbolUi(unittest.TestCase):
         panel = (JAVA / 'AttachmentPanel.kt').read_text()
         self.assertIn('Icons.Default.Add', panel)
         self.assertIn('contentDescription = tr(if (expanded) "Hide files" else "Files")', panel)
-        self.assertIn('Receive only if you trust the sender and file.', panel)
-        self.assertIn('Other apps may access them.', panel)
+        # The plus button is still the entry point. 1.1.0 changed *when* consent is asked: the
+        # switch above the chat is the standing permission, so an offer from the verified peer is
+        # accepted automatically, and the panel says so instead of asking per message.
+        self.assertIn('Receiving automatically because transfers are on', panel)
         self.assertIn('controller.accept()', panel)
+        self.assertIn('controller.decline()', panel)
         self.assertIn('controller.decline()', panel)
 
 if __name__ == '__main__':

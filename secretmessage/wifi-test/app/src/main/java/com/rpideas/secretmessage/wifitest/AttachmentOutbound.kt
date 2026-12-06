@@ -15,13 +15,15 @@ internal class AttachmentOutbound(
     private val openSnapshot: () -> InputStream,
     now: Long,
 ) : AutoCloseable {
-    enum class Phase { WAITING_ACCEPT, READY, WAITING_ACK, WAITING_RECEIPT, COMPLETE, DECLINED, CANCELLED, FAILED }
+    enum class Phase { WAITING_ACCEPT, READY, WAITING_ACK, SENDING, WAITING_RECEIPT, COMPLETE, DECLINED, CANCELLED, FAILED }
     private val transferId = offer.id
     private val size = offer.size
     private val hash = offer.sha256.copyOf()
     private val digest = MessageDigest.getInstance("SHA-256")
     private var source: InputStream? = null
     private var offset = 0L
+    /** Highest offset the receiver has confirmed. Everything below it is safely there. */
+    private var acknowledged = 0L
     private var deadline = deadline(now, OFFER_WAIT_MS)
     @Volatile var phase = Phase.WAITING_ACCEPT
         private set
@@ -38,9 +40,22 @@ internal class AttachmentOutbound(
             phase = Phase.READY; deadline = deadline(now, PROGRESS_WAIT_MS); true
         } catch (_: Exception) { fail(); false }
     }
-    /** Exactly one outstanding chunk; caller must send it or call fail(). */
+    /**
+     * Send the next chunk, or nothing when the window is full.
+     *
+     * This used to be strictly stop-and-wait: one 16 KiB chunk, then send nothing at all until its
+     * acknowledgement came back. With the pump running on a one-second tick, the real ceiling was
+     * one chunk per round trip — the owner measured 4.8 MB in 13 s, about 34 KB/s, which for a
+     * 78 MB file is most of an hour. The wire was never the limit; the waiting was.
+     *
+     * Several chunks may now be in flight, bounded by [WINDOW_BYTES]. Ordering is preserved by the
+     * sequence itself (the receiver refuses anything that is not exactly the next offset), so a
+     * cumulative acknowledgement of the highest offset releases the whole window at once.
+     */
     @Synchronized fun nextChunk(now: Long): AttachmentSignalCodec.Frame.Chunk? {
-        if (phase != Phase.READY || expired(now) || offset >= size) return null
+        if (phase != Phase.READY && phase != Phase.SENDING) return null
+        if (expired(now) || offset >= size) return null
+        if (offset - acknowledged > WINDOW_BYTES) return null
         return try {
             val length = minOf(AttachmentReceiveGuard.MAX_CHUNK.toLong(), size - offset).toInt()
             val bytes = ByteArray(length)
@@ -52,19 +67,30 @@ internal class AttachmentOutbound(
             }
             val chunk = AttachmentSignalCodec.Frame.Chunk(transferId, offset, bytes)
             digest.update(bytes); offset += length
-            phase = Phase.WAITING_ACK; deadline = deadline(now, PROGRESS_WAIT_MS)
+            // A tick is still armed as a safety net, but nothing waits for it: the next call to
+            // nextChunk() goes straight back to the file while the window has room.
+            phase = Phase.SENDING; deadline = deadline(now, PROGRESS_WAIT_MS)
             chunk
         } catch (_: Exception) { fail(); null }
     }
     /** Stale, duplicate, wrong-peer and impossible acknowledgements never advance the transfer. */
     @Synchronized fun acknowledge(peer: VerifiedAttachmentChannel.Handle, progress: AttachmentSignalCodec.Frame.Progress, now: Long): Boolean {
-        if (!matches(peer, progress.id) || phase != Phase.WAITING_ACK || expired(now) || progress.nextOffset != offset) return false
-        phase = Phase.READY; deadline = deadline(now, PROGRESS_WAIT_MS)
+        if (!matches(peer, progress.id) || expired(now)) return false
+        if (phase != Phase.SENDING && phase != Phase.WAITING_ACK) return false
+        // Cumulative and monotonic: an older progress frame that arrives late must never rewind the
+        // window, and it must never reopen a window that is already clear. Anything not ahead of what
+        // was already acknowledged is a duplicate, not a failure.
+        // Strictly ahead, or it is a duplicate/rewind and changes nothing.
+        if (progress.nextOffset > offset || progress.nextOffset <= acknowledged) return false
+        acknowledged = progress.nextOffset
+        phase = Phase.SENDING; deadline = deadline(now, PROGRESS_WAIT_MS)
         return true
     }
     /** After the final acknowledgement, verify the snapshot again before sending FINISH. */
     @Synchronized fun finishFrame(now: Long): AttachmentSignalCodec.Frame.Control? {
-        if (phase != Phase.READY || expired(now) || offset != size) return null
+        // Every byte must be acknowledged before the digest is compared and FINISH is sent.
+        if ((phase != Phase.READY && phase != Phase.SENDING) || expired(now)) return null
+        if (offset != size || acknowledged != size) return null
         return try {
             if (source!!.read() != -1 || !MessageDigest.isEqual(hash, digest.digest())) { fail(); return null }
             source!!.close(); source = null
@@ -95,5 +121,17 @@ internal class AttachmentOutbound(
     }
     private fun closeSource() { runCatching { source?.close() }; source = null }
     private fun deadline(now: Long, wait: Long) = if (now > Long.MAX_VALUE - wait) Long.MAX_VALUE else now + wait
-    private companion object { const val OFFER_WAIT_MS = 90_000L; const val PROGRESS_WAIT_MS = 30_000L }
+    private companion object {
+        const val OFFER_WAIT_MS = 90_000L
+        const val PROGRESS_WAIT_MS = 30_000L
+
+        /**
+         * How much may be unacknowledged at once: 1 MiB, 64 chunks of 16 KiB.
+         *
+         * This is a memory bound, not a wire one — every unacknowledged chunk is held in a frame
+         * until it is acked. 1 MiB keeps that trivial while covering a local Wi-Fi round trip many
+         * times over, which is what turns 34 KB/s into the speed of the link.
+         */
+        const val WINDOW_BYTES = 1L * 1024 * 1024
+    }
 }

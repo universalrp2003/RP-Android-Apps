@@ -43,6 +43,12 @@ internal class SessionReport {
         cardSent = false
         cardReceived = false
         ring = "none"
+        relayConnected = null
+        relayPaired = null
+        relayEnded = null
+        tls = null
+        voice = ConnectionFacts.MediaOutcome.NOT_TRIED
+        video = ConnectionFacts.MediaOutcome.NOT_TRIED
     }
 
     /** This phone's doorbell went to the other phone inside the chat (from 1.1.0). */
@@ -66,6 +72,69 @@ internal class SessionReport {
     @Synchronized
     fun connection(text: String) {
         connection = text
+    }
+
+    private var relayConnected: Long? = null
+    private var relayPaired: Long? = null
+    private var relayEnded: String? = null
+    private var voice: ConnectionFacts.MediaOutcome = ConnectionFacts.MediaOutcome.NOT_TRIED
+    private var video: ConnectionFacts.MediaOutcome = ConnectionFacts.MediaOutcome.NOT_TRIED
+
+    /** Timings the connection-check screen reads. Counts only; no addresses, no room names. */
+    @Synchronized fun relayConnectedMillis(): Long? = relayConnected
+    @Synchronized fun relayPairedMillis(): Long? = relayPaired
+    @Synchronized fun relayEndedNote(): String? = relayEnded
+    @Synchronized fun voiceOutcome(): ConnectionFacts.MediaOutcome = voice
+    @Synchronized fun videoOutcome(): ConnectionFacts.MediaOutcome = video
+
+    /** Called with the relay's own summary when a chat over the relay finishes. */
+    @Synchronized
+    fun relaySummary(connectedMillis: Long?, pairedMillis: Long?, ended: String?) {
+        relayConnected = connectedMillis
+        relayPaired = pairedMillis
+        relayEnded = ended
+    }
+
+    private var tls: ConnectionFacts.TlsHandshake? = null
+
+    /**
+     * What the relay's handshake stated. Held only in memory for the connection screen, like every
+     * other fact here: closing the screen or the app drops it.
+     */
+    @Synchronized
+    fun relayHandshake(handshake: ConnectionFacts.TlsHandshake?) {
+        tls = handshake
+    }
+
+    @Synchronized fun relayHandshake(): ConnectionFacts.TlsHandshake? = tls
+
+    @Synchronized
+    fun voiceOutcome(outcome: ConnectionFacts.MediaOutcome) {
+        voice = outcome
+    }
+
+    /**
+     * Records a call's media outcome from the coordinator's own state, so the connection-check
+     * screen reports what actually happened rather than a separate guess. Only the transitions that
+     * mean something are recorded: permission refusal, no media path, timeout, and success.
+     */
+    @Synchronized
+    fun noteCallState(kind: String, connected: Boolean, connecting: Boolean, error: String?) {
+        val outcome = when {
+            connected -> ConnectionFacts.MediaOutcome.CONNECTED
+            error == null && connecting -> return // still trying; say nothing yet
+            error == null -> return
+            error.contains("permission", ignoreCase = true) -> ConnectionFacts.MediaOutcome.FAILED_PERMISSION
+            error.contains("timeout", ignoreCase = true) -> ConnectionFacts.MediaOutcome.FAILED_TIMEOUT
+            error.contains("media", ignoreCase = true) -> ConnectionFacts.MediaOutcome.FAILED_NO_PATH
+            else -> ConnectionFacts.MediaOutcome.FAILED_NO_PATH
+        }
+        if (kind == "video") video = outcome else if (kind == "voice") voice = outcome
+    }
+
+    @Synchronized
+    fun videoOutcome(outcome: ConnectionFacts.MediaOutcome) {
+        video = outcome
     }
 
     @Synchronized
@@ -172,6 +241,7 @@ internal class SessionReport {
                 is DecryptedChatPayload.DeliveryAck -> deliveryNotices++
                 is DecryptedChatPayload.ViewedAck -> viewNotices++
                 is DecryptedChatPayload.PurgeNowSync -> removals++
+                is DecryptedChatPayload.DeleteEverywhere -> removals++
             }
         }
 

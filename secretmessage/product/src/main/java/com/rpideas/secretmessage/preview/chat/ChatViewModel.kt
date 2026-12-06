@@ -10,9 +10,11 @@ import com.rpideas.secretmessage.preview.model.DecryptedChatPayload
 import com.rpideas.secretmessage.preview.model.EphemeralMessage
 import com.rpideas.secretmessage.preview.model.InlineSegment
 import com.rpideas.secretmessage.preview.model.MessageContent
+import com.rpideas.secretmessage.preview.model.MessageDeliveryState
 import com.rpideas.secretmessage.preview.model.VectorStroke
 import com.rpideas.secretmessage.preview.settings.PreviewSettings
 import com.rpideas.secretmessage.preview.settings.PreviewSettingsStore
+import com.rpideas.secretmessage.preview.store.ConversationCodec
 import com.rpideas.secretmessage.preview.transport.MlsSessionStatus
 import com.rpideas.secretmessage.preview.transport.SecretMessageMlsTransport
 import com.rpideas.secretmessage.preview.transport.UnavailableMlsTransport
@@ -23,6 +25,28 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+
+/**
+ * How an expiry reaches the sender when this phone is the receiver.
+ *
+ * It lives in this module because the app depends on it, not the reverse; the app connects its
+ * transport here when a session comes up. With nothing connected, an expired item is removed from
+ * this phone only — failing to purge is better than crashing the sweep.
+ */
+object OutboundPurge {
+    private var send: (suspend (DecryptedChatPayload) -> Boolean)? = null
+
+    fun connect(dispatch: suspend (DecryptedChatPayload) -> Boolean) {
+        send = dispatch
+    }
+
+    suspend fun dispatch(payload: DecryptedChatPayload): Boolean = send?.invoke(payload) ?: false
+
+    /** Tests only: forget the connected transport. */
+    fun reset() {
+        send = null
+    }
+}
 
 /**
  * RAM-only chat state for the preview, adapted from the WhisperPad ChatViewModel. Messages and the
@@ -37,11 +61,53 @@ class ChatViewModel @JvmOverloads constructor(
 ) : AndroidViewModel(application) {
     private val settingsStore = PreviewSettingsStore(application)
 
+    /**
+     * Where a conversation is saved between runs. Null in builds that must not write anything
+     * (the preview module and the JVM tests), so the "nothing is stored" behaviour is still
+     * available and still the default for anyone who does not install this hook.
+     */
+    var conversationStore: ConversationStore? = null
+
+    /**
+     * Where deletions that could not be delivered are kept, so they survive a restart and reach the
+     * other phone whenever it next comes back. Null in builds that keep nothing, like the store.
+     */
+    var deletionJournal: DeletionJournalStore? = null
+
+    /** Deletions waiting to reach a specific phone. Exposed so the chat can say so honestly. */
+    private val mutablePendingDeletions = MutableStateFlow<List<PendingDeletion>>(emptyList())
+    val pendingDeletions: StateFlow<List<PendingDeletion>> = mutablePendingDeletions.asStateFlow()
+
+    /** Which saved conversation the chat is showing, or null when there is no one to save it for. */
+    private val mutableConversationKey = MutableStateFlow<String?>(null)
+    val conversationKey: StateFlow<String?> = mutableConversationKey.asStateFlow()
+
+    /**
+     * When each message was first saved. This must be remembered across saves: if every save set
+     * the timestamp to "now", a message would restart its lifetime every time anything changed and
+     * would never expire at all — the exact failure the whole lifetime feature exists to prevent.
+     */
+    private val firstStoredAt = mutableMapOf<String, Long>()
+
+    /**
+     * True while a conversation is closed but still saved, so the screen is empty on purpose and
+     * the background expiry loop must not write that emptiness over the history.
+     */
+    private var persistSuspended = false
+
     private val mutableSettings = MutableStateFlow(settingsStore.load())
     val settings: StateFlow<PreviewSettings> = mutableSettings.asStateFlow()
 
     private val mutableMessages = MutableStateFlow<List<EphemeralMessage>>(emptyList())
     val messages: StateFlow<List<EphemeralMessage>> = mutableMessages.asStateFlow()
+
+    /**
+     * The most recent removal line ("Your unread message was removed after 5 minutes"), cleared
+     * after a few seconds so it does not become permanent clutter. This is what stops a vanished
+     * message from looking like a bug.
+     */
+    private val mutableNotice = MutableStateFlow<String?>(null)
+    val removalNotice: StateFlow<String?> = mutableNotice.asStateFlow()
 
     private val mutableComposer = MutableStateFlow<List<InlineSegment>>(emptyList())
     val composer: StateFlow<List<InlineSegment>> = mutableComposer.asStateFlow()
@@ -59,6 +125,12 @@ class ChatViewModel @JvmOverloads constructor(
         transport.setIncomingPayloadListener { payload ->
             viewModelScope.launch { handleIncoming(payload) }
         }
+        // An away-inbox item that reached 300 seconds without being opened must disappear from the
+        // sender's phone too, not just this one. This is the same purge the in-chat expiry uses.
+        //
+        // The hook is owned here rather than in the app, because this module must not depend on the
+        // app; the app connects its socket to it at start-up.
+        OutboundPurge.connect { payload -> transport.sendMlsApplicationMessage(payload) }
         viewModelScope.launch {
             while (isActive) {
                 commit(ChatStateMachine.expire(mutableMessages.value, now()))
@@ -70,16 +142,268 @@ class ChatViewModel @JvmOverloads constructor(
             var wasConnected = false
             transport.sessionStatus.collect { status ->
                 val connected = status == MlsSessionStatus.CONNECTED_MLS_VERIFIED
-                if (wasConnected && !connected) clearConversation()
+                // Closing the session clears the screen, not the history. The saved conversation
+                // stays on disk until its lifetime runs out or somebody deletes it.
+                if (wasConnected && !connected) clearConversation(forgetSaved = false)
                 wasConnected = connected
+            }
+        }
+        viewModelScope.launch {
+            // The journal is loaded once, pruned of anything too old to matter, and then retried on
+            // every connection. This is the "when the other phone comes back, the two phones sync"
+            // half of the owner's rule; the local deletion already happened when delete was chosen.
+            mutablePendingDeletions.value = reloadJournal()
+            transport.sessionStatus.collect { status ->
+                if (status == MlsSessionStatus.CONNECTED_MLS_VERIFIED) retryPendingDeletions()
             }
         }
     }
 
-    /** Removes every message from memory, for example when the session ends. */
-    fun clearConversation() {
+    /**
+     * Removes every message from the screen. With [forgetSaved] this also erases the saved copy,
+     * which is what "delete" means; without it the conversation is only closed, and reopening it
+     * from the contact list brings it back.
+     *
+     * The session-ended path calls this with `forgetSaved = false`. It used to erase, and that was
+     * the owner's bug: "after end chat, come back, all messages gone — I think it's still using 300
+     * seconds but I clicked 7 days." Ending a call or a chat erased the entire saved conversation,
+     * so the lifetime setting never got the chance to matter. Ending a session closes the window;
+     * it does not shred the history. Only an explicit delete does that.
+     */
+    fun clearConversation(forgetSaved: Boolean = true) {
         mutableMessages.value = emptyList()
         mutableNow.value = now()
+        if (forgetSaved) {
+            val key = mutableConversationKey.value
+            if (key != null) conversationStore?.deleteConversation(key)
+            mutableConversationKey.value = null
+            firstStoredAt.clear()
+            persistSuspended = false
+        } else if (mutableConversationKey.value != null) {
+            // Nothing on screen, but the saved conversation stays on disk for the next visit.
+            persistSuspended = true
+        }
+    }
+
+    /**
+     * Delete one message on both phones.
+     *
+     * This is the owner's rule: whoever deletes, both sides lose it. It is deliberately not a
+     * "delete for me" — a copy left on the other phone after this person removed it would be a
+     * worse surprise than the deletion itself, and the message said so in the UI.
+     *
+     * The local removal happens first, so the person sees it go even with no connection. The
+     * outbound [DecryptedChatPayload.DeleteEverywhere] is best-effort: if it never arrives, the
+     * other copy still expires on its own lifetime, and this is reported rather than hidden.
+     */
+    fun deleteMessage(messageId: String): Boolean {
+        val existing = mutableMessages.value.firstOrNull { it.id == messageId } ?: return false
+        val removed = mutableMessages.value.filterNot { it.id == messageId }
+        mutableMessages.value = removed
+        mutableNow.value = now()
+        persist()
+        notifyRemoval(RemovedNotice.text(RemovedNotice.Reason.REMOVED_BY_OTHER, existing.isFromLocalUser))
+        // The other phone must lose it too, so the intent is recorded before any attempt. If the
+        // attempt fails, or there is no connection at all, the entry waits and is retried on the
+        // next connection — that is how an offline delete still reaches the other phone later.
+        val peer = mutableConversationKey.value?.let { key -> peerDeviceIdFor(key) }
+        if (peer != null && existing.deliveryState != MessageDeliveryState.SENDING_UNDELIVERED) {
+            queueDeletion(peer, messageId, assetKeys = emptyList())
+            viewModelScope.launch {
+                if (!deliverDeletion(peer, messageId, emptyList())) {
+                    // Still queued; the chat tells the person rather than pretending it is done.
+                    notifyRemoval(pendingDeletionText())
+                }
+            }
+        }
+        return true
+    }
+
+    /**
+     * The other phone asked for a message to be deleted. Erase it here, erase its stored
+     * attachments, and confirm — but only after both are actually gone, so a confirmation cannot
+     * outrun the deletion it claims.
+     */
+    private suspend fun applyRemoteDeletion(payload: DecryptedChatPayload.DeleteEverywhere, peer: String?) {
+        val existing = mutableMessages.value.firstOrNull { it.id == payload.messageId }
+        if (existing != null) {
+            // Read isFromLocalUser BEFORE removing it; afterwards the message is gone.
+            mutableMessages.value = mutableMessages.value.filterNot { it.id == payload.messageId }
+            mutableNow.value = now()
+            persist()
+            notifyRemoval(RemovedNotice.text(RemovedNotice.Reason.REMOVED_BY_OTHER, existing.isFromLocalUser))
+        }
+        // Attachments go with the message, on both phones.
+        payload.assetKeys.forEach { key -> runCatching { attachmentEraser?.invoke(key) } }
+        if (payload.confirmed) {
+            // The other phone finished deleting, so its tombstone can go. This is the only path
+            // that clears an entry without it reaching the retention limit.
+            val next = DeletionSync.afterConfirmed(mutablePendingDeletions.value, peer ?: "", payload.messageId)
+            mutablePendingDeletions.value = next
+            deletionJournal?.save(next)
+            return
+        }
+        // Confirm so the sender can clear its journal. Only after the local work above.
+        if (peer != null) {
+            runCatching {
+                transport.sendMlsApplicationMessage(
+                    DecryptedChatPayload.DeleteEverywhere(payload.messageId, emptyList(), confirmed = true),
+                )
+            }
+        }
+    }
+
+    /** Erases a stored voice note or file. Installed by the app, which owns the encrypted store. */
+    var attachmentEraser: ((String) -> Boolean)? = null
+
+    /**
+     * The peer for a conversation key, so a journal entry knows which phone it is for. Installed by
+     * the app, which is the layer that knows about device IDs and content hashes.
+     */
+    var peerLookup: ((String) -> String?)? = null
+
+    private fun peerDeviceIdFor(key: String): String? = peerLookup?.invoke(key)
+
+    /**
+     * What the person is told when a deletion is queued. It says "waiting", because saying "deleted"
+     * when the other phone still has it would make the next message from them a nasty surprise.
+     */
+    private fun pendingDeletionText(): String = "🗑 deleted here · sending to the other phone"
+
+    /** Show a one-line notice, replacing any previous one. */
+    private fun notifyRemoval(text: String) {
+        mutableNotice.value = text
+        viewModelScope.launch {
+            delay(NOTICE_VISIBLE_MILLIS)
+            if (mutableNotice.value == text) mutableNotice.value = null
+        }
+    }
+
+    private fun queueDeletion(peer: String, messageId: String, assetKeys: List<String>) {
+        val store = deletionJournal
+        val now = store?.nowWallClockMillis() ?: return
+        val next = DeletionJournal.add(mutablePendingDeletions.value, peer, messageId, assetKeys, now)
+        mutablePendingDeletions.value = next
+        store.save(next)
+    }
+
+    /**
+     * Try to deliver one deletion. Returns true only when the transport accepted it — which is not
+     * the same as the other phone having deleted it, so the entry is cleared by confirmation, not
+     * by this return value.
+     */
+    private suspend fun deliverDeletion(peer: String, messageId: String, assetKeys: List<String>): Boolean =
+        runCatching {
+            transport.sendMlsApplicationMessage(
+                DecryptedChatPayload.DeleteEverywhere(messageId, assetKeys, confirmed = false),
+            )
+        }.getOrDefault(false)
+
+    /**
+     * Deliver anything still queued. Safe to call at any time; it does nothing unless there is a
+     * peer, a connection and something waiting.
+     *
+     * The app calls this when it comes back to the foreground as well as on every connection,
+     * because that is the moment a deletion chosen while the other phone was off can finally be
+     * handed over.
+     */
+    fun syncPendingDeletions() = retryPendingDeletions()
+
+    /** Called on every connection: everything still queued for the peer that is on the line. */
+    private fun retryPendingDeletions() {
+        val peer = mutableConversationKey.value?.let { peerDeviceIdFor(it) } ?: return
+        val store = deletionJournal ?: return
+        val now = store.nowWallClockMillis()
+        val outbound = DeletionSync.toSend(mutablePendingDeletions.value, peer, now)
+        if (outbound.isEmpty()) return
+        viewModelScope.launch {
+            for (entry in outbound) {
+                // Best-effort. A sent payload still waits for the other phone's confirmation, so
+                // nothing is removed from the journal here — only a confirmation clears an entry.
+                runCatching {
+                    transport.sendMlsApplicationMessage(
+                        DecryptedChatPayload.DeleteEverywhere(entry.messageId, entry.assetKeys, confirmed = false),
+                    )
+                }
+                mutablePendingDeletions.value = DeletionSync.afterFailedAttempt(
+                    mutablePendingDeletions.value, peer, entry.messageId,
+                )
+            }
+            deletionJournal?.save(mutablePendingDeletions.value)
+        }
+    }
+
+    private fun reloadJournal(): List<PendingDeletion> {
+        val store = deletionJournal ?: return emptyList()
+        return DeletionJournal.prune(store.load(), store.nowWallClockMillis())
+    }
+
+    /**
+     * Open a saved conversation for [deviceId]. Its messages are loaded from the encrypted store
+     * and any that have outlived their lifetime are dropped instead of being shown.
+     */
+    fun openConversation(deviceId: String) {
+        val store = conversationStore ?: return
+        // Opening is the opposite of closing: saving is live again from here on.
+        persistSuspended = false
+        val key = store.keyFor(deviceId)
+        mutableConversationKey.value = key
+        val saved = store.load(key)
+        if (saved == null) {
+            mutableMessages.value = emptyList()
+            mutableNow.value = now()
+            return
+        }
+        val alive = saved
+            .filterNot { it.remainingSecondsAtSave <= 0L }
+            .filterNot { store.isExpired(it) }
+            .map { it.restoredDeadline(now()) }
+            // The same on-screen bound a live chat uses, so reopening shows what sending would.
+            .takeLast(MAX_MESSAGES_IN_MEMORY)
+        mutableMessages.value = alive
+        mutableNow.value = now()
+        // Keep each message's original save time, so reopening a conversation does not grant it a
+        // fresh lifetime.
+        firstStoredAt.clear()
+        saved.filter { stored -> alive.any { it.id == stored.message.id } }
+            .forEach { firstStoredAt[it.message.id] = it.storedAtMillis }
+        // A save is a promise: anything already past its lifetime is erased, not just hidden.
+        if (alive.size != saved.size) persist()
+    }
+
+    /** Write the current conversation, if there is a key and a store. Silently a no-op otherwise. */
+    private fun persist() {
+        // While the conversation is closed, the empty screen must not be saved over the history
+        // that is waiting to be reopened. The expiry loop keeps committing after the session ends.
+        if (persistSuspended) return
+        val store = conversationStore ?: return
+        val key = mutableConversationKey.value ?: return
+        val lifetime = mutableSettings.value.lifetimeSeconds
+        val wallNow = store.nowWallClockMillis()
+        val stored = mutableMessages.value.map { message ->
+            // First sighting wins. A message keeps the moment it was stored until it is deleted.
+            val storedAt = firstStoredAt.getOrPut(message.id) { wallNow }
+            ConversationCodec.StoredMessage(
+                message = message,
+                storedAtMillis = storedAt,
+                lifetimeSeconds = lifetime,
+                remainingSecondsAtSave = remainingSecondsFor(message, lifetime),
+            )
+        }
+        // Forget timestamps for messages that are gone, so the map does not grow forever.
+        val live = mutableMessages.value.map { it.id }.toSet()
+        firstStoredAt.keys.retainAll(live)
+        store.save(key, stored)
+    }
+
+    /**
+     * How long this message still has. A message that is counting down keeps its own deadline; one
+     * waiting to be opened gets the full lifetime from now, because its clock has not started.
+     */
+    private fun remainingSecondsFor(message: EphemeralMessage, lifetimeSeconds: Long): Long {
+        val deadline = message.deadlineElapsedMillis ?: return lifetimeSeconds
+        val remaining = (deadline - now()) / 1_000L
+        return remaining.coerceIn(0L, lifetimeSeconds)
     }
 
     fun typeText(text: String) {
@@ -115,8 +439,17 @@ class ChatViewModel @JvmOverloads constructor(
     fun sendPicture(strokes: List<VectorStroke>): Boolean =
         dispatchSend(MessageContent(fullPictureStrokes = strokes))
 
-    fun setViewSeconds(seconds: Int) {
-        updateSettings(mutableSettings.value.copy(viewSeconds = seconds))
+    /** The long lifetime both phones share. Clamped, never "off". */
+    fun setLifetimeSeconds(seconds: Long) {
+        updateSettings(mutableSettings.value.copy(lifetimeSeconds = seconds))
+    }
+
+    fun setKeepFiles(keep: Boolean) {
+        updateSettings(mutableSettings.value.copy(keepFiles = keep))
+    }
+
+    fun setFileLifetimeSeconds(seconds: Long) {
+        updateSettings(mutableSettings.value.copy(fileLifetimeSeconds = seconds))
     }
 
     fun selectTone(sound: BuiltInNotificationSound) {
@@ -128,7 +461,7 @@ class ChatViewModel @JvmOverloads constructor(
     }
 
     fun previewTone(sound: BuiltInNotificationSound) {
-        TonePlayer.play(sound)
+        TonePlayer.play(sound, getApplication())
     }
 
     fun setAppLockEnabled(enabled: Boolean) {
@@ -156,8 +489,8 @@ class ChatViewModel @JvmOverloads constructor(
             messages = mutableMessages.value,
             messageId = UUID.randomUUID().toString(),
             content = content,
-            viewSeconds = mutableSettings.value.viewSeconds,
             nowElapsedMillis = now(),
+            lifetimeSeconds = mutableSettings.value.lifetimeSeconds,
         )
         if (transition.outbound.isEmpty()) return false
         commit(transition)
@@ -165,17 +498,32 @@ class ChatViewModel @JvmOverloads constructor(
     }
 
     private fun handleIncoming(payload: DecryptedChatPayload) {
+        // A remote deletion needs to erase attachments and confirm, so it has its own path.
+        if (payload is DecryptedChatPayload.DeleteEverywhere) {
+            viewModelScope.launch { applyRemoteDeletion(payload, mutableConversationKey.value?.let { peerDeviceIdFor(it) }) }
+            return
+        }
         val isNewMessage = payload is DecryptedChatPayload.ChatMessagePayload &&
             mutableMessages.value.none { it.id == payload.messageId }
         val transition = ChatStateMachine.receive(mutableMessages.value, payload, now(), recipientIsViewing())
         commit(transition)
-        if (isNewMessage && transition.outbound.isNotEmpty() && mutableSettings.value.chatSoundEnabled) TonePlayer.play(mutableSettings.value.tone)
+        if (isNewMessage && transition.outbound.isNotEmpty() && mutableSettings.value.chatSoundEnabled) TonePlayer.play(mutableSettings.value.tone, getApplication())
     }
 
     private fun commit(transition: ChatTransition) {
         mutableMessages.value = transition.messages
         mutableNow.value = now()
+        // Save before sending, so a crash between the two loses an ack, never the message itself.
+        persist()
         sendOnce(transition.outbound)
+        transition.notices.lastOrNull()?.let { notice ->
+            mutableNotice.value = notice.text
+            // One line, shown briefly; the chat is not a log of what used to be there.
+            viewModelScope.launch {
+                delay(NOTICE_VISIBLE_MILLIS)
+                if (mutableNotice.value == notice.text) mutableNotice.value = null
+            }
+        }
     }
 
     private fun sendOnce(payloads: List<DecryptedChatPayload>) {
@@ -194,14 +542,28 @@ class ChatViewModel @JvmOverloads constructor(
 
     private fun now(): Long = SystemClock.elapsedRealtime()
 
-    override fun onCleared() {
-        transport.closeSession()
-        mutableMessages.value = emptyList()
-        mutableComposer.value = emptyList()
-        super.onCleared()
+    private companion object {
+        const val NOTICE_VISIBLE_MILLIS = 6_000L
+        const val TICK_MILLIS = 250L
     }
 
-    private companion object {
-        const val TICK_MILLIS = 250L
+    /**
+     * The ViewModel leaving scope is a UI event, not a decision to hang up.
+     *
+     * This used to call `transport.closeSession()`, which ends the relay session on a Connected
+     * state. Any screen that replaced the chat — the connection check, the guide, settings — removed
+     * the chat composable, cleared this ViewModel, and silently hung up on the other phone; a file
+     * transfer in flight died with it. The owner found that by tapping the connection-check icon
+     * during a 14 MB transfer.
+     *
+     * Ending a chat is now only ever an explicit act: the inactivity policy in the session, the
+     * transport owner, or process death. [clearConversation] still runs whenever the session itself
+     * reports that it is no longer connected, so nothing is left on screen after a real hang-up.
+     * Nothing is cleared here either: if the ViewModel is recreated, the saved conversation is still
+     * on disk to reopen.
+     */
+    override fun onCleared() {
+        mutableComposer.value = emptyList()
+        super.onCleared()
     }
 }

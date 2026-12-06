@@ -21,6 +21,14 @@ class RingPolicyTest {
     @Test
     fun anIdlePhoneShowsTheRequest() {
         assertEquals(Decision.SHOW, RingPolicy.decide(ConnectionState.Idle(null), false, null, higher, lower))
+        // A chat request to an idle phone opens at once; only a call asks first.
+        assertEquals(Decision.ANSWER_NOW,
+            RingPolicy.decide(ConnectionState.Idle(null), false, null, higher, lower, RingKind.CHAT))
+        assertEquals(Decision.SHOW,
+            RingPolicy.decide(ConnectionState.Idle(null), false, null, higher, lower, RingKind.CALL))
+        // A phone already in a chat is not interrupted by a chat request either.
+        assertEquals(Decision.BUSY,
+            RingPolicy.decide(ConnectionState.Idle(null), true, null, higher, lower, RingKind.CHAT))
     }
 
     @Test

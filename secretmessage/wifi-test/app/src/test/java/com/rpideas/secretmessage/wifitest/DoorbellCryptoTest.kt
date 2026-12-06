@@ -38,9 +38,32 @@ class DoorbellCryptoTest {
     }
 
     @Test
+    fun aRingSaysWhetherItWantsAChatOrACall() {
+        val contact = listOf(Contact("aaaa000000000001", "Alice", alice))
+        val chat = ContactBook.open(bob, contact, ContactBook.seal(alice.inboxKey, bob, room, token, now, nonce, RingKind.CHAT), now, SeenNonces())
+        val call = ContactBook.open(bob, contact, ContactBook.seal(alice.inboxKey, bob, room, token, now, nonce, RingKind.CALL), now, SeenNonces())
+        // A chat request must never be mistaken for a call: that is what made the other phone ring.
+        assertEquals(RingKind.CHAT, chat!!.kind)
+        assertEquals(RingKind.CALL, call!!.kind)
+    }
+
+    @Test
+    fun aWithdrawalIsSealedLikeAnyOtherRingAndSaysSo() {
+        val contact = listOf(Contact("aaaa000000000001", "Alice", alice))
+        // A withdrawal carries no room or token, so it must still be exactly the fixed size and
+        // must round-trip as CANCEL rather than decaying into a chat request.
+        val cancel = ContactBook.seal(alice.inboxKey, bob, "", "", now, nonce, RingKind.CANCEL)
+        assertEquals(ContactBook.RING_BYTES, cancel.size)
+        val opened = ContactBook.open(bob, contact, cancel, now, SeenNonces())
+        assertEquals(RingKind.CANCEL, opened!!.kind)
+    }
+
+    @Test
     fun aRingFromARememberedPhoneOpensWithItsRoomAndToken() {
         val ring = ContactBook.seal(alice.inboxKey, bob, room, token, now, nonce)
         assertEquals(ContactBook.RING_BYTES, ring.size)
+        assertEquals(RingKind.CHAT, ContactBook.open(bob, listOf(Contact("aaaa000000000001", "Alice", alice)),
+            ring, now + 30_000, SeenNonces())!!.kind)
         val opened = ContactBook.open(bob, listOf(Contact("aaaa000000000001", "Alice", alice)), ring, now + 30_000, SeenNonces())
         assertNotNull(opened)
         assertEquals("aaaa000000000001", opened!!.contact.deviceId)

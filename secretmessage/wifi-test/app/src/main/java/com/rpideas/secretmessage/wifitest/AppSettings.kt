@@ -4,14 +4,19 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.PowerManager
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -72,6 +77,34 @@ internal fun AppSettingsSections(info: AppSettingsInfo, actions: ConnectActions,
 
     if (BuildConfig.CALCULATOR_MODE_AVAILABLE) CalculatorSettings(calculatorEnabled, onCalculatorEnabled)
 
+    // The two switches the owner asked for, at the top because between them they decide whether
+    // anything else on this screen can happen at all.
+    var frozen by remember { mutableStateOf(AppSwitches.frozen(context)) }
+    var restartOn by remember { mutableStateOf(AppSwitches.stopOnRestart(context)) }
+    FreezeSection(frozen) { on ->
+        frozen = on
+        AppSwitches.setFrozen(context, on)
+        if (on) {
+            // Freezing must also let go of anything already running, otherwise "dead until I turn
+            // it off" would be true of new messages but not of the one in progress.
+            Freeze.apply(context)
+            // Leaving the screen comes last, so the switch the person just touched is already
+            // saved before the app steps aside.
+            Freeze.activityOf(context)?.let { Freeze.leaveScreen(it) }
+        } else {
+            Freeze.lift(context)
+        }
+    }
+    // The restart switch reads the same frozen value, so turning Freeze on disables it at once
+    // instead of only after the settings screen is opened again.
+    StartOnRestartSection(frozen, restartOn) { on ->
+        restartOn = on
+        AppSwitches.setStopOnRestart(context, on)
+        // Apply it now: the away timer is already scheduled or already cancelled, and a switch that
+        // only takes effect on the next chat looks broken.
+        runCatching { WifiChat.existing()?.reapplyAwayPolicy() }
+    }
+
     AppSection(tr("Language")) {
         LanguageToggle()
         AppNote(tr("The built-in keyboard supports Tamil and English. The drawing pad works in any language."))
@@ -120,12 +153,26 @@ internal fun AppSettingsSections(info: AppSettingsInfo, actions: ConnectActions,
                 Text(tr("Allow background use"))
             }
         }
-        AppNote(
-            tr(
-                "While ready, Android shows a background notification; calculator mode makes it generic. On Xiaomi, Redmi " +
-                    "and POCO phones also turn on Autostart for Calculator (see the guide).",
-            ),
-        )
+        // The owner circled this paragraph: one screen of explanation about notifications and
+        // Xiaomi autostart is not what a person opens Settings to read. The short line stays; the
+        // detail is one tap away, in the same drop-down pattern used on the chat screen.
+        var readyDetailsShown by remember { mutableStateOf(false) }
+        Row(
+            Modifier.fillMaxWidth().clickable { readyDetailsShown = !readyDetailsShown },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(tr("Why a notification appears, and the Xiaomi step"), color = Muted, fontSize = 12.sp,
+                modifier = Modifier.weight(1f))
+            Icon(
+                if (readyDetailsShown) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                contentDescription = if (readyDetailsShown) tr("Hide") else tr("Show"),
+                tint = Muted,
+            )
+        }
+        if (readyDetailsShown) {
+            AppNote(tr("While ready, Android shows a background notification, and calculator mode makes it generic."))
+            AppNote(tr("On Xiaomi, Redmi and POCO phones, also turn on Autostart for Calculator. The guide has the steps."))
+        }
     }
 
     AppSection(tr("This phone")) {
@@ -184,6 +231,84 @@ internal fun AppSettingsSections(info: AppSettingsInfo, actions: ConnectActions,
     }
 }
 
+/**
+ * Freeze: one switch that stops the app doing anything at all until it is turned off.
+ *
+ * The owner asked for exactly this: "if user turn on freeze it must turn off all function, it need
+ * to dead until turn off". So the switch is the promise. Turning it on cancels any quiet work this
+ * phone was doing (no ring, no record, no call, no notification) and leaving it on means sends and
+ * calls are refused rather than silently failing.
+ */
+@Composable
+private fun FreezeSection(frozen: Boolean, onFrozenChange: (Boolean) -> Unit) {
+    AppSection(tr("Freeze")) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(tr("Freeze this app"), color = Ink, fontSize = 14.sp)
+                Text(
+                    tr(if (frozen) "Frozen: nothing is sent, received or notified" else "Off: the app works normally"),
+                    color = if (frozen) Accent else Muted, fontSize = 11.sp, lineHeight = 15.sp,
+                )
+            }
+            Switch(
+                modifier = Modifier.semantics { contentDescription = "Freeze this app" },
+                checked = frozen,
+                onCheckedChange = onFrozenChange,
+            )
+        }
+        AppNote(
+            tr(
+                "While frozen the app sends nothing, receives nothing, shows no notification, and touches no " +
+                    "microphone or camera. Chat history already on this phone is kept and comes back when you " +
+                    "turn Freeze off.",
+            ),
+        )
+    }
+}
+
+/**
+ * Start on restart: bring the app back on its own, and optionally end a chat whose other phone has
+ * stopped answering.
+ *
+ * The second half is the answer to "if chat not ended and one phone presses Home, it goes silent
+ * with no call or message notified". Only available while Freeze is off — the owner asked for that
+ * order — because a frozen app that brings itself back would break the freeze promise.
+ */
+@Composable
+private fun StartOnRestartSection(frozen: Boolean, restart: Boolean, onRestartChange: (Boolean) -> Unit) {
+    val available = AppSwitches.stopOnRestartAvailable(frozen)
+    AppSection(tr("Start on restart")) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(tr("Start on restart"), color = Ink, fontSize = 14.sp)
+                Text(
+                    tr(
+                        when {
+                            !available -> "Turn Freeze off to use this"
+                            restart -> "On: comes back by itself, and ends a chat that has gone silent"
+                            else -> "Off"
+                        },
+                    ),
+                    color = if (available && restart) Accent else Muted, fontSize = 11.sp, lineHeight = 15.sp,
+                )
+            }
+            Switch(
+                modifier = Modifier.semantics { contentDescription = "Start on restart" },
+                checked = available && restart,
+                enabled = available,
+                onCheckedChange = onRestartChange,
+            )
+        }
+        AppNote(
+            tr(
+                "When on, this phone comes back after a restart and after Android closes it, instead of waiting to " +
+                    "be opened. It also ends a chat whose other phone has not answered for three minutes, so a new " +
+                    "chat can start. Turn it off to keep a chat open as long as you like.",
+            ),
+        )
+    }
+}
+
 @Composable
 private fun AboutSection(versionLabel: String, context: Context) {
     AppSection(tr("About")) {
@@ -192,9 +317,11 @@ private fun AboutSection(versionLabel: String, context: Context) {
         Text(tr("Contributors"), color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         AppNote(tr("Project development: Ramesh prathap .R · universalrp2003@gmail.com"))
         AppNote(tr("AI software assistance: Arena.ai Agent Mode"))
-        if (BuildConfig.APP_BRAND == "Phone to Phone") {
-            AppNote(tr("Calculator mode belongs to Secret Message only; Phone to Phone stays plainly branded."))
-        } else if (BuildConfig.CALCULATOR_MODE_AVAILABLE) {
+        // No Calculator line at all here unless this build actually has Calculator mode. The
+        // previous version printed "Calculator mode belongs to Secret Message only…" in Phone to
+        // Phone, which told the owner about a feature that is not in the app he was holding. A
+        // note that only says what an app does not have is not information; it reads as a bug.
+        if (BuildConfig.CALCULATOR_MODE_AVAILABLE) {
             AppNote(tr("Optional Calculator mode is available in Secret Message Settings."))
         }
         HorizontalDivider(color = Muted.copy(alpha = 0.3f))

@@ -14,8 +14,16 @@
 
     <!-- Updates open official releases in the browser; no package-install capability. -->
 
+    <!--
+      android:allowBackup="false" matches the other twelve apps and PRIVACY.md: nothing is
+      copied to Google Drive or to a new phone. PodcastStore keeps subscriptions, played
+      progress and settings in the "podcast" preferences file, and the app keeps no server-side
+      copy, so those choices must not be uploaded on the user's behalf. The two rule files below
+      stay referenced as defence in depth for OEM tools that read them anyway, and
+      PodcastDownloads excludes its own "podcast_offline.xml" download index.
+    -->
         <application
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"

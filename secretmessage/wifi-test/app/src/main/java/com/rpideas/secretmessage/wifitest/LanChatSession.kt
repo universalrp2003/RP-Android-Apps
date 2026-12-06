@@ -66,6 +66,8 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
     private val app = context.applicationContext
     val identity = IdentityStore(app)
     val report = SessionReport()
+    /** One encrypted store for this process: conversations and received files share its key. */
+    private val store = EncryptedMessageStore(app)
 
     private val mutableConnection = MutableStateFlow<ConnectionState>(ConnectionState.Idle(null))
     val connection: StateFlow<ConnectionState> = mutableConnection.asStateFlow()
@@ -85,6 +87,23 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
     /** How the open chat travels, for its status line. */
     @Volatile
     private var via = VIA_WIFI
+
+    /**
+     * True when this chat is going over the internet relay rather than direct on the same Wi-Fi.
+     * Exposed because the connection check needs to say which path was used, and the connection
+     * state itself deliberately carries only the safety prompt.
+     */
+    val usingInternetRelay: Boolean
+        get() = via == VIA_INTERNET
+
+    /**
+     * True when a chat is open on this phone right now.
+     *
+     * Used by Freeze to decide whether there is anything to release, and by the restart rule to
+     * decide whether coming back is worth it. Reads the same state the screen draws, so the two
+     * cannot disagree.
+     */
+    fun isOpen(): Boolean = mutableConnection.value is ConnectionState.Connected
 
     /** The other phone's device ID once the chat opened, for its doorbell card. */
     @Volatile
@@ -123,10 +142,29 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         }
     }
     private val lock = Any()
+
+    /**
+     * A reachability fact learned from an actual call attempt, as (deviceId, online). The phone list
+     * applies it immediately instead of waiting for its next presence poll.
+     */
+    private val mutablePeerReachability = MutableStateFlow<Pair<String, Boolean>?>(null)
+    /** Guards [finish] against re-entry through the event queue. */
+    private val finishing = AtomicBoolean(false)
+    val peerReachability: StateFlow<Pair<String, Boolean>?> = mutablePeerReachability.asStateFlow()
     private var appVisible = false
     private var chatVisible = false
+
+    /** Called once when a chat acquires its peer, so the history for that contact can be loaded. */
+    var onPeerOpened: ((deviceId: String) -> Unit)? = null
     private var awaySince: Long? = null
     private var endedForInactivity = false
+
+    /** When the other phone was first positively reported gone, while "Start on restart" is on. */
+    private var peerSilentSince: Long? = null
+
+    /** Set whenever anything arrives from the other phone: the strongest proof it is alive. */
+    @Volatile
+    private var lastPeerActivity = 0L
 
     /** Called by the Activity and chat composable; no Activity is retained by the session. */
     fun setAppVisible(visible: Boolean) = synchronized(lock) {
@@ -138,15 +176,98 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
     fun setChatVisible(visible: Boolean) = synchronized(lock) {
         if (visible && !chatVisible) checkChatAwayLocked(SystemClock.elapsedRealtime())
         chatVisible = visible
+        // Opening the chat delivers anything that arrived while it was closed, through the same
+        // listener the live path uses. The notification stops once the person is looking.
+        if (visible) {
+            AwayInboxSweeper.stop()
+            for (entry in AwayInbox.takeAll()) listener?.invoke(entry.payload)
+            ChatNotification.cancelMessages(app)
+        }
         checkChatAwayLocked(SystemClock.elapsedRealtime())
     }
     fun checkChatAway(now: Long = SystemClock.elapsedRealtime()) = synchronized(lock) { checkChatAwayLocked(now) }
+
+    /**
+     * Ends a chat whose other phone has stopped answering, when the person asked for that.
+     *
+     * One chat at a time is the rule, so a chat that is silently dead blocks every later one — which
+     * is what "not reachable, the chat window will not open" looked like on the owner's phones. The
+     * check is deliberately slow (three minutes of nothing at all) and only runs while the switch is
+     * on, so a phone in a pocket cannot lose a chat it is still in.
+     */
+    fun checkPeerLiveness(now: Long = SystemClock.elapsedRealtime()) = synchronized(lock) {
+        if (mutableConnection.value !is ConnectionState.Connected) {
+            peerSilentSince = null
+            return@synchronized
+        }
+        val device = peerDevice
+        // Only a positive "not ready" counts as evidence. No card, no relay answer, or a failed
+        // question all mean "I do not know", and "I do not know" must never end someone's chat.
+        val signal = device
+            ?.let { contacts.find(it)?.card?.inboxId }
+            // A short timeout, because this answer can end a chat: a slow network must read as
+            // "I do not know", never as "the other phone is gone".
+            ?.let { runCatching { Doorbell.presence(it, Doorbell.PRESENCE_TIMEOUT_MILLIS) }.getOrNull() }
+            ?.let {
+                when (it) {
+                    Doorbell.Presence.ONLINE -> PeerLivenessPolicy.Signal.ALIVE
+                    Doorbell.Presence.OFFLINE -> PeerLivenessPolicy.Signal.GONE
+                    Doorbell.Presence.UNKNOWN -> PeerLivenessPolicy.Signal.UNKNOWN
+                }
+            }
+            ?: PeerLivenessPolicy.Signal.UNKNOWN
+        val answeredRecently = now - lastPeerActivity < PeerLivenessPolicy.ACTIVITY_GRACE_MILLIS
+        val busy = VoiceCallHolders.hasOngoingCall(this) || VideoCallHolders.hasOngoingCall(this)
+        val decision = PeerLivenessPolicy.update(
+            silentSince = peerSilentSince,
+            signal = signal,
+            answeredRecently = answeredRecently,
+            enabled = AppSwitches.stopOnRestart(app),
+            busy = busy,
+            now = now,
+        )
+        peerSilentSince = decision.silentSince
+        if (decision.end) {
+            peerSilentSince = null
+            stopNote = PEER_SILENT_NOTE
+            endChat()
+        }
+    }
+
+    /**
+     * Called when the Start-on-restart switch changes: applies the new rule at once.
+     *
+     * Without this, turning the switch off left the already-scheduled away alarm in place, so the
+     * chat would still end minutes later and the switch would look broken.
+     */
+    fun reapplyAwayPolicy() = synchronized(lock) {
+        awaySince = null
+        ChatAwayAlarm.cancel(app)
+        checkChatAwayLocked(SystemClock.elapsedRealtime())
+    }
     private fun checkChatAwayLocked(now: Long) {
         val worker = mutableAttachments.value?.worker
+        // A transfer in flight keeps the session alive even while the person browses another screen
+        // (settings, the guide, the connection check). Ending a chat mid-transfer used to lose the
+        // file and leave the other phone wondering what happened.
         val transferActive = worker?.preparing?.value == true || worker?.state?.value?.phase in
-            setOf(AttachmentTransferEngine.Phase.SENDING, AttachmentTransferEngine.Phase.RECEIVING)
+            setOf(
+                AttachmentTransferEngine.Phase.OFFER_SENT,
+                AttachmentTransferEngine.Phase.OFFER_RECEIVED,
+                AttachmentTransferEngine.Phase.SENDING,
+                AttachmentTransferEngine.Phase.RECEIVING,
+            )
         val busy = VoiceCallHolders.hasOngoingCall(this) || VideoCallHolders.hasOngoingCall(this) || transferActive
-        val decision = ChatAwayPolicy.update(awaySince, mutableConnection.value is ConnectionState.Connected,
+        // Ending a chat because the screen went away is now a choice, not a hidden rule.
+        //
+        // The owner pressed Home with a chat open and the app "went silent: no call, no message,
+        // nothing notified until I opened the chat again" — because this three-minute timer was
+        // ending the chat in the background. The default is now to keep the chat open; a person who
+        // wants the old behaviour turns on "Start on restart" in Settings, which is also the switch
+        // that ends a chat whose other phone has stopped answering.
+        val endsWhenAway = AppSwitches.stopOnRestart(app)
+        val decision = if (!endsWhenAway) ChatAwayPolicy.Decision(null, false)
+        else ChatAwayPolicy.update(awaySince, mutableConnection.value is ConnectionState.Connected,
             appVisible && chatVisible, busy, now)
         if (decision.end) {
             awaySince = null
@@ -201,7 +322,11 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         ) { identityText, pins ->
             link.run(HOST_WAIT_MILLIS, { stopRequested }) {
                 NativeBridge.nativeRunRelayHost(token, identityText, pins)
-            }.also { report.connection(link.summary) }
+            }.also {
+                report.connection(link.summary)
+                report.relaySummary(link.connectedAfterMillis, link.pairedAfterMillis, link.endedNote)
+                report.relayHandshake(link.handshake)
+            }
         }
     }
 
@@ -252,19 +377,34 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
      * Calls a remembered phone (1.1.0): waits in a new relay room and rings the phone's doorbell
      * with the room and token, encrypted for that phone. Returns a message if it could not start.
      */
-    fun callContact(contact: Contact): String? {
+    fun callContact(contact: Contact): String? = startOutgoing(contact, RingKind.CALL)
+
+    /** A chat request: same doorbell, same waiting, but it must not ring like a telephone. */
+    fun requestChat(contact: Contact): String? = startOutgoing(contact, RingKind.CHAT)
+
+    private fun startOutgoing(contact: Contact, kind: RingKind): String? {
         if (contact.card == null) {
-            return "This phone has not shared its doorbell yet. Chat once with an invite, then you can call it."
+            // Actions call explainMissingDoorbell before reaching here, so this is the backstop for
+            // any other caller: it must still say what is missing and must not start a doomed ring.
+            return DOORBELL_MISSING_NOTE
         }
+        // A chat already open is why the *other* remembered phone appeared unreachable: one chat at
+        // a time. Saying so, with the way out, is better than a ring that cannot be answered.
+        if (isOpen()) return CHAT_OPEN_NOTE
         val room = IdentityStore.randomHex(16)
         val token = IdentityStore.randomHex(16)
         val invite = InviteLink.Internet(room, token).toUri()
         val rang = AtomicBoolean(false)
+        // Set once the ring actually reached the other phone, so a withdrawal is only sent when
+        // there is something on that phone to withdraw.
+        val delivered = AtomicBoolean(false)
         val link = RelayLink(RelayLink.RELAY_URL, room, RelayLink.Role.HOST) { text ->
             showLink(text)
             // Ring once this phone waits in the room, so the other phone can join at once.
             if (text == RelayText.WAITING && rang.compareAndSet(false, true)) {
-                thread(name = "secretmessage-ring") { ring(contact, room, token) }
+                thread(name = "secretmessage-ring") {
+                    if (ring(contact, room, token, kind)) delivered.set(true)
+                }
             }
         }
         return begin(
@@ -275,8 +415,25 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         ) { identityText, pins ->
             link.run(HOST_WAIT_MILLIS, { stopRequested }) {
                 NativeBridge.nativeRunRelayHost(token, identityText, pins)
-            }.also { report.connection(link.summary) }
+            }.also {
+                report.connection(link.summary)
+                report.relaySummary(link.connectedAfterMillis, link.pairedAfterMillis, link.endedNote)
+                report.relayHandshake(link.handshake)
+            }
         }
+            // The wait is over and we never paired: the other phone must stop ringing.
+            .also { problem -> withdrawIfStillRinging(contact, kind, delivered.get(), problem) }
+    }
+
+    /**
+     * Withdraw a ring that reached a phone we then failed to pair with.
+     *
+     * Only for an outgoing request that actually landed, only when the journey ended without a
+     * session, and never for a withdrawal itself.
+     */
+    private fun withdrawIfStillRinging(contact: Contact, kind: RingKind, delivered: Boolean, problem: String?) {
+        if (!delivered || problem != null || running.get() || kind == RingKind.CANCEL) return
+        thread(name = "secretmessage-ring-cancel") { cancelRing(contact) }
     }
 
     /**
@@ -310,8 +467,9 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
     }
 
     /** What to do with a call from [callerDevice] that just arrived (see [RingPolicy]). */
-    fun ringDecision(callerDevice: String): RingPolicy.Decision = synchronized(lock) {
-        RingPolicy.decide(mutableConnection.value, running.get(), callingDevice, callerDevice, identity.deviceId())
+    fun ringDecision(callerDevice: String, kind: RingKind = RingKind.CALL): RingPolicy.Decision = synchronized(lock) {
+        RingPolicy.decide(mutableConnection.value, running.get(), callingDevice, callerDevice,
+            identity.deviceId(), kind)
     }
 
     private fun joinRelay(room: String, token: String, role: String, answeringRing: Boolean = false): String? {
@@ -324,21 +482,62 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         ) { identityText, pins ->
             link.run(GUEST_WAIT_MILLIS, { false }) {
                 NativeBridge.nativeRunRelayJoin(token, identityText, pins)
-            }.also { report.connection(link.summary) }
+            }.also {
+                report.connection(link.summary)
+                report.relaySummary(link.connectedAfterMillis, link.pairedAfterMillis, link.endedNote)
+                report.relayHandshake(link.handshake)
+            }
         }
     }
 
-    private fun ring(contact: Contact, room: String, token: String) {
+    private fun ring(contact: Contact, room: String, token: String, kind: RingKind): Boolean {
         val inboxId = contact.card?.inboxId
-        val sealed = runCatching { contacts.sealRing(contact, room, token, System.currentTimeMillis()) }.getOrNull()
+        val sealed = runCatching { contacts.sealRing(contact, room, token, System.currentTimeMillis(), kind) }.getOrNull()
         val result = if (inboxId == null || sealed == null) Doorbell.RingResult.FAILED else Doorbell.ring(inboxId, sealed)
         report.rang(result.name.lowercase(Locale.ROOT))
+        val reached = result == Doorbell.RingResult.DELIVERED
         when (result) {
             Doorbell.RingResult.DELIVERED -> showLink(RING_DELIVERED)
-            Doorbell.RingResult.OFFLINE -> stopCalling(RING_OFFLINE)
+            Doorbell.RingResult.OFFLINE -> {
+                // The relay has just told us this phone is not there. Saying so at once stops the
+                // list showing "Online" for up to a minute after the fact — which is what made an
+                // Android TV that had been switched off still look ready for chats.
+                reportPeerReachability(contact.deviceId, online = false)
+                stopCalling(RING_OFFLINE)
+            }
             Doorbell.RingResult.BUSY -> stopCalling(RING_BUSY)
-            Doorbell.RingResult.FAILED -> stopCalling(RING_FAILED)
+            Doorbell.RingResult.FAILED -> {
+                // A failed delivery says nothing either way, so the next presence poll decides.
+                stopCalling(RING_FAILED)
+            }
         }
+        return reached
+    }
+
+    /**
+     * Tell a phone that is still ringing to stop, because this one gave up.
+     *
+     * Leaving the screen, pressing Stop calling, or the three-minute wait running out all end the
+     * attempt on this side only. Without a withdrawal the other phone rings until its own window
+     * expires — the owner ended a call and the other phone kept ringing. This is a sealed ring of
+     * kind CANCEL on the same doorbell: authenticated, and meaningless to anyone else.
+     */
+    private fun cancelRing(contact: Contact) {
+        val inboxId = contact.card?.inboxId ?: return
+        val sealed = runCatching {
+            contacts.sealRing(contact, "", "", System.currentTimeMillis(), RingKind.CANCEL)
+        }.getOrNull() ?: return
+        runCatching { Doorbell.ring(inboxId, sealed) }
+    }
+
+    /**
+     * Tell the UI what a real delivery attempt just proved about the other phone.
+     *
+     * The list keeps its own copy of presence; without this it would keep showing the answer to a
+     * question asked before the attempt, for a whole refresh interval.
+     */
+    private fun reportPeerReachability(deviceId: String, online: Boolean) {
+        mutablePeerReachability.value = deviceId to online
     }
 
     private fun stopCalling(note: String) {
@@ -541,6 +740,10 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         val rest = event.substringAfter('|', "")
         when (kind) {
             "OPEN" -> {
+                // A chat opened, so any request still showing has been answered by events. Leaving
+                // it pending kept the other phone's ring going after this one had already connected
+                // — the owner ended a call and the other phone kept ringing.
+                Rings.dismiss(app)
                 val verifiedPeer = runCatching { NativeBridge.nativeTakeVerifiedPeer() }.getOrDefault("")
                 if (verifiedPeer.isNotEmpty()) identity.remember(verifiedPeer)
                 val prompt = (mutableConnection.value as? ConnectionState.Comparing)?.prompt
@@ -565,15 +768,34 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                     }
                 }
                 mutableAttachments.value = attachmentHandle?.let { handle ->
-                    runCatching { AttachmentUiController(app, attachmentSignals, handle, enabled = { features.choices.value.files }) }.getOrNull()
+                    runCatching { AttachmentUiController(app, attachmentSignals, handle, enabled = { features.choices.value.files }) }
+                        .getOrNull()
+                        ?.also { controller ->
+                            controller.encryptedStore = store
+                            // Owner request: a voice note or file must not need the chat to be open
+                            // to make itself known. Only announce when the chat is actually away.
+                            controller.onArrivedWhileAway = { voice, name ->
+                                if (!chatVisible) ArrivedAttachment.announce(app, voice, name)
+                            }
+                        }
                 }
                 mutableConnection.value = ConnectionState.Connected(prompt)
+                // A chat is open: start asking whether the other phone is still there, when the
+                // person asked for that. Without it, a chat whose far end went silent would sit
+                // here blocking every later chat until somebody opened the screen.
+                if (AppSwitches.stopOnRestart(app) && AppSwitches.stopOnRestartAvailable(AppSwitches.frozen(app))) {
+                    ChatAwayAlarm.scheduleLiveness(app)
+                }
                 description.value = connectedDescription(prompt)
                 report.connected()
                 ChatConnectionService.update(app, "Chat open")
             }
             "RECEIVED" -> {
                 val text = rest.substringAfter('|', "")
+                // Anything at all from the other phone means it is alive. The liveness watchdog
+                // reads this, so a chat cannot be ended as "silent" while the other phone is
+                // plainly still sending.
+                lastPeerActivity = SystemClock.elapsedRealtime()
                 // A doorbell card is for this app, never for the chat.
                 PayloadCodec.decodeCard(text)?.let { card ->
                     report.cardReceived()
@@ -592,26 +814,67 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                 val payload = PayloadCodec.decode(text)
                 if (payload != null && PayloadValidator.isValidPayload(payload)) {
                     report.received(payload)
+                    val onScreen = appVisible && chatVisible
+                    val handled = listener != null && onScreen
+                    // The screen will show this message, so the background alert is answered:
+                    // clear it here, together with the held copy, or a notification would stay in
+                    // the shade counting down messages the person is already reading.
+                    if (onScreen) {
+                        AwayInbox.clearForPeer(peerDevice)
+                        AwayInboxSweeper.stop()
+                        ChatNotification.cancelMessages(app)
+                    }
                     listener?.invoke(payload)
+                    // Owner request, 1.1.0: a message that arrives while the chat is not on screen
+                    // is held so the person can be told about it, instead of being counted and
+                    // dropped. It still expires in 300 s and still never touches disk.
+                    if (!handled && payload is DecryptedChatPayload.ChatMessagePayload) {
+                        val device = peerDevice
+                        if (device != null) {
+                            AwayInbox.add(payload, device, contacts.find(device)?.name)
+                            AwayInboxSweeper.start(app)
+                        }
+                    }
                 } else {
                     report.refused()
                 }
             }
             "DELIVERED" -> report.engineAcknowledged()
             "ENDED" -> {
+                // The session is over; say so once, completely.
+                //
+                // This used to set ConnectionState.Ending and stop there. Nothing called finish(),
+                // so `running` stayed true for the life of the process: the poll loop that reads
+                // native events had already been the only thing that could end it, and every later
+                // attempt to open a chat was refused with "A chat is already starting or open on
+                // this phone." The owner saw exactly that after ending a call — the list showed the
+                // other phone as not reachable and no chat could be entered.
+                //
+                // Close the media channels before the session is torn down, so nothing can route
+                // into a dead session while finish() is running; finish() closes them again
+                // harmlessly.
                 voiceSignals.close()
                 videoSignals.close()
                 closeAttachments()
-                report.chatEnded(rest)
-                mutableConnection.value = ConnectionState.Ending(SessionText.chatEnd(rest))
-                status.value = MlsSessionStatus.DISCONNECTED
-                description.value = IDLE_DESCRIPTION
+                // finish() drains events, ends attachments and clears `running`.
+                finish(SessionText.chatEnd(rest))
             }
             else -> Unit
         }
     }
 
     private fun finish(result: String) {
+        // finish() drains events, and an event may itself end the session, so it must not recurse.
+        // The first reason wins: it is the one the person is shown.
+        if (!finishing.compareAndSet(false, true)) return
+        try {
+            completeFinish(result)
+        } finally {
+            finishing.set(false)
+        }
+    }
+
+    private fun completeFinish(result: String) {
         val answer = synchronized(lock) {
             drainEvents()
             voiceSignals.close()
@@ -663,6 +926,9 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
     private fun openDoorbell(device: String) {
         if (device.isEmpty()) return
         peerDevice = device
+        // A chat now belongs to a saved contact, so load whatever history that contact already has.
+        // Set by the activity; a session with no callback simply keeps the in-memory behaviour.
+        onPeerOpened?.invoke(device)
         contacts.refresh()
         pendingCard?.let { contacts.saveCard(device, it) }
         pendingCard = null
@@ -699,6 +965,14 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         const val RING_BUSY = "Too many calls to this phone. Wait a minute and try again."
         const val RING_FAILED = "Could not reach the relay to call the other phone. Check that this phone is online."
         const val CALL_NO_ANSWER = "No answer. Try again later or send an invite."
+        /** Said when a remembered phone has never shared its doorbell, so no ring can reach it. */
+        const val DOORBELL_MISSING_NOTE =
+            "This phone has not shared its doorbell yet. Start a chat with an invite, and it will " +
+                "be able to be reached next time."
+        /** Said when one chat is already open: the one-chat rule, with the way out. */
+        const val CHAT_OPEN_NOTE = "A chat is already open on this phone. End it first, then start this one."
+        const val PEER_SILENT_NOTE =
+            "The other phone stopped answering, so this chat was ended. Start it again when it is back."
         const val ANSWER_TOO_LATE = "The other phone stopped calling. Tap Chat to call it back."
         private const val BUSY_NOTE = "A chat is already starting or open on this phone."
         private const val ANSWER_ROLE = "guest, answering a remembered phone"

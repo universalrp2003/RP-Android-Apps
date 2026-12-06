@@ -2,6 +2,37 @@
 
 Phone to Phone is the owner's chosen name for a new, plainly branded application. Secret Message remains the existing product and its application ID is unchanged. This candidate uses Android application ID `com.rpideas.phonetophone` (debug suffix `.debug`); do not change the ID after first publication. It shares maintained chat, MLS, voice and attachment sources, with its own Android app storage, Keystore identity, settings, remembered phones, notification channels and launcher entry. Data/identity migration is not implemented. Phone to Phone disables Calculator mode and video calls for version 1.0.0 and removes the camera permission; video is deferred to a later release. Voice calling and file attachments remain included. It uses its own launcher icon and `phonetophone://chat` invite links, and it can also accept legacy `secretmessage://chat` links. The two app names/IDs are not a security boundary, and same-phone invites can offer Android a chooser when both apps register the legacy scheme.
 
+## Version 1.1.0 — video calls, full-screen incoming calls, larger transfers, connection check
+
+The owner asked for the following in one go after 1.0.0 was published. It is implemented in source
+and gated by `tools/tests/test_phone_to_phone_video.py`, but **it has not been built or installed on
+a phone yet**: there is no JDK in the environment where this was written, so the first real build is
+the CI candidate run. Treat 1.1.0 as unverified until that run and a two-phone test exist.
+
+- **Video calls.** `VIDEO_CALL_AVAILABLE` is now `true` and the `CAMERA` permission ships again. The
+  camera is still opened only after the verified transport is connected and only on an explicit
+  start or accept; the audio-only path never touches it. Both camera features are
+  `required="false"`, so a phone without a front camera can still install the app.
+- **Incoming calls appear like a phone call.** `WifiTestActivity` is now `showWhenLocked` and
+  `turnScreenOn`, and the app requests `USE_FULL_SCREEN_INTENT`. A request from a remembered phone
+  can therefore be answered from the lock screen or over another app, with Answer and Decline, instead
+  of the person having to open the app and find the chat first. `IncomingCallSurface.shouldTakeOver`
+  still refuses to replace an unrelated live chat without confirmation.
+- **File attachments raised from 8 MiB to 64 MiB** (`AttachmentReceiveGuard.MAX_BYTES`). The receive
+  guard, the storage guard and the codec all read that one constant. Chunk size is unchanged at
+  16 KiB, because chunks travel inside MLS frames.
+- **Voice messages raised from 60 s to 5 minutes**, still bounded at 8 MiB and still private to the
+  chat; a draft never sends itself and is discarded when the chat ends.
+- **A connection check screen** (the network icon in the chat header). It shows which path the chat
+  took, how long the relay took, whether the other phone's doorbell is reachable now, and whether
+  voice or video last found a media path. Reachability is a real question asked at the relay and
+  repeated every 20 seconds, not a stored guess. It never contains an address, which matters because
+  the screen is meant to be photographed and sent.
+
+The two things the owner identified as wrong with 1.0.0 are both addressed directly: answering no
+longer requires entering the chat menu, and the safety-code check is a step inside the chat that the
+call surface does not block.
+
 ## Verified CI candidate (not published)
 
 The refreshed Phone to Phone build, including the latest in-app About/app-list change, passed in GitHub Actions run [47352173654](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/47352173654), at source commit `b124ef3692bd272be9633848f61193f550771cde`. CI built and signed version 1.0.0 / version code 1 with the RP Ideas release certificate. The candidate APK is 78,415,547 bytes with SHA-256 `a85c7651330ee445eca251c71537ff97229646ca540d8fcd940e613b41e7d036`. The 14-day Actions artifact is `phone-to-phone-signed-candidate-1043` (artifact ID `15852110929`); download it from the run's [Artifacts](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/47352173654) section. This artifact is a signed test candidate, not a public release.

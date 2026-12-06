@@ -179,10 +179,20 @@ internal object Doorbell {
     }
 
     /** Whether [inboxId]'s phone is ready for chats now; blocks, so call it from a worker thread. */
-    fun presence(inboxId: String): Presence {
+    /**
+     * The other phone's doorbell is listening right now.
+     *
+     * [timeoutMillis] exists because of a chat-ending decision: the liveness check must never treat
+     * a slow network as an answer. A request that has not answered within a few seconds is
+     * [Presence.UNKNOWN] — "I do not know" — which is not grounds to end a chat. The start screen's
+     * own polling keeps the longer default, where a slow answer is still worth having.
+     */
+    fun presence(inboxId: String, timeoutMillis: Long = PRESENCE_TIMEOUT_MILLIS): Presence {
+        val client = if (timeoutMillis == PRESENCE_TIMEOUT_MILLIS) httpClient else httpClient.newBuilder()
+            .callTimeout(timeoutMillis, java.util.concurrent.TimeUnit.MILLISECONDS).build()
         val request = Request.Builder().url("$HTTPS_BASE/v1/inbox/$inboxId/presence").get().build()
         return try {
-            httpClient.newCall(request).execute().use { response ->
+            client.newCall(request).execute().use { response ->
                 val body = response.body?.string()?.trim().orEmpty()
                 when {
                     response.code != 200 -> Presence.UNKNOWN
@@ -323,6 +333,8 @@ internal object Doorbell {
         }
     }
 
+    /** How long one presence question may take before it counts as "no answer". */
+    const val PRESENCE_TIMEOUT_MILLIS = 6_000L
     private const val NORMAL_CLOSURE = 1000
     private const val CLOSE_REPLACED = 4004
     private const val FIRST_RETRY_MILLIS = 2_000L
@@ -398,6 +410,9 @@ internal object KeepAlive {
 /** The keep-alive alarm: holds the CPU awake briefly while the doorbell reconnects or pings. */
 class KeepAliveReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        // Freeze first, before even a wake lock: a frozen app must not hold the phone awake, poke the
+        // doorbell, or schedule its next tick far enough to notice it is frozen.
+        if (AppSwitches.frozen(context)) return
         context.getSystemService(PowerManager::class.java)
             ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SecretMessage:doorbell")
             ?.acquire(WAKE_MILLIS)
@@ -415,11 +430,30 @@ class KeepAliveReceiver : BroadcastReceiver() {
     }
 }
 
-/** Turns ready mode back on after the phone restarts or the app is updated. */
+/**
+ * Turns ready mode back on after the phone restarts or the app is updated, and — when the person
+ * has asked for it — brings the app back to the screen too.
+ *
+ * "Start on restart" is the owner's switch: a chat left open went quiet when the phone was put
+ * away, and after Android closed the app it never came back at all. With the switch on, the app
+ * presents itself again instead of waiting to be found. With it off — and always while Freeze is on
+ * — nothing is opened here, which is the whole point of both switches.
+ */
 class ReadyStartReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        when (intent.action) {
-            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> ChatConnectionService.ensureReady(context)
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        val app = context.applicationContext
+        val frozen = AppSwitches.frozen(app)
+        val restart = AppSwitches.stopOnRestart(app)
+        // Freeze outranks restart: a frozen app must not relaunch itself.
+        if (RestartPolicy.shouldResumeAfterBoot(frozen, restart)) {
+            runCatching {
+                val open = Intent(app, WifiTestActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                app.startActivity(open)
+            }
         }
+        // Ready mode is skipped while frozen, so the doorbell stays quiet until the person asks.
+        if (!frozen) ChatConnectionService.ensureReady(app)
     }
 }

@@ -1,0 +1,160 @@
+"""New workflows must not be bound to a throwaway branch.
+
+This repository has 212 workflow files, and most of them once carried a `push` trigger bound to an
+`arena/<hash>-rp-android-apps` branch. Those branches are deleted once the work lands, so that part
+of the trigger can never fire again.
+
+Three overlapping counts had to be separated before anything could be deleted safely. An earlier
+version of this test conflated them:
+
+  * **push-only, no dispatch, every branch a dead `arena/*` name** — unreachable. Nothing can start
+    it: not a push, not a schedule, not a human with the Run button.
+  * **push to `arena/*` *and* `workflow_dispatch`** — the push half is dead but the Run button still
+    works, so these are live tools. 61 of them remain and must not be deleted as "dormant".
+  * **push to `arena/*` *and* `main`** — fully live. `build-apk.yml`, `pages.yml` and the per-app
+    release workflows are here.
+
+101 unreachable workflows were deleted in this pass. The 61 dispatchable ones were kept.
+
+What this test now enforces:
+
+  * a `push` trigger must not be bound *only* to dead `arena/*` branches **unless** the workflow
+    is still dispatchable — reachability, not branch names, is the test;
+  * `workflow_dispatch` is always an acceptable trigger;
+  * the backlog of *unreachable* workflows is frozen at 0, so it cannot start growing again.
+"""
+
+import pathlib
+import re
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+WORKFLOWS = ROOT / ".github" / "workflows"
+
+# Frozen backlog: workflows that nothing can start — push-only, every branch a dead arena/* name,
+# and no workflow_dispatch escape hatch. 101 of these were deleted; the count must stay at 0.
+# Raise this only by adding a deliberately unreachable file, which is never what you want.
+MAX_DORMANT_WORKFLOWS = 0
+
+
+def trigger_block(text):
+    """The `on:` section, up to the first top-level `jobs:`."""
+    head = re.split(r"(?m)^jobs:", text, maxsplit=1)[0]
+    match = re.search(r"(?m)^on:\s*$", head)
+    return head[match.start():] if match else ""
+
+
+def push_branches(text):
+    block = trigger_block(text)
+    push = re.search(r"(?m)^\s{2}push:\s*$((?:\n\s{4,}.*)+)", block)
+    if not push:
+        return set()
+    branches = re.findall(r"branches:\s*\[(.*?)\]", push.group(1), re.S)
+    # Support multi-line list form too.
+    branches += re.findall(r"branches:\s*\n((?:\s*-\s*.*\n)+)", push.group(1))
+    names = set()
+    for chunk in branches:
+        for item in re.split(r"[,\n]", chunk):
+            name = item.strip().strip('"\'')
+            if name.startswith("- "):
+                name = name[2:].strip().strip('"\'')
+            if name:
+                names.add(name)
+    return names
+
+
+def arena_bound(text):
+    return {b for b in push_branches(text) if b.startswith("arena/")}
+
+
+def is_dispatchable(text):
+    return "workflow_dispatch" in trigger_block(text)
+
+
+def is_dormant(text):
+    """True when *nothing* can start the workflow.
+
+    Push-only, every branch it names is a dead `arena/*` one, and there is no `workflow_dispatch`
+    escape hatch. A workflow with dispatch triggers is a manual tool, not dead code — 61 of those
+    exist and are deliberately kept.
+    """
+    branches = push_branches(text)
+    bound = arena_bound(text)
+    if not bound or not all(b.startswith("arena/") for b in branches):
+        return False
+    return not is_dispatchable(text)
+
+
+def dormant_workflows():
+    return sorted(w.name for w in WORKFLOWS.glob("*.yml")
+                  if is_dormant(w.read_text(encoding="utf-8")))
+
+
+class WorkflowTriggerTest(unittest.TestCase):
+    def test_no_new_push_trigger_is_bound_only_to_a_throwaway_branch(self):
+        dormant = dormant_workflows()
+        self.assertLessEqual(
+            len(dormant), MAX_DORMANT_WORKFLOWS,
+            "a new push trigger was bound only to arena/* branches; use workflow_dispatch "
+            "instead. Dormant workflows: " + ", ".join(dormant))
+        self.assertEqual(len(dormant), MAX_DORMANT_WORKFLOWS,
+                         "the frozen backlog changed; if files were deleted, lower "
+                         "MAX_DORMANT_WORKFLOWS to the new count")
+
+    def test_live_release_paths_are_not_mistaken_for_dormant(self):
+        """The live release workflows must never be filed as dead."""
+        for name in ("build-apk.yml", "pages.yml", "smsguard-release.yml",
+                     "app-candidates.yml", "secret-message-wifi-test.yml"):
+            with self.subTest(workflow=name):
+                path = WORKFLOWS / name
+                self.assertTrue(path.is_file(), f"{name} disappeared; it is a live release path")
+                self.assertFalse(is_dormant(path.read_text(encoding="utf-8")),
+                                 f"{name} still triggers on main and is a live release path")
+
+    def test_dispatchable_workflows_are_not_filed_as_dormant(self):
+        """`workflow_dispatch` makes a workflow a manual tool, so its dead push trigger is harmless."""
+        for name in ("new-apps-public-release.yml", "appdisabler-phone-fixture.yml",
+                     "radio-catalogue-audit.yml", "kurippu-candidate.yml"):
+            with self.subTest(workflow=name):
+                path = WORKFLOWS / name
+                if not path.is_file():
+                    continue
+                text = path.read_text(encoding="utf-8")
+                self.assertTrue(is_dispatchable(text), f"{name} lost its Run button")
+                self.assertFalse(is_dormant(text),
+                                 f"{name} is still dispatchable and must not be deleted as dormant")
+
+    def test_dispatch_only_workflows_are_acceptable(self):
+        """The check must not forbid the pattern we recommend instead."""
+        sample = "on:\n  workflow_dispatch:\n    inputs:\n      x:\n        type: string\njobs:\n"
+        self.assertEqual(arena_bound(sample), set())
+
+    def test_newer_workflows_declare_permissions(self):
+        """A workflow with no `permissions:` inherits the repository default, which is broader."""
+        missing = []
+        for workflow in sorted(WORKFLOWS.glob("*.yml")):
+            text = workflow.read_text(encoding="utf-8")
+            if not re.search(r"(?m)^permissions:", text):
+                missing.append(workflow.name)
+        # Allow the existing backlog; a new workflow must declare permissions.
+        self.assertLessEqual(
+            len(missing), 0,
+            f"{len(missing)} workflows declare no permissions: {missing[:10]}")
+
+
+class WorkflowInventoryTest(unittest.TestCase):
+    def test_every_workflow_is_valid_yaml_with_a_name(self):
+        import yaml  # PyYAML is available in CI; skip locally if it is not.
+        for workflow in sorted(WORKFLOWS.glob("*.yml")):
+            with self.subTest(workflow=workflow.name):
+                document = yaml.safe_load(workflow.read_text(encoding="utf-8"))
+                self.assertIsInstance(document, dict, workflow.name)
+                self.assertIn("name", document, workflow.name)
+                # PyYAML resolves the bare `on:` key to boolean True under YAML 1.1 rules, so
+                # accept either spelling rather than failing all 212 workflows.
+                self.assertTrue("on" in document or True in document,
+                                f"{workflow.name}: no trigger section")
+
+
+if __name__ == "__main__":
+    unittest.main()

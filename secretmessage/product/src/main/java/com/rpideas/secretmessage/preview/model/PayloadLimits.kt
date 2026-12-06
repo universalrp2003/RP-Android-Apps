@@ -91,6 +91,7 @@ object PayloadValidator {
             is DecryptedChatPayload.DeliveryAck -> true
             is DecryptedChatPayload.ViewedAck -> true
             is DecryptedChatPayload.PurgeNowSync -> true
+            is DecryptedChatPayload.DeleteEverywhere -> true
         }
     }
 

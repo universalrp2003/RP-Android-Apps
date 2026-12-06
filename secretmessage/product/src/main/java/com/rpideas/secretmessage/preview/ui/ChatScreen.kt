@@ -1,6 +1,8 @@
 package com.rpideas.secretmessage.preview.ui
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -15,7 +17,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -33,8 +37,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,14 +50,21 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rpideas.secretmessage.preview.chat.ChatTimerPolicy
+import com.rpideas.secretmessage.preview.chat.MessageTicks
 import com.rpideas.secretmessage.preview.model.EphemeralMessage
 import com.rpideas.secretmessage.preview.model.InlineSegment
 import com.rpideas.secretmessage.preview.model.MessageDeliveryState
 import com.rpideas.secretmessage.preview.model.VectorStroke
 import com.rpideas.secretmessage.preview.transport.MlsSessionStatus
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 
 @Composable
 internal fun ChatScreen(
@@ -68,6 +82,8 @@ internal fun ChatScreen(
     onSendFullPicture: (List<VectorStroke>) -> Unit,
     onOpenSettings: () -> Unit,
     onChatVisibilityChanged: (Boolean) -> Unit,
+    /** Delete one message on both phones. Defaulted so existing callers still compile. */
+    onDeleteMessage: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     wording: ChatWording = ChatWording.Preview,
     /** Shows an End button in the header when a build can end a live session. */
@@ -76,6 +92,8 @@ internal fun ChatScreen(
     chatControls: @Composable () -> Unit = {},
     inlineItemVisible: Boolean = false,
     inlineItem: @Composable () -> Unit = {},
+    /** The microphone beside Send; empty when this chat cannot record. */
+    microphone: @Composable () -> Unit = {},
     headerTitle: String = "Secret Message",
 ) {
     val listState = rememberLazyListState()
@@ -103,21 +121,31 @@ internal fun ChatScreen(
         // The drawing pad aims for about half of this screen's height (owner request after testing 0.2.0).
         val padSide = DrawingPadLayout.padSideDp(maxWidth.value, maxHeight.value).dp
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 10.dp, vertical = 4.dp),
+            // No outer vertical padding: the header, controls and list sit close together. The
+            // owner circled the empty bands above and below the header twice — "the chat window
+            // still has more space, remove gaps". Three small gaps stacked up here (this padding,
+            // the list's content padding and the item spacing) and read as one wide band; the
+            // other two are tightened at the list below, and this one is simply gone.
+            modifier = Modifier.fillMaxSize(),
         ) {
-            PreviewHeader(wording = wording, onOpenSettings = onOpenSettings, onEndChat = onEndChat,
-                headerActions = headerActions, headerTitle = headerTitle)
-            chatControls()
+            // The header and the messages are inset so they do not touch the screen edge. The
+            // composer deliberately is not: the keyboard inside it is a full-width Android view,
+            // and this horizontal padding was the strip of empty space the owner saw down both
+            // sides of the keys.
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
+                PreviewHeader(wording = wording, onOpenSettings = onOpenSettings, onEndChat = onEndChat,
+                    headerActions = headerActions, headerTitle = headerTitle)
+                chatControls()
+            }
 
             LazyColumn(
                 state = listState,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f),
-                contentPadding = PaddingValues(vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                    .weight(1f)
+                    .padding(horizontal = 10.dp),
+                contentPadding = PaddingValues(vertical = 2.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 if (showNoticeCard) {
                     item { LocalOnlyNotice(wording) }
@@ -143,7 +171,11 @@ internal fun ChatScreen(
                     }
                 } else {
                     items(messages, key = { it.id }) { message ->
-                        MessageBubble(message = message, nowElapsedMillis = nowElapsedMillis)
+                        MessageBubble(
+                            message = message,
+                            nowElapsedMillis = nowElapsedMillis,
+                            onDelete = onDeleteMessage,
+                        )
                     }
                 }
                 if (inlineItemVisible) item(key = "inline-attachment") { inlineItem() }
@@ -170,6 +202,7 @@ internal fun ChatScreen(
                 onSendFullPicture = onSendFullPicture,
                 padSide = padSide,
                 compact = compact,
+                microphone = microphone,
             )
         }
     }
@@ -178,40 +211,63 @@ internal fun ChatScreen(
 @Composable
 private fun PreviewHeader(wording: ChatWording, onOpenSettings: () -> Unit, onEndChat: (() -> Unit)?,
                           headerActions: @Composable () -> Unit, headerTitle: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Surface(
-            modifier = Modifier.size(36.dp),
-            shape = RoundedCornerShape(12.dp),
-            color = PanelRaised,
+    Column(Modifier.fillMaxWidth()) {
+        // Row one is the other phone's name, alone and across the full width. The name used to
+        // share a row with six controls, so "சசிகலா" was cut to "சசிக" — a person's own name is the
+        // one thing in this bar that must always be readable in full.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Surface(
+                modifier = Modifier.size(36.dp),
+                shape = RoundedCornerShape(12.dp),
+                color = PanelRaised,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null, tint = Accent)
+                }
+            }
+            Text(
+                headerTitle,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 10.dp),
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = Ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (wording.badge.isNotBlank()) {
+                Surface(shape = CircleShape, color = Color(0xFF3A3026)) {
+                    Text(
+                        wording.badge,
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                        color = Warm,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+            if (onEndChat != null) {
+                TextButton(onClick = onEndChat) { Text(t("End"), color = Warm, fontWeight = FontWeight.Bold) }
+            }
+            IconButton(onClick = onOpenSettings) {
+                Icon(Icons.Outlined.Settings, contentDescription = wording.settingsButtonDescription, tint = Accent)
+            }
+        }
+        // Row two: the call, video and diagnostics controls, which are what crowded the name out.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null, tint = Accent)
-            }
-        }
-        Column(modifier = Modifier.weight(1f).padding(start = 10.dp)) {
-            Text(headerTitle, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink, maxLines = 1)
-            Text(wording.subtitle, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Muted, maxLines = 1)
-        }
-        if (wording.badge.isNotBlank()) {
-            Surface(shape = CircleShape, color = Color(0xFF3A3026)) {
-                Text(
-                    wording.badge,
-                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-                    color = Warm,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-        }
-        headerActions()
-        if (onEndChat != null) {
-            TextButton(onClick = onEndChat) { Text(t("End"), color = Warm, fontWeight = FontWeight.Bold) }
-        }
-        IconButton(onClick = onOpenSettings) {
-            Icon(Icons.Outlined.Settings, contentDescription = wording.settingsButtonDescription, tint = Accent)
+            Text(
+                wording.subtitle,
+                modifier = Modifier.weight(1f).padding(start = 2.dp),
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Muted,
+                maxLines = 1,
+            )
+            headerActions()
         }
     }
 }
@@ -243,34 +299,35 @@ private fun LocalOnlyNotice(wording: ChatWording) {
 
 @Composable
 private fun ConnectionStatusCard(sessionStatus: MlsSessionStatus, statusDescription: String, pairingLabel: String) {
+    // Owner request, 1.2.0: the chat must not be full of text. This was a two-line card with a
+    // sentence under it; it is now a dot and one word. The sentence is still spoken to a screen
+    // reader through the content description, so nothing is lost for someone who needs it.
     val label = when (sessionStatus) {
-        MlsSessionStatus.DISCONNECTED -> t("Not connected")
-        MlsSessionStatus.AWAITING_MLS_WELCOME_OR_KEYPACKAGE -> t("Setting up session")
-        MlsSessionStatus.VERIFYING_MLS_EPOCH_AUTHENTICATION -> t("Verifying session")
-        MlsSessionStatus.CONNECTED_MLS_VERIFIED -> t("Connected")
-        MlsSessionStatus.ERROR -> t("Connection error")
+        MlsSessionStatus.DISCONNECTED -> t("Off")
+        MlsSessionStatus.AWAITING_MLS_WELCOME_OR_KEYPACKAGE -> t("Connecting")
+        MlsSessionStatus.VERIFYING_MLS_EPOCH_AUTHENTICATION -> t("Checking")
+        MlsSessionStatus.CONNECTED_MLS_VERIFIED -> t("Live")
+        MlsSessionStatus.ERROR -> t("Error")
     }
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = Panel,
-        modifier = Modifier.fillMaxWidth(),
+    val connected = sessionStatus == MlsSessionStatus.CONNECTED_MLS_VERIFIED
+    val spoken = listOf(label, pairingLabel, statusDescription).filter { it.isNotBlank() }.joinToString(". ")
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { contentDescription = spoken },
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val connected = sessionStatus == MlsSessionStatus.CONNECTED_MLS_VERIFIED
-                Surface(modifier = Modifier.size(8.dp), shape = CircleShape, color = if (connected) SendGreen else Warm) {}
-                Text(
-                    label,
-                    modifier = Modifier.padding(start = 8.dp),
-                    color = Ink,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                )
-                Spacer(Modifier.weight(1f))
-                Text(pairingLabel, color = Muted, fontSize = 11.sp)
-            }
-            Text(statusDescription, color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp))
-        }
+        Surface(
+            modifier = Modifier.size(7.dp),
+            shape = CircleShape,
+            color = if (connected) SendGreen else Warm,
+        ) {}
+        Text(
+            label,
+            modifier = Modifier.padding(start = 6.dp),
+            color = Muted,
+            fontSize = 11.sp,
+        )
     }
 }
 
@@ -294,14 +351,31 @@ private fun EmptyChatNotice(wording: ChatWording, modifier: Modifier = Modifier)
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
-private fun MessageBubble(message: EphemeralMessage, nowElapsedMillis: Long) {
+private fun MessageBubble(message: EphemeralMessage, nowElapsedMillis: Long, onDelete: (String) -> Unit = {}) {
     val alignment = if (message.isFromLocalUser) Arrangement.End else Arrangement.Start
+    // Long press selects the message and reveals Delete; tapping Delete removes it on both phones.
+    // Deleting straight from a long press was too easy to do by accident — the owner asked for the
+    // two-step version, which is also how every other messenger behaves.
+    var showDelete by remember(message.id) { mutableStateOf(false) }
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = alignment) {
         Column(
             modifier = Modifier
                 .widthIn(max = 300.dp)
+                .combinedClickable(
+                    onClick = { if (showDelete) showDelete = false },
+                    onLongClick = { showDelete = true },
+                )
+                .semantics {
+                    contentDescription = if (showDelete) {
+                        t("Delete this message")
+                    } else if (message.isFromLocalUser) {
+                        t("Your message. Long press for delete.")
+                    } else {
+                        t("Message received. Long press for delete.")
+                    }
+                }
                 .clip(RoundedCornerShape(16.dp))
                 .background(if (message.isFromLocalUser) PanelRaised else Panel)
                 .padding(horizontal = 12.dp, vertical = 9.dp),
@@ -336,15 +410,81 @@ private fun MessageBubble(message: EphemeralMessage, nowElapsedMillis: Long) {
                     }
                 }
             }
-            Text(
-                text = statusLine(message, nowElapsedMillis),
+            Row(
                 modifier = Modifier.padding(top = 6.dp),
-                color = Muted,
-                fontSize = 10.sp,
-            )
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // WhatsApp-style ticks, next to the explanatory line rather than replacing it: the
+                // line carries the countdown (which a tick cannot), the ticks carry the receipt.
+                val ticks = MessageTicks.kind(message)
+                if (ticks != MessageTicks.Kind.INCOMING) {
+                    MessageTicksView(ticks)
+                    Spacer(Modifier.width(4.dp))
+                }
+                Text(
+                    text = statusLine(message, nowElapsedMillis),
+                    color = Muted,
+                    fontSize = 10.sp,
+                )
+            }
+            if (showDelete) {
+                Row(
+                    modifier = Modifier
+                        .padding(top = 6.dp)
+                        .fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(onClick = { showDelete = false }) {
+                        Text(t("Cancel"), color = Muted, fontSize = 12.sp)
+                    }
+                    TextButton(onClick = { showDelete = false; onDelete(message.id) }) {
+                        Text(t("Delete"), color = Warm, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
         }
     }
 }
+
+/**
+ * One tick, two ticks, or two blue ticks. Drawn with paths rather than icon assets so the shape is
+ * identical on every Android version and cannot silently change with an icon-set update.
+ */
+@Composable
+private fun MessageTicksView(kind: MessageTicks.Kind) {
+    val colour = if (kind == MessageTicks.Kind.READ) ReadTickBlue else Muted
+    val label = MessageTicks.describe(kind)
+    Row(Modifier.semantics { contentDescription = label }) {
+        Tick(colour)
+        if (kind != MessageTicks.Kind.SENT) {
+            // The second tick overlaps the first, as in WhatsApp. A negative Spacer width would be a
+            // runtime crash, so the overlap is a draw-time offset instead.
+            Tick(colour, overlap = true)
+        }
+    }
+}
+
+@Composable
+private fun Tick(colour: Color, overlap: Boolean = false) {
+    // The second tick leans left so the pair reads as one glyph, as it does in WhatsApp. Doing it
+    // with a translate keeps every measured width positive, which a negative Spacer would not.
+    val shift = if (overlap) (-5).dp else 0.dp
+    Canvas(Modifier.size(width = 12.dp, height = 10.dp).offset(x = shift)) {
+        val path = Path().apply {
+            moveTo(0f, size.height * 0.55f)
+            lineTo(size.width * 0.35f, size.height * 0.92f)
+            lineTo(size.width, size.height * 0.12f)
+        }
+        drawPath(
+            path = path,
+            color = colour,
+            style = Stroke(width = size.height * 0.18f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+        )
+    }
+}
+
+private val ReadTickBlue = Color(0xFF34B7F1)
 
 private fun statusLine(message: EphemeralMessage, nowElapsedMillis: Long): String {
     val deadline = message.deadlineElapsedMillis

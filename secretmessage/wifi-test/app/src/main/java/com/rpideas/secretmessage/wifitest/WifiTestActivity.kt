@@ -87,6 +87,10 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         runCatching { CalculatorMode.syncLauncher(this) }
         updateTaskAppearance()
         NotificationAppearance.refresh(this)
+        // 1.3.1 made the message channel silent. Android cannot remove a channel's sound, so the
+        // channel id changed; the old one is deleted here so the phone's notification settings show
+        // one message channel, not two.
+        LegacyChannels.drop(this)
         session = WifiChat.session(this)
         contactBook = Contacts.book(this)
         readyEnabled = ReadyMode.enabled(this)
@@ -97,6 +101,17 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
             }
         }
         chatViewModel = ViewModelProvider(this, factory)[ChatViewModel::class.java]
+        // The encrypted store is installed only here, in the app that keeps a history. The preview
+        // build leaves it null and keeps its "nothing is ever written down" behaviour.
+        val conversationStore = EncryptedConversationStore(this)
+        chatViewModel.conversationStore = conversationStore
+        // Deletions that could not be delivered wait here, encrypted, until the other phone is back.
+        chatViewModel.deletionJournal = EncryptedDeletionJournal(this)
+        // The chat knows a conversation by its hashed key; the journal needs the device ID itself.
+        chatViewModel.peerLookup = { key -> conversationStore.deviceFor(key) }
+        // A deletion must erase the stored voice note or file too, not just the message text.
+        chatViewModel.attachmentEraser = { assetKey -> EncryptedMessageStore(this).deleteAsset(assetKey) }
+        session.onPeerOpened = { device -> chatViewModel.openConversation(device) }
         appLock = AppLockController(this)
         appLock.lockForStart(chatViewModel.settings.value.appLockEnabled)
         engineInfo = NativeBridge.load()
@@ -105,6 +120,9 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         acceptInvite(intent)
         // A configuration change re-creates the activity with the same intent: answer only once.
         if (savedInstanceState == null) handleRingIntent(intent)
+        // Something shared into Phone to Phone from another app. Read here, and acted on once the
+        // chat has opened (if a chat is open at all) — a shared photo has nowhere to go without one.
+        if (savedInstanceState == null) handleShare(intent)
         // The app is on screen, so Android allows starting ready mode now.
         ChatConnectionService.ensureReady(this)
         setContent {
@@ -118,40 +136,60 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
                     deferredRing?.let { acceptRing(it) }
                     deferredRing = null
                 })
-            } else WifiTestApp(
-                viewModel = chatViewModel,
-                session = session,
-                contactBook = contactBook,
-                appLock = appLock,
-                versionLabel = BuildConfig.VERSION_NAME,
-                engineInfo = engineInfo,
-                pendingInvite = pendingInvite,
-                notice = notice,
-                settingsMessage = settingsMessage,
-                readyEnabled = readyEnabled,
-                calculatorEnabled = calculatorEnabled,
-                screenshotsAllowed = screenshotsAllowed,
-                onScreenshotsAllowed = { allowed -> setScreenshotSetting(allowed) },
-                onCalculatorEnabled = {
-                    calculatorEnabled = it
-                    updateTaskAppearance()
-                    NotificationAppearance.refresh(this)
-                },
-                resumeCount = resumeCount,
-                actions = this,
-                onUnlockRequest = ::requestUnlock,
-                onAppLockToggle = ::toggleAppLock,
-                onLeaveChatOpen = { moveTaskToBack(true) },
-                onChooseAttachment = {
-                    choosingFor = session.attachments.value
-                    if (choosingFor != null) chooseAttachment.launch(arrayOf("*/*"))
-                },
-                onSaveAttachment = { name ->
-                    savingFor = session.attachments.value
-                    if (savingFor != null) saveAttachment.launch(AttachmentUiController.safeName(name))
-                },
-                onSettingsClosed = { settingsMessage = null },
-            )
+            } else {
+                // Owner request, 1.1.0: an incoming chat request is answered on a full-screen
+                // surface with Answer and Decline, like a phone call, instead of making the person
+                // find the chat menu first. It only appears when this activity was opened for that
+                // ring, so it can never cover an existing chat or call.
+                val incomingRing = if (intent?.action == RingNotifier.ACTION_ANSWER) {
+                    Rings.pending.value?.takeIf { !it.expired() }
+                } else null
+                if (incomingRing != null) {
+                    IncomingCallScreen(
+                        ring = incomingRing,
+                        savedLabel = contactBook.find(incomingRing.invite.contact.deviceId)?.name,
+                        discreet = NotificationAppearance.discreet(this),
+                        onAnswer = { Rings.countAnswer(); acceptRing(Intent(this, WifiTestActivity::class.java)
+                            .setAction(RingNotifier.ACTION_ANSWER)
+                            .putExtra(RingNotifier.EXTRA_RING_ID, incomingRing.id)) },
+                        onDecline = { Rings.dismiss(this) },
+                    )
+                } else WifiTestApp(
+                    viewModel = chatViewModel,
+                    session = session,
+                    contactBook = contactBook,
+                    appLock = appLock,
+                    versionLabel = BuildConfig.VERSION_NAME,
+                    engineInfo = engineInfo,
+                    pendingInvite = pendingInvite,
+                    notice = notice,
+                    settingsMessage = settingsMessage,
+                    readyEnabled = readyEnabled,
+                    calculatorEnabled = calculatorEnabled,
+                    screenshotsAllowed = screenshotsAllowed,
+                    onScreenshotsAllowed = { allowed -> setScreenshotSetting(allowed) },
+                    onCalculatorEnabled = {
+                        calculatorEnabled = it
+                        updateTaskAppearance()
+                        NotificationAppearance.refresh(this)
+                    },
+                    resumeCount = resumeCount,
+                    actions = this,
+                    onUnlockRequest = ::requestUnlock,
+                    onAppLockToggle = ::toggleAppLock,
+                    onChooseAttachment = {
+                        choosingFor = session.attachments.value
+                        if (choosingFor != null) chooseAttachment.launch(arrayOf("*/*"))
+                    },
+                    onSaveAttachment = { name ->
+                        savingFor = session.attachments.value
+                        if (savingFor != null) saveAttachment.launch(AttachmentUiController.safeName(name))
+                    },
+                    onOpenAttachment = ::openReceivedAttachment,
+                    onShareAttachment = ::shareReceivedAttachment,
+                    onSettingsClosed = { settingsMessage = null },
+                )
+            }
         }
     }
 
@@ -204,12 +242,60 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         setIntent(intent)
         acceptInvite(intent)
         handleRingIntent(intent)
+        handleShare(intent)
+    }
+
+    /**
+     * A file or text shared into this app from Android's share sheet.
+     *
+     * The app now appears in that sheet (the owner's screenshot showed it missing). What it does
+     * with the share is deliberately small: text that is an invite becomes the invite, and a file is
+     * handed to the open chat's own attach path. With no chat open, a file cannot be sent — there is
+     * no server holding it — so the screen says to start a chat first instead of quietly dropping it.
+     */
+    private fun handleShare(intent: Intent?) {
+        val received = SharedInbox.read(intent) ?: return
+        // The share was consumed. A re-created activity reads the same Intent again, so the action
+        // is cleared to keep one share from being attached twice. setAction is the setter: Intent
+        // does not expose its action as a mutable Kotlin property.
+        intent?.setAction(null)
+        when (received) {
+            is SharedInbox.Received.Text -> {
+                val invite = if (received.invite) SharedInbox.inviteIn(received.value) else null
+                if (invite != null) {
+                    pendingInvite = invite
+                    notice = "Invite received. Tap Join this chat."
+                } else {
+                    notice = "Text was shared into Phone to Phone. Open a chat and paste it to send it."
+                }
+            }
+            is SharedInbox.Received.Files -> {
+                val owner = session.attachments.value
+                if (owner == null) {
+                    notice = "Start or open a chat first, then share the file again. Nothing is " +
+                        "stored on a server, so a shared file has nowhere to wait."
+                } else {
+                    // One at a time: the attach path holds one file, which is also what the other
+                    // phone expects to receive at once.
+                    owner.send(received.uris.first())
+                    if (received.uris.size > 1) {
+                        notice = "Sending ${received.names.first()}. Share the other files one at a time."
+                    }
+                }
+            }
+            is SharedInbox.Received.Unusable -> notice = received.why
+        }
     }
 
     override fun onStart() {
         super.onStart()
         session.setAppVisible(true)
         appLock.onStart()
+        // Lets RingPresentation know the app is in use, so an incoming ring is allowed to raise it.
+        RingPresentation.markVisible()
+        // Coming back to the app is the moment a deletion chosen while the other phone was offline
+        // can finally be delivered. It is a no-op when nothing is queued.
+        chatViewModel.syncPendingDeletions()
     }
 
     override fun onResume() {
@@ -299,6 +385,7 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
     }
 
     override fun callContact(deviceId: String) {
+        if (refusedWhenFrozen(AppSwitches.Action.START_CALL)) return
         // Chat on a phone that is calling this phone answers that call instead of calling back.
         val ringing = Rings.pending.value?.takeIf { !it.expired() && it.invite.contact.deviceId == deviceId }
         if (ringing != null) {
@@ -308,6 +395,34 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         val contact = contactBook.find(deviceId) ?: return
         askForNotificationsOnce()
         notice = session.callContact(contact)
+    }
+
+    /**
+     * "Chat" asks for a chat. It used to call [callContact], so the other phone rang continuously
+     * and showed an answer screen for a text conversation — the owner's bug 3.
+     */
+    override fun requestChat(deviceId: String) {
+        if (refusedWhenFrozen(AppSwitches.Action.START_CHAT)) return
+        val ringing = Rings.pending.value?.takeIf { !it.expired() && it.invite.contact.deviceId == deviceId }
+        if (ringing != null) {
+            answerRing()
+            return
+        }
+        val contact = contactBook.find(deviceId) ?: return
+        askForNotificationsOnce()
+        notice = session.requestChat(contact)
+    }
+
+    /**
+     * A remembered phone with no doorbell gets an honest sentence and one way forward.
+     *
+     * Saying "not reachable" and stopping was the bug: the phone *is* reachable, with an invite, and
+     * the app already knows how to send one. So this points at the button that works rather than
+     * leaving the person with a dead row.
+     */
+    override fun explainMissingDoorbell(deviceId: String) {
+        // One sentence, in one place, so the list and the session cannot tell different stories.
+        notice = LanChatSession.DOORBELL_MISSING_NOTE
     }
 
     override fun renameContact(deviceId: String, name: String) {
@@ -325,6 +440,9 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
     }
 
     override fun answerRing() {
+        if (refusedWhenFrozen(AppSwitches.Action.ANSWER_CHAT)) return
+        // Answering from inside the app must silence the phone too, not only the notification path.
+        ChatNotification.stopRinging(this)
         val ring = Rings.take(this, null)
         notice = if (ring == null) RING_EXPIRED else session.answerRing(ring)
     }
@@ -337,6 +455,19 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         readyEnabled = enabled
         if (enabled) askForNotificationsOnce()
         ReadyMode.setEnabled(this, enabled)
+    }
+
+    /**
+     * Refuses an action while the app is frozen, and says why.
+     *
+     * One helper rather than a check in each place: the point of Freeze is that nothing gets out,
+     * and a rule repeated in five places is a rule with four chances to be forgotten. Ending a chat
+     * is deliberately not routed through here, so Freeze can never trap someone inside the app.
+     */
+    private fun refusedWhenFrozen(action: AppSwitches.Action): Boolean {
+        if (!AppSwitches.blocked(Freeze.isFrozen(this), action)) return false
+        notice = FROZEN_NOTE
+        return true
     }
 
     override fun openBatterySettings() {
@@ -357,6 +488,45 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         notice = session.join(inviteText)
     }
 
+    /**
+     * Opens the file that just arrived with the phone's own viewer, the way WhatsApp does.
+     *
+     * The file is handed over through a FileProvider, so the viewer gets one file, read-only, for as
+     * long as it needs it — no storage permission, and no other file of this app's is reachable.
+     */
+    private fun openReceivedAttachment() {
+        val controller = session.attachments.value ?: return
+        materialiseIfNeeded(controller) { file ->
+            notice = when (val result = MediaOpener.open(this, file, "$packageName.files")) {
+                MediaOpener.Result.Opened -> null
+                MediaOpener.Result.NoViewer ->
+                    "This phone has no app that opens ${file?.name?.substringAfterLast('.')?.uppercase() ?: "this file"}."
+                is MediaOpener.Result.Unavailable -> result.why
+            }
+        }
+    }
+
+    /** Shares the file that just arrived with another app the owner picks, as WhatsApp does. */
+    private fun shareReceivedAttachment() {
+        val controller = session.attachments.value ?: return
+        materialiseIfNeeded(controller) { file ->
+            val result = MediaOpener.share(this, file, "$packageName.files", "Send this file on")
+            if (result is MediaOpener.Result.Unavailable) notice = result.why
+        }
+    }
+
+    /**
+     * Gives [action] a readable file: the live receive when it is still in the cache, or a
+     * decrypted temporary of the stored copy when the cache is gone, deleted as soon as the answer
+     * comes back. The viewer only ever sees one file, for one request.
+     */
+    private fun materialiseIfNeeded(controller: AttachmentUiController, use: (java.io.File?) -> Unit) {
+        controller.openableFile()?.let { file -> use(file); return }
+        val temporary = controller.materialiseStored()
+        use(temporary)
+        controller.discardTemporary(temporary)
+    }
+
     private fun acceptInvite(intent: Intent?) {
         val data = intent?.data ?: return
         if (InviteLink.acceptsScheme(data.scheme) && data.host == InviteLink.HOST) {
@@ -366,6 +536,18 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
     }
 
     private fun handleRingIntent(intent: Intent?) {
+        // Declining from the notification must stop the continuous ring immediately, and must not
+        // leave the person dropped into an app they did not ask to open.
+        if (intent?.action == ChatNotification.ACTION_DECLINE_CALL) {
+            Rings.dismiss(this)
+            if (!calculatorLocked) finish()
+            return
+        }
+        // Opening "new message" clears the message alert; the chat itself is opened normally.
+        if (intent?.action == ChatNotification.ACTION_OPEN_INBOX) {
+            ChatNotification.cancelMessages(this)
+            return
+        }
         if (intent?.action != RingNotifier.ACTION_ANSWER) return
         if (calculatorEnabled && calculatorLocked) deferredRing = intent else acceptRing(intent)
     }
@@ -373,6 +555,8 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
     /** Answers the chat request that the person tapped in the notification. */
     private fun acceptRing(intent: Intent?) {
         if (intent?.action != RingNotifier.ACTION_ANSWER) return
+        // Answering ends the ringing sound before the chat begins.
+        ChatNotification.stopRinging(this)
         val id = intent.getStringExtra(RingNotifier.EXTRA_RING_ID)
         // While connected, opening the notification shows the dialog instead of silently ending
         // an existing chat or call. The user must explicitly confirm replacement there.
@@ -461,6 +645,7 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
 
     private companion object {
         const val RING_EXPIRED = "That chat request has expired. Ask the other phone to call again."
+        const val FROZEN_NOTE = "Freeze is on. Turn it off in Settings to send, call or receive."
     }
 
     private fun turnOffUnavailableLock() {

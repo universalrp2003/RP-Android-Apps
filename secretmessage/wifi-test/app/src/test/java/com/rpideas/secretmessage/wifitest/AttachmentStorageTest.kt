@@ -33,12 +33,26 @@ class AttachmentStorageTest {
             storage.prepare(ByteArrayInputStream(byteArrayOf(1)), id, "../bad", "text/plain", false)
         }
         assertThrows(IllegalArgumentException::class.java) {
-            storage.prepare(ByteArrayInputStream(ByteArray(AttachmentReceiveGuard.MAX_BYTES.toInt() + 1)), id, "large.bin", "application/octet-stream", false)
+            // A stream that only *claims* to be over the limit: allocating the real size would make
+            // this test cost a third of a gigabyte as soon as the cap is raised.
+            storage.prepare(OversizedStream(AttachmentReceiveGuard.MAX_BYTES + 1), id, "large.bin", "application/octet-stream", false)
         }
         val badClose = object : ByteArrayInputStream(byteArrayOf(1)) { override fun close() { throw IOException() } }
         assertThrows(IOException::class.java) { storage.prepare(badClose, id, "f.txt", "text/plain", false) }
         assertTrue(directory.listFiles()!!.isEmpty())
         storage.close()
+    }
+
+    /** Endless zeroes: enough to cross any size limit without reserving the memory for it. */
+    private class OversizedStream(private var remaining: Long) : java.io.InputStream() {
+        override fun read(): Int = if (remaining-- > 0) 0 else -1
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (remaining <= 0) return -1
+            val n = minOf(len.toLong(), remaining).toInt()
+            java.util.Arrays.fill(b, off, off + n, 0)
+            remaining -= n
+            return n
+        }
     }
 
     @Test fun staleCleanupIsFlatAndNeverTouchesUnownedFiles() {

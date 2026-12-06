@@ -92,6 +92,7 @@ printf 'no\n' | "$AVDMANAGER" create avd --force --name "$AVD_NAME" --package "$
 
 STEP="boot emulator"
 
+# A notice per step, so a 30-minute timeout names the step it died in rather than the whole job.
 echo "::notice title=Emulator step::${STEP}"
 "$ADB" kill-server >/dev/null 2>&1 || true
 "$ADB" start-server >/dev/null 2>&1
@@ -131,7 +132,7 @@ dump_ui() {
     # Some uiautomator failures exit zero without writing a file. Never reuse
     # an earlier viewport's XML as evidence for the current assertion.
     if "$ADB" shell rm -f /sdcard/window.xml >/dev/null 2>&1 \
-      && "$ADB" shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 \
+      && timeout 60 "$ADB" shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 \
       && "$ADB" shell cat /sdcard/window.xml > "$UI_XML" 2>/dev/null \
       && grep -q '<hierarchy' "$UI_XML"; then
       return 0
@@ -251,9 +252,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEBUG_APK="$ROOT/app/build/outputs/apk/debug/app-debug.apk"
 TEST_APK="$ROOT/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
 [[ -s "$DEBUG_APK" && -s "$TEST_APK" ]] || fail "Missing debug app or WebRTC instrumentation APK"
-"$ADB" install -r "$DEBUG_APK" > "$WORK/voice-install.log" 2>&1 || fail "$(cat "$WORK/voice-install.log")"
-"$ADB" install -r "$TEST_APK" >> "$WORK/voice-install.log" 2>&1 || fail "$(cat "$WORK/voice-install.log")"
-"$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VoiceMediaNativeTest \
+timeout 300 "$ADB" install -r "$DEBUG_APK" > "$WORK/voice-install.log" 2>&1 || fail "$(cat "$WORK/voice-install.log")"
+timeout 300 "$ADB" install -r "$TEST_APK" >> "$WORK/voice-install.log" 2>&1 || fail "$(cat "$WORK/voice-install.log")"
+timeout 900 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VoiceMediaNativeTest \
   com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/voice-test.log" 2>&1 \
   || fail "$(cat "$WORK/voice-test.log")"
 grep -q 'OK (3 tests)' "$WORK/voice-test.log" || fail "$(cat "$WORK/voice-test.log")"
@@ -261,7 +262,7 @@ grep -q 'OK (3 tests)' "$WORK/voice-test.log" || fail "$(cat "$WORK/voice-test.l
 STEP="video camera permission boundary (no camera capture)"
 
 echo "::notice title=Emulator step::${STEP}"
-"$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.ForegroundVideoCameraNativeTest \
+timeout 900 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.ForegroundVideoCameraNativeTest \
   com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/video-camera-test.log" 2>&1 \
   || fail "$(cat "$WORK/video-camera-test.log")"
 grep -q 'OK (2 tests)' "$WORK/video-camera-test.log" || fail "$(cat "$WORK/video-camera-test.log")"
@@ -269,7 +270,7 @@ grep -q 'OK (2 tests)' "$WORK/video-camera-test.log" || fail "$(cat "$WORK/video
 STEP="native audio and video SDP and local transport without camera capture"
 
 echo "::notice title=Emulator step::${STEP}"
-"$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VideoSdpNativeTest \
+timeout 900 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VideoSdpNativeTest \
   com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/video-sdp-test.log" 2>&1 \
   || fail "$(cat "$WORK/video-sdp-test.log")"
 grep -q 'OK (1 test)' "$WORK/video-sdp-test.log" || fail "$(cat "$WORK/video-sdp-test.log")"
@@ -308,7 +309,7 @@ for attempt in 1 2 3; do
   STEP="two native voice coordinators, emulator only (attempt $attempt)"
   echo "::notice title=Emulator step::${STEP}"
   log="$WORK/voice-integration-$attempt.log"
-  "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VoiceCallIntegrationNativeTest \
+  timeout 600 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VoiceCallIntegrationNativeTest \
     com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$log" 2>&1 \
     || fail "$(cat "$log")"
   grep -q 'OK (1 test)' "$log" || fail "$(cat "$log")"
@@ -317,43 +318,43 @@ STEP="incoming voice notification lifecycle, emulator only"
 echo "::notice title=Emulator step::${STEP}"
 "$ADB" shell pm grant com.rpideas.secretmessage.debug android.permission.POST_NOTIFICATIONS \
   || fail "Could not grant the debug app notification permission"
-"$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VoiceIncomingNotificationTest \
+timeout 900 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VoiceIncomingNotificationTest \
   com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/voice-notification.log" 2>&1 \
   || fail "$(cat "$WORK/voice-notification.log")"
 grep -q 'OK (2 tests)' "$WORK/voice-notification.log" || fail "$(cat "$WORK/voice-notification.log")"
 STEP="explicit speaker route and cleanup, emulator only"
 echo "::notice title=Emulator step::${STEP}"
-"$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VoiceSpeakerRouteNativeTest \
+timeout 900 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VoiceSpeakerRouteNativeTest \
   com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/voice-speaker.log" 2>&1 \
   || fail "$(cat "$WORK/voice-speaker.log")"
 grep -q 'OK (1 test)' "$WORK/voice-speaker.log" || fail "$(cat "$WORK/voice-speaker.log")"
 STEP="synthetic attachment consent, private cache and document save, emulator only"
 echo "::notice title=Emulator step::${STEP}"
-"$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.AttachmentUiNativeTest \
+timeout 900 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.AttachmentUiNativeTest \
   com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/attachment-ui.log" 2>&1 \
   || fail "$(cat "$WORK/attachment-ui.log")"
 grep -q 'OK (3 tests)' "$WORK/attachment-ui.log" || fail "$(cat "$WORK/attachment-ui.log")"
 STEP="short private voice-note recording, emulator microphone (not an audible or two-phone test)"
 echo "::notice title=Emulator step::${STEP}"
-"$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VoiceNoteRecordingNativeTest \
+timeout 900 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VoiceNoteRecordingNativeTest \
   com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/voice-note-recording.log" 2>&1 \
   || fail "$(cat "$WORK/voice-note-recording.log")"
 grep -q 'OK (1 test)' "$WORK/voice-note-recording.log" || fail "$(cat "$WORK/voice-note-recording.log")"
 STEP="private voice-note draft cleanup, emulator only (no audio capture)"
 echo "::notice title=Emulator step::${STEP}"
-"$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VoiceNoteStorageNativeTest \
+timeout 900 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VoiceNoteStorageNativeTest \
   com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/voice-note-storage.log" 2>&1 \
   || fail "$(cat "$WORK/voice-note-storage.log")"
 grep -q 'OK (1 test)' "$WORK/voice-note-storage.log" || fail "$(cat "$WORK/voice-note-storage.log")"
 STEP="embedded Tamilan keyboard, emulator only"
 echo "::notice title=Emulator step::${STEP}"
-"$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.preview.ui.EmbeddedKeyboardNativeTest \
+timeout 900 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.preview.ui.EmbeddedKeyboardNativeTest \
   com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/embedded-keyboard.log" 2>&1 \
   || fail "$(cat "$WORK/embedded-keyboard.log")"
 grep -q 'OK (2 tests)' "$WORK/embedded-keyboard.log" || fail "$(cat "$WORK/embedded-keyboard.log")"
 STEP="screenshot preference and window privacy, emulator only"
 echo "::notice title=Emulator step::${STEP}"
-"$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.ScreenshotPrivacyNativeTest \
+timeout 900 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.ScreenshotPrivacyNativeTest \
   com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/screenshot-privacy.log" 2>&1 \
   || fail "$(cat "$WORK/screenshot-privacy.log")"
 grep -q 'OK (1 test)' "$WORK/screenshot-privacy.log" || fail "$(cat "$WORK/screenshot-privacy.log")"
@@ -371,12 +372,19 @@ if [[ -n "$PHONE_TO_PHONE_APK" ]]; then
     || fail "$(cat "$WORK/phone-to-phone-install.log")"
   "$ADB" install -r "$PHONE_TEST_APK" >> "$WORK/phone-to-phone-install.log" 2>&1 \
     || fail "$(cat "$WORK/phone-to-phone-install.log")"
+  # Count the tests the class actually declares instead of pinning a literal. This said
+  # "OK (1 test)" while the class had two, so a fully green run still failed the step — and adding a
+  # test to the class would have broken it again.
+  BRAND_TEST_FILE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/phone-to-phone/app/src/androidTest/java/com/rpideas/secretmessage/wifitest/PhoneToPhoneBrandNativeTest.kt"
+  BRAND_TESTS="$(grep -c '^\s*@Test' "$BRAND_TEST_FILE")"
+  [[ "$BRAND_TESTS" -gt 0 ]] || fail "Could not count Phone to Phone brand tests in $BRAND_TEST_FILE"
   timeout 120 "$ADB" shell am instrument -w -r \
     -e class com.rpideas.secretmessage.wifitest.PhoneToPhoneBrandNativeTest \
     com.rpideas.phonetophone.debug.test/androidx.test.runner.AndroidJUnitRunner \
     > "$WORK/phone-to-phone-brand-test.log" 2>&1 \
     || fail "$(cat "$WORK/phone-to-phone-brand-test.log")"
-  grep -q 'OK (1 test)' "$WORK/phone-to-phone-brand-test.log" || fail "$(cat "$WORK/phone-to-phone-brand-test.log")"
+  grep -q "OK ($BRAND_TESTS test" "$WORK/phone-to-phone-brand-test.log" \
+    || fail "$(cat "$WORK/phone-to-phone-brand-test.log")"
   "$ADB" uninstall com.rpideas.phonetophone.debug.test >/dev/null
   "$ADB" uninstall com.rpideas.phonetophone.debug >/dev/null
 fi
@@ -384,7 +392,7 @@ fi
 STEP="install and launch"
 
 echo "::notice title=Emulator step::${STEP}"
-"$ADB" install -r "$APK" > "$WORK/install.log" 2>&1 || fail "$(cat "$WORK/install.log")"
+timeout 300 "$ADB" install -r "$APK" > "$WORK/install.log" 2>&1 || fail "$(cat "$WORK/install.log")"
 # Grant the notification permission up front so its system dialog does not cover the screen.
 "$ADB" shell pm grant "$PACKAGE" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
 "$ADB" logcat -c
@@ -398,14 +406,20 @@ wait_for text "No remembered phones yet." contains 40
 tap content-desc "Settings"
 scroll_until text "தமிழ்"
 tap text "தமிழ்"
-wait_for text "மொழி" equals 20
+# Switching language rebuilds the page and keeps its scroll position, so the section heading this
+# proves the switch by can be above the viewport. Scroll for it, exactly as the English case does.
+scroll_until text "மொழி" equals
 scroll_until text "English"
 tap text "English"
 "$ADB" shell input keyevent 4
 sleep 1
 wait_for text "No remembered phones yet." contains 20
 tap content-desc "Calls"
+# The calling notes are behind a drop-down now (report 11 moved them off the page), so the
+# walk-through opens it and reads the sentence, exactly as a person would.
+tap content-desc "How calling and status work"
 wait_for text "A call first connects a verified chat; the other phone must answer both requests."
+tap content-desc "How calling and status work"
 tap content-desc "Chats"
 tap content-desc "New chat"
 wait_for text "Start or join a chat" equals 20
@@ -443,9 +457,10 @@ STEP="settings"
 
 echo "::notice title=Emulator step::${STEP}"
 tap content-desc "Settings"
-wait_for text "Recipient view timer"
-# The app's wording replaces the preview's ("This preview cannot deliver messages …").
-wait_for text "It starts on both phones when the other person views your message." contains
+# There is one timer now, and the settings screen says so. The 60–300 second slider that used to
+# own this wording was removed on the owner's instruction, so this asserts the live screen instead.
+wait_for text "How long each message lasts"
+wait_for text "This is the only timer" contains
 scroll_until content-desc "Allow screenshots"
 wait_for text "Off: screen capture is blocked"
 tap content-desc "Allow screenshots"
@@ -561,7 +576,7 @@ fi
 # All content is fresh synthetic data. The extra is accepted only by debug builds on emulator.
 STEP="capture synthetic interface screenshots"
 echo "::notice title=Emulator step::${STEP}"
-"$ADB" install -r "$DEBUG_APK" > "$WORK/screenshot-install.log" 2>&1 || fail "$(cat "$WORK/screenshot-install.log")"
+timeout 300 "$ADB" install -r "$DEBUG_APK" > "$WORK/screenshot-install.log" 2>&1 || fail "$(cat "$WORK/screenshot-install.log")"
 PACKAGE=com.rpideas.secretmessage.debug
 # Toggling readiness requests notification permission; do not let the OS dialog cover screenshots.
 "$ADB" shell pm grant "$PACKAGE" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true

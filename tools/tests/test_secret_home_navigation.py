@@ -10,9 +10,13 @@ class HomeNavigation(unittest.TestCase):
         home = (K / 'MessengerHome.kt').read_text()
         connect = (K / 'ConnectScreen.kt').read_text()
         activity = (K / 'WifiTestActivity.kt').read_text()
-        for text in ('onInvitation', 'onOpenSettings', 'contact.deviceId', 'actions.callContact',
+        # Chat opens a chat; the phone icon places a call. Tapping the row used to call, which made
+        # the other phone ring for a text conversation.
+        for text in ('onInvitation', 'onOpenSettings', 'contact.deviceId', 'actions.requestChat',
                      'Doorbell.Presence.UNKNOWN', 'Online status unavailable', 'tr("Chats")', 'tr("Calls")'):
             self.assertIn(text, home)
+        self.assertNotIn('actions.callContact', home,
+                         "the home list must not place a call when the person asked for a chat")
         self.assertIn('onVoiceContact(contact.deviceId)', home)
         self.assertIn('the other phone must answer both requests', home)
         self.assertIn('readOnly = true', connect)
@@ -29,7 +33,8 @@ class HomeNavigation(unittest.TestCase):
         self.assertIn('Lifecycle.Event.ON_PAUSE) pendingVoice = null', root)
         self.assertIn('onAutoStartConsumed()', voice)
         self.assertIn('request(Request.START)', voice)
-        self.assertIn('attachments?.let { AttachmentPanel(', root)
+        self.assertIn('attachments?.let', root)
+        self.assertIn('AttachmentPanel(session, it, onChooseAttachment, onSaveAttachment,', root)
         self.assertIn('ChatFeatureControls(', root)
         self.assertIn('VoiceHandshake.Phase.RINGING_IN) showCall = true', voice)
         self.assertIn('Lifecycle.Event.ON_STOP -> stop()', voice)

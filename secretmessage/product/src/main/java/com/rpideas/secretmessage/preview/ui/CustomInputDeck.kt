@@ -25,11 +25,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,7 +63,18 @@ internal enum class DrawingPadSubMode {
 internal enum class DrawnLetterSizePreset(val label: String, val heightDp: Float) {
     SMALL("Small", 26f),
     MEDIUM("Medium", 38f),
-    LARGE("Large", 54f),
+    LARGE("Large", 54f);
+
+    companion object {
+        /**
+         * The size drawn letters are inserted at.
+         *
+         * The S / M / L buttons were removed on the owner's instruction — "letter default size is L,
+         * extra L default, remove S M L selection button" — so there is one size and nothing to
+         * choose. [LARGE] stays the value the buttons used to select by default.
+         */
+        val DEFAULT = LARGE
+    }
 }
 
 /**
@@ -99,14 +108,26 @@ internal fun CustomInputDeck(
     padSide: Dp,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    /**
+     * The microphone, placed immediately left of Send.
+     *
+     * The owner asked for it here — "put mic button near right chat window above keyboard" — so a
+     * voice message is reachable without opening the attach panel first. Defaulted to nothing so
+     * the preview and the interface tests keep compiling unchanged.
+     */
+    microphone: @Composable () -> Unit = {},
 ) {
     var deckMode by remember { mutableStateOf(InputDeckMode.KEYBOARD) }
     var deckVisible by remember { mutableStateOf(false) }
     // The internal keyboard is not a system IME. Consume Back here before the chat's Back handler.
     BackHandler(enabled = deckVisible) { deckVisible = false }
     var drawSubMode by remember { mutableStateOf(DrawingPadSubMode.FULL_PICTURE) }
-    var lineWidthDp by remember { mutableFloatStateOf(DEFAULT_LINE_WIDTH_DP) }
-    var letterSizePreset by remember { mutableStateOf(DrawnLetterSizePreset.MEDIUM) }
+    // The line-width slider was removed on the owner's instruction, so the pen is one fixed width.
+    // There is nothing to remember between visits, and nothing to slide: the pad is used for
+    // pictures and for letters, and a 6 dp stroke reads as a pen in both.
+    val lineWidthDp = DEFAULT_LINE_WIDTH_DP
+    // One size, chosen by the app rather than by a row of buttons. See DrawnLetterSizePreset.DEFAULT.
+    val letterSizePreset = DrawnLetterSizePreset.DEFAULT
     val completedStrokes = remember { mutableStateListOf<VectorStroke>() }
 
     Column(
@@ -157,6 +178,7 @@ internal fun CustomInputDeck(
                 }
             }
             Spacer(Modifier.width(8.dp))
+            microphone()
             Button(
                 onClick = onSendInlineMessage,
                 enabled = canSend,
@@ -221,38 +243,6 @@ internal fun CustomInputDeck(
                         drawSubMode = DrawingPadSubMode.INLINE_LETTER
                     },
                 )
-                Spacer(Modifier.weight(1f))
-                if (drawSubMode == DrawingPadSubMode.INLINE_LETTER) {
-                    DrawnLetterSizePreset.entries.forEach { preset ->
-                        val sizeDescription = t("{0} letter size", t(preset.label))
-                        DeckToggle(
-                            label = preset.label.take(1),
-                            selected = letterSizePreset == preset,
-                            onClick = { letterSizePreset = preset },
-                            modifier = Modifier.semantics { contentDescription = sizeDescription },
-                        )
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = t("Line {0}", lineWidthDp.toInt()),
-                    color = Muted,
-                    fontSize = 11.sp,
-                    modifier = Modifier.width(56.dp),
-                )
-                Slider(
-                    value = lineWidthDp,
-                    onValueChange = { lineWidthDp = it },
-                    valueRange = 2f..18f,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(30.dp),
-                )
             }
 
             // The pad takes the room left between the control rows, up to [padSide]. The rows are
@@ -308,6 +298,9 @@ internal fun CustomInputDeck(
                 }
             }
 
+            // Undo, Clear and Del sit directly under the pad — all the drawing tools in one row, the
+            // way the owner drew it. The pad gets the space the old order row and the line slider
+            // used to take, so it starts higher up the screen.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(5.dp),

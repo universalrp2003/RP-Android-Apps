@@ -6,6 +6,24 @@ Before that, it built **Secret Message TEST** (`com.rpideas.secretmessage.wifite
 
 The offline preview (`../product`, `com.rpideas.secretmessage.preview`) is unchanged in behaviour: it still has no network permission, no native library and only the unconnected transport, and its own workflow keeps checking that. This build compiles the same product sources and adds the Wi-Fi connection here; the two can be installed side by side.
 
+## Unreleased fixes for bug report #10
+
+- **Voice note press and release** sent the note and then it vanished from both phones: a quick
+  release dropped the recording before it was written, and a successful send was never
+  acknowledged. Both fixed in `VoiceNotePanel.kt`, with "Hold to record, then release to send"
+  for a genuinely too-quick press.
+- **Home with a chat open**: the three-minute away timer was ending the chat in the background,
+  which also blocked every new chat. It now runs only when **Start on restart** is on.
+- **"Not reachable": nothing to tap**: a remembered phone without a doorbell card had a disabled
+  row. The row always acts now and explains the invite.
+- **Freeze** (new): while on, the app sends nothing, receives nothing, shows no notification,
+  rings for nothing, takes no wake lock and is not restarted by Android; ending a chat and
+  turning Freeze off always work. It deletes nothing.
+- **Start on restart** (new): brings the app back after a restart when asked, ends a chat whose
+  other phone has been positively gone for three minutes, and is only usable while Freeze is off.
+
+Details: [docs/secret-message-bug-report-10.md](../../docs/secret-message-bug-report-10.md).
+
 ## 1.1.0 (published on 18 October 2026)
 
 Owner requests after testing 1.0.0 on two phones, with the owner's choices of 17 October 2026:
@@ -49,7 +67,7 @@ If either phone loses its connection (for example, switching between Wi-Fi and m
 
 ## Signing and publishing
 
-- **Key:** `.github/workflows/secret-message-signing-key.yml` created the release key once, inside CI, as a PKCS12 keystore (RSA 4096, alias `secretmessage`) protected by the owner's repository secret `SECRETMESSAGE_SIGNING_PASSWORD`. Only that password-protected keystore (PBES2: PBKDF2-HMAC-SHA256 with AES-256) and its certificate fingerprint are committed, in `../signing/`; the certificate SHA-256 is `58e370e417cf6f33234689acd5bf379474f5a8c55f79181d9e892a321bc04f08` (created on 17 October 2026 by run 39052119989). Never replace the key: installed copies accept updates only from it. If the password is lost, the next version needs a new key, and everyone must uninstall first.
+- **Key:** a one-time workflow (`secret-message-signing-key.yml`, since retired — see `git log`) created the release key once, inside CI, as a PKCS12 keystore (RSA 4096, alias `secretmessage`) protected by the owner's repository secret `SECRETMESSAGE_SIGNING_PASSWORD`. Only that password-protected keystore (PBES2: PBKDF2-HMAC-SHA256 with AES-256) and its certificate fingerprint are committed, in `../signing/`; the certificate SHA-256 is `58e370e417cf6f33234689acd5bf379474f5a8c55f79181d9e892a321bc04f08` (created on 17 October 2026 by run 39052119989). Never replace the key: installed copies accept updates only from it. If the password is lost, the next version needs a new key, and everyone must uninstall first.
 - **Every build** (`.github/workflows/secret-message-wifi-test.yml`) builds and checks the debug APK and the unsigned release APK. Once the key exists, it aligns the release APK (16 KB pages for the native libraries) and signs it with `apksigner`. It then checks the certificate against `../signing/certificate-sha256.txt`, the package, `versionCode`/`versionName` against the workflow's `EXPECTED_CODE`/`EXPECTED_VERSION`, that the APK is not debuggable, and the minimum SDK. It uploads the signed APK as `secretmessage-release-apk-<run>` and runs the emulator smoke on that signed APK.
 - **Publishing:** a push to `arena/d4fb2344-internetradio` whose commit contains `[publish-secretmessage]` adds a separate job, which runs only after all of the above passed. Like the Oor Arivippu release, it creates drafts on `RP-Android-Apps` and `InternetRadio` with tag `secret-message-v<version>` and asset `Secret-Message-v<version>.apk`, using the notes in `../releases/secret-message-v<version>.md`. It checks both drafts' size and SHA-256 against the verified bytes (`verify-release-asset.py`), publishes both and checks them again. It refuses to overwrite an existing tag. For every new version, raise `versionCode` by one and `versionName` (the last part for fixes, the middle part for new features, as in 1.1.0), update `EXPECTED_CODE`/`EXPECTED_VERSION`, and add new release notes.
 

@@ -37,8 +37,8 @@ android {
         // Raise versionCode by one and versionName (1.x.y: y for fixes, x for new features) for every
         // published version, together with EXPECTED_VERSION/EXPECTED_CODE in
         // .github/workflows/secret-message-wifi-test.yml.
-        versionCode = 6
-        versionName = "1.2.0"
+        versionCode = 7
+        versionName = "1.2.1"
         manifestPlaceholders["appLabel"] = "Calculator"
         manifestPlaceholders["normalLauncherLabel"] = "Secret Message"
         buildConfigField("String", "APP_BRAND", "\"Secret Message\"")

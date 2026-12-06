@@ -2,10 +2,17 @@ package com.rpideas.secretmessage.wifitest
 
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.NetworkCheck
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -17,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -61,9 +69,10 @@ internal fun WifiTestApp(
     actions: ConnectActions,
     onUnlockRequest: () -> Unit,
     onAppLockToggle: (Boolean) -> String?,
-    onLeaveChatOpen: () -> Unit,
     onChooseAttachment: () -> Unit,
     onSaveAttachment: (String) -> Unit,
+    onOpenAttachment: () -> Unit,
+    onShareAttachment: () -> Unit,
     onSettingsClosed: () -> Unit,
 ) {
     val connection by session.connection.collectAsStateWithLifecycle()
@@ -82,9 +91,89 @@ internal fun WifiTestApp(
     val statusDescription by viewModel.statusDescription.collectAsStateWithLifecycle()
     var showSettings by remember { mutableStateOf(false) }
     var showGuide by remember { mutableStateOf(false) }
+    var showConnectionCheck by remember { mutableStateOf(false) }
+    // True while the person has stepped out of an open chat to look at the phone list. The chat
+    // stays connected underneath, so going back in costs nothing and nothing is lost.
+    var chatHidden by remember { mutableStateOf(false) }
+    // A new session always shows its chat: the flag is about this chat, not the next one.
+    LaunchedEffect(connection) { if (connection !is ConnectionState.Connected) chatHidden = false }
+    // Filled from the session's own timings when a chat is running; never persisted.
+    val lastConnectionFacts = remember(connection) {
+        val connected = connection as? ConnectionState.Connected
+        when {
+            connected == null -> ConnectionFacts()
+            else -> ConnectionFacts(
+                sameWifi = !session.usingInternetRelay,
+                relayConnectedMillis = session.report.relayConnectedMillis(),
+                relayPairedMillis = session.report.relayPairedMillis(),
+                relayEnded = session.report.relayEndedNote(),
+                doorbell = when (Doorbell.link.value) {
+                    Doorbell.Link.ONLINE -> Doorbell.Presence.ONLINE
+                    Doorbell.Link.OFF -> Doorbell.Presence.OFFLINE
+                    else -> Doorbell.Presence.UNKNOWN
+                },
+                voiceMedia = session.report.voiceOutcome(),
+                videoMedia = session.report.videoOutcome(),
+            )
+        }
+    }
     var lockMessage by remember { mutableStateOf<String?>(null) }
     var chatNotice by remember { mutableStateOf<String?>(null) }
+    // "Your unread message was removed after 5 minutes" etc. Comes from the state machine so the
+    // wording is identical on both phones and never contains the removed text.
+    val removalNotice by viewModel.removalNotice.collectAsStateWithLifecycle()
+    LaunchedEffect(removalNotice) {
+        if (removalNotice != null) chatNotice = removalNotice
+    }
+    /**
+     * The voice message currently on screen, kept apart from the transfer that delivered it.
+     *
+     * A voice note used to be drawn straight from the transfer engine: it appeared only while the
+     * engine still held the file, so anything that retired the transfer — playing it, tapping Done,
+     * starting the next message — made the bubble vanish. The owner saw exactly that: "voice message
+     * not staying after played, it's disappearing."
+     *
+     * The bubble is now its own state. It is created when a voice transfer completes, keeps its own
+     * expiry clock, and only goes when that clock runs out.
+     */
+    var voiceBubble by remember { mutableStateOf(VoiceBubble()) }
+    // A bubble belongs to one chat. Leaving the chat takes it with it, so the next conversation
+    // does not open on the previous one's voice note.
+    LaunchedEffect(connection) { if (connection !is ConnectionState.Connected) voiceBubble = VoiceBubble() }
+    LaunchedEffect(attachmentState?.phase, attachmentState?.voice) {
+        val state = attachmentState ?: return@LaunchedEffect
+        // Only a note that actually arrived earns a bubble. A cancelled or declined transfer is
+        // still flagged as a voice transfer, and it has nothing to show.
+        if (!state.voice) return@LaunchedEffect
+        if (state.phase == AttachmentTransferEngine.Phase.COMPLETE) {
+            // A new note replaced whatever was showing, and the countdown starts now.
+            voiceBubble = VoiceBubble(visible = true, since = SystemClock.elapsedRealtime(), controller = attachments)
+        }
+    }
+    // The countdown: a voice message lasts as long as the chat's own view timer, like every other
+    // message, and is removed from the screen when it runs out.
+    val voiceViewSeconds = settings.viewSeconds
+    LaunchedEffect(voiceBubble) {
+        val bubble = voiceBubble
+        if (!bubble.visible) return@LaunchedEffect
+        while (true) {
+            delay(500)
+            if (SystemClock.elapsedRealtime() - bubble.since >= voiceViewSeconds * 1_000L) {
+                // Expiry is local and silent: the other phone runs the same clock on the same moment.
+                // Now the file can go; it is no longer on screen.
+                bubble.controller?.releaseVoice()
+                voiceBubble = VoiceBubble()
+                break
+            }
+        }
+    }
     val presence = remember { mutableStateMapOf<String, Doorbell.Presence>() }
+    // A call attempt proves reachability better than a poll does, so its answer wins immediately.
+    val learnedReachability by session.peerReachability.collectAsStateWithLifecycle()
+    LaunchedEffect(learnedReachability) {
+        val (deviceId, online) = learnedReachability ?: return@LaunchedEffect
+        presence[deviceId] = if (online) Doorbell.Presence.ONLINE else Doorbell.Presence.OFFLINE
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var pendingVoice by remember { mutableStateOf<PendingVoiceStart?>(null) }
     DisposableEffect(lifecycle) {
@@ -116,6 +205,33 @@ internal fun WifiTestApp(
     val currentRing = ring?.takeIf { ringClock >= 0 && !it.expired() }
     var laterRingId by remember { mutableStateOf<String?>(null) }
 
+    // Owner report on Android TV, 1.2.0: a call had no way to reach the screen at all. A
+    // television has no notification shade, so the full-screen notification could never appear,
+    // and the in-app ring was only a small dialog. Now a ring in the window that is already open
+    // takes the whole screen, and the same happens while the app is merely on screen, so a person
+    // watching something else sees the app come to the front only when they open it themselves.
+    val ringTakeover = currentRing?.takeIf {
+        !appLock.locked && it.id != laterRingId &&
+            (connection is ConnectionState.Idle || connection is ConnectionState.Hosting ||
+                connection is ConnectionState.Connected)
+    }
+    if (ringTakeover != null) {
+        // Keep the screen awake for the whole ring: a TV that sleeps would ring to nobody.
+        val takeView = LocalView.current
+        DisposableEffect(ringTakeover.id) {
+            takeView.keepScreenOn = true
+            onDispose { takeView.keepScreenOn = false }
+        }
+        IncomingCallScreen(
+            ring = ringTakeover,
+            savedLabel = contactBook.find(ringTakeover.invite.contact.deviceId)?.name,
+            discreet = NotificationAppearance.discreet(LocalContext.current),
+            onAnswer = { actions.answerRing() },
+            onDecline = { actions.dismissRing() },
+        )
+        return
+    }
+
     // Keep the screen on while a chat starts or is open, as the LAN smoke test does.
     val view = LocalView.current
     // Let the device lock normally when a chat is left open; lifecycle starts the away timer.
@@ -127,10 +243,18 @@ internal fun WifiTestApp(
         onDispose { view.keepScreenOn = false }
     }
 
-    // While the start screen shows, ask the relay now and then which remembered phones are ready.
-    val onStartScreen = !appLock.locked && !showSettings && !showGuide && connection is ConnectionState.Idle
-    LaunchedEffect(onStartScreen, contacts, resumeCount, doorbell) {
-        if (!onStartScreen) return@LaunchedEffect
+    /**
+     * While a phone list is on screen, ask the relay which remembered phones are really ready.
+     *
+     * This is a live question, not a status line to be remembered. Before, it only ran on the start
+     * screen: once a chat was open and the person stepped back to the list, the answers froze at
+     * whatever they had been. That is why an Android TV that had been switched off still showed
+     * "Online · ready for chats" — the phone was displaying a fact it had stopped checking.
+     */
+    val showingPhoneList = !appLock.locked && !showSettings && !showGuide &&
+        (connection is ConnectionState.Idle || (connection is ConnectionState.Connected && chatHidden))
+    LaunchedEffect(showingPhoneList, contacts, resumeCount, doorbell) {
+        if (!showingPhoneList) return@LaunchedEffect
         while (true) {
             contacts.forEach { contact ->
                 val inbox = contact.card?.inboxId ?: return@forEach
@@ -159,7 +283,7 @@ internal fun WifiTestApp(
                             lockMessage = null
                             onSettingsClosed()
                         },
-                        onViewSecondsChange = viewModel::setViewSeconds,
+                        onLifetimeChange = viewModel::setLifetimeSeconds,
                         onSelectTone = viewModel::selectTone,
                         onPreviewTone = viewModel::previewTone,
                         onAppLockChange = { enabled -> lockMessage = onAppLockToggle(enabled) },
@@ -186,9 +310,44 @@ internal fun WifiTestApp(
                             )
                         },
                     )
+                    // Connected but stepped out: the phone list, with the chat still live behind it.
+                    // Back from here returns to the chat, and tapping the row does too — the list
+                    // is a place you can see the phones from without losing the conversation.
+                    connection is ConnectionState.Connected && chatHidden -> {
+                        BackHandler(onBack = { chatHidden = false })
+                        MessengerHome(
+                            contacts = contacts,
+                            presence = presence,
+                            ring = currentRing,
+                            pendingInvite = pendingInvite,
+                            notice = notice,
+                            lastResult = chatNotice,
+                            actions = actions,
+                            onOpenSettings = { showSettings = true },
+                            onInvitation = null,
+                            onVoiceContact = { deviceId ->
+                                val callingYou = currentRing?.invite?.contact?.deviceId == deviceId
+                                if (features.calls && !callingYou && session.connection.value is ConnectionState.Idle &&
+                                    contacts.any { it.deviceId == deviceId && it.card != null }) {
+                                    pendingVoice = PendingVoiceStart(deviceId, SystemClock.elapsedRealtime())
+                                    actions.callContact(deviceId)
+                                    if (session.connection.value !is ConnectionState.Hosting) pendingVoice = null
+                                } else if (features.calls && callingYou) actions.callContact(deviceId)
+                            },
+                            onResumeChat = { chatHidden = false },
+                        )
+                    }
                     connection is ConnectionState.Connected -> {
-                        // Back keeps the chat briefly; inactivity closes it after three minutes.
-                        BackHandler(onBack = onLeaveChatOpen)
+                        // Back closes the chat and returns to the phone list — one step back, like
+                        // every other screen. It used to call moveTaskToBack, which sent the entire
+                        // app to the home screen: the owner pressed back once inside a chat and the
+                        // app vanished, and coming back landed on the chat with nothing explaining
+                        // where the phone list had gone.
+                        //
+                        // The session is deliberately untouched. Leaving the chat does not hang up
+                        // (the seven-minute away policy does that, and it is suspended while a
+                        // transfer is running); this only changes what is on screen.
+                        BackHandler(onBack = { chatHidden = true })
                         Column(Modifier.fillMaxSize()) {
                             ChatScreen(
                                 modifier = Modifier.weight(1f),
@@ -199,24 +358,25 @@ internal fun WifiTestApp(
                                 sessionStatus = sessionStatus,
                                 statusDescription = tr(statusDescription),
                                 notice = chatNotice,
+                                onDeleteMessage = viewModel::deleteMessage,
                                 onReplaceTrailingText = { text -> chatNotice = null; viewModel.replaceTrailingText(text) },
                                 onBackspace = viewModel::backspace,
                                 onInsertInlineGlyph = { strokes, heightDp -> viewModel.insertGlyph(strokes, heightDp) },
                                 onSendInlineMessage = {
                                     chatNotice = if (!unicodePeer && TextCapability.requiresUnicode(
                                             com.rpideas.secretmessage.preview.model.MessageContent(inlineSegments = composer))) {
-                                        tr("The other phone has not confirmed support for this text. Update both phones and try again.")
+                                        tr("⚠︎ other phone cannot read this text · update it")
                                     } else if (viewModel.sendComposedMessage()) {
                                         null
                                     } else {
-                                        tr("This message is too large to send. Remove some drawings and try again.")
+                                        tr("⚠︎ too large · remove a drawing")
                                     }
                                 },
                                 onSendFullPicture = { strokes ->
                                     chatNotice = if (viewModel.sendPicture(strokes)) {
                                         null
                                     } else {
-                                        tr("This picture is too large to send. Clear it and draw a simpler one.")
+                                        tr("⚠︎ too large · simplify the picture")
                                     }
                                 },
                                 onOpenSettings = { showSettings = true },
@@ -233,6 +393,10 @@ internal fun WifiTestApp(
                                         lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) == true
                                     VoiceCallPanel(session, autoStart = autoStart, onAutoStartConsumed = { pendingVoice = null })
                                     if (BuildConfig.VIDEO_CALL_AVAILABLE) VideoCallPanel(session)
+                                    IconButton(onClick = { showConnectionCheck = true }) {
+                                        Icon(Icons.Default.NetworkCheck,
+                                            contentDescription = tr("Check the connection"))
+                                    }
                                 },
                                 headerTitle = (connection as ConnectionState.Connected).prompt.peerDevice.let { device ->
                                     contacts.firstOrNull { it.deviceId == device }?.label
@@ -241,10 +405,23 @@ internal fun WifiTestApp(
                                 chatControls = {
                                     ChatFeatureControls(features.files, features.calls, settings.chatSoundEnabled, screenshotsAllowed,
                                         session::setFilesEnabled, session::setCallsEnabled, viewModel::setChatSoundEnabled)
-                                    attachments?.let { AttachmentPanel(session, it, onChooseAttachment, onSaveAttachment) }
+                                    attachments?.let {
+                                        AttachmentPanel(session, it, onChooseAttachment, onSaveAttachment,
+                                            onOpenAttachment, onShareAttachment)
+                                    }
                                 },
-                                inlineItemVisible = attachmentState?.let { it.voice && it.phase == AttachmentTransferEngine.Phase.COMPLETE } == true,
-                                inlineItem = { attachments?.let { InlineVoiceMessage(session, it, onSaveAttachment) } },
+                                inlineItemVisible = voiceBubble.visible,
+                                inlineItem = {
+                                    voiceBubble.playableController?.let { controller ->
+                                        InlineVoiceMessage(session, controller, isNewest = true, onSave = onSaveAttachment)
+                                    }
+                                },
+                                // Hold-to-talk, right beside Send, exactly where it is expected.
+                                // Hidden when transfers are switched off: a microphone that cannot
+                                // send anything is worse than no microphone.
+                                microphone = {
+                                    if (features.files) attachments?.let { VoiceNotePanel(session, it) }
+                                },
                             )
                         }
                     }
@@ -271,6 +448,31 @@ internal fun WifiTestApp(
                         )
                     }
                 }
+                // The connection check floats above whatever is showing, including an open chat.
+                //
+                // It used to be a branch of the `when` above, so opening it removed the chat from
+                // composition. That cleared the chat's ViewModel, which hung up on the other phone
+                // and killed a running file transfer — the owner lost a 14 MB transfer by tapping
+                // this icon. A diagnostic that can end the thing it is diagnosing is not a
+                // diagnostic, so it no longer replaces anything.
+                if (showConnectionCheck) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Night)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                            ) { },
+                    ) {
+                        ConnectionDiagnosticsScreen(
+                            inboxId = (connection as? ConnectionState.Connected)
+                                ?.let { Contacts.book(LocalContext.current).find(it.prompt.peerDevice)?.card?.inboxId },
+                            facts = lastConnectionFacts,
+                            onBack = { showConnectionCheck = false },
+                        )
+                    }
+                }
                 // A remembered phone is calling: ask on top of the start screen or Settings, also
                 // while this phone waits for its own call or invite (answering stops that waiting).
                 // Not while locked, so the name appears only after unlocking.
@@ -291,3 +493,27 @@ internal fun WifiTestApp(
 }
 
 private const val PRESENCE_REFRESH_MILLIS = 45_000L
+
+/**
+ * The voice message on screen, with its own countdown.
+ *
+ * Deliberately not derived from the transfer engine. The engine holds one file and is reused for
+ * every message; a bubble drawn from it disappears the moment that engine is reset, which is what
+ * made a played voice note vanish. This holds the moment it arrived and the controller that can
+ * still play it, and nothing else.
+ */
+private data class VoiceBubble(
+    val visible: Boolean = false,
+    val since: Long = 0L,
+    val controller: AttachmentUiController? = null,
+) {
+    /**
+     * The controller to draw the bubble with, or null when there is no bubble.
+     *
+     * Not gated on a received file: a voice note you sent has no received file at all, and the old
+     * gating hid exactly those. Whether this particular bubble can be played or saved is decided
+     * inside the bubble, from live state.
+     */
+    val playableController: AttachmentUiController?
+        get() = controller?.takeIf { visible }
+}

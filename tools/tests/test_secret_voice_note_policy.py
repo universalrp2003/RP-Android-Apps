@@ -13,8 +13,11 @@ class VoiceNotePolicy(unittest.TestCase):
                      'permission.launch(Manifest.permission.RECORD_AUDIO)', 'lease.acquire()',
                      'controller.sendVoice(draft)'):
             self.assertIn(text, panel)
-        self.assertIn('MAX_DURATION_MS = 60_000L', capture)
-        self.assertIn('MAX_BYTES = 1_048_576L', capture)
+        # 1.1.0 raised the note from 60 s / 1 MiB to a WhatsApp-like 5 min / 8 MiB. The bound must
+        # still exist and still be a constant, not a magic number copied into the recorder.
+        self.assertIn('MAX_DURATION_MS = 300_000L', capture)
+        self.assertIn('MAX_BYTES = 8L * 1024 * 1024', capture)
+        self.assertIn('MIN_DURATION_MS = 500L', capture)
         self.assertIn('!foreground || !permission || !verifiedChat || callActive', capture)
         self.assertIn('if (!capture.cleanupFailed) lease.release()', panel)
 
@@ -22,12 +25,56 @@ class VoiceNotePolicy(unittest.TestCase):
         app = (K / 'WifiTestApp.kt').read_text()
         inline = (K / 'InlineVoiceMessage.kt').read_text()
         chat = (ROOT / 'secretmessage/product/src/main/java/com/rpideas/secretmessage/preview/ui/ChatScreen.kt').read_text()
-        self.assertIn('it.voice && it.phase == AttachmentTransferEngine.Phase.COMPLETE', app)
-        self.assertIn('InlineVoiceMessage(session, it, onSaveAttachment)', app)
+        # 1.2.2: the bubble is no longer drawn from the transfer snapshot. Drawing it from
+        # `phase == COMPLETE` made a played voice message disappear, because retiring the finished
+        # transfer cleared that phase. The bubble now has its own `visible` flag and countdown.
+        self.assertIn('var voiceBubble by remember', app)
+        self.assertIn('inlineItemVisible = voiceBubble.visible', app)
+        self.assertIn('InlineVoiceMessage(session, controller, isNewest = true, onSave = onSaveAttachment)', app)
+        self.assertNotIn('it.voice && it.phase == AttachmentTransferEngine.Phase.COMPLETE', app)
         self.assertIn('if (inlineItemVisible) item', chat)
         self.assertIn('VoiceNotePlayer(session, controller)', inline)
-        self.assertIn('controller.done()', inline)
+        # A finished transfer retires itself so the next message needs no tap; that must not take
+        # the bubble with it, and the owner asked for no "Done" button in the conversation.
+        self.assertIn('if (isNewest && controller.finishedOnItsOwn()) controller.retire()', inline)
+        self.assertNotIn('controller.done()', inline)
+        self.assertNotIn('Text(tr("Done"))', inline)
+        self.assertNotIn('onClick = { controller.done() }', inline)
         self.assertNotIn('VoiceNotePlayer(session, controller)', (K / 'AttachmentPanel.kt').read_text())
+
+    def test_finished_transfer_retires_without_losing_the_voice_note(self):
+        controller = (K / 'AttachmentUiController.kt').read_text()
+        app = (K / 'WifiTestApp.kt').read_text()
+        # Retiring frees the engine for the next message but must not delete a voice file the
+        # bubble is still showing: that deletion is what made a played note vanish.
+        self.assertIn('val keep = worker.state.value.voice && receivedFile != null', controller)
+        self.assertIn('fun releaseVoice()', controller)
+        # Expiry, and only expiry, releases the file.
+        self.assertIn('bubble.controller?.releaseVoice()', app)
+
+    def test_microphone_sits_beside_send_in_the_composer(self):
+        deck = (ROOT / 'secretmessage/product/src/main/java/com/rpideas/secretmessage/preview/ui/CustomInputDeck.kt').read_text()
+        chat = (ROOT / 'secretmessage/product/src/main/java/com/rpideas/secretmessage/preview/ui/ChatScreen.kt').read_text()
+        app = (K / 'WifiTestApp.kt').read_text()
+        panel = (K / 'AttachmentPanel.kt').read_text()
+        # The owner: "put mic button near right chat window above keyboard". The slot is between the
+        # text field and Send, and the attachment panel no longer owns the recorder.
+        self.assertIn('microphone: @Composable () -> Unit = {}', deck)
+        self.assertIn('microphone()', deck)
+        self.assertIn('microphone = microphone', chat)
+        self.assertIn('if (features.files) attachments?.let { VoiceNotePanel(session, it) }', app)
+        self.assertNotIn('VoiceNotePanel(session, controller)', panel)
+
+    def test_voice_gesture_is_hold_to_talk_with_symbols_only(self):
+        hold = (K / 'VoiceHold.kt').read_text()
+        panel = (K / 'VoiceNotePanel.kt').read_text()
+        for text in ('MIN_SEND_MILLIS = 1_000L', 'MAX_RECORD_MILLIS = 295_000L',
+                     'CANCEL_DISTANCE_PX', 'LOCK_DISTANCE_PX', 'KEEP_RECORDING', 'LOCKED'):
+            self.assertIn(text, hold)
+        self.assertIn('awaitPointerEventScope', panel)
+        # Locked means the finger is lifted and recording continues; a tap then sends.
+        self.assertIn('VoiceHold.Outcome.LOCKED, VoiceHold.Outcome.KEEP_RECORDING -> Unit', panel)
+        self.assertIn('VoiceHold.reachedLimit', panel)
 
     def test_receive_consent_completion_and_audio_exclusion(self):
         controller = (K / 'AttachmentUiController.kt').read_text()
@@ -35,7 +82,10 @@ class VoiceNotePolicy(unittest.TestCase):
         player = (K / 'VoiceNotePlayer.kt').read_text()
         call = (K / 'VoiceCallCoordinator.kt').read_text()
         self.assertIn('voice = true', controller)
-        self.assertIn('Phase.COMPLETE && state.voice', controller)
+        # Playback depends on the verified file still existing, not on the transfer phase: the
+        # phase is cleared as soon as a finished transfer retires itself.
+        self.assertIn('receivedFile?.takeIf { it.isFile && it.length() in 1..VoiceNoteCapture.MAX_BYTES }',
+                      controller)
         self.assertIn('controller.accept()', panel)
         self.assertIn('controller.playableVoice()', player)
         self.assertIn('Lifecycle.Event.ON_PAUSE', player)

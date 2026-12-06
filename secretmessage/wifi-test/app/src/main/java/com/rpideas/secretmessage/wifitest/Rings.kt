@@ -1,14 +1,10 @@
 package com.rpideas.secretmessage.wifitest
 
 import android.Manifest
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.media.AudioAttributes
-import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
@@ -54,18 +50,48 @@ internal object Rings {
     var busyCount = 0
         private set
 
+    /** Requests the caller withdrew while this phone was still ringing. */
+    @Volatile
+    var cancelledCount = 0
+        private set
+
     /** Handles a ring from the relay; returns false if it was not a valid ring from a remembered phone. */
     fun received(context: Context, ring: ByteArray): Boolean {
         val invite = Contacts.book(context).openRing(ring, System.currentTimeMillis()) ?: return false
         val session = WifiChat.session(context)
         val incoming = IncomingRing(IdentityStore.randomHex(8), invite, SystemClock.elapsedRealtime())
-        when (session.ringDecision(invite.contact.deviceId)) {
+        if (invite.kind == RingKind.CANCEL) {
+            // The caller gave up. Stop at once rather than waiting for this phone's own window.
+            // Only a withdrawal for the ring actually showing is acted on, so a late or replayed
+            // one cannot silence a request that has just arrived.
+            val current = mutablePending.value
+            if (current != null && current.invite.contact.deviceId == invite.contact.deviceId) {
+                cancelledCount++
+                dismiss(context)
+            }
+            return true
+        }
+        when (session.ringDecision(invite.contact.deviceId, invite.kind)) {
             RingPolicy.Decision.SHOW, RingPolicy.Decision.SHOW_WHILE_CONNECTED -> {
                 shownCount++
                 mutablePending.value = incoming
+                // A phone can always be told by its notification; a television cannot, so the app
+                // asks to be brought to the front whenever a ring arrives and it is already running.
+                RingPresentation.request(context)
                 // A genuinely new request alerts again; cosmetic notification refreshes do not.
                 RingNotifier.cancel(context.applicationContext)
-                RingNotifier.show(context.applicationContext, incoming)
+                if (incoming.invite.kind == RingKind.CALL) {
+                    // A call rings continuously, and the sound must stop by itself: nothing else
+                    // enforces the window when no screen is open, which is the case on a television
+                    // and with the app closed.
+                    RingNotifier.show(context.applicationContext, incoming)
+                    RingDeadline.schedule(context.applicationContext, incoming.id, incoming.receivedAtElapsed)
+                } else {
+                    // A chat request is a message, not a telephone call. The owner's complaint was
+                    // exactly this: "the chat is ringing like a call". It gets one short, quiet
+                    // tone and no continuous ring, and no full-screen takeover.
+                    RingNotifier.chatRequest(context.applicationContext, incoming)
+                }
             }
             RingPolicy.Decision.ANSWER_NOW -> {
                 bothCallingCount++
@@ -91,8 +117,29 @@ internal object Rings {
     }
 
     fun dismiss(context: Context) {
+        mutablePending.value?.let { RingDeadline.cancel(context.applicationContext, it.id) }
         mutablePending.value = null
         RingNotifier.cancel(context.applicationContext)
+        ChatNotification.stopRinging(context.applicationContext)
+    }
+
+    /**
+     * The ring's own deadline fired. Only the ring it names is stopped, so a stale alarm cannot
+     * silence a ring that has just arrived.
+     */
+    fun expire(context: Context, ringId: String, now: Long) {
+        val current = mutablePending.value ?: return
+        // Only the ring this alarm was armed for. A stale alarm must not silence a newer one.
+        if (current.id != ringId) return
+        // `expired()` is strict (>), and an alarm may fire a millisecond early after a Doze wake.
+        // Treating "at or past the window" as expired is what makes this the last word: otherwise
+        // the alarm could fire, decide the ring had not expired yet, and never be rescheduled —
+        // which is the very bug this exists to fix.
+        if (now - current.receivedAtElapsed < Rings.ANSWER_WINDOW_MILLIS) return
+        dismiss(context)
+        // A ring nobody answered is a missed call, and saying so is the honest end to it. The
+        // wording is already used for the notification so the two agree.
+        runCatching { RingNotifier.missed(context) }
     }
 }
 
@@ -120,9 +167,18 @@ internal object RingPolicy {
         BUSY,
     }
 
-    fun decide(state: ConnectionState, running: Boolean, calling: String?, caller: String, own: String?): Decision =
+    fun decide(state: ConnectionState, running: Boolean, calling: String?, caller: String, own: String?,
+               kind: RingKind = RingKind.CALL): Decision =
         when (state) {
-            is ConnectionState.Idle -> if (running) Decision.BUSY else Decision.SHOW
+            is ConnectionState.Idle -> when {
+                running -> Decision.BUSY
+                // A chat request to a phone that is doing nothing is a chat waiting to happen, and
+                // the owner asked for both phones online to open it straight away. Asking "may I
+                // chat?" first is a step WhatsApp does not have and the owner does not want. A call
+                // is different: it takes over the screen and plays a ring, so it still asks.
+                kind == RingKind.CHAT -> Decision.ANSWER_NOW
+                else -> Decision.SHOW
+            }
             is ConnectionState.Hosting -> when {
                 // Someone already joined this phone's room; the chat is starting.
                 state.link == RelayText.PAIRED -> Decision.BUSY
@@ -138,59 +194,92 @@ internal object RingPolicy {
 internal object RingNotifier {
     const val ACTION_ANSWER = "com.rpideas.secretmessage.ANSWER_RING"
     const val EXTRA_RING_ID = "ring_id"
-    private const val CHANNEL_ID = "chat_requests"
+    private val CHANNEL_ID get() = ChatNotification.CHANNEL_CALLS
     private const val NOTIFICATION_ID = 42
 
+    /**
+     * One incoming request, one notification.
+     *
+     * This used to build its own notification on its own channel, which meant a call produced two
+     * alerts with two different sounds. The owner asked for chat and call alerts to look the same
+     * and for a call to ring continuously, so the drawing and the ringing now live in one place
+     * ([ChatNotification]) and this only forwards. [CHANNEL_ID] is kept for the settings link and
+     * for upgrade, so an existing user is not sent back to a fresh, silent channel.
+     */
     fun show(context: Context, ring: IncomingRing) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            return
-        }
         Tr.init(context)
-        updateChannel(context)
-        val discreet = NotificationAppearance.discreet(context)
-        val answer = PendingIntent.getActivity(
-            context,
-            2,
-            Intent(context, WifiTestActivity::class.java)
-                .setAction(ACTION_ANSWER)
-                .putExtra(EXTRA_RING_ID, ring.id)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        val publicVersion = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(NotificationAppearance.icon(context))
-            .setContentTitle(NotificationAppearance.title(context))
-            .setContentText(if (discreet) tr("New notification") else tr("New chat request"))
-            .build()
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(NotificationAppearance.icon(context))
-            .setContentTitle(NotificationAppearance.title(context))
-            .setContentText(if (discreet) tr("Tap to open") else tr("Someone you remember wants to chat. Tap to answer."))
-            .setContentIntent(answer)
-            .addAction(0, tr(if (discreet) "Open" else "Answer"), answer)
-            .setOnlyAlertOnce(true)
-            .setAutoCancel(true)
-            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setPublicVersion(publicVersion)
-            .setTimeoutAfter(Rings.ANSWER_WINDOW_MILLIS)
-            .build()
-        NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+        ChatNotification.showCall(context, ring)
     }
 
+    /**
+     * The channel is owned by [ChatNotification] now. It used to be built here with a different
+     * sound from the call alert, so a call could play two different tones or none. One channel, one
+     * owner, one sound.
+     */
     private fun updateChannel(context: Context) {
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        val discreet = NotificationAppearance.discreet(context)
-        val channel = NotificationChannel(CHANNEL_ID, if (discreet) "Notifications" else tr("Chat requests"), NotificationManager.IMPORTANCE_HIGH)
-        channel.description = if (discreet) "Incoming notifications." else tr("When a remembered phone wants to chat. It never shows names or messages.")
-        // Android keeps an existing channel's user-selected sound. This only sets the initial default.
-        channel.setSound(Uri.parse("android.resource://${context.packageName}/raw/stealth_double_tap"),
-            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-        manager.createNotificationChannel(channel)
+        ChatNotification.ensureCallChannel(context)
+    }
+
+    /**
+     * A chat request: one soft, short tone and a message notification.
+     *
+     * Deliberately not the call path. A call and a chat request arrive through the same doorbell, so
+     * both used to produce the continuous ring and the full-screen answer screen — for a text chat.
+     * This uses the message category, so it never rings, never takes over the screen, and looks like
+     * what it is: someone wants to talk.
+     */
+    fun chatRequest(context: Context, ring: IncomingRing) {
+        runCatching {
+            Tr.init(context)
+            ChatNotification.ensureMessageChannel(context.applicationContext)
+            if (allowed(context)) {
+                // Tapping opens the app; the request is answered there, not from the shade.
+                val open = PendingIntent.getActivity(
+                    context.applicationContext,
+                    7,
+                    IncomingCallSurface.intent(context.applicationContext, ring.id),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                )
+                val notification = NotificationCompat.Builder(context, ChatNotification.CHANNEL_MESSAGES)
+                    .setSmallIcon(NotificationAppearance.icon(context))
+                    .setContentTitle(NotificationAppearance.title(context))
+                    .setContentText(tr("Chat request"))
+                    .setContentIntent(open)
+                    .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                    .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                    .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                    .setAutoCancel(true)
+                    .setOnlyAlertOnce(true)
+                    .build()
+                NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+            }
+        }
+    }
+
+    /** The quiet end of a ring nobody answered. No sound: the ringing already stopped. */
+    fun missed(context: Context) {
+        runCatching {
+            // No ring to open: a missed call opens the app, not a stale answer screen.
+            val open = Intent(context.applicationContext, WifiTestActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            val notification = NotificationCompat.Builder(context, ChatNotification.CHANNEL_MESSAGES)
+                .setSmallIcon(NotificationAppearance.icon(context))
+                .setContentTitle(NotificationAppearance.title(context))
+                .setContentText(tr("Missed call"))
+                .setContentIntent(PendingIntent.getActivity(
+                    context.applicationContext, 6, open,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                ))
+                .setCategory(NotificationCompat.CATEGORY_MISSED_CALL)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setAutoCancel(true)
+                .setOnlyAlertOnce(true)
+                .build()
+            if (allowed(context)) {
+                NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+            }
+        }
     }
 
     fun openSettings(context: Context) {
@@ -208,6 +297,9 @@ internal object RingNotifier {
     }
 
     fun cancel(context: Context) {
+        ChatNotification.stopRinging(context)
+        // 42 is the id older builds used for this notification. Cancelling it too means an update
+        // cannot leave a stale, unanswerable call notification on the lock screen.
         NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
     }
 

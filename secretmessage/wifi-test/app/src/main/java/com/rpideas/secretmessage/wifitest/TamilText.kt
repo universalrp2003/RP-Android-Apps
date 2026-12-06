@@ -162,8 +162,6 @@ internal object TamilText {
         "Android could not update the launcher icon." to "Android முகப்புச் சின்னத்தை மாற்ற முடியவில்லை.",
         "+ Insert letter" to
             "+ எழுத்தைச் சேர்",
-        "60 to 300 seconds; it cannot be turned off. It starts on both phones when the other person views your message. Undelivered messages are removed after 30 seconds." to
-            "60 முதல் 300 வினாடிகள்; இதை அணைக்க முடியாது. மற்றவர் உங்கள் செய்தியைப் பார்த்ததும் இரண்டு தொலைபேசிகளிலும் தொடங்கும். சேராத செய்திகள் 30 வினாடிகளில் நீக்கப்படும்.",
         "A chat is already starting or open on this phone." to
             "இந்தத் தொலைபேசியில் ஏற்கனவே ஒரு உரையாடல் தொடங்குகிறது அல்லது திறந்துள்ளது.",
         "A remembered phone is calling. Answer within about 3 minutes." to
@@ -336,8 +334,8 @@ internal object TamilText {
             "நடுத்தர",
         "Messages are removed from both phones." to
             "இரண்டு தொலைபேசிகளிலிருந்தும் செய்திகள் நீக்கப்படும்.",
-        "Messages disappear from both phones after they are viewed and their timer ends." to
-            "செய்திகள் பார்க்கப்பட்டு அவற்றின் நேரம் முடிந்ததும் இரண்டு தொலைபேசிகளிலிருந்தும் மறைந்துவிடும்.",
+        "Messages stay encrypted on the two phones until their lifetime ends. No server keeps a copy." to
+            "செய்திகள் தங்கள் வாழ்நாள் முடியும் வரை இரண்டு தொலைபேசிகளிலும் குறியாக்கப்பட்டே இருக்கும். சேவையகம் எதையும் சேமிக்காது.",
         "Name" to
             "பெயர்",
         "Name this phone" to
@@ -396,8 +394,8 @@ internal object TamilText {
             "இணைக்கப்படவில்லை.",
         "Not delivered · removed in {0}s" to
             "சேரவில்லை · {0} வி-இல் நீக்கப்படும்",
-        "Not independently security-reviewed · messages are never saved" to
-            "சுயாதீனப் பாதுகாப்பு மதிப்பாய்வு செய்யப்படவில்லை · செய்திகள் ஒருபோதும் சேமிக்கப்படுவதில்லை",
+        "Not independently security-reviewed · messages are kept until their lifetime ends" to
+            "சுயாதீனப் பாதுகாப்பு மதிப்பாய்வு செய்யப்படவில்லை · வாழ்நாள் முடியும் வரை செய்திகள் சேமிக்கப்படும்",
         "Not reachable now" to
             "இப்போது தொடர்பு கொள்ள முடியாது",
         "Not reachable now: the other phone is offline or not ready for chats. Try again later or send an invite." to
@@ -444,8 +442,6 @@ internal object TamilText {
             "நினைவில் உள்ள தொலைபேசிகளின் உரையாடலுக்குத் தயார்",
         "Ready: connected to the relay." to
             "தயார்: இணைப்புச் சேவையகத்துடன் இணைந்துள்ளது.",
-        "Recipient view timer" to
-            "பெறுநர் பார்க்கும் நேரம்",
         "Release source" to
             "வெளியீட்டு மூலம்",
         "Remembered phone" to
@@ -478,8 +474,8 @@ internal object TamilText {
             "சேமி",
         "Secret Message is locked" to
             "Secret Message பூட்டப்பட்டுள்ளது",
-        "Secret Message {0} sends text, drawn letters and pictures between two phones, end-to-end encrypted with MLS (mls-rs with AWS-LC). Both people compare a 20-digit safety code before the first chat; remembered phones with an unchanged key connect directly and can call each other. Messages are never saved and disappear after they are viewed. Over the Internet the phones connect through a relay that forwards only encrypted data and keeps nothing; on the same Wi-Fi they can connect directly. This app has not been independently security-reviewed, and mls-rs has not had a full third-party audit." to
-            "Secret Message {0} இரண்டு தொலைபேசிகளுக்கு இடையே உரை, வரைந்த எழுத்துகள், படங்களை MLS (AWS-LC உடன் mls-rs) மூலம் முழுமையாகக் குறியாக்கி அனுப்புகிறது. முதல் உரையாடலுக்கு முன் இருவரும் 20 இலக்கப் பாதுகாப்புக் குறியீட்டை ஒப்பிடுகிறார்கள்; சாவி மாறாத நினைவில் உள்ள தொலைபேசிகள் நேரடியாக இணையும், ஒன்றையொன்று அழைக்கவும் முடியும். செய்திகள் ஒருபோதும் சேமிக்கப்படுவதில்லை; பார்த்த பிறகு மறைந்துவிடும். இணையத்தில் தொலைபேசிகள் குறியாக்கப்பட்ட தரவை மட்டுமே அனுப்பி எதையும் சேமிக்காத இணைப்புச் சேவையகம் வழியாக இணைகின்றன; அதே Wi-Fi-இல் நேரடியாகவும் இணையலாம். இந்தச் செயலி சுயாதீனப் பாதுகாப்பு மதிப்பாய்வு செய்யப்படவில்லை; mls-rs முழுமையான மூன்றாம் தரப்புத் தணிக்கை செய்யப்படவில்லை.",
+        "Secret Message {0} sends text, drawn letters and pictures between two phones, end-to-end encrypted with MLS (mls-rs with AWS-LC). Both people compare a 20-digit safety code before the first chat; remembered phones with an unchanged key connect directly and can call each other. Messages are kept encrypted on the phone for the lifetime you choose, and are removed when that lifetime runs out; ending a chat does not delete them. No server keeps your messages or files: they exist only on the two phones, encrypted. Over the Internet the phones connect through a relay that forwards only sealed data and stores no copy, and that relay cannot read anything; on the same Wi-Fi no server is involved at all. This app has not been independently security-reviewed, and mls-rs has not had a full third-party audit." to
+            "Secret Message {0} இரண்டு தொலைபேசிகளுக்கு இடையே உரை, வரைந்த எழுத்துகள், படங்களை MLS (AWS-LC உடன் mls-rs) மூலம் முழுமையாகக் குறியாக்கி அனுப்புகிறது. முதல் உரையாடலுக்கு முன் இருவரும் 20 இலக்கப் பாதுகாப்புக் குறியீட்டை ஒப்பிடுகிறார்கள்; சாவி மாறாத நினைவில் உள்ள தொலைபேசிகள் நேரடியாக இணையும், ஒன்றையொன்று அழைக்கவும் முடியும். செய்திகள் நீங்கள் தேர்ந்தெடுக்கும் வாழ்நாள் வரை தொலைபேசியில் குறியாக்கப்பட்டே சேமிக்கப்படும்; வாழ்நாள் முடிந்ததும் நீக்கப்படும். உரையாடலை முடிப்பதால் அவை நீக்கப்படுவதில்லை. சேவையகம் எதையும் சேமிக்காது: உங்கள் செய்திகளும் கோப்புகளும் குறியாக்கப்பட்டே இரண்டு தொலைபேசிகளில் மட்டுமே இருக்கும். இணையத்தில் தொலைபேசிகள், மறைகுறியாக்கப்பட்ட தரவை மட்டுமே அனுப்பி எதையும் சேமிக்காத இணைப்புச் சேவையகம் வழியாக இணைகின்றன; அதே Wi-Fi-இல் நேரடியாகவும் இணையலாம். இந்தச் செயலி சுயாதீனப் பாதுகாப்பு மதிப்பாய்வு செய்யப்படவில்லை; mls-rs முழுமையான மூன்றாம் தரப்புத் தணிக்கை செய்யப்படவில்லை.",
         "Send" to
             "அனுப்பு",
         "Send picture" to
@@ -591,8 +587,32 @@ internal object TamilText {
             "இந்தத் தொலைபேசி",
         "This phone gets a new key and a new doorbell. Remembered phones will show a key-change warning and need the safety-code comparison in the next chat." to
             "இந்தத் தொலைபேசிக்குப் புதிய சாவியும் புதிய அழைப்பு மணியும் கிடைக்கும். நினைவில் உள்ள தொலைபேசிகளில் சாவி மாற்ற எச்சரிக்கை வரும்; அடுத்த உரையாடலில் பாதுகாப்புக் குறியீட்டை ஒப்பிட வேண்டும்.",
-        "This phone has not shared its doorbell yet. Chat once with an invite, then you can call it." to
-            "இந்தத் தொலைபேசி இன்னும் தன் அழைப்பு மணியைப் பகிரவில்லை. அழைப்பிதழ் மூலம் ஒருமுறை உரையாடிய பிறகு அழைக்கலாம்.",
+        "This phone has not shared its doorbell yet. Start a chat with an invite, and it will be able to be reached next time." to
+            "இந்தத் தொலைபேசி இன்னும் தன் அழைப்பு மணியைப் பகிரவில்லை. அழைப்பிதழ் மூலம் ஒருமுறை உரையாடிய பிறகு அதை அணுக முடியும்.",
+        "A chat is already open on this phone. End it first, then start this one." to
+            "இந்தத் தொலைபேசியில் ஏற்கனவே ஒரு உரையாடல் திறந்திருக்கிறது. முதலில் அதை முடித்துவிட்டு இதைத் தொடங்குங்கள்.",
+        "The other phone stopped answering, so this chat was ended. Start it again when it is back." to
+            "மறுமுனைத் தொலைபேசி பதில் தருவதை நிறுத்தியதால் இந்த உரையாடல் முடிக்கப்பட்டது. அது திரும்பியதும் மீண்டும் தொடங்குங்கள்.",
+        "Freeze this app" to
+            "இந்தச் செயலியை முடக்கு",
+        "Frozen: nothing is sent, received or notified" to
+            "முடக்கப்பட்டுள்ளது: எதுவும் அனுப்பப்படவோ பெறப்படவோ அறிவிக்கப்படவோ இல்லை",
+        "Off: the app works normally" to
+            "நிறுத்தப்பட்டுள்ளது: செயலி வழக்கம்போல் இயங்குகிறது",
+        "While frozen the app sends nothing, receives nothing, shows no notification, and touches no microphone or camera. Chat history already on this phone is kept and comes back when you turn Freeze off." to
+            "முடக்கப்பட்டிருக்கும் போது செயலி எதையும் அனுப்பாது, பெறாது, அறிவிப்புக் காட்டாது, ஒலிவாங்கி அல்லது கேமராவைத் தொடாது. இந்தத் தொலைபேசியில் உள்ள உரையாடல் வரலாறு அப்படியே இருக்கும்; முடக்கத்தை நீக்கியதும் திரும்பி வரும்.",
+        "Turn Freeze off to use this" to
+            "இதைப் பயன்படுத்த முடக்கத்தை நீக்குங்கள்",
+        "On: comes back by itself, and ends a chat that has gone silent" to
+            "இயக்கத்தில்: தானாகவே திரும்பி வரும், பதில் இல்லாத உரையாடலை முடிக்கும்",
+        "When on, this phone comes back after a restart and after Android closes it, instead of waiting to be opened. It also ends a chat whose other phone has not answered for three minutes, so a new chat can start. Turn it off to keep a chat open as long as you like." to
+            "இயக்கத்தில் இருக்கும்போது, இந்தத் தொலைபேசி மீண்டும் தொடங்கிய பிறகும் Android மூடிய பிறகும் தானாகவே திரும்பி வரும். மறுமுனை மூன்று நிமிடம் பதில் தராத உரையாடலையும் முடிக்கும்; அதனால் புதிய உரையாடலைத் தொடங்கலாம். உரையாடலை விரும்பிய அளவு திறந்தே வைக்க இதை நிறுத்துங்கள்.",
+        "Freeze is on. Turn it off in Settings to send, call or receive." to
+            "முடக்கம் இயக்கத்தில் உள்ளது. அனுப்ப, அழைக்க அல்லது பெற அமைப்புகளில் அதை நீக்குங்கள்.",
+        "Freeze is on" to
+            "முடக்கம் இயக்கத்தில் உள்ளது",
+        "Hold to record, then release to send" to
+            "பதிவு செய்ய அழுத்திப் பிடித்து, அனுப்ப விடுங்கள்",
         "This picture is too large to send. Clear it and draw a simpler one." to
             "இந்தப் படம் அனுப்ப மிகப் பெரியது. அழித்துவிட்டு எளிய படத்தை வரையுங்கள்.",
         "This takes a few seconds on the same Wi-Fi." to

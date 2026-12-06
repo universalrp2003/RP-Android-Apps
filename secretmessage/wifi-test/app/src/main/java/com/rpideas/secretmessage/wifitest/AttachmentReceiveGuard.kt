@@ -15,7 +15,25 @@ internal class AttachmentReceiveGuard(
     private val output: OutputStream,
 ) {
     companion object {
-        const val MAX_BYTES = 8L * 1024 * 1024
+        /**
+         * The largest file either phone will accept: 128 MB.
+         *
+         * 64 MB was chosen when a 1 MiB window did not exist and a transfer crawled, so the cap also
+         * bounded how long the app could be stuck. With the window fixed a 78 MB file now takes a
+         * fraction of the time, and 64 MB refused the owner's own APK — the first thing he tried to
+         * send. 128 MB covers an app package, a long video and a photo burst, while still bounding
+         * what one unsolicited transfer can occupy on the receiving phone.
+         *
+         * The receiver streams to a private cache file rather than buffering it in memory, so this
+         * number costs no RAM. Change this one constant; the codec, storage guard and UI all read it.
+         */
+        const val MAX_BYTES = 128L * 1024 * 1024
+
+        /**
+         * Bytes per signal frame. The chat engine carries these inside the MLS session, so a chunk
+         * cannot be larger than one transport message after encryption and base64 expansion.
+         * 16 KiB keeps every frame well under the engine's limit and is what the tests pin.
+         */
         const val MAX_CHUNK = 16 * 1024
     }
     private val expectedHash = expectedSha256.copyOf()

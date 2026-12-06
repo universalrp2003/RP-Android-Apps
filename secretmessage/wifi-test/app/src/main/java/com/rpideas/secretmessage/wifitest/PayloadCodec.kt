@@ -37,6 +37,11 @@ internal object PayloadCodec {
     private const val KIND_PURGE = 4
     /** A doorbell card (1.1.0), handled by the app and never shown in the chat; 1.0.0 refuses it. */
     private const val KIND_CARD = 5
+    /**
+     * Explicit "delete on both phones" (1.1.0). A separate kind from KIND_PURGE so an older build
+     * that only understands expiry refuses the message instead of misreading it as one.
+     */
+    private const val KIND_DELETE = 6
     private const val CARD_BYTES = 2 + 16 + 32
     private const val CONTENT_INLINE = 1
     private const val CONTENT_PICTURE = 2
@@ -44,6 +49,9 @@ internal object PayloadCodec {
     private const val SEGMENT_GLYPH = 2
     private const val SCALE = 65535f
     private const val MAX_ID_BYTES = 64
+
+    /** Bounded, because this arrives from the network and is used to name files. */
+    private const val MAX_ASSET_KEYS = 64
     private val MAX_STROKES = maxOf(PayloadLimits.MAX_STROKES_PER_PICTURE, PayloadLimits.MAX_STROKES_PER_GLYPH)
 
     fun encode(payload: DecryptedChatPayload): String {
@@ -54,7 +62,15 @@ internal object PayloadCodec {
                 is DecryptedChatPayload.ChatMessagePayload -> {
                     out.writeByte(KIND_CHAT)
                     writeId(out, payload.messageId)
+                    // The legacy view-timer field is written as the lifetime itself, and never as
+                    // anything smaller. A receiver that predates the 32-bit field below therefore
+                    // expires the message at the right time instead of at the old five-minute
+                    // default, and a receiver that has the field ignores this one completely.
                     out.writeShort(payload.viewDurationSeconds.coerceIn(0, 0xFFFF))
+                    // 1.2.0 appends the long lifetime as a 32-bit seconds value. An older build
+                    // stops at the content and its trailing-bytes check rejects this message,
+                    // which is correct: it must not show a message it cannot expire properly.
+                    out.writeInt(payload.lifetimeSeconds.coerceIn(0, Int.MAX_VALUE.toLong()).toInt())
                     writeContent(out, payload.content)
                 }
                 is DecryptedChatPayload.DeliveryAck -> {
@@ -69,6 +85,14 @@ internal object PayloadCodec {
                 is DecryptedChatPayload.PurgeNowSync -> {
                     out.writeByte(KIND_PURGE)
                     writeId(out, payload.messageId)
+                }
+                is DecryptedChatPayload.DeleteEverywhere -> {
+                    out.writeByte(KIND_DELETE)
+                    writeId(out, payload.messageId)
+                    out.writeBoolean(payload.confirmed)
+                    val keys = payload.assetKeys.take(MAX_ASSET_KEYS)
+                    out.writeByte(keys.size)
+                    for (key in keys) writeId(out, key)
                 }
             }
         }
@@ -86,7 +110,8 @@ internal object PayloadCodec {
                 KIND_CHAT -> {
                     val id = readId(input)
                     val seconds = input.readUnsignedShort()
-                    DecryptedChatPayload.ChatMessagePayload(id, seconds, readContent(input) ?: return null)
+                    val lifetime = input.readInt().toLong().coerceAtLeast(0L)
+                    DecryptedChatPayload.ChatMessagePayload(id, seconds, readContent(input) ?: return null, lifetime)
                 }
                 KIND_DELIVERED -> DecryptedChatPayload.DeliveryAck(readId(input))
                 KIND_VIEWED -> {
@@ -94,6 +119,15 @@ internal object PayloadCodec {
                     DecryptedChatPayload.ViewedAck(id, input.readUnsignedShort())
                 }
                 KIND_PURGE -> DecryptedChatPayload.PurgeNowSync(readId(input))
+                KIND_DELETE -> {
+                    val id = readId(input)
+                    val confirmed = input.readBoolean()
+                    val keyCount = input.readUnsignedByte()
+                    if (keyCount > MAX_ASSET_KEYS) return null
+                    val keys = ArrayList<String>(keyCount)
+                    repeat(keyCount) { keys.add(readId(input)) }
+                    DecryptedChatPayload.DeleteEverywhere(id, keys, confirmed)
+                }
                 else -> return null
             }
             if (input.available() != 0) null else payload

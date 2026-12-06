@@ -30,6 +30,17 @@ internal class VideoCallHolder private constructor(
     private val activePeers = AtomicInteger(0)
     private val audio = session.audioUseGate.newLease()
     private val mutableState = MutableStateFlow(VideoCallCoordinator.State())
+    /**
+     * A video call uses the loudspeaker for its whole length, with no toggle.
+     *
+     * A video call is held at arm's length in front of the face: the earpiece is the wrong speaker
+     * for it, and every other video-calling app routes to the loudspeaker for the same reason. The
+     * owner's report was simply "video call must use loudspeaker automatically". The route is taken
+     * when the call becomes connected and released when the holder closes, so it cannot leak into
+     * the next call or into music playback.
+     */
+    private val speakerRoute = VoiceSpeakerRoute(AndroidVoiceSpeakerRoute(app))
+    private var speakerHeld = false
     val state: StateFlow<VideoCallCoordinator.State> = mutableState.asStateFlow()
     private val mutableFront = MutableStateFlow(true)
     val front: StateFlow<Boolean> = mutableFront.asStateFlow()
@@ -43,9 +54,27 @@ internal class VideoCallHolder private constructor(
     private var ringing = false
     private var calling = false
 
+    /**
+     * Video needs the microphone; the camera is optional.
+     *
+     * Requiring both was what kept a television out of every video call: a TV has no camera, the
+     * permission can never be granted, `prepare()` failed, and the other phone was told the call had
+     * ended. `hasCamera` is reported separately so the screen can say "no camera" instead of
+     * "connection failed".
+     */
     private fun permissions(): Boolean =
-        ContextCompat.checkSelfPermission(app, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED &&
-            ContextCompat.checkSelfPermission(app, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        ContextCompat.checkSelfPermission(app, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+
+    /**
+     * Whether this device has a camera at all, independent of whether permission was granted.
+     *
+     * Used to decide whether to ask for the camera permission. A television has no camera, so
+     * asking there produces a dialog that can never succeed — and previously a call that could
+     * never start.
+     */
+    fun hasCamera(): Boolean =
+        app.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
     private fun canCapture(): Boolean = VideoForegroundPolicy.canCapture(resumed.get(), permissions(),
         session.features.choices.value.calls, closed.get(), session.videoSignals.handle() == handle)
     private fun canSignal(): Boolean = VideoForegroundPolicy.canSignal(resumed.get(), permissionPrompt.get(),
@@ -56,6 +85,8 @@ internal class VideoCallHolder private constructor(
             val local = localRenderer ?: return@MediaFactory null
             val remote = remoteRenderer ?: return@MediaFactory null
             activePeers.incrementAndGet()
+            // A device without a camera still joins: it just does not publish a video track.
+            // `canCapture` already reports false for it, and the peer starts audio-only.
             val peer = VideoMediaPeer.start(app, initiator, true, true, true, ::canCapture, events,
                 {}, { front -> main.post { if (!closed.get()) { mutableFront.value = front; local.setMirror(front) } } }, root.eglBaseContext)
             if (peer == null) { activePeers.decrementAndGet(); return@MediaFactory null }
@@ -71,6 +102,9 @@ internal class VideoCallHolder private constructor(
             }
         }, audio) { next ->
             mutableState.value = next
+            applyVideoSpeaker(next.connected)
+            // Feed the connection-check screen a real outcome rather than a separate guess.
+            session.report.noteCallState("video", next.connected, next.connecting, next.error)
             // Keep alert state and UI objects on the main thread.
             main.post { updateAlerts() }
         }
@@ -92,7 +126,7 @@ internal class VideoCallHolder private constructor(
             localRenderer?.clearImage(); remoteRenderer?.clearImage()
         }
     }
-    /** Called on main, only after an explicit start/accept and both permissions. */
+    /** Called on main, only after an explicit start/accept and the microphone permission. */
     fun prepare(): Boolean {
         check(Looper.myLooper() == Looper.getMainLooper())
         if (!canCapture()) return false
@@ -132,9 +166,17 @@ internal class VideoCallHolder private constructor(
     fun cameraOff() = coordinator.turnCameraOff()
     fun cameraOn() = coordinator.turnCameraOn()
     fun switchCamera() = coordinator.switchCamera()
+    /** Route to the loudspeaker while connected; release it the moment the call is not. */
+    private fun applyVideoSpeaker(connected: Boolean) {
+        if (connected && !speakerHeld) speakerHeld = runCatching { speakerRoute.setSpeaker(true) }.getOrDefault(false)
+        else if (!connected && speakerHeld) { runCatching { speakerRoute.close() }; speakerHeld = false }
+    }
+
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
         resumed.set(false); permissionPrompt.set(false); main.removeCallbacks(timer)
+        // Always hand the audio route back, whoever took it last.
+        runCatching { speakerRoute.close() }; speakerHeld = false
         coordinator.hangup(); coordinator.shutdown()
         incoming.close(); ringback.close()
         main.post { releaseGraphicsIfClosed() }

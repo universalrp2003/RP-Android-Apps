@@ -10,7 +10,15 @@ import com.rpideas.secretmessage.preview.model.PayloadValidator
 data class ChatTransition(
     val messages: List<EphemeralMessage>,
     val outbound: List<DecryptedChatPayload> = emptyList(),
+    /**
+     * One line per message that just disappeared, so the chat can explain the gap instead of
+     * showing a message that silently vanishes. Never contains the removed text.
+     */
+    val notices: List<RemovalNotice> = emptyList(),
 )
+
+/** A removed message and the reason it went, for the placeholder line in the chat. */
+data class RemovalNotice(val messageId: String, val text: String)
 
 /**
  * Pure delivery/timer state machine adapted from the WhisperPad ChatViewModel.
@@ -26,14 +34,22 @@ object ChatStateMachine {
         messages: List<EphemeralMessage>,
         messageId: String,
         content: MessageContent,
-        viewSeconds: Int,
         nowElapsedMillis: Long,
+        /**
+         * The sender's chosen lifetime, or `0` when the caller has not chosen one. Zero means the
+         * default lifetime, not "no lifetime": nothing in this app lives forever.
+         */
+        lifetimeSeconds: Long = 0L,
     ): ChatTransition {
         if (!PayloadValidator.isValidMessageId(messageId) || !PayloadValidator.isValidContent(content)) {
             return ChatTransition(messages)
         }
         if (messages.any { it.id == messageId }) return ChatTransition(messages)
-        val duration = ChatTimerPolicy.clampViewSeconds(viewSeconds)
+        // One lifetime, and it is the one the person chose. There is no second shorter timer to
+        // disagree with it any more.
+        val lifetime = if (lifetimeSeconds > 0L) MessageLifetime.clampLifetime(lifetimeSeconds) else
+            MessageLifetime.DEFAULT_LIFETIME_SECONDS
+        val duration = MessageLifetime.onScreenSeconds(lifetime)
         val message = EphemeralMessage(
             id = messageId,
             isFromLocalUser = true,
@@ -42,7 +58,7 @@ object ChatStateMachine {
             deliveryState = MessageDeliveryState.SENDING_UNDELIVERED,
             deadlineElapsedMillis = ChatTimerPolicy.undeliveredDeadline(nowElapsedMillis),
         )
-        val payload = DecryptedChatPayload.ChatMessagePayload(messageId, duration, content)
+        val payload = DecryptedChatPayload.ChatMessagePayload(messageId, duration, content, lifetime)
         return ChatTransition(bounded(messages + message), listOf(payload))
     }
 
@@ -60,8 +76,27 @@ object ChatStateMachine {
                 ChatTransition(messages.map { markDelivered(it, payload.messageId, nowElapsedMillis) })
             is DecryptedChatPayload.ViewedAck ->
                 ChatTransition(messages.map { startSenderCountdown(it, payload.messageId, nowElapsedMillis) })
-            is DecryptedChatPayload.PurgeNowSync ->
-                ChatTransition(messages.filterNot { it.id == payload.messageId })
+            is DecryptedChatPayload.DeleteEverywhere -> {
+                // The other person chose to remove it. Distinct from an expiry, and it carries no
+                // confirmation request: once either side deletes, both sides drop it.
+                val gone = messages.firstOrNull { it.id == payload.messageId }
+                ChatTransition(
+                    messages = messages.filterNot { it.id == payload.messageId },
+                    notices = if (gone == null) emptyList() else listOf(
+                        RemovalNotice(gone.id,
+                            RemovedNotice.text(RemovedNotice.Reason.REMOVED_BY_OTHER, gone.isFromLocalUser))),
+                )
+            }
+            is DecryptedChatPayload.PurgeNowSync -> {
+                // The time ran out. Say so, rather than leaving a silent gap.
+                val gone = messages.firstOrNull { it.id == payload.messageId }
+                ChatTransition(
+                    messages = messages.filterNot { it.id == payload.messageId },
+                    notices = if (gone == null) emptyList() else listOf(
+                        RemovalNotice(gone.id,
+                            RemovedNotice.text(RemovedNotice.Reason.REMOVED_BY_OTHER, gone.isFromLocalUser))),
+                )
+            }
         }
     }
 
@@ -70,10 +105,17 @@ object ChatStateMachine {
         val outbound = mutableListOf<DecryptedChatPayload>()
         val updated = messages.map { message ->
             if (!message.isFromLocalUser && message.deliveryState == MessageDeliveryState.DELIVERED_WAITING_VIEW) {
-                outbound.add(DecryptedChatPayload.ViewedAck(message.id, message.configuredViewSeconds))
+                // The ack's duration field is a 16-bit value on the wire, so it is clipped here
+                // rather than wrapped. Sending the raw seconds for a seven-day message made the ack
+                // claim 18 hours. The sender ignores this value — its own copy decides the deadline
+                // — so clipping changes nothing but the honesty of the field.
+                outbound.add(DecryptedChatPayload.ViewedAck(message.id, message.configuredViewSeconds.coerceIn(0, 0xFFFF)))
                 message.copy(
                     deliveryState = MessageDeliveryState.VIEWED_COUNTING_DOWN,
-                    deadlineElapsedMillis = ChatTimerPolicy.viewDeadline(nowElapsedMillis, message.configuredViewSeconds),
+                    // Straight arithmetic, not a view-deadline helper: that clamped to the
+                    // slider's 300-second ceiling, which would cut a seven-day message down to five
+                    // minutes the moment its recipient opened it.
+                    deadlineElapsedMillis = nowElapsedMillis + message.configuredViewSeconds * 1_000L,
                 )
             } else {
                 message
@@ -93,6 +135,14 @@ object ChatStateMachine {
         return ChatTransition(
             messages = messages.filterNot { it.id in expiredIds },
             outbound = expired.map { DecryptedChatPayload.PurgeNowSync(it.id) },
+            // A sender whose unread message timed out is told why, and a recipient who came back
+            // late is told why the message they were shown a moment ago is gone.
+            notices = expired.map { message ->
+                val wasRead = message.deliveryState == MessageDeliveryState.VIEWED_COUNTING_DOWN
+                RemovalNotice(message.id,
+                    RemovedNotice.text(RemovedNotice.reasonFor(message.isFromLocalUser, wasRead, false),
+                        message.isFromLocalUser))
+            },
         )
     }
 
@@ -103,7 +153,15 @@ object ChatStateMachine {
         recipientIsViewing: Boolean,
     ): ChatTransition {
         if (messages.any { it.id == payload.messageId }) return ChatTransition(messages)
-        val duration = ChatTimerPolicy.clampViewSeconds(payload.viewDurationSeconds)
+        // The sender's lifetime governs here too, so both phones count the same duration. A payload
+        // that states none (0) gets the default; it must not fall back to the old view-timer field,
+        // which is what used to shorten a seven-day message to five minutes.
+        val lifetime = if (payload.lifetimeSeconds > 0L) MessageLifetime.clampLifetime(payload.lifetimeSeconds)
+        else MessageLifetime.DEFAULT_LIFETIME_SECONDS
+        val duration = MessageLifetime.onScreenSeconds(lifetime)
+        // The clock starts when the message arrives, not when it is opened: with 7 days there may
+        // never be a viewing at all, and "seven days" has to mean seven days.
+        val armed = nowElapsedMillis + lifetime * 1_000L
         val message = EphemeralMessage(
             id = payload.messageId,
             isFromLocalUser = false,
@@ -115,9 +173,9 @@ object ChatStateMachine {
                 MessageDeliveryState.DELIVERED_WAITING_VIEW
             },
             deadlineElapsedMillis = if (recipientIsViewing) {
-                ChatTimerPolicy.viewDeadline(nowElapsedMillis, duration)
+                nowElapsedMillis + duration * 1_000L
             } else {
-                null
+                armed
             },
         )
         val outbound = mutableListOf<DecryptedChatPayload>(DecryptedChatPayload.DeliveryAck(payload.messageId))
@@ -131,7 +189,12 @@ object ChatStateMachine {
             message.deliveryState == MessageDeliveryState.SENDING_UNDELIVERED &&
             !ChatTimerPolicy.isExpired(nowElapsedMillis, message.deadlineElapsedMillis)
         return if (stillWaiting) {
-            message.copy(deliveryState = MessageDeliveryState.DELIVERED_WAITING_VIEW, deadlineElapsedMillis = null)
+            // The lifetime clock runs from Send, so delivering the message must not clear it —
+            // clearing it here is what made a long-lived message never expire at all.
+            message.copy(
+                deliveryState = MessageDeliveryState.DELIVERED_WAITING_VIEW,
+                deadlineElapsedMillis = nowElapsedMillis + message.configuredViewSeconds * 1_000L,
+            )
         } else {
             message
         }
@@ -145,10 +208,12 @@ object ChatStateMachine {
                     !ChatTimerPolicy.isExpired(nowElapsedMillis, message.deadlineElapsedMillis)
                 )
         if (!awaitingView) return message
-        // The sender's own configured duration governs; the peer's echo cannot extend it.
+        // The message's own duration governs; the peer's echo cannot extend or shorten it. That
+        // duration is the chosen lifetime, which for a long-lived message is far past 300 seconds —
+        // clamping it to the slider's range is what made a 7-day message die after five minutes.
         return message.copy(
             deliveryState = MessageDeliveryState.VIEWED_COUNTING_DOWN,
-            deadlineElapsedMillis = ChatTimerPolicy.viewDeadline(nowElapsedMillis, message.configuredViewSeconds),
+            deadlineElapsedMillis = nowElapsedMillis + message.configuredViewSeconds * 1_000L,
         )
     }
 

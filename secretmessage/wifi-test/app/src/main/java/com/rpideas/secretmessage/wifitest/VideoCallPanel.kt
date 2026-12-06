@@ -70,9 +70,23 @@ internal fun VideoCallPanel(session: LanChatSession) {
     var showConsent by remember(handle) { mutableStateOf(false) }
     var showCall by remember(handle) { mutableStateOf(false) }
     var notice by remember(handle) { mutableStateOf<String?>(null) }
-    fun granted(): Boolean = listOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO).all {
-        ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
-    }
+    /**
+     * The microphone is required; the camera is not.
+     *
+     * Demanding both is what made video calls impossible on a television: a TV has no camera, so
+     * the check could never pass and the call never started. A device without a camera takes part
+     * audio-only — it still receives the other side's picture.
+     */
+    fun hasCamera(): Boolean = context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
+
+    fun granted(): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED &&
+            (!hasCamera() || ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
+
+    /** Only ask for what this device actually has. */
+    fun wantedPermissions(): Array<String> =
+        if (hasCamera()) arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
+        else arrayOf(Manifest.permission.RECORD_AUDIO)
     fun complete() {
         val request = pending ?: return
         if (request.allowed == null || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
@@ -80,7 +94,9 @@ internal fun VideoCallPanel(session: LanChatSession) {
         request.owner.setPermissionPrompt(false)
         if (holder !== request.owner || !request.owner.isResumed() || !request.owner.isCurrent()) return
         if (request.allowed != true || !granted()) {
-            notice = tr("Camera and microphone permissions are required for video calls.")
+            // Says which one is missing, because a camera-less device is normal and not an error.
+            notice = if (hasCamera()) tr("Camera and microphone permissions are required for video calls.")
+            else tr("Microphone permission is required for calls.")
             return
         }
         val success = if (request.action == VideoAction.START) request.owner.start() else request.owner.accept()
@@ -88,7 +104,10 @@ internal fun VideoCallPanel(session: LanChatSession) {
         else { showCall = true; notice = null }
     }
     val askPermissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        pending = pending?.copy(allowed = result.values.all { it } && granted())
+        // A denied camera on a camera-less device must not count as a refusal.
+        pending = pending?.copy(allowed = result.all { (permission, ok) ->
+            ok || permission == Manifest.permission.CAMERA && !hasCamera()
+        } && granted())
         complete()
     }
     fun request(action: VideoAction) {
@@ -97,7 +116,7 @@ internal fun VideoCallPanel(session: LanChatSession) {
         val permitted = granted()
         current.setPermissionPrompt(!permitted)
         pending = VideoPermissionRequest(current, action, if (permitted) true else null)
-        if (permitted) complete() else askPermissions.launch(arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO))
+        if (permitted) complete() else askPermissions.launch(wantedPermissions())
     }
     DisposableEffect(lifecycle, handle) {
         fun attach() {

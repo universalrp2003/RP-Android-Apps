@@ -62,7 +62,7 @@ internal fun EmbeddedTamilanKeyboard(
             override fun showDrawingPad() = draw()
             override fun showAbout() {
                 AlertDialog.Builder(context).setTitle("Tamilan Keyboard · தமிழன் விசைப்பலகை")
-                    .setMessage("Built into Secret Message. Suggestions use included offline word lists; nothing is sent to another keyboard. " +
+                    .setMessage("Built into Phone to Phone. Suggestions use included offline word lists; nothing is sent to another keyboard. " +
                         "The lists are modified selections from wordfreq 3.1.1 by Robyn Speer; licence and notices are included in the app.\n\n" +
                         "இது செயலிக்குள் இயங்கும் விசைப்பலகை. சொல் பரிந்துரைகள் சாதனத்திலேயே செயல்படும்.")
                     .setPositiveButton(android.R.string.ok, null).show()

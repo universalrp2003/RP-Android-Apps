@@ -38,7 +38,6 @@ internal data class ChatWording(
 /** Words on the settings screen that differ between builds; see [ChatWording]. */
 internal data class SettingsWording(
     val title: String,
-    val timerNote: String,
     val toneNote: String,
     val aboutTitle: String,
     val about: (versionLabel: String) -> String,
@@ -46,9 +45,6 @@ internal data class SettingsWording(
     companion object {
         val Preview = SettingsWording(
             title = "Preview settings",
-            timerNote = "Choose 60 to 300 seconds; the timer cannot be turned off. In the planned secure app the countdown " +
-                "starts only when the other phone views an authenticated delivery. This preview cannot deliver " +
-                "messages, so the countdown never starts here.",
             toneNote = "Six original tones generated on this phone. They play at the notification volume. " +
                 "Message notifications are not enabled in this preview and would never show message content.",
             aboutTitle = "What this preview is",

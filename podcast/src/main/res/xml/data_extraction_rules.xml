@@ -1,11 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Belt-and-braces rules for Android 12+ (cloud backup and device transfer).
+
+  android:allowBackup="false" in the manifest is the primary control and matches PRIVACY.md.
+  These excludes remain so that a vendor image which ignores the flag still cannot lift the
+  user's podcast subscriptions, played progress or download index into a cloud backup or a
+  different phone.
+-->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="external" path="Podcasts/offline/" />
         <exclude domain="sharedpref" path="podcast_offline.xml" />
+        <exclude domain="sharedpref" path="podcast.xml" />
+        <exclude domain="sharedpref" path="podcast_permissions.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="external" path="Podcasts/offline/" />
         <exclude domain="sharedpref" path="podcast_offline.xml" />
+        <exclude domain="sharedpref" path="podcast.xml" />
+        <exclude domain="sharedpref" path="podcast_permissions.xml" />
     </device-transfer>
 </data-extraction-rules>

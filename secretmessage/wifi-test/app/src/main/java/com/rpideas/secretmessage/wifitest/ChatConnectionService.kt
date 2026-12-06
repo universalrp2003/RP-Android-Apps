@@ -32,6 +32,14 @@ class ChatConnectionService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         Tr.init(this)
         intent?.getStringExtra(EXTRA_TEXT)?.let { chatText = it }
+        // Freeze outranks everything: a frozen app must hold no foreground service and no socket.
+        // Android may still restart this service on its own (START_STICKY); that restart lands here,
+        // and this is the check that turns it straight back off.
+        if (AppSwitches.frozen(this)) {
+            running = false
+            stopSelf()
+            return START_NOT_STICKY
+        }
         val ready = ReadyMode.wanted(this)
         val text = chatText ?: readyText()
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -54,8 +62,11 @@ class ChatConnectionService : Service() {
             return START_NOT_STICKY
         }
         if (ready) Doorbell.start(this) else Doorbell.stop()
-        // Ready mode asks Android to restart the service if it ends the app to free memory.
-        return if (ready) START_STICKY else START_NOT_STICKY
+        // Ready mode asks Android to restart the service if it ends the app to free memory, and
+        // "Start on restart" asks for the same thing while a chat is open. Without either, the
+        // service is allowed to end with the app, which is what makes the app go quiet on its own.
+        val restart = AppSwitches.stopOnRestart(this)
+        return if (ready || restart) START_STICKY else START_NOT_STICKY
     }
 
     override fun onDestroy() {
