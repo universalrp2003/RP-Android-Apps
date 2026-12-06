@@ -245,6 +245,9 @@ internal class AttachmentTransferWorker(
     }
     private fun refresh() {
         mutableState.value = engine.state
+        if (engine.pauseCloseFailed) {
+            mutableIssue.value = "Could not close the partial file. It will need to be checked before retrying."
+        }
         if (engine.cleanupFailed) {
             cleanupFailed = true
             mutableIssue.value = "Could not remove a temporary file."

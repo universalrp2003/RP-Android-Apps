@@ -52,4 +52,18 @@ class AttachmentInboundTest {
         assertTrue(cleanup.accept(ByteArrayOutputStream()) { throw IOException() }); cleanup.cancel()
         assertTrue(cleanup.cleanupFailed)
     }
+    @Test fun pauseCloseFailurePreservesPartialUntilExplicitCancellation() {
+        val inbound = AttachmentInbound(peer, offer())
+        var discarded = 0
+        val output = object : ByteArrayOutputStream() { override fun close() { throw IOException("disk error") } }
+        assertTrue(inbound.resume(output, data.copyOf(0).inputStream(), 0) { discarded++ })
+        assertTrue(inbound.chunk(peer, chunk(bytes = data.copyOf(2))))
+        assertFalse(inbound.pause())
+        assertEquals(AttachmentInbound.Phase.PAUSED, inbound.phase)
+        assertEquals(0, discarded)
+        assertFalse(inbound.complete(peer, id))
+        inbound.cancel()
+        assertEquals(1, discarded)
+        assertEquals(AttachmentInbound.Phase.CANCELLED, inbound.phase)
+    }
 }

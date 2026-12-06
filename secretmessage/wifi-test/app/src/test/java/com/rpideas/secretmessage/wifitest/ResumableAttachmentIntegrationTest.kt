@@ -118,7 +118,7 @@ class ResumableAttachmentIntegrationTest {
         receiver.receive(alice, AttachmentSignalCodec.Frame.Chunk(offer.id, 0, payload.copyOf(10)), 2)
         assertTrue(receiver.pauseForDisconnect())
         assertEquals(10L, EncryptedAttachmentCheckpoint(root, { receiverKey }, alice, offer).offset())
-        assertTrue(receiver.cancel().isEmpty()) // no live transport to notify
+        assertEquals(listOf(AttachmentSignalCodec.Frame.Control(offer.id, AttachmentSignalCodec.ControlKind.CANCEL)), receiver.cancel())
         assertEquals(AttachmentTransferEngine.Phase.CANCELLED, receiver.state.phase)
         assertFalse(root.resolve(offer.id).exists())
         assertTrue(receiver.reset())
@@ -134,5 +134,23 @@ class ResumableAttachmentIntegrationTest {
         assertFalse(receiver.pauseForDisconnect())
         receiver.close()
         assertTrue(deleted)
+    }
+    @Test fun stalledCheckpointTransferPausesInsteadOfDiscardingThePrefix() {
+        val root = temp.newFolder("timeout-paused")
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(payload)
+        val offer = AttachmentSignalCodec.Frame.Offer("0123456789abcdef0123456789abcdef", "file.bin",
+            "application/octet-stream", payload.size.toLong(), digest, false)
+        val checkpoint = EncryptedAttachmentCheckpoint(root, { receiverKey }, alice, offer)
+        val receiver = AttachmentTransferEngine(alice)
+        var discarded = false
+        receiver.receive(alice, offer, 0)
+        receiver.resume(checkpoint.openAppender(), checkpoint.openPrefix(), 0, { discarded = true; check(checkpoint.delete()) }, 1)
+        receiver.receive(alice, AttachmentSignalCodec.Frame.Chunk(offer.id, 0, payload.copyOf(10)), 2)
+        assertTrue(receiver.tick(30_002).isEmpty())
+        assertEquals(AttachmentTransferEngine.Phase.PAUSED, receiver.state.phase)
+        assertFalse(discarded)
+        assertTrue(receiver.receive(alice, AttachmentSignalCodec.Frame.Control(offer.id, AttachmentSignalCodec.ControlKind.FINISH), 30_003).isEmpty())
+        receiver.close()
+        assertEquals(10L, EncryptedAttachmentCheckpoint(root, { receiverKey }, alice, offer).offset())
     }
 }

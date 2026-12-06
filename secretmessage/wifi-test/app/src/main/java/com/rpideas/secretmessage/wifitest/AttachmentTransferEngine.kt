@@ -25,6 +25,8 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
     private var durableIncoming = false
     var cleanupFailed = false
         private set
+    var pauseCloseFailed = false
+        private set
 
     /** A fresh random ID and private immutable snapshot are supplied by the owner. */
     fun offer(source: AttachmentSignalCodec.Frame.Offer, openSnapshot: () -> InputStream, now: Long): List<AttachmentSignalCodec.Frame> {
@@ -136,12 +138,23 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
             Phase.OFFER_RECEIVED, Phase.RECEIVING -> now >= deadline
             else -> false
         }
-        return if (expired) failWithCancel() else emptyList()
+        if (!expired) return emptyList()
+        // A quiet connection can remain nominally open after the other phone leaves. For a
+        // checkpoint-backed receive, treat this timeout as interruption, not user cancellation.
+        if (durableIncoming && state.phase == Phase.RECEIVING) {
+            pauseForDisconnect()
+            return emptyList()
+        }
+        return failWithCancel()
     }
     fun cancel(): List<AttachmentSignalCodec.Frame> {
-        // A paused session has no live transport, but explicit cancellation must still delete its
-        // partial through the supplied discard callback.
-        if (state.phase == Phase.PAUSED) { cancelLocal(); return emptyList() }
+        // If a paused session is still connected (for example a progress timeout), tell the peer
+        // about explicit cancellation. If it is disconnected this frame is only best effort.
+        if (state.phase == Phase.PAUSED) {
+            val message = control(AttachmentSignalCodec.ControlKind.CANCEL)
+            cancelLocal()
+            return message
+        }
         if (!active()) return emptyList()
         val message = control(AttachmentSignalCodec.ControlKind.CANCEL)
         cancelLocal()
@@ -156,6 +169,7 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
     fun pauseForDisconnect(): Boolean {
         if (!durableIncoming || state.phase != Phase.RECEIVING) return false
         val closed = inbound?.pause() == true
+        pauseCloseFailed = !closed
         state = state.copy(phase = Phase.PAUSED)
         return closed
     }
@@ -173,7 +187,7 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
     /** Call only after a terminal result has been shown; allows the next transfer in this chat. */
     fun reset(): Boolean {
         if (active() || state.phase == Phase.PAUSED) return false
-        outbound = null; inbound = null; offer = null; deadline = 0; durableIncoming = false
+        outbound = null; inbound = null; offer = null; deadline = 0; durableIncoming = false; pauseCloseFailed = false
         state = Snapshot(); return true
     }
     override fun close() { if (active()) cancelLocal() }
