@@ -157,16 +157,26 @@ jobs:
             exit 1
           fi
           python3 - "$RUNNER_TEMP/candidate.zip" "$RUNNER_TEMP/$APK_NAME" "$RUNNER_TEMP/published-sha256" <<'PY'
-          import pathlib, sys, zipfile
-          archive, output, sha_file = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3])
+          import os, pathlib, sys, zipfile
+          archive, output, sha_file = map(pathlib.Path, sys.argv[1:4])
+          wanted = os.environ['APK_NAME']
           with zipfile.ZipFile(archive) as z:
-              apks = [n for n in z.namelist() if n.endswith('.apk')]
-              assert len(apks) == 1, apks
-              output.write_bytes(z.read(apks[0]))
-              # The candidate workflow wrote this list from the same bytes it uploaded.
-              checks = [n for n in z.namelist() if n.endswith('.sha256')]
-              assert len(checks) == 1, checks
+              names = z.namelist()
+              apks = [n for n in names if n.endswith('.apk')]
+              # The candidate artifact also carries the instrumentation APK (and its own reports),
+              # so pick the release APK by name, then by "candidate", and never a *test* APK.
+              if wanted in apks:
+                  chosen = wanted
+              else:
+                  release = [n for n in apks if 'candidate' in n.lower() and 'test' not in n.lower()]
+                  release = release or [n for n in apks if 'test' not in n.lower()]
+                  assert len(release) == 1, f'cannot pick the release APK from {apks}'
+                  chosen = release[0]
+              output.write_bytes(z.read(chosen))
+              checks = [n for n in names if n.endswith('.sha256')]
+              assert len(checks) == 1, f'expected one .sha256 in {names}'
               sha_file.write_text(z.read(checks[0]).decode())
+              print('took', chosen, 'from', names, file=sys.stderr)
           PY
           if [ -z "$SHA" ]; then
             SHA="$(awk '{print $1}' "$RUNNER_TEMP/published-sha256")"
