@@ -24,6 +24,8 @@ internal class AttachmentTransferWorker(
     private val onCompleted: (AttachmentTransferEngine.Snapshot) -> String? = { null },
     private val onDelivered: (AttachmentTransferEngine.Snapshot) -> Unit = {},
     private val beforeReceipt: ((AttachmentTransferEngine.Snapshot) -> Boolean)? = null,
+    /** Opt-in only: open Keystore/storage on this worker, never on the UI thread. */
+    private val queuedOutbox: (() -> EncryptedAttachmentOutbox)? = null,
     private val enabled: () -> Boolean = { true },
     private val now: () -> Long,
 ) : VerifiedAttachmentChannel.Listener, AutoCloseable {
@@ -52,17 +54,85 @@ internal class AttachmentTransferWorker(
         private set
     private var timer: ScheduledFuture<*>? = null
     private var completionHandled = false
+    private val peerPin = "${handle.peerId} ${handle.peerKey}"
+    private var queueStore: EncryptedAttachmentOutbox? = null
+    private var queuedId: String? = null
+    private var queueDelivered = false
+    private var queueStopped = false
+    private var nextQueueCheck = 0L
 
     /** Only attach once and only to the current verified session. */
     fun start(): Boolean {
         if (closed.get() || timer != null || !channel.attach(handle, this)) return false
         return try {
-            timer = worker.scheduleAtFixedRate({ execute { engine.tick(now()) } }, 1, 1, TimeUnit.SECONDS)
+            timer = worker.scheduleAtFixedRate({
+                val time = now()
+                execute {
+                    val expired = engine.tick(time)
+                    if (expired.isNotEmpty()) expired else nextQueuedOffer(time)
+                }
+            }, 1, 1, TimeUnit.SECONDS)
             true
         } catch (_: RejectedExecutionException) { channel.detach(handle, this); false }
     }
     fun offer(offer: AttachmentSignalCodec.Frame.Offer, openSnapshot: () -> InputStream): Boolean =
         post { if (enabled()) engine.offer(offer, openSnapshot, now()) else emptyList() }
+
+    /** Wake the opt-in durable outbox after enqueue or capability negotiation. */
+    fun wakeOutbox(): Boolean {
+        if (queuedOutbox == null) return false
+        return post { nextQueueCheck = 0L; nextQueuedOffer(now()) }
+    }
+
+    /** Explicitly retry a queued transfer that failed, was declined or could not be cleaned up. */
+    fun retryOutbox(): Boolean {
+        if (queuedOutbox == null) return false
+        return post {
+            if (queuedId != null && !queueDelivered && engine.state.phase in setOf(
+                    AttachmentTransferEngine.Phase.IDLE, AttachmentTransferEngine.Phase.COMPLETE,
+                    AttachmentTransferEngine.Phase.FAILED, AttachmentTransferEngine.Phase.CANCELLED,
+                    AttachmentTransferEngine.Phase.DECLINED)) {
+                if (engine.state.phase != AttachmentTransferEngine.Phase.IDLE && !engine.reset()) return@post emptyList()
+                queuedId = null; queueStopped = false; nextQueueCheck = 0L
+                nextQueuedOffer(now())
+            } else emptyList()
+        }
+    }
+
+    /** Runs only on this worker; no legacy peer may cause durable queue deletion. */
+    private fun nextQueuedOffer(time: Long): List<AttachmentSignalCodec.Frame> {
+        if (queuedOutbox == null || closed.get() || queueStopped || time < 0) return emptyList()
+        if (queuedId != null) {
+            if (queueDelivered) {
+                if (engine.state.phase == AttachmentTransferEngine.Phase.COMPLETE && !engine.reset()) return emptyList()
+                if (engine.state.phase != AttachmentTransferEngine.Phase.IDLE) return emptyList()
+                queuedId = null; queueDelivered = false
+            } else {
+                if (engine.state.phase in setOf(AttachmentTransferEngine.Phase.FAILED,
+                        AttachmentTransferEngine.Phase.CANCELLED, AttachmentTransferEngine.Phase.DECLINED,
+                        AttachmentTransferEngine.Phase.IDLE)) {
+                    // A failed or declined offer remains encrypted. Do not repeatedly bother the
+                    // recipient in the same session; the owner can explicitly retry later.
+                    queueStopped = true
+                    mutableIssue.value = "A waiting file was not delivered; it is still saved on this phone."
+                }
+                return emptyList()
+            }
+        }
+        if (!enabled() || engine.state.phase != AttachmentTransferEngine.Phase.IDLE ||
+            !channel.peerSupportsResume(handle) || time < nextQueueCheck) return emptyList()
+        nextQueueCheck = if (time > Long.MAX_VALUE - QUEUE_CHECK_MS) Long.MAX_VALUE else time + QUEUE_CHECK_MS
+        return try {
+            val store = queueStore ?: checkNotNull(queuedOutbox).invoke().also { queueStore = it }
+            val item = store.list(peerPin).firstOrNull() ?: return emptyList()
+            val frames = engine.offer(item.offer, { store.open(peerPin, item.offer.id) }, time)
+            if (frames.isNotEmpty()) queuedId = item.offer.id
+            frames
+        } catch (_: Exception) {
+            mutableIssue.value = "Could not read the waiting file queue. It remains saved on this phone."
+            emptyList()
+        }
+    }
 
     /** Copy and validate on the worker so file-provider I/O never blocks the chat UI. */
     fun prepareAndOffer(prepare: () -> AttachmentStorage.Prepared, discard: (AttachmentStorage.Prepared) -> Unit,
@@ -231,7 +301,17 @@ internal class AttachmentTransferWorker(
                     // The engine reaches sender COMPLETE only on the matching verified receipt.
                     // A durable outbox owner can delete that one peer-bound item here; failures
                     // stay visible, and the saved copy remains available for an idempotent retry.
-                    if (runCatching { onDelivered(state) }.isFailure) {
+                    if (queuedId != null && state.transferId == queuedId) {
+                        // Only a matching verified, resume-capable peer's receipt permits removal.
+                        // Failed deletion leaves the item and stops this session's queue pump.
+                        val removed = channel.peerSupportsResume(handle) &&
+                            runCatching { queueStore?.delete(peerPin, state.transferId) == true }.getOrDefault(false)
+                        if (removed) { queueDelivered = true; nextQueueCheck = 0L; mutableIssue.value = null }
+                        else {
+                            queueStopped = true
+                            mutableIssue.value = "Could not remove the sent file from the waiting queue."
+                        }
+                    } else if (runCatching { onDelivered(state) }.isFailure) {
                         mutableIssue.value = "Could not remove the sent file from the waiting queue."
                     }
                 } else {
@@ -278,5 +358,6 @@ internal class AttachmentTransferWorker(
          * hold 1 MiB unacknowledged in the first place.
          */
         const val MAX_PENDING_FRAMES = 256
+        const val QUEUE_CHECK_MS = 10_000L
     }
 }
