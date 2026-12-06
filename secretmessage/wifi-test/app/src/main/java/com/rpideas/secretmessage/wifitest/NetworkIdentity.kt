@@ -55,35 +55,37 @@ internal class NetworkIdentity(private val context: Context) {
      * same carrier NAT" from "we are on different networks", and not enough to point anything at
      * the phone.
      *
-     * Blocking: call it off the main thread. Returns null when no server answers — the diagram then
-     * says so rather than showing a private address dressed up as public.
+     * Blocking: call it off the main thread. A null result includes timeouts, unsupported IPv6
+     * replies and malformed replies; it does not prove every server failed to respond.
      */
-    fun publicAddress(): String? = runCatching {
-        val socket = java.net.DatagramSocket()
-        try {
-            socket.soTimeout = 2500
-            // STUN is already the one protocol this app trusts with a lookup: the same servers
-            // answer call media, and they only ever report the address back to the phone.
-            val request = ByteArray(20)
-            java.nio.ByteBuffer.wrap(request).apply {
-                putShort(0x0001.toShort())      // Binding request
-                putShort(0x0000.toShort())      // No attributes
-                putInt(0x2112A442)              // Magic cookie, as RFC 5389 fixes it
-                putInt(java.util.Random().nextInt()) // 96-bit transaction id
-                putInt(java.util.Random().nextInt())
-                putInt(java.util.Random().nextInt())
+    fun publicAddress(): String? {
+        val deadline = android.os.SystemClock.elapsedRealtime() + 5_000L
+        // This is a separate diagnostic, not the call's WebRTC probe. Try both configured
+        // providers within a small shared socket budget; DNS lookup itself may take longer.
+        // Do not retain addresses. IPv6 mapped-address responses are not displayed.
+        for ((host, port) in stunTargets()) {
+            val addresses = runCatching { InetAddress.getAllByName(host).toList() }.getOrDefault(emptyList())
+                .sortedBy { if (it is Inet4Address) 0 else 1 }.take(2)
+            for (address in addresses) {
+                val remaining = deadline - android.os.SystemClock.elapsedRealtime()
+                if (remaining <= 0) return null
+                val result = runCatching {
+                    java.net.DatagramSocket().use { socket ->
+                        socket.soTimeout = minOf(1_200L, remaining).toInt().coerceAtLeast(1)
+                        socket.connect(address, port) // discard replies from another source
+                        val request = StunBinding.request()
+                        socket.send(java.net.DatagramPacket(request, request.size))
+                        val buffer = ByteArray(2048)
+                        val reply = java.net.DatagramPacket(buffer, buffer.size)
+                        socket.receive(reply)
+                        StunBinding.mappedIpv4(reply.data, reply.length, request)
+                    }
+                }.getOrNull()
+                if (result != null) return result
             }
-            val (host, port) = stunTarget()
-            val address = InetAddress.getByName(host)
-            socket.send(java.net.DatagramPacket(request, request.size, address, port))
-            val buffer = ByteArray(2048)
-            val reply = java.net.DatagramPacket(buffer, buffer.size)
-            socket.receive(reply)
-            xorMappedAddress(reply.data, reply.length)
-        } finally {
-            runCatching { socket.close() }
         }
-    }.getOrNull()
+        return null
+    }
 
     /** Same, off the main thread, because a network lookup must never block the UI. */
     fun publicAddressAsync(onResult: (String?) -> Unit) {
@@ -93,45 +95,12 @@ internal class NetworkIdentity(private val context: Context) {
         }
     }
 
-    /** The STUN servers this app already names for call media, as host and port. */
-    private fun stunTarget(): Pair<String, Int> {
-        val first = ConnectionDiagram.STUN_SERVERS.firstOrNull() ?: "stun.cloudflare.com:3478"
-        val hostPart = first.substringAfter("stun:").substringBefore("?")
+    /** Reuse only the providers already disclosed for call media. */
+    private fun stunTargets(): List<Pair<String, Int>> = ConnectionDiagram.STUN_SERVERS.mapNotNull { value ->
+        val hostPart = value.substringAfter("stun:").substringBefore("?")
         val host = hostPart.substringBeforeLast(":")
-        val port = hostPart.substringAfterLast(":").toIntOrNull() ?: 3478
-        return host to port
-    }
-
-    /** Pulls the mapped address out of a STUN binding response, XORed as RFC 5389 defines. */
-    private fun xorMappedAddress(data: ByteArray, length: Int): String? {
-        val buffer = java.nio.ByteBuffer.wrap(data, 0, length)
-        if (length < 20 || buffer.getShort(0) != 0x0101.toShort()) return null
-        var offset = 20
-        while (offset + 4 <= length) {
-            val type = buffer.getShort(offset).toInt() and 0xFFFF
-            val size = buffer.getShort(offset + 2).toInt() and 0xFFFF
-            val value = offset + 4
-            if (value + size > length) return null
-            // 0x0020 is XOR-MAPPED-ADDRESS; 0x0001 is its plain predecessor, kept for old servers.
-            if (type == 0x0020 && size >= 8) {
-                val family = data[value + 1].toInt() and 0xFF
-                if (family != 0x01) return null // IPv6 is not shown; a v6 literal is not readable here.
-                val rawPort = ((data[value + 2].toInt() and 0xFF) shl 8) or (data[value + 3].toInt() and 0xFF)
-                val port = rawPort xor 0x2112
-                val ip = ByteArray(4)
-                for (i in 0 until 4) ip[i] = (data[value + 4 + i].toInt() xor (MAGIC_BYTES[i].toInt() and 0xFF)).toByte()
-                return "${ip.joinToString(".") { (it.toInt() and 0xFF).toString() }}:$port"
-            }
-            if (type == 0x0001 && size >= 8) {
-                val family = data[value + 1].toInt() and 0xFF
-                if (family != 0x01) return null
-                val port = ((data[value + 2].toInt() and 0xFF) shl 8) or (data[value + 3].toInt() and 0xFF)
-                val ip = data.copyOfRange(value + 4, value + 8)
-                return "${ip.joinToString(".") { (it.toInt() and 0xFF).toString() }}:$port"
-            }
-            offset = value + ((size + 3) / 4) * 4
-        }
-        return null
+        val port = hostPart.substringAfterLast(":").toIntOrNull()
+        if (host.isBlank() || port == null || port !in 1..65535) null else host to port
     }
 
     /**
@@ -197,7 +166,7 @@ internal class NetworkIdentity(private val context: Context) {
                 "connections, and the same-Wi-Fi link does not report the far end")
             add("This phone's MAC" to "not readable since Android 6")
             add("Public address" to (publicAddress?.let { maskAddress(it) + " (last group hidden)" }
-                ?: "no STUN server answered"))
+                ?: "the STUN probe did not provide a usable IPv4 address"))
         }
     }
 
@@ -230,10 +199,6 @@ internal class NetworkIdentity(private val context: Context) {
         fun resolveOne(host: String): String? = runCatching {
             InetAddress.getAllByName(host).firstOrNull()?.hostAddress
         }.getOrNull()
-
-        /** The STUN magic cookie, byte by byte, for un-XORing a mapped address. */
-        // byteArrayOf takes Bytes: the literals must say so, or the 0xA4 will not fit.
-        private val MAGIC_BYTES = byteArrayOf(0x21.toByte(), 0x12.toByte(), 0xA4.toByte(), 0x42.toByte())
 
         /**
          * An address with its last group replaced by x, so it can be described without being

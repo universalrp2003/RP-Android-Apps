@@ -130,7 +130,7 @@ internal object ConnectionDiagram {
             note = when {
                 ownAddresses.isEmpty() -> "No network address: this phone is offline."
                 thisPublicAddress == null -> "Your phone. Messages are encrypted here before they leave. " +
-                    "No STUN server answered, so the Internet-facing address is not known."
+                    "The STUN probe did not provide a usable IPv4 address, so the Internet-facing address is not known."
                 else -> "Your phone. Messages are encrypted here before they leave. The Internet address " +
                     "ends in x on purpose: enough to tell which network you are on, not enough to " +
                     "point anything at your phone."

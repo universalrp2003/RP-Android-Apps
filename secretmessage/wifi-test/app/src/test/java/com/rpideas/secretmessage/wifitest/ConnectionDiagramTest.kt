@@ -174,7 +174,7 @@ class ConnectionDiagramTest {
             thisPublicAddress = null,
         )
         // No public address means the note says so; it must never fall back to the LAN address.
-        assertTrue(picture.nodes.first().note.contains("No STUN server answered"))
+        assertTrue(picture.nodes.first().note.contains("STUN probe did not provide a usable IPv4 address"))
         assertFalse(picture.nodes.first().addresses.any { it.startsWith("Internet · ") })
     }
 
