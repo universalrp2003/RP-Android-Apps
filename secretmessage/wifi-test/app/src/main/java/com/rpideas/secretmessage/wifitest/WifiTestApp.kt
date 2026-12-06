@@ -84,6 +84,9 @@ internal fun WifiTestApp(
         ConnectionState.Connected(SafetyPrompt("", PeerStatus.KNOWN, waitingPeer))
     } else connection
     val attachments by session.attachments.collectAsStateWithLifecycle()
+    val attachmentPeer = (chatConnection as? ConnectionState.Connected)?.prompt?.peerDevice
+    val attachmentPin = remember(attachmentPeer, attachments) { attachmentPeer?.let(session::attachmentPinFor) }
+    LaunchedEffect(attachmentPin) { session.attachmentMailbox.select(attachmentPin) }
     val attachmentState = attachments?.worker?.state?.collectAsStateWithLifecycle()?.value
     val unicodePeer by session.unicodePeer.collectAsStateWithLifecycle()
     AppUpdates.Control("Secret-Message", automatic = true)
@@ -428,6 +431,9 @@ internal fun WifiTestApp(
                                     attachments?.let {
                                         AttachmentPanel(session, it, onSaveAttachment,
                                             onOpenAttachment, onShareAttachment)
+                                    }
+                                    attachmentPin?.let { pin ->
+                                        AttachmentMailboxPanel(session, session.attachmentMailbox, pin)
                                     }
                                 },
                                 inlineItemVisible = voiceBubble.visible,

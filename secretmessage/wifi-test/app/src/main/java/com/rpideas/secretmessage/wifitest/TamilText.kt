@@ -6,6 +6,12 @@ package com.rpideas.secretmessage.wifitest
 internal object TamilText {
     val words: Map<String, String> = hashMapOf(
         "2 hours 48 minutes" to "2 மணி 48 நிமிடங்கள்",
+        "Saved files" to "சேமித்த கோப்புகள்",
+        "Checking saved files…" to "சேமித்த கோப்புகளைச் சரிபார்க்கிறது…",
+        "No saved files in this chat." to "இந்த உரையாடலில் சேமித்த கோப்புகள் இல்லை.",
+        "Waiting to send" to "அனுப்பக் காத்திருக்கிறது",
+        "Received files" to "பெற்ற கோப்புகள்",
+        "Could not read saved files. They were not removed." to "சேமித்த கோப்புகளைப் படிக்க முடியவில்லை. அவை நீக்கப்படவில்லை.",
         "Video call" to "காணொளி அழைப்பு",
         "Video call alerts" to "காணொளி அழைப்பு அறிவிப்புகள்",
         "Incoming video calls while a chat is open." to "உரையாடல் திறந்திருக்கும் போது வரும் காணொளி அழைப்புகள்.",

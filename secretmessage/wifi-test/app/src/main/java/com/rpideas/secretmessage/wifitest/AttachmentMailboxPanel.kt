@@ -1,0 +1,178 @@
+package com.rpideas.secretmessage.wifitest
+
+import android.media.AudioAttributes
+import android.media.MediaDataSource
+import android.media.MediaPlayer
+import android.os.Handler
+import android.os.Looper
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+
+/** A bounded, recoverable view of saved attachments; no disk I/O runs on the UI thread. */
+@Composable
+internal fun AttachmentMailboxPanel(session: LanChatSession, mailbox: AttachmentMailbox, peerPin: String) {
+    val snapshot by mailbox.state.collectAsState()
+    var open by remember(peerPin) { mutableStateOf(false) }
+    var message by remember(peerPin) { mutableStateOf<String?>(null) }
+    var exporting by remember(peerPin) { mutableStateOf<AttachmentSignalCodec.Frame.Offer?>(null) }
+    val handler = remember { Handler(Looper.getMainLooper()) }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val item = exporting
+        exporting = null
+        if (uri != null && item != null) {
+            if (!mailbox.export(peerPin, item, uri) { ok -> handler.post {
+                    message = if (ok) "File saved." else "Could not save the file."
+                } }) message = "Could not save the file."
+        }
+    }
+    if (snapshot.peerPin != peerPin) return
+    TextButton(onClick = { open = true; mailbox.refresh(peerPin) }) {
+        Text(tr("Saved files") + " (${snapshot.waiting.size + snapshot.received.size})")
+    }
+    if (open) AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text(tr("Saved files")) },
+        text = {
+            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                if (snapshot.loading) Text(tr("Checking saved files…"))
+                snapshot.issue?.let { Text(tr(it)) }
+                message?.let { Text(tr(it)) }
+                if (!snapshot.loading && snapshot.issue == null && snapshot.waiting.isEmpty() && snapshot.received.isEmpty()) {
+                    Text(tr("No saved files in this chat."))
+                }
+                if (snapshot.waiting.isNotEmpty()) {
+                    Text(tr("Waiting to send"))
+                    snapshot.waiting.forEach { item ->
+                        Text(AttachmentUiController.safeName(item.name))
+                    }
+                }
+                if (snapshot.received.isNotEmpty()) {
+                    Text(tr("Received files"))
+                    snapshot.received.forEach { item -> key(item.id) {
+                        Text(AttachmentUiController.safeName(item.name))
+                        Row {
+                            TextButton(onClick = {
+                                exporting = item
+                                save.launch(AttachmentUiController.safeName(item.name))
+                            }) { Text(tr("Save file")) }
+                            if (item.voice) MailboxVoicePlayer(session, mailbox, peerPin, item)
+                        }
+                    } }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { open = false }) { Text(tr("Close")) } },
+    )
+}
+
+/**
+ * Playback of a completed voice message remains possible offline. Its decrypted bytes are bounded,
+ * exist only in memory and are zeroed on release; closing the screen or backgrounding stops audio.
+ */
+@Composable
+private fun MailboxVoicePlayer(session: LanChatSession, mailbox: AttachmentMailbox, peerPin: String,
+                               item: AttachmentSignalCodec.Frame.Offer) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val handler = remember { Handler(Looper.getMainLooper()) }
+    val lease = remember(peerPin, item.id) { session.audioUseGate.newLease() }
+    var player by remember(peerPin, item.id) { mutableStateOf<MediaPlayer?>(null) }
+    var dataSource by remember(peerPin, item.id) { mutableStateOf<PrivateVoiceData?>(null) }
+    var loading by remember(peerPin, item.id) { mutableStateOf(false) }
+    var generation by remember(peerPin, item.id) { mutableStateOf(0L) }
+    var notice by remember(peerPin, item.id) { mutableStateOf<String?>(null) }
+    fun stop() {
+        generation++
+        loading = false
+        val old = player
+        player = null
+        val source = dataSource
+        dataSource = null
+        if (old != null) {
+            runCatching { old.setOnPreparedListener(null); old.setOnCompletionListener(null); old.setOnErrorListener(null) }
+            if (runCatching { old.release() }.isSuccess) lease.release()
+            else notice = "Could not stop voice playback."
+        }
+        source?.close()
+    }
+    DisposableEffect(lifecycle, peerPin, item.id) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_PAUSE) stop() }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer); stop() }
+    }
+    TextButton(onClick = {
+        if (loading || player != null) { stop(); return@TextButton }
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@TextButton
+        loading = true
+        val request = ++generation
+        val accepted = mailbox.loadVoice(peerPin, item) { bytes ->
+            if (!handler.post {
+                if (request != generation || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                    bytes?.fill(0)
+                    return@post
+                }
+                loading = false
+                if (bytes == null) { notice = "Voice message is unavailable."; return@post }
+                if (!lease.acquire()) { bytes.fill(0); notice = "End the call or stop recording before playback."; return@post }
+                val source = PrivateVoiceData(bytes)
+                val p = runCatching { MediaPlayer() }.getOrNull()
+                if (p == null) { source.close(); lease.release(); notice = "Could not play the voice message."; return@post }
+                player = p
+                dataSource = source
+                val ok = runCatching {
+                    p.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                    p.setDataSource(source)
+                    p.setOnPreparedListener {
+                        if (player === p && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                            runCatching { p.start() }.onFailure { stop(); notice = "Could not play the voice message." }
+                        } else if (player === p) stop()
+                    }
+                    p.setOnCompletionListener { if (player === p) stop() }
+                    p.setOnErrorListener { _, _, _ ->
+                        if (player === p) { stop(); notice = "Could not play the voice message." }
+                        true
+                    }
+                    p.prepareAsync()
+                }.isSuccess
+                if (!ok) { stop(); notice = "Could not play the voice message." } else notice = null
+            }) bytes?.fill(0)
+        }
+        if (!accepted) { loading = false; notice = "Voice message is unavailable." }
+    }) { Text(tr(if (loading || player != null) "Stop playback" else "Play voice message")) }
+    notice?.let { Text(tr(it)) }
+}
+
+internal class PrivateVoiceData(private val bytes: ByteArray) : MediaDataSource() {
+    private var closed = false
+    @Synchronized override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
+        if (closed || position < 0 || offset < 0 || size < 0 || offset > buffer.size - size) return -1
+        if (size == 0) return 0
+        if (position >= bytes.size) return -1
+        val count = minOf(size, bytes.size - position.toInt())
+        bytes.copyInto(buffer, offset, position.toInt(), position.toInt() + count)
+        return count
+    }
+    @Synchronized override fun getSize(): Long = if (closed) 0L else bytes.size.toLong()
+    @Synchronized override fun close() { if (!closed) { closed = true; bytes.fill(0) } }
+}

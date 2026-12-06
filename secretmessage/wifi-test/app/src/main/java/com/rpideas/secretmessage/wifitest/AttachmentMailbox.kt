@@ -109,6 +109,21 @@ internal class AttachmentMailbox(
         }
     }
 
+    /** Voice playback uses a bounded in-memory copy, never a persistent plaintext export. */
+    fun loadVoice(peerPin: String, offer: AttachmentSignalCodec.Frame.Offer, finished: (ByteArray?) -> Unit): Boolean {
+        if (!validPin(peerPin) || !offer.voice || offer.size !in 1..VoiceNoteCapture.MAX_BYTES) return false
+        return submit {
+            val bytes = runCatching {
+                storageFactory().openCompleted(peerPin, offer).use { input ->
+                    val result = input.readBytes()
+                    check(result.size.toLong() == offer.size)
+                    result
+                }
+            }.getOrNull()
+            if (runCatching { finished(bytes) }.isFailure) bytes?.fill(0)
+        }
+    }
+
     private fun submit(action: () -> Unit): Boolean = try {
         worker.execute(action)
         true

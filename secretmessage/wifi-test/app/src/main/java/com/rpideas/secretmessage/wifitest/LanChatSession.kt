@@ -307,6 +307,13 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
     }
     private val mutableAttachments = MutableStateFlow<AttachmentUiController?>(null)
     val attachments: StateFlow<AttachmentUiController?> = mutableAttachments.asStateFlow()
+    // Shared across screen/activity recreation. A queued snapshot wakes only the matching full pin.
+    val attachmentMailbox = AttachmentMailbox(app, wake = { pin ->
+        val handle = attachmentSignals.handle()
+        if (handle != null && pin == "${handle.peerId} ${handle.peerKey}")
+            mutableAttachments.value?.worker?.wakeOutbox()
+    })
+    fun attachmentPinFor(deviceId: String): String? = PeerPins.fullPinFor(identity.pins(), deviceId)
     private val mutableUnicodePeer = MutableStateFlow(false)
     val unicodePeer: StateFlow<Boolean> = mutableUnicodePeer.asStateFlow()
     private fun closeAttachments() {

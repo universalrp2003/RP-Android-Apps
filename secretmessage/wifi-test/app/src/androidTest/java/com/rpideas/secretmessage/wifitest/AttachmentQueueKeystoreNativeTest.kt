@@ -166,6 +166,19 @@ class AttachmentQueueKeystoreNativeTest {
         }
     }
 
+    @Test fun privateVoiceDataSupportsSeekingAndWipesOnClose() {
+        val bytes = byteArrayOf(1, 2, 3, 4)
+        val source = PrivateVoiceData(bytes)
+        val target = ByteArray(3)
+        assertEquals(4L, source.getSize())
+        assertEquals(2, source.readAt(2, target, 0, 3))
+        assertArrayEquals(byteArrayOf(3, 4, 0), target)
+        assertEquals(-1, source.readAt(4, target, 0, 1))
+        source.close()
+        assertArrayEquals(ByteArray(4), bytes)
+        assertEquals(-1, source.readAt(0, target, 0, 1))
+    }
+
     @Test fun documentAndVoiceDraftAreEncryptedOnWorkerAndPinnedBeforeCallback() {
         val unique = UUID.randomUUID().toString()
         val alias = "test_attachment_queue_$unique"
