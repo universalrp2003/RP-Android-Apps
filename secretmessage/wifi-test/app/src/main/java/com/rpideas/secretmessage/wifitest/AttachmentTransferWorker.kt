@@ -205,7 +205,7 @@ internal class AttachmentTransferWorker(
         } catch (_: Exception) { engine.transportFailed() }
         // Only after FINISH verified the digest and closed the private file. Complete the local
         // save before publishing COMPLETE, so Done cannot race a queued export.
-        if (engine.state.phase == AttachmentTransferEngine.Phase.COMPLETE) {
+        if (engine.state.phase == AttachmentTransferEngine.Phase.COMPLETE && !engine.state.outgoing) {
             if (!completionHandled) {
                 completionHandled = true
                 mutableIssue.value = try { onCompleted(engine.state) } catch (_: Exception) { "Could not save to Downloads. Use Save file to retry." }

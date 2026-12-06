@@ -5,6 +5,9 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
+import javax.crypto.spec.SecretKeySpec
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
@@ -12,6 +15,7 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
 class AttachmentTransferWorkerTest {
+    @get:Rule val temp = TemporaryFolder()
     @Test fun disabledTransfersDeclineOffersWithoutOpeningFiles() {
         val outgoing = LinkedBlockingQueue<String>()
         val channel = VerifiedAttachmentChannel { outgoing.offer(it) }
@@ -38,7 +42,8 @@ class AttachmentTransferWorkerTest {
         val pinA = "aaaaaaaaaaaaaaaa " + "a".repeat(64)
         val pinB = "bbbbbbbbbbbbbbbb " + "b".repeat(64)
         val aHandle = a.openVerified(pinB)!!; val bHandle = b.openVerified(pinA)!!
-        val sender = AttachmentTransferWorker(a, aHandle) { 10L }
+        var senderCompletions = 0
+        val sender = AttachmentTransferWorker(a, aHandle, onCompleted = { senderCompletions++; null }, now = { 10L })
         val receiver = AttachmentTransferWorker(b, bHandle) { 10L }
         val bytes = ByteArray(AttachmentReceiveGuard.MAX_CHUNK * 2 + 51) { it.toByte() }
         val id = "0123456789abcdef0123456789abcdef"
@@ -65,6 +70,7 @@ class AttachmentTransferWorkerTest {
             withTimeout(5_000) { sender.state.first { it.phase == AttachmentTransferEngine.Phase.COMPLETE } }
             withTimeout(5_000) { receiver.state.first { it.phase == AttachmentTransferEngine.Phase.COMPLETE } }
             assertArrayEquals(bytes, output.toByteArray()); assertEquals(0, deleted)
+            assertEquals(0, senderCompletions)
         } finally { sender.close(); receiver.close(); a.close(); b.close() }
     }
 
@@ -208,6 +214,43 @@ class AttachmentTransferWorkerTest {
             withTimeout(5_000) { receiver.state.first { it.phase == AttachmentTransferEngine.Phase.FAILED } }
             assertNull(outgoing.poll(300, TimeUnit.MILLISECONDS))
             assertTrue(receiver.issue.value!!.contains("retried"))
+        } finally { receiver.close(); channel.close() }
+    }
+    @Test fun workerResumesEncryptedCheckpointAndCommitsBeforeSendingReceipt() = runBlocking {
+        val outgoing = LinkedBlockingQueue<String>()
+        val channel = VerifiedAttachmentChannel { outgoing.offer(it) }
+        val handle = channel.openVerified("aaaaaaaaaaaaaaaa " + "a".repeat(64))!!
+        val key = SecretKeySpec(ByteArray(32) { (it + 1).toByte() }, "AES")
+        val root = temp.newFolder("worker-checkpoint")
+        val id = "0123456789abcdef0123456789abcdef"
+        val bytes = byteArrayOf(1, 2, 3, 4, 5)
+        val offer = AttachmentSignalCodec.Frame.Offer(id, "file.bin", "application/octet-stream", bytes.size.toLong(),
+            MessageDigest.getInstance("SHA-256").digest(bytes), false)
+        val prior = EncryptedAttachmentCheckpoint(root, { key }, handle, offer)
+        prior.openAppender().use { it.write(bytes, 0, 2) }
+        val restored = EncryptedAttachmentCheckpoint(root, { key }, handle, offer)
+        val receiver = AttachmentTransferWorker(channel, handle, beforeReceipt = {
+            assertTrue(restored.markComplete())
+            assertTrue(EncryptedAttachmentCheckpoint(root, { key }, handle, offer).isComplete())
+            true
+        }, now = { 10L })
+        try {
+            assertTrue(receiver.start())
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(offer)))
+            withTimeout(5_000) { receiver.state.first { it.phase == AttachmentTransferEngine.Phase.OFFER_RECEIVED } }
+            assertTrue(receiver.resume(true) { selected ->
+                assertEquals(id, selected.id)
+                AttachmentTransferWorker.ResumeTarget(restored.openAppender(), restored.openPrefix(), restored.offset()) {}
+            })
+            assertEquals(AttachmentSignalCodec.Frame.Resume(id, 2), AttachmentSignalCodec.decode(outgoing.poll(5, TimeUnit.SECONDS)!!))
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Chunk(id, 2, bytes.copyOfRange(2, 5)))))
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Control(id, AttachmentSignalCodec.ControlKind.FINISH))))
+            assertEquals(AttachmentSignalCodec.Frame.Progress(id, 5), AttachmentSignalCodec.decode(outgoing.poll(5, TimeUnit.SECONDS)!!))
+            assertEquals(AttachmentSignalCodec.Frame.Control(id, AttachmentSignalCodec.ControlKind.RECEIVED),
+                AttachmentSignalCodec.decode(outgoing.poll(5, TimeUnit.SECONDS)!!))
+            withTimeout(5_000) { receiver.state.first { it.phase == AttachmentTransferEngine.Phase.COMPLETE } }
+            assertTrue(restored.isComplete())
+            assertArrayEquals(bytes, restored.openPrefix().use { it.readBytes() })
         } finally { receiver.close(); channel.close() }
     }
 }
