@@ -97,7 +97,9 @@ class ConnectionDiagramTest {
             onWifiNetwork = false,
         )
         assertEquals("Mobile network", mobile.nodes[1].title)
-        assertTrue(mobile.nodes[1].addresses.first().startsWith("your operator's address · 100.99.x"))
+        // The carrier address is masked the same way the public address is: three groups, last one
+        // replaced by x, so the box names the network without pointing at the phone.
+        assertEquals("your operator's address · 100.99.40.x", mobile.nodes[1].addresses.first())
     }
 
     @Test
