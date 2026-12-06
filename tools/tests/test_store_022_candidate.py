@@ -25,6 +25,12 @@ class Store022CandidateTest(unittest.TestCase):
         self.assertIn('contents: read', workflow)
         self.assertNotIn('gh release', workflow)
 
+    def test_installer_handoff_still_fails_closed_with_diagnostics(self):
+        test = (ROOT / 'tamilanstore/src/androidTest/java/com/universalrp/tamilanstore/ArchiveVerificationTest.kt').read_text()
+        self.assertIn('device.dumpWindowHierarchy(bytes)', test)
+        self.assertIn('fail("Android installer must offer confirmation.', test)
+        self.assertNotIn('assumeTrue(button', test)
+
     def test_upgrade_fixture_keeps_the_public_previous_version_and_checks_candidate(self):
         script = (ROOT / 'tamilanstore/tools/signed-upgrade-022-smoke.py').read_text()
         self.assertIn("('0.20', 22)", script)
