@@ -30,11 +30,13 @@ internal class AttachmentMailbox(
         val waiting: List<AttachmentSignalCodec.Frame.Offer> = emptyList(),
         val received: List<AttachmentSignalCodec.Frame.Offer> = emptyList(),
         val issue: String? = null,
+        val notice: String? = null,
     )
     private val app = context.applicationContext
     private val worker = Executors.newSingleThreadExecutor()
     private val lock = Any()
     private var generation = 0L
+    private val notices = mutableMapOf<String, String>()
     private val mutable = MutableStateFlow(Snapshot())
     val state: StateFlow<Snapshot> = mutable.asStateFlow()
 
@@ -43,7 +45,7 @@ internal class AttachmentMailbox(
         synchronized(lock) {
             if (mutable.value.peerPin == peerPin) return
             generation++
-            mutable.value = Snapshot(peerPin = peerPin, loading = peerPin != null)
+            mutable.value = Snapshot(peerPin = peerPin, loading = peerPin != null, notice = peerPin?.let { notices[it] })
         }
         if (peerPin != null) refresh(peerPin)
     }
@@ -66,7 +68,7 @@ internal class AttachmentMailbox(
             synchronized(lock) {
                 if (generation != request || mutable.value.peerPin != peerPin) return@synchronized
                 mutable.value = result.fold(
-                    onSuccess = { (waiting, received) -> Snapshot(peerPin, false, waiting, received) },
+                    onSuccess = { (waiting, received) -> Snapshot(peerPin, false, waiting, received, notice = notices[peerPin]) },
                     onFailure = { mutable.value.copy(loading = false, issue = "Could not read saved files. They were not removed.") },
                 )
             }
@@ -75,6 +77,13 @@ internal class AttachmentMailbox(
             if (generation == request && mutable.value.peerPin == peerPin)
                 mutable.value = mutable.value.copy(loading = false, issue = "Could not read saved files. They were not removed.")
         }
+    }
+
+    /** Keep operation feedback with its intended conversation across screen changes. */
+    fun notice(peerPin: String, text: String) = synchronized(lock) {
+        if (!validPin(peerPin)) return@synchronized
+        notices[peerPin] = text
+        if (mutable.value.peerPin == peerPin) mutable.value = mutable.value.copy(notice = text)
     }
 
     /** A true return means accepted for copying, not yet saved. The callback reports the commit. */

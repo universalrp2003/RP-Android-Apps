@@ -44,11 +44,12 @@ import com.rpideas.secretmessage.preview.ui.PanelRaised
 @Composable
 internal fun ComposerPlus(
     session: LanChatSession,
-    controller: AttachmentUiController,
-    onChooseFile: () -> Unit,
+    controller: AttachmentUiController?,
+    peerPin: String?,
+    onChooseFile: (String?) -> Unit,
 ) {
-    var open by remember(controller) { mutableStateOf(false) }
-    var recording by remember(controller) { mutableStateOf(false) }
+    var open by remember(peerPin) { mutableStateOf(false) }
+    var recording by remember(peerPin) { mutableStateOf(false) }
     val features by session.features.choices.collectAsState()
     Box {
         // A plain Column: this is drawn inside the composer's Row, which already places it at the
@@ -80,7 +81,7 @@ internal fun ComposerPlus(
                         .clickable(enabled = features.files) {
                             open = false
                             recording = false
-                            onChooseFile()
+                            onChooseFile(peerPin)
                         }
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -90,7 +91,8 @@ internal fun ComposerPlus(
                 if (recording) {
                     // The recorder keeps its own background so the row reads as a mode, not a list.
                     Box(Modifier.clip(RoundedCornerShape(10.dp)).background(PanelRaised).padding(6.dp)) {
-                        VoiceNotePanel(session, controller)
+                        if (controller != null) VoiceNotePanel(session, controller)
+                        else Text(tr("Voice messages require a live connection for now."), color = Ink, fontSize = 12.sp)
                     }
                 }
             }

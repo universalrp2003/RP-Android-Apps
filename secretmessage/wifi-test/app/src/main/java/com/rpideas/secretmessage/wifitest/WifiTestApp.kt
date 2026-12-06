@@ -69,7 +69,7 @@ internal fun WifiTestApp(
     actions: ConnectActions,
     onUnlockRequest: () -> Unit,
     onAppLockToggle: (Boolean) -> String?,
-    onChooseAttachment: () -> Unit,
+    onChooseAttachment: (String?) -> Unit,
     onSaveAttachment: (String) -> Unit,
     onOpenAttachment: () -> Unit,
     onShareAttachment: () -> Unit,
@@ -375,7 +375,7 @@ internal fun WifiTestApp(
                                     if (session.isWaitingForPeer()) {
                                         if (contacts.firstOrNull { it.deviceId == session.waitingPeer() }?.card == null)
                                             "No connection details. Use an invitation to connect this phone."
-                                        else "Waiting for a verified connection. Files and voice require a live connection."
+                                        else "Waiting for a verified connection. Files can be saved here while waiting."
                                     } else statusDescription,
                                 ),
                                 notice = chatNotice,
@@ -447,8 +447,8 @@ internal fun WifiTestApp(
                                 // when transfers are switched off, because a button that cannot
                                 // send anything is worse than no button.
                                 plusMenu = {
-                                    if (features.files) attachments?.let {
-                                        ComposerPlus(session, it, onChooseAttachment)
+                                    if (features.files && (attachments != null || attachmentPin != null)) {
+                                        ComposerPlus(session, attachments, attachmentPin, onChooseAttachment)
                                     }
                                 },
                             )

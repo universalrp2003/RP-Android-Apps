@@ -79,6 +79,19 @@ class OfflineChatSafety(unittest.TestCase):
         self.assertIn('queuedOutbox = { AndroidAttachmentQueueStorage.open(app).outbox() }', controller)
         self.assertIn('mutableAttachments.value?.worker?.wakeOutbox()', session)
 
+    def test_picker_snapshots_to_the_pin_captured_before_launch(self):
+        app = (WIFI / 'WifiTestApp.kt').read_text()
+        activity = (WIFI / 'WifiTestActivity.kt').read_text()
+        queue = (WIFI / 'OfflineAttachmentQueue.kt').read_text()
+        self.assertIn('attachmentPeer?.let(session::attachmentPinFor)', app)
+        self.assertIn('ComposerPlus(session, attachments, attachmentPin, onChooseAttachment)', app)
+        self.assertIn('choosingPin = pin', activity)
+        self.assertIn('outState.putString("attachment-picker-pin", choosingPin)', activity)
+        self.assertIn("session.attachmentPinFor(pin.substringBefore(' ')) != pin", activity)
+        self.assertIn('mailbox.enqueueDocument(pin, uri)', activity)
+        self.assertIn('is OfflineAttachmentQueue.Result.Failed -> result.reason', activity)
+        self.assertIn('outbox.enqueue(peerPin, name, mime, false, source)', queue)
+
     def test_unicode_can_be_queued_before_capabilities_are_known(self):
         app = (WIFI / 'WifiTestApp.kt').read_text()
         self.assertIn('sessionStatus == MlsSessionStatus.CONNECTED_MLS_VERIFIED && !unicodePeer', app)

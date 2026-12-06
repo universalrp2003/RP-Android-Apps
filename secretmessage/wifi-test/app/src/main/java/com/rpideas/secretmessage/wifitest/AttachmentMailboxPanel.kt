@@ -50,6 +50,7 @@ internal fun AttachmentMailboxPanel(session: LanChatSession, mailbox: Attachment
     TextButton(onClick = { open = true; mailbox.refresh(peerPin) }) {
         Text(tr("Saved files") + " (${snapshot.waiting.size + snapshot.received.size})")
     }
+    snapshot.notice?.let { Text(tr(it)) }
     if (open) AlertDialog(
         onDismissRequest = { open = false },
         title = { Text(tr("Saved files")) },

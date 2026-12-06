@@ -55,10 +55,28 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
     private var resumeCount by mutableIntStateOf(0)
     private var askedForNotifications = false
     private var choosingFor: AttachmentUiController? = null
+    private var choosingPin: String? = null
     private var savingFor: AttachmentUiController? = null
     private val chooseAttachment = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val owner = choosingFor; choosingFor = null
-        if (uri != null && owner != null && session.attachments.value === owner) owner.send(uri)
+        val pin = choosingPin; choosingPin = null
+        if (uri != null && pin != null) {
+            val mailbox = session.attachmentMailbox
+            if (session.attachmentPinFor(pin.substringBefore(' ')) != pin || !session.features.choices.value.files) {
+                mailbox.notice(pin, "Could not save the attachment. Check its size and available storage, then retry.")
+            } else {
+                mailbox.notice(pin, "Saving file on this phone…")
+                val accepted = mailbox.enqueueDocument(pin, uri) { result ->
+                    mailbox.notice(pin, when (result) {
+                        is OfflineAttachmentQueue.Result.Saved -> "File saved here and waiting to send. Both phones may need an update."
+                        is OfflineAttachmentQueue.Result.Failed -> result.reason
+                    })
+                }
+                if (!accepted) mailbox.notice(pin, "Could not save the attachment. Check its size and available storage, then retry.")
+            }
+        } else if (uri != null && owner != null && session.attachments.value === owner) {
+            if (!owner.send(uri)) notice = "Could not prepare the file. Check its size and storage, then retry."
+        } else if (uri != null) notice = "Could not save the attachment. Check its size and available storage, then retry."
     }
     private val saveAttachment = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         val owner = savingFor; savingFor = null
@@ -71,6 +89,7 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        choosingPin = savedInstanceState?.getString("attachment-picker-pin")
         // Start protected before any content is drawn. A debug-only emulator test may opt out;
         // real users must explicitly enable capture, and locks/background remain protected.
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -182,9 +201,10 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
                     actions = this,
                     onUnlockRequest = ::requestUnlock,
                     onAppLockToggle = ::toggleAppLock,
-                    onChooseAttachment = {
-                        choosingFor = session.attachments.value
-                        if (choosingFor != null) chooseAttachment.launch(arrayOf("*/*"))
+                    onChooseAttachment = { pin ->
+                        choosingPin = pin
+                        choosingFor = if (pin == null) session.attachments.value else null
+                        if (pin != null || choosingFor != null) chooseAttachment.launch(arrayOf("*/*"))
                     },
                     onSaveAttachment = { name ->
                         savingFor = session.attachments.value
@@ -196,6 +216,11 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
                 )
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("attachment-picker-pin", choosingPin)
+        super.onSaveInstanceState(outState)
     }
 
     /** Called only after the local user confirms enabling capture. */
