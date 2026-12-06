@@ -1,0 +1,75 @@
+package com.rpideas.secretmessage.wifitest
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import java.io.File
+import java.io.IOException
+import java.security.KeyStore
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+
+/**
+ * Android storage boundary for the durable attachment outbox and receive checkpoints.
+ *
+ * Open on a worker thread before creating either store: generating/accessing a Keystore key and
+ * scanning files can block. Files are app-private and excluded from backup; the independent AES key
+ * is non-exportable and does not require an unlocked screen, so an approved background transfer can
+ * resume. This class does not choose peers, accept offers, send messages, or delete queued files.
+ */
+internal class AndroidAttachmentQueueStorage private constructor(
+    private val root: File,
+    private val secret: SecretKey,
+) {
+    fun outbox(): EncryptedAttachmentOutbox = EncryptedAttachmentOutbox(File(root, "outbox"), { secret })
+
+    /** Call only after local consent and after matching the verified session to the saved peer. */
+    fun checkpoint(peer: VerifiedAttachmentChannel.Handle, offer: AttachmentSignalCodec.Frame.Offer): EncryptedAttachmentCheckpoint =
+        EncryptedAttachmentCheckpoint(File(root, "checkpoints"), { secret }, peer, offer)
+
+    companion object {
+        private const val DIRECTORY = "phone-to-phone-attachment-queue-v1"
+        private const val KEY_ALIAS = "phone_to_phone_attachment_queue_v1"
+
+        /** No storage is created just by starting the app. Use only from a background worker. */
+        fun open(context: Context): AndroidAttachmentQueueStorage =
+            openAt(File(context.applicationContext.noBackupFilesDir, DIRECTORY), KEY_ALIAS)
+
+        /** Test seam: an isolated private directory and Keystore alias, never an external path. */
+        internal fun openAt(root: File, alias: String): AndroidAttachmentQueueStorage =
+            AndroidAttachmentQueueStorage(root, AndroidAttachmentQueueKey(root, alias).loadOrCreate())
+    }
+}
+
+/**
+ * Never replace a missing or unusable key while any old encrypted queue data exists. Creating a
+ * fresh key would make that data impossible to recover and could conceal the loss by accepting new
+ * transfers. A process-local lock serializes first creation; this does not claim multi-process
+ * coordination. Explicit key/data recovery or deletion remains a separate user-controlled action.
+ */
+internal class AndroidAttachmentQueueKey(private val root: File, private val alias: String) {
+    fun loadOrCreate(): SecretKey = synchronized(KEY_LOCK) {
+        require(alias.isNotBlank())
+        val keyStore = KeyStore.getInstance(PROVIDER).apply { load(null) }
+        if (keyStore.containsAlias(alias)) {
+            return@synchronized (keyStore.getKey(alias, null) as? SecretKey)
+                ?: throw IOException("Attachment queue key is unavailable")
+        }
+        if (AttachmentQueueKeyPolicy.hasQueueData(root)) throw IOException("Attachment queue key is missing; queued data was kept")
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, PROVIDER)
+        generator.init(
+            KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .setRandomizedEncryptionRequired(true)
+                .build(),
+        )
+        generator.generateKey()
+    }
+
+    private companion object {
+        const val PROVIDER = "AndroidKeyStore"
+        val KEY_LOCK = Any()
+    }
+}
