@@ -181,6 +181,10 @@ def main():
         validate_apk(data,image['bytes'],image['sha256'])
     for image in json.loads((ROOT/'docs/oor-compass-1.1.22-gallery-review.json').read_text())['images']:
         validate_apk(get_bounded(image['website'], 1_000_000), image['bytes'], image['sha256'])
+    phone_gallery = json.loads((ROOT / 'docs/phone-to-phone-1.3.3-gallery-review.json').read_text())
+    for image in phone_gallery['images']:
+        validate_apk(get_bounded(image['website'], 1_000_000), image['bytes'], image['sha256'])
+    print(f"PASS: {len(phone_gallery['images'])} owner-supplied Phone to Phone 1.3.3 screenshots match pinned bytes on the live website", flush=True)
     animal_gallery = json.loads((ROOT / 'docs/animal-sounds-0.20-gallery-review.json').read_text())
     for image in animal_gallery['images']:
         validate_apk(get_bounded(image['website'], 1_000_000), image['bytes'], image['sha256'])
