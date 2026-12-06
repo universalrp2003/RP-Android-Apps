@@ -32,8 +32,11 @@ internal class OfflineAttachmentQueue(
     private var closed = false
 
     /** Snapshot a provider URI; name, type, size and data are all resolved off the UI thread. */
-    fun enqueueDocument(peerPin: String, uri: Uri, finished: (Result) -> Unit): Boolean {
-        if (!validPin(peerPin) || uri.scheme != "content") return false
+    fun enqueueDocument(peerPin: String, uri: Uri, finished: (Result) -> Unit): Boolean =
+        enqueueDocument(peerPin, uri, 10_080L, finished)
+
+    fun enqueueDocument(peerPin: String, uri: Uri, lifetimeSeconds: Long, finished: (Result) -> Unit): Boolean {
+        if (!validPin(peerPin) || lifetimeSeconds !in setOf(10_080L, 86_400L, 604_800L) || uri.scheme != "content") return false
         return submit(peerPin, finished) {
             val resolver = app.contentResolver
             val info = runCatching { resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)
@@ -52,13 +55,16 @@ internal class OfflineAttachmentQueue(
             // Open storage first, so a missing Keystore key cannot leak an already opened URI.
             val outbox = outbox()
             val source = resolver.openInputStream(uri) ?: throw IOException("Document unavailable")
-            outbox.enqueue(peerPin, name, mime, false, source)
+            outbox.enqueue(peerPin, name, mime, false, source, lifetimeSeconds)
         }
     }
 
     /** Snapshot a finished foreground recording; the caller retains its draft until success. */
-    fun enqueueVoice(peerPin: String, file: File, finished: (Result) -> Unit): Boolean {
-        if (!validPin(peerPin)) return false
+    fun enqueueVoice(peerPin: String, file: File, finished: (Result) -> Unit): Boolean =
+        enqueueVoice(peerPin, file, 10_080L, finished)
+
+    fun enqueueVoice(peerPin: String, file: File, lifetimeSeconds: Long, finished: (Result) -> Unit): Boolean {
+        if (!validPin(peerPin) || lifetimeSeconds !in setOf(10_080L, 86_400L, 604_800L)) return false
         return submit(peerPin, finished) {
             val allowed = File(app.cacheDir, "secret-voice-notes").canonicalFile
             if (file.canonicalFile.parentFile != allowed || !file.name.startsWith("voice-note-") ||
@@ -66,7 +72,7 @@ internal class OfflineAttachmentQueue(
                 throw IOException("Voice draft unavailable")
             }
             outbox().enqueue(peerPin, "voice-note.m4a", "audio/mp4", true,
-                BoundedAttachmentInput(file.inputStream(), VoiceNoteCapture.MAX_BYTES))
+                BoundedAttachmentInput(file.inputStream(), VoiceNoteCapture.MAX_BYTES), lifetimeSeconds)
         }
     }
 

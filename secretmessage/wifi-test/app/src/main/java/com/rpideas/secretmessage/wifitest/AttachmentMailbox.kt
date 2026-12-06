@@ -88,11 +88,15 @@ internal class AttachmentMailbox(
 
     /** A true return means accepted for copying, not yet saved. The callback reports the commit. */
     fun enqueueDocument(peerPin: String, uri: Uri, finished: (OfflineAttachmentQueue.Result) -> Unit): Boolean =
-        capture.enqueueDocument(peerPin, uri) { result -> afterCapture(result, finished) }
+        enqueueDocument(peerPin, uri, 10_080L, finished)
+    fun enqueueDocument(peerPin: String, uri: Uri, lifetimeSeconds: Long, finished: (OfflineAttachmentQueue.Result) -> Unit): Boolean =
+        capture.enqueueDocument(peerPin, uri, lifetimeSeconds) { result -> afterCapture(result, finished) }
 
     /** The caller keeps this exact draft alive until the callback reports a committed snapshot. */
     fun enqueueVoice(peerPin: String, file: java.io.File, finished: (OfflineAttachmentQueue.Result) -> Unit): Boolean =
-        capture.enqueueVoice(peerPin, file) { result -> afterCapture(result, finished) }
+        enqueueVoice(peerPin, file, 10_080L, finished)
+    fun enqueueVoice(peerPin: String, file: java.io.File, lifetimeSeconds: Long, finished: (OfflineAttachmentQueue.Result) -> Unit): Boolean =
+        capture.enqueueVoice(peerPin, file, lifetimeSeconds) { result -> afterCapture(result, finished) }
 
     private fun afterCapture(result: OfflineAttachmentQueue.Result, finished: (OfflineAttachmentQueue.Result) -> Unit) {
         if (result is OfflineAttachmentQueue.Result.Saved) {

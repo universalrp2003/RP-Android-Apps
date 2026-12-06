@@ -36,10 +36,11 @@ internal class EncryptedAttachmentOutbox(
 
     /** Copies and closes [source]. [peer] is the remembered device ID and public-key pin.
      * Throws on an unavailable source, invalid metadata or full disk. */
-    @Synchronized fun enqueue(peer: String, name: String, mime: String, voice: Boolean, source: InputStream): Item {
+    @Synchronized fun enqueue(peer: String, name: String, mime: String, voice: Boolean, source: InputStream,
+                              lifetimeSeconds: Long = 10_080L): Item {
         var failure: Throwable? = null
         try {
-            return synchronized(STORAGE_LOCK) { enqueueOpen(peer, name, mime, voice, source) }
+            return synchronized(STORAGE_LOCK) { enqueueOpen(peer, name, mime, voice, source, lifetimeSeconds) }
         } catch (problem: Throwable) {
             failure = problem
             throw problem
@@ -50,7 +51,8 @@ internal class EncryptedAttachmentOutbox(
         }
     }
 
-    private fun enqueueOpen(peer: String, name: String, mime: String, voice: Boolean, input: InputStream): Item {
+    private fun enqueueOpen(peer: String, name: String, mime: String, voice: Boolean, input: InputStream,
+                            lifetimeSeconds: Long): Item {
         require(PEER.matches(peer)) { "Invalid target phone" }
         require(maxItems > 0 && maxStoredBytes > 0)
         check(directory.isDirectory || directory.mkdirs()) { "Cannot create attachment outbox" }
@@ -91,7 +93,8 @@ internal class EncryptedAttachmentOutbox(
                     stream.fd.sync()
                 }
             }
-            val offer = AttachmentSignalCodec.Frame.Offer(id, name, mime, total, digest.digest(), voice)
+            val offer = AttachmentSignalCodec.Frame.Offer(id, name, mime, total, digest.digest(), voice,
+                durable = true, lifetimeSeconds = lifetimeSeconds)
             val encoded = AttachmentSignalCodec.encode(offer) // validates all metadata, including size
             val createdAt = now().coerceAtLeast(0L)
             val meta = java.io.ByteArrayOutputStream().also { bytes ->

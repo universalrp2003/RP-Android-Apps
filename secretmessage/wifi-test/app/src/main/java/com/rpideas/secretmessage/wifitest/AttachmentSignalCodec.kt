@@ -27,7 +27,9 @@ internal object AttachmentSignalCodec {
         data class Offer(override val id: String, val name: String, val mime: String,
                          val size: Long, val sha256: ByteArray, val voice: Boolean,
                          /** Kind 10 requires a durable-resume response, never a legacy ACCEPT. */
-                         val durable: Boolean = false) : Frame
+                         val durable: Boolean = false,
+                         /** Captured at send time; a waiting item does not expire before receipt. */
+                         val lifetimeSeconds: Long = 10_080L) : Frame
         data class Chunk(override val id: String, val offset: Long, val data: ByteArray) : Frame
         /** Next byte expected, sent only after one chunk is safely written. */
         data class Progress(override val id: String, val nextOffset: Long) : Frame
@@ -49,6 +51,7 @@ internal object AttachmentSignalCodec {
                     out.writeByte(if (frame.voice) 1 else 0)
                     writeString(out, frame.name); writeString(out, frame.mime)
                     out.writeLong(frame.size); out.write(frame.sha256)
+                    if (frame.durable) out.writeLong(frame.lifetimeSeconds)
                 }
                 is Frame.Chunk -> { out.writeLong(frame.offset); out.writeShort(frame.data.size); out.write(frame.data) }
                 is Frame.Progress -> out.writeLong(frame.nextOffset)
@@ -77,7 +80,10 @@ internal object AttachmentSignalCodec {
                     if (voice !in 0..1) return null
                     val name = readString(input, MAX_NAME_BYTES); val mime = readString(input, MAX_MIME_BYTES)
                     val size = input.readLong(); val hash = ByteArray(32); input.readFully(hash)
-                    Frame.Offer(id, name, mime, size, hash, voice == 1, durable = kind == 10)
+                    // Early development snapshots used kind 10 without a lifetime. They migrate
+                    // to the shortest preset rather than becoming unreadable.
+                    val lifetime = if (kind == 10 && input.available() > 0) input.readLong() else 10_080L
+                    Frame.Offer(id, name, mime, size, hash, voice == 1, durable = kind == 10, lifetimeSeconds = lifetime)
                 }
                 4 -> {
                     val offset = input.readLong(); val length = input.readUnsignedShort()
@@ -99,6 +105,7 @@ internal object AttachmentSignalCodec {
         if (frame.id.length != 32 || !frame.id.all { it in '0'..'9' || it in 'a'..'f' }) return false
         return when (frame) {
             is Frame.Offer -> frame.size in 1..AttachmentReceiveGuard.MAX_BYTES && frame.sha256.size == 32 &&
+                (!frame.durable || frame.lifetimeSeconds in setOf(10_080L, 86_400L, 604_800L)) &&
                 frame.name.isNotBlank() && frame.name != "." && frame.name != ".." &&
                 frame.name.toByteArray(Charsets.UTF_8).size <= MAX_NAME_BYTES &&
                 frame.name.none { it == '/' || it == '\\' || Character.isISOControl(it) || Character.isSurrogate(it) } &&

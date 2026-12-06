@@ -348,7 +348,7 @@ class AttachmentTransferWorkerTest {
                 assertTrue(sender.start())
                 assertTrue(sender.offer(item.offer) { outbox.open(pin, item.offer.id) })
                 assertTrue(AttachmentSignalCodec.decode(wires.poll(5, TimeUnit.SECONDS)!!) is AttachmentSignalCodec.Frame.Offer)
-                assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Control(item.offer.id, AttachmentSignalCodec.ControlKind.ACCEPT))))
+                assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Resume(item.offer.id, 0))))
                 val chunk = AttachmentSignalCodec.decode(wires.poll(5, TimeUnit.SECONDS)!!) as AttachmentSignalCodec.Frame.Chunk
                 assertArrayEquals(bytes, chunk.data)
                 assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Progress(item.offer.id, bytes.size.toLong()))))

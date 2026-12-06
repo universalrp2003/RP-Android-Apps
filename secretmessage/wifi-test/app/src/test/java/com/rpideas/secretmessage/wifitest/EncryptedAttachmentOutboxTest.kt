@@ -17,6 +17,19 @@ class EncryptedAttachmentOutboxTest {
         EncryptedAttachmentOutbox(temp.root, { secret }, maxStoredBytes = quota, maxItems = items, now = { 42L })
     private val payload = ByteArray(16 * 1024 * 2 + 37) { (it * 23).toByte() }
 
+    @Test fun lifetimeIsPinnedInTheEncryptedWaitingSnapshot() {
+        val directory = temp.newFolder()
+        val store = EncryptedAttachmentOutbox(directory, { secret })
+        val item = store.enqueue(alice, "note.bin", "application/octet-stream", false,
+            byteArrayOf(1).inputStream(), lifetimeSeconds = 604_800L)
+        assertTrue(item.offer.durable)
+        assertEquals(604_800L, EncryptedAttachmentOutbox(directory, { secret }).list(alice).single().offer.lifetimeSeconds)
+        assertThrows(IllegalArgumentException::class.java) {
+            store.enqueue(alice, "bad.bin", "application/octet-stream", false, byteArrayOf(1).inputStream(), 60L)
+        }
+        assertEquals(1, store.list(alice).size)
+    }
+
     @Test fun snapshotSurvivesReopeningAndIsBoundToItsPeer() {
         val store = outbox()
         val item = store.enqueue(alice, "private-name.txt", "text/plain", false, ByteArrayInputStream(payload))

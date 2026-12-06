@@ -45,6 +45,20 @@ class AttachmentSignalCodecTest {
         assertArrayEquals(legacy.sha256, decoded.sha256)
     }
 
+    @Test fun durableLifetimeUsesOnlyPresetsAndMigratesEarlyWireOffers() {
+        for (seconds in listOf(10_080L, 86_400L, 604_800L)) {
+            val wire = AttachmentSignalCodec.encode(offer().copy(durable = true, lifetimeSeconds = seconds))
+            assertEquals(seconds, (AttachmentSignalCodec.decode(wire) as AttachmentSignalCodec.Frame.Offer).lifetimeSeconds)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            AttachmentSignalCodec.encode(offer().copy(durable = true, lifetimeSeconds = 60))
+        }
+        val raw = Base64.getDecoder().decode(AttachmentSignalCodec.encode(offer().copy(durable = true)))
+        val early = Base64.getEncoder().encodeToString(raw.copyOf(raw.size - 8))
+        assertEquals(10_080L, (AttachmentSignalCodec.decode(early) as AttachmentSignalCodec.Frame.Offer).lifetimeSeconds)
+        assertNull(AttachmentSignalCodec.decode(Base64.getEncoder().encodeToString(raw.copyOf(raw.size - 1))))
+    }
+
     @Test fun rejectsInvalidOfferAndChunkWithoutSending() {
         val invalid = listOf(
             offer("../file"), offer("\\bad"), offer("bad\u0000name"), offer(" "), offer(".."),

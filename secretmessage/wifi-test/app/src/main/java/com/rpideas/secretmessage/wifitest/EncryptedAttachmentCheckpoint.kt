@@ -192,7 +192,8 @@ internal class EncryptedAttachmentCheckpoint(
         val existing = saved.offer
         if (saved.peerId != peer.peerId || saved.peerKey != peer.peerKey ||
             existing.name != offer.name || existing.mime != offer.mime || existing.voice != offer.voice ||
-            existing.size != offer.size || !MessageDigest.isEqual(existing.sha256, offer.sha256)) {
+            existing.size != offer.size || existing.lifetimeSeconds != offer.lifetimeSeconds ||
+            !MessageDigest.isEqual(existing.sha256, offer.sha256)) {
             throw IOException("Checkpoint belongs to another peer or attachment")
         }
     }

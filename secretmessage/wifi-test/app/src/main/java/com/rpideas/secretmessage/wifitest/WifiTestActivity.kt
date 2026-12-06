@@ -56,10 +56,12 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
     private var askedForNotifications = false
     private var choosingFor: AttachmentUiController? = null
     private var choosingPin: String? = null
+    private var choosingLifetime: Long = 10_080L
     private var savingFor: AttachmentUiController? = null
     private val chooseAttachment = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val owner = choosingFor; choosingFor = null
         val pin = choosingPin; choosingPin = null
+        val lifetime = choosingLifetime
         if (uri != null && pin != null) {
             val mailbox = session.attachmentMailbox
             if (session.attachmentPinFor(pin.substringBefore(' ')) != pin || !session.features.choices.value.files ||
@@ -67,7 +69,7 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
                 mailbox.notice(pin, "Could not save the attachment. Check its size and available storage, then retry.")
             } else {
                 mailbox.notice(pin, "Saving file on this phone…")
-                val accepted = mailbox.enqueueDocument(pin, uri) { result ->
+                val accepted = mailbox.enqueueDocument(pin, uri, lifetime) { result ->
                     mailbox.notice(pin, when (result) {
                         is OfflineAttachmentQueue.Result.Saved -> "File saved here and waiting to send. Both phones may need an update."
                         is OfflineAttachmentQueue.Result.Failed -> result.reason
@@ -91,6 +93,7 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         choosingPin = savedInstanceState?.getString("attachment-picker-pin")
+        choosingLifetime = savedInstanceState?.getLong("attachment-picker-lifetime", 10_080L) ?: 10_080L
         // Start protected before any content is drawn. A debug-only emulator test may opt out;
         // real users must explicitly enable capture, and locks/background remain protected.
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -204,6 +207,7 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
                     onAppLockToggle = ::toggleAppLock,
                     onChooseAttachment = { pin ->
                         choosingPin = pin
+                        choosingLifetime = chatViewModel.settings.value.lifetimeSeconds
                         choosingFor = if (pin == null) session.attachments.value else null
                         if (pin != null || choosingFor != null) chooseAttachment.launch(arrayOf("*/*"))
                     },
@@ -221,6 +225,7 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("attachment-picker-pin", choosingPin)
+        outState.putLong("attachment-picker-lifetime", choosingLifetime)
         super.onSaveInstanceState(outState)
     }
 

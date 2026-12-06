@@ -17,7 +17,8 @@ internal class OfflineVoiceDrafts(context: Context, private val gate: AudioUseGa
                 AndroidVoiceNoteRecorder(app) { handler.post { failed(id) } }
             }, enqueue = { file, finished ->
                 mailbox.notice(pin, "Saving voice message on this phone…")
-                val accepted = mailbox.enqueueVoice(pin, file) { result ->
+                val lifetime = com.rpideas.secretmessage.preview.settings.PreviewSettingsStore(app).load().lifetimeSeconds
+                val accepted = mailbox.enqueueVoice(pin, file, lifetime) { result ->
                     val saved = result is OfflineAttachmentQueue.Result.Saved
                     mailbox.notice(pin, if (saved) "Voice message saved here and waiting to send."
                         else "Could not save the voice message. Tap Send to retry.")
