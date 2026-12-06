@@ -51,9 +51,20 @@ env:
 
 jobs:
   verify:
-    name: Verify the pinned candidate and publish only on explicit approval
+    name: Verify ${{ matrix.app }} and publish only on explicit approval
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ["liveguard", "keyboard"]
+    # A dispatch names one app; a push verifies both pins and publishes nothing.
+    if: ${{ github.event_name == 'push' || inputs.app == matrix.app }}
+    env:
+      APP: ${{ matrix.app }}
+      REQUESTED_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.candidate_run || '' }}
+      REQUESTED_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.expected_sha256 || '' }}
+      PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.publish || false }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -65,32 +76,32 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 - "${{ inputs.app }}" "${{ inputs.candidate_run }}" "${{ inputs.expected_sha256 }}" <<'PY'
-          import json, os, sys
+          python3 - <<'PY'
+          import json, os
           from pathlib import Path
-          app, run, sha = sys.argv[1], sys.argv[2], sys.argv[3].strip().lower()
+          app = os.environ['APP']
           pins = json.loads(Path('docs/approved-2026-12-06-candidates.json').read_text())['apps']
           pin = pins[app]
-          assert int(run) == pin['run_id'], f"run {run} is not the pinned run {pin['run_id']}"
+          requested_run = os.environ.get('REQUESTED_RUN', '').strip()
+          requested_sha = os.environ.get('REQUESTED_SHA', '').strip().lower()
+          if requested_run:
+              assert int(requested_run) == pin['run_id'], f"run {requested_run} is not the pinned run {pin['run_id']}"
           if pin['apk_sha256']:
-              assert sha == pin['apk_sha256'], f"sha {sha} is not the pinned APK {pin['apk_sha256']}"
+              assert requested_sha in ('', pin['apk_sha256']), f"sha {requested_sha} is not the pinned APK {pin['apk_sha256']}"
           else:
-              # The candidate run did not print its APK digest; the workflow below reads it from the
-              # sha256.txt the candidate wrote from the same bytes it uploaded, and checks the APK.
-              assert sha == '', 'pass an empty expected_sha256 for this pin'
-          note = Path(pin['release_note'])
-          assert note.is_file(), pin['release_note']
+              # This pin has no APK digest yet; the download below reads the sha256.txt the
+              # candidate wrote from the same bytes it uploaded, and checks the APK against it.
+              assert requested_sha == '', 'pass an empty expected_sha256 for this pin'
+          assert Path(pin['release_note']).is_file(), pin['release_note']
           env = {
-              'APP': app, 'TAG': pin['tag'], 'APK_NAME': pin['apk_name'], 'ARTIFACT': pin['artifact'],
-              'ARTIFACT_ID': str(pin['artifact_id']), 'SOURCE': pin['source'],
-              'APK_SIZE': str(pin['apk_size']), 'SHA': pin['apk_sha256'] or '',
-              'ARTIFACT_DIGEST': pin['artifact_digest'],
+              'TAG': pin['tag'], 'APK_NAME': pin['apk_name'], 'ARTIFACT': pin['artifact'],
+              'ARTIFACT_ID': str(pin['artifact_id']), 'ARTIFACT_DIGEST': pin['artifact_digest'],
+              'CANDIDATE_RUN': str(pin['run_id']), 'CANDIDATE_WORKFLOW': pin['candidate_workflow'],
+              'SOURCE': pin['source'], 'APK_SIZE': str(pin['apk_size']), 'SHA': pin['apk_sha256'] or '',
               'PACKAGE': pin['package'], 'VERSION_CODE': str(pin['version_code']),
               'VERSION': pin['version'], 'NOTE': pin['release_note'],
               'BADGE': pin['version_badge'], 'PREVIOUS_TAG': pin['previous_tag'],
               'PREVIOUS_APK': pin['previous_apk'], 'PREVIOUS_SHA': pin['previous_sha256'],
-              'CANDIDATE_WORKFLOW': pin['candidate_workflow'],
-              'CANDIDATE_RUN': str(pin['run_id']),
           }
           with open(os.environ['GITHUB_ENV'], 'a') as out:
               for key, value in env.items():
@@ -104,7 +115,7 @@ jobs:
           set -euo pipefail
           git cat-file -e "$SOURCE^{commit}"
           git merge-base --is-ancestor "$SOURCE" HEAD
-          run="$(gh api "repos/$GH_REPO/actions/runs/${{ inputs.candidate_run }}")"
+          run="$(gh api "repos/$GH_REPO/actions/runs/$CANDIDATE_RUN")"
           python3 - "$run" "$SOURCE" "$CANDIDATE_WORKFLOW" <<'PY'
           import json, sys
           run = json.loads(sys.argv[1]); source, workflow = sys.argv[2], sys.argv[3]
@@ -114,7 +125,7 @@ jobs:
           assert run['path'] == workflow, run['path']
           print('run', run['id'], run['path'], run['head_branch'])
           PY
-          artifacts="$(gh api "repos/$GH_REPO/actions/runs/${{ inputs.candidate_run }}/artifacts")"
+          artifacts="$(gh api "repos/$GH_REPO/actions/runs/$CANDIDATE_RUN/artifacts")"
           python3 - "$artifacts" <<'PY' > "$RUNNER_TEMP/artifact-id"
           import json, sys
           body = json.loads(sys.argv[1])
@@ -186,7 +197,7 @@ jobs:
           printf '%s  %s\n' "$SHA" "$APK_NAME" > "$RUNNER_TEMP/$APK_NAME.sha256"
 
       - name: Publish exactly the tested bytes
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
+        if: ${{ env.PUBLISH == 'true' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -224,7 +235,7 @@ jobs:
           echo "::notice title=Published $APK_NAME::$(tr -d '\n' < "$RUNNER_TEMP/receipt.json")"
 
       - name: Keep verification-only runs non-public
-        if: ${{ github.event_name != 'workflow_dispatch' || !inputs.publish }}
+        if: ${{ env.PUBLISH != 'true' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -233,6 +244,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: publication-receipt-${{ inputs.app }}
+          name: publication-receipt-${{ matrix.app }}
           path: ${{ runner.temp }}/receipt.json
           if-no-files-found: warn
