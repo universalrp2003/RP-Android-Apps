@@ -46,9 +46,10 @@ concurrency:
 env:
   GH_TOKEN: ${{ github.token }}
   GH_REPO: ${{ github.repository }}
-  # The RP Ideas release certificate every published Phone to Phone build carries. The old,
-  # exposed signing identity is rejected outright.
-  RELEASE_SIGNER: 58e370e417cf6f33234689acd5bf379474f5a8c55f79181d9e892a321bc04f08
+  # The owner-backed fresh-install certificate, which is what Phone to Phone has shipped with since
+  # 1.0.0 and what every same-key update must match. It is not the Secret Message certificate: the
+  # two apps have separate keys, and checking the wrong one stopped a correct APK.
+  RELEASE_SIGNER: 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d
 
 jobs:
   publish:
@@ -64,8 +65,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Refuse the exposed signing identity
-        run: python3 tools/verify_release_signing_policy.py --signer "$RELEASE_SIGNER"
+      - name: Check the pinned fresh-install signing identity
+        run: python3 tools/verify_release_signing_policy.py --fresh-install
 
       - name: The candidate run really is a completed, signed Phone to Phone build
         shell: bash
