@@ -5,6 +5,8 @@ package com.rpideas.secretmessage.wifitest
 /** Tamil for the app's English texts ([Tr]); a text without an entry stays in English. */
 internal object TamilText {
     val words: Map<String, String> = hashMapOf(
+        "No confirmed chat path on this phone" to "இந்தத் தொலைபேசியில் உரையாடல் வழி உறுதிப்படுத்தப்படவில்லை",
+        "failed, cause not confirmed" to "தோல்வி; காரணம் உறுதிப்படுத்தப்படவில்லை",
         "2 hours 48 minutes" to "2 மணி 48 நிமிடங்கள்",
         "Saved files" to "சேமித்த கோப்புகள்",
         "Waiting for a verified connection. Files can be saved here while waiting." to "சரிபார்க்கப்பட்ட இணைப்புக்காகக் காத்திருக்கிறது. காத்திருக்கும்போது கோப்புகளை இங்கே சேமிக்கலாம்.",

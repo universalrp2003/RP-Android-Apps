@@ -106,7 +106,13 @@ internal object ConnectionDiagram {
         // Each address says which box it belongs to, and where it was seen from: the LAN address is
         // only meaningful on this Wi-Fi, the Internet one is how the outside world sees this phone.
         // Both are this phone's, and the diagram says so rather than listing bare numbers.
-        val ownAddresses = thisAddresses.map { "Wi-Fi · this phone · $it" } +
+        val ownAddresses = thisAddresses.map {
+            when {
+                onWifiNetwork == true || (onWifiNetwork == null && sameWifi) -> "Wi-Fi · this phone · $it"
+                onWifiNetwork == false -> "Mobile network · this phone · $it"
+                else -> "Network · this phone · $it"
+            }
+        } +
             listOfNotNull(thisPublicAddress?.let { "Internet · this phone · ${NetworkIdentity.maskAddress(it)}" })
         // Who runs the network each address sits on. The owner asked for this by name: "tell which
         // company own that like airtel bsnl cloudflare google next dns". A private address is the

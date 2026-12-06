@@ -70,10 +70,10 @@ internal class ConnectionDiagnostics(private val context: Context) {
          */
         fun pathLabel(facts: ConnectionFacts): String = when {
             facts.sameWifi -> tr("Same Wi-Fi (direct, no relay)")
-            facts.relayPairedMillis != null -> tr("Internet relay (encrypted end to end)")
+            facts.verifiedRelayChat || facts.relayPairedMillis != null -> tr("Internet relay (encrypted end to end)")
             facts.relayConnectedMillis != null -> tr("Internet relay, waiting for the other phone")
             facts.relayEnded != null -> tr("Internet relay, did not connect")
-            else -> tr("No chat yet on this phone")
+            else -> tr("No confirmed chat path on this phone")
         }
 
         /** What to do about it, in one line. Empty when there is nothing to fix. */
@@ -90,6 +90,7 @@ internal class ConnectionDiagnostics(private val context: Context) {
             ConnectionFacts.MediaOutcome.FAILED_NO_PATH -> tr("no media path (STUN only, no TURN)")
             ConnectionFacts.MediaOutcome.FAILED_TIMEOUT -> tr("timed out")
             ConnectionFacts.MediaOutcome.FAILED_PERMISSION -> tr("Android permission refused")
+            ConnectionFacts.MediaOutcome.FAILED_OTHER -> tr("failed, cause not confirmed")
         }
     }
 }

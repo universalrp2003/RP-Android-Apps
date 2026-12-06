@@ -107,25 +107,22 @@ internal fun WifiTestApp(
     var chatHidden by remember { mutableStateOf(false) }
     // A new session always shows its chat: the flag is about this chat, not the next one.
     LaunchedEffect(chatConnection) { if (chatConnection !is ConnectionState.Connected) chatHidden = false }
-    // Filled from the session's own timings when a chat is running; never persisted.
-    val lastConnectionFacts = remember(connection) {
-        val connected = connection as? ConnectionState.Connected
-        when {
-            connected == null -> ConnectionFacts()
-            else -> ConnectionFacts(
-                sameWifi = !session.usingInternetRelay,
-                relayConnectedMillis = session.report.relayConnectedMillis(),
-                relayPairedMillis = session.report.relayPairedMillis(),
-                relayEnded = session.report.relayEndedNote(),
-                doorbell = when (Doorbell.link.value) {
-                    Doorbell.Link.ONLINE -> Doorbell.Presence.ONLINE
-                    Doorbell.Link.OFF -> Doorbell.Presence.OFFLINE
-                    else -> Doorbell.Presence.UNKNOWN
-                },
-                voiceMedia = session.report.voiceOutcome(),
-                videoMedia = session.report.videoOutcome(),
-            )
-        }
+    // Relay timings may only be finalized after teardown; a verified relay chat itself proves
+    // that both phones joined. Re-read outcomes when the call or relay report changes.
+    val reportRevision by session.report.revision.collectAsStateWithLifecycle()
+    val lastConnectionFacts = remember(connection, sessionStatus, reportRevision) {
+        val verified = connection is ConnectionState.Connected &&
+            sessionStatus == MlsSessionStatus.CONNECTED_MLS_VERIFIED
+        ConnectionFacts(
+            sameWifi = verified && !session.usingInternetRelay,
+            verifiedRelayChat = verified && session.usingInternetRelay,
+            relayConnectedMillis = session.report.relayConnectedMillis(),
+            relayPairedMillis = session.report.relayPairedMillis(),
+            relayEnded = session.report.relayEndedNote(),
+            voiceMedia = session.report.voiceOutcome(),
+            videoMedia = session.report.videoOutcome(),
+            tls = session.report.relayHandshake(),
+        )
     }
     var lockMessage by remember { mutableStateOf<String?>(null) }
     var chatNotice by remember { mutableStateOf<String?>(null) }
