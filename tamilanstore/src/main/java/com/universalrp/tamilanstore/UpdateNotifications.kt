@@ -38,7 +38,7 @@ class CatalogUpdateWorker(context: Context,params: WorkerParameters): CoroutineW
             // as long as its own APK happened to be new. A failure here falls back to the bundled
             // copy, which is a stale answer rather than no answer.
             val bundled=Catalog.parse(context.assets.open("catalog.json").bufferedReader().use { it.readText() })
-            val apps=try { LiveCatalog.validate(LiveCatalog.fetch(), bundled) } catch(_:Exception) { bundled }
+            val apps=LiveCatalog.forUpdateCheck(bundled) { LiveCatalog.fetch() }
             val updates=apps.filter { app -> InstalledStatus.resolve(StoreInventory.inspect(context,app),app.version)==AppStatus.UPDATE_AVAILABLE }
             if(updates.isEmpty()) return Result.success()
             val manager=context.getSystemService(NotificationManager::class.java)
@@ -53,6 +53,7 @@ class CatalogUpdateWorker(context: Context,params: WorkerParameters): CoroutineW
                 .setContentIntent(intent).setAutoCancel(true).setSilent(true).setOnlyAlertOnce(true).build())
             prefs.edit().putLong("last-notified",now).apply()
             Result.success()
-        } catch(_:Exception) { Result.success() } // never spam retries or failure notifications
+        } catch(cancelled:java.util.concurrent.CancellationException) { throw cancelled }
+        catch(_:Exception) { Result.success() } // never spam retries or failure notifications
     }
 }

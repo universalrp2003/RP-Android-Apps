@@ -11,7 +11,7 @@ class LiveCatalogTest {
         val root = JSONObject(raw()); edit(root.getJSONArray("apps").getJSONObject(0)); return root.toString()
     }
     @Test fun acceptsUnchangedSnapshot() {
-        assertEquals(19, LiveCatalog.validate(raw(), Catalog.parse(raw())).size)
+        assertEquals(Catalog.EXPECTED_APPS, LiveCatalog.validate(raw(), Catalog.parse(raw())).size)
     }
     /** A feed regenerated before this build shipped still lists 13 apps; it must not be rejected. */
     @Test fun acceptsShorterFeedAndKeepsTheAppsThisBuildShips() {
@@ -22,9 +22,31 @@ class LiveCatalogTest {
         kept.forEach { shortList.put(apps.getJSONObject(it)) }
         root.put("apps", shortList)
         val merged = LiveCatalog.validate(root.toString(), Catalog.parse(raw()))
-        assertEquals(19, merged.size)
+        assertEquals(Catalog.EXPECTED_APPS, merged.size)
         assertTrue(merged.any { it.id == "appdisabler" })
     }
+    @Test fun notificationCatalogUsesNewerValidatedFeedAndFallsBackOnFailure() {
+        val bundled = Catalog.parse(raw())
+        val root = JSONObject(raw())
+        val apps = root.getJSONArray("apps")
+        val phone = (0 until apps.length()).map { apps.getJSONObject(it) }
+            .single { it.getString("id") == "phonetophone" }
+        val oldVersion = phone.getString("version")
+        phone.put("version", "1.3.4")
+        phone.put("url", phone.getString("url").replace("v$oldVersion", "v1.3.4"))
+        phone.put("releaseUrl", phone.getString("releaseUrl").replace("v$oldVersion", "v1.3.4"))
+        phone.put("sha256", "b".repeat(64))
+        val live = LiveCatalog.forUpdateCheck(bundled) { root.toString() }
+        val changed = live.single { it.id == "phonetophone" }
+        assertEquals("1.3.4", changed.version)
+        assertEquals(AppStatus.UPDATE_AVAILABLE, InstalledStatus.resolve(InstalledApp(oldVersion, true), changed.version))
+        assertEquals(bundled, LiveCatalog.forUpdateCheck(bundled) { throw java.io.IOException("offline") })
+        assertEquals(bundled, LiveCatalog.forUpdateCheck(bundled) { "not a catalog" })
+        assertThrows(java.util.concurrent.CancellationException::class.java) {
+            LiveCatalog.forUpdateCheck(bundled) { throw java.util.concurrent.CancellationException() }
+        }
+    }
+
     @Test fun rejectsUnknownOrRolledBackFeed() {
         val baseline = Catalog.parse(raw())
         val unknown = JSONObject(raw())
