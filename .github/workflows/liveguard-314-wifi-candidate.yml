@@ -41,7 +41,9 @@ jobs:
       - name: Unit tests, lint, and signed candidate
         run: |
           set -o pipefail
-          gradle :cleaner:testReleaseUnitTest :cleaner:lintRelease :cleaner:assembleRelease :cleaner:assembleReleaseAndroidTest --no-daemon --stacktrace 2>&1 | tee /tmp/liveguard314-build.log
+          # Both variants, because the regression gate below checks the Debug and Release XML
+          # reports; the earlier candidate workflows only built Release and so never ran it.
+          gradle :cleaner:testDebugUnitTest :cleaner:testReleaseUnitTest :cleaner:lintRelease :cleaner:assembleRelease :cleaner:assembleReleaseAndroidTest --no-daemon --stacktrace 2>&1 | tee /tmp/liveguard314-build.log
       - name: Required regression suites ran and were not skipped
         run: python3 tools/verify_cleaner_regressions.py
       - name: Report build errors
