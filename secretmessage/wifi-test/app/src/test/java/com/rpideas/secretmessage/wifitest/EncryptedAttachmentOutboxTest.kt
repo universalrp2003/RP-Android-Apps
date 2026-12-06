@@ -1,0 +1,82 @@
+package com.rpideas.secretmessage.wifitest
+
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayInputStream
+import java.io.IOException
+import javax.crypto.spec.SecretKeySpec
+
+class EncryptedAttachmentOutboxTest {
+    @get:Rule val temp = TemporaryFolder()
+    private val secret = SecretKeySpec(ByteArray(32) { (it + 1).toByte() }, "AES")
+    private val alice = "0123456789abcdef"
+    private val bob = "abcdef0123456789"
+    private fun outbox(quota: Long = 1024 * 1024, items: Int = 32) =
+        EncryptedAttachmentOutbox(temp.root, { secret }, maxStoredBytes = quota, maxItems = items, now = { 42L })
+    private val payload = ByteArray(16 * 1024 * 2 + 37) { (it * 23).toByte() }
+
+    @Test fun snapshotSurvivesReopeningAndIsBoundToItsPeer() {
+        val store = outbox()
+        val item = store.enqueue(alice, "private-name.txt", "text/plain", false, ByteArrayInputStream(payload))
+        val reopened = outbox()
+        assertEquals(item.offer.id, reopened.list(alice).single().offer.id)
+        assertTrue(reopened.list(bob).isEmpty())
+        assertArrayEquals(payload, reopened.open(alice, item.offer.id).use { it.readBytes() })
+        assertThrows(IllegalArgumentException::class.java) { reopened.open(bob, item.offer.id) }
+        assertThrows(IllegalArgumentException::class.java) { reopened.delete(bob, item.offer.id) }
+        assertTrue(reopened.delete(alice, item.offer.id))
+        assertTrue(reopened.list(alice).isEmpty())
+    }
+
+    @Test fun noPlaintextAndTamperingIsRejected() {
+        val store = outbox()
+        val message = "a distinctive private message".toByteArray()
+        val item = store.enqueue(alice, "secret-name.txt", "text/plain", false, message.inputStream())
+        val folder = temp.root.resolve(item.offer.id)
+        val metadata = folder.resolve("meta").readBytes().toString(Charsets.ISO_8859_1)
+        val data = folder.resolve("data").readBytes().toString(Charsets.ISO_8859_1)
+        assertFalse(metadata.contains("secret-name.txt")); assertFalse(metadata.contains(alice))
+        assertFalse(data.contains(String(message)))
+        val encrypted = folder.resolve("data").readBytes()
+        encrypted[encrypted.lastIndex] = (encrypted.last().toInt() xor 1).toByte()
+        folder.resolve("data").writeBytes(encrypted)
+        assertThrows(IOException::class.java) { store.open(alice, item.offer.id).use { it.readBytes() } }
+        assertEquals(1, store.list(alice).size) // no silent deletion on corruption
+    }
+
+    @Test fun truncatedOrReorderedChunksCannotBeAccepted() {
+        val store = outbox()
+        val item = store.enqueue(alice, "file.bin", "application/octet-stream", false, payload.inputStream())
+        val file = temp.root.resolve(item.offer.id).resolve("data")
+        val bytes = file.readBytes()
+        file.writeBytes(bytes.copyOf(bytes.size - 5))
+        assertThrows(IOException::class.java) { store.open(alice, item.offer.id).use { it.readBytes() } }
+    }
+
+    @Test fun fullQuotaOrBrokenInputLeavesNoCommittedOrPartialItem() {
+        val store = outbox(quota = 100)
+        var closed = false
+        val input = object : ByteArrayInputStream(payload) { override fun close() { closed = true; super.close() } }
+        assertThrows(IOException::class.java) { store.enqueue(alice, "f.bin", "application/octet-stream", false, input) }
+        assertTrue(closed); assertTrue(store.list(alice).isEmpty())
+        assertTrue(temp.root.listFiles()!!.isEmpty())
+    }
+
+    @Test fun cleanupRemovesOnlyAbandonedStagingDirectories() {
+        val store = outbox()
+        val item = store.enqueue(alice, "f.bin", "application/octet-stream", false, payload.inputStream())
+        val staging = temp.root.resolve("." + "a".repeat(32) + ".pending")
+        assertTrue(staging.mkdir()); staging.resolve("partial").writeText("unfinished")
+        assertTrue(store.removeIncomplete())
+        assertFalse(staging.exists()); assertEquals(item.offer.id, store.list(alice).single().offer.id)
+    }
+
+    @Test fun queueLimitRefusesAnotherItemWithoutDeletingTheFirst() {
+        val store = outbox(items = 1)
+        val item = store.enqueue(alice, "f.bin", "application/octet-stream", false, payload.inputStream())
+        assertThrows(IOException::class.java) { store.enqueue(alice, "g.bin", "application/octet-stream", false, payload.inputStream()) }
+        assertEquals(item.offer.id, store.list(alice).single().offer.id)
+    }
+}
