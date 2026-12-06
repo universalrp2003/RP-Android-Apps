@@ -1,6 +1,7 @@
 package com.rpideas.secretmessage.wifitest
 
 import java.io.OutputStream
+import java.io.InputStream
 import java.security.MessageDigest
 
 /**
@@ -45,6 +46,28 @@ internal class AttachmentReceiveGuard(
 
     init {
         require(expectedSize in 1..MAX_BYTES && expectedHash.size == 32)
+    }
+
+    /** Rebuild the digest from a previously authenticated, durable prefix without writing it again. */
+    @Synchronized fun restorePrefix(prefix: InputStream, checkpoint: Long): Boolean {
+        if (ended || failed || offset != 0L || checkpoint !in 0..expectedSize) {
+            runCatching { prefix.close() }
+            return false
+        }
+        return try {
+            prefix.use { input ->
+                var left = checkpoint
+                val buffer = ByteArray(MAX_CHUNK)
+                while (left > 0) {
+                    val n = input.read(buffer, 0, minOf(left, buffer.size.toLong()).toInt())
+                    if (n <= 0) throw IllegalStateException("Incomplete checkpoint")
+                    digest.update(buffer, 0, n); left -= n
+                }
+                if (input.read() != -1) throw IllegalStateException("Checkpoint has extra bytes")
+            }
+            offset = checkpoint
+            true
+        } catch (_: Exception) { failed = true; false }
     }
 
     /** Wrong order, overflow, oversized chunk, or write failure permanently aborts the transfer. */

@@ -45,6 +45,17 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
         state = state.copy(phase = Phase.RECEIVING)
         return control(AttachmentSignalCodec.ControlKind.ACCEPT)
     }
+    /** Use only when the verified peer advertised resume support and the checkpoint is durable. */
+    fun resume(output: OutputStream, prefix: InputStream, checkpoint: Long, discard: () -> Unit, now: Long): List<AttachmentSignalCodec.Frame> {
+        if (state.phase != Phase.OFFER_RECEIVED || now < 0 || deadline <= now || checkpoint !in 0..state.size) {
+            runCatching { prefix.close() }
+            return emptyList()
+        }
+        if (inbound?.resume(output, prefix, checkpoint, discard) != true) return emptyList()
+        deadline = after(now, PROGRESS_WAIT_MS)
+        state = state.copy(phase = Phase.RECEIVING, transferred = checkpoint)
+        return offer?.id?.let { listOf(AttachmentSignalCodec.Frame.Resume(it, checkpoint)) } ?: emptyList()
+    }
     fun decline(): List<AttachmentSignalCodec.Frame> {
         if (state.phase != Phase.OFFER_RECEIVED || inbound?.decline() != true) return emptyList()
         state = state.copy(phase = Phase.DECLINED)
@@ -93,6 +104,13 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
                     deadline = after(now, PROGRESS_WAIT_MS)
                     state = state.copy(transferred = next)
                     listOf(AttachmentSignalCodec.Frame.Progress(frame.id, next))
+                } else failWithCancel()
+            }
+            is AttachmentSignalCodec.Frame.Resume -> {
+                if (state.phase != Phase.OFFER_SENT || frame.nextOffset > state.size) emptyList()
+                else if (outbound?.acceptAt(peer, frame.id, now, frame.nextOffset) == true) {
+                    state = state.copy(phase = Phase.SENDING, transferred = frame.nextOffset)
+                    pump(now)
                 } else failWithCancel()
             }
             is AttachmentSignalCodec.Frame.Progress -> {

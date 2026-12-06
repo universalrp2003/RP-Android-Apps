@@ -33,10 +33,24 @@ internal class AttachmentOutbound(
         require(runCatching { AttachmentSignalCodec.encode(offer) }.isSuccess)
     }
     /** Only the matching verified peer can accept. No file is opened until this point. */
-    @Synchronized fun accept(peer: VerifiedAttachmentChannel.Handle, id: String, now: Long): Boolean {
-        if (!matches(peer, id) || phase != Phase.WAITING_ACCEPT || expired(now)) return false
+    @Synchronized fun accept(peer: VerifiedAttachmentChannel.Handle, id: String, now: Long): Boolean =
+        acceptAt(peer, id, now, 0L)
+
+    /** Resume only at the durable offset reported by the same verified peer for this transfer. */
+    @Synchronized fun acceptAt(peer: VerifiedAttachmentChannel.Handle, id: String, now: Long, resumeAt: Long): Boolean {
+        if (!matches(peer, id) || phase != Phase.WAITING_ACCEPT || expired(now) || resumeAt !in 0..size) return false
         return try {
             source = openSnapshot()
+            // Rehash the prefix locally. The final digest still covers the whole immutable file,
+            // while only the bytes after the receiver's checkpoint go back over the network.
+            val buffer = ByteArray(AttachmentReceiveGuard.MAX_CHUNK)
+            var left = resumeAt
+            while (left > 0) {
+                val n = source!!.read(buffer, 0, minOf(left, buffer.size.toLong()).toInt())
+                if (n <= 0) throw IllegalStateException("Snapshot is shorter than checkpoint")
+                digest.update(buffer, 0, n); left -= n
+            }
+            offset = resumeAt; acknowledged = resumeAt
             phase = Phase.READY; deadline = deadline(now, PROGRESS_WAIT_MS); true
         } catch (_: Exception) { fail(); false }
     }

@@ -58,4 +58,13 @@ class AttachmentSignalCodecTest {
         assertNull(AttachmentSignalCodec.decode("not base64!"))
         assertNull(AttachmentSignalCodec.decode("A".repeat(100_000)))
     }
+    @Test fun resumeOffsetSupportsZeroAndRejectsInvalidBounds() {
+        for (offset in listOf(0L, 1L, AttachmentReceiveGuard.MAX_BYTES)) {
+            val frame = AttachmentSignalCodec.Frame.Resume(id, offset)
+            assertEquals(frame, AttachmentSignalCodec.decode(AttachmentSignalCodec.encode(frame)))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Resume(id, -1))
+        }
+    }
 }

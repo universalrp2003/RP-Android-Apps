@@ -29,6 +29,8 @@ internal object AttachmentSignalCodec {
         data class Chunk(override val id: String, val offset: Long, val data: ByteArray) : Frame
         /** Next byte expected, sent only after one chunk is safely written. */
         data class Progress(override val id: String, val nextOffset: Long) : Frame
+        /** Receiver's durable prefix after reconnect; sent only to a resume-capable peer. */
+        data class Resume(override val id: String, val nextOffset: Long) : Frame
         data class Control(override val id: String, val kind: ControlKind) : Frame
     }
     enum class ControlKind(val wire: Int) { ACCEPT(2), DECLINE(3), FINISH(5), RECEIVED(6), CANCEL(7) }
@@ -38,7 +40,7 @@ internal object AttachmentSignalCodec {
         val bytes = ByteArrayOutputStream()
         DataOutputStream(bytes).use { out ->
             out.writeByte(FORMAT); out.writeByte(KIND_ATTACHMENT); out.writeByte(VERSION)
-            out.writeByte(when (frame) { is Frame.Offer -> 1; is Frame.Chunk -> 4; is Frame.Progress -> 8; is Frame.Control -> frame.kind.wire })
+            out.writeByte(when (frame) { is Frame.Offer -> 1; is Frame.Chunk -> 4; is Frame.Progress -> 8; is Frame.Resume -> 9; is Frame.Control -> frame.kind.wire })
             out.write(frame.id.toByteArray(Charsets.US_ASCII))
             when (frame) {
                 is Frame.Offer -> {
@@ -48,6 +50,7 @@ internal object AttachmentSignalCodec {
                 }
                 is Frame.Chunk -> { out.writeLong(frame.offset); out.writeShort(frame.data.size); out.write(frame.data) }
                 is Frame.Progress -> out.writeLong(frame.nextOffset)
+                is Frame.Resume -> out.writeLong(frame.nextOffset)
                 is Frame.Control -> Unit
             }
         }
@@ -80,6 +83,7 @@ internal object AttachmentSignalCodec {
                     val data = ByteArray(length); input.readFully(data); Frame.Chunk(id, offset, data)
                 }
                 8 -> Frame.Progress(id, input.readLong())
+                9 -> Frame.Resume(id, input.readLong())
                 else -> {
                     val control = ControlKind.entries.firstOrNull { it.wire == kind } ?: return null
                     Frame.Control(id, control)
@@ -103,6 +107,7 @@ internal object AttachmentSignalCodec {
                 frame.data.size in 1..AttachmentReceiveGuard.MAX_CHUNK &&
                 frame.data.size.toLong() <= AttachmentReceiveGuard.MAX_BYTES - frame.offset
             is Frame.Progress -> frame.nextOffset in 1..AttachmentReceiveGuard.MAX_BYTES
+            is Frame.Resume -> frame.nextOffset in 0..AttachmentReceiveGuard.MAX_BYTES
             is Frame.Control -> true
         }
     }

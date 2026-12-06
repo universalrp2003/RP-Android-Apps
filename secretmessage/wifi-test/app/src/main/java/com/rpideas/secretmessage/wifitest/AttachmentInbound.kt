@@ -1,6 +1,7 @@
 package com.rpideas.secretmessage.wifitest
 
 import java.io.OutputStream
+import java.io.InputStream
 
 /**
  * One approved inbound transfer. Experimental and not wired into the app. The owner supplies a
@@ -33,6 +34,17 @@ internal class AttachmentInbound(
         output = target
         discard = deletePartial
         guard = AttachmentReceiveGuard(size, hash, target)
+        phase = Phase.RECEIVING
+        return true
+    }
+    /** The owner supplies an authenticated durable prefix and an output that appends after it. */
+    @Synchronized fun resume(target: OutputStream, prefix: InputStream, checkpoint: Long, deletePartial: () -> Unit): Boolean {
+        if (phase != Phase.OFFERED) { runCatching { prefix.close() }; return false }
+        output = target
+        discard = deletePartial
+        val restored = AttachmentReceiveGuard(size, hash, target)
+        guard = restored
+        if (!restored.restorePrefix(prefix, checkpoint)) { abort(Phase.FAILED); return false }
         phase = Phase.RECEIVING
         return true
     }
