@@ -253,4 +253,15 @@ class AttachmentTransferWorkerTest {
             assertArrayEquals(bytes, restored.openPrefix().use { it.readBytes() })
         } finally { receiver.close(); channel.close() }
     }
+    @Test fun resumeCannotStartWithoutDurableReceiptHook() {
+        val channel = VerifiedAttachmentChannel { true }
+        val handle = channel.openVerified("aaaaaaaaaaaaaaaa " + "a".repeat(64))!!
+        val receiver = AttachmentTransferWorker(channel, handle, now = { 10L })
+        try {
+            assertTrue(receiver.start())
+            var opened = false
+            assertFalse(receiver.resume(true) { opened = true; error("no durable commit hook") })
+            assertFalse(opened)
+        } finally { receiver.close(); channel.close() }
+    }
 }

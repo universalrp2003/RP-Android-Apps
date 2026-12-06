@@ -22,7 +22,7 @@ internal class AttachmentTransferWorker(
     private val handle: VerifiedAttachmentChannel.Handle,
     private val afterClose: () -> Unit = {},
     private val onCompleted: (AttachmentTransferEngine.Snapshot) -> String? = { null },
-    private val beforeReceipt: (AttachmentTransferEngine.Snapshot) -> Boolean = { true },
+    private val beforeReceipt: ((AttachmentTransferEngine.Snapshot) -> Boolean)? = null,
     private val enabled: () -> Boolean = { true },
     private val now: () -> Long,
 ) : VerifiedAttachmentChannel.Listener, AutoCloseable {
@@ -104,11 +104,13 @@ internal class AttachmentTransferWorker(
     }
     /**
      * Accept an offer from the current verified handle at a durable checkpoint. Only call after
-     * the peer has advertised resume support; legacy peers must use [accept] instead.
+     * the peer has advertised resume support and a durable commit hook is installed; legacy peers
+     * must use [accept] instead.
      */
     fun resume(peerSupportsResume: Boolean, openTarget: (AttachmentSignalCodec.Frame.Offer) -> ResumeTarget): Boolean {
-        if (!peerSupportsResume || !enabled()) return false
+        if (!peerSupportsResume || beforeReceipt == null || !enabled()) return false
         return post {
+            if (!enabled()) return@post emptyList()
             val offer = engine.pendingOffer() ?: return@post emptyList()
             val target = openTarget(offer)
             val result = engine.resume(target.output, target.prefix, target.checkpoint, target.discard, now())
@@ -194,8 +196,8 @@ internal class AttachmentTransferWorker(
                 // RECEIVED permits the sender to delete its only queued copy. Persist the verified
                 // receiver result first; an I/O failure withholds the receipt for a later retry.
                 if (frame is AttachmentSignalCodec.Frame.Control &&
-                    frame.kind == AttachmentSignalCodec.ControlKind.RECEIVED &&
-                    !runCatching { beforeReceipt(engine.state) }.getOrDefault(false)) {
+                    frame.kind == AttachmentSignalCodec.ControlKind.RECEIVED && beforeReceipt != null &&
+                    !runCatching { beforeReceipt.invoke(engine.state) }.getOrDefault(false)) {
                     engine.localCommitFailed()
                     mutableIssue.value = "Could not save the received file. It will need to be retried."
                     break
