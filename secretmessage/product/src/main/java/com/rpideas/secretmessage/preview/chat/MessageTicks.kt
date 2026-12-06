@@ -37,7 +37,9 @@ internal object MessageTicks {
 
     fun kind(message: EphemeralMessage): Kind = when {
         !message.isFromLocalUser -> Kind.INCOMING
-        message.deliveryState == MessageDeliveryState.SENDING_UNDELIVERED -> Kind.SENT
+        // Queued and in-flight both show one tick: nothing has been acknowledged yet.
+        message.deliveryState == MessageDeliveryState.SENDING_UNDELIVERED ||
+            message.deliveryState == MessageDeliveryState.QUEUED_FOR_PEER -> Kind.SENT
         message.deliveryState == MessageDeliveryState.DELIVERED_WAITING_VIEW -> Kind.DELIVERED
         message.deliveryState == MessageDeliveryState.VIEWED_COUNTING_DOWN -> Kind.READ
         else -> Kind.SENT

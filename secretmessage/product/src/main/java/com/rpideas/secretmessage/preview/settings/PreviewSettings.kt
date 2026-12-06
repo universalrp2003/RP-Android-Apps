@@ -37,8 +37,10 @@ data class PreviewSettings(
 
     fun sanitized(): PreviewSettings = copy(
         toneId = BuiltInNotificationSound.fromId(toneId).id,
-        lifetimeSeconds = MessageLifetime.clampLifetime(lifetimeSeconds),
-        fileLifetimeSeconds = MessageLifetime.clampLifetime(fileLifetimeSeconds),
+        // Snap to the three choices the screen offers. A stored custom value from an older build
+        // ("up to 10080" minutes) is not a fourth option any more, and must not act like one.
+        lifetimeSeconds = MessageLifetime.effectiveLifetime(lifetimeSeconds),
+        fileLifetimeSeconds = MessageLifetime.effectiveLifetime(fileLifetimeSeconds),
     )
 
     companion object {

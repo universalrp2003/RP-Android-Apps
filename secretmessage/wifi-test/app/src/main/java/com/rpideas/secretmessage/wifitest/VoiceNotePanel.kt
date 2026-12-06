@@ -119,11 +119,16 @@ internal fun VoiceNotePanel(session: LanChatSession, controller: AttachmentUiCon
             notice = FROZEN_NOTE
             return false
         }
-        if (!session.features.choices.value.files || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) ||
-            session.sessionStatus.value != MlsSessionStatus.CONNECTED_MLS_VERIFIED || session.attachments.value !== controller ||
-            transfer.phase != AttachmentTransferEngine.Phase.IDLE || preparing) return false
+        // Every silent `return false` here used to look identical to the owner: the button simply
+        // did nothing, so "voice is not working" was impossible to act on. Each refusal now says
+        // which one it is, in one short line.
+        if (!session.features.choices.value.files) { notice = "⚠︎ transfers are off"; return false }
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) { notice = "⚠︎ app in background"; return false }
+        if (session.sessionStatus.value != MlsSessionStatus.CONNECTED_MLS_VERIFIED) { notice = "⚠︎ chat not verified"; return false }
+        if (session.attachments.value !== controller) { notice = "⚠︎ chat changed"; return false }
+        if (transfer.phase != AttachmentTransferEngine.Phase.IDLE || preparing) { notice = "⚠︎ another transfer is running"; return false }
         if (!VoiceNoteCache.ensureCleared(context)) { notice = "⚠︎ temp"; return false }
-        if (!permitted()) { permission.launch(Manifest.permission.RECORD_AUDIO); return false }
+        if (!permitted()) { permission.launch(Manifest.permission.RECORD_AUDIO); notice = "⚠︎ allow microphone, then press again"; return false }
         if (!lease.acquire()) { notice = "⚠︎ call busy"; return false }
         startedAt = SystemClock.elapsedRealtime()
         val id = capture.start(startedAt, foreground = true, permission = permitted(), verifiedChat = true, callActive = false)

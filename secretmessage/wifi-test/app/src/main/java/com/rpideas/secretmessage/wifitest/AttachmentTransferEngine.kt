@@ -155,7 +155,19 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
         offer?.id?.let { listOf(AttachmentSignalCodec.Frame.Control(it, kind)) } ?: emptyList()
     private fun after(now: Long, duration: Long) = if (now > Long.MAX_VALUE - duration) Long.MAX_VALUE else now + duration
     private companion object {
-        const val OFFER_WAIT_MS = 90_000L
+        /**
+         * How long an offer waits for the other phone to answer.
+         *
+         * This was 90 seconds, and that was the whole bug behind "if other user not opened the chat
+         * the attachment not transferring ... waiting to send attachment gone". The other phone only
+         * answers an offer when its chat screen is open, so a perfectly good offer to a phone whose
+         * owner was elsewhere expired in ninety seconds and the file was thrown away mid-transfer.
+         *
+         * The offer now waits ten minutes — the same order as the relay room's own lifetime — and it
+         * is *our* choice of last resort: the file stays on the sending phone and the panel says the
+         * offer expired, so the person can send it again rather than watching it vanish.
+         */
+        const val OFFER_WAIT_MS = 600_000L
         const val PROGRESS_WAIT_MS = 30_000L
 
         /** Frames handed over in one go; bounded so a single call cannot monopolise the thread. */

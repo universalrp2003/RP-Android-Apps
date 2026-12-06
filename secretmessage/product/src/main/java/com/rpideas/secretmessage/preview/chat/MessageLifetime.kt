@@ -73,6 +73,21 @@ object MessageLifetime {
     fun clampLifetime(seconds: Long): Long = seconds.coerceIn(MIN_LIFETIME_SECONDS, MAX_LIFETIME_SECONDS)
 
     /**
+     * The lifetime this phone will actually use: one of the three presets.
+     *
+     * The "Your own, in minutes" box was removed on the owner's instruction, and with it went any
+     * way to *set* a value that is not one of the three. A number that is already stored — a phone
+     * that had typed 10080 minutes, which is where the owner saw "up to 10080" — must not survive
+     * as an invisible fourth option. It is snapped to the nearest preset here, once, so the screen
+     * and the timer cannot disagree about what was chosen.
+     */
+    fun effectiveLifetime(seconds: Long): Long {
+        val choices = presets().map { it.seconds }
+        if (seconds in choices) return seconds
+        return choices.minByOrNull { kotlin.math.abs(it - seconds) } ?: DEFAULT_LIFETIME_SECONDS
+    }
+
+    /**
      * How long a message lives, in whole seconds, for the countdown the chat shows.
      *
      * There used to be a second, shorter "recipient view timer" competing with this, and the shorter

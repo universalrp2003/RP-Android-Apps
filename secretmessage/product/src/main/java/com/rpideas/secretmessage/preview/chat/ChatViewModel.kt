@@ -207,7 +207,8 @@ class ChatViewModel @JvmOverloads constructor(
         // attempt fails, or there is no connection at all, the entry waits and is retried on the
         // next connection — that is how an offline delete still reaches the other phone later.
         val peer = mutableConversationKey.value?.let { key -> peerDeviceIdFor(key) }
-        if (peer != null && existing.deliveryState != MessageDeliveryState.SENDING_UNDELIVERED) {
+        if (peer != null && existing.deliveryState != MessageDeliveryState.SENDING_UNDELIVERED &&
+            existing.deliveryState != MessageDeliveryState.QUEUED_FOR_PEER) {
             queueDeletion(peer, messageId, assetKeys = emptyList())
             viewModelScope.launch {
                 if (!deliverDeletion(peer, messageId, emptyList())) {
@@ -355,8 +356,10 @@ class ChatViewModel @JvmOverloads constructor(
             return
         }
         val alive = saved
-            .filterNot { it.remainingSecondsAtSave <= 0L }
-            .filterNot { store.isExpired(it) }
+            // A queued message has no clock, so reopening the chat must not sweep it away: it is
+            // still waiting for a phone that has not come back yet.
+            .filterNot { !ChatTimerPolicy.isQueued(it.message.isFromLocalUser, it.message.deliveryState) && it.remainingSecondsAtSave <= 0L }
+            .filterNot { !ChatTimerPolicy.isQueued(it.message.isFromLocalUser, it.message.deliveryState) && store.isExpired(it) }
             .map { it.restoredDeadline(now()) }
             // The same on-screen bound a live chat uses, so reopening shows what sending would.
             .takeLast(MAX_MESSAGES_IN_MEMORY)
@@ -401,6 +404,9 @@ class ChatViewModel @JvmOverloads constructor(
      * waiting to be opened gets the full lifetime from now, because its clock has not started.
      */
     private fun remainingSecondsFor(message: EphemeralMessage, lifetimeSeconds: Long): Long {
+        // Queued: nothing has started, so the whole lifetime is still ahead of it. Saving it with
+        // the full lifetime is what lets it survive a restart instead of being swept on reopen.
+        if (ChatTimerPolicy.isQueued(message.isFromLocalUser, message.deliveryState)) return lifetimeSeconds
         val deadline = message.deadlineElapsedMillis ?: return lifetimeSeconds
         val remaining = (deadline - now()) / 1_000L
         return remaining.coerceIn(0L, lifetimeSeconds)
@@ -491,10 +497,52 @@ class ChatViewModel @JvmOverloads constructor(
             content = content,
             nowElapsedMillis = now(),
             lifetimeSeconds = mutableSettings.value.lifetimeSeconds,
+            // A chat with a saved conversation can keep a message for a peer that is away. The
+            // preview, which stores nothing, keeps the old "removed in 30 seconds" behaviour.
+            queueWhenUndelivered = conversationStore != null && mutableConversationKey.value != null,
         )
         if (transition.outbound.isEmpty()) return false
         commit(transition)
         return true
+    }
+
+    /** The other phone is reachable again: send everything that was typed while it was away. */
+    fun flushQueuedForPeer() {
+        val queued = mutableMessages.value.filter { ChatTimerPolicy.isQueued(it.isFromLocalUser, it.deliveryState) }
+        if (queued.isEmpty()) return
+        val lifetime = mutableSettings.value.lifetimeSeconds
+        viewModelScope.launch {
+            queued.forEach { message ->
+                val payload = DecryptedChatPayload.ChatMessagePayload(
+                    message.id,
+                    MessageLifetime.onScreenSeconds(lifetime),
+                    message.content,
+                    lifetime,
+                )
+                // Only a queued message whose send succeeded moves on; a failure leaves it queued
+                // and the next arrival of this phone tries again. Nothing is ever dropped here.
+                if (transport.sendMlsApplicationMessage(payload)) markSentByQueue(message.id)
+            }
+        }
+    }
+
+    /**
+     * A queued message reached the other phone: it becomes an ordinary delivered message and its
+     * lifetime starts now. Split out from [markDelivered] because that path also answers a
+     * DeliveryAck, and a flush must not depend on the ack arriving before the next tick.
+     */
+    private fun markSentByQueue(messageId: String) {
+        val updated = mutableMessages.value.map { message ->
+            if (message.id == messageId && ChatTimerPolicy.isQueued(message.isFromLocalUser, message.deliveryState)) {
+                message.copy(
+                    deliveryState = MessageDeliveryState.DELIVERED_WAITING_VIEW,
+                    deadlineElapsedMillis = now() + message.configuredViewSeconds * 1_000L,
+                )
+            } else message
+        }
+        mutableMessages.value = updated
+        mutableNow.value = now()
+        persist()
     }
 
     private fun handleIncoming(payload: DecryptedChatPayload) {
@@ -529,9 +577,28 @@ class ChatViewModel @JvmOverloads constructor(
     private fun sendOnce(payloads: List<DecryptedChatPayload>) {
         if (payloads.isEmpty()) return
         viewModelScope.launch {
-            // No retry and no queue: a failed send leaves the sender copy to expire after 30 seconds.
-            payloads.forEach { transport.sendMlsApplicationMessage(it) }
+            payloads.forEach { payload ->
+                // Acknowledgements are best-effort — a queued message needs no ack to be kept —
+                // but a message that could not be sent while the chat can store it is marked
+                // queued so the person sees "Waiting for the other phone" instead of watching it
+                // vanish after thirty seconds.
+                val sent = transport.sendMlsApplicationMessage(payload)
+                if (!sent && payload is DecryptedChatPayload.ChatMessagePayload) markQueued(payload.messageId)
+            }
         }
+    }
+
+    /** The send failed: keep the message, say why, and try again the moment the peer is reachable. */
+    private fun markQueued(messageId: String) {
+        val updated = mutableMessages.value.map { message ->
+            if (message.id == messageId && message.deliveryState == MessageDeliveryState.SENDING_UNDELIVERED) {
+                message.copy(deliveryState = MessageDeliveryState.QUEUED_FOR_PEER, deadlineElapsedMillis = null)
+            } else message
+        }
+        if (updated == mutableMessages.value) return
+        mutableMessages.value = updated
+        mutableNow.value = now()
+        persist()
     }
 
     private fun updateSettings(next: PreviewSettings) {

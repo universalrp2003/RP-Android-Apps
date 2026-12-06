@@ -156,6 +156,13 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
 
     /** Called once when a chat acquires its peer, so the history for that contact can be loaded. */
     var onPeerOpened: ((deviceId: String) -> Unit)? = null
+
+    /**
+     * Called every time a chat becomes verified, to flush messages that were waiting for the peer.
+     * Kept separate from [onPeerOpened] because that one fires when the chat opens, before any
+     * payload may legally be sent.
+     */
+    var onVerified: (() -> Unit)? = null
     private var awaySince: Long? = null
     private var endedForInactivity = false
 
@@ -374,6 +381,67 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
     fun busy(): Boolean = running.get()
 
     /**
+     * True when this chat is a saved conversation opened without the other phone.
+     *
+     * The session is live (so the screen draws the chat, history and composer) but no MLS session
+     * exists, so nothing can be sent or received yet. Everything typed is kept encrypted on this
+     * phone and leaves by itself when the other phone comes back.
+     */
+    @Volatile
+    private var awayPeer: String? = null
+
+    /** Something to send the moment a real session opens for the phone this chat is waiting on. */
+    @Volatile
+    private var connectionWanted = false
+    private var autoConnectTries = 0
+
+    fun isWaitingForPeer(): Boolean = awayPeer != null
+
+    /**
+     * Opens the saved conversation with [contact] even though that phone is not reachable.
+     *
+     * The owner's report was exact: *"offline user can't open chat and send message"*. Before this,
+     * the only way into a chat was a live MLS session, so a phone that was away did not exist as a
+     * conversation at all — the history was on disk but unreachable, and there was nowhere to type.
+     *
+     * This opens the chat in a waiting state. It never claims to be encrypted-now, never shows a
+     * safety code it has not verified, and hands everything typed to the encrypted store until a
+     * real session exists. Returns a message only when the chat cannot open at all.
+     */
+    fun openAwayChat(contact: Contact): String? {
+        if (awayPeer != null) return null
+        if (isOpen()) return CHAT_OPEN_NOTE
+        if (running.get()) return "Wait until the chat that is starting has finished."
+        if (contact.card == null) return DOORBELL_MISSING_NOTE
+        awayPeer = contact.deviceId
+        connectionWanted = true
+        autoConnectTries = 0
+        // No code: this phone has verified nothing, and showing a placeholder code would be worse
+        // than showing none. The chat screen reads [isWaitingForPeer] to say so.
+        synchronized(lock) {
+            mutableConnection.value = ConnectionState.Connected(
+                SafetyPrompt(code = "", peerStatus = PeerStatus.KNOWN, peerDevice = contact.deviceId),
+            )
+        }
+        onPeerOpened?.invoke(contact.deviceId)
+        return null
+    }
+
+    /**
+     * The other phone is reachable: turn the waiting chat into a real session.
+     *
+     * Called when presence says the phone is online, and by the waiting chat's own "Connect now".
+     * It is deliberately the ordinary chat request, so nothing about the security model changes:
+     * the same doorbell, the same answer, the same twenty-digit code the first time.
+     */
+    fun connectAwayChat(): String? {
+        val device = awayPeer ?: return null
+        if (running.get() || isOpen()) return null
+        val contact = contacts.find(device) ?: return "That phone is no longer in the list."
+        return requestChat(contact)
+    }
+
+    /**
      * Calls a remembered phone (1.1.0): waits in a new relay room and rings the phone's doorbell
      * with the room and token, encrypted for that phone. Returns a message if it could not start.
      */
@@ -575,6 +643,19 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
 
     /** Ends the open chat on both phones. */
     fun endChat() {
+        // A waiting chat has no session to end. Leaving it drops the waiting state; everything
+        // already typed stays saved in the conversation and goes out the next time this chat is
+        // opened with that phone.
+        if (awayPeer != null) {
+            awayPeer = null
+            connectionWanted = false
+            synchronized(lock) {
+                mutableConnection.value = ConnectionState.Idle("Chat closed. Saved messages stay on this phone.")
+                status.value = MlsSessionStatus.DISCONNECTED
+                description.value = IDLE_DESCRIPTION
+            }
+            return
+        }
         synchronized(lock) {
             if (mutableConnection.value !is ConnectionState.Connected) return
             voiceSignals.close()
@@ -652,6 +733,10 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
     ): String? {
         NativeBridge.load()?.let { return it }
         if (!running.compareAndSet(false, true)) return "A chat is already starting or open on this phone."
+        // A real session is starting. The away chat stops being an away chat here: from this point
+        // the screen follows the ordinary hosting/joining/comparing states, so a phone that came
+        // back is visibly back. What was typed while it was away is flushed once the code matches.
+        awayPeer = null
         mutableUnicodePeer.value = false
         stopRequested = false
         via = if ((first as? ConnectionState.Hosting)?.internet == true || (first as? ConnectionState.Joining)?.internet == true) {
@@ -754,6 +839,9 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                 if (BuildConfig.VIDEO_CALL_AVAILABLE) videoSignals.openVerified(verifiedPeer)
                 val attachmentHandle = attachmentSignals.openVerified(verifiedPeer)
                 status.value = MlsSessionStatus.CONNECTED_MLS_VERIFIED
+                // Anything typed while this phone was away now has a verified session to travel
+                // in, so it is sent here rather than waiting for the next message to carry it.
+                onVerified?.invoke()
                 // Only this verified session may advertise. A short retry handles the other phone
                 // opening a little later; silence remains unsupported, never assumed compatible.
                 voiceSignals.handle()?.let { handle ->

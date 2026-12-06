@@ -103,6 +103,22 @@ enum class MessageDeliveryState {
 
     /** Viewed by the recipient; the lifetime countdown is running on both phones. */
     VIEWED_COUNTING_DOWN,
+
+    /**
+     * Kept on this phone because the other phone is offline, and it will be sent by itself when
+     * that phone comes back.
+     *
+     * There used to be no such state: an unacknowledged copy was deleted after 30 seconds, so a
+     * message typed while the other phone was away simply disappeared. The owner asked for the
+     * opposite — "offline user chat must open and send ... needs to be stored this device chat
+     * then wait if another user came online to sync the message both chat and deliver".
+     *
+     * A queued message has **no deadline**: its lifetime starts when it is actually delivered,
+     * because a lifetime that runs while nobody can read the message would be a lie. It is stored
+     * encrypted on this phone like any other message, and it is dropped only by an explicit delete
+     * or by the queue cap ([ChatStateMachine.MAX_QUEUED_PER_PEER]).
+     */
+    QUEUED_FOR_PEER,
 }
 
 /** In-memory UI representation of an ephemeral message. Never written to disk. */

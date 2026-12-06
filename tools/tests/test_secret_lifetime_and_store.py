@@ -222,8 +222,12 @@ class PersistenceTest(unittest.TestCase):
 
     def test_expired_messages_are_erased_on_open_not_merely_hidden(self):
         view = (PRODUCT / "chat" / "ChatViewModel.kt").read_text(encoding="utf-8")
-        block = view.split("fun openConversation(deviceId: String)", 1)[1][:1_500]
-        self.assertIn("filterNot { store.isExpired(it) }", block)
+        block = view.split("fun openConversation(deviceId: String)", 1)[1][:2_000]
+        # The sweep still runs, but a queued message is exempt: it has no clock yet because the
+        # other phone has not received it, so erasing it on open would delete what the offline
+        # queue exists to protect.
+        self.assertIn("store.isExpired(it)", block)
+        self.assertIn("ChatTimerPolicy.isQueued(it.message.isFromLocalUser, it.message.deliveryState)", block)
         self.assertIn("if (alive.size != saved.size) persist()", block,
                       "hiding an expired message but keeping the file defeats the lifetime")
 
@@ -332,7 +336,7 @@ class NoRefreshOnSaveTest(unittest.TestCase):
                          "stamping every message with the current time would mean it never expires")
 
     def test_reopening_a_conversation_keeps_original_times(self):
-        open_fn = self.view.split("fun openConversation(deviceId: String)", 1)[1][:1_200]
+        open_fn = self.view.split("fun openConversation(deviceId: String)", 1)[1][:2_000]
         self.assertIn("it.storedAtMillis", open_fn)
 
     def test_the_map_is_cleaned_when_messages_go(self):

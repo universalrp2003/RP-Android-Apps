@@ -46,8 +46,12 @@ class AttachmentOutboundTest {
     @Test fun cancellationDeclineAndTimeoutDoNotOpenOrContinueAFile() {
         var opens = 0; val declined = AttachmentOutbound(peer, offer(), { opens++; ByteArrayInputStream(data) }, 0)
         assertTrue(declined.declined(peer, id)); assertFalse(declined.accept(peer, id, 1)); assertEquals(0, opens)
+        // The offer waits ten minutes, not ninety seconds: the other phone only answers when its
+        // chat screen is open, and a 90-second offer used to be thrown away while the person was
+        // simply somewhere else in the app. Nothing opens a file either way.
         val timedOut = AttachmentOutbound(peer, offer(), { opens++; ByteArrayInputStream(data) }, 0)
-        assertTrue(timedOut.expire(90_000)); assertFalse(timedOut.accept(peer, id, 90_001)); assertEquals(0, opens)
+        assertFalse(timedOut.expire(90_000))
+        assertTrue(timedOut.expire(600_000)); assertFalse(timedOut.accept(peer, id, 600_001)); assertEquals(0, opens)
         val cancelled = AttachmentOutbound(peer, offer(), { ByteArrayInputStream(data) }, 0)
         assertTrue(cancelled.accept(peer, id, 1)); assertNotNull(cancelled.nextChunk(2))
         cancelled.cancel(); assertEquals(AttachmentOutbound.Phase.CANCELLED, cancelled.phase)

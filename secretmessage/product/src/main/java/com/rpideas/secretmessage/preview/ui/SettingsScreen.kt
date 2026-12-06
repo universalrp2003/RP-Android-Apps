@@ -20,7 +20,6 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -113,25 +112,10 @@ internal fun SettingsScreen(
                     repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
-            // A value the person set themselves, which is never snapped to a preset.
-            var customMinutes by remember(settings.lifetimeSeconds) { mutableStateOf("") }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = customMinutes,
-                    onValueChange = { entered -> customMinutes = entered.filter { it.isDigit() }.take(6) },
-                    label = { Text(t("Your own, in minutes (up to {0})", MessageLifetime.MAX_DAYS * 24 * 60)) },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    onClick = {
-                        val minutes = customMinutes.toLongOrNull()
-                        if (minutes != null && minutes > 0) {
-                            onLifetimeChange(MessageLifetime.clampLifetime(minutes * 60))
-                        }
-                    },
-                ) { Text(t("Set")) }
-            }
+            // The "Your own, in minutes" box used to sit here. The owner circled it twice and said
+            // the numbers conflict with the presets — they do: a typed number looks like a second,
+            // competing timer beside three buttons that already say the whole story. The three
+            // presets are the lifetime, so the box is gone rather than merely relabelled.
             Text(
                 t("Now: {0}", MessageLifetime.describe(settings.lifetimeSeconds)),
                 color = Ink,

@@ -122,7 +122,8 @@ internal class AttachmentOutbound(
     private fun closeSource() { runCatching { source?.close() }; source = null }
     private fun deadline(now: Long, wait: Long) = if (now > Long.MAX_VALUE - wait) Long.MAX_VALUE else now + wait
     private companion object {
-        const val OFFER_WAIT_MS = 90_000L
+        /** Must match [AttachmentTransferEngine]'s offer wait: ten minutes, not ninety seconds. */
+        const val OFFER_WAIT_MS = 600_000L
         const val PROGRESS_WAIT_MS = 30_000L
 
         /**

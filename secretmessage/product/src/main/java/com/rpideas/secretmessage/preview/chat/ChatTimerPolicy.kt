@@ -1,5 +1,7 @@
 package com.rpideas.secretmessage.preview.chat
 
+import com.rpideas.secretmessage.preview.model.MessageDeliveryState
+
 /** An unacknowledged sender copy is removed 30 seconds after Send. There is no offline queue. */
 const val UNDELIVERED_TTL_MILLIS = 30_000L
 
@@ -33,6 +35,13 @@ object ChatTimerPolicy {
 
     fun isExpired(nowElapsedMillis: Long, deadlineElapsedMillis: Long?): Boolean =
         deadlineElapsedMillis != null && nowElapsedMillis >= deadlineElapsedMillis
+
+    /**
+     * Whether this message is waiting for a phone that is away. Such a message has no deadline and
+     * must never be swept: it is the whole promise of the offline queue.
+     */
+    fun isQueued(isFromLocalUser: Boolean, deliveryState: MessageDeliveryState): Boolean =
+        isFromLocalUser && deliveryState == MessageDeliveryState.QUEUED_FOR_PEER
 
     fun remainingSeconds(nowElapsedMillis: Long, deadlineElapsedMillis: Long): Int {
         val remainingMillis = (deadlineElapsedMillis - nowElapsedMillis).coerceAtLeast(0L)

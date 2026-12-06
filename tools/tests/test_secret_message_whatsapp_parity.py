@@ -16,7 +16,9 @@ WIFI = ROOT / "secretmessage" / "wifi-test" / "app" / "src" / "main" / "java" / 
 class TicksTest(unittest.TestCase):
     def test_ticks_derive_from_the_real_delivery_state(self):
         ticks = (PRODUCT / "chat" / "MessageTicks.kt").read_text(encoding="utf-8")
-        self.assertIn("SENDING_UNDELIVERED -> Kind.SENT", ticks)
+        # A queued message shows the same single tick as an in-flight one: neither is acknowledged.
+        self.assertIn("SENDING_UNDELIVERED", ticks)
+        self.assertIn("QUEUED_FOR_PEER -> Kind.SENT", ticks)
         self.assertIn("DELIVERED_WAITING_VIEW -> Kind.DELIVERED", ticks)
         self.assertIn("VIEWED_COUNTING_DOWN -> Kind.READ", ticks)
         self.assertIn("!message.isFromLocalUser -> Kind.INCOMING", ticks,

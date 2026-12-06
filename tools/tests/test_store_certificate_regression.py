@@ -25,8 +25,12 @@ class StoreCertificateRegression(unittest.TestCase):
             if app not in ('radio', 'tamilkeyboard', 'tvguard', 'secretmessage', 'phonetophone'):
                 self.assertEqual(old[app], live[app], app)
         phone = old['phonetophone']
+        # The bundled fallback is what the Store's own update check compares against, so it carries
+        # the published release rather than the first one. Pinning 1.0.0 here meant the Store could
+        # never announce a Phone to Phone update — every installed 1.3.3 looked up to date because
+        # the fallback still said 1.0.0.
         self.assertEqual((phone['packageName'], phone['version'], phone['size'], phone['sha256']),
-                         ('com.rpideas.phonetophone', '1.0.0', 78415547, 'a85c7651330ee445eca251c71537ff97229646ca540d8fcd940e613b41e7d036'))
+                         ('com.rpideas.phonetophone', '1.3.3', 78563783, '75f00a88ff8a9a100f3b6a3e5b3b7826ff7cebfc92cdbe3c3fdea255cf839e87'))
         secret_old = old['secretmessage']
         secret_live = live['secretmessage']
         for key in ('id', 'name', 'tamilName', 'packageName'):
@@ -80,7 +84,7 @@ class StoreCertificateRegression(unittest.TestCase):
         receipt = json.loads((ROOT/'docs/tamilan-store-0.20-publication-receipt.json').read_text())
         old = json.loads((ROOT/'docs/tamilan-store-0.19-publication-receipt.json').read_text())
         text = (ROOT/'shared/src/main/java/com/universalrp/updates/SisterApps.kt').read_text()
-        self.assertIn('tagPrefix = "tamilan-store", version = "0.21", publishedVersion = "0.20"', text)
+        self.assertIn('tagPrefix = "tamilan-store", version = "0.22", publishedVersion = "0.20"', text)
         site = (ROOT/'site/index.html').read_text()
         mirrors = (ROOT/'.github/workflows/pages.yml').read_text()
         for value in (receipt['url'], receipt['apk_sha256'], receipt['published_at']): self.assertIn(value, site)

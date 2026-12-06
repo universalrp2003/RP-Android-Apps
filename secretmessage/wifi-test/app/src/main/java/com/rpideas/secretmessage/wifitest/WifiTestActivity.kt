@@ -112,6 +112,8 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         // A deletion must erase the stored voice note or file too, not just the message text.
         chatViewModel.attachmentEraser = { assetKey -> EncryptedMessageStore(this).deleteAsset(assetKey) }
         session.onPeerOpened = { device -> chatViewModel.openConversation(device) }
+        // Messages typed while the other phone was away go out the moment the session is verified.
+        session.onVerified = { chatViewModel.flushQueuedForPeer() }
         appLock = AppLockController(this)
         appLock.lockForStart(chatViewModel.settings.value.appLockEnabled)
         engineInfo = NativeBridge.load()
@@ -125,6 +127,9 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         if (savedInstanceState == null) handleShare(intent)
         // The app is on screen, so Android allows starting ready mode now.
         ChatConnectionService.ensureReady(this)
+        // Once a day, and only in the foreground: is there a newer Phone to Phone? The check says
+        // nothing at all when there is not, and a tap on its notification opens the release page.
+        SelfUpdate.checkInBackground(this)
         setContent {
             val locked = (calculatorEnabled && calculatorLocked) || appLock.locked
             val secure = ScreenshotPolicy.secure(screenshotsAllowed, screenForeground, locked, syntheticScreenshot)
@@ -410,7 +415,27 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         }
         val contact = contactBook.find(deviceId) ?: return
         askForNotificationsOnce()
+        // A phone that is known to be away does not get a ring that cannot be answered. The chat
+        // opens anyway, shows its saved history, and everything typed waits encrypted until that
+        // phone is back — the owner's "offline user can't open chat and send message".
+        val presence = presenceState(deviceId)
+        if (presence == Doorbell.Presence.OFFLINE) {
+            notice = session.openAwayChat(contact)
+            return
+        }
         notice = session.requestChat(contact)
+    }
+
+    /**
+     * What the doorbell says about [deviceId] right now.
+     *
+     * Only a definite "offline" is acted on, and only to choose between ringing and opening the
+     * chat in its waiting state. A slow network answers UNKNOWN, which keeps the ordinary chat
+     * request: never turn a slow answer into a silent switch of behaviour.
+     */
+    private fun presenceState(deviceId: String): Doorbell.Presence {
+        val inboxId = contactBook.find(deviceId)?.card?.inboxId ?: return Doorbell.Presence.UNKNOWN
+        return runCatching { Doorbell.presence(inboxId) }.getOrDefault(Doorbell.Presence.UNKNOWN)
     }
 
     /**

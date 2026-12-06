@@ -40,6 +40,11 @@ object ChatStateMachine {
          * default lifetime, not "no lifetime": nothing in this app lives forever.
          */
         lifetimeSeconds: Long = 0L,
+        /**
+         * True when this message can be kept for a peer that is not reachable, because the chat has
+         * a saved conversation to store it in. False keeps the old preview behaviour exactly.
+         */
+        queueWhenUndelivered: Boolean = false,
     ): ChatTransition {
         if (!PayloadValidator.isValidMessageId(messageId) || !PayloadValidator.isValidContent(content)) {
             return ChatTransition(messages)
@@ -55,8 +60,12 @@ object ChatStateMachine {
             isFromLocalUser = true,
             content = content,
             configuredViewSeconds = duration,
-            deliveryState = MessageDeliveryState.SENDING_UNDELIVERED,
-            deadlineElapsedMillis = ChatTimerPolicy.undeliveredDeadline(nowElapsedMillis),
+            deliveryState = if (queueWhenUndelivered) MessageDeliveryState.QUEUED_FOR_PEER
+                else MessageDeliveryState.SENDING_UNDELIVERED,
+            // A queued message has no clock yet: its lifetime starts when it reaches the other
+            // phone. That is the point of queuing — the person is not charged for the wait.
+            deadlineElapsedMillis = if (queueWhenUndelivered) null
+                else ChatTimerPolicy.undeliveredDeadline(nowElapsedMillis),
         )
         val payload = DecryptedChatPayload.ChatMessagePayload(messageId, duration, content, lifetime)
         return ChatTransition(bounded(messages + message), listOf(payload))
@@ -184,10 +193,11 @@ object ChatStateMachine {
     }
 
     private fun markDelivered(message: EphemeralMessage, messageId: String, nowElapsedMillis: Long): EphemeralMessage {
+        val waitingQueued = message.deliveryState == MessageDeliveryState.QUEUED_FOR_PEER
         val stillWaiting = message.id == messageId &&
             message.isFromLocalUser &&
-            message.deliveryState == MessageDeliveryState.SENDING_UNDELIVERED &&
-            !ChatTimerPolicy.isExpired(nowElapsedMillis, message.deadlineElapsedMillis)
+            (waitingQueued || message.deliveryState == MessageDeliveryState.SENDING_UNDELIVERED) &&
+            (waitingQueued || !ChatTimerPolicy.isExpired(nowElapsedMillis, message.deadlineElapsedMillis))
         return if (stillWaiting) {
             // The lifetime clock runs from Send, so delivering the message must not clear it —
             // clearing it here is what made a long-lived message never expire at all.

@@ -92,8 +92,8 @@ internal fun ChatScreen(
     chatControls: @Composable () -> Unit = {},
     inlineItemVisible: Boolean = false,
     inlineItem: @Composable () -> Unit = {},
-    /** The microphone beside Send; empty when this chat cannot record. */
-    microphone: @Composable () -> Unit = {},
+    /** The "+" beside Send: files and the voice recorder, when this chat can send them. */
+    plusMenu: @Composable () -> Unit = {},
     headerTitle: String = "Secret Message",
 ) {
     val listState = rememberLazyListState()
@@ -202,7 +202,7 @@ internal fun ChatScreen(
                 onSendFullPicture = onSendFullPicture,
                 padSide = padSide,
                 compact = compact,
-                microphone = microphone,
+                plusMenu = plusMenu,
             )
         }
     }
@@ -491,6 +491,9 @@ private fun statusLine(message: EphemeralMessage, nowElapsedMillis: Long): Strin
     val remaining = if (deadline == null) 0 else ChatTimerPolicy.remainingSeconds(nowElapsedMillis, deadline)
     return when (message.deliveryState) {
         MessageDeliveryState.SENDING_UNDELIVERED -> t("Not delivered · removed in {0}s", remaining)
+        // Waiting is not a failure and must not read like one: the message is safe on this phone
+        // and leaves by itself when the other phone is reachable again.
+        MessageDeliveryState.QUEUED_FOR_PEER -> t("Waiting for the other phone · sends by itself")
         MessageDeliveryState.DELIVERED_WAITING_VIEW ->
             if (message.isFromLocalUser) t("Delivered · waiting to be viewed") else t("New · countdown starts when viewed")
         MessageDeliveryState.VIEWED_COUNTING_DOWN -> t("Viewed · {0} left", formatClock(remaining))

@@ -641,6 +641,18 @@ internal object TamilText {
             "பார்க்கப்பட்டது · {0} மீதம்",
         "WARNING: the key of device {0} has changed since you verified it. Resetting or reinstalling that phone causes this, but so could another device pretending to be it. Compare every digit, and tap Codes differ if you are unsure." to
             "எச்சரிக்கை: நீங்கள் சரிபார்த்த பிறகு சாதனம் {0}-இன் சாவி மாறியுள்ளது. அந்தத் தொலைபேசியை மீட்டமைத்தாலோ மீண்டும் நிறுவினாலோ இப்படி ஆகும்; ஆனால் அதுபோல் நடிக்கும் வேறொரு சாதனத்தாலும் ஆகலாம். ஒவ்வொரு இலக்கத்தையும் ஒப்பிடுங்கள்; சந்தேகம் இருந்தால் “குறியீடுகள் வேறுபடுகின்றன” என்பதைத் தொடவும்.",
+        "⚠︎ transfers are off" to
+            "⚠︎ கோப்புப் பரிமாற்றம் அணைக்கப்பட்டுள்ளது",
+        "⚠︎ app in background" to
+            "⚠︎ செயலி பின்னணியில் உள்ளது",
+        "⚠︎ chat not verified" to
+            "⚠︎ உரையாடல் சரிபார்க்கப்படவில்லை",
+        "⚠︎ chat changed" to
+            "⚠︎ உரையாடல் மாறிவிட்டது",
+        "⚠︎ another transfer is running" to
+            "⚠︎ வேறொரு பரிமாற்றம் நடக்கிறது",
+        "⚠︎ allow microphone, then press again" to
+            "⚠︎ ஒலிவாங்கலுக்கு அனுமதி அளித்து மீண்டும் அழுத்தவும்",
         "Wait until the chat has ended." to
             "உரையாடல் முடியும் வரை காத்திருங்கள்.",
         "Waiting for the other phone" to
@@ -649,6 +661,24 @@ internal object TamilText {
             "மற்ற தொலைபேசிக்காகக் காத்திருக்கிறது (3 நிமிடங்கள் வரை)",
         "Waiting for the other phone." to
             "மற்ற தொலைபேசிக்காகக் காத்திருக்கிறது.",
+        "Waiting for the other phone · sends by itself" to
+            "மற்ற தொலைபேசிக்காகக் காத்திருக்கிறது · தானாகவே அனுப்பப்படும்",
+        "Waiting for the other phone · messages are kept encrypted on this phone and send by themselves when it comes back" to
+            "மற்ற தொலைபேசிக்காகக் காத்திருக்கிறது · செய்திகள் இந்தத் தொலைபேசியில் குறியாக்கப்பட்டே இருக்கும்; அது திரும்பியதும் தானாகவே அனுப்பப்படும்",
+        "Chat closed. Saved messages stay on this phone." to
+            "உரையாடல் மூடப்பட்டது. சேமித்த செய்திகள் இந்தத் தொலைபேசியில் இருக்கும்.",
+        "Send a file or a voice message" to
+            "கோப்பையோ குரல் செய்தியையோ அனுப்பு",
+        "Close the send menu" to
+            "அனுப்பும் பட்டியலை மூடு",
+        "📎 File" to
+            "📎 கோப்பு",
+        "🎤 Voice · hold to record" to
+            "🎤 குரல் · பிடித்து பதிவு செய்",
+        "Close voice" to
+            "குரலை மூடு",
+        "Preparing file…" to
+            "கோப்பு தயாராகிறது…",
         "Warm 528 Hz resonant drop" to
             "இதமான 528 Hz எதிரொலிக்கும் துளி ஒலி",
         "What’s new" to

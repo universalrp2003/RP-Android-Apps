@@ -34,7 +34,9 @@ class HomeNavigation(unittest.TestCase):
         self.assertIn('onAutoStartConsumed()', voice)
         self.assertIn('request(Request.START)', voice)
         self.assertIn('attachments?.let', root)
-        self.assertIn('AttachmentPanel(session, it, onChooseAttachment, onSaveAttachment,', root)
+        # Status panel takes no choose callback any more; the file picker is started from the "+".
+        self.assertIn('AttachmentPanel(session, it, onSaveAttachment,', root)
+        self.assertIn('ComposerPlus(session, it, onChooseAttachment)', root)
         self.assertIn('ChatFeatureControls(', root)
         self.assertIn('VoiceHandshake.Phase.RINGING_IN) showCall = true', voice)
         self.assertIn('Lifecycle.Event.ON_STOP -> stop()', voice)

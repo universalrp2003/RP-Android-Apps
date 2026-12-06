@@ -356,7 +356,15 @@ internal fun WifiTestApp(
                                 canSend = ComposerPolicy.isSendable(composer),
                                 nowElapsedMillis = nowElapsedMillis,
                                 sessionStatus = sessionStatus,
-                                statusDescription = tr(statusDescription),
+                                // A chat opened for a phone that is away says exactly that, in the
+                                // status card, instead of borrowing "end-to-end encrypted" from a
+                                // session that does not exist yet: nothing has been encrypted on
+                                // this phone's behalf until the other phone answers.
+                                statusDescription = tr(
+                                    if (session.isWaitingForPeer()) {
+                                        "Waiting for the other phone · messages are kept encrypted on this phone and send by themselves when it comes back"
+                                    } else statusDescription,
+                                ),
                                 notice = chatNotice,
                                 onDeleteMessage = viewModel::deleteMessage,
                                 onReplaceTrailingText = { text -> chatNotice = null; viewModel.replaceTrailingText(text) },
@@ -405,8 +413,10 @@ internal fun WifiTestApp(
                                 chatControls = {
                                     ChatFeatureControls(features.files, features.calls, settings.chatSoundEnabled, screenshotsAllowed,
                                         session::setFilesEnabled, session::setCallsEnabled, viewModel::setChatSoundEnabled)
+                                    // Status only now: the "+" that starts a transfer lives in the
+                                    // composer's bottom-right corner, not above the messages.
                                     attachments?.let {
-                                        AttachmentPanel(session, it, onChooseAttachment, onSaveAttachment,
+                                        AttachmentPanel(session, it, onSaveAttachment,
                                             onOpenAttachment, onShareAttachment)
                                     }
                                 },
@@ -416,11 +426,13 @@ internal fun WifiTestApp(
                                         InlineVoiceMessage(session, controller, isNewest = true, onSave = onSaveAttachment)
                                     }
                                 },
-                                // Hold-to-talk, right beside Send, exactly where it is expected.
-                                // Hidden when transfers are switched off: a microphone that cannot
-                                // send anything is worse than no microphone.
-                                microphone = {
-                                    if (features.files) attachments?.let { VoiceNotePanel(session, it) }
+                                // One "+" in the corner: a file, or hold-to-record voice. Hidden
+                                // when transfers are switched off, because a button that cannot
+                                // send anything is worse than no button.
+                                plusMenu = {
+                                    if (features.files) attachments?.let {
+                                        ComposerPlus(session, it, onChooseAttachment)
+                                    }
                                 },
                             )
                         }

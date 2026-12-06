@@ -52,18 +52,23 @@ class VoiceNotePolicy(unittest.TestCase):
         # Expiry, and only expiry, releases the file.
         self.assertIn('bubble.controller?.releaseVoice()', app)
 
-    def test_microphone_sits_beside_send_in_the_composer(self):
+    def test_microphone_lives_inside_the_plus_in_the_corner(self):
         deck = (ROOT / 'secretmessage/product/src/main/java/com/rpideas/secretmessage/preview/ui/CustomInputDeck.kt').read_text()
         chat = (ROOT / 'secretmessage/product/src/main/java/com/rpideas/secretmessage/preview/ui/ChatScreen.kt').read_text()
         app = (K / 'WifiTestApp.kt').read_text()
         panel = (K / 'AttachmentPanel.kt').read_text()
-        # The owner: "put mic button near right chat window above keyboard". The slot is between the
-        # text field and Send, and the attachment panel no longer owns the recorder.
-        self.assertIn('microphone: @Composable () -> Unit = {}', deck)
-        self.assertIn('microphone()', deck)
-        self.assertIn('microphone = microphone', chat)
-        self.assertIn('if (features.files) attachments?.let { VoiceNotePanel(session, it) }', app)
+        plus = (K / 'ComposerPlus.kt').read_text()
+        # The owner's final layout: "Move the file attach + to bottom right corner in chat window,
+        # also remove mic and include it in + inside record and send." The composer has one "+" slot
+        # at its right end, the microphone is inside it, and the status panel owns neither.
+        self.assertIn('plusMenu: @Composable () -> Unit = {}', deck)
+        self.assertIn('plusMenu()', deck)
+        self.assertIn('plusMenu = plusMenu', chat)
+        self.assertIn('if (features.files) attachments?.let {', app)
+        self.assertIn('ComposerPlus(session, it, onChooseAttachment)', app)
+        self.assertNotIn('microphone: @Composable () -> Unit = {}', deck)
         self.assertNotIn('VoiceNotePanel(session, controller)', panel)
+        self.assertIn('VoiceNotePanel(session, controller)', plus)
 
     def test_voice_gesture_is_hold_to_talk_with_symbols_only(self):
         hold = (K / 'VoiceHold.kt').read_text()

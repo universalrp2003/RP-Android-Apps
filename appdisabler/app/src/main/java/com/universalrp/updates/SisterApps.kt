@@ -183,7 +183,7 @@ object SisterApps {
         ),
         SisterApp(
             id = "tamilanstore", name = "Tamilan Store", tamilName = "தமிழன்",
-            tagPrefix = "tamilan-store", version = "0.21", publishedVersion = "0.20",
+            tagPrefix = "tamilan-store", version = "0.22", publishedVersion = "0.20",
             packageName = "com.universalrp.tamilanstore", aboutLabel = "தமிழன் / Tamilan Store — GitHub release",
         ),
         SisterApp(
