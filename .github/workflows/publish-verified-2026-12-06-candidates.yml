@@ -203,17 +203,29 @@ jobs:
             SHA="$(awk '{print $1}' "$RUNNER_TEMP/published-sha256")"
             echo "SHA=$SHA" >> "$GITHUB_ENV"
           fi
-          grep -F "$SHA" "$RUNNER_TEMP/published-sha256"
+          if ! grep -F "$SHA" "$RUNNER_TEMP/published-sha256"; then
+            diag "Candidate bytes changed" "the artifact digest list does not mention $SHA: $(cat "$RUNNER_TEMP/published-sha256")"
+            exit 1
+          fi
           shasum_check "$SHA  $RUNNER_TEMP/$APK_NAME"
           SIZE="$(stat -c %s "$RUNNER_TEMP/$APK_NAME")"
-          if [ "$APK_SIZE" != "0" ]; then test "$SIZE" = "$APK_SIZE"; fi
+          if [ "$APK_SIZE" != "0" ] && [ "$SIZE" != "$APK_SIZE" ]; then
+            diag "Candidate size changed" "downloaded $SIZE bytes, pinned $APK_SIZE"
+            exit 1
+          fi
           echo "APK_SIZE=$SIZE" >> "$GITHUB_ENV"
           tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
           "$tools/aapt" dump badging "$RUNNER_TEMP/$APK_NAME" > "$RUNNER_TEMP/badging"
-          grep -Fq "$BADGE" "$RUNNER_TEMP/badging"
+          if ! grep -Fq "$BADGE" "$RUNNER_TEMP/badging"; then
+            diag "Identity changed" "expected [$BADGE], found [$(grep '^package:' "$RUNNER_TEMP/badging")]"
+            exit 1
+          fi
           ! grep -q application-debuggable "$RUNNER_TEMP/badging"
           "$tools/apksigner" verify --print-certs "$RUNNER_TEMP/$APK_NAME" > "$RUNNER_TEMP/signer"
-          grep -qi 'certificate SHA-256 digest: 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d' "$RUNNER_TEMP/signer"
+          if ! grep -qi 'certificate SHA-256 digest: 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d' "$RUNNER_TEMP/signer"; then
+            diag "Signer changed" "$(grep -i 'certificate SHA-256' "$RUNNER_TEMP/signer")"
+            exit 1
+          fi
           # Permissions must be identical to the version the phone is updating from: this update
           # may not quietly add an Android permission.
           mkdir -p "$RUNNER_TEMP/previous"
