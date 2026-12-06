@@ -108,4 +108,37 @@ class EncryptedAttachmentOutboxTest {
         assertEquals(item.offer.id, store.list(alice).single().offer.id)
         assertArrayEquals(payload, store.open(alice, item.offer.id).use { it.readBytes() })
     }
+    @Test fun closeFailureAfterCommitDoesNotReportASecondCopyIsNeeded() {
+        val store = outbox()
+        val input = object : ByteArrayInputStream(payload) {
+            override fun close() { throw IOException("provider close failed") }
+        }
+        val item = store.enqueue(alice, "f.bin", "application/octet-stream", false, input)
+        assertEquals(item.offer.id, store.list(alice).single().offer.id)
+        assertArrayEquals(payload, store.open(alice, item.offer.id).use { it.readBytes() })
+    }
+
+    @Test fun closeFailureIsSuppressedWhenSnapshotItselfFails() {
+        val store = outbox()
+        val input = object : ByteArrayInputStream(payload) {
+            override fun read(b: ByteArray, off: Int, len: Int): Int = throw IOException("read failed")
+            override fun close() { throw IOException("close failed") }
+        }
+        val error = assertThrows(IOException::class.java) {
+            store.enqueue(alice, "f.bin", "application/octet-stream", false, input)
+        }
+        assertEquals("read failed", error.message)
+        assertEquals("close failed", error.suppressed.single().message)
+        assertTrue(store.list(alice).isEmpty())
+    }
+
+    @Test fun streamingVoiceLimitRejectsGrowthWithoutPublishingAnItem() {
+        val store = outbox()
+        val bounded = BoundedAttachmentInput(payload.inputStream(), payload.size.toLong() - 1)
+        assertThrows(IOException::class.java) { store.enqueue(alice, "voice.m4a", "audio/mp4", true, bounded) }
+        assertTrue(store.list(alice).isEmpty())
+        val exact = BoundedAttachmentInput(payload.inputStream(), payload.size.toLong())
+        val item = store.enqueue(alice, "voice.m4a", "audio/mp4", true, exact)
+        assertArrayEquals(payload, store.open(alice, item.offer.id).use { it.readBytes() })
+    }
 }

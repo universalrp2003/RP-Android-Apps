@@ -115,4 +115,44 @@ class AttachmentQueueKeystoreNativeTest {
             KeyStore.getInstance("AndroidKeyStore").apply { load(null); deleteEntry(alias) }
         }
     }
+    @Test fun documentAndVoiceDraftAreEncryptedOnWorkerAndPinnedBeforeCallback() {
+        val unique = UUID.randomUUID().toString()
+        val alias = "test_attachment_queue_$unique"
+        val root = File(app.noBackupFilesDir, "test-attachment-queue-$unique")
+        val voiceDirectory = File(app.cacheDir, "secret-voice-notes").apply { mkdirs() }
+        val draft = File.createTempFile("voice-note-", ".m4a", voiceDirectory)
+        val bytes = byteArrayOf(12, 34, 56, 78)
+        draft.writeBytes(bytes)
+        val uri = androidx.core.content.FileProvider.getUriForFile(app, "${app.packageName}.files", draft)
+        val callbacks = LinkedBlockingQueue<OfflineAttachmentQueue.Result>()
+        val callbackOnMain = java.util.concurrent.atomic.AtomicBoolean(false)
+        val queue = OfflineAttachmentQueue(app) { AndroidAttachmentQueueStorage.openAt(root, alias).outbox() }
+        try {
+            val done: (OfflineAttachmentQueue.Result) -> Unit = { result ->
+                if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) callbackOnMain.set(true)
+                callbacks.offer(result)
+            }
+            assertFalse(queue.enqueueDocument("bad pin", uri, done))
+            assertFalse(queue.enqueueDocument(peerPin, android.net.Uri.fromFile(draft), done))
+            assertTrue(queue.enqueueDocument(peerPin, uri, done))
+            assertTrue(queue.enqueueVoice(peerPin, draft, done))
+            queue.close() // accepted work must still drain
+            assertFalse(queue.enqueueVoice(peerPin, draft, done))
+            val document = callbacks.poll(10, TimeUnit.SECONDS) as OfflineAttachmentQueue.Result.Saved
+            val voice = callbacks.poll(10, TimeUnit.SECONDS) as OfflineAttachmentQueue.Result.Saved
+            assertFalse(callbackOnMain.get())
+            assertEquals(peerPin, document.peerPin)
+            assertEquals(peerPin, voice.peerPin)
+            assertNotEquals(document.transferId, voice.transferId)
+            val store = AndroidAttachmentQueueStorage.openAt(root, alias).outbox()
+            assertArrayEquals(bytes, store.open(peerPin, document.transferId).use { it.readBytes() })
+            assertArrayEquals(bytes, store.open(peerPin, voice.transferId).use { it.readBytes() })
+            assertEquals(setOf(false, true), store.list(peerPin).map { it.offer.voice }.toSet())
+            assertTrue(store.list("aaaaaaaaaaaaaaaa " + "b".repeat(64)).isEmpty())
+            assertTrue("queue must not delete the caller's draft", draft.exists())
+        } finally {
+            queue.close(); draft.delete(); root.deleteRecursively()
+            KeyStore.getInstance("AndroidKeyStore").apply { load(null); deleteEntry(alias) }
+        }
+    }
 }

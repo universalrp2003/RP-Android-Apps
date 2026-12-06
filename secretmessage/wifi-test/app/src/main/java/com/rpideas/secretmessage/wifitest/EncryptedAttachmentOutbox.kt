@@ -36,8 +36,19 @@ internal class EncryptedAttachmentOutbox(
 
     /** Copies and closes [source]. [peer] is the remembered device ID and public-key pin.
      * Throws on an unavailable source, invalid metadata or full disk. */
-    @Synchronized fun enqueue(peer: String, name: String, mime: String, voice: Boolean, source: InputStream): Item =
-        source.use { input -> synchronized(STORAGE_LOCK) { enqueueOpen(peer, name, mime, voice, input) } }
+    @Synchronized fun enqueue(peer: String, name: String, mime: String, voice: Boolean, source: InputStream): Item {
+        var failure: Throwable? = null
+        try {
+            return synchronized(STORAGE_LOCK) { enqueueOpen(peer, name, mime, voice, source) }
+        } catch (problem: Throwable) {
+            failure = problem
+            throw problem
+        } finally {
+            // A provider can fail during close after the snapshot was already committed. Never
+            // report that committed item as unsaved: the user could retry and create a duplicate.
+            runCatching { source.close() }.onFailure { closeFailure -> failure?.addSuppressed(closeFailure) }
+        }
+    }
 
     private fun enqueueOpen(peer: String, name: String, mime: String, voice: Boolean, input: InputStream): Item {
         require(PEER.matches(peer)) { "Invalid target phone" }
