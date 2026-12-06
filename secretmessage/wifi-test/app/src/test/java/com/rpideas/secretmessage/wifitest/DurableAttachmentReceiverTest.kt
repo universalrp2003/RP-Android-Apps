@@ -117,4 +117,23 @@ class DurableAttachmentReceiverTest {
         assertFalse(owner.release(done.copy(phase = AttachmentTransferEngine.Phase.RECEIVING)))
         assertTrue(owner.release(done))
     }
+    @Test fun staleCancellationCannotClearANewerTransferOwner() {
+        val root = temp.newFolder("stale-owner")
+        val peer = VerifiedAttachmentChannel.Handle(1, "aaaaaaaaaaaaaaaa", "a".repeat(64))
+        val owner = DurableAttachmentReceiver { item -> EncryptedAttachmentCheckpoint(root, { key }, peer, item) }
+        val old = owner.openTarget(offer())
+        old.prefix.close()
+        old.output.close()
+        val paused = AttachmentTransferEngine.Snapshot(phase = AttachmentTransferEngine.Phase.PAUSED, transferId = id)
+        assertTrue(owner.release(paused))
+        val newerId = "f".repeat(32)
+        val next = owner.openTarget(offer().copy(id = newerId))
+        next.prefix.close()
+        next.output.write(bytes)
+        next.output.close()
+        old.discard()
+        val done = AttachmentTransferEngine.Snapshot(phase = AttachmentTransferEngine.Phase.COMPLETE, transferId = newerId)
+        assertTrue(owner.commitBeforeReceipt(done))
+        assertArrayEquals(bytes, checkNotNull(owner.completed(done)).open().use { it.readBytes() })
+    }
 }

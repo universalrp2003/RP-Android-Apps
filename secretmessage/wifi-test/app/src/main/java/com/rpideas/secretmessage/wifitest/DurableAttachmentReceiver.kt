@@ -39,11 +39,12 @@ internal class DurableAttachmentReceiver(
             runCatching { prefix.close() }
             throw failure
         }
-        active = Active(offer.id, checkpoint, hadCompletionMarker)
+        val owner = Active(offer.id, checkpoint, hadCompletionMarker)
+        active = owner
         return AttachmentTransferWorker.ResumeTarget(output, prefix, offset) {
             // A bad retry or peer cancellation cannot erase a file that was already completed.
             if (!hadCompletionMarker && !checkpoint.delete()) throw IOException("Could not delete checkpoint")
-            active = null
+            if (active === owner) active = null
         }
     }
 
