@@ -688,6 +688,10 @@ internal object TamilText {
             "🗑 இங்கே நீக்கப்பட்டது · மறுமுனைத் தொலைபேசிக்காகக் காத்திருக்கிறது",
         "Some older deletions cannot be synced safely because their peer key was not saved." to
             "மறுமுனைத் திறவுகோல் சேமிக்கப்படாததால் சில பழைய நீக்கங்களைப் பாதுகாப்பாக ஒத்திசைக்க முடியாது.",
+        "{0} days {1} hours" to "{0} நாட்கள் {1} மணிநேரம்",
+        "{0} hours {1} minutes" to "{0} மணிநேரம் {1} நிமிடங்கள்",
+        "This test build cannot receive saved files automatically yet. Waiting files need a compatible other phone." to
+            "இந்தச் சோதனைப் பதிப்பில் சேமித்த கோப்புகளை இன்னும் தானாகப் பெற முடியாது. காத்திருக்கும் கோப்புகளுக்கு இணக்கமான மறுமுனைத் தொலைபேசி தேவை.",
         "Some waiting messages cannot be sent safely because the saved phone key changed or is missing." to
             "சேமித்த தொலைபேசித் திறவுகோல் மாறியதால் அல்லது இல்லாததால் சில காத்திருக்கும் செய்திகளைப் பாதுகாப்பாக அனுப்ப முடியாது.",
         "Cannot send safely because this phone's saved key is missing." to

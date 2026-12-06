@@ -24,8 +24,8 @@ data class RemovalNotice(val messageId: String, val text: String)
  * Pure delivery/timer state machine adapted from the WhisperPad ChatViewModel.
  *
  * - A sent message starts a 30-second undelivered timer; only an authenticated DeliveryAck stops it.
- * - The 60–300 second countdown starts only when the recipient views a delivered message.
- * - Nothing is queued or retried; expired items are removed and a purge request is offered once.
+ * - A delivered message uses the chosen lifetime from delivery/receipt; viewing never restarts it.
+ * - Saved messages can be queued by the caller; expiry offers one best-effort purge request.
  *
  * Only payloads from an authenticated transport may be passed to [receive]. The preview has none.
  */
@@ -114,7 +114,8 @@ object ChatStateMachine {
     fun recipientViewing(messages: List<EphemeralMessage>, nowElapsedMillis: Long): ChatTransition {
         val outbound = mutableListOf<DecryptedChatPayload>()
         val updated = messages.map { message ->
-            if (!message.isFromLocalUser && message.deliveryState == MessageDeliveryState.DELIVERED_WAITING_VIEW) {
+            if (!message.isFromLocalUser && message.deliveryState == MessageDeliveryState.DELIVERED_WAITING_VIEW &&
+                !ChatTimerPolicy.isExpired(nowElapsedMillis, message.deadlineElapsedMillis)) {
                 // The ack's duration field is a 16-bit value on the wire, so it is clipped here
                 // rather than wrapped. Sending the raw seconds for a seven-day message made the ack
                 // claim 18 hours. The sender ignores this value — its own copy decides the deadline
@@ -122,10 +123,10 @@ object ChatStateMachine {
                 outbound.add(DecryptedChatPayload.ViewedAck(message.id, message.configuredViewSeconds.coerceIn(0, 0xFFFF)))
                 message.copy(
                     deliveryState = MessageDeliveryState.VIEWED_COUNTING_DOWN,
-                    // Straight arithmetic, not a view-deadline helper: that clamped to the
-                    // slider's 300-second ceiling, which would cut a seven-day message down to five
-                    // minutes the moment its recipient opened it.
-                    deadlineElapsedMillis = nowElapsedMillis + message.configuredViewSeconds * 1_000L,
+                    // Viewing is not a new lifetime. Preserve the deadline from receipt; older
+                    // history without one gets a bounded fallback rather than living forever.
+                    deadlineElapsedMillis = message.deadlineElapsedMillis
+                        ?: nowElapsedMillis + message.configuredViewSeconds * 1_000L,
                 )
             } else {
                 message
@@ -166,7 +167,8 @@ object ChatStateMachine {
         if (existing != null) {
             // A lost acknowledgement can cause a retry. Re-ack the exact same incoming content
             // without adding a duplicate or restarting its lifetime. Never ack a conflicting ID.
-            return if (!existing.isFromLocalUser && existing.content == payload.content) {
+            return if (!existing.isFromLocalUser && existing.content == payload.content &&
+                !ChatTimerPolicy.isExpired(nowElapsedMillis, existing.deadlineElapsedMillis)) {
                 ChatTransition(messages, listOf(DecryptedChatPayload.DeliveryAck(payload.messageId)))
             } else ChatTransition(messages)
         }
@@ -223,18 +225,20 @@ object ChatStateMachine {
 
     private fun startSenderCountdown(message: EphemeralMessage, messageId: String, nowElapsedMillis: Long): EphemeralMessage {
         if (message.id != messageId || !message.isFromLocalUser) return message
-        val awaitingView = message.deliveryState == MessageDeliveryState.DELIVERED_WAITING_VIEW ||
-            (
-                message.deliveryState == MessageDeliveryState.SENDING_UNDELIVERED &&
-                    !ChatTimerPolicy.isExpired(nowElapsedMillis, message.deadlineElapsedMillis)
-                )
+        val awaitingView = (message.deliveryState == MessageDeliveryState.DELIVERED_WAITING_VIEW ||
+            message.deliveryState == MessageDeliveryState.SENDING_UNDELIVERED) &&
+            !ChatTimerPolicy.isExpired(nowElapsedMillis, message.deadlineElapsedMillis)
         if (!awaitingView) return message
         // The message's own duration governs; the peer's echo cannot extend or shorten it. That
         // duration is the chosen lifetime, which for a long-lived message is far past 300 seconds —
         // clamping it to the slider's range is what made a 7-day message die after five minutes.
         return message.copy(
             deliveryState = MessageDeliveryState.VIEWED_COUNTING_DOWN,
-            deadlineElapsedMillis = nowElapsedMillis + message.configuredViewSeconds * 1_000L,
+            // If delivery was already acknowledged, viewing must not restart its clock. A legacy
+            // unacknowledged message gets its lifetime here because viewing proves receipt.
+            deadlineElapsedMillis = if (message.deliveryState == MessageDeliveryState.DELIVERED_WAITING_VIEW)
+                message.deadlineElapsedMillis ?: nowElapsedMillis + message.configuredViewSeconds * 1_000L
+            else nowElapsedMillis + message.configuredViewSeconds * 1_000L,
         )
     }
 

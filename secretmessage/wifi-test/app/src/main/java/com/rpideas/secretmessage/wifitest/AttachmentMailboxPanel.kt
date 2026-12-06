@@ -56,6 +56,7 @@ internal fun AttachmentMailboxPanel(session: LanChatSession, mailbox: Attachment
         title = { Text(tr("Saved files")) },
         text = {
             Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                Text(tr("This test build cannot receive saved files automatically yet. Waiting files need a compatible other phone."))
                 if (snapshot.loading) Text(tr("Checking saved files…"))
                 snapshot.issue?.let { Text(tr(it)) }
                 message?.let { Text(tr(it)) }

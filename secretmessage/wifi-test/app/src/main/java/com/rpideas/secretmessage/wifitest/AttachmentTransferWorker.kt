@@ -260,6 +260,10 @@ internal class AttachmentTransferWorker(
                     if (!enabled() && frame is AttachmentSignalCodec.Frame.Offer)
                         listOf(AttachmentSignalCodec.Frame.Control(frame.id, AttachmentSignalCodec.ControlKind.DECLINE))
                     else if (!enabled()) engine.cancel()
+                    else if (frame is AttachmentSignalCodec.Frame.Offer && frame.durable && autoDurableTarget == null && beforeReceipt == null)
+                        // No standing or explicit durable receiver is installed. Do not start a receive or
+                        // hold the transfer engine occupied by an offer the UI cannot accept.
+                        listOf(AttachmentSignalCodec.Frame.Control(frame.id, AttachmentSignalCodec.ControlKind.DECLINE))
                     else {
                         // Expire a silent receive before checking a retransmitted offer. Otherwise
                         // a timer queued just behind this frame could incorrectly decline it.

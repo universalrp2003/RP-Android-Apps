@@ -119,7 +119,7 @@ class SecretMessagePreviewContractTest(unittest.TestCase):
         for name in (
             "sendStartsThirtySecondUndeliveredTimerAndExpiresWithoutDelivery",
             "deliveryAckStopsUndeliveredTimerAndWaitsForView",
-            "viewedAckStartsSenderCountdownWithOwnConfiguredDuration",
+            "viewedAckDoesNotRestartSenderLifetime",
             "anUnopenedMessageStillExpiresOnItsLifetime",
             "aChosenLifetimeGovernsAndTheViewSliderDoesNotOverrideIt",
         ):

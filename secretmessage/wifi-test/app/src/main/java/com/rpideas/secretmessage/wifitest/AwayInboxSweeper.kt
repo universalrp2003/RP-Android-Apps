@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Keeps the away inbox honest: updates the notification's countdown, and when an item reaches
- * 300 seconds removes it and attempts a peer-bound purge of the sender's copy.
+ * its selected lifetime removes it and attempts a peer-bound purge only after local persistence.
  *
  * Runs only while there is something to sweep, on the main thread, in memory. It is not a service
  * and does not wake the phone; if the process dies the entries are gone, which is the correct
@@ -54,7 +54,7 @@ internal object AwayInboxSweeper {
                 // The dispatch suspends on the socket, so it runs off the sweep's main-thread tick;
                 // the entries are already gone from the inbox either way.
                 scope.launch {
-                    expired.forEach { entry ->
+                    expired.filter { it.persisted }.forEach { entry ->
                         runCatching { OutboundPurge.dispatch(entry.fromPeerPin, DecryptedChatPayload.PurgeNowSync(entry.id)) }
                     }
                 }
@@ -82,7 +82,8 @@ internal object AwayInboxSweeper {
                 from = if (entries.size == 1) label else null,
                 alert = hasNew,
             )
-            handler.postDelayed(this, TICK_MILLIS.coerceAtMost(soonest.coerceAtLeast(1_000L)))
+            // Day-long lifetimes must not wake and rewrite the notification every second.
+            handler.postDelayed(this, if (soonest > 60_000L) 60_000L else TICK_MILLIS)
         }
     }
 }

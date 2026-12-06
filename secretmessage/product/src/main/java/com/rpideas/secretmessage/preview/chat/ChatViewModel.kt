@@ -155,8 +155,8 @@ class ChatViewModel @JvmOverloads constructor(
             fun answer(saved: Boolean) { if (answered.compareAndSet(false, true)) complete(saved) }
             val job = viewModelScope.launch {
                 val peer = peerPin.substringBefore(' ')
-                if (now() >= expiresAtElapsed || !transport.isCurrentPeer(peerPin) || (conversationStore != null &&
-                    (persistSuspended || mutableConversationKey.value?.let { peerDeviceIdFor(it) } != peer))) {
+                if (conversationStore == null || now() >= expiresAtElapsed || !transport.isCurrentPeer(peerPin) ||
+                    persistSuspended || mutableConversationKey.value?.let { peerDeviceIdFor(it) } != peer) {
                     answer(false)
                 } else answer(handleIncoming(payload, peer, peerPin))
             }

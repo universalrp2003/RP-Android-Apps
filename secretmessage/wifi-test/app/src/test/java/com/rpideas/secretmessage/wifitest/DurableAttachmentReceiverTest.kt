@@ -91,6 +91,23 @@ class DurableAttachmentReceiverTest {
         } finally { worker.close(); channel.close() }
     }
 
+    @Test fun unsolicitedDurableOfferIsDeclinedWithoutStandingPermission() {
+        val outgoing = LinkedBlockingQueue<String>()
+        val channel = VerifiedAttachmentChannel { outgoing.offer(it) }
+        val handle = channel.openVerified(pin)!!
+        val worker = AttachmentTransferWorker(channel, handle, now = { 10L })
+        try {
+            assertTrue(worker.start())
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(offer().copy(durable = true))))
+            assertEquals(AttachmentSignalCodec.Frame.Control(id, AttachmentSignalCodec.ControlKind.DECLINE),
+                AttachmentSignalCodec.decode(outgoing.poll(5, TimeUnit.SECONDS)!!))
+            assertEquals(AttachmentTransferEngine.Phase.IDLE, worker.state.value.phase)
+            // An ordinary non-durable offer is still surfaced for explicit acceptance.
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(offer())))
+            runBlocking { withTimeout(5_000) { worker.state.first { it.phase == AttachmentTransferEngine.Phase.OFFER_RECEIVED } } }
+        } finally { worker.close(); channel.close() }
+    }
+
     @Test fun automaticReceiveRequiresCommitAndNeverChangesLegacyConsent() = runBlocking {
         val channel = VerifiedAttachmentChannel { true }
         val handle = channel.openVerified(pin)!!

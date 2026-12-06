@@ -22,13 +22,13 @@ class AwayInboxPeerTest {
         AwayInbox.add(message("same"), alice, null, 0)
         AwayInbox.add(message("same"), bob, null, 0)
         AwayInbox.add(message("expired"), alice, null, 0)
-        val live = checkNotNull(AwayInbox.add(message("live"), alice, null, 300_000))
-        assertEquals(listOf(live), AwayInbox.pendingForPeer(alice, 300_001))
+        val live = checkNotNull(AwayInbox.add(message("live"), alice, null, 60_000))
+        assertEquals(listOf(live), AwayInbox.pendingForPeer(alice, 60_001))
         assertEquals(4, AwayInbox.count()) // even an attempted delivery did not consume it
         assertTrue(AwayInbox.acknowledge(live))
         assertFalse(AwayInbox.acknowledge(live))
         assertEquals(listOf(alice, bob, alice), AwayInbox.entries.value.map { it.fromPeerPin })
-        assertEquals(3, AwayInbox.sweep(300_001).size)
+        assertEquals(3, AwayInbox.sweep(60_001).size)
     }
 
     @Test fun ackCannotConsumeAnotherPeersMessageWithTheSameId() {
@@ -47,6 +47,28 @@ class AwayInboxPeerTest {
         assertTrue(AwayInbox.acknowledge(changed))
         assertEquals(listOf(alice), AwayInbox.entries.value.map { it.fromPeerPin })
         assertNull(AwayInbox.add(message("bad"), "0123456789abcdef invalid", null, 100))
+    }
+
+    @Test fun chosenLifetimeNotTheObsoleteFiveMinuteTimer() {
+        AwayInbox.clear()
+        val oneWeek = message("week").copy(lifetimeSeconds = 604_800L)
+        val entry = checkNotNull(AwayInbox.add(oneWeek, alice, null, 100))
+        assertEquals(604_800_100L, entry.expiresAtElapsed())
+        assertFalse(entry.expired(300_100))
+        assertTrue(AwayInbox.sweep(300_100).isEmpty())
+        assertEquals(listOf(entry), AwayInbox.sweep(604_800_100L))
+        assertFalse(entry.persisted) // an unsaved expiry must not delete the sender's queue
+    }
+
+    @Test fun onlyTheActualSavedEntryCanBeMarkedPersisted() {
+        AwayInbox.clear()
+        val first = checkNotNull(AwayInbox.add(message("same"), alice, null, 100))
+        assertTrue(AwayInbox.markPersisted(first))
+        assertTrue(first.persisted)
+        AwayInbox.clear()
+        val replacement = checkNotNull(AwayInbox.add(message("same"), alice, null, 200))
+        assertFalse(AwayInbox.markPersisted(first))
+        assertFalse(replacement.persisted)
     }
 
     @Test fun retryDoesNotResetExpiryOrLetOldCallbackRemoveNewArrival() {

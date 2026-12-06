@@ -190,7 +190,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         if (visible && !chatVisible) checkChatAwayLocked(SystemClock.elapsedRealtime())
         chatVisible = visible
         // Opening the chat delivers anything that arrived while it was closed, through the same
-        // listener the live path uses. The notification stops once the person is looking.
+        // replay path. The notification stops only after the message is safely saved.
         if (visible) replayAwayForCurrentPeer()
         checkChatAwayLocked(SystemClock.elapsedRealtime())
     }
@@ -204,7 +204,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
             for (entry in AwayInbox.pendingForPeer("${handle.peerId} ${handle.peerKey}")) {
                 if (!replayInFlight.add(entry)) continue
                 try {
-                    receiver(entry.fromPeerPin, entry.payload, entry.receivedAtElapsed + AwayInbox.EXPIRY_MILLIS) { saved ->
+                    receiver(entry.fromPeerPin, entry.payload, entry.expiresAtElapsed()) { saved ->
                         synchronized(lock) {
                             replayInFlight.remove(entry)
                             if (saved) AwayInbox.acknowledge(entry)
@@ -1013,14 +1013,10 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                     runCatching {
                         AttachmentUiController(app, attachmentSignals, handle, enabled = { features.choices.value.files &&
                                 !AppSwitches.blocked(AppSwitches.frozen(app), AppSwitches.Action.SEND_MESSAGE) &&
-                                attachmentPinFor(handle.peerId) == "${handle.peerId} ${handle.peerKey}" },
-                            durableReceiverFactory = { AndroidAttachmentQueueStorage.open(app).receiver(handle) },
-                            onDurableArrived = { snapshot, alreadyCompleted ->
-                                val pin = "${handle.peerId} ${handle.peerKey}"
-                                attachmentMailbox.refresh(pin)
-                                if (!alreadyCompleted && synchronized(lock) { !appVisible || !chatVisible })
-                                    ArrivedAttachment.announce(app, snapshot.voice, snapshot.name)
-                            })
+                                attachmentPinFor(handle.peerId) == "${handle.peerId} ${handle.peerKey}" })
+                        // Durable automatic receive remains off until there is an explicit local
+                        // consent control and its end-to-end lifecycle is verified. An unadvertised
+                        // protocol must not be activated just because a peer sends an offer.
                     }.getOrNull()
                         ?.also { controller ->
                             controller.encryptedStore = store
@@ -1087,11 +1083,21 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                     if (sender != null) {
                         val pin = "${sender.peerId} ${sender.peerKey}"
                         val handled = listener != null && appVisible && chatVisible
-                        listener?.invoke(pin, payload)
-                        if (!handled && payload is DecryptedChatPayload.ChatMessagePayload) {
-                            AwayInbox.add(payload, pin, contacts.find(sender.peerId)?.name)
-                            scope.launch(Dispatchers.Main) { AwayInboxSweeper.start(app) }
-                        }
+                        if (payload is DecryptedChatPayload.ChatMessagePayload) {
+                            // Stage first: a visible screen can still point at the wrong conversation,
+                            // and its asynchronous save may fail. Never consume before commit.
+                            val entry = AwayInbox.add(payload, pin, contacts.find(sender.peerId)?.name)
+                            if (entry != null) {
+                                if (!handled) runCatching {
+                                    replayListener?.invoke(pin, payload, entry.expiresAtElapsed()) { saved ->
+                                        if (saved) AwayInbox.markPersisted(entry)
+                                    }
+                                }
+                                scope.launch(Dispatchers.Main) {
+                                    if (handled) replayAwayForCurrentPeer() else AwayInboxSweeper.start(app)
+                                }
+                            }
+                        } else listener?.invoke(pin, payload)
                     }
                 } else {
                     report.refused()

@@ -48,9 +48,10 @@ class AwayInboxTest(unittest.TestCase):
     def setUp(self):
         self.inbox = (WIFI / "AwayInbox.kt").read_text(encoding="utf-8")
 
-    def test_expiry_is_three_hundred_seconds(self):
-        self.assertIn("EXPIRY_MILLIS = 300_000L", self.inbox,
-                      "the owner asked for 300 seconds; 60 or 30 s is a different product")
+    def test_expiry_uses_the_selected_message_lifetime(self):
+        self.assertIn("MessageLifetime.clampLifetime(payload.lifetimeSeconds)", self.inbox)
+        self.assertIn("MessageLifetime.DEFAULT_LIFETIME_SECONDS", self.inbox)
+        self.assertNotIn("EXPIRY_MILLIS = 300_000L", self.inbox)
 
     def test_it_is_bounded(self):
         self.assertIn("MAX_ENTRIES = 50", self.inbox)
@@ -69,7 +70,8 @@ class AwayInboxTest(unittest.TestCase):
         session = (WIFI / "LanChatSession.kt").read_text(encoding="utf-8")
         self.assertIn("AwayInbox.add(", session,
                       "a message that arrives while the chat is closed must not be dropped")
-        self.assertIn("!handled && payload is DecryptedChatPayload.ChatMessagePayload", session)
+        self.assertIn("AwayInbox.markPersisted(entry)", session)
+        self.assertIn("replayAwayForCurrentPeer()", session)
 
 
 class ExpiryPurgeTest(unittest.TestCase):
@@ -85,6 +87,8 @@ class ExpiryPurgeTest(unittest.TestCase):
         self.assertIn("PurgeNowSync(entry.id)", sweeper,
                       "expiry must reach the sender, or the text lingers on their phone")
         self.assertIn("OutboundPurge.dispatch", sweeper)
+        self.assertIn("expired.filter { it.persisted }", sweeper,
+                      "an unsaved reminder must not purge the sender's waiting copy")
 
     def test_the_hook_lives_in_the_module_everyone_can_import(self):
         model = (PRODUCT / "chat" / "ChatViewModel.kt").read_text(encoding="utf-8")

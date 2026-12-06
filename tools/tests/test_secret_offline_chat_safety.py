@@ -142,3 +142,13 @@ class DeletionPeerBindingTest(unittest.TestCase):
         self.assertIn('it.fromPeerPin == peerPin', inbox)
         self.assertIn('OutboundPurge.dispatch(entry.fromPeerPin', sweep)
         self.assertIn('!transport.isCurrentPeer(peerPin)', model)
+
+class DurableReceiveReadinessTest(unittest.TestCase):
+    def test_unadvertised_receiver_has_no_implicit_standing_permission(self):
+        session = (WIFI / 'LanChatSession.kt').read_text(encoding='utf-8')
+        opening = session.split('mutableAttachments.value = attachmentHandle?.let', 1)[1].split('awayPeer = null', 1)[0]
+        self.assertNotIn('durableReceiverFactory =', opening)
+        worker = (WIFI / 'AttachmentTransferWorker.kt').read_text(encoding='utf-8')
+        self.assertIn('frame.durable && autoDurableTarget == null && beforeReceipt == null', worker)
+        panel = (WIFI / 'AttachmentMailboxPanel.kt').read_text(encoding='utf-8')
+        self.assertIn('cannot receive saved files automatically yet', panel)

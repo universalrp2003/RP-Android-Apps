@@ -2,6 +2,7 @@ package com.rpideas.secretmessage.wifitest
 
 import android.os.SystemClock
 import com.rpideas.secretmessage.preview.model.DecryptedChatPayload
+import com.rpideas.secretmessage.preview.chat.MessageLifetime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,20 +17,15 @@ import java.util.concurrent.CopyOnWriteArrayList
  * chat is closed is held here in memory so the person can be told about it and can open the chat
  * from a notification. The separate conversation listener may also save the message encrypted.
  *
- * Expiry is deliberately short and honest: an unread message is **removed from both phones after
- * 300 seconds**. This is the same product rule as the in-chat countdown; the away inbox does not get
- * a longer life just because nobody was looking. When an entry expires the sender is told with a
- * `PurgeNowSync` when the same sender is connected. If it cannot be sent, the sender's own
- * expiry policy is responsible for removing its copy.
+ * Each in-memory reminder expires at the sender's selected lifetime, not an older fixed
+ * five-minute timer. An uncommitted reminder never purges the sender's still-queued copy.
+ * The encrypted conversation is the durable source of truth, not this in-memory inbox.
  *
  * Nothing here holds a message's text for display in a notification; the notification says only that
  * something arrived and from which saved label. The words are shown in the chat, not on the lock
  * screen.
  */
 internal object AwayInbox {
-    /** How long an unread item survives. The owner asked for 300 seconds. */
-    const val EXPIRY_MILLIS = 300_000L
-
     /** Never hold more than this; a flood must not grow memory without a bound. */
     const val MAX_ENTRIES = 50
 
@@ -44,8 +40,15 @@ internal object AwayInbox {
         /** The exact payload, so opening the chat can replay it through the normal path. */
         val payload: DecryptedChatPayload.ChatMessagePayload,
     ) {
-        fun remainingMillis(nowElapsed: Long): Long = (EXPIRY_MILLIS - (nowElapsed - receivedAtElapsed)).coerceAtLeast(0L)
-        fun expired(nowElapsed: Long): Boolean = remainingMillis(nowElapsed) <= 0L
+        /** True only after the conversation listener confirms a durable commit. */
+        @Volatile var persisted: Boolean = false
+            internal set
+        private val lifetimeMillis: Long = (if (payload.lifetimeSeconds > 0L)
+            MessageLifetime.clampLifetime(payload.lifetimeSeconds) else MessageLifetime.DEFAULT_LIFETIME_SECONDS) * 1_000L
+        fun expiresAtElapsed(): Long = if (receivedAtElapsed > Long.MAX_VALUE - lifetimeMillis) Long.MAX_VALUE
+            else receivedAtElapsed + lifetimeMillis
+        fun remainingMillis(nowElapsed: Long): Long = (expiresAtElapsed() - nowElapsed).coerceAtLeast(0L)
+        fun expired(nowElapsed: Long): Boolean = nowElapsed >= expiresAtElapsed()
     }
 
     private val mutable = MutableStateFlow<List<Entry>>(emptyList())
@@ -62,7 +65,7 @@ internal object AwayInbox {
         expiryListeners.add(listener)
     }
 
-    /** Store an arrived payload. Returns null if the chat is open (the caller handles it then). */
+    /** Stage a verified arrival; return null only for an invalid peer pin. */
     @Synchronized
     fun add(payload: DecryptedChatPayload.ChatMessagePayload, fromPeerPin: String, fromLabel: String?,
             nowElapsed: Long = SystemClock.elapsedRealtime()): Entry? {
@@ -84,7 +87,7 @@ internal object AwayInbox {
         return entry
     }
 
-    /** Remove expired entries and tell the callers so the sender's copy can be purged too. */
+    /** Remove expired reminders; the sweeper decides whether a safe purge can be attempted. */
     @Synchronized
     fun sweep(nowElapsed: Long = SystemClock.elapsedRealtime()): List<Entry> {
         val all = mutable.value
@@ -99,6 +102,11 @@ internal object AwayInbox {
     /** Snapshot only live items for the exact key; a snapshot does not consume them. */
     fun pendingForPeer(peerPin: String, nowElapsed: Long = SystemClock.elapsedRealtime()): List<Entry> = synchronized(this) {
         mutable.value.filter { it.fromPeerPin == peerPin && !it.expired(nowElapsed) }
+    }
+
+    /** A delayed save must not mark a newer same-ID reminder as persisted. */
+    fun markPersisted(entry: Entry): Boolean = synchronized(this) {
+        if (mutable.value.none { it === entry }) false else { entry.persisted = true; true }
     }
 
     /** Acknowledge only this exact snapshot, not a newer same-ID arrival that replaced it. */
@@ -120,7 +128,12 @@ internal object AwayInbox {
      */
     fun notificationText(count: Int, remainingMillis: Long, discreet: Boolean, from: String?): String {
         if (count <= 0) return ""
-        val clock = IncomingCallSurface.mmss(remainingMillis)
+        val seconds = (remainingMillis.coerceAtLeast(0L) + 999L) / 1_000L
+        val clock = when {
+            seconds >= 86_400L -> tr("{0} days {1} hours", seconds / 86_400L, (seconds % 86_400L) / 3_600L)
+            seconds >= 3_600L -> tr("{0} hours {1} minutes", seconds / 3_600L, (seconds % 3_600L) / 60L)
+            else -> IncomingCallSurface.mmss(remainingMillis)
+        }
         return when {
             discreet -> tr("{0} new message(s). Opens for {1} more.", count, clock)
             count == 1 && from != null -> tr("1 new message from {0}. Opens for {1} more.", from, clock)

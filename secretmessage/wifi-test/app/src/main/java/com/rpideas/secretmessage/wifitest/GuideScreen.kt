@@ -112,10 +112,11 @@ private val ENGLISH_GUIDE = listOf(
         "means the phone is ready now; grey means it is not reachable now. Both phones need Secret Message 1.1.0 " +
         "or newer and must have chatted once with it.",
     "3. Messages" to
-        "Type with the built-in Tamil or English keyboard, or open the drawing pad to draw a picture (the default) or letters " +
-        "in any language. Messages disappear from both phones after they are viewed and their timer ends (60 to 300 " +
-        "seconds, set in Settings). Undelivered messages are removed after 30 seconds. Message content is not " +
-        "saved as chat history; remembered phones and settings are stored on this device.",
+        "Type with the built-in Tamil or English keyboard, or use the drawing pad. A remembered conversation " +
+        "can be reopened from encrypted history. A saved message waits on this phone if the other phone is away; " +
+        "delivery is retried when the app is running and the same verified phone connects. A sent message's chosen " +
+        "lifetime starts when it is delivered, not while it is waiting, and viewing does not restart it. Expiry " +
+        "or deletion on the other phone depends on a connection; an offline purge is not guaranteed.",
     "Chat controls and sounds" to
         "In an open chat, the paperclip switch controls files and voice messages, the phone switch controls voice calls, " +
         "and the speaker switch controls incoming message sound. All start on and remember your choice. Turning off a " +
@@ -124,10 +125,9 @@ private val ENGLISH_GUIDE = listOf(
         "undelivered update, or automatic routing can make that indicator incomplete. Never rely on it for privacy. " +
         "Chat requests use Android notification settings; existing channel sounds are not changed automatically.",
     "4. Timer, tone, and app lock" to
-        "Open Settings to choose the message-view timer (60–300 seconds), select and preview the incoming-message " +
-        "tone, and optionally protect the app with the device's biometric or screen lock. The timer cannot be " +
-        "turned off; it begins when the recipient views the message. Use app lock on a device whose screen lock " +
-        "you control.",
+        "Open Settings to choose a message lifetime of 10,080 seconds, one day or seven days, select and preview " +
+        "the incoming-message tone, and optionally protect the app with the device's biometric or screen lock. " +
+        "The lifetime cannot be turned off. Use app lock on a device whose screen lock you control.",
     "5. Keep Secret Message ready for chats" to
         "In Settings keep \"Ready for chats\" on, tap \"Allow background use\" and allow it. The required background " +
         "notification is generic in calculator mode. Xiaomi, Redmi and POCO: Settings > Apps > Manage apps > Calculator " +
@@ -180,11 +180,11 @@ private val TAMIL_GUIDE = listOf(
         "இப்போது தொடர்பு கொள்ள முடியாது. இரண்டு தொலைபேசிகளிலும் Secret Message 1.1.0 அல்லது புதிய பதிப்பு " +
         "இருக்க வேண்டும்; அதில் ஒருமுறை உரையாடியிருக்க வேண்டும்.",
     "3. செய்திகள்" to
-        "உள்ளமைந்த தமிழ் அல்லது ஆங்கில விசைப்பலகையில் தட்டச்சு செய்யலாம், அல்லது வரைபலகையைத் திறந்து படம் (இயல்பு) அல்லது " +
-        "எந்த மொழியிலும் எழுத்துகளை வரையலாம். செய்திகள் பார்க்கப்பட்டு அவற்றின் நேரம் முடிந்ததும் இரண்டு " +
-        "தொலைபேசிகளிலிருந்தும் மறைந்துவிடும் (60 முதல் 300 வினாடிகள், அமைப்புகளில் மாற்றலாம்). சேராத செய்திகள் " +
-        "30 வினாடிகளில் நீக்கப்படும். செய்தி உள்ளடக்கம் chat history ஆகச் சேமிக்கப்படாது; நினைவில் உள்ள " +
-        "தொலைபேசிகளும் அமைப்புகளும் இந்தச் சாதனத்தில் சேமிக்கப்படும்.",
+        "உள்ளமைந்த தமிழ் அல்லது ஆங்கில விசைப்பலகையில் தட்டச்சு செய்யலாம்; வரைபலகையையும் பயன்படுத்தலாம். " +
+        "நினைவில் உள்ள உரையாடலைக் குறியாக்கப்பட்ட வரலாற்றிலிருந்து மீண்டும் திறக்கலாம். மறுமுனைத் தொலைபேசி " +
+        "இணைப்பில் இல்லாதபோது சேமித்த செய்தி இங்கே காத்திருக்கும். செயலி இயங்கும்போது அதே சரிபார்க்கப்பட்ட " +
+        "தொலைபேசி இணைந்தால் மீண்டும் அனுப்ப முயலும். செய்தி சென்றபின் தேர்ந்தெடுத்த வாழ்நேரம் தொடங்கும்; " +
+        "பார்ப்பதால் அது மீண்டும் தொடங்காது. மறுமுனையில் நீக்க இணைப்பு தேவை; இணைப்பு இல்லாதபோது நீக்கம் உறுதியல்ல.",
     "உரையாடல் கட்டுப்பாடுகளும் ஒலிகளும்" to
         "திறந்த உரையாடலில் கோப்புக் குறியீட்டின் சுவிட்ச் கோப்புகளையும் குரல் செய்திகளையும், தொலைபேசிக் குறியீடு " +
         "குரல் அழைப்புகளையும், ஒலிபெருக்கிக் குறியீடு வரும் செய்தி ஒலியையும் கட்டுப்படுத்தும். அனைத்தும் முதலில் " +
@@ -194,11 +194,10 @@ private val TAMIL_GUIDE = listOf(
         "இருக்காது. தனியுரிமைக்கு அதை நம்ப வேண்டாம். உரையாடல் அழைப்புகளின் ஒலி Android அறிவிப்பு அமைப்பைப் பின்பற்றும்; " +
         "ஏற்கனவே தேர்ந்தெடுத்த ஒலி தானாக மாற்றப்படாது.",
     "4. நேரம், ஒலி, செயலிப் பூட்டு" to
-        "அமைப்புகள் (Settings)-இல் பெறுநர் பார்க்கும் நேரத்தை (60–300 வினாடிகள்) தேர்வு செய்யலாம்; வரும் " +
-        "செய்திக்கான ஒலியைத் " +
-        "தேர்ந்தெடுத்து முன்னோட்டமாகக் கேட்கலாம்; விருப்பமாக சாதனத்தின் கைரேகை அல்லது திரைப் பூட்டால் " +
-        "செயலியைப் பாதுகாக்கலாம். நேரத்தை முழுமையாக முடக்க முடியாது; பெறுபவர் செய்தியைப் பார்த்ததும் அது " +
-        "தொடங்கும். நீங்கள் கட்டுப்படுத்தும் சாதனத் திரைப் பூட்டை பயன்படுத்துங்கள்.",
+        "அமைப்புகளில் செய்தி வாழ்நேரத்தை 10,080 வினாடிகள், ஒரு நாள் அல்லது ஏழு நாட்களாகத் தேர்ந்தெடுக்கலாம். " +
+        "வரும் செய்தி ஒலியைத் தேர்ந்தெடுத்து முன்னோட்டமாகக் கேட்கலாம்; விருப்பமாக சாதனத்தின் கைரேகை அல்லது " +
+        "திரைப் பூட்டால் செயலியைப் பாதுகாக்கலாம். வாழ்நேரத்தை முடக்க முடியாது. நீங்கள் கட்டுப்படுத்தும் சாதனத் " +
+        "திரைப் பூட்டை பயன்படுத்துங்கள்.",
     "5. Secret Message-ஐ உரையாடலுக்குத் தயாராக வைத்திருக்க" to
         "அமைப்புகளில் “உரையாடலுக்குத் தயார்” என்பதை இயக்கத்தில் வைத்து, “பின்னணியில் இயங்க அனுமதி” என்பதைத் " +
         "தொட்டு அனுமதியுங்கள். பின்னணி அறிவிப்பு தேவை; கணிப்பான் முறையில் அது பொதுவாக இருக்கும். " +
