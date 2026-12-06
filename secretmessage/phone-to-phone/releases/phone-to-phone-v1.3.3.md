@@ -66,3 +66,5 @@ layout, the calling explanation behind a drop-down, and everything in 1.3.0 and 
 ## Installing
 
 Same signing key as 1.3.0 through 1.3.2, so it installs straight over them. `versionCode` 7.
+
+<!-- publisher fix note -->
