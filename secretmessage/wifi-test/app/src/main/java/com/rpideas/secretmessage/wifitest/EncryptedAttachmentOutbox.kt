@@ -19,9 +19,10 @@ import javax.crypto.spec.GCMParameterSpec
  * a crash while copying leaves only a staging directory, never a half-committed queue item.
  *
  * The ID and chunk index are authenticated as associated data, so chunks cannot be moved between
- * items or reordered. Metadata, including the target device and filename, is encrypted as well.
- * Nothing here sends a file or chooses a peer; the caller must match the stored peer against the
- * currently authenticated MLS session and retain the item until a verified receipt arrives.
+ * items or reordered. Metadata, including the target device, its verified public key and filename, is encrypted as well.
+ * Nothing here sends a file or chooses a peer; callers must use the remembered device ID and key
+ * as a pin and match both against the authenticated MLS session before sending. Retain the item
+ * until a verified receipt arrives. A changed key does not inherit the old key's queue.
  */
 internal class EncryptedAttachmentOutbox(
     private val directory: File,
@@ -33,7 +34,8 @@ internal class EncryptedAttachmentOutbox(
 ) {
     data class Item(val peer: String, val offer: AttachmentSignalCodec.Frame.Offer, val createdAt: Long)
 
-    /** Copies and closes [source]. Throws on an unavailable source, invalid metadata or full disk. */
+    /** Copies and closes [source]. [peer] is the remembered device ID and public-key pin.
+     * Throws on an unavailable source, invalid metadata or full disk. */
     @Synchronized fun enqueue(peer: String, name: String, mime: String, voice: Boolean, source: InputStream): Item =
         source.use { input -> synchronized(STORAGE_LOCK) { enqueueOpen(peer, name, mime, voice, input) } }
 
@@ -108,7 +110,7 @@ internal class EncryptedAttachmentOutbox(
             .filter { it.peer == peer }.sortedWith(compareBy<Item> { it.createdAt }.thenBy { it.offer.id })
     }
 
-    /** Open only after the authenticated peer has been checked by the caller. */
+    /** Open only with the full pin from the authenticated peer, never a device ID alone. */
     @Synchronized fun open(peer: String, id: String): InputStream {
         val item = readItem(id)
         require(item.peer == peer) { "Attachment belongs to another phone" }
@@ -237,7 +239,7 @@ internal class EncryptedAttachmentOutbox(
         const val DEFAULT_QUOTA = 512L * 1024 * 1024
         const val DEFAULT_ITEMS = 32
         val ID = Regex("[0-9a-f]{32}")
-        val PEER = Regex("[0-9a-f]{16}")
+        val PEER = Regex("[0-9a-f]{16} [0-9a-f]{64}")
         val STAGING = Regex("\\.[0-9a-f]{32}\\.pending")
         val STORAGE_LOCK = Any()
     }

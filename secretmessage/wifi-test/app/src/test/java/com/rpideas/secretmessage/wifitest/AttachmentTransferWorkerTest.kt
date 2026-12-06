@@ -264,4 +264,44 @@ class AttachmentTransferWorkerTest {
             assertFalse(opened)
         } finally { receiver.close(); channel.close() }
     }
+    @Test fun checkpointSurvivesChannelCloseAndFailedProgressSend() = runBlocking {
+        for (failProgress in listOf(false, true)) {
+            val outgoing = LinkedBlockingQueue<String>()
+            val channel = VerifiedAttachmentChannel { wire ->
+                val frame = AttachmentSignalCodec.decode(wire)
+                if (failProgress && frame is AttachmentSignalCodec.Frame.Progress) false else outgoing.offer(wire)
+            }
+            val handle = channel.openVerified("aaaaaaaaaaaaaaaa " + "a".repeat(64))!!
+            val key = SecretKeySpec(ByteArray(32) { (it + 1).toByte() }, "AES")
+            val root = temp.newFolder("lost-link-$failProgress")
+            val id = "0123456789abcdef0123456789abcdef"
+            val bytes = byteArrayOf(1, 2, 3, 4, 5)
+            val offer = AttachmentSignalCodec.Frame.Offer(id, "file.bin", "application/octet-stream", bytes.size.toLong(),
+                MessageDigest.getInstance("SHA-256").digest(bytes), false)
+            val checkpoint = EncryptedAttachmentCheckpoint(root, { key }, handle, offer)
+            var discarded = false
+            val receiver = AttachmentTransferWorker(channel, handle, beforeReceipt = { checkpoint.markComplete() }, now = { 10L })
+            try {
+                assertTrue(receiver.start())
+                assertTrue(channel.receive(AttachmentSignalCodec.encode(offer)))
+                withTimeout(5_000) { receiver.state.first { it.phase == AttachmentTransferEngine.Phase.OFFER_RECEIVED } }
+                assertTrue(receiver.resume(true) {
+                    AttachmentTransferWorker.ResumeTarget(checkpoint.openAppender(), checkpoint.openPrefix(), 0) {
+                        discarded = true; check(checkpoint.delete())
+                    }
+                })
+                assertEquals(AttachmentSignalCodec.Frame.Resume(id, 0), AttachmentSignalCodec.decode(outgoing.poll(5, TimeUnit.SECONDS)!!))
+                assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Chunk(id, 0, bytes.copyOf(2)))))
+                if (!failProgress) {
+                    assertEquals(AttachmentSignalCodec.Frame.Progress(id, 2), AttachmentSignalCodec.decode(outgoing.poll(5, TimeUnit.SECONDS)!!))
+                    channel.close()
+                }
+                withTimeout(5_000) { receiver.state.first { it.phase == AttachmentTransferEngine.Phase.PAUSED } }
+                val restored = EncryptedAttachmentCheckpoint(root, { key }, handle.copy(generation = 2), offer)
+                assertFalse(discarded)
+                assertEquals(2L, restored.offset())
+                assertArrayEquals(bytes.copyOf(2), restored.openPrefix().use { it.readBytes() })
+            } finally { receiver.close(); channel.close() }
+        }
+    }
 }

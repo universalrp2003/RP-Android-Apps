@@ -98,6 +98,10 @@ internal fun AttachmentPanel(
                 Text(tr("File transfer: {0} / {1} bytes", snapshot.transferred, snapshot.size), fontSize = 12.sp)
                 TextButton(onClick = { controller.cancel() }) { Text(tr("Cancel")) }
             }
+            AttachmentTransferEngine.Phase.PAUSED -> {
+                Text(tr("Waiting for the other phone"), fontSize = 12.sp)
+                TextButton(onClick = { controller.cancel() }) { Text(tr("Cancel")) }
+            }
             AttachmentTransferEngine.Phase.COMPLETE -> {
                 // A completed transfer no longer waits for "Done": the owner reported that one
                 // message had to be acknowledged before the next could be sent. The panel

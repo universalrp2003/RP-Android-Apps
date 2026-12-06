@@ -12,7 +12,7 @@ import java.io.OutputStream
  * UI and does not create or publish files.
  */
 internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChannel.Handle) : AutoCloseable {
-    enum class Phase { IDLE, OFFER_SENT, OFFER_RECEIVED, SENDING, RECEIVING, COMPLETE, DECLINED, CANCELLED, FAILED }
+    enum class Phase { IDLE, OFFER_SENT, OFFER_RECEIVED, SENDING, RECEIVING, PAUSED, COMPLETE, DECLINED, CANCELLED, FAILED }
     data class Snapshot(val phase: Phase = Phase.IDLE, val name: String = "", val size: Long = 0,
                         val transferred: Long = 0, val voice: Boolean = false,
                         val transferId: String = "", val outgoing: Boolean = false)
@@ -22,6 +22,7 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
     private var inbound: AttachmentInbound? = null
     private var offer: AttachmentSignalCodec.Frame.Offer? = null
     private var deadline = 0L
+    private var durableIncoming = false
     var cleanupFailed = false
         private set
 
@@ -58,6 +59,7 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
             return control(AttachmentSignalCodec.ControlKind.CANCEL)
         }
         deadline = after(now, PROGRESS_WAIT_MS)
+        durableIncoming = true
         state = state.copy(phase = Phase.RECEIVING, transferred = checkpoint)
         return offer?.id?.let { listOf(AttachmentSignalCodec.Frame.Resume(it, checkpoint)) } ?: emptyList()
     }
@@ -137,10 +139,25 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
         return if (expired) failWithCancel() else emptyList()
     }
     fun cancel(): List<AttachmentSignalCodec.Frame> {
+        // A paused session has no live transport, but explicit cancellation must still delete its
+        // partial through the supplied discard callback.
+        if (state.phase == Phase.PAUSED) { cancelLocal(); return emptyList() }
         if (!active()) return emptyList()
         val message = control(AttachmentSignalCodec.ControlKind.CANCEL)
         cancelLocal()
         return message
+    }
+    /**
+     * Preserve only checkpoint-backed receives when a connection is lost. A plain cache target is
+     * never treated as resumable. The next verified session must reconstruct a fresh engine and
+     * authenticate the checkpoint; closing this engine after a pause does not discard it.
+     * A false return includes a failed output close; the checkpoint is still kept for recovery.
+     */
+    fun pauseForDisconnect(): Boolean {
+        if (!durableIncoming || state.phase != Phase.RECEIVING) return false
+        val closed = inbound?.pause() == true
+        state = state.copy(phase = Phase.PAUSED)
+        return closed
     }
     /** Defensive copy for a receiver preparing a peer-bound checkpoint. */
     fun pendingOffer(): AttachmentSignalCodec.Frame.Offer? =
@@ -155,8 +172,8 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
     fun transportFailed() { if (active()) { outbound?.fail(); inbound?.cancel(); markCleanup(); state = state.copy(phase = Phase.FAILED) } }
     /** Call only after a terminal result has been shown; allows the next transfer in this chat. */
     fun reset(): Boolean {
-        if (active()) return false
-        outbound = null; inbound = null; offer = null; deadline = 0
+        if (active() || state.phase == Phase.PAUSED) return false
+        outbound = null; inbound = null; offer = null; deadline = 0; durableIncoming = false
         state = Snapshot(); return true
     }
     override fun close() { if (active()) cancelLocal() }

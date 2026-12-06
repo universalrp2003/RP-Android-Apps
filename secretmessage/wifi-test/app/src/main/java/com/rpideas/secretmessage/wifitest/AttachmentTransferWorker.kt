@@ -164,15 +164,20 @@ internal class AttachmentTransferWorker(
                 finally { incomingQueued.decrementAndGet() }
             }) incomingQueued.decrementAndGet()
     }
-    override fun onClosed(handle: VerifiedAttachmentChannel.Handle) { if (handle == this.handle) close() }
+    override fun onClosed(handle: VerifiedAttachmentChannel.Handle) {
+        if (handle == this.handle) close(preserveCheckpoint = true)
+    }
 
-    override fun close() {
+    override fun close() = close(preserveCheckpoint = false)
+
+    private fun close(preserveCheckpoint: Boolean) {
         if (!closed.compareAndSet(false, true)) return
         channel.detach(handle, this)
         preparingFlag.set(false); mutablePreparing.value = false
         timer?.cancel(false)
         try {
             worker.execute {
+                if (preserveCheckpoint) pauseCheckpoint()
                 engine.close()
                 if (runCatching { afterClose() }.isFailure) cleanupFailed = true
                 refresh(); worker.shutdown()
@@ -202,7 +207,13 @@ internal class AttachmentTransferWorker(
                     mutableIssue.value = "Could not save the received file. It will need to be retried."
                     break
                 }
-                if (!channel.send(handle, frame)) { engine.transportFailed(); break }
+                if (!channel.send(handle, frame)) {
+                    // For a checkpoint-backed receive, a lost progress/receipt channel is not a
+                    // cancellation. Preserve the durable prefix; the next session authenticates it.
+                    pauseCheckpoint()
+                    if (engine.state.phase != AttachmentTransferEngine.Phase.PAUSED) engine.transportFailed()
+                    break
+                }
             }
         } catch (_: Exception) { engine.transportFailed() }
         // Only after FINISH verified the digest and closed the private file. Complete the local
@@ -225,6 +236,12 @@ internal class AttachmentTransferWorker(
             announced = null
         }
         refresh()
+    }
+    private fun pauseCheckpoint() {
+        val closed = engine.pauseForDisconnect()
+        if (!closed && engine.state.phase == AttachmentTransferEngine.Phase.PAUSED) {
+            mutableIssue.value = "Could not close the partial file. It will need to be checked before retrying."
+        }
     }
     private fun refresh() {
         mutableState.value = engine.state

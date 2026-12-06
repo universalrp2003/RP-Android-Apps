@@ -13,7 +13,7 @@ internal class AttachmentInbound(
     private val handle: VerifiedAttachmentChannel.Handle,
     offer: AttachmentSignalCodec.Frame.Offer,
 ) : AutoCloseable {
-    enum class Phase { OFFERED, RECEIVING, COMPLETE, DECLINED, CANCELLED, FAILED }
+    enum class Phase { OFFERED, RECEIVING, PAUSED, COMPLETE, DECLINED, CANCELLED, FAILED }
     private val transferId = offer.id
     private val size = offer.size
     private val hash = offer.sha256.copyOf()
@@ -67,8 +67,21 @@ internal class AttachmentInbound(
         phase = Phase.COMPLETE
         return true
     }
+    /**
+     * End this session without discarding its durable partial. The caller must have supplied a
+     * checkpoint-backed output, and must reopen and authenticate it before advertising an offset.
+     * Even if closing fails, never delete possibly recoverable bytes on a connection loss.
+     */
+    @Synchronized fun pause(): Boolean {
+        if (phase != Phase.RECEIVING) return false
+        guard?.cancel(); guard = null
+        val closed = runCatching { output?.close() }.isSuccess
+        output = null
+        phase = Phase.PAUSED
+        return closed
+    }
     @Synchronized fun cancel() {
-        if (phase == Phase.OFFERED || phase == Phase.RECEIVING) abort(Phase.CANCELLED)
+        if (phase == Phase.OFFERED || phase == Phase.RECEIVING || phase == Phase.PAUSED) abort(Phase.CANCELLED)
     }
     override fun close() = cancel()
     private fun abort(next: Phase) {

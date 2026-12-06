@@ -11,8 +11,8 @@ import javax.crypto.spec.SecretKeySpec
 class EncryptedAttachmentOutboxTest {
     @get:Rule val temp = TemporaryFolder()
     private val secret = SecretKeySpec(ByteArray(32) { (it + 1).toByte() }, "AES")
-    private val alice = "0123456789abcdef"
-    private val bob = "abcdef0123456789"
+    private val alice = "0123456789abcdef " + "a".repeat(64)
+    private val bob = "abcdef0123456789 " + "b".repeat(64)
     private fun outbox(quota: Long = 1024 * 1024, items: Int = 32) =
         EncryptedAttachmentOutbox(temp.root, { secret }, maxStoredBytes = quota, maxItems = items, now = { 42L })
     private val payload = ByteArray(16 * 1024 * 2 + 37) { (it * 23).toByte() }
@@ -96,5 +96,16 @@ class EncryptedAttachmentOutboxTest {
         assertEquals(1, results.count { it })
         assertEquals(1, results.count { !it })
         assertEquals(1, outbox().list(alice).size)
+    }
+    @Test fun aChangedPublicKeyCannotAccessOrDeleteTheOldQueue() {
+        val store = outbox()
+        val item = store.enqueue(alice, "f.bin", "application/octet-stream", false, payload.inputStream())
+        val changedKey = "0123456789abcdef " + "c".repeat(64)
+        assertTrue(store.list(changedKey).isEmpty())
+        assertThrows(IllegalArgumentException::class.java) { store.open(changedKey, item.offer.id) }
+        assertThrows(IllegalArgumentException::class.java) { store.delete(changedKey, item.offer.id) }
+        assertThrows(IllegalArgumentException::class.java) { store.list("0123456789abcdef") }
+        assertEquals(item.offer.id, store.list(alice).single().offer.id)
+        assertArrayEquals(payload, store.open(alice, item.offer.id).use { it.readBytes() })
     }
 }
