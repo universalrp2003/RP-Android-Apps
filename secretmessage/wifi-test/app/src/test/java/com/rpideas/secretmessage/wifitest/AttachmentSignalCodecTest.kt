@@ -31,6 +31,20 @@ class AttachmentSignalCodecTest {
         }
     }
 
+    @Test fun durableOfferHasDistinctWireKindWithoutChangingLegacyOffers() {
+        val legacy = offer()
+        val durable = legacy.copy(durable = true)
+        val oldWire = Base64.getDecoder().decode(AttachmentSignalCodec.encode(legacy))
+        val newWire = Base64.getDecoder().decode(AttachmentSignalCodec.encode(durable))
+        assertEquals(1, oldWire[3].toInt())
+        assertEquals(10, newWire[3].toInt())
+        assertFalse((AttachmentSignalCodec.decode(AttachmentSignalCodec.encode(legacy)) as AttachmentSignalCodec.Frame.Offer).durable)
+        val decoded = AttachmentSignalCodec.decode(AttachmentSignalCodec.encode(durable)) as AttachmentSignalCodec.Frame.Offer
+        assertTrue(decoded.durable)
+        assertEquals(legacy.id, decoded.id)
+        assertArrayEquals(legacy.sha256, decoded.sha256)
+    }
+
     @Test fun rejectsInvalidOfferAndChunkWithoutSending() {
         val invalid = listOf(
             offer("../file"), offer("\\bad"), offer("bad\u0000name"), offer(" "), offer(".."),

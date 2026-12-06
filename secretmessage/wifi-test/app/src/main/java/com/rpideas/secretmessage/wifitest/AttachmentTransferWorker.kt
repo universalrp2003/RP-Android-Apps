@@ -130,7 +130,9 @@ internal class AttachmentTransferWorker(
         return try {
             val store = queueStore ?: checkNotNull(queuedOutbox).invoke().also { queueStore = it }
             val item = store.list(peerPin).firstOrNull() ?: return emptyList()
-            val frames = engine.offer(item.offer, { store.open(peerPin, item.offer.id) }, time)
+            // A distinct offer kind prevents a capability-order race from accepting this queue
+            // item into a volatile legacy target and deleting it on a non-durable receipt.
+            val frames = engine.offer(item.offer.copy(durable = true), { store.open(peerPin, item.offer.id) }, time)
             if (frames.isNotEmpty()) queuedId = item.offer.id
             frames
         } catch (_: Exception) {
@@ -162,7 +164,8 @@ internal class AttachmentTransferWorker(
         return queued
     }
     fun accept(openTarget: () -> ReceiveTarget): Boolean = post {
-        if (!enabled() || engine.state.phase != AttachmentTransferEngine.Phase.OFFER_RECEIVED) return@post emptyList()
+        if (!enabled() || engine.state.phase != AttachmentTransferEngine.Phase.OFFER_RECEIVED ||
+            engine.pendingOffer()?.durable == true) return@post emptyList()
         val target = openTarget()
         val result = engine.accept(target.output, target.discard, now())
         if (result.isEmpty()) {

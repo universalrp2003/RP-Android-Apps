@@ -40,7 +40,8 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
 
     /** The local recipient chooses to receive; the caller creates a private temporary file first. */
     fun accept(output: OutputStream, discard: () -> Unit, now: Long): List<AttachmentSignalCodec.Frame> {
-        if (state.phase != Phase.OFFER_RECEIVED || now < 0 || deadline <= now) {
+        if (state.phase != Phase.OFFER_RECEIVED || offer?.durable == true || now < 0 || deadline <= now) {
+            // A durable offer must never fall back to a volatile legacy target.
             // The supplied target was never taken; caller remains responsible for closing it.
             return emptyList()
         }
@@ -87,6 +88,7 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
             is AttachmentSignalCodec.Frame.Control -> when (frame.kind) {
                 AttachmentSignalCodec.ControlKind.ACCEPT -> {
                     if (state.phase != Phase.OFFER_SENT) emptyList()
+                    else if (offer?.durable == true) failWithCancel()
                     else if (outbound?.accept(peer, frame.id, now) == true) { state = state.copy(phase = Phase.SENDING); pump(now) }
                     else failWithCancel()
                 }

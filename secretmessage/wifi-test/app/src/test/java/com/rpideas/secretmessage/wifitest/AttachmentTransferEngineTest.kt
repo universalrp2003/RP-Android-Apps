@@ -39,6 +39,24 @@ class AttachmentTransferEngineTest {
         assertTrue(sender.reset()); assertTrue(receiver.reset())
     }
 
+    @Test fun durableOfferCannotUseLegacyAcceptanceOrReceipt() {
+        val sender = AttachmentTransferEngine(bob)
+        val receiver = AttachmentTransferEngine(alice)
+        var opened = false
+        val durable = offer().copy(durable = true)
+        val announcement = sender.offer(durable, { opened = true; ByteArrayInputStream(data) }, 0).single()
+        receiver.receive(alice, wire(announcement), 1)
+        val output = ByteArrayOutputStream()
+        assertTrue(receiver.accept(output, {}, 2).isEmpty())
+        assertEquals(AttachmentTransferEngine.Phase.OFFER_RECEIVED, receiver.state.phase)
+        val cancel = sender.receive(bob, AttachmentSignalCodec.Frame.Control(id, AttachmentSignalCodec.ControlKind.ACCEPT), 2)
+        assertEquals(listOf(AttachmentSignalCodec.Frame.Control(id, AttachmentSignalCodec.ControlKind.CANCEL)), cancel)
+        assertEquals(AttachmentTransferEngine.Phase.FAILED, sender.state.phase)
+        assertFalse(opened)
+        sender.receive(bob, AttachmentSignalCodec.Frame.Control(id, AttachmentSignalCodec.ControlKind.RECEIVED), 3)
+        assertEquals(AttachmentTransferEngine.Phase.FAILED, sender.state.phase)
+    }
+
     @Test fun declineTimeoutAndTransportFailureStopAndRemovePartial() {
         val sender = AttachmentTransferEngine(bob); val receiver = AttachmentTransferEngine(alice)
         var opens = 0; var deleted = 0

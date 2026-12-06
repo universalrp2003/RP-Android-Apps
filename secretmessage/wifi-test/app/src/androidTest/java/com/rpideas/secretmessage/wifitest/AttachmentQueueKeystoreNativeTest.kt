@@ -99,7 +99,8 @@ class AttachmentQueueKeystoreNativeTest {
             assertTrue(worker.wakeOutbox())
             val offer = AttachmentSignalCodec.decode(wires.poll(5, TimeUnit.SECONDS)!!) as AttachmentSignalCodec.Frame.Offer
             assertEquals(item.offer.id, offer.id)
-            assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Control(offer.id, AttachmentSignalCodec.ControlKind.ACCEPT))))
+            assertTrue(offer.durable)
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Resume(offer.id, 0))))
             val chunk = AttachmentSignalCodec.decode(wires.poll(5, TimeUnit.SECONDS)!!) as AttachmentSignalCodec.Frame.Chunk
             assertArrayEquals(data, chunk.data)
             assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Progress(offer.id, data.size.toLong()))))

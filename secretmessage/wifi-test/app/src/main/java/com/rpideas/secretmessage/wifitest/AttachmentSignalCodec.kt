@@ -25,7 +25,9 @@ internal object AttachmentSignalCodec {
     sealed interface Frame {
         val id: String
         data class Offer(override val id: String, val name: String, val mime: String,
-                         val size: Long, val sha256: ByteArray, val voice: Boolean) : Frame
+                         val size: Long, val sha256: ByteArray, val voice: Boolean,
+                         /** Kind 10 requires a durable-resume response, never a legacy ACCEPT. */
+                         val durable: Boolean = false) : Frame
         data class Chunk(override val id: String, val offset: Long, val data: ByteArray) : Frame
         /** Next byte expected, sent only after one chunk is safely written. */
         data class Progress(override val id: String, val nextOffset: Long) : Frame
@@ -40,7 +42,7 @@ internal object AttachmentSignalCodec {
         val bytes = ByteArrayOutputStream()
         DataOutputStream(bytes).use { out ->
             out.writeByte(FORMAT); out.writeByte(KIND_ATTACHMENT); out.writeByte(VERSION)
-            out.writeByte(when (frame) { is Frame.Offer -> 1; is Frame.Chunk -> 4; is Frame.Progress -> 8; is Frame.Resume -> 9; is Frame.Control -> frame.kind.wire })
+            out.writeByte(when (frame) { is Frame.Offer -> if (frame.durable) 10 else 1; is Frame.Chunk -> 4; is Frame.Progress -> 8; is Frame.Resume -> 9; is Frame.Control -> frame.kind.wire })
             out.write(frame.id.toByteArray(Charsets.US_ASCII))
             when (frame) {
                 is Frame.Offer -> {
@@ -70,12 +72,12 @@ internal object AttachmentSignalCodec {
             val idBytes = ByteArray(32); input.readFully(idBytes)
             val id = String(idBytes, Charsets.US_ASCII)
             val frame = when (kind) {
-                1 -> {
+                1, 10 -> {
                     val voice = input.readUnsignedByte()
                     if (voice !in 0..1) return null
                     val name = readString(input, MAX_NAME_BYTES); val mime = readString(input, MAX_MIME_BYTES)
                     val size = input.readLong(); val hash = ByteArray(32); input.readFully(hash)
-                    Frame.Offer(id, name, mime, size, hash, voice == 1)
+                    Frame.Offer(id, name, mime, size, hash, voice == 1, durable = kind == 10)
                 }
                 4 -> {
                     val offset = input.readLong(); val length = input.readUnsignedShort()

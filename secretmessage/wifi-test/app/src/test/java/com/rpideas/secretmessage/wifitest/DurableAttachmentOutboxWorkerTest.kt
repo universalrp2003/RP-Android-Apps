@@ -46,6 +46,28 @@ class DurableAttachmentOutboxWorkerTest {
         } finally { newWorker.close(); changed.close() }
     }
 
+    @Test fun legacyAcceptCannotDeleteAQueuedSnapshotEvenIfCapabilityWasAdvertised() = runBlocking {
+        val store = EncryptedAttachmentOutbox(temp.newFolder(), { senderKey })
+        val item = store.enqueue(pinB, "file.bin", "application/octet-stream", false, byteArrayOf(1, 2).inputStream())
+        val wires = LinkedBlockingQueue<String>()
+        val channel = VerifiedAttachmentChannel { wires.offer(it) }
+        val handle = channel.openVerified(pinB)!!
+        val capability = java.util.Base64.getEncoder().encodeToString(byteArrayOf(1, 9, 1, 1))
+        assertTrue(channel.receiveCapability(handle, capability))
+        val worker = AttachmentTransferWorker(channel, handle, queuedOutbox = { store }, now = { 10L })
+        try {
+            assertTrue(worker.start()); assertTrue(worker.wakeOutbox())
+            val offer = AttachmentSignalCodec.decode(wires.poll(5, TimeUnit.SECONDS)!!) as AttachmentSignalCodec.Frame.Offer
+            assertTrue(offer.durable)
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Control(offer.id, AttachmentSignalCodec.ControlKind.ACCEPT))))
+            assertEquals(AttachmentSignalCodec.Frame.Control(offer.id, AttachmentSignalCodec.ControlKind.CANCEL),
+                AttachmentSignalCodec.decode(wires.poll(5, TimeUnit.SECONDS)!!))
+            withTimeout(5_000) { worker.state.first { it.phase == AttachmentTransferEngine.Phase.FAILED } }
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Control(offer.id, AttachmentSignalCodec.ControlKind.RECEIVED))))
+            assertEquals(listOf(item.offer.id), store.list(pinB).map { it.offer.id })
+        } finally { worker.close(); channel.close() }
+    }
+
     @Test fun durableQueuedItemsAdvanceOnlyAfterMatchingReceipts() = runBlocking {
         val queue = LinkedBlockingQueue<Pair<Int, String>>()
         val a = VerifiedAttachmentChannel { queue.offer(0 to it) }
@@ -204,8 +226,10 @@ class DurableAttachmentOutboxWorkerTest {
         val delivered = java.util.concurrent.atomic.AtomicInteger(0)
         val worker = AttachmentTransferWorker(channel, handle, queuedOutbox = { outbox },
             onDelivered = { delivered.incrementAndGet() }, tickIntervalMillis = 60_000L, now = { 10L })
-        suspend fun finishOffer(id: String) {
-            assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Control(id, AttachmentSignalCodec.ControlKind.ACCEPT))))
+        suspend fun finishOffer(id: String, durable: Boolean) {
+            val answer = if (durable) AttachmentSignalCodec.Frame.Resume(id, 0)
+                else AttachmentSignalCodec.Frame.Control(id, AttachmentSignalCodec.ControlKind.ACCEPT)
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(answer)))
             val chunk = AttachmentSignalCodec.decode(wires.poll(5, TimeUnit.SECONDS)!!) as AttachmentSignalCodec.Frame.Chunk
             assertEquals(id, chunk.id)
             assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Progress(id, bytes.size.toLong()))))
@@ -217,7 +241,7 @@ class DurableAttachmentOutboxWorkerTest {
         try {
             assertTrue(worker.start()); assertTrue(worker.wakeOutbox())
             assertEquals(queued.offer.id, (AttachmentSignalCodec.decode(wires.poll(5, TimeUnit.SECONDS)!!) as AttachmentSignalCodec.Frame.Offer).id)
-            finishOffer(queued.offer.id)
+            finishOffer(queued.offer.id, durable = true)
             assertTrue(outbox.list(pinB).isEmpty())
             assertTrue(worker.reset())
             val id = "f".repeat(32)
@@ -225,7 +249,7 @@ class DurableAttachmentOutboxWorkerTest {
             assertTrue(worker.offer(ordinary) { bytes.inputStream() })
             assertEquals(id, (AttachmentSignalCodec.decode(wires.poll(5, TimeUnit.SECONDS)!!) as AttachmentSignalCodec.Frame.Offer).id)
             assertTrue(worker.wakeOutbox())
-            finishOffer(id)
+            finishOffer(id, durable = false)
             assertTrue(worker.wakeOutbox())
             // Barrier: posting another normal offer while COMPLETE cannot send; it also waits for
             // the prior wake on the worker. The ordinary completion must remain available to UI.
