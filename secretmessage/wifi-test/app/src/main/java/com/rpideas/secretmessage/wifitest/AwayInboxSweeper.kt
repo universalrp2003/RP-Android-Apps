@@ -55,7 +55,7 @@ internal object AwayInboxSweeper {
                 // the entries are already gone from the inbox either way.
                 scope.launch {
                     expired.forEach { entry ->
-                        runCatching { OutboundPurge.dispatch(entry.fromDeviceId, DecryptedChatPayload.PurgeNowSync(entry.id)) }
+                        runCatching { OutboundPurge.dispatch(entry.fromPeerPin, DecryptedChatPayload.PurgeNowSync(entry.id)) }
                     }
                 }
             }
@@ -72,7 +72,7 @@ internal object AwayInboxSweeper {
             val label = entries.lastOrNull()?.fromLabel
             // Alert only when something new has actually arrived; the per-second countdown update
             // must never re-sound, or the phone would chirp for the whole lifetime.
-            val ids = entries.map { it.fromDeviceId to it.id }.toSet()
+            val ids = entries.map { it.fromPeerPin to it.id }.toSet()
             val hasNew = !alerted.containsAll(ids)
             alerted = ids
             ChatNotification.showMessages(

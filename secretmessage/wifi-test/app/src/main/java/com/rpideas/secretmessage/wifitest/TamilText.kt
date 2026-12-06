@@ -684,6 +684,10 @@ internal object TamilText {
             "செய்தியைச் சேமிக்கவோ அனுப்பவோ முடியவில்லை. சேமிப்பிடத்தையும் செய்தியின் அளவையும் சரிபார்க்கவும்.",
         "Deletion is waiting for storage recovery. Reopen this chat to retry." to
             "நீக்கம் சேமிப்பிடம் சரியாகும் வரை காத்திருக்கிறது. மீண்டும் முயல இந்த உரையாடலைத் திறக்கவும்.",
+        "🗑 deleted here · waiting for the other phone" to
+            "🗑 இங்கே நீக்கப்பட்டது · மறுமுனைத் தொலைபேசிக்காகக் காத்திருக்கிறது",
+        "🗑 removed by them" to "🗑 மறுமுனை நபர் நீக்கினார்",
+        "🗑 you removed this" to "🗑 இதை நீங்கள் நீக்கினீர்கள்",
         "Waiting for the other phone" to
             "மற்ற தொலைபேசிக்காகக் காத்திருக்கிறது",
         "Waiting for the other phone (up to 3 minutes)" to

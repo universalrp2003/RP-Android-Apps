@@ -300,7 +300,7 @@ class OfflineDeleteSyncTest(unittest.TestCase):
         # The wording got shorter when the owner asked for symbols over sentences, but the promise
         # it makes is the same one: the notice must admit the other phone has not dropped its copy
         # yet. Asserting on that promise, not on the old sentence, keeps the test useful.
-        self.assertIn("sending to the other phone", self.view,
+        self.assertIn("waiting for the other phone", self.view,
                       "saying 'deleted' while the other phone still has it would be a lie")
         self.assertNotRegex(self.view, r'pendingDeletionText\(\): String = "Deleted',
                             "the notice must not claim a finished deletion")

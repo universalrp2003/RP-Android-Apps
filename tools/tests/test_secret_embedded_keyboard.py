@@ -240,7 +240,7 @@ class ChatGoesQuietTest(unittest.TestCase):
 
     def test_an_opened_chat_clears_the_background_alert(self):
         # A notification that keeps counting down messages the person is reading is a lie.
-        self.assertIn('AwayInbox.takeForPeer(handle.peerId)', self.session)
+        self.assertIn('AwayInbox.takeForPeer("${handle.peerId} ${handle.peerKey}")', self.session)
         self.assertIn('AwayInboxSweeper.stop()', self.session)
         self.assertIn('ChatNotification.cancelMessages(app)', self.session)
 

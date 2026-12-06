@@ -34,7 +34,13 @@ interface SecretMessageMlsTransport {
      */
     suspend fun sendMlsApplicationMessageToPeer(payload: DecryptedChatPayload, deviceId: String): Boolean = false
 
-    /** Capture the verified sender at receipt, before dispatching to another thread. */
+    /** Atomically send only to the exact verified device ID and signing key in [peerPin]. */
+    suspend fun sendMlsApplicationMessageToPinnedPeer(payload: DecryptedChatPayload, peerPin: String): Boolean = false
+
+    /** True only while [peerPin] is the currently verified sender. */
+    fun isCurrentPeer(peerPin: String): Boolean = false
+
+    /** Capture the complete verified sender pin at receipt, before dispatching to another thread. */
     fun setIncomingPayloadListener(listener: (String, DecryptedChatPayload) -> Unit)
 
     /** Wipe ephemeral session state from memory and close the transport. */

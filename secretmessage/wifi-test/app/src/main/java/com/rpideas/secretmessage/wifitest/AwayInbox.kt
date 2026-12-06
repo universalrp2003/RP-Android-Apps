@@ -36,6 +36,7 @@ internal object AwayInbox {
     data class Entry(
         val id: String,
         val fromDeviceId: String,
+        val fromPeerPin: String,
         val fromLabel: String?,
         val voice: Boolean,
         val picture: Boolean,
@@ -63,13 +64,16 @@ internal object AwayInbox {
 
     /** Store an arrived payload. Returns null if the chat is open (the caller handles it then). */
     @Synchronized
-    fun add(payload: DecryptedChatPayload.ChatMessagePayload, fromDeviceId: String, fromLabel: String?,
+    fun add(payload: DecryptedChatPayload.ChatMessagePayload, fromPeerPin: String, fromLabel: String?,
             nowElapsed: Long = SystemClock.elapsedRealtime()): Entry? {
         // A voice note arrives as an attachment, never as chat text, so a chat payload is only
         // ever text or a drawing. Voice notes have their own path ([ArrivedAttachment]).
+        val fields = fromPeerPin.split(' ')
+        if (fields.size != 2 || !fields[0].matches(Regex("[0-9a-f]{16}")) ||
+            !fields[1].matches(Regex("[0-9a-f]{64}"))) return null
         val picture = payload.content.fullPictureStrokes.isNotEmpty()
-        val entry = Entry(payload.messageId, fromDeviceId, fromLabel, false, picture, nowElapsed, payload)
-        val current = mutable.value.filterNot { it.id == entry.id && it.fromDeviceId == entry.fromDeviceId }
+        val entry = Entry(payload.messageId, fields[0], fromPeerPin, fromLabel, false, picture, nowElapsed, payload)
+        val current = mutable.value.filterNot { it.id == entry.id && it.fromPeerPin == entry.fromPeerPin }
         val bounded = if (current.size >= MAX_ENTRIES) {
             droppedForLimit += 1
             current.drop(1)
@@ -91,8 +95,8 @@ internal object AwayInbox {
     }
 
     /** Take only live items from the verified peer; leave other peers and expired items for the sweeper. */
-    fun takeForPeer(deviceId: String, nowElapsed: Long = SystemClock.elapsedRealtime()): List<Entry> = synchronized(this) {
-        val (selected, remaining) = mutable.value.partition { it.fromDeviceId == deviceId && !it.expired(nowElapsed) }
+    fun takeForPeer(peerPin: String, nowElapsed: Long = SystemClock.elapsedRealtime()): List<Entry> = synchronized(this) {
+        val (selected, remaining) = mutable.value.partition { it.fromPeerPin == peerPin && !it.expired(nowElapsed) }
         mutable.value = remaining
         selected
     }

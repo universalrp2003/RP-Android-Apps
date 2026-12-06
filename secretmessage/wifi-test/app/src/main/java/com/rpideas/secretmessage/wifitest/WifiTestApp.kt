@@ -129,9 +129,8 @@ internal fun WifiTestApp(
     // "Your unread message was removed after 5 minutes" etc. Comes from the state machine so the
     // wording is identical on both phones and never contains the removed text.
     val removalNotice by viewModel.removalNotice.collectAsStateWithLifecycle()
-    LaunchedEffect(removalNotice) {
-        if (removalNotice != null) chatNotice = removalNotice
-    }
+    val pendingDeletions by viewModel.pendingDeletions.collectAsStateWithLifecycle()
+    LaunchedEffect(removalNotice) { chatNotice = removalNotice }
     /**
      * The voice message currently on screen, kept apart from the transfer that delivered it.
      *
@@ -375,7 +374,9 @@ internal fun WifiTestApp(
                                         else "Waiting for a verified connection. Files can be saved here while waiting."
                                     } else statusDescription,
                                 ),
-                                notice = chatNotice,
+                                notice = (chatNotice ?: if (attachmentPeer != null &&
+                                    pendingDeletions.any { it.peerDeviceId == attachmentPeer })
+                                    "🗑 deleted here · waiting for the other phone" else null)?.let { tr(it) },
                                 onDeleteMessage = viewModel::deleteMessage,
                                 onReplaceTrailingText = { text -> chatNotice = null; viewModel.replaceTrailingText(text) },
                                 onBackspace = viewModel::backspace,

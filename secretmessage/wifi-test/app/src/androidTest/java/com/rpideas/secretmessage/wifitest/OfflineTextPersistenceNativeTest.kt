@@ -83,6 +83,7 @@ class OfflineTextPersistenceNativeTest {
         var deletionHadSavedRemoval = false
         var textGate: CompletableDeferred<Unit>? = null
         var textStarted = 0
+        var currentPeerPin = "peer"
         override suspend fun sendMlsApplicationMessage(payload: DecryptedChatPayload): Boolean {
             throw AssertionError("Saved conversation must use peer-bound transport")
         }
@@ -98,6 +99,7 @@ class OfflineTextPersistenceNativeTest {
             sent.add(payload)
             return true
         }
+        override fun isCurrentPeer(peerPin: String) = peerPin == currentPeerPin
         override fun setIncomingPayloadListener(listener: (String, DecryptedChatPayload) -> Unit) { this.listener = listener }
         override fun closeSession() = Unit
     }
@@ -125,6 +127,27 @@ class OfflineTextPersistenceNativeTest {
         } finally {
             instrumentation.runOnMainSync { view?.viewModelScope?.cancel() }
         }
+    }
+
+    @Test fun incomingFromAnOldKeyCannotChangeTheCurrentConversation() {
+        val store = Store()
+        val transport = Transport(store)
+        var view: ChatViewModel? = null
+        try {
+            instrumentation.runOnMainSync {
+                val current = ChatViewModel(app, transport)
+                view = current; current.conversationStore = store; current.peerLookup = { it }
+                current.setChatSoundEnabled(false); current.openConversation("peer")
+                transport.currentPeerPin = "peer new-key"
+                transport.listener("peer old-key", incoming)
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                assertTrue(checkNotNull(view).messages.value.isEmpty())
+                assertTrue(store.saved.isEmpty())
+                assertTrue(transport.sent.isEmpty())
+            }
+        } finally { instrumentation.runOnMainSync { view?.viewModelScope?.cancel() } }
     }
 
     @Test fun failedSaveWithholdsReceiptAndRetryOnlyAcknowledgesAfterSaving() {
@@ -224,6 +247,7 @@ class OfflineTextPersistenceNativeTest {
             instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync {
                 assertTrue(checkNotNull(view).messages.value.isEmpty())
+                assertEquals("🗑 removed by them", checkNotNull(view).removalNotice.value)
                 assertTrue(transport.sent.isEmpty())
                 checkNotNull(view).attachmentEraser = { true }
                 transport.listener("peer", deletion)
@@ -434,6 +458,7 @@ class OfflineTextPersistenceNativeTest {
                 val id = current.messages.value.single().id
                 assertTrue(current.deleteMessage(id))
                 assertEquals(id, journal.entries.single().messageId)
+                assertTrue(current.removalNotice.value.orEmpty().contains("waiting for the other phone"))
             }
             instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync {

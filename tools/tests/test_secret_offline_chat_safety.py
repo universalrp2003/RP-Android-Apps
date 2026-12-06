@@ -131,3 +131,13 @@ class DeletionPeerBindingTest(unittest.TestCase):
         retry = text.split('private fun retryPendingDeletions()', 1)[1].split('private fun reloadJournal()', 1)[0]
         self.assertIn('deliverDeletion(peer, entry.messageId, entry.assetKeys)', retry)
         self.assertIn('textSendMutex.withLock', text)
+
+    def test_away_inbox_and_purge_require_the_complete_current_pin(self):
+        session = (WIFI / 'LanChatSession.kt').read_text(encoding='utf-8')
+        inbox = (WIFI / 'AwayInbox.kt').read_text(encoding='utf-8')
+        sweep = (WIFI / 'AwayInboxSweeper.kt').read_text(encoding='utf-8')
+        model = (PRODUCT / 'chat' / 'ChatViewModel.kt').read_text(encoding='utf-8')
+        self.assertIn('peerPin != "${handle.peerId} ${handle.peerKey}"', session)
+        self.assertIn('it.fromPeerPin == peerPin', inbox)
+        self.assertIn('OutboundPurge.dispatch(entry.fromPeerPin', sweep)
+        self.assertIn('!transport.isCurrentPeer(peerPin)', model)

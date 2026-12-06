@@ -197,7 +197,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         val receiver = listener
         if (appVisible && chatVisible && status.value == MlsSessionStatus.CONNECTED_MLS_VERIFIED &&
             handle != null && peerDevice == handle.peerId && receiver != null) {
-            for (entry in AwayInbox.takeForPeer(handle.peerId)) receiver(entry.fromDeviceId, entry.payload)
+            for (entry in AwayInbox.takeForPeer("${handle.peerId} ${handle.peerKey}")) receiver(entry.fromPeerPin, entry.payload)
         }
         if (AwayInbox.count() == 0) {
             AwayInboxSweeper.stop()
@@ -790,6 +790,31 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         }
     }
 
+    override fun isCurrentPeer(peerPin: String): Boolean = synchronized(lock) {
+        val handle = voiceSignals.handle()
+        status.value == MlsSessionStatus.CONNECTED_MLS_VERIFIED && handle != null &&
+            peerDevice == handle.peerId && peerPin == "${handle.peerId} ${handle.peerKey}"
+    }
+
+    override suspend fun sendMlsApplicationMessageToPinnedPeer(payload: DecryptedChatPayload, peerPin: String): Boolean {
+        val text = runCatching { PayloadCodec.encode(payload) }.getOrNull() ?: return false
+        if (text.length > PayloadCodec.MAX_ENCODED_CHARS) return false
+        return withContext(Dispatchers.Default) {
+            synchronized(lock) {
+                val handle = voiceSignals.handle()
+                if (status.value != MlsSessionStatus.CONNECTED_MLS_VERIFIED || handle == null ||
+                    peerDevice != handle.peerId || peerPin != "${handle.peerId} ${handle.peerKey}" ||
+                    (payload is DecryptedChatPayload.ChatMessagePayload &&
+                        TextCapability.requiresUnicode(payload.content) && !mutableUnicodePeer.value)) false
+                else {
+                    val reply = runCatching { NativeBridge.nativeChatSend(text) }.getOrDefault("FAIL: the MLS engine did not answer")
+                    if (reply.startsWith("OK|")) { report.sent(payload); true }
+                    else { report.sendFailed(reply.removePrefix("FAIL: ")); false }
+                }
+            }
+        }
+    }
+
     override fun setIncomingPayloadListener(listener: (String, DecryptedChatPayload) -> Unit) {
         this.listener = listener
     }
@@ -1016,15 +1041,16 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                 val payload = PayloadCodec.decode(text)
                 if (payload != null && PayloadValidator.isValidPayload(payload)) {
                     report.received(payload)
-                    // Capture the verified peer before dispatch to the UI thread.
-                    val sender = voiceSignals.handle()?.peerId?.takeIf {
-                        status.value == MlsSessionStatus.CONNECTED_MLS_VERIFIED && it == peerDevice
+                    // Capture the full verified pin before dispatch to the UI thread.
+                    val sender = voiceSignals.handle()?.takeIf {
+                        status.value == MlsSessionStatus.CONNECTED_MLS_VERIFIED && it.peerId == peerDevice
                     }
                     if (sender != null) {
+                        val pin = "${sender.peerId} ${sender.peerKey}"
                         val handled = listener != null && appVisible && chatVisible
-                        listener?.invoke(sender, payload)
+                        listener?.invoke(pin, payload)
                         if (!handled && payload is DecryptedChatPayload.ChatMessagePayload) {
-                            AwayInbox.add(payload, sender, contacts.find(sender)?.name)
+                            AwayInbox.add(payload, pin, contacts.find(sender.peerId)?.name)
                             scope.launch(Dispatchers.Main) { AwayInboxSweeper.start(app) }
                         }
                     }
