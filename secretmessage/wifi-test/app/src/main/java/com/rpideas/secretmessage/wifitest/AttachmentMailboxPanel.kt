@@ -65,6 +65,11 @@ internal fun AttachmentMailboxPanel(session: LanChatSession, mailbox: Attachment
                 }
                 if (snapshot.waiting.isNotEmpty()) {
                     Text(tr("Waiting to send"))
+                    TextButton(onClick = {
+                        message = if (session.retrySavedFiles(peerPin))
+                            "Retry requested. Waiting files stay here until the other phone confirms."
+                        else "Could not retry. Connect to this phone and allow file transfers."
+                    }) { Text(tr("Retry waiting files")) }
                     snapshot.waiting.forEach { item ->
                         Text(AttachmentUiController.safeName(item.name))
                     }

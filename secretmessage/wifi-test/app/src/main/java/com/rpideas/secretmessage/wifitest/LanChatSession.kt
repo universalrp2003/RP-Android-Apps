@@ -362,6 +362,15 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         if (handle != null && pin == "${handle.peerId} ${handle.peerKey}")
             mutableAttachments.value?.worker?.wakeOutbox()
     })
+    /** Ask the active worker to retry only the queue belonging to this exact verified key. */
+    fun retrySavedFiles(peerPin: String): Boolean = synchronized(lock) {
+        val handle = attachmentSignals.handle()
+        if (status.value != MlsSessionStatus.CONNECTED_MLS_VERIFIED || handle == null ||
+            peerPin != "${handle.peerId} ${handle.peerKey}" || attachmentPinFor(handle.peerId) != peerPin ||
+            !features.choices.value.files || AppSwitches.blocked(AppSwitches.frozen(app), AppSwitches.Action.SEND_MESSAGE)) false
+        else mutableAttachments.value?.worker?.retryOutbox() == true
+    }
+
     fun attachmentPinFor(deviceId: String): String? = PeerPins.fullPinFor(identity.pins(), deviceId)
     val offlineVoiceDrafts = OfflineVoiceDrafts(app, audioUseGate, attachmentMailbox)
     /** Recheck the selected remembered pin immediately before recording or snapshot submission. */

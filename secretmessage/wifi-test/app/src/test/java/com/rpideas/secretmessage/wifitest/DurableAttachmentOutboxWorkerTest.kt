@@ -214,6 +214,24 @@ class DurableAttachmentOutboxWorkerTest {
         } finally { worker.close(); channel.close() }
     }
 
+    @Test fun retryWithNoCurrentOfferWakesTheMatchingQueue() {
+        val outbox = EncryptedAttachmentOutbox(temp.newFolder(), { senderKey })
+        val item = outbox.enqueue(pinB, "file.bin", "application/octet-stream", false, byteArrayOf(4).inputStream())
+        val wires = LinkedBlockingQueue<String>()
+        val channel = VerifiedAttachmentChannel { wires.offer(it) }
+        val handle = channel.openVerified(pinB)!!
+        val worker = AttachmentTransferWorker(channel, handle, queuedOutbox = { outbox },
+            tickIntervalMillis = 60_000, now = { 1L })
+        try {
+            assertTrue(worker.start())
+            val capability = java.util.Base64.getEncoder().encodeToString(byteArrayOf(1, 9, 1, 1))
+            assertTrue(channel.receiveCapability(handle, capability))
+            assertTrue(worker.retryOutbox())
+            val offer = AttachmentSignalCodec.decode(checkNotNull(wires.poll(5, TimeUnit.SECONDS))) as AttachmentSignalCodec.Frame.Offer
+            assertEquals(item.offer.id, offer.id)
+        } finally { worker.close(); channel.close() }
+    }
+
     @Test fun oldPeerAndChangedKeyCannotReceiveTheWaitingQueue() {
         val store = EncryptedAttachmentOutbox(temp.newFolder(), { senderKey })
         val item = store.enqueue(pinB, "file.bin", "application/octet-stream", false, byteArrayOf(1, 2).inputStream())

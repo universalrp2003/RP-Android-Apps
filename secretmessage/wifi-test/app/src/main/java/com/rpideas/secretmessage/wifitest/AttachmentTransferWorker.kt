@@ -101,6 +101,10 @@ internal class AttachmentTransferWorker(
     fun retryOutbox(): Boolean {
         if (queuedOutbox == null) return false
         return post {
+            if (queuedId == null && !queueStopped) {
+                nextQueueCheck = 0L
+                return@post nextQueuedOffer(now())
+            }
             if (queuedId != null && !queueDelivered && engine.state.phase in setOf(
                     AttachmentTransferEngine.Phase.IDLE, AttachmentTransferEngine.Phase.COMPLETE,
                     AttachmentTransferEngine.Phase.FAILED, AttachmentTransferEngine.Phase.CANCELLED,

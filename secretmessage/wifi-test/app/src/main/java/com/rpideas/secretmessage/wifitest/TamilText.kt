@@ -690,6 +690,11 @@ internal object TamilText {
             "மறுமுனைத் திறவுகோல் சேமிக்கப்படாததால் சில பழைய நீக்கங்களைப் பாதுகாப்பாக ஒத்திசைக்க முடியாது.",
         "{0} days {1} hours" to "{0} நாட்கள் {1} மணிநேரம்",
         "{0} hours {1} minutes" to "{0} மணிநேரம் {1} நிமிடங்கள்",
+        "Retry waiting files" to "காத்திருக்கும் கோப்புகளை மீண்டும் அனுப்பு",
+        "Retry requested. Waiting files stay here until the other phone confirms." to
+            "மீண்டும் முயற்சி கோரப்பட்டது. மறுமுனை உறுதிப்படுத்தும்வரை கோப்புகள் இங்கே காத்திருக்கும்.",
+        "Could not retry. Connect to this phone and allow file transfers." to
+            "மீண்டும் முயல முடியவில்லை. இந்தத் தொலைபேசியுடன் இணைந்து கோப்புப் பரிமாற்றத்தை அனுமதியுங்கள்.",
         "This test build cannot receive saved files automatically yet. Waiting files need a compatible other phone." to
             "இந்தச் சோதனைப் பதிப்பில் சேமித்த கோப்புகளை இன்னும் தானாகப் பெற முடியாது. காத்திருக்கும் கோப்புகளுக்கு இணக்கமான மறுமுனைத் தொலைபேசி தேவை.",
         "Some waiting messages cannot be sent safely because the saved phone key changed or is missing." to
