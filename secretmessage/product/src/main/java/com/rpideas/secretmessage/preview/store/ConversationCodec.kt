@@ -28,7 +28,8 @@ import java.io.IOException
  * alone cannot express.
  */
 object ConversationCodec {
-    private const val FORMAT = 1
+    private const val FORMAT = 2
+    private const val LEGACY_FORMAT = 1
 
     // The two segment types an inline message can hold. Named constants rather than a bare 0/1 so
     // a third segment type cannot silently reuse a number that is already on disk.
@@ -81,11 +82,12 @@ object ConversationCodec {
         if (bytes.isEmpty()) return null
         return try {
             val input = DataInputStream(ByteArrayInputStream(bytes))
-            if (input.readUnsignedByte() != FORMAT) return null
+            val version = input.readUnsignedByte()
+            if (version != FORMAT && version != LEGACY_FORMAT) return null
             val count = input.readInt()
             if (count < 0 || count > MAX_MESSAGES) return null
             val messages = ArrayList<StoredMessage>(count)
-            repeat(count) { messages.add(readStoredMessage(input) ?: return null) }
+            repeat(count) { messages.add(readStoredMessage(input, version) ?: return null) }
             if (input.available() != 0) null else messages
         } catch (malformed: IllegalArgumentException) {
             null
@@ -121,9 +123,14 @@ object ConversationCodec {
             }
         }
         writeStrokes(out, message.content.fullPictureStrokes)
+        val pin = message.peerPin.orEmpty()
+        require(pin.toByteArray(Charsets.UTF_8).size <= MAX_ID_BYTES)
+        require(pin.isEmpty() || (pin.count { it == ' ' } == 1 &&
+            pin.substringBefore(' ').isNotEmpty() && pin.substringAfter(' ').isNotEmpty()))
+        writeString(out, pin, MAX_ID_BYTES)
     }
 
-    private fun readStoredMessage(input: DataInputStream): StoredMessage? {
+    private fun readStoredMessage(input: DataInputStream, version: Int): StoredMessage? {
         val id = readString(input, MAX_ID_BYTES) ?: return null
         val fromLocal = input.readBoolean()
         val viewSeconds = input.readInt()
@@ -149,6 +156,9 @@ object ConversationCodec {
             }
         }
         val picture = readStrokes(input) ?: return null
+        val pin = if (version == FORMAT) (readString(input, MAX_ID_BYTES) ?: return null).ifEmpty { null } else null
+        if (pin != null && (pin.count { it == ' ' } != 1 || pin.substringBefore(' ').isEmpty() ||
+                pin.substringAfter(' ').isEmpty())) return null
         return StoredMessage(
             message = EphemeralMessage(
                 id = id,
@@ -157,6 +167,7 @@ object ConversationCodec {
                 configuredViewSeconds = viewSeconds,
                 deliveryState = state,
                 deadlineElapsedMillis = if (deadlineRaw == NO_DEADLINE) null else deadlineRaw,
+                peerPin = pin,
             ),
             storedAtMillis = storedAt,
             lifetimeSeconds = lifetime,

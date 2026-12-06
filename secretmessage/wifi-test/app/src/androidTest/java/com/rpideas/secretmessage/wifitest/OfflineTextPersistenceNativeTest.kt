@@ -248,6 +248,7 @@ class OfflineTextPersistenceNativeTest {
                 view = current
                 current.conversationStore = store
                 current.peerLookup = { it }
+                current.peerPinLookup = { "$it key" }
                 current.openConversation("peer")
                 current.typeText("keep this draft")
                 assertFalse(current.sendComposedMessage())
@@ -546,6 +547,113 @@ class OfflineTextPersistenceNativeTest {
             }
             instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync { assertTrue(journal.entries.isEmpty()) }
+        } finally { instrumentation.runOnMainSync { view?.viewModelScope?.cancel() } }
+    }
+
+    @Test fun queuedTextRemainsBoundToOriginalSigningKeyAcrossRestart() {
+        val store = Store()
+        val transport = Transport(store).apply { currentPeerPin = "peer old-key" }
+        var view: ChatViewModel? = null
+        var id = ""
+        try {
+            instrumentation.runOnMainSync {
+                val current = ChatViewModel(app, transport)
+                view = current; current.conversationStore = store; current.peerLookup = { it }
+                current.peerPinLookup = { "$it old-key" }; current.setChatSoundEnabled(false)
+                current.openConversation("peer"); current.typeText("private")
+                assertTrue(current.sendComposedMessage())
+                id = current.messages.value.single().id
+                assertEquals("peer old-key", store.saved.single().message.peerPin)
+                transport.sent.clear()
+                store.returnSaved = true; current.openConversation("peer")
+                transport.currentPeerPin = "peer new-key"
+                current.peerPinLookup = { "$it new-key" }
+                current.flushQueuedForPeer("peer")
+                transport.listener("peer new-key", DecryptedChatPayload.DeliveryAck(id))
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                assertTrue(transport.sent.isEmpty())
+                assertEquals(com.rpideas.secretmessage.preview.model.MessageDeliveryState.QUEUED_FOR_PEER,
+                    checkNotNull(view).messages.value.single().deliveryState)
+                transport.currentPeerPin = "peer old-key"
+                checkNotNull(view).flushQueuedForPeer("peer")
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                assertEquals(id, transport.sent.filterIsInstance<DecryptedChatPayload.ChatMessagePayload>().single().messageId)
+                transport.listener("peer old-key", DecryptedChatPayload.DeliveryAck(id))
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                assertEquals(com.rpideas.secretmessage.preview.model.MessageDeliveryState.DELIVERED_WAITING_VIEW,
+                    checkNotNull(view).messages.value.single().deliveryState)
+            }
+        } finally { instrumentation.runOnMainSync { view?.viewModelScope?.cancel() } }
+    }
+
+    @Test fun deletingOldKeyTextNeverBindsItToTheReplacementKey() {
+        val store = Store()
+        val transport = Transport(store).apply { currentPeerPin = "peer old-key" }
+        val journal = Journal()
+        var view: ChatViewModel? = null
+        var id = ""
+        try {
+            instrumentation.runOnMainSync {
+                val current = ChatViewModel(app, transport)
+                view = current; current.conversationStore = store; current.peerLookup = { it }
+                current.peerPinLookup = { "$it old-key" }; current.deletionJournal = journal
+                current.setChatSoundEnabled(false); current.openConversation("peer")
+                current.typeText("private"); assertTrue(current.sendComposedMessage())
+                id = current.messages.value.single().id; transport.sent.clear()
+                transport.currentPeerPin = "peer new-key"; current.peerPinLookup = { "$it new-key" }
+                assertTrue(current.deleteMessage(id))
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                assertEquals("peer old-key", journal.entries.single().peerPin)
+                assertTrue(transport.sent.filterIsInstance<DecryptedChatPayload.DeleteEverywhere>().isEmpty())
+                transport.listener("peer new-key", DecryptedChatPayload.DeleteEverywhere(id, emptyList(), true))
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync { assertEquals("peer old-key", journal.entries.single().peerPin) }
+        } finally { instrumentation.runOnMainSync { view?.viewModelScope?.cancel() } }
+    }
+
+    @Test fun legacyUnpinnedQueueDoesNotBlockNewTextOrGuessDeletionIdentity() {
+        val old = com.rpideas.secretmessage.preview.model.EphemeralMessage(
+            "legacy", true, text, 60, com.rpideas.secretmessage.preview.model.MessageDeliveryState.QUEUED_FOR_PEER, null,
+        )
+        val store = Store().apply {
+            returnSaved = true; saved = listOf(ConversationCodec.StoredMessage(old, 1_000_000, 60, 60))
+        }
+        val transport = Transport(store)
+        val journal = Journal()
+        var view: ChatViewModel? = null
+        try {
+            instrumentation.runOnMainSync {
+                val current = ChatViewModel(app, transport)
+                view = current; current.conversationStore = store; current.peerLookup = { it }
+                current.peerPinLookup = { "$it key" }; current.deletionJournal = journal
+                current.setChatSoundEnabled(false); current.openConversation("peer")
+                current.typeText("new"); assertTrue(current.sendComposedMessage())
+                transport.sent.clear(); current.flushQueuedForPeer("peer")
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                assertEquals(1, transport.sent.filterIsInstance<DecryptedChatPayload.ChatMessagePayload>().size)
+                assertNotEquals("legacy", transport.sent.filterIsInstance<DecryptedChatPayload.ChatMessagePayload>().single().messageId)
+                transport.sent.clear(); assertTrue(checkNotNull(view).deleteMessage("legacy"))
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                assertNull(journal.entries.single().peerPin)
+                assertTrue(transport.sent.filterIsInstance<DecryptedChatPayload.DeleteEverywhere>().isEmpty())
+                assertTrue(checkNotNull(view).removalNotice.value.orEmpty().contains("cannot be synced safely"))
+                transport.listener("peer key", DecryptedChatPayload.DeleteEverywhere("legacy", emptyList(), true))
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync { assertEquals(1, journal.entries.size) }
         } finally { instrumentation.runOnMainSync { view?.viewModelScope?.cancel() } }
     }
 

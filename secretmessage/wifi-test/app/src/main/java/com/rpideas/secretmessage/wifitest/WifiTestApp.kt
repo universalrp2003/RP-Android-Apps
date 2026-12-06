@@ -130,7 +130,6 @@ internal fun WifiTestApp(
     // wording is identical on both phones and never contains the removed text.
     val removalNotice by viewModel.removalNotice.collectAsStateWithLifecycle()
     val pendingDeletions by viewModel.pendingDeletions.collectAsStateWithLifecycle()
-    LaunchedEffect(removalNotice) { chatNotice = removalNotice }
     /**
      * The voice message currently on screen, kept apart from the transfer that delivered it.
      *
@@ -374,11 +373,16 @@ internal fun WifiTestApp(
                                         else "Waiting for a verified connection. Files can be saved here while waiting."
                                     } else statusDescription,
                                 ),
-                                notice = (chatNotice ?: if (attachmentPeer != null &&
+                                notice = (removalNotice ?: chatNotice ?: if (attachmentPeer != null &&
                                     pendingDeletions.any { it.peerDeviceId == attachmentPeer && it.peerPin == null })
                                     "Some older deletions cannot be synced safely because their peer key was not saved."
                                 else if (attachmentPeer != null && pendingDeletions.any { it.peerDeviceId == attachmentPeer })
-                                    "🗑 deleted here · waiting for the other phone" else null)?.let { tr(it) },
+                                    "🗑 deleted here · waiting for the other phone"
+                                else if (messages.any { it.isFromLocalUser &&
+                                        it.deliveryState == com.rpideas.secretmessage.preview.model.MessageDeliveryState.QUEUED_FOR_PEER &&
+                                        (it.peerPin == null || it.peerPin != attachmentPin) })
+                                    "Some waiting messages cannot be sent safely because the saved phone key changed or is missing."
+                                else null)?.let { tr(it) },
                                 onDeleteMessage = viewModel::deleteMessage,
                                 onReplaceTrailingText = { text -> chatNotice = null; viewModel.replaceTrailingText(text) },
                                 onBackspace = viewModel::backspace,

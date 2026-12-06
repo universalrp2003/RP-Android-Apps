@@ -121,7 +121,7 @@ enum class MessageDeliveryState {
     QUEUED_FOR_PEER,
 }
 
-/** In-memory UI representation of an ephemeral message. Never written to disk. */
+/** UI representation; Phone to Phone may persist it in an encrypted conversation record. */
 data class EphemeralMessage(
     val id: String,
     val isFromLocalUser: Boolean,
@@ -130,4 +130,6 @@ data class EphemeralMessage(
     val deliveryState: MessageDeliveryState,
     /** Elapsed-realtime deadline in milliseconds, or null while waiting to be viewed. */
     val deadlineElapsedMillis: Long?,
+    /** Exact verified peer at creation; absent for history written by older formats. */
+    val peerPin: String? = null,
 )

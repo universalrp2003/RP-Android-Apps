@@ -28,7 +28,8 @@ class OfflineChatSafety(unittest.TestCase):
         self.assertIn('peerDeviceIdFor(key) != deviceId', flush)
         self.assertIn('sendQueuedMessage(payload, deviceId)', flush)
         self.assertIn('textSendMutex.withLock', flush)
-        self.assertIn('sendMlsApplicationMessageToPeer(payload, deviceId)', flush)
+        self.assertIn('sendMlsApplicationMessageToPinnedPeer(payload, pin)', flush)
+        self.assertIn('message.peerPin == null || !transport.isCurrentPeer(message.peerPin)', flush)
         session = (WIFI / 'LanChatSession.kt').read_text()
         self.assertIn('verifiedPeer.substringBefore(\' \') != expected', session)
         bound = session.split('override suspend fun sendMlsApplicationMessageToPeer', 1)[1].split('override fun setIncomingPayloadListener', 1)[0]
@@ -46,7 +47,7 @@ class OfflineChatSafety(unittest.TestCase):
         self.assertIn('return false', failure)
         sender = view.split('private fun sendOnce(', 1)[1].split('private fun updateSettings', 1)[0]
         self.assertIn('if (requireQueuedMessagePeer)', sender)
-        self.assertIn('sendMlsApplicationMessageToPeer(payload, queuedMessagePeer)', sender)
+        self.assertIn('sendMlsApplicationMessageToPinnedPeer(payload, pin)', sender)
         opening = view.split('fun openConversation(deviceId: String)', 1)[1].split('private fun persist()', 1)[0]
         unreadable = opening.split('ConversationLoadResult.Unreadable ->', 1)[1].split('is ConversationLoadResult.Loaded', 1)[0]
         self.assertIn('persistSuspended = true', unreadable)

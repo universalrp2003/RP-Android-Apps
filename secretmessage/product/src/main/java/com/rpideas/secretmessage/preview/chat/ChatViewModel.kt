@@ -241,14 +241,14 @@ class ChatViewModel @JvmOverloads constructor(
      * intent is applied locally before it can be retried to the peer.
      */
     fun deleteMessage(messageId: String): Boolean {
-        if (mutableMessages.value.none { it.id == messageId }) return false
+        val message = mutableMessages.value.firstOrNull { it.id == messageId } ?: return false
         val peer = mutableConversationKey.value?.let { peerDeviceIdFor(it) }
         // Even a queued message may already have reached the peer if its acknowledgement was lost.
         val needsJournal = conversationStore != null
         val previousPending = mutablePendingDeletions.value
         // Write-ahead intent: a crash must never leave a locally removed delivered message without
         // a durable retry record. Recovery on open completes the local removal before retrying it.
-        if (needsJournal && (peer == null || !queueDeletion(peer, messageId, emptyList()))) {
+        if (needsJournal && (peer == null || !queueDeletion(peer, messageId, emptyList(), message.peerPin))) {
             mutableNotice.value = "Could not save or send the message. Check storage and message size."
             return false
         }
@@ -273,12 +273,13 @@ class ChatViewModel @JvmOverloads constructor(
             mutableNotice.value = "Could not save or send the message. Check storage and message size."
             return false
         }
-        notifyRemoval(if (needsJournal) pendingDeletionText() else RemovedNotice.text(RemovedNotice.Reason.REMOVED_BY_OTHER, false))
+        notifyRemoval(if (needsJournal && message.peerPin == null) legacyDeletionText()
+            else if (needsJournal) pendingDeletionText() else RemovedNotice.text(RemovedNotice.Reason.REMOVED_BY_OTHER, false))
         if (needsJournal && peer != null) {
             viewModelScope.launch {
                 if (!deliverDeletion(peer, messageId, emptyList()) && mutablePendingDeletions.value.any {
                         it.peerDeviceId == peer && it.messageId == messageId
-                    }) notifyRemoval(pendingDeletionText())
+                    }) notifyRemoval(if (message.peerPin == null) legacyDeletionText() else pendingDeletionText())
             }
         }
         return true
@@ -308,6 +309,7 @@ class ChatViewModel @JvmOverloads constructor(
         // An unreadable or closed conversation must not produce a false deletion confirmation.
         if (persistSuspended) return
         val existing = mutableMessages.value.firstOrNull { it.id == payload.messageId }
+        if (existing != null && conversationStore != null && existing.peerPin != peerPin) return
         if (existing != null) {
             val previousMessages = mutableMessages.value
             val previousTimestamps = firstStoredAt.toMap()
@@ -354,6 +356,7 @@ class ChatViewModel @JvmOverloads constructor(
      * when the other phone still has it would make the next message from them a nasty surprise.
      */
     private fun pendingDeletionText(): String = "🗑 deleted here · waiting for the other phone"
+    private fun legacyDeletionText(): String = "Some older deletions cannot be synced safely because their peer key was not saved."
 
     /** Show a one-line notice, replacing any previous one. */
     private fun notifyRemoval(text: String) {
@@ -364,12 +367,12 @@ class ChatViewModel @JvmOverloads constructor(
         }
     }
 
-    private fun queueDeletion(peer: String, messageId: String, assetKeys: List<String>): Boolean {
+    private fun queueDeletion(peer: String, messageId: String, assetKeys: List<String>, pin: String?): Boolean {
         val store = deletionJournal ?: return false
         if (!deletionJournalHealthy || peer.isEmpty() || messageId.isEmpty()) return false
-        val pin = runCatching { peerPinLookup?.invoke(peer) }.getOrNull() ?: return false
-        if (pin.length > 128 || pin.substringBefore(' ') != peer || pin.count { it == ' ' } != 1 ||
-            pin.substringAfter(' ').isEmpty()) return false
+        // Legacy history has no trustworthy key. Keep a local-only intent rather than guessing.
+        if (pin != null && (pin.toByteArray(Charsets.UTF_8).size > 128 || pin.substringBefore(' ') != peer ||
+            pin.count { it == ' ' } != 1 || pin.substringAfter(' ').isEmpty())) return false
         val now = runCatching { store.nowWallClockMillis() }.getOrNull() ?: return false
         val previous = mutablePendingDeletions.value
         val existing = previous.firstOrNull { it.peerDeviceId == peer && it.messageId == messageId }
@@ -624,6 +627,14 @@ class ChatViewModel @JvmOverloads constructor(
     private fun dispatchSend(content: MessageContent): Boolean {
         // Do not evict an older queued message to make room for a new one.
         if (mutableMessages.value.size >= MAX_MESSAGES_IN_MEMORY) return false
+        val savedConversation = conversationStore != null && mutableConversationKey.value != null
+        val device = mutableConversationKey.value?.let { peerDeviceIdFor(it) }
+        val pin = if (savedConversation && device != null) runCatching { peerPinLookup?.invoke(device) }.getOrNull() else null
+        if (savedConversation && (pin == null || pin.substringBefore(' ') != device || pin.count { it == ' ' } != 1 ||
+                pin.substringAfter(' ').isEmpty() || pin.toByteArray(Charsets.UTF_8).size > 128)) {
+            mutableNotice.value = "Cannot send safely because this phone's saved key is missing."
+            return false
+        }
         val transition = ChatStateMachine.send(
             messages = mutableMessages.value,
             messageId = UUID.randomUUID().toString(),
@@ -637,7 +648,9 @@ class ChatViewModel @JvmOverloads constructor(
         if (transition.outbound.isEmpty()) return false
         val previousMessages = mutableMessages.value
         val previousTimestamps = firstStoredAt.toMap()
-        mutableMessages.value = transition.messages
+        mutableMessages.value = transition.messages.map { message ->
+            if (message.id == transition.outbound.first().messageId) message.copy(peerPin = pin) else message
+        }
         mutableNow.value = now()
         // A local queue is only a promise if its encrypted write succeeded. Do not clear the
         // composer or attempt transmission when storage is full, broken, or unavailable.
@@ -647,9 +660,7 @@ class ChatViewModel @JvmOverloads constructor(
             firstStoredAt.putAll(previousTimestamps)
             return false
         }
-        val target = mutableConversationKey.value?.let { peerDeviceIdFor(it) }
-        sendOnce(transition.outbound, queuedMessagePeer = target,
-            requireQueuedMessagePeer = mutableConversationKey.value != null)
+        sendOnce(transition.outbound, mutableMessages.value, device, savedConversation)
         return true
     }
 
@@ -663,6 +674,9 @@ class ChatViewModel @JvmOverloads constructor(
                 val queued = mutableMessages.value.filter { ChatTimerPolicy.isQueued(it.isFromLocalUser, it.deliveryState) }
                 for (message in queued) {
                     if (mutableConversationKey.value != key || persistSuspended) break
+                    // A legacy item or one addressed to an older key must not block later items
+                    // for the currently verified peer, and must never be sent to that new key.
+                    if (message.peerPin == null || !transport.isCurrentPeer(message.peerPin)) continue
                     if (mutableMessages.value.none { it.id == message.id && ChatTimerPolicy.isQueued(it.isFromLocalUser, it.deliveryState) }) continue
                     val lifetime = message.configuredViewSeconds.toLong()
                     val payload = DecryptedChatPayload.ChatMessagePayload(
@@ -679,9 +693,12 @@ class ChatViewModel @JvmOverloads constructor(
     private suspend fun sendQueuedMessage(payload: DecryptedChatPayload.ChatMessagePayload, deviceId: String): Boolean =
         textSendMutex.withLock {
             // Check again after waiting for the send lock, not only when the job was scheduled.
-            if (persistSuspended || mutableConversationKey.value?.let { peerDeviceIdFor(it) } != deviceId ||
-                mutableMessages.value.none { it.id == payload.messageId && ChatTimerPolicy.isQueued(it.isFromLocalUser, it.deliveryState) }) return@withLock false
-            transport.sendMlsApplicationMessageToPeer(payload, deviceId)
+            if (persistSuspended || mutableConversationKey.value?.let { peerDeviceIdFor(it) } != deviceId) return@withLock false
+            val message = mutableMessages.value.firstOrNull {
+                it.id == payload.messageId && ChatTimerPolicy.isQueued(it.isFromLocalUser, it.deliveryState)
+            } ?: return@withLock false
+            val pin = message.peerPin ?: return@withLock false
+            transport.sendMlsApplicationMessageToPinnedPeer(payload, pin)
         }
 
     private fun handleIncoming(payload: DecryptedChatPayload, peer: String, peerPin: String): Boolean {
@@ -697,9 +714,16 @@ class ChatViewModel @JvmOverloads constructor(
             viewModelScope.launch { applyRemoteDeletion(payload, peerPin) }
             return true
         }
-        val isNewMessage = payload is DecryptedChatPayload.ChatMessagePayload &&
-            mutableMessages.value.none { it.id == payload.messageId }
-        val transition = ChatStateMachine.receive(mutableMessages.value, payload, now(), recipientIsViewing())
+        val existing = mutableMessages.value.firstOrNull { it.id == payload.messageId }
+        // Control frames and duplicate messages must belong to the identity recorded with the
+        // original message. Legacy history has no key and cannot be safely matched to a new one.
+        if (conversationStore != null && existing != null && existing.peerPin != peerPin) return false
+        val isNewMessage = payload is DecryptedChatPayload.ChatMessagePayload && existing == null
+        val transition = ChatStateMachine.receive(mutableMessages.value, payload, now(), recipientIsViewing()).let { next ->
+            if (isNewMessage) next.copy(messages = next.messages.map {
+                if (it.id == payload.messageId) it.copy(peerPin = peerPin) else it
+            }) else next
+        }
         val committed = commit(transition)
         if (committed && isNewMessage && transition.outbound.isNotEmpty() && mutableSettings.value.chatSoundEnabled) TonePlayer.play(mutableSettings.value.tone, getApplication())
         // A no-op transition can mean an ID conflict or a full conversation. A successful save
@@ -739,7 +763,7 @@ class ChatViewModel @JvmOverloads constructor(
             return false
         }
         val target = mutableConversationKey.value?.let { peerDeviceIdFor(it) }
-        sendOnce(transition.outbound, queuedMessagePeer = target,
+        sendOnce(transition.outbound, previousMessages + mutableMessages.value, target,
             requireQueuedMessagePeer = mutableConversationKey.value != null)
         transition.notices.lastOrNull()?.let { notice ->
             mutableNotice.value = notice.text
@@ -754,6 +778,7 @@ class ChatViewModel @JvmOverloads constructor(
 
     private fun sendOnce(
         payloads: List<DecryptedChatPayload>,
+        messageSnapshot: List<EphemeralMessage>,
         queuedMessagePeer: String? = null,
         requireQueuedMessagePeer: Boolean = false,
     ) {
@@ -763,7 +788,13 @@ class ChatViewModel @JvmOverloads constructor(
                 if (requireQueuedMessagePeer) {
                     if (queuedMessagePeer != null) {
                         if (payload is DecryptedChatPayload.ChatMessagePayload) sendQueuedMessage(payload, queuedMessagePeer)
-                        else transport.sendMlsApplicationMessageToPeer(payload, queuedMessagePeer)
+                        else {
+                            // For an expiry the message is already removed; use its captured pin,
+                            // never the current identity for a device whose key may have changed.
+                            val pin = messageSnapshot.firstOrNull { it.id == payload.messageId }?.peerPin
+                            if (pin != null && mutableConversationKey.value?.let { peerDeviceIdFor(it) } == queuedMessagePeer)
+                                transport.sendMlsApplicationMessageToPinnedPeer(payload, pin)
+                        }
                     }
                 } else transport.sendMlsApplicationMessage(payload)
             }

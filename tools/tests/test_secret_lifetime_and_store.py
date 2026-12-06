@@ -110,7 +110,7 @@ class StoreFormatTest(unittest.TestCase):
     def test_the_format_is_versioned(self):
         self.assertIn("const val VERSION = 1", self.format)
         codec = (PRODUCT / "store" / "ConversationCodec.kt").read_text(encoding="utf-8")
-        self.assertIn("if (input.readUnsignedByte() != FORMAT) return null", codec,
+        self.assertIn("if (version != FORMAT && version != LEGACY_FORMAT) return null", codec,
                       "an unknown version must be refused, not guessed at")
 
     def test_names_cannot_escape_the_directory(self):

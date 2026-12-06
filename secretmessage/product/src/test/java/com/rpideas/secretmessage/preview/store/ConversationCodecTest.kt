@@ -135,3 +135,28 @@ class ConversationCodecTest {
         assertEquals(emptyList<ConversationCodec.StoredMessage>(), ConversationCodec.decode(ConversationCodec.encode(emptyList())))
     }
 }
+
+class ConversationPinCodecTest {
+    private fun message(pin: String?) = EphemeralMessage(
+        "id", true, MessageContent(inlineSegments = listOf(InlineSegment.EnglishText("hi"))),
+        60, MessageDeliveryState.QUEUED_FOR_PEER, null, peerPin = pin,
+    )
+    private fun stored(pin: String?) = ConversationCodec.StoredMessage(message(pin), 10, 60, 60)
+
+    @Test fun exactKeySurvivesEncryptedStorePayloadRoundTrip() {
+        val original = listOf(stored("peer " + "a".repeat(64)))
+        assertEquals(original, ConversationCodec.decode(ConversationCodec.encode(original)))
+    }
+
+    @Test fun legacyHistoryLoadsWithoutInventingAPeerKey() {
+        // Version 1 has the exact same fields except the final peer-pin string.
+        val bytes = ConversationCodec.encode(listOf(stored(null)))
+        val legacy = bytes.copyOf(bytes.size - 4)
+        legacy[0] = 1
+        assertEquals(listOf(stored(null)), ConversationCodec.decode(legacy))
+    }
+
+    @Test fun oversizedPinIsNotSilentlyTruncated() {
+        assertTrue(runCatching { ConversationCodec.encode(listOf(stored("peer " + "a".repeat(130)))) }.isFailure)
+    }
+}
