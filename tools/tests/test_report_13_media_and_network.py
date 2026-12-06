@@ -175,5 +175,31 @@ class NothingImportantIsBuriedTest(unittest.TestCase):
         self.assertIn("If you forget it", (SRC / "CalculatorSettings.kt").read_text(encoding="utf-8"))
 
 
+class KotlinCommentsDoNotCloseThemselvesTest(unittest.TestCase):
+    """
+    A `*/` inside a KDoc closes the comment, and the words after it become code.
+
+    This cost a full CI round trip in 1.3.3: the MIME wildcard written as `*/*` inside a comment
+    ended the comment and produced six syntax errors forty lines away from the cause. It is a
+    one-second check here.
+    """
+
+    def test_no_block_comment_contains_a_comment_terminator_mid_line(self):
+        offenders = []
+        for path in (ROOT / "secretmessage").rglob("*.kt"):
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                stripped = line.strip()
+                if not (stripped.startswith("*") or stripped.startswith("/*")):
+                    continue
+                if stripped in ("*/", "/*"):
+                    continue
+                if "*/" in stripped and not stripped.endswith("*/"):
+                    offenders.append(f"{path.name}:{number}")
+                # "***" style separators also close a comment when they run three deep.
+                if stripped.startswith("*") and not stripped.startswith("*/") and "**/" in stripped:
+                    offenders.append(f"{path.name}:{number}")
+        self.assertEqual([], offenders, "a comment terminator inside a comment ends it early")
+
+
 if __name__ == "__main__":
     unittest.main()

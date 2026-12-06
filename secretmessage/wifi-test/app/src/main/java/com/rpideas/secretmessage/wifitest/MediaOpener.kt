@@ -87,7 +87,9 @@ internal object MediaOpener {
      * The MIME type from the file's name.
      *
      * The name is what the sender chose, so it is the only evidence available; when it says nothing
-     * the type is `*/*`, which asks the phone for a chooser rather than claiming a wrong viewer.
+     * the type is the wildcard, which asks the phone for a chooser rather than claiming a wrong
+     * viewer. (The wildcard is written in code below: inside a comment the characters would close
+     * the comment.)
      */
     fun mimeTypeOf(file: File): String {
         val extension = file.name.substringAfterLast('.', "").lowercase()
