@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "dailycollection",
+  "nameTamil": "தின வசூல்",
+  "nameEnglish": "Daily Collection",
+  "brand": "RP Ideas",
+  "gradleModule": ":dailycollection",
+  "namespace": "com.universalrp.dailycollection",
+  "previewPackage": "com.universalrp.dailycollection.preview",
+  "plannedProductionPackage": "com.universalrp.dailycollection.preview.notebook",
+  "status": "unpublished-candidate",
+  "offlineOnly": false,
+  "updatePackage": "com.universalrp.dailycollection.preview.notebook",
+  "updatePolicy": "Separate new app identity; no release published. Preserve this package and signer for future updates.",
+  "networkPolicy": "Optional manual update check only; notebooks and backups stay offline",
+  "versionName": "1.0",
+  "versionCode": 1
+}

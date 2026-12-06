@@ -56,3 +56,7 @@ project(":kurippu").projectDir = file("kurippu/app")
 // Offline-first Tamil and English keyboard experiment; no publication integration.
 include(":tamilkeyboard")
 project(":tamilkeyboard").projectDir = file("tamilkeyboard/app")
+
+// Daily Collection: isolated unpublished daily notebook candidate.
+include(":dailycollection")
+project(":dailycollection").projectDir = file("dailycollection/app")
