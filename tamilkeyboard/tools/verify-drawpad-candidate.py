@@ -41,13 +41,13 @@ assert old.is_file(), 'the published 1.5 baseline was not downloaded'
 new_hash = hashlib.sha256(new.read_bytes()).hexdigest()
 run('adb', 'install', str(old))
 run('adb', 'install', '-r', str(test))
-instrument('KeyboardUpgrade15Test#prepare14Settings')
+instrument('KeyboardUpgrade16Test#prepare15Settings')
 uid_before = run('adb', 'shell', 'cmd', 'package', 'list', 'packages', '-U', pkg)
 uid = re.search(r'uid:(\d+)', uid_before)
 assert uid, uid_before
 run('adb', 'install', '-r', str(new))
 assert re.search(r'uid:' + uid.group(1) + r'\b', run('adb', 'shell', 'cmd', 'package', 'list', 'packages', '-U', pkg))
-instrument('KeyboardUpgrade15Test#verify15Settings')
+instrument('KeyboardUpgrade16Test#verify16Settings')
 ime = pkg + '/com.universalrp.tamilkeyboard.KeyboardService'
 run('adb', 'shell', 'ime', 'enable', ime)
 run('adb', 'shell', 'ime', 'set', ime)
