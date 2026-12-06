@@ -1,0 +1,62 @@
+package com.rpideas.secretmessage.wifitest
+
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import javax.crypto.spec.SecretKeySpec
+
+/** Exercises the protocol and both encrypted stores without a network or Android lifecycle. */
+class ResumableAttachmentIntegrationTest {
+    @get:Rule val temp = TemporaryFolder()
+    private val senderKey = SecretKeySpec(ByteArray(32) { (it + 1).toByte() }, "AES")
+    private val receiverKey = SecretKeySpec(ByteArray(32) { (it + 40).toByte() }, "AES")
+    private val alice = VerifiedAttachmentChannel.Handle(1, "aaaaaaaaaaaaaaaa", "a".repeat(64))
+    private val bob = VerifiedAttachmentChannel.Handle(1, "bbbbbbbbbbbbbbbb", "b".repeat(64))
+    private val payload = ByteArray(16 * 1024 * 3 + 19) { (it * 13).toByte() }
+
+    @Test fun lossAndProcessRestartResumeFromDurableOffsetAndWaitForReceipt() {
+        val senderRoot = temp.newFolder("sender")
+        val receiverRoot = temp.newFolder("receiver")
+        val outbox = EncryptedAttachmentOutbox(senderRoot, { senderKey })
+        val queued = outbox.enqueue(bob.peerId, "file.bin", "application/octet-stream", false, payload.inputStream())
+        var checkpoint = EncryptedAttachmentCheckpoint(receiverRoot, { receiverKey }, alice, queued.offer)
+        val sender = AttachmentTransferEngine(bob)
+        val receiver = AttachmentTransferEngine(alice)
+        val offer = sender.offer(queued.offer, { outbox.open(bob.peerId, queued.offer.id) }, 0).single()
+        receiver.receive(alice, offer, 1)
+        val start = receiver.resume(checkpoint.openAppender(), checkpoint.openPrefix(), checkpoint.offset(), {}, 2).single()
+        val burst = sender.receive(bob, start, 3).filterIsInstance<AttachmentSignalCodec.Frame.Chunk>()
+        assertTrue(burst.size > 1)
+        val acknowledged = receiver.receive(alice, burst.first(), 4).single() as AttachmentSignalCodec.Frame.Progress
+        assertEquals(16 * 1024L, acknowledged.nextOffset)
+        sender.receive(bob, acknowledged, 5)
+        // Both processes disappear. The old session and in-flight frames are gone, but the
+        // sender snapshot and receiver prefix survive; no receipt means no outbox deletion.
+        sender.close(); receiver.close()
+        assertEquals(1, EncryptedAttachmentOutbox(senderRoot, { senderKey }).list(bob.peerId).size)
+        val aliceAgain = alice.copy(generation = 2)
+        val bobAgain = bob.copy(generation = 2)
+        checkpoint = EncryptedAttachmentCheckpoint(receiverRoot, { receiverKey }, aliceAgain, queued.offer)
+        assertEquals(acknowledged.nextOffset, checkpoint.offset())
+        val retriedSender = AttachmentTransferEngine(bobAgain)
+        val retriedReceiver = AttachmentTransferEngine(aliceAgain)
+        retriedReceiver.receive(aliceAgain,
+            retriedSender.offer(queued.offer, { outbox.open(bob.peerId, queued.offer.id) }, 10).single(), 11)
+        val resume = retriedReceiver.resume(checkpoint.openAppender(), checkpoint.openPrefix(), checkpoint.offset(), {}, 12).single()
+        var toReceiver = retriedSender.receive(bobAgain, resume, 13)
+        val firstChunk = toReceiver.filterIsInstance<AttachmentSignalCodec.Frame.Chunk>().first()
+        assertEquals(acknowledged.nextOffset, firstChunk.offset)
+        var rounds = 0
+        while (toReceiver.isNotEmpty()) {
+            val toSender = toReceiver.flatMap { retriedReceiver.receive(aliceAgain, it, 14) }
+            toReceiver = toSender.flatMap { retriedSender.receive(bobAgain, it, 15) }
+            assertTrue(++rounds < 8)
+        }
+        assertEquals(AttachmentTransferEngine.Phase.COMPLETE, retriedSender.state.phase)
+        assertEquals(AttachmentTransferEngine.Phase.COMPLETE, retriedReceiver.state.phase)
+        assertArrayEquals(payload, checkpoint.openPrefix().use { it.readBytes() })
+        assertTrue(outbox.delete(bob.peerId, queued.offer.id))
+        assertTrue(outbox.list(bob.peerId).isEmpty())
+    }
+}
