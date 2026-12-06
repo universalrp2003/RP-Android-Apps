@@ -298,6 +298,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # The verified digest and size, so the pin can carry the exact values the owner installs.
+          echo "::notice title=Verified $APK_NAME::sha256=$SHA bytes=$APK_SIZE"
           echo "$TAG $VERSION ($APK_NAME) verified against the pinned run and the published previous APK." >> "$GITHUB_STEP_SUMMARY"
           echo 'No release was created because publish was false.'
 
