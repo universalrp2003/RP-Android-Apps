@@ -1,3 +1,5 @@
+package com.rpideas.secretmessage.wifitest
+
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull

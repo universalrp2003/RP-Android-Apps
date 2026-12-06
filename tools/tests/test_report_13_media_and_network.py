@@ -12,6 +12,7 @@ Four separate complaints, all checked here in the one-second gate rather than af
 """
 
 import pathlib
+import re
 import unittest
 import xml.etree.ElementTree as ElementTree
 
@@ -173,6 +174,26 @@ class NothingImportantIsBuriedTest(unittest.TestCase):
         self.assertIn("readyDetailsShown = !readyDetailsShown", settings)
         # The one sentence that used to be a paragraph is still readable, one tap in.
         self.assertIn("If you forget it", (SRC / "CalculatorSettings.kt").read_text(encoding="utf-8"))
+
+
+class EveryKotlinFileDeclaresItsPackageTest(unittest.TestCase):
+    """
+    A file with no package line cannot see its own neighbours.
+
+    This cost a CI round trip in 1.3.3: a new unit-test file had no package declaration, and every
+    name in it — NetworkChoice, ConnectionFacts, SharedInbox — came back "unresolved".
+    """
+
+    def test_no_source_file_starts_without_a_package(self):
+        offenders = []
+        for pattern in ("*.kt", "*.java"):
+            for path in (ROOT / "secretmessage").rglob(pattern):
+                if "/build/" in str(path):
+                    continue
+                text = path.read_text(encoding="utf-8", errors="ignore")
+                if not re.search(r"^\s*package\s+[a-zA-Z0-9_.]+", text, re.MULTILINE):
+                    offenders.append(path.name)
+        self.assertEqual([], offenders, "these files declare no package: " + ", ".join(offenders))
 
 
 class KotlinCommentsDoNotCloseThemselvesTest(unittest.TestCase):
