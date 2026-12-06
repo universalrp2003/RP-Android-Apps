@@ -13,59 +13,163 @@ import android.os.Environment;
 import android.provider.MediaStore;
 
 import java.io.OutputStream;
+import java.util.ArrayList;
 
 /**
- * What the drawing pad's two buttons do: copy it, or send it with Android's own share sheet.
+ * What the drawing pad does with a finished drawing: hand it to the app the person is typing in.
  *
- * <p>The keyboard still has **no internet permission** and still writes nothing of its own. These
- * two actions are the person's explicit choice: [toClipboard] puts the picture on Android's system
- * clipboard so it can be pasted into any app that accepts a picture, and [toPictures] asks Android
- * to save it under Pictures/TamilanKeyboard. Nothing is uploaded, nothing is kept by the keyboard,
- * and the drawing lives in memory only until one of these is pressed.
+ * <p>The owner's rule (6 December 2026): "the draw pad not need save copy done button, just need
+ * send button, just draw and send to chat". So the pad has one button. Send tries every route a
+ * chat app can accept a picture through, in the order that needs the least from the receiving app:
  *
- * <p>Both return a short honest result for the status line: what happened, or why nothing happened.
- * They never claim the picture was pasted, saved or shared when Android refused.
+ * <ol>
+ *   <li><b>Rich input</b> — {@code InputConnection.commitContent} into the message box that asked
+ *       for the keyboard. This is the only route that puts the picture <i>inside</i> the chat's own
+ *       composer, and it is what apps such as Phone to Phone implement.
+ *   <li><b>Pasteboard</b> — the system clipboard, so the person can press their app's Paste. This
+ *       is the route WeChat and WhatsApp users normally use for an image.
+ *   <li><b>Share sheet</b> — {@code ACTION_SEND}, when the person asked for it explicitly, because
+ *       it may leave the keyboard to another app for a moment.
+ * </ol>
+ *
+ * <p>Nothing is uploaded and nothing is kept: the picture lives in one bounded cache file that
+ * {@link DrawingProvider} serves read-only, and it is deleted when the keyboard closes. The
+ * keyboard still has **no internet permission**.
  */
 final class DrawPadActions {
 
     static final String ALBUM = "TamilanKeyboard";
 
+    /** What happened, for the pad's status line. Never claims more than Android actually did. */
+    static final class Result {
+        final String line;
+        /** True when the picture reached the app being typed in, so the pad may close. */
+        final boolean delivered;
+
+        private Result(String line, boolean delivered) {
+            this.line = line;
+            this.delivered = delivered;
+        }
+    }
+
     private DrawPadActions() { }
 
     /**
-     * Puts the PNG on Android's system clipboard.
+     * Sends the drawing to whoever is receiving the person's typing, using the best route the
+     * editor actually supports.
      *
-     * <p>The picture is written to the one private hand-off file first and clipped as a
-     * {@code content://} URI, so a paste target reads the real picture and Android's own clipboard
-     * grant decides who may read it. Nothing is written until this is pressed, and the file is
-     * deleted when the keyboard closes.
-     *
-     * @return the line to show the person, or null when there is nothing to say
+     * @param allowShare whether the person explicitly chose the share-sheet route
+     * @return the line to show and whether the drawing can be considered sent
      */
-    static String toClipboard(Context context, Bitmap bitmap) {
-        if (bitmap == null) return "Nothing drawn yet";
+    static Result send(Context context, Bitmap bitmap, android.view.inputmethod.InputConnection connection,
+                       android.view.inputmethod.EditorInfo editor, boolean allowShare) {
+        if (bitmap == null) return new Result("Nothing drawn yet", false);
         Uri uri = DrawPadFiles.writePng(context, bitmap);
-        if (uri == null) return "Could not prepare the drawing";
+        if (uri == null) return new Result("Could not prepare the drawing", false);
+        if (!allowShare && commitToEditor(context, uri, connection, editor)) {
+            return new Result("Drawing sent — tap Send in the chat", true);
+        }
+        if (!allowShare && copyToClipboard(context, uri)) {
+            return new Result("Drawing copied — paste it in the chat, or tap Send again for the share sheet", true);
+        }
+        if (openShareSheet(context, uri)) {
+            return new Result(null, true);
+        }
+        return new Result("This chat accepts neither pictures nor the clipboard; no app took it", false);
+    }
+
+    /**
+     * Puts the picture in the chat's own message box, if the editor accepts rich content.
+     *
+     * <p>{@code commitContent} only works when the editor advertised a MIME type it can take, and
+     * the connection answers false when it cannot — there is no failure that looks like success.
+     * Android grants the receiving app read access to the {@code content://} URI for this one
+     * commit, which is exactly why the drawing is served by a non-exported provider.
+     */
+    private static boolean commitToEditor(Context context, Uri uri, android.view.inputmethod.InputConnection connection,
+                                         android.view.inputmethod.EditorInfo editor) {
+        if (connection == null || editor == null) return false;
+        boolean acceptsImages = false;
+        String[] types = editor.contentMimeTypes;
+        if (types != null) {
+            for (String type : types) {
+                if ("image/png".equals(type) || "image/*".equals(type) || "image".equals(type)) acceptsImages = true;
+            }
+        }
+        if (!acceptsImages) return false;
+        try {
+            android.view.inputmethod.InputContentInfo content = new android.view.inputmethod.InputContentInfo(
+                    uri, new android.content.ClipDescription("Tamilan Keyboard drawing", new String[]{"image/png"}), uri);
+            return connection.commitContent(content, android.view.inputmethod.InputConnection.CONTENT_FLAG_NONE, null);
+        } catch (RuntimeException refused) {
+            return false;
+        }
+    }
+
+    /** Puts the picture on Android's system clipboard as a real {@code content://} picture. */
+    private static boolean copyToClipboard(Context context, Uri uri) {
         try {
             ClipboardManager manager =
                     (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
-            if (manager == null) return "Clipboard unavailable";
+            if (manager == null) return false;
             ClipData clip = ClipData.newUri(context.getContentResolver(), "Tamilan Keyboard drawing", uri);
             manager.setPrimaryClip(clip);
-            return "Drawing copied \u2014 paste it into the chat";
+            return true;
         } catch (RuntimeException refused) {
-            return "Clipboard refused the drawing; use Share";
+            return false;
         }
+    }
+
+    private static boolean openShareSheet(Context context, Uri uri) {
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("image/png");
+        send.putExtra(Intent.EXTRA_STREAM, uri);
+        send.putExtra(Intent.EXTRA_TITLE, "Tamilan Keyboard drawing");
+        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            context.startActivity(Intent.createChooser(send, "Send the drawing with")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION));
+            return true;
+        } catch (RuntimeException noTarget) {
+            return false;
+        }
+    }
+
+    /** Context-menu entries for the drawing: the explicit routes, for an app the silent two miss. */
+    static ArrayList<String> alternates() {
+        ArrayList<String> out = new ArrayList<>();
+        out.add("Share the drawing");
+        out.add("Save the drawing to Pictures");
+        return out;
+    }
+
+    /**
+     * The person's explicit choice from the context menu. Saving is still offered this way because
+     * a drawing may be wanted as a picture, but it is no longer a button on the pad.
+     */
+    static String explicit(Context context, Bitmap bitmap, String action, android.view.inputmethod.InputConnection connection,
+                           android.view.inputmethod.EditorInfo editor) {
+        if (bitmap == null) return "Nothing drawn yet";
+        if ("Share the drawing".equals(action)) {
+            Uri uri = DrawPadFiles.writePng(context, bitmap);
+            if (uri == null) return "Could not prepare the drawing";
+            return openShareSheet(context, uri) ? null : "No app accepted the picture";
+        }
+        if ("Save the drawing to Pictures".equals(action)) return toPictures(context, bitmap);
+        return null;
     }
 
     /**
      * Saves the PNG under Pictures/TamilanKeyboard through MediaStore, so no storage permission is
      * needed on any supported Android version and the file belongs to the person, not the keyboard.
+     *
+     * <p>Only reachable from the pad's context menu; the owner asked for the on-screen Save button
+     * to go.
      */
     static String toPictures(Context context, Bitmap bitmap) {
         if (bitmap == null) return "Nothing drawn yet";
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            return "Saving needs Android 10 or newer; use Share instead";
+            return "Saving needs Android 10 or newer; tap Send instead";
         }
         try {
             ContentResolver resolver = context.getContentResolver();
@@ -85,28 +189,5 @@ final class DrawPadActions {
         } catch (Exception failed) {
             return "Could not save the drawing";
         }
-    }
-
-    /**
-     * Android's share sheet, so the person chooses the app. The drawing is written to the private
-     * hand-off file and shared as a read-only URI; no target app can read it without the grant the
-     * share intent carries, and nothing leaves the phone until a person picks an app.
-     */
-    static String toShare(Context context, Bitmap bitmap) {
-        if (bitmap == null) return "Nothing drawn yet";
-        Uri uri = DrawPadFiles.writePng(context, bitmap);
-        if (uri == null) return "Could not prepare the drawing";
-        Intent send = new Intent(Intent.ACTION_SEND);
-        send.setType("image/png");
-        send.putExtra(Intent.EXTRA_STREAM, uri);
-        send.putExtra(Intent.EXTRA_TITLE, "Tamilan Keyboard drawing");
-        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-        try {
-            context.startActivity(Intent.createChooser(send, "Send the drawing with")
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION));
-        } catch (RuntimeException noTarget) {
-            return "No app accepted the picture";
-        }
-        return null;
     }
 }

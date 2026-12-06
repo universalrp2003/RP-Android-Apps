@@ -59,7 +59,7 @@ public class KeyboardDrawPadTest {
         return result.get();
     }
 
-    @Test public void padKeyReplacesLanguageKeyAndBothStayReachable() throws Exception {
+    @Test public void languageLeadsTheRowAndSendHandsTheDrawingOver() throws Exception {
         context().getSharedPreferences("keyboard_appearance", 0).edit().clear().commit();
         context().getSharedPreferences("keyboard_setup", 0).edit().putInt("selection_prompt_version", 11).commit();
         InstrumentationRegistry.getInstrumentation().startActivitySync(new Intent(context(), SetupActivity.class)
@@ -79,20 +79,29 @@ public class KeyboardDrawPadTest {
         Thread.sleep(500);
         TestKeyboard.show();
 
-        // The bottom row, left to right, as the owner drew it.
-        Rect symbols = find("?123").getVisibleBounds();
-        Rect pad = findDescription(KeyLayoutPolicy.DRAW_KEY_DESCRIPTION).getVisibleBounds();
-        Rect space = find("space").getVisibleBounds();
+        // The bottom row, left to right, as the owner drew it in the last correction: language
+        // switch at the bottom left, pencil beside it, and ?123 closing the row on the right.
         Rect language = findDescription("Switch Tamil and English").getVisibleBounds();
-        assertTrue("The draw-pad key must be right of ?123: pad=" + pad + " symbols=" + symbols,
-                pad.centerX() > symbols.centerX());
+        Rect pad = findDescription(KeyLayoutPolicy.DRAW_KEY_DESCRIPTION).getVisibleBounds();
+        Rect symbols = find("?123").getVisibleBounds();
+        Rect space = find("space").getVisibleBounds();
+        assertTrue("The language switch owns the bottom-left place: language=" + language
+                        + " pad=" + pad,
+                language.centerX() < pad.centerX());
+        assertTrue("The draw-pad key must be right of the language key: pad=" + pad,
+                pad.centerX() > language.centerX());
         assertTrue("The draw-pad key must be left of the space bar: pad=" + pad + " space=" + space,
                 pad.centerX() < space.centerX());
-        assertTrue("The language key takes the comma's place at the right-hand end: language=" + language
-                        + " space=" + space + " symbols=" + symbols,
-                language.centerX() > space.centerX());
+        assertTrue("?123 took the freed right-hand end: symbols=" + symbols + " space=" + space,
+                symbols.centerX() > space.centerX());
+        // The toolbar: the keyboard-switch globe is back in the first place, before the pencil.
+        Rect globe = findDescription("Switch keyboard").getVisibleBounds();
+        Rect topPencil = findDescription(KeyLayoutPolicy.TOOLBAR_DRAW_KEY_DESCRIPTION).getVisibleBounds();
+        assertTrue("The globe must be the first toolbar key: globe=" + globe + " pencil=" + topPencil,
+                globe.centerX() < topPencil.centerX());
+        assertTrue("Both toolbar keys sit above the letter rows: globe=" + globe, globe.bottom <= pad.top);
 
-        // The pad opens, is drawn on, and copies a real picture without typing anything.
+        // The pad opens with Undo, Clear and one Send button — no Done, Copy or Save.
         String before = fieldText();
         pad = findDescription(KeyLayoutPolicy.DRAW_KEY_DESCRIPTION).getVisibleBounds();
         device.click(pad.centerX(), pad.centerY());
@@ -101,41 +110,53 @@ public class KeyboardDrawPadTest {
         UiObject2 padView = device.wait(Until.findObject(By.desc("Drawing pad. Draw with your finger; "
                 + "the drawing is not recognised as text.")), 5000);
         assertNotNull("The drawing surface must be on screen", padView);
+        for (String gone : new String[]{"Done", "Copy", "Save"}) {
+            assertFalse("The pad must not show a " + gone + " button any more",
+                    device.hasObject(By.text(gone)));
+        }
+        // An empty pad sends nothing at all, and says so instead of closing.
+        UiObject2 send = find("Send");
+        device.click(send.getVisibleBounds().centerX(), send.getVisibleBounds().centerY());
+        Thread.sleep(400);
+        assertNotNull("Send on blank paper must explain itself",
+                device.wait(Until.findObject(By.text("Draw something first")), 5000));
+
         Rect surface = padView.getVisibleBounds();
         assertTrue("The pad must be tall enough to draw on: " + surface, surface.height() > 120);
-        // One stroke, dragged across the pad.
+        // One stroke, dragged across the pad, then Send.
         device.swipe(surface.left + surface.width() / 4, surface.centerY(),
                 surface.right - surface.width() / 4, surface.centerY(), 12);
         Thread.sleep(300);
-        assertTrue("No other app is installed on this emulator, so Copy is the hand-off to test",
-                device.hasObject(By.text("Copy")));
-        UiObject2 copy = find("Copy");
-        device.click(copy.getVisibleBounds().centerX(), copy.getVisibleBounds().centerY());
-        Thread.sleep(600);
-        assertNotNull("Copy must report what happened",
-                device.wait(Until.findObject(By.text("Drawing copied — paste it into the chat")), 5000));
+        assertTrue("Undo and Clear stay: a drawing needs them", device.hasObject(By.text("Undo"))
+                && device.hasObject(By.text("Clear")));
+        send = find("Send");
+        device.click(send.getVisibleBounds().centerX(), send.getVisibleBounds().centerY());
+        Thread.sleep(700);
+        // The practice field advertises only text, so the picture goes to the clipboard; either way
+        // exactly one readable picture exists for the app to take, and the pad has closed.
         File handoff = new File(new File(context().getCacheDir(), DrawPadFiles.SHARE_DIR), DrawPadFiles.SHARE_NAME);
-        assertTrue("Copy writes exactly one picture for the paste: " + handoff, handoff.isFile());
+        assertTrue("Send writes exactly one picture for the app: " + handoff, handoff.isFile());
         Bitmap picture = android.graphics.BitmapFactory.decodeFile(handoff.getAbsolutePath());
         assertNotNull("The handed-off file must be a readable picture", picture);
         assertEquals("The drawing keeps the pad's square shape", picture.getWidth(), picture.getHeight());
         picture.recycle();
+        assertTrue("Send closes the pad and shows the keys again",
+                !device.hasObject(By.desc("Drawing pad. Draw with your finger; "
+                        + "the drawing is not recognised as text.")));
+        find("space");
         assertEquals("Drawing must not type into the editor", before, fieldText());
 
-        // Done returns to the keys, and nothing stays on disk beyond the one hand-off picture.
-        UiObject2 done = find("Done");
-        device.click(done.getVisibleBounds().centerX(), done.getVisibleBounds().centerY());
-        Thread.sleep(400);
-        find("space");
-        assertTrue("The pad must close", !device.hasObject(By.desc("Drawing pad. Draw with your finger; "
-                + "the drawing is not recognised as text.")));
-
-        // The language key still switches both ways from its new place.
+        // The language key still switches both ways from its new bottom-left place.
         device.click(findDescription("Switch Tamil and English").getVisibleBounds().centerX(),
                 findDescription("Switch Tamil and English").getVisibleBounds().centerY());
         Thread.sleep(400);
         assertNotNull("Tamil keyboard must show a Tamil key", device.wait(Until.findObject(By.text("க")), 5000));
         assertNotNull("Its language key offers EN", device.wait(Until.findObject(By.text("EN")), 5000));
+        // In Tamil the language key is still the first key of the bottom row.
+        Rect tamilLanguage = findDescription("Switch Tamil and English").getVisibleBounds();
+        Rect tamilSymbols = find("?123").getVisibleBounds();
+        assertTrue("The language key stays at the bottom left in Tamil: " + tamilLanguage,
+                tamilLanguage.centerX() < tamilSymbols.centerX());
         device.click(findDescription("Switch Tamil and English").getVisibleBounds().centerX(),
                 findDescription("Switch Tamil and English").getVisibleBounds().centerY());
         Thread.sleep(400);
@@ -143,7 +164,6 @@ public class KeyboardDrawPadTest {
         // No stray text from any of that.
         assertEquals("", fieldText());
 
-        // The outline is a thin pad drawn with a finger, never a scribble in the editor.
         // Nothing outlives the test: the one hand-off picture is removed here.
         DrawPadFiles.clear(context());
     }

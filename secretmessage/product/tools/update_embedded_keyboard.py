@@ -27,6 +27,10 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
         void backspace();
         void showDrawingPad();
         void showAbout();
+        /** The rare app whose composer takes neither the picture nor the clipboard. */
+        void shareDrawing();
+        /** Saves a copy under Pictures; the standalone keyboard does this itself. */
+        void saveDrawing();
     }
     private final Host host;
     public EmbeddedKeyboardController(Context context, Host host) {
@@ -61,21 +65,25 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
     s = replace_once(s, 'getAssets().open(name)', 'getAssets().open("tamilan-keyboard/" + name)')
     s = replace_once(s, '''        bottomPaddingDp = landscape ? (navigationOnSide() ? 4 : 52)
             : (Build.VERSION.SDK_INT < 30 ? KeyboardSizing.BOTTOM_GAP_DP : 52);''', '        bottomPaddingDp = 0; // The containing chat already handles system insets.')
-    # 6 December 2026: the keyboard's own toolbar key is the draw pad now, and the language key
-    # left the bottom row for this host's drawing pad switch, so the toolbar key has nothing to
-    # redirect. The embedded copy keeps the glyph and description only for layout parity; the host
-    # supplies its own pad button in the deck.
-    s = replace_once(s, '''        Button globe = button(KeyLayoutPolicy.DRAW_KEY_LABEL, this::openDrawingPad);''', '''        Button globe = button("✎", () -> { cancelWordSpace(); restoreAfterDelete = false; finishTamilComposition(); host.showDrawingPad(); });''')
+    # 6 December 2026, final layout: the toolbar's first key is Android's keyboard chooser again and
+    # the pencil follows it. In this host the toolbar's pencil has to call the host's own pad (the
+    # deck owns the drawing surface), so only that call is redirected; the glyph, the order and the
+    # description stay identical, which is what the layout parity check compares.
+    s = replace_once(s, '''        Button draw = button(KeyLayoutPolicy.DRAW_KEY_LABEL, this::openDrawingPad);''',
+                     '''        Button draw = button(KeyLayoutPolicy.DRAW_KEY_LABEL, () -> { cancelWordSpace(); restoreAfterDelete = false; finishTamilComposition(); host.showDrawingPad(); });''')
     s = replace_once(s, '''            Intent intent = new Intent(this, AboutActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(intent);''', '            host.showAbout();')
     s = replace_once(s, '} else sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);', '} else host.backspace();')
     # The dashboard copy is a view, not a service: it has no cache file of its own to remove.
     s = replace_once(s, '        // The only picture this keyboard ever wrote is removed with the service.\n        DrawPadFiles.clear(this);\n', '')
-    # The Phone to Phone host owns its pad and its own two action buttons, so this copy neither
-    # renders a pad nor writes a picture. It still compiles as a faithful adaptation.
-    start = s.index('    private void renderDrawPad() {')
+    # The Phone to Phone host owns its pad and its action buttons, so this copy renders no pad and
+    # writes no picture. The pad menu and the picker are redirected to the host; that is the whole
+    # adaptation, and the layout above stays identical to the standalone keyboard.
+    # Start at the pad's own doc block, so no sentence about Copy/Save/Done survives into the host
+    # copy where those buttons do not exist.
+    start = s.index('    /**\n     * The drawing pad, full width')
     end = s.index('    private void renderSettings() {', start)
-    s = s[:start] + '''    /**
+    host_stubs = """    /**
      * The Phone to Phone host draws the pad itself, so this copy only asks it to open. Nothing is
      * rendered here, nothing is written to disk, and no picture is produced.
      */
@@ -97,13 +105,27 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
         return null;
     }
 
+    void chooseKeyboard() {
+        InputMethodManager manager = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (manager != null) manager.showInputMethodPicker();
+    }
+
+    private void sendDrawing() {
+        host.showDrawingPad();
+    }
+
+    private void showDrawPadMenu() {
+        host.showDrawingPad();
+    }
+
     private void closeDrawingPad() {
         drawingOpen = false;
         drawNotice = null;
         drawPad = null;
     }
 
-''' + s[end:]
+"""
+    s = s[:start] + host_stubs + s[end:]
     return s
 
 def files():

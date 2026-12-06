@@ -54,8 +54,9 @@ run('adb', 'shell', 'ime', 'set', ime)
 assert run('adb', 'shell', 'settings', 'get', 'secure', 'default_input_method').strip() == ime
 run('adb', 'shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1')
 time.sleep(2)
-# The new layout, the pad's own drawing/export behaviour and the moved language key.
-instrument('KeyboardDrawPadTest#padKeyReplacesLanguageKeyAndBothStayReachable')
+# The corrected layout (language switch bottom-left, ?123 bottom-right, globe back on the
+# toolbar), the pad's own drawing/export behaviour, and the one-button Send flow.
+instrument('KeyboardDrawPadTest#languageLeadsTheRowAndSendHandsTheDrawingOver')
 instrument('KeyboardDrawPadTest#strokesUndoAndExportAsAReadablePicture')
 # Regression: the keys that did not move must still work, including the edge-touch areas.
 instrument('KeyboardTouchAreaTest')

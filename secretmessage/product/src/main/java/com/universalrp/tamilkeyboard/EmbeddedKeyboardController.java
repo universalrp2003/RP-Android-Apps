@@ -48,6 +48,10 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
         void backspace();
         void showDrawingPad();
         void showAbout();
+        /** The rare app whose composer takes neither the picture nor the clipboard. */
+        void shareDrawing();
+        /** Saves a copy under Pictures; the standalone keyboard does this itself. */
+        void saveDrawing();
     }
     private final Host host;
     public EmbeddedKeyboardController(Context context, Host host) {
@@ -355,10 +359,17 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
         root.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(toolbarHeight)));
         toolbarControls = new LinearLayout(this); toolbarControls.setOrientation(LinearLayout.HORIZONTAL);
         toolbar.addView(toolbarControls, new LinearLayout.LayoutParams(-2, -1));
-        Button globe = button("✎", () -> { cancelWordSpace(); restoreAfterDelete = false; finishTamilComposition(); host.showDrawingPad(); });
+        // 6 December 2026, the owner's correction: "you removed keyboard switch globe, it need to
+        // be placed keyboard top left first place before pencil". Android's own keyboard chooser
+        // is back, first in the row, and the pencil follows it.
+        Button globe = button(KeyLayoutPolicy.IME_PICKER_LABEL, this::chooseKeyboard);
+        globe.setContentDescription("Switch keyboard");
+        toolbarControls.addView(globe, new LinearLayout.LayoutParams(dp(38), dp(toolbarHeight - 2)));
+        Button draw = button(KeyLayoutPolicy.DRAW_KEY_LABEL, () -> { cancelWordSpace(); restoreAfterDelete = false; finishTamilComposition(); host.showDrawingPad(); });
         // A different description from the bottom-row key: two controls with one name
         // cannot be told apart by a screen reader or by the tests that check the layout.
-        globe.setContentDescription("Draw pad (top bar)"); toolbarControls.addView(globe, new LinearLayout.LayoutParams(dp(38), dp(toolbarHeight - 2)));
+        draw.setContentDescription(KeyLayoutPolicy.TOOLBAR_DRAW_KEY_DESCRIPTION);
+        toolbarControls.addView(draw, new LinearLayout.LayoutParams(dp(38), dp(toolbarHeight - 2)));
         Button calc = button("▦", () -> { cancelWordSpace(); finishTamilComposition(); restoreAfterDelete = false; calculator.clear(); calculatorOpen = true; render(); });
         calc.setContentDescription("Calculator / கணிப்பான்"); toolbarControls.addView(calc, new LinearLayout.LayoutParams(dp(38), dp(toolbarHeight - 2)));
         Button settings = button("⚙", () -> { cancelWordSpace(); finishTamilComposition(); restoreAfterDelete = false; settingsOpen = true; render(); });
@@ -405,11 +416,13 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
             addBackspace(letters, 1.4f);
         }
         LinearLayout r = row();
-        // 6 December 2026, the owner's request: the draw-pad switch took the EN/தமிழ் place between
-        // ?123 and the comma, and the language key moved to the comma's place. KeyLayoutPolicy owns
-        // that order so it is written once and tested, not re-typed here.
-        Button symbolsKey = add(r, symbols ? "ABC" : "?123", 1.1f, () -> { cancelWordSpace(); restoreAfterDelete = false; finishTamilComposition(); symbols = !symbols; symbolPage = 0; lastShiftTap = 0; refreshAutoShift(); render(); });
-        symbolsKey.setContentDescription(symbols ? "Letters" : "Numbers and symbols");
+        // 6 December 2026, the owner's correction after seeing the first version on the phone:
+        // "the bottom left is for tamil eng switch, the bottom right தமிழ் EN not needed, move this
+        // switch to bottom left pencil place". So the language key leads the row, the pencil stays
+        // beside it, and ?123 takes the right-hand end the language key used to have.
+        // KeyLayoutPolicy owns that order so it is written once and tested, not re-typed here.
+        Button languageKey = add(r, KeyLayoutPolicy.languageLabel(tamil), 1.1f, this::toggleLanguage);
+        languageKey.setContentDescription("Switch Tamil and English");
         Button drawKey = add(r, KeyLayoutPolicy.DRAW_KEY_LABEL, 1.1f, this::openDrawingPad);
         drawKey.setContentDescription(KeyLayoutPolicy.DRAW_KEY_DESCRIPTION);
         add(r, ",", .75f, () -> type(","));
@@ -417,9 +430,8 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
         add(r, ".", .75f, () -> type("."));
         Button enterKey = add(r, "↵", 1.8f, this::enter);
         enterKey.setContentDescription("Enter");
-        // The language key shows the language you would switch to, at the end of the row.
-        Button languageKey = add(r, KeyLayoutPolicy.languageLabel(tamil), 1.1f, this::toggleLanguage);
-        languageKey.setContentDescription("Switch Tamil and English");
+        Button symbolsKey = add(r, symbols ? "ABC" : "?123", 1.1f, () -> { cancelWordSpace(); restoreAfterDelete = false; finishTamilComposition(); symbols = !symbols; symbolPage = 0; lastShiftTap = 0; refreshAutoShift(); render(); });
+        symbolsKey.setContentDescription(symbols ? "Letters" : "Numbers and symbols");
         updateSuggestions();
     }
     private void changeHeight(int amount) {
@@ -430,16 +442,6 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
         } else KeyboardPreferences.changeHeight(prefs, amount);
         loadAppearance(); render();
     }
-    /**
-     * The drawing pad, full width, with its tools underneath.
-     *
-     * <p>The pad is a plain doodle surface: nothing is recognised as text, so it works in any
-     * language and cannot silently turn a drawing into the wrong word. The only ways out are the
-     * two explicit buttons — Copy (Android's clipboard, a picture) and Save
-     * (Pictures/TamilanKeyboard). Done closes the pad and discards the strokes, which is why the
-     * pad is rebuilt, never repainted mid-drawing: a Copy result line must not wipe the drawing.
-     * The keyboard still has no internet permission, so nothing can be uploaded from here.
-     */
     /**
      * The Phone to Phone host draws the pad itself, so this copy only asks it to open. Nothing is
      * rendered here, nothing is written to disk, and no picture is produced.
@@ -460,6 +462,19 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
 
     private Bitmap padBitmap() {
         return null;
+    }
+
+    void chooseKeyboard() {
+        InputMethodManager manager = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (manager != null) manager.showInputMethodPicker();
+    }
+
+    private void sendDrawing() {
+        host.showDrawingPad();
+    }
+
+    private void showDrawPadMenu() {
+        host.showDrawingPad();
     }
 
     private void closeDrawingPad() {
