@@ -271,4 +271,65 @@ class DurableAttachmentOutboxWorkerTest {
             assertEquals(listOf(queued.offer.id), outbox.list(pinB).map { it.offer.id })
         } finally { worker.close(); channel.close() }
     }
+    @Test fun workerQueueResumesFromDurablePrefixAfterChannelLoss() = runBlocking {
+        val outbox = EncryptedAttachmentOutbox(temp.newFolder(), { senderKey })
+        val root = temp.newFolder()
+        val payload = ByteArray(50_000) { (it * 7).toByte() }
+        val item = outbox.enqueue(pinB, "file.bin", "application/octet-stream", false, payload.inputStream())
+        for (interrupted in listOf(true, false)) {
+            val wires = LinkedBlockingQueue<Pair<Int, String>>()
+            val a = VerifiedAttachmentChannel { wires.offer(0 to it) }
+            val b = VerifiedAttachmentChannel { wires.offer(1 to it) }
+            val aHandle = a.openVerified(pinB)!!
+            val bHandle = b.openVerified(pinA)!!
+            val owner = DurableAttachmentReceiver { offer -> EncryptedAttachmentCheckpoint(root, { receiverKey }, bHandle, offer) }
+            val sender = AttachmentTransferWorker(a, aHandle, queuedOutbox = { outbox }, now = { 10L })
+            val receiver = AttachmentTransferWorker(b, bHandle, beforeReceipt = owner::commitBeforeReceipt,
+                onCompleted = { snapshot -> checkNotNull(owner.completed(snapshot)); null }, now = { 10L })
+            try {
+                assertTrue(sender.start()); assertTrue(receiver.start())
+                assertTrue(a.announceResume(aHandle))
+                assertTrue(b.receiveCapability(bHandle, wires.poll(5, TimeUnit.SECONDS)!!.second))
+                assertTrue(b.announceResume(bHandle))
+                assertTrue(a.receiveCapability(aHandle, wires.poll(5, TimeUnit.SECONDS)!!.second))
+                assertTrue(sender.wakeOutbox())
+                val sentOffer = wires.poll(5, TimeUnit.SECONDS) ?: error("offer missing")
+                assertTrue(b.receive(sentOffer.second))
+                withTimeout(5_000) { receiver.state.first { it.phase == AttachmentTransferEngine.Phase.OFFER_RECEIVED } }
+                assertTrue(receiver.resume(b.peerSupportsResume(bHandle), owner::openTarget))
+                var firstChunkOffset: Long? = null
+                var firstDelivered = false
+                var count = 0
+                while (true) {
+                    val wire = wires.poll(5, TimeUnit.SECONDS) ?: error("transfer stalled")
+                    val frame = AttachmentSignalCodec.decode(wire.second)
+                    if (frame is AttachmentSignalCodec.Frame.Chunk) {
+                        if (firstChunkOffset == null) firstChunkOffset = frame.offset
+                        if (interrupted && firstDelivered) continue // frames in flight are lost
+                        firstDelivered = true
+                    }
+                    if (wire.first == 0) assertTrue(b.receive(wire.second)) else assertTrue(a.receive(wire.second))
+                    if (interrupted && frame is AttachmentSignalCodec.Frame.Progress) {
+                        assertEquals(16 * 1024L, frame.nextOffset)
+                        break
+                    }
+                    if (frame is AttachmentSignalCodec.Frame.Control && frame.kind == AttachmentSignalCodec.ControlKind.RECEIVED) break
+                    assertTrue(++count < 30)
+                }
+                assertEquals(if (interrupted) 0L else 16 * 1024L, firstChunkOffset)
+                if (interrupted) {
+                    // Channel closure, not explicit cancel: the worker must retain the prefix.
+                    b.close(); a.close()
+                    withTimeout(5_000) { receiver.state.first { it.phase == AttachmentTransferEngine.Phase.PAUSED } }
+                    assertEquals(1, outbox.list(pinB).size)
+                    assertEquals(16 * 1024L, EncryptedAttachmentCheckpoint(root, { receiverKey }, bHandle, item.offer).offset())
+                } else {
+                    withTimeout(5_000) { sender.state.first { it.phase == AttachmentTransferEngine.Phase.COMPLETE } }
+                    assertTrue(outbox.list(pinB).isEmpty())
+                    val saved = EncryptedAttachmentCheckpoint.completed(root, { receiverKey }, pinA).single()
+                    assertArrayEquals(payload, EncryptedAttachmentCheckpoint.openCompleted(root, { receiverKey }, pinA, saved).use { it.readBytes() })
+                }
+            } finally { sender.close(); receiver.close(); a.close(); b.close() }
+        }
+    }
 }
