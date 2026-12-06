@@ -115,7 +115,7 @@ def main():
     current_names.discard('Secret-Message-v1.2.0.apk')
     checks.append(('Secret-Message-v1.2.0.apk', {'bytes': 78457786, 'apk_sha256': '076e15bb9968a84b89829f20cb94cfaaa3d691a24c9ae6c4f72bbffbcc440ada', 'url': 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/secret-message-v1.2.0/Secret-Message-v1.2.0.apk'}))
     current_names.add('Phone-to-Phone-v1.0.0.apk')
-    checks.append(('Phone-to-Phone-v1.0.0.apk', {'bytes': 78415547, 'apk_sha256': 'a85c7651330ee445eca251c71537ff97229646ca540d8fcd940e613b41e7d036', 'url': 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/phone-to-phone-v1.0.0/Phone-to-Phone-v1.0.0.apk'}))
+    checks.append(('Phone-to-Phone-v1.3.3.apk', {'bytes': 78563783, 'apk_sha256': '75f00a88ff8a9a100f3b6a3e5b3b7826ff7cebfc92cdbe3c3fdea255cf839e87', 'url': 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/phone-to-phone-v1.3.3/Phone-to-Phone-v1.3.3.apk'}))
     # Store 0.14, 0.15 and 0.16 stay byte-checked from their immutable GitHub releases; 0.17 is the mirrored current build.
     checks.append(('Tamilan-Store-v0.14.apk', json.loads((ROOT/'docs/tamilan-store-0.14-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Store-v0.15.apk', json.loads((ROOT/'docs/tamilan-store-0.15-publication-receipt.json').read_text())))

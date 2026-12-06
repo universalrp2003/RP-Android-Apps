@@ -154,11 +154,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # The by-tag endpoint answers 404 for a draft, which is what a draft release is: it has no
+          # public tag yet. The list endpoint includes drafts, so the draft is read from there.
           for attempt in $(seq 1 12); do
-            if gh api "repos/$GH_REPO/releases/tags/$TAG" > "$RUNNER_TEMP/draft.json" && \
-               python3 - "$RUNNER_TEMP/draft.json" "$EXPECTED_SHA256" "$APK_SIZE" "$ASSET" <<'PY'
+            if gh api "repos/$GH_REPO/releases?per_page=100" > "$RUNNER_TEMP/draft.json" && \
+               python3 - "$RUNNER_TEMP/draft.json" "$EXPECTED_SHA256" "$APK_SIZE" "$ASSET" "$TAG" <<'PY'
           import json, sys
-          release = json.load(open(sys.argv[1])); sha, size, asset = sys.argv[2], int(sys.argv[3]), sys.argv[4]
+          releases = json.load(open(sys.argv[1]))
+          sha, size, asset, tag = sys.argv[2], int(sys.argv[3]), sys.argv[4], sys.argv[5]
+          matching = [r for r in releases if r['tag_name'] == tag]
+          assert len(matching) == 1, [r['tag_name'] for r in releases][:5]
+          release = matching[0]
           assets = [a for a in release['assets'] if a['name'] == asset]
           assert release['draft'], 'not a draft'
           assert len(assets) == 1, [a['name'] for a in release['assets']]

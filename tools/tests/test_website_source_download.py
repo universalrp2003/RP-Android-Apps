@@ -93,8 +93,8 @@ class SourceDownloadTest(unittest.TestCase):
         block = html.split('<section class="phone-preview"', 1)[1].split('</section>', 1)[0]
         self.assertIn('phone-to-phone-guide.html', block)
         self.assertIn('tree/main/secretmessage/phone-to-phone', block)
-        self.assertIn('Phone to Phone 1.0.0 — released', block)
-        self.assertIn('Phone-to-Phone-v1.0.0.apk', block)
+        self.assertIn('Phone to Phone 1.3.3 — released', block)
+        self.assertIn('Phone-to-Phone-v1.3.3.apk', block)
         self.assertIn('App source code', block)
         card = html.split('id="app-phone-to-phone"', 1)[1].split('<!-- Secret Message -->', 1)[0]
         for detail in ('MLS end-to-end encryption protects chat messages', '20-digit safety code',
@@ -106,7 +106,7 @@ class SourceDownloadTest(unittest.TestCase):
         self.assertNotIn('camera permission', card)
         guide = (root / 'site/phone-to-phone-guide.html').read_text(encoding='utf-8')
         self.assertIn('<meta name="viewport"', guide)
-        self.assertIn('Phone to Phone 1.0.0 is publicly released', guide)
+        self.assertIn('Phone to Phone 1.3.3 is publicly released', guide)
         self.assertIn('required physical-device verification is complete', guide)
         self.assertIn('clear two-phone voice on BSNL fibre Wi-Fi', guide)
         self.assertIn('clear two-phone voice on BSNL fibre Wi-Fi and on a BSNL Wi-Fi ↔ Airtel mobile-data path', guide)
@@ -119,7 +119,7 @@ class SourceDownloadTest(unittest.TestCase):
         self.assertNotIn('What the first version is intended to include', guide)
         self.assertNotIn('remain required before release', guide)
         self.assertNotIn('will not include video calling or request camera permission', guide)
-        self.assertIn('phone-to-phone-v1.0.0/Phone-to-Phone-v1.0.0.apk', guide)
+        self.assertIn('phone-to-phone-v1.3.3/Phone-to-Phone-v1.3.3.apk', guide)
         self.assertIn('secretmessage/phone-to-phone', guide)
         self.assertIn('phone-to-phone-guide.html', (root / 'site/sitemap.xml').read_text())
 
