@@ -21,8 +21,8 @@ APP_CARDS = {
     'weeklymoney': 'weekly-money', 'animalvoice': 'animal-sounds', 'kurippu': 'kurippu',
     'tamilkeyboard': 'tamilan-keyboard', 'phonetophone': 'phone-to-phone',
 }
-# Phone to Phone uses a labeled vector illustration, not a screenshot; keep screenshot work pending.
-PENDING = {'phonetophone'}
+# Every catalog app now has real screens: Phone to Phone's are the owner's 1.3.3 captures.
+PENDING = set()
 
 class Cards(HTMLParser):
     def __init__(self):
