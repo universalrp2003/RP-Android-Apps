@@ -1,0 +1,55 @@
+{
+  "_comment": [
+    "The two signed candidates built on 6 December 2026, pinned by the workflow run, artifact id and",
+    "artifact digest that GitHub computed. Publishing is a separate, explicit dispatch of",
+    ".github/workflows/publish-verified-2026-12-06-candidates.yml with publish=true; these pins are",
+    "what that dispatch verifies. Nothing here is a release: no tag exists yet for either version.",
+    "apk_sha256 may be null when the candidate run did not print it; the workflow then takes the",
+    "digest from the sha256.txt inside the artifact, which the candidate workflow wrote from the",
+    "same bytes it uploaded, and still checks the APK against it."
+  ],
+  "apps": {
+    "liveguard": {
+      "tag": "live-guard-v3.14",
+      "package": "com.universalrp.cleansweep",
+      "version": "3.14",
+      "version_code": 119,
+      "version_badge": "package: name='com.universalrp.cleansweep' versionCode='119' versionName='3.14'",
+      "candidate_workflow": ".github/workflows/liveguard-314-wifi-candidate.yml",
+      "run_id": 47681603001,
+      "source": "8750a1bcc900140aa16aed37429961b375035f4e",
+      "artifact": "Live-Guard-3.14-wifi-signed-candidate-not-release",
+      "artifact_id": 16000979934,
+      "artifact_digest": "sha256:3296a379651f4794493ecd04f93c2cdc0a58a479f7cdddaab0237a18f5ad1328",
+      "apk_name": "CleanSweep-v3.14.apk",
+      "apk_size": 0,
+      "apk_sha256": null,
+      "previous_tag": "live-guard-v3.13",
+      "previous_apk": "CleanSweep-v3.13.apk",
+      "previous_sha256": "925d5ee1019d31249ff7be8bfd8043d5ee084e91b31809d4d84746151393cece",
+      "release_note": "releases/live-guard-v3.14.md",
+      "previous_size": 0
+    },
+    "keyboard": {
+      "tag": "tamilan-keyboard-v1.6",
+      "package": "com.universalrp.tamilkeyboard.experimental",
+      "version": "1.6",
+      "version_code": 16,
+      "version_badge": "package: name='com.universalrp.tamilkeyboard.experimental' versionCode='16' versionName='1.6'",
+      "candidate_workflow": ".github/workflows/tamil-keyboard-16-drawpad-candidate.yml",
+      "run_id": 47680113703,
+      "source": "8750a1bcc900140aa16aed37429961b375035f4e",
+      "artifact": "Tamilan-Keyboard-1.6-drawpad-signed-candidate",
+      "artifact_id": 16000746984,
+      "artifact_digest": "sha256:0f534739b9130d4cd04424c0dd911d2d11225ecffc546fd664e61cbac0cba24b",
+      "apk_name": "Tamilan-Keyboard-v1.6.apk",
+      "apk_size": 191900,
+      "apk_sha256": "e0f044caabf9c1408651dac32bcc5c4e32b49939e64520b4fdf567441e1d151d",
+      "previous_tag": "tamilan-keyboard-v1.5",
+      "previous_apk": "Tamilan-Keyboard-v1.5.apk",
+      "previous_sha256": "ed319798467416e3930cb25920b1d159d93283e24ca60c514bafc5d748b690b5",
+      "release_note": "releases/tamilan-keyboard-v1.6.md",
+      "previous_size": 180284
+    }
+  }
+}
