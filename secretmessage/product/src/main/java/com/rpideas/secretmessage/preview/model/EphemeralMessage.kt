@@ -115,8 +115,8 @@ enum class MessageDeliveryState {
      *
      * A queued message has **no deadline**: its lifetime starts when it is actually delivered,
      * because a lifetime that runs while nobody can read the message would be a lie. It is stored
-     * encrypted on this phone like any other message, and it is dropped only by an explicit delete
-     * or by the queue cap ([ChatStateMachine.MAX_QUEUED_PER_PEER]).
+     * encrypted on this phone like any other message. A full queue refuses new messages rather
+     * than dropping a waiting one; only an explicit delete removes it before delivery.
      */
     QUEUED_FOR_PEER,
 }

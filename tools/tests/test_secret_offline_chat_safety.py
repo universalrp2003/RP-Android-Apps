@@ -34,6 +34,25 @@ class OfflineChatSafety(unittest.TestCase):
         self.assertIn('voiceSignals.handle()?.peerId != deviceId', bound)
         self.assertIn('NativeBridge.nativeChatSend(text)', bound)
 
+    def test_receipts_are_withheld_on_failed_save_and_unreadable_history_is_protected(self):
+        view = (PRODUCT / 'chat/ChatViewModel.kt').read_text()
+        commit = view.split('private fun commit(transition: ChatTransition)', 1)[1].split('private fun sendOnce(', 1)[0]
+        self.assertLess(commit.index('if (!persist())'), commit.index('sendOnce('))
+        failure = commit.split('if (!persist())', 1)[1].split('val target =', 1)[0]
+        self.assertIn('mutableMessages.value = previousMessages', failure)
+        self.assertIn('firstStoredAt.putAll(previousTimestamps)', failure)
+        self.assertIn('return false', failure)
+        sender = view.split('private fun sendOnce(', 1)[1].split('private fun updateSettings', 1)[0]
+        self.assertIn('if (requireQueuedMessagePeer)', sender)
+        self.assertIn('sendMlsApplicationMessageToPeer(payload, queuedMessagePeer)', sender)
+        opening = view.split('fun openConversation(deviceId: String)', 1)[1].split('private fun persist()', 1)[0]
+        unreadable = opening.split('ConversationLoadResult.Unreadable ->', 1)[1].split('is ConversationLoadResult.Loaded', 1)[0]
+        self.assertIn('persistSuspended = true', unreadable)
+        self.assertIn('return', unreadable)
+        store = (WIFI / 'EncryptedConversationStore.kt').read_text()
+        self.assertIn('store.conversationExists(key)', store)
+        self.assertIn('ConversationLoadResult.Unreadable', store)
+
     def test_unicode_can_be_queued_before_capabilities_are_known(self):
         app = (WIFI / 'WifiTestApp.kt').read_text()
         self.assertIn('sessionStatus == MlsSessionStatus.CONNECTED_MLS_VERIFIED && !unicodePeer', app)

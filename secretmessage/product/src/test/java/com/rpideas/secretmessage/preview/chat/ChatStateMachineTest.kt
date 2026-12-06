@@ -302,6 +302,47 @@ class ChatStateMachineTest {
     }
 
     @Test
+    fun incomingTrafficNeverEvictsQueuedMessagesAndWithholdsAckWhenFull() {
+        val queued = (0 until MAX_MESSAGES_IN_MEMORY).map { index ->
+            ChatStateMachine.send(emptyList(), "q-$index", text, 0, 86_400L, true).messages.single()
+        }
+        val incoming = DecryptedChatPayload.ChatMessagePayload("in-1", 86_400, text, 86_400L)
+        val refused = ChatStateMachine.receive(queued, incoming, 1, false)
+        assertEquals(queued, refused.messages)
+        assertTrue(refused.outbound.isEmpty())
+        val rejectedSend = ChatStateMachine.send(queued, "q-new", text, 1, 86_400L, true)
+        assertEquals(queued, rejectedSend.messages)
+        assertTrue(rejectedSend.outbound.isEmpty())
+    }
+
+    @Test
+    fun incomingCanReplaceOldHistoryButNeverWaitingQueue() {
+        val queued = ChatStateMachine.send(emptyList(), "q-1", text, 0, 86_400L, true).messages.single()
+        val history = (0 until MAX_MESSAGES_IN_MEMORY - 1).map { index ->
+            ChatStateMachine.send(emptyList(), "h-$index", text, 0).messages.single()
+        }
+        val incoming = DecryptedChatPayload.ChatMessagePayload("in-1", 86_400, text, 86_400L)
+        val transition = ChatStateMachine.receive(listOf(queued) + history, incoming, 1, false)
+        assertEquals(MAX_MESSAGES_IN_MEMORY, transition.messages.size)
+        assertTrue(transition.messages.any { it.id == queued.id })
+        assertFalse(transition.messages.any { it.id == "h-0" })
+        assertTrue(transition.messages.any { it.id == "in-1" })
+        assertEquals(listOf(DecryptedChatPayload.DeliveryAck("in-1")), transition.outbound)
+    }
+
+    @Test
+    fun restoringAnOversizedQueueNeverDropsWaitingMessages() {
+        val queued = (0 until MAX_MESSAGES_IN_MEMORY + 3).map { index ->
+            ChatStateMachine.send(emptyList(), "q-$index", text, 0, 86_400L, true).messages.single()
+        }
+        val oldHistory = ChatStateMachine.send(emptyList(), "h-1", text, 0).messages.single()
+        val restored = ChatStateMachine.boundRestored(listOf(oldHistory) + queued)
+        assertEquals(queued, restored)
+        assertTrue(ChatStateMachine.receive(restored,
+            DecryptedChatPayload.ChatMessagePayload("new-1", 86_400, text, 86_400L), 1, false).outbound.isEmpty())
+    }
+
+    @Test
     fun remainingSecondsRoundsUpAndNeverGoesNegative() {
         assertEquals(30, ChatTimerPolicy.remainingSeconds(0L, 30_000L))
         assertEquals(1, ChatTimerPolicy.remainingSeconds(29_001L, 30_000L))

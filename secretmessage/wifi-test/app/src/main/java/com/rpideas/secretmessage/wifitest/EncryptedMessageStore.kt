@@ -51,6 +51,12 @@ internal class EncryptedMessageStore(context: Context) {
     fun readConversation(deviceIdHash: String): ByteArray? =
         read(File(conversations, MessageStoreFormat.conversationFileName(deviceIdHash)))
 
+    /** Includes AtomicFile sidecars: an interrupted or damaged record is not an empty history. */
+    fun conversationExists(deviceIdHash: String): Boolean {
+        val file = File(conversations, MessageStoreFormat.conversationFileName(deviceIdHash))
+        return file.exists() || File(file.path + ".bak").exists() || File(file.path + ".new").exists()
+    }
+
     /**
      * Replace a conversation atomically. Returns false on a full or damaged store, and the caller
      * is expected to tell the person rather than pretend the save worked.

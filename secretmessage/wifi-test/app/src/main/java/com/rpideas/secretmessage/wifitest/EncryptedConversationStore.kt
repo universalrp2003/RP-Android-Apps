@@ -1,6 +1,7 @@
 package com.rpideas.secretmessage.wifitest
 
 import android.content.Context
+import com.rpideas.secretmessage.preview.chat.ConversationLoadResult
 import com.rpideas.secretmessage.preview.chat.ConversationStore
 import com.rpideas.secretmessage.preview.store.ConversationCodec
 import com.rpideas.secretmessage.preview.store.MessageStoreFormat
@@ -41,6 +42,11 @@ internal class EncryptedConversationStore(context: Context) : ConversationStore 
         val bytes = store.readConversation(key) ?: return null
         return ConversationCodec.decode(bytes)
     }
+
+    override fun loadResult(key: String): ConversationLoadResult = try {
+        if (!store.conversationExists(key)) ConversationLoadResult.Missing
+        else load(key)?.let { ConversationLoadResult.Loaded(it) } ?: ConversationLoadResult.Unreadable
+    } catch (_: Exception) { ConversationLoadResult.Unreadable }
 
     override fun save(key: String, messages: List<ConversationCodec.StoredMessage>): Boolean {
         if (messages.isEmpty()) return deleteConversation(key)

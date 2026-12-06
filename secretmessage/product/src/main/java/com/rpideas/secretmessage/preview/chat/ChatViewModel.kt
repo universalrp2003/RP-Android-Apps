@@ -19,6 +19,7 @@ import com.rpideas.secretmessage.preview.transport.MlsSessionStatus
 import com.rpideas.secretmessage.preview.transport.SecretMessageMlsTransport
 import com.rpideas.secretmessage.preview.transport.UnavailableMlsTransport
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -118,6 +119,7 @@ class ChatViewModel @JvmOverloads constructor(
     val sessionStatus: StateFlow<MlsSessionStatus> = transport.sessionStatus
     val statusDescription: StateFlow<String> = transport.statusDescription
 
+    private val flushingQueue = AtomicBoolean(false)
     private var foreground = false
     private var chatOnScreen = false
 
@@ -135,6 +137,16 @@ class ChatViewModel @JvmOverloads constructor(
             while (isActive) {
                 commit(ChatStateMachine.expire(mutableMessages.value, now()))
                 delay(TICK_MILLIS)
+            }
+        }
+        viewModelScope.launch {
+            // A locally queued transport frame is not a receipt. Retry while the same verified
+            // peer remains connected, including when a receipt was lost without a reconnect.
+            while (isActive) {
+                delay(QUEUED_RETRY_MILLIS)
+                if (transport.sessionStatus.value == MlsSessionStatus.CONNECTED_MLS_VERIFIED && !persistSuspended) {
+                    mutableConversationKey.value?.let { peerDeviceIdFor(it) }?.let { flushQueuedForPeer(it) }
+                }
             }
         }
         viewModelScope.launch {
@@ -349,20 +361,30 @@ class ChatViewModel @JvmOverloads constructor(
         persistSuspended = false
         val key = store.keyFor(deviceId)
         mutableConversationKey.value = key
-        val saved = store.load(key)
-        if (saved == null) {
-            mutableMessages.value = emptyList()
-            mutableNow.value = now()
-            return
+        firstStoredAt.clear()
+        val saved = when (val result = runCatching { store.loadResult(key) }.getOrDefault(ConversationLoadResult.Unreadable)) {
+            ConversationLoadResult.Missing -> {
+                mutableMessages.value = emptyList()
+                mutableNow.value = now()
+                return
+            }
+            ConversationLoadResult.Unreadable -> {
+                // An unreadable record may hold queued messages. Do not overwrite it with an empty
+                // chat, or send receipts that claim a new message was saved over it.
+                mutableMessages.value = emptyList()
+                mutableNow.value = now()
+                persistSuspended = true
+                mutableNotice.value = "Could not save or send the message. Check storage and message size."
+                return
+            }
+            is ConversationLoadResult.Loaded -> result.messages
         }
-        val alive = saved
+        val alive = ChatStateMachine.boundRestored(saved
             // A queued message has no clock, so reopening the chat must not sweep it away: it is
             // still waiting for a phone that has not come back yet.
             .filterNot { !ChatTimerPolicy.isQueued(it.message.isFromLocalUser, it.message.deliveryState) && it.remainingSecondsAtSave <= 0L }
             .filterNot { !ChatTimerPolicy.isQueued(it.message.isFromLocalUser, it.message.deliveryState) && store.isExpired(it) }
-            .map { it.restoredDeadline(now()) }
-            // The same on-screen bound a live chat uses, so reopening shows what sending would.
-            .takeLast(MAX_MESSAGES_IN_MEMORY)
+            .map { it.restoredDeadline(now()) })
         mutableMessages.value = alive
         mutableNow.value = now()
         // Keep each message's original save time, so reopening a conversation does not grant it a
@@ -381,7 +403,7 @@ class ChatViewModel @JvmOverloads constructor(
         if (persistSuspended) return false
         val store = conversationStore ?: return true
         val key = mutableConversationKey.value ?: return false
-        val wallNow = store.nowWallClockMillis()
+        val wallNow = runCatching { store.nowWallClockMillis() }.getOrNull() ?: return false
         val stored = mutableMessages.value.map { message ->
             val lifetime = message.configuredViewSeconds.toLong()
             // First sighting wins. A message keeps the moment it was stored until it is deleted.
@@ -524,21 +546,24 @@ class ChatViewModel @JvmOverloads constructor(
 
     /** Retry saved messages only in the currently open conversation. Delivery requires an ack. */
     fun flushQueuedForPeer(deviceId: String) {
+        if (!flushingQueue.compareAndSet(false, true)) return
         viewModelScope.launch {
-            val key = mutableConversationKey.value ?: return@launch
-            if (peerDeviceIdFor(key) != deviceId) return@launch
-            val queued = mutableMessages.value.filter { ChatTimerPolicy.isQueued(it.isFromLocalUser, it.deliveryState) }
-            for (message in queued) {
-                if (mutableConversationKey.value != key || persistSuspended) break
-                if (mutableMessages.value.none { it.id == message.id && ChatTimerPolicy.isQueued(it.isFromLocalUser, it.deliveryState) }) continue
-                val lifetime = message.configuredViewSeconds.toLong()
-                val payload = DecryptedChatPayload.ChatMessagePayload(
-                    message.id, message.configuredViewSeconds, message.content, lifetime,
-                )
-                // Transport success only means the frame was queued locally, not that the peer
-                // received it. Keep it until an authenticated DeliveryAck arrives.
-                if (!transport.sendMlsApplicationMessageToPeer(payload, deviceId)) break
-            }
+            try {
+                val key = mutableConversationKey.value ?: return@launch
+                if (peerDeviceIdFor(key) != deviceId || persistSuspended) return@launch
+                val queued = mutableMessages.value.filter { ChatTimerPolicy.isQueued(it.isFromLocalUser, it.deliveryState) }
+                for (message in queued) {
+                    if (mutableConversationKey.value != key || persistSuspended) break
+                    if (mutableMessages.value.none { it.id == message.id && ChatTimerPolicy.isQueued(it.isFromLocalUser, it.deliveryState) }) continue
+                    val lifetime = message.configuredViewSeconds.toLong()
+                    val payload = DecryptedChatPayload.ChatMessagePayload(
+                        message.id, message.configuredViewSeconds, message.content, lifetime,
+                    )
+                    // Transport success only means the frame was queued locally, not that the peer
+                    // received it. Keep it until an authenticated DeliveryAck arrives.
+                    if (!transport.sendMlsApplicationMessageToPeer(payload, deviceId)) break
+                }
+            } finally { flushingQueue.set(false) }
         }
     }
 
@@ -551,11 +576,13 @@ class ChatViewModel @JvmOverloads constructor(
         val isNewMessage = payload is DecryptedChatPayload.ChatMessagePayload &&
             mutableMessages.value.none { it.id == payload.messageId }
         val transition = ChatStateMachine.receive(mutableMessages.value, payload, now(), recipientIsViewing())
-        commit(transition)
-        if (isNewMessage && transition.outbound.isNotEmpty() && mutableSettings.value.chatSoundEnabled) TonePlayer.play(mutableSettings.value.tone, getApplication())
+        val committed = commit(transition)
+        if (committed && isNewMessage && transition.outbound.isNotEmpty() && mutableSettings.value.chatSoundEnabled) TonePlayer.play(mutableSettings.value.tone, getApplication())
     }
 
-    private fun commit(transition: ChatTransition) {
+    private fun commit(transition: ChatTransition): Boolean {
+        val previousMessages = mutableMessages.value
+        val previousTimestamps = firstStoredAt.toMap()
         // A queued message's lifetime starts on acknowledgement, not when it first entered the
         // outbox. Otherwise reopening a long-waiting message could immediately expire it.
         val queuedIds = mutableMessages.value.filter {
@@ -565,14 +592,26 @@ class ChatViewModel @JvmOverloads constructor(
             it.id in queuedIds && it.isFromLocalUser && it.deliveryState == MessageDeliveryState.DELIVERED_WAITING_VIEW
         }
         if (delivered.isNotEmpty()) {
-            val wallNow = conversationStore?.nowWallClockMillis()
+            val wallNow = runCatching { conversationStore?.nowWallClockMillis() }.getOrNull()
             if (wallNow != null) delivered.forEach { firstStoredAt[it.id] = wallNow }
         }
         mutableMessages.value = transition.messages
         mutableNow.value = now()
-        // Save before sending, so a crash between the two loses an ack, never the message itself.
-        persist()
-        sendOnce(transition.outbound)
+        // A receipt may let the other phone release its queued copy. If saving fails, roll back
+        // the in-memory transition too: a retry must not be acknowledged merely because it remains
+        // in RAM. The preview without a store still retains its original in-memory behavior.
+        if (!persist()) {
+            mutableMessages.value = previousMessages
+            firstStoredAt.clear()
+            firstStoredAt.putAll(previousTimestamps)
+            if (transition.messages != previousMessages || transition.outbound.isNotEmpty()) {
+                mutableNotice.value = "Could not save or send the message. Check storage and message size."
+            }
+            return false
+        }
+        val target = mutableConversationKey.value?.let { peerDeviceIdFor(it) }
+        sendOnce(transition.outbound, queuedMessagePeer = target,
+            requireQueuedMessagePeer = mutableConversationKey.value != null)
         transition.notices.lastOrNull()?.let { notice ->
             mutableNotice.value = notice.text
             // One line, shown briefly; the chat is not a log of what used to be there.
@@ -581,6 +620,7 @@ class ChatViewModel @JvmOverloads constructor(
                 if (mutableNotice.value == notice.text) mutableNotice.value = null
             }
         }
+        return true
     }
 
     private fun sendOnce(
@@ -591,7 +631,7 @@ class ChatViewModel @JvmOverloads constructor(
         if (payloads.isEmpty()) return
         viewModelScope.launch {
             payloads.forEach { payload ->
-                if (payload is DecryptedChatPayload.ChatMessagePayload && requireQueuedMessagePeer) {
+                if (requireQueuedMessagePeer) {
                     if (queuedMessagePeer != null) transport.sendMlsApplicationMessageToPeer(payload, queuedMessagePeer)
                 } else transport.sendMlsApplicationMessage(payload)
             }
@@ -609,6 +649,7 @@ class ChatViewModel @JvmOverloads constructor(
     private companion object {
         const val NOTICE_VISIBLE_MILLIS = 6_000L
         const val TICK_MILLIS = 250L
+        const val QUEUED_RETRY_MILLIS = 15_000L
     }
 
     /**

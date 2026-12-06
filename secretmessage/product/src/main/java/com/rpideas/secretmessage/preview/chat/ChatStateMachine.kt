@@ -67,8 +67,9 @@ object ChatStateMachine {
             deadlineElapsedMillis = if (queueWhenUndelivered) null
                 else ChatTimerPolicy.undeliveredDeadline(nowElapsedMillis),
         )
+        val next = appendBounded(messages, message) ?: return ChatTransition(messages)
         val payload = DecryptedChatPayload.ChatMessagePayload(messageId, duration, content, lifetime)
-        return ChatTransition(bounded(messages + message), listOf(payload))
+        return ChatTransition(next, listOf(payload))
     }
 
     fun receive(
@@ -194,9 +195,12 @@ object ChatStateMachine {
                 armed
             },
         )
+        // Never acknowledge a new message that cannot be retained. In particular, an incoming
+        // burst must not displace a local message waiting for the other phone.
+        val next = appendBounded(messages, message) ?: return ChatTransition(messages)
         val outbound = mutableListOf<DecryptedChatPayload>(DecryptedChatPayload.DeliveryAck(payload.messageId))
         if (recipientIsViewing) outbound.add(DecryptedChatPayload.ViewedAck(payload.messageId, duration))
-        return ChatTransition(bounded(messages + message), outbound)
+        return ChatTransition(next, outbound)
     }
 
     private fun markDelivered(message: EphemeralMessage, messageId: String, nowElapsedMillis: Long): EphemeralMessage {
@@ -234,6 +238,22 @@ object ChatStateMachine {
         )
     }
 
-    private fun bounded(messages: List<EphemeralMessage>): List<EphemeralMessage> =
-        if (messages.size <= MAX_MESSAGES_IN_MEMORY) messages else messages.takeLast(MAX_MESSAGES_IN_MEMORY)
+    /** Restore all waiting local messages, even if an older version saved more than today's cap. */
+    fun boundRestored(messages: List<EphemeralMessage>): List<EphemeralMessage> {
+        val queuedCount = messages.count { ChatTimerPolicy.isQueued(it.isFromLocalUser, it.deliveryState) }
+        val historySlots = (MAX_MESSAGES_IN_MEMORY - queuedCount).coerceAtLeast(0)
+        val historyToKeep = messages.indices.filterNot { index ->
+            val item = messages[index]
+            ChatTimerPolicy.isQueued(item.isFromLocalUser, item.deliveryState)
+        }.takeLast(historySlots).toSet()
+        return messages.filterIndexed { index, item ->
+            ChatTimerPolicy.isQueued(item.isFromLocalUser, item.deliveryState) || index in historyToKeep
+        }
+    }
+
+    /** Make room using old nonqueued history only; refuse rather than lose a waiting message. */
+    private fun appendBounded(messages: List<EphemeralMessage>, message: EphemeralMessage): List<EphemeralMessage>? {
+        val result = boundRestored(messages + message)
+        return if (result.any { it.id == message.id } && result.size <= MAX_MESSAGES_IN_MEMORY) result else null
+    }
 }

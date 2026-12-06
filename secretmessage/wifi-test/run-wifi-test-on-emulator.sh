@@ -346,6 +346,12 @@ timeout 900 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.
   com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/voice-note-storage.log" 2>&1 \
   || fail "$(cat "$WORK/voice-note-storage.log")"
 grep -q 'OK (1 test)' "$WORK/voice-note-storage.log" || fail "$(cat "$WORK/voice-note-storage.log")"
+STEP="offline text persistence, failed-save receipt and corrupted-history guard, emulator only"
+echo "::notice title=Emulator step::${STEP}"
+timeout 900 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.OfflineTextPersistenceNativeTest \
+  com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/offline-text-persistence.log" 2>&1 \
+  || fail "$(cat "$WORK/offline-text-persistence.log")"
+grep -q 'OK (3 tests)' "$WORK/offline-text-persistence.log" || fail "$(cat "$WORK/offline-text-persistence.log")"
 STEP="embedded Tamilan keyboard, emulator only"
 echo "::notice title=Emulator step::${STEP}"
 timeout 900 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.preview.ui.EmbeddedKeyboardNativeTest \

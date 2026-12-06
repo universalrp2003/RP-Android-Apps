@@ -104,8 +104,10 @@ class LifetimeIsHonouredTest(unittest.TestCase):
     def test_a_saved_conversation_is_not_capped_at_forty_lines(self):
         self.assertIn("const val MAX_MESSAGES_IN_MEMORY = 500", self.timer,
                       "a 40-message cap quietly shortened every saved conversation")
-        opened = self.view.split("fun openConversation(deviceId: String)", 1)[1][:1_600]
-        self.assertIn("takeLast(MAX_MESSAGES_IN_MEMORY)", opened)
+        opened = self.view.split("fun openConversation(deviceId: String)", 1)[1].split("private fun persist()", 1)[0]
+        self.assertIn("ChatStateMachine.boundRestored", opened)
+        machine = (PRODUCT / "chat" / "ChatStateMachine.kt").read_text(encoding="utf-8")
+        self.assertIn("MAX_MESSAGES_IN_MEMORY - queuedCount", machine)
 
 
 class StoreFormatTest(unittest.TestCase):
@@ -211,7 +213,7 @@ class PersistenceTest(unittest.TestCase):
 
     def test_saving_happens_on_every_change(self):
         view = (PRODUCT / "chat" / "ChatViewModel.kt").read_text(encoding="utf-8")
-        commit = view.split("private fun commit(transition: ChatTransition) {", 1)[1].split("private fun sendOnce", 1)[0]
+        commit = view.split("private fun commit(transition: ChatTransition)", 1)[1].split("private fun sendOnce", 1)[0]
         self.assertIn("persist()", commit,
                       "a message that is only saved on exit is lost when Android kills the app")
 
@@ -222,7 +224,7 @@ class PersistenceTest(unittest.TestCase):
 
     def test_expired_messages_are_erased_on_open_not_merely_hidden(self):
         view = (PRODUCT / "chat" / "ChatViewModel.kt").read_text(encoding="utf-8")
-        block = view.split("fun openConversation(deviceId: String)", 1)[1][:2_000]
+        block = view.split("fun openConversation(deviceId: String)", 1)[1].split("private fun persist()", 1)[0]
         # The sweep still runs, but a queued message is exempt: it has no clock yet because the
         # other phone has not received it, so erasing it on open would delete what the offline
         # queue exists to protect.
@@ -336,7 +338,7 @@ class NoRefreshOnSaveTest(unittest.TestCase):
                          "stamping every message with the current time would mean it never expires")
 
     def test_reopening_a_conversation_keeps_original_times(self):
-        open_fn = self.view.split("fun openConversation(deviceId: String)", 1)[1][:2_000]
+        open_fn = self.view.split("fun openConversation(deviceId: String)", 1)[1].split("private fun persist()", 1)[0]
         self.assertIn("it.storedAtMillis", open_fn)
 
     def test_the_map_is_cleaned_when_messages_go(self):
