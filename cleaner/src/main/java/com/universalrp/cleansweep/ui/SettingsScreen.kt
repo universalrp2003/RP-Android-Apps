@@ -507,6 +507,14 @@ fun SettingsScreen(state: UiState, vm: MainViewModel) {
                             color = TextSecondary,
                         )
                         Spacer(Modifier.height(4.dp))
+                        // 3.14: the owner asked for Wi-Fi to be calculated the same way. The "W"
+                        // is explained here so the letter in the pill is never a puzzle.
+                        Text(
+                            tr("While Wi-Fi is connected the pill shows its own measured reading as W 72% on the same scale; on mobile data the SIM percentages come back. Both are positions on a dBm range, never a carrier or router reading."),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextSecondary,
+                        )
+                        Spacer(Modifier.height(4.dp))
                         // Kept from the Home placement this control used to have: the number is
                         // Android's own signal scale, so it is called a rough estimate rather
                         // than reception reliability. The disclosure follows the control.

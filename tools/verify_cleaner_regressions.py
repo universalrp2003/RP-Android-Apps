@@ -10,7 +10,7 @@ EXPECTED = {
     "com.universalrp.cleansweep.data.HomePlacePreferencesTest": 7,
     "com.universalrp.cleansweep.weather.RainForecastDetailsTest": 4,
     "com.universalrp.cleansweep.data.ServingSignalPolicyTest": 18,
-    "com.universalrp.cleansweep.notify.PillSignalPolicyTest": 11,
+    "com.universalrp.cleansweep.notify.PillSignalPolicyTest": 16,
     "com.universalrp.cleansweep.data.NewsLanguageDefaultTest": 4,
     "com.universalrp.cleansweep.ui.LiveGuardAboutPolicyTest": 4,
     "com.universalrp.cleansweep.data.SimSignalPolicyTest": 12,
@@ -114,6 +114,9 @@ EXPECTED = {
     # serving-cell fallback counts physical slots instead of OEM list entries.
     "com.universalrp.cleansweep.data.NewsStartupPolicyTest": 5,
     "com.universalrp.cleansweep.data.SimAttributionPolicyTest": 4,
+    # 3.14: the Wi-Fi percentage is the SIM curve applied to the router's dBm, labelled "W"
+    # in the pill and never swapped in while the phone is on mobile data.
+    "com.universalrp.cleansweep.data.WifiSignalPolicyTest": 7,
     "com.universalrp.cleansweep.ui.HomeRefreshPolicyTest": 5,
 }
 

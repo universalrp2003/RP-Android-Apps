@@ -7,8 +7,9 @@ SRC = ROOT / 'tamilkeyboard/app/src/main/java/com/universalrp/tamilkeyboard'
 OUT = ROOT / 'secretmessage/product/src/main/java/com/universalrp/tamilkeyboard'
 ASSETS = ROOT / 'tamilkeyboard/app/src/main/assets'
 ASSET_OUT = ROOT / 'secretmessage/product/src/main/assets/tamilan-keyboard'
-DEPS = ('ClipboardText', 'CompactCalculator', 'FittingKeyButton', 'KeyboardPreferences', 'KeyboardSizing',
-        'KeyboardThemes', 'SymbolLayout', 'SuggestionEngine', 'TamilLayout', 'TypingPolicy', 'WordSpaceTiming')
+DEPS = ('ClipboardText', 'CompactCalculator', 'FittingKeyButton', 'KeyLayoutPolicy', 'KeyboardPreferences',
+        'KeyboardSizing', 'KeyboardThemes', 'SymbolLayout', 'SuggestionEngine', 'TamilLayout', 'TypingPolicy',
+        'WordSpaceTiming')
 
 def replace_once(text, old, new):
     if text.count(old) != 1:
@@ -60,12 +61,51 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
     s = replace_once(s, 'getAssets().open(name)', 'getAssets().open("tamilan-keyboard/" + name)')
     s = replace_once(s, '''        bottomPaddingDp = landscape ? (navigationOnSide() ? 4 : 52)
             : (Build.VERSION.SDK_INT < 30 ? KeyboardSizing.BOTTOM_GAP_DP : 52);''', '        bottomPaddingDp = 0; // The containing chat already handles system insets.')
-    s = replace_once(s, '''        Button globe = button("🌐", () -> { restoreAfterDelete = false; finishTamilComposition(); ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker(); });
-        globe.setContentDescription("Switch keyboard");''', '''        Button globe = button("✎", () -> { cancelWordSpace(); restoreAfterDelete = false; finishTamilComposition(); host.showDrawingPad(); });
+    # 6 December 2026: the keyboard's own toolbar key is the draw pad now, and the language key
+    # left the bottom row for this host's drawing pad switch, so the toolbar key has nothing to
+    # redirect. The embedded copy keeps the glyph and description only for layout parity; the host
+    # supplies its own pad button in the deck.
+    s = replace_once(s, '''        Button globe = button(KeyLayoutPolicy.DRAW_KEY_LABEL, this::openDrawingPad);
+        globe.setContentDescription(KeyLayoutPolicy.DRAW_KEY_DESCRIPTION);''', '''        Button globe = button("✎", () -> { cancelWordSpace(); restoreAfterDelete = false; finishTamilComposition(); host.showDrawingPad(); });
         globe.setContentDescription("Draw pad");''')
     s = replace_once(s, '''            Intent intent = new Intent(this, AboutActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(intent);''', '            host.showAbout();')
     s = replace_once(s, '} else sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);', '} else host.backspace();')
+    # The dashboard copy is a view, not a service: it has no cache file of its own to remove.
+    s = replace_once(s, '        // The only picture this keyboard ever wrote is removed with the service.\n        DrawPadFiles.clear(this);\n', '')
+    # The Phone to Phone host owns its pad and its own two action buttons, so this copy neither
+    # renders a pad nor writes a picture. It still compiles as a faithful adaptation.
+    start = s.index('    private void renderDrawPad() {')
+    end = s.index('    private void renderSettings() {', start)
+    s = s[:start] + '''    /**
+     * The Phone to Phone host draws the pad itself, so this copy only asks it to open. Nothing is
+     * rendered here, nothing is written to disk, and no picture is produced.
+     */
+    private void openDrawingPad() {
+        cancelWordSpace();
+        restoreAfterDelete = false;
+        finishTamilComposition();
+        if (drawPad != null) drawPad.clear();
+        drawPad = null;
+        host.showDrawingPad();
+    }
+
+    private void renderDrawPad() {
+        drawingOpen = false;
+        host.showDrawingPad();
+    }
+
+    private Bitmap padBitmap() {
+        return null;
+    }
+
+    private void closeDrawingPad() {
+        drawingOpen = false;
+        drawNotice = null;
+        drawPad = null;
+    }
+
+''' + s[end:]
     return s
 
 def files():

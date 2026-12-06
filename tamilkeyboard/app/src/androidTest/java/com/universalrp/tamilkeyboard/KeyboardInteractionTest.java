@@ -149,7 +149,9 @@ public class KeyboardInteractionTest {
         }
         assertVisibleInk("q", false);
         int firstKeyTop = text("q").getVisibleBounds().top;
-        for (String desc : new String[]{"Switch keyboard", "Switch Tamil and English", "Keyboard settings"}) {
+        // 6 Dec 2026: the toolbar's first key is now the draw pad, and the language key moved
+        // to the bottom row — both are still above the letter rows.
+        for (String desc : new String[]{"Draw pad", "Switch Tamil and English", "Keyboard settings"}) {
             UiObject2 control = device.wait(Until.findObject(By.desc(desc)), 5000);
             assertNotNull(control);
             assertTrue(desc + " should be above keys", control.getVisibleBounds().bottom <= firstKeyTop);
@@ -176,7 +178,7 @@ public class KeyboardInteractionTest {
         for (String s : new String[]{"வ்", "வா", "வி", "வௌ"}) text(s);
         tap("வு"); typed("கிசிவு");
         String backspaceBounds = text("⌫").getVisibleBounds().toString();
-        assertFalse("Toolbar controls give suggestions the space while typing", device.hasObject(By.desc("Switch keyboard")));
+        assertFalse("Toolbar controls give suggestions the space while typing", device.hasObject(By.desc("Keyboard settings")));
         tap("⌫");
         if (device.hasObject(By.text("Choose input method"))) {
             fail("Backspace opened picker; backspace bounds=" + backspaceBounds + "");

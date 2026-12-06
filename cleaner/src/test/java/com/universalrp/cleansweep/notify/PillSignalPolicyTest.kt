@@ -1,5 +1,6 @@
 package com.universalrp.cleansweep.notify
 import org.junit.Assert.*
+import com.universalrp.cleansweep.data.WifiLink
 import org.junit.Test
 
 class PillSignalPolicyTest {
@@ -23,5 +24,33 @@ class PillSignalPolicyTest {
             assertTrue("must be a bare percentage: $text", Regex("""\d{1,3}%""").matches(text))
             assertFalse(text.contains("S1"));assertFalse(text.contains("S2"));assertFalse(text.contains("≈"));assertFalse(text.contains("—"))
         }
+    }
+
+    // 3.14: Wi-Fi is measured from dBm like the SIM, but it is labelled "W" so the two radios can
+    // never be confused in a few pixels of pill.
+    @Test fun wifiLabelCarriesItsOwnLetterAndTheSimScale() {
+        val labels = PillSignalPolicy.labels(listOf(first), PillSignalPolicy.Mode.FIRST,
+            WifiLink(connected = true, dbm = -60))
+        assertEquals(listOf("W 80%", "47%"), labels.map { it.text })
+        assertEquals(listOf(2, 1), labels.map { it.tone })
+    }
+    @Test fun wifiLabelIsHiddenOnMobileData() {
+        val labels = PillSignalPolicy.labels(listOf(first), PillSignalPolicy.Mode.FIRST,
+            WifiLink(connected = false, dbm = -60))
+        assertEquals(listOf("47%"), labels.map { it.text })
+        assertTrue(PillSignalPolicy.labels(listOf(first), PillSignalPolicy.Mode.FIRST, null).none { it.text.startsWith("W") })
+    }
+    @Test fun aWifiLinkWithoutAReadingBorrowsNothing() {
+        assertTrue(PillSignalPolicy.labels(listOf(first), PillSignalPolicy.Mode.FIRST,
+            WifiLink(connected = true, dbm = null)).none { it.text.startsWith("W") })
+    }
+    @Test fun offHidesTheWifiReadingToo() {
+        assertTrue(PillSignalPolicy.labels(listOf(first), PillSignalPolicy.Mode.OFF,
+            WifiLink(connected = true, dbm = -60)).isEmpty())
+    }
+    @Test fun simLabelsStayExactlyTheSimValues() {
+        val labels = PillSignalPolicy.simLabels(listOf(first, second), PillSignalPolicy.Mode.BOTH)
+        assertEquals(listOf("47%", "73%"), labels.map { it.text })
+        assertTrue(labels.none { it.text.startsWith("W") })
     }
 }

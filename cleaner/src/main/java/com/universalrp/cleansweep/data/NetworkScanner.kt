@@ -543,16 +543,13 @@ object NetworkScanner {
         )
     }
 
-    /** Rough signal strength from RSSI, the same curve Android uses for 5 bars. */
-    private fun signalPercentOf(rssi: Int): Int? {
-        if (rssi >= 0) return null
-        val percent = when {
-            rssi <= -100 -> 0
-            rssi >= -50 -> 100
-            else -> 2 * (rssi + 100)
-        }
-        return percent.coerceIn(0, 100)
-    }
+    /**
+     * Wi-Fi signal strength from the router's RSSI.
+     *
+     * 3.14 — one implementation only: [WifiSignalPolicy], which the status pill and the phone screen
+     * both use, so the number on the Wi-Fi card cannot disagree with the number in the pill.
+     */
+    private fun signalPercentOf(rssi: Int): Int? = WifiSignalPolicy.percent(rssi)
 
     suspend fun sweep(
         context: Context,

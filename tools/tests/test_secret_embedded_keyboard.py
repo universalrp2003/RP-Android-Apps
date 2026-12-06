@@ -44,12 +44,36 @@ class KeyboardLayoutTest(unittest.TestCase):
                          "the 3 dp side margins are what the owner asked to be removed")
 
     def test_language_key_sits_between_symbols_and_comma(self):
-        # "Move EN / தமிழ் to sit between ?123 and ,".
+        # 6 December 2026, the owner's newer instruction supersedes "Move EN / தமிழ் to sit between
+        # ?123 and ,": the draw-pad switch took that place and the language key moved to the end of
+        # the row, beside the space bar. What must not silently regress is that the language key is
+        # on the bottom row with the symbols key and the space bar, and reachable in both states.
         row = self.source.split('add(r, symbols ? "ABC" : "?123"', 1)[1]
-        language = row.index('add(r, tamil ? "தமிழ்" : "EN"')
-        comma = row.index('add(r, ",", .75f')
-        self.assertLess(language, comma,
-                        "the language key must come before the comma on the bottom row")
+        draw = row.index('KeyLayoutPolicy.DRAW_KEY_LABEL, 1.1f, this::openDrawingPad')
+        space = row.index('add(r, "space", 5.2f')
+        language = row.index('KeyLayoutPolicy.languageLabel(tamil)')
+        self.assertLess(draw, space, "the draw-pad key belongs before the space bar")
+        self.assertGreater(language, space,
+                           "the language key moved to the end of the row, after the space bar")
+        self.assertEqual(row.count('KeyLayoutPolicy.languageLabel(tamil)'), 1)
+        policy = (ROOT / 'tamilkeyboard/app/src/main/java/com/universalrp/tamilkeyboard/'
+                          'KeyLayoutPolicy.java').read_text()
+        self.assertIn('{"symbols", "drawPad", "space", "period", "enter", "language"}', policy)
+        self.assertIn('drawPadReplacedLanguageKey', policy)
+        embedded_policy = (P / 'src/main/java/com/universalrp/tamilkeyboard/KeyLayoutPolicy.java').read_text()
+        self.assertEqual(policy, embedded_policy,
+                         "the embedded copy must use the same pinned key order")
+
+    def test_pad_key_moves_the_ime_picker_to_the_toolbar(self):
+        """One draw-pad glyph must not mean two different things in the same keyboard."""
+        self.assertEqual(self.source.count('KeyLayoutPolicy.DRAW_KEY_LABEL'), 2,
+                         "the pad glyph is drawn once on the toolbar and once on the bottom row")
+        self.assertNotIn('showInputMethodPicker', self.source,
+                         "the keyboard picker left the toolbar when the globe became the pad")
+        # The setup app still offers "Choose keyboard" — that is Android's own settings page, not
+        # a toolbar key inside the keyboard.
+        self.assertIn('showInputMethodPicker', (ROOT / 'tamilkeyboard/app/src/main/java/'
+                                                'com/universalrp/tamilkeyboard/SetupActivity.java').read_text())
 
     def test_long_press_offers_select_all_copy_paste(self):
         for action, label in (('all', 'Select all'), ('copy', 'Copy'), ('paste', 'Paste')):
