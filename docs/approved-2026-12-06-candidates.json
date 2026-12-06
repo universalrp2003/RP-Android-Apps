@@ -23,13 +23,13 @@
       "artifact_digest": "sha256:3296a379651f4794493ecd04f93c2cdc0a58a479f7cdddaab0237a18f5ad1328",
       "apk_name": "CleanSweep-v3.14.apk",
       "apk_size": 14853603,
-      "apk_sha256": null,
+      "apk_sha256": "047c60dfde5e7cd75e85554fb372cec80c8bf639ffc619596557bf3ba4b315e1",
       "previous_tag": "live-guard-v3.13",
       "previous_apk": "CleanSweep-v3.13.apk",
       "previous_sha256": "925d5ee1019d31249ff7be8bfd8043d5ee084e91b31809d4d84746151393cece",
       "release_note": "releases/live-guard-v3.14.md",
-      "previous_size": 0,
-      "apk_sha256_note": "Not printed by run 47681603001 (its digest step was added afterwards). Verification run 47685821126 derived it from sha256.txt inside the artifact and matched it against the downloaded APK; fill this in from the publish run's receipt after publication."
+      "previous_size": 9257664,
+      "apk_sha256_note": "Derived from sha256.txt inside the pinned artifact and matched against the downloaded APK by verify runs 47685821126 and 47686688867; the candidate run itself did not print it."
     },
     "keyboard": {
       "tag": "tamilan-keyboard-v1.6",
