@@ -1,0 +1,45 @@
+"""Source guards for the offline-chat wiring; device tests are still required."""
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+WIFI = ROOT / 'secretmessage/wifi-test/app/src/main/java/com/rpideas/secretmessage/wifitest'
+PRODUCT = ROOT / 'secretmessage/product/src/main/java/com/rpideas/secretmessage/preview'
+
+class OfflineChatSafety(unittest.TestCase):
+    def test_chat_opens_before_any_network_request(self):
+        activity = (WIFI / 'WifiTestActivity.kt').read_text()
+        block = activity.split('override fun requestChat(deviceId: String)', 1)[1].split('override fun explainMissingDoorbell', 1)[0]
+        self.assertIn('session.openAwayChat(contact)', block)
+        self.assertNotIn('Doorbell.presence(', block)
+        session = (WIFI / 'LanChatSession.kt').read_text()
+        block = session.split('fun openAwayChat(contact: Contact)', 1)[1].split('fun connectAwayChat()', 1)[0]
+        self.assertLess(block.index('ConnectionState.Connected('), block.index('Doorbell.presence(inbox)'))
+        self.assertIn('scope.launch', block)
+        self.assertNotIn('if (contact.card == null) return', block)
+
+    def test_queue_requires_storage_and_bound_verified_peer(self):
+        view = (PRODUCT / 'chat/ChatViewModel.kt').read_text()
+        send = view.split('private fun dispatchSend(content: MessageContent)', 1)[1].split('fun flushQueuedForPeer', 1)[0]
+        self.assertIn('if (!persist())', send)
+        self.assertIn('mutableMessages.value = previousMessages', send)
+        self.assertLess(send.index('if (!persist())'), send.index('sendOnce('))
+        flush = view.split('fun flushQueuedForPeer(deviceId: String)', 1)[1].split('private fun handleIncoming', 1)[0]
+        self.assertIn('peerDeviceIdFor(key) != deviceId', flush)
+        self.assertIn('sendMlsApplicationMessageToPeer(payload, deviceId)', flush)
+        session = (WIFI / 'LanChatSession.kt').read_text()
+        self.assertIn('verifiedPeer.substringBefore(\' \') != expected', session)
+        bound = session.split('override suspend fun sendMlsApplicationMessageToPeer', 1)[1].split('override fun setIncomingPayloadListener', 1)[0]
+        self.assertIn('synchronized(lock)', bound)
+        self.assertIn('voiceSignals.handle()?.peerId != deviceId', bound)
+        self.assertIn('NativeBridge.nativeChatSend(text)', bound)
+
+    def test_unicode_can_be_queued_before_capabilities_are_known(self):
+        app = (WIFI / 'WifiTestApp.kt').read_text()
+        self.assertIn('sessionStatus == MlsSessionStatus.CONNECTED_MLS_VERIFIED && !unicodePeer', app)
+        session = (WIFI / 'LanChatSession.kt').read_text()
+        announcement = session.split('if (TextCapability.isAnnouncement(text))', 1)[1].split('if (voiceSignals.receive(text)', 1)[0]
+        self.assertIn('onVerified?.invoke(it)', announcement)
+
+if __name__ == '__main__':
+    unittest.main()

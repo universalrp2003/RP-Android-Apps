@@ -28,6 +28,12 @@ interface SecretMessageMlsTransport {
     /** Send one application payload through the authenticated two-member MLS session. */
     suspend fun sendMlsApplicationMessage(payload: DecryptedChatPayload): Boolean
 
+    /**
+     * Send a saved message only if the currently verified session still belongs to [deviceId].
+     * Implementations must check identity and send atomically against session replacement.
+     */
+    suspend fun sendMlsApplicationMessageToPeer(payload: DecryptedChatPayload, deviceId: String): Boolean = false
+
     /** Receive only MLS-authenticated, decrypted application payloads. */
     fun setIncomingPayloadListener(listener: (DecryptedChatPayload) -> Unit)
 

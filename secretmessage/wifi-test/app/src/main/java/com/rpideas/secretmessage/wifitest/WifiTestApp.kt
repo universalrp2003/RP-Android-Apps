@@ -76,6 +76,13 @@ internal fun WifiTestApp(
     onSettingsClosed: () -> Unit,
 ) {
     val connection by session.connection.collectAsStateWithLifecycle()
+    // Keep the selected chat visible during background hosting/joining. A safety comparison must
+    // still take over the screen when required; it is never replaced by a fake verified state.
+    val waitingPeer = session.waitingPeer()
+    val chatConnection = if (waitingPeer != null &&
+        (connection is ConnectionState.Hosting || connection is ConnectionState.Joining)) {
+        ConnectionState.Connected(SafetyPrompt("", PeerStatus.KNOWN, waitingPeer))
+    } else connection
     val attachments by session.attachments.collectAsStateWithLifecycle()
     val attachmentState = attachments?.worker?.state?.collectAsStateWithLifecycle()?.value
     val unicodePeer by session.unicodePeer.collectAsStateWithLifecycle()
@@ -96,7 +103,7 @@ internal fun WifiTestApp(
     // stays connected underneath, so going back in costs nothing and nothing is lost.
     var chatHidden by remember { mutableStateOf(false) }
     // A new session always shows its chat: the flag is about this chat, not the next one.
-    LaunchedEffect(connection) { if (connection !is ConnectionState.Connected) chatHidden = false }
+    LaunchedEffect(chatConnection) { if (chatConnection !is ConnectionState.Connected) chatHidden = false }
     // Filled from the session's own timings when a chat is running; never persisted.
     val lastConnectionFacts = remember(connection) {
         val connected = connection as? ConnectionState.Connected
@@ -252,7 +259,7 @@ internal fun WifiTestApp(
      * "Online · ready for chats" — the phone was displaying a fact it had stopped checking.
      */
     val showingPhoneList = !appLock.locked && !showSettings && !showGuide &&
-        (connection is ConnectionState.Idle || (connection is ConnectionState.Connected && chatHidden))
+        (connection is ConnectionState.Idle || (chatConnection is ConnectionState.Connected && chatHidden))
     LaunchedEffect(showingPhoneList, contacts, resumeCount, doorbell) {
         if (!showingPhoneList) return@LaunchedEffect
         while (true) {
@@ -313,7 +320,7 @@ internal fun WifiTestApp(
                     // Connected but stepped out: the phone list, with the chat still live behind it.
                     // Back from here returns to the chat, and tapping the row does too — the list
                     // is a place you can see the phones from without losing the conversation.
-                    connection is ConnectionState.Connected && chatHidden -> {
+                    chatConnection is ConnectionState.Connected && chatHidden -> {
                         BackHandler(onBack = { chatHidden = false })
                         MessengerHome(
                             contacts = contacts,
@@ -337,7 +344,7 @@ internal fun WifiTestApp(
                             onResumeChat = { chatHidden = false },
                         )
                     }
-                    connection is ConnectionState.Connected -> {
+                    chatConnection is ConnectionState.Connected -> {
                         // Back closes the chat and returns to the phone list — one step back, like
                         // every other screen. It used to call moveTaskToBack, which sent the entire
                         // app to the home screen: the owner pressed back once inside a chat and the
@@ -362,7 +369,9 @@ internal fun WifiTestApp(
                                 // this phone's behalf until the other phone answers.
                                 statusDescription = tr(
                                     if (session.isWaitingForPeer()) {
-                                        "Waiting for the other phone · messages are kept encrypted on this phone and send by themselves when it comes back"
+                                        if (contacts.firstOrNull { it.deviceId == session.waitingPeer() }?.card == null)
+                                            "No connection details. Use an invitation to connect this phone."
+                                        else "Waiting for a verified connection. Files and voice require a live connection."
                                     } else statusDescription,
                                 ),
                                 notice = chatNotice,
@@ -371,20 +380,20 @@ internal fun WifiTestApp(
                                 onBackspace = viewModel::backspace,
                                 onInsertInlineGlyph = { strokes, heightDp -> viewModel.insertGlyph(strokes, heightDp) },
                                 onSendInlineMessage = {
-                                    chatNotice = if (!unicodePeer && TextCapability.requiresUnicode(
+                                    chatNotice = if (sessionStatus == MlsSessionStatus.CONNECTED_MLS_VERIFIED && !unicodePeer && TextCapability.requiresUnicode(
                                             com.rpideas.secretmessage.preview.model.MessageContent(inlineSegments = composer))) {
                                         tr("⚠︎ other phone cannot read this text · update it")
                                     } else if (viewModel.sendComposedMessage()) {
                                         null
                                     } else {
-                                        tr("⚠︎ too large · remove a drawing")
+                                        tr("Could not save or send the message. Check storage and message size.")
                                     }
                                 },
                                 onSendFullPicture = { strokes ->
                                     chatNotice = if (viewModel.sendPicture(strokes)) {
                                         null
                                     } else {
-                                        tr("⚠︎ too large · simplify the picture")
+                                        tr("Could not save or send the message. Check storage and message size.")
                                     }
                                 },
                                 onOpenSettings = { showSettings = true },
@@ -395,7 +404,7 @@ internal fun WifiTestApp(
                                 wording = WifiWording.chat,
                                 onEndChat = session::endChat,
                                 headerActions = {
-                                    val peer = (connection as ConnectionState.Connected).prompt.peerDevice
+                                    val peer = (chatConnection as ConnectionState.Connected).prompt.peerDevice
                                     val autoStart = pendingVoice?.permits(peer, SystemClock.elapsedRealtime(),
                                         sessionStatus == MlsSessionStatus.CONNECTED_MLS_VERIFIED && session.voiceSignals.handle()?.peerId == peer,
                                         lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) == true
@@ -406,7 +415,7 @@ internal fun WifiTestApp(
                                             contentDescription = tr("Check the connection"))
                                     }
                                 },
-                                headerTitle = (connection as ConnectionState.Connected).prompt.peerDevice.let { device ->
+                                headerTitle = (chatConnection as ConnectionState.Connected).prompt.peerDevice.let { device ->
                                     contacts.firstOrNull { it.deviceId == device }?.label
                                         ?: tr("Phone {0}", PeerPins.formatDeviceId(device))
                                 },

@@ -211,7 +211,7 @@ class PersistenceTest(unittest.TestCase):
 
     def test_saving_happens_on_every_change(self):
         view = (PRODUCT / "chat" / "ChatViewModel.kt").read_text(encoding="utf-8")
-        commit = view.split("private fun commit(transition: ChatTransition) {", 1)[1][:400]
+        commit = view.split("private fun commit(transition: ChatTransition) {", 1)[1].split("private fun sendOnce", 1)[0]
         self.assertIn("persist()", commit,
                       "a message that is only saved on exit is lost when Android kills the app")
 

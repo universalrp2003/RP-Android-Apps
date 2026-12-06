@@ -142,21 +142,17 @@ internal fun MessengerHome(
                     val callingYou = ring?.invite?.contact?.deviceId == contact.deviceId
                     val status = when {
                         callingYou -> tr("Calling you now")
-                        contact.card == null -> tr("Tap to send an invite and start a chat")
+                        contact.card == null -> tr("No connection details · tap to open chat")
                         presence[contact.deviceId] == Doorbell.Presence.ONLINE -> tr("Online · ready for chats")
                         presence[contact.deviceId] == Doorbell.Presence.OFFLINE -> tr("Not reachable now")
                         presence[contact.deviceId] == Doorbell.Presence.UNKNOWN -> tr("Online status unavailable")
                         else -> tr("Checking…")
                     }
-                    // Tapping the row always does something. It used to be disabled when the phone
-                    // had never shared its doorbell, so a person tapped a remembered phone and
-                    // nothing happened at all — the owner's "not reachable device chat window not
-                    // opening, can't send anything". Now the tap explains what is missing instead
-                    // of silently ignoring the person.
+                    // Open the remembered conversation even without connection details. A card or
+                    // invitation is still needed to reach the other phone.
                     Row(Modifier.fillMaxWidth().clickable {
                         when {
                             callingYou -> actions.answerRing()
-                            contact.card == null -> actions.explainMissingDoorbell(contact.deviceId)
                             else -> actions.requestChat(contact.deviceId)
                         }
                     }.padding(start = 18.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
@@ -182,7 +178,6 @@ internal fun MessengerHome(
                                 onClick = {
                                     when {
                                         callingYou -> actions.answerRing()
-                                        contact.card == null -> actions.explainMissingDoorbell(contact.deviceId)
                                         else -> actions.requestChat(contact.deviceId)
                                     }
                                 },

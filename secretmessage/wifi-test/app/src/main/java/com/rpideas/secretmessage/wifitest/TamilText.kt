@@ -655,6 +655,16 @@ internal object TamilText {
             "⚠︎ ஒலிவாங்கலுக்கு அனுமதி அளித்து மீண்டும் அழுத்தவும்",
         "Wait until the chat has ended." to
             "உரையாடல் முடியும் வரை காத்திருங்கள்.",
+        "Waiting for a verified connection" to
+            "சரிபார்க்கப்பட்ட இணைப்புக்காகக் காத்திருக்கிறது",
+        "Waiting for a verified connection. Files and voice require a live connection." to
+            "சரிபார்க்கப்பட்ட இணைப்புக்காகக் காத்திருக்கிறது. கோப்புகளுக்கும் குரல் செய்திகளுக்கும் நேரடி இணைப்பு தேவை.",
+        "No connection details. Use an invitation to connect this phone." to
+            "இணைப்பு விவரங்கள் இல்லை. இந்தத் தொலைபேசியை இணைக்க அழைப்பைப் பயன்படுத்தவும்.",
+        "No connection details · tap to open chat" to
+            "இணைப்பு விவரங்கள் இல்லை · உரையாடலைத் திறக்கத் தொடவும்",
+        "Could not save or send the message. Check storage and message size." to
+            "செய்தியைச் சேமிக்கவோ அனுப்பவோ முடியவில்லை. சேமிப்பிடத்தையும் செய்தியின் அளவையும் சரிபார்க்கவும்.",
         "Waiting for the other phone" to
             "மற்ற தொலைபேசிக்காகக் காத்திருக்கிறது",
         "Waiting for the other phone (up to 3 minutes)" to

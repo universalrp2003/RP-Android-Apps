@@ -493,7 +493,7 @@ private fun statusLine(message: EphemeralMessage, nowElapsedMillis: Long): Strin
         MessageDeliveryState.SENDING_UNDELIVERED -> t("Not delivered · removed in {0}s", remaining)
         // Waiting is not a failure and must not read like one: the message is safe on this phone
         // and leaves by itself when the other phone is reachable again.
-        MessageDeliveryState.QUEUED_FOR_PEER -> t("Waiting for the other phone · sends by itself")
+        MessageDeliveryState.QUEUED_FOR_PEER -> t("Waiting for a verified connection")
         MessageDeliveryState.DELIVERED_WAITING_VIEW ->
             if (message.isFromLocalUser) t("Delivered · waiting to be viewed") else t("New · countdown starts when viewed")
         MessageDeliveryState.VIEWED_COUNTING_DOWN -> t("Viewed · {0} left", formatClock(remaining))
