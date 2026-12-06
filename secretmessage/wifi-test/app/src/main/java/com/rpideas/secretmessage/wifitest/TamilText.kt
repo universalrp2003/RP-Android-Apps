@@ -59,6 +59,7 @@ internal object TamilText {
         "One voice message at a time. Tap Done to remove it and receive another." to "ஒரு நேரத்தில் ஒரு குரல் செய்தி மட்டும். அதை நீக்கி அடுத்ததைப் பெற முடிந்தது என்பதைத் தட்டவும்.",
         "File saved to Downloads." to "கோப்பு Downloads-இல் சேமிக்கப்பட்டது.",
         "Could not save to Downloads. Use Save file to retry." to "Downloads-இல் சேமிக்க முடியவில்லை. மீண்டும் முயற்சிக்க கோப்பைச் சேமி என்பதைப் பயன்படுத்தவும்.",
+        "Could not remove the sent file from the waiting queue." to "அனுப்பிய கோப்பைக் காத்திருப்புப் பட்டியலிலிருந்து நீக்க முடியவில்லை.",
         "Invitation code" to "அழைப்புக் குறியீடு",
         "Paste invitation" to "அழைப்பை ஒட்டு",
         "Copy a valid invitation first." to "முதலில் சரியான அழைப்பை நகலெடுக்கவும்.",

@@ -304,4 +304,47 @@ class AttachmentTransferWorkerTest {
             } finally { receiver.close(); channel.close() }
         }
     }
+    @Test fun senderOutboxIsRemovedOnlyAfterMatchingReceiptAndDeleteFailureRetainsIt() = runBlocking {
+        for (deleteFails in listOf(false, true)) {
+            val wires = LinkedBlockingQueue<String>()
+            val channel = VerifiedAttachmentChannel { wires.offer(it) }
+            val pin = "aaaaaaaaaaaaaaaa " + "a".repeat(64)
+            val handle = channel.openVerified(pin)!!
+            val key = SecretKeySpec(ByteArray(32) { (it + 1).toByte() }, "AES")
+            val outbox = EncryptedAttachmentOutbox(temp.newFolder("sender-receipt-$deleteFails"), { key })
+            val bytes = byteArrayOf(1, 2, 3)
+            val item = outbox.enqueue(pin, "file.bin", "application/octet-stream", false, bytes.inputStream())
+            var deliveries = 0
+            val sender = AttachmentTransferWorker(channel, handle, onDelivered = { state ->
+                deliveries++
+                assertTrue(state.outgoing)
+                assertEquals(item.offer.id, state.transferId)
+                if (deleteFails) error("simulated storage failure")
+                check(outbox.delete(pin, state.transferId))
+            }, now = { 10L })
+            try {
+                assertTrue(sender.start())
+                assertTrue(sender.offer(item.offer) { outbox.open(pin, item.offer.id) })
+                assertTrue(AttachmentSignalCodec.decode(wires.poll(5, TimeUnit.SECONDS)!!) is AttachmentSignalCodec.Frame.Offer)
+                assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Control(item.offer.id, AttachmentSignalCodec.ControlKind.ACCEPT))))
+                val chunk = AttachmentSignalCodec.decode(wires.poll(5, TimeUnit.SECONDS)!!) as AttachmentSignalCodec.Frame.Chunk
+                assertArrayEquals(bytes, chunk.data)
+                assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Progress(item.offer.id, bytes.size.toLong()))))
+                assertEquals(AttachmentSignalCodec.Frame.Control(item.offer.id, AttachmentSignalCodec.ControlKind.FINISH),
+                    AttachmentSignalCodec.decode(wires.poll(5, TimeUnit.SECONDS)!!))
+                // A receipt for another transfer must not release this sender copy.
+                assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Control("f".repeat(32), AttachmentSignalCodec.ControlKind.RECEIVED))))
+                assertEquals(1, outbox.list(pin).size)
+                assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Control(item.offer.id, AttachmentSignalCodec.ControlKind.RECEIVED))))
+                withTimeout(5_000) { sender.state.first { it.phase == AttachmentTransferEngine.Phase.COMPLETE } }
+                assertEquals(1, deliveries)
+                assertEquals(if (deleteFails) 1 else 0, outbox.list(pin).size)
+                if (deleteFails) assertTrue(sender.issue.value!!.contains("waiting queue"))
+                assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Control(item.offer.id, AttachmentSignalCodec.ControlKind.RECEIVED))))
+                // Repeated receipts cannot call the deletion handler a second time.
+                Thread.sleep(100)
+                assertEquals(1, deliveries)
+            } finally { sender.close(); channel.close() }
+        }
+    }
 }

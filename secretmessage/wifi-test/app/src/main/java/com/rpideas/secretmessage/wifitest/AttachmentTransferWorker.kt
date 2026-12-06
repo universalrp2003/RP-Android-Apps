@@ -22,6 +22,7 @@ internal class AttachmentTransferWorker(
     private val handle: VerifiedAttachmentChannel.Handle,
     private val afterClose: () -> Unit = {},
     private val onCompleted: (AttachmentTransferEngine.Snapshot) -> String? = { null },
+    private val onDelivered: (AttachmentTransferEngine.Snapshot) -> Unit = {},
     private val beforeReceipt: ((AttachmentTransferEngine.Snapshot) -> Boolean)? = null,
     private val enabled: () -> Boolean = { true },
     private val now: () -> Long,
@@ -218,17 +219,26 @@ internal class AttachmentTransferWorker(
         } catch (_: Exception) { engine.transportFailed() }
         // Only after FINISH verified the digest and closed the private file. Complete the local
         // save before publishing COMPLETE, so Done cannot race a queued export.
-        if (engine.state.phase == AttachmentTransferEngine.Phase.COMPLETE && !engine.state.outgoing) {
+        if (engine.state.phase == AttachmentTransferEngine.Phase.COMPLETE) {
             if (!completionHandled) {
                 completionHandled = true
-                mutableIssue.value = try { onCompleted(engine.state) } catch (_: Exception) { "Could not save to Downloads. Use Save file to retry." }
-                // An inbound voice note or file that finished while the chat was closed announces
-                // itself. Keyed on the transfer identity so a repaint cannot alert twice.
                 val state = engine.state
-                val key = "${state.name}:${state.size}:${state.voice}"
-                if (key != announced) {
-                    announced = key
-                    onCompletedWhileAway?.let { runCatching { it(state.voice, state.name) } }
+                if (state.outgoing) {
+                    // The engine reaches sender COMPLETE only on the matching verified receipt.
+                    // A durable outbox owner can delete that one peer-bound item here; failures
+                    // stay visible, and the saved copy remains available for an idempotent retry.
+                    if (runCatching { onDelivered(state) }.isFailure) {
+                        mutableIssue.value = "Could not remove the sent file from the waiting queue."
+                    }
+                } else {
+                    mutableIssue.value = try { onCompleted(state) } catch (_: Exception) { "Could not save to Downloads. Use Save file to retry." }
+                    // An inbound voice note or file that finished while the chat was closed announces
+                    // itself. Keyed on the transfer identity so a repaint cannot alert twice.
+                    val key = "${state.name}:${state.size}:${state.voice}"
+                    if (key != announced) {
+                        announced = key
+                        onCompletedWhileAway?.let { runCatching { it(state.voice, state.name) } }
+                    }
                 }
             }
         } else {
