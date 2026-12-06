@@ -3,7 +3,7 @@
 - The status pill now shows the Wi-Fi signal as a percentage as well, calculated from the router's measured dBm on the same 0–100 scale and with the same colours as the SIM reading: red 0–24%, yellow 25–59%, green 60–100%. While Wi-Fi is connected it appears as **W 72%**; on mobile data the SIM percentages come back exactly as before.
 - Wi-Fi and SIM are never added together or substituted for one another. The reading appears only while Wi-Fi is the link carrying the phone's traffic, and a link that reports no usable dBm shows nothing rather than borrowing another number. Signal % is a position on a dBm range, not internet speed, not reception quality and not the carrier's or router's own reading.
 - The Home screen shows the same Wi-Fi reading on its own line under the SIM line, from the same calculation, so the two screens cannot disagree. The Wi-Fi details screen uses that one calculation too.
-- This candidate passed unit tests and lint. It has **not** been installed on a physical phone, and the Wi-Fi percentage has not been compared with a real router's report. Update without uninstalling or clearing data.
+- This candidate passed unit tests and lint. It has not been installed on a phone, and the Wi-Fi percentage has not been compared with a real router's report. Update without uninstalling or clearing data.
 
 ## தமிழ்
 
