@@ -31,10 +31,11 @@ class WifiSignalPolicyTest {
 
     @Test fun everyDbmStepMovesTheNumber() {
         val numbers = (-100..-50).map { WifiSignalPolicy.percent(it)!! }
-        // 51 readings, paired two-to-one on the clamp edges only; nothing in the middle repeats.
+        // 51 readings, two points per dBm, so every one of them is a different number and only the
+        // two exact range ends sit on a clamp.
         assertEquals(numbers.size, numbers.distinct().size)
-        assertEquals(2, numbers.count { it == 0 })
-        assertEquals(2, numbers.count { it == 100 })
+        assertEquals(1, numbers.count { it == 0 })
+        assertEquals(1, numbers.count { it == 100 })
         assertEquals((-98..-52).map { 2 * (it + 100) }.toSet(),
             (-98..-52).map { WifiSignalPolicy.percent(it) }.toSet())
     }
