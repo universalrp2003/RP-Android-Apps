@@ -110,6 +110,11 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
                     if (state.phase == Phase.SENDING && outbound?.received(peer, frame.id, now) == true) state = state.copy(phase = Phase.COMPLETE)
                     emptyList()
                 }
+                AttachmentSignalCodec.ControlKind.ALREADY_RECEIVED -> {
+                    if (state.phase == Phase.OFFER_SENT && offer?.durable == true &&
+                        outbound?.alreadyReceived(peer, frame.id, now) == true) state = state.copy(phase = Phase.COMPLETE)
+                    emptyList()
+                }
             }
             is AttachmentSignalCodec.Frame.Chunk -> {
                 if (state.phase != Phase.RECEIVING) emptyList()
@@ -173,6 +178,16 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
         cancelLocal()
         return message
     }
+    /** Replay an authenticated expiry tombstone without republishing deleted attachment bytes. */
+    fun replayExpiredReceipt(): List<AttachmentSignalCodec.Frame> {
+        val current = offer ?: return emptyList()
+        if (state.phase != Phase.OFFER_RECEIVED || !current.durable) return emptyList()
+        inbound?.decline()
+        inbound = null; outbound = null; offer = null; deadline = 0; durableIncoming = false
+        state = Snapshot()
+        return listOf(AttachmentSignalCodec.Frame.Control(current.id, AttachmentSignalCodec.ControlKind.ALREADY_RECEIVED))
+    }
+
     /**
      * Preserve only checkpoint-backed receives when a connection is lost. A plain cache target is
      * never treated as resumable. The next verified session must reconstruct a fresh engine and

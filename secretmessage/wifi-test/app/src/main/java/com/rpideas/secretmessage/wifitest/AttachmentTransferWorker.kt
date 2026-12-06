@@ -26,6 +26,8 @@ internal class AttachmentTransferWorker(
     private val beforeReceipt: ((AttachmentTransferEngine.Snapshot) -> Boolean)? = null,
     /** Optional standing consent for durable offers, evaluated and opened on this worker. */
     private val autoDurableTarget: ((AttachmentSignalCodec.Frame.Offer) -> ResumeTarget)? = null,
+    /** Return true only after authenticating a committed expiry tombstone for this exact offer. */
+    private val autoDurableReceipt: ((AttachmentSignalCodec.Frame.Offer) -> Boolean)? = null,
     /** Releases the previous receiver owner before reopening a paused checkpoint in this session. */
     private val releasePaused: ((AttachmentTransferEngine.Snapshot) -> Boolean)? = null,
     /** A receiver owner can release terminal state after commit failures and cancellation. */
@@ -41,7 +43,7 @@ internal class AttachmentTransferWorker(
     data class ReceiveTarget(val output: OutputStream, val discard: () -> Unit)
     data class ResumeTarget(val output: OutputStream, val prefix: InputStream, val checkpoint: Long,
                             val discard: () -> Unit)
-    init { require(autoDurableTarget == null || beforeReceipt != null) { "Durable receive requires a commit hook" } }
+    init { require((autoDurableTarget == null && autoDurableReceipt == null) || beforeReceipt != null) { "Durable receive requires a commit hook" } }
     private val worker = Executors.newSingleThreadScheduledExecutor()
     private val engine = AttachmentTransferEngine(handle)
     private val closed = AtomicBoolean(false)
@@ -276,13 +278,17 @@ internal class AttachmentTransferWorker(
                             engine.state.transferId == frame.id && autoDurableTarget != null) {
                             try {
                                 val pending = checkNotNull(engine.pendingOffer())
-                                val target = autoDurableTarget.invoke(pending)
-                                val resumed = engine.resume(target.output, target.prefix, target.checkpoint, target.discard, now())
-                                if (resumed.isEmpty()) {
-                                    runCatching { target.output.close() }
-                                    if (runCatching { target.discard() }.isFailure) cleanupFailed = true
+                                if (autoDurableReceipt?.invoke(pending) == true) {
+                                    engine.replayExpiredReceipt()
+                                } else {
+                                    val target = autoDurableTarget.invoke(pending)
+                                    val resumed = engine.resume(target.output, target.prefix, target.checkpoint, target.discard, now())
+                                    if (resumed.isEmpty()) {
+                                        runCatching { target.output.close() }
+                                        if (runCatching { target.discard() }.isFailure) cleanupFailed = true
+                                    }
+                                    resumed
                                 }
-                                resumed
                             } catch (_: Exception) {
                                 mutableIssue.value = "Could not save the received file. It will need to be retried."
                                 engine.decline()

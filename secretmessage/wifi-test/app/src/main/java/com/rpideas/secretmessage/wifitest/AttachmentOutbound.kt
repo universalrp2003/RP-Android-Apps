@@ -120,6 +120,12 @@ internal class AttachmentOutbound(
         if (!matches(peer, id) || phase != Phase.WAITING_RECEIPT || expired(now)) return false
         phase = Phase.COMPLETE; return true
     }
+    /** A matching durable receiver may replay a previously committed, now-expired receipt. */
+    @Synchronized fun alreadyReceived(peer: VerifiedAttachmentChannel.Handle, id: String, now: Long): Boolean {
+        if (!matches(peer, id) || phase != Phase.WAITING_ACCEPT || expired(now)) return false
+        phase = Phase.COMPLETE
+        return true
+    }
     @Synchronized fun declined(peer: VerifiedAttachmentChannel.Handle, id: String): Boolean {
         if (!matches(peer, id) || phase != Phase.WAITING_ACCEPT) return false
         phase = Phase.DECLINED; return true

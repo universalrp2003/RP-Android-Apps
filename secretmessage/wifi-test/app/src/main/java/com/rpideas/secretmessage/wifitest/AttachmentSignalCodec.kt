@@ -37,7 +37,7 @@ internal object AttachmentSignalCodec {
         data class Resume(override val id: String, val nextOffset: Long) : Frame
         data class Control(override val id: String, val kind: ControlKind) : Frame
     }
-    enum class ControlKind(val wire: Int) { ACCEPT(2), DECLINE(3), FINISH(5), RECEIVED(6), CANCEL(7) }
+    enum class ControlKind(val wire: Int) { ACCEPT(2), DECLINE(3), FINISH(5), RECEIVED(6), CANCEL(7), ALREADY_RECEIVED(11) }
 
     fun encode(frame: Frame): String {
         require(valid(frame)) { "invalid attachment frame" }

@@ -28,6 +28,14 @@ internal class DurableAttachmentReceiver(
     )
     private var active: Active? = null
 
+    /** A deleted/expired completed item retains an authenticated receipt but no media bytes. */
+    fun alreadyReceived(offer: AttachmentSignalCodec.Frame.Offer, nowMillis: Long = System.currentTimeMillis()): Boolean {
+        check(active == null) { "Another checkpoint is active" }
+        val checkpoint = checkpointFor(offer)
+        checkpoint.expireIfDue(nowMillis)
+        return checkpoint.isTombstoned()
+    }
+
     /** Must be called by the worker only after the recipient has allowed this offer. */
     fun openTarget(offer: AttachmentSignalCodec.Frame.Offer): AttachmentTransferWorker.ResumeTarget {
         check(active == null) { "Another checkpoint is active" }

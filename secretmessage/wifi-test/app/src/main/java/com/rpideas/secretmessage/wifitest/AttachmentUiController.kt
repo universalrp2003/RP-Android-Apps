@@ -66,6 +66,9 @@ internal class AttachmentUiController(
         }, autoDurableTarget = if (durableReceiverFactory == null) null else { offer ->
             val owner = durableReceiver ?: durableReceiverFactory.invoke().also { durableReceiver = it }
             owner.openTarget(offer).also { durableId = offer.id }
+        }, autoDurableReceipt = if (durableReceiverFactory == null) null else { offer ->
+            val owner = durableReceiver ?: durableReceiverFactory.invoke().also { durableReceiver = it }
+            owner.alreadyReceived(offer)
         }, releasePaused = if (durableReceiverFactory == null) null else { snapshot ->
             val released = durableReceiver?.release(snapshot) == true
             if (released) durableId = null

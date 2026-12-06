@@ -81,6 +81,45 @@ class DurableAttachmentOutboxWorkerTest {
         } finally { sender.close(); receiver.close(); a.close(); b.close() }
     }
 
+    @Test fun expiredReceiveReplaysReceiptWithoutRestoringOrRepublishingBytes() = runBlocking {
+        val outbox = EncryptedAttachmentOutbox(temp.newFolder(), { senderKey })
+        val data = byteArrayOf(2, 4, 6)
+        val item = outbox.enqueue(pinB, "file.bin", "application/octet-stream", false, data.inputStream())
+        val root = temp.newFolder()
+        val wires = LinkedBlockingQueue<Pair<Int, String>>()
+        val a = VerifiedAttachmentChannel { wires.offer(0 to it) }
+        val b = VerifiedAttachmentChannel { wires.offer(1 to it) }
+        val senderHandle = a.openVerified(pinB)!!
+        val receiverHandle = b.openVerified(pinA)!!
+        val old = EncryptedAttachmentCheckpoint(root, { receiverKey }, receiverHandle, item.offer, nowMillis = { 0L })
+        old.openAppender().use { it.write(data) }
+        assertTrue(old.markComplete()); assertTrue(old.expireIfDue(10_080_000L))
+        val owner = DurableAttachmentReceiver { offer -> EncryptedAttachmentCheckpoint(root, { receiverKey }, receiverHandle, offer) }
+        var published = false
+        val sender = AttachmentTransferWorker(a, senderHandle, queuedOutbox = { outbox }, now = { 10L })
+        val receiver = AttachmentTransferWorker(b, receiverHandle, beforeReceipt = owner::commitBeforeReceipt,
+            autoDurableTarget = { error("expired bytes must not be reopened") },
+            autoDurableReceipt = { owner.alreadyReceived(it, 10_080_000L) },
+            onCompleted = { published = true; null }, now = { 10L })
+        try {
+            assertTrue(sender.start()); assertTrue(receiver.start())
+            val capability = java.util.Base64.getEncoder().encodeToString(byteArrayOf(1, 9, 1, 1))
+            assertTrue(a.receiveCapability(senderHandle, capability)); assertTrue(sender.wakeOutbox())
+            val offer = wires.poll(5, TimeUnit.SECONDS)!!
+            assertEquals(0, offer.first); assertTrue(b.receive(offer.second))
+            val receipt = wires.poll(5, TimeUnit.SECONDS)!!
+            assertEquals(1, receipt.first)
+            assertEquals(AttachmentSignalCodec.Frame.Control(item.offer.id, AttachmentSignalCodec.ControlKind.ALREADY_RECEIVED),
+                AttachmentSignalCodec.decode(receipt.second))
+            assertTrue(a.receive(receipt.second))
+            withTimeout(5_000) { sender.state.first { it.phase == AttachmentTransferEngine.Phase.COMPLETE } }
+            assertTrue(outbox.list(pinB).isEmpty())
+            assertFalse(published)
+            assertFalse(java.io.File(root, "${item.offer.id}/data").exists())
+            assertNull(wires.poll(150, TimeUnit.MILLISECONDS))
+        } finally { sender.close(); receiver.close(); a.close(); b.close() }
+    }
+
     @Test fun oldPeerAndChangedKeyCannotReceiveTheWaitingQueue() {
         val store = EncryptedAttachmentOutbox(temp.newFolder(), { senderKey })
         val item = store.enqueue(pinB, "file.bin", "application/octet-stream", false, byteArrayOf(1, 2).inputStream())
