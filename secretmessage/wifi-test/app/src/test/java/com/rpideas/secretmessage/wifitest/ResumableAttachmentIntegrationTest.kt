@@ -61,4 +61,45 @@ class ResumableAttachmentIntegrationTest {
         assertTrue(outbox.delete(bob.peerId, queued.offer.id))
         assertTrue(outbox.list(bob.peerId).isEmpty())
     }
+    @Test fun lostReceiptCanBeReissuedWithoutRetransmittingTheCompletedFile() {
+        val senderRoot = temp.newFolder("sender-lost-receipt")
+        val receiverRoot = temp.newFolder("receiver-lost-receipt")
+        val outbox = EncryptedAttachmentOutbox(senderRoot, { senderKey })
+        val item = outbox.enqueue(bob.peerId, "file.bin", "application/octet-stream", false, payload.inputStream())
+        var checkpoint = EncryptedAttachmentCheckpoint(receiverRoot, { receiverKey }, alice, item.offer)
+        val sender = AttachmentTransferEngine(bob)
+        val receiver = AttachmentTransferEngine(alice)
+        receiver.receive(alice, sender.offer(item.offer, { outbox.open(bob.peerId, item.offer.id) }, 0).single(), 1)
+        var frames = sender.receive(bob, receiver.resume(checkpoint.openAppender(), checkpoint.openPrefix(), 0, {}, 2).single(), 3)
+        var withheldReceipt: AttachmentSignalCodec.Frame.Control? = null
+        var rounds = 0
+        while (frames.isNotEmpty()) {
+            val replies = frames.flatMap { receiver.receive(alice, it, 4) }
+            withheldReceipt = replies.filterIsInstance<AttachmentSignalCodec.Frame.Control>()
+                .firstOrNull { it.kind == AttachmentSignalCodec.ControlKind.RECEIVED } ?: withheldReceipt
+            frames = replies.filterNot { it is AttachmentSignalCodec.Frame.Control && it.kind == AttachmentSignalCodec.ControlKind.RECEIVED }
+                .flatMap { sender.receive(bob, it, 5) }
+            assertTrue(++rounds < 8)
+        }
+        assertNotNull(withheldReceipt)
+        assertEquals(AttachmentTransferEngine.Phase.SENDING, sender.state.phase)
+        assertTrue(checkpoint.markComplete())
+        sender.close(); receiver.close()
+        assertEquals(1, outbox.list(bob.peerId).size)
+
+        val aliceAgain = alice.copy(generation = 2)
+        val bobAgain = bob.copy(generation = 2)
+        checkpoint = EncryptedAttachmentCheckpoint(receiverRoot, { receiverKey }, aliceAgain, item.offer)
+        assertTrue(checkpoint.isComplete()) // UI can suppress a second completed item
+        val senderAgain = AttachmentTransferEngine(bobAgain)
+        val receiverAgain = AttachmentTransferEngine(aliceAgain)
+        receiverAgain.receive(aliceAgain, senderAgain.offer(item.offer, { outbox.open(bob.peerId, item.offer.id) }, 10).single(), 11)
+        val resume = receiverAgain.resume(checkpoint.openAppender(), checkpoint.openPrefix(), checkpoint.offset(), {}, 12).single()
+        val finish = senderAgain.receive(bobAgain, resume, 13)
+        assertTrue(finish.none { it is AttachmentSignalCodec.Frame.Chunk })
+        val receipt = receiverAgain.receive(aliceAgain, finish.single(), 14).single()
+        senderAgain.receive(bobAgain, receipt, 15)
+        assertEquals(AttachmentTransferEngine.Phase.COMPLETE, senderAgain.state.phase)
+        assertTrue(outbox.delete(bob.peerId, item.offer.id))
+    }
 }
