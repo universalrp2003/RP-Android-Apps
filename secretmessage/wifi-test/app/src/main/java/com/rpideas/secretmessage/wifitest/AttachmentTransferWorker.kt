@@ -28,6 +28,10 @@ internal class AttachmentTransferWorker(
     private val autoDurableTarget: ((AttachmentSignalCodec.Frame.Offer) -> ResumeTarget)? = null,
     /** Releases the previous receiver owner before reopening a paused checkpoint in this session. */
     private val releasePaused: ((AttachmentTransferEngine.Snapshot) -> Boolean)? = null,
+    /** A receiver owner can release terminal state after commit failures and cancellation. */
+    private val onTerminal: ((AttachmentTransferEngine.Snapshot) -> Unit)? = null,
+    /** Durable completions already have a persistent inbox row and need no panel acknowledgement. */
+    private val retireDurableIncoming: Boolean = false,
     /** Opt-in only: open Keystore/storage on this worker, never on the UI thread. */
     private val queuedOutbox: (() -> EncryptedAttachmentOutbox)? = null,
     private val enabled: () -> Boolean = { true },
@@ -389,6 +393,16 @@ internal class AttachmentTransferWorker(
         } else {
             completionHandled = false
             announced = null
+        }
+        val terminal = engine.state
+        if (terminal.phase in setOf(AttachmentTransferEngine.Phase.COMPLETE, AttachmentTransferEngine.Phase.FAILED,
+                AttachmentTransferEngine.Phase.CANCELLED, AttachmentTransferEngine.Phase.DECLINED)) {
+            onTerminal?.let { runCatching { it(terminal) } }
+        }
+        if (retireDurableIncoming && terminal.phase in setOf(AttachmentTransferEngine.Phase.COMPLETE,
+                AttachmentTransferEngine.Phase.FAILED, AttachmentTransferEngine.Phase.CANCELLED) &&
+            !terminal.outgoing && engine.isDurableIncoming()) {
+            engine.reset()
         }
         refresh()
         return sent

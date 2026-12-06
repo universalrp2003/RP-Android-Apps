@@ -928,8 +928,16 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                     }
                 }
                 mutableAttachments.value = attachmentHandle?.let { handle ->
-                    runCatching { AttachmentUiController(app, attachmentSignals, handle, enabled = { features.choices.value.files }) }
-                        .getOrNull()
+                    runCatching {
+                        AttachmentUiController(app, attachmentSignals, handle, enabled = { features.choices.value.files },
+                            durableReceiverFactory = { AndroidAttachmentQueueStorage.open(app).receiver(handle) },
+                            onDurableArrived = { snapshot, alreadyCompleted ->
+                                val pin = "${handle.peerId} ${handle.peerKey}"
+                                attachmentMailbox.refresh(pin)
+                                if (!alreadyCompleted && synchronized(lock) { !appVisible || !chatVisible })
+                                    ArrivedAttachment.announce(app, snapshot.voice, snapshot.name)
+                            })
+                    }.getOrNull()
                         ?.also { controller ->
                             controller.encryptedStore = store
                             // Owner request: a voice note or file must not need the chat to be open

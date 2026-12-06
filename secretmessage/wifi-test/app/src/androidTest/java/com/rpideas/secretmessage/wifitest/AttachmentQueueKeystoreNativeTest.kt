@@ -166,6 +166,48 @@ class AttachmentQueueKeystoreNativeTest {
         }
     }
 
+    @Test fun controllerRecoversDurableInboxAndDoesNotRepublishLostReceipt() = runBlocking {
+        val unique = UUID.randomUUID().toString()
+        val alias = "test_attachment_queue_$unique"
+        val root = File(app.noBackupFilesDir, "test-attachment-queue-$unique")
+        val data = byteArrayOf(7, 8, 9)
+        val id = "0123456789abcdef0123456789abcdef"
+        val offer = AttachmentSignalCodec.Frame.Offer(id, "recording.m4a", "audio/mp4", data.size.toLong(),
+            java.security.MessageDigest.getInstance("SHA-256").digest(data), true, durable = true)
+        val wires = LinkedBlockingQueue<String>()
+        val events = LinkedBlockingQueue<Boolean>()
+        val channel = VerifiedAttachmentChannel { wires.offer(it) }
+        val handle = channel.openVerified(peerPin)!!
+        val controller = AttachmentUiController(app, channel, handle,
+            durableReceiverFactory = { AndroidAttachmentQueueStorage.openAt(root, alias).receiver(handle) },
+            onDurableArrived = { snapshot, duplicate -> assertEquals(id, snapshot.transferId); events.offer(duplicate) })
+        try {
+            for (duplicate in listOf(false, true)) {
+                assertTrue(channel.receive(AttachmentSignalCodec.encode(offer)))
+                val offset = if (duplicate) data.size.toLong() else 0L
+                assertEquals(AttachmentSignalCodec.Frame.Resume(id, offset),
+                    AttachmentSignalCodec.decode(wires.poll(10, TimeUnit.SECONDS)!!))
+                if (!duplicate) {
+                    assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Chunk(id, 0, data))))
+                    assertEquals(AttachmentSignalCodec.Frame.Progress(id, data.size.toLong()),
+                        AttachmentSignalCodec.decode(wires.poll(10, TimeUnit.SECONDS)!!))
+                }
+                assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Control(id, AttachmentSignalCodec.ControlKind.FINISH))))
+                assertEquals(AttachmentSignalCodec.Frame.Control(id, AttachmentSignalCodec.ControlKind.RECEIVED),
+                    AttachmentSignalCodec.decode(wires.poll(10, TimeUnit.SECONDS)!!))
+                assertEquals(duplicate, events.poll(10, TimeUnit.SECONDS))
+                withTimeout(10_000) { controller.worker.state.first { it.phase == AttachmentTransferEngine.Phase.IDLE } }
+            }
+            val store = AndroidAttachmentQueueStorage.openAt(root, alias)
+            val inbox = store.completed(peerPin)
+            assertEquals(listOf(id), inbox.map { it.id })
+            assertArrayEquals(data, store.openCompleted(peerPin, inbox.single()).use { it.readBytes() })
+        } finally {
+            controller.close(); channel.close(); root.deleteRecursively()
+            KeyStore.getInstance("AndroidKeyStore").apply { load(null); deleteEntry(alias) }
+        }
+    }
+
     @Test fun privateVoiceDataSupportsSeekingAndWipesOnClose() {
         val bytes = byteArrayOf(1, 2, 3, 4)
         val source = PrivateVoiceData(bytes)

@@ -193,6 +193,9 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
         state = Snapshot()
         return true
     }
+    /** True only while this engine owns a checkpoint-backed incoming transfer. */
+    fun isDurableIncoming(): Boolean = durableIncoming
+
     /** Defensive copy for a receiver preparing a peer-bound checkpoint. */
     fun pendingOffer(): AttachmentSignalCodec.Frame.Offer? =
         offer?.takeIf { state.phase == Phase.OFFER_RECEIVED }?.let { it.copy(sha256 = it.sha256.copyOf()) }

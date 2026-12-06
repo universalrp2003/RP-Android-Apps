@@ -13,10 +13,17 @@ internal class AttachmentUiController(
     handle: VerifiedAttachmentChannel.Handle,
     private val saveDownload: (Context, File, String) -> Uri = AttachmentDownloads::save,
     private val enabled: () -> Boolean = { true },
+    /** Null retains legacy receive behaviour and never advertises durable support. */
+    private val durableReceiverFactory: (() -> DurableAttachmentReceiver)? = null,
+    private val onDurableArrived: (AttachmentTransferEngine.Snapshot, Boolean) -> Unit = { _, _ -> },
 ) : AutoCloseable {
     private val app = context.applicationContext
     private val directory = File(app.cacheDir, "secret-attachments")
     private val storage: AttachmentStorage
+    // These fields are owned only by the transfer worker.
+    private var durableReceiver: DurableAttachmentReceiver? = null
+    private var durableId: String? = null
+    private var suppressLegacyArrival = false
     @Volatile private var receivedFile: File? = null
     @Volatile internal var lastDownload: Uri? = null
         private set
@@ -42,18 +49,42 @@ internal class AttachmentUiController(
             storage.close()
             if (storage.cleanupFailed) throw IllegalStateException("Private cache cleanup failed")
         }, onCompleted = { snapshot ->
-            // Owner choice for 1.2.0: nothing is written to Downloads automatically. A copy in
-            // public storage is readable by every other app, so it happens only when the person
-            // taps Save. The file is still received and kept encrypted in the meantime.
+            suppressLegacyArrival = snapshot.transferId == durableId
+            if (suppressLegacyArrival) {
+                val owner = checkNotNull(durableReceiver)
+                val result = checkNotNull(owner.completed(snapshot))
+                // The verified checkpoint itself is the inbox row; it is discoverable even if
+                // this callback or the process fails after the receipt was committed.
+                onDurableArrived(snapshot, result.hadCompletionMarker)
+                owner.release(snapshot)
+                durableId = null
+            }
+            // No public copy is made unless the person explicitly chooses Save.
             null
-        }, queuedOutbox = { AndroidAttachmentQueueStorage.open(app).outbox() },
+        }, beforeReceipt = if (durableReceiverFactory == null) null else { snapshot ->
+            if (snapshot.transferId == durableId) durableReceiver?.commitBeforeReceipt(snapshot) == true else true
+        }, autoDurableTarget = if (durableReceiverFactory == null) null else { offer ->
+            val owner = durableReceiver ?: durableReceiverFactory.invoke().also { durableReceiver = it }
+            owner.openTarget(offer).also { durableId = offer.id }
+        }, releasePaused = if (durableReceiverFactory == null) null else { snapshot ->
+            val released = durableReceiver?.release(snapshot) == true
+            if (released) durableId = null
+            released
+        }, onTerminal = { snapshot ->
+            if (snapshot.transferId == durableId) {
+                durableReceiver?.release(snapshot)
+                durableId = null
+            }
+        }, retireDurableIncoming = durableReceiverFactory != null,
+            queuedOutbox = { AndroidAttachmentQueueStorage.open(app).outbox() },
             enabled = enabled, now = SystemClock::elapsedRealtime)
         // Relay completions to the session, which decides whether the chat was actually on screen.
         worker.onCompletedWhileAway = { voice, name ->
-            // Keep an encrypted copy first: the cache file disappears when the chat ends, and the
-            // person may not have played the voice note yet.
-            keepEncryptedCopy()
-            onArrivedWhileAway?.invoke(voice, name)
+            if (!suppressLegacyArrival) {
+                // Keep an encrypted copy first: the cache file disappears when the chat ends.
+                keepEncryptedCopy()
+                onArrivedWhileAway?.invoke(voice, name)
+            }
         }
         if (!worker.start()) {
             worker.close()

@@ -351,7 +351,7 @@ echo "::notice title=Emulator step::${STEP}"
 timeout 900 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.AttachmentQueueKeystoreNativeTest \
   com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/attachment-queue-keystore.log" 2>&1 \
   || fail "$(cat "$WORK/attachment-queue-keystore.log")"
-grep -q 'OK (6 tests)' "$WORK/attachment-queue-keystore.log" || fail "$(cat "$WORK/attachment-queue-keystore.log")"
+grep -q 'OK (7 tests)' "$WORK/attachment-queue-keystore.log" || fail "$(cat "$WORK/attachment-queue-keystore.log")"
 STEP="offline text persistence, failed-save receipt and corrupted-history guard, emulator only"
 echo "::notice title=Emulator step::${STEP}"
 timeout 900 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.OfflineTextPersistenceNativeTest \
