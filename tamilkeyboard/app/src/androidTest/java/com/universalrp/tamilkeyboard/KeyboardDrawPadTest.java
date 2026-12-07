@@ -46,6 +46,25 @@ public class KeyboardDrawPadTest {
     private Activity activity() {
         return ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).iterator().next();
     }
+
+    /**
+     * Waits for a resumed activity, because a hand-off may leave none for a moment.
+     *
+     * <p>Send can open another app (the chat's picture screen, or Android's share sheet). While that
+     * app is in front the setup activity is not RESUMED, and reading its field would throw
+     * NoSuchElementException rather than say what happened — which is how a passing hand-off looked
+     * like a broken test.
+     */
+    private Activity resumedActivity() {
+        for (int attempt = 0; attempt < 40; attempt++) {
+            try {
+                return activity();
+            } catch (RuntimeException none) {
+                try { Thread.sleep(250); } catch (InterruptedException stop) { break; }
+            }
+        }
+        throw new AssertionError("No activity is resumed, so the practice field cannot be read");
+    }
     private UiObject2 find(String text) {
         UiObject2 item = device.wait(Until.findObject(By.text(text)), 10000);
         assertNotNull("Missing key: " + text, item);
@@ -59,7 +78,7 @@ public class KeyboardDrawPadTest {
     private String fieldText() {
         AtomicReference<String> result = new AtomicReference<>();
         InstrumentationRegistry.getInstrumentation().runOnMainSync(() ->
-                result.set(((EditText) activity().findViewById(R.id.practice_field)).getText().toString()));
+                result.set(((EditText) resumedActivity().findViewById(R.id.practice_field)).getText().toString()));
         return result.get();
     }
 
@@ -74,7 +93,7 @@ public class KeyboardDrawPadTest {
         TestKeyboard.show();
         if (device.wait(Until.findObject(By.text("q")), 3000) == null) { edit.click(); TestKeyboard.show(); }
         InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
-            EditText field = activity().findViewById(R.id.practice_field);
+            EditText field = resumedActivity().findViewById(R.id.practice_field);
             field.setInputType(InputType.TYPE_CLASS_TEXT);
             field.setText("");
             field.requestFocus();
@@ -166,8 +185,8 @@ public class KeyboardDrawPadTest {
         });
         assertNull("Reading the clipboard must not throw: " + clipboardProblem[0], clipboardProblem[0]);
         assertTrue("Send must leave the picture pasteable even when a chat refuses it", pasteable[0]);
-        assertTrue("Send hands the picture to the app being typed into",
-                fieldText().isEmpty() || before.equals(fieldText()));
+        // Whatever opened, nothing was typed into the editor behind it.
+        assertEquals("Drawing must not type into the editor", before, fieldText());
         if (device.hasObject(By.desc("Drawing pad. Draw with your finger; "
                 + "the drawing is not recognised as text."))) {
             // Nothing took the picture: the pad stays open with the drawing and says why, rather
@@ -176,11 +195,12 @@ public class KeyboardDrawPadTest {
                     device.wait(Until.findObject(By.text("No app here can take a picture; "
                             + "the drawing is kept so you can try again")), 5000));
         }
-        // Leave the pad either way, so the rest of the test starts from the letter keys.
-        if (device.hasObject(By.desc("Drawing pad. Draw with your finger; "
-                + "the drawing is not recognised as text."))) {
+        // Come back from whatever opened (nothing, the chat's own picture screen, or the share
+        // sheet), so the rest of the test starts from the letter keys. Pressing back on the letter
+        // keyboard would leave the setup screen instead of closing anything.
+        for (int attempt = 0; attempt < 3 && !device.hasObject(By.text("space")); attempt++) {
             device.pressBack();
-            Thread.sleep(400);
+            Thread.sleep(500);
         }
         TestKeyboard.show();
         find("space");
