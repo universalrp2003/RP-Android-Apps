@@ -178,7 +178,9 @@ final class DrawPadActions {
                     context.getPackageManager().getApplicationInfo(packageName, 0);
             CharSequence label = context.getPackageManager().getApplicationLabel(info);
             return label == null || label.length() == 0 ? null : label;
-        } catch (RuntimeException unknown) {
+        } catch (android.content.pm.PackageManager.NameNotFoundException | RuntimeException unknown) {
+            // Unknown or removed app, or a package manager that refuses the query: the message says
+            // "the chat" instead of naming an app it could not read.
             return null;
         }
     }
