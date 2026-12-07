@@ -138,7 +138,15 @@ internal object PhoneDownloads {
             check(target.isFile && matches(target.inputStream(), offer)) { "A different download already uses this name" }
             return
         }
-        val temporary = File(directory, ".phone-${offer.id}-${java.util.UUID.randomUUID()}.part")
+        // Keep interrupted plaintext staging files out of the public Downloads directory. The
+        // app-specific external directory is on the same volume, allowing an atomic final rename.
+        val staging = File(context.getExternalFilesDir(null) ?: error("External storage unavailable"), "download-staging")
+        check(staging.isDirectory || staging.mkdirs()) { "Cannot prepare download" }
+        val prefix = "phone-${offer.id}-"
+        (staging.listFiles() ?: error("Cannot inspect download staging")).filter {
+            it.isFile && it.name.startsWith(prefix) && it.name.endsWith(".part")
+        }.forEach { check(it.delete()) { "Cannot remove interrupted staging file" } }
+        val temporary = File(staging, "$prefix${java.util.UUID.randomUUID()}.part")
         val fd = Os.open(temporary.absolutePath, OsConstants.O_WRONLY or OsConstants.O_CREAT or OsConstants.O_EXCL or OsConstants.O_NOFOLLOW, 384)
         try {
             FileOutputStream(fd).use { out -> source().use { copyVerified(it, out, offer) }; out.fd.sync() }
