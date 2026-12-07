@@ -1,4 +1,4 @@
-# தமிழன் விசைப்பலகை · Tamilan Keyboard 1.7
+# தமிழன் விசைப்பலகை · Tamilan Keyboard 1.8
 
 - The bottom row now matches the owner's drawing from the phone: **தமிழ் · ?123 · , · space · . · ↵**.
   The language switch owns the left edge, `?123` sits in the place the language key had, and the
@@ -8,16 +8,20 @@
 - **✎** opens a drawing pad inside the keyboard: draw with your finger, then **Send**, with **Undo**
   and **Clear** beside it. There is no Done, Copy or Save on screen; a long press on the pad still
   offers Share or Save for a drawing you want to keep.
-- **Send** now always takes the picture somewhere visible. It puts the drawing into the chat's own
-  message box when that chat accepts pictures (a chat that accepts neither pictures nor paste falls
-  back to Android's share sheet, with the picture also left on the clipboard). If nothing can take
-  it, the pad stays open with the drawing and says so — it no longer closes and drops back to the
-  letter keys, which is what 1.6 looked like on the owner's phone on 6 December 2026.
+- **Send stays in the chat you drew in.** It puts the drawing into that chat's own message box when
+  the chat accepts pictures; otherwise it hands the drawing to that same app, so WhatsApp and similar
+  apps add it to the chat that is already open. Only when no chat is involved (a search box, a
+  browser page) does Android's share chooser appear — the behaviour the owner approved in Play Store
+  on 7 December 2026. The picture is also left on the clipboard, and if nothing at all can take it
+  the pad stays open with the drawing and says so, instead of closing back to the letter keys.
+- The hand-off picture is now verified to be a real PNG before the keyboard says it was sent, and the
+  keyboard serves it as **image/png** from one place, so a chat can no longer refuse a picture the
+  keyboard claimed to have sent.
 - Drawings are never recognised as text, so a doodle cannot become the wrong word, and it works in
   any language. The keyboard still has **no internet permission**, no telemetry and no typing
   history; the single hand-off picture is deleted when the keyboard closes.
 - This build passed unit tests, lint, the embedded-copy check and the Android 8.1 / Android 15
-  emulator checks (signed upgrade over 1.5, bottom row, globe order, pad → Send, landscape).
+  emulator checks (signed upgrade, bottom row, globe order, pad → Send, landscape).
   Update without uninstalling or clearing data.
 
 ## தமிழ்
@@ -29,11 +33,11 @@
 - **✎** வரைவுப் பலகையைத் திறக்கும்: விரலால் வரைந்து **Send** அழுத்தவும்; **Undo**, **Clear**
   அருகில் உள்ளன. Done, Copy, Save என்ற விசைகள் திரையில் இல்லை; வைத்துக்கொள்ள வேண்டிய படத்திற்கு
   பலகையை நீண்ட நேரம் அழுத்தினால் Share அல்லது Save கிடைக்கும்.
-- **Send** இனி படத்தை எப்போதும் ஏதோ ஒரு வழியில் சேர்த்து விடும்: அரட்டை படத்தை ஏற்றுக்கொண்டால்
-  அதன் செய்திப் பெட்டிக்குள்; இல்லாவிட்டால் Android பங்கிடும் திரை திறக்கும், படம் கிளிப்போர்டிலும்
-  இருக்கும். எந்தச் செயலியும் ஏற்கவில்லை என்றால் பலகை மூடாமல், வரைவு அழியாமல், காரணத்தைக்
-  காட்டும் — 6 டிசம்பர் 2026 அன்று கைபேசியில் "Send அழுத்தினால் பலகை மூடி எழுத்து விசைகள் வருகிறது"
-  என்ற பிழை இனி இல்லை.
+- **Send இனி நீங்கள் வரைந்த அரட்டையிலேயே இருக்கும்**: அரட்டை படத்தை ஏற்றுக்கொண்டால் அதன் செய்திப்
+  பெட்டிக்குள் நேராக; இல்லாவிட்டால் அதே செயலியின் படத் திரைக்கு. அரட்டை இல்லாத இடத்தில் (தேடல்
+  பெட்டி) மட்டுமே Android பங்கிடும் திரை வரும் — 7 டிசம்பர் 2026 அன்று Play Store-இல் நீங்கள்
+  சரி என்று சொன்ன அதே நடத்தை. படம் கிளிப்போர்டிலும் இருக்கும்; எந்தச் செயலியும் ஏற்கவில்லை என்றால்
+  பலகை மூடாமல், வரைவு அழியாமல், காரணத்தைக் காட்டும்.
 - வரைவு எழுத்தாக அறியப்படாது; எந்த மொழியிலும் வேலை செய்யும். விசைப்பலகைக்கு **இணைய அனுமதி
   இல்லை**, கண்காணிப்பு இல்லை, தட்டச்சு வரலாறு சேமிக்கப்படாது; ஒரே படக் கோப்பு விசைப்பலகை மூடும்போது
   நீக்கப்படும்.

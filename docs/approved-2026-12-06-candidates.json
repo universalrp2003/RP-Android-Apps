@@ -33,27 +33,20 @@
       "apk_sha256_note": "Derived from sha256.txt inside the pinned artifact and matched against the downloaded APK by verify runs 47685821126 and 47686688867; the candidate run itself did not print it."
     },
     "keyboard": {
-      "tag": "tamilan-keyboard-v1.7",
+      "tag": "tamilan-keyboard-v1.8",
       "package": "com.universalrp.tamilkeyboard.experimental",
-      "version": "1.7",
-      "version_code": 17,
-      "version_badge": "package: name='com.universalrp.tamilkeyboard.experimental' versionCode='17' versionName='1.7'",
-      "candidate_workflow": ".github/workflows/tamil-keyboard-17-layout-candidate.yml",
-      "run_id": 47733997126,
-      "source": "fdffc8c21db3e2c7b5d06165da1eb4aa23c198b5",
-      "artifact": "Tamilan-Keyboard-1.7-layout-signed-candidate",
-      "artifact_id": 16023192188,
-      "artifact_digest": "sha256:9ee27b9726b687443a3a760f31cf9f6407ae0639bd53807d2e14db8501ae3abb",
-      "apk_name": "Tamilan-Keyboard-v1.7.apk",
-      "apk_size": 192040,
-      "apk_sha256": "c3d5ec301620abbfdefd89a021c8e32334789438c989822e1648ee4089d73ba4",
+      "version": "1.8",
+      "version_code": 18,
+      "version_badge": "package: name='com.universalrp.tamilkeyboard.experimental' versionCode='18' versionName='1.8'",
+      "candidate_workflow": ".github/workflows/tamil-keyboard-18-send-candidate.yml",
+      "artifact": "Tamilan-Keyboard-1.8-send-signed-candidate",
+      "apk_name": "Tamilan-Keyboard-v1.8.apk",
       "previous_tag": "tamilan-keyboard-v1.5",
       "previous_apk": "Tamilan-Keyboard-v1.5.apk",
       "previous_sha256": "ed319798467416e3930cb25920b1d159d93283e24ca60c514bafc5d748b690b5",
-      "release_note": "releases/tamilan-keyboard-v1.7.md",
+      "release_note": "releases/tamilan-keyboard-v1.8.md",
       "previous_size": 180284,
-      "apk_sha256_note": "Read from the candidate run's own verification.json notice and matched by the verify-or-publish workflow before any release.",
-      "status": "signed, emulator-verified, NOT yet tested on the owner's phone; publication waits for that test and explicit approval. The tested 1.6 candidate was withdrawn unpublished."
+      "status": "not built yet; the pin is filled from the candidate run that the owner tests."
     }
   },
   "superseded_keyboard_pins": {
@@ -78,6 +71,14 @@
       "previous_sha256": "ed319798467416e3930cb25920b1d159d93283e24ca60c514bafc5d748b690b5",
       "release_note": "releases/tamilan-keyboard-v1.6.md",
       "previous_size": 180284
+    },
+    "1.7": {
+      "note": "Installed on the owner's phone on 7 December 2026; the owner reported that Send inside a WhatsApp chat opened the contact list, so it was superseded by 1.8 before publication. Never published.",
+      "run_id": 47733997126,
+      "source": "fdffc8c21db3e2c7b5d06165da1eb4aa23c198b5",
+      "artifact_id": 16023192188,
+      "apk_sha256": "c3d5ec301620abbfdefd89a021c8e32334789438c989822e1648ee4089d73ba4",
+      "apk_size": 192040
     }
   }
 }

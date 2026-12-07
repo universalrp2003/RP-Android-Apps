@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test the exact signed 1.7 candidate on a disposable GitHub Actions emulator.
+"""Test the exact signed 1.8 candidate on a disposable GitHub Actions emulator.
 
 Covers what the owner asked for on 6 December 2026 after using v1.6 on the phone: the language
 switch on the left edge, ?123 in its old place, no bottom-row pencil, and a Send that does not
@@ -41,19 +41,19 @@ assert os.environ.get('GITHUB_ACTIONS') == 'true'
 assert run('adb', 'shell', 'getprop', 'ro.kernel.qemu').strip() == '1'
 pkg = 'com.universalrp.tamilkeyboard.experimental'
 old = Path('/tmp/Tamilan-Keyboard-v1.5.apk')
-new = Path(os.environ['RUNNER_TEMP']) / 'keyboard-candidate/Tamilan-Keyboard-v1.7.apk'
+new = Path(os.environ['RUNNER_TEMP']) / 'keyboard-candidate/Tamilan-Keyboard-v1.8.apk'
 test, = Path('tamilkeyboard/app/build/outputs/apk/androidTest/debug').glob('*.apk')
 assert old.is_file(), 'the published 1.5 baseline was not downloaded'
 new_hash = hashlib.sha256(new.read_bytes()).hexdigest()
 run('adb', 'install', str(old))
 run('adb', 'install', '-r', str(test))
-instrument('KeyboardUpgrade17Test#prepare15Settings')
+instrument('KeyboardUpgrade18Test#prepare15Settings')
 uid_before = run('adb', 'shell', 'cmd', 'package', 'list', 'packages', '-U', pkg)
 uid = re.search(r'uid:(\d+)', uid_before)
 assert uid, uid_before
 run('adb', 'install', '-r', str(new))
 assert re.search(r'uid:' + uid.group(1) + r'\b', run('adb', 'shell', 'cmd', 'package', 'list', 'packages', '-U', pkg))
-instrument('KeyboardUpgrade17Test#verify17Settings')
+instrument('KeyboardUpgrade18Test#verify18Settings')
 ime = pkg + '/com.universalrp.tamilkeyboard.KeyboardService'
 run('adb', 'shell', 'ime', 'enable', ime)
 run('adb', 'shell', 'ime', 'set', ime)
@@ -79,4 +79,4 @@ paths = run('adb', 'shell', 'pm', 'path', pkg).splitlines()
 assert len(paths) == 1 and paths[0].startswith('package:')
 installed_hash = run('adb', 'shell', 'sha256sum', paths[0][len('package:'):]).split()[0]
 assert installed_hash == new_hash == hashlib.sha256(new.read_bytes()).hexdigest()
-print('Signed 1.5 -> 1.7 upgrade, corrected bottom row, pad hand-off and installed candidate hash passed:', new_hash)
+print('Signed 1.5 -> 1.8 upgrade, corrected bottom row, pad hand-off and installed candidate hash passed:', new_hash)

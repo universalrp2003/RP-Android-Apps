@@ -15,7 +15,7 @@ on:
       - ".github/workflows/publish-verified-2026-12-06-candidates.yml"
       - "docs/approved-2026-12-06-candidates.json"
       - "releases/live-guard-v3.14.md"
-      - "releases/tamilan-keyboard-v1.7.md"
+      - "releases/tamilan-keyboard-v1.8.md"
   workflow_dispatch:
     inputs:
       app:
