@@ -34,7 +34,8 @@ class PhoneDownloadsPolicy(unittest.TestCase):
 
     def test_publisher_checks_exact_source_and_only_creates_draft_when_requested(self):
         workflow = (ROOT / '.github/workflows/phone-to-phone-publish-tested.yml').read_text()
-        self.assertIn("run['head_sha'] == os.environ['GITHUB_SHA']", workflow)
+        self.assertIn("'merge-base', '--is-ancestor', candidate, checkout", workflow)
+        self.assertIn("assert changed <= allowed", workflow)
         self.assertIn("versionCode='$code'", workflow)
         for title in ('Create the draft release', 'Verify the draft asset'):
             block = workflow.split('- name: ' + title, 1)[1].split('- name:', 1)[0]

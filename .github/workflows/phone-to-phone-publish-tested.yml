@@ -56,6 +56,9 @@ jobs:
       PUBLISH: ${{ inputs.publish }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The build-failure bot can advance the branch with a diagnostic-only commit.
+          fetch-depth: 0
 
       - name: Check the pinned fresh-install signing identity
         run: python3 tools/verify_release_signing_policy.py --fresh-install
@@ -68,13 +71,21 @@ jobs:
           [[ "$CANDIDATE_RUN" =~ ^[0-9]+$ ]]
           run="$(gh api "repos/$GH_REPO/actions/runs/$CANDIDATE_RUN")"
           python3 - "$run" <<'PY'
-          import json, os, sys
+          import json, os, subprocess, sys
           run = json.loads(sys.argv[1])
           assert run['status'] == 'completed' and run['conclusion'] == 'success', 'the candidate run did not succeed'
           assert run['path'] == '.github/workflows/secret-message-wifi-test.yml', run['path']
           assert run['head_branch'] == os.environ['GITHUB_REF_NAME'], 'candidate branch differs'
-          assert run['head_sha'] == os.environ['GITHUB_SHA'], 'candidate source differs from publisher checkout'
-          print('candidate run', run['id'], 'at', run['head_sha'], 'on', run['head_branch'])
+          candidate = run['head_sha']
+          checkout = os.environ['GITHUB_SHA']
+          subprocess.run(['git', 'merge-base', '--is-ancestor', candidate, checkout], check=True)
+          changed = set(subprocess.check_output(['git', 'diff', '--name-only', '--no-renames', candidate, checkout], text=True).splitlines())
+          # Permit only CI diagnostics and this publisher's own verification changes. All app,
+          # build, test and release-note inputs must be identical to the candidate's commit.
+          allowed = {'ci-build-failure.md', '.github/workflows/phone-to-phone-publish-tested.yml',
+                     'tools/tests/test_phone_downloads_policy.py'}
+          assert changed <= allowed, f'candidate source differs: {sorted(changed - allowed)}'
+          print('candidate run', run['id'], 'at', candidate, 'on', run['head_branch'], 'checkout differences:', sorted(changed))
           PY
           artifacts="$(gh api "repos/$GH_REPO/actions/runs/$CANDIDATE_RUN/artifacts?per_page=100")"
           python3 - "$artifacts" > "$RUNNER_TEMP/artifact-id" <<'PY'
