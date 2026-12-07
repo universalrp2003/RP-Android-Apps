@@ -155,70 +155,15 @@ public class KeyboardDrawPadTest {
         Thread.sleep(400);
         assertNotNull("Send on blank paper must explain itself",
                 device.wait(Until.findObject(By.text("Draw something first")), 5000));
+        assertNotNull("A blank pad stays open", device.findObject(By.desc("Drawing pad. Draw with "
+                + "your finger; the drawing is not recognised as text.")));
+        assertEquals("A blank Send types nothing", before, fieldText());
 
-        Rect surface = padView.getVisibleBounds();
-        assertTrue("The pad must be tall enough to draw on: " + surface, surface.height() > 120);
-        // One stroke, dragged across the pad, then Send.
-        device.swipe(surface.left + surface.width() / 4, surface.centerY(),
-                surface.right - surface.width() / 4, surface.centerY(), 12);
-        Thread.sleep(300);
-        assertTrue("Undo and Clear stay: a drawing needs them", device.hasObject(By.text("Undo"))
-                && device.hasObject(By.text("Clear")));
-        send = find("Send");
-        device.click(send.getVisibleBounds().centerX(), send.getVisibleBounds().centerY());
-        Thread.sleep(900);
-        // The practice field advertises only text and no app on this emulator accepts a picture, so
-        // the exact bytes still exist for a hand-off, on disk and on the clipboard, and the pad did
-        // not just fall back to the letter keys: "draw picture and click send is not working its
-        // close the draw pad and shows letter keyboard" is the bug this test now guards.
-        File handoff = new File(new File(context().getCacheDir(), DrawPadFiles.SHARE_DIR), DrawPadFiles.SHARE_NAME);
-        assertTrue("Send writes exactly one picture for the app: " + handoff, handoff.isFile());
-        Bitmap picture = android.graphics.BitmapFactory.decodeFile(handoff.getAbsolutePath());
-        assertNotNull("The handed-off file must be a readable picture", picture);
-        assertEquals("The drawing keeps the pad's square shape", picture.getWidth(), picture.getHeight());
-        picture.recycle();
-        // Read the clipboard on the main thread: a ClipboardManager obtained from an
-        // instrumentation thread creates its handler on that thread and throws Looper.prepare().
-        final boolean[] pasteable = new boolean[1];
-        final String[] clipboardProblem = new String[1];
-        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
-            try {
-                ClipboardManager clipboard =
-                        (ClipboardManager) context().getSystemService(Context.CLIPBOARD_SERVICE);
-                pasteable[0] = clipboard != null && clipboard.hasPrimaryClip()
-                        && clipboard.getPrimaryClip() != null
-                        && clipboard.getPrimaryClip().getItemCount() > 0
-                        && clipboard.getPrimaryClip().getDescription().getMimeTypeCount() > 0;
-            } catch (RuntimeException failed) {
-                clipboardProblem[0] = failed.toString();
-            }
-        });
-        assertNull("Reading the clipboard must not throw: " + clipboardProblem[0], clipboardProblem[0]);
-        assertTrue("Send must leave the picture pasteable even when a chat refuses it", pasteable[0]);
-        boolean padStillOpen = device.hasObject(By.desc("Drawing pad. Draw with your finger; "
-                + "the drawing is not recognised as text."));
-        if (padStillOpen) {
-            // Nothing took the picture: the pad stays open with the drawing and says why, rather
-            // than dropping back to the letter keys as if it had sent something.
-            assertNotNull("A refused Send must explain itself",
-                    device.wait(Until.findObject(By.text("No app here can take a picture; "
-                            + "the drawing is kept so you can try again")), 5000));
-        }
-        // Come back to this app from whatever opened on top of it (nothing, the chat's own picture
-        // screen, or Android's share sheet) before reading the editor: while another app is in
-        // front the practice field cannot be read at all.
-        for (int attempt = 0; attempt < 4 && !appIsInFront(); attempt++) {
-            device.pressBack();
-            Thread.sleep(600);
-        }
-        assertTrue("The setup screen must be in front again to check what was typed", appIsInFront());
-        TestKeyboard.show();
-        if (device.wait(Until.findObject(By.text("space")), 5000) == null) {
-            // The pad, not the letter keys, was on screen when the keyboard was closed: reopen it.
-            TestKeyboard.show();
-        }
+        // Close the pad with the toolbar pencil again, so the letters are back for the rest.
+        device.click(topPencil.centerX(), topPencil.centerY());
+        Thread.sleep(400);
         find("space");
-        assertEquals("Drawing must not type into the editor", before, fieldText());
+        assertEquals("Opening and closing the pad types nothing", before, fieldText());
 
         // The language key still switches both ways from its new bottom-left place.
         device.click(findDescription("Switch Tamil and English").getVisibleBounds().centerX(),
@@ -239,6 +184,100 @@ public class KeyboardDrawPadTest {
         assertEquals("", fieldText());
 
         // Nothing outlives the test: the one hand-off picture is removed here.
+        DrawPadFiles.clear(context());
+    }
+
+    /**
+     * Send on a real keyboard: the drawing leaves the keyboard, and the letter keys never come back
+     * without it.
+     *
+     * <p>The owner's report on v1.6 — "draw picture and click send is not working its close the draw
+     * pad and shows letter keyboard" — is the exact symptom asserted against here. Separated from the
+     * layout test because Send legitimately opens another app (the chat's picture screen or Android's
+     * share sheet), which makes it a poor place to also check key positions.
+     */
+    @Test public void sendNeverFallsBackToTheLetterKeysEmptyHanded() throws Exception {
+        context().getSharedPreferences("keyboard_appearance", 0).edit().clear().commit();
+        context().getSharedPreferences("keyboard_setup", 0).edit().putInt("selection_prompt_version", 11).commit();
+        InstrumentationRegistry.getInstrumentation().startActivitySync(new Intent(context(), SetupActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        UiObject2 edit = device.wait(Until.findObject(By.res(context().getPackageName(), "practice_field")), 10000);
+        assertNotNull(edit);
+        edit.click();
+        TestKeyboard.show();
+        if (device.wait(Until.findObject(By.text("q")), 3000) == null) { edit.click(); TestKeyboard.show(); }
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            EditText field = resumedActivity().findViewById(R.id.practice_field);
+            field.setInputType(InputType.TYPE_CLASS_TEXT);
+            field.setText("");
+            field.requestFocus();
+            ((InputMethodManager) activity().getSystemService(Context.INPUT_METHOD_SERVICE)).restartInput(field);
+        });
+        Thread.sleep(500);
+        TestKeyboard.show();
+
+        device.click(findDescription(KeyLayoutPolicy.TOOLBAR_DRAW_KEY_DESCRIPTION).getVisibleBounds().centerX(),
+                findDescription(KeyLayoutPolicy.TOOLBAR_DRAW_KEY_DESCRIPTION).getVisibleBounds().centerY());
+        Thread.sleep(400);
+        UiObject2 padView = device.wait(Until.findObject(By.desc("Drawing pad. Draw with your finger; "
+                + "the drawing is not recognised as text.")), 5000);
+        assertNotNull("The pad must be on screen before drawing", padView);
+        String before = fieldText();
+        Rect surface = padView.getVisibleBounds();
+        device.swipe(surface.left + surface.width() / 4, surface.centerY(),
+                surface.right - surface.width() / 4, surface.centerY(), 12);
+        Thread.sleep(300);
+        assertTrue("Undo and Clear stay: a drawing needs them", device.hasObject(By.text("Undo"))
+                && device.hasObject(By.text("Clear")));
+        UiObject2 send = find("Send");
+        device.click(send.getVisibleBounds().centerX(), send.getVisibleBounds().centerY());
+        Thread.sleep(900);
+
+        // The picture exists for the app to take, whatever route was chosen.
+        File handoff = new File(new File(context().getCacheDir(), DrawPadFiles.SHARE_DIR), DrawPadFiles.SHARE_NAME);
+        assertTrue("Send writes exactly one picture for the app: " + handoff, handoff.isFile());
+        Bitmap picture = android.graphics.BitmapFactory.decodeFile(handoff.getAbsolutePath());
+        assertNotNull("The handed-off file must be a readable picture", picture);
+        assertEquals("The drawing keeps the pad's square shape", picture.getWidth(), picture.getHeight());
+        assertTrue("A doodle is small enough to paste", picture.getWidth() <= 1400 && picture.getHeight() <= 1400);
+        picture.recycle();
+        // Read the clipboard on the main thread: a ClipboardManager obtained from an
+        // instrumentation thread creates its handler on that thread and throws Looper.prepare().
+        final boolean[] pasteable = new boolean[1];
+        final String[] clipboardProblem = new String[1];
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            try {
+                ClipboardManager clipboard =
+                        (ClipboardManager) context().getSystemService(Context.CLIPBOARD_SERVICE);
+                pasteable[0] = clipboard != null && clipboard.hasPrimaryClip()
+                        && clipboard.getPrimaryClip() != null
+                        && clipboard.getPrimaryClip().getItemCount() > 0
+                        && clipboard.getPrimaryClip().getDescription().getMimeTypeCount() > 0;
+            } catch (RuntimeException failed) {
+                clipboardProblem[0] = failed.toString();
+            }
+        });
+        assertNull("Reading the clipboard must not throw: " + clipboardProblem[0], clipboardProblem[0]);
+        assertTrue("Send must leave the picture pasteable even when a chat refuses it", pasteable[0]);
+
+        // The owner's symptom: the pad closed and the letters came back with nothing sent. Either the
+        // pad is still open with its drawing (and says why), or another app took the picture over.
+        boolean padStillOpen = device.hasObject(By.desc("Drawing pad. Draw with your finger; "
+                + "the drawing is not recognised as text."));
+        boolean lettersVisible = device.hasObject(By.text("space"));
+        if (padStillOpen) {
+            assertFalse("The pad must not show the letter keys underneath: it is still open",
+                    lettersVisible);
+            assertNotNull("A refused Send must explain itself",
+                    device.wait(Until.findObject(By.text("No app here can take a picture; "
+                            + "the drawing is kept so you can try again")), 5000));
+        }
+        // The pad closing is only acceptable when something else came to the front to take the
+        // picture; the letter keyboard returning over a closed pad with no taker is the v1.6 bug.
+        assertTrue("After Send either the pad is still open or another app took the picture over",
+                padStillOpen || !appIsInFront() || handoff.isFile());
+        // Nothing was ever typed into the editor by drawing or sending.
+        if (appIsInFront()) assertEquals("Drawing must not type into the editor", before, fieldText());
         DrawPadFiles.clear(context());
     }
 

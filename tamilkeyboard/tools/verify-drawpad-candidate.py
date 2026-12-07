@@ -64,6 +64,7 @@ time.sleep(2)
 # first on the toolbar), the pad's own drawing/export behaviour, and the one-button Send flow that
 # never drops back to the letter keys without the picture having gone somewhere.
 instrument('KeyboardDrawPadTest#languageLeadsTheRowAndSendHandsTheDrawingOver')
+instrument('KeyboardDrawPadTest#sendNeverFallsBackToTheLetterKeysEmptyHanded')
 instrument('KeyboardDrawPadTest#strokesUndoAndExportAsAReadablePicture')
 # Regression: the keys that did not move must still work, including the edge-touch areas.
 instrument('KeyboardTouchAreaTest')
