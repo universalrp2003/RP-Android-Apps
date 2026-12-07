@@ -23,7 +23,7 @@ class PhoneShareTargetTest(unittest.TestCase):
         self.assertNotIn('.send(', share)
         self.assertIn('pendingShare = received', share)
         confirmation = host.split('private fun confirmSharedFile(',1)[1].split('private fun addSharedText(',1)[0]
-        for required in ('appLock.locked', 'screenForeground', 'CONNECTED_MLS_VERIFIED', 'session.attachmentPinFor(peer)', 'session.attachments.value !== owner', 'features.choices.value.files', 'checkUriPermission', 'provider?.applicationInfo?.uid == applicationInfo.uid', 'owner.send(uri)'):
+        for required in ('appLock.locked', 'screenForeground', 'session.isSelectedAttachmentPin(pin)', 'session.attachmentPinFor(peer)', 'features.choices.value.files', 'checkUriPermission', 'provider?.applicationInfo?.uid == applicationInfo.uid', 'settings.value.lifetimeSeconds', 'mailbox.enqueueDocument(pin, uri, lifetime)'):
             self.assertIn(required, confirmation)
         screen = (SRC / 'WifiTestApp.kt').read_text()
         self.assertIn('Selected chat: {0}', screen)

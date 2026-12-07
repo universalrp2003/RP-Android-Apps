@@ -6,6 +6,11 @@ package com.rpideas.secretmessage.wifitest
 internal object TamilText {
     val words: Map<String, String> = hashMapOf(
         "The shared file is unavailable or access has expired." to "பகிரப்பட்ட கோப்பு கிடைக்கவில்லை அல்லது அணுகல் காலாவதியாகிவிட்டது.",
+        "The chat or file permissions changed. Open a remembered chat and try again." to "உரையாடல் அல்லது கோப்பு அனுமதி மாறிவிட்டது. நினைவில் உள்ள உரையாடலைத் திறந்து மீண்டும் முயற்சிக்கவும்.",
+        "The file is saved on this phone. Delivery is not yet available and requires a future update." to "கோப்பு இந்தத் தொலைபேசியில் சேமிக்கப்படும். அனுப்பும் வசதி இன்னும் கிடைக்கவில்லை; எதிர்காலப் புதுப்பிப்பு தேவை.",
+        "File saved on this phone. Delivery is not yet available and requires a future update." to "கோப்பு இந்தத் தொலைபேசியில் சேமிக்கப்பட்டது. அனுப்பும் வசதி இன்னும் கிடைக்கவில்லை; எதிர்காலப் புதுப்பிப்பு தேவை.",
+        "A remembered phone and enabled file transfers are required." to "நினைவில் உள்ள தொலைபேசியும் இயக்கப்பட்ட கோப்புப் பரிமாற்றமும் தேவை.",
+        "Save to send" to "அனுப்பச் சேமி",
         "Review shared item" to "பகிரப்பட்டதைச் சரிபார்க்கவும்",
         "Selected chat: {0}" to "தேர்ந்தெடுத்த உரையாடல்: {0}",
         "File: {0}" to "கோப்பு: {0}",

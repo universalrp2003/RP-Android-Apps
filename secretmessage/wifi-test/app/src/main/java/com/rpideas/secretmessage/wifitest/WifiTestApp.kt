@@ -67,7 +67,7 @@ internal fun WifiTestApp(
     pendingInvite: String?,
     pendingShare: SharedInbox.Received?,
     onCancelShare: () -> Unit,
-    onConfirmSharedFile: (String, AttachmentUiController, android.net.Uri) -> String?,
+    onConfirmSharedFile: (String, String, android.net.Uri) -> String?,
     onAddSharedText: (String, String) -> String?,
     notice: String?,
     settingsMessage: String?,
@@ -523,24 +523,24 @@ internal fun WifiTestApp(
                         ?: tr("Phone {0}", PeerPins.formatDeviceId(sharePeer))
                     val file = pendingShare as? SharedInbox.Received.Files
                     val text = pendingShare as? SharedInbox.Received.Text
-                    val ready = file == null || (attachments != null &&
-                        sessionStatus == MlsSessionStatus.CONNECTED_MLS_VERIFIED && features.files)
+                    val ready = file == null || (attachmentPin != null && features.files)
                     AlertDialog(
                         onDismissRequest = onCancelShare,
                         title = { Text(tr("Review shared item")) },
                         text = { Column {
                             Text(tr("Selected chat: {0}", label))
                             Text(if (file != null) tr("File: {0}", file.names.single()) else tr("Add shared text to the message draft?"))
-                            if (!ready) Text(tr("Connect to this phone and enable file transfers before sending."))
+                            if (file != null) Text(tr("The file is saved on this phone. Delivery is not yet available and requires a future update."))
+                            if (!ready) Text(tr("A remembered phone and enabled file transfers are required."))
                             shareError?.let { Text(tr(it)) }
                         } },
                         confirmButton = { TextButton(enabled = ready, onClick = {
                             shareError = when {
-                                file != null && attachments != null -> onConfirmSharedFile(sharePeer, attachments!!, file.uris.single())
+                                file != null && attachmentPin != null -> onConfirmSharedFile(sharePeer, attachmentPin, file.uris.single())
                                 text != null -> onAddSharedText(sharePeer, text.value)
                                 else -> "The shared item is unavailable."
                             }
-                        }) { Text(tr(if (file != null) "Send" else "Add to draft")) } },
+                        }) { Text(tr(if (file != null) "Save to send" else "Add to draft")) } },
                         dismissButton = { TextButton(onClick = onCancelShare) { Text(tr("Cancel")) } },
                     )
                 }

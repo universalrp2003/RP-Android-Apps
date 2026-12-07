@@ -302,18 +302,15 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         }
     }
 
-    /** Recheck the exact verified peer, transfer controller, lock and user settings at confirmation. */
-    private fun confirmSharedFile(peer: String, owner: AttachmentUiController, uri: Uri): String? {
+    /** Capture a full remembered pin and selected lifetime; never downgrade to a legacy transfer. */
+    private fun confirmSharedFile(peer: String, pin: String, uri: Uri): String? {
         val pending = pendingShare as? SharedInbox.Received.Files
-        val handle = session.attachmentSignals.handle()
-        val connected = session.connection.value as? ConnectionState.Connected
         if (pending?.uris?.singleOrNull() != uri || !screenForeground || appLock.locked ||
-            (calculatorEnabled && calculatorLocked) || connected?.prompt?.peerDevice != peer ||
-            session.sessionStatus.value != com.rpideas.secretmessage.preview.transport.MlsSessionStatus.CONNECTED_MLS_VERIFIED ||
-            handle == null || handle.peerId != peer || session.attachmentPinFor(peer) != "${handle.peerId} ${handle.peerKey}" ||
-            session.attachments.value !== owner || !session.features.choices.value.files ||
+            (calculatorEnabled && calculatorLocked) || !session.isSelectedAttachmentPin(pin) ||
+            pin.substringBefore(' ') != peer || session.attachmentPinFor(peer) != pin ||
+            !session.features.choices.value.files ||
             AppSwitches.blocked(AppSwitches.frozen(this), AppSwitches.Action.SEND_MESSAGE)) {
-            return "The chat or file permissions changed. Open a verified chat and try again."
+            return "The chat or file permissions changed. Open a remembered chat and try again."
         }
         // An exported share activity must not be tricked into reading our own private providers.
         val authority = uri.authority ?: return "The shared file is unavailable or access has expired."
@@ -321,7 +318,16 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         if (provider?.applicationInfo?.uid == applicationInfo.uid ||
             checkUriPermission(uri, android.os.Process.myPid(), android.os.Process.myUid(), Intent.FLAG_GRANT_READ_URI_PERMISSION) != PackageManager.PERMISSION_GRANTED)
             return "The shared file is unavailable or access has expired."
-        if (!owner.send(uri)) return "Could not prepare the file. Check its size and storage, then retry."
+        val mailbox = session.attachmentMailbox
+        val lifetime = chatViewModel.settings.value.lifetimeSeconds
+        mailbox.notice(pin, "Saving file on this phone…")
+        val accepted = mailbox.enqueueDocument(pin, uri, lifetime) { result ->
+            mailbox.notice(pin, when (result) {
+                is OfflineAttachmentQueue.Result.Saved -> "File saved on this phone. Delivery is not yet available and requires a future update."
+                is OfflineAttachmentQueue.Result.Failed -> result.reason
+            })
+        }
+        if (!accepted) return "Could not save the attachment. Check its size and available storage, then retry."
         pendingShare = null; notice = null
         return null
     }
