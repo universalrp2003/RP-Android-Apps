@@ -25,6 +25,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14.3'
+      - name: Verify Voice Notes signing and R8 source contracts
+        run: python3 -m unittest tools.tests.test_release_signing_boundaries tools.tests.test_voice_notes_contract -v
       - name: Test and compile preview
         run: gradle :voicenotes:testDebugUnitTest :voicenotes:lintDebug :voicenotes:assembleDebug --no-daemon --stacktrace
       - name: Verify the debug APK cannot replace the release app

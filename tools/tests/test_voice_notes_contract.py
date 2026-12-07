@@ -7,6 +7,15 @@ SPEAKER = (ROOT / "voicenotes/src/main/java/com/universalrp/voicenotes/VoiceNote
 
 
 class VoiceNotesContractTest(unittest.TestCase):
+    def test_release_candidate_uses_r8_and_resource_shrinking_without_broad_keep_rules(self):
+        build = (ROOT / "voicenotes/build.gradle.kts").read_text(encoding="utf-8")
+        release = build.split("release {", 1)[1].split("debug {", 1)[0]
+        self.assertIn("isMinifyEnabled = true", release)
+        self.assertIn("isShrinkResources = true", release)
+        self.assertIn('getDefaultProguardFile("proguard-android-optimize.txt")', release)
+        rules = (ROOT / "voicenotes/proguard-rules.pro").read_text(encoding="utf-8")
+        self.assertNotRegex(rules, r"(?m)^\s*-keep\b")
+
     def test_first_hd_playback_requires_clear_network_disclosure(self):
         self.assertIn("if (showVoicePrivacy)", MAIN)
         self.assertIn("Only this note's text will be sent to an online service", MAIN)
