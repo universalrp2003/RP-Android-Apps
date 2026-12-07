@@ -1,0 +1,40 @@
+"""Source-level guardrails; runtime MediaStore behavior is tested on Android emulators."""
+import pathlib
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+SRC = ROOT / 'secretmessage/wifi-test/app/src/main/java/com/rpideas/secretmessage/wifitest'
+
+class PhoneDownloadsPolicy(unittest.TestCase):
+    def test_scoped_and_legacy_exports_are_transactional(self):
+        source = (SRC / 'PhoneDownloads.kt').read_text()
+        self.assertIn('Download/Phone to Phone/', source)
+        self.assertIn('MediaStore.Downloads.IS_PENDING, 1', source)
+        self.assertIn('MediaStore.Downloads.IS_PENDING, 0', source)
+        self.assertIn('copyVerified(input, it, offer)', source)
+        self.assertIn('OsConstants.O_EXCL', source)
+        self.assertIn('OsConstants.O_NOFOLLOW', source)
+        self.assertIn('Os.link(temporary.absolutePath, target.absolutePath)', source)
+        self.assertIn('resolver.delete(uri', source)
+        self.assertNotIn('FLAG_GRANT_WRITE_URI_PERMISSION', source)
+        self.assertIn('VERSION_CODES.P', source)
+
+    def test_restart_retry_and_privacy_notice(self):
+        mailbox = (SRC / 'AttachmentMailbox.kt').read_text()
+        panel = (SRC / 'AttachmentMailboxPanel.kt').read_text()
+        session = (SRC / 'LanChatSession.kt').read_text()
+        self.assertIn('storage.completedPeerPins()', mailbox)
+        self.assertIn('storage.openCompleted(peerPin, offer)', mailbox)
+        self.assertIn('PhoneDownloads.export(app, offer)', mailbox)
+        self.assertIn('attachmentMailbox.retryDownloads(pin)', session)
+        self.assertIn('They remain after chat deletion or expiry.', panel)
+        self.assertIn('permission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)', panel)
+        self.assertIn('PhoneDownloads.enabled(context)', panel)
+
+    def test_publisher_checks_exact_source_and_only_creates_draft_when_requested(self):
+        workflow = (ROOT / '.github/workflows/phone-to-phone-publish-tested.yml').read_text()
+        self.assertIn("run['head_sha'] == os.environ['GITHUB_SHA']", workflow)
+        self.assertIn("versionCode='$code'", workflow)
+        for title in ('Create the draft release', 'Verify the draft asset'):
+            block = workflow.split('- name: ' + title, 1)[1].split('- name:', 1)[0]
+            self.assertIn("if: ${{ env.PUBLISH == 'true' }}", block)

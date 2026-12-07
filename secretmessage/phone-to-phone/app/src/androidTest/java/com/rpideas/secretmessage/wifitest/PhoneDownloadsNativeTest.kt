@@ -50,6 +50,31 @@ class PhoneDownloadsNativeTest {
         } finally { rows().forEach { resolver.delete(it.first, null, null) }; marker.delete() }
     }
 
+    @Test fun androidNineNeedsPermissionAndCommitsACompleteFile() {
+        assumeTrue(Build.VERSION.SDK_INT <= 28)
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val app = instrumentation.targetContext
+        instrumentation.uiAutomation.revokeRuntimePermission(app.packageName, android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        val bytes = "legacy complete".toByteArray()
+        val id = IdentityStore.randomHex(16)
+        val offer = AttachmentSignalCodec.Frame.Offer(id, "legacy.txt", "text/plain", bytes.size.toLong(),
+            MessageDigest.getInstance("SHA-256").digest(bytes), false)
+        val marker = File(File(app.noBackupFilesDir, "phone-public-downloads-v1"), id)
+        @Suppress("DEPRECATION") val directory = File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "Phone to Phone")
+        val target = File(directory, PhoneDownloads.publicName(offer))
+        try {
+            assertTrue(PhoneDownloads.needsPermission(app))
+            assertTrue(runCatching { PhoneDownloads.export(app, offer) { bytes.inputStream() } }.isFailure)
+            assertFalse(target.exists())
+            instrumentation.uiAutomation.grantRuntimePermission(app.packageName, android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            PhoneDownloads.export(app, offer) { bytes.inputStream() }
+            assertArrayEquals(bytes, target.readBytes())
+            assertTrue(marker.delete())
+            PhoneDownloads.export(app, offer) { error("previous complete file should be reused") }
+            assertTrue(marker.isFile)
+        } finally { target.delete(); marker.delete() }
+    }
+
     @Test fun failedVerificationDoesNotExposeIncompleteDownload() {
         assumeTrue(Build.VERSION.SDK_INT >= 29)
         val app = InstrumentationRegistry.getInstrumentation().targetContext

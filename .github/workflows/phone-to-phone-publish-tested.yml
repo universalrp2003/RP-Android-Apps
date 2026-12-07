@@ -1,14 +1,6 @@
-# Publish one owner-tested Phone to Phone build, byte for byte.
-#
-# The old publication workflow is pinned to 1.0.0 and refuses any other run, on purpose: it was
-# written to publish one physically tested build. This one does the same job for a later version
-# without loosening that pin — the candidate run, the version, the size, the SHA-256 and the
-# signing certificate are all inputs, and every one of them is checked before a release is created.
-#
-# It never rebuilds. The bytes that were signed in the candidate run are the bytes that are
-# published, verified twice: once from the downloaded artifact, once from the public release
-# afterwards. Publishing happens only when `publish` is explicitly true.
-name: Publish an owner-tested Phone to Phone candidate
+# Publish the exact signed candidate, after its build and emulator gates pass.
+# Owner approval authorizes publication; CI does not establish physical-device testing.
+name: Publish a verified Phone to Phone candidate
 
 on:
   workflow_dispatch:
@@ -31,7 +23,7 @@ on:
         type: string
         required: true
       expected_sha256:
-        description: Exact APK SHA-256 the owner tested
+        description: Exact APK SHA-256 from the successful candidate
         type: string
         required: true
 
@@ -76,11 +68,12 @@ jobs:
           [[ "$CANDIDATE_RUN" =~ ^[0-9]+$ ]]
           run="$(gh api "repos/$GH_REPO/actions/runs/$CANDIDATE_RUN")"
           python3 - "$run" <<'PY'
-          import json, sys
+          import json, os, sys
           run = json.loads(sys.argv[1])
           assert run['status'] == 'completed' and run['conclusion'] == 'success', 'the candidate run did not succeed'
           assert run['path'] == '.github/workflows/secret-message-wifi-test.yml', run['path']
-          assert run['head_branch'].startswith('arena/') or run['head_branch'] == 'main'
+          assert run['head_branch'] == os.environ['GITHUB_REF_NAME'], 'candidate branch differs'
+          assert run['head_sha'] == os.environ['GITHUB_SHA'], 'candidate source differs from publisher checkout'
           print('candidate run', run['id'], 'at', run['head_sha'], 'on', run['head_branch'])
           PY
           artifacts="$(gh api "repos/$GH_REPO/actions/runs/$CANDIDATE_RUN/artifacts?per_page=100")"
@@ -122,8 +115,12 @@ jobs:
           [[ "$sha" == "$EXPECTED_SHA256" ]] || { echo "::error::SHA-256 $sha is not the pinned $EXPECTED_SHA256"; exit 1; }
           tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
           "$tools/aapt" dump badging "$RUNNER_TEMP/$apk" > "$RUNNER_TEMP/badging"
-          grep -Fq "package: name='com.rpideas.phonetophone' versionCode='7' versionName='$VERSION'" "$RUNNER_TEMP/badging" \
-            || { echo "::error::the APK does not report $VERSION / code 7"; exit 1; }
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo '::error::invalid version'; exit 1; }
+          source_version="$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)"/\1/p' secretmessage/phone-to-phone/app/build.gradle.kts | head -1)"
+          code="$(sed -n 's/^[[:space:]]*versionCode = \([0-9]*\)/\1/p' secretmessage/phone-to-phone/app/build.gradle.kts | head -1)"
+          [[ "$VERSION" == "$source_version" && "$code" =~ ^[0-9]+$ ]] || { echo '::error::candidate version differs from source'; exit 1; }
+          grep -Fq "package: name='com.rpideas.phonetophone' versionCode='$code' versionName='$VERSION'" "$RUNNER_TEMP/badging" \
+            || { echo "::error::the APK does not report $VERSION / code $code"; exit 1; }
           ! grep -q application-debuggable "$RUNNER_TEMP/badging" || { echo "::error::the APK is debuggable"; exit 1; }
           "$tools/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/$apk" > "$RUNNER_TEMP/signer"
           grep -Fq 'Verified using v2 scheme (APK Signature Scheme v2): true' "$RUNNER_TEMP/signer"
@@ -135,6 +132,7 @@ jobs:
           echo "Verified the pinned candidate: $apk, $size bytes, SHA-256 $sha, signer $signer"
 
       - name: Create the draft release with exactly those bytes
+        if: ${{ env.PUBLISH == 'true' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -151,6 +149,7 @@ jobs:
             --target "$GITHUB_SHA" --title "Phone to Phone $VERSION" --notes-file "$notes"
 
       - name: Verify the draft asset before publication
+        if: ${{ env.PUBLISH == 'true' }}
         shell: bash
         run: |
           set -euo pipefail
