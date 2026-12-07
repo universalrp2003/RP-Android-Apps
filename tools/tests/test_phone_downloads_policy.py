@@ -1,5 +1,6 @@
 """Source-level guardrails; runtime MediaStore behavior is tested on Android emulators."""
 import pathlib
+import subprocess
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -34,6 +35,15 @@ class PhoneDownloadsPolicy(unittest.TestCase):
         self.assertIn('completedCopyRecoversAfterCrashAndNeverRecreatesDeletedCopy', script)
         self.assertIn('failedVerificationDoesNotExposeIncompleteDownload', script)
         self.assertIn('run-scoped-download-emulator.sh', gate)
+
+    def test_android_sdk_badging_guard_accepts_both_aapt2_field_names_only_for_29(self):
+        pattern = r"^(min)?sdkversion:[[:space:]]*'29'$"
+        for line in ("sdkVersion:'29'", "minSdkVersion:'29'"):
+            self.assertEqual(0, subprocess.run(['grep', '-Eiq', pattern], input=line, text=True).returncode)
+        for line in ("minSdkVersion:'28'", "targetSdkVersion:'29'", "sdkVersion:'30'", ''):
+            self.assertNotEqual(0, subprocess.run(['grep', '-Eiq', pattern], input=line, text=True).returncode)
+        script = (ROOT / 'secretmessage/phone-to-phone/build-phone-to-phone.sh').read_text()
+        self.assertIn(pattern, script)
 
     def test_restart_retry_and_privacy_notice(self):
         mailbox = (SRC / 'AttachmentMailbox.kt').read_text()

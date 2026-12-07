@@ -41,8 +41,13 @@ check_package() {
     echo "Unexpected package/version in $apk: $(head -n 1 <<<"$badging")" >&2
     exit 1
   }
-  grep -Fq "sdkVersion:'29'" <<<"$badging" || { echo "Phone to Phone must require Android 10 (API 29) in $apk." >&2; exit 1; }
-  if grep -Eq "uses-permission: name='android.permission.(READ|WRITE)_EXTERNAL_STORAGE'" <<<"$badging"; then
+  # aapt2 versions use either sdkVersion or minSdkVersion for this same field.
+  grep -Eiq "^(min)?sdkversion:[[:space:]]*'29'$" <<<"$badging" || {
+    echo "Phone to Phone must require Android 10 (API 29) in $apk." >&2
+    grep -i 'sdkversion:' <<<"$badging" >&2 || true
+    exit 1
+  }
+  if grep -Eq "uses-permission:[[:space:]]*(name=)?'android.permission.(READ|WRITE)_EXTERNAL_STORAGE'" <<<"$badging"; then
     echo "Unexpected legacy storage permission in $apk." >&2; exit 1
   fi
   grep -Fq "application-label:'$label'" <<<"$badging" || { echo "Unexpected app label in $apk." >&2; exit 1; }
