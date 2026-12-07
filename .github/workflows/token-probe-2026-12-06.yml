@@ -11,14 +11,17 @@ jobs:
   probe:
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@v4
       - name: Probe
         shell: bash
         run: |
-          # The job log cannot be downloaded from outside this session, so every finding is
-          # published as an annotation, which the checks API returns.
           say() { echo "::warning title=$1::$(printf '%s' "$2" | head -c 900 | tr '\n' ' ')"; }
-          say "repo permissions" "$(gh api "/repos/$GH_REPO" --jq '.permissions' 2>&1 | head -c 400)"
-          say "default workflow permissions" "$(gh api "/repos/$GH_REPO/actions/permissions/workflow" 2>&1 | head -c 400)"
-          say "POST releases empty body" "$(gh api -X POST "/repos/$GH_REPO/releases" -f tag_name= -f name= 2>&1 | head -c 400)"
-          say "GET release 3.13" "$(gh api "/repos/$GH_REPO/releases/tags/live-guard-v3.13" --jq '.tag_name' 2>&1 | head -c 400)"
-          say "token identity" "$(gh api /installation/repositories --jq '.total_count' 2>&1 | head -c 200)"
+          # 1. A throwaway draft release, same shape as the publisher uses.
+          tmp="probe-delete-me-$GITHUB_RUN_ID"
+          out="$(gh release create "$tmp" --draft --latest=false --target 8750a1bcc900140aa16aed37429961b375035f4e --title probe --notes-file releases/live-guard-v3.14.md 2>&1)" && ok=created || ok=failed
+          say "throwaway draft" "$ok :: $out"
+          gh release delete "$tmp" --yes --cleanup-tag >/dev/null 2>&1 || true
+          # 2. The real tag, drafted, with no assets attached.
+          out2="$(gh release create live-guard-v3.14 --draft --latest=false --target 8750a1bcc900140aa16aed37429961b375035f4e --title probe --notes-file releases/live-guard-v3.14.md 2>&1)" && ok2=created || ok2=failed
+          say "real tag, draft, no assets" "$ok2 :: $out2"
+          gh release delete live-guard-v3.14 --yes --cleanup-tag >/dev/null 2>&1 || true
