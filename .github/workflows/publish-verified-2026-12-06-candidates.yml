@@ -258,15 +258,6 @@ jobs:
           then diag "Permission comparison failed" "$(cat "$RUNNER_TEMP/err")"; exit 1; fi
           printf '%s  %s\n' "$SHA" "$APK_NAME" > "$RUNNER_TEMP/$APK_NAME.sha256"
 
-      - name: Report what this job's token may do with releases
-        if: ${{ env.DISPATCH_MATCHES == 'true' && env.PUBLISH == 'true' }}
-        shell: bash
-        run: |
-          # An empty-body create is refused with 422 when the token may write releases and with
-          # 403 when it may not, so this distinguishes a permissions problem from an API one
-          # without creating anything.
-          verdict="$(gh api -X POST "repos/$GH_REPO/releases" -f tag_name= -f name= 2>&1 | tr '\n' ' ' | head -c 300)"
-          echo "::warning title=release-write-capability::${verdict}"
       - name: Publish exactly the tested bytes
         if: ${{ env.DISPATCH_MATCHES == 'true' && env.PUBLISH == 'true' }}
         shell: bash
