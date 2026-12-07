@@ -59,6 +59,7 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
     private var choosingPin: String? = null
     private var choosingLifetime: Long = 10_080L
     private var savingFor: AttachmentUiController? = null
+    private val temporaryViews = mutableListOf<Pair<AttachmentUiController, java.io.File>>()
     private val chooseAttachment = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val owner = choosingFor; choosingFor = null
         val pin = choosingPin; choosingPin = null
@@ -363,6 +364,10 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
 
     override fun onResume() {
         super.onResume()
+        // Do not delete the FileProvider source immediately after startActivity: the viewer opens
+        // it asynchronously. Clean it when we return, or on the next process cache cleanup.
+        temporaryViews.forEach { (owner, file) -> owner.discardTemporary(file) }
+        temporaryViews.clear()
         resumeCount++
         contactBook.refresh()
         chatViewModel.setForeground(true)
@@ -564,12 +569,14 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
     private fun openReceivedAttachment() {
         val controller = session.attachments.value ?: return
         materialiseIfNeeded(controller) { file ->
-            notice = when (val result = MediaOpener.open(this, file, "$packageName.files")) {
+            val result = MediaOpener.open(this, file, "$packageName.files")
+            notice = when (result) {
                 MediaOpener.Result.Opened -> null
                 MediaOpener.Result.NoViewer ->
                     "This phone has no app that opens ${file?.name?.substringAfterLast('.')?.uppercase() ?: "this file"}."
                 is MediaOpener.Result.Unavailable -> result.why
             }
+            result == MediaOpener.Result.Opened
         }
     }
 
@@ -579,19 +586,23 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         materialiseIfNeeded(controller) { file ->
             val result = MediaOpener.share(this, file, "$packageName.files", "Send this file on")
             if (result is MediaOpener.Result.Unavailable) notice = result.why
+            result == MediaOpener.Result.Opened
         }
     }
 
     /**
      * Gives [action] a readable file: the live receive when it is still in the cache, or a
-     * decrypted temporary of the stored copy when the cache is gone, deleted as soon as the answer
-     * comes back. The viewer only ever sees one file, for one request.
+     * decrypted temporary of the stored copy when the cache is gone. Keep it until the app resumes
+     * after the viewer, because launching an activity does not mean it has read the file yet.
      */
-    private fun materialiseIfNeeded(controller: AttachmentUiController, use: (java.io.File?) -> Unit) {
+    private fun materialiseIfNeeded(controller: AttachmentUiController, use: (java.io.File?) -> Boolean) {
         controller.openableFile()?.let { file -> use(file); return }
         val temporary = controller.materialiseStored()
-        use(temporary)
-        controller.discardTemporary(temporary)
+        val launched = use(temporary)
+        if (temporary != null) {
+            if (launched) temporaryViews.add(controller to temporary)
+            else controller.discardTemporary(temporary)
+        }
     }
 
     private fun acceptInvite(intent: Intent?) {
