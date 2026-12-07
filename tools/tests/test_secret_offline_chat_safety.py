@@ -76,7 +76,10 @@ class OfflineChatSafety(unittest.TestCase):
         channel = (WIFI / 'VerifiedAttachmentChannel.kt').read_text()
         self.assertIn('attachmentSignals.receiveCapability(attachmentSignals.handle(), text)', session)
         self.assertIn('attachmentSignals.announceResume(attachmentHandle)', session)
-        self.assertIn('if (mutableAttachments.value != null && attachmentHandle != null)', session)
+        opening = session.split('            "OPEN" -> {', 1)[1].split('            "RECEIVED" -> {', 1)[0]
+        self.assertIn('if (durableController != null && attachmentHandle != null)', opening)
+        self.assertIn('mutableAttachments.value !== durableController', opening)
+        self.assertLess(opening.index('mutableAttachments.value = attachmentHandle?.let'), opening.index('attachmentSignals.announceResume(attachmentHandle)'))
         self.assertIn('handle != null && handle == current', channel)
         self.assertIn('current = null; listener = null; remoteResume = false', channel)
         controller = (WIFI / 'AttachmentUiController.kt').read_text()
