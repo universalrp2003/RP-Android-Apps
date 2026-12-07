@@ -1,0 +1,85 @@
+name: Publish owner-approved Tamilan Store 0.22 exact candidate
+on:
+  push:
+    branches: ["arena/67db566e-rp-android-apps"]
+    paths: [".github/workflows/publish-tamilan-store-022.yml"]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: publish-exact-tamilan-store-022
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-store-0.22-approved]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Check exact passing candidate and source
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = universalrp2003/RP-Android-Apps
+          git merge-base --is-ancestor 7953c138a1bdc5136494eb9a652d6f74901c804d "$GITHUB_SHA"
+          python3 - <<'PY'
+          import json, subprocess
+          def api(path): return json.loads(subprocess.check_output(['gh', 'api', f'repos/{__import__("os").environ["GH_REPO"]}/{path}']))
+          r = api('actions/runs/47674619821')
+          assert (r['status'], r['conclusion'], r['event'], r['head_branch'], r['head_sha'], r['run_attempt']) == ('completed', 'success', 'pull_request', 'arena/67db566e-rp-android-apps', '7953c138a1bdc5136494eb9a652d6f74901c804d', 1)
+          a = api('actions/artifacts/15998536687')
+          assert (a['name'], a['expired'], a['digest'], a['workflow_run']['id']) == ('tamilan-store-0.22-signed-candidate', False, 'sha256:85f4848da92f154ddd9e434f3918545bcb58da53674a00b07b2b609b74d858b1', 47674619821)
+          jobs = api('actions/runs/47674619821/jobs')['jobs']
+          job, = [j for j in jobs if j['name'] == 'Build and exercise signed Store 0.22 (candidate only)']
+          assert job['conclusion'] == 'success'
+          assert any(s['name'] == 'Exercise exact Store 0.22 update on Android 15' and s['conclusion'] == 'success' for s in job['steps'])
+          PY
+      - uses: actions/download-artifact@v7
+        with:
+          name: tamilan-store-0.22-signed-candidate
+          run-id: 47674619821
+          github-token: ${{ github.token }}
+          path: release-assets
+      - name: Verify exact APK, signing identity and package
+        run: |
+          set -euo pipefail
+          cd release-assets
+          echo '1305c370a992cee519183a1e1754edb38ce7e275813e3c7310185fcf290c798a  Tamilan-Store-v0.22.apk' | sha256sum --check
+          sha256sum --check Tamilan-Store-v0.22.sha256
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$tools/aapt" dump badging Tamilan-Store-v0.22.apk > "$RUNNER_TEMP/badging"
+          grep -Fq "package: name='com.universalrp.tamilanstore' versionCode='24' versionName='0.22'" "$RUNNER_TEMP/badging"
+          ! grep -q application-debuggable "$RUNNER_TEMP/badging"
+          "$tools/apksigner" verify --print-certs Tamilan-Store-v0.22.apk > "$RUNNER_TEMP/signer"
+          signer="$(sed -n 's/.*certificate SHA-256 digest:[[:space:]]*//p' "$RUNNER_TEMP/signer" | tr -d ' :\r' | tr 'A-F' 'a-f' | sort -u)"
+          test "$signer" = 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d
+      - name: Publish only the verified candidate, without replacing an existing release
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, pathlib, subprocess
+          repo = os.environ['GH_REPO']
+          tag = 'tamilan-store-v0.22'
+          def cmd(*args): return subprocess.check_output(args, text=True).strip()
+          def api(path): return json.loads(cmd('gh', 'api', f'repos/{repo}/{path}'))
+          pages = json.loads(cmd('gh', 'api', '--paginate', '--slurp', f'repos/{repo}/releases?per_page=100'))
+          assert not any(r['tag_name'] == tag for page in pages for r in page), 'Release already exists; refusing to replace it'
+          assert not cmd('git', 'ls-remote', '--tags', 'origin', f'refs/tags/{tag}'), 'Tag already exists; refusing to replace it'
+          apk = pathlib.Path('release-assets/Tamilan-Store-v0.22.apk')
+          size = apk.stat().st_size
+          subprocess.run(['gh','release','create', tag, '--repo', repo, '--target', '7953c138a1bdc5136494eb9a652d6f74901c804d', '--title', 'தமிழன் · Tamilan Store 0.22', '--notes-file', 'releases/tamilan-store-v0.22.md', '--draft', '--latest=false', str(apk), 'release-assets/Tamilan-Store-v0.22.sha256'], check=True)
+          pages = json.loads(cmd('gh', 'api', '--paginate', '--slurp', f'repos/{repo}/releases?per_page=100'))
+          release, = [r for page in pages for r in page if r['tag_name'] == tag]
+          assert release['draft'] and not release['prerelease'] and release['target_commitish'] == '7953c138a1bdc5136494eb9a652d6f74901c804d'
+          asset, = [a for a in release['assets'] if a['name'] == apk.name]
+          assert asset['size'] == size and asset['digest'] == 'sha256:1305c370a992cee519183a1e1754edb38ce7e275813e3c7310185fcf290c798a'
+          assert {a['name'] for a in release['assets']} == {apk.name, 'Tamilan-Store-v0.22.sha256'}
+          subprocess.run(['gh', 'release', 'edit', tag, '--repo', repo, '--draft=false', '--latest=false'], check=True)
+          published = api('releases/tags/' + tag)
+          assert not published['draft'] and not published['prerelease']
+          print('::notice title=Tamilan Store published::' + published['html_url'])
+          PY
