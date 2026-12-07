@@ -23,13 +23,23 @@ package com.universalrp.tamilkeyboard;
  */
 final class DrawPadRouting {
 
-    /** The three ways a drawing can leave the pad, in the order they are tried. */
+    /**
+     * The four ways a drawing can leave the pad, in the order they are tried.
+     *
+     * <p>{@link #HOST} and {@link #CLIPBOARD} are both "the app the person is typing in" — the
+     * difference is whether that app can take a picture at all. WhatsApp cannot, and Android offers
+     * no way for any keyboard to add a picture to one of its chats; its only picture entry points are
+     * its own attach control and Android's share UI, whose WhatsApp entry is "Send to…", a new
+     * conversation. So for such an app the honest, finishable answer is the clipboard.
+     */
     enum Route {
         /** The message box itself took the picture ({@code commitContent}). */
         EDITOR,
-        /** The app that owns the message box took the picture (its own attach/share screen). */
+        /** The app that owns the message box takes pictures, and was offered this one. */
         HOST,
-        /** Nothing that can take a picture is known, so the person picks an app. */
+        /** The app owns a message box but takes no pictures: leave the drawing pasteable for it. */
+        CLIPBOARD,
+        /** No app to aim at (a search box, a browser page), so the person picks one. */
         CHOOSER
     }
 
@@ -59,6 +69,18 @@ final class DrawPadRouting {
         // Cleaned here as well as at the call site: a blank name is not a package to aim at, and a
         // route decision must not depend on which caller remembered to trim it.
         return clean(hostPackage) == null ? Route.CHOOSER : Route.HOST;
+    }
+
+    /**
+     * The route actually taken once the app has been asked whether it accepts pictures.
+     *
+     * @param route  what {@link #route} decided
+     * @param offers true when that app resolved a picture-taking activity ({@code ACTION_SEND} with
+     *               {@code image/png}); false means the app has no way to receive a picture
+     */
+    static Route resolve(Route route, boolean offers) {
+        if (route == Route.HOST && !offers) return Route.CLIPBOARD;
+        return route;
     }
 
     /**

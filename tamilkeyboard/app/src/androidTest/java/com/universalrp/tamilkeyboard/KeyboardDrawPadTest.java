@@ -30,10 +30,9 @@ import org.junit.runner.RunWith;
 /**
  * The drawing pad on the real IME.
  *
- * <p>6 December 2026 — after using v1.6 on the phone the owner asked for three more corrections:
- * "move ?123 key to தமிழ் place", "move தமிழ் key to bottom left pencil place", "remove bottom pencil
- * completely because pencil key already there in top left", and reported that "draw picture and
- * click send is not working its close the draw pad and shows letter keyboard". This test drives the
+ * <p>7 December 2026 — after using v1.8 on the phone the owner asked for: "swap the keys place" so
+ * ?123 owns the far-left key and தமிழ் follows it, "the draw pad need keyboard switch key", and
+ * reported that Send still put WhatsApp's contact list in front of the chat. This test drives the
  * actual keyboard: the language key owns the left edge with ?123 beside it, there is no bottom-row
  * pencil, the toolbar's pencil opens the pad, Send hands over exactly one real picture and never
  * drops back to the letter keys without the picture having gone somewhere, and leaving the pad puts
@@ -112,19 +111,18 @@ public class KeyboardDrawPadTest {
         Thread.sleep(500);
         TestKeyboard.show();
 
-        // The bottom row, left to right, as the owner drew it in the last correction: the language
-        // switch on the left edge, ?123 in the place the language key used to have, then the comma,
-        // the space bar, the full stop and enter — and no pencil, because the toolbar has one.
-        Rect language = findDescription("Switch Tamil and English").getVisibleBounds();
+        // The bottom row, left to right, as the owner drew it in the last correction: ?123 on the
+        // left edge, தமிழ் immediately to its right, then the comma, the space bar, the full stop
+        // and enter — and no pencil, because the toolbar has one.
         Rect symbols = find("?123").getVisibleBounds();
+        Rect language = findDescription("Switch Tamil and English").getVisibleBounds();
         Rect space = find("space").getVisibleBounds();
         Rect enterKey = findDescription("Enter").getVisibleBounds();
-        assertTrue("The language switch owns the bottom-left place: language=" + language
-                        + " symbols=" + symbols,
-                language.centerX() < symbols.centerX());
-        assertTrue("?123 moved into the language key's old place: symbols=" + symbols
+        assertTrue("?123 owns the bottom-left place: symbols=" + symbols + " language=" + language,
+                symbols.centerX() < language.centerX());
+        assertTrue("தமிழ் moved into the space ?123 used to have: language=" + language
                         + " space=" + space,
-                symbols.centerX() < space.centerX());
+                language.centerX() < space.centerX());
         assertTrue("Enter closes the row: enter=" + enterKey + " space=" + space,
                 enterKey.centerX() > space.centerX());
         // Only the toolbar carries the pencil now, so exactly one control is named after the pad and
@@ -158,27 +156,33 @@ public class KeyboardDrawPadTest {
         assertNotNull("A blank pad stays open", device.findObject(By.desc("Drawing pad. Draw with "
                 + "your finger; the drawing is not recognised as text.")));
         assertEquals("A blank Send types nothing", before, fieldText());
+        // "The draw pad need keyboard switch key": the pad carries both ways out of itself.
+        assertNotNull("The pad needs a way back to the letter keys", device.wait(
+                Until.findObject(By.desc("Back to the letter keys")), 5000));
+        assertNotNull("The pad needs the keyboard switch", device.wait(
+                Until.findObject(By.desc("Switch keyboard")), 5000));
 
-        // Leave the pad the way a person does — the editor takes focus back, which closes it — so
-        // the letters are back for the rest of the checks. (The toolbar pencil opens the pad; it is
-        // not a second close control, so tapping it here would keep the pad open.)
-        device.pressBack();
+        // Leave the pad with its own key — the one the owner asked for — so the letters are back
+        // for the rest of the checks.
+        device.click(findDescription("Back to the letter keys").getVisibleBounds().centerX(),
+                findDescription("Back to the letter keys").getVisibleBounds().centerY());
         Thread.sleep(400);
         TestKeyboard.show();
         find("space");
         assertEquals("Opening and closing the pad types nothing", before, fieldText());
 
-        // The language key still switches both ways from its new bottom-left place.
+        // The language key still switches both ways from its place beside ?123.
         device.click(findDescription("Switch Tamil and English").getVisibleBounds().centerX(),
                 findDescription("Switch Tamil and English").getVisibleBounds().centerY());
         Thread.sleep(400);
         assertNotNull("Tamil keyboard must show a Tamil key", device.wait(Until.findObject(By.text("க")), 5000));
         assertNotNull("Its language key offers EN", device.wait(Until.findObject(By.text("EN")), 5000));
-        // In Tamil the language key is still the first key of the bottom row.
+        // In Tamil the row keeps the same order: ?123 left of தமிழ்.
         Rect tamilLanguage = findDescription("Switch Tamil and English").getVisibleBounds();
         Rect tamilSymbols = find("?123").getVisibleBounds();
-        assertTrue("The language key stays at the bottom left in Tamil: " + tamilLanguage,
-                tamilLanguage.centerX() < tamilSymbols.centerX());
+        assertTrue("?123 stays left of the language key in Tamil: " + tamilSymbols
+                        + " language=" + tamilLanguage,
+                tamilSymbols.centerX() < tamilLanguage.centerX());
         device.click(findDescription("Switch Tamil and English").getVisibleBounds().centerX(),
                 findDescription("Switch Tamil and English").getVisibleBounds().centerY());
         Thread.sleep(400);

@@ -15,11 +15,12 @@ package com.universalrp.tamilkeyboard;
  *       the Tamil/English switch, the draw-pad switch stays in its place beside it, the language
  *       key at the bottom right is gone, and {@code ?123} takes that freed right-hand slot. The
  *       keyboard-switch globe returns to the toolbar's first place, in front of the pencil.
- *   <li>6 December 2026, second correction, after using 1.6 on the phone: the language switch takes
- *       the <b>left edge</b> ({@code ?123}'s old home), {@code ?123} takes the language key's old
- *       place beside the comma, and the <b>bottom pencil is removed entirely</b> because the
- *       toolbar's pencil already opens the pad. The row is
- *       {@code தமிழ் · ?123 · , · space · . · ↵}.
+ *   <li>6 December 2026, second correction, after using 1.6 on the phone: the <b>bottom pencil is
+ *       removed entirely</b> because the toolbar's pencil already opens the pad.
+ *   <li>7 December 2026, third correction, after using 1.7/1.8 on the phone: the two keys were left
+ *       where they were instead of being exchanged — "Still தமிழ் /EN button and ?123 on same placed
+ *       i asked swap the keys place". So {@code ?123} takes the far-left key and the language switch
+ *       sits immediately to its right: {@code ?123 · தமிழ் · , · space · . · ↵}.
  * </ul>
  *
  * <p>The renderer, the unit tests and the emulator tests all read these values, so reordering the
@@ -34,13 +35,14 @@ final class KeyLayoutPolicy {
     static final String IME_PICKER_LABEL = "🌐";
 
     /**
-     * The bottom row, left to right: language, symbols, space, full stop, enter.
+     * The bottom row, left to right: symbols, language, space, full stop, enter.
      *
      * <p>The comma is drawn inside the space cluster — see [commaPosition] — so it is not listed
-     * here. The language key owns the left-hand end, {@code ?123} sits where the language key was,
-     * and the row ends at the enter key: there is no bottom-row pencil any more.
+     * here. {@code ?123} owns the left-hand end and the Tamil/English switch sits immediately to
+     * its right (the two were exchanged on 7 December 2026), and the row ends at the enter key:
+     * there is no bottom-row pencil any more.
      */
-    static final String[] BOTTOM_ORDER = {"language", "symbols", "space", "period", "enter"};
+    static final String[] BOTTOM_ORDER = {"symbols", "language", "space", "period", "enter"};
 
     /** The comma sits here in [BOTTOM_ORDER]'s space cluster: immediately left of the space bar. */
     static final int COMMA_BEFORE_INDEX_OF_SPACE = 0;
@@ -78,12 +80,12 @@ final class KeyLayoutPolicy {
     }
 
     /**
-     * True when the language switch owns the left edge, {@code ?123} follows it and no bottom-row
+     * True when {@code ?123} owns the left edge, the language switch follows it and no bottom-row
      * pencil remains. One place to answer "did the last correction stick?".
      */
-    static boolean languageKeyLeadsTheBottomRow() {
-        return BOTTOM_ORDER[0].equals("language")
-                && indexOf("symbols") == 1
+    static boolean symbolsLeadsTheBottomRow() {
+        return BOTTOM_ORDER[0].equals("symbols")
+                && indexOf("language") == 1
                 && indexOf("drawPad") == -1
                 && BOTTOM_ORDER[BOTTOM_ORDER.length - 1].equals("enter");
     }

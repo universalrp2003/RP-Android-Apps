@@ -422,16 +422,16 @@ public final class KeyboardService extends InputMethodService {
             addBackspace(letters, 1.4f);
         }
         LinearLayout r = row();
-        // 6 December 2026, the second correction after using this on the phone: "move ?123 key to
-        // தமிழ் place, move தமிழ் key to bottom left pencil place, remove bottom pencil completely
-        // because pencil key already there in top left". So the row is
-        // தமிழ் · ?123 · , · space · . · ↵ — the language switch on the left edge, the symbols key
-        // where the language key was, and no bottom-row pencil at all.
+        // 7 December 2026, the third correction after using 1.8 on the phone: the two keys had been
+        // left next to each other instead of exchanged — "Still தமிழ் /EN button and ?123 on same
+        // placed i asked swap the keys place". So ?123 takes the far-left key and the language
+        // switch sits immediately to its right: ?123 · தமிழ் · , · space · . · ↵, with no
+        // bottom-row pencil (the toolbar keeps the only one).
         // KeyLayoutPolicy owns that order so it is written once and tested, not re-typed here.
-        Button languageKey = add(r, KeyLayoutPolicy.languageLabel(tamil), 1.1f, this::toggleLanguage);
-        languageKey.setContentDescription("Switch Tamil and English");
         Button symbolsKey = add(r, symbols ? "ABC" : "?123", 1.1f, () -> { cancelWordSpace(); restoreAfterDelete = false; finishTamilComposition(); symbols = !symbols; symbolPage = 0; lastShiftTap = 0; refreshAutoShift(); render(); });
         symbolsKey.setContentDescription(symbols ? "Letters" : "Numbers and symbols");
+        Button languageKey = add(r, KeyLayoutPolicy.languageLabel(tamil), 1.1f, this::toggleLanguage);
+        languageKey.setContentDescription("Switch Tamil and English");
         add(r, ",", .75f, () -> type(","));
         add(r, "space", 5.2f, () -> type(" "));
         add(r, ".", .75f, () -> type("."));
@@ -474,6 +474,14 @@ public final class KeyboardService extends InputMethodService {
         title.setGravity(Gravity.CENTER_VERTICAL);
         title.setTextSize(landscape ? 13 : 15);
         header.addView(title, new LinearLayout.LayoutParams(0, -1, 2));
+        // 7 December 2026: "The draw pad need keyboard switch key." Two keys, because the two things
+        // a person may want from the pad are different: get back to typing, or change keyboard.
+        Button backToKeys = button("⌨", () -> { closeDrawingPad(); render(); });
+        backToKeys.setContentDescription("Back to the letter keys");
+        header.addView(backToKeys, new LinearLayout.LayoutParams(dp(38), dp(toolbarHeight - 2)));
+        Button switchKeyboard = button(KeyLayoutPolicy.IME_PICKER_LABEL, this::chooseKeyboard);
+        switchKeyboard.setContentDescription("Switch keyboard");
+        header.addView(switchKeyboard, new LinearLayout.LayoutParams(dp(38), dp(toolbarHeight - 2)));
         TextView notice = new TextView(this);
         notice.setText(drawNotice == null ? "Draw, then tap Send" : drawNotice);
         notice.setTextColor(textColor);
@@ -507,6 +515,8 @@ public final class KeyboardService extends InputMethodService {
         root.addView(tools, new LinearLayout.LayoutParams(-1, dp(keyHeight) + 2 * dp(1)));
         Button undo = button("Undo", () -> { if (drawPad != null) drawPad.undo(); });
         undo.setContentDescription("Undo the last stroke");
+        // The pad's buttons are the only way back to typing or to another keyboard while it is
+        // open, so they are named for screen readers as well as drawn.
         tools.addView(undo, new LinearLayout.LayoutParams(0, -1, 1f));
         Button clear = button("Clear", () -> {
             if (drawPad != null) drawPad.clear();
@@ -543,8 +553,9 @@ public final class KeyboardService extends InputMethodService {
         }
         DrawPadActions.Result result = DrawPadActions.send(
                 this, padBitmap(), getCurrentInputConnection(), getCurrentInputEditorInfo(), false);
-        // A delivered drawing closes the pad and shows the keys again; a refused one stays open
-        // with the reason, so the drawing is not lost while the person tries another route.
+        // A delivered drawing closes the pad and shows the keys again; anything else stays open with
+        // the reason and the drawing intact. "Copied — paste it in WhatsApp" is deliberately one of
+        // those: the picture is safe, the pad is still there, and the person is one paste away.
         drawNotice = result.delivered ? null : result.line;
         if (result.delivered) closeDrawingPad();
         render();

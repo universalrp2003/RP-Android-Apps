@@ -48,26 +48,27 @@ class KeyboardLayoutTest(unittest.TestCase):
         self.assertNotIn('root.setPadding(dp(3), dp(3), dp(3)', self.source,
                          "the 3 dp side margins are what the owner asked to be removed")
 
-    def test_language_key_owns_the_bottom_left_place(self):
-        # 6 December 2026, after using v1.6 on the phone: "move ?123 key to தமிழ் place, move தமிழ்
-        # key to bottom left pencil place, remove bottom pencil completely because pencil key already
-        # there in top left". The row is now language · ?123 · , · space · . · ↵, so the language
-        # key leads it, the symbols key is second, and no pencil sits on the row at all.
-        row = self.source.split('Button languageKey = add(r,', 1)[1]
+    def test_symbols_key_owns_the_left_edge_and_language_follows_it(self):
+        # 7 December 2026, after using v1.8 on the phone: "Still தமிழ் /EN button and ?123 on same
+        # placed i asked swap the keys place". The row is now ?123 · தமிழ் · , · space · . · ↵: the
+        # symbols key takes the far-left key, the language switch sits immediately to its right, and
+        # no pencil sits on the row at all.
+        # The bottom row is the last row the renderer builds, after the letter rows.
+        row = self.source.split('LinearLayout r = row();', 2)[2]
         row = row.split('updateSuggestions();', 1)[0]
-        language = 0
         symbols = row.index('symbols ? "ABC" : "?123"')
+        language = row.index('Button languageKey = add(r,')
         comma = row.index('add(r, ",",')
         space = row.index('add(r, "space", 5.2f')
-        self.assertLess(language, symbols, "the language key leads the bottom row")
-        self.assertLess(symbols, comma, "?123 moved into the language key's old place")
+        self.assertLess(symbols, language, "?123 leads the bottom row")
+        self.assertLess(language, comma, "தமிழ் sits immediately right of ?123")
         self.assertLess(comma, space)
         self.assertNotIn('DRAW_KEY_LABEL', row, "the bottom pencil was removed: the toolbar has one")
         self.assertEqual(row.count('KeyLayoutPolicy.languageLabel(tamil)'), 1)
         policy = (ROOT / 'tamilkeyboard/app/src/main/java/com/universalrp/tamilkeyboard/'
                           'KeyLayoutPolicy.java').read_text()
-        self.assertIn('{"language", "symbols", "space", "period", "enter"}', policy)
-        self.assertIn('languageKeyLeadsTheBottomRow', policy)
+        self.assertIn('{"symbols", "language", "space", "period", "enter"}', policy)
+        self.assertIn('symbolsLeadsTheBottomRow', policy)
         embedded_policy = (P / 'src/main/java/com/universalrp/tamilkeyboard/KeyLayoutPolicy.java').read_text()
         self.assertEqual(policy, embedded_policy,
                          "the embedded copy must use the same pinned key order")

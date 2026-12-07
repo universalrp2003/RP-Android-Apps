@@ -416,16 +416,16 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
             addBackspace(letters, 1.4f);
         }
         LinearLayout r = row();
-        // 6 December 2026, the second correction after using this on the phone: "move ?123 key to
-        // தமிழ் place, move தமிழ் key to bottom left pencil place, remove bottom pencil completely
-        // because pencil key already there in top left". So the row is
-        // தமிழ் · ?123 · , · space · . · ↵ — the language switch on the left edge, the symbols key
-        // where the language key was, and no bottom-row pencil at all.
+        // 7 December 2026, the third correction after using 1.8 on the phone: the two keys had been
+        // left next to each other instead of exchanged — "Still தமிழ் /EN button and ?123 on same
+        // placed i asked swap the keys place". So ?123 takes the far-left key and the language
+        // switch sits immediately to its right: ?123 · தமிழ் · , · space · . · ↵, with no
+        // bottom-row pencil (the toolbar keeps the only one).
         // KeyLayoutPolicy owns that order so it is written once and tested, not re-typed here.
-        Button languageKey = add(r, KeyLayoutPolicy.languageLabel(tamil), 1.1f, this::toggleLanguage);
-        languageKey.setContentDescription("Switch Tamil and English");
         Button symbolsKey = add(r, symbols ? "ABC" : "?123", 1.1f, () -> { cancelWordSpace(); restoreAfterDelete = false; finishTamilComposition(); symbols = !symbols; symbolPage = 0; lastShiftTap = 0; refreshAutoShift(); render(); });
         symbolsKey.setContentDescription(symbols ? "Letters" : "Numbers and symbols");
+        Button languageKey = add(r, KeyLayoutPolicy.languageLabel(tamil), 1.1f, this::toggleLanguage);
+        languageKey.setContentDescription("Switch Tamil and English");
         add(r, ",", .75f, () -> type(","));
         add(r, "space", 5.2f, () -> type(" "));
         add(r, ".", .75f, () -> type("."));

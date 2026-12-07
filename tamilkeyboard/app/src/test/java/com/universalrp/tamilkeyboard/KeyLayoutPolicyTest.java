@@ -7,22 +7,23 @@ import org.junit.Test;
 /**
  * The owner's layout corrections, pinned as pure data so a reorder fails a test instead of shipping.
  *
- * <p>The last correction (6 December 2026, after using v1.6 on the phone) is what these assertions
- * defend: "move ?123 key to தமிழ் place", "move தமிழ் key to bottom left pencil place" and "remove
- * bottom pencil completely because pencil key already there in top left".
+ * <p>The last correction (7 December 2026, after using v1.8 on the phone) is what these assertions
+ * defend: "Still தமிழ் /EN button and ?123 on same placed i asked swap the keys place" — so ?123 owns
+ * the far-left key and தமிழ் sits immediately to its right, with no bottom-row pencil at all.
  */
 public class KeyLayoutPolicyTest {
 
-    @Test public void languageSwitchOwnsTheLeftEdge() {
-        assertEquals(0, KeyLayoutPolicy.indexOf("language"));
-        assertEquals("language", KeyLayoutPolicy.BOTTOM_ORDER[0]);
+    @Test public void symbolsKeyOwnsTheLeftEdge() {
+        assertEquals(0, KeyLayoutPolicy.indexOf("symbols"));
+        assertEquals("symbols", KeyLayoutPolicy.BOTTOM_ORDER[0]);
     }
 
-    @Test public void symbolsKeyTookTheLanguageKeysOldPlace() {
-        assertEquals(1, KeyLayoutPolicy.indexOf("symbols"));
-        assertEquals("symbols", KeyLayoutPolicy.BOTTOM_ORDER[1]);
-        // "Move ?123 key to தமிழ் place": ?123 is where the language key was, not at the far right.
-        assertTrue(KeyLayoutPolicy.indexOf("symbols") < KeyLayoutPolicy.indexOf("space"));
+    @Test public void languageSwitchSitsImmediatelyRightOfTheSymbolsKey() {
+        assertEquals(1, KeyLayoutPolicy.indexOf("language"));
+        assertEquals("language", KeyLayoutPolicy.BOTTOM_ORDER[1]);
+        // "swap the keys place": the two have exchanged positions, not been left side by side.
+        assertTrue(KeyLayoutPolicy.indexOf("symbols") < KeyLayoutPolicy.indexOf("language"));
+        assertTrue(KeyLayoutPolicy.indexOf("language") < KeyLayoutPolicy.indexOf("space"));
     }
 
     @Test public void theBottomRowHasNoPencilAnyMore() {
@@ -31,7 +32,7 @@ public class KeyLayoutPolicyTest {
         for (String key : KeyLayoutPolicy.BOTTOM_ORDER) assertNotEquals("drawPad", key);
     }
 
-    @Test public void symbolsKeyNoLongerClosesTheRow() {
+    @Test public void enterClosesTheRow() {
         int last = KeyLayoutPolicy.BOTTOM_ORDER.length - 1;
         assertEquals("enter", KeyLayoutPolicy.BOTTOM_ORDER[last]);
         assertNotEquals("symbols", KeyLayoutPolicy.BOTTOM_ORDER[last]);
@@ -39,10 +40,10 @@ public class KeyLayoutPolicyTest {
     }
 
     @Test public void everyBottomRowKeyKeepsItsOrder() {
-        assertArrayEquals(new String[]{"language", "symbols", "space", "period", "enter"},
+        assertArrayEquals(new String[]{"symbols", "language", "space", "period", "enter"},
                 KeyLayoutPolicy.BOTTOM_ORDER);
-        assertTrue(KeyLayoutPolicy.languageKeyLeadsTheBottomRow());
-        assertTrue(KeyLayoutPolicy.indexOf("space") > KeyLayoutPolicy.indexOf("symbols"));
+        assertTrue(KeyLayoutPolicy.symbolsLeadsTheBottomRow());
+        assertTrue(KeyLayoutPolicy.indexOf("space") > KeyLayoutPolicy.indexOf("language"));
     }
 
     @Test public void theCommaStaysBesideTheSpaceBar() {
@@ -74,7 +75,7 @@ public class KeyLayoutPolicyTest {
     }
 
     @Test public void everyBottomRowKeyIsNamedOnce() {
-        for (String key : new String[]{"language", "symbols", "space", "period", "enter"}) {
+        for (String key : new String[]{"symbols", "language", "space", "period", "enter"}) {
             assertEquals("duplicate or missing: " + key, 1, count(key));
         }
         assertEquals(-1, KeyLayoutPolicy.indexOf("comma"));
