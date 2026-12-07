@@ -75,6 +75,16 @@ public class KeyboardDrawPadTest {
         assertNotNull("Missing control: " + description, item);
         return item;
     }
+    /** True while this app's practice screen is resumed, whatever may be stacked on top of it. */
+    private boolean appIsInFront() {
+        try {
+            activity();
+            return true;
+        } catch (RuntimeException none) {
+            return false;
+        }
+    }
+
     private String fieldText() {
         AtomicReference<String> result = new AtomicReference<>();
         InstrumentationRegistry.getInstrumentation().runOnMainSync(() ->
@@ -185,24 +195,28 @@ public class KeyboardDrawPadTest {
         });
         assertNull("Reading the clipboard must not throw: " + clipboardProblem[0], clipboardProblem[0]);
         assertTrue("Send must leave the picture pasteable even when a chat refuses it", pasteable[0]);
-        // Whatever opened, nothing was typed into the editor behind it.
-        assertEquals("Drawing must not type into the editor", before, fieldText());
-        if (device.hasObject(By.desc("Drawing pad. Draw with your finger; "
-                + "the drawing is not recognised as text."))) {
+        boolean padStillOpen = device.hasObject(By.desc("Drawing pad. Draw with your finger; "
+                + "the drawing is not recognised as text."));
+        if (padStillOpen) {
             // Nothing took the picture: the pad stays open with the drawing and says why, rather
             // than dropping back to the letter keys as if it had sent something.
             assertNotNull("A refused Send must explain itself",
                     device.wait(Until.findObject(By.text("No app here can take a picture; "
                             + "the drawing is kept so you can try again")), 5000));
         }
-        // Come back from whatever opened (nothing, the chat's own picture screen, or the share
-        // sheet), so the rest of the test starts from the letter keys. Pressing back on the letter
-        // keyboard would leave the setup screen instead of closing anything.
-        for (int attempt = 0; attempt < 3 && !device.hasObject(By.text("space")); attempt++) {
+        // Come back to this app from whatever opened on top of it (nothing, the chat's own picture
+        // screen, or Android's share sheet) before reading the editor: while another app is in
+        // front the practice field cannot be read at all.
+        for (int attempt = 0; attempt < 4 && !appIsInFront(); attempt++) {
             device.pressBack();
-            Thread.sleep(500);
+            Thread.sleep(600);
         }
+        assertTrue("The setup screen must be in front again to check what was typed", appIsInFront());
         TestKeyboard.show();
+        if (device.wait(Until.findObject(By.text("space")), 5000) == null) {
+            // The pad, not the letter keys, was on screen when the keyboard was closed: reopen it.
+            TestKeyboard.show();
+        }
         find("space");
         assertEquals("Drawing must not type into the editor", before, fieldText());
 
