@@ -75,12 +75,14 @@ final class DrawPadActions {
         if (!allowShare && commitToEditor(context, uri, connection, editor)) {
             return new Result("Drawing added — tap Send in the chat", true);
         }
-        // Keep the picture pasteable before the share sheet may take the person elsewhere, so a
-        // cancelled sheet is not a lost drawing. The clipboard grant lasts until it is replaced.
+        // Keep the picture pasteable before anything may take the person elsewhere, so a cancelled
+        // sheet is not a lost drawing. The clipboard grant lasts until it is replaced.
         copyToClipboard(context, uri);
-        if (openShareSheet(context, uri)) {
-            return new Result(null, true);
-        }
+        // The chat the person is typing in comes first: its own picture screen is the nearest thing
+        // to "send this in that chat", and on WhatsApp it is the camera/gallery sheet.
+        String host = hostPackage(editor);
+        if (host != null && sendToHost(context, uri, host)) return new Result(null, true);
+        if (openShareSheet(context, uri)) return new Result(null, true);
         return new Result("No app here can take a picture; the drawing is kept so you can try again", false);
     }
 
@@ -122,6 +124,40 @@ final class DrawPadActions {
             if (manager == null) return false;
             ClipData clip = ClipData.newUri(context.getContentResolver(), "Tamilan Keyboard drawing", uri);
             manager.setPrimaryClip(clip);
+            return true;
+        } catch (RuntimeException refused) {
+            return false;
+        }
+    }
+
+    /**
+     * The package of the app that owns the message box, when Android tells the keyboard.
+     *
+     * <p>{@code getCurrentInputEditorInfo().packageName} is null in many real apps, and the keyboard
+     * has no supported way to ask which app is in front, so a null answer is normal: Send then uses
+     * the share sheet, where the person picks the chat. A host name is only a shortcut, never a
+     * requirement, and it is used solely to hand the chat's own activity this one picture URI.
+     */
+    private static String hostPackage(android.view.inputmethod.EditorInfo editor) {
+        if (editor == null || editor.packageName == null) return null;
+        String name = editor.packageName.trim();
+        return name.isEmpty() ? null : name;
+    }
+
+    /**
+     * Opens the chat app's own picture screen for this drawing, if it has one that accepts a
+     * picture directly. Answers false when the app has no such activity, so Send can fall back to
+     * the share sheet rather than opening a chooser the person did not ask for.
+     */
+    private static boolean sendToHost(Context context, Uri uri, String hostPackage) {
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("image/png");
+        send.putExtra(Intent.EXTRA_STREAM, uri);
+        send.setPackage(hostPackage);
+        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        if (send.resolveActivity(context.getPackageManager()) == null) return false;
+        try {
+            context.startActivity(send);
             return true;
         } catch (RuntimeException refused) {
             return false;

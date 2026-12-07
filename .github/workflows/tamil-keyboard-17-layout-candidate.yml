@@ -137,11 +137,20 @@ jobs:
           import os, pathlib
           for name in ['keyboard-build.log', 'keyboard-emulator-27.log', 'keyboard-emulator-35.log']:
               p = pathlib.Path(os.environ['RUNNER_TEMP']) / name
-              if p.exists():
-                  lines = [x for x in p.read_text(errors='replace').splitlines()
-                           if any(s in x.lower() for s in ('error', 'failed', 'exception', 'assertion'))]
-                  for line in lines[-20:]:
-                      print('::error title=Keyboard test::' + line[-700:].replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))
+              if not p.exists():
+                  continue
+              text = p.read_text(errors='replace').splitlines()
+              # The matching lines name the failure; the tail that follows carries the stack frames,
+              # without which "Can't create handler inside thread…" does not say where it happened.
+              hits = [i for i, x in enumerate(text)
+                      if any(s in x.lower() for s in ('error', 'failed', 'exception', 'assertion'))]
+              keep = set()
+              for i in hits:
+                  keep.update(range(max(0, i - 2), min(len(text), i + 12)))
+              keep.update(range(max(0, len(text) - 25), len(text)))
+              for i in sorted(keep):
+                  line = text[i]
+                  print('::error title=Keyboard test::' + line[-900:].replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))
       - name: Remove signing material
         if: always()
         run: rm -f ci-keystore/release.p12

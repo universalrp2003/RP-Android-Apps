@@ -148,12 +148,24 @@ public class KeyboardDrawPadTest {
         assertNotNull("The handed-off file must be a readable picture", picture);
         assertEquals("The drawing keeps the pad's square shape", picture.getWidth(), picture.getHeight());
         picture.recycle();
-        ClipboardManager clipboard = (ClipboardManager) context().getSystemService(Context.CLIPBOARD_SERVICE);
-        assertNotNull(clipboard);
-        assertTrue("Send must leave the picture pasteable even when a chat refuses it",
-                clipboard.hasPrimaryClip() && clipboard.getPrimaryClip() != null
+        // Read the clipboard on the main thread: a ClipboardManager obtained from an
+        // instrumentation thread creates its handler on that thread and throws Looper.prepare().
+        final boolean[] pasteable = new boolean[1];
+        final String[] clipboardProblem = new String[1];
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            try {
+                ClipboardManager clipboard =
+                        (ClipboardManager) context().getSystemService(Context.CLIPBOARD_SERVICE);
+                pasteable[0] = clipboard != null && clipboard.hasPrimaryClip()
+                        && clipboard.getPrimaryClip() != null
                         && clipboard.getPrimaryClip().getItemCount() > 0
-                        && clipboard.getPrimaryClip().getDescription().getMimeTypeCount() > 0);
+                        && clipboard.getPrimaryClip().getDescription().getMimeTypeCount() > 0;
+            } catch (RuntimeException failed) {
+                clipboardProblem[0] = failed.toString();
+            }
+        });
+        assertNull("Reading the clipboard must not throw: " + clipboardProblem[0], clipboardProblem[0]);
+        assertTrue("Send must leave the picture pasteable even when a chat refuses it", pasteable[0]);
         assertTrue("Send hands the picture to the app being typed into",
                 fieldText().isEmpty() || before.equals(fieldText()));
         if (device.hasObject(By.desc("Drawing pad. Draw with your finger; "
