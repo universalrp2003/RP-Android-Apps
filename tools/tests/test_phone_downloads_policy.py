@@ -36,6 +36,9 @@ class PhoneDownloadsPolicy(unittest.TestCase):
         workflow = (ROOT / '.github/workflows/phone-to-phone-publish-tested.yml').read_text()
         self.assertIn("'merge-base', '--is-ancestor', candidate, checkout", workflow)
         self.assertIn("assert changed <= allowed", workflow)
+        allowed = workflow.split("allowed = {", 1)[1].split("}", 1)[0]
+        self.assertNotIn("secretmessage/", allowed)
+        self.assertNotIn("**", allowed)
         self.assertIn("versionCode='$code'", workflow)
         for title in ('Create the draft release', 'Verify the draft asset'):
             block = workflow.split('- name: ' + title, 1)[1].split('- name:', 1)[0]
