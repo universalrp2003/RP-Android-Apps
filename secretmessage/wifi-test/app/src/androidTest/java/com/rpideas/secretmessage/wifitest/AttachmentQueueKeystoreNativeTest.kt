@@ -32,11 +32,15 @@ class AttachmentQueueKeystoreNativeTest {
             assertNull("Android Keystore key must not be exportable", secret.encoded)
             val first = AndroidAttachmentQueueStorage.openAt(root, alias)
             val item = first.outbox().enqueue(peerPin, "private-name.bin", "application/octet-stream", false, data.inputStream())
+            first.offers().remember(peerPin, item.offer)
+            assertTrue(first.offers().request(peerPin, item.offer.id))
             val partial = first.checkpoint(peer, item.offer)
             partial.openAppender().use { it.write(data, 0, 100) }
 
             val reopened = AndroidAttachmentQueueStorage.openAt(root, alias)
             assertArrayEquals(data, reopened.outbox().open(peerPin, item.offer.id).use { it.readBytes() })
+            assertTrue(reopened.offers().list(peerPin).single().requested)
+            assertFalse(File(root, "offers/${item.offer.id}").readBytes().toString(Charsets.ISO_8859_1).contains("private-name.bin"))
             val checkpoint = reopened.checkpoint(peer.copy(generation = 2), item.offer)
             assertEquals(100L, checkpoint.offset())
             assertArrayEquals(data.copyOf(100), checkpoint.openPrefix().use { it.readBytes() })
@@ -152,6 +156,13 @@ class AttachmentQueueKeystoreNativeTest {
             withTimeout(10_000) { mailbox.state.first { it.peerPin == otherPin && !it.loading } }
             assertEquals(listOf(incoming.offer.id), mailbox.state.value.received.map { it.id })
             assertEquals(listOf(incoming.offer.id), mailbox.state.value.waiting.map { it.id })
+            val viewed = LinkedBlockingQueue<File>()
+            assertTrue(mailbox.materializeForView(otherPin, incoming.offer, false) { file -> if (file != null) viewed.offer(file) })
+            val temporary = viewed.poll(10, TimeUnit.SECONDS) ?: error("view copy unavailable")
+            assertArrayEquals(bytes, temporary.readBytes())
+            val uri = androidx.core.content.FileProvider.getUriForFile(app, "${app.packageName}.files", temporary)
+            assertEquals("content", uri.scheme)
+            assertTrue(mailbox.clearViewFiles()); assertFalse(temporary.exists())
             assertTrue(mailbox.enqueueVoice(peerPin, voice) { callbacks.offer(it) })
             val result = callbacks.poll(10, TimeUnit.SECONDS) as OfflineAttachmentQueue.Result.Saved
             assertEquals(peerPin, wakes.poll(5, TimeUnit.SECONDS))
@@ -183,6 +194,8 @@ class AttachmentQueueKeystoreNativeTest {
         val handle = channel.openVerified(peerPin)!!
         val controller = AttachmentUiController(app, channel, handle,
             durableReceiverFactory = { AndroidAttachmentQueueStorage.openAt(root, alias).receiver(handle) },
+            manualStorageFactory = { AndroidAttachmentQueueStorage.openAt(root, alias) },
+            automaticDownload = { true },
             onDurableArrived = { snapshot, duplicate -> assertEquals(id, snapshot.transferId); events.offer(duplicate) })
         try {
             for (duplicate in listOf(false, true)) {
@@ -205,6 +218,40 @@ class AttachmentQueueKeystoreNativeTest {
             val inbox = store.completed(peerPin)
             assertEquals(listOf(id), inbox.map { it.id })
             assertArrayEquals(data, store.openCompleted(peerPin, inbox.single()).use { it.readBytes() })
+        } finally {
+            controller.close(); channel.close(); root.deleteRecursively()
+            KeyStore.getInstance("AndroidKeyStore").apply { load(null); deleteEntry(alias) }
+        }
+    }
+
+    @Test fun durableOfferWaitsForAnExplicitPersistedRequestByDefault() = runBlocking {
+        val unique = UUID.randomUUID().toString()
+        val alias = "test_attachment_queue_$unique"
+        val root = File(app.noBackupFilesDir, "test-attachment-queue-$unique")
+        val data = byteArrayOf(7, 8, 9)
+        val id = "fedcba9876543210fedcba9876543210"
+        val offer = AttachmentSignalCodec.Frame.Offer(id, "manual.bin", "application/octet-stream", data.size.toLong(),
+            java.security.MessageDigest.getInstance("SHA-256").digest(data), false, durable = true)
+        val wires = LinkedBlockingQueue<String>()
+        val channel = VerifiedAttachmentChannel { wires.offer(it) }
+        val handle = channel.openVerified(peerPin)!!
+        val controller = AttachmentUiController(app, channel, handle,
+            durableReceiverFactory = { AndroidAttachmentQueueStorage.openAt(root, alias).receiver(handle) },
+            manualStorageFactory = { AndroidAttachmentQueueStorage.openAt(root, alias) })
+        try {
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(offer)))
+            assertEquals(AttachmentSignalCodec.Frame.Control(id, AttachmentSignalCodec.ControlKind.BUSY),
+                AttachmentSignalCodec.decode(wires.poll(10, TimeUnit.SECONDS)!!))
+            assertEquals(AttachmentTransferEngine.Phase.IDLE, controller.worker.state.value.phase)
+            val offers = AndroidAttachmentQueueStorage.openAt(root, alias).offers()
+            assertFalse(offers.list(peerPin).single().requested)
+            assertTrue(offers.request(peerPin, id))
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(offer)))
+            assertEquals(AttachmentSignalCodec.Frame.Resume(id, 0),
+                AttachmentSignalCodec.decode(wires.poll(10, TimeUnit.SECONDS)!!))
+            withTimeout(10_000) { controller.worker.state.first { it.phase == AttachmentTransferEngine.Phase.RECEIVING } }
+            assertTrue(controller.worker.cancel())
+            withTimeout(10_000) { controller.worker.state.first { it.phase == AttachmentTransferEngine.Phase.IDLE } }
         } finally {
             controller.close(); channel.close(); root.deleteRecursively()
             KeyStore.getInstance("AndroidKeyStore").apply { load(null); deleteEntry(alias) }

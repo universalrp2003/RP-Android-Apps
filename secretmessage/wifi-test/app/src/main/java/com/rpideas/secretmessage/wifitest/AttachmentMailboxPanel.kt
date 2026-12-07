@@ -159,7 +159,7 @@ internal fun AttachmentChatItems(session: LanChatSession, mailbox: AttachmentMai
                             notice = if (ok) "Download requested. Waiting for the sender." else "Could not request this file."
                         } }) notice = "Could not request this file."
                     }) { Text(tr("Download")) }
-                    TextButton(onClick = {
+                    if (!entry.requested) TextButton(onClick = {
                         if (!mailbox.dismissOffer(peerPin, entry.offer.id) { ok -> handler.post {
                             notice = if (ok) "Notice removed. The sender may offer it again." else "Could not remove the notice."
                         } }) notice = "Could not remove the notice."
@@ -194,6 +194,8 @@ internal fun AttachmentChatItems(session: LanChatSession, mailbox: AttachmentMai
                                 }
                             } }) { opening = false; notice = "Could not open this file." }
                         }) { Text(tr("Open")) }
+                    }
+                    if ((outgoing && !delivered) || item.voice) Row(verticalAlignment = Alignment.CenterVertically) {
                         if (outgoing && !delivered) TextButton(onClick = { cancelItem = item }) { Text(tr("Cancel")) }
                         if (item.voice) MailboxVoicePlayer(session, mailbox, peerPin, item, outgoing)
                     }

@@ -19,6 +19,7 @@ internal class AttachmentUiController(
     private val onQueueDelivered: () -> Unit = {},
     private val automaticDownload: () -> Boolean = { false },
     private val onOffersChanged: () -> Unit = {},
+    private val manualStorageFactory: (() -> AndroidAttachmentQueueStorage)? = null,
 ) : AutoCloseable {
     private val app = context.applicationContext
     private val directory = File(app.cacheDir, "secret-attachments")
@@ -48,6 +49,7 @@ internal class AttachmentUiController(
     init {
         check(AttachmentCache.ensureCleared(directory)) { "Private cache cleanup failed" }
         storage = AttachmentStorage(directory)
+        val manualStorage = manualStorageFactory ?: { AndroidAttachmentQueueStorage.open(app) }
         worker = AttachmentTransferWorker(channel, handle, afterClose = {
             storage.close()
             if (storage.cleanupFailed) throw IllegalStateException("Private cache cleanup failed")
@@ -85,9 +87,9 @@ internal class AttachmentUiController(
             queuedOutbox = { AndroidAttachmentQueueStorage.open(app).outbox() },
             enabled = enabled, now = SystemClock::elapsedRealtime, autoAcceptDurable = true,
             onQueueDelivered = onQueueDelivered,
-            manualOffers = { AndroidAttachmentQueueStorage.open(app).offers() },
+            manualOffers = { manualStorage().offers() },
             automaticDownload = automaticDownload,
-            alreadyComplete = { AndroidAttachmentQueueStorage.open(app).hasCompleted(handle, it) },
+            alreadyComplete = { manualStorage().hasCompleted(handle, it) },
             onOffersChanged = onOffersChanged)
         // Relay completions to the session, which decides whether the chat was actually on screen.
         worker.onCompletedWhileAway = { voice, name ->
