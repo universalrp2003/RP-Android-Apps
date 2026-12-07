@@ -62,7 +62,17 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 step=install-apks
 "$ADB" install -r "$ROOT/app/build/outputs/apk/debug/app-debug.apk"
 "$ADB" install -r "$ROOT/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+# Storage grants alter legacy process groups; each half starts in a fresh app process.
 step=instrumentation
-timeout 180 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.PhoneDownloadsNativeTest \
+"$ADB" shell pm revoke com.rpideas.phonetophone.debug android.permission.WRITE_EXTERNAL_STORAGE
+"$ADB" shell am force-stop com.rpideas.phonetophone.debug
+timeout 180 "$ADB" shell am instrument -w -r \
+  -e class 'com.rpideas.secretmessage.wifitest.PhoneDownloadsNativeTest#androidNineRefusesWithoutStoragePermission' \
   com.rpideas.phonetophone.debug.test/androidx.test.runner.AndroidJUnitRunner | tee "$WORK/result.log"
-grep -q 'OK (3 tests)' "$WORK/result.log"
+grep -q 'OK (1 test)' "$WORK/result.log"
+"$ADB" shell pm grant com.rpideas.phonetophone.debug android.permission.WRITE_EXTERNAL_STORAGE
+"$ADB" shell am force-stop com.rpideas.phonetophone.debug
+timeout 180 "$ADB" shell am instrument -w -r \
+  -e class 'com.rpideas.secretmessage.wifitest.PhoneDownloadsNativeTest#androidNineCommitsACompleteFileWithStoragePermission' \
+  com.rpideas.phonetophone.debug.test/androidx.test.runner.AndroidJUnitRunner | tee "$WORK/result.log"
+grep -q 'OK (1 test)' "$WORK/result.log"

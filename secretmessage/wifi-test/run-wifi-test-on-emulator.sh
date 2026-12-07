@@ -403,7 +403,7 @@ if [[ -n "$PHONE_TO_PHONE_APK" ]]; then
     com.rpideas.phonetophone.debug.test/androidx.test.runner.AndroidJUnitRunner \
     > "$WORK/phone-downloads-test.log" 2>&1 \
     || fail "$(cat "$WORK/phone-downloads-test.log")"
-  grep -q 'OK (3 tests)' "$WORK/phone-downloads-test.log" || fail "$(cat "$WORK/phone-downloads-test.log")"
+  grep -q 'OK (4 tests)' "$WORK/phone-downloads-test.log" || fail "$(cat "$WORK/phone-downloads-test.log")"
   "$ADB" uninstall com.rpideas.phonetophone.debug.test >/dev/null
   "$ADB" uninstall com.rpideas.phonetophone.debug >/dev/null
 fi

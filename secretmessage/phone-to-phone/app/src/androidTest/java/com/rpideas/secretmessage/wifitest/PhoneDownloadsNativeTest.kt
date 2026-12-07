@@ -50,11 +50,19 @@ class PhoneDownloadsNativeTest {
         } finally { rows().forEach { resolver.delete(it.first, null, null) }; marker.delete() }
     }
 
-    @Test fun androidNineNeedsPermissionAndCommitsACompleteFile() {
+    @Test fun androidNineRefusesWithoutStoragePermission() {
         assumeTrue(Build.VERSION.SDK_INT <= 28)
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val app = instrumentation.targetContext
-        instrumentation.uiAutomation.revokeRuntimePermission(app.packageName, android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
+        val bytes = "legacy complete".toByteArray()
+        val offer = AttachmentSignalCodec.Frame.Offer(IdentityStore.randomHex(16), "legacy.txt", "text/plain", bytes.size.toLong(),
+            MessageDigest.getInstance("SHA-256").digest(bytes), false)
+        assertTrue(PhoneDownloads.needsPermission(app))
+        assertTrue(runCatching { PhoneDownloads.export(app, offer) { bytes.inputStream() } }.isFailure)
+    }
+
+    @Test fun androidNineCommitsACompleteFileWithStoragePermission() {
+        assumeTrue(Build.VERSION.SDK_INT <= 28)
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
         val bytes = "legacy complete".toByteArray()
         val id = IdentityStore.randomHex(16)
         val offer = AttachmentSignalCodec.Frame.Offer(id, "legacy.txt", "text/plain", bytes.size.toLong(),
@@ -63,10 +71,7 @@ class PhoneDownloadsNativeTest {
         @Suppress("DEPRECATION") val directory = File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "Phone to Phone")
         val target = File(directory, PhoneDownloads.publicName(offer))
         try {
-            assertTrue(PhoneDownloads.needsPermission(app))
-            assertTrue(runCatching { PhoneDownloads.export(app, offer) { bytes.inputStream() } }.isFailure)
-            assertFalse(target.exists())
-            instrumentation.uiAutomation.grantRuntimePermission(app.packageName, android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            assertFalse(PhoneDownloads.needsPermission(app))
             PhoneDownloads.export(app, offer) { bytes.inputStream() }
             assertArrayEquals(bytes, target.readBytes())
             assertTrue(marker.delete())
