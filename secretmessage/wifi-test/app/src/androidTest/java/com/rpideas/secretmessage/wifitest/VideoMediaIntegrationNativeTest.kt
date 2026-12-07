@@ -71,6 +71,8 @@ class VideoMediaIntegrationNativeTest {
             }
         }
         val b = requireNotNull(factory.createPeerConnection(emptyList(), observer))
+        val bAudioSource = factory.createAudioSource(MediaConstraints())
+        val bAudioTrack = factory.createAudioTrack("remote-voice", bAudioSource)
         b.setAudioRecording(false)
         val allowed = AtomicBoolean(true)
         val events = object : VideoCallCoordinator.MediaEvents {
@@ -102,6 +104,8 @@ class VideoMediaIntegrationNativeTest {
         try {
             await("Offer was not created", 25) { localDescription.get() != null }
             setDescription(SessionDescription(SessionDescription.Type.OFFER, localDescription.get()), false)
+            // After the remote description, attach a return audio track to its audio transceiver.
+            assertNotNull("Could not add return audio", b.addTrack(bAudioTrack, listOf("call")))
             val answer = AtomicReference<SessionDescription>(); val answerDone = CountDownLatch(1)
             b.createAnswer(object : SdpObserver {
                 override fun onCreateSuccess(value: SessionDescription?) { answer.set(value); answerDone.countDown() }
@@ -127,10 +131,12 @@ class VideoMediaIntegrationNativeTest {
             // not prove audible speech or speaker routing; exercise the native video audio sender
             // and a camera-less receiving peer separately from the camera frame test.
             assertTrue("Video microphone track did not start", a.startAudio())
+            b.setAudioRecording(true)
             val localAudio = AtomicReference<VideoAudioDiagnostics>()
             val remoteAudio = AtomicReference<VideoAudioDiagnostics>()
             val audioDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20)
-            while (((localAudio.get()?.sent ?: 0L) == 0L || (remoteAudio.get()?.received ?: 0L) == 0L) &&
+            while (((localAudio.get()?.sent ?: 0L) == 0L || (remoteAudio.get()?.received ?: 0L) == 0L ||
+                    (remoteAudio.get()?.sent ?: 0L) == 0L || (localAudio.get()?.received ?: 0L) == 0L) &&
                 !failed.get() && System.nanoTime() < audioDeadline) {
                 a.sampleAudio { localAudio.set(it) }
                 b.getStats { report -> remoteAudio.set(VideoAudioDiagnostics.from(report.statsMap.values.map { it.type to it.members })) }
@@ -138,6 +144,8 @@ class VideoMediaIntegrationNativeTest {
             }
             assertTrue("No audio packets sent by video peer", (localAudio.get()?.sent ?: 0L) > 0L)
             assertTrue("No audio packets received by camera-less peer", (remoteAudio.get()?.received ?: 0L) > 0L)
+            assertTrue("No return audio packets sent by camera-less peer", (remoteAudio.get()?.sent ?: 0L) > 0L)
+            assertTrue("No return audio packets received by video peer", (localAudio.get()?.received ?: 0L) > 0L)
             assertTrue("Front camera did not start", a.startFrontCamera())
             assertTrue("Remote peer saw no synthetic video", frames.await(25, TimeUnit.SECONDS))
             assertTrue("Camera did not stop", a.stopCamera())
@@ -147,7 +155,7 @@ class VideoMediaIntegrationNativeTest {
             a.closeWhenReleased { released.countDown() }
             assertTrue("Media not released", released.await(30, TimeUnit.SECONDS))
             remoteTrack.get()?.removeSink(sink)
-            b.close(); b.dispose(); factory.dispose(); egl.release()
+            b.setAudioRecording(false); b.close(); b.dispose(); bAudioTrack.dispose(); bAudioSource.dispose(); factory.dispose(); egl.release()
         }
     }
 }

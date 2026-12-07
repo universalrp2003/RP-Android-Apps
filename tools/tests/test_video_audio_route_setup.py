@@ -19,3 +19,11 @@ class VideoAudioRouteSetupTest(unittest.TestCase):
         coordinator = (ROOT / 'secretmessage/wifi-test/app/src/main/java/com/rpideas/secretmessage/wifitest/VideoCallCoordinator.kt').read_text()
         setup = coordinator.split('private fun startMedia()', 1)[1]
         self.assertIn('!current() || !audio.held() || !allowed()', setup)
+
+    def test_native_video_test_checks_audio_rtp_both_directions_without_claiming_playout(self):
+        test = (ROOT / 'secretmessage/wifi-test/app/src/androidTest/java/com/rpideas/secretmessage/wifitest/VideoMediaIntegrationNativeTest.kt').read_text()
+        self.assertIn('No audio packets sent by video peer', test)
+        self.assertIn('No audio packets received by camera-less peer', test)
+        self.assertIn('No return audio packets sent by camera-less peer', test)
+        self.assertIn('No return audio packets received by video peer', test)
+        self.assertIn('not prove audible speech or speaker routing', test)
