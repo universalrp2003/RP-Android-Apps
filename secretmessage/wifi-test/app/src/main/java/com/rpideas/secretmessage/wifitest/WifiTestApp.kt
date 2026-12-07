@@ -536,7 +536,7 @@ internal fun WifiTestApp(
                     AlertDialog(
                         onDismissRequest = { clearRequest = null },
                         title = { Text(tr("Clear this chat?")) },
-                        text = { Text(tr("Remove this chat's messages and this phone's saved files for the current verified key? Transfers will stop and stay off. Message deletions are sent to the other phone when possible; files on the other phone and exported copies are not deleted and may be offered again. Older unlinked files or files saved under an old key may remain. Deletion is not secure erasure.")) },
+                        text = { Text(tr("Remove this chat's messages and this phone's saved files for the current verified key? Transfers will stop and stay off. Message deletions are sent to the other phone when possible; in-flight items can still arrive. Files on the other phone and exported copies are not deleted and may be offered again. Older unlinked files or files saved under an old key may remain. Deletion is not secure erasure.")) },
                         confirmButton = { TextButton(onClick = {
                             clearRequest = null
                             if (viewModel.conversationKey.value != key || !session.isSelectedAttachmentPin(pin)) {

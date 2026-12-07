@@ -66,11 +66,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 
-/** Times are local first-observed times, not the other device's clock. */
-internal data class ChatInlineTimelineItem(val key: String, val timelineMillis: Long)
-private data class ChatTimelineRow(val key: String, val time: Long, val message: EphemeralMessage? = null,
-                                   val inline: ChatInlineTimelineItem? = null)
-
 @Composable
 internal fun ChatScreen(
     messages: List<EphemeralMessage>,
@@ -116,8 +111,7 @@ internal fun ChatScreen(
     val showNoticeCard = wording.noticeTitle.isNotBlank() || wording.noticeBody.isNotBlank()
     val showFooter = wording.footer.isNotBlank()
     val leadingItems = (if (showNoticeCard) 1 else 0) + 1 + (if (notice != null) 1 else 0)
-    val timeline = (messages.map { ChatTimelineRow("message:" + it.id, it.timelineMillis ?: 0L, message = it) } +
-        inlineItems.map { ChatTimelineRow("attachment:" + it.key, it.timelineMillis, inline = it) }).sortedBy { it.time }
+    val timeline = buildChatTimeline(messages, inlineItems)
     val totalItems = leadingItems + (if (timeline.isEmpty() && !inlineItemVisible) 1 else timeline.size) +
         (if (inlineItemVisible) 1 else 0) + (if (showFooter) 1 else 0)
     LaunchedEffect(timeline.map { it.key }, inlineItemVisible) {

@@ -75,6 +75,16 @@ class EncryptedAttachmentOutboxTest {
         assertTrue(reopened.list(alice).isEmpty())
     }
 
+    @Test fun deleteDeliveredNeverCancelsAWaitingItem() {
+        val store = outbox()
+        val item = store.enqueue(alice, "f.bin", "application/octet-stream", false, byteArrayOf(1).inputStream())
+        assertFalse(store.deleteDelivered(alice, item.offer.id))
+        assertEquals(1, store.allForPeer(alice).size)
+        assertTrue(store.markDelivered(alice, item.offer.id))
+        assertTrue(store.deleteDelivered(alice, item.offer.id))
+        assertTrue(store.allForPeer(alice).isEmpty())
+    }
+
     @Test fun noPlaintextAndTamperingIsRejected() {
         val store = outbox()
         val message = "a distinctive private message".toByteArray()

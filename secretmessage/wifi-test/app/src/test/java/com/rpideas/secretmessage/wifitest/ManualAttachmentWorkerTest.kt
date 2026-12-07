@@ -141,6 +141,34 @@ class ManualAttachmentWorkerTest {
                 AttachmentSignalCodec.decode(wires.poll(5, TimeUnit.SECONDS)!!))
         } finally { worker.close(); channel.close() }
     }
+    @Test fun clearBarrierRefusesEnabledTransfersAndCancelsBeforeCleanup() {
+        val wires = LinkedBlockingQueue<String>(); val channel = VerifiedAttachmentChannel { wires.offer(it) }
+        val handle = channel.openVerified(bPin)!!
+        val outbox = EncryptedAttachmentOutbox(temp.newFolder(), { aKey })
+        val item = outbox.enqueue(bPin, "active.bin", "application/octet-stream", false, byteArrayOf(1, 2).inputStream())
+        val offers = EncryptedAttachmentOffers(temp.newFolder(), { aKey })
+        val enabled = AtomicBoolean(true)
+        val worker = AttachmentTransferWorker(channel, handle, queuedOutbox = { outbox }, manualOffers = { offers },
+            enabled = enabled::get, now = { 1 })
+        val results = LinkedBlockingQueue<Boolean>()
+        var cleaned = false
+        try {
+            assertTrue(worker.start()); assertTrue(channel.receiveCapability(handle, manual)); assertTrue(channel.receiveCapability(handle, resume))
+            assertTrue(worker.wakeOutbox()); assertNotNull(wires.poll(5, TimeUnit.SECONDS))
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Control(item.offer.id, AttachmentSignalCodec.ControlKind.REQUEST))))
+            assertNotNull(wires.poll(5, TimeUnit.SECONDS))
+            assertTrue(worker.quiesceForClear(cleanup = { cleaned = true; true }) { results.offer(it) })
+            assertEquals(false, results.poll(5, TimeUnit.SECONDS)); assertFalse(cleaned)
+            enabled.set(false)
+            assertTrue(worker.quiesceForClear(cleanup = { cleaned = true; true }) { results.offer(it) })
+            assertEquals(true, results.poll(5, TimeUnit.SECONDS)); assertTrue(cleaned)
+            assertEquals(AttachmentSignalCodec.Frame.Control(item.offer.id, AttachmentSignalCodec.ControlKind.CANCEL),
+                AttachmentSignalCodec.decode(wires.poll(5, TimeUnit.SECONDS)!!))
+            assertEquals(AttachmentTransferEngine.Phase.IDLE, worker.state.value.phase)
+            assertEquals(1, outbox.allForPeer(bPin).size) // barrier never claims it erased the stored snapshot
+        } finally { worker.close(); channel.close() }
+    }
+
     @Test fun cancellingAnActiveOfferClosesItBeforeRemovingTheQueueItem() = runBlocking {
         val wires = LinkedBlockingQueue<String>(); val channel = VerifiedAttachmentChannel { wires.offer(it) }
         val handle = channel.openVerified(bPin)!!
