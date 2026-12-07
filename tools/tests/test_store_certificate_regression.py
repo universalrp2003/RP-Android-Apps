@@ -22,7 +22,8 @@ class StoreCertificateRegression(unittest.TestCase):
         self.assertEqual(set(old) - {'phonetophone'}, set(live))
         self.assertNotIn('phonetophone', live)
         for app in old:
-            if app not in ('radio', 'tamilkeyboard', 'tvguard', 'secretmessage', 'phonetophone'):
+            # These advance on the live feed while the shipped fallback stays frozen.
+            if app not in ('radio', 'tamilkeyboard', 'tvguard', 'secretmessage', 'phonetophone', 'liveguard'):
                 self.assertEqual(old[app], live[app], app)
         phone = old['phonetophone']
         self.assertEqual((phone['packageName'], phone['version'], phone['size'], phone['sha256']),
@@ -38,7 +39,7 @@ class StoreCertificateRegression(unittest.TestCase):
         keyboard_new = json.loads((ROOT/'docs/tamilan-keyboard-1.1-publication-receipt.json').read_text())
         for key in ('id', 'name', 'tamilName', 'packageName'):
             self.assertEqual(old['tamilkeyboard'][key], live['tamilkeyboard'][key])
-        for entry, receipt in ((old['tamilkeyboard'], keyboard_new), (live['tamilkeyboard'], json.loads((ROOT/'docs/tamilan-keyboard-1.5-publication-receipt.json').read_text()))):
+        for entry, receipt in ((old['tamilkeyboard'], keyboard_new), (live['tamilkeyboard'], json.loads((ROOT/'docs/tamilan-keyboard-1.10-publication-receipt.json').read_text()))):
             for key, field in [('version','version'), ('sha256','apk_sha256'), ('size','bytes'), ('url','url')]:
                 self.assertEqual(entry[key], receipt[field])
         self.assertEqual((keyboard_old['version'], keyboard_new['version']), ('0.6', '1.1'))
@@ -51,8 +52,8 @@ class StoreCertificateRegression(unittest.TestCase):
         historical = json.loads((ROOT/'docs/live-guard-3.05-publication-receipt.json').read_text())
         self.assertEqual((historical['version'], historical['apk_sha256']),
             ('3.05', '304c31b778b4020b136dbb24ba2c96fb6f6172c921ba0da268a69585e4e2c42b'))
-        receipt = json.loads((ROOT/'docs/live-guard-3.13-publication-receipt.json').read_text())
-        self.assertEqual(live['liveguard']['version'], '3.13')
+        receipt = json.loads((ROOT/'docs/live-guard-3.14-publication-receipt.json').read_text())
+        self.assertEqual(live['liveguard']['version'], '3.14')
         self.assertEqual(live['liveguard']['sha256'], receipt['apk_sha256'])
         self.assertEqual(live['liveguard']['size'], receipt['bytes'])
         self.assertEqual(live['liveguard']['url'], receipt['url'])

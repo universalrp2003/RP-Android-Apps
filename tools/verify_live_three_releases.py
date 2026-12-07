@@ -123,7 +123,8 @@ def main():
     current_names.add('Tamilan-Store-v0.20.apk')
     checks.append(('Tamilan-Store-v0.20.apk', json.loads((ROOT/'docs/tamilan-store-0.20-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Store-v0.19.apk', json.loads((ROOT/'docs/tamilan-store-0.19-publication-receipt.json').read_text())))
-    current_names.add('Tamilan-Keyboard-v1.5.apk')
+    current_names.add('Tamilan-Keyboard-v1.10.apk')
+    checks.append(('Tamilan-Keyboard-v1.10.apk', json.loads((ROOT/'docs/tamilan-keyboard-1.10-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Keyboard-v1.5.apk', json.loads((ROOT/'docs/tamilan-keyboard-1.5-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Keyboard-v1.4.apk', json.loads((ROOT/'docs/tamilan-keyboard-1.4-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Keyboard-v1.1.apk', json.loads((ROOT/'docs/tamilan-keyboard-1.1-publication-receipt.json').read_text())))
@@ -151,6 +152,8 @@ def main():
     checks.append(('CleanSweep-v3.04.apk', json.loads((ROOT/'docs/live-guard-3.04-publication-receipt.json').read_text())))
     checks.append(('CleanSweep-v3.05.apk', json.loads((ROOT/'docs/live-guard-3.05-publication-receipt.json').read_text())))
     checks.append(('CleanSweep-v3.12.apk', json.loads((ROOT/'docs/live-guard-3.12-publication-receipt.json').read_text())))
+    current_names.add('CleanSweep-v3.14.apk')
+    checks.append(('CleanSweep-v3.14.apk', json.loads((ROOT/'docs/live-guard-3.14-publication-receipt.json').read_text())))
     checks.append(('CleanSweep-v3.13.apk', json.loads((ROOT/'docs/live-guard-3.13-publication-receipt.json').read_text())))
     checks.append(('CleanSweep-v2.99.apk', json.loads((ROOT/'docs/live-guard-2.99-publication-receipt.json').read_text())))
     for name, pin in checks:

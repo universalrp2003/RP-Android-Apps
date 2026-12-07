@@ -38,10 +38,10 @@ class WebsiteUsabilityTest(unittest.TestCase):
             self.assertRegex(label, r'^\d{2} [A-Z][a-z]{2} \d{4}$')
 
     def test_changed_tag_and_stale_date_are_rejected(self):
-        stamp = self.evidence['releases']['live-guard-v3.13']
+        stamp = self.evidence['releases']['live-guard-v3.14']
         for stale in [self.source.replace('datetime="' + stamp + '"', 'datetime="2025-01-01T01:00:00Z"', 1),
                       self.source.replace('>30 Oct 2026</time>', '>31 Oct 2026</time>', 1),
-                      self.source.replace('data-release-tag="live-guard-v3.13"', 'data-release-tag="live-guard-v0.0"', 1)]:
+                      self.source.replace('data-release-tag="live-guard-v3.14"', 'data-release-tag="live-guard-v0.0"', 1)]:
             with self.assertRaises(ValueError):
                 dates.check(stale, self.evidence)
 
@@ -60,12 +60,12 @@ class WebsiteUsabilityTest(unittest.TestCase):
     def test_refresh_repairs_date_tag_after_a_pinned_release_changes(self):
         # Corrupt the table row's tag only; the download link still names the release, so
         # refresh can recover the date from real evidence.
-        live = self.source.index('data-release-tag="live-guard-v3.13"')
+        live = self.source.index('data-release-tag="live-guard-v3.14"')
         row_start = self.source.rindex('<tr>', 0, live)
         row_end = self.source.index('</tr>', live) + len('</tr>')
         row = self.source[row_start:row_end]
         stale = (self.source[:row_start]
-                 + row.replace('data-release-tag="live-guard-v3.13"', 'data-release-tag="old-version"')
+                 + row.replace('data-release-tag="live-guard-v3.14"', 'data-release-tag="old-version"')
                  + self.source[row_end:])
         self.assertNotEqual(stale, self.source)
         source, evidence = dates.refresh(stale, lambda tag: {'tag_name': tag, 'published_at': self.evidence['releases'][tag]})
@@ -113,7 +113,7 @@ class WebsiteUsabilityTest(unittest.TestCase):
         ids = re.findall(r'<h2 id="(app-[^"]+)"', regular)
         self.assertEqual(len(ids), 20)
         localization.verify_newest_first(site, ids)
-        self.assertEqual(ids[:8], ['app-phone-to-phone', 'app-secret-message', 'app-live-guard', 'app-tamilan-keyboard', 'app-tv-guard', 'app-ramesh-radio', 'app-system-app-disabler', 'app-kurippu'])
+        self.assertEqual(ids[:8], ['app-live-guard', 'app-tamilan-keyboard', 'app-phone-to-phone', 'app-secret-message', 'app-tv-guard', 'app-ramesh-radio', 'app-system-app-disabler', 'app-kurippu'])
 
         # Moving the oldest card to the front must be rejected.
         oldest_heading = f'<h2 id="{ids[-1]}"'
@@ -123,7 +123,10 @@ class WebsiteUsabilityTest(unittest.TestCase):
         block = site[oldest:end]
         shuffled = site[:oldest] + site[end:]
         first = shuffled.index('        <!-- Phone to Phone: distinct published application -->')
-        shuffled = shuffled[:first] + block + '\n\n' + shuffled[first:]
+        # The two cards published today sit above Phone to Phone, so a card inserted at the very
+        # top of the grid is what this asserts against.
+        top_of_grid = shuffled.index('        <article class="card">', shuffled.index('aria-label="20 regular Android applications">'))
+        shuffled = shuffled[:top_of_grid] + block + '\n\n' + shuffled[top_of_grid:]
         shuffled_ids = re.findall(
             r'<h2 id="(app-[^"]+)"',
             re.search(r'aria-label="20 regular Android applications">(.*?)</section>', shuffled, re.S)[1],
@@ -137,7 +140,7 @@ class WebsiteUsabilityTest(unittest.TestCase):
         end = pristine.index('</article>', middle) + len('</article>')
         block = pristine[middle:end]
         reordered = pristine[:middle] + pristine[end:]
-        top = reordered.index('        <!-- Phone to Phone: distinct published application -->')
+        top = reordered.index('        <article class="card">', reordered.index('aria-label="20 regular Android applications">'))
         reordered = reordered[:top] + block + '\n\n' + reordered[top:]
         ids2 = re.findall(
             r'<h2 id="(app-[^"]+)"',

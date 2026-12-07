@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-04",
+  "updated": "2026-11-13",
   "apps": [
     {
       "id": "smsguard",
@@ -18,11 +18,11 @@
       "name": "Live Guard",
       "tamilName": "கைபேசி காவலன்",
       "packageName": "com.universalrp.cleansweep",
-      "version": "3.13",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.13/CleanSweep-v3.13.apk",
-      "size": 14849199,
-      "sha256": "925d5ee1019d31249ff7be8bfd8043d5ee084e91b31809d4d84746151393cece",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/live-guard-v3.13"
+      "version": "3.14",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.14/CleanSweep-v3.14.apk",
+      "size": 14853603,
+      "sha256": "047c60dfde5e7cd75e85554fb372cec80c8bf639ffc619596557bf3ba4b315e1",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/live-guard-v3.14"
     },
     {
       "id": "radio",
@@ -205,16 +205,16 @@
       "name": "Tamilan Keyboard",
       "tamilName": "தமிழன் விசைப்பலகை",
       "packageName": "com.universalrp.tamilkeyboard.experimental",
-      "version": "1.5",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.5/Tamilan-Keyboard-v1.5.apk",
-      "size": 180284,
-      "sha256": "ed319798467416e3930cb25920b1d159d93283e24ca60c514bafc5d748b690b5",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.5"
+      "version": "1.10",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.10/Tamilan-Keyboard-v1.10.apk",
+      "size": 193776,
+      "sha256": "0dfade77c0982159f373656e81cf58e56857f5d32a4c0961663bb2ff3aeb6da0",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.10"
     },
     {
       "id": "phonetophone",
       "name": "Phone to Phone",
-      "tamilName": "தொலைபேசி தொடர்பு",
+      "tamilName": "தொலைபேசி முதல் தொலைபேசி வரை",
       "packageName": "com.rpideas.phonetophone",
       "version": "1.3.3",
       "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/phone-to-phone-v1.3.3/Phone-to-Phone-v1.3.3.apk",

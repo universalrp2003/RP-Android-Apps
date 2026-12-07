@@ -1,3 +1,13 @@
+## Tamilan Keyboard 1.10 — owner-tested signed release
+
+- [Tamilan-Keyboard-v1.10.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.10/Tamilan-Keyboard-v1.10.apk): 193,776 bytes; SHA-256 `0dfade77c0982159f373656e81cf58e56857f5d32a4c0961663bb2ff3aeb6da0`; version 1.10, code 20; signer `7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d`.
+- Built and exercised in the Android 8.1 and 15 emulators in [run 47748698791](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/47748698791) (artifact 16030205690); the owner installed this exact signed APK, confirmed the pad’s Send and Paste with WhatsApp, and asked for publication. Published by [run 47751575484](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/47751575484) without rebuilding. [Release note](../releases/tamilan-keyboard-v1.10.md)
+
+## Live Guard 3.14 — owner-tested signed release
+
+- [CleanSweep-v3.14.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.14/CleanSweep-v3.14.apk): 14,853,603 bytes; SHA-256 `047c60dfde5e7cd75e85554fb372cec80c8bf639ffc619596557bf3ba4b315e1`; version 3.14, code 119; signer `7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d`.
+- Built in [run 47681603001](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/47681603001) (artifact 16000979934) and published without rebuilding by [run 47755200494](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/47755200494). The owner installed this exact APK, confirmed the Wi-Fi percentage beside the SIM percentage, and asked for publication; the identical bytes passed the Android 15 emulator and in-place upgrade tests. [Release note](../releases/live-guard-v3.14.md)
+
 ## Secret Message 1.2.0 — owner-authorized About/catalog update
 
 - [Secret-Message-v1.2.0.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/secret-message-v1.2.0/Secret-Message-v1.2.0.apk): 78,457,786 bytes; SHA-256 `076e15bb9968a84b89829f20cb94cfaaa3d691a24c9ae6c4f72bbffbcc440ada`.
