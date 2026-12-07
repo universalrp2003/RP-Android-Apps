@@ -271,16 +271,27 @@ jobs:
             diag "Refusing to overwrite $TAG" "$existing"
             exit 1
           fi
-          # The release API answers 502/504 often enough to be worth retrying before giving up.
-          for attempt in 1 2 3; do
-            if gh release create "$TAG" "$RUNNER_TEMP/$APK_NAME" "$RUNNER_TEMP/$APK_NAME.sha256" \
-                 --draft --latest=false --target "$SOURCE" --title "$APK_NAME" --notes-file "$NOTE" \
-                 >"$RUNNER_TEMP/create.out" 2>"$RUNNER_TEMP/err"; then
-              break
+          # Create the draft through the REST API, not `gh release create`: the same workflow's
+          # token was repeatedly refused by that CLI path (HTTP 403 "Resource not accessible by
+          # integration") while the identical REST calls from a probe workflow succeeded every
+          # time, so the create and the asset upload are done here with explicit requests.
+          if ! draft="$(gh api -X POST "repos/$GH_REPO/releases" \
+                 -f tag_name="$TAG" -f target_commitish="$SOURCE" -f name="$APK_NAME" \
+                 -F draft=true -F prerelease=false -F generate_release_notes=false \
+                 -F body="$(cat "$NOTE")" 2>"$RUNNER_TEMP/err")"; then
+            diag "Cannot create the draft release" "$(cat "$RUNNER_TEMP/err")"
+            exit 1
+          fi
+          release_id="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])' <<< "$draft")"
+          upload_url="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["upload_url"].split("{")[0])' <<< "$draft")"
+          if [ -z "$release_id" ]; then diag "Draft release has no id" "$draft"; exit 1; fi
+          for asset in "$RUNNER_TEMP/$APK_NAME" "$RUNNER_TEMP/$APK_NAME.sha256"; do
+            if ! gh api -X POST "$upload_url?name=$(basename "$asset")" \
+                 -H "Content-Type: application/octet-stream" --input "$asset" \
+                 >/dev/null 2>"$RUNNER_TEMP/err"; then
+              diag "Cannot upload $(basename "$asset") to the draft" "$(cat "$RUNNER_TEMP/err")"
+              exit 1
             fi
-            echo "release create attempt $attempt failed: $(head -c 400 "$RUNNER_TEMP/err")"
-            if [ "$attempt" = 3 ]; then diag "Cannot create the draft release" "$(cat "$RUNNER_TEMP/err")"; exit 1; fi
-            sleep 10
           done
           mkdir "$RUNNER_TEMP/public-check"
           if ! gh release download "$TAG" --pattern "$APK_NAME" --dir "$RUNNER_TEMP/public-check" 2>"$RUNNER_TEMP/err"; then
@@ -291,7 +302,8 @@ jobs:
             diag "The published asset is not the tested byte" "$(cat "$RUNNER_TEMP/check.log")"
             exit 1
           fi
-          if ! gh release edit "$TAG" --draft=false --latest=false 2>"$RUNNER_TEMP/err"; then
+          if ! gh api -X PATCH "repos/$GH_REPO/releases/$release_id" \
+               -F draft=false -F prerelease=false >"$RUNNER_TEMP/edit.out" 2>"$RUNNER_TEMP/err"; then
             diag "Cannot publish the draft release" "$(cat "$RUNNER_TEMP/err")"
             exit 1
           fi
