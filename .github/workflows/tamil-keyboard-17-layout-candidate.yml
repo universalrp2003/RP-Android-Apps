@@ -120,7 +120,7 @@ jobs:
                       signer='7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d',
                       android_8_1_emulator=True, android_15_emulator=True, physical_phone_tested=False,
                       published=False,
-                      scope='signed upgrade, bottom-row layout, drawing pad, copy hand-off, orientation')
+                      scope='signed upgrade, corrected bottom row, single toolbar pencil, drawing pad, Send hand-off, orientation')
           pathlib.Path('verification.json').write_text(json.dumps(data, indent=2) + '\n')
           print('::notice title=Keyboard candidate::' + json.dumps(data))
           PY
