@@ -58,6 +58,39 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+
+          request = {
+              "name": "Diagnostic artifact transfer",
+              "head_sha": os.environ["GITHUB_SHA"],
+              "status": "in_progress",
+              "output": {"title": "Unreferenced artifact chunk SHAs", "text": "Transfer in progress"},
+          }
+          with open(os.path.join(os.environ["RUNNER_TEMP"], "check-create.json"), "w") as stream:
+              json.dump(request, stream)
+          PY
+          check_id="$(gh api --method POST "repos/$GITHUB_REPOSITORY/check-runs" \
+            --input "$RUNNER_TEMP/check-create.json" --jq '.id')"
+          update_check() {
+            python3 - "$1" "$2" "$RUNNER_TEMP/check-update.json" <<'PY'
+          import json
+          import os
+          import sys
+
+          status, text, destination = sys.argv[1:]
+          request = {
+              "status": "completed",
+              "conclusion": status,
+              "output": {"title": "Unreferenced artifact chunk SHAs", "text": text},
+          }
+          with open(destination, "w") as stream:
+              json.dump(request, stream)
+          PY
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/check-runs/$check_id" \
+              --input "$RUNNER_TEMP/check-update.json" >/dev/null
+          }
           : > "$RUNNER_TEMP/shas.txt"
           for chunk in "$RUNNER_TEMP/chunks"/*.bin; do
             python3 - "$chunk" "$RUNNER_TEMP/blob-request.json" <<'PY'
@@ -73,17 +106,11 @@ jobs:
           PY
             if ! sha="$(gh api --method POST "repos/$GITHUB_REPOSITORY/git/blobs" \
               --input "$RUNNER_TEMP/blob-request.json" --jq '.sha' 2>"$RUNNER_TEMP/blob-error.txt")"; then
-              printf '::error::Blob upload failed: %s\n' "$(cat "$RUNNER_TEMP/blob-error.txt")"
+              update_check failure "Blob upload failed for $(basename "$chunk"): $(cat "$RUNNER_TEMP/blob-error.txt")"
               exit 1
             fi
             printf '%s %s\n' "$(basename "$chunk")" "$sha" >> "$RUNNER_TEMP/shas.txt"
+            update_check success "Transfer in progress\n$(cat "$RUNNER_TEMP/shas.txt")"
           done
-          report="$(sed 's/^/``` /; s/$/```/' "$RUNNER_TEMP/shas.txt")"
-          gh api --method POST "repos/$GITHUB_REPOSITORY/check-runs" \
-            -f name="Diagnostic artifact transfer" \
-            -f head_sha="$GITHUB_SHA" \
-            -f status=completed \
-            -f conclusion=success \
-            -f 'output[title]=Unreferenced artifact chunk SHAs' \
-            -f "output[text]=$report" >/dev/null
+          update_check success "$(cat "$RUNNER_TEMP/shas.txt")"
           printf 'Stored %s unreferenced chunks\n' "$(wc -l < "$RUNNER_TEMP/shas.txt")"
