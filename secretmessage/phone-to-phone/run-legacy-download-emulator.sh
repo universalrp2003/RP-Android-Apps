@@ -11,13 +11,19 @@ on_error() {
   local status=$?
   trap - ERR
   { echo "Android 9 downloads test failed at: $step (exit $status)";
-    for file in "$WORK/sdk.log" "$WORK/avd.log" "$WORK/emulator.log" "$WORK/result.log"; do
-      if [[ -f "$file" ]]; then echo "--- $file ---"; tail -40 "$file"; fi
-    done; } > "$WORK/failure.log"
+    case "$step" in
+      install-image) file="$WORK/sdk.log" ;;
+      create-avd) file="$WORK/avd.log" ;;
+      boot-emulator) file="$WORK/emulator.log" ;;
+      instrumentation) file="$WORK/result.log" ;;
+      *) file="" ;;
+    esac
+    if [[ -n "$file" && -f "$file" ]]; then echo "--- $file ---"; tail -40 "$file" | tail -c 2500; fi
+    "$ADB" devices -l 2>&1 || true; } > "$WORK/failure.log"
   if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
     { echo '### Android 9 download test failure'; echo '```'; cat "$WORK/failure.log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
   fi
-  details="$(tail -c 6000 "$WORK/failure.log")"
+  details="$(tail -c 3000 "$WORK/failure.log")"
   details="${details//'%'/'%25'}"; details="${details//$'\r'/'%0D'}"; details="${details//$'\n'/'%0A'}"
   echo "::error title=Android 9 downloads ($step)::$details"
   exit "$status"
