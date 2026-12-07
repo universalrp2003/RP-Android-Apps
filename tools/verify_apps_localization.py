@@ -1287,7 +1287,7 @@ def verify_site_versions_match_downloads() -> int:
     if expected_tags - {store_tag} - catalog_tags or store_tag in catalog_tags:
         raise ValueError("Current catalog and sister-app releases disagree.")
     website_only_tags = catalog_tags - (expected_tags - {store_tag})
-    if website_only_tags != {"phone-to-phone-v1.3.3", "kurippu-v1.3", "tamilan-keyboard-v1.10"}:
+    if website_only_tags != {"phone-to-phone-v1.3.4", "kurippu-v1.3", "tamilan-keyboard-v1.10"}:
         raise ValueError("The website's additive catalog may contain only its two previously cataloged apps and the separately published Phone to Phone release beyond the shared directory.")
     expected_tags = catalog_tags | {store_tag}
 
