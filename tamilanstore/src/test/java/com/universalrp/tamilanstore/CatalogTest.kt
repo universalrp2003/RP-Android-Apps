@@ -31,7 +31,9 @@ class CatalogTest {
         assertTrue(apps.all { it.url.startsWith("https://github.com/universalrp2003/RP-Android-Apps/releases/download/") })
         val phone = apps.single { it.id == "phonetophone" }
         assertEquals("com.rpideas.phonetophone", phone.packageName)
-        assertEquals("1.0.0", phone.version)
+        assertEquals("1.3.3", phone.version)
+        assertEquals(78_563_783L, phone.size)
+        assertEquals("75f00a88ff8a9a100f3b6a3e5b3b7826ff7cebfc92cdbe3c3fdea255cf839e87", phone.sha256)
         assertNotEquals("com.rpideas.secretmessage", phone.packageName)
     }
     @Test fun foreignDownloadRejected() {

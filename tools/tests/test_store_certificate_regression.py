@@ -26,8 +26,9 @@ class StoreCertificateRegression(unittest.TestCase):
             if app not in ('radio', 'tamilkeyboard', 'tvguard', 'secretmessage', 'phonetophone', 'liveguard'):
                 self.assertEqual(old[app], live[app], app)
         phone = old['phonetophone']
+        # 0.22 shipped with Phone to Phone 1.3.3 in the bundled fallback, matching the live feed.
         self.assertEqual((phone['packageName'], phone['version'], phone['size'], phone['sha256']),
-                         ('com.rpideas.phonetophone', '1.0.0', 78415547, 'a85c7651330ee445eca251c71537ff97229646ca540d8fcd940e613b41e7d036'))
+                         ('com.rpideas.phonetophone', '1.3.3', 78563783, '75f00a88ff8a9a100f3b6a3e5b3b7826ff7cebfc92cdbe3c3fdea255cf839e87'))
         secret_old = old['secretmessage']
         secret_live = live['secretmessage']
         for key in ('id', 'name', 'tamilName', 'packageName'):

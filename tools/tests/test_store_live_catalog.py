@@ -176,7 +176,7 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         self.assertNotIn('phonetophone', {a['id'] for a in v6['apps']})
         app = next(a for a in v7['apps'] if a['id'] == 'phonetophone')
         self.assertEqual((app['packageName'], app['version'], app['size'], app['sha256']),
-                         ('com.rpideas.phonetophone', '1.0.0', 78415547, 'a85c7651330ee445eca251c71537ff97229646ca540d8fcd940e613b41e7d036'))
+                         ('com.rpideas.phonetophone', '1.3.3', 78563783, '75f00a88ff8a9a100f3b6a3e5b3b7826ff7cebfc92cdbe3c3fdea255cf839e87'))
         source = (ROOT/'tamilanstore/src/main/java/com/universalrp/tamilanstore/LiveCatalog.kt').read_text()
         self.assertIn('const val URL = Catalog.WEBSITE + "catalog-v7.json"', source)
         self.assertIn('Catalog.WEBSITE + "catalog-v6.json"', source)

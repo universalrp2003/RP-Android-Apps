@@ -53,7 +53,18 @@ class ArchiveVerificationTest {
         try {
             val button = device.wait(Until.findObject(By.text("Install")), 20_000)
                 ?: device.wait(Until.findObject(By.text("Update")), 5_000)
-            assertNotNull("Android installer must be able to read the verified APK and offer confirmation", button)
+            if (button == null) {
+                // CI sometimes stops at an Android system dialog before the confirmation. Include
+                // the synthetic emulator's bounded UI tree so a failed gate is diagnosable; never
+                // convert the absence of confirmation into a passing installer test.
+                val hierarchy = runCatching {
+                    java.io.ByteArrayOutputStream().use { bytes ->
+                        device.dumpWindowHierarchy(bytes)
+                        bytes.toString(Charsets.UTF_8.name()).take(5_000)
+                    }
+                }.getOrDefault("UI hierarchy unavailable")
+                fail("Android installer must offer confirmation. Emulator UI: $hierarchy")
+            }
             device.takeScreenshot(File(context.getExternalFilesDir(null), "installer-$phase.png"))
         } finally { device.pressBack() }
         // Merely reaching confirmation must not be mistaken for completed installation.

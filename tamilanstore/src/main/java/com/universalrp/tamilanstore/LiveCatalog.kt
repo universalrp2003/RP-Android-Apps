@@ -29,6 +29,15 @@ object LiveCatalog {
         val updated = next.associateBy { it.id }
         return baseline.map { updated[it.id] ?: it }
     }
+    /** A failed or invalid live refresh falls back to the bundled catalog, never to unvalidated data. */
+    fun forUpdateCheck(bundled: List<StoreApp>, fetchLive: () -> String): List<StoreApp> = try {
+        validate(fetchLive(), bundled)
+    } catch (cancelled: java.util.concurrent.CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        bundled
+    }
+
     fun fetch(): String = fetchAt(URL, listOf(Catalog.WEBSITE + "catalog-v6.json", Catalog.WEBSITE + "catalog-v5.json"))
     private fun fetchAt(endpoint: String, fallbacks: List<String>): String {
         val connection = java.net.URL(endpoint + "?refresh=" + java.lang.Long.toUnsignedString(System.nanoTime())).openConnection() as HttpURLConnection
