@@ -159,9 +159,12 @@ public class KeyboardDrawPadTest {
                 + "your finger; the drawing is not recognised as text.")));
         assertEquals("A blank Send types nothing", before, fieldText());
 
-        // Close the pad with the toolbar pencil again, so the letters are back for the rest.
-        device.click(topPencil.centerX(), topPencil.centerY());
+        // Leave the pad the way a person does — the editor takes focus back, which closes it — so
+        // the letters are back for the rest of the checks. (The toolbar pencil opens the pad; it is
+        // not a second close control, so tapping it here would keep the pad open.)
+        device.pressBack();
         Thread.sleep(400);
+        TestKeyboard.show();
         find("space");
         assertEquals("Opening and closing the pad types nothing", before, fieldText());
 
