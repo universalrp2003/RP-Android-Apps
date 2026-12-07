@@ -72,7 +72,15 @@ class PhoneDownloadsNativeTest {
         val target = File(directory, PhoneDownloads.publicName(offer))
         try {
             assertFalse(PhoneDownloads.needsPermission(app))
-            PhoneDownloads.export(app, offer) { bytes.inputStream() }
+            try { PhoneDownloads.export(app, offer) { bytes.inputStream() } }
+            catch (failure: Exception) {
+                val identity = Runtime.getRuntime().exec("id").inputStream.bufferedReader().use { it.readText() }.trim()
+                val publicRoot = directory.parentFile
+                val detail = "uid=${android.os.Process.myUid()} id=$identity package=${app.packageName} " +
+                    "dir=${publicRoot.absolutePath} exists=${publicRoot.exists()} writable=${publicRoot.canWrite()} " +
+                    "readPermission=${androidx.core.content.ContextCompat.checkSelfPermission(app, android.Manifest.permission.READ_EXTERNAL_STORAGE)}"
+                throw IllegalStateException(detail, failure)
+            }
             assertArrayEquals(bytes, target.readBytes())
             assertTrue(marker.delete())
             PhoneDownloads.export(app, offer) { error("previous complete file should be reused") }
