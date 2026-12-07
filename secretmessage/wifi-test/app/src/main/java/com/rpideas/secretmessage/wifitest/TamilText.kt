@@ -5,6 +5,22 @@ package com.rpideas.secretmessage.wifitest
 /** Tamil for the app's English texts ([Tr]); a text without an entry stays in English. */
 internal object TamilText {
     val words: Map<String, String> = hashMapOf(
+        "The shared file is unavailable or access has expired." to "பகிரப்பட்ட கோப்பு கிடைக்கவில்லை அல்லது அணுகல் காலாவதியாகிவிட்டது.",
+        "Review shared item" to "பகிரப்பட்டதைச் சரிபார்க்கவும்",
+        "Selected chat: {0}" to "தேர்ந்தெடுத்த உரையாடல்: {0}",
+        "File: {0}" to "கோப்பு: {0}",
+        "Add shared text to the message draft?" to "பகிரப்பட்ட உரையைச் செய்தி வரைவில் சேர்க்கவா?",
+        "Connect to this phone and enable file transfers before sending." to "அனுப்புவதற்கு முன் இந்தத் தொலைபேசியுடன் இணைந்து கோப்புப் பரிமாற்றத்தை இயக்கவும்.",
+        "Add to draft" to "வரைவில் சேர்",
+        "Choose a chat to review the shared item. Nothing is sent automatically." to "பகிர்ந்ததைச் சரிபார்க்க உரையாடலைத் தேர்ந்தெடுக்கவும். எதுவும் தானாக அனுப்பப்படாது.",
+        "Only content files shared by another app can be used." to "மற்றொரு செயலி பகிர்ந்த உள்ளடக்கக் கோப்புகளை மட்டுமே பயன்படுத்தலாம்.",
+        "Share one file at a time." to "ஒரு நேரத்தில் ஒரு கோப்பைப் பகிரவும்.",
+        "The shared text is too long for one message." to "பகிரப்பட்ட உரை ஒரு செய்திக்கு மிக நீளமாக உள்ளது.",
+        "The chat or file permissions changed. Open a verified chat and try again." to "உரையாடல் அல்லது கோப்பு அனுமதி மாறிவிட்டது. சரிபார்க்கப்பட்ட உரையாடலைத் திறந்து மீண்டும் முயற்சிக்கவும்.",
+        "Could not prepare the file. Check its size and storage, then retry." to "கோப்பைத் தயாரிக்க முடியவில்லை. அளவையும் சேமிப்பகத்தையும் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.",
+        "The chat changed. Open the intended chat and try again." to "உரையாடல் மாறிவிட்டது. சரியான உரையாடலைத் திறந்து மீண்டும் முயற்சிக்கவும்.",
+        "The shared text does not fit in this message or contains unsupported characters." to "பகிரப்பட்ட உரை செய்தியில் பொருந்தவில்லை அல்லது ஆதரிக்கப்படாத எழுத்துகளைக் கொண்டுள்ளது.",
+        "The shared item is unavailable." to "பகிரப்பட்ட உருப்படி கிடைக்கவில்லை.",
         "No confirmed chat path on this phone" to "இந்தத் தொலைபேசியில் உரையாடல் வழி உறுதிப்படுத்தப்படவில்லை",
         "failed, cause not confirmed" to "தோல்வி; காரணம் உறுதிப்படுத்தப்படவில்லை",
         "2 hours 48 minutes" to "2 மணி 48 நிமிடங்கள்",

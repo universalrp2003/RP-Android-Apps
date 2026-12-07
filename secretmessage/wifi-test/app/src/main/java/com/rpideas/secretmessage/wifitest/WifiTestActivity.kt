@@ -43,6 +43,7 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
     private lateinit var chatViewModel: ChatViewModel
     private lateinit var appLock: AppLockController
     private var pendingInvite by mutableStateOf<String?>(null)
+    private var pendingShare by mutableStateOf<SharedInbox.Received?>(null)
     private var notice by mutableStateOf<String?>(null)
     private var engineInfo by mutableStateOf("")
     private var settingsMessage by mutableStateOf<String?>(null)
@@ -188,6 +189,10 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
                     versionLabel = BuildConfig.VERSION_NAME,
                     engineInfo = engineInfo,
                     pendingInvite = pendingInvite,
+                    pendingShare = pendingShare,
+                    onCancelShare = { pendingShare = null; notice = null },
+                    onConfirmSharedFile = ::confirmSharedFile,
+                    onAddSharedText = ::addSharedText,
                     notice = notice,
                     settingsMessage = settingsMessage,
                     readyEnabled = readyEnabled,
@@ -279,46 +284,64 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         handleShare(intent)
     }
 
-    /**
-     * A file or text shared into this app from Android's share sheet.
-     *
-     * The app now appears in that sheet (the owner's screenshot showed it missing). What it does
-     * with the share is deliberately small: text that is an invite becomes the invite, and a file is
-     * handed to the open chat's own attach path. With no chat open, a file cannot be sent — there is
-     * no server holding it — so the screen says to start a chat first instead of quietly dropping it.
-     */
+    /** Keep the granted URI only in memory; selecting this app never sends anything. */
     private fun handleShare(intent: Intent?) {
         val received = SharedInbox.read(intent) ?: return
-        // The share was consumed. A re-created activity reads the same Intent again, so the action
-        // is cleared to keep one share from being attached twice. setAction is the setter: Intent
-        // does not expose its action as a mutable Kotlin property.
         intent?.setAction(null)
         when (received) {
+            is SharedInbox.Received.Unusable -> { pendingShare = null; notice = received.why }
             is SharedInbox.Received.Text -> {
                 val invite = if (received.invite) SharedInbox.inviteIn(received.value) else null
-                if (invite != null) {
-                    pendingInvite = invite
-                    notice = "Invite received. Tap Join this chat."
-                } else {
-                    notice = "Text was shared into Phone to Phone. Open a chat and paste it to send it."
-                }
+                if (invite != null) { pendingShare = null; pendingInvite = invite; notice = "Invite received. Tap Join this chat." }
+                else { pendingShare = received; notice = "Choose a chat to review the shared item. Nothing is sent automatically." }
             }
             is SharedInbox.Received.Files -> {
-                val owner = session.attachments.value
-                if (owner == null) {
-                    notice = "Start or open a chat first, then share the file again. Nothing is " +
-                        "stored on a server, so a shared file has nowhere to wait."
-                } else {
-                    // One at a time: the attach path holds one file, which is also what the other
-                    // phone expects to receive at once.
-                    owner.send(received.uris.first())
-                    if (received.uris.size > 1) {
-                        notice = "Sending ${received.names.first()}. Share the other files one at a time."
-                    }
-                }
+                pendingShare = received
+                notice = "Choose a chat to review the shared item. Nothing is sent automatically."
             }
-            is SharedInbox.Received.Unusable -> notice = received.why
         }
+    }
+
+    /** Recheck the exact verified peer, transfer controller, lock and user settings at confirmation. */
+    private fun confirmSharedFile(peer: String, owner: AttachmentUiController, uri: Uri): String? {
+        val pending = pendingShare as? SharedInbox.Received.Files
+        val handle = session.attachmentSignals.handle()
+        val connected = session.connection.value as? ConnectionState.Connected
+        if (pending?.uris?.singleOrNull() != uri || !screenForeground || appLock.locked ||
+            (calculatorEnabled && calculatorLocked) || connected?.prompt?.peerDevice != peer ||
+            session.sessionStatus.value != com.rpideas.secretmessage.preview.transport.MlsSessionStatus.CONNECTED_MLS_VERIFIED ||
+            handle == null || handle.peerId != peer || session.attachmentPinFor(peer) != "${handle.peerId} ${handle.peerKey}" ||
+            session.attachments.value !== owner || !session.features.choices.value.files ||
+            AppSwitches.blocked(AppSwitches.frozen(this), AppSwitches.Action.SEND_MESSAGE)) {
+            return "The chat or file permissions changed. Open a verified chat and try again."
+        }
+        // An exported share activity must not be tricked into reading our own private providers.
+        val authority = uri.authority ?: return "The shared file is unavailable or access has expired."
+        val provider = runCatching { packageManager.resolveContentProvider(authority, 0) }.getOrNull()
+        if (provider?.applicationInfo?.uid == applicationInfo.uid ||
+            checkUriPermission(uri, android.os.Process.myPid(), android.os.Process.myUid(), Intent.FLAG_GRANT_READ_URI_PERMISSION) != PackageManager.PERMISSION_GRANTED)
+            return "The shared file is unavailable or access has expired."
+        if (!owner.send(uri)) return "Could not prepare the file. Check its size and storage, then retry."
+        pendingShare = null; notice = null
+        return null
+    }
+
+    /** Add text as a draft, never send it; refuse rather than silently truncate the share. */
+    private fun addSharedText(peer: String, text: String): String? {
+        val pending = pendingShare as? SharedInbox.Received.Text
+        val selected = session.waitingPeer() ?: (session.connection.value as? ConnectionState.Connected)?.prompt?.peerDevice
+        if (pending?.value != text || !screenForeground || appLock.locked ||
+            (calculatorEnabled && calculatorLocked) || selected != peer ||
+            AppSwitches.blocked(AppSwitches.frozen(this), AppSwitches.Action.SEND_MESSAGE))
+            return "The chat changed. Open the intended chat and try again."
+        val old = chatViewModel.composer.value
+        val next = com.rpideas.secretmessage.preview.chat.ComposerPolicy.type(old, text)
+        if (com.rpideas.secretmessage.preview.chat.ComposerPolicy.textLength(next) -
+            com.rpideas.secretmessage.preview.chat.ComposerPolicy.textLength(old) != text.length)
+            return "The shared text does not fit in this message or contains unsupported characters."
+        chatViewModel.typeText(text)
+        pendingShare = null; notice = null
+        return null
     }
 
     override fun onStart() {

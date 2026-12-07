@@ -74,6 +74,29 @@ class PhoneToPhoneBrandNativeTest {
         assertResolves(app.packageManager, app.packageName, "secretmessage://chat?relay=abc")
     }
 
+    @Test fun androidShareSheetResolvesSinglePhotosAndFiles() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
+        for (mime in listOf("image/jpeg", "video/mp4", "audio/mpeg", "application/pdf", "text/plain")) {
+            val intent = Intent(Intent.ACTION_SEND).setType(mime).setPackage(app.packageName)
+            val result = app.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+            assertNotNull("No share target for $mime", result)
+            assertEquals("com.rpideas.secretmessage.wifitest.WifiTestActivity", result!!.activityInfo.name)
+            assertEquals("Phone to Phone", result.loadLabel(app.packageManager).toString())
+        }
+    }
+
+    @Test fun sharedInputsAreParsedWithoutSendingAndMultipleFilesAreNotSilentlyDropped() {
+        val uri = Uri.parse("content://example/images/42")
+        val file = SharedInbox.read(Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, uri))
+        assertEquals(listOf(uri), (file as SharedInbox.Received.Files).uris)
+        val text = SharedInbox.read(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Hello"))
+        assertEquals("Hello", (text as SharedInbox.Received.Text).value)
+        val bad = SharedInbox.read(Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, Uri.parse("file:///private/file")))
+        assertTrue(bad is SharedInbox.Received.Unusable)
+        val multiple = SharedInbox.read(Intent(Intent.ACTION_SEND_MULTIPLE).setType("image/jpeg").putParcelableArrayListExtra(Intent.EXTRA_STREAM, arrayListOf(uri, uri)))
+        assertTrue(multiple is SharedInbox.Received.Unusable)
+    }
+
     private fun assertResolves(manager: PackageManager, packageName: String, uri: String) {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(packageName)
         assertNotNull("No activity for $uri", manager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY))

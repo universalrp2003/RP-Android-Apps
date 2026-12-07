@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.NetworkCheck
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
@@ -62,6 +65,10 @@ internal fun WifiTestApp(
     versionLabel: String,
     engineInfo: String,
     pendingInvite: String?,
+    pendingShare: SharedInbox.Received?,
+    onCancelShare: () -> Unit,
+    onConfirmSharedFile: (String, AttachmentUiController, android.net.Uri) -> String?,
+    onAddSharedText: (String, String) -> String?,
     notice: String?,
     settingsMessage: String?,
     readyEnabled: Boolean,
@@ -185,6 +192,7 @@ internal fun WifiTestApp(
         presence[deviceId] = if (online) Doorbell.Presence.ONLINE else Doorbell.Presence.OFFLINE
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var shareError by remember(pendingShare, attachmentPeer) { mutableStateOf<String?>(null) }
     val videoHolder by VideoCallHolders.active.collectAsStateWithLifecycle()
     val emptyVideoState = remember { kotlinx.coroutines.flow.MutableStateFlow(VideoCallCoordinator.State()) }
     val incomingVideo by (videoHolder?.state ?: emptyVideoState).collectAsStateWithLifecycle()
@@ -504,6 +512,37 @@ internal fun WifiTestApp(
                             },
                         )
                     }
+                }
+                // A share is only a pending, in-memory item. Show the chosen chat and require an
+                // explicit confirmation after unlock. Nothing is sent merely by opening the app.
+                val sharePeer = attachmentPeer
+                if (pendingShare != null && sharePeer != null && !chatHidden && !appLock.locked &&
+                    !showSettings && !showGuide && !showConnectionCheck &&
+                    lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                    val label = contacts.firstOrNull { it.deviceId == sharePeer }?.label
+                        ?: tr("Phone {0}", PeerPins.formatDeviceId(sharePeer))
+                    val file = pendingShare as? SharedInbox.Received.Files
+                    val text = pendingShare as? SharedInbox.Received.Text
+                    val ready = file == null || (attachments != null &&
+                        sessionStatus == MlsSessionStatus.CONNECTED_MLS_VERIFIED && features.files)
+                    AlertDialog(
+                        onDismissRequest = onCancelShare,
+                        title = { Text(tr("Review shared item")) },
+                        text = { Column {
+                            Text(tr("Selected chat: {0}", label))
+                            Text(if (file != null) tr("File: {0}", file.names.single()) else tr("Add shared text to the message draft?"))
+                            if (!ready) Text(tr("Connect to this phone and enable file transfers before sending."))
+                            shareError?.let { Text(tr(it)) }
+                        } },
+                        confirmButton = { TextButton(enabled = ready, onClick = {
+                            shareError = when {
+                                file != null && attachments != null -> onConfirmSharedFile(sharePeer, attachments!!, file.uris.single())
+                                text != null -> onAddSharedText(sharePeer, text.value)
+                                else -> "The shared item is unavailable."
+                            }
+                        }) { Text(tr(if (file != null) "Send" else "Add to draft")) } },
+                        dismissButton = { TextButton(onClick = onCancelShare) { Text(tr("Cancel")) } },
+                    )
                 }
                 // The connection check floats above whatever is showing, including an open chat.
                 //
