@@ -15,11 +15,15 @@ jobs:
       - name: Probe
         shell: bash
         run: |
-          say() { echo "::warning title=$1::$(printf '%s' "$2" | head -c 800 | tr '\n' ' ')"; }
-          d="probe-assets-$GITHUB_RUN_ID"
-          head -c 2000000 /dev/urandom > "$RUNNER_TEMP/fake.apk"
-          printf 'deadbeef  fake.apk\n' > "$RUNNER_TEMP/fake.apk.sha256"
-          out="$(gh release create "$d" "$RUNNER_TEMP/fake.apk" "$RUNNER_TEMP/fake.apk.sha256" --draft --latest=false --target "$GITHUB_SHA" --title probe --notes-file releases/live-guard-v3.14.md 2>&1)" && ok=created || ok=failed
-          say "draft with two assets" "$ok :: $out"
-          say "did it survive" "$(gh release view "$d" --json isDraft,assets --jq '(.isDraft|tostring)+" "+([.assets[].name]|join(","))' 2>&1 | head -c 300)"
-          gh release delete "$d" --yes --cleanup-tag >/dev/null 2>&1 || true
+          say() { echo "::warning title=$1::$(printf '%s' "$2" | head -c 700 | tr '\n' ' ')"; }
+          PIN=8750a1bcc900140aa16aed37429961b375035f4e
+          try() { # $1=label $2=tag $3=extra args
+            out="$(gh api -X POST "repos/$GH_REPO/releases" -f tag_name="$2" -f name=probe -F draft=true -F prerelease=false $3 2>&1)" \
+              && say "$1" "created" || say "$1" "$(printf '%s' "$out" | head -c 250)"
+            gh release delete "$2" --yes --cleanup-tag >/dev/null 2>&1 || true
+          }
+          try "A: throwaway tag, no target"  "probe-a-$GITHUB_RUN_ID" ""
+          try "B: throwaway tag, pin target" "probe-b-$GITHUB_RUN_ID" "-f target_commitish=$PIN"
+          try "C: real tag name, no target"  "live-guard-v3.14"      ""
+          try "D: real tag name, pin target" "live-guard-v3.14"      "-f target_commitish=$PIN"
+          try "E: real tag name, HEAD target" "live-guard-v3.14"     "-f target_commitish=$GITHUB_SHA"
