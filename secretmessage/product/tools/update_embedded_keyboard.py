@@ -8,6 +8,7 @@ OUT = ROOT / 'secretmessage/product/src/main/java/com/universalrp/tamilkeyboard'
 ASSETS = ROOT / 'tamilkeyboard/app/src/main/assets'
 ASSET_OUT = ROOT / 'secretmessage/product/src/main/assets/tamilan-keyboard'
 DEPS = ('ClipboardText', 'CompactCalculator', 'FittingKeyButton', 'KeyLayoutPolicy', 'KeyboardPreferences',
+        'DrawPadRouting',
         'KeyboardSizing', 'KeyboardThemes', 'SymbolLayout', 'SuggestionEngine', 'TamilLayout', 'TypingPolicy',
         'WordSpaceTiming')
 

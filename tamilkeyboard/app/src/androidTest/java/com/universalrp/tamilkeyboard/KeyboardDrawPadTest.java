@@ -196,8 +196,8 @@ public class KeyboardDrawPadTest {
      *
      * <p>The owner's report on v1.6 — "draw picture and click send is not working its close the draw
      * pad and shows letter keyboard" — is the exact symptom asserted against here. Separated from the
-     * layout test because Send legitimately opens another app (the chat's picture screen or Android's
-     * share sheet), which makes it a poor place to also check key positions.
+     * layout test because Send legitimately opens another surface (the chat's own picture screen or
+     * Android's chooser), which makes it a poor place to also check key positions.
      */
     @Test public void sendNeverFallsBackToTheLetterKeysEmptyHanded() throws Exception {
         context().getSharedPreferences("keyboard_appearance", 0).edit().clear().commit();
@@ -263,22 +263,22 @@ public class KeyboardDrawPadTest {
         assertNull("Reading the clipboard must not throw: " + clipboardProblem[0], clipboardProblem[0]);
         assertTrue("Send must leave the picture pasteable even when a chat refuses it", pasteable[0]);
 
-        // The owner's symptom: the pad closed and the letters came back with nothing sent. Either the
-        // pad is still open with its drawing (and says why), or another app took the picture over.
+        // The owner's symptom: the pad closed and the letters came back with nothing sent. Here the
+        // editor takes no pictures and this app has no picture activity of its own, so Send must put
+        // the drawing in front of the person — Android's chooser — and the letter keys must not
+        // reappear underneath a closed pad.
         boolean padStillOpen = device.hasObject(By.desc("Drawing pad. Draw with your finger; "
                 + "the drawing is not recognised as text."));
         boolean lettersVisible = device.hasObject(By.text("space"));
+        assertFalse("The letter keys must never come back with nothing sent", lettersVisible);
         if (padStillOpen) {
-            assertFalse("The pad must not show the letter keys underneath: it is still open",
-                    lettersVisible);
             assertNotNull("A refused Send must explain itself",
                     device.wait(Until.findObject(By.text("No app here can take a picture; "
                             + "the drawing is kept so you can try again")), 5000));
+        } else {
+            assertFalse("The pad may only close because the chooser took the picture over",
+                    appIsInFront());
         }
-        // The pad closing is only acceptable when something else came to the front to take the
-        // picture; the letter keyboard returning over a closed pad with no taker is the v1.6 bug.
-        assertTrue("After Send either the pad is still open or another app took the picture over",
-                padStillOpen || !appIsInFront() || handoff.isFile());
         // Nothing was ever typed into the editor by drawing or sending.
         if (appIsInFront()) assertEquals("Drawing must not type into the editor", before, fieldText());
         DrawPadFiles.clear(context());

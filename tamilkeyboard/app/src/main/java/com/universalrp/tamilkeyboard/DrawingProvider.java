@@ -9,7 +9,6 @@ import android.database.MatrixCursor;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
 import android.provider.OpenableColumns;
-import android.webkit.MimeTypeMap;
 
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -54,7 +53,7 @@ public final class DrawingProvider extends ContentProvider {
             throw new FileNotFoundException("Only the shared drawing can be read, read-only");
         }
         File file = file();
-        if (file == null || !file.isFile() || file.length() <= 0) throw new FileNotFoundException("No drawing");
+        if (!DrawPadFiles.isReadablePng(file)) throw new FileNotFoundException("No drawing");
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY);
     }
 
@@ -68,8 +67,13 @@ public final class DrawingProvider extends ContentProvider {
         return cursor;
     }
 
+    /**
+     * The type a receiver decodes with. Hard-coded rather than looked up: the only file this
+     * provider serves is a PNG written by {@link DrawPadFiles}, and a null or guessed type makes
+     * chat apps refuse the picture after the keyboard already said it was sent.
+     */
     @Override public String getType(Uri uri) {
-        return MimeTypeMap.getSingleton().getMimeTypeFromExtension("png");
+        return allowed(uri) ? DrawPadFiles.MIME_TYPE : null;
     }
 
     // The keyboard never offers writes, inserts, updates or deletes through this provider.
