@@ -1,4 +1,4 @@
-name: Tamilan Keyboard 1.6 draw-pad signed candidate (no publication)
+name: Tamilan Keyboard 1.7 corrected-layout signed candidate (no publication)
 on:
   push:
     branches: ["arena/2e66ff0a-rp-android-apps"]
@@ -7,10 +7,10 @@ on:
       - "secretmessage/product/src/main/java/com/universalrp/tamilkeyboard/**"
       - "secretmessage/product/tools/update_embedded_keyboard.py"
       - "tools/tests/test_secret_embedded_keyboard.py"
-      - ".github/workflows/tamil-keyboard-16-drawpad-candidate.yml"
+      - ".github/workflows/tamil-keyboard-17-layout-candidate.yml"
   workflow_dispatch:
 permissions: {contents: read}
-concurrency: {group: "keyboard-16-drawpad-${{ github.ref }}", cancel-in-progress: true}
+concurrency: {group: "keyboard-17-layout-${{ github.ref }}", cancel-in-progress: true}
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -43,16 +43,16 @@ jobs:
         run: |
           set -euo pipefail
           gradle :tamilkeyboard:testDebugUnitTest :tamilkeyboard:assembleDebug :tamilkeyboard:assembleDebugAndroidTest :tamilkeyboard:assembleRelease :tamilkeyboard:lintRelease --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/keyboard-build.log"
-      - name: Verify signed candidate, 1.6 identity and unchanged permissions
+      - name: Verify signed candidate, 1.7 identity and unchanged permissions
         shell: bash
         run: |
           set -euo pipefail
           tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
           mkdir "$RUNNER_TEMP/keyboard-candidate"
-          cp tamilkeyboard/app/build/outputs/apk/release/*.apk "$RUNNER_TEMP/keyboard-candidate/Tamilan-Keyboard-v1.6.apk"
-          apk="$RUNNER_TEMP/keyboard-candidate/Tamilan-Keyboard-v1.6.apk"
+          cp tamilkeyboard/app/build/outputs/apk/release/*.apk "$RUNNER_TEMP/keyboard-candidate/Tamilan-Keyboard-v1.7.apk"
+          apk="$RUNNER_TEMP/keyboard-candidate/Tamilan-Keyboard-v1.7.apk"
           "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
-          grep -F "package: name='com.universalrp.tamilkeyboard.experimental' versionCode='16' versionName='1.6'" "$RUNNER_TEMP/badging"
+          grep -F "package: name='com.universalrp.tamilkeyboard.experimental' versionCode='17' versionName='1.7'" "$RUNNER_TEMP/badging"
           ! grep -Fq application-debuggable "$RUNNER_TEMP/badging"
           ! grep -E 'uses-permission: name=.android.permission.(INTERNET|RECORD_AUDIO|READ_CONTACTS|WRITE_EXTERNAL_STORAGE|READ_EXTERNAL_STORAGE)' "$RUNNER_TEMP/badging"
           # The drawing pad shares one PNG through a provider; it must be present, not exported,
@@ -78,7 +78,7 @@ jobs:
             signer="$(sed -n 's/.*certificate SHA-256 digest:[[:space:]]*//p' "$RUNNER_TEMP/signer" | tr -d ' :\r' | tr -d '\n' | tr A-F a-f)"
             test "$signer" = 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d
           done
-          (cd "$RUNNER_TEMP/keyboard-candidate" && sha256sum Tamilan-Keyboard-v1.6.apk > Tamilan-Keyboard-v1.6.sha256)
+          (cd "$RUNNER_TEMP/keyboard-candidate" && sha256sum Tamilan-Keyboard-v1.7.apk > Tamilan-Keyboard-v1.7.sha256)
       - name: Enable emulator acceleration
         run: sudo chmod a+rw /dev/kvm && gradle --stop
       - name: Android 8.1 signed upgrade and draw-pad checks
@@ -110,11 +110,11 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/keyboard-candidate"
-          sha256sum -c Tamilan-Keyboard-v1.6.sha256
+          sha256sum -c Tamilan-Keyboard-v1.7.sha256
           python3 - <<'PY'
           import hashlib, json, os, pathlib
-          p = pathlib.Path('Tamilan-Keyboard-v1.6.apk')
-          data = dict(source=os.environ['GITHUB_SHA'], version='1.6', version_code=16,
+          p = pathlib.Path('Tamilan-Keyboard-v1.7.apk')
+          data = dict(source=os.environ['GITHUB_SHA'], version='1.7', version_code=17,
                       sha256=hashlib.sha256(p.read_bytes()).hexdigest(), bytes=p.stat().st_size,
                       from_version='1.5',
                       signer='7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d',
@@ -126,7 +126,7 @@ jobs:
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: Tamilan-Keyboard-1.6-drawpad-signed-candidate
+          name: Tamilan-Keyboard-1.7-layout-signed-candidate
           path: ${{ runner.temp }}/keyboard-candidate/
           if-no-files-found: error
           retention-days: 30

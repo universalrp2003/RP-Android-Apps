@@ -15,14 +15,15 @@ on:
       - ".github/workflows/publish-verified-2026-12-06-candidates.yml"
       - "docs/approved-2026-12-06-candidates.json"
       - "releases/live-guard-v3.14.md"
-      - "releases/tamilan-keyboard-v1.6.md"
+      - "releases/tamilan-keyboard-v1.7.md"
   workflow_dispatch:
     inputs:
       app:
         description: Which app's pinned candidate to verify or publish
         type: choice
         required: true
-        options: ["liveguard", "keyboard"]
+        # The keyboard option returns with the 1.7 pin; 1.6 was withdrawn unpublished.
+        options: ["liveguard"]
       publish:
         description: Create the public release (leave false to verify only)
         type: boolean
@@ -57,7 +58,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: ["liveguard", "keyboard"]
+        # Only apps with a live pin: the keyboard pin was withdrawn on 6 December 2026 because
+        # the tested 1.6 bytes were superseded. Add "keyboard" back with its 1.7 pin.
+        app: ["liveguard"]
     # A dispatch names one app; a push verifies both pins and publishes nothing. (The app filter
     # cannot be a job-level `if`: `matrix` is not available when that expression is evaluated.)
     env:
@@ -93,6 +96,7 @@ jobs:
           from pathlib import Path
           app = os.environ['APP']
           pins = json.loads(Path('docs/approved-2026-12-06-candidates.json').read_text())['apps']
+          assert app in pins, f"no live pin for {app}; see superseded_keyboard_pins in this file"
           pin = pins[app]
           requested_run = os.environ.get('REQUESTED_RUN', '').strip()
           requested_sha = os.environ.get('REQUESTED_SHA', '').strip().lower()

@@ -49,27 +49,24 @@ class KeyboardLayoutTest(unittest.TestCase):
                          "the 3 dp side margins are what the owner asked to be removed")
 
     def test_language_key_owns_the_bottom_left_place(self):
-        # 6 December 2026, the last correction: "the bottom left is for tamil eng switch ... the
-        # bottom right தமிழ் EN not needed, move this switch to bottom left pencil place". The row is
-        # now language · pencil · , · space · . · ↵ · ?123, so the language key comes first and the
-        # symbols key closes it.
+        # 6 December 2026, after using v1.6 on the phone: "move ?123 key to தமிழ் place, move தமிழ்
+        # key to bottom left pencil place, remove bottom pencil completely because pencil key already
+        # there in top left". The row is now language · ?123 · , · space · . · ↵, so the language
+        # key leads it, the symbols key is second, and no pencil sits on the row at all.
         row = self.source.split('Button languageKey = add(r,', 1)[1]
+        row = row.split('updateSuggestions();', 1)[0]
         language = 0
-        draw = row.index('KeyLayoutPolicy.DRAW_KEY_LABEL, 1.1f, this::openDrawingPad')
+        symbols = row.index('symbols ? "ABC" : "?123"')
         comma = row.index('add(r, ",",')
         space = row.index('add(r, "space", 5.2f')
-        symbols = row.index('symbols ? "ABC" : "?123"')
-        self.assertLess(language, draw, "the language key leads the bottom row")
-        self.assertLess(draw, comma, "the pencil keeps the place beside it")
+        self.assertLess(language, symbols, "the language key leads the bottom row")
+        self.assertLess(symbols, comma, "?123 moved into the language key's old place")
         self.assertLess(comma, space)
-        self.assertGreater(symbols, space, "?123 took the freed right-hand end of the row")
+        self.assertNotIn('DRAW_KEY_LABEL', row, "the bottom pencil was removed: the toolbar has one")
         self.assertEqual(row.count('KeyLayoutPolicy.languageLabel(tamil)'), 1)
-        self.assertGreater(row.index('symbolsKey.setContentDescription'),
-                           row.index('symbols ? "ABC" : "?123"'),
-                           "the symbols key is declared last")
         policy = (ROOT / 'tamilkeyboard/app/src/main/java/com/universalrp/tamilkeyboard/'
                           'KeyLayoutPolicy.java').read_text()
-        self.assertIn('{"language", "drawPad", "space", "period", "enter", "symbols"}', policy)
+        self.assertIn('{"language", "symbols", "space", "period", "enter"}', policy)
         self.assertIn('languageKeyLeadsTheBottomRow', policy)
         embedded_policy = (P / 'src/main/java/com/universalrp/tamilkeyboard/KeyLayoutPolicy.java').read_text()
         self.assertEqual(policy, embedded_policy,
@@ -77,8 +74,8 @@ class KeyboardLayoutTest(unittest.TestCase):
 
     def test_pad_key_and_globe_share_the_toolbar(self):
         """One draw-pad glyph must not mean two different things, and the globe is back first."""
-        self.assertEqual(self.source.count('KeyLayoutPolicy.DRAW_KEY_LABEL'), 2,
-                         "the pad glyph is drawn once on the toolbar and once on the bottom row")
+        self.assertEqual(self.source.count('KeyLayoutPolicy.DRAW_KEY_LABEL'), 1,
+                         "the pencil is drawn once, on the toolbar; the bottom row has none")
         # 6 December 2026: "you removed keyboard switch globe, it need to be placed keyboard top
         # left first place before pencil" — the picker is a toolbar key again, ahead of the pencil.
         self.assertIn('button(KeyLayoutPolicy.IME_PICKER_LABEL, this::chooseKeyboard)', self.source)

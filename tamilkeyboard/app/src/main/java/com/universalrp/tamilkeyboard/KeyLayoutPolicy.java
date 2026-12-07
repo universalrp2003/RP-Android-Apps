@@ -15,6 +15,11 @@ package com.universalrp.tamilkeyboard;
  *       the Tamil/English switch, the draw-pad switch stays in its place beside it, the language
  *       key at the bottom right is gone, and {@code ?123} takes that freed right-hand slot. The
  *       keyboard-switch globe returns to the toolbar's first place, in front of the pencil.
+ *   <li>6 December 2026, second correction, after using 1.6 on the phone: the language switch takes
+ *       the <b>left edge</b> ({@code ?123}'s old home), {@code ?123} takes the language key's old
+ *       place beside the comma, and the <b>bottom pencil is removed entirely</b> because the
+ *       toolbar's pencil already opens the pad. The row is
+ *       {@code தமிழ் · ?123 · , · space · . · ↵}.
  * </ul>
  *
  * <p>The renderer, the unit tests and the emulator tests all read these values, so reordering the
@@ -22,19 +27,20 @@ package com.universalrp.tamilkeyboard;
  */
 final class KeyLayoutPolicy {
 
-    /** The glyph on the draw-pad key. A pencil, because it opens a drawing surface. */
+    /** The glyph on the toolbar's draw-pad key. A pencil, because it opens a drawing surface. */
     static final String DRAW_KEY_LABEL = "✎";
 
     /** The toolbar's first key: Android's own keyboard chooser, back where it was in 1.5. */
     static final String IME_PICKER_LABEL = "🌐";
 
     /**
-     * The bottom row, left to right: language, draw pad, space, full stop, enter, symbols.
+     * The bottom row, left to right: language, symbols, space, full stop, enter.
      *
      * <p>The comma is drawn inside the space cluster — see [commaPosition] — so it is not listed
-     * here. The language key is at the left-hand end, where {@code ?123} used to be.
+     * here. The language key owns the left-hand end, {@code ?123} sits where the language key was,
+     * and the row ends at the enter key: there is no bottom-row pencil any more.
      */
-    static final String[] BOTTOM_ORDER = {"language", "drawPad", "space", "period", "enter", "symbols"};
+    static final String[] BOTTOM_ORDER = {"language", "symbols", "space", "period", "enter"};
 
     /** The comma sits here in [BOTTOM_ORDER]'s space cluster: immediately left of the space bar. */
     static final int COMMA_BEFORE_INDEX_OF_SPACE = 0;
@@ -43,15 +49,12 @@ final class KeyLayoutPolicy {
      * The toolbar's order, left to right: keyboard switch, draw pad, calculator, settings.
      *
      * <p>"You removed keyboard switch globe, it need to be placed keyboard top left first place
-     * before pencil" — 6 December 2026.
+     * before pencil" — 6 December 2026. This is now the <b>only</b> pencil on the keyboard.
      */
     static final String[] TOOLBAR_ORDER = {"imePicker", "drawPad", "calculator", "settings"};
 
-    /** Accessible name for the bottom-row draw-pad key; a bare ✎ would not say what it does. */
-    static final String DRAW_KEY_DESCRIPTION = "Draw pad";
-
-    /** The toolbar's pad key shares the glyph but not the name: two controls need two names. */
-    static final String TOOLBAR_DRAW_KEY_DESCRIPTION = "Draw pad (top bar)";
+    /** The toolbar's pad key needs a spoken name; a bare ✎ would not say what it does. */
+    static final String TOOLBAR_DRAW_KEY_DESCRIPTION = "Draw pad";
 
     /** The label the language key shows: the language you would switch *to*. */
     static String languageLabel(boolean tamil) {
@@ -75,13 +78,14 @@ final class KeyLayoutPolicy {
     }
 
     /**
-     * True when the language switch owns the bottom-left place, the draw pad sits second, and the
-     * symbols key sits at the right-hand end. One place to answer "did the last correction stick?".
+     * True when the language switch owns the left edge, {@code ?123} follows it and no bottom-row
+     * pencil remains. One place to answer "did the last correction stick?".
      */
     static boolean languageKeyLeadsTheBottomRow() {
         return BOTTOM_ORDER[0].equals("language")
-                && indexOf("drawPad") == 1
-                && BOTTOM_ORDER[BOTTOM_ORDER.length - 1].equals("symbols");
+                && indexOf("symbols") == 1
+                && indexOf("drawPad") == -1
+                && BOTTOM_ORDER[BOTTOM_ORDER.length - 1].equals("enter");
     }
 
     private KeyLayoutPolicy() { }

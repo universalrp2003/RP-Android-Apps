@@ -365,9 +365,9 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
         Button globe = button(KeyLayoutPolicy.IME_PICKER_LABEL, this::chooseKeyboard);
         globe.setContentDescription("Switch keyboard");
         toolbarControls.addView(globe, new LinearLayout.LayoutParams(dp(38), dp(toolbarHeight - 2)));
+        // The only pencil on the keyboard: the bottom-row one was removed on 6 December 2026
+        // ("remove bottom pencil completely because pencil key already there in top left").
         Button draw = button(KeyLayoutPolicy.DRAW_KEY_LABEL, () -> { cancelWordSpace(); restoreAfterDelete = false; finishTamilComposition(); host.showDrawingPad(); });
-        // A different description from the bottom-row key: two controls with one name
-        // cannot be told apart by a screen reader or by the tests that check the layout.
         draw.setContentDescription(KeyLayoutPolicy.TOOLBAR_DRAW_KEY_DESCRIPTION);
         toolbarControls.addView(draw, new LinearLayout.LayoutParams(dp(38), dp(toolbarHeight - 2)));
         Button calc = button("▦", () -> { cancelWordSpace(); finishTamilComposition(); restoreAfterDelete = false; calculator.clear(); calculatorOpen = true; render(); });
@@ -416,22 +416,21 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
             addBackspace(letters, 1.4f);
         }
         LinearLayout r = row();
-        // 6 December 2026, the owner's correction after seeing the first version on the phone:
-        // "the bottom left is for tamil eng switch, the bottom right தமிழ் EN not needed, move this
-        // switch to bottom left pencil place". So the language key leads the row, the pencil stays
-        // beside it, and ?123 takes the right-hand end the language key used to have.
+        // 6 December 2026, the second correction after using this on the phone: "move ?123 key to
+        // தமிழ் place, move தமிழ் key to bottom left pencil place, remove bottom pencil completely
+        // because pencil key already there in top left". So the row is
+        // தமிழ் · ?123 · , · space · . · ↵ — the language switch on the left edge, the symbols key
+        // where the language key was, and no bottom-row pencil at all.
         // KeyLayoutPolicy owns that order so it is written once and tested, not re-typed here.
         Button languageKey = add(r, KeyLayoutPolicy.languageLabel(tamil), 1.1f, this::toggleLanguage);
         languageKey.setContentDescription("Switch Tamil and English");
-        Button drawKey = add(r, KeyLayoutPolicy.DRAW_KEY_LABEL, 1.1f, this::openDrawingPad);
-        drawKey.setContentDescription(KeyLayoutPolicy.DRAW_KEY_DESCRIPTION);
+        Button symbolsKey = add(r, symbols ? "ABC" : "?123", 1.1f, () -> { cancelWordSpace(); restoreAfterDelete = false; finishTamilComposition(); symbols = !symbols; symbolPage = 0; lastShiftTap = 0; refreshAutoShift(); render(); });
+        symbolsKey.setContentDescription(symbols ? "Letters" : "Numbers and symbols");
         add(r, ",", .75f, () -> type(","));
         add(r, "space", 5.2f, () -> type(" "));
         add(r, ".", .75f, () -> type("."));
         Button enterKey = add(r, "↵", 1.8f, this::enter);
         enterKey.setContentDescription("Enter");
-        Button symbolsKey = add(r, symbols ? "ABC" : "?123", 1.1f, () -> { cancelWordSpace(); restoreAfterDelete = false; finishTamilComposition(); symbols = !symbols; symbolPage = 0; lastShiftTap = 0; refreshAutoShift(); render(); });
-        symbolsKey.setContentDescription(symbols ? "Letters" : "Numbers and symbols");
         updateSuggestions();
     }
     private void changeHeight(int amount) {

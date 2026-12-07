@@ -6,7 +6,8 @@
     "what that dispatch verifies. Nothing here is a release: no tag exists yet for either version.",
     "apk_sha256 may be null when the candidate run did not print it; the workflow then takes the",
     "digest from the sha256.txt inside the artifact, which the candidate workflow wrote from the",
-    "same bytes it uploaded, and still checks the APK against it."
+    "same bytes it uploaded, and still checks the APK against it.",
+    "The keyboard pin was withdrawn on 6 December 2026: the owner installed the 1.6 candidate on the phone and asked for three layout corrections plus a working Send, so 1.6 was never published and never will be. Those bytes are recorded below under superseded_keyboard_pins for the audit trail only; the publication workflow no longer has a keyboard pin to dispatch until 1.7 is tested."
   ],
   "apps": {
     "liveguard": {
@@ -30,8 +31,11 @@
       "release_note": "releases/live-guard-v3.14.md",
       "previous_size": 9257664,
       "apk_sha256_note": "Derived from sha256.txt inside the pinned artifact and matched against the downloaded APK by verify runs 47685821126 and 47686688867; the candidate run itself did not print it."
-    },
-    "keyboard": {
+    }
+  },
+  "superseded_keyboard_pins": {
+    "note": "Never published. Superseded by the 1.7 corrected-layout candidate on 6 December 2026.",
+    "entry": {
       "tag": "tamilan-keyboard-v1.6",
       "package": "com.universalrp.tamilkeyboard.experimental",
       "version": "1.6",

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Test the exact signed 1.6 candidate on a disposable GitHub Actions emulator.
+"""Test the exact signed 1.7 candidate on a disposable GitHub Actions emulator.
 
-Covers what the owner asked for on 6 December 2026: the draw-pad switch in the EN/தமிழ் place,
-the language key moved to the comma's place, and the pad itself (draw, copy a real picture,
-close). It also repeats the signed upgrade and key-touch checks the earlier candidates used, so a
-layout change cannot quietly break typing on an older Android.
+Covers what the owner asked for on 6 December 2026 after using v1.6 on the phone: the language
+switch on the left edge, ?123 in its old place, no bottom-row pencil, and a Send that does not
+quietly fall back to the letter keys. It also repeats the signed upgrade and key-touch checks the
+earlier candidates used, so a layout change cannot quietly break typing on an older Android.
 """
 import hashlib
 import os
@@ -35,27 +35,28 @@ assert os.environ.get('GITHUB_ACTIONS') == 'true'
 assert run('adb', 'shell', 'getprop', 'ro.kernel.qemu').strip() == '1'
 pkg = 'com.universalrp.tamilkeyboard.experimental'
 old = Path('/tmp/Tamilan-Keyboard-v1.5.apk')
-new = Path(os.environ['RUNNER_TEMP']) / 'keyboard-candidate/Tamilan-Keyboard-v1.6.apk'
+new = Path(os.environ['RUNNER_TEMP']) / 'keyboard-candidate/Tamilan-Keyboard-v1.7.apk'
 test, = Path('tamilkeyboard/app/build/outputs/apk/androidTest/debug').glob('*.apk')
 assert old.is_file(), 'the published 1.5 baseline was not downloaded'
 new_hash = hashlib.sha256(new.read_bytes()).hexdigest()
 run('adb', 'install', str(old))
 run('adb', 'install', '-r', str(test))
-instrument('KeyboardUpgrade16Test#prepare15Settings')
+instrument('KeyboardUpgrade17Test#prepare15Settings')
 uid_before = run('adb', 'shell', 'cmd', 'package', 'list', 'packages', '-U', pkg)
 uid = re.search(r'uid:(\d+)', uid_before)
 assert uid, uid_before
 run('adb', 'install', '-r', str(new))
 assert re.search(r'uid:' + uid.group(1) + r'\b', run('adb', 'shell', 'cmd', 'package', 'list', 'packages', '-U', pkg))
-instrument('KeyboardUpgrade16Test#verify16Settings')
+instrument('KeyboardUpgrade17Test#verify17Settings')
 ime = pkg + '/com.universalrp.tamilkeyboard.KeyboardService'
 run('adb', 'shell', 'ime', 'enable', ime)
 run('adb', 'shell', 'ime', 'set', ime)
 assert run('adb', 'shell', 'settings', 'get', 'secure', 'default_input_method').strip() == ime
 run('adb', 'shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1')
 time.sleep(2)
-# The corrected layout (language switch bottom-left, ?123 bottom-right, globe back on the
-# toolbar), the pad's own drawing/export behaviour, and the one-button Send flow.
+# The corrected layout (தமிழ் on the left edge, ?123 in its old place, no bottom-row pencil, globe
+# first on the toolbar), the pad's own drawing/export behaviour, and the one-button Send flow that
+# never drops back to the letter keys without the picture having gone somewhere.
 instrument('KeyboardDrawPadTest#languageLeadsTheRowAndSendHandsTheDrawingOver')
 instrument('KeyboardDrawPadTest#strokesUndoAndExportAsAReadablePicture')
 # Regression: the keys that did not move must still work, including the edge-touch areas.
@@ -71,4 +72,4 @@ paths = run('adb', 'shell', 'pm', 'path', pkg).splitlines()
 assert len(paths) == 1 and paths[0].startswith('package:')
 installed_hash = run('adb', 'shell', 'sha256sum', paths[0][len('package:'):]).split()[0]
 assert installed_hash == new_hash == hashlib.sha256(new.read_bytes()).hexdigest()
-print('Signed 1.5 -> 1.6 upgrade, draw-pad layout, copy hand-off and installed candidate hash passed:', new_hash)
+print('Signed 1.5 -> 1.7 upgrade, corrected bottom row, pad hand-off and installed candidate hash passed:', new_hash)

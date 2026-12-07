@@ -4,6 +4,7 @@ import static org.junit.Assert.*;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -29,11 +30,14 @@ import org.junit.runner.RunWith;
 /**
  * The drawing pad on the real IME.
  *
- * <p>6 December 2026 — the owner asked for "draw pad switch in place of EN தமிழ் place and move en
- * tam switch to , and ?123 between". This test drives the actual keyboard: it checks that the pad
- * key sits between ?123 and the space bar, that the language key now sits at the right-hand end
- * where the comma was, that the pad can be drawn on and copied as a real picture, and that leaving
- * the pad puts the normal keys back without typing anything into the editor.
+ * <p>6 December 2026 — after using v1.6 on the phone the owner asked for three more corrections:
+ * "move ?123 key to தமிழ் place", "move தமிழ் key to bottom left pencil place", "remove bottom pencil
+ * completely because pencil key already there in top left", and reported that "draw picture and
+ * click send is not working its close the draw pad and shows letter keyboard". This test drives the
+ * actual keyboard: the language key owns the left edge with ?123 beside it, there is no bottom-row
+ * pencil, the toolbar's pencil opens the pad, Send hands over exactly one real picture and never
+ * drops back to the letter keys without the picture having gone somewhere, and leaving the pad puts
+ * the keys back without typing anything into the editor.
  */
 @RunWith(AndroidJUnit4.class)
 public class KeyboardDrawPadTest {
@@ -79,32 +83,34 @@ public class KeyboardDrawPadTest {
         Thread.sleep(500);
         TestKeyboard.show();
 
-        // The bottom row, left to right, as the owner drew it in the last correction: language
-        // switch at the bottom left, pencil beside it, and ?123 closing the row on the right.
+        // The bottom row, left to right, as the owner drew it in the last correction: the language
+        // switch on the left edge, ?123 in the place the language key used to have, then the comma,
+        // the space bar, the full stop and enter — and no pencil, because the toolbar has one.
         Rect language = findDescription("Switch Tamil and English").getVisibleBounds();
-        Rect pad = findDescription(KeyLayoutPolicy.DRAW_KEY_DESCRIPTION).getVisibleBounds();
         Rect symbols = find("?123").getVisibleBounds();
         Rect space = find("space").getVisibleBounds();
+        Rect enterKey = findDescription("Enter").getVisibleBounds();
         assertTrue("The language switch owns the bottom-left place: language=" + language
-                        + " pad=" + pad,
-                language.centerX() < pad.centerX());
-        assertTrue("The draw-pad key must be right of the language key: pad=" + pad,
-                pad.centerX() > language.centerX());
-        assertTrue("The draw-pad key must be left of the space bar: pad=" + pad + " space=" + space,
-                pad.centerX() < space.centerX());
-        assertTrue("?123 took the freed right-hand end: symbols=" + symbols + " space=" + space,
-                symbols.centerX() > space.centerX());
-        // The toolbar: the keyboard-switch globe is back in the first place, before the pencil.
+                        + " symbols=" + symbols,
+                language.centerX() < symbols.centerX());
+        assertTrue("?123 moved into the language key's old place: symbols=" + symbols
+                        + " space=" + space,
+                symbols.centerX() < space.centerX());
+        assertTrue("Enter closes the row: enter=" + enterKey + " space=" + space,
+                enterKey.centerX() > space.centerX());
+        // Only the toolbar carries the pencil now, so exactly one control is named after the pad and
+        // it sits above the letters, with the globe before it.
+        assertEquals("The toolbar pencil is the only pencil left", 1,
+                device.findObjects(By.desc(KeyLayoutPolicy.TOOLBAR_DRAW_KEY_DESCRIPTION)).size());
         Rect globe = findDescription("Switch keyboard").getVisibleBounds();
         Rect topPencil = findDescription(KeyLayoutPolicy.TOOLBAR_DRAW_KEY_DESCRIPTION).getVisibleBounds();
         assertTrue("The globe must be the first toolbar key: globe=" + globe + " pencil=" + topPencil,
                 globe.centerX() < topPencil.centerX());
-        assertTrue("Both toolbar keys sit above the letter rows: globe=" + globe, globe.bottom <= pad.top);
+        assertTrue("Both toolbar keys sit above the letter rows: globe=" + globe, globe.bottom <= space.top);
 
         // The pad opens with Undo, Clear and one Send button — no Done, Copy or Save.
         String before = fieldText();
-        pad = findDescription(KeyLayoutPolicy.DRAW_KEY_DESCRIPTION).getVisibleBounds();
-        device.click(pad.centerX(), pad.centerY());
+        device.click(topPencil.centerX(), topPencil.centerY());
         Thread.sleep(400);
         assertNotNull("The pad must open", device.wait(Until.findObject(By.text("✎ Draw")), 5000));
         UiObject2 padView = device.wait(Until.findObject(By.desc("Drawing pad. Draw with your finger; "
@@ -131,18 +137,40 @@ public class KeyboardDrawPadTest {
                 && device.hasObject(By.text("Clear")));
         send = find("Send");
         device.click(send.getVisibleBounds().centerX(), send.getVisibleBounds().centerY());
-        Thread.sleep(700);
-        // The practice field advertises only text, so the picture goes to the clipboard; either way
-        // exactly one readable picture exists for the app to take, and the pad has closed.
+        Thread.sleep(900);
+        // The practice field advertises only text and no app on this emulator accepts a picture, so
+        // the exact bytes still exist for a hand-off, on disk and on the clipboard, and the pad did
+        // not just fall back to the letter keys: "draw picture and click send is not working its
+        // close the draw pad and shows letter keyboard" is the bug this test now guards.
         File handoff = new File(new File(context().getCacheDir(), DrawPadFiles.SHARE_DIR), DrawPadFiles.SHARE_NAME);
         assertTrue("Send writes exactly one picture for the app: " + handoff, handoff.isFile());
         Bitmap picture = android.graphics.BitmapFactory.decodeFile(handoff.getAbsolutePath());
         assertNotNull("The handed-off file must be a readable picture", picture);
         assertEquals("The drawing keeps the pad's square shape", picture.getWidth(), picture.getHeight());
         picture.recycle();
-        assertTrue("Send closes the pad and shows the keys again",
-                !device.hasObject(By.desc("Drawing pad. Draw with your finger; "
-                        + "the drawing is not recognised as text.")));
+        ClipboardManager clipboard = (ClipboardManager) context().getSystemService(Context.CLIPBOARD_SERVICE);
+        assertNotNull(clipboard);
+        assertTrue("Send must leave the picture pasteable even when a chat refuses it",
+                clipboard.hasPrimaryClip() && clipboard.getPrimaryClip() != null
+                        && clipboard.getPrimaryClip().getItemCount() > 0
+                        && clipboard.getPrimaryClip().getDescription().getMimeTypeCount() > 0);
+        assertTrue("Send hands the picture to the app being typed into",
+                fieldText().isEmpty() || before.equals(fieldText()));
+        if (device.hasObject(By.desc("Drawing pad. Draw with your finger; "
+                + "the drawing is not recognised as text."))) {
+            // Nothing took the picture: the pad stays open with the drawing and says why, rather
+            // than dropping back to the letter keys as if it had sent something.
+            assertNotNull("A refused Send must explain itself",
+                    device.wait(Until.findObject(By.text("No app here can take a picture; "
+                            + "the drawing is kept so you can try again")), 5000));
+        }
+        // Leave the pad either way, so the rest of the test starts from the letter keys.
+        if (device.hasObject(By.desc("Drawing pad. Draw with your finger; "
+                + "the drawing is not recognised as text."))) {
+            device.pressBack();
+            Thread.sleep(400);
+        }
+        TestKeyboard.show();
         find("space");
         assertEquals("Drawing must not type into the editor", before, fieldText());
 

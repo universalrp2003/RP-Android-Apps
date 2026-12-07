@@ -27,10 +27,16 @@ import java.util.ArrayList;
  *       for the keyboard. This is the only route that puts the picture <i>inside</i> the chat's own
  *       composer, and it is what apps such as Phone to Phone implement.
  *   <li><b>Pasteboard</b> — the system clipboard, so the person can press their app's Paste. This
- *       is the route WeChat and WhatsApp users normally use for an image.
- *   <li><b>Share sheet</b> — {@code ACTION_SEND}, when the person asked for it explicitly, because
- *       it may leave the keyboard to another app for a moment.
+ *       is the route WeChat users normally use for an image.
  * </ol>
+ *
+ * <p>When the composer refuses the picture, Send does <b>not</b> silently close the pad and bring the
+ * letter keyboard back — on a phone that looks like "draw picture and click send is not working",
+ * which is exactly what the owner reported after testing v1.6 (6 December 2026). Instead the
+ * drawing goes on Android's share sheet ({@code ACTION_SEND}, {@code image/png}) with the drawing
+ * also on the clipboard as a backup, so one tap on WhatsApp or any other chat picks the person,
+ * and cancelling the sheet still leaves a pasteable picture. If nothing at all can take it, the pad
+ * stays open with the drawing intact and says so.
  *
  * <p>Nothing is uploaded and nothing is kept: the picture lives in one bounded cache file that
  * {@link DrawingProvider} serves read-only, and it is deleted when the keyboard closes. The
@@ -43,7 +49,7 @@ final class DrawPadActions {
     /** What happened, for the pad's status line. Never claims more than Android actually did. */
     static final class Result {
         final String line;
-        /** True when the picture reached the app being typed in, so the pad may close. */
+        /** True when the pad may close: the picture reached the app or another app took it over. */
         final boolean delivered;
 
         private Result(String line, boolean delivered) {
@@ -67,15 +73,15 @@ final class DrawPadActions {
         Uri uri = DrawPadFiles.writePng(context, bitmap);
         if (uri == null) return new Result("Could not prepare the drawing", false);
         if (!allowShare && commitToEditor(context, uri, connection, editor)) {
-            return new Result("Drawing sent — tap Send in the chat", true);
+            return new Result("Drawing added — tap Send in the chat", true);
         }
-        if (!allowShare && copyToClipboard(context, uri)) {
-            return new Result("Drawing copied — paste it in the chat, or tap Send again for the share sheet", true);
-        }
+        // Keep the picture pasteable before the share sheet may take the person elsewhere, so a
+        // cancelled sheet is not a lost drawing. The clipboard grant lasts until it is replaced.
+        copyToClipboard(context, uri);
         if (openShareSheet(context, uri)) {
             return new Result(null, true);
         }
-        return new Result("This chat accepts neither pictures nor the clipboard; no app took it", false);
+        return new Result("No app here can take a picture; the drawing is kept so you can try again", false);
     }
 
     /**
