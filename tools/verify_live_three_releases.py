@@ -120,7 +120,9 @@ def main():
     checks.append(('Tamilan-Store-v0.14.apk', json.loads((ROOT/'docs/tamilan-store-0.14-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Store-v0.15.apk', json.loads((ROOT/'docs/tamilan-store-0.15-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Store-v0.16.apk', json.loads((ROOT/'docs/tamilan-store-0.16-publication-receipt.json').read_text())))
-    current_names.add('Tamilan-Store-v0.20.apk')
+    # 0.22 is the mirrored current build; 0.20 stays byte-checked from its immutable GitHub release.
+    current_names.add('Tamilan-Store-v0.22.apk')
+    checks.append(('Tamilan-Store-v0.22.apk', json.loads((ROOT/'docs/tamilan-store-0.22-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Store-v0.20.apk', json.loads((ROOT/'docs/tamilan-store-0.20-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Store-v0.19.apk', json.loads((ROOT/'docs/tamilan-store-0.19-publication-receipt.json').read_text())))
     current_names.add('Tamilan-Keyboard-v1.10.apk')

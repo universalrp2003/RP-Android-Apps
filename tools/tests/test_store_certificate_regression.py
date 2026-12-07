@@ -81,19 +81,23 @@ class StoreCertificateRegression(unittest.TestCase):
         receipt = json.loads((ROOT/'docs/tamilan-store-0.20-publication-receipt.json').read_text())
         old = json.loads((ROOT/'docs/tamilan-store-0.19-publication-receipt.json').read_text())
         text = (ROOT/'shared/src/main/java/com/universalrp/updates/SisterApps.kt').read_text()
-        self.assertIn('tagPrefix = "tamilan-store", version = "0.21", publishedVersion = "0.20"', text)
+        # 0.22 is published now, so the shared directory must not still advertise 0.20.
+        self.assertIn('tagPrefix = "tamilan-store", version = "0.22", publishedVersion = "0.22"', text)
+        self.assertNotIn('publishedVersion = "0.20"', text)
         site = (ROOT/'site/index.html').read_text()
         mirrors = (ROOT/'.github/workflows/pages.yml').read_text()
-        for value in (receipt['url'], receipt['apk_sha256'], receipt['published_at']): self.assertIn(value, site)
-        self.assertIn(receipt['apk_sha256'], mirrors)
+        # The 0.20 receipt stays as publication history; the live page and mirror now carry 0.22.
+        self.assertNotIn(receipt['url'], site)
+        self.assertNotIn(receipt['apk_sha256'], mirrors)
         self.assertEqual((receipt['release_id'], receipt['asset_id']), (462950127, 811275752))
         self.assertFalse(receipt['rebuilt'])
         self.assertFalse(receipt['physical_device_hash_matched'])
         self.assertEqual((old['release_id'],old['asset_id']), (462237177,807858382))
         self.assertEqual(old['apk_sha256'], '90f6d1a914e5e8180da4f8b4aad93cc65d6db5d0b3ccd35d68cccca046336100')
         dates = json.loads((ROOT/'site/release-dates.json').read_text())
-        self.assertEqual(dates['releases']['tamilan-store-v0.20'], receipt['published_at'])
-        self.assertIn('("tamilan-store-v0.20", "Tamilan-Store-v0.20.apk", 23159237, "'+receipt['apk_sha256']+'")',mirrors)
+        self.assertEqual(dates['releases']['tamilan-store-v0.22'], '2026-12-07T01:14:38Z')
+        self.assertIn('("tamilan-store-v0.22", "Tamilan-Store-v0.22.apk", 24152088, '
+                      '"1305c370a992cee519183a1e1754edb38ce7e275813e3c7310185fcf290c798a")', mirrors)
 
     def test_previous_store18_receipt_is_preserved(self):
         receipt = json.loads((ROOT/'docs/tamilan-store-0.18-publication-receipt.json').read_text())
