@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Keeps the away inbox honest: updates the notification's countdown, and when an item reaches
- * 300 seconds removes it and asks the sender to purge their copy too.
+ * its selected lifetime removes it and attempts a peer-bound purge only after local persistence.
  *
  * Runs only while there is something to sweep, on the main thread, in memory. It is not a service
  * and does not wake the phone; if the process dies the entries are gone, which is the correct
@@ -26,7 +26,7 @@ internal object AwayInboxSweeper {
     private var running = false
     private var app: Context? = null
     /** Which items have already made a sound, so a countdown tick is silent and an arrival is not. */
-    private var alerted: Set<String> = emptySet()
+    private var alerted: Set<Pair<String, String>> = emptySet()
     /** Purges leave the main thread here; they suspend on the socket. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -40,6 +40,7 @@ internal object AwayInboxSweeper {
     fun stop() {
         running = false
         handler.removeCallbacks(tick)
+        alerted = emptySet()
         app = null
     }
 
@@ -52,10 +53,9 @@ internal object AwayInboxSweeper {
             if (expired.isNotEmpty()) {
                 // The dispatch suspends on the socket, so it runs off the sweep's main-thread tick;
                 // the entries are already gone from the inbox either way.
-                val ids = expired.map { it.id }
                 scope.launch {
-                    ids.forEach { id ->
-                        runCatching { OutboundPurge.dispatch(DecryptedChatPayload.PurgeNowSync(id)) }
+                    expired.filter { it.persisted }.forEach { entry ->
+                        runCatching { OutboundPurge.dispatch(entry.fromPeerPin, DecryptedChatPayload.PurgeNowSync(entry.id)) }
                     }
                 }
             }
@@ -72,8 +72,8 @@ internal object AwayInboxSweeper {
             val label = entries.lastOrNull()?.fromLabel
             // Alert only when something new has actually arrived; the per-second countdown update
             // must never re-sound, or the phone would chirp for the whole lifetime.
-            val ids = entries.map { it.id }.toSet()
-            val hasNew = !ids.containsAll(alerted)
+            val ids = entries.map { it.fromPeerPin to it.id }.toSet()
+            val hasNew = !alerted.containsAll(ids)
             alerted = ids
             ChatNotification.showMessages(
                 context = context,
@@ -82,7 +82,8 @@ internal object AwayInboxSweeper {
                 from = if (entries.size == 1) label else null,
                 alert = hasNew,
             )
-            handler.postDelayed(this, TICK_MILLIS.coerceAtMost(soonest.coerceAtLeast(1_000L)))
+            // Day-long lifetimes must not wake and rewrite the notification every second.
+            handler.postDelayed(this, if (soonest > 60_000L) 60_000L else TICK_MILLIS)
         }
     }
 }

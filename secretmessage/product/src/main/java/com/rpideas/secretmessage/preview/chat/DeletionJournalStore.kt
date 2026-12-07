@@ -8,12 +8,20 @@ package com.rpideas.secretmessage.preview.chat
  * the same encrypted store, because a tombstone names a message and a contact — even without the
  * message text, that is not something to leave in the clear.
  *
- * Every method is best-effort. A broken journal must not stop a chat working; it only means a
- * deletion might have to be made again.
+ * An unreadable existing journal is not an empty queue: overwriting it would lose pending deletions.
  */
+sealed interface DeletionJournalLoadResult {
+    data object Missing : DeletionJournalLoadResult
+    data object Unreadable : DeletionJournalLoadResult
+    data class Loaded(val entries: List<PendingDeletion>) : DeletionJournalLoadResult
+}
+
 interface DeletionJournalStore {
     /** The saved queue, already pruned of entries too old to be worth sending. */
     fun load(): List<PendingDeletion>
+
+    /** Override where an existing damaged record can be distinguished from a missing record. */
+    fun loadResult(): DeletionJournalLoadResult = DeletionJournalLoadResult.Loaded(load())
 
     /** Replace the queue. False means the write did not happen. */
     fun save(entries: List<PendingDeletion>): Boolean

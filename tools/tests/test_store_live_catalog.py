@@ -175,6 +175,8 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         self.assertEqual({a['id'] for a in v6['apps']} | {'phonetophone'}, {a['id'] for a in v7['apps']})
         self.assertNotIn('phonetophone', {a['id'] for a in v6['apps']})
         app = next(a for a in v7['apps'] if a['id'] == 'phonetophone')
+        # Regenerated from this snapshot, so v7 carries the snapshot's own pin: the published 1.3.3
+        # that the bundled fallback also points at.
         self.assertEqual((app['packageName'], app['version'], app['size'], app['sha256']),
                          ('com.rpideas.phonetophone', '1.3.3', 78563783, '75f00a88ff8a9a100f3b6a3e5b3b7826ff7cebfc92cdbe3c3fdea255cf839e87'))
         source = (ROOT/'tamilanstore/src/main/java/com/universalrp/tamilanstore/LiveCatalog.kt').read_text()

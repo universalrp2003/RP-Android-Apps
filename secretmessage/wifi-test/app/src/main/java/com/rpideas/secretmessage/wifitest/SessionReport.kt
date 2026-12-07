@@ -2,12 +2,17 @@ package com.rpideas.secretmessage.wifitest
 
 import com.rpideas.secretmessage.preview.model.DecryptedChatPayload
 import com.rpideas.secretmessage.preview.model.InlineSegment
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Facts about the last chat for the copied test report: how it went and how many payloads of each
  * kind passed. It holds counts only, never message text or drawings, and lives only in memory.
  */
 internal class SessionReport {
+    private val mutableRevision = MutableStateFlow(0L)
+    val revision = mutableRevision.asStateFlow()
+    private fun changed() { mutableRevision.value = mutableRevision.value + 1L }
     private var role = "none"
     private var connection = "Not reached"
     private var safety = "Not reached"
@@ -49,6 +54,7 @@ internal class SessionReport {
         tls = null
         voice = ConnectionFacts.MediaOutcome.NOT_TRIED
         video = ConnectionFacts.MediaOutcome.NOT_TRIED
+        changed()
     }
 
     /** This phone's doorbell went to the other phone inside the chat (from 1.1.0). */
@@ -93,6 +99,7 @@ internal class SessionReport {
         relayConnected = connectedMillis
         relayPaired = pairedMillis
         relayEnded = ended
+        changed()
     }
 
     private var tls: ConnectionFacts.TlsHandshake? = null
@@ -104,6 +111,7 @@ internal class SessionReport {
     @Synchronized
     fun relayHandshake(handshake: ConnectionFacts.TlsHandshake?) {
         tls = handshake
+        changed()
     }
 
     @Synchronized fun relayHandshake(): ConnectionFacts.TlsHandshake? = tls
@@ -111,12 +119,14 @@ internal class SessionReport {
     @Synchronized
     fun voiceOutcome(outcome: ConnectionFacts.MediaOutcome) {
         voice = outcome
+        changed()
     }
 
     /**
      * Records a call's media outcome from the coordinator's own state, so the connection-check
      * screen reports what actually happened rather than a separate guess. Only the transitions that
-     * mean something are recorded: permission refusal, no media path, timeout, and success.
+     * mean something are recorded: permission refusal, timeout, other failure, and success.
+     * An arbitrary failure is not proof that STUN or the media network was at fault.
      */
     @Synchronized
     fun noteCallState(kind: String, connected: Boolean, connecting: Boolean, error: String?) {
@@ -125,16 +135,18 @@ internal class SessionReport {
             error == null && connecting -> return // still trying; say nothing yet
             error == null -> return
             error.contains("permission", ignoreCase = true) -> ConnectionFacts.MediaOutcome.FAILED_PERMISSION
-            error.contains("timeout", ignoreCase = true) -> ConnectionFacts.MediaOutcome.FAILED_TIMEOUT
-            error.contains("media", ignoreCase = true) -> ConnectionFacts.MediaOutcome.FAILED_NO_PATH
-            else -> ConnectionFacts.MediaOutcome.FAILED_NO_PATH
+            error.contains("timeout", ignoreCase = true) || error.contains("timed out", ignoreCase = true) -> ConnectionFacts.MediaOutcome.FAILED_TIMEOUT
+            error == "Chat ended" || error == "closed" -> return
+            else -> ConnectionFacts.MediaOutcome.FAILED_OTHER
         }
-        if (kind == "video") video = outcome else if (kind == "voice") voice = outcome
+        if (kind == "video") video = outcome else if (kind == "voice") voice = outcome else return
+        changed()
     }
 
     @Synchronized
     fun videoOutcome(outcome: ConnectionFacts.MediaOutcome) {
         video = outcome
+        changed()
     }
 
     @Synchronized

@@ -2,6 +2,7 @@ package com.rpideas.secretmessage.wifitest
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.rpideas.secretmessage.preview.BuildConfig
 
 /**
  * The two switches that decided whether this app can act at all: Freeze, and Stop when the phone
@@ -14,8 +15,7 @@ import android.content.SharedPreferences
  *
  * **Stop when the phone stops answering** is the answer to the report "if chat not ended and one
  * phone presses Home, it goes silent with no call or message notified until the chat is opened
- * again". It is off by default because it ends a chat, and ending a chat on a guess is worse than a
- * late message. When it is on, a chat whose other phone has stopped answering for [DEAD_AFTER_MILLIS]
+ * again". It defaults on in Phone to Phone, and remains off by default in Secret Message. When on, a chat whose other phone has stopped answering for [DEAD_AFTER_MILLIS]
  * is ended by *this* phone, which lifts the one-chat-at-a-time block so a new chat can start.
  *
  * Kept free of Android beyond the two preference reads so the rules themselves can be tested.
@@ -35,8 +35,10 @@ internal object AppSwitches {
     /** Freeze is off unless the person turned it on; it must never start frozen. */
     fun frozen(prefs: SharedPreferences): Boolean = prefs.getBoolean(FREEZE_ON, false)
 
-    /** Stop-on-restart is off by default: ending a chat is too destructive to be the default. */
-    fun stopOnRestart(prefs: SharedPreferences): Boolean = prefs.getBoolean(STOP_ON_RESTART_ON, false)
+    /** Preserve an explicit saved choice; only Phone to Phone defaults this setting on. */
+    internal fun defaultRestart(brand: String): Boolean = brand == "Phone to Phone"
+    fun stopOnRestart(prefs: SharedPreferences): Boolean =
+        prefs.getBoolean(STOP_ON_RESTART_ON, defaultRestart(BuildConfig.APP_BRAND))
 
     fun setFrozen(context: Context, frozen: Boolean) {
         preferences(context).edit().putBoolean(FREEZE_ON, frozen).apply()

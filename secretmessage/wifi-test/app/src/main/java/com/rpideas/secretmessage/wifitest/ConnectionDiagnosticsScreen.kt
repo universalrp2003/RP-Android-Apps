@@ -115,6 +115,13 @@ internal fun ConnectionDiagnosticsScreen(
         }
     }
 
+    // Presence is the result for the other phone, not this phone's own doorbell socket.
+    val observedFacts = facts.copy(doorbell = when (reach) {
+        Reach.ONLINE -> Doorbell.Presence.ONLINE
+        Reach.OFFLINE -> Doorbell.Presence.OFFLINE
+        Reach.CHECKING, Reach.UNKNOWN -> Doorbell.Presence.UNKNOWN
+    })
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -142,7 +149,7 @@ internal fun ConnectionDiagnosticsScreen(
                             CircularProgressIndicator(Modifier.padding(end = 10.dp), strokeWidth = 2.dp)
                         }
                         Text(
-                            ConnectionDiagnostics.headline(reach, facts),
+                            ConnectionDiagnostics.headline(reach, observedFacts),
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.bodyLarge,
                         )
@@ -178,15 +185,19 @@ internal fun ConnectionDiagnosticsScreen(
             // remove it". So the cards that repeated the same paragraph are gone, the node boxes
             // show only a name and its addresses, and every sentence moved into the one drop-down.
             ConnectionDiagramCard(
-                facts = facts,
+                facts = observedFacts,
                 reach = reach,
                 publicAddress = publicAddress,
                 // Whether the way out is Wi-Fi or mobile data, as Android states it — the router
                 // box is labelled from this rather than from the shape of an address.
-                onWifiNetwork = networks.firstOrNull { it.isDefault }?.let { it.transport == "Wi-Fi" },
+                onWifiNetwork = when (networks.firstOrNull { it.isDefault }?.transport) {
+                    "Wi-Fi" -> true
+                    "mobile data" -> false
+                    else -> null
+                },
             )
             OwnersCard(owners = owners, dnsServers = dnsServers, routing = routing,
-                networks = networks, chatOpen = facts.hasChat(), chatDirect = facts.sameWifi,
+                networks = networks, chatOpen = observedFacts.hasChat(), chatDirect = observedFacts.sameWifi,
                 carrier = carrier, wifiName = wifiName, publicAddress = publicAddress)
 
             var showEverything by remember { mutableStateOf(false) }
@@ -207,15 +218,15 @@ internal fun ConnectionDiagnosticsScreen(
                         deviceDetails.forEach { (label, value) ->
                             Text("• " + tr(label) + " — " + value, style = MaterialTheme.typography.bodySmall)
                         }
-                        Text(ConnectionDiagnostics.pathLabel(facts), style = MaterialTheme.typography.bodySmall)
-                        facts.lines().forEach { line ->
+                        Text(ConnectionDiagnostics.pathLabel(observedFacts), style = MaterialTheme.typography.bodySmall)
+                        observedFacts.lines().forEach { line ->
                             Text("• $line", style = MaterialTheme.typography.bodySmall)
                         }
                         ConnectionDiagram.protocols().forEach { (label, value) ->
                             Text("• " + tr("{0}: {1}", label, value), style = MaterialTheme.typography.bodySmall)
                         }
-                        facts.advice().forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
-                        facts.tls?.let { tls ->
+                        observedFacts.advice().forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+                        observedFacts.tls?.let { tls ->
                             ConnectionDiagram.handshakeDetails(tls).forEach { line ->
                                 Text("• $line", style = MaterialTheme.typography.bodySmall)
                             }

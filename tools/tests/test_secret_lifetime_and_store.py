@@ -18,19 +18,12 @@ class LifetimeChoicesTest(unittest.TestCase):
     def setUp(self):
         self.source = (PRODUCT / "chat" / "MessageLifetime.kt").read_text(encoding="utf-8")
 
-    def test_hours_and_days_are_offered(self):
-        for group in ("HOURS", "DAYS"):
-            self.assertIn(f"val {group}: List<Int>", self.source, f"{group} choices are missing")
-
     def test_the_chosen_list_is_three_choices(self):
-        # The five short 1–5 minute presets were the deleted slider's leftovers and were removed on
-        # the owner's instruction: "you can remove the 60 to 300 slide and function we can use below
-        # numbers its conflicts". What is left is the list they chose.
-        self.assertNotIn("val SECONDS", self.source,
-                         "the 60–300 presets were removed; a shorter life is the custom field's job")
-        self.assertIn("val HOURS: List<Int> = listOf(6)", self.source)
-        self.assertIn("val DAYS: List<Int> = listOf(1, 7)", self.source,
-                      "the owner chose 6 hours, 1 day and 7 days")
+        self.assertIn("const val SHORTEST_LIFETIME_SECONDS: Long = 10_080L", self.source)
+        self.assertIn("val DAYS: List<Int> = listOf(1, 7)", self.source)
+        self.assertIn("add(Choice(SHORTEST_LIFETIME_SECONDS, describe(SHORTEST_LIFETIME_SECONDS)))", self.source)
+        self.assertNotIn("val HOURS", self.source)
+        self.assertNotIn("val SECONDS", self.source)
 
     def test_there_is_no_infinite_lifetime(self):
         """A true 'off' would let one phone keep a message the other deleted."""
@@ -99,13 +92,15 @@ class LifetimeIsHonouredTest(unittest.TestCase):
         codec = (PRODUCT / "store" / "ConversationCodec.kt").read_text(encoding="utf-8")
         self.assertIn("fun restoredDeadline(nowElapsedMillis: Long): EphemeralMessage", codec,
                       "elapsed-realtime restarts at zero, so the stored deadline is meaningless")
-        self.assertIn(".map { it.restoredDeadline(now()) }", self.view)
+        self.assertIn("stored.restoredDeadline(now())", self.view)
 
     def test_a_saved_conversation_is_not_capped_at_forty_lines(self):
         self.assertIn("const val MAX_MESSAGES_IN_MEMORY = 500", self.timer,
                       "a 40-message cap quietly shortened every saved conversation")
-        opened = self.view.split("fun openConversation(deviceId: String)", 1)[1][:1_600]
-        self.assertIn("takeLast(MAX_MESSAGES_IN_MEMORY)", opened)
+        opened = self.view.split("fun openConversation(deviceId: String)", 1)[1].split("private fun persist()", 1)[0]
+        self.assertIn("ChatStateMachine.boundRestored", opened)
+        machine = (PRODUCT / "chat" / "ChatStateMachine.kt").read_text(encoding="utf-8")
+        self.assertIn("MAX_MESSAGES_IN_MEMORY - queuedCount", machine)
 
 
 class StoreFormatTest(unittest.TestCase):
@@ -115,7 +110,7 @@ class StoreFormatTest(unittest.TestCase):
     def test_the_format_is_versioned(self):
         self.assertIn("const val VERSION = 1", self.format)
         codec = (PRODUCT / "store" / "ConversationCodec.kt").read_text(encoding="utf-8")
-        self.assertIn("if (input.readUnsignedByte() != FORMAT) return null", codec,
+        self.assertIn("if (version != FORMAT && version != PIN_FORMAT && version != LEGACY_FORMAT) return null", codec,
                       "an unknown version must be refused, not guessed at")
 
     def test_names_cannot_escape_the_directory(self):
@@ -211,7 +206,7 @@ class PersistenceTest(unittest.TestCase):
 
     def test_saving_happens_on_every_change(self):
         view = (PRODUCT / "chat" / "ChatViewModel.kt").read_text(encoding="utf-8")
-        commit = view.split("private fun commit(transition: ChatTransition) {", 1)[1][:400]
+        commit = view.split("private fun commit(transition: ChatTransition)", 1)[1].split("private fun sendOnce", 1)[0]
         self.assertIn("persist()", commit,
                       "a message that is only saved on exit is lost when Android kills the app")
 
@@ -222,9 +217,13 @@ class PersistenceTest(unittest.TestCase):
 
     def test_expired_messages_are_erased_on_open_not_merely_hidden(self):
         view = (PRODUCT / "chat" / "ChatViewModel.kt").read_text(encoding="utf-8")
-        block = view.split("fun openConversation(deviceId: String)", 1)[1][:1_500]
-        self.assertIn("filterNot { store.isExpired(it) }", block)
-        self.assertIn("if (alive.size != saved.size) persist()", block,
+        block = view.split("fun openConversation(deviceId: String)", 1)[1].split("private fun persist()", 1)[0]
+        # The sweep still runs, but a queued message is exempt: it has no clock yet because the
+        # other phone has not received it, so erasing it on open would delete what the offline
+        # queue exists to protect.
+        self.assertIn("store.isExpired(it)", block)
+        self.assertIn("ChatTimerPolicy.isQueued(it.message.isFromLocalUser, it.message.deliveryState)", block)
+        self.assertIn("if (alive.size != saved.size && !persist())", block,
                       "hiding an expired message but keeping the file defeats the lifetime")
 
 
@@ -237,16 +236,18 @@ class OfflineDeleteSyncTest(unittest.TestCase):
         self.view = (PRODUCT / "chat" / "ChatViewModel.kt").read_text(encoding="utf-8")
 
     def test_a_deletion_is_journalled_before_it_is_sent(self):
-        block = self.view.split("fun deleteMessage(messageId: String)", 1)[1][:1_400]
+        block = self.view.split("fun deleteMessage(messageId: String)", 1)[1].split("private suspend fun applyRemoteDeletion", 1)[0]
         queue = block.index("queueDeletion(")
         deliver = block.index("deliverDeletion(")
         self.assertLess(queue, deliver,
                         "the intent must be recorded before the attempt, or a failure loses it")
 
     def test_the_local_message_goes_before_any_network_call(self):
-        block = self.view.split("fun deleteMessage(messageId: String)", 1)[1][:1_400]
-        self.assertLess(block.index("filterNot { it.id == messageId }"), block.index("queueDeletion("),
-                        "the person must see it gone even with no connection")
+        block = self.view.split("fun deleteMessage(messageId: String)", 1)[1].split("private suspend fun applyRemoteDeletion", 1)[0]
+        self.assertLess(block.index("queueDeletion("), block.index("filterNot { it.id == messageId }"),
+                        "the durable deletion intent must precede local removal")
+        self.assertLess(block.index("filterNot { it.id == messageId }"), block.index("deliverDeletion("),
+                        "the local copy must be removed before any network send")
 
     def test_the_queue_survives_a_restart(self):
         self.assertIn("interface DeletionJournalStore", (PRODUCT / "chat" / "DeletionJournalStore.kt").read_text(encoding="utf-8"))
@@ -262,12 +263,12 @@ class OfflineDeleteSyncTest(unittest.TestCase):
     def test_only_a_confirmation_clears_an_entry(self):
         self.assertIn("fun confirm(", self.journal)
         self.assertIn("DeletionSync.afterConfirmed", self.view)
-        retry = self.view.split("private fun retryPendingDeletions()", 1)[1][:900]
+        retry = self.view.split("private fun retryPendingDeletions()", 1)[1].split("private fun reloadJournal()", 1)[0]
         self.assertIn("afterFailedAttempt", retry,
                       "sending is not deleting; a sent payload must stay queued until confirmed")
 
     def test_the_receiver_confirms_after_deleting(self):
-        block = self.view.split("private suspend fun applyRemoteDeletion", 1)[1][:1_800]
+        block = self.view.split("private suspend fun applyRemoteDeletion", 1)[1].split("/** Erases a stored voice", 1)[0]
         erase = block.index("payload.assetKeys.forEach")
         # The confirmation is the DeleteEverywhere(..., confirmed = true) call, which must come
         # after the erase loop in source order.
@@ -278,7 +279,7 @@ class OfflineDeleteSyncTest(unittest.TestCase):
     def test_attachments_go_with_the_message(self):
         model = (PRODUCT / "model" / "EphemeralMessage.kt").read_text(encoding="utf-8")
         self.assertIn("val assetKeys: List<String> = emptyList()", model)
-        block = self.view.split("private suspend fun applyRemoteDeletion", 1)[1][:1_400]
+        block = self.view.split("private suspend fun applyRemoteDeletion", 1)[1].split("/** Erases a stored voice", 1)[0]
         self.assertIn("payload.assetKeys.forEach", block)
 
     def test_stale_entries_are_dropped_not_sent(self):
@@ -288,7 +289,7 @@ class OfflineDeleteSyncTest(unittest.TestCase):
 
     def test_the_queue_is_bounded(self):
         self.assertIn("MAX_ENTRIES = 500", self.journal)
-        self.assertIn("takeLast(MAX_ENTRIES)", self.journal)
+        self.assertIn("entries.size >= MAX_ENTRIES) return entries", self.journal)
 
     def test_the_wire_payload_carries_keys_and_confirmation(self):
         codec = (WIFI / "PayloadCodec.kt").read_text(encoding="utf-8")
@@ -299,7 +300,7 @@ class OfflineDeleteSyncTest(unittest.TestCase):
         # The wording got shorter when the owner asked for symbols over sentences, but the promise
         # it makes is the same one: the notice must admit the other phone has not dropped its copy
         # yet. Asserting on that promise, not on the old sentence, keeps the test useful.
-        self.assertIn("sending to the other phone", self.view,
+        self.assertIn("waiting for the other phone", self.view,
                       "saying 'deleted' while the other phone still has it would be a lie")
         self.assertNotRegex(self.view, r'pendingDeletionText\(\): String = "Deleted',
                             "the notice must not claim a finished deletion")
@@ -332,7 +333,7 @@ class NoRefreshOnSaveTest(unittest.TestCase):
                          "stamping every message with the current time would mean it never expires")
 
     def test_reopening_a_conversation_keeps_original_times(self):
-        open_fn = self.view.split("fun openConversation(deviceId: String)", 1)[1][:1_200]
+        open_fn = self.view.split("fun openConversation(deviceId: String)", 1)[1].split("private fun persist()", 1)[0]
         self.assertIn("it.storedAtMillis", open_fn)
 
     def test_the_map_is_cleaned_when_messages_go(self):
@@ -343,7 +344,7 @@ class StoreQuotaTest(unittest.TestCase):
     def test_trimming_reports_what_it_removed(self):
         store = (WIFI / "EncryptedMessageStore.kt").read_text(encoding="utf-8")
         self.assertIn("fun trimToQuota(): Int", store)
-        block = store.split("fun trimToQuota(): Int", 1)[1][:700]
+        block = store.split("fun trimToQuota(): Int", 1)[1].split("fun readDeletions()", 1)[0]
         self.assertIn("sortedBy { it.lastModified() }", block,
                       "the oldest should go first, not an arbitrary file")
 

@@ -1,6 +1,9 @@
 package com.rpideas.secretmessage.wifitest
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
 import android.os.SystemClock
 import com.rpideas.secretmessage.preview.model.DecryptedChatPayload
 import com.rpideas.secretmessage.preview.model.PayloadValidator
@@ -15,6 +18,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -78,8 +83,13 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
     override val statusDescription: StateFlow<String> = description.asStateFlow()
 
     @Volatile
-    private var listener: ((DecryptedChatPayload) -> Unit)? = null
+    private var listener: ((String, DecryptedChatPayload) -> Unit)? = null
+    @Volatile
+    private var replayListener: ((String, DecryptedChatPayload.ChatMessagePayload, Long, (Boolean) -> Unit) -> Unit)? = null
+    private val replayInFlight = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<AwayInbox.Entry, Boolean>())
+    private var replayRetry: Job? = null
     private val running = AtomicBoolean(false)
+    @Volatile private var sessionGeneration = 0L
 
     @Volatile
     private var stopRequested = false
@@ -130,9 +140,16 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
     private var queuedAnswer: IncomingRing? = null
     private val contacts = Contacts.book(app)
     val features = ChatFeatureSettings(app)
-    fun setFilesEnabled(enabled: Boolean) {
+    private val clearingAttachments = AtomicBoolean(false)
+    fun setFilesEnabled(enabled: Boolean) = synchronized(lock) {
+        // A clear keeps transfers off until its workers have crossed their deletion barriers.
+        if (enabled && clearingAttachments.get()) return@synchronized
         features.setFiles(enabled)
         if (!enabled) mutableAttachments.value?.worker?.cancel()
+    }
+    fun setAutoDownload(enabled: Boolean) {
+        features.setAutoDownload(enabled)
+        mutableAttachments.value?.worker?.wakeManual()
     }
     fun setCallsEnabled(enabled: Boolean) {
         features.setCalls(enabled)
@@ -148,14 +165,19 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
      * applies it immediately instead of waiting for its next presence poll.
      */
     private val mutablePeerReachability = MutableStateFlow<Pair<String, Boolean>?>(null)
-    /** Guards [finish] against re-entry through the event queue. */
-    private val finishing = AtomicBoolean(false)
     val peerReachability: StateFlow<Pair<String, Boolean>?> = mutablePeerReachability.asStateFlow()
     private var appVisible = false
     private var chatVisible = false
 
     /** Called once when a chat acquires its peer, so the history for that contact can be loaded. */
     var onPeerOpened: ((deviceId: String) -> Unit)? = null
+
+    /**
+     * Called every time a chat becomes verified, to flush messages that were waiting for the peer.
+     * Kept separate from [onPeerOpened] because that one fires when the chat opens, before any
+     * payload may legally be sent.
+     */
+    var onVerified: ((deviceId: String) -> Unit)? = null
     private var awaySince: Long? = null
     private var endedForInactivity = false
 
@@ -171,19 +193,59 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         // Apply an overdue deadline before treating a late resume as an uninterrupted visit.
         if (visible && !appVisible) checkChatAwayLocked(SystemClock.elapsedRealtime())
         appVisible = visible
+        if (visible && chatVisible) replayAwayForCurrentPeer()
         checkChatAwayLocked(SystemClock.elapsedRealtime())
     }
     fun setChatVisible(visible: Boolean) = synchronized(lock) {
         if (visible && !chatVisible) checkChatAwayLocked(SystemClock.elapsedRealtime())
         chatVisible = visible
         // Opening the chat delivers anything that arrived while it was closed, through the same
-        // listener the live path uses. The notification stops once the person is looking.
-        if (visible) {
-            AwayInboxSweeper.stop()
-            for (entry in AwayInbox.takeAll()) listener?.invoke(entry.payload)
-            ChatNotification.cancelMessages(app)
-        }
+        // replay path. The notification stops only after the message is safely saved.
+        if (visible) replayAwayForCurrentPeer()
         checkChatAwayLocked(SystemClock.elapsedRealtime())
+    }
+
+    /** A replay is removed only after the matching conversation has durably accepted it. */
+    private fun replayAwayForCurrentPeer() = synchronized(lock) {
+        val handle = voiceSignals.handle()
+        val receiver = replayListener
+        if (appVisible && chatVisible && status.value == MlsSessionStatus.CONNECTED_MLS_VERIFIED &&
+            handle != null && peerDevice == handle.peerId && receiver != null) {
+            for (entry in AwayInbox.pendingForPeer("${handle.peerId} ${handle.peerKey}")) {
+                if (!replayInFlight.add(entry)) continue
+                try {
+                    receiver(entry.fromPeerPin, entry.payload, entry.expiresAtElapsed()) { saved ->
+                        synchronized(lock) {
+                            replayInFlight.remove(entry)
+                            if (saved) AwayInbox.acknowledge(entry)
+                            if (!saved) scheduleAwayReplayRetryLocked()
+                            scope.launch(Dispatchers.Main) { refreshAwayNotification() }
+                        }
+                    }
+                } catch (_: Exception) {
+                    replayInFlight.remove(entry)
+                    scheduleAwayReplayRetryLocked()
+                }
+            }
+        }
+        refreshAwayNotification()
+    }
+
+    private fun scheduleAwayReplayRetryLocked() {
+        if (replayRetry?.isActive == true) return
+        replayRetry = scope.launch {
+            delay(5_000L)
+            synchronized(lock) { replayRetry = null }
+            withContext(Dispatchers.Main) { replayAwayForCurrentPeer() }
+        }
+    }
+
+    /** Notification helpers are main-thread-only; a failed save must keep the reminder alive. */
+    private fun refreshAwayNotification() {
+        if (AwayInbox.count() == 0) {
+            AwayInboxSweeper.stop()
+            ChatNotification.cancelMessages(app)
+        } else AwayInboxSweeper.start(app)
     }
     fun checkChatAway(now: Long = SystemClock.elapsedRealtime()) = synchronized(lock) { checkChatAwayLocked(now) }
 
@@ -287,18 +349,95 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         else runCatching { NativeBridge.nativeChatSend(encoded).startsWith("OK|") }.getOrDefault(false)
     }
     // Video control frames use the same verified MLS boundary, never the chat payload display.
-    val videoSignals = VerifiedVideoChannel { encoded ->
-        if (status.value != MlsSessionStatus.CONNECTED_MLS_VERIFIED) false
+    // Dispatch video callbacks off the session lock; sends recheck the exact handle atomically.
+    val videoSignals = VerifiedVideoChannel.withBoundSend(::sendVideoBound) { action ->
+        android.os.Handler(android.os.Looper.getMainLooper()).post { action() }
+    }
+    private fun sendVideoBound(handle: VerifiedVideoChannel.Handle, encoded: String): Boolean = synchronized(lock) {
+        if (status.value != MlsSessionStatus.CONNECTED_MLS_VERIFIED || videoSignals.handle() != handle ||
+            attachmentPinFor(handle.peerId) != "${handle.peerId} ${handle.peerKey}" ||
+            !features.choices.value.calls || AppSwitches.blocked(AppSwitches.frozen(app), AppSwitches.Action.START_CALL)) false
         else runCatching { NativeBridge.nativeChatSend(encoded).startsWith("OK|") }.getOrDefault(false)
     }
     // Attachment frames are bound to the same authenticated MLS peer and session. No file data
     // is stored or logged by the session. The transfer controller is bound to this verified handle.
-    val attachmentSignals = VerifiedAttachmentChannel { encoded ->
-        if (status.value != MlsSessionStatus.CONNECTED_MLS_VERIFIED) false
+    val attachmentSignals = VerifiedAttachmentChannel.withBoundSend(::sendAttachmentBound)
+    private fun sendAttachmentBound(handle: VerifiedAttachmentChannel.Handle, encoded: String): Boolean = synchronized(lock) {
+        // The channel monitor is not held here. The same session lock is used by OPEN/close, so an
+        // old worker cannot send into a replacement session even when it raced channel teardown.
+        if (status.value != MlsSessionStatus.CONNECTED_MLS_VERIFIED || attachmentSignals.handle() != handle ||
+            attachmentPinFor(handle.peerId) != "${handle.peerId} ${handle.peerKey}" ||
+            !features.choices.value.files || AppSwitches.blocked(AppSwitches.frozen(app), AppSwitches.Action.SEND_MESSAGE)) false
         else runCatching { NativeBridge.nativeChatSend(encoded).startsWith("OK|") }.getOrDefault(false)
     }
     private val mutableAttachments = MutableStateFlow<AttachmentUiController?>(null)
     val attachments: StateFlow<AttachmentUiController?> = mutableAttachments.asStateFlow()
+    // Shared across screen/activity recreation. A queued snapshot wakes only the matching full pin.
+    val attachmentMailbox = AttachmentMailbox(app, wake = { pin ->
+        val handle = attachmentSignals.handle()
+        if (handle != null && pin == "${handle.peerId} ${handle.peerKey}")
+            mutableAttachments.value?.worker?.wakeOutbox()
+    })
+    /** Ask the active worker to retry only the queue belonging to this exact verified key. */
+    fun retrySavedFiles(peerPin: String): Boolean = synchronized(lock) {
+        val handle = attachmentSignals.handle()
+        if (status.value != MlsSessionStatus.CONNECTED_MLS_VERIFIED || handle == null ||
+            peerPin != "${handle.peerId} ${handle.peerKey}" || attachmentPinFor(handle.peerId) != peerPin ||
+            !features.choices.value.files || AppSwitches.blocked(AppSwitches.frozen(app), AppSwitches.Action.SEND_MESSAGE)) false
+        else mutableAttachments.value?.worker?.retryOutbox() == true
+    }
+
+    /** Cancellation is local; a peer may already have received a copy. */
+    fun cancelSavedFile(peerPin: String, id: String, finished: (Boolean) -> Unit): Boolean = synchronized(lock) {
+        val handle = attachmentSignals.handle()
+        if (handle != null && peerPin == "${handle.peerId} ${handle.peerKey}") {
+            mutableAttachments.value?.worker?.cancelQueued(id, finished) ?: false
+        } else attachmentMailbox.cancelWaiting(peerPin, id, finished)
+    }
+
+    /** Clear only the captured full key; callbacks report partial failure rather than claiming success.
+     * File transfers remain off afterward: the other phone may re-offer its copies if re-enabled. */
+    fun clearAttachmentsForPeer(peerPin: String, finished: (Boolean) -> Unit): Boolean {
+        val controller = synchronized(lock) {
+            if (!isSelectedAttachmentPin(peerPin) || !clearingAttachments.compareAndSet(false, true)) return false
+            val handle = attachmentSignals.handle()
+            val current = if (handle != null && peerPin == "${handle.peerId} ${handle.peerKey}") mutableAttachments.value else null
+            // Disable before fencing either worker; queued frames may not start another transfer.
+            setFilesEnabled(false)
+            current
+        }
+        val completed = AtomicBoolean(false)
+        fun finish(ok: Boolean) {
+            if (!completed.compareAndSet(false, true)) return
+            attachmentMailbox.resumeCaptures(peerPin)
+            clearingAttachments.set(false)
+            runCatching { finished(ok) }
+        }
+        val accepted = runCatching { attachmentMailbox.pauseCaptures(peerPin) {
+            try {
+                if (!offlineVoiceDrafts.forPeer(peerPin).cancel()) { finish(false); return@pauseCaptures }
+                fun removeStored() {
+                    if (!runCatching { attachmentMailbox.clearPeer(peerPin, ::finish) }.getOrDefault(false)) finish(false)
+                }
+                if (controller == null) removeStored()
+                else if (!controller.quiesceForClear { stopped -> if (stopped) removeStored() else finish(false) }) finish(false)
+            } catch (_: Exception) { finish(false) }
+        } }.getOrDefault(false)
+        if (!accepted) {
+            attachmentMailbox.resumeCaptures(peerPin)
+            clearingAttachments.set(false)
+            return false
+        }
+        return true
+    }
+
+    fun attachmentPinFor(deviceId: String): String? = PeerPins.fullPinFor(identity.pins(), deviceId)
+    val offlineVoiceDrafts = OfflineVoiceDrafts(app, audioUseGate, attachmentMailbox)
+    /** Recheck the selected remembered pin immediately before recording or snapshot submission. */
+    fun isSelectedAttachmentPin(pin: String): Boolean {
+        val device = awayPeer ?: (mutableConnection.value as? ConnectionState.Connected)?.prompt?.peerDevice
+        return device != null && attachmentPinFor(device) == pin
+    }
     private val mutableUnicodePeer = MutableStateFlow(false)
     val unicodePeer: StateFlow<Boolean> = mutableUnicodePeer.asStateFlow()
     private fun closeAttachments() {
@@ -308,6 +447,54 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         mutableAttachments.value = null
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    // The session is process-owned. Doorbell has its own network watcher; this one invalidates
+    // the native chat and its old media/attachment handles without killing the app or its data.
+    init { watchDefaultNetworkForChat() }
+
+    private fun watchDefaultNetworkForChat() {
+        val manager = app.getSystemService(ConnectivityManager::class.java) ?: return
+        val tracker = NetworkHandover<Network>()
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                if (synchronized(tracker) { tracker.available(network) }) networkChanged()
+            }
+            override fun onLost(network: Network) {
+                if (synchronized(tracker) { tracker.lost(network) }) networkChanged()
+            }
+            override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) {
+                if (synchronized(tracker) { tracker.addresses(network, networkAddressSignature(properties)) }) networkChanged()
+            }
+        }
+        runCatching { manager.registerDefaultNetworkCallback(callback) }
+    }
+
+    private fun networkChanged() {
+        // Do not hold the Android connectivity callback thread while native teardown runs. A
+        // delayed event from an old session must never end a newly verified session.
+        val generation = sessionGeneration
+        scope.launch {
+            synchronized(lock) {
+                val device = peerDevice
+                if (sessionGeneration != generation || !running.get() || stopRequested || endedForInactivity ||
+                    status.value != MlsSessionStatus.CONNECTED_MLS_VERIFIED ||
+                    mutableConnection.value !is ConnectionState.Connected || device == null ||
+                    contacts.find(device) == null || queuedAnswer != null ||
+                    AppSwitches.blocked(AppSwitches.frozen(app), AppSwitches.Action.START_CHAT)) return@synchronized
+                awayPeer = device
+                connectionWanted = true
+                voiceSignals.close()
+                videoSignals.close()
+                closeAttachments() // preserves durable receive checkpoints on channel loss
+                status.value = MlsSessionStatus.DISCONNECTED
+                mutableConnection.value = ConnectionState.Ending("Network changed. Reconnecting the chat…")
+                description.value = IDLE_DESCRIPTION
+                runCatching { NativeBridge.nativeChatEnd() }
+                // finish() starts the peer-bound waiting/reconnect path only after native teardown.
+                // Voice/video require a new explicit call; capture is never restarted silently.
+            }
+        }
+    }
 
     /** Starts hosting a chat through the Internet relay; returns a message for the screen if it could not start. */
     fun startInternetHost(): String? {
@@ -374,6 +561,88 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
     fun busy(): Boolean = running.get()
 
     /**
+     * True when this chat is a saved conversation opened without the other phone.
+     *
+     * The session is live (so the screen draws the chat, history and composer) but no MLS session
+     * exists, so nothing can be sent or received yet. Everything typed is kept encrypted on this
+     * phone and leaves by itself when the other phone comes back.
+     */
+    @Volatile
+    private var awayPeer: String? = null
+
+    /** Something to send the moment a real session opens for the phone this chat is waiting on. */
+    @Volatile
+    private var connectionWanted = false
+    private var awayPoll: Job? = null
+    private var awayPollGeneration = 0L // guarded by lock
+
+    fun isWaitingForPeer(): Boolean = awayPeer != null
+    fun waitingPeer(): String? = awayPeer
+
+    /**
+     * Opens the saved conversation with [contact] even though that phone is not reachable.
+     *
+     * The owner's report was exact: *"offline user can't open chat and send message"*. Before this,
+     * the only way into a chat was a live MLS session, so a phone that was away did not exist as a
+     * conversation at all — the history was on disk but unreachable, and there was nowhere to type.
+     *
+     * This opens the chat in a waiting state. It never claims to be encrypted-now, never shows a
+     * safety code it has not verified, and hands everything typed to the encrypted store until a
+     * real session exists. Returns a message only when the chat cannot open at all.
+     */
+    fun openAwayChat(contact: Contact): String? {
+        synchronized(lock) {
+            if (awayPeer != null) return if (awayPeer == contact.deviceId) null else CHAT_OPEN_NOTE
+            if (isOpen()) return CHAT_OPEN_NOTE
+            if (running.get()) return "Wait until the chat that is starting has finished."
+            // History is still readable without a doorbell; no session has been verified yet.
+            awayPeer = contact.deviceId
+            connectionWanted = true
+            mutableConnection.value = ConnectionState.Connected(
+                SafetyPrompt(code = "", peerStatus = PeerStatus.KNOWN, peerDevice = contact.deviceId),
+            )
+        }
+        onPeerOpened?.invoke(contact.deviceId)
+        startAwayPolling(contact.deviceId)
+        return null
+    }
+
+    /** One polling job per waiting conversation. A canceled old poll cannot reconnect it later. */
+    private fun startAwayPolling(device: String) = synchronized(lock) {
+        if (!connectionWanted || awayPeer != device) return@synchronized
+        awayPoll?.cancel()
+        val generation = ++awayPollGeneration
+        awayPoll = scope.launch {
+            while (isActive && connectionWanted && awayPeer == device) {
+                val inbox = contacts.find(device)?.card?.inboxId
+                if (inbox != null && !running.get() &&
+                    !AppSwitches.blocked(AppSwitches.frozen(app), AppSwitches.Action.START_CHAT)) {
+                    val presence = runCatching { Doorbell.presence(inbox) }.getOrDefault(Doorbell.Presence.UNKNOWN)
+                    if (isActive && presence == Doorbell.Presence.ONLINE) synchronized(lock) {
+                        if (isActive && generation == awayPollGeneration && connectionWanted && awayPeer == device &&
+                            !AppSwitches.blocked(AppSwitches.frozen(app), AppSwitches.Action.START_CHAT)) connectAwayChat()
+                    }
+                }
+                delay(10_000L)
+            }
+        }
+    }
+
+    /**
+     * The other phone is reachable: turn the waiting chat into a real session.
+     *
+     * Called when presence says the phone is online, and by the waiting chat's own "Connect now".
+     * It is deliberately the ordinary chat request, so nothing about the security model changes:
+     * the same doorbell, the same answer, the same twenty-digit code the first time.
+     */
+    fun connectAwayChat(): String? = synchronized(lock) {
+        val device = awayPeer ?: return@synchronized null
+        if (!connectionWanted || running.get()) return@synchronized null
+        val contact = contacts.find(device) ?: return@synchronized "That phone is no longer in the list."
+        requestChat(contact)
+    }
+
+    /**
      * Calls a remembered phone (1.1.0): waits in a new relay room and rings the phone's doorbell
      * with the room and token, encrypted for that phone. Returns a message if it could not start.
      */
@@ -390,7 +659,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         }
         // A chat already open is why the *other* remembered phone appeared unreachable: one chat at
         // a time. Saying so, with the way out, is better than a ring that cannot be answered.
-        if (isOpen()) return CHAT_OPEN_NOTE
+        if (isOpen() && !(kind == RingKind.CHAT && connectionWanted && awayPeer == contact.deviceId)) return CHAT_OPEN_NOTE
         val room = IdentityStore.randomHex(16)
         val token = IdentityStore.randomHex(16)
         val invite = InviteLink.Internet(room, token).toUri()
@@ -453,14 +722,17 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                 Rings.countAnswer()
                 return null
             }
-            if (current is ConnectionState.Connected) {
+            if (current is ConnectionState.Connected && awayPeer == ring.invite.contact.deviceId &&
+                ring.invite.kind == RingKind.CHAT && !running.get()) {
+                mutableConnection.value = ConnectionState.Idle(null)
+            } else if (current is ConnectionState.Connected) {
                 // Explicitly answering replaces the current chat, including any call/transfer.
                 queuedAnswer = ring
                 Rings.countAnswer()
                 endChat()
                 return null
             }
-            if (current !is ConnectionState.Idle) return BUSY_NOTE
+            if (mutableConnection.value !is ConnectionState.Idle) return BUSY_NOTE
         }
         return joinRelay(ring.invite.room, ring.invite.token, ANSWER_ROLE, answeringRing = true)
             .also { if (it == null) Rings.countAnswer() }
@@ -468,7 +740,8 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
 
     /** What to do with a call from [callerDevice] that just arrived (see [RingPolicy]). */
     fun ringDecision(callerDevice: String, kind: RingKind = RingKind.CALL): RingPolicy.Decision = synchronized(lock) {
-        RingPolicy.decide(mutableConnection.value, running.get(), callingDevice, callerDevice,
+        if (!running.get() && awayPeer == callerDevice && kind == RingKind.CHAT) RingPolicy.Decision.ANSWER_NOW
+        else RingPolicy.decide(mutableConnection.value, running.get(), callingDevice, callerDevice,
             identity.deviceId(), kind)
     }
 
@@ -575,6 +848,25 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
 
     /** Ends the open chat on both phones. */
     fun endChat() {
+        // A waiting chat has no session to end. Leaving it drops the waiting state; everything
+        // already typed stays saved in the conversation and goes out the next time this chat is
+        // opened with that phone.
+        if (awayPeer != null) {
+            synchronized(lock) {
+                awayPeer = null
+                connectionWanted = false
+                awayPoll?.cancel(); awayPoll = null; awayPollGeneration++
+                if (running.get()) {
+                    stopRequested = true
+                    runCatching { NativeBridge.nativeCancelHostWait() }
+                    runCatching { NativeBridge.nativeChatEnd() }
+                }
+                mutableConnection.value = ConnectionState.Idle("Chat closed. Saved messages stay on this phone.")
+                status.value = MlsSessionStatus.DISCONNECTED
+                description.value = IDLE_DESCRIPTION
+            }
+            return
+        }
         synchronized(lock) {
             if (mutableConnection.value !is ConnectionState.Connected) return
             voiceSignals.close()
@@ -627,13 +919,65 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         return queued
     }
 
-    override fun setIncomingPayloadListener(listener: (DecryptedChatPayload) -> Unit) {
+    override suspend fun sendMlsApplicationMessageToPeer(payload: DecryptedChatPayload, deviceId: String): Boolean {
+        val text = runCatching { PayloadCodec.encode(payload) }.getOrNull() ?: return false
+        if (text.length > PayloadCodec.MAX_ENCODED_CHARS) return false
+        return withContext(Dispatchers.Default) {
+            synchronized(lock) {
+                // Closing and opening a session also takes this lock. Checking and sending under
+                // it prevents a queued message from crossing into a different verified session.
+                if (status.value != MlsSessionStatus.CONNECTED_MLS_VERIFIED || peerDevice != deviceId ||
+                    voiceSignals.handle()?.peerId != deviceId ||
+                    (payload is DecryptedChatPayload.ChatMessagePayload &&
+                        TextCapability.requiresUnicode(payload.content) && !mutableUnicodePeer.value)) {
+                    false
+                } else {
+                    val reply = runCatching { NativeBridge.nativeChatSend(text) }.getOrDefault("FAIL: the MLS engine did not answer")
+                    if (reply.startsWith("OK|")) { report.sent(payload); true }
+                    else { report.sendFailed(reply.removePrefix("FAIL: ")); false }
+                }
+            }
+        }
+    }
+
+    override fun isCurrentPeer(peerPin: String): Boolean = synchronized(lock) {
+        val handle = voiceSignals.handle()
+        status.value == MlsSessionStatus.CONNECTED_MLS_VERIFIED && handle != null &&
+            peerDevice == handle.peerId && peerPin == "${handle.peerId} ${handle.peerKey}"
+    }
+
+    override suspend fun sendMlsApplicationMessageToPinnedPeer(payload: DecryptedChatPayload, peerPin: String): Boolean {
+        val text = runCatching { PayloadCodec.encode(payload) }.getOrNull() ?: return false
+        if (text.length > PayloadCodec.MAX_ENCODED_CHARS) return false
+        return withContext(Dispatchers.Default) {
+            synchronized(lock) {
+                val handle = voiceSignals.handle()
+                if (status.value != MlsSessionStatus.CONNECTED_MLS_VERIFIED || handle == null ||
+                    peerDevice != handle.peerId || peerPin != "${handle.peerId} ${handle.peerKey}" ||
+                    (payload is DecryptedChatPayload.ChatMessagePayload &&
+                        TextCapability.requiresUnicode(payload.content) && !mutableUnicodePeer.value)) false
+                else {
+                    val reply = runCatching { NativeBridge.nativeChatSend(text) }.getOrDefault("FAIL: the MLS engine did not answer")
+                    if (reply.startsWith("OK|")) { report.sent(payload); true }
+                    else { report.sendFailed(reply.removePrefix("FAIL: ")); false }
+                }
+            }
+        }
+    }
+
+    override fun setIncomingPayloadListener(listener: (String, DecryptedChatPayload) -> Unit) {
         this.listener = listener
+    }
+
+    override fun setIncomingReplayListener(listener: (String, DecryptedChatPayload.ChatMessagePayload, Long, (Boolean) -> Unit) -> Unit) {
+        replayListener = listener
     }
 
     /** Called when the chat screen goes away for good (the app was closed). */
     override fun closeSession() {
         listener = null
+        replayListener = null
+        synchronized(lock) { replayRetry?.cancel(); replayRetry = null; replayInFlight.clear() }
         when (mutableConnection.value) {
             is ConnectionState.Connected -> endChat()
             is ConnectionState.Hosting -> stopWaiting()
@@ -649,9 +993,12 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         calling: String? = null,
         answeringRing: Boolean = false,
         run: (identityText: String, pins: String) -> String,
-    ): String? {
-        NativeBridge.load()?.let { return it }
-        if (!running.compareAndSet(false, true)) return "A chat is already starting or open on this phone."
+    ): String? = synchronized(lock) {
+        NativeBridge.load()?.let { return@synchronized it }
+        if (!running.compareAndSet(false, true)) return@synchronized "A chat is already starting or open on this phone."
+        val generation = ++sessionGeneration
+        // Keep the waiting conversation selected during connection setup. Its messages may only
+        // leave after the verified peer is checked in OPEN.
         mutableUnicodePeer.value = false
         stopRequested = false
         via = if ((first as? ConnectionState.Hosting)?.internet == true || (first as? ConnectionState.Joining)?.internet == true) {
@@ -680,21 +1027,21 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
             finish(result)
         }
         scope.launch {
-            while (running.get()) {
-                poll()
+            while (running.get() && sessionGeneration == generation) {
+                poll(generation)
                 delay(POLL_MILLIS)
             }
         }
-        return null
+        null
     }
 
-    private fun poll() {
-        if (stopRequested && mutableConnection.value is ConnectionState.Hosting) {
-            runCatching { NativeBridge.nativeCancelHostWait() }
-        }
-        val promptText = runCatching { NativeBridge.nativeSafetyPrompt() }.getOrDefault("")
+    private fun poll(generation: Long) {
         synchronized(lock) {
-            if (!running.get()) return
+            if (!running.get() || sessionGeneration != generation) return
+            if (stopRequested && mutableConnection.value is ConnectionState.Hosting) {
+                runCatching { NativeBridge.nativeCancelHostWait() }
+            }
+            val promptText = runCatching { NativeBridge.nativeSafetyPrompt() }.getOrDefault("")
             SafetyPrompt.parse(promptText)?.let { showPrompt(it) }
             drainEvents()
             checkChatAwayLocked(SystemClock.elapsedRealtime())
@@ -745,15 +1092,35 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                 // — the owner ended a call and the other phone kept ringing.
                 Rings.dismiss(app)
                 val verifiedPeer = runCatching { NativeBridge.nativeTakeVerifiedPeer() }.getOrDefault("")
+                val expected = awayPeer
+                if (expected != null && verifiedPeer.substringBefore(' ') != expected) {
+                    // Never flush the selected conversation into a different authenticated peer.
+                    stopRequested = true
+                    runCatching { NativeBridge.nativeChatEnd() }
+                    return
+                }
                 if (verifiedPeer.isNotEmpty()) identity.remember(verifiedPeer)
                 val prompt = (mutableConnection.value as? ConnectionState.Comparing)?.prompt
                     ?: SafetyPrompt("", PeerStatus.NEW, verifiedPeer.substringBefore(' '))
-                openDoorbell(prompt.peerDevice.ifEmpty { verifiedPeer.substringBefore(' ') })
+                openDoorbell(verifiedPeer.substringBefore(' ').ifEmpty { prompt.peerDevice })
                 // Publish the verified handle before notifying the UI that chat is open.
                 voiceSignals.openVerified(verifiedPeer)
                 if (BuildConfig.VIDEO_CALL_AVAILABLE) videoSignals.openVerified(verifiedPeer)
                 val attachmentHandle = attachmentSignals.openVerified(verifiedPeer)
                 status.value = MlsSessionStatus.CONNECTED_MLS_VERIFIED
+                // Listen for invitations even when the chat panel is not displayed. This creates
+                // no media and accepts nothing; the matching verified handle is checked again.
+                videoSignals.handle()?.let { videoHandle ->
+                    scope.launch(Dispatchers.Main) {
+                        if (status.value == MlsSessionStatus.CONNECTED_MLS_VERIFIED && videoSignals.handle() == videoHandle)
+                            VideoCallHolders.obtain(app, this@LanChatSession, videoHandle)
+                    }
+                }
+                // openDoorbell posted the conversation selection first. Replay on main after it.
+                scope.launch(Dispatchers.Main) { replayAwayForCurrentPeer() }
+                // Anything typed while this phone was away now has a verified session to travel
+                // in, so it is sent here rather than waiting for the next message to carry it.
+                voiceSignals.handle()?.peerId?.let { onVerified?.invoke(it) }
                 // Only this verified session may advertise. A short retry handles the other phone
                 // opening a little later; silence remains unsupported, never assumed compatible.
                 voiceSignals.handle()?.let { handle ->
@@ -768,10 +1135,30 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                     }
                 }
                 mutableAttachments.value = attachmentHandle?.let { handle ->
-                    runCatching { AttachmentUiController(app, attachmentSignals, handle, enabled = { features.choices.value.files }) }
-                        .getOrNull()
+                    runCatching {
+                        AttachmentUiController(app, attachmentSignals, handle, enabled = { features.choices.value.files &&
+                                !AppSwitches.blocked(AppSwitches.frozen(app), AppSwitches.Action.SEND_MESSAGE) &&
+                                attachmentPinFor(handle.peerId) == "${handle.peerId} ${handle.peerKey}" },
+                            durableReceiverFactory = { AndroidAttachmentQueueStorage.open(app).receiver(handle) },
+                            onDurableArrived = { snapshot, alreadyCompleted ->
+                                val pin = "${handle.peerId} ${handle.peerKey}"
+                                attachmentMailbox.retryDownloads(pin)
+                                attachmentMailbox.refresh(pin)
+                                if (!alreadyCompleted && !chatVisible) ArrivedAttachment.announce(app, snapshot.voice, snapshot.name)
+                            }, onQueueDelivered = {
+                                attachmentMailbox.refresh("${handle.peerId} ${handle.peerKey}")
+                            }, automaticDownload = { features.choices.value.autoDownload },
+                            onOffersChanged = { attachmentMailbox.refresh("${handle.peerId} ${handle.peerKey}") })
+                    }.getOrNull()
                         ?.also { controller ->
                             controller.encryptedStore = store
+                            controller.worker.onPendingDurableOffer = { pending ->
+                                if (!pending) ArrivedAttachment.cancelRequest(app)
+                                else {
+                                    val away = synchronized(lock) { !appVisible || !chatVisible }
+                                    if (away) ArrivedAttachment.request(app)
+                                }
+                            }
                             // Owner request: a voice note or file must not need the chat to be open
                             // to make itself known. Only announce when the chat is actually away.
                             controller.onArrivedWhileAway = { voice, name ->
@@ -779,6 +1166,30 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                             }
                         }
                 }
+                // Capability is announced only when the peer-bound durable controller exists.
+                // Retry while this exact session remains current: either side may open slightly later.
+                val durableController = mutableAttachments.value
+                if (durableController != null && attachmentHandle != null) scope.launch {
+                    while (true) {
+                        val current = synchronized(lock) {
+                            if (status.value != MlsSessionStatus.CONNECTED_MLS_VERIFIED ||
+                                attachmentSignals.handle() != attachmentHandle || mutableAttachments.value !== durableController) false
+                            else {
+                                if (features.choices.value.files && !AppSwitches.blocked(AppSwitches.frozen(app), AppSwitches.Action.SEND_MESSAGE))
+                                    {
+                                        attachmentSignals.announceManual(attachmentHandle)
+                                        attachmentSignals.announceResume(attachmentHandle)
+                                    }
+                                true
+                            }
+                        }
+                        if (!current) break
+                        delay(20_000)
+                    }
+                }
+                awayPeer = null
+                connectionWanted = false
+                awayPoll?.cancel(); awayPoll = null; awayPollGeneration++
                 mutableConnection.value = ConnectionState.Connected(prompt)
                 // A chat is open: start asking whether the other phone is still there, when the
                 // person asked for that. Without it, a chat whose far end went silent would sit
@@ -804,7 +1215,18 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                     return
                 }
                 if (TextCapability.isAnnouncement(text)) {
-                    if (status.value == MlsSessionStatus.CONNECTED_MLS_VERIFIED && voiceSignals.handle() != null) mutableUnicodePeer.value = true
+                    if (status.value == MlsSessionStatus.CONNECTED_MLS_VERIFIED && voiceSignals.handle() != null && !mutableUnicodePeer.value) {
+                        mutableUnicodePeer.value = true
+                        // Messages queued offline could require Unicode. The first flush may have
+                        // run before this capability announcement arrived, so try them again now.
+                        voiceSignals.handle()?.peerId?.let { onVerified?.invoke(it) }
+                    }
+                    return
+                }
+                if (attachmentSignals.receiveCapability(attachmentSignals.handle(), text)) {
+                    // Only an announcement inside this verified handle can wake the sender's
+                    // peer-pinned outbox after the receiver advertises its durable capability.
+                    mutableAttachments.value?.worker?.wakeOutbox()
                     return
                 }
                 if (voiceSignals.receive(text) ||
@@ -814,26 +1236,28 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                 val payload = PayloadCodec.decode(text)
                 if (payload != null && PayloadValidator.isValidPayload(payload)) {
                     report.received(payload)
-                    val onScreen = appVisible && chatVisible
-                    val handled = listener != null && onScreen
-                    // The screen will show this message, so the background alert is answered:
-                    // clear it here, together with the held copy, or a notification would stay in
-                    // the shade counting down messages the person is already reading.
-                    if (onScreen) {
-                        AwayInbox.clearForPeer(peerDevice)
-                        AwayInboxSweeper.stop()
-                        ChatNotification.cancelMessages(app)
+                    // Capture the full verified pin before dispatch to the UI thread.
+                    val sender = voiceSignals.handle()?.takeIf {
+                        status.value == MlsSessionStatus.CONNECTED_MLS_VERIFIED && it.peerId == peerDevice
                     }
-                    listener?.invoke(payload)
-                    // Owner request, 1.1.0: a message that arrives while the chat is not on screen
-                    // is held so the person can be told about it, instead of being counted and
-                    // dropped. It still expires in 300 s and still never touches disk.
-                    if (!handled && payload is DecryptedChatPayload.ChatMessagePayload) {
-                        val device = peerDevice
-                        if (device != null) {
-                            AwayInbox.add(payload, device, contacts.find(device)?.name)
-                            AwayInboxSweeper.start(app)
-                        }
+                    if (sender != null) {
+                        val pin = "${sender.peerId} ${sender.peerKey}"
+                        val handled = listener != null && appVisible && chatVisible
+                        if (payload is DecryptedChatPayload.ChatMessagePayload) {
+                            // Stage first: a visible screen can still point at the wrong conversation,
+                            // and its asynchronous save may fail. Never consume before commit.
+                            val entry = AwayInbox.add(payload, pin, contacts.find(sender.peerId)?.name)
+                            if (entry != null) {
+                                if (!handled) runCatching {
+                                    replayListener?.invoke(pin, payload, entry.expiresAtElapsed()) { saved ->
+                                        if (saved) AwayInbox.markPersisted(entry)
+                                    }
+                                }
+                                scope.launch(Dispatchers.Main) {
+                                    if (handled) replayAwayForCurrentPeer() else AwayInboxSweeper.start(app)
+                                }
+                            }
+                        } else listener?.invoke(pin, payload)
                     }
                 } else {
                     report.refused()
@@ -841,48 +1265,45 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
             }
             "DELIVERED" -> report.engineAcknowledged()
             "ENDED" -> {
-                // The session is over; say so once, completely.
-                //
-                // This used to set ConnectionState.Ending and stop there. Nothing called finish(),
-                // so `running` stayed true for the life of the process: the poll loop that reads
-                // native events had already been the only thing that could end it, and every later
-                // attempt to open a chat was refused with "A chat is already starting or open on
-                // this phone." The owner saw exactly that after ending a call — the list showed the
-                // other phone as not reachable and no chat could be entered.
-                //
-                // Close the media channels before the session is torn down, so nothing can route
-                // into a dead session while finish() is running; finish() closes them again
-                // harmlessly.
+                // ENDED precedes return from the blocking native call. Do not release running or
+                // start another native session until the old session and relay cleanup return.
+                report.chatEnded(rest)
+                val device = peerDevice
+                val reconnect = SessionText.shouldReconnect(
+                    summary = rest,
+                    remembered = device != null && contacts.find(device) != null,
+                    verified = status.value == MlsSessionStatus.CONNECTED_MLS_VERIFIED,
+                    open = mutableConnection.value is ConnectionState.Connected,
+                    stopRequested = stopRequested, inactive = endedForInactivity,
+                    replacing = queuedAnswer != null,
+                    frozen = AppSwitches.blocked(AppSwitches.frozen(app), AppSwitches.Action.START_CHAT),
+                )
+                if (reconnect) {
+                    awayPeer = device
+                    connectionWanted = true
+                }
                 voiceSignals.close()
                 videoSignals.close()
                 closeAttachments()
-                // finish() drains events, ends attachments and clears `running`.
-                finish(SessionText.chatEnd(rest))
+                status.value = MlsSessionStatus.DISCONNECTED
+                mutableConnection.value = ConnectionState.Ending(SessionText.chatEnd(rest))
             }
             else -> Unit
         }
     }
 
+    // Only the blocking native worker calls this, after its run (including relay cleanup) returns.
     private fun finish(result: String) {
-        // finish() drains events, and an event may itself end the session, so it must not recurse.
-        // The first reason wins: it is the one the person is shown.
-        if (!finishing.compareAndSet(false, true)) return
-        try {
-            completeFinish(result)
-        } finally {
-            finishing.set(false)
-        }
-    }
-
-    private fun completeFinish(result: String) {
-        val answer = synchronized(lock) {
+        val resumeWaiting = synchronized(lock) {
             drainEvents()
             voiceSignals.close()
             videoSignals.close()
             closeAttachments()
             awaySince = null
             ChatAwayAlarm.cancel(app)
-            running.set(false)
+            // Stop the old service before allowing a new session to start, or the old teardown
+            // can stop the service started by the replacement session.
+            ChatConnectionService.stop(app)
             stopRequested = false
             if (result.startsWith("PASS")) {
                 runCatching { NativeBridge.nativeTakeVerifiedPeer() }.getOrNull()
@@ -892,19 +1313,24 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
             report.finished(SessionText.forReport(result, internet = via == VIA_INTERNET))
             val next = queuedAnswer?.takeIf { !it.expired() }
             queuedAnswer = null
-            mutableConnection.value = ConnectionState.Idle(if (next != null) null else shownResult(result))
+            val waiting = awayPeer
+            mutableConnection.value = if (waiting != null && connectionWanted && next == null) {
+                ConnectionState.Connected(SafetyPrompt("", PeerStatus.KNOWN, waiting))
+            } else ConnectionState.Idle(if (next != null) null else shownResult(result))
             contacts.refresh()
             status.value = if (result.startsWith("FAIL")) MlsSessionStatus.ERROR else MlsSessionStatus.DISCONNECTED
             description.value = IDLE_DESCRIPTION
-            next
+            running.set(false)
+            // Reserve a queued answer under the same lock as begin(), so a competing start cannot
+            // slip in between releasing the old session and answering its already accepted ring.
+            if (next != null) {
+                val problem = joinRelay(next.invite.room, next.invite.token, ANSWER_ROLE, answeringRing = true)
+                if (problem != null) mutableConnection.value = ConnectionState.Idle(problem)
+                null
+            } else waiting?.takeIf { connectionWanted }
         }
-        // This phone stopped its own waiting to answer a call: join the caller now.
-        if (answer != null) {
-            val problem = joinRelay(answer.invite.room, answer.invite.token, ANSWER_ROLE, answeringRing = true)
-            if (problem == null) return
-            synchronized(lock) { mutableConnection.value = ConnectionState.Idle(problem) }
-        }
-        ChatConnectionService.stop(app)
+        // The previous native session and relay cleanup have returned before this retry starts.
+        if (resumeWaiting != null) startAwayPolling(resumeWaiting)
     }
 
     /** The line the start screen shows after a session, with wording for calls. */

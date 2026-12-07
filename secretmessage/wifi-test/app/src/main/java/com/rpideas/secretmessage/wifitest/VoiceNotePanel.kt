@@ -119,11 +119,16 @@ internal fun VoiceNotePanel(session: LanChatSession, controller: AttachmentUiCon
             notice = FROZEN_NOTE
             return false
         }
-        if (!session.features.choices.value.files || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) ||
-            session.sessionStatus.value != MlsSessionStatus.CONNECTED_MLS_VERIFIED || session.attachments.value !== controller ||
-            transfer.phase != AttachmentTransferEngine.Phase.IDLE || preparing) return false
+        // Every silent `return false` here used to look identical to the owner: the button simply
+        // did nothing, so "voice is not working" was impossible to act on. Each refusal now says
+        // which one it is, in one short line.
+        if (!session.features.choices.value.files) { notice = "⚠︎ transfers are off"; return false }
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) { notice = "⚠︎ app in background"; return false }
+        if (session.sessionStatus.value != MlsSessionStatus.CONNECTED_MLS_VERIFIED) { notice = "⚠︎ chat not verified"; return false }
+        if (session.attachments.value !== controller) { notice = "⚠︎ chat changed"; return false }
+        if (transfer.phase != AttachmentTransferEngine.Phase.IDLE || preparing) { notice = "⚠︎ another transfer is running"; return false }
         if (!VoiceNoteCache.ensureCleared(context)) { notice = "⚠︎ temp"; return false }
-        if (!permitted()) { permission.launch(Manifest.permission.RECORD_AUDIO); return false }
+        if (!permitted()) { permission.launch(Manifest.permission.RECORD_AUDIO); notice = "⚠︎ allow microphone, then press again"; return false }
         if (!lease.acquire()) { notice = "⚠︎ call busy"; return false }
         startedAt = SystemClock.elapsedRealtime()
         val id = capture.start(startedAt, foreground = true, permission = permitted(), verifiedChat = true, callActive = false)
@@ -137,19 +142,21 @@ internal fun VoiceNotePanel(session: LanChatSession, controller: AttachmentUiCon
     fun sendReady() {
         // Never send twice for the same hold: a double release is common with a physical button.
         if (sending) return
-        val draft = capture.draft() ?: run { notice = "⚠︎ nothing recorded"; return }
+        val draft = capture.readyDraft() ?: run { notice = "⚠︎ nothing recorded"; return }
         if (!features.files || preparing || transfer.phase != AttachmentTransferEngine.Phase.IDLE) {
             notice = "⚠︎ send failed"
             return
         }
         sending = true
-        val queued = controller.sendVoice(draft) { offered -> handler.post {
+        val queued = controller.sendVoice(draft.file) { offered -> handler.post {
             sending = false
-            // The callback runs after the capture may have been cleared, so it must not compare
-            // draft objects: a successful send used to be ignored for exactly that reason.
-            if (offered) { cancel(); notice = null }
-            // The note is still recorded; one more hold retries rather than losing the words.
-            else notice = "⚠︎ send failed"
+            // A delayed callback may arrive after the old draft was canceled and a new one
+            // recorded. Only the exact generation sent can be discarded or given an error.
+            if (offered && capture.discardReady(draft)) {
+                if (!capture.cleanupFailed) lease.release()
+                phase.value = capture.phase
+                notice = if (capture.cleanupFailed) "Could not remove a temporary voice message." else null
+            } else if (!offered && capture.readyDraft() == draft) notice = "⚠︎ send failed"
         } }
         if (!queued) {
             sending = false
@@ -167,10 +174,8 @@ internal fun VoiceNotePanel(session: LanChatSession, controller: AttachmentUiCon
      *    file on its own thread, so a quick press-and-release could release while the phase was
      *    still RECORDING, and the recording was then simply dropped. It now retries until the
      *    recorder is ready or the attempt stops being sensible.
-     *  - The send callback compared the draft object to the one held when sending. Once the capture
-     *    cleared, that comparison was false, so a *successful* send left the panel showing the
-     *    ready state and the note was never acknowledged. The callback now always finishes the
-     *    gesture: a sent note is cleared, a failed one stays and says so.
+     *  - A delayed send callback must clear only the draft it sent, not a later recording. The
+     *    capture generation identifies it even if a private filename is ever reused.
      */
     fun stopAndSend() {
         stop()

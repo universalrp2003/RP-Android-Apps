@@ -360,7 +360,7 @@ class EmulatorTestCountsMatchTest(unittest.TestCase):
         mismatches = []
         # Pair each `-e class <name>` with the OK (n test) assertion that follows it.
         for match in re.finditer(
-            r"-e class (?:\S+\.)?(\w+)\s.*?grep -q 'OK \((\d+) tests?\)'",
+            r"-e class (?:\S+\.)?(\w+)\s(?:(?!-e class ).)*?grep -q 'OK \((\d+) tests?\)'",
             script,
             re.DOTALL,
         ):

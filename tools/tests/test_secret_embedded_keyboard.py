@@ -164,6 +164,11 @@ class DrawingDeckLayoutTest(unittest.TestCase):
                       "inserted letters use the one size the app chose")
         self.assertIn('val DEFAULT = LARGE', self.deck,
                       "the default is Large, as the owner asked")
+        emulator = (P / 'run-preview-on-emulator.sh').read_text()
+        self.assertNotIn('wait_for content-desc "Medium letter size"', emulator,
+                         "the emulator must not expect a removed selector")
+        self.assertIn('find_node content-desc "$size letter size"', emulator,
+                      "the emulator checks that size selectors stay absent")
 
     def test_tools_sit_below_the_pad(self):
         # "The draw pad move that two to bottom": Undo / Clear / Del belong under the pad.
@@ -288,8 +293,9 @@ class ChatGoesQuietTest(unittest.TestCase):
         self.assertIn('ChatAwayAlarm.scheduleLiveness(context)', self.alarm)
 
     def test_an_opened_chat_clears_the_background_alert(self):
-        # A notification that keeps counting down messages the person is reading is a lie.
-        self.assertIn('AwayInbox.clearForPeer(peerDevice)', self.session)
+        # Do not clear the alert until a replay has been committed.
+        self.assertIn('AwayInbox.pendingForPeer("${handle.peerId} ${handle.peerKey}")', self.session)
+        self.assertIn('if (saved) AwayInbox.acknowledge(entry)', self.session)
         self.assertIn('AwayInboxSweeper.stop()', self.session)
         self.assertIn('ChatNotification.cancelMessages(app)', self.session)
 
@@ -304,9 +310,9 @@ class ChatGoesQuietTest(unittest.TestCase):
         self.assertIn('stopped answering', self.session)
 
     def test_an_unreachable_phone_still_opens_something(self):
-        # "not reachable device chat window not opening, cant send anything" — the row was disabled
-        # and tapping did nothing at all.
-        self.assertIn('actions.explainMissingDoorbell(contact.deviceId)', self.home)
+        # Both row and Chat action open the conversation even without a doorbell card.
+        self.assertGreaterEqual(self.home.count('actions.requestChat(contact.deviceId)'), 2)
+        self.assertNotIn('contact.card == null -> actions.explainMissingDoorbell(contact.deviceId)', self.home)
         self.assertNotIn('clickable(enabled = contact.card != null || callingYou)', self.home)
 
     def test_a_voice_note_is_not_lost_on_a_quick_release(self):
@@ -314,8 +320,8 @@ class ChatGoesQuietTest(unittest.TestCase):
         self.assertIn('READY_ATTEMPTS', self.voice)
         # A double release must not queue the same note twice.
         self.assertIn('if (sending) return', self.voice)
-        # A successful send must clear the panel; the old draft comparison silently skipped it.
-        self.assertNotIn('if (capture.draft() == draft)', self.voice)
+        # A successful send clears only its own generation, never a later recording.
+        self.assertIn('capture.discardReady(draft)', self.voice)
         # And a very quick press must say so, rather than reading as a broken recorder.
         self.assertIn('"Hold to record, then release to send"', self.voice)
 

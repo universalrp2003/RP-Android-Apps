@@ -74,12 +74,24 @@ class VoiceMediaNativeTest {
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(context).createInitializationOptions())
         val factory = PeerConnectionFactory.builder().createPeerConnectionFactory()
         val connected = CountDownLatch(2)
+        // WebRTC invokes observers on its own signaling threads. Never synchronously call a
+        // peer from the other peer's ICE callback while holding the endpoint lock: the native
+        // thread can wait for a callback that needs that same lock.
+        val candidates = java.util.concurrent.Executors.newSingleThreadExecutor()
+        val candidateFailure = java.util.concurrent.atomic.AtomicReference<String?>(null)
         class Endpoint {
             lateinit var peer: PeerConnection
             lateinit var other: Endpoint
             private var remoteReady = false
             private val queue = mutableListOf<IceCandidate>()
             private var seenConnected = false
+            private var stopped = false
+            private fun enqueue(candidate: IceCandidate) {
+                candidates.execute {
+                    try { if (!peer.addIceCandidate(candidate)) candidateFailure.compareAndSet(null, "ICE candidate rejected") }
+                    catch (failure: Exception) { candidateFailure.compareAndSet(null, failure.toString()) }
+                }
+            }
             val observer = object : PeerConnection.Observer {
                 override fun onSignalingChange(state: PeerConnection.SignalingState?) = Unit
                 override fun onIceConnectionChange(state: PeerConnection.IceConnectionState?) = Unit
@@ -101,13 +113,15 @@ class VoiceMediaNativeTest {
                 }
             }
             @Synchronized fun accept(candidate: IceCandidate) {
-                if (remoteReady) peer.addIceCandidate(candidate) else queue.add(candidate)
+                if (stopped) return
+                if (remoteReady) enqueue(candidate) else queue.add(candidate)
             }
             @Synchronized fun ready() {
                 remoteReady = true
-                queue.forEach { peer.addIceCandidate(it) }
+                queue.forEach { enqueue(it) }
                 queue.clear()
             }
+            @Synchronized fun stopCandidates() { stopped = true; queue.clear() }
         }
         fun description(peer: PeerConnection, offer: Boolean): SessionDescription {
             val latch = CountDownLatch(1)
@@ -148,7 +162,11 @@ class VoiceMediaNativeTest {
             assertNotNull(VoiceSdpPolicy.authenticatedFingerprint(answer.description))
             apply(b.peer, answer, true); apply(a.peer, answer, false); a.ready()
             assertTrue("Two local WebRTC peers did not connect", connected.await(35, TimeUnit.SECONDS))
+            assertNull(candidateFailure.get())
         } finally {
+            a.stopCandidates(); b.stopCandidates()
+            candidates.shutdown()
+            assertTrue("ICE worker did not stop", candidates.awaitTermination(20, TimeUnit.SECONDS))
             a.peer.close(); b.peer.close(); a.peer.dispose(); b.peer.dispose(); factory.dispose()
         }
     }

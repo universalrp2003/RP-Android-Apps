@@ -31,6 +31,34 @@ class AttachmentSignalCodecTest {
         }
     }
 
+    @Test fun durableOfferHasDistinctWireKindWithoutChangingLegacyOffers() {
+        val legacy = offer()
+        val durable = legacy.copy(durable = true)
+        val oldWire = Base64.getDecoder().decode(AttachmentSignalCodec.encode(legacy))
+        val newWire = Base64.getDecoder().decode(AttachmentSignalCodec.encode(durable))
+        assertEquals(1, oldWire[3].toInt())
+        assertEquals(10, newWire[3].toInt())
+        assertFalse((AttachmentSignalCodec.decode(AttachmentSignalCodec.encode(legacy)) as AttachmentSignalCodec.Frame.Offer).durable)
+        val decoded = AttachmentSignalCodec.decode(AttachmentSignalCodec.encode(durable)) as AttachmentSignalCodec.Frame.Offer
+        assertTrue(decoded.durable)
+        assertEquals(legacy.id, decoded.id)
+        assertArrayEquals(legacy.sha256, decoded.sha256)
+    }
+
+    @Test fun durableLifetimeUsesOnlyPresetsAndMigratesEarlyWireOffers() {
+        for (seconds in listOf(10_080L, 86_400L, 604_800L)) {
+            val wire = AttachmentSignalCodec.encode(offer().copy(durable = true, lifetimeSeconds = seconds))
+            assertEquals(seconds, (AttachmentSignalCodec.decode(wire) as AttachmentSignalCodec.Frame.Offer).lifetimeSeconds)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            AttachmentSignalCodec.encode(offer().copy(durable = true, lifetimeSeconds = 60))
+        }
+        val raw = Base64.getDecoder().decode(AttachmentSignalCodec.encode(offer().copy(durable = true)))
+        val early = Base64.getEncoder().encodeToString(raw.copyOf(raw.size - 8))
+        assertEquals(10_080L, (AttachmentSignalCodec.decode(early) as AttachmentSignalCodec.Frame.Offer).lifetimeSeconds)
+        assertNull(AttachmentSignalCodec.decode(Base64.getEncoder().encodeToString(raw.copyOf(raw.size - 1))))
+    }
+
     @Test fun rejectsInvalidOfferAndChunkWithoutSending() {
         val invalid = listOf(
             offer("../file"), offer("\\bad"), offer("bad\u0000name"), offer(" "), offer(".."),
@@ -57,5 +85,14 @@ class AttachmentSignalCodecTest {
         assertNull(AttachmentSignalCodec.decode(Base64.getEncoder().encodeToString(badKind)))
         assertNull(AttachmentSignalCodec.decode("not base64!"))
         assertNull(AttachmentSignalCodec.decode("A".repeat(100_000)))
+    }
+    @Test fun resumeOffsetSupportsZeroAndRejectsInvalidBounds() {
+        for (offset in listOf(0L, 1L, AttachmentReceiveGuard.MAX_BYTES)) {
+            val frame = AttachmentSignalCodec.Frame.Resume(id, offset)
+            assertEquals(frame, AttachmentSignalCodec.decode(AttachmentSignalCodec.encode(frame)))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Resume(id, -1))
+        }
     }
 }

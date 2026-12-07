@@ -113,7 +113,8 @@ class ShareTargetTest(unittest.TestCase):
                       "a re-created activity must not attach the same shared file twice")
 
     def test_a_file_with_no_chat_open_says_so_rather_than_vanishing(self):
-        self.assertIn("Start or open a chat first", self.host)
+        self.assertIn("Choose a chat to review the shared item", self.host)
+        self.assertIn("pendingShare = received", self.host)
 
     def test_a_shared_invite_is_still_an_invite(self):
         self.assertIn("fun inviteIn(", self.inbox)

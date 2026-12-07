@@ -1,6 +1,8 @@
 package com.rpideas.secretmessage.wifitest
 
 import android.os.SystemClock
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -11,6 +13,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.NetworkCheck
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
@@ -35,6 +41,7 @@ import com.rpideas.secretmessage.preview.transport.MlsSessionStatus
 import com.rpideas.secretmessage.preview.chat.ChatViewModel
 import com.rpideas.secretmessage.preview.chat.ComposerPolicy
 import com.rpideas.secretmessage.preview.security.AppLockController
+import com.rpideas.secretmessage.preview.ui.ChatInlineTimelineItem
 import com.rpideas.secretmessage.preview.ui.ChatScreen
 import com.rpideas.secretmessage.preview.ui.LockScreen
 import com.rpideas.secretmessage.preview.ui.Night
@@ -44,6 +51,10 @@ import com.rpideas.secretmessage.wifitest.updates.AppUpdates
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 /**
  * Root of the app: lock screen, settings and guide, the connect screen with the remembered phones,
@@ -58,6 +69,10 @@ internal fun WifiTestApp(
     versionLabel: String,
     engineInfo: String,
     pendingInvite: String?,
+    pendingShare: SharedInbox.Received?,
+    onCancelShare: () -> Unit,
+    onConfirmSharedFile: (String, String, android.net.Uri) -> String?,
+    onAddSharedText: (String, String) -> String?,
     notice: String?,
     settingsMessage: String?,
     readyEnabled: Boolean,
@@ -69,14 +84,27 @@ internal fun WifiTestApp(
     actions: ConnectActions,
     onUnlockRequest: () -> Unit,
     onAppLockToggle: (Boolean) -> String?,
-    onChooseAttachment: () -> Unit,
+    onChooseAttachment: (String?) -> Unit,
     onSaveAttachment: (String) -> Unit,
     onOpenAttachment: () -> Unit,
     onShareAttachment: () -> Unit,
     onSettingsClosed: () -> Unit,
 ) {
     val connection by session.connection.collectAsStateWithLifecycle()
+    // Keep the selected chat visible during background hosting/joining. A safety comparison must
+    // still take over the screen when required; it is never replaced by a fake verified state.
+    val waitingPeer = session.waitingPeer()
+    val chatConnection = if (waitingPeer != null &&
+        (connection is ConnectionState.Hosting || connection is ConnectionState.Joining)) {
+        ConnectionState.Connected(SafetyPrompt("", PeerStatus.KNOWN, waitingPeer))
+    } else connection
     val attachments by session.attachments.collectAsStateWithLifecycle()
+    val attachmentPeer = (chatConnection as? ConnectionState.Connected)?.prompt?.peerDevice
+    val attachmentPin = remember(attachmentPeer, attachments) { attachmentPeer?.let(session::attachmentPinFor) }
+    LaunchedEffect(attachmentPin) { session.attachmentMailbox.select(attachmentPin) }
+    val mailboxSnapshot by session.attachmentMailbox.state.collectAsStateWithLifecycle()
+    val inlineAttachments = if (mailboxSnapshot.peerPin == attachmentPin && attachmentPin != null)
+        mailboxSnapshot.timeline.map { (key, time) -> ChatInlineTimelineItem(key, time) } else emptyList()
     val attachmentState = attachments?.worker?.state?.collectAsStateWithLifecycle()?.value
     val unicodePeer by session.unicodePeer.collectAsStateWithLifecycle()
     AppUpdates.Control("Secret-Message", automatic = true)
@@ -92,39 +120,38 @@ internal fun WifiTestApp(
     var showSettings by remember { mutableStateOf(false) }
     var showGuide by remember { mutableStateOf(false) }
     var showConnectionCheck by remember { mutableStateOf(false) }
+    var clearRequest by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var clearingChat by remember { mutableStateOf(false) }
+    var clearResult by remember { mutableStateOf<String?>(null) }
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
     // True while the person has stepped out of an open chat to look at the phone list. The chat
     // stays connected underneath, so going back in costs nothing and nothing is lost.
     var chatHidden by remember { mutableStateOf(false) }
     // A new session always shows its chat: the flag is about this chat, not the next one.
-    LaunchedEffect(connection) { if (connection !is ConnectionState.Connected) chatHidden = false }
-    // Filled from the session's own timings when a chat is running; never persisted.
-    val lastConnectionFacts = remember(connection) {
-        val connected = connection as? ConnectionState.Connected
-        when {
-            connected == null -> ConnectionFacts()
-            else -> ConnectionFacts(
-                sameWifi = !session.usingInternetRelay,
-                relayConnectedMillis = session.report.relayConnectedMillis(),
-                relayPairedMillis = session.report.relayPairedMillis(),
-                relayEnded = session.report.relayEndedNote(),
-                doorbell = when (Doorbell.link.value) {
-                    Doorbell.Link.ONLINE -> Doorbell.Presence.ONLINE
-                    Doorbell.Link.OFF -> Doorbell.Presence.OFFLINE
-                    else -> Doorbell.Presence.UNKNOWN
-                },
-                voiceMedia = session.report.voiceOutcome(),
-                videoMedia = session.report.videoOutcome(),
-            )
-        }
+    LaunchedEffect(chatConnection) { if (chatConnection !is ConnectionState.Connected) chatHidden = false }
+    // Relay timings may only be finalized after teardown; a verified relay chat itself proves
+    // that both phones joined. Re-read outcomes when the call or relay report changes.
+    val reportRevision by session.report.revision.collectAsStateWithLifecycle()
+    val lastConnectionFacts = remember(connection, sessionStatus, reportRevision) {
+        val verified = connection is ConnectionState.Connected &&
+            sessionStatus == MlsSessionStatus.CONNECTED_MLS_VERIFIED
+        ConnectionFacts(
+            sameWifi = verified && !session.usingInternetRelay,
+            verifiedRelayChat = verified && session.usingInternetRelay,
+            relayConnectedMillis = session.report.relayConnectedMillis(),
+            relayPairedMillis = session.report.relayPairedMillis(),
+            relayEnded = session.report.relayEndedNote(),
+            voiceMedia = session.report.voiceOutcome(),
+            videoMedia = session.report.videoOutcome(),
+            tls = session.report.relayHandshake(),
+        )
     }
     var lockMessage by remember { mutableStateOf<String?>(null) }
     var chatNotice by remember { mutableStateOf<String?>(null) }
     // "Your unread message was removed after 5 minutes" etc. Comes from the state machine so the
     // wording is identical on both phones and never contains the removed text.
     val removalNotice by viewModel.removalNotice.collectAsStateWithLifecycle()
-    LaunchedEffect(removalNotice) {
-        if (removalNotice != null) chatNotice = removalNotice
-    }
+    val pendingDeletions by viewModel.pendingDeletions.collectAsStateWithLifecycle()
     /**
      * The voice message currently on screen, kept apart from the transfer that delivered it.
      *
@@ -147,21 +174,22 @@ internal fun WifiTestApp(
         if (!state.voice) return@LaunchedEffect
         if (state.phase == AttachmentTransferEngine.Phase.COMPLETE) {
             // A new note replaced whatever was showing, and the countdown starts now.
-            voiceBubble = VoiceBubble(visible = true, since = SystemClock.elapsedRealtime(), controller = attachments)
+            voiceBubble = VoiceBubble(visible = true, since = SystemClock.elapsedRealtime(), observedAt = System.currentTimeMillis().coerceAtLeast(0L), controller = attachments,
+                lifetimeSeconds = settings.lifetimeSeconds, incoming = !state.outgoing,
+                file = if (state.outgoing) null else attachments?.playableVoice())
         }
     }
-    // The countdown: a voice message lasts as long as the chat's own view timer, like every other
-    // message, and is removed from the screen when it runs out.
-    val voiceViewSeconds = settings.viewSeconds
+    // Capture the selected lifetime at arrival. The legacy viewSeconds setting is always zero;
+    // using it here removed a newly received note immediately.
     LaunchedEffect(voiceBubble) {
         val bubble = voiceBubble
         if (!bubble.visible) return@LaunchedEffect
         while (true) {
             delay(500)
-            if (SystemClock.elapsedRealtime() - bubble.since >= voiceViewSeconds * 1_000L) {
+            if (SystemClock.elapsedRealtime() - bubble.since >= bubble.lifetimeSeconds * 1_000L) {
                 // Expiry is local and silent: the other phone runs the same clock on the same moment.
                 // Now the file can go; it is no longer on screen.
-                bubble.controller?.releaseVoice()
+                bubble.controller?.releaseVoice(bubble.file)
                 voiceBubble = VoiceBubble()
                 break
             }
@@ -175,6 +203,18 @@ internal fun WifiTestApp(
         presence[deviceId] = if (online) Doorbell.Presence.ONLINE else Doorbell.Presence.OFFLINE
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var shareError by remember(pendingShare, attachmentPeer) { mutableStateOf<String?>(null) }
+    val videoHolder by VideoCallHolders.active.collectAsStateWithLifecycle()
+    val emptyVideoState = remember { kotlinx.coroutines.flow.MutableStateFlow(VideoCallCoordinator.State()) }
+    val incomingVideo by (videoHolder?.state ?: emptyVideoState).collectAsStateWithLifecycle()
+    LaunchedEffect(incomingVideo.invitation.phase, videoHolder, appLock.locked, resumeCount) {
+        // Opening the matching chat presents Accept/Decline; it never accepts or starts capture.
+        if (incomingVideo.invitation.phase == VideoInvitation.Phase.RINGING_IN && !appLock.locked &&
+            videoHolder?.owns(session) == true && videoHolder?.isCurrent() == true &&
+            lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            showSettings = false; showGuide = false; showConnectionCheck = false; chatHidden = false
+        }
+    }
     var pendingVoice by remember { mutableStateOf<PendingVoiceStart?>(null) }
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_PAUSE) pendingVoice = null }
@@ -252,13 +292,22 @@ internal fun WifiTestApp(
      * "Online · ready for chats" — the phone was displaying a fact it had stopped checking.
      */
     val showingPhoneList = !appLock.locked && !showSettings && !showGuide &&
-        (connection is ConnectionState.Idle || (connection is ConnectionState.Connected && chatHidden))
+        (connection is ConnectionState.Idle || (chatConnection is ConnectionState.Connected && chatHidden))
     LaunchedEffect(showingPhoneList, contacts, resumeCount, doorbell) {
         if (!showingPhoneList) return@LaunchedEffect
         while (true) {
-            contacts.forEach { contact ->
-                val inbox = contact.card?.inboxId ?: return@forEach
-                presence[contact.deviceId] = withContext(Dispatchers.IO) { Doorbell.presence(inbox) }
+            // Do not retain a previous positive answer while a new poll is pending. Bounded
+            // parallel requests prevent one slow device delaying all the other rows.
+            contacts.forEach { presence.remove(it.deviceId) }
+            coroutineScope {
+                val slots = Semaphore(4)
+                contacts.forEach { contact ->
+                    val inbox = contact.card?.inboxId ?: return@forEach
+                    launch {
+                        val result = slots.withPermit { withContext(Dispatchers.IO) { Doorbell.presence(inbox) } }
+                        presence[contact.deviceId] = result
+                    }
+                }
             }
             delay(PRESENCE_REFRESH_MILLIS)
         }
@@ -313,7 +362,7 @@ internal fun WifiTestApp(
                     // Connected but stepped out: the phone list, with the chat still live behind it.
                     // Back from here returns to the chat, and tapping the row does too — the list
                     // is a place you can see the phones from without losing the conversation.
-                    connection is ConnectionState.Connected && chatHidden -> {
+                    chatConnection is ConnectionState.Connected && chatHidden -> {
                         BackHandler(onBack = { chatHidden = false })
                         MessengerHome(
                             contacts = contacts,
@@ -337,7 +386,7 @@ internal fun WifiTestApp(
                             onResumeChat = { chatHidden = false },
                         )
                     }
-                    connection is ConnectionState.Connected -> {
+                    chatConnection is ConnectionState.Connected -> {
                         // Back closes the chat and returns to the phone list — one step back, like
                         // every other screen. It used to call moveTaskToBack, which sent the entire
                         // app to the home screen: the owner pressed back once inside a chat and the
@@ -356,27 +405,46 @@ internal fun WifiTestApp(
                                 canSend = ComposerPolicy.isSendable(composer),
                                 nowElapsedMillis = nowElapsedMillis,
                                 sessionStatus = sessionStatus,
-                                statusDescription = tr(statusDescription),
-                                notice = chatNotice,
+                                // A chat opened for a phone that is away says exactly that, in the
+                                // status card, instead of borrowing "end-to-end encrypted" from a
+                                // session that does not exist yet: nothing has been encrypted on
+                                // this phone's behalf until the other phone answers.
+                                statusDescription = tr(
+                                    if (session.isWaitingForPeer()) {
+                                        if (contacts.firstOrNull { it.deviceId == session.waitingPeer() }?.card == null)
+                                            "No connection details. Use an invitation to connect this phone."
+                                        else "Waiting for a verified connection. Files can be saved here while waiting."
+                                    } else statusDescription,
+                                ),
+                                notice = (removalNotice ?: chatNotice ?: if (attachmentPeer != null &&
+                                    pendingDeletions.any { it.peerDeviceId == attachmentPeer && it.peerPin == null })
+                                    "Some older deletions cannot be synced safely because their peer key was not saved."
+                                else if (attachmentPeer != null && pendingDeletions.any { it.peerDeviceId == attachmentPeer })
+                                    "🗑 deleted here · waiting for the other phone"
+                                else if (messages.any { it.isFromLocalUser &&
+                                        it.deliveryState == com.rpideas.secretmessage.preview.model.MessageDeliveryState.QUEUED_FOR_PEER &&
+                                        (it.peerPin == null || it.peerPin != attachmentPin) })
+                                    "Some waiting messages cannot be sent safely because the saved phone key changed or is missing."
+                                else null)?.let { tr(it) },
                                 onDeleteMessage = viewModel::deleteMessage,
                                 onReplaceTrailingText = { text -> chatNotice = null; viewModel.replaceTrailingText(text) },
                                 onBackspace = viewModel::backspace,
                                 onInsertInlineGlyph = { strokes, heightDp -> viewModel.insertGlyph(strokes, heightDp) },
                                 onSendInlineMessage = {
-                                    chatNotice = if (!unicodePeer && TextCapability.requiresUnicode(
+                                    chatNotice = if (sessionStatus == MlsSessionStatus.CONNECTED_MLS_VERIFIED && !unicodePeer && TextCapability.requiresUnicode(
                                             com.rpideas.secretmessage.preview.model.MessageContent(inlineSegments = composer))) {
                                         tr("⚠︎ other phone cannot read this text · update it")
                                     } else if (viewModel.sendComposedMessage()) {
                                         null
                                     } else {
-                                        tr("⚠︎ too large · remove a drawing")
+                                        tr("Could not save or send the message. Check storage and message size.")
                                     }
                                 },
                                 onSendFullPicture = { strokes ->
                                     chatNotice = if (viewModel.sendPicture(strokes)) {
                                         null
                                     } else {
-                                        tr("⚠︎ too large · simplify the picture")
+                                        tr("Could not save or send the message. Check storage and message size.")
                                     }
                                 },
                                 onOpenSettings = { showSettings = true },
@@ -387,40 +455,56 @@ internal fun WifiTestApp(
                                 wording = WifiWording.chat,
                                 onEndChat = session::endChat,
                                 headerActions = {
-                                    val peer = (connection as ConnectionState.Connected).prompt.peerDevice
+                                    val peer = (chatConnection as ConnectionState.Connected).prompt.peerDevice
                                     val autoStart = pendingVoice?.permits(peer, SystemClock.elapsedRealtime(),
                                         sessionStatus == MlsSessionStatus.CONNECTED_MLS_VERIFIED && session.voiceSignals.handle()?.peerId == peer,
                                         lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) == true
                                     VoiceCallPanel(session, autoStart = autoStart, onAutoStartConsumed = { pendingVoice = null })
                                     if (BuildConfig.VIDEO_CALL_AVAILABLE) VideoCallPanel(session)
+                                    IconButton(enabled = attachmentPin != null && !clearingChat, onClick = {
+                                        val pin = attachmentPin
+                                        val key = viewModel.conversationKey.value
+                                        if (pin != null && key != null) clearRequest = pin to key
+                                    }) { Icon(Icons.Default.DeleteSweep, contentDescription = tr("Clear chat")) }
                                     IconButton(onClick = { showConnectionCheck = true }) {
                                         Icon(Icons.Default.NetworkCheck,
                                             contentDescription = tr("Check the connection"))
                                     }
                                 },
-                                headerTitle = (connection as ConnectionState.Connected).prompt.peerDevice.let { device ->
+                                headerTitle = (chatConnection as ConnectionState.Connected).prompt.peerDevice.let { device ->
                                     contacts.firstOrNull { it.deviceId == device }?.label
                                         ?: tr("Phone {0}", PeerPins.formatDeviceId(device))
                                 },
                                 chatControls = {
                                     ChatFeatureControls(features.files, features.calls, settings.chatSoundEnabled, screenshotsAllowed,
-                                        session::setFilesEnabled, session::setCallsEnabled, viewModel::setChatSoundEnabled)
+                                        session::setFilesEnabled, session::setCallsEnabled, viewModel::setChatSoundEnabled,
+                                        features.autoDownload, session::setAutoDownload)
+                                    // Status only now: the "+" that starts a transfer lives in the
+                                    // composer's bottom-right corner, not above the messages.
                                     attachments?.let {
-                                        AttachmentPanel(session, it, onChooseAttachment, onSaveAttachment,
+                                        AttachmentPanel(session, it, onSaveAttachment,
                                             onOpenAttachment, onShareAttachment)
                                     }
-                                },
-                                inlineItemVisible = voiceBubble.visible,
-                                inlineItem = {
-                                    voiceBubble.playableController?.let { controller ->
-                                        InlineVoiceMessage(session, controller, isNewest = true, onSave = onSaveAttachment)
+                                    attachmentPin?.let { pin ->
+                                        AttachmentMailboxPanel(session, session.attachmentMailbox, pin)
                                     }
                                 },
-                                // Hold-to-talk, right beside Send, exactly where it is expected.
-                                // Hidden when transfers are switched off: a microphone that cannot
-                                // send anything is worse than no microphone.
-                                microphone = {
-                                    if (features.files) attachments?.let { VoiceNotePanel(session, it) }
+                                inlineItems = inlineAttachments + if (voiceBubble.visible)
+                                    listOf(ChatInlineTimelineItem("legacy-voice", voiceBubble.observedAt)) else emptyList(),
+                                inlineItemContent = { item ->
+                                    if (item.key == "legacy-voice") voiceBubble.playableController?.let { controller ->
+                                        InlineVoiceMessage(session, controller, incoming = voiceBubble.incoming, expectedFile = voiceBubble.file,
+                                            isNewest = true, onSave = onSaveAttachment)
+                                    } else if (attachmentPin != null)
+                                        AttachmentChatItems(session, session.attachmentMailbox, attachmentPin, item.key)
+                                },
+                                // One "+" in the corner: a file, or hold-to-record voice. Hidden
+                                // when transfers are switched off, because a button that cannot
+                                // send anything is worse than no button.
+                                plusMenu = {
+                                    if (features.files && (attachments != null || attachmentPin != null)) {
+                                        ComposerPlus(session, attachments, attachmentPin, onChooseAttachment)
+                                    }
                                 },
                             )
                         }
@@ -447,6 +531,74 @@ internal fun WifiTestApp(
                             },
                         )
                     }
+                }
+                clearRequest?.let { (pin, key) ->
+                    AlertDialog(
+                        onDismissRequest = { clearRequest = null },
+                        title = { Text(tr("Clear this chat?")) },
+                        text = { Text(tr("Remove this chat's messages and this phone's saved files for the current verified key? Transfers will stop and stay off. Message deletions are sent to the other phone when possible; in-flight items can still arrive. Files on the other phone and exported copies are not deleted and may be offered again. Older unlinked files or files saved under an old key may remain. Deletion is not secure erasure.")) },
+                        confirmButton = { TextButton(onClick = {
+                            clearRequest = null
+                            if (viewModel.conversationKey.value != key || !session.isSelectedAttachmentPin(pin)) {
+                                clearResult = "The chat changed. Nothing was cleared."
+                            } else if (!viewModel.deleteAllMessages(key)) {
+                                clearResult = "Could not clear messages. Check storage or retry pending deletions."
+                            } else {
+                                voiceBubble = VoiceBubble()
+                                clearingChat = true
+                                val accepted = session.clearAttachmentsForPeer(pin) { filesCleared ->
+                                    mainHandler.post {
+                                        clearingChat = false
+                                        val result = if (filesCleared)
+                                            "Messages and current-key files cleared here. Message deletions may still be waiting for the other phone."
+                                        else "Messages were cleared here, but some files could not be cleared. Check storage and retry."
+                                        if (viewModel.conversationKey.value == key) clearResult = result
+                                        else session.attachmentMailbox.notice(pin, result)
+                                    }
+                                }
+                                if (!accepted) {
+                                    clearingChat = false
+                                    clearResult = "Messages were cleared here, but some files could not be cleared. Check storage and retry."
+                                }
+                            }
+                        }) { Text(tr("Clear chat")) } },
+                        dismissButton = { TextButton(onClick = { clearRequest = null }) { Text(tr("Cancel")) } },
+                    )
+                }
+                clearResult?.let { result -> AlertDialog(
+                    onDismissRequest = { clearResult = null }, text = { Text(tr(result)) },
+                    confirmButton = { TextButton(onClick = { clearResult = null }) { Text(tr("OK")) } },
+                ) }
+                // A share is only a pending, in-memory item. Show the chosen chat and require an
+                // explicit confirmation after unlock. Nothing is sent merely by opening the app.
+                val sharePeer = attachmentPeer
+                if (pendingShare != null && sharePeer != null && !chatHidden && !appLock.locked &&
+                    !showSettings && !showGuide && !showConnectionCheck &&
+                    lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                    val label = contacts.firstOrNull { it.deviceId == sharePeer }?.label
+                        ?: tr("Phone {0}", PeerPins.formatDeviceId(sharePeer))
+                    val file = pendingShare as? SharedInbox.Received.Files
+                    val text = pendingShare as? SharedInbox.Received.Text
+                    val ready = file == null || (attachmentPin != null && features.files)
+                    AlertDialog(
+                        onDismissRequest = onCancelShare,
+                        title = { Text(tr("Review shared item")) },
+                        text = { Column {
+                            Text(tr("Selected chat: {0}", label))
+                            Text(if (file != null) tr("File: {0}", file.names.single()) else tr("Add shared text to the message draft?"))
+                            if (file != null) Text(tr("The file is saved on this phone. Delivery requires a compatible phone with file transfers enabled."))
+                            if (!ready) Text(tr("A remembered phone and enabled file transfers are required."))
+                            shareError?.let { Text(tr(it)) }
+                        } },
+                        confirmButton = { TextButton(enabled = ready, onClick = {
+                            shareError = when {
+                                file != null && attachmentPin != null -> onConfirmSharedFile(sharePeer, attachmentPin, file.uris.single())
+                                text != null -> onAddSharedText(sharePeer, text.value)
+                                else -> "The shared item is unavailable."
+                            }
+                        }) { Text(tr(if (file != null) "Save to send" else "Add to draft")) } },
+                        dismissButton = { TextButton(onClick = onCancelShare) { Text(tr("Cancel")) } },
+                    )
                 }
                 // The connection check floats above whatever is showing, including an open chat.
                 //
@@ -492,7 +644,7 @@ internal fun WifiTestApp(
     }
 }
 
-private const val PRESENCE_REFRESH_MILLIS = 45_000L
+private const val PRESENCE_REFRESH_MILLIS = 20_000L
 
 /**
  * The voice message on screen, with its own countdown.
@@ -505,7 +657,11 @@ private const val PRESENCE_REFRESH_MILLIS = 45_000L
 private data class VoiceBubble(
     val visible: Boolean = false,
     val since: Long = 0L,
+    val observedAt: Long = 0L,
     val controller: AttachmentUiController? = null,
+    val lifetimeSeconds: Long = 0L,
+    val incoming: Boolean = false,
+    val file: java.io.File? = null,
 ) {
     /**
      * The controller to draw the bubble with, or null when there is no bubble.

@@ -44,6 +44,26 @@ class ChatStateMachineTest {
     }
 
     @Test
+    fun queuedMessageWaitsWithoutExpiryUntilDeliveryAcknowledgement() {
+        val queued = ChatStateMachine.send(emptyList(), "queued-1", text, 0L, 86_400L, true)
+        assertEquals(MessageDeliveryState.QUEUED_FOR_PEER, queued.messages.single().deliveryState)
+        assertEquals(null, queued.messages.single().deadlineElapsedMillis)
+        assertEquals(queued.messages, ChatStateMachine.expire(queued.messages, 999_999_999L).messages)
+        val delivered = ChatStateMachine.receive(queued.messages, DecryptedChatPayload.DeliveryAck("queued-1"), 1_000L, false)
+        assertEquals(MessageDeliveryState.DELIVERED_WAITING_VIEW, delivered.messages.single().deliveryState)
+        assertEquals(86_401_000L, delivered.messages.single().deadlineElapsedMillis)
+    }
+
+    @Test
+    fun retryOfSameIncomingMessageReacknowledgesWithoutDuplicatingOrResettingDeadline() {
+        val payload = DecryptedChatPayload.ChatMessagePayload("r-1", 120, text, 86_400L)
+        val first = ChatStateMachine.receive(emptyList(), payload, 1_000L, false)
+        val retried = ChatStateMachine.receive(first.messages, payload, 20_000L, false)
+        assertEquals(first.messages, retried.messages)
+        assertEquals(listOf(DecryptedChatPayload.DeliveryAck("r-1")), retried.outbound)
+    }
+
+    @Test
     fun deliveryAckStopsUndeliveredTimerAndWaitsForView() {
         val sent = ChatStateMachine.send(emptyList(), "m-1", text, 0L).messages
         val delivered = ChatStateMachine.receive(sent, DecryptedChatPayload.DeliveryAck("m-1"), 5_000L, false)
@@ -71,7 +91,7 @@ class ChatStateMachineTest {
     }
 
     @Test
-    fun viewedAckStartsSenderCountdownWithOwnConfiguredDuration() {
+    fun viewedAckDoesNotRestartSenderLifetime() {
         // The peer's ack carries a duration, but the sender's own copy decides: the message's
         // duration is the lifetime, not whatever number came back over the wire.
         val lifetime = MessageLifetime.DEFAULT_LIFETIME_SECONDS
@@ -81,13 +101,13 @@ class ChatStateMachineTest {
 
         val message = viewed.messages.single()
         assertEquals(MessageDeliveryState.VIEWED_COUNTING_DOWN, message.deliveryState)
-        assertEquals(40_000L + lifetime * 1_000L, message.deadlineElapsedMillis)
+        assertEquals(1_000L + lifetime * 1_000L, message.deadlineElapsedMillis)
 
         // A second ack cannot extend the message's life.
         val repeated = ChatStateMachine.receive(viewed.messages, DecryptedChatPayload.ViewedAck("m-1", 300), 70_000L, false)
-        assertEquals(40_000L + lifetime * 1_000L, repeated.messages.single().deadlineElapsedMillis)
-        assertEquals(1, ChatStateMachine.expire(viewed.messages, 40_000L + lifetime * 1_000L - 1).messages.size)
-        assertTrue(ChatStateMachine.expire(viewed.messages, 40_000L + lifetime * 1_000L).messages.isEmpty())
+        assertEquals(1_000L + lifetime * 1_000L, repeated.messages.single().deadlineElapsedMillis)
+        assertEquals(1, ChatStateMachine.expire(viewed.messages, 1_000L + lifetime * 1_000L - 1).messages.size)
+        assertTrue(ChatStateMachine.expire(viewed.messages, 1_000L + lifetime * 1_000L).messages.isEmpty())
     }
 
     @Test
@@ -127,11 +147,14 @@ class ChatStateMachineTest {
         assertTrue(ChatStateMachine.expire(received.messages, 60_000L).messages.isEmpty())
 
         // Opening it does not restart the clock or extend it.
-        val viewed = ChatStateMachine.recipientViewing(received.messages, 500_000L)
+        val viewed = ChatStateMachine.recipientViewing(received.messages, 50_000L)
         assertEquals(MessageDeliveryState.VIEWED_COUNTING_DOWN, viewed.messages.single().deliveryState)
-        assertEquals(560_000L, viewed.messages.single().deadlineElapsedMillis)
+        assertEquals(60_000L, viewed.messages.single().deadlineElapsedMillis)
         assertEquals(listOf(DecryptedChatPayload.ViewedAck("r-1", 60)), viewed.outbound)
-        assertTrue(ChatStateMachine.recipientViewing(viewed.messages, 501_000L).outbound.isEmpty())
+        assertTrue(ChatStateMachine.recipientViewing(viewed.messages, 51_000L).outbound.isEmpty())
+        val late = ChatStateMachine.recipientViewing(received.messages, 500_000L)
+        assertTrue(late.outbound.isEmpty())
+        assertTrue(ChatStateMachine.expire(late.messages, 500_000L).messages.isEmpty())
     }
 
     @Test
@@ -184,11 +207,23 @@ class ChatStateMachineTest {
         val delivered = ChatStateMachine.receive(sent.messages, DecryptedChatPayload.DeliveryAck("m-1"), 1_000L, false)
         val viewed = ChatStateMachine.receive(delivered.messages, DecryptedChatPayload.ViewedAck("m-1", 300), 60_000L, false)
         val deadline = viewed.messages.single().deadlineElapsedMillis!!
-        assertEquals(60_000L + sevenDays * 1_000L, deadline)
+        assertEquals(1_000L + sevenDays * 1_000L, deadline)
 
         // Five minutes after being viewed it is still there, which is the whole point.
         assertEquals(1, ChatStateMachine.expire(viewed.messages, 60_000L + 300_000L).messages.size)
         assertTrue(ChatStateMachine.expire(viewed.messages, deadline).messages.isEmpty())
+    }
+
+    @Test
+    fun expiredDuplicateAndLateViewedAckCannotRestartLifetime() {
+        val incoming = DecryptedChatPayload.ChatMessagePayload("r", 60, text, 60L)
+        val received = ChatStateMachine.receive(emptyList(), incoming, 0L, false)
+        assertTrue(ChatStateMachine.receive(received.messages, incoming, 60_000L, false).outbound.isEmpty())
+        val sent = ChatStateMachine.send(emptyList(), "s", text, 0L, 60L, true)
+        val delivered = ChatStateMachine.receive(sent.messages, DecryptedChatPayload.DeliveryAck("s"), 1_000L, false)
+        val late = ChatStateMachine.receive(delivered.messages, DecryptedChatPayload.ViewedAck("s", 60), 61_000L, false)
+        assertEquals(delivered.messages, late.messages)
+        assertTrue(ChatStateMachine.expire(late.messages, 61_000L).messages.isEmpty())
     }
 
     @Test
@@ -204,13 +239,15 @@ class ChatStateMachineTest {
     }
 
     @Test
-    fun purgeNowSyncRemovesMessageImmediately() {
-        val sent = ChatStateMachine.send(emptyList(), "m-1", text, 0L).messages
-        val received = ChatStateMachine.receive(sent, DecryptedChatPayload.ChatMessagePayload("r-1", 60, text), 0L, false).messages
-
-        val purged = ChatStateMachine.receive(received, DecryptedChatPayload.PurgeNowSync("r-1"), 1L, false)
-        assertEquals(listOf("m-1"), purged.messages.map { it.id })
-        assertTrue(purged.outbound.isEmpty())
+    fun prematurePeerPurgeCannotEraseUnreadOrQueuedMessages() {
+        val queued = ChatStateMachine.send(emptyList(), "m-1", text, 0L, 604_800L, true).messages
+        val payload = DecryptedChatPayload.ChatMessagePayload("r-1", 60, text, 604_800L)
+        val received = ChatStateMachine.receive(queued, payload, 1_000L, false).messages
+        assertEquals(received, ChatStateMachine.receive(received, DecryptedChatPayload.PurgeNowSync("r-1"), 301_000L, false).messages)
+        assertEquals(received, ChatStateMachine.receive(received, DecryptedChatPayload.PurgeNowSync("m-1"), 999_999_999L, false).messages)
+        val due = ChatStateMachine.receive(received, DecryptedChatPayload.PurgeNowSync("r-1"), 604_801_000L, false)
+        assertEquals(listOf("m-1"), due.messages.map { it.id })
+        assertTrue(due.outbound.isEmpty())
     }
 
     @Test
@@ -279,6 +316,47 @@ class ChatStateMachineTest {
         assertEquals(MAX_MESSAGES_IN_MEMORY, messages.size)
         assertEquals("m-5", messages.first().id)
         assertEquals("m-${MAX_MESSAGES_IN_MEMORY + 4}", messages.last().id)
+    }
+
+    @Test
+    fun incomingTrafficNeverEvictsQueuedMessagesAndWithholdsAckWhenFull() {
+        val queued = (0 until MAX_MESSAGES_IN_MEMORY).map { index ->
+            ChatStateMachine.send(emptyList(), "q-$index", text, 0, 86_400L, true).messages.single()
+        }
+        val incoming = DecryptedChatPayload.ChatMessagePayload("in-1", 86_400, text, 86_400L)
+        val refused = ChatStateMachine.receive(queued, incoming, 1, false)
+        assertEquals(queued, refused.messages)
+        assertTrue(refused.outbound.isEmpty())
+        val rejectedSend = ChatStateMachine.send(queued, "q-new", text, 1, 86_400L, true)
+        assertEquals(queued, rejectedSend.messages)
+        assertTrue(rejectedSend.outbound.isEmpty())
+    }
+
+    @Test
+    fun incomingCanReplaceOldHistoryButNeverWaitingQueue() {
+        val queued = ChatStateMachine.send(emptyList(), "q-1", text, 0, 86_400L, true).messages.single()
+        val history = (0 until MAX_MESSAGES_IN_MEMORY - 1).map { index ->
+            ChatStateMachine.send(emptyList(), "h-$index", text, 0).messages.single()
+        }
+        val incoming = DecryptedChatPayload.ChatMessagePayload("in-1", 86_400, text, 86_400L)
+        val transition = ChatStateMachine.receive(listOf(queued) + history, incoming, 1, false)
+        assertEquals(MAX_MESSAGES_IN_MEMORY, transition.messages.size)
+        assertTrue(transition.messages.any { it.id == queued.id })
+        assertFalse(transition.messages.any { it.id == "h-0" })
+        assertTrue(transition.messages.any { it.id == "in-1" })
+        assertEquals(listOf(DecryptedChatPayload.DeliveryAck("in-1")), transition.outbound)
+    }
+
+    @Test
+    fun restoringAnOversizedQueueNeverDropsWaitingMessages() {
+        val queued = (0 until MAX_MESSAGES_IN_MEMORY + 3).map { index ->
+            ChatStateMachine.send(emptyList(), "q-$index", text, 0, 86_400L, true).messages.single()
+        }
+        val oldHistory = ChatStateMachine.send(emptyList(), "h-1", text, 0).messages.single()
+        val restored = ChatStateMachine.boundRestored(listOf(oldHistory) + queued)
+        assertEquals(queued, restored)
+        assertTrue(ChatStateMachine.receive(restored,
+            DecryptedChatPayload.ChatMessagePayload("new-1", 86_400, text, 86_400L), 1, false).outbound.isEmpty())
     }
 
     @Test

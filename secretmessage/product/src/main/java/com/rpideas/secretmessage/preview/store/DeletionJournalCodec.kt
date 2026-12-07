@@ -17,13 +17,15 @@ import java.io.IOException
  * the other phone would keep a message this person believes is gone.
  */
 object DeletionJournalCodec {
-    private const val FORMAT = 1
+    private const val FORMAT = 2
+    private const val LEGACY_FORMAT = 1
 
     private const val MAX_ID_BYTES = 128
     private const val MAX_KEYS = 64
     private const val MAX_ENTRIES = 1_000
 
     fun encode(entries: List<PendingDeletion>): ByteArray {
+        require(entries.size <= MAX_ENTRIES)
         val bytes = ByteArrayOutputStream()
         DataOutputStream(bytes).use { out ->
             out.writeByte(FORMAT)
@@ -31,11 +33,13 @@ object DeletionJournalCodec {
             for (entry in entries) {
                 writeString(out, entry.peerDeviceId)
                 writeString(out, entry.messageId)
-                val keys = entry.assetKeys.take(MAX_KEYS)
+                require(entry.assetKeys.size <= MAX_KEYS)
+                val keys = entry.assetKeys
                 out.writeInt(keys.size)
                 for (key in keys) writeString(out, key)
                 out.writeLong(entry.requestedAtMillis)
                 out.writeInt(entry.attempts)
+                writeString(out, entry.peerPin.orEmpty())
             }
         }
         return bytes.toByteArray()
@@ -45,7 +49,8 @@ object DeletionJournalCodec {
         if (bytes.isEmpty()) return null
         return try {
             val input = DataInputStream(ByteArrayInputStream(bytes))
-            if (input.readUnsignedByte() != FORMAT) return null
+            val version = input.readUnsignedByte()
+            if (version != FORMAT && version != LEGACY_FORMAT) return null
             val count = input.readInt()
             if (count < 0 || count > MAX_ENTRIES) return null
             val entries = ArrayList<PendingDeletion>(count)
@@ -58,8 +63,11 @@ object DeletionJournalCodec {
                 repeat(keyCount) { keys.add(readString(input) ?: return null) }
                 val requestedAt = input.readLong()
                 val attempts = input.readInt()
-                if (peer.isEmpty() || messageId.isEmpty()) return null
-                entries.add(PendingDeletion(peer, messageId, keys, requestedAt, attempts.coerceAtLeast(0)))
+                val peerPin = if (version == FORMAT) (readString(input) ?: return null).ifEmpty { null } else null
+                if (peer.isEmpty() || messageId.isEmpty() ||
+                    (peerPin != null && (peerPin.substringBefore(' ') != peer ||
+                        peerPin.count { it == ' ' } != 1 || peerPin.substringAfter(' ').isEmpty()))) return null
+                entries.add(PendingDeletion(peer, messageId, keys, requestedAt, attempts.coerceAtLeast(0), peerPin))
             }
             if (input.available() != 0) null else entries
         } catch (malformed: IllegalArgumentException) {
@@ -73,9 +81,9 @@ object DeletionJournalCodec {
 
     private fun writeString(out: DataOutputStream, value: String) {
         val bytes = value.toByteArray(Charsets.UTF_8)
-        val safe = if (bytes.size > MAX_ID_BYTES) bytes.copyOf(MAX_ID_BYTES) else bytes
-        out.writeInt(safe.size)
-        out.write(safe)
+        require(bytes.size <= MAX_ID_BYTES)
+        out.writeInt(bytes.size)
+        out.write(bytes)
     }
 
     private fun readString(input: DataInputStream): String? {

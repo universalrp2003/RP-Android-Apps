@@ -28,8 +28,23 @@ interface SecretMessageMlsTransport {
     /** Send one application payload through the authenticated two-member MLS session. */
     suspend fun sendMlsApplicationMessage(payload: DecryptedChatPayload): Boolean
 
-    /** Receive only MLS-authenticated, decrypted application payloads. */
-    fun setIncomingPayloadListener(listener: (DecryptedChatPayload) -> Unit)
+    /**
+     * Send a saved message only if the currently verified session still belongs to [deviceId].
+     * Implementations must check identity and send atomically against session replacement.
+     */
+    suspend fun sendMlsApplicationMessageToPeer(payload: DecryptedChatPayload, deviceId: String): Boolean = false
+
+    /** Atomically send only to the exact verified device ID and signing key in [peerPin]. */
+    suspend fun sendMlsApplicationMessageToPinnedPeer(payload: DecryptedChatPayload, peerPin: String): Boolean = false
+
+    /** True only while [peerPin] is the currently verified sender. */
+    fun isCurrentPeer(peerPin: String): Boolean = false
+
+    /** Capture the complete verified sender pin at receipt, before dispatching to another thread. */
+    fun setIncomingPayloadListener(listener: (String, DecryptedChatPayload) -> Unit)
+
+    /** A replay stays in the transport inbox until completion reports a durable local commit. */
+    fun setIncomingReplayListener(listener: (String, DecryptedChatPayload.ChatMessagePayload, Long, (Boolean) -> Unit) -> Unit) = Unit
 
     /** Wipe ephemeral session state from memory and close the transport. */
     fun closeSession()
@@ -48,7 +63,7 @@ class UnavailableMlsTransport : SecretMessageMlsTransport {
 
     override suspend fun sendMlsApplicationMessage(payload: DecryptedChatPayload): Boolean = false
 
-    override fun setIncomingPayloadListener(listener: (DecryptedChatPayload) -> Unit) {
+    override fun setIncomingPayloadListener(listener: (String, DecryptedChatPayload) -> Unit) {
         // No peer can deliver a payload to this preview, so the listener is never called.
     }
 

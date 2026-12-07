@@ -14,7 +14,7 @@ class UnavailableMlsTransportTest {
     fun previewTransportNeverSendsAndStaysDisconnected() = runBlocking {
         val transport = UnavailableMlsTransport()
         var delivered = 0
-        transport.setIncomingPayloadListener { delivered += 1 }
+        transport.setIncomingPayloadListener { _, _ -> delivered += 1 }
 
         val chat = DecryptedChatPayload.ChatMessagePayload(
             "m-1",

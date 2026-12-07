@@ -13,10 +13,21 @@ internal class AttachmentUiController(
     handle: VerifiedAttachmentChannel.Handle,
     private val saveDownload: (Context, File, String) -> Uri = AttachmentDownloads::save,
     private val enabled: () -> Boolean = { true },
+    /** Null retains legacy receive behaviour and never advertises durable support. */
+    private val durableReceiverFactory: (() -> DurableAttachmentReceiver)? = null,
+    private val onDurableArrived: (AttachmentTransferEngine.Snapshot, Boolean) -> Unit = { _, _ -> },
+    private val onQueueDelivered: () -> Unit = {},
+    private val automaticDownload: () -> Boolean = { false },
+    private val onOffersChanged: () -> Unit = {},
+    private val manualStorageFactory: (() -> AndroidAttachmentQueueStorage)? = null,
 ) : AutoCloseable {
     private val app = context.applicationContext
     private val directory = File(app.cacheDir, "secret-attachments")
     private val storage: AttachmentStorage
+    // These fields are owned only by the transfer worker.
+    private var durableReceiver: DurableAttachmentReceiver? = null
+    private var durableId: String? = null
+    private var suppressLegacyArrival = false
     @Volatile private var receivedFile: File? = null
     @Volatile internal var lastDownload: Uri? = null
         private set
@@ -38,21 +49,89 @@ internal class AttachmentUiController(
     init {
         check(AttachmentCache.ensureCleared(directory)) { "Private cache cleanup failed" }
         storage = AttachmentStorage(directory)
+        val manualStorage = manualStorageFactory ?: { AndroidAttachmentQueueStorage.open(app) }
         worker = AttachmentTransferWorker(channel, handle, afterClose = {
             storage.close()
             if (storage.cleanupFailed) throw IllegalStateException("Private cache cleanup failed")
         }, onCompleted = { snapshot ->
-            // Owner choice for 1.2.0: nothing is written to Downloads automatically. A copy in
-            // public storage is readable by every other app, so it happens only when the person
-            // taps Save. The file is still received and kept encrypted in the meantime.
-            null
-        }, enabled = enabled, now = SystemClock::elapsedRealtime)
+            suppressLegacyArrival = snapshot.transferId == durableId
+            if (suppressLegacyArrival) {
+                val owner = checkNotNull(durableReceiver)
+                val result = checkNotNull(owner.completed(snapshot))
+                // The verified checkpoint itself is the inbox row; it is discoverable even if
+                // this callback or the process fails after the receipt was committed.
+                onDurableArrived(snapshot, result.hadCompletionMarker)
+                owner.release(snapshot)
+                durableId = null
+                null
+            } else if (PhoneDownloads.enabled(app)) {
+                // Older senders cannot resume. Once their receive is verified, copy it into the
+                // same authenticated inbox so a denied permission or process death can be retried.
+                try {
+                    val file = checkNotNull(receivedFile)
+                    val hash = java.security.MessageDigest.getInstance("SHA-256")
+                    file.inputStream().use { input ->
+                        val buffer = ByteArray(32 * 1024)
+                        while (true) { val n = input.read(buffer); if (n < 0) break; hash.update(buffer, 0, n) }
+                    }
+                    val offer = AttachmentSignalCodec.Frame.Offer(snapshot.transferId, safeName(snapshot.name),
+                        "application/octet-stream", snapshot.size, hash.digest(), snapshot.voice)
+                    val checkpoint = manualStorage().checkpoint(handle, offer)
+                    val already = checkpoint.isComplete()
+                    if (!already) {
+                        file.inputStream().use { input -> checkpoint.openAppender().use { output ->
+                            val buffer = ByteArray(AttachmentReceiveGuard.MAX_CHUNK)
+                            var skip = checkpoint.offset()
+                            while (skip > 0) {
+                                val n = input.read(buffer, 0, minOf(skip, buffer.size.toLong()).toInt())
+                                check(n > 0); skip -= n
+                            }
+                            while (true) { val n = input.read(buffer); if (n < 0) break; if (n > 0) output.write(buffer, 0, n) }
+                        } }
+                        check(checkpoint.markComplete())
+                    }
+                    onDurableArrived(snapshot, already)
+                    null
+                } catch (_: Exception) {
+                    keepEncryptedCopy()
+                    "Could not prepare the download. Use Save file while this transfer is open."
+                }
+            } else {
+                // Secret Message retains its explicit-save policy.
+                null
+            }
+        }, beforeReceipt = if (durableReceiverFactory == null) null else { snapshot ->
+            if (snapshot.transferId == durableId) durableReceiver?.commitBeforeReceipt(snapshot) == true else true
+        }, autoDurableTarget = if (durableReceiverFactory == null) null else { offer ->
+            val owner = durableReceiver ?: durableReceiverFactory.invoke().also { durableReceiver = it }
+            owner.openTarget(offer).also { durableId = offer.id }
+        }, autoDurableReceipt = if (durableReceiverFactory == null) null else { offer ->
+            val owner = durableReceiver ?: durableReceiverFactory.invoke().also { durableReceiver = it }
+            owner.alreadyReceived(offer)
+        }, releasePaused = if (durableReceiverFactory == null) null else { snapshot ->
+            val released = durableReceiver?.release(snapshot) == true
+            if (released) durableId = null
+            released
+        }, onTerminal = { snapshot ->
+            if (snapshot.transferId == durableId) {
+                durableReceiver?.release(snapshot)
+                durableId = null
+            }
+        }, retireDurableIncoming = durableReceiverFactory != null,
+            queuedOutbox = { AndroidAttachmentQueueStorage.open(app).outbox() },
+            enabled = enabled, now = SystemClock::elapsedRealtime, autoAcceptDurable = true,
+            onQueueDelivered = onQueueDelivered,
+            manualOffers = { manualStorage().offers() },
+            automaticDownload = automaticDownload,
+            alreadyComplete = { manualStorage().hasCompleted(handle, it) },
+            onOffersChanged = onOffersChanged)
         // Relay completions to the session, which decides whether the chat was actually on screen.
         worker.onCompletedWhileAway = { voice, name ->
-            // Keep an encrypted copy first: the cache file disappears when the chat ends, and the
-            // person may not have played the voice note yet.
-            keepEncryptedCopy()
-            onArrivedWhileAway?.invoke(voice, name)
+            if (!suppressLegacyArrival) {
+                // Keep an encrypted copy first: the cache file disappears when the chat ends.
+                keepEncryptedCopy()
+                onArrivedWhileAway?.invoke(voice, name)
+            }
         }
         if (!worker.start()) {
             worker.close()
@@ -149,9 +228,13 @@ internal class AttachmentUiController(
     /** Delete the encrypted copy, so "delete" is not only cosmetic. */
     fun deleteStoredAsset(): Boolean {
         val key = storedAssetKey ?: return true
-        storedAssetKey = null
-        return encryptedStore?.deleteAsset(key) ?: true
+        val removed = encryptedStore?.deleteAsset(key) == true
+        if (removed) storedAssetKey = null
+        return removed
     }
+
+    /** An offer is not opened or accepted until this explicit user action. */
+    fun acceptDurable(transferId: String): Boolean = worker.acceptDurable(transferId)
 
     fun accept(): Boolean = worker.accept {
         lastDownload = null
@@ -165,6 +248,14 @@ internal class AttachmentUiController(
             storage.remove(created.file)
         }
     }
+    /** Runs on the transfer worker after it stops, not while a file is being read or written. */
+    fun quiesceForClear(finished: (Boolean) -> Unit): Boolean = worker.quiesceForClear(cleanup = {
+        val assetRemoved = deleteStoredAsset()
+        val cacheRemoved = storage.clear()
+        if (cacheRemoved) receivedFile = null
+        assetRemoved && cacheRemoved
+    }, finished = finished)
+
     fun decline(): Boolean = worker.decline()
     fun cancel(): Boolean = worker.cancel()
     /**
@@ -257,10 +348,15 @@ internal class AttachmentUiController(
         }
     }
 
-    /** The voice bubble has run out of time: now the file really goes. */
-    fun releaseVoice() {
-        receivedFile = null
-        storage.clear()
+    /** Expire only the exact received voice shown by this bubble, never a newer transfer. */
+    fun releaseVoice(expected: File?) {
+        if (expected == null) return
+        worker.cleanupTemporary {
+            if (receivedFile == expected) {
+                storage.remove(expected)
+                receivedFile = null
+            }
+        }
     }
     override fun close() = worker.close()
 

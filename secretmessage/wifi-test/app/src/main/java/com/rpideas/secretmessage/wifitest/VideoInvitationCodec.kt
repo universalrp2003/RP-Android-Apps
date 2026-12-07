@@ -21,7 +21,7 @@ internal object VideoInvitationCodec {
     private const val MAX_CANDIDATE = 2048
     private const val MAX_MID = 128
 
-    enum class Kind(val wire: Int) { PROBE(1), READY(2), INVITE(3), ACCEPT(4), DECLINE(5), END(6), OFFER(7), ANSWER(8), ICE(9) }
+    enum class Kind(val wire: Int) { PROBE(1), READY(2), INVITE(3), ACCEPT(4), DECLINE(5), END(6), OFFER(7), ANSWER(8), ICE(9), CAMERA_ON(10), CAMERA_OFF(11), CAMERA_UNAVAILABLE(12) }
     data class Signal(val kind: Kind, val callId: String, val text: String = "", val mid: String = "", val line: Int = 0)
 
     fun validId(id: String): Boolean = id.length == 32 && id.all { it in '0'..'9' || it in 'a'..'f' }

@@ -92,8 +92,10 @@ internal fun ChatScreen(
     chatControls: @Composable () -> Unit = {},
     inlineItemVisible: Boolean = false,
     inlineItem: @Composable () -> Unit = {},
-    /** The microphone beside Send; empty when this chat cannot record. */
-    microphone: @Composable () -> Unit = {},
+    inlineItems: List<ChatInlineTimelineItem> = emptyList(),
+    inlineItemContent: @Composable (ChatInlineTimelineItem) -> Unit = {},
+    /** The "+" beside Send: files and the voice recorder, when this chat can send them. */
+    plusMenu: @Composable () -> Unit = {},
     headerTitle: String = "Secret Message",
 ) {
     val listState = rememberLazyListState()
@@ -109,10 +111,11 @@ internal fun ChatScreen(
     val showNoticeCard = wording.noticeTitle.isNotBlank() || wording.noticeBody.isNotBlank()
     val showFooter = wording.footer.isNotBlank()
     val leadingItems = (if (showNoticeCard) 1 else 0) + 1 + (if (notice != null) 1 else 0)
-    val totalItems = leadingItems + (if (messages.isEmpty() && !inlineItemVisible) 1 else messages.size) +
+    val timeline = buildChatTimeline(messages, inlineItems)
+    val totalItems = leadingItems + (if (timeline.isEmpty() && !inlineItemVisible) 1 else timeline.size) +
         (if (inlineItemVisible) 1 else 0) + (if (showFooter) 1 else 0)
-    LaunchedEffect(messages.size, inlineItemVisible) {
-        if (messages.isNotEmpty() || inlineItemVisible) listState.animateScrollToItem(totalItems - 1)
+    LaunchedEffect(timeline.map { it.key }, inlineItemVisible) {
+        if (timeline.isNotEmpty() || inlineItemVisible) listState.animateScrollToItem(totalItems - 1)
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -155,12 +158,13 @@ internal fun ChatScreen(
                         sessionStatus = sessionStatus,
                         statusDescription = statusDescription,
                         pairingLabel = wording.pairingLabel,
+                        previewDisclosure = wording == ChatWording.Preview,
                     )
                 }
                 if (notice != null) {
                     item { Text(text = notice, color = Warm, fontSize = 12.sp) }
                 }
-                if (messages.isEmpty() && !inlineItemVisible) {
+                if (timeline.isEmpty() && !inlineItemVisible) {
                     item {
                         EmptyChatNotice(
                             wording,
@@ -170,12 +174,12 @@ internal fun ChatScreen(
                         )
                     }
                 } else {
-                    items(messages, key = { it.id }) { message ->
-                        MessageBubble(
-                            message = message,
+                    items(timeline, key = { it.key }) { row ->
+                        if (row.message != null) MessageBubble(
+                            message = row.message,
                             nowElapsedMillis = nowElapsedMillis,
                             onDelete = onDeleteMessage,
-                        )
+                        ) else row.inline?.let { inlineItemContent(it) }
                     }
                 }
                 if (inlineItemVisible) item(key = "inline-attachment") { inlineItem() }
@@ -202,7 +206,7 @@ internal fun ChatScreen(
                 onSendFullPicture = onSendFullPicture,
                 padSide = padSide,
                 compact = compact,
-                microphone = microphone,
+                plusMenu = plusMenu,
             )
         }
     }
@@ -298,12 +302,13 @@ private fun LocalOnlyNotice(wording: ChatWording) {
 }
 
 @Composable
-private fun ConnectionStatusCard(sessionStatus: MlsSessionStatus, statusDescription: String, pairingLabel: String) {
+private fun ConnectionStatusCard(sessionStatus: MlsSessionStatus, statusDescription: String, pairingLabel: String,
+                                 previewDisclosure: Boolean) {
     // Owner request, 1.2.0: the chat must not be full of text. This was a two-line card with a
     // sentence under it; it is now a dot and one word. The sentence is still spoken to a screen
     // reader through the content description, so nothing is lost for someone who needs it.
     val label = when (sessionStatus) {
-        MlsSessionStatus.DISCONNECTED -> t("Off")
+        MlsSessionStatus.DISCONNECTED -> if (previewDisclosure) t("Not connected") else t("Off")
         MlsSessionStatus.AWAITING_MLS_WELCOME_OR_KEYPACKAGE -> t("Connecting")
         MlsSessionStatus.VERIFYING_MLS_EPOCH_AUTHENTICATION -> t("Checking")
         MlsSessionStatus.CONNECTED_MLS_VERIFIED -> t("Live")
@@ -328,6 +333,10 @@ private fun ConnectionStatusCard(sessionStatus: MlsSessionStatus, statusDescript
             color = Muted,
             fontSize = 11.sp,
         )
+        if (previewDisclosure) {
+            Spacer(Modifier.weight(1f))
+            Text(pairingLabel, color = Muted, fontSize = 11.sp)
+        }
     }
 }
 
@@ -491,6 +500,9 @@ private fun statusLine(message: EphemeralMessage, nowElapsedMillis: Long): Strin
     val remaining = if (deadline == null) 0 else ChatTimerPolicy.remainingSeconds(nowElapsedMillis, deadline)
     return when (message.deliveryState) {
         MessageDeliveryState.SENDING_UNDELIVERED -> t("Not delivered · removed in {0}s", remaining)
+        // Waiting is not a failure and must not read like one: the message is safe on this phone
+        // and leaves by itself when the other phone is reachable again.
+        MessageDeliveryState.QUEUED_FOR_PEER -> t("Waiting for a verified connection")
         MessageDeliveryState.DELIVERED_WAITING_VIEW ->
             if (message.isFromLocalUser) t("Delivered · waiting to be viewed") else t("New · countdown starts when viewed")
         MessageDeliveryState.VIEWED_COUNTING_DOWN -> t("Viewed · {0} left", formatClock(remaining))

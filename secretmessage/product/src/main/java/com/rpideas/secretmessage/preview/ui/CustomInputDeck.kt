@@ -109,13 +109,15 @@ internal fun CustomInputDeck(
     modifier: Modifier = Modifier,
     compact: Boolean = false,
     /**
-     * The microphone, placed immediately left of Send.
+     * What the "+" button offers: files and a voice message, in one place in the corner.
      *
-     * The owner asked for it here — "put mic button near right chat window above keyboard" — so a
-     * voice message is reachable without opening the attach panel first. Defaulted to nothing so
-     * the preview and the interface tests keep compiling unchanged.
+     * The owner moved this twice and settled on it: *"Move the file attach + to bottom right corner
+     * in chat window, also remove mic and include it in + inside record and send."* So there is one
+     * round "+" at the bottom right of the composer; the microphone no longer sits on its own, and
+     * the attach panel no longer occupies a row above the messages. Defaulted to nothing so the
+     * preview and the interface tests keep compiling unchanged.
      */
-    microphone: @Composable () -> Unit = {},
+    plusMenu: @Composable () -> Unit = {},
 ) {
     var deckMode by remember { mutableStateOf(InputDeckMode.KEYBOARD) }
     var deckVisible by remember { mutableStateOf(false) }
@@ -178,7 +180,10 @@ internal fun CustomInputDeck(
                 }
             }
             Spacer(Modifier.width(8.dp))
-            microphone()
+            // Bottom-right corner, exactly where the owner asked for it: "+" holds files and the
+            // voice recorder; Send stays beside it because that is the button a thumb looks for.
+            plusMenu()
+            Spacer(Modifier.width(6.dp))
             Button(
                 onClick = onSendInlineMessage,
                 enabled = canSend,

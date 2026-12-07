@@ -14,6 +14,8 @@ import importlib.util
 import json
 import pathlib
 import re
+import subprocess
+import tempfile
 import unittest
 import urllib.parse
 
@@ -78,6 +80,19 @@ class FreeAiDisclosureTest(unittest.TestCase):
             self.assertNotIn("no data is sent", lowered, sentence)
 
 
+def tracked_private_containers(root, allowed):
+    # The index is the publication boundary, not a build's ignored working files. NUL-delimited
+    # names avoid Git's quoting ambiguities; errors fail closed rather than silently skipping.
+    result = subprocess.run(["git", "-C", str(root), "ls-files", "-z"],
+                            check=True, capture_output=True)
+    paths = [name.decode("utf-8", errors="surrogateescape")
+             for name in result.stdout.split(b"\0") if name]
+    return sorted(path for path in paths if
+                  pathlib.PurePosixPath(path).suffix.lower() in
+                  {".p12", ".pfx", ".jks", ".keystore", ".pem", ".key"}
+                  and path not in allowed)
+
+
 class TrackedSecretContainersTest(unittest.TestCase):
     """A private key must not sit in the public tree (see docs/signing-key-exposure-2026-10-28.md)."""
 
@@ -87,15 +102,20 @@ class TrackedSecretContainersTest(unittest.TestCase):
             # *new* key container cannot be added quietly. See the review notes.
             "secretmessage/signing/secretmessage-release.p12",
         }
-        problems = []
-        for path in ROOT.rglob("*"):
-            if not path.is_file() or ".git" in path.parts or "build" in path.parts:
-                continue
-            if path.suffix.lower() in {".p12", ".pfx", ".jks", ".keystore", ".pem", ".key"}:
-                relative = str(path.relative_to(ROOT))
-                if relative not in allowed:
-                    problems.append(relative)
-        self.assertEqual(problems, [], "untracked private-key container committed to the repo")
+        self.assertEqual(tracked_private_containers(ROOT, allowed), [],
+                         "private-key container tracked in the repo")
+
+    def test_scan_catches_staged_key_but_not_ignored_ci_signer(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            (root / ".gitignore").write_text("ci-keystore/\n", encoding="utf-8")
+            (root / "ci-keystore").mkdir()
+            (root / "ci-keystore" / "release.p12").write_bytes(b"not a real key")
+            self.assertEqual([], tracked_private_containers(root, set()))
+            (root / "private.P12").write_bytes(b"not a real key")
+            subprocess.run(["git", "-C", str(root), "add", "private.P12"], check=True)
+            self.assertEqual(["private.P12"], tracked_private_containers(root, set()))
 
     def test_certificate_pin_is_a_sha256_digest(self):
         pin = (ROOT / "secretmessage/signing/certificate-sha256.txt").read_text(encoding="utf-8")

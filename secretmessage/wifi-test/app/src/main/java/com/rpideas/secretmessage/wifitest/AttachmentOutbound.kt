@@ -33,10 +33,24 @@ internal class AttachmentOutbound(
         require(runCatching { AttachmentSignalCodec.encode(offer) }.isSuccess)
     }
     /** Only the matching verified peer can accept. No file is opened until this point. */
-    @Synchronized fun accept(peer: VerifiedAttachmentChannel.Handle, id: String, now: Long): Boolean {
-        if (!matches(peer, id) || phase != Phase.WAITING_ACCEPT || expired(now)) return false
+    @Synchronized fun accept(peer: VerifiedAttachmentChannel.Handle, id: String, now: Long): Boolean =
+        acceptAt(peer, id, now, 0L)
+
+    /** Resume only at the durable offset reported by the same verified peer for this transfer. */
+    @Synchronized fun acceptAt(peer: VerifiedAttachmentChannel.Handle, id: String, now: Long, resumeAt: Long): Boolean {
+        if (!matches(peer, id) || phase != Phase.WAITING_ACCEPT || expired(now) || resumeAt !in 0..size) return false
         return try {
             source = openSnapshot()
+            // Rehash the prefix locally. The final digest still covers the whole immutable file,
+            // while only the bytes after the receiver's checkpoint go back over the network.
+            val buffer = ByteArray(AttachmentReceiveGuard.MAX_CHUNK)
+            var left = resumeAt
+            while (left > 0) {
+                val n = source!!.read(buffer, 0, minOf(left, buffer.size.toLong()).toInt())
+                if (n <= 0) throw IllegalStateException("Snapshot is shorter than checkpoint")
+                digest.update(buffer, 0, n); left -= n
+            }
+            offset = resumeAt; acknowledged = resumeAt
             phase = Phase.READY; deadline = deadline(now, PROGRESS_WAIT_MS); true
         } catch (_: Exception) { fail(); false }
     }
@@ -55,9 +69,12 @@ internal class AttachmentOutbound(
     @Synchronized fun nextChunk(now: Long): AttachmentSignalCodec.Frame.Chunk? {
         if (phase != Phase.READY && phase != Phase.SENDING) return null
         if (expired(now) || offset >= size) return null
-        if (offset - acknowledged > WINDOW_BYTES) return null
+        val available = WINDOW_BYTES - (offset - acknowledged)
+        if (available <= 0) return null
         return try {
-            val length = minOf(AttachmentReceiveGuard.MAX_CHUNK.toLong(), size - offset).toInt()
+            // A cumulative acknowledgement need not lie on a chunk boundary. Never let even a
+            // partial acknowledgement reopen more than the exact remaining window capacity.
+            val length = minOf(AttachmentReceiveGuard.MAX_CHUNK.toLong(), size - offset, available).toInt()
             val bytes = ByteArray(length)
             var n = 0
             while (n < length) {
@@ -103,6 +120,12 @@ internal class AttachmentOutbound(
         if (!matches(peer, id) || phase != Phase.WAITING_RECEIPT || expired(now)) return false
         phase = Phase.COMPLETE; return true
     }
+    /** A matching durable receiver may replay a previously committed, now-expired receipt. */
+    @Synchronized fun alreadyReceived(peer: VerifiedAttachmentChannel.Handle, id: String, now: Long): Boolean {
+        if (!matches(peer, id) || phase != Phase.WAITING_ACCEPT || expired(now)) return false
+        phase = Phase.COMPLETE
+        return true
+    }
     @Synchronized fun declined(peer: VerifiedAttachmentChannel.Handle, id: String): Boolean {
         if (!matches(peer, id) || phase != Phase.WAITING_ACCEPT) return false
         phase = Phase.DECLINED; return true
@@ -122,7 +145,8 @@ internal class AttachmentOutbound(
     private fun closeSource() { runCatching { source?.close() }; source = null }
     private fun deadline(now: Long, wait: Long) = if (now > Long.MAX_VALUE - wait) Long.MAX_VALUE else now + wait
     private companion object {
-        const val OFFER_WAIT_MS = 90_000L
+        /** Must match [AttachmentTransferEngine]'s offer wait: ten minutes, not ninety seconds. */
+        const val OFFER_WAIT_MS = 600_000L
         const val PROGRESS_WAIT_MS = 30_000L
 
         /**

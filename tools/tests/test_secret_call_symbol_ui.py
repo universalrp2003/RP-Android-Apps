@@ -7,7 +7,7 @@ JAVA = Path(__file__).resolve().parents[2] / 'secretmessage/wifi-test/app/src/ma
 class CallSymbolUi(unittest.TestCase):
     def test_call_controls_have_icons_and_accessible_descriptions(self):
         panel = (JAVA / 'VoiceCallPanel.kt').read_text()
-        call = panel.split('Dialog(onDismissRequest = { showCall = false })', 1)[1].split('    if (showCallDetails)', 1)[0]
+        call = panel.split('Dialog(onDismissRequest = { showCall = false },', 1)[1].split('    if (showCallDetails)', 1)[0]
         for icon in ('CallEnd', 'MicOff', 'Mic', 'VolumeUp', 'Close', 'Info'):
             self.assertIn('Icons.Default.' + icon, call)
         self.assertIn('request(Request.ACCEPT)', call)
@@ -29,15 +29,20 @@ class CallSymbolUi(unittest.TestCase):
         self.assertIn('text = { Text(issue) }', panel)  # failures must remain understandable
 
     def test_attachment_entry_is_plus_but_consent_remains(self):
+        # The "+" moved at the owner's request: it is no longer a toggle above the messages but the
+        # bottom-right button of the composer, and the microphone lives inside it.
+        plus = (JAVA / 'ComposerPlus.kt').read_text()
+        self.assertIn('fun ComposerPlus', plus)
+        self.assertIn('"+"', plus)
+        self.assertIn('onChooseFile', plus)
+        # Voice is offered from the same menu, and the recorder itself is unchanged.
+        self.assertIn('VoiceNotePanel(session, controller)', plus)
         panel = (JAVA / 'AttachmentPanel.kt').read_text()
-        self.assertIn('Icons.Default.Add', panel)
-        self.assertIn('contentDescription = tr(if (expanded) "Hide files" else "Files")', panel)
-        # The plus button is still the entry point. 1.1.0 changed *when* consent is asked: the
-        # switch above the chat is the standing permission, so an offer from the verified peer is
-        # accepted automatically, and the panel says so instead of asking per message.
-        self.assertIn('Receiving automatically because transfers are on', panel)
+        self.assertNotIn('Icons.Default.Add', panel)
+        # Explicit receive unless the local auto-download switch is on.
+        self.assertIn('features.files && features.autoDownload', panel)
+        self.assertIn('features.files && !features.autoDownload', panel)
         self.assertIn('controller.accept()', panel)
-        self.assertIn('controller.decline()', panel)
         self.assertIn('controller.decline()', panel)
 
 if __name__ == '__main__':

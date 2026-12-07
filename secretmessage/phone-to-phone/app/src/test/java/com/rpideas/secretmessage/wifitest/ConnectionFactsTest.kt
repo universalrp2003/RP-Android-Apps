@@ -18,7 +18,9 @@ class ConnectionFactsTest {
         doorbell: Doorbell.Presence = Doorbell.Presence.UNKNOWN,
         voice: ConnectionFacts.MediaOutcome = ConnectionFacts.MediaOutcome.NOT_TRIED,
         video: ConnectionFacts.MediaOutcome = ConnectionFacts.MediaOutcome.NOT_TRIED,
-    ) = ConnectionFacts(sameWifi, connectedMs, pairedMs, ended, doorbell, voice, video)
+    ) = ConnectionFacts(sameWifi = sameWifi, relayConnectedMillis = connectedMs,
+        relayPairedMillis = pairedMs, relayEnded = ended, doorbell = doorbell,
+        voiceMedia = voice, videoMedia = video)
 
     @Test fun chatReachingTheOtherPhoneNeverClaimsCallsWork() {
         for (f in listOf(
@@ -60,7 +62,7 @@ class ConnectionFactsTest {
         assertTrue(facts(pairedMs = 2_000).lines().first().contains("Internet relay"))
         assertTrue(facts(connectedMs = 100).lines().first().contains("waiting"))
         assertTrue(facts(ended = "the other phone left").lines().first().contains("did not connect"))
-        assertTrue(facts().lines().first().contains("not started"))
+        assertTrue(facts().lines().first().contains("not confirmed"))
     }
 
     @Test fun everyLineIsFreeOfAddresses() {

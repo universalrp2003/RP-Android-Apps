@@ -79,11 +79,11 @@ class EmbeddedKeyboardNativeTest {
             awaitWidth("q", 320)
             main { expectWidth("q", 320); assertTrue(key("q").performClick()) }
             awaitWidth("q", 320)
-            main { expectWidth("q", 320); assertTrue(key("EN").performClick()) }
+            main { expectWidth("q", 320); assertTrue(key("தமிழ்").performClick()) }
             awaitWidth("க", 320)
             main { expectWidth("க", 320); width = 280.dp }
             awaitWidth("க", 280)
-            main { expectWidth("க", 280); assertTrue(key("தமிழ்").performClick()) }
+            main { expectWidth("க", 280); assertTrue(key("EN").performClick()) }
             awaitWidth("q", 280)
             main { expectWidth("q", 280) }
         } finally { main { activity.finish() } }
@@ -119,7 +119,7 @@ class EmbeddedKeyboardNativeTest {
                 editor.sync(segments)
             }
             main { assertTrue(find(root, "✎")!!.performClick()); assertEquals(1, draws) }
-            main { assertTrue(find(root, "EN")!!.performClick()) }
+            main { assertTrue(find(root, "தமிழ்")!!.performClick()) }
             main { assertTrue(find(root, "க")!!.performClick()) }
             main { assertTrue(find(root, "கா")!!.performClick()) }
             assertEquals("கா", (segments.single() as InlineSegment.EnglishText).text)

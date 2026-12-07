@@ -5,6 +5,85 @@ package com.rpideas.secretmessage.wifitest
 /** Tamil for the app's English texts ([Tr]); a text without an entry stays in English. */
 internal object TamilText {
     val words: Map<String, String> = hashMapOf(
+        "Delete this file here?" to "இந்தக் கோப்பை இங்கே நீக்கவா?",
+        "Remove this phone's encrypted copy? Copies on the other phone or exported to another app are not deleted. The other phone may offer it again." to "இந்தத் தொலைபேசியின் மறையாக்க நகலை நீக்கவா? மற்ற தொலைபேசியிலோ வேறு செயலிக்கு ஏற்றுமதி செய்த நகல்களோ நீக்கப்படாது. மற்ற தொலைபேசி மீண்டும் வழங்கலாம்.",
+        "Delete here" to "இங்கே நீக்கு",
+        "Encrypted file removed here. Other copies may remain." to "கோப்பு இங்கே நீக்கப்பட்டது. மற்ற நகல்கள் இருக்கலாம்.",
+        "Could not delete this file. Check storage and retry." to "கோப்பை நீக்க முடியவில்லை. சேமிப்பகத்தைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.",
+        "Clear chat" to "உரையாடலை அழி",
+        "Clear this chat?" to "இந்த உரையாடலை அழிக்கவா?",
+        "Remove this chat's messages and this phone's saved files for the current verified key? Transfers will stop and stay off. Message deletions are sent to the other phone when possible; in-flight items can still arrive. Files on the other phone and exported copies are not deleted and may be offered again. Older unlinked files or files saved under an old key may remain. Deletion is not secure erasure." to "இந்த உரையாடலின் செய்திகளையும் இப்போதைய சரிபார்க்கப்பட்ட விசைக்காக இந்தத் தொலைபேசியில் சேமித்த கோப்புகளையும் நீக்கவா? பரிமாற்றங்கள் நிறுத்தப்பட்டு அணைக்கப்பட்டிருக்கும். செய்தி நீக்கங்கள் இயன்றபோது மற்ற தொலைபேசிக்கு அனுப்பப்படும்; வழியில் உள்ளவை வந்துசேரலாம். அங்குள்ள கோப்புகளும் ஏற்றுமதி செய்த நகல்களும் நீக்கப்படாது, மீண்டும் வழங்கப்படலாம். பழைய தொடர்பில்லாத அல்லது பழைய விசையில் சேமித்த கோப்புகள் இருக்கலாம். இது பாதுகாப்பான முழு அழிப்பு அல்ல.",
+        "The chat changed. Nothing was cleared." to "உரையாடல் மாறிவிட்டது. எதுவும் அழிக்கப்படவில்லை.",
+        "Could not clear messages. Check storage or retry pending deletions." to "செய்திகளை அழிக்க முடியவில்லை. சேமிப்பகத்தைச் சரிபார்க்கவும் அல்லது காத்திருக்கும் நீக்கங்களை மீண்டும் முயற்சிக்கவும்.",
+        "Messages and current-key files cleared here. Message deletions may still be waiting for the other phone." to "செய்திகளும் இப்போதைய விசையின் கோப்புகளும் இங்கே அழிக்கப்பட்டன. செய்தி நீக்கங்கள் மற்ற தொலைபேசிக்காக இன்னும் காத்திருக்கலாம்.",
+        "Messages were cleared here, but some files could not be cleared. Check storage and retry." to "செய்திகள் இங்கே அழிக்கப்பட்டன; ஆனால் சில கோப்புகளை அழிக்க முடியவில்லை. சேமிப்பகத்தைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.",
+        "Remove notice" to "அறிவிப்பை நீக்கு",
+        "Notice removed. The sender may offer it again." to "அறிவிப்பு நீக்கப்பட்டது. அனுப்புநர் மீண்டும் வழங்கலாம்.",
+        "Could not remove the notice." to "அறிவிப்பை நீக்க முடியவில்லை.",
+        "Opening shares a temporary copy with another app, which may keep it." to "திறக்கும்போது தற்காலிக நகல் மற்றொரு செயலியுடன் பகிரப்படும்; அது நகலை வைத்திருக்கலாம்.",
+        "Opening file…" to "கோப்பைத் திறக்கிறது…",
+        "Could not open this file." to "இந்தக் கோப்பைத் திறக்க முடியவில்லை.",
+        "Full-screen video" to "முழுத்திரை காணொளி",
+        "Exit full-screen video" to "முழுத்திரையிலிருந்து வெளியேறு",
+        "Auto-download files" to "கோப்புகளைத் தானாகப் பதிவிறக்கு",
+        "Older sender: receive now while connected, or decline." to "பழைய அனுப்புநர்: இணைப்பில் இருக்கும்போதே பெறவும் அல்லது மறுக்கவும்.",
+        "Cancel waiting file?" to "காத்திருக்கும் கோப்பை ரத்து செய்யவா?",
+        "Remove this file from this phone's waiting queue? A copy already received by the other person cannot be recalled." to "இந்தத் தொலைபேசியின் காத்திருப்புப் பட்டியலிலிருந்து கோப்பை நீக்கவா? மற்றவர் ஏற்கனவே பெற்ற நகலைத் திரும்பப் பெற முடியாது.",
+        "Remove waiting file" to "காத்திருக்கும் கோப்பை நீக்கு",
+        "Keep" to "வைத்திரு",
+        "Waiting file removed. A delivered copy cannot be recalled." to "காத்திருந்த கோப்பு நீக்கப்பட்டது. ஏற்கனவே சென்ற நகலைத் திரும்பப் பெற முடியாது.",
+        "Could not remove the waiting file. It may already be delivered." to "காத்திருக்கும் கோப்பை நீக்க முடியவில்லை. அது ஏற்கனவே சென்றிருக்கலாம்.",
+        "Download requested" to "பதிவிறக்கம் கோரப்பட்டது",
+        "Ready to request" to "பெறக் கோரலாம்",
+        "Sender must be online and keep the file. Both phones may need an update." to "அனுப்புநர் இணையத்தில் இருந்து கோப்பை வைத்திருக்க வேண்டும். இரு தொலைபேசிகளையும் புதுப்பிக்க வேண்டியிருக்கலாம்.",
+        "Download" to "பதிவிறக்கு",
+        "Download requested. Waiting for the sender." to "பதிவிறக்கம் கோரப்பட்டது. அனுப்புநருக்காகக் காத்திருக்கிறது.",
+        "Could not request this file." to "இந்தக் கோப்பைக் கோர முடியவில்லை.",
+        "Could not read saved file offers. They were not removed." to "சேமித்த கோப்புக் கோரிக்கைகளைப் படிக்க முடியவில்லை. அவை நீக்கப்படவில்லை.",
+        "The shared file is unavailable or access has expired." to "பகிரப்பட்ட கோப்பு கிடைக்கவில்லை அல்லது அணுகல் காலாவதியாகிவிட்டது.",
+        "The chat or file permissions changed. Open a remembered chat and try again." to "உரையாடல் அல்லது கோப்பு அனுமதி மாறிவிட்டது. நினைவில் உள்ள உரையாடலைத் திறந்து மீண்டும் முயற்சிக்கவும்.",
+        "The file is saved on this phone. Delivery requires a compatible phone with file transfers enabled." to "கோப்பு இந்தத் தொலைபேசியில் சேமிக்கப்படும். அனுப்ப கோப்புப் பரிமாற்றம் இயக்கப்பட்ட இணக்கமான தொலைபேசி தேவை.",
+        "File saved on this phone. Delivery requires a compatible phone with file transfers enabled." to "கோப்பு இந்தத் தொலைபேசியில் சேமிக்கப்பட்டது. அனுப்ப கோப்புப் பரிமாற்றம் இயக்கப்பட்ட இணக்கமான தொலைபேசி தேவை.",
+        "A remembered phone and enabled file transfers are required." to "நினைவில் உள்ள தொலைபேசியும் இயக்கப்பட்ட கோப்புப் பரிமாற்றமும் தேவை.",
+        "Save to send" to "அனுப்பச் சேமி",
+        "Receive this saved file? It is encrypted and subject to its chosen lifetime; exported copies can remain." to "இந்தச் சேமித்த கோப்பைப் பெறவா? இது மறையாக்கம் செய்யப்பட்டு தேர்ந்தெடுத்த காலத்திற்கு உட்படும்; வெளியே சேமித்த நகல்கள் நீடிக்கலாம்.",
+        "Waiting files require a compatible phone with file transfers enabled." to "காத்திருக்கும் கோப்புகளை அனுப்ப கோப்புப் பரிமாற்றம் இயக்கப்பட்ட இணக்கமான தொலைபேசி தேவை.",
+        "Audio check: mic {0}%, sent {1}, received {2}" to "ஒலிச் சரிபார்ப்பு: ஒலிவாங்கி {0}%, அனுப்பியது {1}, பெற்றது {2}",
+        "No app could open this file." to "இந்தக் கோப்பைத் திறக்க எந்தச் செயலியாலும் முடியவில்லை.",
+        "Network changed. Reconnecting the chat…" to "வலைப்பின்னல் மாறியது. உரையாடலை மீண்டும் இணைக்கிறது…",
+        "Could not record delivery. The waiting file was kept." to "அனுப்பியதைப் பதிவு செய்ய முடியவில்லை. காத்திருக்கும் கோப்பு பாதுகாக்கப்பட்டது.",
+        "A file is waiting for your approval." to "ஒரு கோப்பு உங்கள் ஒப்புதலுக்காகக் காத்திருக்கிறது.",
+        "Review shared item" to "பகிரப்பட்டதைச் சரிபார்க்கவும்",
+        "Selected chat: {0}" to "தேர்ந்தெடுத்த உரையாடல்: {0}",
+        "File: {0}" to "கோப்பு: {0}",
+        "Add shared text to the message draft?" to "பகிரப்பட்ட உரையைச் செய்தி வரைவில் சேர்க்கவா?",
+        "Connect to this phone and enable file transfers before sending." to "அனுப்புவதற்கு முன் இந்தத் தொலைபேசியுடன் இணைந்து கோப்புப் பரிமாற்றத்தை இயக்கவும்.",
+        "Add to draft" to "வரைவில் சேர்",
+        "Choose a chat to review the shared item. Nothing is sent automatically." to "பகிர்ந்ததைச் சரிபார்க்க உரையாடலைத் தேர்ந்தெடுக்கவும். எதுவும் தானாக அனுப்பப்படாது.",
+        "Only content files shared by another app can be used." to "மற்றொரு செயலி பகிர்ந்த உள்ளடக்கக் கோப்புகளை மட்டுமே பயன்படுத்தலாம்.",
+        "Share one file at a time." to "ஒரு நேரத்தில் ஒரு கோப்பைப் பகிரவும்.",
+        "The shared text is too long for one message." to "பகிரப்பட்ட உரை ஒரு செய்திக்கு மிக நீளமாக உள்ளது.",
+        "The chat or file permissions changed. Open a verified chat and try again." to "உரையாடல் அல்லது கோப்பு அனுமதி மாறிவிட்டது. சரிபார்க்கப்பட்ட உரையாடலைத் திறந்து மீண்டும் முயற்சிக்கவும்.",
+        "Could not prepare the file. Check its size and storage, then retry." to "கோப்பைத் தயாரிக்க முடியவில்லை. அளவையும் சேமிப்பகத்தையும் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.",
+        "The chat changed. Open the intended chat and try again." to "உரையாடல் மாறிவிட்டது. சரியான உரையாடலைத் திறந்து மீண்டும் முயற்சிக்கவும்.",
+        "The shared text does not fit in this message or contains unsupported characters." to "பகிரப்பட்ட உரை செய்தியில் பொருந்தவில்லை அல்லது ஆதரிக்கப்படாத எழுத்துகளைக் கொண்டுள்ளது.",
+        "The shared item is unavailable." to "பகிரப்பட்ட உருப்படி கிடைக்கவில்லை.",
+        "No confirmed chat path on this phone" to "இந்தத் தொலைபேசியில் உரையாடல் வழி உறுதிப்படுத்தப்படவில்லை",
+        "failed, cause not confirmed" to "தோல்வி; காரணம் உறுதிப்படுத்தப்படவில்லை",
+        "2 hours 48 minutes" to "2 மணி 48 நிமிடங்கள்",
+        "Saved files" to "சேமித்த கோப்புகள்",
+        "Waiting for a verified connection. Files can be saved here while waiting." to "சரிபார்க்கப்பட்ட இணைப்புக்காகக் காத்திருக்கிறது. காத்திருக்கும்போது கோப்புகளை இங்கே சேமிக்கலாம்.",
+        "Saving file on this phone…" to "கோப்பு இந்தத் தொலைபேசியில் சேமிக்கப்படுகிறது…",
+        "Saving voice message on this phone…" to "குரல் செய்தி இந்தத் தொலைபேசியில் சேமிக்கப்படுகிறது…",
+        "Voice message saved here and waiting to send." to "குரல் செய்தி இங்கே சேமிக்கப்பட்டு அனுப்பக் காத்திருக்கிறது.",
+        "Could not save the voice message. Tap Send to retry." to "குரல் செய்தியைச் சேமிக்க முடியவில்லை. மீண்டும் முயற்சிக்க அனுப்பு என்பதைத் தட்டவும்.",
+        "File saved here and waiting to send. Both phones may need an update." to "கோப்பு இங்கே சேமிக்கப்பட்டு அனுப்பக் காத்திருக்கிறது. இரு தொலைபேசிகளையும் புதுப்பிக்க வேண்டியிருக்கலாம்.",
+        "Could not save the attachment. Check its size and available storage, then retry." to "இணைப்பைச் சேமிக்க முடியவில்லை. அதன் அளவையும் காலி இடத்தையும் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.",
+        "Checking saved files…" to "சேமித்த கோப்புகளைச் சரிபார்க்கிறது…",
+        "No saved files in this chat." to "இந்த உரையாடலில் சேமித்த கோப்புகள் இல்லை.",
+        "Waiting to send" to "அனுப்பக் காத்திருக்கிறது",
+        "Received files" to "பெற்ற கோப்புகள்",
+        "Could not read saved files. They were not removed." to "சேமித்த கோப்புகளைப் படிக்க முடியவில்லை. அவை நீக்கப்படவில்லை.",
         "Video call" to "காணொளி அழைப்பு",
         "Video call alerts" to "காணொளி அழைப்பு அறிவிப்புகள்",
         "Incoming video calls while a chat is open." to "உரையாடல் திறந்திருக்கும் போது வரும் காணொளி அழைப்புகள்.",
@@ -12,7 +91,7 @@ internal object TamilText {
         "Camera and microphone permissions are required for video calls." to "காணொளி அழைப்புக்கு கேமரா மற்றும் ஒலிவாங்கி அனுமதிகள் தேவை.",
         "Could not start video. Check permissions and end any other call or recording." to "காணொளியைத் தொடங்க முடியவில்லை. அனுமதிகளைச் சரிபார்த்து மற்ற அழைப்பு அல்லது பதிவை முடிக்கவும்.",
         "Start video call?" to "காணொளி அழைப்பைத் தொடங்கவா?",
-        "Both people must accept. After connection, your front camera and microphone turn on. The other person may record; audio may play on the speaker. Video ends when you leave this screen. Direct calling may fail on some networks; Cloudflare and Google STUN may see IP addresses." to "இருவரும் ஏற்க வேண்டும். இணைந்ததும் உங்கள் முன் கேமராவும் ஒலிவாங்கியும் இயங்கும். மறுமுனை நபர் பதிவு செய்யலாம்; ஒலி ஸ்பீக்கரில் வரலாம். இந்தத் திரையை விட்டுச் சென்றால் காணொளி முடியும். சில இணையங்களில் நேரடி அழைப்பு இயங்காமல் போகலாம்; Cloudflare மற்றும் Google STUN ஐபி முகவரிகளைக் காணலாம்.",
+        "Both people must accept. After connection, your microphone and available camera turn on; a rear camera may be used if there is no front camera. Devices without cameras can still join. The other person may record; audio may play on the speaker. Video ends when you leave this screen. Direct calling may fail on some networks; Cloudflare and Google STUN may see IP addresses." to "இருவரும் ஏற்க வேண்டும். இணைந்ததும் உங்கள் ஒலிவாங்கியும் கிடைக்கும் கேமராவும் இயங்கும்; முன் கேமரா இல்லையெனில் பின் கேமரா பயன்படலாம். கேமரா இல்லாத சாதனங்களும் சேரலாம். மறுமுனை நபர் பதிவு செய்யலாம்; ஒலி ஸ்பீக்கரில் வரலாம். இந்தத் திரையை விட்டுச் சென்றால் காணொளி முடியும். சில இணையங்களில் நேரடி அழைப்பு இயங்காமல் போகலாம்; Cloudflare மற்றும் Google STUN ஐபி முகவரிகளைக் காணலாம்.",
         "Start" to "தொடங்கு",
         "Video connection failed." to "காணொளி இணைப்பு தோல்வியடைந்தது.",
         "Video connected" to "காணொளி இணைக்கப்பட்டது",
@@ -22,7 +101,7 @@ internal object TamilText {
         "Video call declined" to "காணொளி அழைப்பு மறுக்கப்பட்டது",
         "Video call ended" to "காணொளி அழைப்பு முடிந்தது",
         "Video ready in this chat" to "இந்த உரையாடலில் காணொளி தயார்",
-        "Accepting shares your front camera and microphone when connected. The other person may record; audio may play on the speaker. Video ends when you leave this screen." to "ஏற்றால் இணைந்ததும் உங்கள் முன் கேமராவும் ஒலிவாங்கியும் பகிரப்படும். மறுமுனை நபர் பதிவு செய்யலாம்; ஒலி ஸ்பீக்கரில் வரலாம். இந்தத் திரையை விட்டுச் சென்றால் காணொளி முடியும்.",
+        "Accepting shares your microphone and available camera when connected; a rear camera may be used if there is no front camera. Devices without cameras can still join. The other person may record; audio may play on the speaker. Video ends when you leave this screen." to "ஏற்றால் இணைந்ததும் உங்கள் ஒலிவாங்கியும் கிடைக்கும் கேமராவும் பகிரப்படும்; முன் கேமரா இல்லையெனில் பின் கேமரா பயன்படலாம். கேமரா இல்லாத சாதனங்களும் சேரலாம். மறுமுனை நபர் பதிவு செய்யலாம்; ஒலி ஸ்பீக்கரில் வரலாம். இந்தத் திரையை விட்டுச் சென்றால் காணொளி முடியும்.",
         "Accept video call" to "காணொளி அழைப்பை ஏறு",
         "Could not turn on the front camera." to "முன் கேமராவை இயக்க முடியவில்லை.",
         "Turn camera off" to "கேமராவை அணை",
@@ -32,6 +111,8 @@ internal object TamilText {
         "Switch to front camera" to "முன் கேமராவுக்கு மாற்று",
         "Decline video call" to "காணொளி அழைப்பை மறுக்கவும்",
         "End video call" to "காணொளி அழைப்பை முடி",
+        "Audio: loudspeaker requested" to "ஒலி: ஸ்பீக்கர் கோரப்பட்டது",
+        "Audio: system routing" to "ஒலி: சாதனத்தின் தானியங்கி வழி",
         "Use loudspeaker" to "ஸ்பீக்கரைப் பயன்படுத்து",
         "Loudspeaker requested · tap for automatic audio" to "ஸ்பீக்கர் கோரப்பட்டது · தானியங்கி ஒலிக்கு அழுத்தவும்",
         "Loudspeaker is unavailable on this phone." to "இந்த போனில் ஸ்பீக்கரைப் பயன்படுத்த முடியவில்லை.",
@@ -59,6 +140,7 @@ internal object TamilText {
         "One voice message at a time. Tap Done to remove it and receive another." to "ஒரு நேரத்தில் ஒரு குரல் செய்தி மட்டும். அதை நீக்கி அடுத்ததைப் பெற முடிந்தது என்பதைத் தட்டவும்.",
         "File saved to Downloads." to "கோப்பு Downloads-இல் சேமிக்கப்பட்டது.",
         "Could not save to Downloads. Use Save file to retry." to "Downloads-இல் சேமிக்க முடியவில்லை. மீண்டும் முயற்சிக்க கோப்பைச் சேமி என்பதைப் பயன்படுத்தவும்.",
+        "Could not remove the sent file from the waiting queue." to "அனுப்பிய கோப்பைக் காத்திருப்புப் பட்டியலிலிருந்து நீக்க முடியவில்லை.",
         "Invitation code" to "அழைப்புக் குறியீடு",
         "Paste invitation" to "அழைப்பை ஒட்டு",
         "Copy a valid invitation first." to "முதலில் சரியான அழைப்பை நகலெடுக்கவும்.",
@@ -95,6 +177,7 @@ internal object TamilText {
         "Allow screenshots and screen recording" to "திரைப் படம் மற்றும் திரைப் பதிவை அனுமதி",
         "On while the app is unlocked" to "செயலி திறந்திருக்கும் போது இயங்கும்",
         "Off: screen capture is blocked" to "அணைப்பு: திரைப் பதிவு தடுக்கப்பட்டுள்ளது",
+        "Screen capture is allowed by default while this app is unlocked. You can turn it off here." to "இந்தச் செயலி திறந்திருக்கும்போது திரைப் பதிவு இயல்பாக அனுமதிக்கப்படுகிறது. அதை இங்கே முடக்கலாம்.",
         "Screenshots can expose private messages and stay in your gallery. Locks and background remain protected where Android supports it." to "திரைப் படங்களில் தனிப்பட்ட செய்திகள் தெரியலாம்; அவை Gallery-யில் இருக்கும். Android ஆதரிக்கும் இடங்களில் பூட்டுத் திரையும் பின்னணியும் பாதுகாக்கப்படும்.",
         "Allow screen capture?" to "திரைப் பதிவை அனுமதிக்கவா?",
         "Screenshots and screen recordings can save private messages and be seen by other apps. Turn this on only if you accept that risk." to "திரைப் படங்களும் பதிவுகளும் தனிப்பட்ட செய்திகளைச் சேமித்து மற்ற செயலிகளுக்குக் காட்டலாம். இந்த ஆபத்தை ஏற்றால் மட்டுமே இயக்கவும்.",
@@ -412,6 +495,8 @@ internal object TamilText {
             "குறுஞ்செய்தி காவலன் (SMS Guard)",
         "Secret Message" to
             "இரகசிய செய்தி (Secret Message)",
+        "Relay reports online · status may be delayed" to "இணைப்பில் இருப்பதாக இடைநிலை சேவையகம் தெரிவிக்கிறது · நிலை தாமதமாகலாம்",
+        "The relay status is checked roughly every 20 seconds and may be delayed; a phone reported online may already be offline." to "இடைநிலை சேவையகத்தின் நிலை சுமார் 20 வினாடிகளுக்கு ஒருமுறை சரிபார்க்கப்படும்; தாமதமாகலாம். இணைப்பில் உள்ளதாகக் காட்டும் தொலைபேசி ஏற்கனவே துண்டிக்கப்பட்டிருக்கலாம்.",
         "Online · ready for chats" to
             "இணைப்பில் · உரையாடலுக்குத் தயார்",
         "Oor Arivippu" to
@@ -641,14 +726,82 @@ internal object TamilText {
             "பார்க்கப்பட்டது · {0} மீதம்",
         "WARNING: the key of device {0} has changed since you verified it. Resetting or reinstalling that phone causes this, but so could another device pretending to be it. Compare every digit, and tap Codes differ if you are unsure." to
             "எச்சரிக்கை: நீங்கள் சரிபார்த்த பிறகு சாதனம் {0}-இன் சாவி மாறியுள்ளது. அந்தத் தொலைபேசியை மீட்டமைத்தாலோ மீண்டும் நிறுவினாலோ இப்படி ஆகும்; ஆனால் அதுபோல் நடிக்கும் வேறொரு சாதனத்தாலும் ஆகலாம். ஒவ்வொரு இலக்கத்தையும் ஒப்பிடுங்கள்; சந்தேகம் இருந்தால் “குறியீடுகள் வேறுபடுகின்றன” என்பதைத் தொடவும்.",
+        "⚠︎ transfers are off" to
+            "⚠︎ கோப்புப் பரிமாற்றம் அணைக்கப்பட்டுள்ளது",
+        "⚠︎ app in background" to
+            "⚠︎ செயலி பின்னணியில் உள்ளது",
+        "⚠︎ chat not verified" to
+            "⚠︎ உரையாடல் சரிபார்க்கப்படவில்லை",
+        "⚠︎ chat changed" to
+            "⚠︎ உரையாடல் மாறிவிட்டது",
+        "⚠︎ another transfer is running" to
+            "⚠︎ வேறொரு பரிமாற்றம் நடக்கிறது",
+        "⚠︎ allow microphone, then press again" to
+            "⚠︎ ஒலிவாங்கலுக்கு அனுமதி அளித்து மீண்டும் அழுத்தவும்",
         "Wait until the chat has ended." to
             "உரையாடல் முடியும் வரை காத்திருங்கள்.",
+        "Waiting for a verified connection" to
+            "சரிபார்க்கப்பட்ட இணைப்புக்காகக் காத்திருக்கிறது",
+        "Waiting for a verified connection. Files and voice require a live connection." to
+            "சரிபார்க்கப்பட்ட இணைப்புக்காகக் காத்திருக்கிறது. கோப்புகளுக்கும் குரல் செய்திகளுக்கும் நேரடி இணைப்பு தேவை.",
+        "No connection details. Use an invitation to connect this phone." to
+            "இணைப்பு விவரங்கள் இல்லை. இந்தத் தொலைபேசியை இணைக்க அழைப்பைப் பயன்படுத்தவும்.",
+        "No connection details · tap to open chat" to
+            "இணைப்பு விவரங்கள் இல்லை · உரையாடலைத் திறக்கத் தொடவும்",
+        "Could not save or send the message. Check storage and message size." to
+            "செய்தியைச் சேமிக்கவோ அனுப்பவோ முடியவில்லை. சேமிப்பிடத்தையும் செய்தியின் அளவையும் சரிபார்க்கவும்.",
+        "Deletion is waiting for storage recovery. Reopen this chat to retry." to
+            "நீக்கம் சேமிப்பிடம் சரியாகும் வரை காத்திருக்கிறது. மீண்டும் முயல இந்த உரையாடலைத் திறக்கவும்.",
+        "🗑 deleted here · waiting for the other phone" to
+            "🗑 இங்கே நீக்கப்பட்டது · மறுமுனைத் தொலைபேசிக்காகக் காத்திருக்கிறது",
+        "Some older deletions cannot be synced safely because their peer key was not saved." to
+            "மறுமுனைத் திறவுகோல் சேமிக்கப்படாததால் சில பழைய நீக்கங்களைப் பாதுகாப்பாக ஒத்திசைக்க முடியாது.",
+        "{0} days {1} hours" to "{0} நாட்கள் {1} மணிநேரம்",
+        "{0} hours {1} minutes" to "{0} மணிநேரம் {1} நிமிடங்கள்",
+        "Camera permission was not granted. The call can continue with audio and the other video." to "கேமரா அனுமதி வழங்கப்படவில்லை. ஒலியுடனும் மற்றவரின் காணொளியுடனும் அழைப்பைத் தொடரலாம்.",
+        "Allow camera access in Android settings before starting another call." to "மற்றொரு அழைப்பைத் தொடங்கும்முன் Android அமைப்புகளில் கேமரா அணுகலை அனுமதிக்கவும்.",
+        "Other device has no camera." to "மற்ற சாதனத்தில் கேமரா இல்லை.",
+        "Other camera is off or unavailable." to "மற்ற கேமரா அணைக்கப்பட்டுள்ளது அல்லது கிடைக்கவில்லை.",
+        "Waiting for other video…" to "மற்றவரின் காணொளிக்காகக் காத்திருக்கிறது…",
+        "No camera on this device" to "இந்தச் சாதனத்தில் கேமரா இல்லை",
+        "Could not turn on the camera." to "கேமராவை இயக்க முடியவில்லை.",
+        "Retry waiting files" to "காத்திருக்கும் கோப்புகளை மீண்டும் அனுப்பு",
+        "Retry requested. Waiting files stay here until the other phone confirms." to
+            "மீண்டும் முயற்சி கோரப்பட்டது. மறுமுனை உறுதிப்படுத்தும்வரை கோப்புகள் இங்கே காத்திருக்கும்.",
+        "Could not retry. Connect to this phone and allow file transfers." to
+            "மீண்டும் முயல முடியவில்லை. இந்தத் தொலைபேசியுடன் இணைந்து கோப்புப் பரிமாற்றத்தை அனுமதியுங்கள்.",
+        "This test build cannot receive saved files automatically yet. Waiting files need a compatible other phone." to
+            "இந்தச் சோதனைப் பதிப்பில் சேமித்த கோப்புகளை இன்னும் தானாகப் பெற முடியாது. காத்திருக்கும் கோப்புகளுக்கு இணக்கமான மறுமுனைத் தொலைபேசி தேவை.",
+        "Some waiting messages cannot be sent safely because the saved phone key changed or is missing." to
+            "சேமித்த தொலைபேசித் திறவுகோல் மாறியதால் அல்லது இல்லாததால் சில காத்திருக்கும் செய்திகளைப் பாதுகாப்பாக அனுப்ப முடியாது.",
+        "Cannot send safely because this phone's saved key is missing." to
+            "இந்தத் தொலைபேசியின் சேமித்த திறவுகோல் இல்லாததால் பாதுகாப்பாக அனுப்ப முடியாது.",
+        "🗑 removed by them" to "🗑 மறுமுனை நபர் நீக்கினார்",
+        "🗑 you removed this" to "🗑 இதை நீங்கள் நீக்கினீர்கள்",
         "Waiting for the other phone" to
             "மற்ற தொலைபேசிக்காகக் காத்திருக்கிறது",
         "Waiting for the other phone (up to 3 minutes)" to
             "மற்ற தொலைபேசிக்காகக் காத்திருக்கிறது (3 நிமிடங்கள் வரை)",
         "Waiting for the other phone." to
             "மற்ற தொலைபேசிக்காகக் காத்திருக்கிறது.",
+        "Waiting for the other phone · sends by itself" to
+            "மற்ற தொலைபேசிக்காகக் காத்திருக்கிறது · தானாகவே அனுப்பப்படும்",
+        "Waiting for the other phone · messages are kept encrypted on this phone and send by themselves when it comes back" to
+            "மற்ற தொலைபேசிக்காகக் காத்திருக்கிறது · செய்திகள் இந்தத் தொலைபேசியில் குறியாக்கப்பட்டே இருக்கும்; அது திரும்பியதும் தானாகவே அனுப்பப்படும்",
+        "Chat closed. Saved messages stay on this phone." to
+            "உரையாடல் மூடப்பட்டது. சேமித்த செய்திகள் இந்தத் தொலைபேசியில் இருக்கும்.",
+        "Send a file or a voice message" to
+            "கோப்பையோ குரல் செய்தியையோ அனுப்பு",
+        "Close the send menu" to
+            "அனுப்பும் பட்டியலை மூடு",
+        "📎 File" to
+            "📎 கோப்பு",
+        "🎤 Voice · hold to record" to
+            "🎤 குரல் · பிடித்து பதிவு செய்",
+        "Close voice" to
+            "குரலை மூடு",
+        "Preparing file…" to
+            "கோப்பு தயாராகிறது…",
         "Warm 528 Hz resonant drop" to
             "இதமான 528 Hz எதிரொலிக்கும் துளி ஒலி",
         "What’s new" to

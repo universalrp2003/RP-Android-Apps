@@ -120,6 +120,9 @@ internal fun AppSettingsSections(info: AppSettingsInfo, actions: ConnectActions,
                 checked = screenshotsAllowed,
                 onCheckedChange = { enabled -> if (enabled) confirm = "screenshots" else onScreenshotsAllowed(false) })
         }
+        if (BuildConfig.APP_BRAND == "Phone to Phone") {
+            AppNote(tr("Screen capture is allowed by default while this app is unlocked. You can turn it off here."))
+        }
         AppNote(tr("Screenshots can expose private messages and stay in your gallery. Locks and background remain protected where Android supports it."))
     }
 

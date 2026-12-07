@@ -103,9 +103,25 @@ enum class MessageDeliveryState {
 
     /** Viewed by the recipient; the lifetime countdown is running on both phones. */
     VIEWED_COUNTING_DOWN,
+
+    /**
+     * Kept on this phone because the other phone is offline, and it will be sent by itself when
+     * that phone comes back.
+     *
+     * There used to be no such state: an unacknowledged copy was deleted after 30 seconds, so a
+     * message typed while the other phone was away simply disappeared. The owner asked for the
+     * opposite — "offline user chat must open and send ... needs to be stored this device chat
+     * then wait if another user came online to sync the message both chat and deliver".
+     *
+     * A queued message has **no deadline**: its lifetime starts when it is actually delivered,
+     * because a lifetime that runs while nobody can read the message would be a lie. It is stored
+     * encrypted on this phone like any other message. A full queue refuses new messages rather
+     * than dropping a waiting one; only an explicit delete removes it before delivery.
+     */
+    QUEUED_FOR_PEER,
 }
 
-/** In-memory UI representation of an ephemeral message. Never written to disk. */
+/** UI representation; Phone to Phone may persist it in an encrypted conversation record. */
 data class EphemeralMessage(
     val id: String,
     val isFromLocalUser: Boolean,
@@ -114,4 +130,8 @@ data class EphemeralMessage(
     val deliveryState: MessageDeliveryState,
     /** Elapsed-realtime deadline in milliseconds, or null while waiting to be viewed. */
     val deadlineElapsedMillis: Long?,
+    /** Exact verified peer at creation; absent for history written by older formats. */
+    val peerPin: String? = null,
+    /** Local first-observed wall time; separate from the delivery/expiry clock. */
+    val timelineMillis: Long? = null,
 )

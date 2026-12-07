@@ -14,6 +14,7 @@ internal class VoiceNoteCapture(private val create: (Long) -> Recorder) : AutoCl
         fun discard()
     }
     enum class Phase { IDLE, RECORDING, READY }
+    data class Draft(val file: File, val generation: Long)
     @Volatile var phase = Phase.IDLE
         private set
     @Volatile var cleanupFailed = false
@@ -71,7 +72,18 @@ internal class VoiceNoteCapture(private val create: (Long) -> Recorder) : AutoCl
     }
 
     /** A draft is available only while ready; the owner must not expose it outside private storage. */
-    @Synchronized fun draft(): File? = if (phase == Phase.READY) recorder?.file else null
+    @Synchronized fun draft(): File? = readyDraft()?.file
+
+    /** A completion callback must identify the exact recording it was started for. */
+    @Synchronized fun readyDraft(): Draft? =
+        if (phase == Phase.READY) recorder?.file?.let { Draft(it, generation) } else null
+
+    /** Ignore a stale offer callback instead of deleting a later recording or draft. */
+    @Synchronized fun discardReady(draft: Draft): Boolean {
+        if (readyDraft() != draft) return false
+        discardCurrent()
+        return true
+    }
 
     /** Leaving the foreground/chat discards even an unsent draft, rather than recording in background. */
     @Synchronized fun cancel() { discardCurrent() }

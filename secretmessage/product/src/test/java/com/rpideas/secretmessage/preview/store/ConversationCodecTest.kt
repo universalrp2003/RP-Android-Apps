@@ -124,7 +124,52 @@ class ConversationCodecTest {
     }
 
     @Test
+    fun `a queued message has no running deadline after reloading`() {
+        val queued = stored(message(state = MessageDeliveryState.QUEUED_FOR_PEER), remaining = 86_400L)
+        val decoded = ConversationCodec.decode(ConversationCodec.encode(listOf(queued)))!!.single()
+        assertNull(decoded.restoredDeadline(5_000L).deadlineElapsedMillis)
+    }
+
+    @Test
     fun `an empty conversation round trips`() {
         assertEquals(emptyList<ConversationCodec.StoredMessage>(), ConversationCodec.decode(ConversationCodec.encode(emptyList())))
+    }
+}
+
+class ConversationPinCodecTest {
+    private fun message(pin: String?) = EphemeralMessage(
+        "id", true, MessageContent(inlineSegments = listOf(InlineSegment.EnglishText("hi"))),
+        60, MessageDeliveryState.QUEUED_FOR_PEER, null, peerPin = pin,
+    )
+    private fun stored(pin: String?) = ConversationCodec.StoredMessage(message(pin), 10, 60, 60)
+
+    @Test fun exactKeySurvivesEncryptedStorePayloadRoundTrip() {
+        val original = listOf(stored("peer " + "a".repeat(64)))
+        assertEquals(original, ConversationCodec.decode(ConversationCodec.encode(original)))
+    }
+
+    @Test fun legacyHistoryLoadsWithoutInventingAPeerKey() {
+        // Version 1 has the exact same fields except the final peer-pin string.
+        val bytes = ConversationCodec.encode(listOf(stored(null)))
+        val legacy = bytes.copyOf(bytes.size - 12)
+        legacy[0] = 1
+        assertEquals(listOf(stored(null)), ConversationCodec.decode(legacy))
+    }
+
+    @Test fun versionTwoWithoutTimelineStillLoadsAndKeepsPin() {
+        val original = stored("peer " + "a".repeat(64))
+        val bytes = ConversationCodec.encode(listOf(original))
+        val old = bytes.copyOf(bytes.size - 8)
+        old[0] = 2
+        assertEquals(listOf(original), ConversationCodec.decode(old))
+    }
+
+    @Test fun timelineRoundTripsSeparatelyFromExpiryTime() {
+        val original = stored("peer " + "b".repeat(64)).let { it.copy(message = it.message.copy(timelineMillis = 4L), storedAtMillis = 20L) }
+        assertEquals(listOf(original), ConversationCodec.decode(ConversationCodec.encode(listOf(original))))
+    }
+
+    @Test fun oversizedPinIsNotSilentlyTruncated() {
+        assertTrue(runCatching { ConversationCodec.encode(listOf(stored("peer " + "a".repeat(130)))) }.isFailure)
     }
 }

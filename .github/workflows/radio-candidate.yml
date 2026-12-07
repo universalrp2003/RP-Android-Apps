@@ -19,6 +19,9 @@ jobs:
       RP_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The release-receipt regression suite checks published tag history.
+          fetch-depth: 0
       - uses: ./.github/actions/prepare-release-signing
         with:
           keystore-base64: ${{ secrets.RP_RELEASE_KEYSTORE_BASE64 }}
@@ -32,7 +35,7 @@ jobs:
           gradle-version: '8.14.3'
       - name: Source, localization and regressions
         run: |
-          python3 -m unittest discover -s tools/tests
+          python3 -m unittest discover -s tools/tests -v
           python3 tools/verify_apps_localization.py
       - name: Both JVM variants, release lint and signed APK
         run: gradle :radio:testDebugUnitTest :radio:testReleaseUnitTest :radio:lintRelease :radio:assembleRelease --no-daemon --stacktrace

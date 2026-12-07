@@ -20,7 +20,7 @@ import androidx.core.content.ContextCompat
  * The owner asked for two things that used to be conflated:
  *
  *  1. **Messages and voice notes announce themselves** without opening the chat, and disappear
- *     after 300 seconds if not opened.
+ *     according to the selected lifetime.
  *  2. **A call is not a message.** A chat request must ring *continuously* until answered, declined
  *     or expired — a single notification chirp is not a ringing phone.
  *
@@ -62,7 +62,7 @@ internal object ChatNotification {
     /**
      * @param alert false for a countdown refresh of an alert already posted. The sweeper updates the
      *   remaining time every second; without this, each update would re-alert and the sound would
-     *   repeat once a second for five minutes.
+     *   repeatedly alert for the lifetime of the message.
      */
     fun showMessages(context: Context, count: Int, remainingMillis: Long, from: String?, alert: Boolean = true) {
         if (count <= 0) { cancelMessages(context); return }

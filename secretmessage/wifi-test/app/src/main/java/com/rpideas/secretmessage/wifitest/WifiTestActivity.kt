@@ -43,6 +43,7 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
     private lateinit var chatViewModel: ChatViewModel
     private lateinit var appLock: AppLockController
     private var pendingInvite by mutableStateOf<String?>(null)
+    private var pendingShare by mutableStateOf<SharedInbox.Received?>(null)
     private var notice by mutableStateOf<String?>(null)
     private var engineInfo by mutableStateOf("")
     private var settingsMessage by mutableStateOf<String?>(null)
@@ -55,10 +56,32 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
     private var resumeCount by mutableIntStateOf(0)
     private var askedForNotifications = false
     private var choosingFor: AttachmentUiController? = null
+    private var choosingPin: String? = null
+    private var choosingLifetime: Long = 10_080L
     private var savingFor: AttachmentUiController? = null
+    private val temporaryViews = mutableListOf<Pair<AttachmentUiController, java.io.File>>()
     private val chooseAttachment = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val owner = choosingFor; choosingFor = null
-        if (uri != null && owner != null && session.attachments.value === owner) owner.send(uri)
+        val pin = choosingPin; choosingPin = null
+        val lifetime = choosingLifetime
+        if (uri != null && pin != null) {
+            val mailbox = session.attachmentMailbox
+            if (session.attachmentPinFor(pin.substringBefore(' ')) != pin || !session.features.choices.value.files ||
+                AppSwitches.blocked(AppSwitches.frozen(this), AppSwitches.Action.SEND_MESSAGE)) {
+                mailbox.notice(pin, "Could not save the attachment. Check its size and available storage, then retry.")
+            } else {
+                mailbox.notice(pin, "Saving file on this phone…")
+                val accepted = mailbox.enqueueDocument(pin, uri, lifetime) { result ->
+                    mailbox.notice(pin, when (result) {
+                        is OfflineAttachmentQueue.Result.Saved -> "File saved here and waiting to send. Both phones may need an update."
+                        is OfflineAttachmentQueue.Result.Failed -> result.reason
+                    })
+                }
+                if (!accepted) mailbox.notice(pin, "Could not save the attachment. Check its size and available storage, then retry.")
+            }
+        } else if (uri != null && owner != null && session.attachments.value === owner) {
+            if (!owner.send(uri)) notice = "Could not prepare the file. Check its size and storage, then retry."
+        } else if (uri != null) notice = "Could not save the attachment. Check its size and available storage, then retry."
     }
     private val saveAttachment = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         val owner = savingFor; savingFor = null
@@ -71,8 +94,10 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        choosingPin = savedInstanceState?.getString("attachment-picker-pin")
+        choosingLifetime = savedInstanceState?.getLong("attachment-picker-lifetime", 10_080L) ?: 10_080L
         // Start protected before any content is drawn. A debug-only emulator test may opt out;
-        // real users must explicitly enable capture, and locks/background remain protected.
+        // the saved/default capture choice applies only when unlocked and in the foreground.
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         val syntheticScreenshot = BuildConfig.DEBUG &&
             Build.HARDWARE in setOf("ranchu", "goldfish") &&
@@ -109,9 +134,12 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         chatViewModel.deletionJournal = EncryptedDeletionJournal(this)
         // The chat knows a conversation by its hashed key; the journal needs the device ID itself.
         chatViewModel.peerLookup = { key -> conversationStore.deviceFor(key) }
+        chatViewModel.peerPinLookup = session::attachmentPinFor
         // A deletion must erase the stored voice note or file too, not just the message text.
         chatViewModel.attachmentEraser = { assetKey -> EncryptedMessageStore(this).deleteAsset(assetKey) }
-        session.onPeerOpened = { device -> chatViewModel.openConversation(device) }
+        session.onPeerOpened = { device -> runOnUiThread { chatViewModel.openConversation(device) } }
+        // Messages typed while the other phone was away go out the moment the session is verified.
+        session.onVerified = { device -> runOnUiThread { chatViewModel.flushQueuedForPeer(device) } }
         appLock = AppLockController(this)
         appLock.lockForStart(chatViewModel.settings.value.appLockEnabled)
         engineInfo = NativeBridge.load()
@@ -162,6 +190,10 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
                     versionLabel = BuildConfig.VERSION_NAME,
                     engineInfo = engineInfo,
                     pendingInvite = pendingInvite,
+                    pendingShare = pendingShare,
+                    onCancelShare = { pendingShare = null; notice = null },
+                    onConfirmSharedFile = ::confirmSharedFile,
+                    onAddSharedText = ::addSharedText,
                     notice = notice,
                     settingsMessage = settingsMessage,
                     readyEnabled = readyEnabled,
@@ -177,9 +209,11 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
                     actions = this,
                     onUnlockRequest = ::requestUnlock,
                     onAppLockToggle = ::toggleAppLock,
-                    onChooseAttachment = {
-                        choosingFor = session.attachments.value
-                        if (choosingFor != null) chooseAttachment.launch(arrayOf("*/*"))
+                    onChooseAttachment = { pin ->
+                        choosingPin = pin
+                        choosingLifetime = chatViewModel.settings.value.lifetimeSeconds
+                        choosingFor = if (pin == null) session.attachments.value else null
+                        if (pin != null || choosingFor != null) chooseAttachment.launch(arrayOf("*/*"))
                     },
                     onSaveAttachment = { name ->
                         savingFor = session.attachments.value
@@ -191,6 +225,12 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
                 )
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("attachment-picker-pin", choosingPin)
+        outState.putLong("attachment-picker-lifetime", choosingLifetime)
+        super.onSaveInstanceState(outState)
     }
 
     /** Called only after the local user confirms enabling capture. */
@@ -245,46 +285,70 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         handleShare(intent)
     }
 
-    /**
-     * A file or text shared into this app from Android's share sheet.
-     *
-     * The app now appears in that sheet (the owner's screenshot showed it missing). What it does
-     * with the share is deliberately small: text that is an invite becomes the invite, and a file is
-     * handed to the open chat's own attach path. With no chat open, a file cannot be sent — there is
-     * no server holding it — so the screen says to start a chat first instead of quietly dropping it.
-     */
+    /** Keep the granted URI only in memory; selecting this app never sends anything. */
     private fun handleShare(intent: Intent?) {
         val received = SharedInbox.read(intent) ?: return
-        // The share was consumed. A re-created activity reads the same Intent again, so the action
-        // is cleared to keep one share from being attached twice. setAction is the setter: Intent
-        // does not expose its action as a mutable Kotlin property.
         intent?.setAction(null)
         when (received) {
+            is SharedInbox.Received.Unusable -> { pendingShare = null; notice = received.why }
             is SharedInbox.Received.Text -> {
                 val invite = if (received.invite) SharedInbox.inviteIn(received.value) else null
-                if (invite != null) {
-                    pendingInvite = invite
-                    notice = "Invite received. Tap Join this chat."
-                } else {
-                    notice = "Text was shared into Phone to Phone. Open a chat and paste it to send it."
-                }
+                if (invite != null) { pendingShare = null; pendingInvite = invite; notice = "Invite received. Tap Join this chat." }
+                else { pendingShare = received; notice = "Choose a chat to review the shared item. Nothing is sent automatically." }
             }
             is SharedInbox.Received.Files -> {
-                val owner = session.attachments.value
-                if (owner == null) {
-                    notice = "Start or open a chat first, then share the file again. Nothing is " +
-                        "stored on a server, so a shared file has nowhere to wait."
-                } else {
-                    // One at a time: the attach path holds one file, which is also what the other
-                    // phone expects to receive at once.
-                    owner.send(received.uris.first())
-                    if (received.uris.size > 1) {
-                        notice = "Sending ${received.names.first()}. Share the other files one at a time."
-                    }
-                }
+                pendingShare = received
+                notice = "Choose a chat to review the shared item. Nothing is sent automatically."
             }
-            is SharedInbox.Received.Unusable -> notice = received.why
         }
+    }
+
+    /** Capture a full remembered pin and selected lifetime; never downgrade to a legacy transfer. */
+    private fun confirmSharedFile(peer: String, pin: String, uri: Uri): String? {
+        val pending = pendingShare as? SharedInbox.Received.Files
+        if (pending?.uris?.singleOrNull() != uri || !screenForeground || appLock.locked ||
+            (calculatorEnabled && calculatorLocked) || !session.isSelectedAttachmentPin(pin) ||
+            pin.substringBefore(' ') != peer || session.attachmentPinFor(peer) != pin ||
+            !session.features.choices.value.files ||
+            AppSwitches.blocked(AppSwitches.frozen(this), AppSwitches.Action.SEND_MESSAGE)) {
+            return "The chat or file permissions changed. Open a remembered chat and try again."
+        }
+        // An exported share activity must not be tricked into reading our own private providers.
+        val authority = uri.authority ?: return "The shared file is unavailable or access has expired."
+        val provider = runCatching { packageManager.resolveContentProvider(authority, 0) }.getOrNull()
+        if (provider?.applicationInfo?.uid == applicationInfo.uid ||
+            checkUriPermission(uri, android.os.Process.myPid(), android.os.Process.myUid(), Intent.FLAG_GRANT_READ_URI_PERMISSION) != PackageManager.PERMISSION_GRANTED)
+            return "The shared file is unavailable or access has expired."
+        val mailbox = session.attachmentMailbox
+        val lifetime = chatViewModel.settings.value.lifetimeSeconds
+        mailbox.notice(pin, "Saving file on this phone…")
+        val accepted = mailbox.enqueueDocument(pin, uri, lifetime) { result ->
+            mailbox.notice(pin, when (result) {
+                is OfflineAttachmentQueue.Result.Saved -> "File saved on this phone. Delivery requires a compatible phone with file transfers enabled."
+                is OfflineAttachmentQueue.Result.Failed -> result.reason
+            })
+        }
+        if (!accepted) return "Could not save the attachment. Check its size and available storage, then retry."
+        pendingShare = null; notice = null
+        return null
+    }
+
+    /** Add text as a draft, never send it; refuse rather than silently truncate the share. */
+    private fun addSharedText(peer: String, text: String): String? {
+        val pending = pendingShare as? SharedInbox.Received.Text
+        val selected = session.waitingPeer() ?: (session.connection.value as? ConnectionState.Connected)?.prompt?.peerDevice
+        if (pending?.value != text || !screenForeground || appLock.locked ||
+            (calculatorEnabled && calculatorLocked) || selected != peer ||
+            AppSwitches.blocked(AppSwitches.frozen(this), AppSwitches.Action.SEND_MESSAGE))
+            return "The chat changed. Open the intended chat and try again."
+        val old = chatViewModel.composer.value
+        val next = com.rpideas.secretmessage.preview.chat.ComposerPolicy.type(old, text)
+        if (com.rpideas.secretmessage.preview.chat.ComposerPolicy.textLength(next) -
+            com.rpideas.secretmessage.preview.chat.ComposerPolicy.textLength(old) != text.length)
+            return "The shared text does not fit in this message or contains unsupported characters."
+        chatViewModel.typeText(text)
+        pendingShare = null; notice = null
+        return null
     }
 
     override fun onStart() {
@@ -300,6 +364,10 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
 
     override fun onResume() {
         super.onResume()
+        // Do not delete the FileProvider source immediately after startActivity: the viewer opens
+        // it asynchronously. Clean it when we return, or on the next process cache cleanup.
+        temporaryViews.forEach { (owner, file) -> owner.discardTemporary(file) }
+        temporaryViews.clear()
         resumeCount++
         contactBook.refresh()
         chatViewModel.setForeground(true)
@@ -307,6 +375,8 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
             turnOffUnavailableLock()
         }
         screenForeground = true
+        // Foreground checks are automatic and rate-limited, including after a long pause.
+        SelfUpdate.checkInBackground(this)
     }
 
     override fun onPause() {
@@ -410,7 +480,9 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         }
         val contact = contactBook.find(deviceId) ?: return
         askForNotificationsOnce()
-        notice = session.requestChat(contact)
+        // Open the saved conversation immediately, without a network query on the UI thread.
+        // The session checks presence in the background and connects after peer verification.
+        notice = session.openAwayChat(contact)
     }
 
     /**
@@ -497,12 +569,14 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
     private fun openReceivedAttachment() {
         val controller = session.attachments.value ?: return
         materialiseIfNeeded(controller) { file ->
-            notice = when (val result = MediaOpener.open(this, file, "$packageName.files")) {
+            val result = MediaOpener.open(this, file, "$packageName.files")
+            notice = when (result) {
                 MediaOpener.Result.Opened -> null
                 MediaOpener.Result.NoViewer ->
                     "This phone has no app that opens ${file?.name?.substringAfterLast('.')?.uppercase() ?: "this file"}."
                 is MediaOpener.Result.Unavailable -> result.why
             }
+            result == MediaOpener.Result.Opened
         }
     }
 
@@ -512,19 +586,23 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         materialiseIfNeeded(controller) { file ->
             val result = MediaOpener.share(this, file, "$packageName.files", "Send this file on")
             if (result is MediaOpener.Result.Unavailable) notice = result.why
+            result == MediaOpener.Result.Opened
         }
     }
 
     /**
      * Gives [action] a readable file: the live receive when it is still in the cache, or a
-     * decrypted temporary of the stored copy when the cache is gone, deleted as soon as the answer
-     * comes back. The viewer only ever sees one file, for one request.
+     * decrypted temporary of the stored copy when the cache is gone. Keep it until the app resumes
+     * after the viewer, because launching an activity does not mean it has read the file yet.
      */
-    private fun materialiseIfNeeded(controller: AttachmentUiController, use: (java.io.File?) -> Unit) {
+    private fun materialiseIfNeeded(controller: AttachmentUiController, use: (java.io.File?) -> Boolean) {
         controller.openableFile()?.let { file -> use(file); return }
         val temporary = controller.materialiseStored()
-        use(temporary)
-        controller.discardTemporary(temporary)
+        val launched = use(temporary)
+        if (temporary != null) {
+            if (launched) temporaryViews.add(controller to temporary)
+            else controller.discardTemporary(temporary)
+        }
     }
 
     private fun acceptInvite(intent: Intent?) {

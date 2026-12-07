@@ -24,8 +24,8 @@ data class RemovalNotice(val messageId: String, val text: String)
  * Pure delivery/timer state machine adapted from the WhisperPad ChatViewModel.
  *
  * - A sent message starts a 30-second undelivered timer; only an authenticated DeliveryAck stops it.
- * - The 60–300 second countdown starts only when the recipient views a delivered message.
- * - Nothing is queued or retried; expired items are removed and a purge request is offered once.
+ * - A delivered message uses the chosen lifetime from delivery/receipt; viewing never restarts it.
+ * - Saved messages can be queued by the caller; expiry offers one best-effort purge request.
  *
  * Only payloads from an authenticated transport may be passed to [receive]. The preview has none.
  */
@@ -40,6 +40,11 @@ object ChatStateMachine {
          * default lifetime, not "no lifetime": nothing in this app lives forever.
          */
         lifetimeSeconds: Long = 0L,
+        /**
+         * True when this message can be kept for a peer that is not reachable, because the chat has
+         * a saved conversation to store it in. False keeps the old preview behaviour exactly.
+         */
+        queueWhenUndelivered: Boolean = false,
     ): ChatTransition {
         if (!PayloadValidator.isValidMessageId(messageId) || !PayloadValidator.isValidContent(content)) {
             return ChatTransition(messages)
@@ -55,11 +60,16 @@ object ChatStateMachine {
             isFromLocalUser = true,
             content = content,
             configuredViewSeconds = duration,
-            deliveryState = MessageDeliveryState.SENDING_UNDELIVERED,
-            deadlineElapsedMillis = ChatTimerPolicy.undeliveredDeadline(nowElapsedMillis),
+            deliveryState = if (queueWhenUndelivered) MessageDeliveryState.QUEUED_FOR_PEER
+                else MessageDeliveryState.SENDING_UNDELIVERED,
+            // A queued message has no clock yet: its lifetime starts when it reaches the other
+            // phone. That is the point of queuing — the person is not charged for the wait.
+            deadlineElapsedMillis = if (queueWhenUndelivered) null
+                else ChatTimerPolicy.undeliveredDeadline(nowElapsedMillis),
         )
+        val next = appendBounded(messages, message) ?: return ChatTransition(messages)
         val payload = DecryptedChatPayload.ChatMessagePayload(messageId, duration, content, lifetime)
-        return ChatTransition(bounded(messages + message), listOf(payload))
+        return ChatTransition(next, listOf(payload))
     }
 
     fun receive(
@@ -88,10 +98,12 @@ object ChatStateMachine {
                 )
             }
             is DecryptedChatPayload.PurgeNowSync -> {
-                // The time ran out. Say so, rather than leaving a silent gap.
-                val gone = messages.firstOrNull { it.id == payload.messageId }
+                // An older peer may use a shorter timer. A purge is not a user deletion: never
+                // let it override this copy's selected lifetime or delete an undelivered queue.
+                val gone = messages.firstOrNull { it.id == payload.messageId &&
+                    ChatTimerPolicy.isExpired(nowElapsedMillis, it.deadlineElapsedMillis) }
                 ChatTransition(
-                    messages = messages.filterNot { it.id == payload.messageId },
+                    messages = if (gone == null) messages else messages.filterNot { it.id == gone.id },
                     notices = if (gone == null) emptyList() else listOf(
                         RemovalNotice(gone.id,
                             RemovedNotice.text(RemovedNotice.Reason.REMOVED_BY_OTHER, gone.isFromLocalUser))),
@@ -104,7 +116,8 @@ object ChatStateMachine {
     fun recipientViewing(messages: List<EphemeralMessage>, nowElapsedMillis: Long): ChatTransition {
         val outbound = mutableListOf<DecryptedChatPayload>()
         val updated = messages.map { message ->
-            if (!message.isFromLocalUser && message.deliveryState == MessageDeliveryState.DELIVERED_WAITING_VIEW) {
+            if (!message.isFromLocalUser && message.deliveryState == MessageDeliveryState.DELIVERED_WAITING_VIEW &&
+                !ChatTimerPolicy.isExpired(nowElapsedMillis, message.deadlineElapsedMillis)) {
                 // The ack's duration field is a 16-bit value on the wire, so it is clipped here
                 // rather than wrapped. Sending the raw seconds for a seven-day message made the ack
                 // claim 18 hours. The sender ignores this value — its own copy decides the deadline
@@ -112,10 +125,10 @@ object ChatStateMachine {
                 outbound.add(DecryptedChatPayload.ViewedAck(message.id, message.configuredViewSeconds.coerceIn(0, 0xFFFF)))
                 message.copy(
                     deliveryState = MessageDeliveryState.VIEWED_COUNTING_DOWN,
-                    // Straight arithmetic, not a view-deadline helper: that clamped to the
-                    // slider's 300-second ceiling, which would cut a seven-day message down to five
-                    // minutes the moment its recipient opened it.
-                    deadlineElapsedMillis = nowElapsedMillis + message.configuredViewSeconds * 1_000L,
+                    // Viewing is not a new lifetime. Preserve the deadline from receipt; older
+                    // history without one gets a bounded fallback rather than living forever.
+                    deadlineElapsedMillis = message.deadlineElapsedMillis
+                        ?: nowElapsedMillis + message.configuredViewSeconds * 1_000L,
                 )
             } else {
                 message
@@ -152,7 +165,15 @@ object ChatStateMachine {
         nowElapsedMillis: Long,
         recipientIsViewing: Boolean,
     ): ChatTransition {
-        if (messages.any { it.id == payload.messageId }) return ChatTransition(messages)
+        val existing = messages.firstOrNull { it.id == payload.messageId }
+        if (existing != null) {
+            // A lost acknowledgement can cause a retry. Re-ack the exact same incoming content
+            // without adding a duplicate or restarting its lifetime. Never ack a conflicting ID.
+            return if (!existing.isFromLocalUser && existing.content == payload.content &&
+                !ChatTimerPolicy.isExpired(nowElapsedMillis, existing.deadlineElapsedMillis)) {
+                ChatTransition(messages, listOf(DecryptedChatPayload.DeliveryAck(payload.messageId)))
+            } else ChatTransition(messages)
+        }
         // The sender's lifetime governs here too, so both phones count the same duration. A payload
         // that states none (0) gets the default; it must not fall back to the old view-timer field,
         // which is what used to shorten a seven-day message to five minutes.
@@ -178,16 +199,20 @@ object ChatStateMachine {
                 armed
             },
         )
+        // Never acknowledge a new message that cannot be retained. In particular, an incoming
+        // burst must not displace a local message waiting for the other phone.
+        val next = appendBounded(messages, message) ?: return ChatTransition(messages)
         val outbound = mutableListOf<DecryptedChatPayload>(DecryptedChatPayload.DeliveryAck(payload.messageId))
         if (recipientIsViewing) outbound.add(DecryptedChatPayload.ViewedAck(payload.messageId, duration))
-        return ChatTransition(bounded(messages + message), outbound)
+        return ChatTransition(next, outbound)
     }
 
     private fun markDelivered(message: EphemeralMessage, messageId: String, nowElapsedMillis: Long): EphemeralMessage {
+        val waitingQueued = message.deliveryState == MessageDeliveryState.QUEUED_FOR_PEER
         val stillWaiting = message.id == messageId &&
             message.isFromLocalUser &&
-            message.deliveryState == MessageDeliveryState.SENDING_UNDELIVERED &&
-            !ChatTimerPolicy.isExpired(nowElapsedMillis, message.deadlineElapsedMillis)
+            (waitingQueued || message.deliveryState == MessageDeliveryState.SENDING_UNDELIVERED) &&
+            (waitingQueued || !ChatTimerPolicy.isExpired(nowElapsedMillis, message.deadlineElapsedMillis))
         return if (stillWaiting) {
             // The lifetime clock runs from Send, so delivering the message must not clear it —
             // clearing it here is what made a long-lived message never expire at all.
@@ -202,21 +227,39 @@ object ChatStateMachine {
 
     private fun startSenderCountdown(message: EphemeralMessage, messageId: String, nowElapsedMillis: Long): EphemeralMessage {
         if (message.id != messageId || !message.isFromLocalUser) return message
-        val awaitingView = message.deliveryState == MessageDeliveryState.DELIVERED_WAITING_VIEW ||
-            (
-                message.deliveryState == MessageDeliveryState.SENDING_UNDELIVERED &&
-                    !ChatTimerPolicy.isExpired(nowElapsedMillis, message.deadlineElapsedMillis)
-                )
+        val awaitingView = (message.deliveryState == MessageDeliveryState.DELIVERED_WAITING_VIEW ||
+            message.deliveryState == MessageDeliveryState.SENDING_UNDELIVERED) &&
+            !ChatTimerPolicy.isExpired(nowElapsedMillis, message.deadlineElapsedMillis)
         if (!awaitingView) return message
         // The message's own duration governs; the peer's echo cannot extend or shorten it. That
         // duration is the chosen lifetime, which for a long-lived message is far past 300 seconds —
         // clamping it to the slider's range is what made a 7-day message die after five minutes.
         return message.copy(
             deliveryState = MessageDeliveryState.VIEWED_COUNTING_DOWN,
-            deadlineElapsedMillis = nowElapsedMillis + message.configuredViewSeconds * 1_000L,
+            // If delivery was already acknowledged, viewing must not restart its clock. A legacy
+            // unacknowledged message gets its lifetime here because viewing proves receipt.
+            deadlineElapsedMillis = if (message.deliveryState == MessageDeliveryState.DELIVERED_WAITING_VIEW)
+                message.deadlineElapsedMillis ?: nowElapsedMillis + message.configuredViewSeconds * 1_000L
+            else nowElapsedMillis + message.configuredViewSeconds * 1_000L,
         )
     }
 
-    private fun bounded(messages: List<EphemeralMessage>): List<EphemeralMessage> =
-        if (messages.size <= MAX_MESSAGES_IN_MEMORY) messages else messages.takeLast(MAX_MESSAGES_IN_MEMORY)
+    /** Restore all waiting local messages, even if an older version saved more than today's cap. */
+    fun boundRestored(messages: List<EphemeralMessage>): List<EphemeralMessage> {
+        val queuedCount = messages.count { ChatTimerPolicy.isQueued(it.isFromLocalUser, it.deliveryState) }
+        val historySlots = (MAX_MESSAGES_IN_MEMORY - queuedCount).coerceAtLeast(0)
+        val historyToKeep = messages.indices.filterNot { index ->
+            val item = messages[index]
+            ChatTimerPolicy.isQueued(item.isFromLocalUser, item.deliveryState)
+        }.takeLast(historySlots).toSet()
+        return messages.filterIndexed { index, item ->
+            ChatTimerPolicy.isQueued(item.isFromLocalUser, item.deliveryState) || index in historyToKeep
+        }
+    }
+
+    /** Make room using old nonqueued history only; refuse rather than lose a waiting message. */
+    private fun appendBounded(messages: List<EphemeralMessage>, message: EphemeralMessage): List<EphemeralMessage>? {
+        val result = boundRestored(messages + message)
+        return if (result.any { it.id == message.id } && result.size <= MAX_MESSAGES_IN_MEMORY) result else null
+    }
 }

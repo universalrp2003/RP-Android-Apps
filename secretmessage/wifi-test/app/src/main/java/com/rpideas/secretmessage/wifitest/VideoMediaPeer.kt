@@ -115,7 +115,8 @@ internal class VideoMediaPeer private constructor(
         // No camera: skip the capture object entirely. The video track stays in the session but
         // disabled, so the call still connects and this side simply publishes nothing. A missing
         // camera must not be able to fail a call.
-        if (cameraPermitted()) {
+        if (hasCamera()) {
+            // Constructing the disabled wrapper opens no camera. startFront rechecks permission.
             camera = ForegroundVideoCamera(app, graphics.eglBaseContext, videoInput, video,
                 { permitted() && connected.get() }, { post { fail() } }, { facing -> post { onFacingChanged(facing) } })
         }
@@ -208,23 +209,38 @@ internal class VideoMediaPeer private constructor(
             }
         }
     }
+    /** No recording or telemetry: local counters only while this permitted call is connected. */
+    fun sampleAudio(callback: (VideoAudioDiagnostics) -> Unit) = post {
+        if (!connected.get() || !permitted()) return@post
+        peer?.getStats { report ->
+            if (!closed.get() && connected.get()) {
+                val values = report.statsMap.values.map { it.type to it.members }
+                runCatching { callback(VideoAudioDiagnostics.from(values)) }
+            }
+        }
+    }
+
     /** Sinks and their renderers remain owned by the UI; detach before releasing the EGL context. */
     fun setSinks(local: VideoSink?, remote: VideoSink?) = post {
         localSink?.let { localVideo?.removeSink(it) }; remoteSink?.let { remoteVideo?.removeSink(it) }
         localSink = local; remoteSink = remote
         local?.let { localVideo?.addSink(it) }; remote?.let { remoteVideo?.addSink(it) }
     }
+    override fun startAudio(): Boolean = synchronized(captureLock) {
+        if (!connected.get() || !permitted()) return@synchronized false
+        try {
+            peer?.setAudioRecording(true) ?: return@synchronized false
+            val track = audioTrack ?: return@synchronized false
+            track.setEnabled(!muted)
+            track.enabled() == !muted
+        } catch (_: Exception) { false }
+    }
     override fun startFrontCamera(): Boolean = synchronized(captureLock) {
         if (!connected.get() || !permitted()) return@synchronized false
         val device = camera ?: return@synchronized false
         if (!device.startFront()) return@synchronized false
         if (!permitted() || !connected.get()) { device.stop(); return@synchronized false }
-        try {
-            peer?.setAudioRecording(true) ?: run { device.stop(); return@synchronized false }
-            val track = audioTrack ?: run { device.stop(); return@synchronized false }
-            track.setEnabled(!muted)
-            if (track.enabled() != !muted) { device.stop(); false } else true
-        } catch (_: Exception) { device.stop(); false }
+        true
     }
     override fun switchCamera(): Boolean = permitted() && connected.get() && camera?.switchCamera() == true
     override fun stopCamera(): Boolean = camera?.stop() == true

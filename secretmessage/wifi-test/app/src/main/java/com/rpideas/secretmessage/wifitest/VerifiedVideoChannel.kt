@@ -5,7 +5,12 @@ package com.rpideas.secretmessage.wifitest
  * and close it on session end.
  * It never transports frames/audio and does not itself authorize capture.
  */
-internal class VerifiedVideoChannel(private val sendMls: (String) -> Boolean) {
+internal class VerifiedVideoChannel private constructor(
+    private val sendBound: (Handle, String) -> Boolean,
+    private val dispatch: (() -> Unit) -> Unit,
+) {
+    /** Synchronous adapter for isolated tests. Production uses an ordered async dispatcher. */
+    constructor(sendMls: (String) -> Boolean) : this({ _, wire -> sendMls(wire) }, { it() })
     data class Handle(val generation: Long, val peerId: String, val peerKey: String)
     interface Listener {
         fun onSignal(handle: Handle, signal: VideoInvitationCodec.Signal)
@@ -31,23 +36,24 @@ internal class VerifiedVideoChannel(private val sendMls: (String) -> Boolean) {
     @Synchronized fun detach(handle: Handle, receiver: Listener) {
         if (handle == current && listener === receiver) listener = null
     }
-    @Synchronized fun send(handle: Handle, signal: VideoInvitationCodec.Signal): Boolean {
-        if (handle != current) return false
+    fun send(handle: Handle, signal: VideoInvitationCodec.Signal): Boolean {
         val encoded = runCatching { VideoInvitationCodec.encode(signal) }.getOrNull() ?: return false
-        return runCatching { sendMls(encoded) }.getOrDefault(false)
+        if (synchronized(this) { handle != current }) return false
+        // Never hold this monitor across transport: the production callback atomically rechecks
+        // session, peer and switches under the session lock before sending.
+        return runCatching { sendBound(handle, encoded) }.getOrDefault(false)
     }
-    /** Recognized frames are never exposed as ordinary chat, even with no listener attached. */
+    /** Recognized frames are never exposed as chat; queued dispatch remains bound to its handle. */
     fun receive(encoded: String): Boolean {
         val signal = VideoInvitationCodec.decode(encoded) ?: return false
-        val target = synchronized(this) {
-            val h = current ?: return true
-            val receiver = listener ?: return true
-            h to receiver
-        }
-        // close() can race dispatch: listeners must recheck the current handle before acting.
-        runCatching { target.second.onSignal(target.first, signal) }
+        val handle = synchronized(this) { current } ?: return true
+        runCatching { dispatch {
+            val target = synchronized(this) { if (handle == current) listener else null }
+            runCatching { target?.onSignal(handle, signal) }
+        } }
         return true
     }
+
     fun close() {
         val target = synchronized(this) {
             val h = current ?: return
@@ -55,6 +61,12 @@ internal class VerifiedVideoChannel(private val sendMls: (String) -> Boolean) {
             current = null; listener = null
             h to receiver
         }
-        runCatching { target.second?.onClosed(target.first) }
+        // Teardown may hold the session lock; never synchronously enter a coordinator that may
+        // itself be waiting for that lock to send. The handle was invalidated above.
+        runCatching { dispatch { runCatching { target.second?.onClosed(target.first) } } }
+    }
+    companion object {
+        fun withBoundSend(send: (Handle, String) -> Boolean, dispatch: (() -> Unit) -> Unit) =
+            VerifiedVideoChannel(send, dispatch)
     }
 }

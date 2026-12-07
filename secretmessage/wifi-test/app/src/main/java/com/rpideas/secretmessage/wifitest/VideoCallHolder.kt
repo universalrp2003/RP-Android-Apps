@@ -12,11 +12,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.webrtc.EglBase
 import org.webrtc.SurfaceViewRenderer
+import org.webrtc.VideoSink
 import java.security.SecureRandom
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
-/** Foreground chat owns video. Never retain an Activity or continue capture on pause. */
+/** Session owns invitation signaling; media capture remains foreground-only. No Activity is retained. */
 internal class VideoCallHolder private constructor(
     context: Context,
     private val session: LanChatSession,
@@ -28,22 +29,24 @@ internal class VideoCallHolder private constructor(
     private val permissionPrompt = AtomicBoolean(false)
     private val closed = AtomicBoolean(false)
     private val activePeers = AtomicInteger(0)
+    @Volatile private var videoPeer: VideoMediaPeer? = null
+    private val mutableAudioDiagnostics = MutableStateFlow<VideoAudioDiagnostics?>(null)
+    val audioDiagnostics: StateFlow<VideoAudioDiagnostics?> = mutableAudioDiagnostics.asStateFlow()
+    private var lastAudioSample = 0L
     private val audio = session.audioUseGate.newLease()
     private val mutableState = MutableStateFlow(VideoCallCoordinator.State())
-    /**
-     * A video call uses the loudspeaker for its whole length, with no toggle.
-     *
-     * A video call is held at arm's length in front of the face: the earpiece is the wrong speaker
-     * for it, and every other video-calling app routes to the loudspeaker for the same reason. The
-     * owner's report was simply "video call must use loudspeaker automatically". The route is taken
-     * when the call becomes connected and released when the holder closes, so it cannot leak into
-     * the next call or into music playback.
-     */
+    // Phones still start on loudspeaker; TVs keep Android's default route, like working voice calls.
+    // A television may play through HDMI or another non-speaker communication device.
     private val speakerRoute = VoiceSpeakerRoute(AndroidVoiceSpeakerRoute(app))
     private var speakerHeld = false
+    private val mutableSpeaker = MutableStateFlow(false)
+    val speaker: StateFlow<Boolean> = mutableSpeaker.asStateFlow()
     val state: StateFlow<VideoCallCoordinator.State> = mutableState.asStateFlow()
     private val mutableFront = MutableStateFlow(true)
     val front: StateFlow<Boolean> = mutableFront.asStateFlow()
+    private val frameSeen = AtomicBoolean(false)
+    private val mutableRemoteFrame = MutableStateFlow(false)
+    val remoteFrame: StateFlow<Boolean> = mutableRemoteFrame.asStateFlow()
     @Volatile private var graphics: EglBase? = null
     @Volatile var localRenderer: SurfaceViewRenderer? = null
         private set
@@ -75,50 +78,83 @@ internal class VideoCallHolder private constructor(
      */
     fun hasCamera(): Boolean =
         app.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
+    private fun cameraPermitted(): Boolean = hasCamera() &&
+        ContextCompat.checkSelfPermission(app, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+    private fun callsAllowed(): Boolean = session.features.choices.value.calls &&
+        !AppSwitches.blocked(AppSwitches.frozen(app), AppSwitches.Action.RECEIVE_CALL_ALERT)
     private fun canCapture(): Boolean = VideoForegroundPolicy.canCapture(resumed.get(), permissions(),
-        session.features.choices.value.calls, closed.get(), session.videoSignals.handle() == handle)
+        callsAllowed(), closed.get(), session.videoSignals.handle() == handle)
     private fun canSignal(): Boolean = VideoForegroundPolicy.canSignal(resumed.get(), permissionPrompt.get(),
-        state.value.invitation.phase, permissions(), session.features.choices.value.calls, closed.get())
+        state.value.invitation.phase, permissions(), callsAllowed(), closed.get())
     private val coordinator = VideoCallCoordinator(session.videoSignals, handle, SystemClock::elapsedRealtime,
         ::canSignal, VideoCallCoordinator.MediaFactory { initiator, events ->
             val root = graphics ?: return@MediaFactory null
             val local = localRenderer ?: return@MediaFactory null
             val remote = remoteRenderer ?: return@MediaFactory null
             activePeers.incrementAndGet()
+            // Select the call route after both people accepted but before WebRTC opens audio.
+            // Some devices do not reliably switch a running AudioTrack to a new route.
+            if (!RingPresentation.isTelevision(app)) applyVideoSpeaker(true)
             // A device without a camera still joins: it just does not publish a video track.
-            // `canCapture` already reports false for it, and the peer starts audio-only.
+            // Audio and video capture are authorized independently after the connection.
             val peer = VideoMediaPeer.start(app, initiator, true, true, true, ::canCapture, events,
                 {}, { front -> main.post { if (!closed.get()) { mutableFront.value = front; local.setMirror(front) } } }, root.eglBaseContext)
             if (peer == null) { activePeers.decrementAndGet(); return@MediaFactory null }
-            peer.setSinks(local, remote)
+            videoPeer = peer
+            // Track actual frames as well as optional status hints so older peers without those
+            // hints still show their video rather than a permanent waiting overlay.
+            val remoteSink = VideoSink { frame ->
+                remote.onFrame(frame)
+                if (frameSeen.compareAndSet(false, true)) main.post {
+                    if (!closed.get()) mutableRemoteFrame.value = true
+                }
+            }
+            peer.setSinks(local, remoteSink)
             object : VideoCallCoordinator.Media by peer {
                 override fun closeWhenReleased(onReleased: () -> Unit) {
                     peer.closeWhenReleased {
+                        if (videoPeer === peer) videoPeer = null
                         activePeers.decrementAndGet()
                         onReleased()
                         main.post { releaseGraphicsIfClosed() }
                     }
                 }
             }
-        }, audio) { next ->
+        }, audio, { next ->
             mutableState.value = next
-            applyVideoSpeaker(next.connected)
+            if (!next.connected) mutableAudioDiagnostics.value = null
+            if (!next.connecting && !next.connected) applyVideoSpeaker(false)
             // Feed the connection-check screen a real outcome rather than a separate guess.
             session.report.noteCallState("video", next.connected, next.connecting, next.error)
             // Keep alert state and UI objects on the main thread.
-            main.post { updateAlerts() }
-        }
+            main.post {
+                if (!next.connected || next.remoteCamera == VideoCallCoordinator.RemoteCamera.OFF ||
+                    next.remoteCamera == VideoCallCoordinator.RemoteCamera.UNAVAILABLE) {
+                    frameSeen.set(false); mutableRemoteFrame.value = false; remoteRenderer?.clearImage()
+                }
+                updateAlerts()
+                if (next.error == "closed") close()
+            }
+        }, ::hasCamera, ::cameraPermitted)
     private val timer = object : Runnable {
         override fun run() {
             if (closed.get()) return
             coordinator.tick()
+            val peer = videoPeer
+            val now = SystemClock.elapsedRealtime()
+            if (peer != null && state.value.connected && now - lastAudioSample >= 3_000L) {
+                lastAudioSample = now
+                peer.sampleAudio { diagnostics ->
+                    if (!closed.get() && videoPeer === peer && state.value.connected) mutableAudioDiagnostics.value = diagnostics
+                }
+            }
             if (!closed.get()) main.postDelayed(this, 1_000)
         }
     }
     private fun updateAlerts() {
         if (closed.get()) return
         val next = state.value
-        val incomingCall = resumed.get() && next.invitation.phase == VideoInvitation.Phase.RINGING_IN
+        val incomingCall = callsAllowed() && next.invitation.phase == VideoInvitation.Phase.RINGING_IN
         val outgoingCall = resumed.get() && next.invitation.phase in setOf(VideoInvitation.Phase.PROBING, VideoInvitation.Phase.RINGING_OUT)
         if (incomingCall != ringing) { ringing = incomingCall; if (ringing) incoming.start() else incoming.stop() }
         if (outgoingCall != calling) { calling = outgoingCall; if (calling) ringback.start() else ringback.stop() }
@@ -149,7 +185,9 @@ internal class VideoCallHolder private constructor(
     fun setPermissionPrompt(value: Boolean) { permissionPrompt.set(value) }
     fun setResumed(value: Boolean) {
         resumed.set(value)
-        if (!value && (!permissionPrompt.get() || state.value.invitation.phase == VideoInvitation.Phase.ACCEPTED)) coordinator.foregroundLost()
+        if (!value && state.value.invitation.phase in setOf(VideoInvitation.Phase.PROBING,
+                VideoInvitation.Phase.RINGING_OUT, VideoInvitation.Phase.ACCEPTED) &&
+            (!permissionPrompt.get() || state.value.invitation.phase == VideoInvitation.Phase.ACCEPTED)) coordinator.foregroundLost()
         main.post { updateAlerts() }
     }
     fun isResumed() = resumed.get() && !closed.get()
@@ -166,17 +204,22 @@ internal class VideoCallHolder private constructor(
     fun cameraOff() = coordinator.turnCameraOff()
     fun cameraOn() = coordinator.turnCameraOn()
     fun switchCamera() = coordinator.switchCamera()
-    /** Route to the loudspeaker while connected; release it the moment the call is not. */
-    private fun applyVideoSpeaker(connected: Boolean) {
-        if (connected && !speakerHeld) speakerHeld = runCatching { speakerRoute.setSpeaker(true) }.getOrDefault(false)
-        else if (!connected && speakerHeld) { runCatching { speakerRoute.close() }; speakerHeld = false }
+    /** Keep the selected route for setup and the connected call; release it on teardown. */
+    @Synchronized private fun applyVideoSpeaker(enabled: Boolean): Boolean {
+        if (enabled == speakerHeld) return true
+        val ok = runCatching { speakerRoute.setSpeaker(enabled) }.getOrDefault(false)
+        if (ok) { speakerHeld = enabled; mutableSpeaker.value = enabled }
+        return ok
     }
+    /** Explicit user override; switching off returns routing to Android. */
+    @Synchronized fun setSpeaker(enabled: Boolean): Boolean =
+        !closed.get() && state.value.connected && applyVideoSpeaker(enabled)
 
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
         resumed.set(false); permissionPrompt.set(false); main.removeCallbacks(timer)
         // Always hand the audio route back, whoever took it last.
-        runCatching { speakerRoute.close() }; speakerHeld = false
+        applyVideoSpeaker(false)
         coordinator.hangup(); coordinator.shutdown()
         incoming.close(); ringback.close()
         main.post { releaseGraphicsIfClosed() }
@@ -200,11 +243,15 @@ internal class VideoCallHolder private constructor(
 
 internal object VideoCallHolders {
     @Volatile private var current: VideoCallHolder? = null
+    private val mutableCurrent = MutableStateFlow<VideoCallHolder?>(null)
+    val active: StateFlow<VideoCallHolder?> = mutableCurrent.asStateFlow()
     @Synchronized fun obtain(context: Context, session: LanChatSession, handle: VerifiedVideoChannel.Handle): VideoCallHolder? {
         current?.let { if (it.handle == handle && it.isCurrent() && it.owns(session)) return it else it.close() }
-        return VideoCallHolder.create(context, session, handle)?.also { current = it }
+        return VideoCallHolder.create(context, session, handle)?.also { current = it; mutableCurrent.value = it }
     }
     fun hasOngoingCall(session: LanChatSession): Boolean = current?.let { it.owns(session) && it.protectsChatFromTimeout() } == true
     fun disableCalls(session: LanChatSession) { current?.takeIf { it.owns(session) }?.hangup() }
-    @Synchronized fun remove(holder: VideoCallHolder) { if (current === holder) current = null }
+    @Synchronized fun remove(holder: VideoCallHolder) {
+        if (current === holder) { current = null; mutableCurrent.value = null }
+    }
 }

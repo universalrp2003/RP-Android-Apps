@@ -288,7 +288,7 @@ STEP="settings and tone preview"
 tap content-desc "Preview settings"
 # The 60–300 second slider is gone; the lifetime choices are the only duration control.
 wait_for text "How long each message lasts"
-wait_for text "6 hours"
+wait_for text "2 hours 48 minutes"
 wait_for text "Crystal Pulse"
 wait_for text "Notification tone"
 tap content-desc "Play Crystal Pulse"
@@ -304,7 +304,13 @@ wait_for text "Undo"
 check_large_pad "Picture drawing pad" "Send picture"
 tap text "Letter"
 wait_for text "+ Insert letter"
-wait_for content-desc "Medium letter size"
+# The owner removed the S / M / L selectors; inserted letters use the fixed Large size.
+# Check the live semantics rather than waiting for the old Medium selector to reappear.
+for size in Small Medium Large; do
+  if find_node content-desc "$size letter size" >/dev/null; then
+    fail "Unexpected letter-size selector: $size"
+  fi
+done
 check_large_pad "Letter drawing pad" "+ Insert letter"
 tap text "Keyboard"
 wait_for text "?123"

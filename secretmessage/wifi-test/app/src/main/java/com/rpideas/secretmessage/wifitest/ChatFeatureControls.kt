@@ -1,6 +1,7 @@
 package com.rpideas.secretmessage.wifitest
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
@@ -34,35 +35,34 @@ import com.rpideas.secretmessage.preview.ui.PanelRaised
 /** Local controls, not claims about the peer's settings. */
 @Composable
 internal fun ChatFeatureControls(files: Boolean, calls: Boolean, sound: Boolean, screenshots: Boolean,
-                                 onFiles: (Boolean) -> Unit, onCalls: (Boolean) -> Unit, onSound: (Boolean) -> Unit) {
-    // One row, four things: the three switches and the screenshot state.
-    //
-    // The screenshot sentence used to sit on a line of its own under the switches, which cost a
-    // whole row of the chat's height for one line of small text. The owner circled that line with
-    // an orange arrow towards this row — "move screenshot camera to the voice call file attach on
-    // off line". The camera is now the fourth item and the sentence survives as what a screen
-    // reader says, so nothing the person is told has changed, only where it is drawn.
+                                 onFiles: (Boolean) -> Unit, onCalls: (Boolean) -> Unit, onSound: (Boolean) -> Unit,
+                                 autoDownload: Boolean, onAutoDownload: (Boolean) -> Unit) {
+    // Keep the existing call and sound controls while putting automatic downloads on the
+    // same compact row. Equal-width slots also fit small phones without an extra line.
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
+        Modifier.fillMaxWidth().padding(horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FeatureSwitch(Icons.Default.AttachFile, tr("File and voice message transfers"), files, onFiles)
-        FeatureSwitch(Icons.Default.Call, tr("Voice calls"), calls, onCalls)
-        FeatureSwitch(Icons.Default.VolumeUp, tr("Chat message sound"), sound, onSound)
-        // A state, not a switch: screenshots are a phone setting, and the app only reports it.
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            FeatureSwitch(Icons.Default.AttachFile, tr("File and voice message transfers"), files, onFiles)
+        }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            FeatureSwitch(Icons.Default.Call, tr("Voice calls"), calls, onCalls)
+        }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            FeatureSwitch(Icons.Default.VolumeUp, tr("Chat message sound"), sound, onSound)
+        }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            FeatureSwitch(Icons.Default.Download, tr("Auto-download files"), autoDownload, onAutoDownload)
+        }
         Box(
-            modifier = Modifier
-                .size(48.dp)
+            modifier = Modifier.size(40.dp)
                 .semantics { contentDescription = tr("Screenshots allowed on this phone") },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                if (screenshots) Icons.Default.PhotoCamera else Icons.Default.NoPhotography,
-                contentDescription = null,
-                tint = if (screenshots) Accent else Muted,
-                modifier = Modifier.size(15.dp),
-            )
+            Icon(if (screenshots) Icons.Default.PhotoCamera else Icons.Default.NoPhotography,
+                contentDescription = null, tint = if (screenshots) Accent else Muted,
+                modifier = Modifier.size(15.dp))
         }
     }
 }

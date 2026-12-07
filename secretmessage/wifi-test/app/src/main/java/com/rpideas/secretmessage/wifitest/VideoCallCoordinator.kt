@@ -15,12 +15,16 @@ internal class VideoCallCoordinator(
     private val mediaFactory: MediaFactory,
     private val audio: VoiceCallCoordinator.AudioReservation,
     private val onState: (State) -> Unit,
+    private val hasCamera: () -> Boolean = { true },
+    private val cameraPermitted: () -> Boolean = { true },
 ) : VerifiedVideoChannel.Listener {
     enum class DescriptionType { OFFER, ANSWER }
     interface Media {
         fun description(type: DescriptionType, sdp: String)
         fun candidate(mid: String, line: Int, text: String)
-        /** Start the front camera only after verified transport and current consent/permission. */
+        /** Start audio only after verified transport and current consent/permission. */
+        fun startAudio(): Boolean
+        /** Start a camera only after verified transport and current consent/permission. */
         fun startFrontCamera(): Boolean
         fun switchCamera(): Boolean
         fun stopCamera(): Boolean
@@ -35,9 +39,11 @@ internal class VideoCallCoordinator(
         fun failed()
     }
     fun interface MediaFactory { fun open(initiator: Boolean, events: MediaEvents): Media? }
+    enum class RemoteCamera { ON, OFF, UNAVAILABLE }
     data class State(val invitation: VideoInvitation.State = VideoInvitation.State(),
                      val connecting: Boolean = false, val connected: Boolean = false,
-                     val cameraOn: Boolean = false, val muted: Boolean = false, val error: String? = null)
+                     val cameraOn: Boolean = false, val muted: Boolean = false, val error: String? = null,
+                     val remoteCamera: RemoteCamera? = null)
 
     private var state = State()
     private var media: Media? = null
@@ -106,13 +112,13 @@ internal class VideoCallCoordinator(
     @Synchronized fun turnCameraOff() {
         if (!current() || !state.connected || !state.cameraOn) return
         if (media?.stopCamera() != true) { abort("camera"); return }
-        state = state.copy(cameraOn = false); emit()
+        state = state.copy(cameraOn = false); announceCamera(); emit()
     }
     /** Restarting capture is another explicit user action and rechecks every permission. */
     @Synchronized fun turnCameraOn(): Boolean {
-        if (!current() || !allowed() || !state.connected || state.cameraOn) return false
+        if (!current() || !allowed() || !state.connected || state.cameraOn || !cameraPermitted()) return false
         if (media?.startFrontCamera() != true) return false
-        state = state.copy(cameraOn = true); emit(); return true
+        state = state.copy(cameraOn = true); announceCamera(); emit(); return true
     }
     @Synchronized fun mute(value: Boolean) {
         if (!current() || !allowed() || !state.connected) return
@@ -131,7 +137,15 @@ internal class VideoCallCoordinator(
             if (old.phase == VideoInvitation.Phase.RINGING_OUT && state.invitation.phase == VideoInvitation.Phase.ACCEPTED) startMedia()
             return@synchronized
         }
-        if (old.phase != VideoInvitation.Phase.ACCEPTED || old.id != signal.callId || media == null) return@synchronized
+        if (old.phase != VideoInvitation.Phase.ACCEPTED || old.id != signal.callId) return@synchronized
+        val remoteCamera = when (signal.kind) {
+            VideoInvitationCodec.Kind.CAMERA_ON -> RemoteCamera.ON
+            VideoInvitationCodec.Kind.CAMERA_OFF -> RemoteCamera.OFF
+            VideoInvitationCodec.Kind.CAMERA_UNAVAILABLE -> RemoteCamera.UNAVAILABLE
+            else -> null
+        }
+        if (remoteCamera != null) { state = state.copy(remoteCamera = remoteCamera); emit(); return@synchronized }
+        if (media == null) return@synchronized
         when (signal.kind) {
             VideoInvitationCodec.Kind.OFFER, VideoInvitationCodec.Kind.ANSWER -> {
                 val type = if (signal.kind == VideoInvitationCodec.Kind.OFFER) DescriptionType.OFFER else DescriptionType.ANSWER
@@ -188,8 +202,13 @@ internal class VideoCallCoordinator(
                 if (!allowed()) { foregroundLost(); return@synchronized }
                 if (!localDescriptionSent || !remoteDescriptionReceived) { abort("description"); return@synchronized }
                 val opened = media ?: run { abort("media"); return@synchronized }
-                if (!opened.startFrontCamera()) { abort("camera"); return@synchronized }
-                deadline = 0; state = state.copy(connecting = false, connected = true, cameraOn = true); emit()
+                if (!opened.startAudio()) { abort("media"); return@synchronized }
+                val tryCamera = hasCamera() && cameraPermitted()
+                val cameraOn = tryCamera && opened.startFrontCamera()
+                // A failed camera start may hold resources; keep the call only when shutdown is confirmed.
+                if (tryCamera && !cameraOn && !opened.stopCamera()) { abort("camera"); return@synchronized }
+                deadline = 0; state = state.copy(connecting = false, connected = true, cameraOn = cameraOn)
+                announceCamera(); emit()
             }
             override fun failed() = synchronized(this@VideoCallCoordinator) { if (active(id)) abort("media") }
         }
@@ -223,6 +242,13 @@ internal class VideoCallCoordinator(
         if (notifyPeer && id != null && current()) channel.send(handle, VideoInvitationCodec.Signal(VideoInvitationCodec.Kind.END, id))
         state = state.copy(invitation = VideoInvitation.State(VideoInvitation.Phase.ENDED, failure = VideoInvitation.Failure.CANCELLED),
             connecting = false, connected = false, cameraOn = false, error = reason); emit()
+    }
+    private fun announceCamera() {
+        val id = state.invitation.id ?: return
+        val kind = if (state.cameraOn) VideoInvitationCodec.Kind.CAMERA_ON
+            else if (!hasCamera()) VideoInvitationCodec.Kind.CAMERA_UNAVAILABLE else VideoInvitationCodec.Kind.CAMERA_OFF
+        // Optional display hint; older peers ignore it. Never treat it as consent or media proof.
+        channel.send(handle, VideoInvitationCodec.Signal(kind, id))
     }
     private fun emit() { runCatching { onState(state) } }
     private fun future(time: Long, duration: Long) = if (time > Long.MAX_VALUE - duration) Long.MAX_VALUE else time + duration

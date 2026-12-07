@@ -333,7 +333,7 @@ echo "::notice title=Emulator step::${STEP}"
 timeout 900 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.AttachmentUiNativeTest \
   com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/attachment-ui.log" 2>&1 \
   || fail "$(cat "$WORK/attachment-ui.log")"
-grep -q 'OK (3 tests)' "$WORK/attachment-ui.log" || fail "$(cat "$WORK/attachment-ui.log")"
+grep -q 'OK (4 tests)' "$WORK/attachment-ui.log" || fail "$(cat "$WORK/attachment-ui.log")"
 STEP="short private voice-note recording, emulator microphone (not an audible or two-phone test)"
 echo "::notice title=Emulator step::${STEP}"
 timeout 900 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VoiceNoteRecordingNativeTest \
@@ -346,6 +346,18 @@ timeout 900 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.
   com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/voice-note-storage.log" 2>&1 \
   || fail "$(cat "$WORK/voice-note-storage.log")"
 grep -q 'OK (1 test)' "$WORK/voice-note-storage.log" || fail "$(cat "$WORK/voice-note-storage.log")"
+STEP="attachment queue Android Keystore and key-loss protection, emulator only"
+echo "::notice title=Emulator step::${STEP}"
+timeout 900 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.AttachmentQueueKeystoreNativeTest \
+  com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/attachment-queue-keystore.log" 2>&1 \
+  || fail "$(tail -n 80 "$WORK/attachment-queue-keystore.log")"
+grep -q 'OK (10 tests)' "$WORK/attachment-queue-keystore.log" || fail "$(tail -n 80 "$WORK/attachment-queue-keystore.log")"
+STEP="offline text persistence, peer binding, deletion and corrupted-history guards, emulator only"
+echo "::notice title=Emulator step::${STEP}"
+timeout 900 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.OfflineTextPersistenceNativeTest \
+  com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/offline-text-persistence.log" 2>&1 \
+  || fail "$(cat "$WORK/offline-text-persistence.log")"
+grep -q 'OK (24 tests)' "$WORK/offline-text-persistence.log" || fail "$(cat "$WORK/offline-text-persistence.log")"
 STEP="embedded Tamilan keyboard, emulator only"
 echo "::notice title=Emulator step::${STEP}"
 timeout 900 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.preview.ui.EmbeddedKeyboardNativeTest \
@@ -385,6 +397,13 @@ if [[ -n "$PHONE_TO_PHONE_APK" ]]; then
     || fail "$(cat "$WORK/phone-to-phone-brand-test.log")"
   grep -q "OK ($BRAND_TESTS test" "$WORK/phone-to-phone-brand-test.log" \
     || fail "$(cat "$WORK/phone-to-phone-brand-test.log")"
+  STEP="Phone to Phone public download commit, recovery and verification"
+  timeout 120 "$ADB" shell am instrument -w -r \
+    -e class com.rpideas.secretmessage.wifitest.PhoneDownloadsNativeTest \
+    com.rpideas.phonetophone.debug.test/androidx.test.runner.AndroidJUnitRunner \
+    > "$WORK/phone-downloads-test.log" 2>&1 \
+    || fail "$(cat "$WORK/phone-downloads-test.log")"
+  grep -q 'OK (4 tests)' "$WORK/phone-downloads-test.log" || fail "$(cat "$WORK/phone-downloads-test.log")"
   "$ADB" uninstall com.rpideas.phonetophone.debug.test >/dev/null
   "$ADB" uninstall com.rpideas.phonetophone.debug >/dev/null
 fi

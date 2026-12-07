@@ -1,6 +1,7 @@
 package com.rpideas.secretmessage.wifitest
 
 import java.io.OutputStream
+import java.io.InputStream
 
 /**
  * One approved inbound transfer. Experimental and not wired into the app. The owner supplies a
@@ -12,7 +13,7 @@ internal class AttachmentInbound(
     private val handle: VerifiedAttachmentChannel.Handle,
     offer: AttachmentSignalCodec.Frame.Offer,
 ) : AutoCloseable {
-    enum class Phase { OFFERED, RECEIVING, COMPLETE, DECLINED, CANCELLED, FAILED }
+    enum class Phase { OFFERED, RECEIVING, PAUSED, COMPLETE, DECLINED, CANCELLED, FAILED }
     private val transferId = offer.id
     private val size = offer.size
     private val hash = offer.sha256.copyOf()
@@ -36,6 +37,17 @@ internal class AttachmentInbound(
         phase = Phase.RECEIVING
         return true
     }
+    /** The owner supplies an authenticated durable prefix and an output that appends after it. */
+    @Synchronized fun resume(target: OutputStream, prefix: InputStream, checkpoint: Long, deletePartial: () -> Unit): Boolean {
+        if (phase != Phase.OFFERED) { runCatching { prefix.close() }; return false }
+        output = target
+        discard = deletePartial
+        val restored = AttachmentReceiveGuard(size, hash, target)
+        guard = restored
+        if (!restored.restorePrefix(prefix, checkpoint)) { abort(Phase.FAILED); return false }
+        phase = Phase.RECEIVING
+        return true
+    }
     @Synchronized fun decline(): Boolean {
         if (phase != Phase.OFFERED) return false
         phase = Phase.DECLINED
@@ -55,8 +67,21 @@ internal class AttachmentInbound(
         phase = Phase.COMPLETE
         return true
     }
+    /**
+     * End this session without discarding its durable partial. The caller must have supplied a
+     * checkpoint-backed output, and must reopen and authenticate it before advertising an offset.
+     * Even if closing fails, never delete possibly recoverable bytes on a connection loss.
+     */
+    @Synchronized fun pause(): Boolean {
+        if (phase != Phase.RECEIVING) return false
+        guard?.cancel(); guard = null
+        val closed = runCatching { output?.close() }.isSuccess
+        output = null
+        phase = Phase.PAUSED
+        return closed
+    }
     @Synchronized fun cancel() {
-        if (phase == Phase.OFFERED || phase == Phase.RECEIVING) abort(Phase.CANCELLED)
+        if (phase == Phase.OFFERED || phase == Phase.RECEIVING || phase == Phase.PAUSED) abort(Phase.CANCELLED)
     }
     override fun close() = cancel()
     private fun abort(next: Phase) {

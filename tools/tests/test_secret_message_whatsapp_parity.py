@@ -16,7 +16,9 @@ WIFI = ROOT / "secretmessage" / "wifi-test" / "app" / "src" / "main" / "java" / 
 class TicksTest(unittest.TestCase):
     def test_ticks_derive_from_the_real_delivery_state(self):
         ticks = (PRODUCT / "chat" / "MessageTicks.kt").read_text(encoding="utf-8")
-        self.assertIn("SENDING_UNDELIVERED -> Kind.SENT", ticks)
+        # A queued message shows the same single tick as an in-flight one: neither is acknowledged.
+        self.assertIn("SENDING_UNDELIVERED", ticks)
+        self.assertIn("QUEUED_FOR_PEER -> Kind.SENT", ticks)
         self.assertIn("DELIVERED_WAITING_VIEW -> Kind.DELIVERED", ticks)
         self.assertIn("VIEWED_COUNTING_DOWN -> Kind.READ", ticks)
         self.assertIn("!message.isFromLocalUser -> Kind.INCOMING", ticks,
@@ -46,9 +48,10 @@ class AwayInboxTest(unittest.TestCase):
     def setUp(self):
         self.inbox = (WIFI / "AwayInbox.kt").read_text(encoding="utf-8")
 
-    def test_expiry_is_three_hundred_seconds(self):
-        self.assertIn("EXPIRY_MILLIS = 300_000L", self.inbox,
-                      "the owner asked for 300 seconds; 60 or 30 s is a different product")
+    def test_expiry_uses_the_selected_message_lifetime(self):
+        self.assertIn("MessageLifetime.clampLifetime(payload.lifetimeSeconds)", self.inbox)
+        self.assertIn("MessageLifetime.DEFAULT_LIFETIME_SECONDS", self.inbox)
+        self.assertNotIn("EXPIRY_MILLIS = 300_000L", self.inbox)
 
     def test_it_is_bounded(self):
         self.assertIn("MAX_ENTRIES = 50", self.inbox)
@@ -67,7 +70,8 @@ class AwayInboxTest(unittest.TestCase):
         session = (WIFI / "LanChatSession.kt").read_text(encoding="utf-8")
         self.assertIn("AwayInbox.add(", session,
                       "a message that arrives while the chat is closed must not be dropped")
-        self.assertIn("!handled && payload is DecryptedChatPayload.ChatMessagePayload", session)
+        self.assertIn("AwayInbox.markPersisted(entry)", session)
+        self.assertIn("replayAwayForCurrentPeer()", session)
 
 
 class ExpiryPurgeTest(unittest.TestCase):
@@ -80,9 +84,11 @@ class ExpiryPurgeTest(unittest.TestCase):
 
     def test_an_expired_unread_message_is_purged_on_the_sender_too(self):
         sweeper = (WIFI / "AwayInboxSweeper.kt").read_text(encoding="utf-8")
-        self.assertIn("PurgeNowSync(id)", sweeper,
+        self.assertIn("PurgeNowSync(entry.id)", sweeper,
                       "expiry must reach the sender, or the text lingers on their phone")
         self.assertIn("OutboundPurge.dispatch", sweeper)
+        self.assertIn("expired.filter { it.persisted }", sweeper,
+                      "an unsaved reminder must not purge the sender's waiting copy")
 
     def test_the_hook_lives_in_the_module_everyone_can_import(self):
         model = (PRODUCT / "chat" / "ChatViewModel.kt").read_text(encoding="utf-8")
@@ -99,7 +105,7 @@ class ExpiryPurgeTest(unittest.TestCase):
 
     def test_a_missing_transport_does_not_crash_the_sweep(self):
         model = (PRODUCT / "chat" / "ChatViewModel.kt").read_text(encoding="utf-8")
-        self.assertIn("send?.invoke(payload) ?: false", model)
+        self.assertIn("send?.invoke(peer, payload) ?: false", model)
 
     def test_the_purge_does_not_run_on_the_sweep_thread(self):
         sweeper = (WIFI / "AwayInboxSweeper.kt").read_text(encoding="utf-8")
@@ -215,7 +221,7 @@ class VoiceNoteWhileAwayTest(unittest.TestCase):
 class NoOpenChatRequiredTest(unittest.TestCase):
     def test_the_receive_path_no_longer_requires_the_chat_to_be_open(self):
         session = (WIFI / "LanChatSession.kt").read_text(encoding="utf-8")
-        block = session.split("val payload = PayloadCodec.decode(text)", 1)[1][:1200]
+        block = session.split("val payload = PayloadCodec.decode(text)", 1)[1].split('"DELIVERED" ->', 1)[0]
         self.assertIn("!handled", block)
         self.assertIn("AwayInbox", block)
         # The old shape returned early when there was no listener.

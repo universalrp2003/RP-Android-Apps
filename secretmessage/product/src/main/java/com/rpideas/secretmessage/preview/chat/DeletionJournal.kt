@@ -7,11 +7,10 @@ package com.rpideas.secretmessage.preview.chat
  * immediately; if one goes offline before the other chooses delete, when the other comes online
  * the two phones talk in the background and sync."
  *
- * The first half of that is local and instant — [ChatViewModel.deleteMessage] removes the message
- * and its stored attachment before anything touches the network. The second half is this journal:
- * a deletion that could not be delivered is remembered, and every later connection — opening the
- * chat, reconnecting, or the background service finding the peer — retries it until the other
- * phone confirms.
+ * [ChatViewModel.deleteMessage] first writes a deletion intent, then removes the local message
+ * before attempting the network. On reopen, outstanding intents are applied locally before retry.
+ * Only confirmation from the matching peer clears an intent. Reconnection and background delivery
+ * still depend on the app process being available; this journal does not itself schedule them.
  *
  * Why a journal rather than a retry loop: a retry loop lives in memory and dies with the process.
  * A message deleted at 9pm with the other phone in aeroplane mode must still be deleted when that
@@ -35,6 +34,8 @@ data class PendingDeletion(
     val requestedAtMillis: Long,
     /** How many times delivery was attempted, for the report. Never shown as a count to a person. */
     val attempts: Int = 0,
+    /** Exact peer signing key captured when the intent was created; null for old journals. */
+    val peerPin: String? = null,
 )
 
 /** The rules for the pending-deletion queue, with no Android and no network. */
@@ -57,8 +58,12 @@ object DeletionJournal {
         messageId: String,
         assetKeys: List<String>,
         nowMillis: Long,
+        peerPin: String? = null,
     ): List<PendingDeletion> {
         if (peerDeviceId.isEmpty() || messageId.isEmpty()) return entries
+        val existing = entries.any { it.peerDeviceId == peerDeviceId && it.messageId == messageId }
+        // Never discard an unconfirmed deletion to make room for another one.
+        if (!existing && entries.size >= MAX_ENTRIES) return entries
         val cleaned = entries.filterNot { it.peerDeviceId == peerDeviceId && it.messageId == messageId }
         val merged = cleaned + PendingDeletion(
             peerDeviceId = peerDeviceId,
@@ -68,10 +73,9 @@ object DeletionJournal {
                 it.peerDeviceId == peerDeviceId && it.messageId == messageId
             }?.assetKeys.orEmpty()).distinct(),
             requestedAtMillis = nowMillis,
+            peerPin = peerPin,
         )
-        // Newest survive a flood; the oldest are the ones whose messages already expired.
-        return if (merged.size > MAX_ENTRIES) merged.sortedBy { it.requestedAtMillis }.takeLast(MAX_ENTRIES)
-        else merged
+        return merged
     }
 
     /** The other phone confirmed. Remove the tombstone; this is the only way an entry goes early. */

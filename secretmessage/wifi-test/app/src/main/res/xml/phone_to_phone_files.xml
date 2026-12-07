@@ -6,5 +6,6 @@
 -->
 <paths>
     <cache-path name="received_attachments" path="secret-attachments/" />
+    <cache-path name="view_attachments" path="secret-view-attachments/" />
     <cache-path name="received_voice_notes" path="secret-voice-notes/" />
 </paths>

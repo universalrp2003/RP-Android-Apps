@@ -123,7 +123,7 @@ class AddressesSayWhoseTheyAreTest(unittest.TestCase):
 
     def test_no_private_address_is_dressed_up_as_public(self):
         # When nothing answers, the node says so; it must never fall back to a LAN address.
-        self.assertIn("No STUN server answered", self.diagram)
+        self.assertIn("STUN probe did not provide a usable IPv4 address", self.diagram)
 
 
 class DeviceDetailsAreHonestTest(unittest.TestCase):

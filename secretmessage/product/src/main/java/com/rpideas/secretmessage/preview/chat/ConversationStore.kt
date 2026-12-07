@@ -14,12 +14,22 @@ import com.rpideas.secretmessage.preview.store.ConversationCodec
  * surfaces that as "this conversation could not be saved", because a silent failure would teach
  * someone to trust a history that is not there.
  */
+sealed interface ConversationLoadResult {
+    data object Missing : ConversationLoadResult
+    data object Unreadable : ConversationLoadResult
+    data class Loaded(val messages: List<ConversationCodec.StoredMessage>) : ConversationLoadResult
+}
+
 interface ConversationStore {
     /** A stable, non-reversible directory key for a device ID. Never the device ID itself. */
     fun keyFor(deviceId: String): String
 
     /** The saved conversation, or null when there is none or it cannot be authenticated. */
     fun load(key: String): List<ConversationCodec.StoredMessage>?
+
+    /** Distinguish no history from damaged/unreadable history so it cannot be overwritten. */
+    fun loadResult(key: String): ConversationLoadResult =
+        load(key)?.let { ConversationLoadResult.Loaded(it) } ?: ConversationLoadResult.Missing
 
     /** Replace the saved conversation. False means the save did not happen. */
     fun save(key: String, messages: List<ConversationCodec.StoredMessage>): Boolean
