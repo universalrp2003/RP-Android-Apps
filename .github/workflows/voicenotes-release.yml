@@ -143,6 +143,19 @@ jobs:
             echo "::error::APK size is outside the updater's allowed range: $size"
             exit 1
           fi
+          # One-time R8 pilot against the exact currently published Voice Notes 1.3.4 APK.
+          # This gate is scoped to that version so future feature growth is not compared to an old baseline.
+          if [[ "$expected_version" == "1.3.4" ]]; then
+            baseline_size=13135195
+            if (( size >= baseline_size )); then
+              echo "::error::R8 pilot did not shrink the APK: candidate=${size} bytes, published baseline=${baseline_size} bytes"
+              exit 1
+            fi
+            saved=$((baseline_size - size))
+            percent="$(python3 -c 'import sys; print(f"{100 * int(sys.argv[1]) / int(sys.argv[2]):.1f}")' "$saved" "$baseline_size")"
+            echo "::notice title=Voice Notes R8 size comparison::${size} bytes; saved ${saved} bytes (${percent}%) vs published v1.3.4 (${baseline_size} bytes)."
+            echo "- R8 size comparison: ${size} bytes; saved ${saved} bytes (${percent}%) vs published v1.3.4 (${baseline_size} bytes)." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
           sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           build_tools="$(find "$sdk_root/build-tools" -mindepth 1 -maxdepth 1 -type d -print | sort -V | tail -n 1)"
