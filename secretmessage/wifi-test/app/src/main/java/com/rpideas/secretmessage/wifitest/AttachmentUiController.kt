@@ -81,7 +81,7 @@ internal class AttachmentUiController(
             }
         }, retireDurableIncoming = durableReceiverFactory != null,
             queuedOutbox = { AndroidAttachmentQueueStorage.open(app).outbox() },
-            enabled = enabled, now = SystemClock::elapsedRealtime, autoAcceptDurable = false,
+            enabled = enabled, now = SystemClock::elapsedRealtime, autoAcceptDurable = true,
             onQueueDelivered = onQueueDelivered)
         // Relay completions to the session, which decides whether the chat was actually on screen.
         worker.onCompletedWhileAway = { voice, name ->

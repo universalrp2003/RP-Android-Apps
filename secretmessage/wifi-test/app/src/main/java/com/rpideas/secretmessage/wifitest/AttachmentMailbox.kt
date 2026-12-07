@@ -30,6 +30,7 @@ internal class AttachmentMailbox(
         val loading: Boolean = false,
         val waiting: List<AttachmentSignalCodec.Frame.Offer> = emptyList(),
         val received: List<AttachmentSignalCodec.Frame.Offer> = emptyList(),
+        val sent: List<AttachmentSignalCodec.Frame.Offer> = emptyList(),
         val issue: String? = null,
         val notice: String? = null,
     )
@@ -80,12 +81,13 @@ internal class AttachmentMailbox(
                 val store = storageFactory()
                 val waiting = store.outbox().list(peerPin).map { it.offer }
                 val received = store.completed(peerPin)
-                waiting to received
+                val sent = store.outbox().sent(peerPin).map { it.offer }
+                Triple(waiting, received, sent)
             }
             synchronized(lock) {
                 if (generation != request || mutable.value.peerPin != peerPin) return@synchronized
                 mutable.value = result.fold(
-                    onSuccess = { (waiting, received) -> Snapshot(peerPin, false, waiting, received, notice = notices[peerPin]) },
+                    onSuccess = { (waiting, received, sent) -> Snapshot(peerPin, false, waiting, received, sent, notice = notices[peerPin]) },
                     onFailure = { mutable.value.copy(loading = false, issue = "Could not read saved files. They were not removed.") },
                 )
             }
@@ -125,11 +127,12 @@ internal class AttachmentMailbox(
 
     /** Export only a completed authenticated receive, and only after the person chooses a URI. */
     fun export(peerPin: String, offer: AttachmentSignalCodec.Frame.Offer, uri: Uri,
-               finished: (Boolean) -> Unit): Boolean {
+               outgoing: Boolean = false, finished: (Boolean) -> Unit): Boolean {
         if (!validPin(peerPin) || uri.scheme != "content") return false
         return submit {
             val saved = runCatching {
-                val input = storageFactory().openCompleted(peerPin, offer)
+                val storage = storageFactory()
+                val input = if (outgoing) storage.outbox().open(peerPin, offer.id) else storage.openCompleted(peerPin, offer)
                 input.use { source ->
                     val output = app.contentResolver.openOutputStream(uri, "wt") ?: error("Destination unavailable")
                     output.use { source.copyTo(it) }
@@ -140,11 +143,13 @@ internal class AttachmentMailbox(
     }
 
     /** Voice playback uses a bounded in-memory copy, never a persistent plaintext export. */
-    fun loadVoice(peerPin: String, offer: AttachmentSignalCodec.Frame.Offer, finished: (ByteArray?) -> Unit): Boolean {
+    fun loadVoice(peerPin: String, offer: AttachmentSignalCodec.Frame.Offer, outgoing: Boolean = false, finished: (ByteArray?) -> Unit): Boolean {
         if (!validPin(peerPin) || !offer.voice || offer.size !in 1..VoiceNoteCapture.MAX_BYTES) return false
         return submit {
             val bytes = runCatching {
-                storageFactory().openCompleted(peerPin, offer).use { input ->
+                val storage = storageFactory()
+                val source = if (outgoing) storage.outbox().open(peerPin, offer.id) else storage.openCompleted(peerPin, offer)
+                source.use { input ->
                     val result = input.readBytes()
                     check(result.size.toLong() == offer.size)
                     result

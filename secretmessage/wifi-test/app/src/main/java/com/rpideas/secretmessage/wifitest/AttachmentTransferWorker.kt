@@ -398,7 +398,7 @@ internal class AttachmentTransferWorker(
             val frames = action()
             sent = frames.isNotEmpty()
             for (frame in frames) {
-                // RECEIVED permits the sender to delete its only queued copy. Persist the verified
+                // RECEIVED lets the sender retire its queued copy. Persist the verified
                 // receiver result first; an I/O failure withholds the receipt for a later retry.
                 if (frame is AttachmentSignalCodec.Frame.Control &&
                     frame.kind == AttachmentSignalCodec.ControlKind.RECEIVED && beforeReceipt != null &&
@@ -426,23 +426,23 @@ internal class AttachmentTransferWorker(
                 val state = engine.state
                 if (state.outgoing) {
                     // The engine reaches sender COMPLETE only on the matching verified receipt.
-                    // A durable outbox owner can delete that one peer-bound item here; failures
+                    // A durable outbox owner commits delivery for that peer-bound item here; failures
                     // stay visible, and the saved copy remains available for an idempotent retry.
                     if (queuedId != null && state.transferId == queuedId) {
                         // Only a matching verified, resume-capable peer's receipt permits removal.
-                        // Failed deletion leaves the item and stops this session's queue pump.
+                        // Failed delivery recording leaves the item and stops this session's queue pump.
                         val removed = channel.peerSupportsResume(handle) &&
-                            runCatching { queueStore?.delete(peerPin, state.transferId) == true }.getOrDefault(false)
+                            runCatching { queueStore?.markDelivered(peerPin, state.transferId) == true }.getOrDefault(false)
                         if (removed) {
                             queueDelivered = true; nextQueueCheck = 0L; mutableIssue.value = null
                             runCatching { onQueueDelivered() }
                         }
                         else {
                             queueStopped = true
-                            mutableIssue.value = "Could not remove the sent file from the waiting queue."
+                            mutableIssue.value = "Could not record delivery. The waiting file was kept."
                         }
                     } else if (runCatching { onDelivered(state) }.isFailure) {
-                        mutableIssue.value = "Could not remove the sent file from the waiting queue."
+                        mutableIssue.value = "Could not record delivery. The waiting file was kept."
                     }
                 } else {
                     mutableIssue.value = try { onCompleted(state) } catch (_: Exception) { "Could not save to Downloads. Use Save file to retry." }

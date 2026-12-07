@@ -37,7 +37,8 @@ internal class AndroidAttachmentQueueStorage private constructor(
 
     /** Expire authenticated completed files across peers; partial receives stay intact. */
     fun sweepExpired(nowMillis: Long): Int =
-        EncryptedAttachmentCheckpoint.sweepExpired(File(root, "checkpoints"), { secret }, nowMillis)
+        EncryptedAttachmentCheckpoint.sweepExpired(File(root, "checkpoints"), { secret }, nowMillis) +
+            outbox().sweepSent(nowMillis)
 
     /** Create alongside a worker bound to this exact verified handle. */
     fun receiver(peer: VerifiedAttachmentChannel.Handle): DurableAttachmentReceiver =

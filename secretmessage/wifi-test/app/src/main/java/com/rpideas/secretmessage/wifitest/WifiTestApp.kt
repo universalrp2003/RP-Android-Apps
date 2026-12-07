@@ -98,6 +98,9 @@ internal fun WifiTestApp(
     val attachmentPeer = (chatConnection as? ConnectionState.Connected)?.prompt?.peerDevice
     val attachmentPin = remember(attachmentPeer, attachments) { attachmentPeer?.let(session::attachmentPinFor) }
     LaunchedEffect(attachmentPin) { session.attachmentMailbox.select(attachmentPin) }
+    val mailboxSnapshot by session.attachmentMailbox.state.collectAsStateWithLifecycle()
+    val inlineAttachments = mailboxSnapshot.peerPin == attachmentPin && attachmentPin != null &&
+        (mailboxSnapshot.waiting.isNotEmpty() || mailboxSnapshot.sent.isNotEmpty() || mailboxSnapshot.received.isNotEmpty())
     val attachmentState = attachments?.worker?.state?.collectAsStateWithLifecycle()?.value
     val unicodePeer by session.unicodePeer.collectAsStateWithLifecycle()
     AppUpdates.Control("Secret-Message", automatic = true)
@@ -472,8 +475,10 @@ internal fun WifiTestApp(
                                         AttachmentMailboxPanel(session, session.attachmentMailbox, pin)
                                     }
                                 },
-                                inlineItemVisible = voiceBubble.visible,
+                                inlineItemVisible = voiceBubble.visible || inlineAttachments,
                                 inlineItem = {
+                                    if (inlineAttachments && attachmentPin != null)
+                                        AttachmentChatItems(session, session.attachmentMailbox, attachmentPin)
                                     voiceBubble.playableController?.let { controller ->
                                         InlineVoiceMessage(session, controller, incoming = voiceBubble.incoming, expectedFile = voiceBubble.file,
                                             isNewest = true, onSave = onSaveAttachment)
@@ -530,7 +535,7 @@ internal fun WifiTestApp(
                         text = { Column {
                             Text(tr("Selected chat: {0}", label))
                             Text(if (file != null) tr("File: {0}", file.names.single()) else tr("Add shared text to the message draft?"))
-                            if (file != null) Text(tr("The file is saved on this phone. Delivery requires a compatible phone and the recipient’s acceptance."))
+                            if (file != null) Text(tr("The file is saved on this phone. Delivery requires a compatible phone with file transfers enabled."))
                             if (!ready) Text(tr("A remembered phone and enabled file transfers are required."))
                             shareError?.let { Text(tr(it)) }
                         } },

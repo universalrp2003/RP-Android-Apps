@@ -110,6 +110,9 @@ class AttachmentQueueKeystoreNativeTest {
             assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Control(offer.id, AttachmentSignalCodec.ControlKind.RECEIVED))))
             withTimeout(5_000) { worker.state.first { it.phase == AttachmentTransferEngine.Phase.COMPLETE } }
             assertTrue(store.list(peerPin).isEmpty())
+            val sent = store.sent(peerPin).single()
+            assertEquals(item.offer.id, sent.offer.id)
+            assertArrayEquals(data, store.open(peerPin, sent.offer.id).use { it.readBytes() })
         } finally {
             worker.close(); channel.close()
             root.deleteRecursively()
@@ -184,11 +187,6 @@ class AttachmentQueueKeystoreNativeTest {
         try {
             for (duplicate in listOf(false, true)) {
                 assertTrue(channel.receive(AttachmentSignalCodec.encode(offer)))
-                withTimeout(10_000) { controller.worker.state.first {
-                    it.phase == AttachmentTransferEngine.Phase.OFFER_RECEIVED && it.transferId == id && it.durable
-                } }
-                assertNull("A durable offer must wait for explicit consent", wires.poll(150, TimeUnit.MILLISECONDS))
-                assertTrue(controller.acceptDurable(id))
                 val offset = if (duplicate) data.size.toLong() else 0L
                 assertEquals(AttachmentSignalCodec.Frame.Resume(id, offset),
                     AttachmentSignalCodec.decode(wires.poll(10, TimeUnit.SECONDS)!!))

@@ -17,6 +17,38 @@ class EncryptedAttachmentOutboxTest {
         EncryptedAttachmentOutbox(temp.root, { secret }, maxStoredBytes = quota, maxItems = items, now = { 42L })
     private val payload = ByteArray(16 * 1024 * 2 + 37) { (it * 23).toByte() }
 
+    @Test fun receiptRetainsEncryptedSentCopyForItsLifetimeAndNeverPurgesWaiting() {
+        var clock = 1_000L
+        val store = EncryptedAttachmentOutbox(temp.root, { secret }, now = { clock })
+        val sent = store.enqueue(alice, "sent.bin", "application/octet-stream", false, payload.inputStream(), 10_080L)
+        val pending = store.enqueue(alice, "pending.bin", "application/octet-stream", false, byteArrayOf(8).inputStream())
+        assertThrows(IllegalArgumentException::class.java) { store.markDelivered(bob, sent.offer.id) }
+        assertEquals(2, store.list(alice).size)
+        assertTrue(store.markDelivered(alice, sent.offer.id))
+        assertTrue(store.markDelivered(alice, sent.offer.id))
+        val reopened = EncryptedAttachmentOutbox(temp.root, { secret }, now = { clock })
+        assertEquals(listOf(pending.offer.id), reopened.list(alice).map { it.offer.id })
+        assertEquals(listOf(sent.offer.id), reopened.sent(alice).map { it.offer.id })
+        assertTrue(reopened.sent(bob).isEmpty())
+        assertArrayEquals(payload, reopened.open(alice, sent.offer.id).use { it.readBytes() })
+        clock += 10_080_000L
+        assertTrue(reopened.sent(alice).isEmpty())
+        assertThrows(IOException::class.java) { reopened.open(alice, sent.offer.id) }
+        assertEquals(1, reopened.sweepSent(clock))
+        assertEquals(listOf(pending.offer.id), reopened.list(alice).map { it.offer.id })
+    }
+
+    @Test fun corruptedDeliveryMarkerNeverSilentlyRetiresTheQueue() {
+        val store = outbox()
+        val item = store.enqueue(alice, "f.bin", "application/octet-stream", false, payload.inputStream())
+        assertTrue(store.markDelivered(alice, item.offer.id))
+        val marker = temp.root.resolve(item.offer.id).resolve("delivered")
+        val bytes = marker.readBytes(); bytes[bytes.lastIndex] = (bytes.last().toInt() xor 1).toByte(); marker.writeBytes(bytes)
+        assertThrows(IOException::class.java) { store.list(alice) }
+        assertThrows(IOException::class.java) { store.sweepSent(Long.MAX_VALUE) }
+        assertTrue(temp.root.resolve(item.offer.id).exists())
+    }
+
     @Test fun lifetimeIsPinnedInTheEncryptedWaitingSnapshot() {
         val directory = temp.newFolder()
         val store = EncryptedAttachmentOutbox(directory, { secret })

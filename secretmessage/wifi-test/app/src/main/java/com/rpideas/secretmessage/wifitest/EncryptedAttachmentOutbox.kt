@@ -21,8 +21,9 @@ import javax.crypto.spec.GCMParameterSpec
  * The ID and chunk index are authenticated as associated data, so chunks cannot be moved between
  * items or reordered. Metadata, including the target device, its verified public key and filename, is encrypted as well.
  * Nothing here sends a file or chooses a peer; callers must use the remembered device ID and key
- * as a pin and match both against the authenticated MLS session before sending. Retain the item
- * until a verified receipt arrives. A changed key does not inherit the old key's queue.
+ * as a pin and match both against the authenticated MLS session before sending. A verified
+ * receipt retires the queue entry but keeps an encrypted sent copy until its chosen lifetime ends.
+ * A changed key does not inherit the old key's queue or history.
  */
 internal class EncryptedAttachmentOutbox(
     private val directory: File,
@@ -115,8 +116,17 @@ internal class EncryptedAttachmentOutbox(
         }
     }
 
-    /** Read metadata for one peer. Corrupt entries are reported, not silently discarded. */
-    @Synchronized fun list(peer: String): List<Item> {
+    /** Pending snapshots exclude authenticated delivery markers, never just an untrusted filename. */
+    @Synchronized fun list(peer: String): List<Item> = synchronized(STORAGE_LOCK) {
+        itemsFor(peer).filter { deliveryTime(it) == null }
+    }
+
+    /** Retained outgoing chat attachments, until their selected lifetime expires. */
+    @Synchronized fun sent(peer: String): List<Item> = synchronized(STORAGE_LOCK) {
+        itemsFor(peer).filter { item -> deliveryTime(item)?.let { !expired(item, it, now()) } == true }
+    }
+
+    private fun itemsFor(peer: String): List<Item> {
         require(PEER.matches(peer)) { "Invalid target phone" }
         if (!directory.exists()) return emptyList()
         val folders = directory.listFiles() ?: throw IOException("Cannot list attachment outbox")
@@ -124,18 +134,84 @@ internal class EncryptedAttachmentOutbox(
             .filter { it.peer == peer }.sortedWith(compareBy<Item> { it.createdAt }.thenBy { it.offer.id })
     }
 
-    /** Open only with the full pin from the authenticated peer, never a device ID alone. */
-    @Synchronized fun open(peer: String, id: String): InputStream {
+    /** Commit a durable, authenticated delivery marker before retiring the item from the queue. */
+    @Synchronized fun markDelivered(peer: String, id: String): Boolean = synchronized(STORAGE_LOCK) {
         val item = readItem(id)
         require(item.peer == peer) { "Attachment belongs to another phone" }
+        if (deliveryTime(item) != null) return@synchronized true
+        val folder = File(directory, id)
+        val marker = File(folder, DELIVERED)
+        val stage = File(folder, ".$DELIVERED.pending")
+        val timestamp = now().coerceAtLeast(0L)
+        val plain = java.io.ByteArrayOutputStream().also { bytes ->
+            DataOutputStream(bytes).use { it.write(item.offer.sha256); it.writeLong(timestamp); it.writeLong(item.offer.lifetimeSeconds) }
+        }.toByteArray()
+        try {
+            FileOutputStream(stage).use { stream ->
+                val output = DataOutputStream(stream)
+                writeRecord(output, id, "delivered", 0, plain)
+                output.flush(); stream.fd.sync()
+            }
+            if (!stage.renameTo(marker)) throw IOException("Cannot commit delivery marker")
+            true
+        } finally { if (stage.exists()) stage.delete() }
+    }
+
+    private fun deliveryTime(item: Item): Long? {
+        val marker = File(File(directory, item.offer.id), DELIVERED)
+        if (!marker.exists()) return null
+        if (!marker.isFile || marker.length() !in 1..MAX_META_SEALED) throw IOException("Invalid delivery marker")
+        val plain = DataInputStream(FileInputStream(marker)).use { input ->
+            val value = readRecord(input, item.offer.id, "delivered", 0, 48)
+            if (input.read() != -1) throw IOException("Trailing delivery marker")
+            value
+        }
+        if (plain.size != 48 || !MessageDigest.isEqual(item.offer.sha256, plain.copyOfRange(0, 32)))
+            throw IOException("Invalid delivery marker")
+        return DataInputStream(plain.inputStream()).use { input ->
+            input.skipBytes(32)
+            val timestamp = input.readLong()
+            val lifetime = input.readLong()
+            if (timestamp < 0 || lifetime != item.offer.lifetimeSeconds) throw IOException("Invalid delivery lifetime")
+            timestamp
+        }
+    }
+
+    private fun expired(item: Item, deliveredAt: Long, at: Long): Boolean {
+        val duration = item.offer.lifetimeSeconds * 1_000L
+        val deadline = if (deliveredAt > Long.MAX_VALUE - duration) Long.MAX_VALUE else deliveredAt + duration
+        return at >= deadline
+    }
+
+    /** Expire only authenticated delivered snapshots; waiting items are never purged here. */
+    @Synchronized fun sweepSent(at: Long): Int = synchronized(STORAGE_LOCK) {
+        if (!directory.exists()) return@synchronized 0
+        val folders = directory.listFiles() ?: throw IOException("Cannot list attachment outbox")
+        var removed = 0
+        for (folder in folders.filter { it.isDirectory && ID.matches(it.name) }) {
+            val item = readItem(folder.name)
+            val delivered = deliveryTime(item) ?: continue
+            if (expired(item, delivered, at)) {
+                if (!folder.deleteRecursively() || folder.exists()) throw IOException("Cannot remove expired sent file")
+                removed++
+            }
+        }
+        removed
+    }
+
+    /** Open only with the full pin from the authenticated peer, never a device ID alone. */
+    @Synchronized fun open(peer: String, id: String): InputStream = synchronized(STORAGE_LOCK) {
+        val item = readItem(id)
+        require(item.peer == peer) { "Attachment belongs to another phone" }
+        if (deliveryTime(item)?.let { expired(item, it, now()) } == true) throw IOException("Sent attachment has expired")
         val input = DataInputStream(FileInputStream(File(File(directory, id), DATA)))
         try {
             if (input.readInt() != MAGIC) throw IOException("Invalid attachment snapshot")
-            return SnapshotInput(input, item)
+            SnapshotInput(input, item)
         } catch (failure: Exception) { input.close(); throw failure }
     }
 
-    /** Delete only on an explicit user cancellation or a verified receipt, never on disconnect. */
+    /** Delete only on explicit cancellation/deletion; receipts use markDelivered instead. */
     @Synchronized fun delete(peer: String, id: String): Boolean = synchronized(STORAGE_LOCK) {
         val item = readItem(id)
         require(item.peer == peer) { "Attachment belongs to another phone" }
@@ -244,6 +320,7 @@ internal class EncryptedAttachmentOutbox(
     private companion object {
         const val DATA = "data"
         const val META = "meta"
+        const val DELIVERED = "delivered"
         const val MAGIC = 0x50544f31
         const val CHUNK = 16 * 1024
         const val NONCE = 12

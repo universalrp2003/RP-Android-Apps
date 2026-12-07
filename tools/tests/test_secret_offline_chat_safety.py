@@ -155,6 +155,6 @@ class DurableReceiveReadinessTest(unittest.TestCase):
         self.assertIn('AndroidAttachmentQueueStorage.open(app).receiver(handle)', opening)
         worker = (WIFI / 'AttachmentTransferWorker.kt').read_text(encoding='utf-8')
         self.assertIn('frame.durable && autoDurableTarget == null && beforeReceipt == null', worker)
-        self.assertIn('autoAcceptDurable = false', (WIFI / 'AttachmentUiController.kt').read_text(encoding='utf-8'))
+        self.assertIn('autoAcceptDurable = true', (WIFI / 'AttachmentUiController.kt').read_text(encoding='utf-8'))
         panel = (WIFI / 'AttachmentPanel.kt').read_text(encoding='utf-8')
         self.assertIn('controller.acceptDurable(snapshot.transferId)', panel)

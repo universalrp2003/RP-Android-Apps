@@ -1,6 +1,9 @@
 package com.rpideas.secretmessage.wifitest
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
 import android.os.SystemClock
 import com.rpideas.secretmessage.preview.model.DecryptedChatPayload
 import com.rpideas.secretmessage.preview.model.PayloadValidator
@@ -393,6 +396,54 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         mutableAttachments.value = null
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    // The session is process-owned. Doorbell has its own network watcher; this one invalidates
+    // the native chat and its old media/attachment handles without killing the app or its data.
+    init { watchDefaultNetworkForChat() }
+
+    private fun watchDefaultNetworkForChat() {
+        val manager = app.getSystemService(ConnectivityManager::class.java) ?: return
+        val tracker = NetworkHandover<Network>()
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                if (synchronized(tracker) { tracker.available(network) }) networkChanged()
+            }
+            override fun onLost(network: Network) {
+                if (synchronized(tracker) { tracker.lost(network) }) networkChanged()
+            }
+            override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) {
+                if (synchronized(tracker) { tracker.addresses(network, networkAddressSignature(properties)) }) networkChanged()
+            }
+        }
+        runCatching { manager.registerDefaultNetworkCallback(callback) }
+    }
+
+    private fun networkChanged() {
+        // Do not hold the Android connectivity callback thread while native teardown runs. A
+        // delayed event from an old session must never end a newly verified session.
+        val generation = sessionGeneration
+        scope.launch {
+            synchronized(lock) {
+                val device = peerDevice
+                if (sessionGeneration != generation || !running.get() || stopRequested || endedForInactivity ||
+                    status.value != MlsSessionStatus.CONNECTED_MLS_VERIFIED ||
+                    mutableConnection.value !is ConnectionState.Connected || device == null ||
+                    contacts.find(device) == null || queuedAnswer != null ||
+                    AppSwitches.blocked(AppSwitches.frozen(app), AppSwitches.Action.START_CHAT)) return@synchronized
+                awayPeer = device
+                connectionWanted = true
+                voiceSignals.close()
+                videoSignals.close()
+                closeAttachments() // preserves durable receive checkpoints on channel loss
+                status.value = MlsSessionStatus.DISCONNECTED
+                mutableConnection.value = ConnectionState.Ending("Network changed. Reconnecting the chat…")
+                description.value = IDLE_DESCRIPTION
+                runCatching { NativeBridge.nativeChatEnd() }
+                // finish() starts the peer-bound waiting/reconnect path only after native teardown.
+                // Voice/video require a new explicit call; capture is never restarted silently.
+            }
+        }
+    }
 
     /** Starts hosting a chat through the Internet relay; returns a message for the screen if it could not start. */
     fun startInternetHost(): String? {
