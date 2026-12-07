@@ -11,12 +11,12 @@
 FAILURE: Build failed with an exception.
 
 * What went wrong:
-Execution failed for task ':cleaner:testDebugUnitTest'.
-> Could not resolve all files for configuration ':cleaner:debugUnitTestRuntimeClasspath'.
-   > Failed to transform nativeruntime-dist-compat-1.0.16.jar (org.robolectric:nativeruntime-dist-compat:1.0.16) to match attributes {artifactType=android-classes-jar, org.gradle.category=library, org.gradle.libraryelements=jar, org.gradle.status=release, org.gradle.usage=java-runtime}.
-      > Could not download nativeruntime-dist-compat-1.0.16.jar (org.robolectric:nativeruntime-dist-compat:1.0.16)
-         > Could not get resource 'https://repo.maven.apache.org/maven2/org/robolectric/nativeruntime-dist-compat/1.0.16/nativeruntime-dist-compat-1.0.16.jar'.
-            > Could not GET 'https://repo.maven.apache.org/maven2/org/robolectric/nativeruntime-dist-compat/1.0.16/nativeruntime-dist-compat-1.0.16.jar'. Received status code 429 from server: Too Many Requests
+Execution failed for task ':vocalremover:checkDebugAarMetadata'.
+> Could not resolve all files for configuration ':vocalremover:debugRuntimeClasspath'.
+   > Failed to transform jna-5.14.0.aar (net.java.dev.jna:jna:5.14.0) to match attributes {artifactType=android-aar-metadata, org.gradle.category=library, org.gradle.status=release}.
+      > Could not download jna-5.14.0.aar (net.java.dev.jna:jna:5.14.0)
+         > Could not get resource 'https://repo.maven.apache.org/maven2/net/java/dev/jna/jna/5.14.0/jna-5.14.0.aar'.
+            > Could not GET 'https://repo.maven.apache.org/maven2/net/java/dev/jna/jna/5.14.0/jna-5.14.0.aar'. Received status code 429 from server: Too Many Requests
 
 * Try:
 > Run with --stacktrace option to get the stack trace.
@@ -30,10 +30,9 @@ You can use '--warning-mode all' to show the individual deprecation warnings and
 
 For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
 
-BUILD FAILED in 2m 44s
-276 actionable tasks: 221 executed, 55 from cache
+BUILD FAILED in 16s
+25 actionable tasks: 25 executed
 ```
-(no failing tests in 66 result file(s))
 
 ## Store artwork step
 ```
