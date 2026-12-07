@@ -343,6 +343,7 @@ internal class WebRtcVoiceMediaFactory(
                 override fun failed() = events.failed()
                 override fun failed(reason: VoiceMediaFailure) = events.failed(reason)
                 override fun networkChanged() = events.networkChanged()
+                override fun diagnostics(diagnostics: DirectMediaDiagnostics) = events.diagnostics(diagnostics)
             }) ?: return null
         return object : VoiceCallCoordinator.Media {
             override fun description(type: SessionDescription.Type, sdp: String) = peer.remoteDescription(type, sdp)

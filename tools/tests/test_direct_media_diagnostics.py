@@ -39,6 +39,7 @@ class DirectMediaDiagnosticsPolicy(unittest.TestCase):
             self.assertIn('setup = state.setup.copy(media = diagnostics)', coordinator)
         voice = (SRC / 'VoiceCallCoordinator.kt').read_text()
         self.assertIn('override fun sampleDiagnostics() = peer.sampleDiagnostics()', voice)
+        self.assertIn('override fun diagnostics(diagnostics: DirectMediaDiagnostics) = events.diagnostics(diagnostics)', voice)
         video = (SRC / 'VideoCallCoordinator.kt').read_text()
         for code in ('V01', 'V02', 'V03', 'V04', 'V05', 'V06', 'V07'):
             self.assertIn(f'"{code}"', video)

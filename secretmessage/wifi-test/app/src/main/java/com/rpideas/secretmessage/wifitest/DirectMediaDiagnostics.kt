@@ -68,8 +68,10 @@ internal data class DirectMediaDiagnostics(
                     DirectCandidatePairState.from(it.values["state"] as? String) == DirectCandidatePairState.SUCCEEDED &&
                         it.values["writable"] == true
                 }
-            val local = selected?.let { byId[it.values["localCandidateId"]] }
-            val remote = selected?.let { byId[it.values["remoteCandidateId"]] }
+            val localId = selected?.values?.get("localCandidateId") as? String
+            val remoteId = selected?.values?.get("remoteCandidateId") as? String
+            val local = localId?.let { byId[it] }
+            val remote = remoteId?.let { byId[it] }
             val selectedPair = selected?.let { pair ->
                 val values = pair.values
                 DirectSelectedCandidatePair(
