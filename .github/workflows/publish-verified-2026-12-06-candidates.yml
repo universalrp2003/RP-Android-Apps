@@ -280,12 +280,24 @@ jobs:
             diag "Refusing to overwrite $TAG" "$existing"
             exit 1
           fi
+          # The tag must already exist at the pinned source commit. A workflow token is refused
+          # every way of creating a tag at a given commit (POST /git/refs, and a release with
+          # target_commitish: both answered 403 "Resource not accessible by integration" on
+          # 7 December 2026, while a release against an existing tag was allowed), so the tag is
+          # made and pushed by the maintainer and this step refuses to invent or move one.
+          if ! tag_sha="$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq '.object.sha' 2>"$RUNNER_TEMP/err")"; then
+            diag "Tag $TAG does not exist" "$(cat "$RUNNER_TEMP/err")"
+            exit 1
+          fi
+          if [ "$tag_sha" != "$SOURCE" ]; then
+            diag "Tag $TAG points at the wrong commit" "tag $tag_sha, pinned source $SOURCE"
+            exit 1
+          fi
           # Create the draft through the REST API, not `gh release create`: the same workflow's
-          # token was repeatedly refused by that CLI path (HTTP 403 "Resource not accessible by
-          # integration") while the identical REST calls from a probe workflow succeeded every
-          # time, so the create and the asset upload are done here with explicit requests.
+          # token was repeatedly refused by that CLI path (HTTP 403) while the identical request
+          # from a probe workflow succeeded every time.
           if ! draft="$(gh api -X POST "repos/$GH_REPO/releases" \
-                 -f tag_name="$TAG" -f target_commitish="$SOURCE" -f name="$APK_NAME" \
+                 -f tag_name="$TAG" -f name="$APK_NAME" \
                  -F draft=true -F prerelease=false -F generate_release_notes=false \
                  -F body="$(cat "$NOTE")" 2>"$RUNNER_TEMP/err")"; then
             diag "Cannot create the draft release" "$(cat "$RUNNER_TEMP/err")"
