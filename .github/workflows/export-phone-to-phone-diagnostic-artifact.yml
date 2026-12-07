@@ -24,12 +24,21 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/phone-to-phone"
-          gh run download 47858953430 \
-            --repo "$GITHUB_REPOSITORY" \
-            --name phone-to-phone-signed-candidate-1388 \
-            --dir "$RUNNER_TEMP/phone-to-phone"
-          archive="$(find "$RUNNER_TEMP/phone-to-phone" -type f -name '*.zip' -print -quit)"
-          test -n "$archive"
+          archive="$RUNNER_TEMP/phone-to-phone/signed-candidate.zip"
+          downloaded=false
+          for attempt in 1 2 3; do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16078369160/zip" \
+              > "$archive" 2>"$RUNNER_TEMP/download-error.txt"; then
+              downloaded=true
+              break
+            fi
+            sleep 5
+          done
+          if [[ "$downloaded" != true ]]; then
+            printf '::error::Artifact download failed: %s\n' "$(cat "$RUNNER_TEMP/download-error.txt")"
+            exit 1
+          fi
+          unzip -t "$archive" >/dev/null
           python3 - "$archive" "$RUNNER_TEMP/chunks" <<'PY'
           import pathlib
           import sys
