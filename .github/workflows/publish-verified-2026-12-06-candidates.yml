@@ -22,8 +22,7 @@ on:
         description: Which app's pinned candidate to verify or publish
         type: choice
         required: true
-        # The keyboard option returns with the 1.7 pin; 1.6 was withdrawn unpublished.
-        options: ["liveguard"]
+        options: ["liveguard", "keyboard"]
       publish:
         description: Create the public release (leave false to verify only)
         type: boolean
@@ -58,9 +57,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Only apps with a live pin: the keyboard pin was withdrawn on 6 December 2026 because
-        # the tested 1.6 bytes were superseded. Add "keyboard" back with its 1.7 pin.
-        app: ["liveguard"]
+        # A keyboard pin exists again (1.7). Publishing it still requires the owner's phone test
+        # of the exact pinned bytes and an explicit publish=true dispatch.
+        app: ["liveguard", "keyboard"]
     # A dispatch names one app; a push verifies both pins and publishes nothing. (The app filter
     # cannot be a job-level `if`: `matrix` is not available when that expression is evaluated.)
     env:
