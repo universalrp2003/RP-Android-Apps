@@ -28,6 +28,12 @@ def instrument(test):
                  'com.universalrp.tamilkeyboard.' + test,
                  'com.universalrp.tamilkeyboard.experimental.test/androidx.test.runner.AndroidJUnitRunner')
     if 'OK (1 test)' not in result or 'FAILURES!!!' in result or 'INSTRUMENTATION_FAILED' in result:
+        # Print the stack here: the emulator runner's own summary does not carry it, and a bare
+        # "Instrumentation failed" line names no cause.
+        print('::error title=Keyboard test ' + test + '::instrumentation did not pass', flush=True)
+        for line in result.splitlines()[-40:]:
+            print('::error title=Keyboard test ' + test + '::'
+                  + line.replace('%', '%25').replace('\r', '%0D')[-900:], flush=True)
         raise RuntimeError('Instrumentation failed: ' + test)
 
 
