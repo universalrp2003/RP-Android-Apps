@@ -491,7 +491,9 @@ class ChatViewModel @JvmOverloads constructor(
             // still waiting for a phone that has not come back yet.
             .filterNot { !ChatTimerPolicy.isQueued(it.message.isFromLocalUser, it.message.deliveryState) && it.remainingSecondsAtSave <= 0L }
             .filterNot { !ChatTimerPolicy.isQueued(it.message.isFromLocalUser, it.message.deliveryState) && store.isExpired(it) }
-            .map { it.restoredDeadline(now()) })
+            .map { stored -> stored.restoredDeadline(now()).let { message ->
+                if (message.timelineMillis == null) message.copy(timelineMillis = stored.storedAtMillis.coerceAtLeast(0L)) else message
+            } })
         mutableMessages.value = alive
         mutableNow.value = now()
         // Keep each message's original save time, so reopening a conversation does not grant it a
@@ -618,6 +620,10 @@ class ChatViewModel @JvmOverloads constructor(
         updateViewing()
     }
 
+    /** Ordering is local observation time, not a claim about the peer clock or expiry. */
+    private fun timelineNow(): Long = (runCatching { conversationStore?.nowWallClockMillis() }.getOrNull()
+        ?: System.currentTimeMillis()).coerceAtLeast(0L)
+
     private fun recipientIsViewing(): Boolean = foreground && chatOnScreen
 
     private fun updateViewing() {
@@ -649,7 +655,7 @@ class ChatViewModel @JvmOverloads constructor(
         val previousMessages = mutableMessages.value
         val previousTimestamps = firstStoredAt.toMap()
         mutableMessages.value = transition.messages.map { message ->
-            if (message.id == transition.outbound.first().messageId) message.copy(peerPin = pin) else message
+            if (message.id == transition.outbound.first().messageId) message.copy(peerPin = pin, timelineMillis = timelineNow()) else message
         }
         mutableNow.value = now()
         // A local queue is only a promise if its encrypted write succeeded. Do not clear the
@@ -721,7 +727,7 @@ class ChatViewModel @JvmOverloads constructor(
         val isNewMessage = payload is DecryptedChatPayload.ChatMessagePayload && existing == null
         val transition = ChatStateMachine.receive(mutableMessages.value, payload, now(), recipientIsViewing()).let { next ->
             if (isNewMessage) next.copy(messages = next.messages.map {
-                if (it.id == payload.messageId) it.copy(peerPin = peerPin) else it
+                if (it.id == payload.messageId) it.copy(peerPin = peerPin, timelineMillis = timelineNow()) else it
             }) else next
         }
         val committed = commit(transition)

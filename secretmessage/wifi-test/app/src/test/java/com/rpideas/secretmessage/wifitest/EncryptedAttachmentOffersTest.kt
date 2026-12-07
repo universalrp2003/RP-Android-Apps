@@ -33,6 +33,15 @@ class EncryptedAttachmentOffersTest {
         assertThrows(IOException::class.java) { reopened.remember(a, offer(id).copy(name = "other.jpg")) }
         assertTrue(reopened.remove(a, id)); assertTrue(reopened.list(a).isEmpty())
     }
+    @Test fun firstSeenTimeSurvivesRequestAndReopening() {
+        var now = 100L
+        val store = EncryptedAttachmentOffers(temp.root, { key }, now = { now })
+        val id = "9".repeat(32)
+        assertEquals(100L, store.remember(a, offer(id)).createdAt)
+        now = 900L
+        assertTrue(store.request(a, id))
+        assertEquals(100L, EncryptedAttachmentOffers(temp.root, { key }).list(a).single().createdAt)
+    }
     @Test fun quotaAndAuthenticationFailClosedWithoutDiscardingRecords() {
         val id = "2".repeat(32)
         val store = EncryptedAttachmentOffers(temp.root, { key }, maxItems = 1)

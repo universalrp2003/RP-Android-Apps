@@ -151,9 +151,22 @@ class ConversationPinCodecTest {
     @Test fun legacyHistoryLoadsWithoutInventingAPeerKey() {
         // Version 1 has the exact same fields except the final peer-pin string.
         val bytes = ConversationCodec.encode(listOf(stored(null)))
-        val legacy = bytes.copyOf(bytes.size - 4)
+        val legacy = bytes.copyOf(bytes.size - 12)
         legacy[0] = 1
         assertEquals(listOf(stored(null)), ConversationCodec.decode(legacy))
+    }
+
+    @Test fun versionTwoWithoutTimelineStillLoadsAndKeepsPin() {
+        val original = stored("peer " + "a".repeat(64))
+        val bytes = ConversationCodec.encode(listOf(original))
+        val old = bytes.copyOf(bytes.size - 8)
+        old[0] = 2
+        assertEquals(listOf(original), ConversationCodec.decode(old))
+    }
+
+    @Test fun timelineRoundTripsSeparatelyFromExpiryTime() {
+        val original = stored("peer " + "b".repeat(64)).let { it.copy(message = it.message.copy(timelineMillis = 4L), storedAtMillis = 20L) }
+        assertEquals(listOf(original), ConversationCodec.decode(ConversationCodec.encode(listOf(original))))
     }
 
     @Test fun oversizedPinIsNotSilentlyTruncated() {

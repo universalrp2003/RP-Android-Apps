@@ -34,6 +34,7 @@ internal class AttachmentMailbox(
         val issue: String? = null,
         val notice: String? = null,
         val offers: List<EncryptedAttachmentOffers.Entry> = emptyList(),
+        val timeline: Map<String, Long> = emptyMap(),
     )
     private val app = context.applicationContext
     private val worker = Executors.newSingleThreadScheduledExecutor()
@@ -82,16 +83,20 @@ internal class AttachmentMailbox(
         val accepted = submit {
             val result = runCatching {
                 val store = storageFactory()
-                val waiting = store.outbox().list(peerPin).map { it.offer }
-                val received = store.completed(peerPin)
-                val sent = store.outbox().sent(peerPin).map { it.offer }
-                val offers = store.offers().list(peerPin).filter { entry -> received.none { it.id == entry.offer.id } }
-                listOf(waiting, received, sent) to offers
+                val waiting = store.outbox().list(peerPin)
+                val received = store.completedTimed(peerPin)
+                val sent = store.outbox().sent(peerPin)
+                val offers = store.offers().list(peerPin).filter { entry -> received.none { it.offer.id == entry.offer.id } }
+                val times = (waiting + sent).associate { "out:" + it.offer.id to it.createdAt } +
+                    received.associate { "in:" + it.offer.id to it.timelineMillis } +
+                    offers.associate { "in:" + it.offer.id to it.createdAt }
+                Snapshot(peerPin, false, waiting.map { it.offer }, received.map { it.offer }, sent.map { it.offer },
+                    offers = offers, timeline = times)
             }
             synchronized(lock) {
                 if (generation != request || mutable.value.peerPin != peerPin) return@synchronized
                 mutable.value = result.fold(
-                    onSuccess = { (items, offers) -> Snapshot(peerPin, false, items[0], items[1], items[2], notice = notices[peerPin], offers = offers) },
+                    onSuccess = { snapshot -> snapshot.copy(notice = notices[peerPin]) },
                     onFailure = { mutable.value.copy(loading = false, issue = "Could not read saved files. They were not removed.") },
                 )
             }

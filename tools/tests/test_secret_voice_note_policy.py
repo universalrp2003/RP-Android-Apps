@@ -31,7 +31,8 @@ class VoiceNotePolicy(unittest.TestCase):
         # `phase == COMPLETE` made a played voice message disappear, because retiring the finished
         # transfer cleared that phase. The bubble now has its own `visible` flag and countdown.
         self.assertIn('var voiceBubble by remember', app)
-        self.assertIn('inlineItemVisible = voiceBubble.visible', app)
+        self.assertIn('if (voiceBubble.visible)', app)
+        self.assertIn('ChatInlineTimelineItem("legacy-voice", voiceBubble.observedAt)', app)
         self.assertIn('InlineVoiceMessage(session, controller, incoming = voiceBubble.incoming, expectedFile = voiceBubble.file,', app)
         self.assertNotIn('it.voice && it.phase == AttachmentTransferEngine.Phase.COMPLETE', app)
         self.assertIn('if (inlineItemVisible) item', chat)

@@ -38,6 +38,7 @@ import com.rpideas.secretmessage.preview.transport.MlsSessionStatus
 import com.rpideas.secretmessage.preview.chat.ChatViewModel
 import com.rpideas.secretmessage.preview.chat.ComposerPolicy
 import com.rpideas.secretmessage.preview.security.AppLockController
+import com.rpideas.secretmessage.preview.ui.ChatInlineTimelineItem
 import com.rpideas.secretmessage.preview.ui.ChatScreen
 import com.rpideas.secretmessage.preview.ui.LockScreen
 import com.rpideas.secretmessage.preview.ui.Night
@@ -99,8 +100,8 @@ internal fun WifiTestApp(
     val attachmentPin = remember(attachmentPeer, attachments) { attachmentPeer?.let(session::attachmentPinFor) }
     LaunchedEffect(attachmentPin) { session.attachmentMailbox.select(attachmentPin) }
     val mailboxSnapshot by session.attachmentMailbox.state.collectAsStateWithLifecycle()
-    val inlineAttachments = mailboxSnapshot.peerPin == attachmentPin && attachmentPin != null &&
-        (mailboxSnapshot.waiting.isNotEmpty() || mailboxSnapshot.sent.isNotEmpty() || mailboxSnapshot.received.isNotEmpty() || mailboxSnapshot.offers.isNotEmpty())
+    val inlineAttachments = if (mailboxSnapshot.peerPin == attachmentPin && attachmentPin != null)
+        mailboxSnapshot.timeline.map { (key, time) -> ChatInlineTimelineItem(key, time) } else emptyList()
     val attachmentState = attachments?.worker?.state?.collectAsStateWithLifecycle()?.value
     val unicodePeer by session.unicodePeer.collectAsStateWithLifecycle()
     AppUpdates.Control("Secret-Message", automatic = true)
@@ -166,7 +167,7 @@ internal fun WifiTestApp(
         if (!state.voice) return@LaunchedEffect
         if (state.phase == AttachmentTransferEngine.Phase.COMPLETE) {
             // A new note replaced whatever was showing, and the countdown starts now.
-            voiceBubble = VoiceBubble(visible = true, since = SystemClock.elapsedRealtime(), controller = attachments,
+            voiceBubble = VoiceBubble(visible = true, since = SystemClock.elapsedRealtime(), observedAt = System.currentTimeMillis().coerceAtLeast(0L), controller = attachments,
                 lifetimeSeconds = settings.lifetimeSeconds, incoming = !state.outgoing,
                 file = if (state.outgoing) null else attachments?.playableVoice())
         }
@@ -476,14 +477,14 @@ internal fun WifiTestApp(
                                         AttachmentMailboxPanel(session, session.attachmentMailbox, pin)
                                     }
                                 },
-                                inlineItemVisible = voiceBubble.visible || inlineAttachments,
-                                inlineItem = {
-                                    if (inlineAttachments && attachmentPin != null)
-                                        AttachmentChatItems(session, session.attachmentMailbox, attachmentPin)
-                                    voiceBubble.playableController?.let { controller ->
+                                inlineItems = inlineAttachments + if (voiceBubble.visible)
+                                    listOf(ChatInlineTimelineItem("legacy-voice", voiceBubble.observedAt)) else emptyList(),
+                                inlineItemContent = { item ->
+                                    if (item.key == "legacy-voice") voiceBubble.playableController?.let { controller ->
                                         InlineVoiceMessage(session, controller, incoming = voiceBubble.incoming, expectedFile = voiceBubble.file,
                                             isNewest = true, onSave = onSaveAttachment)
-                                    }
+                                    } else if (attachmentPin != null)
+                                        AttachmentChatItems(session, session.attachmentMailbox, attachmentPin, item.key)
                                 },
                                 // One "+" in the corner: a file, or hold-to-record voice. Hidden
                                 // when transfers are switched off, because a button that cannot
@@ -607,6 +608,7 @@ private const val PRESENCE_REFRESH_MILLIS = 20_000L
 private data class VoiceBubble(
     val visible: Boolean = false,
     val since: Long = 0L,
+    val observedAt: Long = 0L,
     val controller: AttachmentUiController? = null,
     val lifetimeSeconds: Long = 0L,
     val incoming: Boolean = false,

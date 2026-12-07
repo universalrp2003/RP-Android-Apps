@@ -66,6 +66,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 
+/** Times are local first-observed times, not the other device's clock. */
+internal data class ChatInlineTimelineItem(val key: String, val timelineMillis: Long)
+private data class ChatTimelineRow(val key: String, val time: Long, val message: EphemeralMessage? = null,
+                                   val inline: ChatInlineTimelineItem? = null)
+
 @Composable
 internal fun ChatScreen(
     messages: List<EphemeralMessage>,
@@ -92,6 +97,8 @@ internal fun ChatScreen(
     chatControls: @Composable () -> Unit = {},
     inlineItemVisible: Boolean = false,
     inlineItem: @Composable () -> Unit = {},
+    inlineItems: List<ChatInlineTimelineItem> = emptyList(),
+    inlineItemContent: @Composable (ChatInlineTimelineItem) -> Unit = {},
     /** The "+" beside Send: files and the voice recorder, when this chat can send them. */
     plusMenu: @Composable () -> Unit = {},
     headerTitle: String = "Secret Message",
@@ -109,10 +116,12 @@ internal fun ChatScreen(
     val showNoticeCard = wording.noticeTitle.isNotBlank() || wording.noticeBody.isNotBlank()
     val showFooter = wording.footer.isNotBlank()
     val leadingItems = (if (showNoticeCard) 1 else 0) + 1 + (if (notice != null) 1 else 0)
-    val totalItems = leadingItems + (if (messages.isEmpty() && !inlineItemVisible) 1 else messages.size) +
+    val timeline = (messages.map { ChatTimelineRow("message:" + it.id, it.timelineMillis ?: 0L, message = it) } +
+        inlineItems.map { ChatTimelineRow("attachment:" + it.key, it.timelineMillis, inline = it) }).sortedBy { it.time }
+    val totalItems = leadingItems + (if (timeline.isEmpty() && !inlineItemVisible) 1 else timeline.size) +
         (if (inlineItemVisible) 1 else 0) + (if (showFooter) 1 else 0)
-    LaunchedEffect(messages.size, inlineItemVisible) {
-        if (messages.isNotEmpty() || inlineItemVisible) listState.animateScrollToItem(totalItems - 1)
+    LaunchedEffect(timeline.map { it.key }, inlineItemVisible) {
+        if (timeline.isNotEmpty() || inlineItemVisible) listState.animateScrollToItem(totalItems - 1)
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -161,7 +170,7 @@ internal fun ChatScreen(
                 if (notice != null) {
                     item { Text(text = notice, color = Warm, fontSize = 12.sp) }
                 }
-                if (messages.isEmpty() && !inlineItemVisible) {
+                if (timeline.isEmpty() && !inlineItemVisible) {
                     item {
                         EmptyChatNotice(
                             wording,
@@ -171,12 +180,12 @@ internal fun ChatScreen(
                         )
                     }
                 } else {
-                    items(messages, key = { it.id }) { message ->
-                        MessageBubble(
-                            message = message,
+                    items(timeline, key = { it.key }) { row ->
+                        if (row.message != null) MessageBubble(
+                            message = row.message,
                             nowElapsedMillis = nowElapsedMillis,
                             onDelete = onDeleteMessage,
-                        )
+                        ) else row.inline?.let { inlineItemContent(it) }
                     }
                 }
                 if (inlineItemVisible) item(key = "inline-attachment") { inlineItem() }

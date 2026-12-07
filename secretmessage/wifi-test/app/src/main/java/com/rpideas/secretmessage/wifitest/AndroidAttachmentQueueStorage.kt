@@ -26,7 +26,8 @@ internal class AndroidAttachmentQueueStorage private constructor(
 
     /** Call only after local consent and after matching the verified session to the saved peer. */
     fun checkpoint(peer: VerifiedAttachmentChannel.Handle, offer: AttachmentSignalCodec.Frame.Offer): EncryptedAttachmentCheckpoint =
-        EncryptedAttachmentCheckpoint(File(root, "checkpoints"), { secret }, peer, offer)
+        EncryptedAttachmentCheckpoint(File(root, "checkpoints"), { secret }, peer, offer,
+            timelineMillis = offers().list("${peer.peerId} ${peer.peerKey}").firstOrNull { it.offer.id == offer.id }?.createdAt)
 
     /** Check a matching authenticated receipt without creating an empty checkpoint for an offer. */
     fun hasCompleted(peer: VerifiedAttachmentChannel.Handle, offer: AttachmentSignalCodec.Frame.Offer): Boolean {
@@ -39,6 +40,9 @@ internal class AndroidAttachmentQueueStorage private constructor(
     /** Completed encrypted receives recoverable after process death; call from a worker. */
     fun completed(peerPin: String): List<AttachmentSignalCodec.Frame.Offer> =
         EncryptedAttachmentCheckpoint.completed(File(root, "checkpoints"), { secret }, peerPin)
+
+    fun completedTimed(peerPin: String): List<EncryptedAttachmentCheckpoint.Companion.TimedOffer> =
+        EncryptedAttachmentCheckpoint.completedTimed(File(root, "checkpoints"), { secret }, peerPin)
 
     /** Stream a completed, peer-bound receive without loading it all in memory. */
     fun openCompleted(peerPin: String, offer: AttachmentSignalCodec.Frame.Offer): java.io.InputStream =

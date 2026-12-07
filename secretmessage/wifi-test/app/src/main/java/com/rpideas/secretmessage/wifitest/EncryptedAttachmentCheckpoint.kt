@@ -32,6 +32,7 @@ internal class EncryptedAttachmentCheckpoint(
     private val maxStoredBytes: Long = DEFAULT_QUOTA,
     private val maxCheckpoints: Int = DEFAULT_COUNT,
     private val nowMillis: () -> Long = System::currentTimeMillis,
+    private val timelineMillis: Long? = null,
 ) {
     private val offer = offer.copy(sha256 = offer.sha256.copyOf())
     private val folder: File
@@ -238,6 +239,7 @@ internal class EncryptedAttachmentCheckpoint(
                 DataOutputStream(bytes).use { out ->
                     out.writeUTF(peer.peerId); out.writeUTF(peer.peerKey)
                     out.writeUTF(AttachmentSignalCodec.encode(offer))
+                    out.writeLong((timelineMillis ?: nowMillis()).coerceAtLeast(0L))
                 }
             }.toByteArray()
             FileOutputStream(File(stage, META)).use { file ->
@@ -364,7 +366,8 @@ internal class EncryptedAttachmentCheckpoint(
     }
 
     companion object {
-        private data class Metadata(val peerId: String, val peerKey: String, val offer: AttachmentSignalCodec.Frame.Offer)
+        private data class Metadata(val peerId: String, val peerKey: String, val offer: AttachmentSignalCodec.Frame.Offer, val timelineMillis: Long)
+        data class TimedOffer(val offer: AttachmentSignalCodec.Frame.Offer, val timelineMillis: Long)
 
         /**
          * Discover durable completed receives for one full remembered pin, without relying on a
@@ -375,6 +378,10 @@ internal class EncryptedAttachmentCheckpoint(
          */
         fun completed(root: File, key: () -> SecretKey, peerPin: String,
                       nowMillis: Long = System.currentTimeMillis()): List<AttachmentSignalCodec.Frame.Offer> =
+            completedTimed(root, key, peerPin, nowMillis).map { it.offer }
+
+        fun completedTimed(root: File, key: () -> SecretKey, peerPin: String,
+                           nowMillis: Long = System.currentTimeMillis()): List<TimedOffer> =
             synchronized(STORAGE_LOCK) {
                 val peer = peerHandle(peerPin)
                 if (!root.exists()) return@synchronized emptyList()
@@ -387,7 +394,7 @@ internal class EncryptedAttachmentCheckpoint(
                     val checkpoint = EncryptedAttachmentCheckpoint(root, key, peer, metadata.offer)
                     if (!checkpoint.isComplete()) throw IOException("Completed checkpoint failed verification")
                     if (checkpoint.isTombstoned() || checkpoint.expireIfDue(nowMillis)) return@mapNotNull null
-                    metadata.offer.copy(sha256 = metadata.offer.sha256.copyOf())
+                    TimedOffer(metadata.offer.copy(sha256 = metadata.offer.sha256.copyOf()), metadata.timelineMillis)
                 }
             }
 
@@ -482,9 +489,12 @@ internal class EncryptedAttachmentCheckpoint(
                 val peerKey = input.readUTF()
                 val offer = AttachmentSignalCodec.decode(input.readUTF()) as? AttachmentSignalCodec.Frame.Offer
                     ?: throw IOException("Invalid checkpoint metadata")
-                if (input.read() != -1 || offer.id != id || !peerId.matches(Regex("[0-9a-f]{16}")) ||
+                // Older metadata has no authenticated timeline field; use its creation-file date.
+                val timeline = if (input.available() == 0) metadata.lastModified().coerceAtLeast(0L)
+                    else if (input.available() == 8) input.readLong() else throw IOException("Invalid checkpoint timestamp")
+                if (timeline < 0 || input.read() != -1 || offer.id != id || !peerId.matches(Regex("[0-9a-f]{16}")) ||
                     !peerKey.matches(Regex("[0-9a-f]{64}"))) throw IOException("Invalid checkpoint metadata")
-                Metadata(peerId, peerKey, offer)
+                Metadata(peerId, peerKey, offer, timeline)
             }
         }
 

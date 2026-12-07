@@ -105,7 +105,7 @@ internal fun AttachmentMailboxPanel(session: LanChatSession, mailbox: Attachment
 
 /** Durable attachment bubbles are part of the conversation, not hidden behind Saved files. */
 @Composable
-internal fun AttachmentChatItems(session: LanChatSession, mailbox: AttachmentMailbox, peerPin: String) {
+internal fun AttachmentChatItems(session: LanChatSession, mailbox: AttachmentMailbox, peerPin: String, itemKey: String? = null) {
     val snapshot by mailbox.state.collectAsState()
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -147,7 +147,7 @@ internal fun AttachmentChatItems(session: LanChatSession, mailbox: AttachmentMai
         snapshot.sent.map { Triple(it, true, true) } + snapshot.received.map { Triple(it, false, true) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         notice?.let { Text(tr(it)) }
-        snapshot.offers.forEach { entry -> key("offer:" + entry.offer.id) {
+        snapshot.offers.filter { itemKey == null || itemKey == "in:" + it.offer.id }.forEach { entry -> key("offer:" + entry.offer.id) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
                 Column(Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(16.dp))
                     .background(com.rpideas.secretmessage.preview.ui.Panel).padding(horizontal = 10.dp, vertical = 6.dp)) {
@@ -167,7 +167,8 @@ internal fun AttachmentChatItems(session: LanChatSession, mailbox: AttachmentMai
                 }
             }
         } }
-        rows.forEach { (item, outgoing, delivered) -> key((if (outgoing) "out:" else "in:") + item.id) {
+        rows.filter { (item, outgoing, _) -> itemKey == null || itemKey == (if (outgoing) "out:" else "in:") + item.id }
+            .forEach { (item, outgoing, delivered) -> key((if (outgoing) "out:" else "in:") + item.id) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = if (outgoing) Arrangement.End else Arrangement.Start) {
                 Column(Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(16.dp))
                     .background(if (outgoing) com.rpideas.secretmessage.preview.ui.PanelRaised else com.rpideas.secretmessage.preview.ui.Panel)

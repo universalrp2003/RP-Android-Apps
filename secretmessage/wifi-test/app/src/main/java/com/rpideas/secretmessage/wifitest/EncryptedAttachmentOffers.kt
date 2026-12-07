@@ -14,8 +14,8 @@ import javax.crypto.spec.GCMParameterSpec
 
 /** Bounded, encrypted peer-bound announcements and durable local download requests. */
 internal class EncryptedAttachmentOffers(private val root: File, private val key: () -> SecretKey,
-                                         private val maxItems: Int = 32) {
-    data class Entry(val peer: String, val offer: AttachmentSignalCodec.Frame.Offer, val requested: Boolean)
+                                         private val maxItems: Int = 32, private val now: () -> Long = System::currentTimeMillis) {
+    data class Entry(val peer: String, val offer: AttachmentSignalCodec.Frame.Offer, val requested: Boolean, val createdAt: Long = 0L)
 
     fun remember(peer: String, offer: AttachmentSignalCodec.Frame.Offer, request: Boolean = false): Entry = synchronized(LOCK) {
         require(PEER.matches(peer) && offer.durable && !offer.manifest && maxItems > 0)
@@ -31,7 +31,7 @@ internal class EncryptedAttachmentOffers(private val root: File, private val key
         }
         val files = root.listFiles() ?: throw IOException("Cannot list offers")
         if (files.count { it.isFile && ID.matches(it.name) } >= maxItems) throw IOException("Offer store is full")
-        val entry = Entry(peer, offer.copy(sha256 = offer.sha256.copyOf()), request)
+        val entry = Entry(peer, offer.copy(sha256 = offer.sha256.copyOf()), request, now().coerceAtLeast(0L))
         write(file, entry)
         entry
     }
@@ -66,6 +66,7 @@ internal class EncryptedAttachmentOffers(private val root: File, private val key
         val plain = ByteArrayOutputStream().also { buffer ->
             DataOutputStream(buffer).use { out ->
                 out.writeUTF(entry.peer); out.writeUTF(AttachmentSignalCodec.encode(entry.offer)); out.writeBoolean(entry.requested)
+                out.writeLong(entry.createdAt)
             }
         }.toByteArray()
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -95,9 +96,12 @@ internal class EncryptedAttachmentOffers(private val root: File, private val key
                 val offer = AttachmentSignalCodec.decode(input.readUTF()) as? AttachmentSignalCodec.Frame.Offer
                     ?: throw IOException("Invalid offer metadata")
                 val requested = input.readBoolean()
-                if (!PEER.matches(peer) || offer.id != file.name || !offer.durable || offer.manifest || input.read() != -1)
+                // Older authenticated records have no timestamp; their file date is best effort.
+                val createdAt = if (input.available() == 0) file.lastModified().coerceAtLeast(0L)
+                    else if (input.available() == 8) input.readLong() else throw IOException("Invalid offer timestamp")
+                if (createdAt < 0 || !PEER.matches(peer) || offer.id != file.name || !offer.durable || offer.manifest || input.read() != -1)
                     throw IOException("Invalid offer metadata")
-                Entry(peer, offer, requested)
+                Entry(peer, offer, requested, createdAt)
             }
         } catch (failure: IOException) { throw failure }
         catch (failure: Exception) { throw IOException("Offer authentication failed", failure) }

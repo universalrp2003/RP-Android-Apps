@@ -28,7 +28,8 @@ import java.io.IOException
  * alone cannot express.
  */
 object ConversationCodec {
-    private const val FORMAT = 2
+    private const val FORMAT = 3
+    private const val PIN_FORMAT = 2
     private const val LEGACY_FORMAT = 1
 
     // The two segment types an inline message can hold. Named constants rather than a bare 0/1 so
@@ -83,7 +84,7 @@ object ConversationCodec {
         return try {
             val input = DataInputStream(ByteArrayInputStream(bytes))
             val version = input.readUnsignedByte()
-            if (version != FORMAT && version != LEGACY_FORMAT) return null
+            if (version != FORMAT && version != PIN_FORMAT && version != LEGACY_FORMAT) return null
             val count = input.readInt()
             if (count < 0 || count > MAX_MESSAGES) return null
             val messages = ArrayList<StoredMessage>(count)
@@ -128,6 +129,8 @@ object ConversationCodec {
         require(pin.isEmpty() || (pin.count { it == ' ' } == 1 &&
             pin.substringBefore(' ').isNotEmpty() && pin.substringAfter(' ').isNotEmpty()))
         writeString(out, pin, MAX_ID_BYTES)
+        require(message.timelineMillis == null || message.timelineMillis >= 0L)
+        out.writeLong(message.timelineMillis ?: -1L)
     }
 
     private fun readStoredMessage(input: DataInputStream, version: Int): StoredMessage? {
@@ -156,9 +159,10 @@ object ConversationCodec {
             }
         }
         val picture = readStrokes(input) ?: return null
-        val pin = if (version == FORMAT) (readString(input, MAX_ID_BYTES) ?: return null).ifEmpty { null } else null
+        val pin = if (version >= PIN_FORMAT) (readString(input, MAX_ID_BYTES) ?: return null).ifEmpty { null } else null
         if (pin != null && (pin.count { it == ' ' } != 1 || pin.substringBefore(' ').isEmpty() ||
                 pin.substringAfter(' ').isEmpty())) return null
+        val timeline = if (version >= FORMAT) input.readLong().let { if (it == -1L) null else if (it >= 0) it else return null } else null
         return StoredMessage(
             message = EphemeralMessage(
                 id = id,
@@ -168,6 +172,7 @@ object ConversationCodec {
                 deliveryState = state,
                 deadlineElapsedMillis = if (deadlineRaw == NO_DEADLINE) null else deadlineRaw,
                 peerPin = pin,
+                timelineMillis = timeline,
             ),
             storedAtMillis = storedAt,
             lifetimeSeconds = lifetime,

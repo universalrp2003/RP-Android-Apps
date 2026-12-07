@@ -132,4 +132,6 @@ data class EphemeralMessage(
     val deadlineElapsedMillis: Long?,
     /** Exact verified peer at creation; absent for history written by older formats. */
     val peerPin: String? = null,
+    /** Local first-observed wall time; separate from the delivery/expiry clock. */
+    val timelineMillis: Long? = null,
 )
