@@ -2,6 +2,7 @@ package com.rpideas.secretmessage.wifitest
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -19,6 +21,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FlipCameraAndroid
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.VolumeUp
@@ -43,9 +47,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -76,6 +83,7 @@ internal fun VideoCallPanel(session: LanChatSession) {
     var pending by remember(handle) { mutableStateOf<VideoPermissionRequest?>(null) }
     var showConsent by remember(handle) { mutableStateOf(false) }
     var showCall by remember(handle) { mutableStateOf(false) }
+    var expandedVideo by remember(handle) { mutableStateOf(false) }
     var notice by remember(handle) { mutableStateOf<String?>(null) }
     /**
      * The microphone is required; the camera is not.
@@ -177,16 +185,19 @@ internal fun VideoCallPanel(session: LanChatSession) {
             phase == VideoInvitation.Phase.ENDED -> tr("Video call ended")
             else -> tr("Video ready in this chat")
         }
-        Dialog(onDismissRequest = { if (active) holder?.hangup(); showCall = false }) {
-            Surface(shape = RoundedCornerShape(24.dp), color = com.rpideas.secretmessage.preview.ui.Night) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Dialog(onDismissRequest = { if (active) holder?.hangup(); showCall = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            KeepVideoScreenAwake(active)
+            Surface(modifier = Modifier.fillMaxSize(), color = com.rpideas.secretmessage.preview.ui.Night) {
+                Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(status, color = Color.White)
                     if (phase == VideoInvitation.Phase.RINGING_IN) {
                         Text(tr("Accepting shares your microphone and available camera when connected; a rear camera may be used if there is no front camera. Devices without cameras can still join. The other person may record; audio may play on the speaker. Video ends when you leave this screen."),
                             color = Color.LightGray, modifier = Modifier.padding(vertical = 12.dp))
                     }
                     if (state.connecting || state.connected) {
-                        Box(Modifier.fillMaxWidth().aspectRatio(0.85f).background(Color.Black)) {
+                        Box((if (expandedVideo) Modifier.fillMaxWidth().weight(1f) else Modifier.fillMaxWidth().weight(1f, fill = false).aspectRatio(0.85f))
+                            .background(Color.Black)) {
                             holder?.remoteRenderer?.let { renderer -> AndroidView(factory = { renderer }, modifier = Modifier.matchParentSize()) }
                             val remoteMessage = when (state.remoteCamera) {
                                 VideoCallCoordinator.RemoteCamera.UNAVAILABLE -> "Other device has no camera."
@@ -212,6 +223,12 @@ internal fun VideoCallPanel(session: LanChatSession) {
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                         if (phase == VideoInvitation.Phase.RINGING_IN) {
                             IconButton(onClick = { request(VideoAction.ACCEPT) }) { Icon(Icons.Default.Check, tr("Accept video call"), tint = Color.Green) }
+                        }
+                        if (state.connecting || state.connected) {
+                            IconButton(onClick = { expandedVideo = !expandedVideo }) {
+                                Icon(if (expandedVideo) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
+                                    tr(if (expandedVideo) "Exit full-screen video" else "Full-screen video"), tint = Color.White)
+                            }
                         }
                         if (state.connected) {
                             IconButton(onClick = { holder?.mute(!state.muted) }) {
@@ -244,4 +261,26 @@ internal fun VideoCallPanel(session: LanChatSession) {
     }
     notice?.let { message -> AlertDialog(onDismissRequest = { notice = null }, text = { Text(message) },
         confirmButton = { TextButton(onClick = { notice = null }) { Text(tr("OK")) } }) }
+}
+
+/** The dialog owns its window flag; never leave the display awake after pause or dismissal. */
+@Composable
+private fun KeepVideoScreenAwake(active: Boolean) {
+    val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(window, lifecycle, active) {
+        val alreadySet = window != null && window.attributes.flags.and(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) != 0
+        fun update() {
+            if (active && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+                window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            else if (!alreadySet) window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        val observer = LifecycleEventObserver { _, _ -> update() }
+        lifecycle.addObserver(observer)
+        update()
+        onDispose {
+            lifecycle.removeObserver(observer)
+            if (!alreadySet) window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
 }

@@ -11,6 +11,8 @@ internal object TamilText {
         "Opening shares a temporary copy with another app, which may keep it." to "திறக்கும்போது தற்காலிக நகல் மற்றொரு செயலியுடன் பகிரப்படும்; அது நகலை வைத்திருக்கலாம்.",
         "Opening file…" to "கோப்பைத் திறக்கிறது…",
         "Could not open this file." to "இந்தக் கோப்பைத் திறக்க முடியவில்லை.",
+        "Full-screen video" to "முழுத்திரை காணொளி",
+        "Exit full-screen video" to "முழுத்திரையிலிருந்து வெளியேறு",
         "Auto-download files" to "கோப்புகளைத் தானாகப் பதிவிறக்கு",
         "Older sender: receive now while connected, or decline." to "பழைய அனுப்புநர்: இணைப்பில் இருக்கும்போதே பெறவும் அல்லது மறுக்கவும்.",
         "Cancel waiting file?" to "காத்திருக்கும் கோப்பை ரத்து செய்யவா?",
