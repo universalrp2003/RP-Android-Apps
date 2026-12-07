@@ -751,23 +751,6 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         // opened with that phone.
         if (awayPeer != null) {
             synchronized(lock) {
-                // Capability is announced only when the peer-bound durable controller exists.
-                // Retry while this exact session remains current: either side may open slightly later.
-                if (mutableAttachments.value != null && attachmentHandle != null) scope.launch {
-                    while (true) {
-                        val current = synchronized(lock) {
-                            if (status.value != MlsSessionStatus.CONNECTED_MLS_VERIFIED ||
-                                attachmentSignals.handle() != attachmentHandle || mutableAttachments.value == null) false
-                            else {
-                                if (features.choices.value.files && !AppSwitches.blocked(AppSwitches.frozen(app), AppSwitches.Action.SEND_MESSAGE))
-                                    attachmentSignals.announceResume(attachmentHandle)
-                                true
-                            }
-                        }
-                        if (!current) break
-                        delay(20_000)
-                    }
-                }
                 awayPeer = null
                 connectionWanted = false
                 awayPoll?.cancel(); awayPoll = null; awayPollGeneration++
@@ -1078,6 +1061,24 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                                 if (!chatVisible) ArrivedAttachment.announce(app, voice, name)
                             }
                         }
+                }
+                // Capability is announced only when the peer-bound durable controller exists.
+                // Retry while this exact session remains current: either side may open slightly later.
+                val durableController = mutableAttachments.value
+                if (durableController != null && attachmentHandle != null) scope.launch {
+                    while (true) {
+                        val current = synchronized(lock) {
+                            if (status.value != MlsSessionStatus.CONNECTED_MLS_VERIFIED ||
+                                attachmentSignals.handle() != attachmentHandle || mutableAttachments.value !== durableController) false
+                            else {
+                                if (features.choices.value.files && !AppSwitches.blocked(AppSwitches.frozen(app), AppSwitches.Action.SEND_MESSAGE))
+                                    attachmentSignals.announceResume(attachmentHandle)
+                                true
+                            }
+                        }
+                        if (!current) break
+                        delay(20_000)
+                    }
                 }
                 awayPeer = null
                 connectionWanted = false
