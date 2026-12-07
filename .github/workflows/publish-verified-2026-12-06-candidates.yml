@@ -263,18 +263,43 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "::error::Refusing to overwrite the existing release $TAG"
+          # Every failure in this step has to name itself: the job log is not always reachable from
+          # outside, so a bare "exit code 1" cannot tell a refused overwrite from a flaky API.
+          diag() { echo "::error title=$1::$(printf '%s' "$2" | head -c 1200 | tr '\n' ' ')"; }
+          existing="$(gh release view "$TAG" --json tagName,isDraft 2>&1)" || existing=""
+          if [ -n "$existing" ]; then
+            diag "Refusing to overwrite $TAG" "$existing"
             exit 1
           fi
-          gh release create "$TAG" "$RUNNER_TEMP/$APK_NAME" "$RUNNER_TEMP/$APK_NAME.sha256" \
-            --draft --latest=false --target "$SOURCE" --title "$APK_NAME" --notes-file "$NOTE"
+          # The release API answers 502/504 often enough to be worth retrying before giving up.
+          for attempt in 1 2 3; do
+            if gh release create "$TAG" "$RUNNER_TEMP/$APK_NAME" "$RUNNER_TEMP/$APK_NAME.sha256" \
+                 --draft --latest=false --target "$SOURCE" --title "$APK_NAME" --notes-file "$NOTE" \
+                 >"$RUNNER_TEMP/create.out" 2>"$RUNNER_TEMP/err"; then
+              break
+            fi
+            echo "release create attempt $attempt failed: $(head -c 400 "$RUNNER_TEMP/err")"
+            if [ "$attempt" = 3 ]; then diag "Cannot create the draft release" "$(cat "$RUNNER_TEMP/err")"; exit 1; fi
+            sleep 10
+          done
           mkdir "$RUNNER_TEMP/public-check"
-          gh release download "$TAG" --pattern "$APK_NAME" --dir "$RUNNER_TEMP/public-check"
-          echo "$SHA  $RUNNER_TEMP/public-check/$APK_NAME" | sha256sum --check
-          gh release edit "$TAG" --draft=false --latest=false
-          published="$(gh api "repos/$GH_REPO/releases/tags/$TAG")"
-          python3 - "$published" "$SHA" "$APK_SIZE" > "$RUNNER_TEMP/receipt.json" <<'PY'
+          if ! gh release download "$TAG" --pattern "$APK_NAME" --dir "$RUNNER_TEMP/public-check" 2>"$RUNNER_TEMP/err"; then
+            diag "Cannot download the published asset back" "$(cat "$RUNNER_TEMP/err")"
+            exit 1
+          fi
+          if ! echo "$SHA  $RUNNER_TEMP/public-check/$APK_NAME" | sha256sum --check >"$RUNNER_TEMP/check.log" 2>&1; then
+            diag "The published asset is not the tested byte" "$(cat "$RUNNER_TEMP/check.log")"
+            exit 1
+          fi
+          if ! gh release edit "$TAG" --draft=false --latest=false 2>"$RUNNER_TEMP/err"; then
+            diag "Cannot publish the draft release" "$(cat "$RUNNER_TEMP/err")"
+            exit 1
+          fi
+          if ! published="$(gh api "repos/$GH_REPO/releases/tags/$TAG" 2>"$RUNNER_TEMP/err")"; then
+            diag "Published, but the release cannot be read back" "$(cat "$RUNNER_TEMP/err")"
+            exit 1
+          fi
+          python3 - "$published" "$SHA" "$APK_SIZE" > "$RUNNER_TEMP/receipt.json" 2>"$RUNNER_TEMP/err" <<'PY'
           import json, sys
           release = json.loads(sys.argv[1]); sha = sys.argv[2]; size = int(sys.argv[3])
           import os
@@ -293,6 +318,10 @@ jobs:
               note='Owner installed this exact signed APK on the phone and asked for it to be published.',
           ), indent=2))
           PY
+          if [ ! -s "$RUNNER_TEMP/receipt.json" ]; then
+            diag "Published, but the receipt does not match the release" "$(cat "$RUNNER_TEMP/err")"
+            exit 1
+          fi
           cat "$RUNNER_TEMP/receipt.json"
           echo "::notice title=Published $APK_NAME::$(tr -d '\n' < "$RUNNER_TEMP/receipt.json")"
 
