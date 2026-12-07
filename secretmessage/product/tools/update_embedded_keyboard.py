@@ -28,10 +28,6 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
         void backspace();
         void showDrawingPad();
         void showAbout();
-        /** The rare app whose composer takes neither the picture nor the clipboard. */
-        void shareDrawing();
-        /** Saves a copy under Pictures; the standalone keyboard does this itself. */
-        void saveDrawing();
     }
     private final Host host;
     public EmbeddedKeyboardController(Context context, Host host) {
