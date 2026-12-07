@@ -123,6 +123,21 @@ class VideoMediaIntegrationNativeTest {
             assertFalse("Native peer failed", failed.get())
             assertTrue("Local transport did not connect", localConnected.get())
             assertTrue("Remote transport did not connect", remoteConnected.get())
+            // Connected ICE/video alone is not proof that audio RTP is flowing. The emulator does
+            // not prove audible speech or speaker routing; exercise the native video audio sender
+            // and a camera-less receiving peer separately from the camera frame test.
+            assertTrue("Video microphone track did not start", a.startAudio())
+            val localAudio = AtomicReference<VideoAudioDiagnostics>()
+            val remoteAudio = AtomicReference<VideoAudioDiagnostics>()
+            val audioDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20)
+            while (((localAudio.get()?.sent ?: 0L) == 0L || (remoteAudio.get()?.received ?: 0L) == 0L) &&
+                !failed.get() && System.nanoTime() < audioDeadline) {
+                a.sampleAudio { localAudio.set(it) }
+                b.getStats { report -> remoteAudio.set(VideoAudioDiagnostics.from(report.statsMap.values.map { it.type to it.members })) }
+                Thread.sleep(500)
+            }
+            assertTrue("No audio packets sent by video peer", (localAudio.get()?.sent ?: 0L) > 0L)
+            assertTrue("No audio packets received by camera-less peer", (remoteAudio.get()?.received ?: 0L) > 0L)
             assertTrue("Front camera did not start", a.startFrontCamera())
             assertTrue("Remote peer saw no synthetic video", frames.await(25, TimeUnit.SECONDS))
             assertTrue("Camera did not stop", a.stopCamera())

@@ -209,6 +209,17 @@ internal class VideoMediaPeer private constructor(
             }
         }
     }
+    /** No recording or telemetry: local counters only while this permitted call is connected. */
+    fun sampleAudio(callback: (VideoAudioDiagnostics) -> Unit) = post {
+        if (!connected.get() || !permitted()) return@post
+        peer?.getStats { report ->
+            if (!closed.get() && connected.get()) {
+                val values = report.statsMap.values.map { it.type to it.members }
+                runCatching { callback(VideoAudioDiagnostics.from(values)) }
+            }
+        }
+    }
+
     /** Sinks and their renderers remain owned by the UI; detach before releasing the EGL context. */
     fun setSinks(local: VideoSink?, remote: VideoSink?) = post {
         localSink?.let { localVideo?.removeSink(it) }; remoteSink?.let { remoteVideo?.removeSink(it) }

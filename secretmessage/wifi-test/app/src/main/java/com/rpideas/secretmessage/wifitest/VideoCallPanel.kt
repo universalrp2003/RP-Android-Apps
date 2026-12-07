@@ -63,11 +63,13 @@ internal fun VideoCallPanel(session: LanChatSession) {
     val empty = remember { MutableStateFlow(VideoCallCoordinator.State()) }
     val emptyFront = remember { MutableStateFlow(true) }
     val emptyRemoteFrame = remember { MutableStateFlow(false) }
+    val emptyAudio = remember { MutableStateFlow<VideoAudioDiagnostics?>(null) }
     val choices by session.features.choices.collectAsState()
     var holder by remember(handle) { mutableStateOf<VideoCallHolder?>(null) }
     val state by (holder?.state ?: empty).collectAsState()
     val front by (holder?.front ?: emptyFront).collectAsState()
     val remoteFrame by (holder?.remoteFrame ?: emptyRemoteFrame).collectAsState()
+    val audioDiagnostics by (holder?.audioDiagnostics ?: emptyAudio).collectAsState()
     var pending by remember(handle) { mutableStateOf<VideoPermissionRequest?>(null) }
     var showConsent by remember(handle) { mutableStateOf(false) }
     var showCall by remember(handle) { mutableStateOf(false) }
@@ -196,6 +198,11 @@ internal fun VideoCallPanel(session: LanChatSession) {
                                 AndroidView(factory = { renderer }, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(94.dp, 140.dp))
                             }
                         }
+                    }
+                    if (state.connected) audioDiagnostics?.let { audio ->
+                        Text(tr("Audio check: mic {0}%, sent {1}, received {2}",
+                            audio.microphonePercent?.toString() ?: "—", audio.sent?.toString() ?: "—", audio.received?.toString() ?: "—"),
+                            color = Color.LightGray)
                     }
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                         if (phase == VideoInvitation.Phase.RINGING_IN) {

@@ -13,6 +13,7 @@ internal object TamilText {
         "Save to send" to "அனுப்பச் சேமி",
         "Receive this saved file? It is encrypted and subject to its chosen lifetime; exported copies can remain." to "இந்தச் சேமித்த கோப்பைப் பெறவா? இது மறையாக்கம் செய்யப்பட்டு தேர்ந்தெடுத்த காலத்திற்கு உட்படும்; வெளியே சேமித்த நகல்கள் நீடிக்கலாம்.",
         "Waiting files require a compatible phone with file transfers enabled." to "காத்திருக்கும் கோப்புகளை அனுப்ப கோப்புப் பரிமாற்றம் இயக்கப்பட்ட இணக்கமான தொலைபேசி தேவை.",
+        "Audio check: mic {0}%, sent {1}, received {2}" to "ஒலிச் சரிபார்ப்பு: ஒலிவாங்கி {0}%, அனுப்பியது {1}, பெற்றது {2}",
         "No app could open this file." to "இந்தக் கோப்பைத் திறக்க எந்தச் செயலியாலும் முடியவில்லை.",
         "Network changed. Reconnecting the chat…" to "வலைப்பின்னல் மாறியது. உரையாடலை மீண்டும் இணைக்கிறது…",
         "Could not record delivery. The waiting file was kept." to "அனுப்பியதைப் பதிவு செய்ய முடியவில்லை. காத்திருக்கும் கோப்பு பாதுகாக்கப்பட்டது.",

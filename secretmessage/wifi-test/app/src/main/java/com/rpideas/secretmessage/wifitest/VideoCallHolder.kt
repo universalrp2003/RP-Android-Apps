@@ -29,6 +29,10 @@ internal class VideoCallHolder private constructor(
     private val permissionPrompt = AtomicBoolean(false)
     private val closed = AtomicBoolean(false)
     private val activePeers = AtomicInteger(0)
+    @Volatile private var videoPeer: VideoMediaPeer? = null
+    private val mutableAudioDiagnostics = MutableStateFlow<VideoAudioDiagnostics?>(null)
+    val audioDiagnostics: StateFlow<VideoAudioDiagnostics?> = mutableAudioDiagnostics.asStateFlow()
+    private var lastAudioSample = 0L
     private val audio = session.audioUseGate.newLease()
     private val mutableState = MutableStateFlow(VideoCallCoordinator.State())
     /**
@@ -101,6 +105,7 @@ internal class VideoCallHolder private constructor(
             val peer = VideoMediaPeer.start(app, initiator, true, true, true, ::canCapture, events,
                 {}, { front -> main.post { if (!closed.get()) { mutableFront.value = front; local.setMirror(front) } } }, root.eglBaseContext)
             if (peer == null) { activePeers.decrementAndGet(); return@MediaFactory null }
+            videoPeer = peer
             // Track actual frames as well as optional status hints so older peers without those
             // hints still show their video rather than a permanent waiting overlay.
             val remoteSink = VideoSink { frame ->
@@ -113,6 +118,7 @@ internal class VideoCallHolder private constructor(
             object : VideoCallCoordinator.Media by peer {
                 override fun closeWhenReleased(onReleased: () -> Unit) {
                     peer.closeWhenReleased {
+                        if (videoPeer === peer) videoPeer = null
                         activePeers.decrementAndGet()
                         onReleased()
                         main.post { releaseGraphicsIfClosed() }
@@ -121,6 +127,7 @@ internal class VideoCallHolder private constructor(
             }
         }, audio, { next ->
             mutableState.value = next
+            if (!next.connected) mutableAudioDiagnostics.value = null
             applyVideoSpeaker(next.connecting || next.connected)
             // Feed the connection-check screen a real outcome rather than a separate guess.
             session.report.noteCallState("video", next.connected, next.connecting, next.error)
@@ -138,6 +145,14 @@ internal class VideoCallHolder private constructor(
         override fun run() {
             if (closed.get()) return
             coordinator.tick()
+            val peer = videoPeer
+            val now = SystemClock.elapsedRealtime()
+            if (peer != null && state.value.connected && now - lastAudioSample >= 3_000L) {
+                lastAudioSample = now
+                peer.sampleAudio { diagnostics ->
+                    if (!closed.get() && videoPeer === peer && state.value.connected) mutableAudioDiagnostics.value = diagnostics
+                }
+            }
             if (!closed.get()) main.postDelayed(this, 1_000)
         }
     }
