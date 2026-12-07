@@ -25,7 +25,7 @@ class KeyboardAboutTest(unittest.TestCase):
         self.assertIn('தமிழன் செயலி அங்காடி', source)
         self.assertIn('cannot automatically check or verify', source)
         self.assertIn('WEBSITE + "#app-tamilan-keyboard"', source)
-        self.assertIn('Latest public version: v1.5', site)
+        self.assertIn('Latest public version: v1.10', site)
         # 1.6 fixes the heading the immutable 1.5 APK shipped as 1.4; the About page must now name
         # the version the module actually declares, not a typed older number.
         gradle = (ROOT / 'tamilkeyboard/app/build.gradle.kts').read_text()
