@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, "arena/**"]
     paths:
-      - ".github/workflows/store-021-candidate.yml"
+      - ".github/workflows/store-022-candidate.yml"
       - "tamilanstore/**"
       - "shared/src/main/java/com/universalrp/updates/SisterApps.kt"
       - "appdisabler/app/src/main/java/com/universalrp/updates/SisterApps.kt"
@@ -14,7 +14,7 @@ on:
       - "tools/verify_apps_localization.py"
   pull_request:
     paths:
-      - ".github/workflows/store-021-candidate.yml"
+      - ".github/workflows/store-022-candidate.yml"
       - "tamilanstore/**"
       - "shared/src/main/java/com/universalrp/updates/SisterApps.kt"
       - "appdisabler/app/src/main/java/com/universalrp/updates/SisterApps.kt"

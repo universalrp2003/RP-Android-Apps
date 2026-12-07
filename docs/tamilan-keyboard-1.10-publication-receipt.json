@@ -1,0 +1,23 @@
+{
+  "source": "c16f258013946a8321ff6613a696ece12f8fc552",
+  "run_id": 47748698791,
+  "publish_run_id": 47751575484,
+  "artifact_id": 16030205690,
+  "apk_sha256": "0dfade77c0982159f373656e81cf58e56857f5d32a4c0961663bb2ff3aeb6da0",
+  "bytes": 193776,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "package": "com.universalrp.tamilkeyboard.experimental",
+  "version": "1.10",
+  "version_code": 20,
+  "release_id": 471823551,
+  "tag": "tamilan-keyboard-v1.10",
+  "published_at": "2026-12-07T04:46:30Z",
+  "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.10/Tamilan-Keyboard-v1.10.apk",
+  "rebuilt": false,
+  "physical_phone_tested": true,
+  "emulator_tested": [
+    "Android 8.1",
+    "Android 15"
+  ],
+  "note": "Owner installed this exact signed APK, confirmed the draw pad's Send and Paste with WhatsApp, and asked for it to be published."
+}

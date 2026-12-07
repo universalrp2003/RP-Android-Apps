@@ -9,6 +9,7 @@ import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.universalrp.cleansweep.data.NewsPreferences
+import com.universalrp.cleansweep.data.WifiLink
 import com.universalrp.cleansweep.notify.*
 import org.junit.Assert.*
 import org.junit.Test
@@ -119,6 +120,50 @@ class PillDefaultsNativeTest : ExactCandidateNativeTest() {
         } finally {
             prefs.edit().putString(StatusPill.KEY_SIGNAL_MODE,saved).commit()
             StatusPill.remove();i.waitForIdleSync()
+        }
+    }
+
+    /**
+     * 3.14: the Wi-Fi reading is measured from dBm like the SIM one, but it is drawn with its own
+     * "W", only while Wi-Fi is connected, and it disappears with the rest of the signal labels
+     * when the owner chooses Off. Synthetic dBm values only — this proves the drawing, not a
+     * real router.
+     */
+    @Test fun actualOverlayDrawsTheWifiReadingOnlyWhileWifiIsConnected() {
+        assertTrue("CI must grant existing overlay permission", StatusPill.canDraw(c))
+        val prefs = c.getSharedPreferences(StatusPill.PREFS, 0)
+        val saved = prefs.getString(StatusPill.KEY_SIGNAL_MODE, null)
+        try {
+            StatusPill.setSignalMode(c, PillSignalPolicy.Mode.FIRST)
+            StatusPill.update(c, "12 MB",
+                simSignals = listOf(PillSignalPolicy.Sample(1, -95, "LTE_RSRP")),
+                wifi = WifiLink(connected = true, dbm = -70))
+            i.waitForIdleSync()
+            i.runOnMainSync {
+                val field = StatusPill::class.java.getDeclaredField("dataTextView").apply { isAccessible = true }
+                val text = (field.get(StatusPill) as TextView).text as Spanned
+                // -70 dBm is 60 on the shared scale; -95 dBm is 47.
+                assertTrue(text.toString(), text.toString().contains("W 60%"))
+                assertTrue(text.toString(), text.toString().contains("47%"))
+                val pos = text.toString().indexOf("W 60%")
+                val span = text.getSpans(pos, pos + 5, ForegroundColorSpan::class.java)
+                    .single { text.getSpanStart(it) <= pos && text.getSpanEnd(it) >= pos + 5 }
+                assertEquals(Color.parseColor("#00E676"), span.foregroundColor)
+            }
+            StatusPill.update(c, "12 MB",
+                simSignals = listOf(PillSignalPolicy.Sample(1, -95, "LTE_RSRP")),
+                wifi = WifiLink(connected = false, dbm = -70))
+            i.waitForIdleSync()
+            i.runOnMainSync {
+                val field = StatusPill::class.java.getDeclaredField("dataTextView").apply { isAccessible = true }
+                val text = (field.get(StatusPill) as TextView).text.toString()
+                assertFalse("Mobile data must not keep a Wi-Fi reading: " + text, text.contains("W 60%"))
+                assertTrue(text, text.contains("47%"))
+            }
+        } finally {
+            prefs.edit().putString(StatusPill.KEY_SIGNAL_MODE, saved).commit()
+            StatusPill.remove()
+            i.waitForIdleSync()
         }
     }
 

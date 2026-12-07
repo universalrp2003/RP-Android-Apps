@@ -8,3 +8,11 @@
 This is an update to `com.rpideas.phonetophone` (version code 8), signed with the same RP Ideas certificate as 1.3.3. Older app versions may not read the newer encrypted chat format; do not downgrade without protecting important data.
 
 The owner previously reported TV audio and video working in an earlier build. The exact 1.3.4 release bytes and the new download behavior have not been independently tested on physical phones or TV devices. Automated checks and an emulator do not prove compatibility on every Android device.
+
+## தமிழ்
+
+முழுமையாகப் பதிவிறக்கப்பட்ட கோப்புகளும் குரல் செய்திகளும் **Downloads/Phone to Phone** கோப்புறையில் குறியாக்கமில்லாத நகலாகச் சேமிக்கப்படும். அரட்டையை அழித்தாலும் அதன் காலம் முடிந்தாலும் இந்தப் பொதுக் கோப்புகள் இருக்கும்; அவற்றைக் கோப்பு மேலாளரில் தனியாக அழிக்கவும். Android 8–9-இல் சேமிப்பக அனுமதி தேவை; சேமிப்பு தோல்வியடைந்தால் அரட்டையில் மீண்டும் முயற்சிக்கலாம்.
+
+கோப்பைத் திறக்கும்போது Android-இன் இயல்புச் செயலி அல்லது செயலித் தேர்வு பயன்படுத்தப்படும். பொருத்தமான செயலி நிறுவப்பட்டிருக்க வேண்டும். அரட்டையிலிருந்து நீக்குவது மற்ற தொலைபேசி அல்லது ஏற்கனவே ஏற்றுமதி செய்யப்பட்ட நகல்களை நீக்காது.
+
+இது அதே கையொப்பம் கொண்ட 1.3.4 புதுப்பிப்பு (பதிப்புக் குறியீடு 8). இந்த வெளியீட்டின் துல்லியமான APK மற்றும் புதிய பதிவிறக்கச் சேமிப்பு உண்மையான தொலைபேசிகள் அல்லது தொலைக்காட்சிகளில் தனியாகச் சோதிக்கப்படவில்லை. பழைய பதிப்பிற்கு மீண்டும் மாறினால் புதிய அரட்டைத் தரவைப் படிக்க முடியாமல் போகலாம்.

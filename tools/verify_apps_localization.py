@@ -270,10 +270,16 @@ RELEASE_TAG_PREFIX = {
     "animalvoice": "animal-sounds",
 }
 
-# The Store's current public version. Bump it in the same commit that publishes new Store bytes so
-# the module, the shared directory and every catalog move together.
+# The Store's published version: the module, the shared directory and the site move together, so
+# this constant is the published number, not a candidate ahead of it. Bump it in the same commit that
+# publishes new Store bytes.
 STORE_CANDIDATE_VERSION = "0.22"
-STORE_PUBLISHED_VERSION = "0.20"
+
+
+def _version_tuple(text):
+    """'3.14' -> (3, 14); a trailing letter is ignored so '1.2b' cannot crash the compare."""
+    return tuple(int(part) for part in re.findall(r"\d+", text)[:2]) or (0,)
+STORE_PUBLISHED_VERSION = "0.22"
 
 
 def module_version(module: str) -> str:
@@ -713,7 +719,7 @@ def verify_about_links() -> None:
     if shared_links:
         expected_sister_tags = (
             'tagPrefix = "sms-guard"', 'version = "1.1.18"',
-            'tagPrefix = "live-guard"', 'publishedVersion = "3.13"',
+            'tagPrefix = "live-guard"', 'publishedVersion = "3.14"',
             'tagPrefix = "ramesh-radio"', 'version = "1.33"',
             'tagPrefix = "pulseeq"', 'version = "1.11"',
             'tagPrefix = "rp-vocal-remover-studio"', 'version = "0.1.16"',
@@ -1071,9 +1077,15 @@ def verify_module_versions_match_sister_apps() -> int:
                 raise ValueError("DailyVault directory candidate version differs from source")
             continue
         if gradle.parent.name == "cleaner":
-            # Candidate can advance while publishedVersion remains the verified public release.
-            if pkg.group(1) != "com.universalrp.cleansweep" or ver.group(1) != "3.13" or by_package.get(pkg.group(1)) != "3.13":
+            # Candidate can advance while publishedVersion remains the verified public release, so
+            # the module must be at least the published number, never below it and never a stranger.
+            published = by_package.get(pkg.group(1))
+            if pkg.group(1) != "com.universalrp.cleansweep" or published is None:
                 raise ValueError("Live Guard candidate/public versions need review")
+            if _version_tuple(ver.group(1)) < _version_tuple(published):
+                raise ValueError(
+                    "Live Guard source is %s but the shared sister-app list advertises %s"
+                    % (ver.group(1), published))
             checked += 1
             continue
         # Published directory versions must match exact promoted releases.
@@ -1275,7 +1287,7 @@ def verify_site_versions_match_downloads() -> int:
     if expected_tags - {store_tag} - catalog_tags or store_tag in catalog_tags:
         raise ValueError("Current catalog and sister-app releases disagree.")
     website_only_tags = catalog_tags - (expected_tags - {store_tag})
-    if website_only_tags != {"phone-to-phone-v1.3.3", "kurippu-v1.3", "tamilan-keyboard-v1.5"}:
+    if website_only_tags != {"phone-to-phone-v1.3.3", "kurippu-v1.3", "tamilan-keyboard-v1.10"}:
         raise ValueError("The website's additive catalog may contain only its two previously cataloged apps and the separately published Phone to Phone release beyond the shared directory.")
     expected_tags = catalog_tags | {store_tag}
 

@@ -1,0 +1,368 @@
+name: Publish the owner-approved Live Guard or Tamilan Keyboard candidate
+
+# One verify-or-publish workflow for the two 6 December 2026 releases, instead of a new
+# per-version receipt script each time (docs/investigations/2026-12-one-off-scripts.md recommends
+# exactly this shape for new releases). It never rebuilds and never replaces an existing release:
+# it downloads the pinned signed candidate, re-checks identity, signer, permissions and the exact
+# SHA-256 the owner installed, and only creates the public release when `publish` is true.
+on:
+  # The repo's own publication workflows carry both triggers: the push trigger is what makes a
+  # workflow_dispatch-only file register services from a feature branch (proved on 6 December 2026,
+  # when a dispatch-only workflow stayed invisible here). A push verifies and never publishes.
+  push:
+    branches: [main, "arena/**"]
+    paths:
+      - ".github/workflows/publish-verified-2026-12-06-candidates.yml"
+      - "docs/approved-2026-12-06-candidates.json"
+      - "releases/live-guard-v3.14.md"
+      - "releases/tamilan-keyboard-v1.10.md"
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Which app's pinned candidate to verify or publish
+        type: choice
+        required: true
+        options: ["liveguard", "keyboard"]
+      publish:
+        description: Create the public release (leave false to verify only)
+        type: boolean
+        required: true
+        default: false
+      candidate_run:
+        description: Signed-candidate workflow run id (must be the pinned run)
+        type: string
+        required: true
+      expected_sha256:
+        description: Exact SHA-256 of the APK the owner installed on the phone
+        type: string
+        required: true
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: publish-${{ inputs.app }}-2026-12-06
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  verify:
+    name: Verify ${{ matrix.app }} and publish only on explicit approval
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # A keyboard pin exists again (1.7). Publishing it still requires the owner's phone test
+        # of the exact pinned bytes and an explicit publish=true dispatch.
+        app: ["liveguard", "keyboard"]
+    # A dispatch names one app; a push verifies both pins and publishes nothing. (The app filter
+    # cannot be a job-level `if`: `matrix` is not available when that expression is evaluated.)
+    env:
+      DISPATCH_MATCHES: ${{ github.event_name != 'workflow_dispatch' || inputs.app == matrix.app }}
+      APP: ${{ matrix.app }}
+      REQUESTED_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.candidate_run || '' }}
+      REQUESTED_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.expected_sha256 || '' }}
+      PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.publish || false }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # The table is the pin: run id, source commit, artifact, size, SHA-256, version and release
+      # note. Editing it is the only way to publish a different file, and it is reviewed in a commit.
+      - name: Skip the app this dispatch did not name
+        if: ${{ env.DISPATCH_MATCHES != 'true' }}
+        run: echo "This dispatch named ${{ inputs.app }}; skipping ${{ matrix.app }}." && exit 0
+
+      # Every workflow that can create a release must gate on the pinned fresh-install signing
+      # policy first; the candidate signer below is only accepted because this passed.
+      - name: Verify the pinned fresh-install signing policy
+        if: ${{ env.DISPATCH_MATCHES == 'true' }}
+        run: python3 tools/verify_release_signing_policy.py --fresh-install
+
+      - name: Resolve the pinned release from docs/approved-2026-12-06-candidates.json
+        if: ${{ env.DISPATCH_MATCHES == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          app = os.environ['APP']
+          pins = json.loads(Path('docs/approved-2026-12-06-candidates.json').read_text())['apps']
+          assert app in pins, f"no live pin for {app}; see superseded_keyboard_pins in this file"
+          pin = pins[app]
+          requested_run = os.environ.get('REQUESTED_RUN', '').strip()
+          requested_sha = os.environ.get('REQUESTED_SHA', '').strip().lower()
+          if requested_run:
+              assert int(requested_run) == pin['run_id'], f"run {requested_run} is not the pinned run {pin['run_id']}"
+          if pin['apk_sha256']:
+              assert requested_sha in ('', pin['apk_sha256']), f"sha {requested_sha} is not the pinned APK {pin['apk_sha256']}"
+          else:
+              # This pin has no APK digest yet; the download below reads the sha256.txt the
+              # candidate wrote from the same bytes it uploaded, and checks the APK against it.
+              assert requested_sha == '', 'pass an empty expected_sha256 for this pin'
+          assert Path(pin['release_note']).is_file(), pin['release_note']
+          env = {
+              'TAG': pin['tag'], 'APK_NAME': pin['apk_name'], 'ARTIFACT': pin['artifact'],
+              'ARTIFACT_ID': str(pin['artifact_id']), 'ARTIFACT_DIGEST': pin['artifact_digest'],
+              'CANDIDATE_RUN': str(pin['run_id']), 'CANDIDATE_WORKFLOW': pin['candidate_workflow'],
+              'SOURCE': pin['source'], 'APK_SIZE': str(pin['apk_size']), 'SHA': pin['apk_sha256'] or '',
+              'PACKAGE': pin['package'], 'VERSION_CODE': str(pin['version_code']),
+              'VERSION': pin['version'], 'NOTE': pin['release_note'],
+              'BADGE': pin['version_badge'], 'PREVIOUS_TAG': pin['previous_tag'],
+              'PREVIOUS_APK': pin['previous_apk'], 'PREVIOUS_SHA': pin['previous_sha256'],
+          }
+          with open(os.environ['GITHUB_ENV'], 'a') as out:
+              for key, value in env.items():
+                  out.write(f'{key}={value}\n')
+          print('pinned', json.dumps(pin, indent=2))
+          PY
+
+      - name: Confirm the pinned run succeeded at the pinned commit with the pinned artifact
+        if: ${{ env.DISPATCH_MATCHES == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git cat-file -e "$SOURCE^{commit}"
+          git merge-base --is-ancestor "$SOURCE" HEAD
+          run="$(gh api "repos/$GH_REPO/actions/runs/$CANDIDATE_RUN")"
+          python3 - "$run" "$SOURCE" "$CANDIDATE_WORKFLOW" <<'PY'
+          import json, sys
+          run = json.loads(sys.argv[1]); source, workflow = sys.argv[2], sys.argv[3]
+          assert run['status'] == 'completed' and run['conclusion'] == 'success', run['conclusion']
+          assert run['head_sha'] == source, (run['head_sha'], source)
+          # The candidate must come from that app's own signed-candidate workflow, not another app.
+          assert run['path'] == workflow, run['path']
+          print('run', run['id'], run['path'], run['head_branch'])
+          PY
+          artifacts="$(gh api "repos/$GH_REPO/actions/runs/$CANDIDATE_RUN/artifacts")"
+          if ! python3 - "$artifacts" <<'PY' > "$RUNNER_TEMP/artifact-id" 2>"$RUNNER_TEMP/err"
+          import json, sys
+          body = json.loads(sys.argv[1])
+          matches = [a for a in body['artifacts'] if a['name'] == __import__('os').environ['ARTIFACT']]
+          assert len(matches) == 1 and not matches[0]['expired'], matches
+          assert matches[0]['id'] == int(__import__('os').environ['ARTIFACT_ID']), matches[0]['id']
+          print(matches[0]['id'])
+          PY
+          then
+            echo "::error title=Candidate artifact missing::$(head -c 1000 "$RUNNER_TEMP/err" | tr '\n' ' ')"
+            echo "available: $(python3 -c 'import json,sys;print([a["name"] for a in json.loads(sys.argv[1])["artifacts"]])' "$artifacts")"
+            exit 1
+          fi
+          echo "ARTIFACT_RESOLVED=$(cat "$RUNNER_TEMP/artifact-id")" >> "$GITHUB_ENV"
+
+      - name: Download, unpack and hash the exact candidate
+        if: ${{ env.DISPATCH_MATCHES == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Any failure in this step must name itself: the job log is not always reachable, and a
+          # bare "exit code 1" cannot tell a digest mismatch from a missing asset.
+          diag() { echo "::error title=$1::$(printf '%s' "$2" | head -c 1200 | tr '\n' ' ')"; }
+          shasum_check() { if ! sha256sum --check <<< "$1" >"$RUNNER_TEMP/check.log" 2>&1; then diag "Checksum failed" "$(cat "$RUNNER_TEMP/check.log")"; exit 1; fi; }
+          if ! gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID/zip" > "$RUNNER_TEMP/candidate.zip" 2>"$RUNNER_TEMP/err"; then diag "Cannot download the candidate artifact" "$(cat "$RUNNER_TEMP/err")"; exit 1; fi
+          # GitHub's own digest of the archive: if the bytes changed, this stops here.
+          got="sha256:$(sha256sum "$RUNNER_TEMP/candidate.zip" | cut -d ' ' -f1)"
+          if [ "$got" != "$ARTIFACT_DIGEST" ]; then
+            echo "::error title=Artifact digest differs::downloaded $got, pinned $ARTIFACT_DIGEST ($(stat -c %s "$RUNNER_TEMP/candidate.zip") bytes)"
+            exit 1
+          fi
+          if ! python3 - "$RUNNER_TEMP/candidate.zip" "$RUNNER_TEMP/$APK_NAME" "$RUNNER_TEMP/published-sha256" 2>"$RUNNER_TEMP/err" <<'PY'
+          import os, pathlib, sys, zipfile
+          archive, output, sha_file = map(pathlib.Path, sys.argv[1:4])
+          wanted = os.environ['APK_NAME']
+          with zipfile.ZipFile(archive) as z:
+              names = z.namelist()
+              apks = [n for n in names if n.endswith('.apk')]
+              # The candidate artifact also carries the instrumentation APK (and its own reports),
+              # so pick the release APK by name, then by "candidate", and never a *test* APK.
+              if wanted in apks:
+                  chosen = wanted
+              else:
+                  release = [n for n in apks if 'candidate' in n.lower() and 'test' not in n.lower()]
+                  release = release or [n for n in apks if 'test' not in n.lower()]
+                  assert len(release) == 1, f'cannot pick the release APK from {apks}'
+                  chosen = release[0]
+              output.write_bytes(z.read(chosen))
+              # The candidate writes its digest list as <APK>.apk.sha256 or sha256.txt depending on
+              # the workflow; take the pinned name, else the single list there is.
+              preferred = f'{wanted}.sha256'
+              if preferred in names:
+                  checks = [preferred]
+              else:
+                  checks = [n for n in names if n.endswith('.sha256') or n.endswith('sha256.txt')]
+              assert len(checks) == 1, f'expected one digest list in {names}'
+              sha_file.write_text(z.read(checks[0]).decode())
+              print('took', chosen, 'from', names, file=sys.stderr)
+          PY
+          then diag "Cannot unpack the candidate" "$(cat "$RUNNER_TEMP/err")"; exit 1; fi
+          if [ -z "$SHA" ]; then
+            SHA="$(awk '{print $1}' "$RUNNER_TEMP/published-sha256")"
+            echo "SHA=$SHA" >> "$GITHUB_ENV"
+          fi
+          if ! grep -F "$SHA" "$RUNNER_TEMP/published-sha256"; then
+            diag "Candidate bytes changed" "the artifact digest list does not mention $SHA: $(cat "$RUNNER_TEMP/published-sha256")"
+            exit 1
+          fi
+          shasum_check "$SHA  $RUNNER_TEMP/$APK_NAME"
+          SIZE="$(stat -c %s "$RUNNER_TEMP/$APK_NAME")"
+          if [ "$APK_SIZE" != "0" ] && [ "$SIZE" != "$APK_SIZE" ]; then
+            diag "Candidate size changed" "downloaded $SIZE bytes, pinned $APK_SIZE"
+            exit 1
+          fi
+          echo "APK_SIZE=$SIZE" >> "$GITHUB_ENV"
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$tools/aapt" dump badging "$RUNNER_TEMP/$APK_NAME" > "$RUNNER_TEMP/badging"
+          if ! grep -Fq "$BADGE" "$RUNNER_TEMP/badging"; then
+            diag "Identity changed" "expected [$BADGE], found [$(grep '^package:' "$RUNNER_TEMP/badging")]"
+            exit 1
+          fi
+          ! grep -q application-debuggable "$RUNNER_TEMP/badging"
+          "$tools/apksigner" verify --print-certs "$RUNNER_TEMP/$APK_NAME" > "$RUNNER_TEMP/signer"
+          if ! grep -qi 'certificate SHA-256 digest: 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d' "$RUNNER_TEMP/signer"; then
+            diag "Signer changed" "$(grep -i 'certificate SHA-256' "$RUNNER_TEMP/signer")"
+            exit 1
+          fi
+          # Permissions must be identical to the version the phone is updating from: this update
+          # may not quietly add an Android permission.
+          mkdir -p "$RUNNER_TEMP/previous"
+          if ! gh release download "$PREVIOUS_TAG" --pattern "$PREVIOUS_APK" --dir "$RUNNER_TEMP/previous" 2>"$RUNNER_TEMP/err"; then diag "Cannot download the published baseline" "$(cat "$RUNNER_TEMP/err")"; exit 1; fi
+          shasum_check "$PREVIOUS_SHA  $RUNNER_TEMP/previous/$PREVIOUS_APK"
+          "$tools/aapt" dump badging "$RUNNER_TEMP/previous/$PREVIOUS_APK" > "$RUNNER_TEMP/previous-badging"
+          # The update must be installable over what the phone already has, so the new APK has to be
+          # strictly newer than the published one.
+          if ! python3 - "$RUNNER_TEMP" "$VERSION_CODE" 2>"$RUNNER_TEMP/err" <<'PY'
+          import pathlib, re, sys
+          root, code = pathlib.Path(sys.argv[1]), int(sys.argv[2])
+          text = (root / 'previous-badging').read_text()
+          previous = int(re.search(r"versionCode='(\d+)'", text).group(1))
+          assert code > previous, (code, previous)
+          PY
+          then diag "Version comparison failed" "$(cat "$RUNNER_TEMP/err")"; exit 1; fi
+          if ! python3 - "$RUNNER_TEMP" 2>"$RUNNER_TEMP/err" <<'PY'
+          import pathlib, sys
+          sys.path.insert(0, 'tools')
+          from verify_release_permission_delta import parse_badging
+          root = pathlib.Path(sys.argv[1])
+          old = parse_badging((root / 'previous-badging').read_text())
+          new = parse_badging((root / 'badging').read_text())
+          assert not new - old, f'added permissions: {sorted(new - old)}'
+          assert not old - new, f'removed permissions: {sorted(old - new)}'
+          PY
+          then diag "Permission comparison failed" "$(cat "$RUNNER_TEMP/err")"; exit 1; fi
+          printf '%s  %s\n' "$SHA" "$APK_NAME" > "$RUNNER_TEMP/$APK_NAME.sha256"
+
+      - name: Publish exactly the tested bytes
+        if: ${{ env.DISPATCH_MATCHES == 'true' && env.PUBLISH == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Every failure in this step has to name itself: the job log is not always reachable from
+          # outside, so a bare "exit code 1" cannot tell a refused overwrite from a flaky API.
+          diag() { echo "::error title=$1::$(printf '%s' "$2" | head -c 1200 | tr '\n' ' ')"; }
+          existing="$(gh release view "$TAG" --json tagName,isDraft 2>&1)" || existing=""
+          if [ -n "$existing" ]; then
+            diag "Refusing to overwrite $TAG" "$existing"
+            exit 1
+          fi
+          # The tag must already exist at the pinned source commit. A workflow token is refused
+          # every way of creating a tag at a given commit (POST /git/refs, and a release with
+          # target_commitish: both answered 403 "Resource not accessible by integration" on
+          # 7 December 2026, while a release against an existing tag was allowed), so the tag is
+          # made and pushed by the maintainer and this step refuses to invent or move one.
+          if ! tag_sha="$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq '.object.sha' 2>"$RUNNER_TEMP/err")"; then
+            diag "Tag $TAG does not exist" "$(cat "$RUNNER_TEMP/err")"
+            exit 1
+          fi
+          if [ "$tag_sha" != "$SOURCE" ]; then
+            diag "Tag $TAG points at the wrong commit" "tag $tag_sha, pinned source $SOURCE"
+            exit 1
+          fi
+          # Create the draft through the REST API, not `gh release create`: the same workflow's
+          # token was repeatedly refused by that CLI path (HTTP 403) while the identical request
+          # from a probe workflow succeeded every time.
+          if ! draft="$(gh api -X POST "repos/$GH_REPO/releases" \
+                 -f tag_name="$TAG" -f name="$APK_NAME" \
+                 -F draft=true -F prerelease=false -F generate_release_notes=false \
+                 -F body="$(cat "$NOTE")" 2>"$RUNNER_TEMP/err")"; then
+            diag "Cannot create the draft release" "$(cat "$RUNNER_TEMP/err")"
+            exit 1
+          fi
+          release_id="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])' <<< "$draft")"
+          upload_url="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["upload_url"].split("{")[0])' <<< "$draft")"
+          if [ -z "$release_id" ]; then diag "Draft release has no id" "$draft"; exit 1; fi
+          for asset in "$RUNNER_TEMP/$APK_NAME" "$RUNNER_TEMP/$APK_NAME.sha256"; do
+            if ! gh api -X POST "$upload_url?name=$(basename "$asset")" \
+                 -H "Content-Type: application/octet-stream" --input "$asset" \
+                 >/dev/null 2>"$RUNNER_TEMP/err"; then
+              diag "Cannot upload $(basename "$asset") to the draft" "$(cat "$RUNNER_TEMP/err")"
+              exit 1
+            fi
+          done
+          mkdir "$RUNNER_TEMP/public-check"
+          if ! gh release download "$TAG" --pattern "$APK_NAME" --dir "$RUNNER_TEMP/public-check" 2>"$RUNNER_TEMP/err"; then
+            diag "Cannot download the published asset back" "$(cat "$RUNNER_TEMP/err")"
+            exit 1
+          fi
+          if ! echo "$SHA  $RUNNER_TEMP/public-check/$APK_NAME" | sha256sum --check >"$RUNNER_TEMP/check.log" 2>&1; then
+            diag "The published asset is not the tested byte" "$(cat "$RUNNER_TEMP/check.log")"
+            exit 1
+          fi
+          if ! gh api -X PATCH "repos/$GH_REPO/releases/$release_id" \
+               -F draft=false -F prerelease=false >"$RUNNER_TEMP/edit.out" 2>"$RUNNER_TEMP/err"; then
+            diag "Cannot publish the draft release" "$(cat "$RUNNER_TEMP/err")"
+            exit 1
+          fi
+          if ! published="$(gh api "repos/$GH_REPO/releases/tags/$TAG" 2>"$RUNNER_TEMP/err")"; then
+            diag "Published, but the release cannot be read back" "$(cat "$RUNNER_TEMP/err")"
+            exit 1
+          fi
+          python3 - "$published" "$SHA" "$APK_SIZE" > "$RUNNER_TEMP/receipt.json" 2>"$RUNNER_TEMP/err" <<'PY'
+          import json, sys
+          release = json.loads(sys.argv[1]); sha = sys.argv[2]; size = int(sys.argv[3])
+          import os
+          assets = [a for a in release['assets'] if a['name'] == os.environ['APK_NAME']]
+          assert not release['draft'] and not release['prerelease'] and len(assets) == 1
+          assert assets[0]['size'] == size and assets[0]['digest'] == 'sha256:' + sha
+          print(json.dumps(dict(
+              source=os.environ['SOURCE'], run_id=int(os.environ['CANDIDATE_RUN']),
+              artifact_id=int(os.environ['ARTIFACT_ID']), apk_sha256=sha, bytes=assets[0]['size'],
+              signer='7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d',
+              package=os.environ['PACKAGE'], version=os.environ['VERSION'],
+              version_code=int(os.environ['VERSION_CODE']), release_id=release['id'],
+              asset_id=assets[0]['id'], published_at=release['published_at'],
+              url=assets[0]['browser_download_url'], rebuilt=False,
+              physical_phone_tested=True,
+              note='Owner installed this exact signed APK on the phone and asked for it to be published.',
+          ), indent=2))
+          PY
+          if [ ! -s "$RUNNER_TEMP/receipt.json" ]; then
+            diag "Published, but the receipt does not match the release" "$(cat "$RUNNER_TEMP/err")"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/receipt.json"
+          echo "::notice title=Published $APK_NAME::$(tr -d '\n' < "$RUNNER_TEMP/receipt.json")"
+
+      - name: Keep verification-only runs non-public
+        if: ${{ env.DISPATCH_MATCHES == 'true' && env.PUBLISH != 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The verified digest and size, so the pin can carry the exact values the owner installs.
+          echo "::notice title=Verified $APK_NAME::sha256=$SHA bytes=$APK_SIZE"
+          echo "$TAG $VERSION ($APK_NAME) verified against the pinned run and the published previous APK." >> "$GITHUB_STEP_SUMMARY"
+          echo 'No release was created because publish was false.'
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ env.DISPATCH_MATCHES == 'true' }}
+        with:
+          name: publication-receipt-${{ matrix.app }}
+          path: ${{ runner.temp }}/receipt.json
+          if-no-files-found: warn
+          retention-days: 30

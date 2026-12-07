@@ -2,6 +2,7 @@ package com.universalrp.tamilkeyboard;
 
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Point;
 import android.graphics.drawable.GradientDrawable;
@@ -41,7 +42,8 @@ import java.util.List;
 public final class KeyboardService extends InputMethodService {
     private boolean tamil, symbols, shifted, capsLock, autoShift, manualShiftOverride;
     private boolean autoCapEnabled, autoSpaceEnabled, restricted = true, suggestionsRestricted = true, numericField, restoreAfterDelete, settingsOpen, calculatorOpen, landscape;
-    private boolean backspaceHeld, autoWordSpaceEnabled;
+    private boolean backspaceHeld, autoWordSpaceEnabled, drawingOpen;
+    private String drawNotice;
     private final Handler wordSpaceHandler = new Handler(Looper.getMainLooper());
     private Runnable pendingWordSpace;
     private int wordSpaceDelayIndex = WordSpaceTiming.DEFAULT_INDEX;
@@ -61,6 +63,7 @@ public final class KeyboardService extends InputMethodService {
     private SuggestionEngine engine;
     private LinearLayout root, suggestionRow, toolbarControls;
     private HorizontalScrollView suggestionScroll;
+    private DrawPadView drawPad;
     private final CompactCalculator calculator = new CompactCalculator();
     private int dp(int n) { return (int)(getResources().getDisplayMetrics().density * n + .5f); }
     @Override public void onCreate() {
@@ -90,6 +93,7 @@ public final class KeyboardService extends InputMethodService {
         super.onStartInput(info, restarting);
         stopBackspace(false); cancelWordSpace();
         composingTamilBase = null; restoreAfterDelete = false; settingsOpen = false; calculatorOpen = false; calculator.clear();
+        closeDrawingPad();
         shifted = capsLock = autoShift = manualShiftOverride = false; lastShiftTap = 0;
         restricted = restricted(info);
         suggestionsRestricted = restricted(info, KeyboardPreferences.get(this).getBoolean("more_suggestions", false));
@@ -171,16 +175,19 @@ public final class KeyboardService extends InputMethodService {
     }
     @Override public void onFinishInputView(boolean finishingInput) {
         stopBackspace(false); cancelWordSpace();
-        calculator.clear(); calculatorOpen = false;
+        calculator.clear(); calculatorOpen = false; closeDrawingPad();
         super.onFinishInputView(finishingInput);
     }
     @Override public void onDestroy() {
         cancelWordSpace(); stopBackspace(false);
+        // The only picture this keyboard ever wrote is removed with the service.
+        DrawPadFiles.clear(this);
         super.onDestroy();
     }
     @Override public void onFinishInput() {
         stopBackspace(false); cancelWordSpace();
         composingTamilBase = null; restoreAfterDelete = false; settingsOpen = false; calculatorOpen = false; calculator.clear();
+        closeDrawingPad();
         selectionStart = selectionEnd = -1;
         if (suggestionRow != null) suggestionRow.removeAllViews();
         super.onFinishInput();
@@ -353,12 +360,22 @@ public final class KeyboardService extends InputMethodService {
         root.removeAllViews();
         if (settingsOpen) { renderSettings(); return; }
         if (calculatorOpen) { renderCalculator(); return; }
+        if (drawingOpen) { renderDrawPad(); return; }
         LinearLayout toolbar = new LinearLayout(this); toolbar.setGravity(Gravity.CENTER_VERTICAL);
         root.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(toolbarHeight)));
         toolbarControls = new LinearLayout(this); toolbarControls.setOrientation(LinearLayout.HORIZONTAL);
         toolbar.addView(toolbarControls, new LinearLayout.LayoutParams(-2, -1));
-        Button globe = button("🌐", () -> { restoreAfterDelete = false; finishTamilComposition(); ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker(); });
-        globe.setContentDescription("Switch keyboard"); toolbarControls.addView(globe, new LinearLayout.LayoutParams(dp(38), dp(toolbarHeight - 2)));
+        // 6 December 2026, the owner's correction: "you removed keyboard switch globe, it need to
+        // be placed keyboard top left first place before pencil". Android's own keyboard chooser
+        // is back, first in the row, and the pencil follows it.
+        Button globe = button(KeyLayoutPolicy.IME_PICKER_LABEL, this::chooseKeyboard);
+        globe.setContentDescription("Switch keyboard");
+        toolbarControls.addView(globe, new LinearLayout.LayoutParams(dp(38), dp(toolbarHeight - 2)));
+        // The only pencil on the keyboard: the bottom-row one was removed on 6 December 2026
+        // ("remove bottom pencil completely because pencil key already there in top left").
+        Button draw = button(KeyLayoutPolicy.DRAW_KEY_LABEL, this::openDrawingPad);
+        draw.setContentDescription(KeyLayoutPolicy.TOOLBAR_DRAW_KEY_DESCRIPTION);
+        toolbarControls.addView(draw, new LinearLayout.LayoutParams(dp(38), dp(toolbarHeight - 2)));
         Button calc = button("▦", () -> { cancelWordSpace(); finishTamilComposition(); restoreAfterDelete = false; calculator.clear(); calculatorOpen = true; render(); });
         calc.setContentDescription("Calculator / கணிப்பான்"); toolbarControls.addView(calc, new LinearLayout.LayoutParams(dp(38), dp(toolbarHeight - 2)));
         Button settings = button("⚙", () -> { cancelWordSpace(); finishTamilComposition(); restoreAfterDelete = false; settingsOpen = true; render(); });
@@ -367,6 +384,9 @@ public final class KeyboardService extends InputMethodService {
         suggestionScroll = new HorizontalScrollView(this); suggestionScroll.setHorizontalScrollBarEnabled(false); suggestionScroll.setFillViewport(true);
         suggestionScroll.addView(suggestionRow, new android.widget.FrameLayout.LayoutParams(-2, -1));
         toolbar.addView(suggestionScroll, new LinearLayout.LayoutParams(0, dp(toolbarHeight), 1));
+        // ?123 shows ABC only while the symbol pages are open, so the symbols key is not called
+        // "ABC" on the normal letter layout. It moved to the bottom row's first position when the
+        // draw-pad key took the old language place.
         if (symbols) {
             String[][] page = SymbolLayout.PAGES[symbolPage];
             for (int i = 0; i < page.length - 1; i++) keyRow(page[i]);
@@ -402,10 +422,16 @@ public final class KeyboardService extends InputMethodService {
             addBackspace(letters, 1.4f);
         }
         LinearLayout r = row();
-        add(r, symbols ? "ABC" : "?123", 1.1f, () -> { cancelWordSpace(); restoreAfterDelete = false; finishTamilComposition(); symbols = !symbols; symbolPage = 0; lastShiftTap = 0; refreshAutoShift(); render(); });
-        // The language key sits here, between ?123 and the comma, where the owner asked for it so
-        // the thumb can reach it without crossing the whole keyboard.
-        add(r, tamil ? "தமிழ்" : "EN", 1.1f, this::toggleLanguage);
+        // 7 December 2026, the third correction after using 1.8 on the phone: the two keys had been
+        // left next to each other instead of exchanged — "Still தமிழ் /EN button and ?123 on same
+        // placed i asked swap the keys place". So ?123 takes the far-left key and the language
+        // switch sits immediately to its right: ?123 · தமிழ் · , · space · . · ↵, with no
+        // bottom-row pencil (the toolbar keeps the only one).
+        // KeyLayoutPolicy owns that order so it is written once and tested, not re-typed here.
+        Button symbolsKey = add(r, symbols ? "ABC" : "?123", 1.1f, () -> { cancelWordSpace(); restoreAfterDelete = false; finishTamilComposition(); symbols = !symbols; symbolPage = 0; lastShiftTap = 0; refreshAutoShift(); render(); });
+        symbolsKey.setContentDescription(symbols ? "Letters" : "Numbers and symbols");
+        Button languageKey = add(r, KeyLayoutPolicy.languageLabel(tamil), 1.1f, this::toggleLanguage);
+        languageKey.setContentDescription("Switch Tamil and English");
         add(r, ",", .75f, () -> type(","));
         add(r, "space", 5.2f, () -> type(" "));
         add(r, ".", .75f, () -> type("."));
@@ -421,6 +447,203 @@ public final class KeyboardService extends InputMethodService {
         } else KeyboardPreferences.changeHeight(prefs, amount);
         loadAppearance(); render();
     }
+    /**
+     * The drawing pad, full width, with one button under it.
+     *
+     * <p>6 December 2026, the owner's correction: "the draw pad not need save copy done button, just
+     * need send button, just draw and send to chat". So there is no Done, no Copy and no Save on
+     * screen — only <b>Send</b>, which hands the picture to the app the person is typing in (see
+     * {@link DrawPadActions}), and it is ignored while the pad is still blank. Undo and Clear stay,
+     * because a drawing needs them, and they are the two the owner left unticked. A long press on
+     * the pad opens the explicit routes (share sheet, save to Pictures) for the rare app that
+     * accepts neither rich input nor the clipboard.
+     *
+     * <p>The pad is a plain doodle surface: nothing is recognised as text, so it works in any
+     * language and cannot silently turn a drawing into the wrong word. The keyboard still has no
+     * internet permission, so nothing can be uploaded from here.
+     */
+    private void renderDrawPad() {
+        suggestionRow = null;
+        toolbarControls = null;
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        root.addView(header, new LinearLayout.LayoutParams(-1, dp(toolbarHeight)));
+        // 7 December 2026, after using 1.9 on the phone: "move globe and keyboard switch to full left
+        // its blocking paste to send text". The two keys move to the very left, so the status line —
+        // which is where "Drawing copied — paste it in WhatsApp" appears — has the whole right side
+        // and cannot be covered. The keys also move ahead of the ✎ Draw title for the same reason.
+        Button backToKeys = button("⌨", () -> { closeDrawingPad(); render(); });
+        backToKeys.setContentDescription("Back to the letter keys");
+        header.addView(backToKeys, new LinearLayout.LayoutParams(dp(38), dp(toolbarHeight - 2)));
+        Button switchKeyboard = button(KeyLayoutPolicy.IME_PICKER_LABEL, this::chooseKeyboard);
+        switchKeyboard.setContentDescription("Switch keyboard");
+        header.addView(switchKeyboard, new LinearLayout.LayoutParams(dp(38), dp(toolbarHeight - 2)));
+        TextView title = new TextView(this);
+        title.setText("✎ Draw");
+        title.setTextColor(textColor);
+        title.setGravity(Gravity.CENTER_VERTICAL);
+        title.setTextSize(landscape ? 13 : 15);
+        header.addView(title, new LinearLayout.LayoutParams(0, -1, 2));
+        // The status line is the only place a result is reported, so it gets its own width and is
+        // allowed two lines: "Drawing copied — paste it in WhatsApp to send it" must be readable.
+        TextView notice = new TextView(this);
+        notice.setText(drawNotice == null ? "Draw, then tap Send" : drawNotice);
+        notice.setTextColor(textColor);
+        notice.setAlpha(.9f);
+        notice.setMaxLines(2);
+        notice.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        header.addView(notice, new LinearLayout.LayoutParams(0, -1, 3.4f));
+
+        if (drawPad == null) {
+            drawPad = new DrawPadView(this);
+            drawPad.setStrokeWidthPx(dp(3));
+        } else if (drawPad.getParent() instanceof android.view.ViewGroup) {
+            // Reused so a status line ("Drawing copied…") cannot erase what was drawn.
+            ((android.view.ViewGroup) drawPad.getParent()).removeView(drawPad);
+        }
+        drawPad.setContentDescription("Drawing pad. Draw with your finger; the drawing is not recognised as text.");
+        drawPad.setOnLongClickListener(view -> { showDrawPadMenu(); return true; });
+        // The pad replaces the five key rows, so it must fit inside the height the person already
+        // chose for the keyboard: four rows of pad plus one tools row, never more. A landscape
+        // keyboard is much shorter, so its pad is two rows and its tools row still fits.
+        int padHeight = Math.max(dp(40), dp(keyHeight) * (landscape ? 2 : 4));
+        LinearLayout padHolder = new LinearLayout(this);
+        padHolder.setPadding(dp(3), dp(3), dp(3), dp(1));
+        padHolder.addView(drawPad, new LinearLayout.LayoutParams(-1, padHeight));
+        root.addView(padHolder, new LinearLayout.LayoutParams(-1, -2));
+
+        // The tools row: Undo and Clear are kept, then Send takes the rest of the width. Find them
+        // with addTool() rather than add(): add() paints normal keys and these are labelled.
+        LinearLayout tools = new LinearLayout(this);
+        tools.setGravity(Gravity.CENTER_VERTICAL);
+        root.addView(tools, new LinearLayout.LayoutParams(-1, dp(keyHeight) + 2 * dp(1)));
+        Button undo = button("Undo", () -> { if (drawPad != null) drawPad.undo(); });
+        undo.setContentDescription("Undo the last stroke");
+        // The pad's buttons are the only way back to typing or to another keyboard while it is
+        // open, so they are named for screen readers as well as drawn.
+        tools.addView(undo, new LinearLayout.LayoutParams(0, -1, 1f));
+        Button clear = button("Clear", () -> {
+            if (drawPad != null) drawPad.clear();
+            drawNotice = null;
+            render();
+        });
+        clear.setContentDescription("Clear the drawing");
+        tools.addView(clear, new LinearLayout.LayoutParams(0, -1, 1f));
+        Button send = button("Send", this::sendDrawing);
+        send.setContentDescription("Send the drawing to the chat");
+        tools.addView(send, new LinearLayout.LayoutParams(0, -1, 2.2f));
+        // 7 December 2026: "Near send also give paste button so it will paste instead if not working
+        // send." Paste is the route a chat that refuses pictures can always take, so it sits beside
+        // Send rather than being something the status line has to explain.
+        Button paste = button("Paste", this::pasteDrawing);
+        paste.setContentDescription("Paste the drawing into the message box");
+        tools.addView(paste, new LinearLayout.LayoutParams(0, -1, 1.5f));
+    }
+
+    /**
+     * Puts the drawing into the message box as an attachment and hands the person back to their app.
+     *
+     * <p>This is the explicit version of what Send falls back to: the same {@code commitContent}
+     * attempt, but always finished — on success the pad closes and the chat's box has the picture; on
+     * refusal the picture is on the clipboard and the pad says so. Nothing is typed, so the message
+     * text is never disturbed.
+     */
+    private void pasteDrawing() {
+        if (drawPad == null || drawPad.isEmpty()) {
+            drawNotice = "Draw something first";
+            render();
+            return;
+        }
+        DrawPadActions.Result result = DrawPadActions.paste(
+                this, padBitmap(), getCurrentInputConnection(), getCurrentInputEditorInfo());
+        drawNotice = result.delivered ? null : result.line;
+        if (result.delivered) closeDrawingPad();
+        render();
+    }
+
+    /** Android's own keyboard chooser, so another keyboard or voice typing is one tap away. */
+    private void chooseKeyboard() {
+        cancelWordSpace();
+        finishTamilComposition();
+        restoreAfterDelete = false;
+        InputMethodManager manager = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (manager != null) manager.showInputMethodPicker();
+    }
+
+    /**
+     * Hands the drawing to the app being typed in, then closes the pad.
+     *
+     * <p>An empty pad sends nothing: there is no picture to give anyone, and a blank white square
+     * in someone's chat is worse than an honest status line.
+     */
+    private void sendDrawing() {
+        if (drawPad == null || drawPad.isEmpty()) {
+            drawNotice = "Draw something first";
+            render();
+            return;
+        }
+        DrawPadActions.Result result = DrawPadActions.send(
+                this, padBitmap(), getCurrentInputConnection(), getCurrentInputEditorInfo(), false);
+        // A delivered drawing closes the pad and shows the keys again; anything else stays open with
+        // the reason and the drawing intact. "Copied — paste it in WhatsApp" is deliberately one of
+        // those: the picture is safe, the pad is still there, and the person is one paste away.
+        drawNotice = result.delivered ? null : result.line;
+        if (result.delivered) closeDrawingPad();
+        render();
+    }
+
+    /** The explicit routes, on a long press: share sheet, or save a copy to Pictures. */
+    private void showDrawPadMenu() {
+        // A long press on blank paper has nothing to offer: the pad swallows the gesture and the
+        // stroke stays where the person drew it.
+        if (drawPad == null || drawPad.isEmpty()) return;
+        final android.app.AlertDialog[] holder = new android.app.AlertDialog[1];
+        holder[0] = new android.app.AlertDialog.Builder(this)
+                .setTitle("Drawing")
+                .setItems(DrawPadActions.alternates().toArray(new String[0]), (dialog, which) -> {
+                    String action = DrawPadActions.alternates().get(which);
+                    String line = DrawPadActions.explicit(this, padBitmap(), action,
+                            getCurrentInputConnection(), getCurrentInputEditorInfo());
+                    if ("Save the drawing to Pictures".equals(action)) {
+                        drawNotice = line;
+                        render();
+                    }
+                })
+                .create();
+        holder[0].show();
+    }
+
+    private Bitmap padBitmap() {
+        if (drawPad == null) return null;
+        // A doodle, not a photo: a fixed, readable size keeps the shared file small and the
+        // drawing sharp, whatever the pad's on-screen pixels happen to be.
+        return drawPad.render(dp(640), dp(640));
+    }
+
+    private void openDrawingPad() {
+        cancelWordSpace();
+        restoreAfterDelete = false;
+        lastShiftTap = 0;
+        finishTamilComposition();
+        drawNotice = null;
+        drawingOpen = true;
+        render();
+    }
+
+    /**
+     * Closes the pad and forgets the strokes.
+     *
+     * <p>The one hand-off PNG is deliberately left alone: Copy puts its URI on Android's clipboard
+     * and the paste can happen after the pad is closed. It is overwritten by the next Copy or Save
+     * and removed when the keyboard service is destroyed, so no drawing accumulates.
+     */
+    private void closeDrawingPad() {
+        drawingOpen = false;
+        drawNotice = null;
+        if (drawPad != null) drawPad.clear();
+        drawPad = null;
+    }
+
     private void renderSettings() {
         suggestionRow = null;
         LinearLayout header = row();

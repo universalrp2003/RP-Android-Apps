@@ -52,21 +52,46 @@ public class KeyboardInteractionTest {
         // The setup screen can expose identically named controls underneath the
         // IME. Wait for and select the keyboard's lower control, not the app's.
         boolean clicked = false;
+        int seen = 0;
+        int lowest = -1;
         for (int attempt = 0; attempt < 30 && !clicked; attempt++) {
             try {
                 int x = -1, y = -1;
+                int fallbackX = -1, fallbackY = -1;
+                seen = 0;
                 for (UiObject2 candidate : device.findObjects(By.desc(description))) {
+                    seen++;
                     Rect bounds = candidate.getVisibleBounds();
                     boolean heightControl = description.contains("keyboard height");
+                    // The lowest match on screen wins: the IME is drawn under the app, so the
+                    // app's own control of the same name is always higher up.
+                    if (bounds.centerY() > fallbackY) { fallbackX = bounds.centerX(); fallbackY = bounds.centerY(); }
                     if ((!heightControl || bounds.centerY() > device.getDisplayHeight() / 3) && bounds.centerY() > y) {
                         x = bounds.centerX(); y = bounds.centerY();
                     }
                 }
+                lowest = fallbackY;
+                // The third-of-the-screen rule exists to skip the app's copy of a camera or
+                // settings control. When the whole keyboard sits higher than that (a very tall
+                // keyboard on a short screen), it would match nothing at all, so fall back to the
+                // lowest match instead of failing the run. A wrong click still fails an assertion.
+                if (x < 0 && fallbackX >= 0) { x = fallbackX; y = fallbackY; }
                 if (x >= 0) { device.click(x, y); clicked = true; }
             } catch (StaleObjectException ignored) { /* IME can redraw during lookup; retry. */ }
             if (!clicked) Thread.sleep(200);
         }
-        assertTrue("Expected keyboard control: " + description, clicked);
+        if (!clicked) {
+            // The real hierarchy, so a failure names the control that is actually on screen.
+            String hierarchy = "";
+            try {
+                java.io.ByteArrayOutputStream dump = new java.io.ByteArrayOutputStream();
+                device.dumpWindowHierarchy(dump);
+                hierarchy = dump.toString("UTF-8");
+            } catch (java.io.IOException ignored) { /* the message is still useful without it */ }
+            fail("Expected keyboard control: " + description + "; matches=" + seen
+                    + "; lowestY=" + lowest + "; screen=" + device.getDisplayHeight()
+                    + "; hierarchy=" + hierarchy.substring(0, Math.min(900, hierarchy.length())));
+        }
         Thread.sleep(300);
     }
     private void assertVisibleInk(String label, boolean darkTheme) {
@@ -149,7 +174,13 @@ public class KeyboardInteractionTest {
         }
         assertVisibleInk("q", false);
         int firstKeyTop = text("q").getVisibleBounds().top;
-        for (String desc : new String[]{"Switch keyboard", "Switch Tamil and English", "Keyboard settings"}) {
+        // 6 Dec 2026: the toolbar's first key is the keyboard-switch globe again, ahead of the
+        // pencil, which is now the only pencil on the keyboard — the bottom-row one was removed at
+        // the owner's request. The language key lives on the bottom row, so only the toolbar
+        // controls are checked here for being above the letter rows.
+        for (String desc : new String[]{"Switch keyboard", KeyLayoutPolicy.TOOLBAR_DRAW_KEY_DESCRIPTION,
+                "Calculator / கணிப்பான்",
+                "Keyboard settings"}) {
             UiObject2 control = device.wait(Until.findObject(By.desc(desc)), 5000);
             assertNotNull(control);
             assertTrue(desc + " should be above keys", control.getVisibleBounds().bottom <= firstKeyTop);
@@ -176,7 +207,7 @@ public class KeyboardInteractionTest {
         for (String s : new String[]{"வ்", "வா", "வி", "வௌ"}) text(s);
         tap("வு"); typed("கிசிவு");
         String backspaceBounds = text("⌫").getVisibleBounds().toString();
-        assertFalse("Toolbar controls give suggestions the space while typing", device.hasObject(By.desc("Switch keyboard")));
+        assertFalse("Toolbar controls give suggestions the space while typing", device.hasObject(By.desc("Keyboard settings")));
         tap("⌫");
         if (device.hasObject(By.text("Choose input method"))) {
             fail("Backspace opened picker; backspace bounds=" + backspaceBounds + "");

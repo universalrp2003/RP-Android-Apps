@@ -25,4 +25,6 @@ class RainReleasePromotion(unittest.TestCase):
             with self.subTest(key=key),self.assertRaises(AssertionError):validate_receipt(r,p)
     def test_current_source_identity_and_required_count_guard_runs(self):
         import verify_cleaner_next_update_source as source_guard
-        source_guard.main()
+        # The guard reports its verdict in text, so a fail-closed verdict must fail the test too
+        # instead of printing FAIL and returning None (which it did until 6 December 2026).
+        self.assertEqual(0, source_guard.main())

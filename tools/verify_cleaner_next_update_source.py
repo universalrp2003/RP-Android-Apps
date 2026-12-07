@@ -58,6 +58,16 @@ def main():
             'val securityIncludeSystemApps: Boolean = MonitorDefaultsPolicy.SECURITY_INCLUDE_SYSTEM' in source('MainViewModel.kt'),
             'Safe system scope defaults missing')
     require('vm.loadAppCaches()' in source('ui/AppCacheScreen.kt'), 'Cache reopening refresh missing')
+    # 3.14, owner request: "wifi signal % like same as mobile signal % calculations from dbm".
+    wifi_policy = source('data/WifiSignalPolicy.kt')
+    require('SimSignalPolicy.tone' in wifi_policy and 'BEST_DBM' in wifi_policy,
+            'Wi-Fi percentage must share the SIM reading\'s colours and use a real dBm range')
+    require('WifiSignalPolicy.percent(rssi)' in source('data/NetworkScanner.kt'),
+            'Wi-Fi signal percentage must have exactly one implementation')
+    require('PillSignalPolicy.labels(reading.simSignals, signalMode(context), reading.wifi)' in source('notify/StatusPill.kt'),
+            'The status pill does not draw the Wi-Fi reading')
+    require('WifiLink(connected = true, dbm = NetworkScanner.details(context).rssiDbm)' in source('notify/ChargeNotifier.kt'),
+            'The pill is not given the phone\'s own Wi-Fi reading')
     require('daily_ai", false' in source('work/HealthWatchWorker.kt'), 'Automatic online daily summaries not opt-in')
     removed_rating_paths = (
         ROOT/'cleaner/src/main/java/com/universalrp/cleansweep/ai/ArenaRatingPolicy.kt',
@@ -69,7 +79,7 @@ def main():
             all(not path.exists() for path in removed_rating_paths),
             'Arena model-rating card, policy, data and tests must remain removed')
     gradle = (ROOT/'cleaner/build.gradle.kts').read_text()
-    for rule in ('minSdk = 26', 'targetSdk = 36', 'versionCode = 118', 'versionName = "3.13"'):
+    for rule in ('minSdk = 26', 'targetSdk = 36', 'versionCode = 119', 'versionName = "3.14"'):
         require(rule in gradle, 'Release candidate version/API differs: ' + rule)
     for removed in ('com.google.mlkit:translate', 'com.google.mlkit:language-id'):
         require(removed not in gradle, 'Removed reader dependency is still declared: ' + removed)
@@ -204,7 +214,8 @@ def main():
             'The dedicated live-voice task is missing or gates the build')
     require(not (ROOT/'cleaner/src/test/java/com/universalrp/cleansweep/voice/LiveStudioVoiceSynthesisTest.kt').read_text().count('@Test') == 0,
             'The live-network suite disappeared instead of being excluded')
-    require(sum(expected.values()) == 954 and len(expected) == 93, 'Future required regression gate count differs')
+    # 3.14: +7 Wi-Fi percentage cases and +5 Wi-Fi pill cases.
+    require(sum(expected.values()) == 966 and len(expected) == 94, 'Future required regression gate count differs')
     for name, count in expected.items():
         path = ROOT/'cleaner/src/test/java'/Path(*name.split('.')).with_suffix('.kt')
         require(path.is_file() and len(re.findall(r'@Test\b', path.read_text())) == count, 'Required test source missing: ' + name)
@@ -290,10 +301,11 @@ def main():
     )
     print('PASS: ' + str(len(expected)) + ' required suites / ' + str(sum(expected.values())) + ' prepared declarations (the live-network suite is excluded from the gate); tests NOT executed. ' + candidate)
     print('Source checks are NOT Kotlin/Compose/resource compilation, APK verification, device delivery or a released build.')
+    return 0
 
 
 if __name__ == '__main__':
     try:
-        main()
+        raise SystemExit(main())
     except (ValueError, StopIteration, ET.ParseError, OSError) as error:
         raise SystemExit('FAIL: ' + str(error))

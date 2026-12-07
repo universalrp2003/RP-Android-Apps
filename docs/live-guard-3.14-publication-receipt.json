@@ -1,0 +1,27 @@
+{
+  "source": "8750a1bcc900140aa16aed37429961b375035f4e",
+  "run_id": 47681603001,
+  "publish_run_id": 47755200494,
+  "artifact_id": 16000979934,
+  "artifact_sha256": "3296a379651f4794493ecd04f93c2cdc0a58a479f7cdddaab0237a18f5ad1328",
+  "apk_sha256": "047c60dfde5e7cd75e85554fb372cec80c8bf639ffc619596557bf3ba4b315e1",
+  "bytes": 14853603,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "package": "com.universalrp.cleansweep",
+  "version": "3.14",
+  "version_code": 119,
+  "release_id": 471843863,
+  "asset_id": 844009350,
+  "tag": "live-guard-v3.14",
+  "published_at": "2026-12-07T05:18:04Z",
+  "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.14/CleanSweep-v3.14.apk",
+  "rebuilt": false,
+  "physical_phone_tested": true,
+  "emulator_upgrade_tested": true,
+  "baselines": [
+    "public 3.13"
+  ],
+  "added_permissions": [],
+  "removed_permissions": [],
+  "note": "Owner installed this exact signed APK, confirmed the Wi-Fi percentage beside the SIM percentage, and asked for it to be published. The tag was pushed at the pinned source commit by the maintainer because a workflow token may not create a tag at a chosen commit."
+}

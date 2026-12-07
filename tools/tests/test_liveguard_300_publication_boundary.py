@@ -39,9 +39,15 @@ class PublicationBoundaryTest(unittest.TestCase):
             self.assertEqual(93, pins['required_suites'])
 
     def test_version_and_notes_track_the_module(self):
+        # The 3.00 boundary still holds; only the current candidate version moved on (3.14 for the
+        # owner's Wi-Fi percentage request), so the check reads the module rather than a fixed pair.
         gradle = (ROOT / 'cleaner/build.gradle.kts').read_text()
-        self.assertIn('versionName = "3.13"', gradle)
-        self.assertIn('versionCode = 118', gradle)
+        version = re.search(r'versionName\s*=\s*"([^"]+)"', gradle).group(1)
+        code = int(re.search(r'versionCode\s*=\s*(\d+)', gradle).group(1))
+        self.assertGreaterEqual(float(version), 3.13)
+        self.assertGreaterEqual(code, 118)
+        self.assertTrue((ROOT / f'releases/live-guard-v{version}.md').is_file(),
+                        f'the release note for the current version {version} is missing')
         note = (ROOT / 'releases/live-guard-v3.00.md').read_text()
         # Tamil must be the LAST section: the English view is everything before it.
         headings = [line for line in note.splitlines() if line.startswith('## ')]

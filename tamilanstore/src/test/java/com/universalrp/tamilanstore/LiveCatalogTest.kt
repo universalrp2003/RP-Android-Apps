@@ -32,13 +32,13 @@ class LiveCatalogTest {
         val phone = (0 until apps.length()).map { apps.getJSONObject(it) }
             .single { it.getString("id") == "phonetophone" }
         val oldVersion = phone.getString("version")
-        phone.put("version", "1.3.4")
-        phone.put("url", phone.getString("url").replace("v$oldVersion", "v1.3.4"))
-        phone.put("releaseUrl", phone.getString("releaseUrl").replace("v$oldVersion", "v1.3.4"))
+        phone.put("version", "9.9.9")
+        phone.put("url", phone.getString("url").replace("v$oldVersion", "v9.9.9"))
+        phone.put("releaseUrl", phone.getString("releaseUrl").replace("v$oldVersion", "v9.9.9"))
         phone.put("sha256", "b".repeat(64))
         val live = LiveCatalog.forUpdateCheck(bundled) { root.toString() }
         val changed = live.single { it.id == "phonetophone" }
-        assertEquals("1.3.4", changed.version)
+        assertEquals("9.9.9", changed.version)
         assertEquals(AppStatus.UPDATE_AVAILABLE, InstalledStatus.resolve(InstalledApp(oldVersion, true), changed.version))
         assertEquals(bundled, LiveCatalog.forUpdateCheck(bundled) { throw java.io.IOException("offline") })
         assertEquals(bundled, LiveCatalog.forUpdateCheck(bundled) { "not a catalog" })

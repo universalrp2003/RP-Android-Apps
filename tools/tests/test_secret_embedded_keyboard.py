@@ -16,11 +16,16 @@ class EmbeddedKeyboard(unittest.TestCase):
         editor = (P / 'src/main/java/com/rpideas/secretmessage/preview/ui/EmbeddedTamilanKeyboard.kt').read_text()
         deck = (P / 'src/main/java/com/rpideas/secretmessage/preview/ui/CustomInputDeck.kt').read_text()
         self.assertIn('host.showDrawingPad()', controller)
-        self.assertIn('button("✎"', controller)
-        # The language key moved off the toolbar and onto the bottom key row, between ?123 and the
-        # comma, so the toolbar no longer carries an EN/தமிழ் button.
+        self.assertIn('button(KeyLayoutPolicy.DRAW_KEY_LABEL', controller)
+        # The language key lives on the bottom key row, not the toolbar, so the toolbar carries no
+        # EN/தமிழ் button. The keyboard-switch globe is back as the toolbar's first key ("you removed
+        # keyboard switch globe, it need to be placed keyboard top left first place before pencil"),
+        # so the picker call belongs in the controller again, ahead of the pencil.
         self.assertNotIn('button(tamil ? "தமிழ்" : "EN"', controller)
-        self.assertNotIn('showInputMethodPicker()', controller)
+        globe = controller.index('button(KeyLayoutPolicy.IME_PICKER_LABEL, this::chooseKeyboard)')
+        pencil = controller.index('button(KeyLayoutPolicy.DRAW_KEY_LABEL')
+        self.assertLess(globe, pencil, "the globe must be the first toolbar key, before the pencil")
+        self.assertIn('showInputMethodPicker()', controller)
         self.assertIn('InternalKeyboardEditor', editor)
         self.assertIn('controller.onDestroy()', editor)
         self.assertIn('AndroidView(modifier = modifier.fillMaxWidth()', editor)
@@ -43,13 +48,62 @@ class KeyboardLayoutTest(unittest.TestCase):
         self.assertNotIn('root.setPadding(dp(3), dp(3), dp(3)', self.source,
                          "the 3 dp side margins are what the owner asked to be removed")
 
-    def test_language_key_sits_between_symbols_and_comma(self):
-        # "Move EN / தமிழ் to sit between ?123 and ,".
-        row = self.source.split('add(r, symbols ? "ABC" : "?123"', 1)[1]
-        language = row.index('add(r, tamil ? "தமிழ்" : "EN"')
-        comma = row.index('add(r, ",", .75f')
-        self.assertLess(language, comma,
-                        "the language key must come before the comma on the bottom row")
+    def test_symbols_key_owns_the_left_edge_and_language_follows_it(self):
+        # 7 December 2026, after using v1.8 on the phone: "Still தமிழ் /EN button and ?123 on same
+        # placed i asked swap the keys place". The row is now ?123 · தமிழ் · , · space · . · ↵: the
+        # symbols key takes the far-left key, the language switch sits immediately to its right, and
+        # no pencil sits on the row at all.
+        # The bottom row is the last row the renderer builds, after the letter rows.
+        row = self.source.split('LinearLayout r = row();', 2)[2]
+        row = row.split('updateSuggestions();', 1)[0]
+        symbols = row.index('symbols ? "ABC" : "?123"')
+        language = row.index('Button languageKey = add(r,')
+        comma = row.index('add(r, ",",')
+        space = row.index('add(r, "space", 5.2f')
+        self.assertLess(symbols, language, "?123 leads the bottom row")
+        self.assertLess(language, comma, "தமிழ் sits immediately right of ?123")
+        self.assertLess(comma, space)
+        self.assertNotIn('DRAW_KEY_LABEL', row, "the bottom pencil was removed: the toolbar has one")
+        self.assertEqual(row.count('KeyLayoutPolicy.languageLabel(tamil)'), 1)
+        policy = (ROOT / 'tamilkeyboard/app/src/main/java/com/universalrp/tamilkeyboard/'
+                          'KeyLayoutPolicy.java').read_text()
+        self.assertIn('{"symbols", "language", "space", "period", "enter"}', policy)
+        self.assertIn('symbolsLeadsTheBottomRow', policy)
+        embedded_policy = (P / 'src/main/java/com/universalrp/tamilkeyboard/KeyLayoutPolicy.java').read_text()
+        self.assertEqual(policy, embedded_policy,
+                         "the embedded copy must use the same pinned key order")
+
+    def test_pad_key_and_globe_share_the_toolbar(self):
+        """One draw-pad glyph must not mean two different things, and the globe is back first."""
+        self.assertEqual(self.source.count('KeyLayoutPolicy.DRAW_KEY_LABEL'), 1,
+                         "the pencil is drawn once, on the toolbar; the bottom row has none")
+        # 6 December 2026: "you removed keyboard switch globe, it need to be placed keyboard top
+        # left first place before pencil" — the picker is a toolbar key again, ahead of the pencil.
+        self.assertIn('button(KeyLayoutPolicy.IME_PICKER_LABEL, this::chooseKeyboard)', self.source)
+        self.assertIn('manager.showInputMethodPicker()', self.source)
+        globe = self.source.index('KeyLayoutPolicy.IME_PICKER_LABEL, this::chooseKeyboard')
+        pencil = self.source.index('Button draw = button(KeyLayoutPolicy.DRAW_KEY_LABEL')
+        self.assertLess(globe, pencil, "the globe must come before the pencil")
+        # The setup app still offers "Choose keyboard" — that is Android's own settings page, not
+        # a toolbar key inside the keyboard.
+        self.assertIn('showInputMethodPicker', (ROOT / 'tamilkeyboard/app/src/main/java/'
+                                                'com/universalrp/tamilkeyboard/SetupActivity.java').read_text())
+
+    def test_pad_offers_paste_beside_send_and_keys_at_the_left(self):
+        """7 December 2026: "move globe and keyboard switch to full left", "near send also give paste
+        button so it will paste instead if not working send"."""
+        pad = self.source.split('private void renderDrawPad() {', 1)[1].split('private void chooseKeyboard()', 1)[0]
+        paste = pad.index('Button paste = button("Paste"')
+        send = pad.index('Button send = button("Send"')
+        self.assertLess(send, paste, "Paste sits beside Send")
+        self.assertIn('this::pasteDrawing', pad)
+        # The two keyboard keys come before the title, at the very left of the pad's header.
+        back = pad.index('Button backToKeys = button("⌨"')
+        globe = pad.index('switchKeyboard = button(KeyLayoutPolicy.IME_PICKER_LABEL')
+        title = pad.index('title.setText("✎ Draw")')
+        self.assertLess(back, globe)
+        self.assertLess(globe, title, "the keys move ahead of the title to the left edge")
+        self.assertIn('Drawing copied — paste it in ', self.source)
 
     def test_long_press_offers_select_all_copy_paste(self):
         for action, label in (('all', 'Select all'), ('copy', 'Copy'), ('paste', 'Paste')):

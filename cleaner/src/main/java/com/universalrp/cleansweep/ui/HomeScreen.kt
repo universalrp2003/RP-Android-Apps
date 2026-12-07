@@ -1384,21 +1384,40 @@ private fun HomeMobileSignal(state: UiState, vm: MainViewModel) {
     val percent = com.universalrp.cleansweep.data.SimSignalPolicy.percent(mobile?.signalDbm, mobile?.signalKind)
     val operator = com.universalrp.cleansweep.data.ServingSignalPolicy.displayText(mobile?.operatorName)
     val network = com.universalrp.cleansweep.data.ServingSignalPolicy.displayText(mobile?.networkType)
-    if (operator == null && network == null && percent == null) return
-    val tone = when (com.universalrp.cleansweep.data.SimSignalPolicy.tone(percent)) {
+    // 3.14: the same dBm → % reading the pill shows, so the two can never disagree.
+    val wifi = state.networkReport?.wifi
+    val wifiPercent = wifi?.signalPercent
+    if (operator == null && network == null && percent == null && wifiPercent == null) return
+    fun toneOf(value: Int?) = when (com.universalrp.cleansweep.data.SimSignalPolicy.tone(value)) {
         0 -> DangerRed; 1 -> WarnAmber; 2 -> GoodGreen; else -> TextSecondary
     }
-    Row(Modifier.fillMaxWidth().clickable { vm.navigate(Screen.MOBILE); vm.loadMobile() }
-        .padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(operator ?: watchWords("SIM signal", "சிம் சிக்னல்"),
-            style = MaterialTheme.typography.bodySmall, maxLines = 1,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        if (percent != null) Text("≈$percent%", style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Bold, color = tone)
-        Text(listOfNotNull(network, mobile?.signalDbm?.let { "$it dBm" })
-            .joinToString(" · "),
-            style = MaterialTheme.typography.labelSmall, color = TextSecondary, modifier = Modifier.weight(1.5f))
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().clickable { vm.navigate(Screen.MOBILE); vm.loadMobile() }
+            .padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(operator ?: watchWords("SIM signal", "சிம் சிக்னல்"),
+                style = MaterialTheme.typography.bodySmall, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            if (percent != null) Text("≈$percent%", style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold, color = toneOf(percent))
+            Text(listOfNotNull(network, mobile?.signalDbm?.let { "$it dBm" })
+                .joinToString(" · "),
+                style = MaterialTheme.typography.labelSmall, color = TextSecondary, modifier = Modifier.weight(1.5f))
+        }
+        // Wi-Fi has its own line and its own "W", because it is a different radio: adding it to the
+        // SIM line would read as a third SIM slot. The number itself comes from the router's dBm.
+        if (wifiPercent != null) {
+            Row(Modifier.fillMaxWidth().clickable { vm.navigate(Screen.NETWORK); vm.refreshNetworkDetails() }
+                .padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(watchWords("Wi-Fi signal", "வைஃபை சிக்னல்"),
+                    style = MaterialTheme.typography.bodySmall, maxLines = 1, modifier = Modifier.weight(1f))
+                Text("$wifiPercent%", style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold, color = toneOf(wifiPercent))
+                Text(listOfNotNull(wifi?.band, wifi?.rssiDbm?.let { "$it dBm" }).joinToString(" · "),
+                    style = MaterialTheme.typography.labelSmall, color = TextSecondary, modifier = Modifier.weight(1.5f))
+            }
+        }
     }
 }
 

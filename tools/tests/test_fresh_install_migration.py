@@ -24,11 +24,11 @@ class FreshInstallMigrationTest(unittest.TestCase):
             ('oor-arivippu-v1.1.26', 'Oor-Arivippu-v1.1.26.apk', '1.1.26', 12941104, '96ff45915749f5f1a851ff246ee9ddcd0b83886b3d1017e6ab5f22661d17d22c'),
             ('tamil-podcast-v1.6', 'Tamil-Podcast-Player-v1.6.apk', '1.6', 11967239, 'f654c5966d59daf5ff1489e503f97db53e20e202c93eacee91cb5b12597e04ec'),
             ('daily-vault-v0.5', 'DailyVault-v0.5.apk', '0.5', 11712552, '8842606659442a1e2b8c7d28fd2affac56bb40c0bc679acf86785f3167903d55'),
-            ('tamilan-store-v0.20', 'Tamilan-Store-v0.20.apk', '0.20', 23159237, '78785e881b62eedc4be20a6c48200d892840a301e8e247815914c8a95373f0e0'),
+            ('tamilan-store-v0.22', 'Tamilan-Store-v0.22.apk', '0.22', 24152088, '1305c370a992cee519183a1e1754edb38ce7e275813e3c7310185fcf290c798a'),
             ('expense-tracker-v1.2', 'Expense-Tracker-v1.2.apk', '1.2', 11564299, '286ea8027042b014fb2f8a28198ee01b569eb270577993189c2f5d7be3277108'),
             ('elderly-launcher-v1.8', 'Elderly-Launcher-v1.8.apk', '1.8', 11538139, '6f633cd543dee244a0a231efe9a8ac71ec6c891ae258867c6307f0e938f3f46c'),
             ('voice-notes-v1.3.4', 'Voice-Notes-v1.3.4.apk', '1.3.4', 13135195, '1aa2ea8eb1037098881ce4a0a4329b6164f77a77e0ab31112610fa2d03f8094a'),
-            ('live-guard-v3.13', 'CleanSweep-v3.13.apk', '3.13', 14849199, '925d5ee1019d31249ff7be8bfd8043d5ee084e91b31809d4d84746151393cece'),
+            ('live-guard-v3.14', 'CleanSweep-v3.14.apk', '3.14', 14853603, '047c60dfde5e7cd75e85554fb372cec80c8bf639ffc619596557bf3ba4b315e1'),
             ('ramesh-radio-v1.33', 'Ramesh-Radio-v1.33.apk', '1.33', 15231296, '2be7401b03f054fd985a39d791713c09fa56b207dcbd6747b0a604148c574290'),
             ('pulseeq-v1.11', 'PulseEQ-v1.11.apk', '1.11', 12165793, 'bcfb6a606d831ad935efe024bae4960ed33ececcb67157ae408f57c596c43e4a'),
             ('rp-vocal-remover-studio-v0.1.16', 'RP-Vocal-Remover-Studio-v0.1.16.apk', '0.1.16', 65163821, '6d0b04cd63f18bcb82bd2512d71c0985737268752007d96ccc4327558d38489e'),
@@ -73,8 +73,8 @@ class FreshInstallMigrationTest(unittest.TestCase):
 
     def test_replacement_releases_have_unique_version_codes_and_migration_notes(self):
         modules = {
-            # Candidate 3.02 builds on the published 3.01 migration note.
-            'cleaner': ('3.13', '118', 'live-guard-v3.13'),
+            # 3.14 is published: the owner tested the Wi-Fi percentage on the phone on 7 December.
+            'cleaner': ('3.14', '119', 'live-guard-v3.14'),
             'radio': ('1.33', '33', 'ramesh-radio-v1.33'),
             'equalizer': ('1.11', '12', 'pulseeq-v1.11'),
             'vocalremover': ('0.1.16', '17', 'rp-vocal-remover-studio-v0.1.16'),
@@ -86,11 +86,10 @@ class FreshInstallMigrationTest(unittest.TestCase):
             'podcast': ('1.6', '8', 'tamil-podcast-v1.6'),
             'launcher': ('1.8', '9', 'elderly-launcher-v1.8'),
             'dailyvault': ('0.5', '5', 'daily-vault-v0.5'),
-            # 0.22 is only the current candidate source version; 0.20 remains the published release.
-            'tamilanstore': ('0.22', '24', 'tamilan-store-v0.20'),
+            'tamilanstore': ('0.22', '24', 'tamilan-store-v0.22'),
         }
         sister_apps = (ROOT / 'shared/src/main/java/com/universalrp/updates/SisterApps.kt').read_text()
-        self.assertRegex(sister_apps, r'tagPrefix = "tamilan-store", version = "0\.22", publishedVersion = "0\.20"')
+        self.assertRegex(sister_apps, r'tagPrefix = "tamilan-store", version = "0\.22", publishedVersion = "0\.22"')
         seen_codes = {}
         for module, (expected_version, expected_code, slug) in modules.items():
             gradle = (ROOT / module / 'build.gradle.kts').read_text()
