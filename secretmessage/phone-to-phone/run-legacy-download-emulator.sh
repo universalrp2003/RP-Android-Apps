@@ -4,6 +4,11 @@ set -Eeuo pipefail
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Android SDK required}}"
 MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
 ADB="$SDK/platform-tools/adb"
+ANDROID_USER_HOME="${ANDROID_USER_HOME:-$HOME/.android}"
+ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$ANDROID_USER_HOME/avd}"
+unset ANDROID_SDK_HOME ANDROID_EMULATOR_HOME
+export ANDROID_USER_HOME ANDROID_AVD_HOME
+mkdir -p "$ANDROID_AVD_HOME"
 WORK="${RUNNER_TEMP:-/tmp}/phone-download-api28"
 mkdir -p "$WORK"
 step=setup
@@ -35,7 +40,8 @@ step=install-image
 "$MANAGER" --install 'system-images;android-28;google_apis;x86_64' > "$WORK/sdk.log" 2>&1
 step=create-avd
 printf 'no\n' | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd --force --name phone-download-api28 \
-  --package 'system-images;android-28;google_apis;x86_64' --device pixel_2 > "$WORK/avd.log" 2>&1
+  --package 'system-images;android-28;google_apis;x86_64' --device pixel_2 \
+  --path "$ANDROID_AVD_HOME/phone-download-api28.avd" > "$WORK/avd.log" 2>&1
 "$ADB" kill-server >/dev/null 2>&1 || true
 step=boot-emulator
 "$SDK/emulator/emulator" -avd phone-download-api28 -port 5554 -accel on -no-window -gpu swiftshader_indirect \
@@ -43,6 +49,8 @@ step=boot-emulator
 pid=$!
 cleanup() { "$ADB" emu kill >/dev/null 2>&1 || true; wait "$pid" 2>/dev/null || true; }
 trap cleanup EXIT
+sleep 5
+kill -0 "$pid" 2>/dev/null || { echo "Emulator exited early" >&2; exit 1; }
 timeout 120 "$ADB" wait-for-device
 booted=false
 for _ in $(seq 1 120); do
