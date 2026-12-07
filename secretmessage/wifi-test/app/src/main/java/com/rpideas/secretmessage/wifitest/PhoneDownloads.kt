@@ -28,7 +28,8 @@ internal object PhoneDownloads {
         context.packageName == "com.rpideas.phonetophone.debug"
 
     fun needsPermission(context: Context): Boolean = Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
-        ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+        (ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED)
 
     /** Stable transfer ID makes crash recovery possible without overwriting an unrelated download. */
     internal fun publicName(offer: AttachmentSignalCodec.Frame.Offer): String {

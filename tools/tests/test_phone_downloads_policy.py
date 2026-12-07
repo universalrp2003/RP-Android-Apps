@@ -29,7 +29,7 @@ class PhoneDownloadsPolicy(unittest.TestCase):
         self.assertIn('PhoneDownloads.export(app, offer)', mailbox)
         self.assertIn('attachmentMailbox.retryDownloads(pin)', session)
         self.assertIn('They remain after chat deletion or expiry.', panel)
-        self.assertIn('permission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)', panel)
+        self.assertIn('permission.launch(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE))', panel)
         self.assertIn('PhoneDownloads.enabled(context)', panel)
 
     def test_publisher_checks_exact_source_and_only_creates_draft_when_requested(self):

@@ -65,12 +65,14 @@ step=install-apks
 # Storage grants alter legacy process groups; each half starts in a fresh app process.
 step=instrumentation
 "$ADB" shell pm revoke com.rpideas.phonetophone.debug android.permission.WRITE_EXTERNAL_STORAGE
+"$ADB" shell pm revoke com.rpideas.phonetophone.debug android.permission.READ_EXTERNAL_STORAGE
 "$ADB" shell am force-stop com.rpideas.phonetophone.debug
 timeout 180 "$ADB" shell am instrument -w -r \
   -e class 'com.rpideas.secretmessage.wifitest.PhoneDownloadsNativeTest#androidNineRefusesWithoutStoragePermission' \
   com.rpideas.phonetophone.debug.test/androidx.test.runner.AndroidJUnitRunner | tee "$WORK/result.log"
 grep -q 'OK (1 test)' "$WORK/result.log"
 "$ADB" shell pm grant com.rpideas.phonetophone.debug android.permission.WRITE_EXTERNAL_STORAGE
+"$ADB" shell pm grant com.rpideas.phonetophone.debug android.permission.READ_EXTERNAL_STORAGE
 "$ADB" shell am force-stop com.rpideas.phonetophone.debug
 timeout 180 "$ADB" shell am instrument -w -r \
   -e class 'com.rpideas.secretmessage.wifitest.PhoneDownloadsNativeTest#androidNineCommitsACompleteFileWithStoragePermission' \

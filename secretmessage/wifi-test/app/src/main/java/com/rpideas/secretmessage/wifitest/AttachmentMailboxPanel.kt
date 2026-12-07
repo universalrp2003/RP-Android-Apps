@@ -45,8 +45,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 internal fun AttachmentMailboxPanel(session: LanChatSession, mailbox: AttachmentMailbox, peerPin: String) {
     val snapshot by mailbox.state.collectAsState()
     val context = LocalContext.current
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) mailbox.retryDownloads(peerPin)
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        if (grants[Manifest.permission.WRITE_EXTERNAL_STORAGE] == true &&
+            grants[Manifest.permission.READ_EXTERNAL_STORAGE] == true) mailbox.retryDownloads(peerPin)
         else mailbox.notice(peerPin, "Storage permission is needed to save to Downloads on Android 8 or 9.")
     }
     var open by remember(peerPin) { mutableStateOf(false) }
@@ -72,7 +73,7 @@ internal fun AttachmentMailboxPanel(session: LanChatSession, mailbox: Attachment
         snapshot.downloadIssue?.let { issue ->
             Text(tr(issue), fontSize = 11.sp)
             TextButton(onClick = {
-                if (PhoneDownloads.needsPermission(context)) permission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                if (PhoneDownloads.needsPermission(context)) permission.launch(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE))
                 else mailbox.retryDownloads(peerPin)
             }) { Text(tr("Retry saving downloads")) }
         }
