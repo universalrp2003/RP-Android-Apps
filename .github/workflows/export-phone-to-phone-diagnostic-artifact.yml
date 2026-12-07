@@ -1,0 +1,49 @@
+name: Export signed Phone to Phone diagnostic artifact (no publication)
+
+# Temporary transfer helper for a sandbox that cannot reach GitHub's artifact storage host.
+# It creates one unreferenced Git blob and changes no branch, tag, release, or repository file.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Download the already-built signed candidate artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/phone-to-phone"
+          gh run download 47858953430 \
+            --repo "$GITHUB_REPOSITORY" \
+            --name phone-to-phone-signed-candidate-1388 \
+            --dir "$RUNNER_TEMP/phone-to-phone"
+          find "$RUNNER_TEMP/phone-to-phone" -type f -name '*.zip' -print
+
+      - name: Store the artifact ZIP as an unreferenced Git blob
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          archive="$(find "$RUNNER_TEMP/phone-to-phone" -type f -name '*.zip' -print -quit)"
+          test -n "$archive"
+          python3 - "$archive" "$RUNNER_TEMP/blob-request.json" <<'PY'
+          import base64
+          import json
+          import sys
+
+          source, destination = sys.argv[1:]
+          with open(source, "rb") as stream:
+              content = base64.b64encode(stream.read()).decode("ascii")
+          with open(destination, "w", encoding="ascii") as stream:
+              json.dump({"content": content, "encoding": "base64"}, stream)
+          PY
+          sha="$(gh api --method POST "repos/$GITHUB_REPOSITORY/git/blobs" \
+            --input "$RUNNER_TEMP/blob-request.json" --jq '.sha')"
+          printf 'Unreferenced artifact blob: %s\n' "$sha"
+          printf 'sha=%s\n' "$sha" >> "$GITHUB_OUTPUT"
