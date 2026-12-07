@@ -76,6 +76,8 @@ internal object TamilText {
         "Switch to front camera" to "முன் கேமராவுக்கு மாற்று",
         "Decline video call" to "காணொளி அழைப்பை மறுக்கவும்",
         "End video call" to "காணொளி அழைப்பை முடி",
+        "Audio: loudspeaker requested" to "ஒலி: ஸ்பீக்கர் கோரப்பட்டது",
+        "Audio: system routing" to "ஒலி: சாதனத்தின் தானியங்கி வழி",
         "Use loudspeaker" to "ஸ்பீக்கரைப் பயன்படுத்து",
         "Loudspeaker requested · tap for automatic audio" to "ஸ்பீக்கர் கோரப்பட்டது · தானியங்கி ஒலிக்கு அழுத்தவும்",
         "Loudspeaker is unavailable on this phone." to "இந்த போனில் ஸ்பீக்கரைப் பயன்படுத்த முடியவில்லை.",

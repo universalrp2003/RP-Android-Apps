@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FlipCameraAndroid
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.VideocamOff
 import androidx.compose.material.icons.outlined.Videocam
@@ -64,12 +65,14 @@ internal fun VideoCallPanel(session: LanChatSession) {
     val emptyFront = remember { MutableStateFlow(true) }
     val emptyRemoteFrame = remember { MutableStateFlow(false) }
     val emptyAudio = remember { MutableStateFlow<VideoAudioDiagnostics?>(null) }
+    val emptySpeaker = remember { MutableStateFlow(false) }
     val choices by session.features.choices.collectAsState()
     var holder by remember(handle) { mutableStateOf<VideoCallHolder?>(null) }
     val state by (holder?.state ?: empty).collectAsState()
     val front by (holder?.front ?: emptyFront).collectAsState()
     val remoteFrame by (holder?.remoteFrame ?: emptyRemoteFrame).collectAsState()
     val audioDiagnostics by (holder?.audioDiagnostics ?: emptyAudio).collectAsState()
+    val speaker by (holder?.speaker ?: emptySpeaker).collectAsState()
     var pending by remember(handle) { mutableStateOf<VideoPermissionRequest?>(null) }
     var showConsent by remember(handle) { mutableStateOf(false) }
     var showCall by remember(handle) { mutableStateOf(false) }
@@ -199,6 +202,8 @@ internal fun VideoCallPanel(session: LanChatSession) {
                             }
                         }
                     }
+                    if (state.connected) Text(tr(if (speaker) "Audio: loudspeaker requested" else "Audio: system routing"),
+                        color = Color.LightGray)
                     if (state.connected) audioDiagnostics?.let { audio ->
                         Text(tr("Audio check: mic {0}%, sent {1}, received {2}",
                             audio.microphonePercent?.toString() ?: "—", audio.sent?.toString() ?: "—", audio.received?.toString() ?: "—"),
@@ -211,6 +216,14 @@ internal fun VideoCallPanel(session: LanChatSession) {
                         if (state.connected) {
                             IconButton(onClick = { holder?.mute(!state.muted) }) {
                                 Icon(if (state.muted) Icons.Default.MicOff else Icons.Default.Mic, tr(if (state.muted) "Unmute" else "Mute"), tint = Color.White)
+                            }
+                            IconButton(onClick = {
+                                if (holder?.setSpeaker(!speaker) != true) notice = tr("Loudspeaker is unavailable on this phone.")
+                                else notice = null
+                            }) {
+                                Icon(Icons.Default.VolumeUp,
+                                    tr(if (speaker) "Loudspeaker requested · tap for automatic audio" else "Use loudspeaker"),
+                                    tint = if (speaker) Color.Green else Color.White)
                             }
                             IconButton(onClick = { if (state.cameraOn) holder?.cameraOff() else if (!cameraGranted()) notice = tr("Allow camera access in Android settings before starting another call.") else if (holder?.cameraOn() != true) notice = tr("Could not turn on the camera.") }, enabled = hasCamera()) {
                                 Icon(if (state.cameraOn) Icons.Default.Videocam else Icons.Default.VideocamOff,

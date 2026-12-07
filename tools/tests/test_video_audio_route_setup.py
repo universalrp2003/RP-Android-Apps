@@ -9,7 +9,12 @@ class VideoAudioRouteSetupTest(unittest.TestCase):
         holder = (ROOT / 'secretmessage/wifi-test/app/src/main/java/com/rpideas/secretmessage/wifitest/VideoCallHolder.kt').read_text()
         factory = holder.split('VideoCallCoordinator.MediaFactory {', 1)[1].split('}, audio, { next ->', 1)[0]
         self.assertLess(factory.index('applyVideoSpeaker(true)'), factory.index('VideoMediaPeer.start('))
-        self.assertIn('applyVideoSpeaker(next.connecting || next.connected)', holder)
+        self.assertIn('if (!RingPresentation.isTelevision(app)) applyVideoSpeaker(true)', factory)
+        self.assertIn('if (!next.connecting && !next.connected) applyVideoSpeaker(false)', holder)
+        self.assertIn('!closed.get() && state.value.connected && applyVideoSpeaker(enabled)', holder)
+        panel = (ROOT / 'secretmessage/wifi-test/app/src/main/java/com/rpideas/secretmessage/wifitest/VideoCallPanel.kt').read_text()
+        self.assertIn('holder?.setSpeaker(!speaker)', panel)
+        self.assertIn('Audio: system routing', panel)
         self.assertIn('applyVideoSpeaker(false)', holder.split('override fun close()', 1)[1])
         coordinator = (ROOT / 'secretmessage/wifi-test/app/src/main/java/com/rpideas/secretmessage/wifitest/VideoCallCoordinator.kt').read_text()
         setup = coordinator.split('private fun startMedia()', 1)[1]

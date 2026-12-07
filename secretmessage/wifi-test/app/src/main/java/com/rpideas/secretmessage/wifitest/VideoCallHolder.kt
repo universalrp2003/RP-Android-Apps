@@ -35,17 +35,12 @@ internal class VideoCallHolder private constructor(
     private var lastAudioSample = 0L
     private val audio = session.audioUseGate.newLease()
     private val mutableState = MutableStateFlow(VideoCallCoordinator.State())
-    /**
-     * A video call uses the loudspeaker for its whole length, with no toggle.
-     *
-     * A video call is held at arm's length in front of the face: the earpiece is the wrong speaker
-     * for it, and every other video-calling app routes to the loudspeaker for the same reason. The
-     * owner's report was simply "video call must use loudspeaker automatically". The route is taken
-     * when the call becomes connected and released when the holder closes, so it cannot leak into
-     * the next call or into music playback.
-     */
+    // Phones still start on loudspeaker; TVs keep Android's default route, like working voice calls.
+    // A television may play through HDMI or another non-speaker communication device.
     private val speakerRoute = VoiceSpeakerRoute(AndroidVoiceSpeakerRoute(app))
     private var speakerHeld = false
+    private val mutableSpeaker = MutableStateFlow(false)
+    val speaker: StateFlow<Boolean> = mutableSpeaker.asStateFlow()
     val state: StateFlow<VideoCallCoordinator.State> = mutableState.asStateFlow()
     private val mutableFront = MutableStateFlow(true)
     val front: StateFlow<Boolean> = mutableFront.asStateFlow()
@@ -99,7 +94,7 @@ internal class VideoCallHolder private constructor(
             activePeers.incrementAndGet()
             // Select the call route after both people accepted but before WebRTC opens audio.
             // Some devices do not reliably switch a running AudioTrack to a new route.
-            applyVideoSpeaker(true)
+            if (!RingPresentation.isTelevision(app)) applyVideoSpeaker(true)
             // A device without a camera still joins: it just does not publish a video track.
             // Audio and video capture are authorized independently after the connection.
             val peer = VideoMediaPeer.start(app, initiator, true, true, true, ::canCapture, events,
@@ -128,7 +123,7 @@ internal class VideoCallHolder private constructor(
         }, audio, { next ->
             mutableState.value = next
             if (!next.connected) mutableAudioDiagnostics.value = null
-            applyVideoSpeaker(next.connecting || next.connected)
+            if (!next.connecting && !next.connected) applyVideoSpeaker(false)
             // Feed the connection-check screen a real outcome rather than a separate guess.
             session.report.noteCallState("video", next.connected, next.connecting, next.error)
             // Keep alert state and UI objects on the main thread.
@@ -210,10 +205,15 @@ internal class VideoCallHolder private constructor(
     fun cameraOn() = coordinator.turnCameraOn()
     fun switchCamera() = coordinator.switchCamera()
     /** Keep the selected route for setup and the connected call; release it on teardown. */
-    @Synchronized private fun applyVideoSpeaker(connected: Boolean) {
-        if (connected && !speakerHeld) speakerHeld = runCatching { speakerRoute.setSpeaker(true) }.getOrDefault(false)
-        else if (!connected && speakerHeld) { runCatching { speakerRoute.close() }; speakerHeld = false }
+    @Synchronized private fun applyVideoSpeaker(enabled: Boolean): Boolean {
+        if (enabled == speakerHeld) return true
+        val ok = runCatching { speakerRoute.setSpeaker(enabled) }.getOrDefault(false)
+        if (ok) { speakerHeld = enabled; mutableSpeaker.value = enabled }
+        return ok
     }
+    /** Explicit user override; switching off returns routing to Android. */
+    @Synchronized fun setSpeaker(enabled: Boolean): Boolean =
+        !closed.get() && state.value.connected && applyVideoSpeaker(enabled)
 
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
