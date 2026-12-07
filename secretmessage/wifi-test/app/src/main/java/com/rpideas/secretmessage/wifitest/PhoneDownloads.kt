@@ -125,6 +125,15 @@ internal object PhoneDownloads {
         val directory = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), SUBDIRECTORY)
         check(directory.isDirectory || directory.mkdirs()) { "Downloads unavailable" }
         val target = File(directory, name)
+        val reservation = File(File(context.noBackupFilesDir, "phone-public-downloads-v1"), ".${offer.id}.reservation")
+        fun removeOwnReservation() {
+            val inode = reservation.takeIf { it.isFile }?.readText()?.toLongOrNull() ?: return
+            if (target.isFile && target.length() == 0L && runCatching { Os.lstat(target.absolutePath).st_ino == inode }.getOrDefault(false)) {
+                check(target.delete()) { "Cannot remove interrupted download reservation" }
+            }
+            reservation.delete()
+        }
+        removeOwnReservation()
         if (target.exists()) {
             check(target.isFile && matches(target.inputStream(), offer)) { "A different download already uses this name" }
             return
@@ -133,9 +142,19 @@ internal object PhoneDownloads {
         val fd = Os.open(temporary.absolutePath, OsConstants.O_WRONLY or OsConstants.O_CREAT or OsConstants.O_EXCL or OsConstants.O_NOFOLLOW, 384)
         try {
             FileOutputStream(fd).use { out -> source().use { copyVerified(it, out, offer) }; out.fd.sync() }
-            // Atomic link either creates the completed filename or fails; it cannot replace a file.
-            Os.link(temporary.absolutePath, target.absolutePath)
+            // Android's emulated external storage does not support hard links or renameat2.
+            // Exclusively reserve the target only after the full verified staging file exists,
+            // record its inode, then atomically replace our own reservation with the staged file.
+            val reserved = Os.open(target.absolutePath, OsConstants.O_WRONLY or OsConstants.O_CREAT or OsConstants.O_EXCL or OsConstants.O_NOFOLLOW, 384)
+            val inode = try { Os.fstat(reserved).st_ino } finally { Os.close(reserved) }
+            FileOutputStream(reservation).use { it.write(inode.toString().toByteArray()); it.fd.sync() }
+            check(Os.lstat(target.absolutePath).st_ino == inode && target.length() == 0L) { "Download reservation changed" }
+            Os.rename(temporary.absolutePath, target.absolutePath)
+            reservation.delete()
             MediaScannerConnection.scanFile(context, arrayOf(target.absolutePath), null, null)
-        } finally { if (temporary.exists()) temporary.delete() }
+        } finally {
+            if (temporary.exists()) temporary.delete()
+            removeOwnReservation()
+        }
     }
 }

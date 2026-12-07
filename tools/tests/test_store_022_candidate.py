@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class Store022CandidateTest(unittest.TestCase):
     def test_candidate_gate_matches_the_bundled_phone_and_new_store_version(self):
-        workflow = (ROOT / '.github/workflows/store-021-candidate.yml').read_text()
+        workflow = (ROOT / '.github/workflows/store-022-candidate.yml').read_text()
         build = (ROOT / 'tamilanstore/build.gradle.kts').read_text()
         catalog = json.loads((ROOT / 'tamilanstore/src/main/assets/catalog.json').read_text())
         phone = next(a for a in catalog['apps'] if a['id'] == 'phonetophone')
