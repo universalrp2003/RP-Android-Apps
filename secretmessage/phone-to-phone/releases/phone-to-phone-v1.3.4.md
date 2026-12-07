@@ -1,6 +1,6 @@
 # Phone to Phone 1.3.4
 
-- Completed file downloads and voice messages are saved in **Downloads/Phone to Phone** as well as the encrypted chat inbox. Public copies are **not encrypted**, remain after chat deletion or expiry, and can be read or retained by other apps. Delete them separately in your file manager. The app uses Android scoped storage on Android 10 and newer; Android 8–9 require shared-storage permission. If saving fails, the chat reports it and offers retry while the encrypted file remains available.
+- Completed file downloads and voice messages are saved in **Downloads/Phone to Phone** as well as the encrypted chat inbox. Public copies are **not encrypted**, remain after chat deletion or expiry, and can be read or retained by other apps. Delete them separately in your file manager. The app uses Android scoped storage on Android 10 and newer; Android 8–9 require shared-storage read and write permission. If saving fails, the chat reports it and offers retry while the encrypted file remains available.
 - Open uses Android's default app or its app-selection screen, with a read-only grant for the selected file. A suitable viewer must be installed.
 - Waiting attachments can be requested and retried, and messages and attachments appear together in time order. Deleting a chat or file here cannot recall copies already received or exported elsewhere.
 - Call controls and full-screen video presentation are updated. Android TV audio routing is preserved.
