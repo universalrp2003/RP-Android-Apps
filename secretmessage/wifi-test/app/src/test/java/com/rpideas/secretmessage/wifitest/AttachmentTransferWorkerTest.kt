@@ -361,7 +361,7 @@ class AttachmentTransferWorkerTest {
                 withTimeout(5_000) { sender.state.first { it.phase == AttachmentTransferEngine.Phase.COMPLETE } }
                 assertEquals(1, deliveries)
                 assertEquals(if (deleteFails) 1 else 0, outbox.list(pin).size)
-                if (deleteFails) assertTrue(sender.issue.value!!.contains("waiting queue"))
+                if (deleteFails) assertEquals("Could not record delivery. The waiting file was kept.", sender.issue.value)
                 assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Control(item.offer.id, AttachmentSignalCodec.ControlKind.RECEIVED))))
                 // Repeated receipts cannot call the deletion handler a second time.
                 Thread.sleep(100)
