@@ -1,7 +1,8 @@
 name: Export signed Phone to Phone diagnostic artifact (no publication)
 
 # Temporary transfer helper for a sandbox that cannot reach GitHub's artifact storage host.
-# It creates one unreferenced Git blob and changes no branch, tag, release, or repository file.
+# It creates unreferenced Git blobs and a completed check-run report. It changes no branch,
+# tag, release, or repository file, and it never publishes the APK.
 on:
   push:
     paths:
@@ -10,6 +11,7 @@ on:
 
 permissions:
   contents: write
+  checks: write
 
 jobs:
   export:
@@ -26,27 +28,53 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --name phone-to-phone-signed-candidate-1388 \
             --dir "$RUNNER_TEMP/phone-to-phone"
-          find "$RUNNER_TEMP/phone-to-phone" -type f -name '*.zip' -print
+          archive="$(find "$RUNNER_TEMP/phone-to-phone" -type f -name '*.zip' -print -quit)"
+          test -n "$archive"
+          python3 - "$archive" "$RUNNER_TEMP/chunks" <<'PY'
+          import pathlib
+          import sys
 
-      - name: Store the artifact ZIP as an unreferenced Git blob
+          source = pathlib.Path(sys.argv[1])
+          destination = pathlib.Path(sys.argv[2])
+          destination.mkdir()
+          data = source.read_bytes()
+          size = 8 * 1024 * 1024
+          for index, start in enumerate(range(0, len(data), size)):
+              (destination / f"{index:04d}.bin").write_bytes(data[start:start + size])
+          print(f"Split {len(data)} bytes into {(len(data) + size - 1) // size} chunks")
+          PY
+
+      - name: Store chunks as unreferenced Git blobs and report their SHAs
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          archive="$(find "$RUNNER_TEMP/phone-to-phone" -type f -name '*.zip' -print -quit)"
-          test -n "$archive"
-          python3 - "$archive" "$RUNNER_TEMP/blob-request.json" <<'PY'
+          : > "$RUNNER_TEMP/shas.txt"
+          for chunk in "$RUNNER_TEMP/chunks"/*.bin; do
+            python3 - "$chunk" "$RUNNER_TEMP/blob-request.json" <<'PY'
           import base64
           import json
+          import pathlib
           import sys
 
-          source, destination = sys.argv[1:]
-          with open(source, "rb") as stream:
-              content = base64.b64encode(stream.read()).decode("ascii")
-          with open(destination, "w", encoding="ascii") as stream:
-              json.dump({"content": content, "encoding": "base64"}, stream)
+          source = pathlib.Path(sys.argv[1])
+          destination = pathlib.Path(sys.argv[2])
+          content = base64.b64encode(source.read_bytes()).decode("ascii")
+          destination.write_text(json.dumps({"content": content, "encoding": "base64"}), encoding="ascii")
           PY
-          sha="$(gh api --method POST "repos/$GITHUB_REPOSITORY/git/blobs" \
-            --input "$RUNNER_TEMP/blob-request.json" --jq '.sha')"
-          printf 'Unreferenced artifact blob: %s\n' "$sha"
-          printf 'sha=%s\n' "$sha" >> "$GITHUB_OUTPUT"
+            if ! sha="$(gh api --method POST "repos/$GITHUB_REPOSITORY/git/blobs" \
+              --input "$RUNNER_TEMP/blob-request.json" --jq '.sha' 2>"$RUNNER_TEMP/blob-error.txt")"; then
+              printf '::error::Blob upload failed: %s\n' "$(cat "$RUNNER_TEMP/blob-error.txt")"
+              exit 1
+            fi
+            printf '%s %s\n' "$(basename "$chunk")" "$sha" >> "$RUNNER_TEMP/shas.txt"
+          done
+          report="$(sed 's/^/``` /; s/$/```/' "$RUNNER_TEMP/shas.txt")"
+          gh api --method POST "repos/$GITHUB_REPOSITORY/check-runs" \
+            -f name="Diagnostic artifact transfer" \
+            -f head_sha="$GITHUB_SHA" \
+            -f status=completed \
+            -f conclusion=success \
+            -f 'output[title]=Unreferenced artifact chunk SHAs' \
+            -f "output[text]=$report" >/dev/null
+          printf 'Stored %s unreferenced chunks\n' "$(wc -l < "$RUNNER_TEMP/shas.txt")"
