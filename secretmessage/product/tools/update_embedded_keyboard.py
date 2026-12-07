@@ -123,6 +123,12 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
 
 """
     s = s[:start] + host_stubs + s[end:]
+    # Dropping the pad code also removed every DrawPadView reference, so the field and the two
+    # remaining uses inside the stubs have to go too, or the host copy stops compiling (found by
+    # the Secret Message build on 7 December 2026).
+    s = replace_once(s, '    private DrawPadView drawPad;\n', '')
+    s = replace_once(s, '        if (drawPad != null) drawPad.clear();\n        drawPad = null;\n', '')
+    s = replace_once(s, '        drawPad = null;\n', '')
     return s
 
 def files():

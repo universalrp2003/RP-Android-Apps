@@ -80,7 +80,6 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
     private SuggestionEngine engine;
     private LinearLayout root, suggestionRow, toolbarControls;
     private HorizontalScrollView suggestionScroll;
-    private DrawPadView drawPad;
     private final CompactCalculator calculator = new CompactCalculator();
     private int dp(int n) { return (int)(getResources().getDisplayMetrics().density * n + .5f); }
     public void onCreate() {
@@ -445,8 +444,6 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
         cancelWordSpace();
         restoreAfterDelete = false;
         finishTamilComposition();
-        if (drawPad != null) drawPad.clear();
-        drawPad = null;
         host.showDrawingPad();
     }
 
@@ -475,7 +472,6 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
     private void closeDrawingPad() {
         drawingOpen = false;
         drawNotice = null;
-        drawPad = null;
     }
 
     private void renderSettings() {
