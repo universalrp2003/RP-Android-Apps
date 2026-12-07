@@ -141,4 +141,31 @@ class ManualAttachmentWorkerTest {
                 AttachmentSignalCodec.decode(wires.poll(5, TimeUnit.SECONDS)!!))
         } finally { worker.close(); channel.close() }
     }
+    @Test fun cancellingAnActiveOfferClosesItBeforeRemovingTheQueueItem() = runBlocking {
+        val wires = LinkedBlockingQueue<String>(); val channel = VerifiedAttachmentChannel { wires.offer(it) }
+        val handle = channel.openVerified(bPin)!!
+        val outbox = EncryptedAttachmentOutbox(temp.newFolder(), { aKey })
+        val item = outbox.enqueue(bPin, "active.bin", "application/octet-stream", false, byteArrayOf(1, 2).inputStream())
+        val offers = EncryptedAttachmentOffers(temp.newFolder(), { aKey })
+        val worker = AttachmentTransferWorker(channel, handle, queuedOutbox = { outbox }, manualOffers = { offers }, now = { 1 })
+        val result = LinkedBlockingQueue<Boolean>()
+        try {
+            assertTrue(worker.start()); assertTrue(channel.receiveCapability(handle, manual)); assertTrue(channel.receiveCapability(handle, resume))
+            assertTrue(worker.wakeOutbox())
+            val manifest = AttachmentSignalCodec.decode(wires.poll(5, TimeUnit.SECONDS)!!) as AttachmentSignalCodec.Frame.Offer
+            assertTrue(manifest.manifest)
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Control(item.offer.id, AttachmentSignalCodec.ControlKind.REQUEST))))
+            val transfer = AttachmentSignalCodec.decode(wires.poll(5, TimeUnit.SECONDS)!!) as AttachmentSignalCodec.Frame.Offer
+            assertFalse(transfer.manifest)
+            assertTrue(worker.cancelQueued(item.offer.id) { result.offer(it) })
+            assertEquals(AttachmentSignalCodec.Frame.Control(item.offer.id, AttachmentSignalCodec.ControlKind.CANCEL),
+                AttachmentSignalCodec.decode(wires.poll(5, TimeUnit.SECONDS)!!))
+            assertEquals(AttachmentSignalCodec.Frame.Control(item.offer.id, AttachmentSignalCodec.ControlKind.WITHDRAW),
+                AttachmentSignalCodec.decode(wires.poll(5, TimeUnit.SECONDS)!!))
+            assertEquals(true, result.poll(5, TimeUnit.SECONDS)); assertTrue(outbox.list(bPin).isEmpty())
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(AttachmentSignalCodec.Frame.Control(item.offer.id, AttachmentSignalCodec.ControlKind.REQUEST))))
+            assertEquals(AttachmentSignalCodec.Frame.Control(item.offer.id, AttachmentSignalCodec.ControlKind.WITHDRAW),
+                AttachmentSignalCodec.decode(wires.poll(5, TimeUnit.SECONDS)!!))
+        } finally { worker.close(); channel.close() }
+    }
 }
