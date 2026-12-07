@@ -156,11 +156,22 @@ public class KeyboardDrawPadTest {
         assertNotNull("A blank pad stays open", device.findObject(By.desc("Drawing pad. Draw with "
                 + "your finger; the drawing is not recognised as text.")));
         assertEquals("A blank Send types nothing", before, fieldText());
-        // "The draw pad need keyboard switch key": the pad carries both ways out of itself.
-        assertNotNull("The pad needs a way back to the letter keys", device.wait(
-                Until.findObject(By.desc("Back to the letter keys")), 5000));
-        assertNotNull("The pad needs the keyboard switch", device.wait(
-                Until.findObject(By.desc("Switch keyboard")), 5000));
+        // "The draw pad need keyboard switch key": the pad carries both ways out of itself, and both
+        // sit at the very left so the status line stays readable ("move globe and keyboard switch to
+        // full left its blocking paste to send text").
+        UiObject2 backKeys = device.wait(Until.findObject(By.desc("Back to the letter keys")), 5000);
+        UiObject2 switchKeys = device.wait(Until.findObject(By.desc("Switch keyboard")), 5000);
+        assertNotNull("The pad needs a way back to the letter keys", backKeys);
+        assertNotNull("The pad needs the keyboard switch", switchKeys);
+        Rect backRect = backKeys.getVisibleBounds();
+        Rect switchRect = switchKeys.getVisibleBounds();
+        assertTrue("The pad's keys sit at the left edge: " + backRect,
+                backRect.left < device.getDisplayWidth() / 4);
+        assertTrue("The keyboard switch follows the back key: " + backRect + " " + switchRect,
+                backRect.centerX() < switchRect.centerX());
+        // "Near send also give paste button so it will paste instead if not working send."
+        assertNotNull("The pad needs a Paste button beside Send",
+                device.wait(Until.findObject(By.desc("Paste the drawing into the message box")), 5000));
 
         // Leave the pad with its own key — the one the owner asked for — so the letters are back
         // for the rest of the checks.

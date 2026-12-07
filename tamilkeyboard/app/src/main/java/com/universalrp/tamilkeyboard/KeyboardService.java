@@ -468,27 +468,31 @@ public final class KeyboardService extends InputMethodService {
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
         root.addView(header, new LinearLayout.LayoutParams(-1, dp(toolbarHeight)));
-        TextView title = new TextView(this);
-        title.setText("✎ Draw");
-        title.setTextColor(textColor);
-        title.setGravity(Gravity.CENTER_VERTICAL);
-        title.setTextSize(landscape ? 13 : 15);
-        header.addView(title, new LinearLayout.LayoutParams(0, -1, 2));
-        // 7 December 2026: "The draw pad need keyboard switch key." Two keys, because the two things
-        // a person may want from the pad are different: get back to typing, or change keyboard.
+        // 7 December 2026, after using 1.9 on the phone: "move globe and keyboard switch to full left
+        // its blocking paste to send text". The two keys move to the very left, so the status line —
+        // which is where "Drawing copied — paste it in WhatsApp" appears — has the whole right side
+        // and cannot be covered. The keys also move ahead of the ✎ Draw title for the same reason.
         Button backToKeys = button("⌨", () -> { closeDrawingPad(); render(); });
         backToKeys.setContentDescription("Back to the letter keys");
         header.addView(backToKeys, new LinearLayout.LayoutParams(dp(38), dp(toolbarHeight - 2)));
         Button switchKeyboard = button(KeyLayoutPolicy.IME_PICKER_LABEL, this::chooseKeyboard);
         switchKeyboard.setContentDescription("Switch keyboard");
         header.addView(switchKeyboard, new LinearLayout.LayoutParams(dp(38), dp(toolbarHeight - 2)));
+        TextView title = new TextView(this);
+        title.setText("✎ Draw");
+        title.setTextColor(textColor);
+        title.setGravity(Gravity.CENTER_VERTICAL);
+        title.setTextSize(landscape ? 13 : 15);
+        header.addView(title, new LinearLayout.LayoutParams(0, -1, 2));
+        // The status line is the only place a result is reported, so it gets its own width and is
+        // allowed two lines: "Drawing copied — paste it in WhatsApp to send it" must be readable.
         TextView notice = new TextView(this);
         notice.setText(drawNotice == null ? "Draw, then tap Send" : drawNotice);
         notice.setTextColor(textColor);
-        notice.setAlpha(.8f);
-        notice.setSingleLine(true);
+        notice.setAlpha(.9f);
+        notice.setMaxLines(2);
         notice.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-        header.addView(notice, new LinearLayout.LayoutParams(0, -1, 3));
+        header.addView(notice, new LinearLayout.LayoutParams(0, -1, 3.4f));
 
         if (drawPad == null) {
             drawPad = new DrawPadView(this);
@@ -527,7 +531,34 @@ public final class KeyboardService extends InputMethodService {
         tools.addView(clear, new LinearLayout.LayoutParams(0, -1, 1f));
         Button send = button("Send", this::sendDrawing);
         send.setContentDescription("Send the drawing to the chat");
-        tools.addView(send, new LinearLayout.LayoutParams(0, -1, 2.6f));
+        tools.addView(send, new LinearLayout.LayoutParams(0, -1, 2.2f));
+        // 7 December 2026: "Near send also give paste button so it will paste instead if not working
+        // send." Paste is the route a chat that refuses pictures can always take, so it sits beside
+        // Send rather than being something the status line has to explain.
+        Button paste = button("Paste", this::pasteDrawing);
+        paste.setContentDescription("Paste the drawing into the message box");
+        tools.addView(paste, new LinearLayout.LayoutParams(0, -1, 1.5f));
+    }
+
+    /**
+     * Puts the drawing into the message box as an attachment and hands the person back to their app.
+     *
+     * <p>This is the explicit version of what Send falls back to: the same {@code commitContent}
+     * attempt, but always finished — on success the pad closes and the chat's box has the picture; on
+     * refusal the picture is on the clipboard and the pad says so. Nothing is typed, so the message
+     * text is never disturbed.
+     */
+    private void pasteDrawing() {
+        if (drawPad == null || drawPad.isEmpty()) {
+            drawNotice = "Draw something first";
+            render();
+            return;
+        }
+        DrawPadActions.Result result = DrawPadActions.paste(
+                this, padBitmap(), getCurrentInputConnection(), getCurrentInputEditorInfo());
+        drawNotice = result.delivered ? null : result.line;
+        if (result.delivered) closeDrawingPad();
+        render();
     }
 
     /** Android's own keyboard chooser, so another keyboard or voice typing is one tap away. */

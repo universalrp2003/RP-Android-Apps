@@ -89,6 +89,22 @@ class KeyboardLayoutTest(unittest.TestCase):
         self.assertIn('showInputMethodPicker', (ROOT / 'tamilkeyboard/app/src/main/java/'
                                                 'com/universalrp/tamilkeyboard/SetupActivity.java').read_text())
 
+    def test_pad_offers_paste_beside_send_and_keys_at_the_left(self):
+        """7 December 2026: "move globe and keyboard switch to full left", "near send also give paste
+        button so it will paste instead if not working send"."""
+        pad = self.source.split('private void renderDrawPad() {', 1)[1].split('private void chooseKeyboard()', 1)[0]
+        paste = pad.index('Button paste = button("Paste"')
+        send = pad.index('Button send = button("Send"')
+        self.assertLess(send, paste, "Paste sits beside Send")
+        self.assertIn('this::pasteDrawing', pad)
+        # The two keyboard keys come before the title, at the very left of the pad's header.
+        back = pad.index('Button backToKeys = button("⌨"')
+        globe = pad.index('switchKeyboard = button(KeyLayoutPolicy.IME_PICKER_LABEL')
+        title = pad.index('title.setText("✎ Draw")')
+        self.assertLess(back, globe)
+        self.assertLess(globe, title, "the keys move ahead of the title to the left edge")
+        self.assertIn('Drawing copied — paste it in ', self.source)
+
     def test_long_press_offers_select_all_copy_paste(self):
         for action, label in (('all', 'Select all'), ('copy', 'Copy'), ('paste', 'Paste')):
             self.assertIn(f'"{label}"', self.source,

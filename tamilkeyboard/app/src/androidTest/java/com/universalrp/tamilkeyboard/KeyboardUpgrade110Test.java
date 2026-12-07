@@ -8,17 +8,17 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 /**
- * The published 1.5 app is installed first, then the 1.9 candidate over it with the same key.
+ * The published 1.5 app is installed first, then the 1.10 candidate over it with the same key.
  *
  * <p>The two halves run in separate instrumentation runs on purpose: the settings are written by
  * the old APK and read back by the new one, so this proves an in-place update keeps the owner's
  * appearance choices instead of resetting them. The baseline is still the published 1.5, so this
- * proves the whole chain a phone goes through: 1.5 → the 1.9 build in one signed install. (1.5
- * already pinned the 1.4 → 1.5 case the same way; the Upgrade16/17/18 classes record the candidates
+ * proves the whole chain a phone goes through: 1.5 → the 1.10 build in one signed install. (1.5
+ * already pinned the 1.4 → 1.5 case the same way; the Upgrade16/17/18/19 classes record the candidates
  * the owner tried on the phone.)
  */
 @RunWith(AndroidJUnit4.class)
-public class KeyboardUpgrade19Test {
+public class KeyboardUpgrade110Test {
     private Context context() { return InstrumentationRegistry.getInstrumentation().getTargetContext(); }
 
     @Test public void prepare15Settings() throws Exception {
@@ -30,10 +30,10 @@ public class KeyboardUpgrade19Test {
         assertTrue(c.getSharedPreferences("upgrade_smoke", 0).edit().putString("marker", "preserve-me").commit());
     }
 
-    @Test public void verify19Settings() throws Exception {
+    @Test public void verify110Settings() throws Exception {
         Context c = context();
-        assertEquals("1.9", c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName);
-        assertEquals(19, c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode);
+        assertEquals("1.10", c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName);
+        assertEquals(20, c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode);
         var p = c.getSharedPreferences("keyboard_appearance", 0);
         assertEquals(2, p.getInt("theme", -1));
         assertEquals(56, p.getInt("height_dp", -1));

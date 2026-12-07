@@ -118,6 +118,31 @@ final class DrawPadActions {
     }
 
     /**
+     * The explicit route behind the pad's Paste button: finish the picture into the message box.
+     *
+     * <p>Send decides by itself what an app can accept; Paste is the person saying "attach this now".
+     * It still cannot force a picture into an app that does not accept picture input, so a refusal
+     * leaves the drawing on the clipboard and says so — but it never opens a chooser, never leaves the
+     * app, and never types anything into the box.
+     */
+    static Result paste(Context context, Bitmap bitmap, android.view.inputmethod.InputConnection connection,
+                        android.view.inputmethod.EditorInfo editor) {
+        if (bitmap == null) return new Result("Nothing drawn yet", false);
+        Uri uri = DrawPadFiles.writePng(context, bitmap);
+        if (uri == null) return new Result("Could not prepare the drawing", false);
+        if (commitToEditor(context, uri, connection, editor)) {
+            return new Result("Drawing pasted into the message box", true);
+        }
+        if (copyToClipboard(context, uri)) {
+            // The one thing this app cannot do is accept a picture directly; the clipboard is the
+            // route that always exists, and the pad stays open so the drawing is not lost.
+            return new Result("This app cannot take the picture directly — it is copied, "
+                    + "long-press the message box and tap Paste", false);
+        }
+        return new Result("Could not paste the drawing; it is kept on the pad", false);
+    }
+
+    /**
      * Puts the picture in the chat's own message box, if the editor accepts rich content.
      *
      * <p>{@code commitContent} only works when the editor advertised a MIME type it can take, and

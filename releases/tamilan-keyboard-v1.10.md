@@ -1,4 +1,4 @@
-# தமிழன் விசைப்பலகை · Tamilan Keyboard 1.9
+# தமிழன் விசைப்பலகை · Tamilan Keyboard 1.10
 
 - The bottom row is **?123 · தமிழ் · , · space · . · ↵**: the symbols key now takes the far-left key
   and the language switch sits immediately to its right — the two were exchanged, not left side by
@@ -6,8 +6,11 @@
   right after 🌐.
 - The top bar is **🌐 · ✎ · ▦ · ⚙**: Android's keyboard chooser, the drawing pad, the calculator and
   settings. There is exactly one pencil on the keyboard.
-- **The drawing pad now carries keyboard keys.** Its top row has **⌨** (back to the letter keys) and
-  **🌐** (Android's keyboard switcher), so the pad is never a screen you have to back out of.
+- **The drawing pad now carries keyboard keys, at the far left.** Its top row starts with **⌨** (back
+  to the letter keys) and **🌐** (Android's keyboard switcher), so the status line on the right — where
+  "Drawing copied — paste it in WhatsApp to send it" appears — is never covered.
+- **Paste sits beside Send.** Where a chat takes a picture only by pasting, the person now has the
+  button for it instead of having to discover the message box's own Paste.
 - **✎** opens the drawing pad: draw with your finger, then **Send**, with **Undo** and **Clear** beside
   it. There is no Done, Copy or Save on screen; a long press on the pad still offers Share or Save.
 - **Send always lands somewhere you can finish.** It puts the drawing into the chat's own message box
@@ -33,8 +36,10 @@
   இடது ஓரத்தில், **தமிழ்** அதற்கு அடுத்து. கீழ் வரிசையின் ✎ முழுமையாக நீக்கப்பட்டது — ✎ மேல்
   இடதுபுறம், 🌐-க்கு அடுத்து மட்டுமே.
 - மேல் பட்டி: **🌐 · ✎ · ▦ · ⚙**.
-- **வரைவுப் பலகையில் இப்போது விசைப்பலகை விசைகள் உள்ளன**: மேல் வரிசையில் **⌨** (எழுத்து விசைகளுக்குத்
-  திரும்ப) மற்றும் **🌐** (Android விசைப்பலகை மாற்றி).
+- **வரைவுப் பலகையில் விசைப்பலகை விசைகள் இப்போது இடது ஓரத்தில் உள்ளன**: **⌨** (எழுத்து விசைகளுக்குத்
+  திரும்ப) மற்றும் **🌐** (Android விசைப்பலகை மாற்றி), வலதுபுறம் உள்ள நிலை வரி மறையாதபடி.
+- **Send-க்கு அடுத்து Paste விசை**: படத்தை ஒட்டி மட்டுமே ஏற்கும் அரட்டைகளுக்கு, செய்திப் பெட்டியின்
+  சொந்த Paste-ஐ தேட வேண்டியதில்லை.
 - **Send** இனி நீங்கள் முடிக்கக்கூடிய இடத்தில்தான் முடியும்: அரட்டை படத்தை ஏற்றுக்கொண்டால் அதன்
   செய்திப் பெட்டிக்குள். WhatsApp செய்திப் பெட்டி படத்தை ஏற்காது; எந்த விசைப்பலகையும் ஒரு குறிப்பிட்ட
   WhatsApp அரட்டைக்குள் படத்தைச் செருக முடியாது — Android கிளிப்போர்டு அல்லது பங்கிடும் திரையை
