@@ -56,7 +56,9 @@ final class DrawPadRouting {
      */
     static Route route(boolean editorAccepted, String hostPackage) {
         if (editorAccepted) return Route.EDITOR;
-        return hostPackage == null ? Route.CHOOSER : Route.HOST;
+        // Cleaned here as well as at the call site: a blank name is not a package to aim at, and a
+        // route decision must not depend on which caller remembered to trim it.
+        return clean(hostPackage) == null ? Route.CHOOSER : Route.HOST;
     }
 
     /**
