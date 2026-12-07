@@ -7,7 +7,8 @@
     "apk_sha256 may be null when the candidate run did not print it; the workflow then takes the",
     "digest from the sha256.txt inside the artifact, which the candidate workflow wrote from the",
     "same bytes it uploaded, and still checks the APK against it.",
-    "The keyboard pin was withdrawn on 6 December 2026: the owner installed the 1.6 candidate on the phone and asked for three layout corrections plus a working Send, so 1.6 was never published and never will be. Those bytes are recorded below under superseded_keyboard_pins for the audit trail only; the publication workflow no longer has a keyboard pin to dispatch until 1.7 is tested."
+    "The keyboard pin was withdrawn on 6 December 2026: the owner installed the 1.6 candidate on the phone and asked for three layout corrections plus a working Send, so 1.6 was never published and never will be. Those bytes are recorded below under superseded_keyboard_pins for the audit trail only; the publication workflow no longer has a keyboard pin to dispatch until 1.7 is tested.",
+    "Both pins were published on 7 December 2026 after the owner tested each APK on the phone and asked for publication. Each pin now carries a \"published\" block with the release id, asset id, tag, URL and the run that did it; \"status\" says so in prose. Publishing again is refused because the releases exist."
   ],
   "apps": {
     "liveguard": {
@@ -30,7 +31,17 @@
       "previous_sha256": "925d5ee1019d31249ff7be8bfd8043d5ee084e91b31809d4d84746151393cece",
       "release_note": "releases/live-guard-v3.14.md",
       "previous_size": 9257664,
-      "apk_sha256_note": "Derived from sha256.txt inside the pinned artifact and matched against the downloaded APK by verify runs 47685821126 and 47686688867; the candidate run itself did not print it."
+      "apk_sha256_note": "Derived from sha256.txt inside the pinned artifact and matched against the downloaded APK by verify runs 47685821126 and 47686688867; the candidate run itself did not print it.",
+      "status": "PUBLISHED 7 December 2026: owner-approved, release live-guard-v3.14, publish run 47755200494. The tag live-guard-v3.14 was pushed at this pin's source commit (8750a1b) because a workflow token may not create a tag at a chosen commit - see the publish workflow's own comment and docs/2026-12-06-liveguard-3.14-keyboard-1.6-candidates.md.",
+      "published": {
+        "release_id": 471843863,
+        "asset_id": 844009350,
+        "tag": "live-guard-v3.14",
+        "published_at": "2026-12-07T05:18:04Z",
+        "publish_run_id": 47755200494,
+        "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.14/CleanSweep-v3.14.apk",
+        "release_url": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/live-guard-v3.14"
+      }
     },
     "keyboard": {
       "tag": "tamilan-keyboard-v1.10",
@@ -46,14 +57,22 @@
       "previous_sha256": "ed319798467416e3930cb25920b1d159d93283e24ca60c514bafc5d748b690b5",
       "release_note": "releases/tamilan-keyboard-v1.10.md",
       "previous_size": 180284,
-      "status": "signed, emulator-verified (Android 8.1 and 15), NOT yet tested on the owner's phone; publication waits for that test and an explicit publish=true dispatch.",
+      "status": "PUBLISHED 7 December 2026: the owner installed this exact signed APK on the phone, confirmed it working, and asked for it to be published. Release tamilan-keyboard-v1.10, run 47751575484; the tag was already at the source commit from the 1.10 candidate build.",
       "run_id": 47748698791,
       "source": "c16f258013946a8321ff6613a696ece12f8fc552",
       "artifact_id": 16030205690,
       "artifact_digest": "sha256:96ca2db78d99dfac0b6fbf284a527f9baa8e84f0e21acac498ddb866b31df1fb",
       "apk_size": 193776,
       "apk_sha256": "0dfade77c0982159f373656e81cf58e56857f5d32a4c0961663bb2ff3aeb6da0",
-      "apk_sha256_note": "Printed by the candidate run's own verification.json and re-checked against the downloaded APK by the verify-or-publish workflow before any release."
+      "apk_sha256_note": "Printed by the candidate run's own verification.json and re-checked against the downloaded APK by the verify-or-publish workflow before any release.",
+      "published": {
+        "release_id": 471823551,
+        "tag": "tamilan-keyboard-v1.10",
+        "published_at": "2026-12-07T04:46:30Z",
+        "publish_run_id": 47751575484,
+        "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.10/Tamilan-Keyboard-v1.10.apk",
+        "release_url": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.10"
+      }
     }
   },
   "superseded_keyboard_pins": {
