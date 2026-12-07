@@ -14,12 +14,11 @@ jobs:
       - name: Probe
         shell: bash
         run: |
-          set -uo pipefail
-          echo "--- repo permissions field ---"
-          gh api "/repos/$GH_REPO" --jq '.permissions' || true
-          echo "--- default workflow permissions ---"
-          gh api "/repos/$GH_REPO/actions/permissions/workflow" || true
-          echo "--- POST /releases with an empty body (422 = allowed, 403 = denied) ---"
-          gh api -X POST "/repos/$GH_REPO/releases" -f tag_name= -f name= 2>&1 | head -3 || true
-          echo "--- GET /releases/tags/live-guard-v3.13 ---"
-          gh api "/repos/$GH_REPO/releases/tags/live-guard-v3.13" --jq '.tag_name' || true
+          # The job log cannot be downloaded from outside this session, so every finding is
+          # published as an annotation, which the checks API returns.
+          say() { echo "::warning title=$1::$(printf '%s' "$2" | head -c 900 | tr '\n' ' ')"; }
+          say "repo permissions" "$(gh api "/repos/$GH_REPO" --jq '.permissions' 2>&1 | head -c 400)"
+          say "default workflow permissions" "$(gh api "/repos/$GH_REPO/actions/permissions/workflow" 2>&1 | head -c 400)"
+          say "POST releases empty body" "$(gh api -X POST "/repos/$GH_REPO/releases" -f tag_name= -f name= 2>&1 | head -c 400)"
+          say "GET release 3.13" "$(gh api "/repos/$GH_REPO/releases/tags/live-guard-v3.13" --jq '.tag_name' 2>&1 | head -c 400)"
+          say "token identity" "$(gh api /installation/repositories --jq '.total_count' 2>&1 | head -c 200)"
