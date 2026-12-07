@@ -398,6 +398,15 @@ internal class EncryptedAttachmentCheckpoint(
                 }
             }
 
+        /** Discover peer pins for restart recovery; metadata is authenticated before use. */
+        fun completedPeerPins(root: File, key: () -> SecretKey): Set<String> = synchronized(STORAGE_LOCK) {
+            if (!root.exists()) return@synchronized emptySet()
+            if (!root.isDirectory) throw IOException("Invalid checkpoint directory")
+            val folders = root.listFiles() ?: throw IOException("Cannot inspect checkpoints")
+            folders.filter { it.isDirectory && ID.matches(it.name) && File(it, RECEIPT).isFile && !File(it, TOMBSTONE).exists() }
+                .map { readMetadata(it, key, it.name).let { metadata -> "${metadata.peerId} ${metadata.peerKey}" } }.toSet()
+        }
+
         private fun readReceipt(folder: File, key: () -> SecretKey, offer: AttachmentSignalCodec.Frame.Offer): Receipt? {
         val marker = File(folder, RECEIPT)
         if (!marker.exists()) return null

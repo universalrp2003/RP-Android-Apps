@@ -397,6 +397,13 @@ if [[ -n "$PHONE_TO_PHONE_APK" ]]; then
     || fail "$(cat "$WORK/phone-to-phone-brand-test.log")"
   grep -q "OK ($BRAND_TESTS test" "$WORK/phone-to-phone-brand-test.log" \
     || fail "$(cat "$WORK/phone-to-phone-brand-test.log")"
+  STEP="Phone to Phone public download commit, recovery and verification"
+  timeout 120 "$ADB" shell am instrument -w -r \
+    -e class com.rpideas.secretmessage.wifitest.PhoneDownloadsNativeTest \
+    com.rpideas.phonetophone.debug.test/androidx.test.runner.AndroidJUnitRunner \
+    > "$WORK/phone-downloads-test.log" 2>&1 \
+    || fail "$(cat "$WORK/phone-downloads-test.log")"
+  grep -q 'OK (2 tests)' "$WORK/phone-downloads-test.log" || fail "$(cat "$WORK/phone-downloads-test.log")"
   "$ADB" uninstall com.rpideas.phonetophone.debug.test >/dev/null
   "$ADB" uninstall com.rpideas.phonetophone.debug >/dev/null
 fi

@@ -44,6 +44,9 @@ internal class AndroidAttachmentQueueStorage private constructor(
     fun completedTimed(peerPin: String): List<EncryptedAttachmentCheckpoint.Companion.TimedOffer> =
         EncryptedAttachmentCheckpoint.completedTimed(File(root, "checkpoints"), { secret }, peerPin)
 
+    fun completedPeerPins(): Set<String> =
+        EncryptedAttachmentCheckpoint.completedPeerPins(File(root, "checkpoints"), { secret })
+
     fun deleteCompleted(peerPin: String, id: String): Boolean =
         EncryptedAttachmentCheckpoint.deleteCompleted(File(root, "checkpoints"), { secret }, peerPin, id)
 

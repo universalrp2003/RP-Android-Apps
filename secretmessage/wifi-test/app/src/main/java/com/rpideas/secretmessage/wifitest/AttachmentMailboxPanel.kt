@@ -1,5 +1,6 @@
 package com.rpideas.secretmessage.wifitest
 
+import android.Manifest
 import android.media.AudioAttributes
 import android.media.MediaDataSource
 import android.media.MediaPlayer
@@ -43,6 +44,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 @Composable
 internal fun AttachmentMailboxPanel(session: LanChatSession, mailbox: AttachmentMailbox, peerPin: String) {
     val snapshot by mailbox.state.collectAsState()
+    val context = LocalContext.current
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) mailbox.retryDownloads(peerPin)
+        else mailbox.notice(peerPin, "Storage permission is needed to save to Downloads on Android 8 or 9.")
+    }
     var open by remember(peerPin) { mutableStateOf(false) }
     var message by remember(peerPin) { mutableStateOf<String?>(null) }
     var exporting by remember(peerPin) { mutableStateOf<AttachmentSignalCodec.Frame.Offer?>(null) }
@@ -61,6 +67,16 @@ internal fun AttachmentMailboxPanel(session: LanChatSession, mailbox: Attachment
         Text(tr("Saved files") + " (${snapshot.waiting.size + snapshot.received.size})")
     }
     snapshot.notice?.let { Text(tr(it)) }
+    if (PhoneDownloads.enabled(context)) {
+        Text(tr("Downloaded files and voice messages are saved unencrypted in Downloads/Phone to Phone. They remain after chat deletion or expiry."), fontSize = 11.sp)
+        snapshot.downloadIssue?.let { issue ->
+            Text(tr(issue), fontSize = 11.sp)
+            TextButton(onClick = {
+                if (PhoneDownloads.needsPermission(context)) permission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                else mailbox.retryDownloads(peerPin)
+            }) { Text(tr("Retry saving downloads")) }
+        }
+    }
     if (open) AlertDialog(
         onDismissRequest = { open = false },
         title = { Text(tr("Saved files")) },

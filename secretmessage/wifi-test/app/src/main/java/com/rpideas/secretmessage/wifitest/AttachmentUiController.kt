@@ -63,9 +63,43 @@ internal class AttachmentUiController(
                 onDurableArrived(snapshot, result.hadCompletionMarker)
                 owner.release(snapshot)
                 durableId = null
+                null
+            } else if (PhoneDownloads.enabled(app)) {
+                // Older senders cannot resume. Once their receive is verified, copy it into the
+                // same authenticated inbox so a denied permission or process death can be retried.
+                try {
+                    val file = checkNotNull(receivedFile)
+                    val hash = java.security.MessageDigest.getInstance("SHA-256")
+                    file.inputStream().use { input ->
+                        val buffer = ByteArray(32 * 1024)
+                        while (true) { val n = input.read(buffer); if (n < 0) break; hash.update(buffer, 0, n) }
+                    }
+                    val offer = AttachmentSignalCodec.Frame.Offer(snapshot.transferId, safeName(snapshot.name),
+                        "application/octet-stream", snapshot.size, hash.digest(), snapshot.voice)
+                    val checkpoint = manualStorage().checkpoint(handle, offer)
+                    val already = checkpoint.isComplete()
+                    if (!already) {
+                        file.inputStream().use { input -> checkpoint.openAppender().use { output ->
+                            val buffer = ByteArray(AttachmentReceiveGuard.MAX_CHUNK)
+                            var skip = checkpoint.offset()
+                            while (skip > 0) {
+                                val n = input.read(buffer, 0, minOf(skip, buffer.size.toLong()).toInt())
+                                check(n > 0); skip -= n
+                            }
+                            while (true) { val n = input.read(buffer); if (n < 0) break; if (n > 0) output.write(buffer, 0, n) }
+                        } }
+                        check(checkpoint.markComplete())
+                    }
+                    onDurableArrived(snapshot, already)
+                    null
+                } catch (_: Exception) {
+                    keepEncryptedCopy()
+                    "Could not prepare the download. Use Save file while this transfer is open."
+                }
+            } else {
+                // Secret Message retains its explicit-save policy.
+                null
             }
-            // No public copy is made unless the person explicitly chooses Save.
-            null
         }, beforeReceipt = if (durableReceiverFactory == null) null else { snapshot ->
             if (snapshot.transferId == durableId) durableReceiver?.commitBeforeReceipt(snapshot) == true else true
         }, autoDurableTarget = if (durableReceiverFactory == null) null else { offer ->

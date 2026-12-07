@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * Process-owned view of the encrypted attachment outbox and completed inbox. A completed
  * checkpoint is itself the durable inbox record: its authenticated metadata and completion marker
  * are rediscovered after restart, so publishing the same transfer twice cannot create a duplicate
- * row. No public copy is made without an explicit user-chosen destination.
+ * row. Phone to Phone also exports completed receives to public Downloads.
  *
  * A selection is a full remembered device-and-key pin, not just a display name or device ID.
  * All storage/provider I/O runs off the UI thread. A delayed scan may never replace the view for a
@@ -35,12 +35,14 @@ internal class AttachmentMailbox(
         val notice: String? = null,
         val offers: List<EncryptedAttachmentOffers.Entry> = emptyList(),
         val timeline: Map<String, Long> = emptyMap(),
+        val downloadIssue: String? = null,
     )
     private val app = context.applicationContext
     private val worker = Executors.newSingleThreadScheduledExecutor()
     private val lock = Any()
     private var generation = 0L
     private val notices = mutableMapOf<String, String>()
+    private val downloadIssues = mutableMapOf<String, String>()
     private val mutable = MutableStateFlow(Snapshot())
     val state: StateFlow<Snapshot> = mutable.asStateFlow()
 
@@ -51,7 +53,15 @@ internal class AttachmentMailbox(
         // Startup does not create a queue key when the app has never used attachments.
         worker.scheduleWithFixedDelay({
             if (AndroidAttachmentQueueStorage.exists(app)) {
-                val result = runCatching { storageFactory().sweepExpired(System.currentTimeMillis()) }
+                val result = runCatching {
+                    val storage = storageFactory()
+                    if (PhoneDownloads.enabled(app)) storage.completedPeerPins().forEach { pin ->
+                        runCatching { exportCompleted(storage, pin) }.onFailure {
+                            setDownloadIssue(pin, "Could not check Downloads. The encrypted files were kept; retry.")
+                        }
+                    }
+                    storage.sweepExpired(System.currentTimeMillis())
+                }
                 // Some peers may have expired even when another checkpoint was corrupt.
                 if (result.isFailure || result.getOrDefault(0) > 0) mutable.value.peerPin?.let(::refresh)
                 if (result.isFailure) synchronized(lock) {
@@ -67,7 +77,8 @@ internal class AttachmentMailbox(
         synchronized(lock) {
             if (mutable.value.peerPin == peerPin) return
             generation++
-            mutable.value = Snapshot(peerPin = peerPin, loading = peerPin != null, notice = peerPin?.let { notices[it] })
+            mutable.value = Snapshot(peerPin = peerPin, loading = peerPin != null, notice = peerPin?.let { notices[it] },
+                downloadIssue = peerPin?.let { downloadIssues[it] })
         }
         if (peerPin != null) refresh(peerPin)
     }
@@ -96,7 +107,7 @@ internal class AttachmentMailbox(
             synchronized(lock) {
                 if (generation != request || mutable.value.peerPin != peerPin) return@synchronized
                 mutable.value = result.fold(
-                    onSuccess = { snapshot -> snapshot.copy(notice = notices[peerPin]) },
+                    onSuccess = { snapshot -> snapshot.copy(notice = notices[peerPin], downloadIssue = downloadIssues[peerPin]) },
                     onFailure = { mutable.value.copy(loading = false, issue = "Could not read saved files. They were not removed.") },
                 )
             }
@@ -105,6 +116,34 @@ internal class AttachmentMailbox(
             if (generation == request && mutable.value.peerPin == peerPin)
                 mutable.value = mutable.value.copy(loading = false, issue = "Could not read saved files. They were not removed.")
         }
+    }
+
+    /** Retry pending exports for this peer, also when its chat is not currently selected. */
+    fun retryDownloads(peerPin: String): Boolean {
+        if (!validPin(peerPin) || !PhoneDownloads.enabled(app)) return false
+        return submit {
+            val result = runCatching { exportCompleted(storageFactory(), peerPin) }
+            if (result.isFailure) setDownloadIssue(peerPin, "Could not check Downloads. The encrypted files were kept; retry.")
+            refresh(peerPin)
+        }
+    }
+
+    private fun exportCompleted(storage: AndroidAttachmentQueueStorage, peerPin: String) {
+        var failed = false
+        for (offer in storage.completed(peerPin)) {
+            val success = runCatching {
+                PhoneDownloads.export(app, offer) { storage.openCompleted(peerPin, offer) }
+            }.isSuccess
+            if (!success) failed = true
+        }
+        setDownloadIssue(peerPin, if (!failed) null else if (PhoneDownloads.needsPermission(app))
+            "Allow storage access to save downloads on Android 8 or 9, then retry." else
+            "Could not save to Downloads/Phone to Phone. Check storage and retry before the file expires.")
+    }
+
+    private fun setDownloadIssue(peerPin: String, issue: String?) = synchronized(lock) {
+        if (issue == null) downloadIssues.remove(peerPin) else downloadIssues[peerPin] = issue
+        if (mutable.value.peerPin == peerPin) mutable.value = mutable.value.copy(downloadIssue = issue)
     }
 
     /** Keep operation feedback with its intended conversation across screen changes. */

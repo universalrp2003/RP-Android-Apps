@@ -1142,6 +1142,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                             durableReceiverFactory = { AndroidAttachmentQueueStorage.open(app).receiver(handle) },
                             onDurableArrived = { snapshot, alreadyCompleted ->
                                 val pin = "${handle.peerId} ${handle.peerKey}"
+                                attachmentMailbox.retryDownloads(pin)
                                 attachmentMailbox.refresh(pin)
                                 if (!alreadyCompleted && !chatVisible) ArrivedAttachment.announce(app, snapshot.voice, snapshot.name)
                             }, onQueueDelivered = {
