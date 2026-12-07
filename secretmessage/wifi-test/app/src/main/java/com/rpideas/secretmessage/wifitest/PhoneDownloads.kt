@@ -123,7 +123,11 @@ internal object PhoneDownloads {
     @Suppress("DEPRECATION")
     private fun legacy(context: Context, offer: AttachmentSignalCodec.Frame.Offer, name: String, source: () -> InputStream) {
         val directory = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), SUBDIRECTORY)
-        check(directory.isDirectory || directory.mkdirs()) { "Downloads unavailable" }
+        if (!directory.isDirectory && !directory.mkdirs()) {
+            val reason = runCatching { Os.mkdir(directory.absolutePath, 511) }.exceptionOrNull()
+            if (!directory.isDirectory) throw IllegalStateException(
+                "Downloads unavailable (${Environment.getExternalStorageState()}): $reason", reason)
+        }
         val target = File(directory, name)
         val reservation = File(File(context.noBackupFilesDir, "phone-public-downloads-v1"), ".${offer.id}.reservation")
         fun removeOwnReservation() {
