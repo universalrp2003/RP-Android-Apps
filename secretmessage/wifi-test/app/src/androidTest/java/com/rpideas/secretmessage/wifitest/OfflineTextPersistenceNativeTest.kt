@@ -725,6 +725,51 @@ class OfflineTextPersistenceNativeTest {
         } finally { gate.complete(Unit); instrumentation.runOnMainSync { view?.viewModelScope?.cancel() } }
     }
 
+    @Test fun clearAllJournalsEveryTextBeforeRemovingTheEncryptedConversation() {
+        val store = Store(); val transport = Transport(store); val journal = Journal()
+        var view: ChatViewModel? = null
+        try {
+            instrumentation.runOnMainSync {
+                val current = ChatViewModel(app, transport)
+                view = current; current.conversationStore = store; current.peerLookup = { it }
+                current.peerPinLookup = { "$it key" }; current.deletionJournal = journal
+                current.setChatSoundEnabled(false); current.openConversation("peer")
+                current.typeText("first"); assertTrue(current.sendComposedMessage())
+                current.typeText("second"); assertTrue(current.sendComposedMessage())
+                val ids = current.messages.value.map { it.id }.toSet()
+                assertFalse(current.deleteAllMessages("another-peer"))
+                assertEquals(ids, current.messages.value.map { it.id }.toSet())
+                assertTrue(current.deleteAllMessages("peer"))
+                assertTrue(current.messages.value.isEmpty()); assertTrue(store.saved.isEmpty())
+                assertEquals(ids, journal.entries.map { it.messageId }.toSet())
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                assertTrue(transport.deletionHadSavedRemoval)
+                assertEquals(2, transport.sent.filterIsInstance<DecryptedChatPayload.DeleteEverywhere>().size)
+            }
+        } finally { instrumentation.runOnMainSync { view?.viewModelScope?.cancel() } }
+    }
+
+    @Test fun clearAllRollsBackWhenConversationStorageFails() {
+        val store = Store(); val transport = Transport(store); val journal = Journal()
+        var view: ChatViewModel? = null
+        try {
+            instrumentation.runOnMainSync {
+                val current = ChatViewModel(app, transport)
+                view = current; current.conversationStore = store; current.peerLookup = { it }
+                current.peerPinLookup = { "$it key" }; current.deletionJournal = journal
+                current.setChatSoundEnabled(false); current.openConversation("peer")
+                current.typeText("kept"); assertTrue(current.sendComposedMessage())
+                store.failWrites = true
+                assertFalse(current.deleteAllMessages("peer"))
+                assertEquals(1, current.messages.value.size)
+                assertEquals(1, store.saved.size)
+                assertTrue(journal.entries.isEmpty())
+            }
+        } finally { instrumentation.runOnMainSync { view?.viewModelScope?.cancel() } }
+    }
+
     @Test fun corruptDeletionJournalIsNotTreatedAsAnEmptyJournal() {
         val folder = File(app.cacheDir, "journal-test-" + UUID.randomUUID())
         val isolated = object : ContextWrapper(app) {

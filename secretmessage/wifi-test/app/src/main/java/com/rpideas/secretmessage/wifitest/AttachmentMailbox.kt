@@ -167,6 +167,33 @@ internal class AttachmentMailbox(
         }
     }
 
+    /** A delivered file can be removed here; it does not recall exported or remote copies. */
+    fun deleteSaved(peerPin: String, id: String, outgoing: Boolean, finished: (Boolean) -> Unit): Boolean {
+        if (!validPin(peerPin)) return false
+        return submit {
+            val removed = runCatching {
+                val storage = storageFactory()
+                if (outgoing) storage.outbox().deleteDelivered(peerPin, id) else storage.deleteCompleted(peerPin, id)
+            }.getOrDefault(false)
+            refresh(peerPin)
+            runCatching { finished(removed) }
+        }
+    }
+
+    /** Prevent new peer captures and wait for older accepted captures to finish. */
+    fun pauseCaptures(peerPin: String, finished: () -> Unit): Boolean = capture.pauseAndDrain(peerPin, finished)
+    fun resumeCaptures(peerPin: String) = capture.resume(peerPin)
+
+    /** Caller has paused captures and stopped the transfer worker. Runs behind pending mailbox I/O. */
+    fun clearPeer(peerPin: String, finished: (Boolean) -> Unit): Boolean {
+        if (!validPin(peerPin)) return false
+        return submit {
+            val removed = runCatching { storageFactory().deletePeer(peerPin) && clearViewFiles() }.getOrDefault(false)
+            refresh(peerPin)
+            runCatching { finished(removed) }
+        }
+    }
+
     /** Export only a completed authenticated receive, and only after the person chooses a URI. */
     fun export(peerPin: String, offer: AttachmentSignalCodec.Frame.Offer, uri: Uri,
                outgoing: Boolean = false, finished: (Boolean) -> Unit): Boolean {

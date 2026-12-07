@@ -1,6 +1,8 @@
 package com.rpideas.secretmessage.wifitest
 
 import android.os.SystemClock
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.NetworkCheck
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -117,6 +120,10 @@ internal fun WifiTestApp(
     var showSettings by remember { mutableStateOf(false) }
     var showGuide by remember { mutableStateOf(false) }
     var showConnectionCheck by remember { mutableStateOf(false) }
+    var clearRequest by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var clearingChat by remember { mutableStateOf(false) }
+    var clearResult by remember { mutableStateOf<String?>(null) }
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
     // True while the person has stepped out of an open chat to look at the phone list. The chat
     // stays connected underneath, so going back in costs nothing and nothing is lost.
     var chatHidden by remember { mutableStateOf(false) }
@@ -454,6 +461,11 @@ internal fun WifiTestApp(
                                         lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) == true
                                     VoiceCallPanel(session, autoStart = autoStart, onAutoStartConsumed = { pendingVoice = null })
                                     if (BuildConfig.VIDEO_CALL_AVAILABLE) VideoCallPanel(session)
+                                    IconButton(enabled = attachmentPin != null && !clearingChat, onClick = {
+                                        val pin = attachmentPin
+                                        val key = viewModel.conversationKey.value
+                                        if (pin != null && key != null) clearRequest = pin to key
+                                    }) { Icon(Icons.Default.DeleteSweep, contentDescription = tr("Clear chat")) }
                                     IconButton(onClick = { showConnectionCheck = true }) {
                                         Icon(Icons.Default.NetworkCheck,
                                             contentDescription = tr("Check the connection"))
@@ -520,6 +532,43 @@ internal fun WifiTestApp(
                         )
                     }
                 }
+                clearRequest?.let { (pin, key) ->
+                    AlertDialog(
+                        onDismissRequest = { clearRequest = null },
+                        title = { Text(tr("Clear this chat?")) },
+                        text = { Text(tr("Remove this chat's messages and this phone's saved files for the current verified key? Transfers will stop and stay off. Message deletions are sent to the other phone when possible; files on the other phone and exported copies are not deleted and may be offered again. Older unlinked files or files saved under an old key may remain. Deletion is not secure erasure.")) },
+                        confirmButton = { TextButton(onClick = {
+                            clearRequest = null
+                            if (viewModel.conversationKey.value != key || !session.isSelectedAttachmentPin(pin)) {
+                                clearResult = "The chat changed. Nothing was cleared."
+                            } else if (!viewModel.deleteAllMessages(key)) {
+                                clearResult = "Could not clear messages. Check storage or retry pending deletions."
+                            } else {
+                                voiceBubble = VoiceBubble()
+                                clearingChat = true
+                                val accepted = session.clearAttachmentsForPeer(pin) { filesCleared ->
+                                    mainHandler.post {
+                                        clearingChat = false
+                                        val result = if (filesCleared)
+                                            "Messages and current-key files cleared here. Message deletions may still be waiting for the other phone."
+                                        else "Messages were cleared here, but some files could not be cleared. Check storage and retry."
+                                        if (viewModel.conversationKey.value == key) clearResult = result
+                                        else session.attachmentMailbox.notice(pin, result)
+                                    }
+                                }
+                                if (!accepted) {
+                                    clearingChat = false
+                                    clearResult = "Messages were cleared here, but some files could not be cleared. Check storage and retry."
+                                }
+                            }
+                        }) { Text(tr("Clear chat")) } },
+                        dismissButton = { TextButton(onClick = { clearRequest = null }) { Text(tr("Cancel")) } },
+                    )
+                }
+                clearResult?.let { result -> AlertDialog(
+                    onDismissRequest = { clearResult = null }, text = { Text(tr(result)) },
+                    confirmButton = { TextButton(onClick = { clearResult = null }) { Text(tr("OK")) } },
+                ) }
                 // A share is only a pending, in-memory item. Show the chosen chat and require an
                 // explicit confirmation after unlock. Nothing is sent merely by opening the app.
                 val sharePeer = attachmentPeer

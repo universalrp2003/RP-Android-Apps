@@ -44,6 +44,21 @@ internal class AndroidAttachmentQueueStorage private constructor(
     fun completedTimed(peerPin: String): List<EncryptedAttachmentCheckpoint.Companion.TimedOffer> =
         EncryptedAttachmentCheckpoint.completedTimed(File(root, "checkpoints"), { secret }, peerPin)
 
+    fun deleteCompleted(peerPin: String, id: String): Boolean =
+        EncryptedAttachmentCheckpoint.deleteCompleted(File(root, "checkpoints"), { secret }, peerPin, id)
+
+    /** Clear only authenticated records for the selected key. Caller must quiesce transfer/capture. */
+    fun deletePeer(peerPin: String): Boolean {
+        val outbox = outbox()
+        val outgoing = outbox.allForPeer(peerPin)
+        val offers = offers().list(peerPin)
+        if (!EncryptedAttachmentCheckpoint.deletePeer(File(root, "checkpoints"), { secret }, peerPin)) return false
+        var ok = true
+        outgoing.forEach { if (!outbox.delete(peerPin, it.offer.id)) ok = false }
+        offers.forEach { if (!offers().remove(peerPin, it.offer.id)) ok = false }
+        return ok
+    }
+
     /** Stream a completed, peer-bound receive without loading it all in memory. */
     fun openCompleted(peerPin: String, offer: AttachmentSignalCodec.Frame.Offer): java.io.InputStream =
         EncryptedAttachmentCheckpoint.openCompleted(File(root, "checkpoints"), { secret }, peerPin, offer)

@@ -5,6 +5,18 @@ package com.rpideas.secretmessage.wifitest
 /** Tamil for the app's English texts ([Tr]); a text without an entry stays in English. */
 internal object TamilText {
     val words: Map<String, String> = hashMapOf(
+        "Delete this file here?" to "இந்தக் கோப்பை இங்கே நீக்கவா?",
+        "Remove this phone's encrypted copy? Copies on the other phone or exported to another app are not deleted. The other phone may offer it again." to "இந்தத் தொலைபேசியின் மறையாக்க நகலை நீக்கவா? மற்ற தொலைபேசியிலோ வேறு செயலிக்கு ஏற்றுமதி செய்த நகல்களோ நீக்கப்படாது. மற்ற தொலைபேசி மீண்டும் வழங்கலாம்.",
+        "Delete here" to "இங்கே நீக்கு",
+        "Encrypted file removed here. Other copies may remain." to "கோப்பு இங்கே நீக்கப்பட்டது. மற்ற நகல்கள் இருக்கலாம்.",
+        "Could not delete this file. Check storage and retry." to "கோப்பை நீக்க முடியவில்லை. சேமிப்பகத்தைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.",
+        "Clear chat" to "உரையாடலை அழி",
+        "Clear this chat?" to "இந்த உரையாடலை அழிக்கவா?",
+        "Remove this chat's messages and this phone's saved files for the current verified key? Transfers will stop and stay off. Message deletions are sent to the other phone when possible; files on the other phone and exported copies are not deleted and may be offered again. Older unlinked files or files saved under an old key may remain. Deletion is not secure erasure." to "இந்த உரையாடலின் செய்திகளையும் இப்போதைய சரிபார்க்கப்பட்ட விசைக்காக இந்தத் தொலைபேசியில் சேமித்த கோப்புகளையும் நீக்கவா? பரிமாற்றங்கள் நிறுத்தப்பட்டு அணைக்கப்பட்டிருக்கும். செய்தி நீக்கங்கள் இயன்றபோது மற்ற தொலைபேசிக்கு அனுப்பப்படும்; அங்குள்ள கோப்புகளும் ஏற்றுமதி செய்த நகல்களும் நீக்கப்படாது, மீண்டும் வழங்கப்படலாம். பழைய தொடர்பில்லாத அல்லது பழைய விசையில் சேமித்த கோப்புகள் இருக்கலாம். இது பாதுகாப்பான முழு அழிப்பு அல்ல.",
+        "The chat changed. Nothing was cleared." to "உரையாடல் மாறிவிட்டது. எதுவும் அழிக்கப்படவில்லை.",
+        "Could not clear messages. Check storage or retry pending deletions." to "செய்திகளை அழிக்க முடியவில்லை. சேமிப்பகத்தைச் சரிபார்க்கவும் அல்லது காத்திருக்கும் நீக்கங்களை மீண்டும் முயற்சிக்கவும்.",
+        "Messages and current-key files cleared here. Message deletions may still be waiting for the other phone." to "செய்திகளும் இப்போதைய விசையின் கோப்புகளும் இங்கே அழிக்கப்பட்டன. செய்தி நீக்கங்கள் மற்ற தொலைபேசிக்காக இன்னும் காத்திருக்கலாம்.",
+        "Messages were cleared here, but some files could not be cleared. Check storage and retry." to "செய்திகள் இங்கே அழிக்கப்பட்டன; ஆனால் சில கோப்புகளை அழிக்க முடியவில்லை. சேமிப்பகத்தைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.",
         "Remove notice" to "அறிவிப்பை நீக்கு",
         "Notice removed. The sender may offer it again." to "அறிவிப்பு நீக்கப்பட்டது. அனுப்புநர் மீண்டும் வழங்கலாம்.",
         "Could not remove the notice." to "அறிவிப்பை நீக்க முடியவில்லை.",

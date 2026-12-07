@@ -92,7 +92,7 @@ class LifetimeIsHonouredTest(unittest.TestCase):
         codec = (PRODUCT / "store" / "ConversationCodec.kt").read_text(encoding="utf-8")
         self.assertIn("fun restoredDeadline(nowElapsedMillis: Long): EphemeralMessage", codec,
                       "elapsed-realtime restarts at zero, so the stored deadline is meaningless")
-        self.assertIn(".map { it.restoredDeadline(now()) }", self.view)
+        self.assertIn("stored.restoredDeadline(now())", self.view)
 
     def test_a_saved_conversation_is_not_capped_at_forty_lines(self):
         self.assertIn("const val MAX_MESSAGES_IN_MEMORY = 500", self.timer,
@@ -110,7 +110,7 @@ class StoreFormatTest(unittest.TestCase):
     def test_the_format_is_versioned(self):
         self.assertIn("const val VERSION = 1", self.format)
         codec = (PRODUCT / "store" / "ConversationCodec.kt").read_text(encoding="utf-8")
-        self.assertIn("if (version != FORMAT && version != LEGACY_FORMAT) return null", codec,
+        self.assertIn("if (version != FORMAT && version != PIN_FORMAT && version != LEGACY_FORMAT) return null", codec,
                       "an unknown version must be refused, not guessed at")
 
     def test_names_cannot_escape_the_directory(self):

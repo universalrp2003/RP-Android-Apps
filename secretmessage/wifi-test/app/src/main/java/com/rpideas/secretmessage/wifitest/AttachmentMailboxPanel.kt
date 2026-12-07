@@ -119,6 +119,7 @@ internal fun AttachmentChatItems(session: LanChatSession, mailbox: AttachmentMai
     var notice by remember(peerPin) { mutableStateOf<String?>(null) }
     var opening by remember(peerPin) { mutableStateOf(false) }
     var cancelItem by remember(peerPin) { mutableStateOf<AttachmentSignalCodec.Frame.Offer?>(null) }
+    var deleteItem by remember(peerPin) { mutableStateOf<Pair<AttachmentSignalCodec.Frame.Offer, Boolean>?>(null) }
     // An external export belongs to Android's document provider; do not silently create a public copy.
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         val selected = exporting
@@ -142,6 +143,17 @@ internal fun AttachmentChatItems(session: LanChatSession, mailbox: AttachmentMai
                 } }) notice = "Could not remove the waiting file. It may already be delivered."
             }) { Text(tr("Remove waiting file")) } },
             dismissButton = { TextButton(onClick = { cancelItem = null }) { Text(tr("Keep")) } })
+    }
+    deleteItem?.let { (item, outgoing) ->
+        AlertDialog(onDismissRequest = { deleteItem = null }, title = { Text(tr("Delete this file here?")) },
+            text = { Text(tr("Remove this phone's encrypted copy? Copies on the other phone or exported to another app are not deleted. The other phone may offer it again.")) },
+            confirmButton = { TextButton(onClick = {
+                deleteItem = null
+                if (!mailbox.deleteSaved(peerPin, item.id, outgoing) { ok ->
+                    mailbox.notice(peerPin, if (ok) "Encrypted file removed here. Other copies may remain." else "Could not delete this file. Check storage and retry.")
+                }) notice = "Could not delete this file. Check storage and retry."
+            }) { Text(tr("Delete here")) } },
+            dismissButton = { TextButton(onClick = { deleteItem = null }) { Text(tr("Keep")) } })
     }
     val rows = snapshot.waiting.map { Triple(it, true, false) } +
         snapshot.sent.map { Triple(it, true, true) } + snapshot.received.map { Triple(it, false, true) }
@@ -196,6 +208,7 @@ internal fun AttachmentChatItems(session: LanChatSession, mailbox: AttachmentMai
                             } }) { opening = false; notice = "Could not open this file." }
                         }) { Text(tr("Open")) }
                     }
+                    if (delivered) TextButton(onClick = { deleteItem = item to outgoing }) { Text(tr("Delete here")) }
                     if ((outgoing && !delivered) || item.voice) Row(verticalAlignment = Alignment.CenterVertically) {
                         if (outgoing && !delivered) TextButton(onClick = { cancelItem = item }) { Text(tr("Cancel")) }
                         if (item.voice) MailboxVoicePlayer(session, mailbox, peerPin, item, outgoing)

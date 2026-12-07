@@ -194,8 +194,9 @@ internal class AttachmentUiController(
     /** Delete the encrypted copy, so "delete" is not only cosmetic. */
     fun deleteStoredAsset(): Boolean {
         val key = storedAssetKey ?: return true
-        storedAssetKey = null
-        return encryptedStore?.deleteAsset(key) ?: true
+        val removed = encryptedStore?.deleteAsset(key) == true
+        if (removed) storedAssetKey = null
+        return removed
     }
 
     /** An offer is not opened or accepted until this explicit user action. */
@@ -213,6 +214,14 @@ internal class AttachmentUiController(
             storage.remove(created.file)
         }
     }
+    /** Runs on the transfer worker after it stops, not while a file is being read or written. */
+    fun quiesceForClear(finished: (Boolean) -> Unit): Boolean = worker.quiesceForClear(cleanup = {
+        val assetRemoved = deleteStoredAsset()
+        val cacheRemoved = storage.clear()
+        if (cacheRemoved) receivedFile = null
+        assetRemoved && cacheRemoved
+    }, finished = finished)
+
     fun decline(): Boolean = worker.decline()
     fun cancel(): Boolean = worker.cancel()
     /**

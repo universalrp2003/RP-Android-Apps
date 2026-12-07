@@ -30,6 +30,7 @@ internal class OfflineAttachmentQueue(
     private val executor = Executors.newSingleThreadExecutor()
     private val lock = Any()
     private var closed = false
+    private val pausedPeers = mutableSetOf<String>()
 
     /** Snapshot a provider URI; name, type, size and data are all resolved off the UI thread. */
     fun enqueueDocument(peerPin: String, uri: Uri, finished: (Result) -> Unit): Boolean =
@@ -81,7 +82,7 @@ internal class OfflineAttachmentQueue(
 
     private fun submit(peerPin: String, finished: (Result) -> Unit,
                        action: () -> EncryptedAttachmentOutbox.Item): Boolean = synchronized(lock) {
-        if (closed) return@synchronized false
+        if (closed || peerPin in pausedPeers) return@synchronized false
         try {
             executor.execute {
                 val result = try {
@@ -96,6 +97,19 @@ internal class OfflineAttachmentQueue(
             true
         } catch (_: RejectedExecutionException) { false }
     }
+
+    /** Stop new captures for this exact key, then fence every previously accepted capture. */
+    fun pauseAndDrain(peerPin: String, finished: () -> Unit): Boolean = synchronized(lock) {
+        if (closed || !validPin(peerPin) || !pausedPeers.add(peerPin)) return@synchronized false
+        try {
+            executor.execute { runCatching { finished() } }
+            true
+        } catch (_: RejectedExecutionException) {
+            pausedPeers.remove(peerPin)
+            false
+        }
+    }
+    fun resume(peerPin: String) = synchronized(lock) { pausedPeers.remove(peerPin); Unit }
 
     override fun close() = synchronized(lock) {
         if (!closed) { closed = true; executor.shutdown() }

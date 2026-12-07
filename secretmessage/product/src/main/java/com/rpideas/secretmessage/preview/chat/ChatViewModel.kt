@@ -285,6 +285,49 @@ class ChatViewModel @JvmOverloads constructor(
         return true
     }
 
+    /** Journal every text deletion before replacing the encrypted conversation. Partial or failed
+     * writes are reported; an old message without a peer key remains a local-only deletion. */
+    fun deleteAllMessages(expectedConversationKey: String): Boolean {
+        if (persistSuspended || mutableConversationKey.value != expectedConversationKey) return false
+        val peer = peerDeviceIdFor(expectedConversationKey) ?: return false
+        val store = deletionJournal ?: return false
+        if (!deletionJournalHealthy) return false
+        val wall = runCatching { store.nowWallClockMillis() }.getOrNull() ?: return false
+        val previous = mutablePendingDeletions.value
+        val previousMessages = mutableMessages.value
+        var next = previous
+        for (message in previousMessages) {
+            val pin = message.peerPin
+            if (pin != null && (pin.toByteArray(Charsets.UTF_8).size > 128 || pin.substringBefore(' ') != peer ||
+                    pin.count { it == ' ' } != 1 || pin.substringAfter(' ').isEmpty())) return false
+            val existing = next.firstOrNull { it.peerDeviceId == peer && it.messageId == message.id }
+            if ((existing != null && existing.peerPin != pin) ||
+                (existing == null && next.size >= DeletionJournal.MAX_ENTRIES)) return false
+            next = DeletionJournal.add(next, peer, message.id, emptyList(), wall, pin)
+        }
+        if (!runCatching { store.save(next) }.getOrDefault(false)) return false
+        mutablePendingDeletions.value = next
+        val previousTimes = firstStoredAt.toMap()
+        mutableMessages.value = emptyList()
+        mutableNow.value = now()
+        if (!persist()) {
+            mutableMessages.value = previousMessages
+            firstStoredAt.clear(); firstStoredAt.putAll(previousTimes)
+            if (runCatching { store.save(previous) }.getOrDefault(false)) mutablePendingDeletions.value = previous
+            else {
+                persistSuspended = true
+                mutableNotice.value = "Deletion is waiting for storage recovery. Reopen this chat to retry."
+            }
+            return false
+        }
+        mutableComposer.value = emptyList()
+        if (previousMessages.isNotEmpty()) {
+            notifyRemoval(if (previousMessages.any { it.peerPin == null }) legacyDeletionText() else pendingDeletionText())
+            retryPendingDeletions()
+        }
+        return true
+    }
+
     /**
      * The other phone asked for a message to be deleted. Erase it here, erase its stored
      * attachments, and confirm — but only after both are actually gone, so a confirmation cannot
@@ -622,7 +665,7 @@ class ChatViewModel @JvmOverloads constructor(
 
     /** Ordering is local observation time, not a claim about the peer clock or expiry. */
     private fun timelineNow(): Long = (runCatching { conversationStore?.nowWallClockMillis() }.getOrNull()
-        ?: System.currentTimeMillis()).coerceAtLeast(0L)
+        ?: now()).coerceAtLeast(0L)
 
     private fun recipientIsViewing(): Boolean = foreground && chatOnScreen
 

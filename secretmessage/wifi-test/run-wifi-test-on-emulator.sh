@@ -351,13 +351,13 @@ echo "::notice title=Emulator step::${STEP}"
 timeout 900 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.AttachmentQueueKeystoreNativeTest \
   com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/attachment-queue-keystore.log" 2>&1 \
   || fail "$(tail -n 80 "$WORK/attachment-queue-keystore.log")"
-grep -q 'OK (8 tests)' "$WORK/attachment-queue-keystore.log" || fail "$(tail -n 80 "$WORK/attachment-queue-keystore.log")"
+grep -q 'OK (9 tests)' "$WORK/attachment-queue-keystore.log" || fail "$(tail -n 80 "$WORK/attachment-queue-keystore.log")"
 STEP="offline text persistence, peer binding, deletion and corrupted-history guards, emulator only"
 echo "::notice title=Emulator step::${STEP}"
 timeout 900 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.OfflineTextPersistenceNativeTest \
   com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/offline-text-persistence.log" 2>&1 \
   || fail "$(cat "$WORK/offline-text-persistence.log")"
-grep -q 'OK (22 tests)' "$WORK/offline-text-persistence.log" || fail "$(cat "$WORK/offline-text-persistence.log")"
+grep -q 'OK (24 tests)' "$WORK/offline-text-persistence.log" || fail "$(cat "$WORK/offline-text-persistence.log")"
 STEP="embedded Tamilan keyboard, emulator only"
 echo "::notice title=Emulator step::${STEP}"
 timeout 900 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.preview.ui.EmbeddedKeyboardNativeTest \

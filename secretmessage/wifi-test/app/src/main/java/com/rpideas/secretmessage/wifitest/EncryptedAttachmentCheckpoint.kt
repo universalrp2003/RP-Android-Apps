@@ -454,6 +454,38 @@ internal class EncryptedAttachmentCheckpoint(
             expired
         }
 
+        /** Delete one completed local copy only after verifying the full peer key and receipt. */
+        fun deleteCompleted(root: File, key: () -> SecretKey, peerPin: String, id: String): Boolean = synchronized(STORAGE_LOCK) {
+            val peer = peerHandle(peerPin)
+            if (!ID.matches(id)) return@synchronized false
+            val folder = File(root, id)
+            if (!folder.isDirectory || !File(folder, RECEIPT).isFile || folder.canonicalPath in OPEN_APPENDERS)
+                return@synchronized false
+            val metadata = readMetadata(folder, key, id)
+            if (metadata.peerId != peer.peerId || metadata.peerKey != peer.peerKey) return@synchronized false
+            val checkpoint = EncryptedAttachmentCheckpoint(root, key, peer, metadata.offer)
+            if (!checkpoint.isComplete()) return@synchronized false
+            checkpoint.delete()
+        }
+
+        /** Delete this exact key's completed and partial checkpoints, never another peer's data.
+         * Call only after the transfer worker has stopped. Authentication/listing errors fail
+         * visibly; active appenders are never unlinked under a receiver. */
+        fun deletePeer(root: File, key: () -> SecretKey, peerPin: String): Boolean = synchronized(STORAGE_LOCK) {
+            val peer = peerHandle(peerPin)
+            if (!root.exists()) return@synchronized true
+            if (!root.isDirectory) throw IOException("Invalid checkpoint directory")
+            val folders = root.listFiles() ?: throw IOException("Cannot inspect checkpoints")
+            val matching = folders.filter { it.isDirectory && ID.matches(it.name) }.mapNotNull { folder ->
+                val metadata = readMetadata(folder, key, folder.name)
+                if (metadata.peerId == peer.peerId && metadata.peerKey == peer.peerKey) folder else null
+            }
+            if (matching.any { it.canonicalPath in OPEN_APPENDERS }) return@synchronized false
+            var ok = true
+            matching.forEach { if (!it.deleteRecursively() || it.exists()) ok = false }
+            ok
+        }
+
         /** Open an authenticated completed item for a matching remembered pin; never partial data. */
         fun openCompleted(root: File, key: () -> SecretKey, peerPin: String,
                           offer: AttachmentSignalCodec.Frame.Offer,

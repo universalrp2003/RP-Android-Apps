@@ -140,7 +140,10 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
     private var queuedAnswer: IncomingRing? = null
     private val contacts = Contacts.book(app)
     val features = ChatFeatureSettings(app)
-    fun setFilesEnabled(enabled: Boolean) {
+    private val clearingAttachments = AtomicBoolean(false)
+    fun setFilesEnabled(enabled: Boolean) = synchronized(lock) {
+        // A clear keeps transfers off until its workers have crossed their deletion barriers.
+        if (enabled && clearingAttachments.get()) return@synchronized
         features.setFiles(enabled)
         if (!enabled) mutableAttachments.value?.worker?.cancel()
     }
@@ -390,6 +393,34 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         if (handle != null && peerPin == "${handle.peerId} ${handle.peerKey}") {
             mutableAttachments.value?.worker?.cancelQueued(id, finished) ?: false
         } else attachmentMailbox.cancelWaiting(peerPin, id, finished)
+    }
+
+    /** Clear only the captured full key; callbacks report partial failure rather than claiming success.
+     * File transfers remain off afterward: the other phone may re-offer its copies if re-enabled. */
+    fun clearAttachmentsForPeer(peerPin: String, finished: (Boolean) -> Unit): Boolean {
+        val controller = synchronized(lock) {
+            if (!isSelectedAttachmentPin(peerPin) || !clearingAttachments.compareAndSet(false, true)) return false
+            val handle = attachmentSignals.handle()
+            val current = if (handle != null && peerPin == "${handle.peerId} ${handle.peerKey}") mutableAttachments.value else null
+            // Disable before fencing either worker; queued frames may not start another transfer.
+            setFilesEnabled(false)
+            current
+        }
+        fun finish(ok: Boolean) {
+            attachmentMailbox.resumeCaptures(peerPin)
+            clearingAttachments.set(false)
+            runCatching { finished(ok) }
+        }
+        val accepted = attachmentMailbox.pauseCaptures(peerPin) {
+            if (!offlineVoiceDrafts.forPeer(peerPin).cancel()) { finish(false); return@pauseCaptures }
+            fun removeStored() {
+                if (!attachmentMailbox.clearPeer(peerPin, ::finish)) finish(false)
+            }
+            if (controller == null) removeStored()
+            else if (!controller.quiesceForClear { stopped -> if (stopped) removeStored() else finish(false) }) finish(false)
+        }
+        if (!accepted) { clearingAttachments.set(false); return false }
+        return true
     }
 
     fun attachmentPinFor(deviceId: String): String? = PeerPins.fullPinFor(identity.pins(), deviceId)

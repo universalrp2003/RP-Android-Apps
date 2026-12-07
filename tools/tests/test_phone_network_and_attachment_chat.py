@@ -27,6 +27,7 @@ class PhoneNetworkAndAttachmentChatTest(unittest.TestCase):
         self.assertIn('writeRecord(output, id, "delivered", 0, plain)', outbox)
         self.assertIn('fun sweepSent(at: Long)', outbox)
         app = (WIFI / 'WifiTestApp.kt').read_text()
-        self.assertIn('AttachmentChatItems(session, session.attachmentMailbox, attachmentPin)', app)
+        self.assertIn('AttachmentChatItems(session, session.attachmentMailbox, attachmentPin, item.key)', app)
+        self.assertIn('inlineItems = inlineAttachments', app)
         controller = (WIFI / 'AttachmentUiController.kt').read_text()
         self.assertIn('autoAcceptDurable = true', controller)

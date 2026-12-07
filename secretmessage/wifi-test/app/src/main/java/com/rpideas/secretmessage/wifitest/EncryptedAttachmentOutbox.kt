@@ -126,6 +126,9 @@ internal class EncryptedAttachmentOutbox(
         itemsFor(peer).filter { item -> deliveryTime(item)?.let { !expired(item, it, now()) } == true }
     }
 
+    /** Include expired delivered records too when explicitly clearing a peer. */
+    @Synchronized fun allForPeer(peer: String): List<Item> = synchronized(STORAGE_LOCK) { itemsFor(peer) }
+
     private fun itemsFor(peer: String): List<Item> {
         require(PEER.matches(peer)) { "Invalid target phone" }
         if (!directory.exists()) return emptyList()
@@ -215,6 +218,15 @@ internal class EncryptedAttachmentOutbox(
     @Synchronized fun delete(peer: String, id: String): Boolean = synchronized(STORAGE_LOCK) {
         val item = readItem(id)
         require(item.peer == peer) { "Attachment belongs to another phone" }
+        val folder = File(directory, id)
+        folder.deleteRecursively() && !folder.exists()
+    }
+
+    /** Delete a delivered local snapshot, never one that is still in the send queue. */
+    @Synchronized fun deleteDelivered(peer: String, id: String): Boolean = synchronized(STORAGE_LOCK) {
+        val item = readItem(id)
+        require(item.peer == peer) { "Attachment belongs to another phone" }
+        if (deliveryTime(item) == null) return@synchronized false
         val folder = File(directory, id)
         folder.deleteRecursively() && !folder.exists()
     }

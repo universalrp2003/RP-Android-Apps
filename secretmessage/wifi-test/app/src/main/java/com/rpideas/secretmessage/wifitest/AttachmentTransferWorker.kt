@@ -329,6 +329,23 @@ internal class AttachmentTransferWorker(
     @Volatile var onPendingDurableOffer: ((Boolean) -> Unit)? = null
     private var announcedOffer: String? = null
 
+    /** Fence earlier transfer jobs after the caller has disabled file transfers. */
+    fun quiesceForClear(cleanup: () -> Boolean = { true }, finished: (Boolean) -> Unit): Boolean {
+        var stopped = false
+        return post(onFinished = { runCatching { finished(stopped && !closed.get()) } }) {
+            if (enabled()) emptyList() else {
+                val frames = engine.cancel()
+                // The cancel callback closes any appender and checks cleanup before deletion.
+                stopped = engine.reset() && !engine.cleanupFailed && !cleanupFailed && runCatching { cleanup() }.getOrDefault(false)
+                if (stopped) {
+                    queuedId = null; queueDelivered = false; queueStopped = false
+                    requestedByPeer.clear(); seenOffers.clear(); completedOffers.clear()
+                }
+                frames
+            }
+        }
+    }
+
     fun decline(): Boolean = post { engine.decline() }
     fun cancel(): Boolean = post { engine.cancel() }
     fun reset(): Boolean = post { engine.reset(); emptyList() }

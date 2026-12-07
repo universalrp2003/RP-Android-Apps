@@ -63,6 +63,32 @@ class AttachmentQueueKeystoreNativeTest {
         }
     }
 
+    @Test fun clearingAKeyRemovesItsEncryptedRecordsButNotAnotherKey() {
+        val unique = UUID.randomUUID().toString()
+        val alias = "test_attachment_queue_$unique"
+        val root = File(app.noBackupFilesDir, "test-attachment-queue-$unique")
+        val otherPin = "bbbbbbbbbbbbbbbb " + "b".repeat(64)
+        try {
+            val store = AndroidAttachmentQueueStorage.openAt(root, alias)
+            val mine = store.outbox().enqueue(peerPin, "mine.bin", "application/octet-stream", false, byteArrayOf(1, 2, 3).inputStream())
+            val other = store.outbox().enqueue(otherPin, "other.bin", "application/octet-stream", false, byteArrayOf(4, 5, 6).inputStream())
+            store.offers().remember(peerPin, mine.offer)
+            val checkpoint = store.checkpoint(peer, mine.offer)
+            val writer = checkpoint.openAppender()
+            assertFalse(store.deletePeer(peerPin))
+            assertTrue(store.outbox().allForPeer(peerPin).isNotEmpty())
+            writer.close()
+            assertTrue(store.deletePeer(peerPin))
+            assertTrue(store.outbox().allForPeer(peerPin).isEmpty())
+            assertTrue(store.offers().list(peerPin).isEmpty())
+            assertFalse(File(root, "checkpoints/${mine.offer.id}").exists())
+            assertArrayEquals(byteArrayOf(4, 5, 6), store.outbox().open(otherPin, other.offer.id).use { it.readBytes() })
+        } finally {
+            root.deleteRecursively()
+            KeyStore.getInstance("AndroidKeyStore").apply { load(null); deleteEntry(alias) }
+        }
+    }
+
     @Test fun lostKeyDoesNotReplaceOrRemoveQueuedData() {
         val unique = UUID.randomUUID().toString()
         val alias = "test_attachment_queue_$unique"
