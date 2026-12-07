@@ -1,6 +1,13 @@
 # Focused debug-only test for the Android 9 storage branch. The signed-release workflow remains the publication gate.
 name: Phone to Phone Android 9 downloads diagnostic
 on:
+  push:
+    branches: ["arena/**"]
+    paths:
+      - ".github/workflows/phone-download-storage-check.yml"
+      - "secretmessage/phone-to-phone/run-legacy-download-emulator.sh"
+      - "secretmessage/phone-to-phone/app/src/androidTest/java/com/rpideas/secretmessage/wifitest/PhoneDownloadsNativeTest.kt"
+      - "secretmessage/wifi-test/app/src/main/java/com/rpideas/secretmessage/wifitest/PhoneDownloads.kt"
   workflow_dispatch:
 permissions:
   contents: read
