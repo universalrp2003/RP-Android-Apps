@@ -1,0 +1,16 @@
+{
+  "tag": "tamilan-store-v0.22",
+  "version": "0.22",
+  "version_code": 24,
+  "release_id": 471689026,
+  "asset_id": 843310254,
+  "published_at": "2026-12-07T01:14:38Z",
+  "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.22/Tamilan-Store-v0.22.apk",
+  "bytes": 24152088,
+  "apk_sha256": "1305c370a992cee519183a1e1754edb38ce7e275813e3c7310185fcf290c798a",
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "rebuilt": false,
+  "owner_reports_working": true,
+  "physical_device_hash_matched": false,
+  "notes": "Published from the arena/67db566e-rp-android-apps branch by the owner-approved 0.22 publish workflow. The signed 0.20-to-0.22 upgrade preserved private data and preferences on an Android 15 emulator; the owner reviewed the release on a physical phone and approved it. The installed phone APK hash was not independently checked, and Play Protect plus every device model remain unverified."
+}

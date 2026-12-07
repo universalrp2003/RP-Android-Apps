@@ -270,15 +270,16 @@ RELEASE_TAG_PREFIX = {
     "animalvoice": "animal-sounds",
 }
 
-# The Store's current public version. Bump it in the same commit that publishes new Store bytes so
-# the module, the shared directory and every catalog move together.
-STORE_CANDIDATE_VERSION = "0.21"
+# The Store's published version: the module, the shared directory and the site move together, so
+# this constant is the published number, not a candidate ahead of it. Bump it in the same commit that
+# publishes new Store bytes.
+STORE_CANDIDATE_VERSION = "0.22"
 
 
 def _version_tuple(text):
     """'3.14' -> (3, 14); a trailing letter is ignored so '1.2b' cannot crash the compare."""
     return tuple(int(part) for part in re.findall(r"\d+", text)[:2]) or (0,)
-STORE_PUBLISHED_VERSION = "0.20"
+STORE_PUBLISHED_VERSION = "0.22"
 
 
 def module_version(module: str) -> str:

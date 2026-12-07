@@ -57,7 +57,7 @@ jobs:
               # byte-checked at GitHub instead of duplicated in the Pages artifact. The Pages artifact is capped at 1 GB, so older
               # builds stay on their GitHub release page instead of being mirrored a second time.
               ("live-guard-v3.14", "CleanSweep-v3.14.apk", 14853603, "047c60dfde5e7cd75e85554fb372cec80c8bf639ffc619596557bf3ba4b315e1"),
-              ("tamilan-store-v0.20", "Tamilan-Store-v0.20.apk", 23159237, "78785e881b62eedc4be20a6c48200d892840a301e8e247815914c8a95373f0e0"),
+              ("tamilan-store-v0.22", "Tamilan-Store-v0.22.apk", 24152088, "1305c370a992cee519183a1e1754edb38ce7e275813e3c7310185fcf290c798a"),
               ("voice-notes-v1.3.4", "Voice-Notes-v1.3.4.apk", 13135195, "1aa2ea8eb1037098881ce4a0a4329b6164f77a77e0ab31112610fa2d03f8094a"),
               ("phone-to-phone-v1.3.3", "Phone-to-Phone-v1.3.3.apk", 78563783, "75f00a88ff8a9a100f3b6a3e5b3b7826ff7cebfc92cdbe3c3fdea255cf839e87"),
               ("sms-guard-v1.1.18", "SMS-Guard-v1.1.18.apk", 12873680, "22c3f7ed4dee0533679022a9099cfe0a55da2a1bc60099ebd3bd5a28f6997222"),
@@ -120,8 +120,8 @@ jobs:
           test -s site/apks/Animal-Sounds-v0.22.zip
           test -s site/apks/Weekly-Money-v1.7.apk
           test -s site/apks/Weekly-Money-v1.7.zip
-          test -s site/apks/Tamilan-Store-v0.20.apk
-          test -s site/apks/Tamilan-Store-v0.20.zip
+          test -s site/apks/Tamilan-Store-v0.22.apk
+          test -s site/apks/Tamilan-Store-v0.22.zip
           test -s site/apks/Voice-Notes-v1.3.4.apk
           test -s site/apks/Voice-Notes-v1.3.4.zip
           test -s site/apks/Phone-to-Phone-v1.3.3.apk
