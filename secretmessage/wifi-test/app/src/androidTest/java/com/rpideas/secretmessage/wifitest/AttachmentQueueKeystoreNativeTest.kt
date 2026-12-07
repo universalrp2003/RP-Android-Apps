@@ -252,6 +252,7 @@ class AttachmentQueueKeystoreNativeTest {
             withTimeout(10_000) { controller.worker.state.first { it.phase == AttachmentTransferEngine.Phase.RECEIVING } }
             assertTrue(controller.worker.cancel())
             withTimeout(10_000) { controller.worker.state.first { it.phase == AttachmentTransferEngine.Phase.IDLE } }
+            Unit
         } finally {
             controller.close(); channel.close(); root.deleteRecursively()
             KeyStore.getInstance("AndroidKeyStore").apply { load(null); deleteEntry(alias) }
