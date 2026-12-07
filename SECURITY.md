@@ -41,25 +41,23 @@ than the presence of `http://` alone.
 
 ## Deliberate trade-offs in release signing
 
-This repository **release-signs the debug build** of the twelve non-Store apps and of Tamilan
-Store. That is intentional and it has a real cost, so it is documented rather than treated as a
-bug report:
+Several non-Store app modules still configure their `debug` build to use the stable release
+signer while retaining the production `applicationId`. For those modules, a downloadable debug APK
+can install as a same-signer update and replace the installed release app and its private data.
+Some CI workflows upload debug APKs as internal artifacts; treat those APKs as development-only,
+never as release assets or user updates.
 
-- A debug APK carries the production release key, so it will install over the published app and
-  become a valid same-signer update for the Android package manager.
-- Debug and release share one package id, so installing a debug build **replaces the release app
-  and its private data**.
-- Some CI workflows upload debug APKs as downloadable build artifacts.
+**Voice Notes is the first isolated migration:** its release keeps `com.universalrp.voicenotes` and
+the stable release signer, while debug uses `com.universalrp.voicenotes.debug` and Android's
+debug signer. CI checks this identity. This is deliberately a staged change, not evidence that the
+other app modules have already migrated.
 
-The property that is enforced instead (`tools/tests/test_release_signing_boundaries.py`) is that no
-debug or variant APK is ever uploaded to a GitHub release or to a catalog, and that the Store
-upgrade harness keeps asserting a debug build is *rejected* over the published release
-(`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). Treat any downloadable debug APK as an internal
-development build, never as a release asset, and never hand one to a user as an update.
-
-Separating debug and release signing would be the cleaner design, but it must keep the Store
-harness able to prove that a non-release build cannot install over the published app. That is a
-signing-workflow change requiring owner review, not a routine tidy-up.
+Tamilan Store's debug variant uses Android's generated debug key; its signed-upgrade harness checks
+that it cannot replace the release-signed app (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). Any further
+signing or package-ID migration must update the affected upgrade checks and workflows together.
+`tools/tests/test_release_signing_boundaries.py` guards the published-release-only upload list and
+these explicit package/signing boundaries; it does not certify every candidate APK as safe for
+end-user installation.
 
 ## Secret Message's signing key is committed to the repository
 

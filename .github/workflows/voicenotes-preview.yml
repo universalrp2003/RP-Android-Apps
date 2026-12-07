@@ -27,6 +27,16 @@ jobs:
           gradle-version: '8.14.3'
       - name: Test and compile preview
         run: gradle :voicenotes:testDebugUnitTest :voicenotes:lintDebug :voicenotes:assembleDebug --no-daemon --stacktrace
+      - name: Verify the debug APK cannot replace the release app
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t apks < <(find voicenotes/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' -print)
+          [[ "${#apks[@]}" -eq 1 ]] || { echo "::error::Expected one Voice Notes debug APK, found ${#apks[@]}"; exit 1; }
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$tools/aapt" dump badging "${apks[0]}" > "$RUNNER_TEMP/voicenotes-debug-badging.txt"
+          grep -Fq "package: name='com.universalrp.voicenotes.debug'" "$RUNNER_TEMP/voicenotes-debug-badging.txt"
+          grep -Fq "application-label:'Voice Notes (debug)'" "$RUNNER_TEMP/voicenotes-debug-badging.txt"
       - uses: actions/upload-artifact@v4
         with:
           name: voice-notes-preview

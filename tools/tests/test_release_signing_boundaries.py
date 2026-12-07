@@ -1,10 +1,12 @@
 """Which build types may carry the production release key, and what may be published.
 
-Ten modules currently sign `debug` with the same keystore as `release`. That is deliberate:
-the Store upgrade harness installs a *debug* build over a published release and asserts it is
-rejected with INSTALL_FAILED_UPDATE_INCOMPATIBLE
-(tamilanstore/tools/signed-upgrade-0*.py). Debug and release therefore have to share a signer
-there, and "stop signing debug with the release key" is not a safe blanket change.
+Several app modules still sign `debug` with the same keystore as `release`. The Store upgrade
+harness historically installs a *debug* build over a published release and asserts it is rejected
+with INSTALL_FAILED_UPDATE_INCOMPATIBLE (tamilanstore/tools/signed-upgrade-0*.py), so signing
+changes must preserve or deliberately replace that check. Voice Notes is the first isolated
+migration: its debug build gets a `.debug` application ID and Android's debug key, while its
+release identity remains unchanged. Do not apply a blanket build-file rewrite without updating
+package-identity and upgrade tests.
 
 What must stay true is the property that actually protects users:
 
@@ -107,6 +109,22 @@ class SigningBoundaryTest(unittest.TestCase):
                         bool(re.search(r'signingConfigs\.(find|get)ByName\("(\w+)"\)', debug)),
                         bool(re.search(r'signingConfigs\.(find|get)ByName\("(\w+)"\)', release)),
                         f"{name}: debug and release signing must be edited together")
+
+    def test_voicenotes_debug_isolated_from_release_identity_and_signer(self):
+        """The first signing-boundary pilot must be side-by-side installable and not release-signed."""
+        build_file = modules()[":voicenotes"]
+        text = build_file.read_text(encoding="utf-8")
+        blocks = build_type_blocks(text)
+        self.assertIn('applicationId = "com.universalrp.voicenotes"', text)
+        self.assertIn('applicationIdSuffix = ".debug"', blocks["debug"])
+        self.assertNotIn("signingConfig", blocks["debug"])
+        self.assertIn('signingConfig = signingConfigs.getByName("stable")', blocks["release"])
+
+        debug_label = ROOT / "voicenotes/src/debug/res/values/strings.xml"
+        self.assertIn("Voice Notes (debug)", debug_label.read_text(encoding="utf-8"))
+        preview = (ROOT / ".github/workflows/voicenotes-preview.yml").read_text(encoding="utf-8")
+        self.assertIn('com.universalrp.voicenotes.debug', preview)
+        self.assertIn('application-label:\'Voice Notes (debug)\'', preview)
 
     def test_published_apks_are_release_builds(self):
         """build-apk.yml must only ever publish the *_REL (release) artifacts."""
