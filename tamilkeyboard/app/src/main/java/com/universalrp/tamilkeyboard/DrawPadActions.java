@@ -30,27 +30,29 @@ import java.util.ArrayList;
  *       is the route WeChat users normally use for an image.
  * </ol>
  *
- * <p><b>What Android allows.</b> A keyboard can only put a picture into another app's text box when
- * that app opts in to picture input ({@code commitContent}). WhatsApp's message box does not, and no
- * keyboard — this one, Gboard, any of them — can add a picture to one particular WhatsApp chat. What
- * a keyboard <i>can</i> do is leave the picture on Android's clipboard, or open Android's share UI,
- * whose WhatsApp entry is "Send to…", i.e. a new conversation.
+ * <p><b>What Android allows.</b> A keyboard can put a picture into another app only when that app's
+ * text box opts in to picture input ({@code commitContent}); WhatsApp's message box does not. The only
+ * other picture door WhatsApp opens is its share target, the "Send to…" contact list, which starts a
+ * <i>new</i> conversation — so it is never the same as adding the picture to the chat that is already
+ * open, and Send no longer opens it behind the person's back. Apps with no picture door at all (a
+ * search box in Play Store) are not chats, so Android's chooser is used there, which is exactly what
+ * the owner saw and confirmed was correct.
  *
- * <p>So the route the person gets is the one they can actually finish in, and never a dead end:
+ * <p>So the route the person gets is always one they can finish in:
  *
  * <ul>
  *   <li>the composer takes the picture → it is in the chat, ready to send;
- *   <li>the app is a chat that does not take pictures (WhatsApp) → the drawing is <b>copied</b> and
- *       the pad says "Drawing copied — paste it in WhatsApp to send it", staying open with the
- *       drawing so nothing is lost;
- *   <li>no chat is involved (a search box, a browser page) → Android's chooser, which is what the
- *       owner saw and approved in Play Store;
+ *   <li>the chat takes pictures only through its share target (WhatsApp) → the drawing is
+ *       <b>copied</b> and the pad says "Drawing copied — paste it in WhatsApp to send it", staying
+ *       open with the drawing so nothing is lost;
+ *   <li>no chat is involved (a search box, a browser page) → Android's chooser;
  *   <li>nothing at all can take it → the pad stays open with the drawing and says so.
  * </ul>
  *
  * <p>The owner's reports that shaped this: "draw picture and click send is not working its close the
- * draw pad and shows letter keyboard" (v1.6, 6 December 2026) and "If i draw inside whatsapp chat and
- * send it opens contact list" (v1.8, 7 December 2026).
+ * draw pad and shows letter keyboard" (v1.6, 6 December 2026), "If i draw inside whatsapp chat and
+ * send it opens contact list" (v1.8, 7 December 2026), and "playstore opening share window" as the
+ * correct behaviour in the same breath (7 December 2026).
  *
  * <p>Nothing is uploaded and nothing is kept: the picture lives in one bounded cache file that
  * {@link DrawingProvider} serves read-only, and it is deleted when the keyboard closes. The
@@ -97,21 +99,16 @@ final class DrawPadActions {
             if (openShareSheet(context, uri)) return new Result(null, true);
             return new Result("No app accepted the picture; it is on the clipboard to paste", false);
         }
-        DrawPadRouting.Route planned = DrawPadRouting.route(false, host);
-        if (planned == DrawPadRouting.Route.HOST) {
-            // Ask the app itself whether it can receive a picture, then let the policy decide. This
-            // is the whole reason WhatsApp no longer shows its contact list: an app with no way to
-            // receive a picture is not offered one, and the drawing stays pasteable instead.
-            DrawPadRouting.Route taken = DrawPadRouting.resolve(planned, hostOffers(context, uri, host));
-            if (taken == DrawPadRouting.Route.HOST && sendToHost(context, uri, host)) {
-                return new Result(null, true);
-            }
-            if (taken == DrawPadRouting.Route.CLIPBOARD && pasteable) {
-                CharSequence name = appName(context, host);
-                return new Result(name == null
-                        ? "Drawing copied — paste it in the chat to send it"
-                        : "Drawing copied — paste it in " + name + " to send it", false);
-            }
+        // Which door this app actually opens for a picture decides what Send does next.
+        DrawPadRouting.Route route =
+                DrawPadRouting.route(false, host, host != null && hostTakesPicture(context, uri, host));
+        if (route == DrawPadRouting.Route.CLIPBOARD && pasteable) {
+            // The app takes pictures only through its share target, which starts a new conversation.
+            // Say where to paste instead of opening a contact list the person did not ask for.
+            CharSequence name = appName(context, host);
+            return new Result(name == null
+                    ? "Drawing copied — paste it in the chat to send it"
+                    : "Drawing copied — paste it in " + name + " to send it", false);
         }
         // No chat is involved at all (a search box, a browser page), or nothing could take the
         // picture: Android's chooser is the right surface, and it is what the owner saw and approved
@@ -185,33 +182,8 @@ final class DrawPadActions {
         }
     }
 
-    /**
-     * Offers the drawing to the chat app itself, if it has any activity that takes a picture.
-     *
-     * <p>On WhatsApp this is the same entry point as its own attach → gallery, so the chat that is
-     * already open stays the destination; it does not start a new conversation and does not show
-     * the "Send to…" contact list (that is WhatsApp's share *target*, which a chooser would offer
-     * as a choice and which the owner correctly rejected on 7 December 2026). Answers false when the
-     * app has no such activity, so Send can fall back to the system chooser rather than opening
-     * something the app cannot handle.
-     */
-    private static boolean sendToHost(Context context, Uri uri, String hostPackage) {
-        Intent send = new Intent(Intent.ACTION_SEND);
-        send.setType(DrawPadFiles.MIME_TYPE);
-        send.putExtra(Intent.EXTRA_STREAM, uri);
-        send.setPackage(hostPackage);
-        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-        if (send.resolveActivity(context.getPackageManager()) == null) return false;
-        try {
-            context.startActivity(send);
-            return true;
-        } catch (RuntimeException refused) {
-            return false;
-        }
-    }
-
     /** True when that one app resolves any activity that can receive this picture. */
-    private static boolean hostOffers(Context context, Uri uri, String hostPackage) {
+    private static boolean hostTakesPicture(Context context, Uri uri, String hostPackage) {
         Intent send = new Intent(Intent.ACTION_SEND);
         send.setType(DrawPadFiles.MIME_TYPE);
         send.putExtra(Intent.EXTRA_STREAM, uri);

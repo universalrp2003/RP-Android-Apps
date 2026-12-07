@@ -15,43 +15,29 @@ import org.junit.Test;
 public class DrawPadRoutingTest {
 
     @Test public void theComposerTakesThePictureWhenItCan() {
-        assertEquals(DrawPadRouting.Route.EDITOR, DrawPadRouting.route(true, "com.whatsapp"));
+        assertEquals(DrawPadRouting.Route.EDITOR, DrawPadRouting.route(true, "com.whatsapp", false));
         // Even with no host name, a composer that took the picture is the whole job.
-        assertEquals(DrawPadRouting.Route.EDITOR, DrawPadRouting.route(true, null));
-    }
-
-    @Test public void aDrawingInAChatIsOfferedToThatChatNotToAChooser() {
-        assertEquals(DrawPadRouting.Route.HOST, DrawPadRouting.route(false, "com.whatsapp"));
-        assertEquals(DrawPadRouting.Route.HOST, DrawPadRouting.route(false, "com.android.vending"));
-    }
-
-    @Test public void anAppThatTakesPicturesIsOfferedTheDrawing() {
-        assertEquals(DrawPadRouting.Route.HOST,
-                DrawPadRouting.resolve(DrawPadRouting.route(false, "com.example.chat"), true));
+        assertEquals(DrawPadRouting.Route.EDITOR, DrawPadRouting.route(true, null, false));
     }
 
     @Test public void whatsappIsLeftWithTheClipboardInsteadOfItsContactList() {
-        // WhatsApp's composer takes no picture and its only share entry is "Send to…" (a new
-        // conversation), so a chooser is a dead end: the drawing stays pasteable for it instead.
-        DrawPadRouting.Route planned = DrawPadRouting.route(false, "com.whatsapp");
-        assertEquals(DrawPadRouting.Route.HOST, planned);
-        assertEquals(DrawPadRouting.Route.CLIPBOARD, DrawPadRouting.resolve(planned, false));
-        // With no host at all there is no chat to paste into, so the chooser is still right.
-        assertEquals(DrawPadRouting.Route.CHOOSER, DrawPadRouting.resolve(
-                DrawPadRouting.route(false, "com.android.vending"), false));
+        // WhatsApp's only picture door is its "Send to…" share target, which starts a new
+        // conversation: the drawing stays pasteable and the pad names WhatsApp instead.
+        assertEquals(DrawPadRouting.Route.CLIPBOARD,
+                DrawPadRouting.route(false, "com.whatsapp", true));
     }
 
-    @Test public void anEditorThatTookThePictureIsNeverSecondGuessed() {
-        assertEquals(DrawPadRouting.Route.EDITOR,
-                DrawPadRouting.resolve(DrawPadRouting.route(true, "com.whatsapp"), false));
-        assertEquals(DrawPadRouting.Route.EDITOR,
-                DrawPadRouting.resolve(DrawPadRouting.route(true, null), true));
+    @Test public void anAppWithNoPictureDoorGetsTheSystemChooser() {
+        // Play Store's search box takes no pictures, so Android's chooser is the right surface — the
+        // behaviour the owner confirmed was correct.
+        assertEquals(DrawPadRouting.Route.CHOOSER,
+                DrawPadRouting.route(false, "com.android.vending", false));
     }
 
     @Test public void noHostMeansTheSystemChooser() {
-        assertEquals(DrawPadRouting.Route.CHOOSER, DrawPadRouting.route(false, null));
-        assertEquals(DrawPadRouting.Route.CHOOSER, DrawPadRouting.route(false, ""));
-        assertEquals(DrawPadRouting.Route.CHOOSER, DrawPadRouting.route(false, "   "));
+        assertEquals(DrawPadRouting.Route.CHOOSER, DrawPadRouting.route(false, null, true));
+        assertEquals(DrawPadRouting.Route.CHOOSER, DrawPadRouting.route(false, "", true));
+        assertEquals(DrawPadRouting.Route.CHOOSER, DrawPadRouting.route(false, "   ", true));
     }
 
     @Test public void blankPackageNamesAreNotHosts() {
