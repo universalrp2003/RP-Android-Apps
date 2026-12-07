@@ -20,6 +20,21 @@ class PhoneDownloadsPolicy(unittest.TestCase):
         self.assertNotIn('FLAG_GRANT_WRITE_URI_PERMISSION', source)
         self.assertIn('VERSION_CODES.P', source)
 
+    def test_phone_candidate_requires_android_ten_and_tests_scoped_storage(self):
+        build = (ROOT / 'secretmessage/phone-to-phone/app/build.gradle.kts').read_text()
+        manifest = (ROOT / 'secretmessage/phone-to-phone/app/src/main/AndroidManifest.xml').read_text()
+        script = (ROOT / 'secretmessage/phone-to-phone/run-scoped-download-emulator.sh').read_text()
+        gate = (ROOT / '.github/workflows/secret-message-wifi-test.yml').read_text()
+        self.assertIn('minSdk = 29', build)
+        self.assertIn('versionName = "1.3.5"', build)
+        self.assertIn('versionCode = 9', build)
+        for permission in ('READ_EXTERNAL_STORAGE', 'WRITE_EXTERNAL_STORAGE'):
+            self.assertIn(f'android:name="android.permission.{permission}" tools:node="remove"', manifest)
+        self.assertIn('system-images;android-29;google_apis;x86_64', script)
+        self.assertIn('completedCopyRecoversAfterCrashAndNeverRecreatesDeletedCopy', script)
+        self.assertIn('failedVerificationDoesNotExposeIncompleteDownload', script)
+        self.assertIn('run-scoped-download-emulator.sh', gate)
+
     def test_restart_retry_and_privacy_notice(self):
         mailbox = (SRC / 'AttachmentMailbox.kt').read_text()
         panel = (SRC / 'AttachmentMailboxPanel.kt').read_text()

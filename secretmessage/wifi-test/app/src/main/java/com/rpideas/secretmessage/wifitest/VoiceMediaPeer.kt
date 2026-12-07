@@ -18,14 +18,17 @@ import org.webrtc.PeerConnectionFactory
 import org.webrtc.SdpObserver
 import org.webrtc.SessionDescription
 import org.webrtc.audio.JavaAudioDeviceModule
-import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledThreadPoolExecutor
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** Privacy-safe categories only; never include native error text, addresses or SDP. */
 internal enum class VoiceMediaFailure(val code: String) {
     INITIALIZATION("M01"), MICROPHONE("M02"), LOCAL_DESCRIPTION("M03"), REMOTE_DESCRIPTION("M04"),
-    CANDIDATE("M05"), TRANSPORT("M06"), INTERNAL("M07")
+    CANDIDATE("M05"), TRANSPORT("M06"), INTERNAL("M07"),
+    INITIAL_DISCONNECTED("M08"), TRANSPORT_FAILED("M09"), TRANSPORT_CLOSED("M10")
 }
 
 /**
@@ -54,7 +57,11 @@ internal class VoiceMediaPeer private constructor(
         fun networkChanged() = failed()
     }
 
-    private val worker = Executors.newSingleThreadExecutor()
+    // Keep the executor's default shutdown policy: close() queues native disposal before
+    // shutdown, and cancelling queued immediate work could leak the audio/camera lease.
+    private val worker = ScheduledThreadPoolExecutor(1).apply { removeOnCancelPolicy = true }
+    private val transport = InitialMediaTransport()
+    @Volatile private var pendingGrace: ScheduledFuture<*>? = null
     private val closed = AtomicBoolean(false)
     private val releaseLock = Any()
     private var released = false
@@ -177,19 +184,41 @@ internal class VoiceMediaPeer private constructor(
         override fun onDataChannel(channel: DataChannel?) { channel?.close() }
         override fun onRenegotiationNeeded() = Unit
         override fun onConnectionChange(state: PeerConnection.PeerConnectionState?) = post {
-            when (state) {
-                PeerConnection.PeerConnectionState.CONNECTED -> {
+            val kind = when (state) {
+                PeerConnection.PeerConnectionState.NEW -> InitialMediaTransport.State.NEW
+                PeerConnection.PeerConnectionState.CONNECTING -> InitialMediaTransport.State.CONNECTING
+                PeerConnection.PeerConnectionState.CONNECTED -> InitialMediaTransport.State.CONNECTED
+                PeerConnection.PeerConnectionState.DISCONNECTED -> InitialMediaTransport.State.DISCONNECTED
+                PeerConnection.PeerConnectionState.FAILED -> InitialMediaTransport.State.FAILED
+                PeerConnection.PeerConnectionState.CLOSED -> InitialMediaTransport.State.CLOSED
+                null -> return@post
+            }
+            val action = transport.changed(kind)
+            if (kind != InitialMediaTransport.State.DISCONNECTED || action is InitialMediaTransport.Action.Wait) {
+                pendingGrace?.cancel(false)
+                pendingGrace = null
+            }
+            when (action) {
+                InitialMediaTransport.Action.Connected -> {
                     if (!remoteSet) { fail(VoiceMediaFailure.REMOTE_DESCRIPTION); return@post }
                     if (!hasMicrophone()) { fail(VoiceMediaFailure.MICROPHONE); return@post }
                     peer?.setAudioRecording(true)
                     track?.setEnabled(!muted)
                     callbacks.connected()
                 }
-                // Do not keep capture running indefinitely during a disconnected transport.
-                // A later retry must be a new, explicitly consented call.
-                PeerConnection.PeerConnectionState.DISCONNECTED,
-                PeerConnection.PeerConnectionState.FAILED, PeerConnection.PeerConnectionState.CLOSED -> fail(VoiceMediaFailure.TRANSPORT)
-                else -> Unit
+                is InitialMediaTransport.Action.Wait -> {
+                    // Before the first CONNECTED state, neither the recorder nor the track is on.
+                    // Never keep capture alive through a disconnection after an established call.
+                    pendingGrace = worker.schedule({
+                        if (!closed.get() && transport.expired(action.token)) fail(VoiceMediaFailure.INITIAL_DISCONNECTED)
+                    }, InitialMediaTransport.GRACE_MS, TimeUnit.MILLISECONDS)
+                }
+                is InitialMediaTransport.Action.Stop -> fail(when (action.state) {
+                    InitialMediaTransport.State.FAILED -> VoiceMediaFailure.TRANSPORT_FAILED
+                    InitialMediaTransport.State.CLOSED -> VoiceMediaFailure.TRANSPORT_CLOSED
+                    else -> VoiceMediaFailure.TRANSPORT
+                })
+                InitialMediaTransport.Action.None -> Unit
             }
         }
     }
@@ -204,11 +233,13 @@ internal class VoiceMediaPeer private constructor(
 
     fun close() {
         if (!closed.compareAndSet(false, true)) return
+        pendingGrace?.cancel(false)
         try { worker.execute { dispose() } } catch (_: RejectedExecutionException) { }
         worker.shutdown()
     }
     private fun fail(reason: VoiceMediaFailure = VoiceMediaFailure.INTERNAL, networkChanged: Boolean = false) {
         if (!closed.compareAndSet(false, true)) return
+        pendingGrace?.cancel(false)
         dispose(); worker.shutdown()
         runCatching { if (networkChanged) callbacks.networkChanged() else callbacks.failed(reason) }
     }

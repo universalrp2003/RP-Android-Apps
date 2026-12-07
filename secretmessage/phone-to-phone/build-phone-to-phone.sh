@@ -41,6 +41,10 @@ check_package() {
     echo "Unexpected package/version in $apk: $(head -n 1 <<<"$badging")" >&2
     exit 1
   }
+  grep -Fq "sdkVersion:'29'" <<<"$badging" || { echo "Phone to Phone must require Android 10 (API 29) in $apk." >&2; exit 1; }
+  if grep -Eq "uses-permission: name='android.permission.(READ|WRITE)_EXTERNAL_STORAGE'" <<<"$badging"; then
+    echo "Unexpected legacy storage permission in $apk." >&2; exit 1
+  fi
   grep -Fq "application-label:'$label'" <<<"$badging" || { echo "Unexpected app label in $apk." >&2; exit 1; }
   # From 1.1.0 the app does request CAMERA, for video calls the owner asked for. The invariant that
   # still matters is that the hardware is optional, so a TV or a camera-less device can install it.

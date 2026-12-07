@@ -1,11 +1,11 @@
-# Focused debug-only test for the Android 9 storage branch. The signed-release workflow remains the publication gate.
-name: Phone to Phone Android 9 downloads diagnostic
+# Focused debug-only test for the Android 10 scoped-storage branch. The signed-release workflow remains the publication gate.
+name: Phone to Phone Android 10 downloads diagnostic
 on:
   push:
     branches: ["arena/**"]
     paths:
       - ".github/workflows/phone-download-storage-check.yml"
-      - "secretmessage/phone-to-phone/run-legacy-download-emulator.sh"
+      - "secretmessage/phone-to-phone/run-scoped-download-emulator.sh"
       - "secretmessage/phone-to-phone/app/src/androidTest/java/com/rpideas/secretmessage/wifitest/PhoneDownloadsNativeTest.kt"
       - "secretmessage/wifi-test/app/src/main/java/com/rpideas/secretmessage/wifitest/PhoneDownloads.kt"
   workflow_dispatch:
@@ -24,5 +24,5 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Build the debug app and instrumentation
         run: ./gradlew -p secretmessage/phone-to-phone --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
-      - name: Verify Android 9 permission and Downloads commit
-        run: bash secretmessage/phone-to-phone/run-legacy-download-emulator.sh
+      - name: Verify Android 10 scoped Downloads commit and recovery
+        run: bash secretmessage/phone-to-phone/run-scoped-download-emulator.sh

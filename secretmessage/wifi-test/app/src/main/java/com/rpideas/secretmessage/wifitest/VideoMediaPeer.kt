@@ -25,7 +25,9 @@ import org.webrtc.VideoSink
 import org.webrtc.VideoSource
 import org.webrtc.VideoTrack
 import org.webrtc.audio.JavaAudioDeviceModule
-import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledThreadPoolExecutor
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -46,7 +48,11 @@ internal class VideoMediaPeer private constructor(
     private val onEglContext: (EglBase.Context) -> Unit,
     private val onFacingChanged: (Boolean) -> Unit,
 ) : VideoCallCoordinator.Media {
-    private val worker = Executors.newSingleThreadExecutor()
+    // Keep the executor's default shutdown policy: close() queues native disposal before
+    // shutdown, and cancelling queued immediate work could leak the audio/camera lease.
+    private val worker = ScheduledThreadPoolExecutor(1).apply { removeOnCancelPolicy = true }
+    private val transport = InitialMediaTransport()
+    @Volatile private var pendingGrace: ScheduledFuture<*>? = null
     private val closed = AtomicBoolean(false)
     private val connected = AtomicBoolean(false)
     // Serializes capture enablement against teardown, not against blocking camera shutdown.
@@ -198,14 +204,33 @@ internal class VideoMediaPeer private constructor(
             }
         }
         override fun onConnectionChange(state: PeerConnection.PeerConnectionState?) = post {
-            when (state) {
-                PeerConnection.PeerConnectionState.CONNECTED -> {
+            val kind = when (state) {
+                PeerConnection.PeerConnectionState.NEW -> InitialMediaTransport.State.NEW
+                PeerConnection.PeerConnectionState.CONNECTING -> InitialMediaTransport.State.CONNECTING
+                PeerConnection.PeerConnectionState.CONNECTED -> InitialMediaTransport.State.CONNECTED
+                PeerConnection.PeerConnectionState.DISCONNECTED -> InitialMediaTransport.State.DISCONNECTED
+                PeerConnection.PeerConnectionState.FAILED -> InitialMediaTransport.State.FAILED
+                PeerConnection.PeerConnectionState.CLOSED -> InitialMediaTransport.State.CLOSED
+                null -> return@post
+            }
+            val action = transport.changed(kind)
+            if (kind != InitialMediaTransport.State.DISCONNECTED || action is InitialMediaTransport.Action.Wait) {
+                pendingGrace?.cancel(false)
+                pendingGrace = null
+            }
+            when (action) {
+                InitialMediaTransport.Action.Connected -> {
                     if (!remoteSet || !permitted()) { fail(); return@post }
                     connected.set(true); events.connected()
                 }
-                PeerConnection.PeerConnectionState.DISCONNECTED, PeerConnection.PeerConnectionState.FAILED,
-                PeerConnection.PeerConnectionState.CLOSED -> fail()
-                else -> Unit
+                is InitialMediaTransport.Action.Wait -> {
+                    // No microphone or camera is started until the first CONNECTED event.
+                    pendingGrace = worker.schedule({
+                        if (!closed.get() && transport.expired(action.token)) fail()
+                    }, InitialMediaTransport.GRACE_MS, TimeUnit.MILLISECONDS)
+                }
+                is InitialMediaTransport.Action.Stop -> fail()
+                InitialMediaTransport.Action.None -> Unit
             }
         }
     }
@@ -268,11 +293,13 @@ internal class VideoMediaPeer private constructor(
     }
     private fun close() {
         if (!disableCapture()) return
+        pendingGrace?.cancel(false)
         try { worker.execute { dispose() } } catch (_: RejectedExecutionException) { }
         worker.shutdown()
     }
     private fun fail() {
         if (!disableCapture()) return
+        pendingGrace?.cancel(false)
         dispose(); worker.shutdown(); runCatching { events.failed() }
     }
     private fun dispose() {
