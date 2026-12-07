@@ -3,6 +3,9 @@ name: Export signed Phone to Phone diagnostic artifact (no publication)
 # Temporary transfer helper for a sandbox that cannot reach GitHub's artifact storage host.
 # It creates one unreferenced Git blob and changes no branch, tag, release, or repository file.
 on:
+  push:
+    paths:
+      - ".github/workflows/export-phone-to-phone-diagnostic-artifact.yml"
   workflow_dispatch:
 
 permissions:
