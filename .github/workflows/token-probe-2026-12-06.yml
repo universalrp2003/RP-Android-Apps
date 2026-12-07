@@ -15,13 +15,15 @@ jobs:
       - name: Probe
         shell: bash
         run: |
-          say() { echo "::warning title=$1::$(printf '%s' "$2" | head -c 900 | tr '\n' ' ')"; }
-          # 1. A throwaway draft release, same shape as the publisher uses.
-          tmp="probe-delete-me-$GITHUB_RUN_ID"
-          out="$(gh release create "$tmp" --draft --latest=false --target 8750a1bcc900140aa16aed37429961b375035f4e --title probe --notes-file releases/live-guard-v3.14.md 2>&1)" && ok=created || ok=failed
-          say "throwaway draft" "$ok :: $out"
-          gh release delete "$tmp" --yes --cleanup-tag >/dev/null 2>&1 || true
-          # 2. The real tag, drafted, with no assets attached.
-          out2="$(gh release create live-guard-v3.14 --draft --latest=false --target 8750a1bcc900140aa16aed37429961b375035f4e --title probe --notes-file releases/live-guard-v3.14.md 2>&1)" && ok2=created || ok2=failed
-          say "real tag, draft, no assets" "$ok2 :: $out2"
-          gh release delete live-guard-v3.14 --yes --cleanup-tag >/dev/null 2>&1 || true
+          say() { echo "::warning title=$1::$(printf '%s' "$2" | head -c 800 | tr '\n' ' ')"; }
+          a="probe-a-$GITHUB_RUN_ID"
+          b="probe-b-$GITHUB_RUN_ID"
+          c="probe-c-$GITHUB_RUN_ID"
+          # (a) plain REST call, no gh release wrapper, no target, no notes file
+          say "api create (no target)" "$(gh api -X POST "/repos/$GH_REPO/releases" -f tag_name="$a" -f name=probe 2>&1 | head -c 300)"
+          # (b) gh release create, target = this run's commit, notes file
+          say "cli create (target HEAD, notes file)" "$(gh release create "$b" --draft --latest=false --target "$GITHUB_SHA" --title probe --notes-file releases/live-guard-v3.14.md 2>&1 | head -c 300)"
+          # (c) gh release create with no target and inline notes
+          say "cli create (no target, inline notes)" "$(gh release create "$c" --draft --latest=false --title probe --notes probe 2>&1 | head -c 300)"
+          for t in "$a" "$b" "$c"; do gh release delete "$t" --yes --cleanup-tag >/dev/null 2>&1 || true; done
+          say "gh version" "$(gh --version | head -1)"
