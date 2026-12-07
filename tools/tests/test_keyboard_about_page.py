@@ -26,8 +26,13 @@ class KeyboardAboutTest(unittest.TestCase):
         self.assertIn('cannot automatically check or verify', source)
         self.assertIn('WEBSITE + "#app-tamilan-keyboard"', source)
         self.assertIn('Latest public version: v1.5', site)
-        # The immutable 1.5 APK's About heading accidentally retains 1.4.
-        self.assertIn('Tamilan Keyboard 1.4', source)
+        # 1.6 fixes the heading the immutable 1.5 APK shipped as 1.4; the About page must now name
+        # the version the module actually declares, not a typed older number.
+        gradle = (ROOT / 'tamilkeyboard/app/build.gradle.kts').read_text()
+        version = re.search(r'versionName\s*=\s*"([^"]+)"', gradle).group(1)
+        self.assertIn(f'Tamilan Keyboard {version}', source)
+        self.assertIn(f'Installed version: {version}.', source)
+        self.assertNotIn('Tamilan Keyboard 1.4', source)
         self.assertIn('test build can be newer', source)
         self.assertIn('CATEGORY_BROWSABLE', source)
         self.assertIn('only when tapped', source)

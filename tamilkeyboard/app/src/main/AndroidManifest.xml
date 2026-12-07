@@ -7,6 +7,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- The only way a drawing leaves the keyboard: a share or copy grant that Android hands to
+             the one app the person picks. Not exported, so no other app can read it on its own, and
+             it serves exactly one PNG name from the private cache folder. -->
+        <provider
+            android:name=".DrawingProvider"
+            android:authorities="${applicationId}.tamilan_drawings"
+            android:exported="false"
+            android:grantUriPermissions="true" />
         <service android:name=".KeyboardService" android:label="தமிழன் விசைப்பலகை · Tamilan Keyboard" android:exported="true" android:permission="android.permission.BIND_INPUT_METHOD">
             <intent-filter><action android:name="android.view.InputMethod" /></intent-filter>
             <meta-data android:name="android.view.im" android:resource="@xml/method" />

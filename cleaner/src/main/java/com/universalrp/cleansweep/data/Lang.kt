@@ -1845,6 +1845,7 @@ object Lang {
         "Signal % is estimated from dBm, not internet quality: red 0–24%, yellow 25–59%, green 60–100%." to "சிக்னல் % dBm அடிப்படையிலான மதிப்பீடு; இணைய தரம் அல்ல: சிவப்பு 0–24%, மஞ்சள் 25–59%, பச்சை 60–100%. ",
         "SIM signal percentage in the pill" to "மிதக்கும் குறியில் சிம் சிக்னல் சதவீதம்",
         "Pill size" to "மிதக்கும் குறியின் அளவு",
+        "While Wi-Fi is connected the pill shows its own measured reading as W 72% on the same scale; on mobile data the SIM percentages come back. Both are positions on a dBm range, never a carrier or router reading." to "வைஃபை இணைந்திருக்கும்போது மிதப்புப் பட்டி அதன் சொந்த அளவீட்டை W 72% என அதே அளவுகோலில் காட்டும்; மொபைல் டேட்டாவில் சிம் சதவீதங்கள் திரும்பும். இரண்டும் dBm வரம்பில் உள்ள நிலை; நிறுவனம் அல்லது ரவுட்டரின் அளவீடு அல்ல.",
         "First SIM shows one phone's percentage. Both SIMs shows each one, side by side, never added together. Off hides both." to "முதல் சிம் ஒரு ஃபோனின் சதவீதத்தைக் காட்டும். இரு சிம்கள் ஒவ்வொன்றையும் தனித்தனியாகக் காட்டும், ஒருபோதும் கூட்டப்படாது. வேண்டாம் எனில் இரண்டும் மறையும்.",
         "The percentage is a rough estimate of signal strength from Android's own scale, not reception reliability." to "இந்தச் சதவீதம் ஆண்ட்ராய்டின் சொந்த அளவீட்டிலிருந்து கிடைக்கும் தோராயமான சிக்னல் வலிமை; இது சிக்னல் நம்பகத்தன்மை அல்ல.",
         "First SIM" to "முதல் சிம்",

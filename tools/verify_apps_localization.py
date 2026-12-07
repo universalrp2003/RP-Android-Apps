@@ -273,6 +273,11 @@ RELEASE_TAG_PREFIX = {
 # The Store's current public version. Bump it in the same commit that publishes new Store bytes so
 # the module, the shared directory and every catalog move together.
 STORE_CANDIDATE_VERSION = "0.21"
+
+
+def _version_tuple(text):
+    """'3.14' -> (3, 14); a trailing letter is ignored so '1.2b' cannot crash the compare."""
+    return tuple(int(part) for part in re.findall(r"\d+", text)[:2]) or (0,)
 STORE_PUBLISHED_VERSION = "0.20"
 
 
@@ -1071,9 +1076,15 @@ def verify_module_versions_match_sister_apps() -> int:
                 raise ValueError("DailyVault directory candidate version differs from source")
             continue
         if gradle.parent.name == "cleaner":
-            # Candidate can advance while publishedVersion remains the verified public release.
-            if pkg.group(1) != "com.universalrp.cleansweep" or ver.group(1) != "3.13" or by_package.get(pkg.group(1)) != "3.13":
+            # Candidate can advance while publishedVersion remains the verified public release, so
+            # the module must be at least the published number, never below it and never a stranger.
+            published = by_package.get(pkg.group(1))
+            if pkg.group(1) != "com.universalrp.cleansweep" or published is None:
                 raise ValueError("Live Guard candidate/public versions need review")
+            if _version_tuple(ver.group(1)) < _version_tuple(published):
+                raise ValueError(
+                    "Live Guard source is %s but the shared sister-app list advertises %s"
+                    % (ver.group(1), published))
             checked += 1
             continue
         # Published directory versions must match exact promoted releases.

@@ -26,6 +26,7 @@ import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.universalrp.cleansweep.data.LiveNetworkQuality
+import com.universalrp.cleansweep.data.WifiLink
 
 /** Top row is fastest CPU clock relative to maximum, bottom is RAM. Missing rows are hidden. */
 class NetworkLedMeterView(context: Context) : View(context) {
@@ -126,6 +127,8 @@ object StatusPill {
         val networkAvailable: Boolean?,
         val showNetworkMeter: Boolean,
         val simSignals: List<PillSignalPolicy.Sample>,
+        /** 3.14: the phone's Wi-Fi link, so a Wi-Fi % can replace the SIM % while it carries traffic. */
+        val wifi: WifiLink? = null,
     )
     private var lastReading: Reading? = null
     @Volatile private var resourceSamplingAllowed = false
@@ -311,7 +314,9 @@ object StatusPill {
         context: Context,
         reading: Reading,
     ) {
-        val signalLabels = if (reading.showNetworkMeter) PillSignalPolicy.labels(reading.simSignals, signalMode(context)) else emptyList()
+        val signalLabels = if (reading.showNetworkMeter) {
+            PillSignalPolicy.labels(reading.simSignals, signalMode(context), reading.wifi)
+        } else emptyList()
         val rawText = reading.text
         val currentScale = scale(context)
         root.setPadding(
@@ -405,6 +410,7 @@ object StatusPill {
         networkAvailable: Boolean? = null,
         showNetworkMeter: Boolean = true,
         simSignals: List<PillSignalPolicy.Sample> = emptyList(),
+        wifi: WifiLink? = null,
         stillCurrent: () -> Boolean = { true },
     ) {
         if (!canDraw(context)) {
@@ -412,7 +418,7 @@ object StatusPill {
             return
         }
         val app = context.applicationContext
-        val reading = Reading(text.orEmpty(), packPercent, qualityGrade, null, null, networkAvailable, showNetworkMeter, simSignals)
+        val reading = Reading(text.orEmpty(), packPercent, qualityGrade, null, null, networkAvailable, showNetworkMeter, simSignals, wifi)
         main.post {
             // The service can be stopped or a newer plug event can arrive BETWEEN the
             // worker's last check and this UI frame. Never resurrect a cancelled refresh.

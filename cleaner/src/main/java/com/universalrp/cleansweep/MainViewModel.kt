@@ -619,6 +619,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         runCatching { DataUsageTracker.getUsageInfo(ctx) }.getOrNull()
                 }
             } else null
+            // 3.14: the Home Wi-Fi line reads the router's dBm. It shares the 60-second network
+            // interval so the reading is live without adding a second per-tick Wi-Fi query.
+            val wifiNow = if (networkDue) {
+                withContext(Dispatchers.IO) { runCatching { NetworkScanner.details(ctx) }.getOrNull() }
+            } else null
             val age = if (healthDue && (_state.value.phoneAge == null || phoneAgeCalculatedOn != today)) {
                 withContext(Dispatchers.IO) {
                     runCatching { PhoneAgeEstimator.estimateAge() }.getOrElse { PhoneAgeEstimator.unavailable() }
@@ -630,6 +635,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     storage = health?.storage ?: it.storage,
                     liveNetworkQuality = networkAndPack?.first ?: it.liveNetworkQuality,
                     dataPackInfo = networkAndPack?.second ?: it.dataPackInfo,
+                    // Only the Wi-Fi reading is replaced, so a network scan's device list is kept.
+                    networkReport = wifiNow?.let { wifi -> (it.networkReport
+                        ?: com.universalrp.cleansweep.data.NetworkReport(
+                            wifi = wifi, devices = emptyList(), scannedAtMs = System.currentTimeMillis(),
+                            probedHosts = 0, note = ""))
+                        .copy(wifi = wifi) } ?: it.networkReport,
                     phoneAge = age ?: it.phoneAge,
                 )
             }

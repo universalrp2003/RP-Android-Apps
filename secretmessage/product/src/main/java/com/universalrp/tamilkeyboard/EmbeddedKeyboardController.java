@@ -2,6 +2,7 @@ package com.universalrp.tamilkeyboard;
 
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Point;
 import android.graphics.drawable.GradientDrawable;
@@ -47,6 +48,10 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
         void backspace();
         void showDrawingPad();
         void showAbout();
+        /** The rare app whose composer takes neither the picture nor the clipboard. */
+        void shareDrawing();
+        /** Saves a copy under Pictures; the standalone keyboard does this itself. */
+        void saveDrawing();
     }
     private final Host host;
     public EmbeddedKeyboardController(Context context, Host host) {
@@ -58,7 +63,8 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
     private EditorInfo getCurrentInputEditorInfo() { return host.editorInfo(); }
     private boolean tamil, symbols, shifted, capsLock, autoShift, manualShiftOverride;
     private boolean autoCapEnabled, autoSpaceEnabled, restricted = true, suggestionsRestricted = true, numericField, restoreAfterDelete, settingsOpen, calculatorOpen, landscape;
-    private boolean backspaceHeld, autoWordSpaceEnabled;
+    private boolean backspaceHeld, autoWordSpaceEnabled, drawingOpen;
+    private String drawNotice;
     private final Handler wordSpaceHandler = new Handler(Looper.getMainLooper());
     private Runnable pendingWordSpace;
     private int wordSpaceDelayIndex = WordSpaceTiming.DEFAULT_INDEX;
@@ -78,6 +84,7 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
     private SuggestionEngine engine;
     private LinearLayout root, suggestionRow, toolbarControls;
     private HorizontalScrollView suggestionScroll;
+    private DrawPadView drawPad;
     private final CompactCalculator calculator = new CompactCalculator();
     private int dp(int n) { return (int)(getResources().getDisplayMetrics().density * n + .5f); }
     public void onCreate() {
@@ -105,6 +112,7 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
     public void onStartInput(EditorInfo info, boolean restarting) {
         stopBackspace(false); cancelWordSpace();
         composingTamilBase = null; restoreAfterDelete = false; settingsOpen = false; calculatorOpen = false; calculator.clear();
+        closeDrawingPad();
         shifted = capsLock = autoShift = manualShiftOverride = false; lastShiftTap = 0;
         restricted = restricted(info);
         suggestionsRestricted = restricted(info, KeyboardPreferences.get(this).getBoolean("more_suggestions", false));
@@ -167,7 +175,7 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
     }
     public void onFinishInputView(boolean finishingInput) {
         stopBackspace(false); cancelWordSpace();
-        calculator.clear(); calculatorOpen = false;
+        calculator.clear(); calculatorOpen = false; closeDrawingPad();
     }
     public void onDestroy() {
         cancelWordSpace(); stopBackspace(false);
@@ -175,6 +183,7 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
     public void onFinishInput() {
         stopBackspace(false); cancelWordSpace();
         composingTamilBase = null; restoreAfterDelete = false; settingsOpen = false; calculatorOpen = false; calculator.clear();
+        closeDrawingPad();
         selectionStart = selectionEnd = -1;
         if (suggestionRow != null) suggestionRow.removeAllViews();
     }
@@ -345,12 +354,22 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
         root.removeAllViews();
         if (settingsOpen) { renderSettings(); return; }
         if (calculatorOpen) { renderCalculator(); return; }
+        if (drawingOpen) { renderDrawPad(); return; }
         LinearLayout toolbar = new LinearLayout(this); toolbar.setGravity(Gravity.CENTER_VERTICAL);
         root.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(toolbarHeight)));
         toolbarControls = new LinearLayout(this); toolbarControls.setOrientation(LinearLayout.HORIZONTAL);
         toolbar.addView(toolbarControls, new LinearLayout.LayoutParams(-2, -1));
-        Button globe = button("✎", () -> { cancelWordSpace(); restoreAfterDelete = false; finishTamilComposition(); host.showDrawingPad(); });
-        globe.setContentDescription("Draw pad"); toolbarControls.addView(globe, new LinearLayout.LayoutParams(dp(38), dp(toolbarHeight - 2)));
+        // 6 December 2026, the owner's correction: "you removed keyboard switch globe, it need to
+        // be placed keyboard top left first place before pencil". Android's own keyboard chooser
+        // is back, first in the row, and the pencil follows it.
+        Button globe = button(KeyLayoutPolicy.IME_PICKER_LABEL, this::chooseKeyboard);
+        globe.setContentDescription("Switch keyboard");
+        toolbarControls.addView(globe, new LinearLayout.LayoutParams(dp(38), dp(toolbarHeight - 2)));
+        // The only pencil on the keyboard: the bottom-row one was removed on 6 December 2026
+        // ("remove bottom pencil completely because pencil key already there in top left").
+        Button draw = button(KeyLayoutPolicy.DRAW_KEY_LABEL, () -> { cancelWordSpace(); restoreAfterDelete = false; finishTamilComposition(); host.showDrawingPad(); });
+        draw.setContentDescription(KeyLayoutPolicy.TOOLBAR_DRAW_KEY_DESCRIPTION);
+        toolbarControls.addView(draw, new LinearLayout.LayoutParams(dp(38), dp(toolbarHeight - 2)));
         Button calc = button("▦", () -> { cancelWordSpace(); finishTamilComposition(); restoreAfterDelete = false; calculator.clear(); calculatorOpen = true; render(); });
         calc.setContentDescription("Calculator / கணிப்பான்"); toolbarControls.addView(calc, new LinearLayout.LayoutParams(dp(38), dp(toolbarHeight - 2)));
         Button settings = button("⚙", () -> { cancelWordSpace(); finishTamilComposition(); restoreAfterDelete = false; settingsOpen = true; render(); });
@@ -359,6 +378,9 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
         suggestionScroll = new HorizontalScrollView(this); suggestionScroll.setHorizontalScrollBarEnabled(false); suggestionScroll.setFillViewport(true);
         suggestionScroll.addView(suggestionRow, new android.widget.FrameLayout.LayoutParams(-2, -1));
         toolbar.addView(suggestionScroll, new LinearLayout.LayoutParams(0, dp(toolbarHeight), 1));
+        // ?123 shows ABC only while the symbol pages are open, so the symbols key is not called
+        // "ABC" on the normal letter layout. It moved to the bottom row's first position when the
+        // draw-pad key took the old language place.
         if (symbols) {
             String[][] page = SymbolLayout.PAGES[symbolPage];
             for (int i = 0; i < page.length - 1; i++) keyRow(page[i]);
@@ -394,10 +416,16 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
             addBackspace(letters, 1.4f);
         }
         LinearLayout r = row();
-        add(r, symbols ? "ABC" : "?123", 1.1f, () -> { cancelWordSpace(); restoreAfterDelete = false; finishTamilComposition(); symbols = !symbols; symbolPage = 0; lastShiftTap = 0; refreshAutoShift(); render(); });
-        // The language key sits here, between ?123 and the comma, where the owner asked for it so
-        // the thumb can reach it without crossing the whole keyboard.
-        add(r, tamil ? "தமிழ்" : "EN", 1.1f, this::toggleLanguage);
+        // 7 December 2026, the third correction after using 1.8 on the phone: the two keys had been
+        // left next to each other instead of exchanged — "Still தமிழ் /EN button and ?123 on same
+        // placed i asked swap the keys place". So ?123 takes the far-left key and the language
+        // switch sits immediately to its right: ?123 · தமிழ் · , · space · . · ↵, with no
+        // bottom-row pencil (the toolbar keeps the only one).
+        // KeyLayoutPolicy owns that order so it is written once and tested, not re-typed here.
+        Button symbolsKey = add(r, symbols ? "ABC" : "?123", 1.1f, () -> { cancelWordSpace(); restoreAfterDelete = false; finishTamilComposition(); symbols = !symbols; symbolPage = 0; lastShiftTap = 0; refreshAutoShift(); render(); });
+        symbolsKey.setContentDescription(symbols ? "Letters" : "Numbers and symbols");
+        Button languageKey = add(r, KeyLayoutPolicy.languageLabel(tamil), 1.1f, this::toggleLanguage);
+        languageKey.setContentDescription("Switch Tamil and English");
         add(r, ",", .75f, () -> type(","));
         add(r, "space", 5.2f, () -> type(" "));
         add(r, ".", .75f, () -> type("."));
@@ -413,6 +441,47 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
         } else KeyboardPreferences.changeHeight(prefs, amount);
         loadAppearance(); render();
     }
+    /**
+     * The Phone to Phone host draws the pad itself, so this copy only asks it to open. Nothing is
+     * rendered here, nothing is written to disk, and no picture is produced.
+     */
+    private void openDrawingPad() {
+        cancelWordSpace();
+        restoreAfterDelete = false;
+        finishTamilComposition();
+        if (drawPad != null) drawPad.clear();
+        drawPad = null;
+        host.showDrawingPad();
+    }
+
+    private void renderDrawPad() {
+        drawingOpen = false;
+        host.showDrawingPad();
+    }
+
+    private Bitmap padBitmap() {
+        return null;
+    }
+
+    void chooseKeyboard() {
+        InputMethodManager manager = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (manager != null) manager.showInputMethodPicker();
+    }
+
+    private void sendDrawing() {
+        host.showDrawingPad();
+    }
+
+    private void showDrawPadMenu() {
+        host.showDrawingPad();
+    }
+
+    private void closeDrawingPad() {
+        drawingOpen = false;
+        drawNotice = null;
+        drawPad = null;
+    }
+
     private void renderSettings() {
         suggestionRow = null;
         LinearLayout header = row();

@@ -1,0 +1,148 @@
+name: Live Guard 3.14 Wi-Fi percentage candidate (not published)
+on:
+  push:
+    branches: ["arena/2e66ff0a-rp-android-apps"]
+    paths:
+      - "cleaner/**"
+      - "tools/run_liveguard_314_wifi_native.py"
+      - "tools/verify_cleaner_*.py"
+      - ".github/workflows/liveguard-314-wifi-candidate.yml"
+  workflow_dispatch:
+permissions: {contents: read, actions: read}
+concurrency:
+  group: liveguard-314-wifi-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RP_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: ./.github/actions/prepare-release-signing
+        with:
+          keystore-base64: ${{ secrets.RP_RELEASE_KEYSTORE_BASE64 }}
+          keystore-password: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.14.3'}
+      # The Wi-Fi percentage was requested on 6 December 2026; these source gates are the same
+      # ones the publication build runs, so a candidate can never reach the owner with a missing
+      # translation key, a retired permission or a stray 24-hour clock.
+      - name: Source gates (localization, manifest, next-update scope)
+        run: |
+          set -o pipefail
+          python3 tools/verify_cleaner_localization.py
+          python3 tools/verify_cleaner_core_manifest.py
+          python3 tools/verify_cleaner_next_update_source.py
+      - name: Unit tests, lint, and signed candidate
+        run: |
+          set -o pipefail
+          # Both variants, because the regression gate below checks the Debug and Release XML
+          # reports; the earlier candidate workflows only built Release and so never ran it.
+          gradle :cleaner:testDebugUnitTest :cleaner:testReleaseUnitTest :cleaner:lintRelease :cleaner:assembleRelease :cleaner:assembleReleaseAndroidTest --no-daemon --stacktrace 2>&1 | tee /tmp/liveguard314-build.log
+      - name: Required regression suites ran and were not skipped
+        run: python3 tools/verify_cleaner_regressions.py
+      - name: Report build errors
+        if: failure()
+        run: |
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          p = Path('/tmp/liveguard314-build.log')
+          if p.exists():
+              lines = p.read_text(errors='replace').splitlines()
+              picked = [line for line in lines if any(x in line for x in (' e: ', 'e: file:', 'error:', ' FAILED', 'What went wrong:', 'Execution failed', 'FAILURE:', 'Exception:', 'out of memory'))]
+              for line in picked[-35:]:
+                  print('::error::' + line.replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
+          for lint in Path('cleaner/build/reports').rglob('lint-results*.txt'):
+              lines = lint.read_text(errors='replace').splitlines()
+              errors = []
+              for index, line in enumerate(lines):
+                  if ': Error:' in line:
+                      errors.extend(lines[max(0,index-1):index+4])
+              content = '\n'.join(errors) or '\n'.join(lines[-30:])
+              print('::error::Lint report: ' + content[:12000].replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
+          import xml.etree.ElementTree as ET
+          for result in Path('cleaner/build/test-results').rglob('TEST-*.xml'):
+              root = ET.parse(result).getroot()
+              for case in root.findall('testcase'):
+                  failure = case.find('failure')
+                  if failure is not None:
+                      msg = (case.get('classname','') + '.' + case.get('name','') + ': ' + (failure.text or '')[:1800])
+                      print('::error::' + msg.replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
+          PYTHON
+      - name: Check identity, signer, permissions and published 3.13 baseline
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/liveguard314 /tmp/liveguard314-public
+          shopt -s nullglob
+          apks=(cleaner/build/outputs/apk/release/*.apk)
+          tests=(cleaner/build/outputs/apk/androidTest/release/*.apk)
+          test "${#apks[@]}" = 1 && test "${#tests[@]}" = 1
+          cp "${apks[0]}" /tmp/liveguard314/candidate.apk
+          cp "${tests[0]}" /tmp/liveguard314/test.apk
+          sha256sum /tmp/liveguard314/candidate.apk | awk '{print $1}' > /tmp/liveguard314/sha256.txt
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$tools/aapt" dump badging /tmp/liveguard314/candidate.apk > /tmp/liveguard314/badging.txt
+          grep -q "package: name='com.universalrp.cleansweep' versionCode='119' versionName='3.14'" /tmp/liveguard314/badging.txt
+          ! grep -q application-debuggable /tmp/liveguard314/badging.txt
+          "$tools/apksigner" verify --print-certs /tmp/liveguard314/candidate.apk > /tmp/liveguard314/signer.txt
+          grep -qi 'certificate SHA-256 digest: 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d' /tmp/liveguard314/signer.txt
+          # The phone the owner is updating from carries the public 3.13 bytes, so that exact
+          # APK is the baseline: same package, same signer, no added permission.
+          gh release download live-guard-v3.13 --pattern CleanSweep-v3.13.apk --dir /tmp/liveguard314-public
+          cp /tmp/liveguard314-public/CleanSweep-v3.13.apk /tmp/liveguard314-public.apk
+          echo '925d5ee1019d31249ff7be8bfd8043d5ee084e91b31809d4d84746151393cece  /tmp/liveguard314-public.apk' | sha256sum -c -
+          "$tools/apksigner" verify --print-certs /tmp/liveguard314-public.apk | grep -qi 'certificate SHA-256 digest: 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d'
+          "$tools/aapt" dump badging /tmp/liveguard314-public.apk > /tmp/liveguard314/public-badging.txt
+          python3 - <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0,'tools')
+          from verify_release_permission_delta import parse_badging
+          root=Path('/tmp/liveguard314')
+          assert parse_badging((root/'public-badging.txt').read_text()) == parse_badging((root/'badging.txt').read_text())
+          PY
+      - run: sudo chmod a+rw /dev/kvm
+      - name: Android 15 same-key upgrade and Wi-Fi pill rendering
+        uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 20
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash -o pipefail -c 'python3 tools/run_liveguard_314_wifi_native.py 2>&1 | tee /tmp/liveguard314-native.log'
+      - name: Report emulator diagnostic
+        if: failure()
+        run: |
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          p=Path('/tmp/liveguard314-native.log')
+          msg=p.read_text(errors='replace')[-8000:] if p.exists() else 'Emulator script did not start.'
+          print('::error::'+msg.replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
+          PYTHON
+      # The APK digest is the pin the owner installs and the publication workflow checks; printing
+      # it here means the pin never has to be typed from a log by hand.
+      - name: Print the exact candidate digest for the publication pin
+        run: |
+          set -euo pipefail
+          sha="$(cat /tmp/liveguard314/sha256.txt)"
+          bytes="$(stat -c %s /tmp/liveguard314/candidate.apk)"
+          echo "Live Guard 3.14 candidate apk_sha256=$sha bytes=$bytes"
+          echo "::notice title=Live Guard 3.14 candidate SHA-256::sha256=$sha bytes=$bytes"
+          echo "sha256=$sha bytes=$bytes" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Live-Guard-3.14-wifi-signed-candidate-not-release
+          path: /tmp/liveguard314/
+          retention-days: 30
+          if-no-files-found: error
+      - name: Remove signing material
+        if: always()
+        run: rm -f ci-keystore/release.p12

@@ -18,7 +18,9 @@ import com.universalrp.cleansweep.data.DataUsageTracker
 import com.universalrp.cleansweep.data.ThermalWarningPolicy
 import com.universalrp.cleansweep.data.LiveNetworkQuality
 import com.universalrp.cleansweep.data.Lang
+import com.universalrp.cleansweep.data.NetworkScanner
 import com.universalrp.cleansweep.data.NetworkSplit
+import com.universalrp.cleansweep.data.WifiLink
 import com.universalrp.cleansweep.data.PlanReadingPolicy
 import com.universalrp.cleansweep.data.PlanStore
 import com.universalrp.cleansweep.data.DisplayTime
@@ -404,6 +406,11 @@ object ChargeNotifier {
             networkAvailable = PillResourceReader.validatedInternet(context),
             showNetworkMeter = content.showNetworkMeter,
             simSignals = if (StatusPill.signalMode(context) == PillSignalPolicy.Mode.OFF) emptyList() else PillSignalReader.read(context),
+            // 3.14: the reading the phone's traffic is actually using. Only a connected Wi-Fi link
+            // supplies it, so a stale scan result can never be drawn as the current link.
+            wifi = if (netQuality?.isWifi == true) {
+                WifiLink(connected = true, dbm = NetworkScanner.details(context).rssiDbm)
+            } else WifiLink(connected = false, dbm = null),
             stillCurrent = stillCurrent,
         )
     }
