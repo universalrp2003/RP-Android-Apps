@@ -1,6 +1,9 @@
 package com.rpideas.secretmessage.wifitest
 
+import android.content.ActivityNotFoundException
 import android.content.ContentValues
+import android.content.ContextWrapper
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
@@ -19,6 +22,34 @@ import java.util.concurrent.TimeUnit
 /** Synthetic document-provider I/O and two local workers; not an Internet or audible test. */
 @RunWith(AndroidJUnit4::class)
 class AttachmentUiNativeTest {
+    @Test fun opensGenericPdfWithReadOnlyFileGrantAndHandlesLaunchFailures() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
+        val dir = java.io.File(app.cacheDir, "secret-view-attachments").apply { mkdirs() }
+        val file = java.io.File(dir, "viewer-test.pdf").apply { writeText("example") }
+        var launched: Intent? = null
+        var failure: RuntimeException? = null
+        val context = object : ContextWrapper(app) {
+            override fun startActivity(intent: Intent) {
+                failure?.let { throw it }
+                launched = intent
+            }
+        }
+        try {
+            assertEquals(MediaOpener.Result.Opened, MediaOpener.open(context, file, "${app.packageName}.files", "application/octet-stream"))
+            val intent = launched!!
+            assertEquals(Intent.ACTION_VIEW, intent.action)
+            assertEquals("application/pdf", intent.type)
+            assertEquals("content", intent.data!!.scheme)
+            assertEquals(intent.data, intent.clipData!!.getItemAt(0).uri)
+            assertTrue(intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+            assertEquals(0, intent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            failure = ActivityNotFoundException()
+            assertEquals(MediaOpener.Result.NoViewer, MediaOpener.open(context, file, "${app.packageName}.files"))
+            failure = SecurityException()
+            assertTrue(MediaOpener.open(context, file, "${app.packageName}.files") is MediaOpener.Result.Unavailable)
+        } finally { file.delete() }
+    }
+
     @Test fun syntheticVoiceOfferRequiresConsentAndVerifiedCompletion() = runBlocking {
         val app = InstrumentationRegistry.getInstrumentation().targetContext
         val draft = AndroidVoiceNoteRecorder(app) { error("Recorder not started") }

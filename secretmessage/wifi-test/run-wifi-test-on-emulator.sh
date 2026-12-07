@@ -333,7 +333,7 @@ echo "::notice title=Emulator step::${STEP}"
 timeout 900 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.AttachmentUiNativeTest \
   com.rpideas.secretmessage.debug.test/androidx.test.runner.AndroidJUnitRunner > "$WORK/attachment-ui.log" 2>&1 \
   || fail "$(cat "$WORK/attachment-ui.log")"
-grep -q 'OK (3 tests)' "$WORK/attachment-ui.log" || fail "$(cat "$WORK/attachment-ui.log")"
+grep -q 'OK (4 tests)' "$WORK/attachment-ui.log" || fail "$(cat "$WORK/attachment-ui.log")"
 STEP="short private voice-note recording, emulator microphone (not an audible or two-phone test)"
 echo "::notice title=Emulator step::${STEP}"
 timeout 900 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.VoiceNoteRecordingNativeTest \

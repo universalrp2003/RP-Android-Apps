@@ -200,9 +200,10 @@ internal fun AttachmentChatItems(session: LanChatSession, mailbox: AttachmentMai
                                 else if (mailbox.state.value.peerPin != peerPin || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
                                     file.delete(); notice = "Could not open this file."
                                 } else {
-                                    notice = when (MediaOpener.open(context, file, "${context.packageName}.files", AttachmentUiController.safeMime(item.mime))) {
+                                    notice = when (val result = MediaOpener.open(context, file, "${context.packageName}.files", AttachmentUiController.safeMime(item.mime))) {
                                         MediaOpener.Result.Opened -> null
-                                        else -> { file.delete(); "No app could open this file." }
+                                        MediaOpener.Result.NoViewer -> { file.delete(); "No app could open this file." }
+                                        is MediaOpener.Result.Unavailable -> { file.delete(); result.why }
                                     }
                                 }
                             } }) { opening = false; notice = "Could not open this file." }

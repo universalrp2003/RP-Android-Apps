@@ -1,5 +1,6 @@
 package com.rpideas.secretmessage.wifitest
 
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -50,25 +51,30 @@ internal object MediaOpener {
         if (file.length() <= 0L) return Result.Unavailable("This file arrived empty.")
         val uri = runCatching { FileProvider.getUriForFile(context, authority, file) }.getOrNull()
             ?: return Result.Unavailable("This file cannot be shared with another app.")
-        val type = mime ?: mimeTypeOf(file)
+        val inferred = mimeTypeOf(file)
+        val supplied = mime?.trim()
+        val type = if (supplied.isNullOrEmpty() || supplied.equals("application/octet-stream", ignoreCase = true) || supplied == "*/*") inferred else supplied
         val view = Intent(Intent.ACTION_VIEW)
         // Written as statements rather than one chain: setClipData is the call whose return value
         // this code does not need, and a chain is only worth reading when every step returns the
         // same thing.
         view.setDataAndType(uri, type)
         view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        // The viewer must not be able to keep the grant after its own task ends.
+        // A non-Activity context needs a new task; the URI grant is read-only and not persistable.
         view.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         view.clipData = ClipData.newRawUri(file.name, uri)
-        // resolveActivity needs its flags argument; there is no one-argument form.
-        val resolvable = runCatching {
-            context.packageManager.resolveActivity(view, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
-        }.getOrNull() != null
-        if (!resolvable) return Result.NoViewer
-        return runCatching {
+        // Android 11 package visibility can hide installed viewers from resolveActivity even
+        // though startActivity is allowed. Let Android select the default app or show its resolver.
+        return try {
             context.startActivity(view)
             Result.Opened
-        }.getOrElse { Result.Unavailable("This phone could not open the file.") }
+        } catch (_: ActivityNotFoundException) {
+            Result.NoViewer
+        } catch (_: SecurityException) {
+            Result.Unavailable("This phone could not grant access to the file.")
+        } catch (_: RuntimeException) {
+            Result.Unavailable("This phone could not open the file.")
+        }
     }
 
     /** Share a received file with another app the owner picks, the same way WhatsApp does. */
