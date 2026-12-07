@@ -209,9 +209,11 @@ internal class AttachmentTransferWorker(
     fun wakeManual(): Boolean = post { nextManualCheck = 0L; manualPoll(now()) }
 
     /** Remove an unsent snapshot on the same serial worker that owns any active transfer. */
-    fun cancelQueued(id: String, finished: (Boolean) -> Unit): Boolean = post {
+    fun cancelQueued(id: String, finished: (Boolean) -> Unit): Boolean {
+        var removed = false
+        return post(onFinished = { runCatching { finished(removed) } }) {
         var frames: List<AttachmentSignalCodec.Frame> = emptyList()
-        val removed = try {
+        removed = try {
             val store = queueStore ?: checkNotNull(queuedOutbox).invoke().also { queueStore = it }
             if (store.list(peerPin).none { it.offer.id == id }) false else {
                 if (queuedId == id && engine.state.transferId == id) {
@@ -228,8 +230,8 @@ internal class AttachmentTransferWorker(
                 AttachmentSignalCodec.Frame.Control(id, AttachmentSignalCodec.ControlKind.WITHDRAW)
             runCatching { onQueueDelivered() }
         }
-        runCatching { finished(removed) }
         frames
+        }
     }
 
     /** Copy and validate on the worker so file-provider I/O never blocks the chat UI. */
@@ -360,8 +362,9 @@ internal class AttachmentTransferWorker(
                         val offer = frame.copy(manifest = false)
                         if (completed(offer)) listOf(AttachmentSignalCodec.Frame.Control(offer.id, AttachmentSignalCodec.ControlKind.REQUEST))
                         else {
+                            val existed = offers().contains(peerPin, offer.id)
                             val entry = offers().remember(peerPin, offer)
-                            if (seenOffers.add(offer.id)) runCatching { onOffersChanged() }
+                            if (seenOffers.add(offer.id) || !existed) runCatching { onOffersChanged() }
                             if (entry.requested || automaticDownload()) listOf(AttachmentSignalCodec.Frame.Control(offer.id, AttachmentSignalCodec.ControlKind.REQUEST)) else emptyList()
                         }
                     }
@@ -458,6 +461,10 @@ internal class AttachmentTransferWorker(
                             }
                         }
                         val response = engine.receive(handle, frame, now())
+                        if (manualOffers != null && frame is AttachmentSignalCodec.Frame.Control &&
+                            frame.kind == AttachmentSignalCodec.ControlKind.BUSY && frame.id == queuedId) {
+                            requestedByPeer.remove(frame.id)
+                        }
                         if (frame is AttachmentSignalCodec.Frame.Offer && frame.durable && response.isEmpty() &&
                             engine.state.phase == AttachmentTransferEngine.Phase.OFFER_RECEIVED &&
                             engine.state.transferId == frame.id && autoDurableTarget != null && autoAcceptDurable) {

@@ -14,9 +14,8 @@ import java.io.File
  *
  * The owner asked for WhatsApp's behaviour by name: *"I need look like same whatsapp chat, the
  * inside image view if clicked open default image viewer, video for video player other files to"*.
- * That is a good rule for a second reason: the file stays under this app's private cache, and only
- * a single-use read permission to that one file is handed to the viewer. Nothing is copied out of
- * the app, nothing is uploaded, and the viewer cannot read any other file.
+ * The file starts in private cache and the viewer receives a read-only URI grant for that one file.
+ * An external viewer can copy or retain its contents; the app cannot control what it does.
  *
  * Two rules:
  *
@@ -45,13 +44,13 @@ internal object MediaOpener {
      * @param context any context; the activity context is preferred so the chooser belongs to it
      * @param authority the FileProvider authority from the manifest
      */
-    fun open(context: Context, file: File?, authority: String): Result {
+    fun open(context: Context, file: File?, authority: String, mime: String? = null): Result {
         if (file == null) return Result.Unavailable("This file is no longer on the phone.")
         if (!file.isFile) return Result.Unavailable("This file is no longer on the phone.")
         if (file.length() <= 0L) return Result.Unavailable("This file arrived empty.")
         val uri = runCatching { FileProvider.getUriForFile(context, authority, file) }.getOrNull()
             ?: return Result.Unavailable("This file cannot be shared with another app.")
-        val type = mimeTypeOf(file)
+        val type = mime ?: mimeTypeOf(file)
         val view = Intent(Intent.ACTION_VIEW)
         // Written as statements rather than one chain: setClipData is the call whose return value
         // this code does not need, and a chain is only worth reading when every step returns the

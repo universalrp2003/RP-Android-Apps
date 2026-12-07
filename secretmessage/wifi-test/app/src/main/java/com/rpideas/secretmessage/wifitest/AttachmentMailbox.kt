@@ -44,6 +44,8 @@ internal class AttachmentMailbox(
     val state: StateFlow<Snapshot> = mutable.asStateFlow()
 
     init {
+        // Leftovers from a previous process can never be opened as saved files.
+        submit { clearViewFiles() }
         // Best effort while this process is alive; discovery also expires on each inbox read.
         // Startup does not create a queue key when the app has never used attachments.
         worker.scheduleWithFixedDelay({
@@ -137,6 +139,16 @@ internal class AttachmentMailbox(
         }
     }
 
+    /** Remove only local announcement metadata; a still-available sender may announce it again. */
+    fun dismissOffer(peerPin: String, id: String, finished: (Boolean) -> Unit): Boolean {
+        if (!validPin(peerPin)) return false
+        return submit {
+            val ok = runCatching { storageFactory().offers().remove(peerPin, id) }.getOrDefault(false)
+            if (ok) refresh(peerPin)
+            runCatching { finished(ok) }
+        }
+    }
+
     /** Offline only: the live worker serializes cancellation if this peer is connected. */
     fun cancelWaiting(peerPin: String, id: String, finished: (Boolean) -> Unit): Boolean {
         if (!validPin(peerPin)) return false
@@ -166,6 +178,40 @@ internal class AttachmentMailbox(
             runCatching { finished(saved) }
         }
     }
+
+    /** A private temporary plaintext copy exists only after an explicit Open tap. */
+    fun materializeForView(peerPin: String, offer: AttachmentSignalCodec.Frame.Offer, outgoing: Boolean,
+                           finished: (java.io.File?) -> Unit): Boolean {
+        if (!validPin(peerPin)) return false
+        return submit {
+            var file: java.io.File? = null
+            val result = runCatching {
+                val storage = storageFactory()
+                val source = if (outgoing) storage.outbox().open(peerPin, offer.id) else storage.openCompleted(peerPin, offer)
+                source.use { input ->
+                    val directory = java.io.File(app.cacheDir, "secret-view-attachments")
+                    if (!directory.isDirectory && !directory.mkdirs()) error("Cannot create view cache")
+                    val extension = offer.name.substringAfterLast('.', "").lowercase().takeIf {
+                        it.length in 1..12 && it.all { c -> c in 'a'..'z' || c in '0'..'9' }
+                    } ?: "bin"
+                    val target = java.io.File.createTempFile("view-", ".$extension", directory).also { file = it }
+                    target.outputStream().use { output ->
+                        val copied = input.copyTo(output)
+                        check(copied == offer.size && copied in 1..AttachmentReceiveGuard.MAX_BYTES)
+                    }
+                    target
+                }
+            }.getOrNull()
+            if (result == null) file?.delete()
+            if (runCatching { finished(result) }.isFailure) result?.delete()
+        }
+    }
+    /** Return from a viewer or a new process removes private viewing copies; exported files are separate. */
+    fun clearViewFiles(): Boolean {
+        val directory = java.io.File(app.cacheDir, "secret-view-attachments")
+        return !directory.exists() || (directory.deleteRecursively() && !directory.exists())
+    }
+    fun clearViewFilesAsync(): Boolean = submit { clearViewFiles() }
 
     /** Voice playback uses a bounded in-memory copy, never a persistent plaintext export. */
     fun loadVoice(peerPin: String, offer: AttachmentSignalCodec.Frame.Offer, outgoing: Boolean = false, finished: (ByteArray?) -> Unit): Boolean {

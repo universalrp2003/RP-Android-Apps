@@ -1,6 +1,5 @@
 package com.rpideas.secretmessage.wifitest
 
-import android.content.Intent
 import android.media.AudioAttributes
 import android.media.MediaDataSource
 import android.media.MediaPlayer
@@ -28,7 +27,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -110,21 +108,25 @@ internal fun AttachmentMailboxPanel(session: LanChatSession, mailbox: Attachment
 internal fun AttachmentChatItems(session: LanChatSession, mailbox: AttachmentMailbox, peerPin: String) {
     val snapshot by mailbox.state.collectAsState()
     val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val handler = remember { Handler(Looper.getMainLooper()) }
+    DisposableEffect(lifecycle, mailbox) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) mailbox.clearViewFilesAsync() }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
     var exporting by remember(peerPin) { mutableStateOf<Pair<AttachmentSignalCodec.Frame.Offer, Boolean>?>(null) }
     var notice by remember(peerPin) { mutableStateOf<String?>(null) }
+    var opening by remember(peerPin) { mutableStateOf(false) }
     var cancelItem by remember(peerPin) { mutableStateOf<AttachmentSignalCodec.Frame.Offer?>(null) }
     // An external export belongs to Android's document provider; do not silently create a public copy.
-    // Remember the selected URI only while this chat is alive; an exported copy remains in the chosen location.
-    val saved = remember(peerPin) { mutableStateMapOf<String, android.net.Uri>() }
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         val selected = exporting
         exporting = null
         if (uri != null && selected != null && mailbox.state.value.peerPin == peerPin) {
             val (offer, outgoing) = selected
-            val id = (if (outgoing) "out:" else "in:") + offer.id
             if (!mailbox.export(peerPin, offer, uri, outgoing) { ok -> handler.post {
-                if (ok) { saved[id] = uri; notice = "File saved." }
+                if (ok) notice = "File saved."
                 else notice = "Could not save the file."
             } }) notice = "Could not save the file."
         }
@@ -157,11 +159,15 @@ internal fun AttachmentChatItems(session: LanChatSession, mailbox: AttachmentMai
                             notice = if (ok) "Download requested. Waiting for the sender." else "Could not request this file."
                         } }) notice = "Could not request this file."
                     }) { Text(tr("Download")) }
+                    TextButton(onClick = {
+                        if (!mailbox.dismissOffer(peerPin, entry.offer.id) { ok -> handler.post {
+                            notice = if (ok) "Notice removed. The sender may offer it again." else "Could not remove the notice."
+                        } }) notice = "Could not remove the notice."
+                    }) { Text(tr("Remove notice")) }
                 }
             }
         } }
         rows.forEach { (item, outgoing, delivered) -> key((if (outgoing) "out:" else "in:") + item.id) {
-            val uri = saved[(if (outgoing) "out:" else "in:") + item.id]
             Row(Modifier.fillMaxWidth(), horizontalArrangement = if (outgoing) Arrangement.End else Arrangement.Start) {
                 Column(Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(16.dp))
                     .background(if (outgoing) com.rpideas.secretmessage.preview.ui.PanelRaised else com.rpideas.secretmessage.preview.ui.Panel)
@@ -172,15 +178,26 @@ internal fun AttachmentChatItems(session: LanChatSession, mailbox: AttachmentMai
                         TextButton(onClick = {
                             exporting = item to outgoing
                             create.launch(AttachmentUiController.safeName(item.name))
-                        }) { Text(tr("⬇")) }
-                        if (uri != null) TextButton(onClick = {
-                            val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, AttachmentUiController.safeMime(item.mime))
-                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            if (runCatching { context.startActivity(intent) }.isFailure) notice = "No app could open this file."
+                        }) { Text(tr("Save file")) }
+                        TextButton(enabled = !opening, onClick = {
+                            opening = true; notice = "Opening file…"
+                            if (!mailbox.materializeForView(peerPin, item, outgoing) { file -> handler.post {
+                                opening = false
+                                if (file == null) notice = "Could not open this file."
+                                else if (mailbox.state.value.peerPin != peerPin || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                                    file.delete(); notice = "Could not open this file."
+                                } else {
+                                    notice = when (MediaOpener.open(context, file, "${context.packageName}.files", AttachmentUiController.safeMime(item.mime))) {
+                                        MediaOpener.Result.Opened -> null
+                                        else -> { file.delete(); "No app could open this file." }
+                                    }
+                                }
+                            } }) { opening = false; notice = "Could not open this file." }
                         }) { Text(tr("Open")) }
                         if (outgoing && !delivered) TextButton(onClick = { cancelItem = item }) { Text(tr("Cancel")) }
                         if (item.voice) MailboxVoicePlayer(session, mailbox, peerPin, item, outgoing)
                     }
+                    Text(tr("Opening shares a temporary copy with another app, which may keep it."), fontSize = 11.sp)
                 }
             }
         } }

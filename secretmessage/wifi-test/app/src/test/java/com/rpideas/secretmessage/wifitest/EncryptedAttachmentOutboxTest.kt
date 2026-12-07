@@ -186,4 +186,16 @@ class EncryptedAttachmentOutboxTest {
         val item = store.enqueue(alice, "voice.m4a", "audio/mp4", true, exact)
         assertArrayEquals(payload, store.open(alice, item.offer.id).use { it.readBytes() })
     }
+    @Test fun cancelPendingNeverDeletesDeliveredHistoryOrAnotherPeer() {
+        val store = outbox()
+        val pending = store.enqueue(alice, "pending.bin", "application/octet-stream", false, byteArrayOf(1).inputStream())
+        val delivered = store.enqueue(alice, "delivered.bin", "application/octet-stream", false, byteArrayOf(2).inputStream())
+        assertTrue(store.markDelivered(alice, delivered.offer.id))
+        assertThrows(IllegalArgumentException::class.java) { store.deletePending(bob, pending.offer.id) }
+        assertFalse(store.deletePending(alice, delivered.offer.id))
+        assertEquals(delivered.offer.id, store.sent(alice).single().offer.id)
+        assertTrue(store.deletePending(alice, pending.offer.id))
+        assertTrue(store.list(alice).isEmpty())
+        assertEquals(delivered.offer.id, store.sent(alice).single().offer.id)
+    }
 }

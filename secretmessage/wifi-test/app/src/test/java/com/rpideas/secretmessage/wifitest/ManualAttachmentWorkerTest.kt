@@ -108,4 +108,37 @@ class ManualAttachmentWorkerTest {
             assertEquals(AttachmentSignalCodec.Frame.Control(item.offer.id, AttachmentSignalCodec.ControlKind.WITHDRAW), withdrawn)
         } finally { worker.close(); channel.close() }
     }
+    @Test fun autoOffStopsNewAutomaticAcceptanceButPreservesExplicitChoice() = runBlocking {
+        val wires = LinkedBlockingQueue<String>(); val channel = VerifiedAttachmentChannel { wires.offer(it) }
+        val handle = channel.openVerified(aPin)!!
+        val incoming = EncryptedAttachmentOffers(temp.newFolder(), { bKey })
+        val outgoing = EncryptedAttachmentOutbox(temp.newFolder(), { bKey })
+        val source = EncryptedAttachmentOutbox(temp.newFolder(), { aKey })
+        val item = source.enqueue(bPin, "file.bin", "application/octet-stream", false, byteArrayOf(4).inputStream())
+        val automatic = AtomicBoolean(false)
+        val root = temp.newFolder()
+        val owner = DurableAttachmentReceiver { offer -> EncryptedAttachmentCheckpoint(root, { bKey }, handle, offer) }
+        val worker = AttachmentTransferWorker(channel, handle, queuedOutbox = { outgoing }, manualOffers = { incoming },
+            automaticDownload = automatic::get, beforeReceipt = owner::commitBeforeReceipt,
+            autoDurableTarget = owner::openTarget, tickIntervalMillis = 10, now = { 1 })
+        try {
+            assertTrue(worker.start()); assertTrue(channel.receiveCapability(handle, manual))
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(item.offer.copy(manifest = true))))
+            withTimeout(5_000) { while (incoming.list(aPin).isEmpty()) delay(10) }
+            assertNull(wires.poll(100, TimeUnit.MILLISECONDS))
+            automatic.set(true); assertTrue(worker.wakeManual())
+            assertEquals(AttachmentSignalCodec.Frame.Control(item.offer.id, AttachmentSignalCodec.ControlKind.REQUEST),
+                AttachmentSignalCodec.decode(wires.poll(5, TimeUnit.SECONDS)!!))
+            assertFalse(incoming.list(aPin).single().requested) // auto is not a permanent manual tap
+            automatic.set(false)
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(item.offer)))
+            assertEquals(AttachmentSignalCodec.Frame.Control(item.offer.id, AttachmentSignalCodec.ControlKind.BUSY),
+                AttachmentSignalCodec.decode(wires.poll(5, TimeUnit.SECONDS)!!))
+            assertEquals(AttachmentTransferEngine.Phase.IDLE, worker.state.value.phase)
+            assertTrue(incoming.request(aPin, item.offer.id))
+            assertTrue(channel.receive(AttachmentSignalCodec.encode(item.offer)))
+            assertEquals(AttachmentSignalCodec.Frame.Resume(item.offer.id, 0),
+                AttachmentSignalCodec.decode(wires.poll(5, TimeUnit.SECONDS)!!))
+        } finally { worker.close(); channel.close() }
+    }
 }

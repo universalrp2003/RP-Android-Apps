@@ -41,6 +41,11 @@ internal class EncryptedAttachmentOffers(private val root: File, private val key
         val files = root.listFiles() ?: throw IOException("Cannot list offers")
         files.filter { it.isFile && ID.matches(it.name) }.sortedBy { it.name }.map(::read).filter { it.peer == peer }
     }
+    fun contains(peer: String, id: String): Boolean = synchronized(LOCK) {
+        require(PEER.matches(peer) && ID.matches(id))
+        val file = File(root, id)
+        file.exists() && read(file).peer == peer
+    }
     fun request(peer: String, id: String): Boolean = synchronized(LOCK) {
         require(PEER.matches(peer) && ID.matches(id))
         val file = File(root, id)

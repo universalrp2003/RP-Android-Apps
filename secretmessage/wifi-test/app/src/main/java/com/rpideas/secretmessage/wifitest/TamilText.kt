@@ -5,6 +5,12 @@ package com.rpideas.secretmessage.wifitest
 /** Tamil for the app's English texts ([Tr]); a text without an entry stays in English. */
 internal object TamilText {
     val words: Map<String, String> = hashMapOf(
+        "Remove notice" to "அறிவிப்பை நீக்கு",
+        "Notice removed. The sender may offer it again." to "அறிவிப்பு நீக்கப்பட்டது. அனுப்புநர் மீண்டும் வழங்கலாம்.",
+        "Could not remove the notice." to "அறிவிப்பை நீக்க முடியவில்லை.",
+        "Opening shares a temporary copy with another app, which may keep it." to "திறக்கும்போது தற்காலிக நகல் மற்றொரு செயலியுடன் பகிரப்படும்; அது நகலை வைத்திருக்கலாம்.",
+        "Opening file…" to "கோப்பைத் திறக்கிறது…",
+        "Could not open this file." to "இந்தக் கோப்பைத் திறக்க முடியவில்லை.",
         "Auto-download files" to "கோப்புகளைத் தானாகப் பதிவிறக்கு",
         "Older sender: receive now while connected, or decline." to "பழைய அனுப்புநர்: இணைப்பில் இருக்கும்போதே பெறவும் அல்லது மறுக்கவும்.",
         "Cancel waiting file?" to "காத்திருக்கும் கோப்பை ரத்து செய்யவா?",
