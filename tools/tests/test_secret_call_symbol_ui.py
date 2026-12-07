@@ -7,7 +7,7 @@ JAVA = Path(__file__).resolve().parents[2] / 'secretmessage/wifi-test/app/src/ma
 class CallSymbolUi(unittest.TestCase):
     def test_call_controls_have_icons_and_accessible_descriptions(self):
         panel = (JAVA / 'VoiceCallPanel.kt').read_text()
-        call = panel.split('Dialog(onDismissRequest = { showCall = false })', 1)[1].split('    if (showCallDetails)', 1)[0]
+        call = panel.split('Dialog(onDismissRequest = { showCall = false },', 1)[1].split('    if (showCallDetails)', 1)[0]
         for icon in ('CallEnd', 'MicOff', 'Mic', 'VolumeUp', 'Close', 'Info'):
             self.assertIn('Icons.Default.' + icon, call)
         self.assertIn('request(Request.ACCEPT)', call)

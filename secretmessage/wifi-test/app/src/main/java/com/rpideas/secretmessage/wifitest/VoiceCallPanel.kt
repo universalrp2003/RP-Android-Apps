@@ -193,7 +193,6 @@ internal fun VoiceCallPanel(session: LanChatSession, autoStart: Boolean = false,
                             else -> Icons.Outlined.Call
                         }, contentDescription = status, modifier = Modifier.size(32.dp), tint = com.rpideas.secretmessage.preview.ui.Accent)
                     }
-                    Text(status, color = Color.White, modifier = Modifier.padding(top = 12.dp))
                     if (state.connected && state.peerSpeaker == true) {
                         Text(tr("The other phone has requested loudspeaker."), color = Color(0xFFFFCC80))
                     }

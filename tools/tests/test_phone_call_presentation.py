@@ -20,7 +20,6 @@ class PhoneCallPresentationTest(unittest.TestCase):
         video = (SRC / 'VideoCallPanel.kt').read_text()
         self.assertIn('DialogProperties(usePlatformDefaultWidth = false)', voice)
         self.assertIn('DialogProperties(usePlatformDefaultWidth = false)', video)
-        self.assertIn('Text(status, color = Color.White', voice)
         self.assertIn('expandedVideo = !expandedVideo', video)
         self.assertIn('Icons.Default.FullscreenExit', video)
         self.assertIn('Icons.Default.Fullscreen', video)
