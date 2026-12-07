@@ -530,7 +530,7 @@ internal fun WifiTestApp(
                         text = { Column {
                             Text(tr("Selected chat: {0}", label))
                             Text(if (file != null) tr("File: {0}", file.names.single()) else tr("Add shared text to the message draft?"))
-                            if (file != null) Text(tr("The file is saved on this phone. Delivery is not yet available and requires a future update."))
+                            if (file != null) Text(tr("The file is saved on this phone. Delivery requires a compatible phone and the recipient’s acceptance."))
                             if (!ready) Text(tr("A remembered phone and enabled file transfers are required."))
                             shareError?.let { Text(tr(it)) }
                         } },

@@ -39,6 +39,9 @@ internal class AttachmentTransferWorker(
     private val enabled: () -> Boolean = { true },
     private val tickIntervalMillis: Long = 1_000L,
     private val now: () -> Long,
+    /** False requires an explicit local Accept for each new durable offer. */
+    private val autoAcceptDurable: Boolean = true,
+    private val onQueueDelivered: () -> Unit = {},
 ) : VerifiedAttachmentChannel.Listener, AutoCloseable {
     data class ReceiveTarget(val output: OutputStream, val discard: () -> Unit)
     data class ResumeTarget(val output: OutputStream, val prefix: InputStream, val checkpoint: Long,
@@ -219,6 +222,34 @@ internal class AttachmentTransferWorker(
         }
     }
 
+    /** The UI accepts only the currently displayed durable offer, bound to its exact ID. */
+    fun acceptDurable(expectedId: String): Boolean {
+        if (autoDurableTarget == null || beforeReceipt == null || !enabled()) return false
+        return post {
+            val offer = engine.pendingOffer()
+            if (!enabled() || offer == null || !offer.durable || offer.id != expectedId ||
+                engine.state.phase != AttachmentTransferEngine.Phase.OFFER_RECEIVED) return@post emptyList()
+            acceptPendingDurable(offer)
+        }
+    }
+
+    /** Runs on the worker only, after consent (or a configured standing permission). */
+    private fun acceptPendingDurable(offer: AttachmentSignalCodec.Frame.Offer): List<AttachmentSignalCodec.Frame> = try {
+        if (autoDurableReceipt?.invoke(offer) == true) engine.replayExpiredReceipt()
+        else {
+            val target = checkNotNull(autoDurableTarget).invoke(offer)
+            val result = engine.resume(target.output, target.prefix, target.checkpoint, target.discard, now())
+            if (result.isEmpty()) {
+                runCatching { target.output.close() }
+                if (runCatching { target.discard() }.isFailure) cleanupFailed = true
+            }
+            result
+        }
+    } catch (_: Exception) {
+        mutableIssue.value = "Could not save the received file. It will need to be retried."
+        engine.decline()
+    }
+
     /** Saves an already completed receiver file to a destination chosen by the local user. */
     fun saveCompleted(save: () -> Unit): Boolean = post {
         if (engine.state.phase != AttachmentTransferEngine.Phase.COMPLETE) return@post emptyList()
@@ -229,6 +260,9 @@ internal class AttachmentTransferWorker(
     @Volatile
     var onCompletedWhileAway: ((voice: Boolean, name: String) -> Unit)? = null
     private var announced: String? = null
+    /** A generic alert may be shown for an unanswered offer; null cancels it. */
+    @Volatile var onPendingDurableOffer: ((Boolean) -> Unit)? = null
+    private var announcedOffer: String? = null
 
     fun decline(): Boolean = post { engine.decline() }
     fun cancel(): Boolean = post { engine.cancel() }
@@ -309,24 +343,8 @@ internal class AttachmentTransferWorker(
                         val response = engine.receive(handle, frame, now())
                         if (frame is AttachmentSignalCodec.Frame.Offer && frame.durable && response.isEmpty() &&
                             engine.state.phase == AttachmentTransferEngine.Phase.OFFER_RECEIVED &&
-                            engine.state.transferId == frame.id && autoDurableTarget != null) {
-                            try {
-                                val pending = checkNotNull(engine.pendingOffer())
-                                if (autoDurableReceipt?.invoke(pending) == true) {
-                                    engine.replayExpiredReceipt()
-                                } else {
-                                    val target = autoDurableTarget.invoke(pending)
-                                    val resumed = engine.resume(target.output, target.prefix, target.checkpoint, target.discard, now())
-                                    if (resumed.isEmpty()) {
-                                        runCatching { target.output.close() }
-                                        if (runCatching { target.discard() }.isFailure) cleanupFailed = true
-                                    }
-                                    resumed
-                                }
-                            } catch (_: Exception) {
-                                mutableIssue.value = "Could not save the received file. It will need to be retried."
-                                engine.decline()
-                            }
+                            engine.state.transferId == frame.id && autoDurableTarget != null && autoAcceptDurable) {
+                            acceptPendingDurable(checkNotNull(engine.pendingOffer()))
                         } else response
                     }
                 }
@@ -348,6 +366,10 @@ internal class AttachmentTransferWorker(
             worker.execute {
                 if (preserveCheckpoint) pauseCheckpoint()
                 engine.close()
+                if (announcedOffer != null) {
+                    announcedOffer = null
+                    onPendingDurableOffer?.let { callback -> runCatching { callback(false) } }
+                }
                 if (runCatching { afterClose() }.isFailure) cleanupFailed = true
                 refresh(); worker.shutdown()
             }
@@ -411,7 +433,10 @@ internal class AttachmentTransferWorker(
                         // Failed deletion leaves the item and stops this session's queue pump.
                         val removed = channel.peerSupportsResume(handle) &&
                             runCatching { queueStore?.delete(peerPin, state.transferId) == true }.getOrDefault(false)
-                        if (removed) { queueDelivered = true; nextQueueCheck = 0L; mutableIssue.value = null }
+                        if (removed) {
+                            queueDelivered = true; nextQueueCheck = 0L; mutableIssue.value = null
+                            runCatching { onQueueDelivered() }
+                        }
                         else {
                             queueStopped = true
                             mutableIssue.value = "Could not remove the sent file from the waiting queue."
@@ -454,6 +479,11 @@ internal class AttachmentTransferWorker(
         }
     }
     private fun refresh() {
+        val pending = engine.state.takeIf { it.phase == AttachmentTransferEngine.Phase.OFFER_RECEIVED && it.durable }?.transferId
+        if (announcedOffer != pending) {
+            announcedOffer = pending
+            onPendingDurableOffer?.let { callback -> runCatching { callback(pending != null) } }
+        }
         mutableState.value = engine.state
         if (engine.pauseCloseFailed) {
             mutableIssue.value = "Could not close the partial file. It will need to be checked before retrying."

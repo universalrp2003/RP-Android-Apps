@@ -16,6 +16,7 @@ internal class AttachmentUiController(
     /** Null retains legacy receive behaviour and never advertises durable support. */
     private val durableReceiverFactory: (() -> DurableAttachmentReceiver)? = null,
     private val onDurableArrived: (AttachmentTransferEngine.Snapshot, Boolean) -> Unit = { _, _ -> },
+    private val onQueueDelivered: () -> Unit = {},
 ) : AutoCloseable {
     private val app = context.applicationContext
     private val directory = File(app.cacheDir, "secret-attachments")
@@ -80,7 +81,8 @@ internal class AttachmentUiController(
             }
         }, retireDurableIncoming = durableReceiverFactory != null,
             queuedOutbox = { AndroidAttachmentQueueStorage.open(app).outbox() },
-            enabled = enabled, now = SystemClock::elapsedRealtime)
+            enabled = enabled, now = SystemClock::elapsedRealtime, autoAcceptDurable = false,
+            onQueueDelivered = onQueueDelivered)
         // Relay completions to the session, which decides whether the chat was actually on screen.
         worker.onCompletedWhileAway = { voice, name ->
             if (!suppressLegacyArrival) {
@@ -187,6 +189,9 @@ internal class AttachmentUiController(
         storedAssetKey = null
         return encryptedStore?.deleteAsset(key) ?: true
     }
+
+    /** An offer is not opened or accepted until this explicit user action. */
+    fun acceptDurable(transferId: String): Boolean = worker.acceptDurable(transferId)
 
     fun accept(): Boolean = worker.accept {
         lastDownload = null

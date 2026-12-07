@@ -93,6 +93,9 @@ internal class VideoCallHolder private constructor(
             val local = localRenderer ?: return@MediaFactory null
             val remote = remoteRenderer ?: return@MediaFactory null
             activePeers.incrementAndGet()
+            // Select the call route after both people accepted but before WebRTC opens audio.
+            // Some devices do not reliably switch a running AudioTrack to a new route.
+            applyVideoSpeaker(true)
             // A device without a camera still joins: it just does not publish a video track.
             // Audio and video capture are authorized independently after the connection.
             val peer = VideoMediaPeer.start(app, initiator, true, true, true, ::canCapture, events,
@@ -118,7 +121,7 @@ internal class VideoCallHolder private constructor(
             }
         }, audio, { next ->
             mutableState.value = next
-            applyVideoSpeaker(next.connected)
+            applyVideoSpeaker(next.connecting || next.connected)
             // Feed the connection-check screen a real outcome rather than a separate guess.
             session.report.noteCallState("video", next.connected, next.connecting, next.error)
             // Keep alert state and UI objects on the main thread.
@@ -191,8 +194,8 @@ internal class VideoCallHolder private constructor(
     fun cameraOff() = coordinator.turnCameraOff()
     fun cameraOn() = coordinator.turnCameraOn()
     fun switchCamera() = coordinator.switchCamera()
-    /** Route to the loudspeaker while connected; release it the moment the call is not. */
-    private fun applyVideoSpeaker(connected: Boolean) {
+    /** Keep the selected route for setup and the connected call; release it on teardown. */
+    @Synchronized private fun applyVideoSpeaker(connected: Boolean) {
         if (connected && !speakerHeld) speakerHeld = runCatching { speakerRoute.setSpeaker(true) }.getOrDefault(false)
         else if (!connected && speakerHeld) { runCatching { speakerRoute.close() }; speakerHeld = false }
     }
@@ -201,7 +204,7 @@ internal class VideoCallHolder private constructor(
         if (!closed.compareAndSet(false, true)) return
         resumed.set(false); permissionPrompt.set(false); main.removeCallbacks(timer)
         // Always hand the audio route back, whoever took it last.
-        runCatching { speakerRoute.close() }; speakerHeld = false
+        applyVideoSpeaker(false)
         coordinator.hangup(); coordinator.shutdown()
         incoming.close(); ringback.close()
         main.post { releaseGraphicsIfClosed() }

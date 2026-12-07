@@ -71,7 +71,7 @@ internal fun AttachmentPanel(
                 // phone in this open chat is accepted automatically. Turning that switch off is
                 // what declines. Nothing is saved to Downloads unless the person taps Save.
                 Text(if (snapshot.voice) tr("Incoming voice message") else tr("Incoming file: {0}", name), fontSize = 12.sp)
-                Text(
+                if (!snapshot.durable) Text(
                     tr("Receiving automatically because transfers are on. Files stay inside " +
                         "this chat until you tap Save."),
                     fontSize = 11.sp,
@@ -79,18 +79,25 @@ internal fun AttachmentPanel(
                 if (!snapshot.voice && Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
                     Text(tr("Android 8–9 require shared-storage permission to save."), fontSize = 11.sp)
                 }
-                // Keyed on the offer itself, so switching the transfer switch off later does
-                // not silently re-accept a transfer that was already answered.
-                LaunchedEffect(snapshot.phase, snapshot.name, snapshot.size) {
-                    if (features.files) { storageNotice = null; controller.accept() } else controller.decline()
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (!features.files) {
-                        Button(onClick = { storageNotice = null; controller.accept() }) {
-                            Text(tr("Receive once"))
+                if (snapshot.durable) {
+                    Text(tr("Receive this saved file? It is encrypted and subject to its chosen lifetime; exported copies can remain."), fontSize = 11.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Button(onClick = { storageNotice = null; controller.acceptDurable(snapshot.transferId) }, enabled = features.files) {
+                            Text(tr("Receive"))
                         }
+                        TextButton(onClick = { controller.decline() }) { Text(tr("Decline")) }
                     }
-                    TextButton(onClick = { controller.decline() }) { Text(tr("Decline")) }
+                } else {
+                    // Legacy transfers retain the user's existing transfer-switch behavior.
+                    LaunchedEffect(snapshot.phase, snapshot.name, snapshot.size) {
+                        if (features.files) { storageNotice = null; controller.accept() } else controller.decline()
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (!features.files) {
+                            Button(onClick = { storageNotice = null; controller.accept() }) { Text(tr("Receive once")) }
+                        }
+                        TextButton(onClick = { controller.decline() }) { Text(tr("Decline")) }
+                    }
                 }
             }
             AttachmentTransferEngine.Phase.OFFER_SENT, AttachmentTransferEngine.Phase.SENDING,

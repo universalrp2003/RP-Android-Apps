@@ -751,6 +751,23 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         // opened with that phone.
         if (awayPeer != null) {
             synchronized(lock) {
+                // Capability is announced only when the peer-bound durable controller exists.
+                // Retry while this exact session remains current: either side may open slightly later.
+                if (mutableAttachments.value != null && attachmentHandle != null) scope.launch {
+                    while (true) {
+                        val current = synchronized(lock) {
+                            if (status.value != MlsSessionStatus.CONNECTED_MLS_VERIFIED ||
+                                attachmentSignals.handle() != attachmentHandle || mutableAttachments.value == null) false
+                            else {
+                                if (features.choices.value.files && !AppSwitches.blocked(AppSwitches.frozen(app), AppSwitches.Action.SEND_MESSAGE))
+                                    attachmentSignals.announceResume(attachmentHandle)
+                                true
+                            }
+                        }
+                        if (!current) break
+                        delay(20_000)
+                    }
+                }
                 awayPeer = null
                 connectionWanted = false
                 awayPoll?.cancel(); awayPoll = null; awayPollGeneration++
@@ -1036,13 +1053,25 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                     runCatching {
                         AttachmentUiController(app, attachmentSignals, handle, enabled = { features.choices.value.files &&
                                 !AppSwitches.blocked(AppSwitches.frozen(app), AppSwitches.Action.SEND_MESSAGE) &&
-                                attachmentPinFor(handle.peerId) == "${handle.peerId} ${handle.peerKey}" })
-                        // Durable automatic receive remains off until there is an explicit local
-                        // consent control and its end-to-end lifecycle is verified. An unadvertised
-                        // protocol must not be activated just because a peer sends an offer.
+                                attachmentPinFor(handle.peerId) == "${handle.peerId} ${handle.peerKey}" },
+                            durableReceiverFactory = { AndroidAttachmentQueueStorage.open(app).receiver(handle) },
+                            onDurableArrived = { snapshot, alreadyCompleted ->
+                                val pin = "${handle.peerId} ${handle.peerKey}"
+                                attachmentMailbox.refresh(pin)
+                                if (!alreadyCompleted && !chatVisible) ArrivedAttachment.announce(app, snapshot.voice, snapshot.name)
+                            }, onQueueDelivered = {
+                                attachmentMailbox.refresh("${handle.peerId} ${handle.peerKey}")
+                            })
                     }.getOrNull()
                         ?.also { controller ->
                             controller.encryptedStore = store
+                            controller.worker.onPendingDurableOffer = { pending ->
+                                if (!pending) ArrivedAttachment.cancelRequest(app)
+                                else {
+                                    val away = synchronized(lock) { !appVisible || !chatVisible }
+                                    if (away) ArrivedAttachment.request(app)
+                                }
+                            }
                             // Owner request: a voice note or file must not need the chat to be open
                             // to make itself known. Only announce when the chat is actually away.
                             controller.onArrivedWhileAway = { voice, name ->
@@ -1088,7 +1117,7 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                 }
                 if (attachmentSignals.receiveCapability(attachmentSignals.handle(), text)) {
                     // Only an announcement inside this verified handle can wake the sender's
-                    // peer-pinned outbox. This app does not yet advertise receiver support.
+                    // peer-pinned outbox after the receiver advertises its durable capability.
                     mutableAttachments.value?.worker?.wakeOutbox()
                     return
                 }

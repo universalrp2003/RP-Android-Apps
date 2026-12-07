@@ -323,7 +323,7 @@ class WifiTestActivity : FragmentActivity(), ConnectActions {
         mailbox.notice(pin, "Saving file on this phone…")
         val accepted = mailbox.enqueueDocument(pin, uri, lifetime) { result ->
             mailbox.notice(pin, when (result) {
-                is OfflineAttachmentQueue.Result.Saved -> "File saved on this phone. Delivery is not yet available and requires a future update."
+                is OfflineAttachmentQueue.Result.Saved -> "File saved on this phone. Delivery requires a compatible phone and the recipient’s acceptance."
                 is OfflineAttachmentQueue.Result.Failed -> result.reason
             })
         }

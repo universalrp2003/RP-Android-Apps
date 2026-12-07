@@ -71,11 +71,12 @@ class OfflineChatSafety(unittest.TestCase):
         self.assertIn('generation == awayPollGeneration', session)
         self.assertIn('awayPoll?.cancel(); awayPoll = null; awayPollGeneration++', session)
 
-    def test_resume_capability_is_not_advertised_before_durable_inbox_is_wired(self):
+    def test_resume_capability_is_advertised_only_with_a_durable_inbox(self):
         session = (WIFI / 'LanChatSession.kt').read_text()
         channel = (WIFI / 'VerifiedAttachmentChannel.kt').read_text()
         self.assertIn('attachmentSignals.receiveCapability(attachmentSignals.handle(), text)', session)
-        self.assertNotIn('attachmentSignals.announceResume(', session)
+        self.assertIn('attachmentSignals.announceResume(attachmentHandle)', session)
+        self.assertIn('if (mutableAttachments.value != null && attachmentHandle != null)', session)
         self.assertIn('handle != null && handle == current', channel)
         self.assertIn('current = null; listener = null; remoteResume = false', channel)
         controller = (WIFI / 'AttachmentUiController.kt').read_text()
@@ -144,11 +145,13 @@ class DeletionPeerBindingTest(unittest.TestCase):
         self.assertIn('!transport.isCurrentPeer(peerPin)', model)
 
 class DurableReceiveReadinessTest(unittest.TestCase):
-    def test_unadvertised_receiver_has_no_implicit_standing_permission(self):
+    def test_durable_receiver_requires_explicit_consent(self):
         session = (WIFI / 'LanChatSession.kt').read_text(encoding='utf-8')
         opening = session.split('mutableAttachments.value = attachmentHandle?.let', 1)[1].split('awayPeer = null', 1)[0]
-        self.assertNotIn('durableReceiverFactory =', opening)
+        self.assertIn('durableReceiverFactory =', opening)
+        self.assertIn('AndroidAttachmentQueueStorage.open(app).receiver(handle)', opening)
         worker = (WIFI / 'AttachmentTransferWorker.kt').read_text(encoding='utf-8')
         self.assertIn('frame.durable && autoDurableTarget == null && beforeReceipt == null', worker)
-        panel = (WIFI / 'AttachmentMailboxPanel.kt').read_text(encoding='utf-8')
-        self.assertIn('cannot receive saved files automatically yet', panel)
+        self.assertIn('autoAcceptDurable = false', (WIFI / 'AttachmentUiController.kt').read_text(encoding='utf-8'))
+        panel = (WIFI / 'AttachmentPanel.kt').read_text(encoding='utf-8')
+        self.assertIn('controller.acceptDurable(snapshot.transferId)', panel)

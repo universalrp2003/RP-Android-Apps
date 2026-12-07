@@ -15,7 +15,7 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
     enum class Phase { IDLE, OFFER_SENT, OFFER_RECEIVED, SENDING, RECEIVING, PAUSED, COMPLETE, DECLINED, CANCELLED, FAILED }
     data class Snapshot(val phase: Phase = Phase.IDLE, val name: String = "", val size: Long = 0,
                         val transferred: Long = 0, val voice: Boolean = false,
-                        val transferId: String = "", val outgoing: Boolean = false)
+                        val transferId: String = "", val outgoing: Boolean = false, val durable: Boolean = false)
     var state = Snapshot()
         private set
     private var outbound: AttachmentOutbound? = null
@@ -40,7 +40,7 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
         val safe = source.copy(sha256 = source.sha256.copyOf())
         offer = safe
         outbound = AttachmentOutbound(peer, safe, openSnapshot, now)
-        state = Snapshot(Phase.OFFER_SENT, safe.name, safe.size, voice = safe.voice, transferId = safe.id, outgoing = true)
+        state = Snapshot(Phase.OFFER_SENT, safe.name, safe.size, voice = safe.voice, transferId = safe.id, outgoing = true, durable = safe.durable)
         return listOf(safe.copy(sha256 = safe.sha256.copyOf()))
     }
 
@@ -86,7 +86,7 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
                 if (frame.durable) AttachmentSignalCodec.ControlKind.BUSY else AttachmentSignalCodec.ControlKind.DECLINE))
             val safe = frame.copy(sha256 = frame.sha256.copyOf())
             offer = safe; inbound = AttachmentInbound(peer, safe); deadline = after(now, OFFER_WAIT_MS)
-            state = Snapshot(Phase.OFFER_RECEIVED, safe.name, safe.size, voice = safe.voice, transferId = safe.id)
+            state = Snapshot(Phase.OFFER_RECEIVED, safe.name, safe.size, voice = safe.voice, transferId = safe.id, durable = safe.durable)
             return emptyList()
         }
         if (offer?.id != frame.id) return emptyList()

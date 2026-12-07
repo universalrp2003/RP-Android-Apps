@@ -11,13 +11,63 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** Worker-level exercise of the encrypted queue; production UI is not wired to this yet. */
+/** Worker-level exercises of the peer-bound encrypted queue and receive checkpoints. */
 class DurableAttachmentOutboxWorkerTest {
     @get:Rule val temp = TemporaryFolder()
     private val pinA = "aaaaaaaaaaaaaaaa " + "a".repeat(64)
     private val pinB = "bbbbbbbbbbbbbbbb " + "b".repeat(64)
     private val senderKey = SecretKeySpec(ByteArray(32) { (it + 1).toByte() }, "AES")
     private val receiverKey = SecretKeySpec(ByteArray(32) { (it + 40).toByte() }, "AES")
+
+    @Test fun savedFileRequiresRecipientConsentBeforeOpeningAndReceiptsFollowDurableCommit() = runBlocking {
+        val wires = LinkedBlockingQueue<Pair<Int, String>>()
+        val a = VerifiedAttachmentChannel { wires.offer(0 to it) }
+        val b = VerifiedAttachmentChannel { wires.offer(1 to it) }
+        val ah = a.openVerified(pinB)!!; val bh = b.openVerified(pinA)!!
+        val outbox = EncryptedAttachmentOutbox(temp.newFolder(), { senderKey })
+        val root = temp.newFolder()
+        val bytes = ByteArray(8192) { it.toByte() }
+        val item = outbox.enqueue(pinB, "photo.jpg", "image/jpeg", false, bytes.inputStream(), 86_400L)
+        val owner = DurableAttachmentReceiver { offer -> EncryptedAttachmentCheckpoint(root, { receiverKey }, bh, offer) }
+        val sender = AttachmentTransferWorker(a, ah, queuedOutbox = { outbox }, now = { 1L })
+        val receiver = AttachmentTransferWorker(b, bh, beforeReceipt = owner::commitBeforeReceipt,
+            autoDurableTarget = owner::openTarget, autoDurableReceipt = { owner.alreadyReceived(it) },
+            onCompleted = { state -> checkNotNull(owner.completed(state)); check(owner.release(state)); null },
+            now = { 1L }, autoAcceptDurable = false)
+        try {
+            assertTrue(sender.start()); assertTrue(receiver.start())
+            val capability = java.util.Base64.getEncoder().encodeToString(byteArrayOf(1, 9, 1, 1))
+            assertTrue(a.receiveCapability(ah, capability)); assertTrue(sender.wakeOutbox())
+            val offer = wires.poll(5, TimeUnit.SECONDS) ?: error("offer missing")
+            assertEquals(0, offer.first); assertTrue(b.receive(offer.second))
+            withTimeout(5_000) { receiver.state.first { it.phase == AttachmentTransferEngine.Phase.OFFER_RECEIVED && it.durable } }
+            assertTrue(outbox.list(pinB).any { it.offer.id == item.offer.id })
+            assertTrue(root.listFiles().orEmpty().isEmpty())
+            assertNull("No response before explicit consent", wires.poll(150, TimeUnit.MILLISECONDS))
+            assertTrue(receiver.acceptDurable("f".repeat(32)))
+            assertNull("A stale selection cannot accept a new offer", wires.poll(150, TimeUnit.MILLISECONDS))
+            assertTrue(root.listFiles().orEmpty().isEmpty())
+            assertTrue(receiver.acceptDurable(item.offer.id))
+            var rounds = 0
+            while (true) {
+                val (side, wire) = wires.poll(5, TimeUnit.SECONDS) ?: error("transfer stalled")
+                val frame = AttachmentSignalCodec.decode(wire)
+                if (side == 0) assertTrue(b.receive(wire)) else {
+                    if (frame is AttachmentSignalCodec.Frame.Control && frame.kind == AttachmentSignalCodec.ControlKind.RECEIVED) {
+                        assertNotNull("Receipt must follow durable commit", EncryptedAttachmentCheckpoint.completed(root, { receiverKey }, pinA).singleOrNull())
+                        assertTrue(outbox.list(pinB).isNotEmpty())
+                        assertTrue(a.receive(wire)); break
+                    }
+                    assertTrue(a.receive(wire))
+                }
+                assertTrue(++rounds < 30)
+            }
+            withTimeout(5_000) { while (outbox.list(pinB).isNotEmpty()) kotlinx.coroutines.delay(10) }
+            val saved = EncryptedAttachmentCheckpoint.completed(root, { receiverKey }, pinA).single()
+            assertEquals(86_400L, saved.lifetimeSeconds)
+            assertArrayEquals(bytes, EncryptedAttachmentCheckpoint.openCompleted(root, { receiverKey }, pinA, saved).use { it.readBytes() })
+        } finally { sender.close(); receiver.close(); a.close(); b.close() }
+    }
 
     @Test fun quietSameSessionAutomaticallyRetriesFromTheDurablePrefix() = runBlocking {
         val clock = java.util.concurrent.atomic.AtomicLong(1)
