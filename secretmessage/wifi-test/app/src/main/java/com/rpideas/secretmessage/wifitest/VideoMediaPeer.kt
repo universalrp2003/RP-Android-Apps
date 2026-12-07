@@ -25,7 +25,9 @@ import org.webrtc.VideoSink
 import org.webrtc.VideoSource
 import org.webrtc.VideoTrack
 import org.webrtc.audio.JavaAudioDeviceModule
-import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledThreadPoolExecutor
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -46,7 +48,11 @@ internal class VideoMediaPeer private constructor(
     private val onEglContext: (EglBase.Context) -> Unit,
     private val onFacingChanged: (Boolean) -> Unit,
 ) : VideoCallCoordinator.Media {
-    private val worker = Executors.newSingleThreadExecutor()
+    // Keep the executor's default shutdown policy: close() queues native disposal before
+    // shutdown, and cancelling queued immediate work could leak the audio/camera lease.
+    private val worker = ScheduledThreadPoolExecutor(1).apply { removeOnCancelPolicy = true }
+    private val transport = InitialMediaTransport()
+    @Volatile private var pendingGrace: ScheduledFuture<*>? = null
     private val closed = AtomicBoolean(false)
     private val connected = AtomicBoolean(false)
     // Serializes capture enablement against teardown, not against blocking camera shutdown.
@@ -71,6 +77,9 @@ internal class VideoMediaPeer private constructor(
     private var muted = false
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private val pendingIce = ArrayList<IceCandidate>()
+    private val diagnosticsLock = Any()
+    private var latestDiagnostics = DirectMediaDiagnostics()
+    private val statsInFlight = AtomicBoolean(false)
 
     /**
      * What this peer needs in order to keep a call open: the microphone, and the permission to use
@@ -178,11 +187,44 @@ internal class VideoMediaPeer private constructor(
         }
         if (offer) connection.createOffer(callback, MediaConstraints()) else connection.createAnswer(callback, MediaConstraints())
     }
+    /** Called by the coordinator timer during setup and while the call is connected. */
+    override fun sampleDiagnostics() = post { requestDiagnosticsStats() }
+
+    private fun requestDiagnosticsStats() {
+        val connection = peer ?: return
+        if (!statsInFlight.compareAndSet(false, true)) return
+        runCatching {
+            connection.getStats { report ->
+                statsInFlight.set(false)
+                val sample = runCatching {
+                    DirectMediaDiagnostics.fromStats(report.statsMap.values.map {
+                        DirectMediaStat(it.id, it.type, it.members)
+                    })
+                }.getOrNull() ?: return@getStats
+                publishDiagnostics { it.withStats(sample) }
+            }
+        }.onFailure { statsInFlight.set(false) }
+    }
+
+    private fun publishDiagnostics(update: (DirectMediaDiagnostics) -> DirectMediaDiagnostics) {
+        val next = synchronized(diagnosticsLock) {
+            latestDiagnostics = update(latestDiagnostics)
+            latestDiagnostics
+        }
+        if (!closed.get()) runCatching { events.diagnostics(next) }
+    }
+
     private val observer = object : PeerConnection.Observer {
         override fun onSignalingChange(state: PeerConnection.SignalingState?) = Unit
-        override fun onIceConnectionChange(state: PeerConnection.IceConnectionState?) = Unit
-        override fun onIceConnectionReceivingChange(receiving: Boolean) = Unit
-        override fun onIceGatheringChange(state: PeerConnection.IceGatheringState?) = Unit
+        override fun onIceConnectionChange(state: PeerConnection.IceConnectionState?) = post {
+            if (state != null) publishDiagnostics { it.copy(iceState = DirectIceState.from(state.name)) }
+        }
+        override fun onIceConnectionReceivingChange(receiving: Boolean) = post {
+            publishDiagnostics { it.copy(iceReceiving = receiving) }
+        }
+        override fun onIceGatheringChange(state: PeerConnection.IceGatheringState?) = post {
+            if (state != null) publishDiagnostics { it.copy(iceGatheringState = DirectIceGatheringState.from(state.name)) }
+        }
         override fun onIceCandidate(candidate: IceCandidate?) { if (candidate != null) post { if (permitted()) events.candidate(candidate.sdpMid, candidate.sdpMLineIndex, candidate.sdp) else fail() } }
         override fun onIceCandidatesRemoved(candidates: Array<out IceCandidate>?) = Unit
         override fun onAddStream(stream: MediaStream?) = Unit
@@ -198,14 +240,35 @@ internal class VideoMediaPeer private constructor(
             }
         }
         override fun onConnectionChange(state: PeerConnection.PeerConnectionState?) = post {
-            when (state) {
-                PeerConnection.PeerConnectionState.CONNECTED -> {
+            val kind = when (state) {
+                PeerConnection.PeerConnectionState.NEW -> InitialMediaTransport.State.NEW
+                PeerConnection.PeerConnectionState.CONNECTING -> InitialMediaTransport.State.CONNECTING
+                PeerConnection.PeerConnectionState.CONNECTED -> InitialMediaTransport.State.CONNECTED
+                PeerConnection.PeerConnectionState.DISCONNECTED -> InitialMediaTransport.State.DISCONNECTED
+                PeerConnection.PeerConnectionState.FAILED -> InitialMediaTransport.State.FAILED
+                PeerConnection.PeerConnectionState.CLOSED -> InitialMediaTransport.State.CLOSED
+                null -> return@post
+            }
+            publishDiagnostics { it.copy(connectionState = DirectConnectionState.from(state?.name)) }
+            requestDiagnosticsStats()
+            val action = transport.changed(kind)
+            if (kind != InitialMediaTransport.State.DISCONNECTED || action is InitialMediaTransport.Action.Wait) {
+                pendingGrace?.cancel(false)
+                pendingGrace = null
+            }
+            when (action) {
+                InitialMediaTransport.Action.Connected -> {
                     if (!remoteSet || !permitted()) { fail(); return@post }
                     connected.set(true); events.connected()
                 }
-                PeerConnection.PeerConnectionState.DISCONNECTED, PeerConnection.PeerConnectionState.FAILED,
-                PeerConnection.PeerConnectionState.CLOSED -> fail()
-                else -> Unit
+                is InitialMediaTransport.Action.Wait -> {
+                    // No microphone or camera is started until the first CONNECTED event.
+                    pendingGrace = worker.schedule({
+                        if (!closed.get() && transport.expired(action.token)) fail()
+                    }, InitialMediaTransport.GRACE_MS, TimeUnit.MILLISECONDS)
+                }
+                is InitialMediaTransport.Action.Stop -> fail()
+                InitialMediaTransport.Action.None -> Unit
             }
         }
     }
@@ -268,11 +331,13 @@ internal class VideoMediaPeer private constructor(
     }
     private fun close() {
         if (!disableCapture()) return
+        pendingGrace?.cancel(false)
         try { worker.execute { dispose() } } catch (_: RejectedExecutionException) { }
         worker.shutdown()
     }
     private fun fail() {
         if (!disableCapture()) return
+        pendingGrace?.cancel(false)
         dispose(); worker.shutdown(); runCatching { events.failed() }
     }
     private fun dispose() {

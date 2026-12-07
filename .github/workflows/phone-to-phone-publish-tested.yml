@@ -132,6 +132,7 @@ jobs:
           [[ "$VERSION" == "$source_version" && "$code" =~ ^[0-9]+$ ]] || { echo '::error::candidate version differs from source'; exit 1; }
           grep -Fq "package: name='com.rpideas.phonetophone' versionCode='$code' versionName='$VERSION'" "$RUNNER_TEMP/badging" \
             || { echo "::error::the APK does not report $VERSION / code $code"; exit 1; }
+          grep -Fq "sdkVersion:'29'" "$RUNNER_TEMP/badging" || { echo "::error::Phone to Phone must require Android 10 (API 29)"; exit 1; }
           ! grep -q application-debuggable "$RUNNER_TEMP/badging" || { echo "::error::the APK is debuggable"; exit 1; }
           "$tools/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/$apk" > "$RUNNER_TEMP/signer"
           grep -Fq 'Verified using v2 scheme (APK Signature Scheme v2): true' "$RUNNER_TEMP/signer"

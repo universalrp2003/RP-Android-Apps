@@ -13,7 +13,7 @@ class VideoCallCoordinatorTest {
 
     private class FakeMedia(val events: VideoCallCoordinator.MediaEvents) : VideoCallCoordinator.Media {
         var started = 0; var stops = 0; var switches = 0; var closed = 0; var muted = false; var cameraOk = true; var stopOk = true; var audioStarted = 0
-        var releaseImmediately = true; var released: (() -> Unit)? = null
+        var releaseImmediately = true; var released: (() -> Unit)? = null; var samples = 0
         val descriptions = mutableListOf<VideoCallCoordinator.DescriptionType>()
         override fun description(type: VideoCallCoordinator.DescriptionType, sdp: String) { descriptions.add(type) }
         override fun candidate(mid: String, line: Int, text: String) = Unit
@@ -22,6 +22,7 @@ class VideoCallCoordinatorTest {
         override fun switchCamera(): Boolean { switches++; return true }
         override fun stopCamera(): Boolean { stops++; return stopOk }
         override fun mute(value: Boolean) { muted = value }
+        override fun sampleDiagnostics() { samples++ }
         override fun closeWhenReleased(onReleased: () -> Unit) { stops++; closed++; if (releaseImmediately) onReleased() else released = onReleased }
     }
     private class Factory : VideoCallCoordinator.MediaFactory {
@@ -64,6 +65,37 @@ class VideoCallCoordinatorTest {
             fb.calls.single().events.description(VideoCallCoordinator.DescriptionType.ANSWER, sdp); pump()
         }
         fun close() { ca.shutdown(); cb.shutdown(); a.close(); b.close() }
+    }
+
+    @Test fun setupCountsAndMediaDiagnosticsSurviveFailureWithoutRawCandidateData() {
+        val f = Fixture(); f.inviteAndAccept()
+        val a = f.fa.calls.single(); val b = f.fb.calls.single()
+        f.ca.tick(); assertEquals(1, a.samples)
+        f.descriptions()
+        a.events.candidate("audio", 0, "candidate:1 1 udp 1 192.0.2.1 123 typ host")
+        f.pump()
+        b.events.candidate("audio", 0, "candidate:2 1 udp 1 192.0.2.2 456 typ srflx raddr 192.0.2.1 rport 123")
+        f.pump()
+        assertEquals(1, f.ca.snapshot().setup.descriptionsSent)
+        assertEquals(1, f.ca.snapshot().setup.descriptionsReceived)
+        assertEquals(1, f.ca.snapshot().setup.candidatesSent)
+        assertEquals(1, f.ca.snapshot().setup.candidatesReceived)
+        assertEquals(1, f.cb.snapshot().setup.reflexiveReceived)
+        val diagnostics = DirectMediaDiagnostics(
+            iceState = DirectIceState.FAILED,
+            connectionState = DirectConnectionState.FAILED,
+            dtlsState = DirectDtlsState.CONNECTFAILED,
+            pairsTotal = 4,
+            pairsFailed = 4,
+            statsAvailable = true,
+        )
+        a.events.diagnostics(diagnostics)
+        assertEquals(diagnostics, f.ca.snapshot().setup.media)
+        a.events.failed()
+        assertEquals("V02", f.ca.snapshot().setup.failureCode)
+        assertEquals(diagnostics, f.ca.snapshot().setup.media)
+        assertFalse(f.ca.snapshot().setup.toString().contains("192.0.2"))
+        f.close()
     }
 
     @Test fun camerasStartFrontOnlyAfterBothConsentDescriptionsAndConnection() {

@@ -33,6 +33,8 @@ internal class VoiceCallCoordinator(
         fun candidate(mid: String, line: Int, text: String)
         fun mute(value: Boolean)
         fun close()
+        /** Local-only coarse WebRTC evidence; default keeps fake/legacy adapters source-compatible. */
+        fun sampleDiagnostics() = Unit
         /** Real WebRTC overrides this: close() only schedules native audio disposal. */
         fun closeWhenReleased(onReleased: () -> Unit) { close(); onReleased() }
     }
@@ -43,13 +45,15 @@ internal class VoiceCallCoordinator(
         fun failed()
         fun failed(reason: VoiceMediaFailure) = failed()
         fun networkChanged() = failed()
+        fun diagnostics(diagnostics: DirectMediaDiagnostics) = Unit
     }
     fun interface MediaFactory { fun open(initiator: Boolean, events: MediaEvents): Media? }
     /** Counts only, never IP addresses, SDP, candidates, identifiers, credentials or audio. */
     data class SetupSummary(val descriptionsSent: Int = 0, val descriptionsReceived: Int = 0,
                             val candidatesSent: Int = 0, val candidatesReceived: Int = 0,
                             val reflexiveSent: Int = 0, val reflexiveReceived: Int = 0,
-                            val started: Boolean = false, val failureCode: String? = null)
+                            val started: Boolean = false, val failureCode: String? = null,
+                            val media: DirectMediaDiagnostics = DirectMediaDiagnostics())
     data class State(val handshake: VoiceHandshake.State = VoiceHandshake.State(), val connecting: Boolean = false,
                      val connected: Boolean = false, val error: String? = null, val muted: Boolean = false,
                      val setup: SetupSummary = SetupSummary(), val peerSpeaker: Boolean? = null)
@@ -113,6 +117,7 @@ internal class VoiceCallCoordinator(
         }
         if (state.connecting && connectionDeadline != 0L && time >= connectionDeadline) abort("Connection timed out", notifyPeer = true)
         else if (media != null && !canUseMicrophone()) abort("Microphone is unavailable", notifyPeer = true)
+        if (media != null && (state.connecting || state.connected)) media?.sampleDiagnostics()
     }
     @Synchronized fun mute(value: Boolean) {
         if (!usable() || !state.connected || !canUseMicrophone()) return
@@ -251,6 +256,12 @@ internal class VoiceCallCoordinator(
             override fun networkChanged() = synchronized(this@VoiceCallCoordinator) {
                 if (active(id)) abort("Network changed. Start a new voice call.", true)
             }
+            override fun diagnostics(diagnostics: DirectMediaDiagnostics) = synchronized(this@VoiceCallCoordinator) {
+                if (active(id) && state.setup.media != diagnostics) {
+                    state = state.copy(setup = state.setup.copy(media = diagnostics))
+                    emit()
+                }
+            }
         }
         openingMedia = true
         val opened = try { mediaFactory.open(initiator, events) } catch (_: Exception) { null }
@@ -338,6 +349,7 @@ internal class WebRtcVoiceMediaFactory(
             override fun candidate(mid: String, line: Int, text: String) = peer.remoteCandidate(mid, line, text)
             override fun mute(value: Boolean) = peer.mute(value)
             override fun close() = peer.close()
+            override fun sampleDiagnostics() = peer.sampleDiagnostics()
             override fun closeWhenReleased(onReleased: () -> Unit) = peer.closeWhenReleased(onReleased)
         }
     }

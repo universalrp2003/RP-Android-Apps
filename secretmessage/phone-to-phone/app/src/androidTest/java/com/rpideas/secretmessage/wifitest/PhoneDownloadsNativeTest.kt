@@ -18,6 +18,7 @@ class PhoneDownloadsNativeTest {
         assumeTrue(Build.VERSION.SDK_INT >= 29)
         val app = InstrumentationRegistry.getInstrumentation().targetContext
         val resolver = app.contentResolver
+        assertFalse("Android 10+ must not request legacy storage permission", PhoneDownloads.needsPermission(app))
         val bytes = "A completed PDF example".toByteArray()
         val id = IdentityStore.randomHex(16)
         val offer = AttachmentSignalCodec.Frame.Offer(id, "example.pdf", "application/octet-stream", bytes.size.toLong(),

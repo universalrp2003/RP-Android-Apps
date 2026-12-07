@@ -25,12 +25,12 @@ android {
 
     defaultConfig {
         applicationId = "com.rpideas.phonetophone"
-        minSdk = 26
+        minSdk = 29
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // versionCode rule: minor + 1 + patch, so 1.3.4 is 8.
-        versionCode = 8
-        versionName = "1.3.4"
+        // versionCode rule: minor + 1 + patch, so 1.3.6 is 10.
+        versionCode = 10
+        versionName = "1.3.6"
         buildConfigField("String", "APP_BRAND", "\"Phone to Phone\"")
         buildConfigField("boolean", "CALCULATOR_MODE_AVAILABLE", "false")
         buildConfigField("String", "INVITE_SCHEME", "\"phonetophone\"")

@@ -10,11 +10,12 @@ class VoiceCallCoordinatorTest {
     private val hash = (1..32).joinToString(":") { "%02X".format(it) }
     private val sdp get() = "v=0\r\na=fingerprint:sha-256 $hash\r\na=setup:actpass\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=rtcp-mux\r\n"
     private class FakeMedia(val events: VoiceCallCoordinator.MediaEvents) : VoiceCallCoordinator.Media {
-        var closed = false; var remoteDescription: String? = null; var muted = false
+        var closed = false; var remoteDescription: String? = null; var muted = false; var samples = 0
         override fun description(type: SessionDescription.Type, sdp: String) { remoteDescription = sdp }
         override fun candidate(mid: String, line: Int, text: String) = Unit
         override fun mute(value: Boolean) { muted = value }
         override fun close() { closed = true }
+        override fun sampleDiagnostics() { samples++ }
     }
     private class FakeFactory : VoiceCallCoordinator.MediaFactory {
         val calls = mutableListOf<Pair<Boolean, FakeMedia>>()
@@ -159,6 +160,24 @@ class VoiceCallCoordinatorTest {
         f.ca.hangup(); f.pump()
         assertEquals(2, f.ca.snapshot().setup.candidatesSent)
         assertTrue(f.ca.start(id)); assertEquals(VoiceCallCoordinator.SetupSummary(), f.ca.snapshot().setup)
+        f.ca.shutdown(); f.cb.shutdown()
+    }
+    @Test fun mediaDiagnosticsAreSampledDuringSetupAndSurviveFailure() {
+        val f = Fixture(); assertTrue(f.ca.start(id)); f.pump(); assertTrue(f.cb.accept()); f.pump()
+        val media = f.fa.calls.single().second
+        f.ca.tick(); assertEquals(1, media.samples)
+        val diagnostics = DirectMediaDiagnostics(
+            iceState = DirectIceState.CHECKING,
+            connectionState = DirectConnectionState.CONNECTING,
+            dtlsState = DirectDtlsState.CONNECTING,
+            pairsTotal = 3,
+            statsAvailable = true,
+        )
+        media.events.diagnostics(diagnostics)
+        assertEquals(diagnostics, f.ca.snapshot().setup.media)
+        media.events.failed(VoiceMediaFailure.TRANSPORT_FAILED)
+        assertEquals("M09", f.ca.snapshot().setup.failureCode)
+        assertEquals(diagnostics, f.ca.snapshot().setup.media)
         f.ca.shutdown(); f.cb.shutdown()
     }
     @Test fun diagnosticsRemainOnBothPhonesAfterLocalMediaFailureAndResetOnRetry() {
