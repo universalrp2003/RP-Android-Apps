@@ -718,7 +718,7 @@ def verify_about_links() -> None:
     if shared_links:
         expected_sister_tags = (
             'tagPrefix = "sms-guard"', 'version = "1.1.18"',
-            'tagPrefix = "live-guard"', 'publishedVersion = "3.13"',
+            'tagPrefix = "live-guard"', 'publishedVersion = "3.14"',
             'tagPrefix = "ramesh-radio"', 'version = "1.33"',
             'tagPrefix = "pulseeq"', 'version = "1.11"',
             'tagPrefix = "rp-vocal-remover-studio"', 'version = "0.1.16"',
@@ -1286,7 +1286,7 @@ def verify_site_versions_match_downloads() -> int:
     if expected_tags - {store_tag} - catalog_tags or store_tag in catalog_tags:
         raise ValueError("Current catalog and sister-app releases disagree.")
     website_only_tags = catalog_tags - (expected_tags - {store_tag})
-    if website_only_tags != {"phone-to-phone-v1.3.3", "kurippu-v1.3", "tamilan-keyboard-v1.5"}:
+    if website_only_tags != {"phone-to-phone-v1.3.3", "kurippu-v1.3", "tamilan-keyboard-v1.10"}:
         raise ValueError("The website's additive catalog may contain only its two previously cataloged apps and the separately published Phone to Phone release beyond the shared directory.")
     expected_tags = catalog_tags | {store_tag}
 
