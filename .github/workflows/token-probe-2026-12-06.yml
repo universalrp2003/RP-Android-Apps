@@ -16,14 +16,10 @@ jobs:
         shell: bash
         run: |
           say() { echo "::warning title=$1::$(printf '%s' "$2" | head -c 800 | tr '\n' ' ')"; }
-          a="probe-a-$GITHUB_RUN_ID"
-          b="probe-b-$GITHUB_RUN_ID"
-          c="probe-c-$GITHUB_RUN_ID"
-          # (a) plain REST call, no gh release wrapper, no target, no notes file
-          say "api create (no target)" "$(gh api -X POST "/repos/$GH_REPO/releases" -f tag_name="$a" -f name=probe 2>&1 | head -c 300)"
-          # (b) gh release create, target = this run's commit, notes file
-          say "cli create (target HEAD, notes file)" "$(gh release create "$b" --draft --latest=false --target "$GITHUB_SHA" --title probe --notes-file releases/live-guard-v3.14.md 2>&1 | head -c 300)"
-          # (c) gh release create with no target and inline notes
-          say "cli create (no target, inline notes)" "$(gh release create "$c" --draft --latest=false --title probe --notes probe 2>&1 | head -c 300)"
-          for t in "$a" "$b" "$c"; do gh release delete "$t" --yes --cleanup-tag >/dev/null 2>&1 || true; done
-          say "gh version" "$(gh --version | head -1)"
+          d="probe-assets-$GITHUB_RUN_ID"
+          head -c 2000000 /dev/urandom > "$RUNNER_TEMP/fake.apk"
+          printf 'deadbeef  fake.apk\n' > "$RUNNER_TEMP/fake.apk.sha256"
+          out="$(gh release create "$d" "$RUNNER_TEMP/fake.apk" "$RUNNER_TEMP/fake.apk.sha256" --draft --latest=false --target "$GITHUB_SHA" --title probe --notes-file releases/live-guard-v3.14.md 2>&1)" && ok=created || ok=failed
+          say "draft with two assets" "$ok :: $out"
+          say "did it survive" "$(gh release view "$d" --json isDraft,assets --jq '(.isDraft|tostring)+" "+([.assets[].name]|join(","))' 2>&1 | head -c 300)"
+          gh release delete "$d" --yes --cleanup-tag >/dev/null 2>&1 || true
