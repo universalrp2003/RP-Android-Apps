@@ -46,7 +46,14 @@
       "previous_sha256": "ed319798467416e3930cb25920b1d159d93283e24ca60c514bafc5d748b690b5",
       "release_note": "releases/tamilan-keyboard-v1.10.md",
       "previous_size": 180284,
-      "status": "not built yet; the pin is filled from the run the owner tests."
+      "status": "signed, emulator-verified (Android 8.1 and 15), NOT yet tested on the owner's phone; publication waits for that test and an explicit publish=true dispatch.",
+      "run_id": 47748698791,
+      "source": "c16f258013946a8321ff6613a696ece12f8fc552",
+      "artifact_id": 16030205690,
+      "artifact_digest": "sha256:96ca2db78d99dfac0b6fbf284a527f9baa8e84f0e21acac498ddb866b31df1fb",
+      "apk_size": 193776,
+      "apk_sha256": "0dfade77c0982159f373656e81cf58e56857f5d32a4c0961663bb2ff3aeb6da0",
+      "apk_sha256_note": "Printed by the candidate run's own verification.json and re-checked against the downloaded APK by the verify-or-publish workflow before any release."
     }
   },
   "superseded_keyboard_pins": {
