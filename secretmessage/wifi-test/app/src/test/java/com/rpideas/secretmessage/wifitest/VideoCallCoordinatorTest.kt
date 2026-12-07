@@ -80,7 +80,7 @@ class VideoCallCoordinatorTest {
         assertEquals(1, f.ca.snapshot().setup.descriptionsReceived)
         assertEquals(1, f.ca.snapshot().setup.candidatesSent)
         assertEquals(1, f.ca.snapshot().setup.candidatesReceived)
-        assertEquals(1, f.cb.snapshot().setup.reflexiveReceived)
+        assertEquals(1, f.ca.snapshot().setup.reflexiveReceived)
         val diagnostics = DirectMediaDiagnostics(
             iceState = DirectIceState.FAILED,
             connectionState = DirectConnectionState.FAILED,

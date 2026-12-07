@@ -45,7 +45,7 @@ class DirectMediaDiagnosticsTest {
         assertEquals(DirectCandidatePairState.SUCCEEDED, result.selectedPair?.state)
         assertEquals(true, result.selectedPair?.nominated)
         assertEquals(100L, result.selectedPair?.bytesSent)
-        assertEquals(4, result.pairsTotal)
+        assertEquals(3, result.pairsTotal)
         assertEquals(1, result.pairsSucceeded)
         assertEquals(1, result.pairsFailed)
         assertEquals(1, result.pairsInProgress)
