@@ -298,6 +298,37 @@ class AttachmentQueueKeystoreNativeTest {
         assertEquals(-1, source.readAt(0, target, 0, 1))
     }
 
+    @Test fun captureBarrierWaitsForAcceptedWorkAndRejectsNewWorkForTheSameKey() {
+        val unique = UUID.randomUUID().toString()
+        val alias = "test_attachment_queue_$unique"
+        val root = File(app.noBackupFilesDir, "test-attachment-queue-$unique")
+        val voiceDirectory = File(app.cacheDir, "secret-voice-notes").apply { mkdirs() }
+        val draft = File.createTempFile("voice-note-", ".m4a", voiceDirectory).apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val entered = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val results = LinkedBlockingQueue<String>()
+        val queue = OfflineAttachmentQueue(app) {
+            entered.countDown(); check(release.await(10, TimeUnit.SECONDS))
+            AndroidAttachmentQueueStorage.openAt(root, alias).outbox()
+        }
+        try {
+            assertTrue(queue.enqueueVoice(peerPin, draft) { results.offer("captured") })
+            assertTrue(entered.await(10, TimeUnit.SECONDS))
+            assertTrue(queue.pauseAndDrain(peerPin) { results.offer("drained") })
+            assertFalse(queue.enqueueVoice(peerPin, draft) { results.offer("unexpected") })
+            assertNull(results.poll(100, TimeUnit.MILLISECONDS))
+            release.countDown()
+            assertEquals("captured", results.poll(10, TimeUnit.SECONDS))
+            assertEquals("drained", results.poll(10, TimeUnit.SECONDS))
+            queue.resume(peerPin)
+            assertTrue(queue.enqueueVoice(peerPin, draft) { results.offer("resumed") })
+            assertEquals("resumed", results.poll(10, TimeUnit.SECONDS))
+        } finally {
+            release.countDown(); queue.close(); draft.delete(); root.deleteRecursively()
+            KeyStore.getInstance("AndroidKeyStore").apply { load(null); deleteEntry(alias) }
+        }
+    }
+
     @Test fun documentAndVoiceDraftAreEncryptedOnWorkerAndPinnedBeforeCallback() {
         val unique = UUID.randomUUID().toString()
         val alias = "test_attachment_queue_$unique"
