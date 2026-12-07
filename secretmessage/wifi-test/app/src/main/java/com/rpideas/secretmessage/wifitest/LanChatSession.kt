@@ -406,20 +406,28 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
             setFilesEnabled(false)
             current
         }
+        val completed = AtomicBoolean(false)
         fun finish(ok: Boolean) {
+            if (!completed.compareAndSet(false, true)) return
             attachmentMailbox.resumeCaptures(peerPin)
             clearingAttachments.set(false)
             runCatching { finished(ok) }
         }
-        val accepted = attachmentMailbox.pauseCaptures(peerPin) {
-            if (!offlineVoiceDrafts.forPeer(peerPin).cancel()) { finish(false); return@pauseCaptures }
-            fun removeStored() {
-                if (!attachmentMailbox.clearPeer(peerPin, ::finish)) finish(false)
-            }
-            if (controller == null) removeStored()
-            else if (!controller.quiesceForClear { stopped -> if (stopped) removeStored() else finish(false) }) finish(false)
+        val accepted = runCatching { attachmentMailbox.pauseCaptures(peerPin) {
+            try {
+                if (!offlineVoiceDrafts.forPeer(peerPin).cancel()) { finish(false); return@pauseCaptures }
+                fun removeStored() {
+                    if (!runCatching { attachmentMailbox.clearPeer(peerPin, ::finish) }.getOrDefault(false)) finish(false)
+                }
+                if (controller == null) removeStored()
+                else if (!controller.quiesceForClear { stopped -> if (stopped) removeStored() else finish(false) }) finish(false)
+            } catch (_: Exception) { finish(false) }
+        } }.getOrDefault(false)
+        if (!accepted) {
+            attachmentMailbox.resumeCaptures(peerPin)
+            clearingAttachments.set(false)
+            return false
         }
-        if (!accepted) { clearingAttachments.set(false); return false }
         return true
     }
 
