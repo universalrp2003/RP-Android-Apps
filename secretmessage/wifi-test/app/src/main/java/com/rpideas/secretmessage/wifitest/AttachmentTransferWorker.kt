@@ -38,10 +38,10 @@ internal class AttachmentTransferWorker(
     private val queuedOutbox: (() -> EncryptedAttachmentOutbox)? = null,
     private val enabled: () -> Boolean = { true },
     private val tickIntervalMillis: Long = 1_000L,
-    private val now: () -> Long,
     /** False requires an explicit local Accept for each new durable offer. */
     private val autoAcceptDurable: Boolean = true,
     private val onQueueDelivered: () -> Unit = {},
+    private val now: () -> Long,
 ) : VerifiedAttachmentChannel.Listener, AutoCloseable {
     data class ReceiveTarget(val output: OutputStream, val discard: () -> Unit)
     data class ResumeTarget(val output: OutputStream, val prefix: InputStream, val checkpoint: Long,
