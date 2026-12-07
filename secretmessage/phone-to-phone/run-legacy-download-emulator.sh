@@ -65,4 +65,4 @@ step=install-apks
 step=instrumentation
 timeout 180 "$ADB" shell am instrument -w -r -e class com.rpideas.secretmessage.wifitest.PhoneDownloadsNativeTest \
   com.rpideas.phonetophone.debug.test/androidx.test.runner.AndroidJUnitRunner | tee "$WORK/result.log"
-grep -q 'OK (3 tests)' "$WORK/result.log" || { echo '::error::Android 9 Downloads test failed'; exit 1; }
+grep -q 'OK (3 tests)' "$WORK/result.log"
