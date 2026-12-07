@@ -5,6 +5,21 @@ package com.rpideas.secretmessage.wifitest
 /** Tamil for the app's English texts ([Tr]); a text without an entry stays in English. */
 internal object TamilText {
     val words: Map<String, String> = hashMapOf(
+        "Auto-download files" to "கோப்புகளைத் தானாகப் பதிவிறக்கு",
+        "Older sender: receive now while connected, or decline." to "பழைய அனுப்புநர்: இணைப்பில் இருக்கும்போதே பெறவும் அல்லது மறுக்கவும்.",
+        "Cancel waiting file?" to "காத்திருக்கும் கோப்பை ரத்து செய்யவா?",
+        "Remove this file from this phone's waiting queue? A copy already received by the other person cannot be recalled." to "இந்தத் தொலைபேசியின் காத்திருப்புப் பட்டியலிலிருந்து கோப்பை நீக்கவா? மற்றவர் ஏற்கனவே பெற்ற நகலைத் திரும்பப் பெற முடியாது.",
+        "Remove waiting file" to "காத்திருக்கும் கோப்பை நீக்கு",
+        "Keep" to "வைத்திரு",
+        "Waiting file removed. A delivered copy cannot be recalled." to "காத்திருந்த கோப்பு நீக்கப்பட்டது. ஏற்கனவே சென்ற நகலைத் திரும்பப் பெற முடியாது.",
+        "Could not remove the waiting file. It may already be delivered." to "காத்திருக்கும் கோப்பை நீக்க முடியவில்லை. அது ஏற்கனவே சென்றிருக்கலாம்.",
+        "Download requested" to "பதிவிறக்கம் கோரப்பட்டது",
+        "Ready to request" to "பெறக் கோரலாம்",
+        "Sender must be online and keep the file. Both phones may need an update." to "அனுப்புநர் இணையத்தில் இருந்து கோப்பை வைத்திருக்க வேண்டும். இரு தொலைபேசிகளையும் புதுப்பிக்க வேண்டியிருக்கலாம்.",
+        "Download" to "பதிவிறக்கு",
+        "Download requested. Waiting for the sender." to "பதிவிறக்கம் கோரப்பட்டது. அனுப்புநருக்காகக் காத்திருக்கிறது.",
+        "Could not request this file." to "இந்தக் கோப்பைக் கோர முடியவில்லை.",
+        "Could not read saved file offers. They were not removed." to "சேமித்த கோப்புக் கோரிக்கைகளைப் படிக்க முடியவில்லை. அவை நீக்கப்படவில்லை.",
         "The shared file is unavailable or access has expired." to "பகிரப்பட்ட கோப்பு கிடைக்கவில்லை அல்லது அணுகல் காலாவதியாகிவிட்டது.",
         "The chat or file permissions changed. Open a remembered chat and try again." to "உரையாடல் அல்லது கோப்பு அனுமதி மாறிவிட்டது. நினைவில் உள்ள உரையாடலைத் திறந்து மீண்டும் முயற்சிக்கவும்.",
         "The file is saved on this phone. Delivery requires a compatible phone with file transfers enabled." to "கோப்பு இந்தத் தொலைபேசியில் சேமிக்கப்படும். அனுப்ப கோப்புப் பரிமாற்றம் இயக்கப்பட்ட இணக்கமான தொலைபேசி தேவை.",

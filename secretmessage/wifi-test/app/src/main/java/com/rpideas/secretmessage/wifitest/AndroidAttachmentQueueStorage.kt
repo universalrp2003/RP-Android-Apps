@@ -21,11 +21,20 @@ internal class AndroidAttachmentQueueStorage private constructor(
     private val root: File,
     private val secret: SecretKey,
 ) {
+    fun offers(): EncryptedAttachmentOffers = EncryptedAttachmentOffers(File(root, "offers"), { secret })
     fun outbox(): EncryptedAttachmentOutbox = EncryptedAttachmentOutbox(File(root, "outbox"), { secret })
 
     /** Call only after local consent and after matching the verified session to the saved peer. */
     fun checkpoint(peer: VerifiedAttachmentChannel.Handle, offer: AttachmentSignalCodec.Frame.Offer): EncryptedAttachmentCheckpoint =
         EncryptedAttachmentCheckpoint(File(root, "checkpoints"), { secret }, peer, offer)
+
+    /** Check a matching authenticated receipt without creating an empty checkpoint for an offer. */
+    fun hasCompleted(peer: VerifiedAttachmentChannel.Handle, offer: AttachmentSignalCodec.Frame.Offer): Boolean {
+        AttachmentSignalCodec.encode(offer)
+        val root = File(root, "checkpoints")
+        if (!File(root, offer.id).isDirectory) return false
+        return EncryptedAttachmentCheckpoint(root, { secret }, peer, offer).isComplete()
+    }
 
     /** Completed encrypted receives recoverable after process death; call from a worker. */
     fun completed(peerPin: String): List<AttachmentSignalCodec.Frame.Offer> =

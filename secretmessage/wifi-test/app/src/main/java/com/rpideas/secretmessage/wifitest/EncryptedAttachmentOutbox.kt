@@ -219,6 +219,15 @@ internal class EncryptedAttachmentOutbox(
         folder.deleteRecursively() && !folder.exists()
     }
 
+    /** Cancel only an undelivered snapshot; a racing receipt must never delete sent history. */
+    @Synchronized fun deletePending(peer: String, id: String): Boolean = synchronized(STORAGE_LOCK) {
+        val item = readItem(id)
+        require(item.peer == peer) { "Attachment belongs to another phone" }
+        if (deliveryTime(item) != null) return@synchronized false
+        val folder = File(directory, id)
+        folder.deleteRecursively() && !folder.exists()
+    }
+
     /** Remove only abandoned staging directories, not committed queue items. */
     @Synchronized fun removeIncomplete(): Boolean = synchronized(STORAGE_LOCK) {
         if (!directory.exists()) return@synchronized true

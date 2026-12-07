@@ -39,10 +39,9 @@ class CallSymbolUi(unittest.TestCase):
         self.assertIn('VoiceNotePanel(session, controller)', plus)
         panel = (JAVA / 'AttachmentPanel.kt').read_text()
         self.assertNotIn('Icons.Default.Add', panel)
-        # 1.1.0 changed *when* consent is asked: the switch above the chat is the standing
-        # permission, so an offer from the verified peer is accepted automatically, and the panel
-        # says so instead of asking per message.
-        self.assertIn('Receiving automatically because transfers are on', panel)
+        # Explicit receive unless the local auto-download switch is on.
+        self.assertIn('features.files && features.autoDownload', panel)
+        self.assertIn('features.files && !features.autoDownload', panel)
         self.assertIn('controller.accept()', panel)
         self.assertIn('controller.decline()', panel)
 

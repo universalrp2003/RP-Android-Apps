@@ -48,8 +48,7 @@ internal fun AttachmentPanel(
     val features by session.features.choices.collectAsState()
     val context = LocalContext.current
     var storageNotice by remember(controller) { mutableStateOf<String?>(null) }
-    // Since 1.1.0 a transfer is received automatically, so the Android 8-9 shared-storage
-    // permission is now requested at the only moment it is actually needed: an explicit Save.
+    // Android 8-9 shared-storage permission is requested only for an explicit Save.
     // A delayed result must never accept an offer, and never export silently either.
     val storagePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         storageNotice = if (granted) "Storage allowed. Tap Save file again."
@@ -65,17 +64,10 @@ internal fun AttachmentPanel(
         when (snapshot.phase) {
             AttachmentTransferEngine.Phase.IDLE -> Unit
             AttachmentTransferEngine.Phase.OFFER_RECEIVED -> {
-                // Owner request, 1.1.0: no per-message "accept?" tap, the same as WhatsApp.
-                // The switch above the chat ("File and voice message transfers") is the
-                // standing permission: while it is on, an offer from the verified, remembered
-                // phone in this open chat is accepted automatically. Turning that switch off is
-                // what declines. Nothing is saved to Downloads unless the person taps Save.
+                // Durable metadata requests are handled in chat; legacy peers may still offer
+                // a one-session receive here. Nothing is exported without an explicit Save.
                 Text(if (snapshot.voice) tr("Incoming voice message") else tr("Incoming file: {0}", name), fontSize = 12.sp)
-                if (!snapshot.durable) Text(
-                    tr("Receiving automatically because transfers are on. Files stay inside " +
-                        "this chat until you tap Save."),
-                    fontSize = 11.sp,
-                )
+                if (!snapshot.durable) Text(tr("Older sender: receive now while connected, or decline."), fontSize = 11.sp)
                 if (!snapshot.voice && Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
                     Text(tr("Android 8–9 require shared-storage permission to save."), fontSize = 11.sp)
                 }
@@ -88,12 +80,14 @@ internal fun AttachmentPanel(
                         TextButton(onClick = { controller.decline() }) { Text(tr("Decline")) }
                     }
                 } else {
-                    // Legacy transfers retain the user's existing transfer-switch behavior.
-                    LaunchedEffect(snapshot.phase, snapshot.name, snapshot.size) {
-                        if (features.files) { storageNotice = null; controller.accept() } else controller.decline()
+                    // Older peers cannot publish a durable announcement. Never auto-accept when
+                    // the new local auto-download setting is off.
+                    LaunchedEffect(snapshot.phase, snapshot.name, snapshot.size, features.autoDownload) {
+                        if (features.files && features.autoDownload) { storageNotice = null; controller.accept() }
+                        else if (!features.files) controller.decline()
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (!features.files) {
+                        if (features.files && !features.autoDownload) {
                             Button(onClick = { storageNotice = null; controller.accept() }) { Text(tr("Receive once")) }
                         }
                         TextButton(onClick = { controller.decline() }) { Text(tr("Decline")) }

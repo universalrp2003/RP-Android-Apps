@@ -29,7 +29,9 @@ internal object AttachmentSignalCodec {
                          /** Kind 10 requires a durable-resume response, never a legacy ACCEPT. */
                          val durable: Boolean = false,
                          /** Captured at send time; a waiting item does not expire before receipt. */
-                         val lifetimeSeconds: Long = 10_080L) : Frame
+                         val lifetimeSeconds: Long = 10_080L,
+                         /** Metadata only: never starts the one-transfer engine. */
+                         val manifest: Boolean = false) : Frame
         data class Chunk(override val id: String, val offset: Long, val data: ByteArray) : Frame
         /** Next byte expected, sent only after one chunk is safely written. */
         data class Progress(override val id: String, val nextOffset: Long) : Frame
@@ -37,14 +39,14 @@ internal object AttachmentSignalCodec {
         data class Resume(override val id: String, val nextOffset: Long) : Frame
         data class Control(override val id: String, val kind: ControlKind) : Frame
     }
-    enum class ControlKind(val wire: Int) { ACCEPT(2), DECLINE(3), FINISH(5), RECEIVED(6), CANCEL(7), ALREADY_RECEIVED(11), BUSY(12) }
+    enum class ControlKind(val wire: Int) { ACCEPT(2), DECLINE(3), FINISH(5), RECEIVED(6), CANCEL(7), ALREADY_RECEIVED(11), BUSY(12), REQUEST(14), WITHDRAW(15) }
 
     fun encode(frame: Frame): String {
         require(valid(frame)) { "invalid attachment frame" }
         val bytes = ByteArrayOutputStream()
         DataOutputStream(bytes).use { out ->
             out.writeByte(FORMAT); out.writeByte(KIND_ATTACHMENT); out.writeByte(VERSION)
-            out.writeByte(when (frame) { is Frame.Offer -> if (frame.durable) 10 else 1; is Frame.Chunk -> 4; is Frame.Progress -> 8; is Frame.Resume -> 9; is Frame.Control -> frame.kind.wire })
+            out.writeByte(when (frame) { is Frame.Offer -> if (frame.manifest) 13 else if (frame.durable) 10 else 1; is Frame.Chunk -> 4; is Frame.Progress -> 8; is Frame.Resume -> 9; is Frame.Control -> frame.kind.wire })
             out.write(frame.id.toByteArray(Charsets.US_ASCII))
             when (frame) {
                 is Frame.Offer -> {
@@ -75,15 +77,15 @@ internal object AttachmentSignalCodec {
             val idBytes = ByteArray(32); input.readFully(idBytes)
             val id = String(idBytes, Charsets.US_ASCII)
             val frame = when (kind) {
-                1, 10 -> {
+                1, 10, 13 -> {
                     val voice = input.readUnsignedByte()
                     if (voice !in 0..1) return null
                     val name = readString(input, MAX_NAME_BYTES); val mime = readString(input, MAX_MIME_BYTES)
                     val size = input.readLong(); val hash = ByteArray(32); input.readFully(hash)
                     // Early development snapshots used kind 10 without a lifetime. They migrate
                     // to the shortest preset rather than becoming unreadable.
-                    val lifetime = if (kind == 10 && input.available() > 0) input.readLong() else 10_080L
-                    Frame.Offer(id, name, mime, size, hash, voice == 1, durable = kind == 10, lifetimeSeconds = lifetime)
+                    val lifetime = if (kind in setOf(10, 13) && input.available() > 0) input.readLong() else 10_080L
+                    Frame.Offer(id, name, mime, size, hash, voice == 1, durable = kind != 1, lifetimeSeconds = lifetime, manifest = kind == 13)
                 }
                 4 -> {
                     val offset = input.readLong(); val length = input.readUnsignedShort()
@@ -104,7 +106,7 @@ internal object AttachmentSignalCodec {
     private fun valid(frame: Frame): Boolean {
         if (frame.id.length != 32 || !frame.id.all { it in '0'..'9' || it in 'a'..'f' }) return false
         return when (frame) {
-            is Frame.Offer -> frame.size in 1..AttachmentReceiveGuard.MAX_BYTES && frame.sha256.size == 32 &&
+            is Frame.Offer -> (!frame.manifest || frame.durable) && frame.size in 1..AttachmentReceiveGuard.MAX_BYTES && frame.sha256.size == 32 &&
                 (!frame.durable || frame.lifetimeSeconds in setOf(10_080L, 86_400L, 604_800L)) &&
                 frame.name.isNotBlank() && frame.name != "." && frame.name != ".." &&
                 frame.name.toByteArray(Charsets.UTF_8).size <= MAX_NAME_BYTES &&

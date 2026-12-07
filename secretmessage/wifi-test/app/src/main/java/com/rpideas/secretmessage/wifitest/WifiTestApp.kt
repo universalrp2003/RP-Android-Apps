@@ -100,7 +100,7 @@ internal fun WifiTestApp(
     LaunchedEffect(attachmentPin) { session.attachmentMailbox.select(attachmentPin) }
     val mailboxSnapshot by session.attachmentMailbox.state.collectAsStateWithLifecycle()
     val inlineAttachments = mailboxSnapshot.peerPin == attachmentPin && attachmentPin != null &&
-        (mailboxSnapshot.waiting.isNotEmpty() || mailboxSnapshot.sent.isNotEmpty() || mailboxSnapshot.received.isNotEmpty())
+        (mailboxSnapshot.waiting.isNotEmpty() || mailboxSnapshot.sent.isNotEmpty() || mailboxSnapshot.received.isNotEmpty() || mailboxSnapshot.offers.isNotEmpty())
     val attachmentState = attachments?.worker?.state?.collectAsStateWithLifecycle()?.value
     val unicodePeer by session.unicodePeer.collectAsStateWithLifecycle()
     AppUpdates.Control("Secret-Message", automatic = true)
@@ -464,7 +464,8 @@ internal fun WifiTestApp(
                                 },
                                 chatControls = {
                                     ChatFeatureControls(features.files, features.calls, settings.chatSoundEnabled, screenshotsAllowed,
-                                        session::setFilesEnabled, session::setCallsEnabled, viewModel::setChatSoundEnabled)
+                                        session::setFilesEnabled, session::setCallsEnabled, viewModel::setChatSoundEnabled,
+                                        features.autoDownload, session::setAutoDownload)
                                     // Status only now: the "+" that starts a transfer lives in the
                                     // composer's bottom-right corner, not above the messages.
                                     attachments?.let {

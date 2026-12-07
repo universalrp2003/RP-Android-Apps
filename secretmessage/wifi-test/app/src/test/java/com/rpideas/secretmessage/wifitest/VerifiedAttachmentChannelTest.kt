@@ -110,4 +110,18 @@ class VerifiedAttachmentChannelTest {
         assertFalse(channel.peerSupportsResume(handle))
         channel.close()
     }
+    @Test fun manualCapabilityIsSessionBoundAndNeverAssumed() {
+        val sent = ArrayList<String>()
+        val channel = VerifiedAttachmentChannel { sent.add(it); true }
+        val first = channel.openVerified(peer)!!
+        assertTrue(channel.announceManual(first))
+        val wire = sent.single()
+        assertNull(AttachmentSignalCodec.decode(wire)); assertNull(PayloadCodec.decode(wire))
+        assertTrue(channel.receiveCapability(null, wire)); assertFalse(channel.peerSupportsManual(first))
+        assertTrue(channel.receiveCapability(first, wire)); assertTrue(channel.peerSupportsManual(first))
+        channel.close()
+        val second = channel.openVerified(peer)!!
+        assertTrue(channel.receiveCapability(first, wire)); assertFalse(channel.peerSupportsManual(second))
+        channel.close()
+    }
 }

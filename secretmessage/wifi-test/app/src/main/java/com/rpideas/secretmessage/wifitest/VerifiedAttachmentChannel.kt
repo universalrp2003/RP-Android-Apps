@@ -18,6 +18,7 @@ internal class VerifiedAttachmentChannel private constructor(private val sendBou
     private var current: Handle? = null
     private var listener: Listener? = null
     private var remoteResume = false
+    private var remoteManual = false
 
     @Synchronized fun openVerified(peerPin: String): Handle? {
         if (current != null || generation == Long.MAX_VALUE) return null
@@ -35,12 +36,16 @@ internal class VerifiedAttachmentChannel private constructor(private val sendBou
     fun announceResume(handle: Handle): Boolean = sendWire(handle, RESUME_CAPABILITY)
 
     /** Recognition is bound to the exact verified session, never a remembered device alone. */
+    fun announceManual(handle: Handle): Boolean = sendWire(handle, MANUAL_CAPABILITY)
     @Synchronized fun receiveCapability(handle: Handle?, wire: String): Boolean {
-        if (wire != RESUME_CAPABILITY) return false
-        if (handle != null && handle == current) remoteResume = true
+        if (wire != RESUME_CAPABILITY && wire != MANUAL_CAPABILITY) return false
+        if (handle != null && handle == current) {
+            if (wire == RESUME_CAPABILITY) remoteResume = true else remoteManual = true
+        }
         return true // recognized control data must never be displayed as chat
     }
     @Synchronized fun peerSupportsResume(handle: Handle): Boolean = handle == current && remoteResume
+    @Synchronized fun peerSupportsManual(handle: Handle): Boolean = handle == current && remoteManual
 
     @Synchronized fun attach(handle: Handle, receiver: Listener): Boolean {
         if (handle != current || listener != null) return false
@@ -77,7 +82,7 @@ internal class VerifiedAttachmentChannel private constructor(private val sendBou
         val target = synchronized(this) {
             val h = current ?: return
             val l = listener
-            current = null; listener = null; remoteResume = false
+            current = null; listener = null; remoteResume = false; remoteManual = false
             h to l
         }
         runCatching { target.second?.onClosed(target.first) }
@@ -87,6 +92,7 @@ internal class VerifiedAttachmentChannel private constructor(private val sendBou
         fun withBoundSend(send: (Handle, String) -> Boolean) = VerifiedAttachmentChannel(send)
 
         // Format 1, kind 9, version 1, durable checkpoint resume and receipt support.
+        private val MANUAL_CAPABILITY: String = java.util.Base64.getEncoder().encodeToString(byteArrayOf(1, 9, 1, 2))
         private val RESUME_CAPABILITY: String = java.util.Base64.getEncoder().encodeToString(byteArrayOf(1, 9, 1, 1))
     }
 }

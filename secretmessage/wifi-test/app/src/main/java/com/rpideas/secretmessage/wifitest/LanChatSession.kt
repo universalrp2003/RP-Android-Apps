@@ -144,6 +144,10 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
         features.setFiles(enabled)
         if (!enabled) mutableAttachments.value?.worker?.cancel()
     }
+    fun setAutoDownload(enabled: Boolean) {
+        features.setAutoDownload(enabled)
+        mutableAttachments.value?.worker?.wakeManual()
+    }
     fun setCallsEnabled(enabled: Boolean) {
         features.setCalls(enabled)
         if (!enabled) {
@@ -378,6 +382,14 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
             peerPin != "${handle.peerId} ${handle.peerKey}" || attachmentPinFor(handle.peerId) != peerPin ||
             !features.choices.value.files || AppSwitches.blocked(AppSwitches.frozen(app), AppSwitches.Action.SEND_MESSAGE)) false
         else mutableAttachments.value?.worker?.retryOutbox() == true
+    }
+
+    /** Cancellation is local; a peer may already have received a copy. */
+    fun cancelSavedFile(peerPin: String, id: String, finished: (Boolean) -> Unit): Boolean = synchronized(lock) {
+        val handle = attachmentSignals.handle()
+        if (handle != null && peerPin == "${handle.peerId} ${handle.peerKey}") {
+            mutableAttachments.value?.worker?.cancelQueued(id, finished) ?: false
+        } else attachmentMailbox.cancelWaiting(peerPin, id, finished)
     }
 
     fun attachmentPinFor(deviceId: String): String? = PeerPins.fullPinFor(identity.pins(), deviceId)
@@ -1095,7 +1107,8 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                                 if (!alreadyCompleted && !chatVisible) ArrivedAttachment.announce(app, snapshot.voice, snapshot.name)
                             }, onQueueDelivered = {
                                 attachmentMailbox.refresh("${handle.peerId} ${handle.peerKey}")
-                            })
+                            }, automaticDownload = { features.choices.value.autoDownload },
+                            onOffersChanged = { attachmentMailbox.refresh("${handle.peerId} ${handle.peerKey}") })
                     }.getOrNull()
                         ?.also { controller ->
                             controller.encryptedStore = store
@@ -1123,7 +1136,10 @@ internal class LanChatSession(context: Context) : SecretMessageMlsTransport {
                                 attachmentSignals.handle() != attachmentHandle || mutableAttachments.value !== durableController) false
                             else {
                                 if (features.choices.value.files && !AppSwitches.blocked(AppSwitches.frozen(app), AppSwitches.Action.SEND_MESSAGE))
-                                    attachmentSignals.announceResume(attachmentHandle)
+                                    {
+                                        attachmentSignals.announceManual(attachmentHandle)
+                                        attachmentSignals.announceResume(attachmentHandle)
+                                    }
                                 true
                             }
                         }

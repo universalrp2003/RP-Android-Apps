@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -71,7 +72,7 @@ internal fun AttachmentMailboxPanel(session: LanChatSession, mailbox: Attachment
                 if (snapshot.loading) Text(tr("Checking saved files…"))
                 snapshot.issue?.let { Text(tr(it)) }
                 message?.let { Text(tr(it)) }
-                if (!snapshot.loading && snapshot.issue == null && snapshot.waiting.isEmpty() && snapshot.received.isEmpty()) {
+                if (!snapshot.loading && snapshot.issue == null && snapshot.waiting.isEmpty() && snapshot.received.isEmpty() && snapshot.offers.isEmpty()) {
                     Text(tr("No saved files in this chat."))
                 }
                 if (snapshot.waiting.isNotEmpty()) {
@@ -112,6 +113,7 @@ internal fun AttachmentChatItems(session: LanChatSession, mailbox: AttachmentMai
     val handler = remember { Handler(Looper.getMainLooper()) }
     var exporting by remember(peerPin) { mutableStateOf<Pair<AttachmentSignalCodec.Frame.Offer, Boolean>?>(null) }
     var notice by remember(peerPin) { mutableStateOf<String?>(null) }
+    var cancelItem by remember(peerPin) { mutableStateOf<AttachmentSignalCodec.Frame.Offer?>(null) }
     // An external export belongs to Android's document provider; do not silently create a public copy.
     // Remember the selected URI only while this chat is alive; an exported copy remains in the chosen location.
     val saved = remember(peerPin) { mutableStateMapOf<String, android.net.Uri>() }
@@ -128,10 +130,36 @@ internal fun AttachmentChatItems(session: LanChatSession, mailbox: AttachmentMai
         }
     }
     if (snapshot.peerPin != peerPin) return
+    cancelItem?.let { item ->
+        AlertDialog(onDismissRequest = { cancelItem = null }, title = { Text(tr("Cancel waiting file?")) },
+            text = { Text(tr("Remove this file from this phone's waiting queue? A copy already received by the other person cannot be recalled.")) },
+            confirmButton = { TextButton(onClick = {
+                cancelItem = null
+                if (!session.cancelSavedFile(peerPin, item.id) { ok -> handler.post {
+                    notice = if (ok) "Waiting file removed. A delivered copy cannot be recalled." else "Could not remove the waiting file. It may already be delivered."
+                } }) notice = "Could not remove the waiting file. It may already be delivered."
+            }) { Text(tr("Remove waiting file")) } },
+            dismissButton = { TextButton(onClick = { cancelItem = null }) { Text(tr("Keep")) } })
+    }
     val rows = snapshot.waiting.map { Triple(it, true, false) } +
         snapshot.sent.map { Triple(it, true, true) } + snapshot.received.map { Triple(it, false, true) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         notice?.let { Text(tr(it)) }
+        snapshot.offers.forEach { entry -> key("offer:" + entry.offer.id) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+                Column(Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(16.dp))
+                    .background(com.rpideas.secretmessage.preview.ui.Panel).padding(horizontal = 10.dp, vertical = 6.dp)) {
+                    Text(AttachmentUiController.safeName(entry.offer.name))
+                    Text(tr(if (entry.requested) "Download requested" else "Ready to request"))
+                    Text(tr("Sender must be online and keep the file. Both phones may need an update."), fontSize = 11.sp)
+                    if (!entry.requested) TextButton(onClick = {
+                        if (!mailbox.requestDownload(peerPin, entry.offer.id) { ok -> handler.post {
+                            notice = if (ok) "Download requested. Waiting for the sender." else "Could not request this file."
+                        } }) notice = "Could not request this file."
+                    }) { Text(tr("Download")) }
+                }
+            }
+        } }
         rows.forEach { (item, outgoing, delivered) -> key((if (outgoing) "out:" else "in:") + item.id) {
             val uri = saved[(if (outgoing) "out:" else "in:") + item.id]
             Row(Modifier.fillMaxWidth(), horizontalArrangement = if (outgoing) Arrangement.End else Arrangement.Start) {
@@ -150,6 +178,7 @@ internal fun AttachmentChatItems(session: LanChatSession, mailbox: AttachmentMai
                                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             if (runCatching { context.startActivity(intent) }.isFailure) notice = "No app could open this file."
                         }) { Text(tr("Open")) }
+                        if (outgoing && !delivered) TextButton(onClick = { cancelItem = item }) { Text(tr("Cancel")) }
                         if (item.voice) MailboxVoicePlayer(session, mailbox, peerPin, item, outgoing)
                     }
                 }

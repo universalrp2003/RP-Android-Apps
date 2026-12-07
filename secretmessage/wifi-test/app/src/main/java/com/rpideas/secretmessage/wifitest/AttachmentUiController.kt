@@ -17,6 +17,8 @@ internal class AttachmentUiController(
     private val durableReceiverFactory: (() -> DurableAttachmentReceiver)? = null,
     private val onDurableArrived: (AttachmentTransferEngine.Snapshot, Boolean) -> Unit = { _, _ -> },
     private val onQueueDelivered: () -> Unit = {},
+    private val automaticDownload: () -> Boolean = { false },
+    private val onOffersChanged: () -> Unit = {},
 ) : AutoCloseable {
     private val app = context.applicationContext
     private val directory = File(app.cacheDir, "secret-attachments")
@@ -82,7 +84,11 @@ internal class AttachmentUiController(
         }, retireDurableIncoming = durableReceiverFactory != null,
             queuedOutbox = { AndroidAttachmentQueueStorage.open(app).outbox() },
             enabled = enabled, now = SystemClock::elapsedRealtime, autoAcceptDurable = true,
-            onQueueDelivered = onQueueDelivered)
+            onQueueDelivered = onQueueDelivered,
+            manualOffers = { AndroidAttachmentQueueStorage.open(app).offers() },
+            automaticDownload = automaticDownload,
+            alreadyComplete = { AndroidAttachmentQueueStorage.open(app).hasCompleted(handle, it) },
+            onOffersChanged = onOffersChanged)
         // Relay completions to the session, which decides whether the chat was actually on screen.
         worker.onCompletedWhileAway = { voice, name ->
             if (!suppressLegacyArrival) {

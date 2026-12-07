@@ -51,11 +51,10 @@ class AttachmentPolicyTest(unittest.TestCase):
         legacy_read = [p for p in manifest.findall('uses-permission') if p.get(android+'name') == 'android.permission.READ_EXTERNAL_STORAGE']
         self.assertEqual(len(legacy_read), 1)
         self.assertEqual(legacy_read[0].get(android+'maxSdkVersion'), '28')
-        # 1.1.0 accepts a transfer automatically while the transfers switch is on (owner request:
-        # no per-message permission). The guarantee that must survive that change is unchanged:
-        # receiving does NOT write outside the app. Only an explicit Save exports, and it says so.
+        # Receiving does not write outside the app. Only an explicit Save exports.
         self.assertIn('storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)', panel)
-        self.assertIn('Files stay inside', panel)
+        self.assertIn('features.autoDownload', panel)
+        self.assertIn('features.files && !features.autoDownload', panel)
         self.assertIn('Saving creates a copy outside this app', panel)
         self.assertIn('onSave(name)', panel)
         # A declined or switched-off transfer must still be able to say no without a rescue path

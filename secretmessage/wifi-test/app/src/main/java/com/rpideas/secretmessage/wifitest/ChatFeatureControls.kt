@@ -1,6 +1,7 @@
 package com.rpideas.secretmessage.wifitest
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
@@ -34,7 +35,8 @@ import com.rpideas.secretmessage.preview.ui.PanelRaised
 /** Local controls, not claims about the peer's settings. */
 @Composable
 internal fun ChatFeatureControls(files: Boolean, calls: Boolean, sound: Boolean, screenshots: Boolean,
-                                 onFiles: (Boolean) -> Unit, onCalls: (Boolean) -> Unit, onSound: (Boolean) -> Unit) {
+                                 onFiles: (Boolean) -> Unit, onCalls: (Boolean) -> Unit, onSound: (Boolean) -> Unit,
+                                 autoDownload: Boolean, onAutoDownload: (Boolean) -> Unit) {
     // One row, four things: the three switches and the screenshot state.
     //
     // The screenshot sentence used to sit on a line of its own under the switches, which cost a
@@ -42,6 +44,7 @@ internal fun ChatFeatureControls(files: Boolean, calls: Boolean, sound: Boolean,
     // an orange arrow towards this row — "move screenshot camera to the voice call file attach on
     // off line". The camera is now the fourth item and the sentence survives as what a screen
     // reader says, so nothing the person is told has changed, only where it is drawn.
+    Column {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 8.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -64,6 +67,11 @@ internal fun ChatFeatureControls(files: Boolean, calls: Boolean, sound: Boolean,
                 modifier = Modifier.size(15.dp),
             )
         }
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        FeatureSwitch(Icons.Default.Download, tr("Auto-download files"), autoDownload, onAutoDownload)
+        Text(tr("Auto-download files"), color = Muted, fontSize = 12.sp)
+    }
     }
 }
 

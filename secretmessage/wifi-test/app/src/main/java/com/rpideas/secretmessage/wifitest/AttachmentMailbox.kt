@@ -33,6 +33,7 @@ internal class AttachmentMailbox(
         val sent: List<AttachmentSignalCodec.Frame.Offer> = emptyList(),
         val issue: String? = null,
         val notice: String? = null,
+        val offers: List<EncryptedAttachmentOffers.Entry> = emptyList(),
     )
     private val app = context.applicationContext
     private val worker = Executors.newSingleThreadScheduledExecutor()
@@ -82,12 +83,13 @@ internal class AttachmentMailbox(
                 val waiting = store.outbox().list(peerPin).map { it.offer }
                 val received = store.completed(peerPin)
                 val sent = store.outbox().sent(peerPin).map { it.offer }
-                Triple(waiting, received, sent)
+                val offers = store.offers().list(peerPin).filter { entry -> received.none { it.id == entry.offer.id } }
+                listOf(waiting, received, sent) to offers
             }
             synchronized(lock) {
                 if (generation != request || mutable.value.peerPin != peerPin) return@synchronized
                 mutable.value = result.fold(
-                    onSuccess = { (waiting, received, sent) -> Snapshot(peerPin, false, waiting, received, sent, notice = notices[peerPin]) },
+                    onSuccess = { (items, offers) -> Snapshot(peerPin, false, items[0], items[1], items[2], notice = notices[peerPin], offers = offers) },
                     onFailure = { mutable.value.copy(loading = false, issue = "Could not read saved files. They were not removed.") },
                 )
             }
@@ -123,6 +125,29 @@ internal class AttachmentMailbox(
             refresh(result.peerPin)
         }
         runCatching { finished(result) }
+    }
+
+    /** Save the local choice before sending any request; it survives reconnect and process death. */
+    fun requestDownload(peerPin: String, id: String, finished: (Boolean) -> Unit): Boolean {
+        if (!validPin(peerPin)) return false
+        return submit {
+            val ok = runCatching { storageFactory().offers().request(peerPin, id) }.getOrDefault(false)
+            if (ok) { runCatching { wake(peerPin) }; refresh(peerPin) }
+            runCatching { finished(ok) }
+        }
+    }
+
+    /** Offline only: the live worker serializes cancellation if this peer is connected. */
+    fun cancelWaiting(peerPin: String, id: String, finished: (Boolean) -> Unit): Boolean {
+        if (!validPin(peerPin)) return false
+        return submit {
+            val ok = runCatching {
+                val outbox = storageFactory().outbox()
+                outbox.deletePending(peerPin, id)
+            }.getOrDefault(false)
+            if (ok) refresh(peerPin)
+            runCatching { finished(ok) }
+        }
     }
 
     /** Export only a completed authenticated receive, and only after the person chooses a URI. */

@@ -36,7 +36,7 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
 
     /** A fresh random ID and private immutable snapshot are supplied by the owner. */
     fun offer(source: AttachmentSignalCodec.Frame.Offer, openSnapshot: () -> InputStream, now: Long): List<AttachmentSignalCodec.Frame> {
-        if (state.phase != Phase.IDLE || now < 0 || runCatching { AttachmentSignalCodec.encode(source) }.isFailure) return emptyList()
+        if (source.manifest || state.phase != Phase.IDLE || now < 0 || runCatching { AttachmentSignalCodec.encode(source) }.isFailure) return emptyList()
         val safe = source.copy(sha256 = source.sha256.copyOf())
         offer = safe
         outbound = AttachmentOutbound(peer, safe, openSnapshot, now)
@@ -82,6 +82,7 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
     fun receive(from: VerifiedAttachmentChannel.Handle, frame: AttachmentSignalCodec.Frame, now: Long): List<AttachmentSignalCodec.Frame> {
         if (from != peer || now < 0 || runCatching { AttachmentSignalCodec.encode(frame) }.isFailure) return emptyList()
         if (frame is AttachmentSignalCodec.Frame.Offer) {
+            if (frame.manifest) return emptyList()
             if (state.phase != Phase.IDLE) return listOf(AttachmentSignalCodec.Frame.Control(frame.id,
                 if (frame.durable) AttachmentSignalCodec.ControlKind.BUSY else AttachmentSignalCodec.ControlKind.DECLINE))
             val safe = frame.copy(sha256 = frame.sha256.copyOf())
@@ -93,6 +94,7 @@ internal class AttachmentTransferEngine(private val peer: VerifiedAttachmentChan
         if (tick(now).isNotEmpty()) return control(AttachmentSignalCodec.ControlKind.CANCEL)
         return when (frame) {
             is AttachmentSignalCodec.Frame.Control -> when (frame.kind) {
+                AttachmentSignalCodec.ControlKind.REQUEST, AttachmentSignalCodec.ControlKind.WITHDRAW -> emptyList()
                 AttachmentSignalCodec.ControlKind.ACCEPT -> {
                     if (state.phase != Phase.OFFER_SENT) emptyList()
                     else if (offer?.durable == true) failWithCancel()

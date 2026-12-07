@@ -41,6 +41,11 @@ internal class AttachmentTransferWorker(
     /** False requires an explicit local Accept for each new durable offer. */
     private val autoAcceptDurable: Boolean = true,
     private val onQueueDelivered: () -> Unit = {},
+    /** When installed, announcements and requests persist separately from the transfer engine. */
+    private val manualOffers: (() -> EncryptedAttachmentOffers)? = null,
+    private val automaticDownload: () -> Boolean = { false },
+    private val alreadyComplete: (AttachmentSignalCodec.Frame.Offer) -> Boolean = { false },
+    private val onOffersChanged: () -> Unit = {},
     private val now: () -> Long,
 ) : VerifiedAttachmentChannel.Listener, AutoCloseable {
     data class ReceiveTarget(val output: OutputStream, val discard: () -> Unit)
@@ -76,6 +81,14 @@ internal class AttachmentTransferWorker(
     private var queueStopped = false
     private var nextQueueCheck = 0L
     private var timeoutRetryAt: Long? = null
+    private var offerStore: EncryptedAttachmentOffers? = null
+    private val requestedByPeer = mutableSetOf<String>()
+    private val seenOffers = mutableSetOf<String>()
+    private val completedOffers = mutableSetOf<String>()
+    private var nextManualCheck = 0L
+    private fun offers() = offerStore ?: checkNotNull(manualOffers).invoke().also { offerStore = it }
+    private fun completed(offer: AttachmentSignalCodec.Frame.Offer): Boolean =
+        offer.id in completedOffers || alreadyComplete(offer).also { if (it) completedOffers.add(offer.id) }
 
     /** Only attach once and only to the current verified session. */
     fun start(): Boolean {
@@ -85,7 +98,8 @@ internal class AttachmentTransferWorker(
                 val time = now()
                 execute {
                     val expired = engine.tick(time)
-                    if (expired.isNotEmpty()) expired else nextQueuedOffer(time)
+                    val transfer = if (expired.isNotEmpty()) expired else nextQueuedOffer(time)
+                    transfer + manualPoll(time)
                 }
             }, tickIntervalMillis, tickIntervalMillis, TimeUnit.MILLISECONDS)
             true
@@ -97,7 +111,7 @@ internal class AttachmentTransferWorker(
     /** Wake the opt-in durable outbox after enqueue or capability negotiation. */
     fun wakeOutbox(): Boolean {
         if (queuedOutbox == null) return false
-        return post { nextQueueCheck = 0L; nextQueuedOffer(now()) }
+        return post { nextQueueCheck = 0L; nextManualCheck = 0L; nextQueuedOffer(now()) + manualPoll(now()) }
     }
 
     /** Explicitly retry a queued transfer that failed, was declined or could not be cleaned up. */
@@ -157,7 +171,12 @@ internal class AttachmentTransferWorker(
         nextQueueCheck = if (time > Long.MAX_VALUE - QUEUE_CHECK_MS) Long.MAX_VALUE else time + QUEUE_CHECK_MS
         return try {
             val store = queueStore ?: checkNotNull(queuedOutbox).invoke().also { queueStore = it }
-            val item = store.list(peerPin).firstOrNull() ?: return emptyList()
+            // Never downgrade new manual-download clients to an old peer that auto-accepts.
+            if (manualOffers != null && !channel.peerSupportsManual(handle)) return emptyList()
+            val candidates = store.list(peerPin)
+            val item = if (manualOffers == null) candidates.firstOrNull()
+                else candidates.firstOrNull { it.offer.id in requestedByPeer }
+            item ?: return emptyList()
             // A distinct offer kind prevents a capability-order race from accepting this queue
             // item into a volatile legacy target and deleting it on a non-durable receipt.
             val frames = engine.offer(item.offer.copy(durable = true), { store.open(peerPin, item.offer.id) }, time)
@@ -167,6 +186,50 @@ internal class AttachmentTransferWorker(
             mutableIssue.value = "Could not read the waiting file queue. It remains saved on this phone."
             emptyList()
         }
+    }
+
+    /** Periodic, bounded announcements and retryable requests; never claim that bytes were sent. */
+    private fun manualPoll(time: Long): List<AttachmentSignalCodec.Frame> {
+        if (manualOffers == null || !enabled() || !channel.peerSupportsManual(handle) || time < nextManualCheck) return emptyList()
+        nextManualCheck = if (time > Long.MAX_VALUE - QUEUE_CHECK_MS) Long.MAX_VALUE else time + QUEUE_CHECK_MS
+        return try {
+            val outgoing = (queueStore ?: checkNotNull(queuedOutbox).invoke().also { queueStore = it })
+                .list(peerPin).map { it.offer.copy(manifest = true) }
+            val incoming = offers().list(peerPin)
+            val auto = automaticDownload()
+            outgoing + incoming.filter { it.requested || auto }.map {
+                AttachmentSignalCodec.Frame.Control(it.offer.id, AttachmentSignalCodec.ControlKind.REQUEST)
+            }
+        } catch (_: Exception) {
+            mutableIssue.value = "Could not read saved file offers. They were not removed."
+            emptyList()
+        }
+    }
+    /** Wake persisted requests, including after the auto-download setting changes. */
+    fun wakeManual(): Boolean = post { nextManualCheck = 0L; manualPoll(now()) }
+
+    /** Remove an unsent snapshot on the same serial worker that owns any active transfer. */
+    fun cancelQueued(id: String, finished: (Boolean) -> Unit): Boolean = post {
+        var frames: List<AttachmentSignalCodec.Frame> = emptyList()
+        val removed = try {
+            val store = queueStore ?: checkNotNull(queuedOutbox).invoke().also { queueStore = it }
+            if (store.list(peerPin).none { it.offer.id == id }) false else {
+                if (queuedId == id && engine.state.transferId == id) {
+                    frames = engine.cancel()
+                    if (!engine.reset()) throw IllegalStateException("Transfer did not stop")
+                    queuedId = null; queueDelivered = false; queueStopped = false; timeoutRetryAt = null
+                }
+                store.deletePending(peerPin, id)
+            }
+        } catch (_: Exception) { false }
+        if (removed) {
+            requestedByPeer.remove(id); nextQueueCheck = 0L; nextManualCheck = 0L
+            if (channel.peerSupportsManual(handle)) frames = frames +
+                AttachmentSignalCodec.Frame.Control(id, AttachmentSignalCodec.ControlKind.WITHDRAW)
+            runCatching { onQueueDelivered() }
+        }
+        runCatching { finished(removed) }
+        frames
     }
 
     /** Copy and validate on the worker so file-provider I/O never blocks the chat UI. */
@@ -285,6 +348,58 @@ internal class AttachmentTransferWorker(
         emptyList()
     }
 
+    /** A metadata error must not tear down an unrelated in-progress transfer. */
+    private fun handleManual(frame: AttachmentSignalCodec.Frame): List<AttachmentSignalCodec.Frame>? {
+        if (manualOffers == null) return null
+        return try {
+            when {
+                frame is AttachmentSignalCodec.Frame.Offer && frame.manifest -> {
+                    if (!enabled() || !channel.peerSupportsManual(handle) ||
+                        (engine.state.transferId == frame.id && engine.state.phase == AttachmentTransferEngine.Phase.RECEIVING)) emptyList()
+                    else {
+                        val offer = frame.copy(manifest = false)
+                        if (completed(offer)) listOf(AttachmentSignalCodec.Frame.Control(offer.id, AttachmentSignalCodec.ControlKind.REQUEST))
+                        else {
+                            val entry = offers().remember(peerPin, offer)
+                            if (seenOffers.add(offer.id)) runCatching { onOffersChanged() }
+                            if (entry.requested || automaticDownload()) listOf(AttachmentSignalCodec.Frame.Control(offer.id, AttachmentSignalCodec.ControlKind.REQUEST)) else emptyList()
+                        }
+                    }
+                }
+                frame is AttachmentSignalCodec.Frame.Control && frame.kind == AttachmentSignalCodec.ControlKind.REQUEST -> {
+                    if (enabled() && channel.peerSupportsManual(handle)) {
+                        val store = queueStore ?: checkNotNull(queuedOutbox).invoke().also { queueStore = it }
+                        if (store.list(peerPin).any { it.offer.id == frame.id }) {
+                            requestedByPeer.add(frame.id); nextQueueCheck = 0L
+                            nextQueuedOffer(now())
+                        } else listOf(AttachmentSignalCodec.Frame.Control(frame.id, AttachmentSignalCodec.ControlKind.WITHDRAW))
+                    } else emptyList()
+                }
+                frame is AttachmentSignalCodec.Frame.Control && frame.kind == AttachmentSignalCodec.ControlKind.WITHDRAW -> {
+                    if (channel.peerSupportsManual(handle) && offers().remove(peerPin, frame.id)) {
+                        seenOffers.remove(frame.id); runCatching { onOffersChanged() }
+                    }
+                    emptyList()
+                }
+                frame is AttachmentSignalCodec.Frame.Offer && frame.durable && enabled() &&
+                    frame.id != engine.state.transferId -> {
+                    if (completed(frame)) null else {
+                        val entry = offers().remember(peerPin, frame)
+                        if (seenOffers.add(frame.id)) runCatching { onOffersChanged() }
+                        if (!entry.requested && !automaticDownload())
+                            listOf(AttachmentSignalCodec.Frame.Control(frame.id, AttachmentSignalCodec.ControlKind.BUSY))
+                        else null
+                    }
+                }
+                else -> null
+            }
+        } catch (_: Exception) {
+            mutableIssue.value = "Could not read saved file offers. They were not removed."
+            if (frame is AttachmentSignalCodec.Frame.Offer && !frame.manifest)
+                listOf(AttachmentSignalCodec.Frame.Control(frame.id, AttachmentSignalCodec.ControlKind.BUSY)) else emptyList()
+        }
+    }
+
     override fun onFrame(handle: VerifiedAttachmentChannel.Handle, frame: AttachmentSignalCodec.Frame) {
         if (handle != this.handle || closed.get()) return
         if (incomingQueued.incrementAndGet() > MAX_PENDING_FRAMES) {
@@ -295,7 +410,9 @@ internal class AttachmentTransferWorker(
         }
         if (!post {
                 try {
-                    if (!enabled() && frame is AttachmentSignalCodec.Frame.Offer)
+                    val manual = handleManual(frame)
+                    if (manual != null) manual
+                    else if (!enabled() && frame is AttachmentSignalCodec.Frame.Offer)
                         listOf(AttachmentSignalCodec.Frame.Control(frame.id, AttachmentSignalCodec.ControlKind.DECLINE))
                     else if (!enabled()) engine.cancel()
                     else if (frame is AttachmentSignalCodec.Frame.Offer && frame.durable && autoDurableTarget == null && beforeReceipt == null)
@@ -462,6 +579,12 @@ internal class AttachmentTransferWorker(
         val terminal = engine.state
         if (terminal.phase in setOf(AttachmentTransferEngine.Phase.COMPLETE, AttachmentTransferEngine.Phase.FAILED,
                 AttachmentTransferEngine.Phase.CANCELLED, AttachmentTransferEngine.Phase.DECLINED)) {
+            if (manualOffers != null && !terminal.outgoing && terminal.phase == AttachmentTransferEngine.Phase.COMPLETE && terminal.durable) {
+                if (runCatching { offers().remove(peerPin, terminal.transferId) }.getOrDefault(false)) {
+                    completedOffers.add(terminal.transferId); seenOffers.remove(terminal.transferId)
+                    runCatching { onOffersChanged() }
+                }
+            }
             onTerminal?.let { runCatching { it(terminal) } }
         }
         if (retireDurableIncoming && terminal.phase in setOf(AttachmentTransferEngine.Phase.COMPLETE,
