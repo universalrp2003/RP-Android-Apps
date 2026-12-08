@@ -2,6 +2,7 @@ package com.universalrp.pulseeq.audio
 
 import android.content.Context
 import android.content.SharedPreferences
+import java.util.Locale
 
 /**
  * Everything PulseEQ remembers, in one small preferences file.
@@ -64,18 +65,9 @@ class EqSettings(context: Context) {
 
     // ------------------------------------------------------------------ codec
 
-    private fun encodeGains(values: List<Float>): String =
-        values.joinToString(",") { "%.2f".format(it) }
+    private fun encodeGains(values: List<Float>): String = EqGainCodec.encode(values)
 
-    private fun decodeGains(raw: String?): List<Float> {
-        if (raw.isNullOrBlank()) return List(Bands.COUNT) { 0f }
-        val parts = raw.split(',')
-            .mapNotNull { it.trim().toFloatOrNull() }
-            .map { it.coerceIn(Bands.MIN_DB, Bands.MAX_DB) }
-        if (parts.isEmpty()) return List(Bands.COUNT) { 0f }
-        return if (parts.size >= Bands.COUNT) parts.take(Bands.COUNT)
-        else parts + List(Bands.COUNT - parts.size) { 0f }
-    }
+    private fun decodeGains(raw: String?): List<Float> = EqGainCodec.decode(raw)
 
     private companion object {
         const val KEY_GAINS = "gains"
@@ -89,5 +81,24 @@ class EqSettings(context: Context) {
         const val KEY_LED_BRIGHTNESS = "led_brightness"
         const val KEY_LAST_URI = "last_uri"
         const val KEY_LAST_TITLE = "last_title"
+    }
+}
+
+/** Locale-stable, position-preserving codec for the comma-separated EQ curve. */
+internal object EqGainCodec {
+    fun encode(values: List<Float>): String = values.joinToString(",") { value ->
+        val safe = value.takeIf { it.isFinite() }?.coerceIn(Bands.MIN_DB, Bands.MAX_DB) ?: 0f
+        String.format(Locale.ROOT, "%.2f", safe)
+    }
+
+    fun decode(raw: String?): List<Float> {
+        if (raw.isNullOrBlank()) return List(Bands.COUNT) { 0f }
+        val parts = raw.split(',').take(Bands.COUNT).map { token ->
+            token.trim().toFloatOrNull()
+                ?.takeIf { it.isFinite() }
+                ?.coerceIn(Bands.MIN_DB, Bands.MAX_DB)
+                ?: 0f
+        }
+        return parts + List(Bands.COUNT - parts.size) { 0f }
     }
 }

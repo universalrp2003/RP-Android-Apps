@@ -441,6 +441,17 @@ jobs:
             "$AAPT" dump badging "$CLEANER" | head -1 || true
             "$AAPT" dump badging "$EQ" | head -1 || true
             "$AAPT" dump badging "$RADIO" | head -1 || true
+            EQ_DEBUG_BADGING=$("$AAPT" dump badging "$EQ")
+            echo "$EQ_DEBUG_BADGING" | grep -Fq "package: name='com.universalrp.pulseeq.debug'" || {
+              echo "FAIL: PulseEQ debug APK must use the isolated .debug application ID"; exit 1;
+            }
+            echo "$EQ_DEBUG_BADGING" | grep -Fq "application-label:'PulseEQ (debug)'" || {
+              echo "FAIL: PulseEQ debug APK is missing its explicit debug label"; exit 1;
+            }
+            echo "$EQ_DEBUG_BADGING" | grep -q "application-debuggable" || {
+              echo "FAIL: PulseEQ debug APK is not marked debuggable"; exit 1;
+            }
+            echo "OK: PulseEQ debug APK has isolated package, debug label, and debuggable flag"
             # The installed name must be the one the user asked for.
             CLEANER_LABEL=$("$AAPT" dump badging "$CLEANER" | grep -m1 "application-label:" || true)
             echo "cleaner label: $CLEANER_LABEL"

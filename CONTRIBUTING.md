@@ -26,7 +26,7 @@ of confusion when running commands.
 |---|---|---|---|
 | `:cleaner` | `cleaner/` | `com.universalrp.cleansweep` | Live Guard / CleanSweep |
 | `:radio` | `radio/` | `com.universalrp.tamilnadufm` | Ramesh Radio |
-| `:equalizer` | `equalizer/` | `com.universalrp.pulseeq` | PulseEQ |
+| `:equalizer` | `equalizer/` | `com.universalrp.pulseeq` (release); `com.universalrp.pulseeq.debug` (debug) | PulseEQ |
 | `:vocalremover` | `vocalremover/` | `com.universalrp.vocalremover` | RP Vocal Remover Studio |
 | `:oorarivippu` | `oorarivippu/` | `com.oorarivippu.voiceannouncer` | Oor Arivippu |
 | `:smsguard` | `smsguard/` | `com.universalrp.smsguard` | SMS Guard |
