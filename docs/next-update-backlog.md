@@ -35,14 +35,13 @@ unit- and instrumentation-tested, built by `store-017-candidate.yml`, phone-test
 
 ## Known gap: update awareness (owner asked 13 November 2026)
 
-- [ ] **System App Disabler and Android TV Guard have no update check.** Source review confirms neither
-      app calls `AppUpdates.Control`; both IDs are absent from `AppUpdates.ids`, even though TV Guard
-      already compiles the shared update package. Disabler's current version is 0.5.1 and TV Guard's
-      is 1.5.6, so the old 0.3.0/1.6.0 version targets below are obsolete. Add the shared read-only,
-      foreground-only notice to both, with a module-safe integration for Disabler (do not add the
-      entire shared source tree, which its build intentionally avoids), and verify each official
-      site route. Any candidate needs fresh owner testing and a pinned digest; do not publish or
-      rebuild over owner-tested bytes without approval.
+- [x] **System App Disabler and Android TV Guard update awareness is wired in source.** TV Guard
+      uses the shared foreground-only read-only notice and validated official release fallback;
+      Disabler uses a narrow local adapter because its module avoids the broad shared source tree.
+      Candidate versions are 0.5.2 and 1.5.7. The adapter checks the official catalog, validates
+      package/tag/asset metadata, and only opens the project website; neither path downloads or
+      installs APKs. Candidate build, device/owner testing, digest pinning, and publication are still
+      outstanding; this is not release approval.
 - [ ] **A suspended app can still have a running process.** The 0.3.0 candidate shows
       `suspended — may still run` rather than claiming that it is fully off. The running list and
       suspension list can overlap, and the `turned off` count includes suspensions; make that count
@@ -116,11 +115,10 @@ unit- and instrumentation-tested, built by `store-017-candidate.yml`, phone-test
 
 ### Current source audit
 
-- The release-update gap remains open: `AppUpdates.ids` and its shared-map test explicitly exclude
-  `appdisabler` and `tvguard`, and neither app's main screen calls `AppUpdates.Control`. Disabler
-  already carries a local `SisterApps.kt` copy and intentionally avoids the broad shared source set;
-  integrate only the required updater pieces or a narrowly scoped adapter. No update-check source
-  changes or candidate builds were made in this review.
+- Update awareness is now wired in source: TV Guard calls `AppUpdates.Control` and is present in
+  both validated shared maps; Disabler calls its module-local `AppDisablerUpdateNotice`, preserving
+  the narrow shared-source boundary. Candidate versions are 1.5.7 and 0.5.2 respectively; neither
+  has been built or device-tested as these new bytes yet. No release or publication occurred.
 - Disabler's current source already separates disabled and suspended counts, labels an ordinary
   suspended row `suspended — may still run`, and reports a running-process count separately. Its
   enabled/suspension API checks and remembered suspension state do not establish process termination

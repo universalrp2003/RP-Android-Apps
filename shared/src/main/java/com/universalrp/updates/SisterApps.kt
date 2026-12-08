@@ -165,14 +165,14 @@ object SisterApps {
         ),
         SisterApp(
             id = "tvguard", name = "Android TV Guard (டிவி காவலன்)", tamilName = "டிவி காவலன்",
-            tagPrefix = "tvguard", version = "1.5.6", publishedVersion = "1.5.6",
+            tagPrefix = "tvguard", version = "1.5.7", publishedVersion = "1.5.6",
             packageName = "com.universalrp.tvguard",
             aboutLabel = "Android TV Guard (டிவி காவலன்) — Android TV release",
         ),
         SisterApp(
             id = "appdisabler", name = "System App Disabler (சிஸ்டம் செயலி முடக்கி)",
             tamilName = "சிஸ்டம் செயலி முடக்கி",
-            tagPrefix = "system-app-disabler", version = "0.5.1", publishedVersion = "0.5.1",
+            tagPrefix = "system-app-disabler", version = "0.5.2", publishedVersion = "0.5.1",
             packageName = "com.universalrp.appdisabler",
             aboutLabel = "System App Disabler (சிஸ்டம் செயலி முடக்கி) — GitHub release",
         ),

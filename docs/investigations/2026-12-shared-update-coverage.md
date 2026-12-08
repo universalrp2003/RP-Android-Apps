@@ -1,6 +1,6 @@
 # The update path in `shared/` has almost no test coverage
 
-Measured 5 December 2026 at `d772448`. Investigation only — no source was changed.
+Initial measurement: 5 December 2026 at `d772448`. The original investigation changed no source. Current branch follow-up: TV Guard now joins the shared notice, while System App Disabler uses a module-local, bounded catalog adapter because it intentionally avoids compiling the broad shared source tree. Both are candidates only; no release or publication is approved by this change.
 
 ## The gap
 
@@ -30,18 +30,17 @@ Neither is caught anywhere today.
 I expected inconsistency here and found less than I claimed on the first pass, so the corrections
 are recorded rather than quietly dropped.
 
-**Checked and found consistent:** `assetPrefixes` (in `OfficialReleaseVersion.kt`) and `ids` (in
-`AppUpdates.kt`) describe exactly the same fourteen apps, which is also exactly the set of apps that
-call `AppUpdates.Control(...)`. The four remaining `SisterApps` ids — `appdisabler`, `tvguard`,
-`tamilanstore`, `weeklymoney` — never touch the automatic update path, which is coherent: Tamilan
-Store has its own `StoreUpdateRouter`, and the other three are not distributed through the
+**Initial measurement (now superseded):** `assetPrefixes` and `ids` agreed on fourteen apps. The
+current shared maps agree on fifteen apps, including TV Guard, and each has a root-level
+`AppUpdates.Control(...)` call. System App Disabler is intentionally absent from those maps and uses
+its local adapter; Tamilan Store has its own Store update flow; Weekly Money has no public
 self-update notice. An earlier note in this investigation claimed `official` was a missing entry;
 `official` is a *link* entry, not an app id, and that claim was wrong.
 
 **Still true, and still untested:**
 
 1. **Two hand-maintained lists must agree.** The agreement above is a coincidence of care, not of
-   construction: the two maps are the same fourteen apps written twice, in opposite directions, and
+   construction: the two maps are the same fifteen apps written twice, in opposite directions, and
    nothing fails if one gains an entry the other lacks. `AppUpdates.Control` returns early for an
    unknown prefix, so the failure mode is *silence* — an app that quietly stops telling users about
    updates.
@@ -71,8 +70,8 @@ parsed from Python, which does not require a compiler. That is follow-up 1, and 
 
 1. ~~A Python test that reads both Kotlin maps~~ — **done** in this pass:
    `tools/tests/test_shared_update_maps.py`. It asserts the two maps name the same apps, that every
-   app in `assetPrefixes` is a real `SisterApps` id, that exactly `appdisabler`, `tvguard`,
-   `tamilanstore` and `weeklymoney` are excluded from self-update, and that no asset prefix embeds a
+   app in `assetPrefixes` is a real `SisterApps` id, that exactly `appdisabler`, `tamilanstore` and
+   `weeklymoney` are excluded from the shared path, and that no asset prefix embeds a
    version (since `expectedAssetName` appends `-v<version>.apk`). Dropping one entry from either map
    now fails the suite instead of silently muting update notices for that app.
 2. **Decide the version-shape contract** between Kotlin and Python (item 2 above): pick one

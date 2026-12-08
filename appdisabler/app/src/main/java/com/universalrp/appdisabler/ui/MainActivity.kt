@@ -167,6 +167,7 @@ fun RootScreen(onRequestShizuku: () -> Unit, onOpenGuide: () -> Unit) {
     var showAbout by remember { mutableStateOf(false) }
     var autoAsked by remember { mutableStateOf(false) }
     val taFirst = tamilFirst()
+    AppDisablerUpdateNotice(tamilFirst = taFirst)
     val initialFocus = remember { FocusRequester() }
     TvInitialFocus(initialFocus)
 
