@@ -53,6 +53,7 @@ class VideoCallCoordinatorTest {
         var time = 100L; var allowA = true; var allowB = true; var backgroundB = false
         var bPhase = VideoInvitation.Phase.IDLE
         var cameraA = true; var cameraB = true; var permissionA = true; var permissionB = true
+        var afterAState: (VideoCallCoordinator.State) -> Unit = {}
         val toA = ArrayDeque<String>(); val toB = ArrayDeque<String>()
         var beforeASend: (VideoInvitationCodec.Signal) -> Unit = {}
         val a = VerifiedVideoChannel { encoded ->
@@ -61,7 +62,7 @@ class VideoCallCoordinatorTest {
         }
         val b = VerifiedVideoChannel { toA.add(it); true }
         val fa = Factory(); val fb = Factory(); val ga = AudioUseGate(); val gb = AudioUseGate()
-        val ca = VideoCallCoordinator(a, a.openVerified(pin)!!, { time }, { allowA }, fa, ga.newLease(), {}, { cameraA }, { permissionA }, captureExecutor)
+        val ca = VideoCallCoordinator(a, a.openVerified(pin)!!, { time }, { allowA }, fa, ga.newLease(), { afterAState(it) }, { cameraA }, { permissionA }, captureExecutor)
         val cb = VideoCallCoordinator(b, b.openVerified(pin)!!, { time }, {
             allowB && VideoForegroundPolicy.canSignal(!backgroundB, false, bPhase, true, true, false)
         }, fb, gb.newLease(), { bPhase = it.invitation.phase }, { cameraB }, { permissionB }, captureExecutor)
@@ -351,10 +352,11 @@ class VideoCallCoordinatorTest {
 
     @Test fun cameraStartRunsOffTheCallerAndOutsideTheCoordinatorMonitor() {
         val executor = Executors.newSingleThreadExecutor { Thread(it, "test-video-capture") }
-        val entered = CountDownLatch(1); val release = CountDownLatch(1)
+        val entered = CountDownLatch(1); val release = CountDownLatch(1); val connected = CountDownLatch(1)
         try {
             val f = Fixture(executor); f.inviteAndAccept(); f.descriptions()
             val a = f.fa.calls.single()
+            f.afterAState = { if (it.connected) connected.countDown() }
             a.beforeCameraStart = { entered.countDown(); release.await(5, TimeUnit.SECONDS) }
             a.events.connected()
             assertTrue(entered.await(5, TimeUnit.SECONDS))
@@ -364,6 +366,7 @@ class VideoCallCoordinatorTest {
             reader.start(); reader.join(1_000)
             assertTrue("coordinator monitor held during camera start", readFinished.get())
             release.countDown(); reader.join(1_000)
+            assertTrue(connected.await(5, TimeUnit.SECONDS))
             assertTrue(f.ca.snapshot().connected)
             f.close()
         } finally {
