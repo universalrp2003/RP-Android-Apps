@@ -8,7 +8,7 @@ class UpdateVersionComparisonTest {
     @Test fun comparesNumericComponentsAndMissingSegments() {
         assertTrue(isNewerUpdateVersion("0.5.2", "0.5.1"))
         assertTrue(isNewerUpdateVersion("1.10", "1.9"))
-        assertTrue(isNewerUpdateVersion("1.2.0", "1.2"))
+        assertFalse(isNewerUpdateVersion("1.2.0", "1.2"))
         assertFalse(isNewerUpdateVersion("1.2", "1.2.0"))
         assertFalse(isNewerUpdateVersion("0.5.1", "0.5.2"))
     }
