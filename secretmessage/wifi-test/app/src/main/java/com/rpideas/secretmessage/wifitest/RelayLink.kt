@@ -264,7 +264,7 @@ internal class RelayLink(
         // The per-link EventListener captured the socket that actually completed this handshake.
         // Re-resolving the hostname here could describe a connection that was never used.
         val socketAddress = connectedSocket
-        val remote = socketAddress?.remoteAddress
+        val remote = socketAddress?.inetAddress
         val local = socketAddress?.localAddress
         return ConnectionFacts.TlsHandshake(
             httpStatus = response.code,

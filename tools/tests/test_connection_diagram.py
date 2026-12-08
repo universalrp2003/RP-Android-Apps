@@ -126,6 +126,7 @@ class AddressesSayWhoseTheyAreTest(unittest.TestCase):
         self.assertIn("connection.socket()", relay)
         self.assertNotIn("connection.route().socket()", relay)
         self.assertIn("connectionAcquired", relay)
+        self.assertIn("socketAddress?.inetAddress", relay)
         self.assertIn("remoteAddress = remote?.hostAddress", relay)
         self.assertNotIn("remoteAddress = NetworkIdentity.resolveOne", relay)
 
