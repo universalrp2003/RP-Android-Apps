@@ -40,8 +40,10 @@ unit- and instrumentation-tested, built by `store-017-candidate.yml`, phone-test
       Disabler uses a narrow local adapter because its module avoids the broad shared source tree.
       Disabler 0.5.2 passed its release build/tests and signed Android TV emulator upgrade from public
       0.5.1, including state-preservation and focus checks. TV Guard 1.5.7 passed signed release,
-      continuity, and Android TV emulator checks. Candidate links and run-level digests are recorded
-      below. Neither candidate has owner device approval; do not publish or treat these as released.
+      continuity, and Android TV emulator checks. The owner has now shown both About versions on
+      device and reports both candidates work normally. This is a visual/functional smoke report,
+      not installed-APK hash read-back or release approval. Candidate links and run-level digests are
+      recorded below; do not publish or treat these as released.
 - [ ] **A suspended app can still have a running process.** The 0.3.0 candidate shows
       `suspended — may still run` rather than claiming that it is fully off. The running list and
       suspension list can overlap, and the `turned off` count includes suspensions; make that count
@@ -127,7 +129,10 @@ unit- and instrumentation-tested, built by `store-017-candidate.yml`, phone-test
   and its Android TV mismatch/update/focus cycle. Artifact:
   [`tvguard-1.5.7-stable-signed-tested-candidate`](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/48029897863).
   Candidate artifact bytes were not fetched into this sandbox; use its attached SHA sidecar and
-  verification receipt. Neither candidate has owner device approval or publication.
+  verification receipt. The owner screenshots show About versions 1.5.7 and 0.5.2 and report both
+  apps working normally, but do not include installed APK hash read-back. No release or publication.
+  The public catalog still lists 1.5.6/0.5.1, so no update-available dialog is expected on these
+  newer candidates; the update trigger itself was not visually exercised in this smoke test.
 - The broad Build APK run `48026846648` passed build, required regression suites, APK verification,
   and candidate-digest recording. Publication was skipped; “Clear the stale failure report” also
   succeeded on this run, so the earlier exit-128 report-handling failure did not recur. No workflow
