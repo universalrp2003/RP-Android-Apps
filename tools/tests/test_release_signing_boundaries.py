@@ -11,11 +11,10 @@ What must stay true is the property that actually protects users:
 
   1. A published APK is always a *release* build. Nothing uploads a debug/variant APK to a
      GitHub release or to a catalog.
-  2. A module that opts into a fast debug install keeps the same package id, so installing a
-     debug build destroys the release-signed app's data (a security trade-off, not a new
-     privilege).
-  3. Release and debug never diverge onto different signers silently, because that would make
-     the upgrade paths above install over each other without warning.
+  2. Voice Notes and PulseEQ opt into side-by-side debug installs with a `.debug` application ID
+     and Android's generated debug key; their release identities remain unchanged.
+  3. Other modules retain their existing signing behavior until migrated deliberately. A signer
+     or application-ID divergence must be documented and covered by a module-specific test.
 
 This test pins those facts so a future edit has to change them consciously.
 """
@@ -23,6 +22,8 @@ This test pins those facts so a future edit has to change them consciously.
 import pathlib
 import re
 import unittest
+
+from tools.verify_browser_update_policy import verify_apk_identity
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SETTINGS = ROOT / "settings.gradle.kts"
@@ -77,6 +78,26 @@ def build_type_blocks(text):
                 break
         index += 1
     return blocks
+
+
+class BrowserUpdateApkIdentityTest(unittest.TestCase):
+    def test_pulseeq_debug_suffix_is_accounted_for_when_checking_candidate_apk(self):
+        gradle = modules()[":equalizer"].read_text(encoding="utf-8")
+        badging = "package: name='com.universalrp.pulseeq.debug' versionCode='12' versionName='1.11-debug'"
+
+        identity = verify_apk_identity(badging, gradle, "debug")
+
+        self.assertEqual("com.universalrp.pulseeq.debug", identity["applicationId"])
+        self.assertEqual("1.11-debug", identity["versionName"])
+
+    def test_pulseeq_release_identity_stays_unsuffixed(self):
+        gradle = modules()[":equalizer"].read_text(encoding="utf-8")
+        badging = "package: name='com.universalrp.pulseeq' versionCode='12' versionName='1.11'"
+
+        identity = verify_apk_identity(badging, gradle, "release")
+
+        self.assertEqual("com.universalrp.pulseeq", identity["applicationId"])
+        self.assertEqual("1.11", identity["versionName"])
 
 
 class SigningBoundaryTest(unittest.TestCase):
