@@ -357,7 +357,9 @@
     "tools/tests/test_crypto_posture_inventory.py (22 tests; picked up by build-apk.yml line 300's whole-suite step inside 'Check Cleaner source contracts and localization'; untracked when first written so CI had never run it, committed in df2542e and passing there)",
     "cleaner NewsPolicy.ENTITY_PATTERN now accepts upper-case &#X...; numeric references, closing a real gap where decodeEntities had a '#X' branch the pattern could never feed (app source, unshipped: versions stay 3.14/119)",
     "NewsPolicyTest +4 cases: decimal, hex and upper-case hex numeric references, an astral code point surviving parseFeed, unrepresentable references left byte-for-byte, single-pass decoding",
-    "regression count pins moved together: EXPECTED NewsPolicyTest 22->26, total 966->970 in verify_cleaner_next_update_source.py and test_liveguard_295_corrections.py; len(EXPECTED) stays 94"
+    "regression count pins moved together: EXPECTED NewsPolicyTest 22->26, total 966->970 in verify_cleaner_next_update_source.py and test_liveguard_295_corrections.py; len(EXPECTED) stays 94",
+    "tools/probe_tls_key_exchange.py (TLS key-exchange measurement harness: refuses to record when the environment cannot produce a valid reading)",
+    "tools/tests/test_tls_key_exchange_probe.py (35 tests; no network, stubbed openssl runner; asserts the inventory never reads probe output and no workflow runs the probe)"
   ],
   "new_findings_from_the_gate": [
     "cleaner/src/main/java/com/universalrp/cleansweep/ui/TomOrrowLink.kt OFFICIAL_PAGE = https://www.tom-orrow.io/ is a hyphenated lookalike of the vendor domain used everywhere else in the weather code; no test covered this constant's host",
@@ -374,5 +376,29 @@
     "kotlin_step": "Verify required CleanSweep regression suites: parses JUnit XML, fails on any failure, error, skip or count mismatch",
     "conclusion": "the 22 new inventory tests and the 4 new NewsPolicyTest cases both executed and passed on CI",
     "not_done": "no candidate build, no owner phone test, no version bump, no publish pins, nothing published"
+  },
+  "measurement_harness": {
+    "tool": "tools/probe_tls_key_exchange.py",
+    "tests": "tools/tests/test_tls_key_exchange_probe.py",
+    "why_it_refuses": "the coding sandbox egress is a TLS-intercepting proxy (Peer certificate: O = E2B, CN = github.com) and its OpenSSL 3.0.20 rejects -groups X25519MLKEM768; quoting such readings as posture would fabricate a security fact",
+    "refusal_conditions": [
+      "openssl older than 3.5 (checked before any host is touched)",
+      "local openssl rejects the offered group list",
+      "peer certificate names a TLS-interception product",
+      "peer certificate does not name the probed host",
+      "handshake failed, timed out, or reported no negotiated group"
+    ],
+    "poisoning_rule": "one intercepted or refused host makes the whole run usable_as_posture false, so a mixed report cannot be quoted from its flattering half",
+    "targets": "read from docs/crypto-posture-inventory.json tiers, never a hand-written list",
+    "sandbox_run_on_2026_12_08": {
+      "exit": 1,
+      "usable_as_posture": false,
+      "usable_reason": "environment_incapable",
+      "hosts": "github.com and api.openai.com both refused / offered_group_rejected_by_local_openssl",
+      "written_to_repo": false
+    },
+    "not_in_ci": "deliberate: a runner network is as unrepresentative of a phone as a sandbox network, and an assertion fails if any workflow starts running it",
+    "limit_that_no_flag_fixes": "an OpenSSL reading describes server-side capability, never what a phone negotiated; the device-side measurement is still outstanding",
+    "mutation_check": "six planted defects all caught; the sixth (a stale variable in main) needed the new end-to-end tests to be visible at all"
   }
 }

@@ -122,6 +122,12 @@ it is called out separately below and is still unshipped:
   bundled Conscrypt appears, if the MLS suite strings change, if a host is unclassified or a curated
   host disappears, or if a *new* lookalike "official page" host appears. Verified by doctored copies
   in `TheGateActuallyFails`, and by hand: editing the committed host count made `--check` exit 1.
+- **`tools/probe_tls_key_exchange.py` + `tools/tests/test_tls_key_exchange_probe.py` (35 tests)** — the
+  measurement harness for the one question the inventory refuses to guess, written so it cannot repeat the
+  sandbox mistake. Deliberately *not* wired into CI: a runner's egress is as unrepresentative of a phone as
+  a sandbox's, so a green step there would be a new way to be wrong. `TheProbeStaysOutOfTheGate` pins that.
+  All six planted defects in the probe were caught, including one my pure-function tests initially missed —
+  a stale variable in `main` that only an end-to-end run found, which is why those wiring tests exist.
 - **`cleaner/src/main/java/com/universalrp/cleansweep/data/NewsPolicy.kt` — app source, unshipped.** Backlog
   item 1 of `docs/next-update-backlog.md` asked for numeric entity decoding in news headlines and was marked
   still open. Verifying it found it was **already implemented** (`decodeEntities`, `cleanTitle`,
@@ -178,15 +184,27 @@ the Secret Message suite question.
    exchange, certificate pins, MLS X25519/Ed25519, release signing, Keystore-wrapped identity, every
    endpoint). Not yet done: a pointer to it from `SECURITY.md` and `docs/security-by-design.md`, which
    still do not mention TLS at all — that is a one-line docs change awaiting the owner's wording.
-2. **A real measurement, from a real network** — *not implemented.* The inventory deliberately
-   records no negotiated-group result, because none was available; the harness still has to be built. The command below reports the negotiated group per host.
-   It was *not* usable from this workspace: egress here is through an inspection proxy
-   (`Peer certificate: O = E2B, CN = github.com`) and this sandbox's OpenSSL is older than 3.5 and refuses
-   `-groups X25519MLKEM768` outright. So the sandbox reading is **inconclusive and must not be quoted as our
-   posture**. Run it on a machine with OpenSSL 3.5+ on a normal network against the hosts the apps actually
-   contact (GitHub releases, the news feeds, the weather providers, the relay, `speech.platform.bing.com`),
-   and record output the way `liveguard-news-source-probe.json` records feed states.
-   `echo Q | openssl s_client -connect <host>:443 -groups X25519MLKEM768:X25519 -brief`
+2. **A real measurement, from a real network** — *harness built (`tools/probe_tls_key_exchange.py`),
+   measurement still not taken.* The inventory deliberately records no negotiated-group result, because none
+   was available, and it never will be automatically: `crypto_posture_inventory.py` does not read the probe's
+   output and no workflow runs the probe, which `test_tls_key_exchange_probe.py` asserts. That separation is
+   the point. The reason is concrete: this workspace's egress is a TLS-intercepting proxy
+   (`Peer certificate: O = E2B, CN = github.com`) and its OpenSSL is 3.0.20, which refuses
+   `-groups X25519MLKEM768` outright. Recording those readings as our posture would have been a fabricated
+   security fact, so the tool is built to be unable to do it: it checks the local OpenSSL version *before*
+   touching a host, refuses any host whose peer certificate names an interception product, and writes
+   `usable_as_posture: false` if a single host in the run is poisoned — a mixed report is the shape that gets
+   quoted from the flattering half. Run from this sandbox it produced exactly that refusal:
+   `reason: environment_incapable`, both hosts `refused / offered_group_rejected_by_local_openssl`, exit 1,
+   nothing written into the repository.
+
+   To get the real answer: `python3 tools/probe_tls_key_exchange.py` on a machine with OpenSSL 3.5+ on a
+   normal network. Targets default to the four tiers where key exchange actually matters, read from the
+   committed inventory, so the probe cannot invent a host or quietly shrink; `--tiers all`, `--host`, and
+   `--check-only` exist too. One limit that no flag can remove, and that the report states in its own
+   `read_this_first`: an OpenSSL reading describes what a server *would* negotiate, never what a phone did.
+   Our traffic uses the Android platform TLS stack. This is server-side capability evidence, and the phone
+   question still needs a device-side measurement.
 3. **Decide the Conscrypt question deliberately** — options: (a) do nothing and state honestly in
    `PRIVACY.md`/`SECURITY.md` that TLS key exchange is classical on our supported devices; (b) bundle
    `conscrypt-android` behind a **scoped** provider (`Conscrypt.newProviderBuilder().setName(...)`,

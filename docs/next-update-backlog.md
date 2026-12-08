@@ -37,7 +37,10 @@ The document therefore cannot drift into describing an older repository. Context
       (which currently never mentions TLS), bundle `conscrypt-android` behind a *scoped* provider for the
       long-life paths only, or wait for the platform flag. Never `Security.insertProviderAt` — it breaks
       AndroidKeyStore-backed keys, and Play Services' `ProviderInstaller` can displace a bundled provider.
-      No negotiated-group measurement exists yet; it needs a real network with OpenSSL 3.5+.
+      The harness now exists — `python3 tools/probe_tls_key_exchange.py` on a machine with OpenSSL 3.5+
+      on a normal network — but it has never produced a usable reading, because every machine available
+      here rejects the hybrid group. It records `usable_as_posture: false` rather than a number, by
+      design; see `docs/investigations/2026-12-08-ai-news-screening.md`.
 - [ ] **`TomOrrowLink.OFFICIAL_PAGE` points at `https://www.tom-orrow.io/` (owner decision; gate-carried
       exception).** Every other Tomorrow.io reference in the tree uses the vendor domain
       (`api.tomorrow.io`, `app.tomorrow.io`), the file comment says "External page only", and
@@ -50,6 +53,15 @@ The document therefore cannot drift into describing an older repository. Context
       The comparison accepts provider names as well as hostnames, so hosts disclosed as "MalwareBazaar",
       "Open-Meteo" or "the selected TTS provider" are already counted as described and excluded from the
       list. Shrinking the list is always allowed; growing it is a decision.
+- [ ] **Take the two TLS measurements the inventory deliberately does not guess.** (1) Run
+      `tools/probe_tls_key_exchange.py` from a normal network on a machine with OpenSSL 3.5+ and keep the
+      resulting `tls-key-exchange-probe.json` only if `usable_as_posture` is true — server-side
+      capability, which says what a host *would* negotiate. (2) The question that actually matters is
+      device-side, and no OpenSSL run answers it: capture the negotiated group from a phone (e.g. a
+      TLS-terminating lab server the owner's device connects to, or `adb` + a proxy the owner controls)
+      for one long-life path. `docs/crypto-posture-inventory.json` records no negotiated-group fact and
+      `test_tls_key_exchange_probe.py` fails if it ever starts reading the probe or if a workflow begins
+      running it, so neither measurement can quietly become a recorded posture claim.
 - [ ] **Oor family relay host is invisible to the inventory.** It comes from
       `BuildConfig.FAMILY_SERVICE_URL`, so a location-sharing endpoint that users are told about in
       general terms has no recorded destination. Put the deployed host in `PRIVACY.md` and in the
