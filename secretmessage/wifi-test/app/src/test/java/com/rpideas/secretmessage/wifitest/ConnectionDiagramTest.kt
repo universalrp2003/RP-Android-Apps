@@ -23,6 +23,7 @@ class ConnectionDiagramTest {
             relayHost = null,
             relayResolved = emptyList(),
             reach = reach,
+            onWifiNetwork = true,
         )
 
     private fun overInternet(
