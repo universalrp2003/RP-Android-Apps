@@ -44,11 +44,11 @@ internal object PublicDns {
         .retryOnConnectionFailure(false)
         .build()
 
-    private data class Resolver(val name: String, val endpoint: String)
+    private data class Resolver(val name: String)
 
     private val resolvers = listOf(
-        Resolver("Cloudflare DoH", "https://cloudflare-dns.com/dns-query"),
-        Resolver("Google DoH", "https://dns.google/resolve"),
+        Resolver("Cloudflare DoH"),
+        Resolver("Google DoH"),
     )
 
     suspend fun resolveAll(hosts: List<String>): List<DnsResolution> = withContext(Dispatchers.IO) {
@@ -79,7 +79,7 @@ internal object PublicDns {
                 if (resolver.name.startsWith("Google")) {
                     scheme("https"); host("dns.google"); addPathSegment("resolve")
                 } else {
-                    parse(resolver.endpoint)
+                    scheme("https"); host("cloudflare-dns.com"); addPathSegment("dns-query")
                 }
                 addQueryParameter("name", host)
                 addQueryParameter("type", "A")

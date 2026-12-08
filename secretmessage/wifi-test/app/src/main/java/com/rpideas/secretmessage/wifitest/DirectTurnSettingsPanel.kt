@@ -28,6 +28,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.sp
+import com.rpideas.secretmessage.preview.ui.Accent
+import com.rpideas.secretmessage.preview.ui.Ink
+import com.rpideas.secretmessage.preview.ui.Muted
 
 private const val TURN_URL_INPUT_ERROR = "Use one to eight turn: or turns: URLs on metered.ca, one per line. Copy them from your Open Relay ICE servers array."
 private const val TURN_CREDENTIAL_INPUT_ERROR = "Enter the TURN username and password from the same Open Relay credential."
@@ -142,7 +145,7 @@ private fun DirectTurnSetupDialog(initial: DirectTurnConfiguration?, onDismiss: 
                         DirectTurnInputError.URLS -> tr(TURN_URL_INPUT_ERROR)
                         DirectTurnInputError.CREDENTIALS -> tr(TURN_CREDENTIAL_INPUT_ERROR)
                         DirectTurnInputError.URL_TOO_LONG -> tr(TURN_URL_TOO_LONG_ERROR)
-                        DirectTurnInputError.CREDENTIAL_TOO_LONG -> tr(TURN_CREDENTIAL_TOO_LONG_ERROR)
+                        DirectTurnInputError.CREDENTIALS_TOO_LONG -> tr(TURN_CREDENTIAL_TOO_LONG_ERROR)
                     }
                 }
             }) { Text(tr("Save and turn on")) }

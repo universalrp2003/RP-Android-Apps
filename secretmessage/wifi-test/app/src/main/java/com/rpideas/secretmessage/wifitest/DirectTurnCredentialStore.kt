@@ -123,7 +123,14 @@ internal class DirectTurnCredentialStore(context: Context) {
     private fun readString(input: DataInputStream): String? = runCatching {
         val length = input.readInt()
         if (length !in 1..MAX_STRING_BYTES) return null
-        String(input.readBytes(length), Charsets.UTF_8)
+        val bytes = ByteArray(length)
+        var offset = 0
+        while (offset < length) {
+            val read = input.read(bytes, offset, length - offset)
+            if (read < 0) throw java.io.EOFException()
+            offset += read
+        }
+        String(bytes, Charsets.UTF_8)
     }.getOrNull()
 
     companion object {

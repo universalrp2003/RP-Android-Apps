@@ -63,8 +63,9 @@ internal class NetworkIdentity(private val context: Context) {
             transport = transport,
             internet = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
             metered = capabilities?.let { !it.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) },
-            gateway = properties?.routes?.firstOrNull {
-                it.isDefaultRoute && it.gateway != null && !it.gateway.isLoopbackAddress
+            gateway = properties?.routes?.firstOrNull { route ->
+                val gateway = route.gateway
+                route.isDefaultRoute && gateway != null && !gateway.isLoopbackAddress
             }?.gateway?.hostAddress,
             dnsServers = properties?.dnsServers?.mapNotNull { it.hostAddress }?.distinct().orEmpty(),
             privateDns = when {
