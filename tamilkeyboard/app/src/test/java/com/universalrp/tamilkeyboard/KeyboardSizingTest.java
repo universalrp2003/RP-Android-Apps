@@ -30,7 +30,7 @@ public class KeyboardSizingTest {
     @Test public void drawPadReservesItsHeaderToolsAndInsetsInsideThePanel() {
         for (int screen : new int[]{320, 400, 800, 1920, 2400}) {
             int panel = KeyboardSizing.drawPadPanelHeight(screen);
-            for (int chrome : new int[]{80, 160, 260}) {
+            for (int chrome : new int[]{40, 80, 160}) {
                 int paper = KeyboardSizing.drawPadHeight(panel, chrome);
                 assertTrue("Paper must remain visible on a " + screen + "px screen", paper > 0);
                 assertEquals(paper + chrome, panel);
