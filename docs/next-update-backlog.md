@@ -99,14 +99,16 @@ unit- and instrumentation-tested, built by `store-017-candidate.yml`, phone-test
       rating or action. Source tests cover the neutral Unlisted path. The owner's latest general
       smoke report did not specifically exercise an AI response, and such output must never drive
       an automatic disable recommendation.
-- [ ] **Compact and unclipped status rows.** In the owner's 0.3.0 screenshots the unlisted cards
+- [x] **Compact and unclipped status rows.** In the owner's 0.3.0 screenshots the unlisted cards
       are tall from stacked actions, and the “disabled and suspended — tap Enable to restore”
       status is clipped. Disabler 0.5.3 now shortens these labels, explicitly separates live process
       visibility from disabled/suspended state, and allows up to two status lines with ellipsis.
-      Candidate CI and TV focus tests pass (run `48038721594`, SHA-256
+      Candidate CI and TV focus tests passed (run `48038721594`, SHA-256
       `6852419b68508c848129df11e4e56967d2658541a7e50028a47e76bc41b6e9c1`; signed TV run
-      `48038721702`). Still needs owner visual review of those exact candidate bytes/layouts before
-      this item is closed; the artifact download endpoint returned EOF in this sandbox. No release.
+      `48038721702`). The owner installed the signed candidate, confirmed About shows 0.5.3, and
+      reports the rows look perfect; screenshots show the disabled row text fully visible. The
+      artifact's SHA sidecar and verification receipt agree with the CI hash. No package actions,
+      release, or publication were performed.
 
 ### Current continuation
 
@@ -133,8 +135,9 @@ unit- and instrumentation-tested, built by `store-017-candidate.yml`, phone-test
   `48038721594`; release-signed candidate `48038721702` passed 21 unit tests, signer/version
   checks, upgrade from public 0.5.1 with synthetic UID/data preservation, and four TV focus tests.
   Exact tested APK SHA-256 `6852419b68508c848129df11e4e56967d2658541a7e50028a47e76bc41b6e9c1`;
-  no real package was disabled. The artifact endpoint returned EOF on attempted download, so the
-  owner has not hash-read-back or visually reviewed these bytes. No release or publication.
+  no real package was disabled. The owner downloaded and installed the signed artifact, confirmed
+  About reports 0.5.3 and the status row is unclipped, and shared screenshots of the matching SHA
+  sidecar and verification receipt. No package actions, release, or publication.
 - TV Guard 1.5.7 signed candidate run `48029897863` passed release tests, signer/version checks,
   and its Android TV mismatch/update/focus cycle. Artifact:
   [`tvguard-1.5.7-stable-signed-tested-candidate`](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/48029897863).
@@ -159,9 +162,10 @@ unit- and instrumentation-tested, built by `store-017-candidate.yml`, phone-test
   devices or after reboot.
 - Disabler 0.5.3 status rows use up to two lines with ellipsis and explicitly qualify process
   visibility (`running now`) separately from disabled/suspended state; absent process-list entries
-  do not claim suspension stopped a process. The signed candidate's TV upgrade and focus checks
-  passed, but its artifact could not be downloaded here and it has not had owner hash-read-back or
-  visual review. Keep the UI follow-up open until that exact candidate is reviewed.
+  do not claim suspension stopped a process. The owner installed the signed candidate, confirmed
+  About 0.5.3, reviewed the visible disabled-row status in screenshots, and reported “It's perfect”.
+  The signed artifact's included SHA sidecar matches the verification receipt. UI follow-up closed;
+  no package action, release, or publication was performed.
 
 ## Third-party page review (pasted by the owner, 24 November 2026) — triage
 
