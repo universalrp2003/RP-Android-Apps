@@ -38,4 +38,4 @@ class KurippuFeatureTest(unittest.TestCase):
         self.assertIn("document.querySelectorAll('article.card')", controls)
         self.assertIn("jump.appendChild(option)", controls)
         self.assertIn(f'("kurippu-v1.3", "Kurippu-v1.3.apk", {pin["bytes"]}, "{pin["apk_sha256"]}")', workflow)
-        self.assertIn('href="apks/Kurippu-v1.3.zip"', card)
+        self.assertNotIn('href="apks/Kurippu-v1.3.zip"', card)

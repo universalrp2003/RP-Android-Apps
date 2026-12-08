@@ -69,10 +69,10 @@ established by CI only. Do not describe a source check as a build.
 4. **Prove**: re-read the release through the API and confirm the asset size and `digest` equal the
    pinned values; write `docs/<app>-<version>-publication-receipt.json`.
 5. **Integrate**: `site/index.html` (JSON-LD, latest-table row, card badge, bilingual brief, in-card
-   SHA, `.mini` size, ZIP/APK/Notes buttons), `site/catalog.json`, `site/catalog-v2.json`,
+   SHA, `.mini` size, APK/Guide/Notes buttons), `site/catalog.json`, `site/catalog-v2.json`,
    `site/release-dates.json`, `shared/.../SisterApps.kt` `publishedVersion`, READMEs, digests ledger.
 6. **Merge**, then confirm the main-only Pages deploy succeeded and its post-deploy verification
-   downloaded the live `apks/<asset>` and `.zip` and byte-matched them.
+   downloaded the live `apks/<asset>` and byte-matched it. APK ZIP mirrors are forbidden.
 
 A version bump is a *new* release. Retiring an old website mirror (see §6) is **not** a release.
 
@@ -99,15 +99,18 @@ A version bump is a *new* release. Retiring an old website mirror (see §6) is *
 
 ## 6. The website mirror is a budget, not an archive
 
-The Pages artifact is capped at 1 GB and every mirror costs twice its size (`.apk` + stored `.zip`).
-Only two kinds of release may be mirrored:
+The Pages artifact is capped at 1 GB. **APK mirrors are required; duplicate APK ZIP mirrors are
+forbidden.** `pages.yml` downloads and SHA-256-checks each current APK, stores only
+`site/apks/<asset>.apk`, and fails if any `.zip` appears in that directory. Never add a ZIP copy of
+an APK to the website: it doubles the artifact size without adding a download.
 
-1. the current release of each app (its APK fallback, `.ZIP` button and JSON-LD `downloadUrl` read
-   those files), and
-2. the historical builds `tools/verify_live_three_releases.py` byte-checks after each deploy.
+Only the current APK of each app is mirrored, except apps deliberately linked directly to their
+immutable GitHub release (currently Secret Message). Historical APKs remain byte-checked from their
+GitHub release pages by `tools/verify_live_three_releases.py`; they are not duplicated on Pages.
+Repository source ZIPs and the reviewed screenshot-artwork ZIP are unrelated to APK mirrors and stay.
 
-`tools/tests/test_website_mirror_budget.py` enforces both the rule and the `MIRROR_BUDGET` in
-`pages.yml`.
+`tools/tests/test_website_mirror_budget.py` enforces the APK-only rule and the `APK_BUDGET`
+(960,000,000 B) in `pages.yml`.
 
 **Actions artifacts are a separate pile with the same problem.** Every `Build APK` run uploads five
 APK/bundle packages; at 30-day retention that reached 9,299 packages and ~187 GB (free on a public

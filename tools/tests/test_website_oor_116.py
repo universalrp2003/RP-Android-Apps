@@ -34,7 +34,7 @@ class ExactAboutRelease(unittest.TestCase):
         for forbidden in ('assembleRelease','--clobber'):
             self.assertNotIn(forbidden,source)
 
-    def test_public_catalogs_and_both_mirrors_keep_old_assets(self):
+    def test_public_catalogs_and_historical_apk_checks_keep_old_assets(self):
         receipt=json.loads((ROOT/'docs/oor-about-guide-1.1.16-publication-receipt.json').read_text())
         self.assertFalse(receipt['rebuilt']);self.assertTrue(receipt['prior_public_assets_unchanged'])
         self.assertEqual((receipt['release_id'],receipt['asset_id']),(433392185,707716347))
