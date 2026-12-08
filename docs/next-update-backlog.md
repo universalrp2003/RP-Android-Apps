@@ -51,9 +51,10 @@ unit- and instrumentation-tested, built by `store-017-candidate.yml`, phone-test
       `48044739478`, and standalone TV focus run `48044739591` passed; exact signed candidate SHA-256
       `f6ed3574d84d85f7679cc03c7474cecaa171d031084b2bba90e00ce434878d25`. The owner installed it,
       confirmed About 0.5.4, and shared screenshots showing the selected filter's 15 results, separate
-      counts (5 disabled, 11 suspended), and a combined disabled+suspended row. Shizuku was not
-      running, so the live-process count was unavailable; the screenshot validates display/filter
-      semantics, not process-state overlap. No package actions, release, or publication.
+      counts (5 disabled, 11 suspended), and a combined disabled+suspended row. New 0.5.5 owner
+      screenshots show Shizuku ready, 67 apps running, and suspended rows also marked `running now`.
+      This is live process-state evidence on the owner's HyperOS phone; no package actions, release,
+      or publication were performed.
 - [ ] **Suspension differs from disable and the local record may become stale.** The app attempts
       disable first, then suspension if disable fails. A reported successful suspend is not evidence
       that a process is stopped or cannot restart. The app stores its own successful-action record,
@@ -65,7 +66,9 @@ unit- and instrumentation-tested, built by `store-017-candidate.yml`, phone-test
       form in the count, running filter, and row status. Candidate build `48049103678`, signed TV
       upgrade `48049103465`, and standalone focus run `48049103345` passed; 25 unit tests passed.
       Exact signed candidate SHA-256 `817f40ec42680a8fbcafd9e24361ada99a1c27ebc8cdd952e1ac0e8bca918ec9`.
-      The owner device has Shizuku off, so private-process matching has not been observed there.
+      New owner screenshots show Shizuku ready and 67 live-running entries on HyperOS, including
+      suspended packages also marked running. This verifies live process status reaches the UI, but
+      the screenshots do not expose raw process names or isolate a `package:name` child process.
       Avoid implying this covers custom/shared process names or every OEM.
 - [x] **Suspension is queried independently of enabled/disabled lists.** On the owner's HyperOS
       device a reported suspension stayed in the `-e` list, and the inspected `flags=` line did not
