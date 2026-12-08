@@ -14,6 +14,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   verify-upgrade:
+    # 0.19 is already public; current source is 0.22, so this historical candidate cannot be rebuilt here.
+    # Keep the archived workflow available for provenance, but direct current builds to store-022-candidate.yml.
+    if: ${{ false }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
