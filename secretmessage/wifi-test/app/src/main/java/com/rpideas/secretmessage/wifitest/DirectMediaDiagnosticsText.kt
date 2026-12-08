@@ -38,6 +38,6 @@ internal fun DirectMediaDiagnosticsText(diagnostics: DirectMediaDiagnostics) {
             count(diagnostics.video.packetsSent), count(diagnostics.video.packetsReceived),
             count(diagnostics.video.framesEncoded), count(diagnostics.video.framesDecoded)))
         Text(tr("WebRTC stats sampled: {0}. A dash means the field was not reported; it does not mean zero.",
-            if (diagnostics.statsAvailable) tr("yes") else tr("not yet"))
+            if (diagnostics.statsAvailable) tr("yes") else tr("not yet")))
     }
 }
