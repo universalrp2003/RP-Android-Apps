@@ -31,6 +31,14 @@ class PulseEqThemeContractTest(unittest.TestCase):
         background = luminance(rgb_from_source("Bg"))
         self.assertGreaterEqual((foreground + 0.05) / (background + 0.05), 7.0)
 
+    def test_band_gain_readouts_stay_single_line_in_the_narrow_fader_columns(self):
+        screen = (ROOT / "equalizer/src/main/java/com/universalrp/pulseeq/ui/EqualizerScreen.kt").read_text()
+        gain_readout = screen.split("// Gain readout", 1)[1].split("// The rail + LED fill", 1)[0]
+        self.assertIn("fontSize = 8.sp", gain_readout)
+        self.assertIn("maxLines = 1", gain_readout)
+        self.assertIn("softWrap = false", gain_readout)
+        self.assertIn("modifier = Modifier.fillMaxWidth()", gain_readout)
+
 
 if __name__ == "__main__":
     unittest.main()

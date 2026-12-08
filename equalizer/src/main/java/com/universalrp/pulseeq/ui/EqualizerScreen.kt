@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.universalrp.pulseeq.EqTab
 import com.universalrp.pulseeq.EqUiState
 import com.universalrp.pulseeq.EqViewModel
@@ -255,8 +256,13 @@ private fun BandFader(
             Text(
                 if (gain >= 0.05f) "+${"%.1f".format(gain)}" else "%.1f".format(gain),
                 style = MaterialTheme.typography.labelSmall,
+                fontSize = 8.sp,
                 color = if (kotlin.math.abs(gain) < 0.05f) TextSecondary else Cyan,
                 fontWeight = if (kotlin.math.abs(gain) < 0.05f) FontWeight.Normal else FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(4.dp))
 
