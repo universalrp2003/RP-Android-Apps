@@ -59,10 +59,12 @@ unit- and instrumentation-tested, built by `store-017-candidate.yml`, phone-test
       that a process is stopped or cannot restart. The app stores its own successful-action record,
       which may become stale if state changes elsewhere; don't treat it as a live OS check. On the
       owner's HyperOS device, the enabled/disabled package lists did not reveal suspension.
-- [ ] **Suspension cannot be inferred from enabled/disabled lists.** On the owner's HyperOS
+- [x] **Suspension is queried independently of enabled/disabled lists.** On the owner's HyperOS
       device a reported suspension stayed in the `-e` list, and the inspected `flags=` line did not
-      expose it. The newer candidate queries the public suspension API on Android 10+ and shows
-      unknown when unavailable; keep checking real-device compatibility and external state changes.
+      expose it. Disabler 0.5.4 uses the public suspension API on Android 10+; the owner screenshot
+      shows 11 suspended packages and rows labeled `suspended · may still run` with Shizuku not
+      running. This confirms read-only suspension detection on this device/build, not process state,
+      multiple-admin behavior, or other user profiles; keep those compatibility limits explicit.
 - [ ] **Persistent flag and suspension need cautious wording.** HyperComm on the owner's phone
       has `FLAG_PERSISTENT` and was observed running after suspension and force-close. The flag alone
       does not prove it is always running, cannot be disabled or uninstalled, or that disabling is
