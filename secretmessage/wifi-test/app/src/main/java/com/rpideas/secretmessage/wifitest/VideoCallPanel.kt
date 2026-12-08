@@ -16,13 +16,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FlipCameraAndroid
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.VolumeUp
@@ -46,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
@@ -83,6 +87,7 @@ internal fun VideoCallPanel(session: LanChatSession) {
     var pending by remember(handle) { mutableStateOf<VideoPermissionRequest?>(null) }
     var showConsent by remember(handle) { mutableStateOf(false) }
     var showCall by remember(handle) { mutableStateOf(false) }
+    var showCallDetails by remember(handle) { mutableStateOf(false) }
     var expandedVideo by remember(handle) { mutableStateOf(false) }
     var notice by remember(handle) { mutableStateOf<String?>(null) }
     /**
@@ -190,7 +195,12 @@ internal fun VideoCallPanel(session: LanChatSession) {
             KeepVideoScreenAwake(active)
             Surface(modifier = Modifier.fillMaxSize(), color = com.rpideas.secretmessage.preview.ui.Night) {
                 Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(status, color = Color.White)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(status, color = Color.White, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+                        IconButton(onClick = { showCallDetails = true }) {
+                            Icon(Icons.Default.Info, contentDescription = tr("Direct call details"), tint = Color.LightGray)
+                        }
+                    }
                     if (phase == VideoInvitation.Phase.RINGING_IN) {
                         Text(tr("Accepting shares your microphone and available camera when connected; a rear camera may be used if there is no front camera. Devices without cameras can still join. The other person may record; audio may play on the speaker. Video ends when you leave this screen."),
                             color = Color.LightGray, modifier = Modifier.padding(vertical = 12.dp))
@@ -258,6 +268,27 @@ internal fun VideoCallPanel(session: LanChatSession) {
                 }
             }
         }
+    }
+    if (showCallDetails) {
+        val summary = state.setup
+        AlertDialog(
+            onDismissRequest = { showCallDetails = false },
+            title = { Text(tr("Direct call details")) },
+            text = {
+                Column {
+                    Text(tr("Direct calls: Cloudflare and Google STUN may see IP addresses; your peer may see them too. Some networks cannot connect. Audio may use the speaker."))
+                    if (summary.started || state.error != null) {
+                        Text(tr("Local diagnostic code: {0}. A dash means no local failure was recorded; it does not mean the call worked.",
+                            summary.failureCode ?: "—"))
+                        Text(tr("Setup counts (queued / received): descriptions {0} / {1}, candidates {2} / {3}, STUN candidates {4} / {5}. No addresses or audio are shown.",
+                            summary.descriptionsSent, summary.descriptionsReceived, summary.candidatesSent, summary.candidatesReceived,
+                            summary.reflexiveSent, summary.reflexiveReceived))
+                        DirectMediaDiagnosticsText(summary.media)
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showCallDetails = false }) { Text(tr("Close")) } },
+        )
     }
     notice?.let { message -> AlertDialog(onDismissRequest = { notice = null }, text = { Text(message) },
         confirmButton = { TextButton(onClick = { notice = null }) { Text(tr("OK")) } }) }

@@ -1,5 +1,7 @@
 package com.rpideas.secretmessage.wifitest
 
+import com.rpideas.secretmessage.preview.BuildConfig
+
 /**
  * Plain facts about how the two phones are connected, for a diagnostics screen the owner can read
  * out or photograph. Everything here is a count, a duration, or a fixed label: no addresses, no
@@ -10,7 +12,7 @@ package com.rpideas.secretmessage.wifitest
  *  1. **Same Wi-Fi** — direct TCP between private IPv4 addresses, no relay at all.
  *  2. **Internet relay** — both phones hold a TLS WebSocket to the owner's relay, which forwards
  *     bytes without being able to read them (the MLS session runs end to end).
- *  3. **Voice media** — WebRTC over STUN. This is separate from the chat path: chat working tells
+ *  3. **Voice media** — WebRTC over STUN, plus optional diagnostic TURN. This is separate from the chat path: chat working tells
  *     you nothing about whether a voice call will connect, which is exactly what the owner got
  *     wrong on the first real test.
  *
@@ -98,9 +100,16 @@ internal data class ConnectionFacts(
     /** Which specific path failed, so the owner does not have to guess. */
     fun advice(): List<String> = buildList {
         if (voiceMedia == MediaOutcome.FAILED_NO_PATH || videoMedia == MediaOutcome.FAILED_NO_PATH) {
-            add("A call could not find a media path. Voice and video use STUN only, with no paid " +
-                "TURN relay, so a strict carrier or office firewall can block them even when " +
-                "messages work. Testing both phones on the same Wi-Fi may help narrow down the cause.")
+            if (BuildConfig.DIAGNOSTIC_TURN_AVAILABLE) {
+                add("A call could not find a media path. Voice and video use STUN and, only when explicitly " +
+                    "enabled on this phone, a TURN relay. A strict carrier or office firewall can still " +
+                    "block them even when messages work. Testing both phones on the same Wi-Fi may help " +
+                    "narrow down the cause.")
+            } else {
+                add("A call could not find a media path. Voice and video use STUN only, with no paid " +
+                    "TURN relay, so a strict carrier or office firewall can block them even when " +
+                    "messages work. Testing both phones on the same Wi-Fi may help narrow down the cause.")
+            }
         }
         if (voiceMedia == MediaOutcome.FAILED_PERMISSION || videoMedia == MediaOutcome.FAILED_PERMISSION) {
             add("A call stopped because Android did not grant the microphone or camera. Allow it " +

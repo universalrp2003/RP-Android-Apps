@@ -1,4 +1,4 @@
-"""Candidate guardrails: no paid TURN relay, and no microphone in the offline preview."""
+"""Candidate guardrails: STUN by default, explicit diagnostic TURN only, no preview microphone."""
 from pathlib import Path
 import unittest
 import xml.etree.ElementTree as ET
@@ -11,19 +11,31 @@ TOOLS = '{http://schemas.android.com/tools}'
 
 
 class DirectVoicePolicyTests(unittest.TestCase):
-    def test_direct_stun_only_and_no_credential_broker(self):
+    def test_direct_stun_default_and_explicit_diagnostic_turn_only(self):
         policy = (JAVA / 'DirectVoiceIce.kt').read_text()
         self.assertIn('stun:stun.cloudflare.com:3478', policy)
         self.assertIn('stun:stun.l.google.com:19302', policy)
-        self.assertNotIn('turn:', policy.lower())
-        self.assertNotIn('turns:', policy.lower())
+        self.assertIn('fun servers(turn: DirectTurnConfiguration? = null)', policy)
+        self.assertIn('.setUsername(turn.username)', policy)
+        self.assertIn('.setPassword(turn.password)', policy)
         self.assertFalse((JAVA / 'VoiceIcePolicy.kt').exists())
+        turn = (JAVA / 'DirectTurnSettings.kt').read_text()
+        self.assertIn('BuildConfig.DIAGNOSTIC_TURN_AVAILABLE', turn)
+        self.assertNotIn('getSharedPreferences', turn)
+        self.assertNotIn('import android.content.Context', turn)
+        self.assertNotIn('DataStore', turn)
+        self.assertNotIn('Log.', turn)
+        self.assertNotIn('writeText', turn)
         panel = (JAVA / 'VoiceCallPanel.kt').read_text()
         holder = (JAVA / 'VoiceCallHolder.kt').read_text()
-        self.assertIn('DirectVoiceIce.servers()', holder)
+        self.assertIn('DirectVoiceIce.servers(DirectTurnSettings.configuration())', holder)
         self.assertIn('Some networks cannot connect', panel)
         self.assertIn('coordinator.hangup(); coordinator.shutdown()', holder)
         self.assertIn('it.setResumed(false); it.setVisible(false)', panel)
+        wifi = (ROOT / 'secretmessage/wifi-test/app/build.gradle.kts').read_text()
+        phone = (ROOT / 'secretmessage/phone-to-phone/app/build.gradle.kts').read_text()
+        self.assertIn('DIAGNOSTIC_TURN_AVAILABLE", "false"', wifi)
+        self.assertIn('DIAGNOSTIC_TURN_AVAILABLE", "true"', phone)
 
     def test_speaker_override_is_call_scoped_and_normal_permission_only(self):
         candidate = ET.parse(WIFI / 'AndroidManifest.xml').getroot()

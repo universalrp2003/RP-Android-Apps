@@ -235,14 +235,24 @@ internal fun VoiceCallPanel(session: LanChatSession, autoStart: Boolean = false,
             title = { Text(tr("Direct call details")) },
             text = {
                 val summary = state.setup
-                val diagnostics = if (summary.started || state.error != null) "\n\n" + tr(
-                    "Local diagnostic code: {0}. A dash means no local failure was recorded; it does not mean the call worked.",
-                    summary.failureCode ?: "—") + "\n\n" + tr(
-                    "Setup counts (queued / received): descriptions {0} / {1}, candidates {2} / {3}, STUN candidates {4} / {5}. No addresses or audio are shown.",
-                    summary.descriptionsSent, summary.descriptionsReceived, summary.candidatesSent, summary.candidatesReceived,
-                    summary.reflexiveSent, summary.reflexiveReceived) else ""
-                Text(tr("Direct calls: Cloudflare and Google STUN may see IP addresses; your peer may see them too. Some networks cannot connect. Audio may use the speaker.") + "\n\n" +
-                    tr("An ongoing call may use the microphone in the background. Use the call notification to end it.") + diagnostics)
+                val transportDetail = when (summary.failureCode) {
+                    "M08" -> tr("The connection stayed disconnected. The cause is not known.")
+                    "M09" -> tr("WebRTC reported a transport failure. The cause is not known.")
+                    "M10" -> tr("WebRTC reported that the transport closed. The cause is not known.")
+                    else -> ""
+                }
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(tr("Direct calls: Cloudflare and Google STUN may see IP addresses; your peer may see them too. Some networks cannot connect. Audio may use the speaker.") + "\n\n" +
+                        tr("An ongoing call may use the microphone in the background. Use the call notification to end it."))
+                    if (summary.started || state.error != null) {
+                        Text(tr("Local diagnostic code: {0}. A dash means no local failure was recorded; it does not mean the call worked.",
+                            summary.failureCode ?: "—") + (if (transportDetail.isEmpty()) "" else "\n" + transportDetail))
+                        Text(tr("Setup counts (queued / received): descriptions {0} / {1}, candidates {2} / {3}, STUN candidates {4} / {5}. No addresses or audio are shown.",
+                            summary.descriptionsSent, summary.descriptionsReceived, summary.candidatesSent, summary.candidatesReceived,
+                            summary.reflexiveSent, summary.reflexiveReceived))
+                        DirectMediaDiagnosticsText(summary.media)
+                    }
+                }
             },
             confirmButton = { TextButton(onClick = { showCallDetails = false }) { Text(tr("Close")) } },
         )

@@ -1,0 +1,28 @@
+# Phone to Phone 1.3.6 — unpublished call diagnostic candidate
+
+- Android 10 (API 29) or newer, version code 10. Public 1.3.4 and public Secret Message are unchanged; 1.3.5 and 1.3.6 remain unpublished.
+- Keeps the 1.3.5 initial-disconnection grace period. It is a diagnostic candidate, not a confirmed fix for the reported BSNL-to-mobile/JioFi failures.
+- Adds an optional Settings → Direct call TURN test, available only in Phone to Phone. TURN starts off. The user creates a free Metered Open Relay credential and supplies its ICE URLs, username and password at runtime; no credential, API key, account Secret key or paid provider is embedded.
+- Credentials stay in process memory and are never logged, saved, put in diagnostics or sent to the peer. Turn off and clear TURN, Freeze, or an app restart clears them. No new permission or automatic renegotiation is added.
+- Each new voice/video call snapshots the current TURN setting when media opens. Existing calls are unchanged. Direct call details reports TURN configured for this call; yes means TURN was offered, not that a relay was selected or that media worked.
+- Metered advertises 20 GB/month free TURN, but the free plan supports only standard.relay.metered.ca and has no uptime guarantee. New credentials can take up to two minutes to propagate. The provider may see IP addresses and call metadata; WebRTC media remains encrypted.
+- Voice and video call details retain local ICE, aggregate connection, DTLS and gathering states; selected candidate-pair categories and protocol; candidate-pair and candidate counts; and audio/video byte, packet and frame counters. Missing fields stay dashes. Raw addresses, SDP, candidate strings, credentials and media are not retained.
+- This candidate has not passed a physical TURN or cross-network test. TURN can help when direct paths fail, but it does not guarantee connectivity or fix every NAT/firewall/carrier case. Follow docs/phone-to-phone-turn-test.md on both phones and compare the fixed details after a new call before drawing any conclusion.
+
+## தமிழ்
+
+Android 10 (API 29) அல்லது அதற்கு மேல், பதிப்புக் குறியீடு 10. வெளியிடப்பட்ட 1.3.4 மற்றும் வெளியிடப்பட்ட Secret Message மாற்றப்படவில்லை; 1.3.5 மற்றும் 1.3.6 வெளியிடப்படவில்லை.
+
+இது அமைப்பின்போதும் இணைப்புக்குப் பிறகும் குறுகிய துண்டிப்புகளுக்கு வரம்புள்ள மீட்பைப் பராமரிக்கும் சோதனைப் பதிப்பு; ஒரே துண்டிப்பின் மறுப்பு காலவரம்பை நீட்டமுடியாது. இறுதி இணைப்பு தோல்விகளால் அழைப்பு முடிவடையும். காணொளி கேமரா தொடங்கல் மற்றும் மாற்றங்கள் பயனர் இடைமுக நேரத்தில் இல்லாமல் செய்யப்படும்; பழைய பணி புதிய அழைப்பைப் பாதிக்காது. BSNL முதல் செல்பேசி/JioFi தோல்விகளுக்கு உறுதிப்படுத்தப்பட்ட தீர்வு அல்ல.
+
+Phone to Phone மட்டும் Settings → Direct call TURN test வழிகாட்டலைக் காட்டும். TURN முன்னிருப்பில் அணைக்கப்பட்டிருக்கும். பயனர் இலவச Metered Open Relay அணுகல் தகவலை உருவாக்கி அதன் ICE URL-கள், username மற்றும் password-ஐ இயக்க நேரத்தில் வழங்குவார்; அணுகல் தகவல், API key, கணக்கின் Secret key அல்லது கட்டண வழங்குநர் செயலியில் அடங்காது.
+
+அணுகல் தகவல் செயலின் நினைவகத்தில் மட்டும் இருக்கும்; பதிவு செய்யப்படாது, சேமிக்கப்படாது, சோதனை விவரங்களில் சேர்க்கப்படாது, மறுமுனைக்கு அனுப்பப்படாது. Turn off and clear TURN, Freeze அல்லது செயலியை மீண்டும் தொடங்குவது அதை அழிக்கும். புதிய அனுமதி அல்லது தானியங்கி மீள்நேர்த்தை சேர்க்கப்படவில்லை.
+
+ஒவ்வொரு புதிய குரல்/காணொளி அழைப்பும் மீடியா தொடங்கும்போது அக்காலத்தின் TURN அமைப்பை மட்டும் பயன்படுத்தும். ஏற்கெனவே நடக்கும் அழைப்புகள் மாற்றப்படாது. Direct call details இந்த அழைப்புக்கு TURN கட்டமைக்கப்பட்டதா என்பதைக் காட்டும்; ஆம் என்பது TURN வழங்கப்பட்டது என்று பொருள், relay தேர்ந்தெடுக்கப்பட்டது அல்லது மீடியா வேலை செய்தது என்று பொருளல்ல.
+
+Metered 20 GB/month இலவச TURN வழங்குகிறது; ஆனால் இலவசத் திட்டத்தில் standard.relay.metered.ca மட்டுமே ஆதரிக்கப்படுகிறது, இயக்க நேரம் உறுதியில்லை. புதிய அணுகல் தகவல் செயல்பட இரண்டு நிமிடங்கள் தேவைப்படலாம். வழங்குநர் IP முகவரிகளையும் அழைப்பு மெட்டாடேட்டாவையும் பார்க்கலாம்; WebRTC மீடியா குறியாக்கமாகவே இருக்கும்.
+
+குரல் மற்றும் காணொளி அழைப்பு விவரங்களில் இந்தச் சாதனத்தின் ICE, மொத்த இணைப்பு, DTLS மற்றும் சேகரிப்பு நிலைகள்; தேர்ந்தெடுக்கப்பட்ட candidate pair வகைகள் மற்றும் protocol; pair/candidate எண்ணிக்கைகள்; ஒலி/காணொளி byte, packet மற்றும் frame எண்ணிக்கைகள் இருக்கும். தகவல் இல்லாத இடத்தில் பூஜ்ஜியமல்ல, கோடு காட்டப்படும். முகவரி, SDP, candidate உரை, அணுகல் தகவல் அல்லது மீடியா வைத்திருக்கப்படாது.
+
+இந்தப் பதிப்பு உண்மையான TURN அல்லது குறுக்கு-வலையமைப்பு சோதனையைத் தாண்டியது இல்லை. நேரடிப் பாதை தோல்வியடையும்போது TURN உதவலாம்; ஆனால் இணைப்பை உறுதி செய்வதில்லை, ஒவ்வொரு NAT/firewall/carrier சிக்கலையும் தீர்க்காது. docs/phone-to-phone-turn-test.md படி இரு போன்களிலும் சோதித்து, புதிய அழைப்புக்குப் பிறகு உறுதிப்படுத்தப்பட்ட விவரங்களை ஒப்பிடுங்கள்; அதற்கு முன் வெற்றி என்று கூற வேண்டாம்.

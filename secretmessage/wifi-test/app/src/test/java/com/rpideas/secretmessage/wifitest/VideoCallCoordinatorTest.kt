@@ -3,6 +3,12 @@ package com.rpideas.secretmessage.wifitest
 import org.junit.Assert.*
 import org.junit.Test
 import java.util.ArrayDeque
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 class VideoCallCoordinatorTest {
     private val id = "0123456789abcdef0123456789abcdef"
@@ -13,22 +19,37 @@ class VideoCallCoordinatorTest {
 
     private class FakeMedia(val events: VideoCallCoordinator.MediaEvents) : VideoCallCoordinator.Media {
         var started = 0; var stops = 0; var switches = 0; var closed = 0; var muted = false; var cameraOk = true; var stopOk = true; var audioStarted = 0
-        var releaseImmediately = true; var released: (() -> Unit)? = null
+        var releaseImmediately = true; var released: (() -> Unit)? = null; var samples = 0
+        var beforeCameraStart: (() -> Unit)? = null
+        @Volatile var captureThread: String? = null
         val descriptions = mutableListOf<VideoCallCoordinator.DescriptionType>()
         override fun description(type: VideoCallCoordinator.DescriptionType, sdp: String) { descriptions.add(type) }
         override fun candidate(mid: String, line: Int, text: String) = Unit
         override fun startAudio(): Boolean { audioStarted++; return true }
-        override fun startFrontCamera(): Boolean { if (!cameraOk) return false; started++; return true }
+        override fun startFrontCamera(): Boolean {
+            if (!cameraOk) return false
+            captureThread = Thread.currentThread().name
+            beforeCameraStart?.invoke()
+            started++; return true
+        }
         override fun switchCamera(): Boolean { switches++; return true }
         override fun stopCamera(): Boolean { stops++; return stopOk }
         override fun mute(value: Boolean) { muted = value }
+        override fun sampleDiagnostics() { samples++ }
         override fun closeWhenReleased(onReleased: () -> Unit) { stops++; closed++; if (releaseImmediately) onReleased() else released = onReleased }
     }
     private class Factory : VideoCallCoordinator.MediaFactory {
         val calls = mutableListOf<FakeMedia>()
         override fun open(initiator: Boolean, events: VideoCallCoordinator.MediaEvents): VideoCallCoordinator.Media = FakeMedia(events).also { calls.add(it) }
     }
-    private inner class Fixture {
+    private class ManualExecutor : Executor {
+        private val tasks = ArrayDeque<Runnable>()
+        override fun execute(command: Runnable) { tasks.addLast(command) }
+        val size: Int get() = tasks.size
+        fun runNext() { tasks.removeFirst().run() }
+        fun runAll() { while (tasks.isNotEmpty()) runNext() }
+    }
+    private inner class Fixture(captureExecutor: Executor = Executor { it.run() }) {
         var time = 100L; var allowA = true; var allowB = true; var backgroundB = false
         var bPhase = VideoInvitation.Phase.IDLE
         var cameraA = true; var cameraB = true; var permissionA = true; var permissionB = true
@@ -40,10 +61,10 @@ class VideoCallCoordinatorTest {
         }
         val b = VerifiedVideoChannel { toA.add(it); true }
         val fa = Factory(); val fb = Factory(); val ga = AudioUseGate(); val gb = AudioUseGate()
-        val ca = VideoCallCoordinator(a, a.openVerified(pin)!!, { time }, { allowA }, fa, ga.newLease(), {}, { cameraA }, { permissionA })
+        val ca = VideoCallCoordinator(a, a.openVerified(pin)!!, { time }, { allowA }, fa, ga.newLease(), {}, { cameraA }, { permissionA }, captureExecutor)
         val cb = VideoCallCoordinator(b, b.openVerified(pin)!!, { time }, {
             allowB && VideoForegroundPolicy.canSignal(!backgroundB, false, bPhase, true, true, false)
-        }, fb, gb.newLease(), { bPhase = it.invitation.phase }, { cameraB }, { permissionB })
+        }, fb, gb.newLease(), { bPhase = it.invitation.phase }, { cameraB }, { permissionB }, captureExecutor)
         init { assertTrue(ca.attach()); assertTrue(cb.attach()) }
         fun pump() {
             repeat(20) {
@@ -64,6 +85,37 @@ class VideoCallCoordinatorTest {
             fb.calls.single().events.description(VideoCallCoordinator.DescriptionType.ANSWER, sdp); pump()
         }
         fun close() { ca.shutdown(); cb.shutdown(); a.close(); b.close() }
+    }
+
+    @Test fun setupCountsAndMediaDiagnosticsSurviveFailureWithoutRawCandidateData() {
+        val f = Fixture(); f.inviteAndAccept()
+        val a = f.fa.calls.single(); val b = f.fb.calls.single()
+        f.ca.tick(); assertEquals(1, a.samples)
+        f.descriptions()
+        a.events.candidate("audio", 0, "candidate:1 1 udp 1 192.0.2.1 123 typ host")
+        f.pump()
+        b.events.candidate("audio", 0, "candidate:2 1 udp 1 192.0.2.2 456 typ srflx raddr 192.0.2.1 rport 123")
+        f.pump()
+        assertEquals(1, f.ca.snapshot().setup.descriptionsSent)
+        assertEquals(1, f.ca.snapshot().setup.descriptionsReceived)
+        assertEquals(1, f.ca.snapshot().setup.candidatesSent)
+        assertEquals(1, f.ca.snapshot().setup.candidatesReceived)
+        assertEquals(1, f.ca.snapshot().setup.reflexiveReceived)
+        val diagnostics = DirectMediaDiagnostics(
+            iceState = DirectIceState.FAILED,
+            connectionState = DirectConnectionState.FAILED,
+            dtlsState = DirectDtlsState.CONNECTFAILED,
+            pairsTotal = 4,
+            pairsFailed = 4,
+            statsAvailable = true,
+        )
+        a.events.diagnostics(diagnostics)
+        assertEquals(diagnostics, f.ca.snapshot().setup.media)
+        a.events.failed()
+        assertEquals("V02", f.ca.snapshot().setup.failureCode)
+        assertEquals(diagnostics, f.ca.snapshot().setup.media)
+        assertFalse(f.ca.snapshot().setup.toString().contains("192.0.2"))
+        f.close()
     }
 
     @Test fun camerasStartFrontOnlyAfterBothConsentDescriptionsAndConnection() {
@@ -197,5 +249,133 @@ class VideoCallCoordinatorTest {
         val a = f.fa.calls.single(); a.cameraOk = false; a.stopOk = false; a.events.connected(); f.pump()
         assertEquals("camera", f.ca.snapshot().error); assertEquals(0, a.started); assertEquals(1, a.closed)
         assertEquals(VideoInvitation.Phase.ENDED, f.cb.snapshot().invitation.phase); f.close()
+    }
+
+    @Test fun duplicateConnectedWaitsForOneCaptureReservation() {
+        val executor = ManualExecutor(); val f = Fixture(executor)
+        f.inviteAndAccept(); f.descriptions()
+        val a = f.fa.calls.single()
+        a.events.connected(); a.events.connected()
+        assertEquals(1, executor.size)
+        executor.runAll()
+        assertEquals(1, a.audioStarted); assertEquals(1, a.started)
+        assertTrue(f.ca.snapshot().connected); f.close()
+    }
+
+    @Test fun rejectedCaptureExecutorFailsClosedWithoutStartingDevices() {
+        val f = Fixture(Executor { throw RejectedExecutionException() })
+        f.inviteAndAccept(); f.descriptions()
+        val a = f.fa.calls.single(); a.events.connected(); f.pump()
+        assertEquals("media", f.ca.snapshot().error)
+        assertEquals(0, a.audioStarted); assertEquals(0, a.started); assertEquals(1, a.closed)
+        f.close()
+    }
+
+    @Test fun releaseAndShutdownInvalidateQueuedConnectionCapture() {
+        for (shutdown in listOf(false, true)) {
+            val executor = ManualExecutor(); val f = Fixture(executor)
+            f.inviteAndAccept(); f.descriptions()
+            val a = f.fa.calls.single(); val b = f.fb.calls.single()
+            a.events.connected(); b.events.connected()
+            assertEquals(2, executor.size)
+            if (shutdown) { f.ca.shutdown(); f.cb.shutdown() } else f.ca.hangup()
+            f.pump(); executor.runAll()
+            assertEquals(0, a.audioStarted); assertEquals(0, a.started)
+            assertEquals(0, b.audioStarted); assertEquals(0, b.started)
+            assertEquals(1, a.closed); assertEquals(1, b.closed)
+            assertFalse(f.ca.snapshot().connected)
+            if (shutdown) assertTrue(f.ga.newLease().acquire())
+            f.close()
+        }
+    }
+
+    @Test fun queuedCameraToggleCannotTouchAReplacementCall() {
+        val executor = ManualExecutor(); val f = Fixture(executor)
+        f.inviteAndAccept(); f.descriptions()
+        val old = f.fa.calls.single()
+        old.events.connected(); executor.runAll()
+        assertTrue(f.ca.turnCameraOff()); assertEquals(1, executor.size)
+        f.ca.hangup(); f.pump()
+        assertTrue(f.ca.start(id)); f.pump()
+        assertEquals(VideoInvitation.Phase.RINGING_IN, f.cb.snapshot().invitation.phase)
+        assertTrue(f.cb.accept()); f.pump()
+        val replacement = f.fa.calls[1]; val remote = f.fb.calls[1]
+        replacement.events.description(VideoCallCoordinator.DescriptionType.OFFER, sdp); f.pump()
+        remote.events.description(VideoCallCoordinator.DescriptionType.ANSWER, sdp); f.pump()
+        replacement.events.connected(); executor.runAll()
+        val stopsAfterClose = old.stops
+        executor.runAll()
+        assertEquals(stopsAfterClose, old.stops); assertEquals(0, old.switches)
+        assertEquals(1, replacement.audioStarted); assertEquals(1, replacement.started)
+        assertTrue(f.ca.snapshot().connected); f.close()
+    }
+
+    @Test fun cameraStartRechecksPermissionAfterItsTaskWasQueued() {
+        val executor = ManualExecutor(); val f = Fixture(executor)
+        f.inviteAndAccept(); f.descriptions()
+        val a = f.fa.calls.single(); a.events.connected(); executor.runAll()
+        assertTrue(f.ca.turnCameraOff()); executor.runAll()
+        assertTrue(f.ca.turnCameraOn()); assertEquals(1, executor.size)
+        f.permissionA = false; executor.runAll()
+        assertEquals(1, a.started); assertFalse(f.ca.snapshot().cameraOn)
+        assertTrue(f.ca.snapshot().connected); f.close()
+    }
+
+    @Test fun explicitCameraStartFailureRequiresConfirmedRelease() {
+        for (stopOk in listOf(true, false)) {
+            val f = Fixture(); f.inviteAndAccept(); f.descriptions()
+            val a = f.fa.calls.single(); a.events.connected()
+            f.ca.turnCameraOff()
+            a.cameraOk = false; a.stopOk = stopOk
+            assertTrue(f.ca.turnCameraOn())
+            if (stopOk) {
+                assertTrue(f.ca.snapshot().connected); assertFalse(f.ca.snapshot().cameraOn)
+                assertEquals(2, a.stops) // initial camera-off plus failed-start cleanup
+            } else {
+                assertEquals("camera", f.ca.snapshot().error); assertEquals(1, a.closed)
+            }
+            f.close()
+        }
+    }
+
+    @Test fun permissionLostDuringExplicitCameraStartEndsCallRatherThanLeavingCaptureOn() {
+        val f = Fixture(); f.inviteAndAccept(); f.descriptions()
+        val a = f.fa.calls.single(); a.events.connected()
+        f.ca.turnCameraOff()
+        a.beforeCameraStart = { f.permissionA = false }
+        assertTrue(f.ca.turnCameraOn())
+        assertEquals("permission", f.ca.snapshot().error)
+        assertFalse(f.ca.snapshot().connected); assertEquals(1, a.closed)
+        f.close()
+    }
+
+    @Test fun cameraStartRunsOffTheCallerAndOutsideTheCoordinatorMonitor() {
+        val executor = Executors.newSingleThreadExecutor { Thread(it, "test-video-capture") }
+        val entered = CountDownLatch(1); val release = CountDownLatch(1)
+        try {
+            val f = Fixture(executor); f.inviteAndAccept(); f.descriptions()
+            val a = f.fa.calls.single()
+            a.beforeCameraStart = { entered.countDown(); release.await(5, TimeUnit.SECONDS) }
+            a.events.connected()
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            assertNotEquals(Thread.currentThread().name, a.captureThread)
+            val readFinished = AtomicBoolean(false)
+            val reader = Thread { f.ca.snapshot(); readFinished.set(true) }
+            reader.start(); reader.join(1_000)
+            assertTrue("coordinator monitor held during camera start", readFinished.get())
+            release.countDown(); reader.join(1_000)
+            assertTrue(f.ca.snapshot().connected)
+            f.close()
+        } finally {
+            release.countDown(); executor.shutdownNow()
+        }
+    }
+
+    @Test fun injectedCaptureExecutorRemainsOwnedByTheCaller() {
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            val f = Fixture(executor); f.close()
+            assertFalse(executor.isShutdown)
+        } finally { executor.shutdownNow() }
     }
 }

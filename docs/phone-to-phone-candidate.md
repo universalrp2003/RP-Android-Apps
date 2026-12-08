@@ -59,3 +59,13 @@ The explicit network paths documented above are BSNL fibre Wi-Fi on both phones 
 - Reopen the app and confirm the separate install retains its own settings/remembered peer state. Do not clear app data or uninstall any existing Secret Message install as part of this test.
 
 The owner reports that the required checklist above is complete on the refreshed candidate; detailed results for each device/network combination were not provided here. Phone to Phone remains a signed candidate until its separate release package and public catalog changes are published. Video/camera testing is out of scope for version 1.0.0 and must wait for a later, separately tested release.
+
+## Current unpublished 1.3.6 TURN diagnostic follow-up
+
+The historical 1.0.0 checklist above predates the later voice/video diagnostics and the optional TURN test. Current unpublished 1.3.6 source keeps TURN off by default and exposes runtime-only Open Relay setup only in Phone to Phone. Public 1.3.4 and public Secret Message are unchanged. Free-tier limits, credential handling and the required physical two-phone procedure are documented in [phone-to-phone-turn-test.md](phone-to-phone-turn-test.md). No physical TURN or cross-network pass has been verified for this candidate.
+
+### Verified CI candidate (not published)
+
+GitHub Actions run [47969615994](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/47969615994) passed for source commit `60897f3cebd6b3e58fab6d9aa1bfc1db928a5ddb`. It compiled the Kotlin sources, ran the JVM tests, built the four-ABI native libraries, signed and checked Phone to Phone 1.3.6 / version code 10 with the pinned RP Ideas release certificate, and passed the Android 15 emulator and Android 10 download checks.
+
+The signed artifact is `phone-to-phone-signed-candidate-1390` (artifact ID `16128720643`). Its APK is 113,050,267 bytes with SHA-256 `64dae77fe07a8e9e252da1740bfac4a9db618ebc301dfe2e58fac7a248cd0a20`; the signer certificate SHA-256 is `7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d`. The artifact ZIP is 44,219,620 bytes with SHA-256 `c06fb4d45e1b362f0305e6f0d2175eb60995b3e558ee05f7065ee05a5ef42254`. The downloaded APK's package, version, minimum SDK and certificate fingerprint were checked locally. This is build/signature evidence only, not a physical TURN or cross-network call pass.
