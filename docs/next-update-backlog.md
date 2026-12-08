@@ -44,14 +44,16 @@ unit- and instrumentation-tested, built by `store-017-candidate.yml`, phone-test
       device and reports both candidates work normally. This is a visual/functional smoke report,
       not installed-APK hash read-back or release approval. Candidate links and run-level digests are
       recorded below; do not publish or treat these as released.
-- [ ] **A suspended app can still have a running process.** The row distinguishes `suspended · may
-      still run` from a process visible as `running now`; the disabled and suspended count tiles stay
-      separate and may overlap. The old `Off` filter also includes suspended/recovery-needed packages,
-      so 0.5.4 renames it `Needs restore` rather than implying those processes are off. Candidate
-      build `48044739291`, signed TV upgrade `48044739478`, and standalone TV focus run `48044739591`
-      passed; the exact signed candidate hash is
-      `f6ed3574d84d85f7679cc03c7474cecaa171d031084b2bba90e00ce434878d25`. Owner visual review of
-      the changed filter remains pending; verify actual suspended state on each device before release.
+- [x] **A suspended app is not necessarily a stopped process.** The row distinguishes `suspended ·
+      may still run` from a process visible as `running now`; disabled and suspended count tiles stay
+      separate and may overlap. The old `Off` filter also included suspended/recovery-needed packages,
+      so 0.5.4 renames it `Needs restore`. Candidate build `48044739291`, signed TV upgrade
+      `48044739478`, and standalone TV focus run `48044739591` passed; exact signed candidate SHA-256
+      `f6ed3574d84d85f7679cc03c7474cecaa171d031084b2bba90e00ce434878d25`. The owner installed it,
+      confirmed About 0.5.4, and shared screenshots showing the selected filter's 15 results, separate
+      counts (5 disabled, 11 suspended), and a combined disabled+suspended row. Shizuku was not
+      running, so the live-process count was unavailable; the screenshot validates display/filter
+      semantics, not process-state overlap. No package actions, release, or publication.
 - [ ] **Suspension differs from disable and the local record may become stale.** The app attempts
       disable first, then suspension if disable fails. A reported successful suspend is not evidence
       that a process is stopped or cannot restart. The app stores its own successful-action record,
@@ -149,7 +151,9 @@ unit- and instrumentation-tested, built by `store-017-candidate.yml`, phone-test
   in-place upgrade with synthetic state preservation, and four focus tests; standalone focus run
   `48044739591` also passed. Exact signed TV-tested APK SHA-256
   `f6ed3574d84d85f7679cc03c7474cecaa171d031084b2bba90e00ce434878d25`; no real package was
-  disabled. The owner has not yet reviewed the renamed filter on this candidate. No release.
+  disabled. The owner confirmed About 0.5.4 and reviewed the selected 15-item filter, including
+  disabled, suspended, and combined states; Shizuku was not running, so live process visibility
+  was not tested. No release or publication.
 - TV Guard 1.5.7 signed candidate run `48029897863` passed release tests, signer/version checks,
   and its Android TV mismatch/update/focus cycle. Artifact:
   [`tvguard-1.5.7-stable-signed-tested-candidate`](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/48029897863).
