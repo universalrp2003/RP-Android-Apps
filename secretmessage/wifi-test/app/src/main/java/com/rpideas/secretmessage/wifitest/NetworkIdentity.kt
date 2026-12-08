@@ -3,76 +3,103 @@ package com.rpideas.secretmessage.wifitest
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.LinkProperties
+import android.net.NetworkCapabilities
+import android.os.Build
+import android.os.SystemClock
 import java.net.Inet4Address
 import java.net.InetAddress
 import kotlin.concurrent.thread
 
+/** One public endpoint observed by a named STUN server. The port is part of the observation. */
+internal data class PublicAddressObservation(
+    val endpoint: String,
+    val host: String,
+    val source: String,
+    val elapsedMillis: Long,
+)
+
+/** Values read from Android's active network. No gateway or owner is guessed from an address. */
+internal data class NetworkLinkDetails(
+    val localAddresses: List<String> = emptyList(),
+    val allAddresses: List<String> = emptyList(),
+    val interfaceName: String? = null,
+    val transport: String = "not reported",
+    val internet: Boolean? = null,
+    val metered: Boolean? = null,
+    val gateway: String? = null,
+    val dnsServers: List<String> = emptyList(),
+    val privateDns: String = "not reported",
+)
+
 /**
- * The real network identity of this phone, for the connection diagram.
+ * Network observations for the connection screen.
  *
- * Read on demand and never stored: these addresses live in memory while the screen is open and are
- * gone when it closes. Nothing here is written to a file, logged, or sent anywhere — the diagram is
- * for the two people holding the phones, which is exactly why it may show a private address at all.
- *
- * Every value is what Android actually reports. When Android does not report something, the field
- * is empty and the diagram says so rather than showing a guess.
+ * Addresses are read on demand and kept only in memory. A STUN result is what that server observed,
+ * not a promise of a globally routable address: VPNs, CGNAT and multiple routes can change it. A
+ * fresh DNS lookup is labelled separately from the live relay socket's peer address.
  */
 internal class NetworkIdentity(private val context: Context) {
     private val app = context.applicationContext
 
-    /** This phone's usable addresses on the current network, IPv4 first, private ranges only kept. */
-    fun localAddresses(): List<String> {
+    fun linkDetails(): NetworkLinkDetails {
         val manager = runCatching {
             app.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-        }.getOrNull() ?: return emptyList()
-        // getLinkProperties(activeNetwork) is the long-standing call (API 23+); the convenience
-        // form above it is newer and would need its own guard for no benefit.
-        val network = runCatching { manager.activeNetwork }.getOrNull() ?: return emptyList()
-        val properties: LinkProperties = runCatching { manager.getLinkProperties(network) }.getOrNull()
-            ?: return emptyList()
-        return addressesFrom(properties)
+        }.getOrNull()
+        val network = runCatching { manager?.activeNetwork }.getOrNull()
+        val properties: LinkProperties? = runCatching { network?.let { manager?.getLinkProperties(it) } }.getOrNull()
+        val capabilities = runCatching { network?.let { manager?.getNetworkCapabilities(it) } }.getOrNull()
+        val transport = when {
+            capabilities == null -> "not reported"
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "mobile data"
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "VPN"
+            else -> "other"
+        }
+        return NetworkLinkDetails(
+            localAddresses = properties?.let(::addressesFrom).orEmpty(),
+            allAddresses = interfaces(),
+            interfaceName = properties?.interfaceName,
+            transport = transport,
+            internet = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+            metered = capabilities?.let { !it.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) },
+            gateway = properties?.routes?.firstOrNull {
+                it.isDefaultRoute && it.gateway != null && !it.gateway.isLoopbackAddress
+            }?.gateway?.hostAddress,
+            dnsServers = properties?.dnsServers?.mapNotNull { it.hostAddress }?.distinct().orEmpty(),
+            privateDns = when {
+                properties == null -> "not reported"
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.P -> "not reported on this Android version"
+                properties.isPrivateDnsActive -> properties.privateDnsServerName?.let { "$it (active)" }
+                    ?: "active, name not reported"
+                else -> "off"
+            },
+        )
     }
 
-    /**
-     * The relay's resolved addresses.
-     *
-     * Blocking, so call it from a worker thread. On a phone the name is resolved by Android's own
-     * resolver; there is no way to ask it which address it picked for the socket already in use, so
-     * this is a fresh lookup of the same name. It is labelled as such on screen instead of being
-     * presented as the address of the live connection.
-     */
+    /** This phone's usable addresses on the active network, IPv4 first. */
+    fun localAddresses(): List<String> = linkDetails().localAddresses
+
+    /** A fresh Android resolver lookup. This is not the address of an already-open socket. */
     fun resolve(host: String): List<String> = runCatching {
-        InetAddress.getAllByName(host).mapNotNull { it.hostAddress }.take(4)
+        InetAddress.getAllByName(host).mapNotNull { it.hostAddress }.distinct().take(4)
     }.getOrDefault(emptyList())
 
     /**
-     * How the Internet sees this phone: the public address a STUN server reports.
-     *
-     * The owner asked for the real IP after the diagram showed a private address, then offered to
-     * have it hidden instead: "Cant find real ip just show xx hidden are not visible symbol are use
-     * phone are relay are related picture". So the address is shown the way the other person's
-     * phone would see it, but the last group is replaced by x. That is enough to tell "we are on the
-     * same carrier NAT" from "we are on different networks", and not enough to point anything at
-     * the phone.
-     *
-     * Blocking: call it off the main thread. A null result includes timeouts, unsupported IPv6
-     * replies and malformed replies; it does not prove every server failed to respond.
+     * Ask both configured STUN providers independently. Both answers are retained when they differ;
+     * the screen never silently picks one and calls it the phone's single real address.
      */
-    fun publicAddress(): String? {
-        val deadline = android.os.SystemClock.elapsedRealtime() + 5_000L
-        // This is a separate diagnostic, not the call's WebRTC probe. Try both configured
-        // providers within a small shared socket budget; DNS lookup itself may take longer.
-        // Do not retain addresses. IPv6 mapped-address responses are not displayed.
+    fun publicAddresses(): List<PublicAddressObservation> {
+        val observations = mutableListOf<PublicAddressObservation>()
         for ((host, port) in stunTargets()) {
+            val started = SystemClock.elapsedRealtime()
             val addresses = runCatching { InetAddress.getAllByName(host).toList() }.getOrDefault(emptyList())
                 .sortedBy { if (it is Inet4Address) 0 else 1 }.take(2)
             for (address in addresses) {
-                val remaining = deadline - android.os.SystemClock.elapsedRealtime()
-                if (remaining <= 0) return null
                 val result = runCatching {
                     java.net.DatagramSocket().use { socket ->
-                        socket.soTimeout = minOf(1_200L, remaining).toInt().coerceAtLeast(1)
-                        socket.connect(address, port) // discard replies from another source
+                        socket.soTimeout = STUN_TIMEOUT_MILLIS
+                        socket.connect(address, port)
                         val request = StunBinding.request()
                         socket.send(java.net.DatagramPacket(request, request.size))
                         val buffer = ByteArray(2048)
@@ -81,19 +108,78 @@ internal class NetworkIdentity(private val context: Context) {
                         StunBinding.mappedIpv4(reply.data, reply.length, request)
                     }
                 }.getOrNull()
-                if (result != null) return result
+                if (result != null) {
+                    observations += PublicAddressObservation(
+                        endpoint = result,
+                        host = result.substringBeforeLast(':'),
+                        source = host,
+                        elapsedMillis = SystemClock.elapsedRealtime() - started,
+                    )
+                    break
+                }
             }
         }
-        return null
+        return observations.distinctBy { it.endpoint + it.source }
     }
 
-    /** Same, off the main thread, because a network lookup must never block the UI. */
-    fun publicAddressAsync(onResult: (String?) -> Unit) {
+    fun publicAddress(): String? = publicAddresses().firstOrNull()?.endpoint
+
+    /** Same, off the main thread. */
+    fun publicAddressesAsync(onResult: (List<PublicAddressObservation>) -> Unit) {
         thread(name = "diagram-public-ip", isDaemon = true) {
-            val found = publicAddress()
+            val found = publicAddresses()
             runCatching { onResult(found) }
         }
     }
+
+    /** Every readable fact, labelled with its source and with the limits stated next to it. */
+    fun details(
+        link: NetworkLinkDetails,
+        publicAddresses: List<PublicAddressObservation>,
+        turnUrls: List<String>,
+    ): List<Pair<String, String>> = buildList {
+        add("Network type" to link.transport)
+        add("Connected" to when (link.internet) {
+            true -> "yes, Android reports Internet access"
+            false -> "no Internet access reported"
+            null -> "not reported"
+        })
+        add("Metered" to when (link.metered) {
+            true -> "yes"
+            false -> "no"
+            null -> "not reported"
+        })
+        add("Interface" to link.interfaceName.orEmpty().ifBlank { "not reported" })
+        add("All addresses" to link.allAddresses.joinToString(", ").ifEmpty { "not reported" })
+        add("Router" to link.gateway.orEmpty().ifBlank { "not reported by Android" })
+        add("DNS servers" to link.dnsServers.joinToString(", ").ifEmpty { "not reported" })
+        add("Private DNS" to link.privateDns)
+        add("Relay" to RelayLink.RELAY_URL)
+        add("Calls use STUN" to ConnectionDiagram.STUN_SERVERS.joinToString(", "))
+        add("TURN URLs" to turnUrls.joinToString(", ").ifEmpty { "not configured" })
+        if (publicAddresses.isEmpty()) {
+            add("Public address" to "neither STUN probe returned a usable IPv4 endpoint")
+        } else {
+            publicAddresses.forEach { observation ->
+                add("Public address" to "${observation.endpoint} (observed by ${observation.source}; " +
+                    "${observation.elapsedMillis} ms; VPN/CGNAT may apply)")
+            }
+        }
+        add("Other phone's address" to "not given to this app by the relay; the two sockets are separate")
+        add("This phone's MAC" to "not readable since Android 6")
+        add("Address ownership" to "registration is not subscriber identity or proof of the route in use")
+        add("Evidence limits" to "Android link properties describe the active network; fresh DNS answers do not prove an open socket's peer; the live relay socket and WebRTC selected pair are separate observations")
+    }
+
+    /** Addresses of every non-loopback interface that is up, labelled by interface. */
+    private fun interfaces(): List<String> = runCatching {
+        java.net.NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+            .filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) }
+            .flatMap { nic ->
+                nic.inetAddresses.toList()
+                    .mapNotNull { address -> address.hostAddress?.let { "${nic.name} · $it" } }
+            }
+    }.getOrDefault(emptyList())
 
     /** Reuse only the providers already disclosed for call media. */
     private fun stunTargets(): List<Pair<String, Int>> = ConnectionDiagram.STUN_SERVERS.mapNotNull { value ->
@@ -103,111 +189,17 @@ internal class NetworkIdentity(private val context: Context) {
         if (host.isBlank() || port == null || port !in 1..65535) null else host to port
     }
 
-    /**
-     * Every fact about this phone and its network that Android will state, labelled.
-     *
-     * The owner asked to "capture and show all possible details", so this is the whole list rather
-     * than the two addresses the diagram needs: the active network's type and state, whether it is
-     * metered, every interface address, the router, the DNS servers, and the servers this app is
-     * configured to use. Each value is what the platform reported; nothing is inferred, so a line
-     * reads "not reported" rather than showing a plausible guess.
-     *
-     * Blocking, because reading link properties and interface addresses is I/O; call it from a
-     * coroutine that is not on the main thread.
-     */
-    fun details(publicAddress: String?): List<Pair<String, String>> {
-        val manager = runCatching {
-            app.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-        }.getOrNull()
-        val network = runCatching { manager?.activeNetwork }.getOrNull()
-        val properties = runCatching { network?.let { manager?.getLinkProperties(it) } }.getOrNull()
-        val capabilities = runCatching { network?.let { manager?.getNetworkCapabilities(it) } }.getOrNull()
-
-        fun orNotReported(value: String?): String = value?.takeIf { it.isNotBlank() } ?: "not reported"
-
-        return buildList {
-            add("Network type" to orNotReported(
-                when {
-                    capabilities == null -> null
-                    capabilities.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
-                    capabilities.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "mobile data"
-                    capabilities.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
-                    capabilities.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) -> "VPN"
-                    else -> "other"
-                }
-            ))
-            add("Connected" to if (capabilities?.hasCapability(
-                    android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true) "yes, with Internet access"
-                else "no Internet access reported")
-            add("Metered" to when {
-                capabilities == null -> "not reported"
-                capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED) -> "no"
-                else -> "yes"
-            })
-            add("Interface" to orNotReported(properties?.interfaceName))
-            // Every interface the phone has, not only the active one: a phone on Wi-Fi often still
-            // holds a mobile address, and which of the two is used is exactly the confusion here.
-            add("All addresses" to interfaces().joinToString(", ").ifEmpty { "not reported" })
-            add("Router" to orNotReported(properties?.let { p ->
-                p.routes.firstOrNull { it.isDefaultRoute && it.gateway != null }?.gateway?.hostAddress
-            }))
-            add("DNS servers" to (properties?.dnsServers?.mapNotNull { it.hostAddress }?.joinToString(", ")
-                ?.ifEmpty { null } ?: "not reported"))
-            add("Private DNS" to orNotReported(properties?.privateDnsServerName?.let { "$it (strict)" }
-                ?: when {
-                    properties?.isPrivateDnsActive == true -> "active, name not reported"
-                    properties == null -> null
-                    else -> "off"
-                }))
-            add("Relay" to RelayLink.RELAY_URL)
-            add("Calls use STUN" to ConnectionDiagram.STUN_SERVERS.joinToString(", "))
-            // The honest gaps. Android gives none of these to an app, so saying so is the answer.
-            add("Other phone's address" to "not given to an app: the relay pairs two separate " +
-                "connections, and the same-Wi-Fi link does not report the far end")
-            add("This phone's MAC" to "not readable since Android 6")
-            add("Public address" to (publicAddress?.let { maskAddress(it) + " (last group hidden)" }
-                ?: "the STUN probe did not provide a usable IPv4 address"))
-        }
-    }
-
-    /** Addresses of every interface that is up, labelled by interface, blocking. */
-    private fun interfaces(): List<String> = runCatching {
-        java.net.NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
-            .filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) }
-            .flatMap { nic ->
-                nic.inetAddresses.toList()
-                    .filterIsInstance<Inet4Address>()
-                    .mapNotNull { address -> address.hostAddress?.let { "${nic.name} · $it" } }
-            }
-    }.getOrDefault(emptyList())
-
-    /** Same, off the main thread, because a name lookup must never block the UI. */
-    fun resolveAsync(host: String, onResult: (List<String>) -> Unit) {
-        thread(name = "diagram-dns", isDaemon = true) {
-            val found = resolve(host)
-            runCatching { onResult(found) }
-        }
-    }
-
     companion object {
-        /**
-         * One address for a name, blocking.
-         *
-         * In the companion because the caller is the relay socket's own handshake reader, which
-         * has no `Context` and no instance to hang it off. Call it from a worker thread.
-         */
+        private const val STUN_TIMEOUT_MILLIS = 1_500
+
+        /** One address for a name, blocking; kept for callers that need a fresh lookup. */
         fun resolveOne(host: String): String? = runCatching {
             InetAddress.getAllByName(host).firstOrNull()?.hostAddress
         }.getOrNull()
 
         /**
-         * An address with its last group replaced by x, so it can be described without being
-         * pointed at: `203.0.113.44:51234` becomes `203.0.113.x`.
-         *
-         * The owner asked for this after asking for the real IP: "Cant find real ip just show xx
-         * hidden are not visible". Keeping the network part tells the two people whether they share
-         * a carrier, which is all the diagram needs; hiding the last part means a screenshot of the
-         * screen cannot be used to reach either phone, and the port is dropped for the same reason.
+         * Optional masking helper for a future privacy control. The connection screen shows the
+         * full observed endpoint because the owner explicitly asked for the real address.
          */
         fun maskAddress(address: String): String {
             val host = address.substringBeforeLast(':').ifEmpty { address }
@@ -216,20 +208,17 @@ internal class NetworkIdentity(private val context: Context) {
             return groups.take(3).joinToString(".") + ".x"
         }
 
-        /**
-         * Usable addresses from [properties], IPv4 first. Loopback and link-local are dropped: they
-         * say nothing about how the two phones reach each other.
-         */
+        /** Usable addresses from [properties], IPv4 first; loopback/link-local are excluded. */
         fun addressesFrom(properties: LinkProperties): List<String> {
-            val usable = properties.linkAddresses
-                .map { it.address }
+            val usable = properties.linkAddresses.map { it.address }
                 .filter { !it.isLoopbackAddress && !it.isLinkLocalAddress }
             val ipv4 = usable.filterIsInstance<Inet4Address>()
-            val chosen = if (ipv4.isNotEmpty()) ipv4 else usable
-            return chosen.mapNotNull { it.hostAddress }.distinct()
+            return (if (ipv4.isNotEmpty()) ipv4 else usable)
+                .mapNotNull { it.hostAddress }.distinct()
         }
 
-        /** The relay's host name, without the scheme, for display. */
-        fun relayHost(url: String = RelayLink.RELAY_URL): String = url.substringAfter("://").substringBefore("/")
+        /** The relay's host name, without the scheme or path. */
+        fun relayHost(url: String = RelayLink.RELAY_URL): String =
+            url.substringAfter("://").substringBefore("/")
     }
 }

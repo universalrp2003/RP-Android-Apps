@@ -5,7 +5,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import com.rpideas.secretmessage.preview.BuildConfig
 
-/** Fixed labels and coarse counters only; never render a raw stats report or candidate string. */
+/** Fixed labels, counters and sanitized selected endpoints; never a raw stats report or candidate string. */
 @Composable
 internal fun DirectMediaDiagnosticsText(diagnostics: DirectMediaDiagnostics) {
     fun count(value: Long?): String = value?.toString() ?: "—"
@@ -22,6 +22,13 @@ internal fun DirectMediaDiagnosticsText(diagnostics: DirectMediaDiagnostics) {
             "Selected candidate pair: local {0}, remote {1}, {2}, {3}; nominated {4}; writable {5}; bytes sent/received {6}/{7}.",
             pair.localType.name, pair.remoteType.name, pair.protocol.name, pair.state.name,
             flag(pair.nominated), flag(pair.writable), count(pair.bytesSent), count(pair.bytesReceived)))
+        pair?.local?.let { Text(tr("Selected local endpoint: {0}.", it.describe())) }
+        pair?.remote?.let { Text(tr("Selected remote endpoint: {0}. A relay endpoint is not the other phone's private address.", it.describe())) }
+        if (pair != null && (pair.localType == DirectCandidateType.RELAY || pair.remoteType == DirectCandidateType.RELAY)) {
+            Text(tr("A relay candidate was selected for this call. This is observed media evidence, not just TURN configuration."))
+        } else if (pair != null) {
+            Text(tr("No relay candidate was selected in this sample. Configured TURN alone does not prove relay use."))
+        }
         Text(tr("Candidate pairs: {0} total, {1} succeeded, {2} failed, {3} in progress, {4} waiting, {5} frozen.",
             diagnostics.pairsTotal, diagnostics.pairsSucceeded, diagnostics.pairsFailed,
             diagnostics.pairsInProgress, diagnostics.pairsWaiting, diagnostics.pairsFrozen))

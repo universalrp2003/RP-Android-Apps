@@ -2,7 +2,7 @@ package com.rpideas.secretmessage.wifitest
 
 import java.util.Locale
 
-/** Runtime-only Open Relay TURN credentials. Never persist, log or include these in diagnostics. */
+/** Open Relay TURN credentials. The Settings store encrypts them at rest; never log or diagnose them. */
 internal data class DirectTurnConfiguration private constructor(
     val urls: List<String>,
     val username: String,

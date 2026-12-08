@@ -63,8 +63,9 @@ class DirectMediaDiagnosticsTest {
 
     @Test fun unknownAndInvalidValuesStayUnknownOrAbsentAndObserverStateSurvivesStats() {
         val result = DirectMediaDiagnostics.fromStats(listOf(
+            DirectMediaStat("transport", "transport", mapOf("selectedCandidatePairId" to "pair")),
             DirectMediaStat("pair", "candidate-pair", mapOf(
-                "state" to "new-native-state", "selected" to true, "nominated" to true, "bytesSent" to -1,
+                "state" to "new-native-state", "nominated" to true, "bytesSent" to -1,
             )),
             DirectMediaStat("candidate", "local-candidate", mapOf(
                 "candidateType" to "private-carrier-type", "protocol" to "sctp",
@@ -98,6 +99,43 @@ class DirectMediaDiagnosticsTest {
         val sampled = configured.withStats(DirectMediaDiagnostics.fromStats(emptyList()))
         assertTrue(sampled.turnConfigured)
         assertFalse(DirectMediaDiagnostics.fromStats(emptyList()).turnConfigured)
+    }
+
+    @Test fun selectedRelayEndpointKeepsAddressPortAndSanitizedServerButNoRawCandidate() {
+        val result = DirectMediaDiagnostics.fromStats(listOf(
+            DirectMediaStat("transport", "transport", mapOf("selectedCandidatePairId" to "pair")),
+            DirectMediaStat("pair", "candidate-pair", mapOf(
+                "localCandidateId" to "relay", "remoteCandidateId" to "remote", "state" to "succeeded",
+            )),
+            DirectMediaStat("relay", "local-candidate", mapOf(
+                "candidateType" to "relay", "protocol" to "udp", "address" to "104.16.0.1", "port" to 50000,
+                "relatedAddress" to "192.168.1.7", "relatedPort" to 40000,
+                "url" to "turn:standard.relay.metered.ca:80?transport=udp", "relayProtocol" to "udp",
+                "candidate" to "raw candidate must not be retained", "usernameFragment" to "secret",
+            )),
+            DirectMediaStat("remote", "remote-candidate", mapOf(
+                "candidateType" to "relay", "protocol" to "udp", "address" to "104.16.0.2", "port" to 50001,
+            )),
+        ))
+        val local = result.selectedPair?.local
+        assertEquals("104.16.0.1", local?.address)
+        assertEquals(50000, local?.port)
+        assertEquals("192.168.1.7", local?.relatedAddress)
+        assertEquals("turn:standard.relay.metered.ca:80?transport=udp", local?.serverUrl)
+        assertEquals("UDP", local?.relayProtocol)
+        assertFalse(local?.describe().orEmpty().contains("secret"))
+        assertFalse(local?.describe().orEmpty().contains("raw candidate"))
+    }
+
+    @Test fun aNominatedButUnselectedPairIsNotCalledTheActiveRoute() {
+        val result = DirectMediaDiagnostics.fromStats(listOf(
+            DirectMediaStat("transport", "transport", mapOf("dtlsState" to "connected")),
+            DirectMediaStat("pair", "candidate-pair", mapOf(
+                "state" to "succeeded", "nominated" to true, "writable" to true,
+            )),
+        ))
+        assertNull(result.selectedPair)
+        assertEquals(DirectDtlsState.CONNECTED, result.dtlsState)
     }
 
     @Test fun countersAggregateWithoutOverflow() {

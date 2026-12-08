@@ -4,9 +4,9 @@ import com.rpideas.secretmessage.preview.BuildConfig
 
 /**
  * Plain facts about how the two phones are connected, for a diagnostics screen the owner can read
- * out or photograph. Everything here is a count, a duration, or a fixed label: no addresses, no
- * IPs, no room names, no message text, no keys. It is deliberately a pure function of inputs so it
- * can be unit-tested without Android and so nothing can leak by accident.
+ * out or photograph. It contains counts, durations, fixed labels and sanitized network/call
+ * observations, but no room names, message text, credentials or keys. It is a pure function of
+ * inputs so the wording can be unit-tested without Android.
  *
  * The three paths a chat can take, in the order the app prefers them:
  *  1. **Same Wi-Fi** — direct TCP between private IPv4 addresses, no relay at all.
@@ -23,6 +23,8 @@ import com.rpideas.secretmessage.preview.BuildConfig
  * @param doorbell when this phone's "ready for chats" socket is online, it proves reachability
  * @param voiceMedia outcome of the last voice call's media path
  * @param videoMedia outcome of the last video call's media path
+ * @param voiceDiagnostics sanitized selected endpoints and counters from the last voice call
+ * @param videoDiagnostics sanitized selected endpoints and counters from the last video call
  */
 internal data class ConnectionFacts(
     val sameWifi: Boolean = false,
@@ -34,6 +36,8 @@ internal data class ConnectionFacts(
     val doorbell: Doorbell.Presence = Doorbell.Presence.UNKNOWN,
     val voiceMedia: MediaOutcome = MediaOutcome.NOT_TRIED,
     val videoMedia: MediaOutcome = MediaOutcome.NOT_TRIED,
+    val voiceDiagnostics: DirectMediaDiagnostics? = null,
+    val videoDiagnostics: DirectMediaDiagnostics? = null,
     /** What the relay's TLS handshake stated, when the relay path was used. */
     val tls: TlsHandshake? = null,
 ) {
@@ -51,8 +55,12 @@ internal data class ConnectionFacts(
         val cipherSuite: String? = null,
         val certificateSubject: String? = null,
         val certificateIssuer: String? = null,
-        /** The address the relay name resolved to at the moment the socket opened. */
+        /** The actual peer address of the live relay socket, not a later DNS lookup. */
         val remoteAddress: String? = null,
+        val remotePort: Int? = null,
+        /** The actual local address/port of the relay socket. */
+        val localAddress: String? = null,
+        val localPort: Int? = null,
     )
 
     enum class MediaOutcome { NOT_TRIED, CONNECTED, FAILED_NO_PATH, FAILED_TIMEOUT, FAILED_PERMISSION, FAILED_OTHER }

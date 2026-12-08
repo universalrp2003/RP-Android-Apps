@@ -243,6 +243,12 @@ internal class RelayLink(
             handshake?.peerCertificates?.firstOrNull()
                 ?.let { (it as? java.security.cert.X509Certificate)?.issuerX500Principal?.name }
         }.getOrNull()
+        // OkHttp's route owns the socket that actually completed this handshake. Re-resolving the
+        // hostname here can produce a different address and used to make the screen look authoritative
+        // while describing a connection that was never used.
+        val socketAddress = response.connection?.route()?.socket()
+        val remote = socketAddress?.remoteAddress
+        val local = socketAddress?.localAddress
         return ConnectionFacts.TlsHandshake(
             httpStatus = response.code,
             httpProtocol = response.protocol.name,
@@ -251,7 +257,10 @@ internal class RelayLink(
             cipherSuite = handshake?.cipherSuite?.javaName,
             certificateSubject = peer,
             certificateIssuer = issuer,
-            remoteAddress = NetworkIdentity.resolveOne(response.request.url.host),
+            remoteAddress = remote?.hostAddress,
+            remotePort = socketAddress?.port,
+            localAddress = local?.hostAddress,
+            localPort = socketAddress?.localPort,
         )
     }
 

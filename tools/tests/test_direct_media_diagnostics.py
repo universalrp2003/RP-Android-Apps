@@ -1,4 +1,4 @@
-"""Source guardrails for the unpublished, local-only direct-call diagnostic candidate.
+"""Source guardrails for the publishing, local-only direct-call diagnostic candidate.
 
 These checks do not prove a media path or physical-network success. They ensure the evidence is
 wired for both media types, TURN stays off unless explicitly configured, and diagnostics remain
@@ -64,10 +64,13 @@ class DirectMediaDiagnosticsPolicy(unittest.TestCase):
         self.assertIn('stun:stun.l.google.com:19302', policy)
         turn = (SRC / 'DirectTurnSettings.kt').read_text()
         self.assertIn('BuildConfig.DIAGNOSTIC_TURN_AVAILABLE', turn)
-        self.assertNotIn('getSharedPreferences', turn)
-        self.assertNotIn('import android.content.Context', turn)
+        self.assertIn('fun enableSaved()', turn)
         self.assertNotIn('DataStore', turn)
         self.assertNotIn('Log.', turn)
+        store = (SRC / 'DirectTurnCredentialStore.kt').read_text()
+        self.assertIn('getSharedPreferences', store)
+        self.assertIn('AndroidKeyStore', store)
+        self.assertIn('AES/GCM/NoPadding', store)
         diagnostics = (SRC / 'DirectMediaDiagnostics.kt').read_text()
         self.assertIn('val turnConfigured: Boolean = false', diagnostics)
         self.assertNotIn('password', diagnostics.lower())

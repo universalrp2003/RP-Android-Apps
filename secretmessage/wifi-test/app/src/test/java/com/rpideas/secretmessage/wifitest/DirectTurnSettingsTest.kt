@@ -1,26 +1,58 @@
 package com.rpideas.secretmessage.wifitest
 
-import com.rpideas.secretmessage.preview.BuildConfig
 import org.junit.Assert.*
 import org.junit.Test
 
 class DirectTurnSettingsTest {
-    @Test fun startsOffAndRuntimeOptInIsBuildGated() {
-        DirectTurnSettings.disable()
-        assertNull(DirectTurnSettings.configuration())
-        assertFalse(DirectTurnSettings.active.value)
-        val parsed = DirectTurnConfiguration.parse("turn:standard.relay.metered.ca:80", "user", "secret")
-        val config = (parsed as DirectTurnParseResult.Valid).configuration
-        DirectTurnSettings.enable(config)
-        if (BuildConfig.DIAGNOSTIC_TURN_AVAILABLE) {
-            assertSame(config, DirectTurnSettings.configuration())
-            assertTrue(DirectTurnSettings.active.value)
-        } else {
-            assertNull(DirectTurnSettings.configuration())
-            assertFalse(DirectTurnSettings.active.value)
-        }
-        DirectTurnSettings.disable()
-        assertNull(DirectTurnSettings.configuration())
-        assertFalse(DirectTurnSettings.active.value)
+    private fun configuration() =
+        (DirectTurnConfiguration.parse(
+            "turn:standard.relay.metered.ca:80\nturns:standard.relay.metered.ca:443?transport=tcp",
+            "user",
+            "secret",
+        ) as DirectTurnParseResult.Valid).configuration
+
+    @Test
+    fun startsOffUntilTheUserOptsIn() {
+        val state = DirectTurnSettingsState()
+        state.restore(null, false)
+        assertNull(state.configuration())
+        assertFalse(state.active())
+        state.enable(configuration())
+        assertTrue(state.active())
+        assertNotNull(state.configuration())
+    }
+
+    @Test
+    fun enabledSettingAndCredentialSurviveSimulatedRestart() {
+        val state = DirectTurnSettingsState()
+        val config = configuration()
+        state.enable(config)
+        val restarted = DirectTurnSettingsState()
+        restarted.restore(state.savedConfiguration(), state.active())
+        assertSame(config, restarted.configuration())
+        assertTrue(restarted.active())
+    }
+
+    @Test
+    fun turningOffRetainsCredentialAndTurningBackOnRestoresIt() {
+        val state = DirectTurnSettingsState()
+        val config = configuration()
+        state.enable(config)
+        state.disable()
+        assertNull(state.configuration())
+        assertFalse(state.active())
+        assertSame(config, state.savedConfiguration())
+        state.enable(state.savedConfiguration()!!)
+        assertSame(config, state.configuration())
+        assertTrue(state.active())
+    }
+
+    @Test
+    fun aDisabledSavedSettingDoesNotStartTurnAfterRestart() {
+        val state = DirectTurnSettingsState()
+        state.restore(configuration(), false)
+        assertNull(state.configuration())
+        assertFalse(state.active())
+        assertNotNull(state.savedConfiguration())
     }
 }

@@ -1,9 +1,10 @@
 package com.rpideas.secretmessage.wifitest
 
 /**
- * Local-only, coarse WebRTC evidence for a direct call. Values are copied out of getStats into
- * fixed categories and counters; candidate IDs, addresses, SDP, authentication secrets, native
- * errors and media are never retained. Nothing here is logged, persisted or sent to the other phone.
+ * Local-only WebRTC evidence for a direct call. Values are copied out of getStats into fixed
+ * categories, counters and the selected pair's endpoint fields. Candidate IDs, raw candidate
+ * strings, SDP, username fragments, authentication secrets, native errors and media are never
+ * retained. Nothing here is logged, persisted or sent to the other phone.
  */
 internal data class DirectMediaStat(val id: String, val type: String, val values: Map<String, Any>)
 
@@ -55,21 +56,14 @@ internal data class DirectMediaDiagnostics(
             val byId = entries.associateBy { it.id }
             val transports = entries.filter { it.type == "transport" }
             val selectedId = transports.firstNotNullOfOrNull { it.values["selectedCandidatePairId"] as? String }
-            val dtls = transports.map { values ->
-                DirectDtlsState.from(values.values["dtlsState"] as? String)
-            }.firstOrNull { it != DirectDtlsState.UNKNOWN } ?: DirectDtlsState.UNKNOWN
+            val dtlsTransport = transports.firstOrNull { it.values["selectedCandidatePairId"] == selectedId }
+                ?: transports.firstOrNull()
+            val dtls = DirectDtlsState.from(dtlsTransport?.values?.get("dtlsState") as? String)
 
             val pairs = entries.filter { it.type == "candidate-pair" }
-            val selected = pairs.firstOrNull { it.id == selectedId }
-                ?: pairs.firstOrNull { it.values["selected"] == true }
-                ?: pairs.firstOrNull {
-                    it.values["nominated"] == true &&
-                        DirectCandidatePairState.from(it.values["state"] as? String) == DirectCandidatePairState.SUCCEEDED
-                }
-                ?: pairs.firstOrNull {
-                    DirectCandidatePairState.from(it.values["state"] as? String) == DirectCandidatePairState.SUCCEEDED &&
-                        it.values["writable"] == true
-                }
+            // Only the transport's selectedCandidatePairId proves the active media route. A
+            // nominated or writable pair can still be unused, so those are not promoted to it.
+            val selected = selectedId?.let { id -> pairs.firstOrNull { it.id == id } }
             val localId = selected?.values?.get("localCandidateId") as? String
             val remoteId = selected?.values?.get("remoteCandidateId") as? String
             val local = localId?.let { byId[it] }
@@ -79,6 +73,8 @@ internal data class DirectMediaDiagnostics(
                 DirectSelectedCandidatePair(
                     localType = DirectCandidateType.from(local?.values?.get("candidateType") as? String),
                     remoteType = DirectCandidateType.from(remote?.values?.get("candidateType") as? String),
+                    local = endpoint(local),
+                    remote = endpoint(remote),
                     protocol = DirectCandidateProtocol.from(
                         (local?.values?.get("protocol") ?: remote?.values?.get("protocol")) as? String,
                     ),
@@ -145,6 +141,24 @@ internal data class DirectMediaDiagnostics(
                 statsAvailable = true,
             )
         }
+
+        /** Copy only endpoint fields, never a raw candidate string or username fragment. */
+        private fun endpoint(stat: DirectMediaStat?): DirectCandidateEndpoint? {
+            val values = stat?.values ?: return null
+            val address = endpointText(values["address"] as? String) ?: return null
+            return DirectCandidateEndpoint(
+                address = address,
+                port = nonNegativeLong(values["port"])?.takeIf { it <= 65_535 }?.toInt(),
+                relatedAddress = endpointText(values["relatedAddress"] as? String),
+                relatedPort = nonNegativeLong(values["relatedPort"])?.takeIf { it <= 65_535 }?.toInt(),
+                serverUrl = (values["url"] as? String)?.takeIf { PublicDns.hostFromIceUrl(it) != null },
+                relayProtocol = endpointText(values["relayProtocol"] as? String)?.uppercase(),
+            )
+        }
+
+        private fun endpointText(value: String?): String? = value
+            ?.trim()
+            ?.takeIf { it.length in 1..255 && it.all { char -> char.isLetterOrDigit() || char in ".:%_-" } }
 
         private fun nonNegativeLong(value: Any?): Long? = when (value) {
             is Byte, is Short, is Int, is Long -> (value as Number).toLong().takeIf { it >= 0 }
@@ -228,9 +242,35 @@ internal data class DirectCandidateCounts(
     }
 }
 
+internal data class DirectCandidateEndpoint(
+    val address: String,
+    val port: Int? = null,
+    val relatedAddress: String? = null,
+    val relatedPort: Int? = null,
+    /** Sanitized ICE server URL from getStats; contains no credentials. */
+    val serverUrl: String? = null,
+    val relayProtocol: String? = null,
+) {
+    fun describe(): String = buildString {
+        append(formatEndpoint(address, port))
+        relatedAddress?.let {
+            append(" (related ").append(formatEndpoint(it, relatedPort)).append(')')
+        }
+        serverUrl?.let { append(" via ").append(it) }
+        relayProtocol?.let { append("; relay protocol ").append(it) }
+    }
+
+    private fun formatEndpoint(address: String, port: Int?): String =
+        if (port == null) address
+        else if (address.contains(':') && !address.startsWith('[')) "[$address]:$port"
+        else "$address:$port"
+}
+
 internal data class DirectSelectedCandidatePair(
     val localType: DirectCandidateType,
     val remoteType: DirectCandidateType,
+    val local: DirectCandidateEndpoint? = null,
+    val remote: DirectCandidateEndpoint? = null,
     val protocol: DirectCandidateProtocol,
     val state: DirectCandidatePairState,
     val nominated: Boolean?,

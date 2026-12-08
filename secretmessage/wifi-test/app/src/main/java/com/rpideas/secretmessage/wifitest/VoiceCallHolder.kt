@@ -43,6 +43,7 @@ internal class VoiceCallHolder private constructor(
         WebRtcVoiceMediaFactory(app) { DirectVoiceIce.servers(DirectTurnSettings.configuration()) }, { next ->
             sound.update(next); incoming.update(next); mutableState.value = next
             session.report.noteCallState("voice", next.connected, next.connecting, next.error)
+            session.report.callDiagnostics("voice", next.setup.media)
             if (!next.connected) main.post { if (!closed.get() && !state.value.connected) clearSpeaker() }
             main.post {
                 if (session.voiceSignals.handle() != handle) close()

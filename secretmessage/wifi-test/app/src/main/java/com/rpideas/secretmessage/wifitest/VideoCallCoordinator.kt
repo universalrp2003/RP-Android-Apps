@@ -59,7 +59,7 @@ internal class VideoCallCoordinator(
     }
     fun interface MediaFactory { fun open(initiator: Boolean, events: MediaEvents): Media? }
     enum class RemoteCamera { ON, OFF, UNAVAILABLE }
-    /** Counts and fixed categories only; never IP addresses, SDP, candidates, identifiers or media. */
+    /** Counts and sanitized selected endpoints; never SDP, raw candidates, identifiers or media. */
     data class SetupSummary(val descriptionsSent: Int = 0, val descriptionsReceived: Int = 0,
                             val candidatesSent: Int = 0, val candidatesReceived: Int = 0,
                             val reflexiveSent: Int = 0, val reflexiveReceived: Int = 0,

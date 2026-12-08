@@ -49,7 +49,7 @@ internal class VoiceCallCoordinator(
         fun diagnostics(diagnostics: DirectMediaDiagnostics) = Unit
     }
     fun interface MediaFactory { fun open(initiator: Boolean, events: MediaEvents): Media? }
-    /** Counts only, never IP addresses, SDP, candidates, identifiers, credentials or audio. */
+    /** Counts and sanitized selected endpoints; never SDP, raw candidates, credentials or audio. */
     data class SetupSummary(val descriptionsSent: Int = 0, val descriptionsReceived: Int = 0,
                             val candidatesSent: Int = 0, val candidatesReceived: Int = 0,
                             val reflexiveSent: Int = 0, val reflexiveReceived: Int = 0,

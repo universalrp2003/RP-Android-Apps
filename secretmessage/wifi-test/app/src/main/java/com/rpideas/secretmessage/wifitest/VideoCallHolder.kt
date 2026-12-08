@@ -126,6 +126,7 @@ internal class VideoCallHolder private constructor(
             if (!next.connecting && !next.connected) applyVideoSpeaker(false)
             // Feed the connection-check screen a real outcome rather than a separate guess.
             session.report.noteCallState("video", next.connected, next.connecting, next.error)
+            session.report.callDiagnostics("video", next.setup.media)
             // Keep alert state and UI objects on the main thread.
             main.post {
                 if (!next.connected || next.remoteCamera == VideoCallCoordinator.RemoteCamera.OFF ||
