@@ -448,7 +448,7 @@ public final class KeyboardService extends InputMethodService {
         loadAppearance(); render();
     }
     /**
-     * The drawing pad, full width, with one button under it.
+     * The drawing pad, full width, with its controls inside a three-quarter-screen panel.
      *
      * <p>6 December 2026, the owner's correction: "the draw pad not need save copy done button, just
      * need send button, just draw and send to chat". So there is no Done, no Copy and no Save on
@@ -503,10 +503,15 @@ public final class KeyboardService extends InputMethodService {
         }
         drawPad.setContentDescription("Drawing pad. Draw with your finger; the drawing is not recognised as text.");
         drawPad.setOnLongClickListener(view -> { showDrawPadMenu(); return true; });
-        // The pad replaces the five key rows, so it must fit inside the height the person already
-        // chose for the keyboard: four rows of pad plus one tools row, never more. A landscape
-        // keyboard is much shorter, so its pad is two rows and its tools row still fits.
-        int padHeight = Math.max(dp(40), dp(keyHeight) * (landscape ? 2 : 4));
+        // 8 December 2026: "drawing size is very small ... show at 75% screen size". The whole pad
+        // panel (header + paper + tools + IME insets) now owns three quarters of the screen. The
+        // paper takes what is left after the controls, so Undo/Clear/Send/Paste never get pushed
+        // off-screen. This is deliberately independent of the saved letter-key height.
+        int panelHeight = KeyboardSizing.drawPadPanelHeight(
+                getResources().getDisplayMetrics().heightPixels);
+        int chromeHeight = dp(3 + bottomPaddingDp) + dp(toolbarHeight)
+                + dp(3 + 1) + dp(keyHeight) + 2 * dp(1);
+        int padHeight = KeyboardSizing.drawPadHeight(panelHeight, chromeHeight);
         LinearLayout padHolder = new LinearLayout(this);
         padHolder.setPadding(dp(3), dp(3), dp(3), dp(1));
         padHolder.addView(drawPad, new LinearLayout.LayoutParams(-1, padHeight));
