@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -28,6 +29,7 @@ import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,35 +70,37 @@ fun EqRoot(vm: EqViewModel) {
         return
     }
 
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Bg)
-    ) {
-        when (state.tab) {
-            EqTab.EQUALIZER -> EqualizerScreen(state, vm, onGuide = { showGuide = true })
-            EqTab.PRESETS -> PresetsScreen(state, vm)
-            EqTab.PLAYER -> PlayerScreen(state, vm)
-            EqTab.SETTINGS -> SettingsScreen(state, vm)
-            EqTab.ABOUT -> AboutScreen(vm)
-        }
-
-        Column(
+    CompositionLocalProvider(LocalContentColor provides TextPrimary) {
+        Box(
             Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
+                .fillMaxSize()
+                .background(Bg)
         ) {
-            SnackbarHost(hostState = snackbarHostState) { data ->
-                Snackbar(
-                    snackbarData = data,
-                    containerColor = SurfaceHigh,
-                    contentColor = TextPrimary,
+            when (state.tab) {
+                EqTab.EQUALIZER -> EqualizerScreen(state, vm, onGuide = { showGuide = true })
+                EqTab.PRESETS -> PresetsScreen(state, vm)
+                EqTab.PLAYER -> PlayerScreen(state, vm)
+                EqTab.SETTINGS -> SettingsScreen(state, vm)
+                EqTab.ABOUT -> AboutScreen(vm)
+            }
+
+            Column(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+            ) {
+                SnackbarHost(hostState = snackbarHostState) { data ->
+                    Snackbar(
+                        snackbarData = data,
+                        containerColor = SurfaceHigh,
+                        contentColor = TextPrimary,
+                    )
+                }
+                BottomBar(
+                    current = state.tab,
+                    onSelect = { vm.navigate(it) },
                 )
             }
-            BottomBar(
-                current = state.tab,
-                onSelect = { vm.navigate(it) },
-            )
         }
     }
 }
