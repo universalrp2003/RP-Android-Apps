@@ -22,4 +22,21 @@ public class KeyboardSizingTest {
         assertEquals(KeyboardSizing.landscapeMax(400, 4), KeyboardSizing.landscapeHeight(999, portrait, 400, 4));
         assertEquals(portrait, KeyboardSizing.portraitHeight(portrait, 900));
     }
+    @Test public void drawPadPanelIsThreeQuartersOfPortraitAndLandscapeScreens() {
+        for (int screen : new int[]{320, 400, 800, 1920, 2400, 3200}) {
+            assertEquals(Math.round(screen * .75f), KeyboardSizing.drawPadPanelHeight(screen));
+        }
+    }
+    @Test public void drawPadReservesItsHeaderToolsAndInsetsInsideThePanel() {
+        for (int screen : new int[]{320, 400, 800, 1920, 2400}) {
+            int panel = KeyboardSizing.drawPadPanelHeight(screen);
+            for (int chrome : new int[]{80, 160, 260}) {
+                int paper = KeyboardSizing.drawPadHeight(panel, chrome);
+                assertTrue("Paper must remain visible on a " + screen + "px screen", paper > 0);
+                assertEquals(paper + chrome, panel);
+            }
+        }
+        assertEquals(1, KeyboardSizing.drawPadHeight(0, 20));
+        assertEquals(1, KeyboardSizing.drawPadHeight(100, 200));
+    }
 }

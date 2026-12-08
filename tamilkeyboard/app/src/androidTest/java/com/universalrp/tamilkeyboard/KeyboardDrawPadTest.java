@@ -299,6 +299,69 @@ public class KeyboardDrawPadTest {
         DrawPadFiles.clear(context());
     }
 
+    /** The owner's 8 December 2026 request: tapping ✎ must not open the old tiny four-row pad. */
+    @Test public void drawPadPanelUsesThreeQuartersOfScreenInBothOrientations() throws Exception {
+        context().getSharedPreferences("keyboard_appearance", 0).edit().clear().commit();
+        context().getSharedPreferences("keyboard_setup", 0).edit().putInt("selection_prompt_version", 11).commit();
+        UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
+        try {
+            device.setOrientationNatural();
+            Thread.sleep(500);
+            InstrumentationRegistry.getInstrumentation().startActivitySync(new Intent(context(), SetupActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            UiObject2 edit = device.wait(Until.findObject(By.res(context().getPackageName(), "practice_field")), 10000);
+            assertNotNull(edit);
+            edit.click();
+            TestKeyboard.show();
+            if (device.wait(Until.findObject(By.text("q")), 3000) == null) { edit.click(); TestKeyboard.show(); }
+            openPadAndAssertLargePanel();
+
+            device.click(findDescription("Back to the letter keys").getVisibleBounds().centerX(),
+                    findDescription("Back to the letter keys").getVisibleBounds().centerY());
+            Thread.sleep(300);
+            device.setOrientationLeft();
+            Thread.sleep(700);
+            edit = device.wait(Until.findObject(By.res(context().getPackageName(), "practice_field")), 10000);
+            assertNotNull("The editor must survive rotation", edit);
+            edit.click();
+            TestKeyboard.show();
+            if (device.wait(Until.findObject(By.text("q")), 3000) == null) { edit.click(); TestKeyboard.show(); }
+            openPadAndAssertLargePanel();
+        } finally {
+            device.unfreezeRotation();
+            context().getSharedPreferences("keyboard_appearance", 0).edit().clear().commit();
+            DrawPadFiles.clear(context());
+        }
+    }
+
+    private void openPadAndAssertLargePanel() throws Exception {
+        device.click(findDescription(KeyLayoutPolicy.TOOLBAR_DRAW_KEY_DESCRIPTION).getVisibleBounds().centerX(),
+                findDescription(KeyLayoutPolicy.TOOLBAR_DRAW_KEY_DESCRIPTION).getVisibleBounds().centerY());
+        UiObject2 panel = device.wait(Until.findObject(By.res(context().getPackageName(), "keyboard_root")), 5000);
+        assertNotNull("The large draw-pad panel must be on screen", panel);
+        Rect bounds = panel.getVisibleBounds();
+        int expected = KeyboardSizing.drawPadPanelHeight(context().getResources().getDisplayMetrics().heightPixels);
+        int tolerance = (int)(2 * context().getResources().getDisplayMetrics().density) + 1;
+        assertEquals("The whole pad panel must use 75% of the screen height", expected, bounds.height(), tolerance);
+        assertTrue("The pad stays full width: " + bounds,
+                bounds.width() >= device.getDisplayWidth() - tolerance);
+        assertTrue("The pad must leave the top quarter of the app visible: " + bounds,
+                bounds.top >= device.getDisplayHeight() / 4 - tolerance);
+
+        UiObject2 paper = findDescription("Drawing pad. Draw with your finger; the drawing is not recognised as text.");
+        Rect paperBounds = paper.getVisibleBounds();
+        assertTrue("The paper must fill most of its panel: " + paperBounds + " panel=" + bounds,
+                paperBounds.height() > bounds.height() / 2);
+        assertTrue("The paper must stay inside the panel", paperBounds.top >= bounds.top
+                && paperBounds.bottom <= bounds.bottom);
+        for (String description : new String[]{"Undo the last stroke", "Clear the drawing",
+                "Send the drawing to the chat", "Paste the drawing into the message box"}) {
+            Rect control = findDescription(description).getVisibleBounds();
+            assertTrue(description + " must remain inside the large panel: " + control,
+                    control.top >= bounds.top && control.bottom <= bounds.bottom);
+        }
+    }
+
     /**
      * The pad's own drawing surface: a stroke is kept, undo removes it, and the exported picture is
      * white paper with dark ink at a fixed size — not a transparent square that turns invisible in
