@@ -1,6 +1,6 @@
 # Phone to Phone 1.3.6 — persistent TURN and real connection evidence
 
-**Status: publishing source candidate with an owner-reported physical voice/video pass and a successful BSNL fibre call on 8 December 2026.** The supplied screenshots show relay-selected connected media and increasing audio/video counters. The exact installed APK version and SHA-256 were not captured, so this is candidate-test evidence rather than independent exact-byte attestation. Public Secret Message and public Phone to Phone 1.3.4 remain unchanged until the final signed 1.3.6 bytes pass the official publication workflow.
+**Status: Phone to Phone 1.3.6 is publicly released and exact-byte verified.** The signed APK is 113,115,827 bytes with SHA-256 `0d11015010cb84e9f71798dd1664ffe4caa70164e16f882744bf0b76162fff0b`; candidate run `48056892945` was published without rebuilding by run `48062174756`. The owner reported a physical voice/video pass and a successful BSNL fibre call on 8 December 2026. The supplied screenshots show relay-selected connected media and increasing audio/video counters. The exact installed APK version and SHA-256 were not captured, so the physical result remains owner-reported device evidence rather than independent exact-byte attestation. Public Secret Message is unchanged.
 
 ## What 1.3.6 changes
 

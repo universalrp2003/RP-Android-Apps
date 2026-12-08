@@ -154,7 +154,7 @@ try {
     await page.goto(base);
     await page.route('**/apks/*.apk', route => route.fulfill({ body: 'synthetic-corrupt-fixture' }));
     let downloads = 0; page.on('download', () => downloads++);
-    await page.locator('.latest a[data-apk="apks/Phone-to-Phone-v1.3.4.apk"]').click();
+    await page.locator('.latest a[data-apk="apks/Phone-to-Phone-v1.3.6.apk"]').click();
     await page.waitForFunction(() => Array.from(document.querySelectorAll('.latest tr .apk-download-status')).some(node => node.textContent.includes('File hash mismatch')));
     assert.equal(downloads, 0);
     assert.equal(new URL(page.url()).origin, new URL(base).origin);
@@ -164,7 +164,7 @@ try {
     const fixture = 'synthetic-not-an-apk';
     const hash = createHash('sha256').update(fixture).digest('hex');
     await page.route('**/apks/*.apk', route => route.fulfill({ body: fixture }));
-    const link = page.locator('.latest a[data-apk="apks/Phone-to-Phone-v1.3.4.apk"]');
+    const link = page.locator('.latest a[data-apk="apks/Phone-to-Phone-v1.3.6.apk"]');
     await link.evaluate((node, value) => { node.dataset.sha = value; }, hash);
     await link.click();
     await page.waitForFunction(() => Array.from(document.querySelectorAll('.latest tr .apk-download-status')).some(node => node.textContent.includes('not a safety approval')));

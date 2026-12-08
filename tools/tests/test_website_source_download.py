@@ -93,8 +93,8 @@ class SourceDownloadTest(unittest.TestCase):
         block = html.split('<section class="phone-preview"', 1)[1].split('</section>', 1)[0]
         self.assertIn('phone-to-phone-guide.html', block)
         self.assertIn('tree/main/secretmessage/phone-to-phone', block)
-        self.assertIn('Phone to Phone 1.3.4 — released', block)
-        self.assertIn('Phone-to-Phone-v1.3.4.apk', block)
+        self.assertIn('Phone to Phone 1.3.6 — released', block)
+        self.assertIn('Phone-to-Phone-v1.3.6.apk', block)
         self.assertIn('App source code', block)
         card = html.split('id="app-phone-to-phone"', 1)[1].split('<!-- Secret Message -->', 1)[0]
         for detail in ('MLS end-to-end encryption protects chat messages', '20-digit safety code',
@@ -102,12 +102,13 @@ class SourceDownloadTest(unittest.TestCase):
                        'verified chat after both people accept', 'recipient approval',
                        'has not been independently security-audited'):
             self.assertIn(detail, card)
-        self.assertNotIn('video calling', card)
-        self.assertNotIn('camera permission', card)
+        self.assertIn('video calls', card)
+        self.assertIn('Optional TURN', card)
         guide = (root / 'site/phone-to-phone-guide.html').read_text(encoding='utf-8')
+        self.assertIn('camera permission', guide)
         self.assertIn('<meta name="viewport"', guide)
-        self.assertIn('Phone to Phone 1.3.4 is publicly released', guide)
-        self.assertIn('exact 1.3.4 release and its new Downloads behavior have not been physically tested', guide)
+        self.assertIn('Phone to Phone 1.3.6 is publicly released', guide)
+        self.assertIn('exact installed APK hash was not captured', guide)
         for detail in ('MLS (RFC 9420, mls-rs with AWS-LC)', '20-digit safety code',
                        'configured lifetime', 'both people accept before audio starts',
                        'bounded to 128 MiB', 'Downloads/Phone to Phone', 'plaintext',
@@ -117,7 +118,7 @@ class SourceDownloadTest(unittest.TestCase):
         self.assertNotIn('What the first version is intended to include', guide)
         self.assertNotIn('remain required before release', guide)
         self.assertNotIn('will not include video calling or request camera permission', guide)
-        self.assertIn('phone-to-phone-v1.3.4/Phone-to-Phone-v1.3.4.apk', guide)
+        self.assertIn('phone-to-phone-v1.3.6/Phone-to-Phone-v1.3.6.apk', guide)
         self.assertIn('secretmessage/phone-to-phone', guide)
         self.assertIn('phone-to-phone-guide.html', (root / 'site/sitemap.xml').read_text())
 
