@@ -44,10 +44,12 @@ unit- and instrumentation-tested, built by `store-017-candidate.yml`, phone-test
       device and reports both candidates work normally. This is a visual/functional smoke report,
       not installed-APK hash read-back or release approval. Candidate links and run-level digests are
       recorded below; do not publish or treat these as released.
-- [ ] **A suspended app can still have a running process.** The 0.3.0 candidate shows
-      `suspended — may still run` rather than claiming that it is fully off. The running list and
-      suspension list can overlap, and the `turned off` count includes suspensions; make that count
-      clear without implying the process has stopped. Verify state on each actual device.
+- [ ] **A suspended app can still have a running process.** The row distinguishes `suspended · may
+      still run` from a process visible as `running now`; the disabled and suspended count tiles stay
+      separate and may overlap. The old `Off` filter also includes suspended/recovery-needed packages,
+      so 0.5.4 renames it `Needs restore` rather than implying those processes are off. Candidate
+      build and owner visual review of the changed filter are still pending; verify actual suspended
+      state on each device before release.
 - [ ] **Suspension differs from disable and the local record may become stale.** The app attempts
       disable first, then suspension if disable fails. A reported successful suspend is not evidence
       that a process is stopped or cannot restart. The app stores its own successful-action record,

@@ -141,7 +141,7 @@ object T {
     val searchHint = Bi("Search app or package", "ஆப் அல்லது பேக்கேஜ் தேடு")
     val fAll = Bi("All", "அனைத்தும்")
     val fSystem = Bi("System", "சிஸ்டம்")
-    val fOff = Bi("Off", "முடக்கியவை")
+    val fOff = Bi("Needs restore", "மீட்டமைக்க வேண்டியவை")
     val fSafe = Bi("Safe", "பாதுகாப்பானவை")
     val fCaution = Bi("Caution", "கவனம்")
     val fNever = Bi("Never", "ஒருபோதும் இல்லை")

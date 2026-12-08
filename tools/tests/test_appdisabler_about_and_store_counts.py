@@ -338,6 +338,15 @@ class OwnerUiFeedbackTest(unittest.TestCase):
         self.assertIn('disabled + suspended · running now', status)
         self.assertIn('suspended · may still run', status)
 
+    def test_restore_filter_covers_suspension_without_claiming_process_is_off(self):
+        bilingual = (ROOT / 'appdisabler/app/src/main/java/com/universalrp/appdisabler/ui/Bilingual.kt').read_text()
+        info = (ROOT / 'appdisabler/app/src/main/java/com/universalrp/appdisabler/data/AppInfo.kt').read_text()
+        self.assertIn('2 -> app.needsRestore', self.ui)
+        self.assertIn('Text(biStatic(T.fOff, taFirst)', self.ui)
+        self.assertIn('Bi("Needs restore", "மீட்டமைக்க வேண்டியவை")', bilingual)
+        self.assertIn('val needsRestore: Boolean get() = !isEnabled || isSuspended ||', info)
+        self.assertNotIn('Text("Off"', self.ui)
+
     def test_suspension_uses_public_api_not_enabled_lists_or_dumpsys_guess(self):
         manager = self.manager
         state = manager.split('private fun suspensionState')[1].split('private fun enabledState')[0]

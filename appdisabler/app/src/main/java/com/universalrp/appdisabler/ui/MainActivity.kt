@@ -494,7 +494,7 @@ fun AppsListWindow(
     var apps by remember { mutableStateOf<List<AppInfo>>(emptyList()) }
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf<DisableCategory?>(null) }
-    var tab by remember { mutableStateOf(0) } // 0 All (per filter), 1 System, 2 Off
+    var tab by remember { mutableStateOf(0) } // 0 All, 1 System, 2 Needs restore
     var confirmApp by remember { mutableStateOf<AppInfo?>(null) }
     var infoApp by remember { mutableStateOf<AppInfo?>(null) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
@@ -744,7 +744,7 @@ fun AppsListWindow(
         ) {
             FilterChip(modifier = Modifier.testTag("disabler-filter-all"), selected = tab == 0 && !runningOnly, onClick = { tab = 0; runningOnly = false }, label = { Text("All", style = MaterialTheme.typography.labelSmall) })
             FilterChip(modifier = Modifier.testTag("disabler-filter-system"), selected = tab == 1 && !runningOnly, onClick = { tab = 1; runningOnly = false }, label = { Text("System", style = MaterialTheme.typography.labelSmall) })
-            FilterChip(selected = tab == 2 && !runningOnly, onClick = { tab = 2; runningOnly = false }, label = { Text("Off", style = MaterialTheme.typography.labelSmall) })
+            FilterChip(selected = tab == 2 && !runningOnly, onClick = { tab = 2; runningOnly = false }, label = { Text(biStatic(T.fOff, taFirst), style = MaterialTheme.typography.labelSmall) })
             VerticalDivider(Modifier.height(20.dp))
             // With no category filter the list would otherwise hide everything the header counted.
             FilterChip(selected = filter == null, onClick = { filter = null }, label = { Text("Any", style = MaterialTheme.typography.labelSmall) })

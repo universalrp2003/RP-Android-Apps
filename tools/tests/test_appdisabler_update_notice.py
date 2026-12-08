@@ -29,9 +29,9 @@ class AppDisablerUpdateNoticeTest(unittest.TestCase):
         self.assertIn("AppDisablerUpdateNotice(tamilFirst: Boolean)", self.notice)
 
     def test_version_and_release_identity_match_the_current_candidate(self):
-        self.assertRegex(self.gradle, r'versionCode\s*=\s*9\b')
-        self.assertRegex(self.gradle, r'versionName\s*=\s*"0\.5\.3"')
-        self.assertRegex(self.sister, r'tagPrefix\s*=\s*"system-app-disabler", version = "0\.5\.3", publishedVersion = "0\.5\.1"')
+        self.assertRegex(self.gradle, r'versionCode\s*=\s*10\b')
+        self.assertRegex(self.gradle, r'versionName\s*=\s*"0\.5\.4"')
+        self.assertRegex(self.sister, r'tagPrefix\s*=\s*"system-app-disabler", version = "0\.5\.4", publishedVersion = "0\.5\.1"')
         self.assertIn('System-App-Disabler-v$version.apk', self.notice)
 
     def test_catalog_is_bounded_and_validated_before_comparing(self):
