@@ -35,13 +35,13 @@ unit- and instrumentation-tested, built by `store-017-candidate.yml`, phone-test
 
 ## Known gap: update awareness (owner asked 13 November 2026)
 
-- [x] **System App Disabler and Android TV Guard update awareness is wired in source.** TV Guard
-      uses the shared foreground-only read-only notice and validated official release fallback;
+- [x] **System App Disabler and Android TV Guard update awareness is implemented and CI-tested.** TV
+      Guard uses the shared foreground-only read-only notice and validated official release fallback;
       Disabler uses a narrow local adapter because its module avoids the broad shared source tree.
-      Candidate versions are 0.5.2 and 1.5.7. The adapter checks the official catalog, validates
-      package/tag/asset metadata, and only opens the project website; neither path downloads or
-      installs APKs. Candidate build, device/owner testing, digest pinning, and publication are still
-      outstanding; this is not release approval.
+      Disabler 0.5.2 passed its release build/tests and signed Android TV emulator upgrade from public
+      0.5.1, including state-preservation and focus checks. TV Guard 1.5.7 passed signed release,
+      continuity, and Android TV emulator checks. Candidate links and run-level digests are recorded
+      below. Neither candidate has owner device approval; do not publish or treat these as released.
 - [ ] **A suspended app can still have a running process.** The 0.3.0 candidate shows
       `suspended — may still run` rather than claiming that it is fully off. The running list and
       suspension list can overlap, and the `turned off` count includes suspensions; make that count
@@ -117,8 +117,21 @@ unit- and instrumentation-tested, built by `store-017-candidate.yml`, phone-test
 
 - Update awareness is now wired in source: TV Guard calls `AppUpdates.Control` and is present in
   both validated shared maps; Disabler calls its module-local `AppDisablerUpdateNotice`, preserving
-  the narrow shared-source boundary. Candidate versions are 1.5.7 and 0.5.2 respectively; neither
-  has been built or device-tested as these new bytes yet. No release or publication occurred.
+  the narrow shared-source boundary. The notices are read-only, once-daily on foreground/resume,
+  validate official metadata and open the official website only; they never download or install.
+- Disabler 0.5.2 CI: candidate build `48027510484` passed; release-signed candidate `48027510533`
+  passed 17 unit tests, signer/version checks, public 0.5.1 in-place upgrade, synthetic data/UID
+  preservation, and four TV focus tests. Candidate SHA-256 `f0c93065233e2ea1b1763bd4a14e0f869c4c7643e2334b8ed18feca81d58226e`.
+  Artifact: [`appdisabler-0.5.2-stable-signed-tested-candidate`](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/48027510533).
+- TV Guard 1.5.7 signed candidate run `48029897863` passed release tests, signer/version checks,
+  and its Android TV mismatch/update/focus cycle. Artifact:
+  [`tvguard-1.5.7-stable-signed-tested-candidate`](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/48029897863).
+  Candidate artifact bytes were not fetched into this sandbox; use its attached SHA sidecar and
+  verification receipt. Neither candidate has owner device approval or publication.
+- The broad Build APK run `48026846648` passed build, required regression suites, APK verification,
+  and candidate-digest recording. Publication was skipped; “Clear the stale failure report” also
+  succeeded on this run, so the earlier exit-128 report-handling failure did not recur. No workflow
+  change was needed from the available evidence.
 - Disabler's current source already separates disabled and suspended counts, labels an ordinary
   suspended row `suspended — may still run`, and reports a running-process count separately. Its
   enabled/suspension API checks and remembered suspension state do not establish process termination
