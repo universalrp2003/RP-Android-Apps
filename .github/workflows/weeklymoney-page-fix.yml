@@ -20,10 +20,10 @@ jobs:
       RP_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with: {distribution: temurin, java-version: '17'}
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: {problem-matcher: true, distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v6
         with: {gradle-version: '8.14.3'}
       - uses: ./.github/actions/prepare-release-signing
         with:
@@ -48,7 +48,7 @@ jobs:
           (cd /tmp/weeklymoney-handover && sha256sum Weekly-Money-v1.7.apk > Weekly-Money-v1.7.apk.sha256)
           echo "::notice title=Signed candidate::$(cat /tmp/weeklymoney-handover/Weekly-Money-v1.7.apk.sha256)"
       - name: Download the prior phone-tried 1.6 candidate
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: WeeklyMoney-1.6-page-fix-candidate
           path: /tmp/weeklymoney-prior
@@ -83,7 +83,7 @@ jobs:
               print('::notice title=Native regression::'+name+' passed '+str(len(cases))+' test(s)')
           PY
           cp weeklymoney/app/build/release-upgrade-receipt-public15.json weeklymoney/app/build/release-upgrade-receipt-candidate16.json /tmp/weeklymoney-handover/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: WeeklyMoney-1.7-summary-fix-candidate
           path: /tmp/weeklymoney-handover/

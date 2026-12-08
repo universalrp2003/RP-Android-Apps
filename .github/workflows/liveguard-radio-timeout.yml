@@ -15,14 +15,14 @@ jobs:
       RP_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with: {distribution: temurin, java-version: '17'}
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: {problem-matcher: true, distribution: temurin, java-version: '17'}
       - uses: ./.github/actions/prepare-release-signing
         with:
           keystore-base64: ${{ secrets.RP_RELEASE_KEYSTORE_BASE64 }}
           keystore-password: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with: {gradle-version: '8.14.3'}
       - name: Source contract, JVM tests, lint and signed candidate
         run: |
@@ -70,7 +70,7 @@ jobs:
               assert len(match) == 1 and not any(match[0].find(x) is not None for x in ('failure','error','skipped')), name
           print('Radio timeout and shared notification regressions passed')
           PY
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: success()
         with:
           name: Live-Guard-3.01-radio-timeout-candidate

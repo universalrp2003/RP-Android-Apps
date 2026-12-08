@@ -21,7 +21,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
+          problem-matcher: true
+      - uses: gradle/actions/setup-gradle@v6
       - name: Build the debug app and instrumentation
         run: ./gradlew -p secretmessage/phone-to-phone --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Verify Android 9 permission and Downloads commit

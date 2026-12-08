@@ -15,6 +15,6 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Promote the exact verified release APK
         run: python3 tools/promote_weekly_money_1_0.py

@@ -13,12 +13,12 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Retrieve bounded directory metadata
         run: python3 tools/radio_reference/fetch_directory.py "$RUNNER_TEMP/reference-directory"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: radio-reference-directory
           retention-days: 14
@@ -40,7 +40,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Install FFprobe if needed
@@ -52,7 +52,7 @@ jobs:
           command -v ffprobe
       - name: Probe selected reference candidates
         run: python3 tools/radio_reference/probe_candidates.py tools/radio_reference/candidates.json "$RUNNER_TEMP/reference-probe"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: radio-reference-probe
           retention-days: 14

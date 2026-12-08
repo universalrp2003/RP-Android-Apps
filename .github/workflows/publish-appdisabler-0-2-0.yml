@@ -30,13 +30,14 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
+          problem-matcher: true
       - name: A/B the failing call against the one that works
         run: |
           set -uo pipefail
@@ -72,7 +73,7 @@ jobs:
           python3 appdisabler/tools/publish_appdisabler_0_2_0.py 2>&1 | tee publisher.log
       - name: Upload the write probe
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: appdisabler-write-probe
           path: write-probe.txt
@@ -93,7 +94,7 @@ jobs:
           git add ci-logs/
           git commit -m "ci: capture appdisabler publisher failure [skip ci]" || echo "nothing to commit"
           git push origin HEAD:${GITHUB_REF_NAME} || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: appdisabler-0.1.0-publication-receipt

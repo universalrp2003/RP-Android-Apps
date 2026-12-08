@@ -14,7 +14,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Check FFprobe
@@ -26,7 +26,7 @@ jobs:
           ffprobe -version | head -1
       - name: Probe every shipped station and bounded new discoveries
         run: python3 tools/audit_radio_catalogue.py radio/src/main/assets/stations_seed.json "$RUNNER_TEMP/radio-audit"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: radio-catalogue-audit
           retention-days: 14

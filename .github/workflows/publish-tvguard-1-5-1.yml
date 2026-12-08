@@ -29,6 +29,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          problem-matcher: true
       - name: Resource and signing gates before touching a release
         run: |
           python3 tools/verify_tvguard_resources.py
