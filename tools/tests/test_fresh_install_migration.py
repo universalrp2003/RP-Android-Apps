@@ -43,7 +43,7 @@ class FreshInstallMigrationTest(unittest.TestCase):
                 self.assertIn(f'releases/download/{tag}/{asset}', matching_rows[0])
                 self.assertIn(f'("{tag}", "{asset}", {size}, "{digest}")', pages)
                 self.assertIn(f'test -s site/apks/{asset}', pages)
-                self.assertIn(f'test -s site/apks/{asset[:-4]}.zip', pages)
+                self.assertNotIn(f'test -s site/apks/{asset[:-4]}.zip', pages)
 
     def test_owner_requested_localized_display_names(self):
         def string_value(path, name):

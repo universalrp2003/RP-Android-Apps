@@ -1,13 +1,11 @@
 import hashlib
 import importlib.util
-import io
 import json
 import os
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
-import zipfile
 
 TOOLS = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('live_three_release_verification', TOOLS / 'verify_live_three_releases.py')
@@ -27,23 +25,6 @@ class LiveReleaseVerificationTests(unittest.TestCase):
                                    (self.data, self.size, '0' * 64)]:
             with self.assertRaises(ValueError):
                 live.validate_apk(data, size, digest)
-
-    def archive(self, names):
-        output = io.BytesIO()
-        with zipfile.ZipFile(output, 'w') as z:
-            for name in names:
-                z.writestr(name, self.data)
-        return output.getvalue()
-
-    def test_zip_exact_member_bytes_and_size(self):
-        live.validate_zip(self.archive(['a.apk']), 'a.apk', self.size, self.digest)
-        for names in (['wrong.apk'], ['a.apk', 'extra.txt'], ['../a.apk']):
-            with self.assertRaises(ValueError):
-                live.validate_zip(self.archive(names), 'a.apk', self.size, self.digest)
-        with self.assertRaises(ValueError):
-            live.validate_zip(self.archive(['a.apk']), 'a.apk', self.size + 1, self.digest)
-        with self.assertRaises(ValueError):
-            live.validate_zip(self.archive(['a.apk']), 'a.apk', self.size, '0' * 64)
 
     def test_response_bound(self):
         with patch.object(live.urllib.request, 'urlopen') as opened:

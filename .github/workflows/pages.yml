@@ -39,14 +39,14 @@ jobs:
           python3 -m unittest discover -s tools/tests -p 'test_store_live_catalog.py' -v
           python3 -m unittest discover -s tools/tests -p 'test_fresh_install_migration.py' -v
 
-      - name: Fetch official signed APKs, verify SHA-256, and build .apk + .zip CDN mirrors
+      - name: Fetch official signed APKs and verify SHA-256 for the CDN
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p site/apks
           python3 - <<'PY'
-          import hashlib, pathlib, urllib.request, zipfile
+          import hashlib, pathlib, urllib.request
 
           RELEASES = [
               ("tamilan-keyboard-v1.10", "Tamilan-Keyboard-v1.10.apk", 193776, "0dfade77c0982159f373656e81cf58e56857f5d32a4c0961663bb2ff3aeb6da0"),
@@ -84,68 +84,41 @@ jobs:
               assert len(data) == expected_size, f"Size mismatch for {apk_name}: {len(data)} != {expected_size}"
               assert actual_sha == expected_sha, f"SHA-256 mismatch for {apk_name}: {actual_sha} != {expected_sha}"
 
-              # Create zero-overhead store ZIP package (.zip bypasses Android browser .apk FUSE/SafeBrowsing 100% hang)
-              zip_name = apk_name[:-4] + ".zip"
-              zip_path = out_dir / zip_name
-              with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_STORED) as zf:
-                  zf.writestr(apk_name, data)
-              print(f"VERIFIED CDN MIRROR: {apk_name} ({expected_size:,} B) + {zip_name} ({zip_path.stat().st_size:,} B)")
-          # Each release is stored twice (the .apk and a byte-identical stored .zip), so the
-          # deploy size is roughly double. upload-pages-artifact compresses the archive and the
-          # hard limit is 1 GB; retain a 40 MB reserve for the reviewed site assets and ZIP
-          # metadata. Prune older mirrors rather than growing beyond this explicit budget.
-          mirrored = 2 * sum((out_dir / apk_name).stat().st_size for _, apk_name, _, _ in RELEASES)
-          MIRROR_BUDGET = 960_000_000
-          assert mirrored <= MIRROR_BUDGET, f"Site mirror budget exceeded: {mirrored:,} B > {MIRROR_BUDGET:,} B; prune an older mirror"
-          print(f"Site mirror budget: {mirrored:,} B of {MIRROR_BUDGET:,} B across {len(RELEASES)} releases")
+              print(f"VERIFIED CDN APK: {apk_name} ({expected_size:,} B)")
+          # The Pages upload limit is 1 GB; reserve 40 MB for reviewed site assets and
+          # metadata. Keep only signed APKs here; source archives remain separate GitHub links.
+          mirrored = sum((out_dir / apk_name).stat().st_size for _, apk_name, _, _ in RELEASES)
+          APK_BUDGET = 960_000_000
+          assert mirrored <= APK_BUDGET, f"Site APK budget exceeded: {mirrored:,} B > {APK_BUDGET:,} B; prune an older mirror"
+          print(f"Site APK budget: {mirrored:,} B of {APK_BUDGET:,} B across {len(RELEASES)} releases")
           PY
 
-      - name: Verify Google Search Console meta tag, HTML file, CDN APKs/ZIPs & sitemap exist
+      - name: Verify Google Search Console meta tag, HTML file, CDN APKs & sitemap exist
         run: |
           grep -Fq 'ZxgKHtiCt5dwTUFnjnuAgb8qQXJPrKwlK--Wf-bfDy4' site/index.html
           test -f site/google07eb97f28234915c.html
           test -f site/sitemap.xml
           test -f site/robots.txt
           test -s site/apks/Tamilan-Keyboard-v1.10.apk
-          test -s site/apks/Tamilan-Keyboard-v1.10.zip
           test -s site/apks/Kurippu-v1.3.apk
-          test -s site/apks/Kurippu-v1.3.zip
           test -s site/apks/CleanSweep-v3.14.apk
-          test -s site/apks/CleanSweep-v3.14.zip
           test -s site/apks/Android-TV-Guard-v1.5.6.apk
-          test -s site/apks/Android-TV-Guard-v1.5.6.zip
           test -s site/apks/System-App-Disabler-v0.5.1.apk
-          test -s site/apks/System-App-Disabler-v0.5.1.zip
           test -s site/apks/Animal-Sounds-v0.22.apk
-          test -s site/apks/Animal-Sounds-v0.22.zip
           test -s site/apks/Weekly-Money-v1.7.apk
-          test -s site/apks/Weekly-Money-v1.7.zip
           test -s site/apks/Tamilan-Store-v0.22.apk
-          test -s site/apks/Tamilan-Store-v0.22.zip
           test -s site/apks/Voice-Notes-v1.3.4.apk
-          test -s site/apks/Voice-Notes-v1.3.4.zip
           test -s site/apks/Phone-to-Phone-v1.3.6.apk
-          test -s site/apks/Phone-to-Phone-v1.3.6.zip
           test -s site/apks/SMS-Guard-v1.1.18.apk
-          test -s site/apks/SMS-Guard-v1.1.18.zip
           test -s site/apks/Vasanthi-AI-v1.1.6.apk
-          test -s site/apks/Vasanthi-AI-v1.1.6.zip
           test -s site/apks/Oor-Arivippu-v1.1.26.apk
-          test -s site/apks/Oor-Arivippu-v1.1.26.zip
           test -s site/apks/Tamil-Podcast-Player-v1.6.apk
-          test -s site/apks/Tamil-Podcast-Player-v1.6.zip
           test -s site/apks/DailyVault-v0.5.apk
-          test -s site/apks/DailyVault-v0.5.zip
           test -s site/apks/Expense-Tracker-v1.2.apk
-          test -s site/apks/Expense-Tracker-v1.2.zip
           test -s site/apks/Elderly-Launcher-v1.8.apk
-          test -s site/apks/Elderly-Launcher-v1.8.zip
           test -s site/apks/Ramesh-Radio-v1.33.apk
-          test -s site/apks/Ramesh-Radio-v1.33.zip
           test -s site/apks/PulseEQ-v1.11.apk
-          test -s site/apks/PulseEQ-v1.11.zip
           test -s site/apks/RP-Vocal-Remover-Studio-v0.1.16.apk
-          test -s site/apks/RP-Vocal-Remover-Studio-v0.1.16.zip
 
       - name: Build live official Store catalog from public release metadata
         env:
@@ -188,7 +161,7 @@ jobs:
         uses: actions/deploy-pages@v5
         with:
           timeout: 600000 # Upstream maximum: 10 minutes; never skip checks on timeout.
-      - name: Verify deployed metadata, nine exact public APK/ZIP downloads and safe Launcher screenshots
+      - name: Verify deployed metadata, nine exact public APK downloads and safe Launcher screenshots
         env:
           PAGES_URL: ${{ steps.deployment.outputs.page_url }}
           EXPECTED_CATALOG_DIR: expected-live-catalogs
