@@ -40,6 +40,11 @@ class WebsiteRequestsTest(unittest.TestCase):
         tags = {a.get('name', a.get('property')): a for tag, a in self.parser.elements if tag == 'meta'}
         description = tags['twitter:description']['content']
         keywords = tags['keywords']['content']
+        for key in ('description', 'og:description', 'twitter:description'):
+            with self.subTest(metadata=key):
+                content = tags[key]['content']
+                self.assertIn('Phone to Phone 1.3.6', content)
+                self.assertNotIn('Phone to Phone 1.0.0', content)
         for app_name in ('DailyVault', 'Tamilan Store'):
             self.assertIn(app_name, description)
             self.assertIn(app_name, keywords)
