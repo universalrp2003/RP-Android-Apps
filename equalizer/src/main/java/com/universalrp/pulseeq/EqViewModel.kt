@@ -13,6 +13,7 @@ import com.universalrp.pulseeq.audio.Bands
 import com.universalrp.pulseeq.audio.DeviceEq
 import com.universalrp.pulseeq.audio.EqCore
 import com.universalrp.pulseeq.audio.EqSettings
+import com.universalrp.pulseeq.audio.EqSettingsCodec
 import com.universalrp.pulseeq.audio.EqStats
 import com.universalrp.pulseeq.audio.PlayerEngine
 import com.universalrp.pulseeq.audio.Presets
@@ -151,7 +152,7 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
     fun setBand(index: Int, gainDb: Float) {
         val next = _state.value.gains.toMutableList()
         if (index !in next.indices) return
-        next[index] = gainDb.coerceIn(Bands.MIN_DB, Bands.MAX_DB)
+        next[index] = gainDb.takeIf { it.isFinite() }?.coerceIn(Bands.MIN_DB, Bands.MAX_DB) ?: 0f
         val preamp = autoPreamp(next)
         EqCore.applyCurve(ctx, next, preamp)
         mutate {
@@ -181,8 +182,9 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setPreamp(db: Float) {
-        EqCore.applyCurve(ctx, _state.value.gains, db)
-        mutate { it.copy(preampDb = db) }
+        val safe = EqSettingsCodec.sanitizePreamp(db)
+        EqCore.applyCurve(ctx, _state.value.gains, safe)
+        mutate { it.copy(preampDb = safe) }
     }
 
     fun setBypass(on: Boolean) {
@@ -282,8 +284,9 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setLedBrightness(value: Float) {
-        settings.ledBrightness = value
-        mutate { it.copy(ledBrightness = value) }
+        val safe = EqSettingsCodec.sanitizeLedBrightness(value)
+        settings.ledBrightness = safe
+        mutate { it.copy(ledBrightness = safe) }
     }
 
     // ----------------------------------------------------------------- player

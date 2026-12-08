@@ -23,8 +23,8 @@ class EqSettings(context: Context) {
         set(value) = prefs.edit().putString(KEY_PRESET, value).apply()
 
     var preampDb: Float
-        get() = prefs.getFloat(KEY_PREAMP, 0f)
-        set(value) = prefs.edit().putFloat(KEY_PREAMP, value).apply()
+        get() = EqSettingsCodec.sanitizePreamp(prefs.getFloat(KEY_PREAMP, 0f))
+        set(value) = prefs.edit().putFloat(KEY_PREAMP, EqSettingsCodec.sanitizePreamp(value)).apply()
 
     var bypass: Boolean
         get() = prefs.getBoolean(KEY_BYPASS, false)
@@ -51,8 +51,8 @@ class EqSettings(context: Context) {
 
     /** 0.35 .. 1.0 multiplier for the LED brightness. */
     var ledBrightness: Float
-        get() = prefs.getFloat(KEY_LED_BRIGHTNESS, 1f)
-        set(value) = prefs.edit().putFloat(KEY_LED_BRIGHTNESS, value.coerceIn(0.35f, 1f)).apply()
+        get() = EqSettingsCodec.sanitizeLedBrightness(prefs.getFloat(KEY_LED_BRIGHTNESS, 1f))
+        set(value) = prefs.edit().putFloat(KEY_LED_BRIGHTNESS, EqSettingsCodec.sanitizeLedBrightness(value)).apply()
 
     /** Last played track, so the player can resume the same file. */
     var lastUri: String?
@@ -65,9 +65,9 @@ class EqSettings(context: Context) {
 
     // ------------------------------------------------------------------ codec
 
-    private fun encodeGains(values: List<Float>): String = EqGainCodec.encode(values)
+    private fun encodeGains(values: List<Float>): String = EqSettingsCodec.encodeGains(values)
 
-    private fun decodeGains(raw: String?): List<Float> = EqGainCodec.decode(raw)
+    private fun decodeGains(raw: String?): List<Float> = EqSettingsCodec.decodeGains(raw)
 
     private companion object {
         const val KEY_GAINS = "gains"
@@ -84,14 +84,20 @@ class EqSettings(context: Context) {
     }
 }
 
-/** Locale-stable, position-preserving codec for the comma-separated EQ curve. */
-internal object EqGainCodec {
-    fun encode(values: List<Float>): String = values.joinToString(",") { value ->
+/** Locale-stable persistence and bounds for user-controlled equalizer values. */
+internal object EqSettingsCodec {
+    fun sanitizePreamp(value: Float): Float =
+        value.takeIf { it.isFinite() }?.coerceIn(-24f, 12f) ?: 0f
+
+    fun sanitizeLedBrightness(value: Float): Float =
+        value.takeIf { it.isFinite() }?.coerceIn(0.35f, 1f) ?: 1f
+
+    fun encodeGains(values: List<Float>): String = values.joinToString(",") { value ->
         val safe = value.takeIf { it.isFinite() }?.coerceIn(Bands.MIN_DB, Bands.MAX_DB) ?: 0f
         String.format(Locale.ROOT, "%.2f", safe)
     }
 
-    fun decode(raw: String?): List<Float> {
+    fun decodeGains(raw: String?): List<Float> {
         if (raw.isNullOrBlank()) return List(Bands.COUNT) { 0f }
         val parts = raw.split(',').take(Bands.COUNT).map { token ->
             token.trim().toFloatOrNull()

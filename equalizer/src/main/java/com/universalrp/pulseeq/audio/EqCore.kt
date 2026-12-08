@@ -43,11 +43,12 @@ object EqCore {
     /** Applies gains/preamp everywhere: DSP, saved settings, device effects. */
     fun applyCurve(context: Context, gains: List<Float>, preampDb: Float) {
         val s = settings(context)
+        val safePreamp = EqSettingsCodec.sanitizePreamp(preampDb)
         s.gains = gains
-        s.preampDb = preampDb
+        s.preampDb = safePreamp
         s.presetName = Presets.matchName(gains)
-        eq.setCurve(gains, preampDb)
-        DeviceEq.applyCurve(gains, preampDb, s.bypass)
+        eq.setCurve(gains, safePreamp)
+        DeviceEq.applyCurve(gains, safePreamp, s.bypass)
     }
 
     fun setBypass(context: Context, bypass: Boolean) {

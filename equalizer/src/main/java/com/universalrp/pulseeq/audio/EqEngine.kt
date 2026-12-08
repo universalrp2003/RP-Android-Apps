@@ -114,7 +114,7 @@ class EqEngine {
         val safeGains = FloatArray(Bands.COUNT) { index ->
             gains.getOrNull(index)?.takeIf { it.isFinite() }?.coerceIn(Bands.MIN_DB, Bands.MAX_DB) ?: 0f
         }
-        val safePreamp = preampDb.takeIf { it.isFinite() }?.coerceIn(-24f, 12f) ?: 0f
+        val safePreamp = EqSettingsCodec.sanitizePreamp(preampDb)
         val active = IntArray(Bands.COUNT)
         var count = 0
         for (i in safeGains.indices) {
