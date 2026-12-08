@@ -340,13 +340,14 @@ public class KeyboardDrawPadTest {
         UiObject2 panel = device.wait(Until.findObject(By.res(context().getPackageName(), "keyboard_root")), 5000);
         assertNotNull("The large draw-pad panel must be on screen", panel);
         Rect bounds = panel.getVisibleBounds();
-        int expected = KeyboardSizing.drawPadPanelHeight(context().getResources().getDisplayMetrics().heightPixels);
+        int screenHeight = context().getResources().getDisplayMetrics().heightPixels;
+        int expected = KeyboardSizing.drawPadPanelHeight(screenHeight);
         int tolerance = (int)(2 * context().getResources().getDisplayMetrics().density) + 1;
         assertEquals("The whole pad panel must use 75% of the screen height", expected, bounds.height(), tolerance);
         assertTrue("The pad stays full width: " + bounds,
                 bounds.width() >= device.getDisplayWidth() - tolerance);
-        assertTrue("The pad must leave the top quarter of the app visible: " + bounds,
-                bounds.top >= device.getDisplayHeight() / 4 - tolerance);
+        assertTrue("The pad must sit at the bottom of the usable screen: " + bounds,
+                bounds.top >= screenHeight - expected - tolerance && bounds.bottom <= screenHeight + tolerance);
 
         UiObject2 paper = findDescription("Drawing pad. Draw with your finger; the drawing is not recognised as text.");
         Rect paperBounds = paper.getVisibleBounds();
