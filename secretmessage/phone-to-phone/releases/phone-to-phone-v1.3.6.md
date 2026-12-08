@@ -1,6 +1,6 @@
-# Phone to Phone 1.3.6 — unpublished call diagnostic candidate
+# Phone to Phone 1.3.6 — call diagnostics and optional TURN
 
-- Android 10 (API 29) or newer, version code 10. Public 1.3.4 and public Secret Message are unchanged; 1.3.5 and 1.3.6 remain unpublished.
+- Android 10 (API 29) or newer, version code 10. This publishes 1.3.6; 1.3.5 was not published. Public Secret Message is unchanged. Existing Phone to Phone 1.3.4 installations can update in place with the same package and signing identity.
 - Keeps bounded recovery for brief disconnections during setup and after connection; duplicate callbacks cannot extend the eight-second deadline, and terminal transport failures still end the call. Video camera startup/toggles run off the UI thread and stale work cannot affect a replacement call. It is a diagnostic candidate, not a guaranteed fix for every reported BSNL-to-mobile/JioFi failure.
 - Adds an optional Settings → Direct call TURN test, available only in Phone to Phone. TURN starts off. The user creates a free Metered Open Relay credential and supplies its ICE URLs, username and password at runtime; no credential, API key, account Secret key or paid provider is embedded.
 - Credentials stay in process memory and are never logged, saved, put in diagnostics or sent to the peer. Turn off and clear TURN, Freeze, or an app restart clears them. No new permission or automatic renegotiation is added.
@@ -12,7 +12,7 @@
 
 ## தமிழ்
 
-Android 10 (API 29) அல்லது அதற்கு மேல், பதிப்புக் குறியீடு 10. வெளியிடப்பட்ட 1.3.4 மற்றும் வெளியிடப்பட்ட Secret Message மாற்றப்படவில்லை; 1.3.5 மற்றும் 1.3.6 வெளியிடப்படவில்லை.
+Android 10 (API 29) அல்லது அதற்கு மேல், பதிப்புக் குறியீடு 10. இது 1.3.6 வெளியீடு; 1.3.5 வெளியிடப்படவில்லை. வெளியிடப்பட்ட Secret Message மாற்றப்படவில்லை; ஏற்கெனவே Phone to Phone 1.3.4 நிறுவப்பட்டுள்ளது என்பவர்கள் செயலி தரவை இழக்காமல் புதுப்பிக்கலாம்.
 
 இது அமைப்பின்போதும் இணைப்புக்குப் பிறகும் குறுகிய துண்டிப்புகளுக்கு வரம்புள்ள மீட்பைப் பராமரிக்கும் சோதனைப் பதிப்பு; ஒரே துண்டிப்பின் மறுப்பு காலவரம்பை நீட்டமுடியாது. இறுதி இணைப்பு தோல்விகளால் அழைப்பு முடிவடையும். காணொளி கேமரா தொடங்கல் மற்றும் மாற்றங்கள் பயனர் இடைமுக நேரத்தில் இல்லாமல் செய்யப்படும்; பழைய பணி புதிய அழைப்பைப் பாதிக்காது. BSNL முதல் செல்பேசி/JioFi தோல்விகளுக்கு உறுதிப்படுத்தப்பட்ட தீர்வு அல்ல.
 

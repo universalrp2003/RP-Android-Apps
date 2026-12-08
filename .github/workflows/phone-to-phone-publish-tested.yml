@@ -82,7 +82,8 @@ jobs:
           changed = set(subprocess.check_output(['git', 'diff', '--name-only', '--no-renames', candidate, checkout], text=True).splitlines())
           # Permit only CI diagnostics and this publisher's own verification changes. All app,
           # build, test and release-note inputs must be identical to the candidate's commit.
-          allowed = {'ci-build-failure.md', '.github/workflows/phone-to-phone-publish-tested.yml',
+          allowed = {'ci-build-failure.md', 'docs/candidate-build-digests.md',
+                     '.github/workflows/phone-to-phone-publish-tested.yml',
                      'tools/tests/test_phone_downloads_policy.py'}
           assert changed <= allowed, f'candidate source differs: {sorted(changed - allowed)}'
           print('candidate run', run['id'], 'at', candidate, 'on', run['head_branch'], 'checkout differences:', sorted(changed))
