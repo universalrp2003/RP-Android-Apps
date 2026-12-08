@@ -5,9 +5,9 @@
 - [x] **Live Guard Home-Screen Widget — 4th `காட்சி` (`View`) Mode (`மழை & புயல்` / `Rain & storm`), Dedicated `CleanSweepWeatherWidget` `2×2` Preset, Urgent Storm Brief Line Across All Views, and Smart `Open` (`திற`) Deep-Link Navigation** (`CompactWidgetPolicy.kt`, `CleanSweepWidget.kt`, `WeatherAlertStore.kt`, `MainActivity.kt`, `CompactWidgetPolicyTest.kt`).
 - [x] **Google Search Console Dual Verification (`HTML tag` + `site/google07eb97f28234915c.html`)** deployed inside `site/`.
 
-## Minor Polish Spotted During `2.61` Screenshot Review (Bundle into Next Future Code Update)
+## Minor Polish Spotted During `2.61` Screenshot Review — completed in current source
 
-- [ ] **Decode numeric HTML/XML character entities (`&#x1f537;`, `&#8217;`, etc.) in RSS news headlines (`NewsPolicy.kt`)** so external news feeds containing hex/decimal HTML entities render real Unicode symbols (`🔷`, `’`) cleanly on the Home news banner.
+- [x] **Decode numeric HTML/XML character entities (`&#x1f537;`, `&#8217;`, etc.) in RSS news headlines (`NewsPolicy.kt`).** `NewsPolicy.decodeEntities()` safely handles decimal/hex code points alongside common named references, leaves invalid/unknown entities intact, and performs one decoding pass. `NewsPolicyTest` covers decimal/hex titles, RSS double-encoding, invalid values and comparison text; this is source/test evidence, not a claim of a new release.
 
 ## Queued for the next Tamilan Store build — DONE and PUBLISHED as Store 0.17 (bundled with Vasanthi AI 1.1.6, 24 November 2026)
 
