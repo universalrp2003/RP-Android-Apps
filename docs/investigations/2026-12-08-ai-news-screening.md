@@ -105,18 +105,51 @@ confidentiality far less than the two paths above.
 
 ### What was implemented on 8 December 2026, and what is still an owner decision
 
-Implemented, documentation- and tooling-only, no app source, no version, no APK bytes touched:
+Implemented as documentation and tooling, with no version, no APK bytes and no publication path
+touched. One app-source change followed, because verifying the backlog item turned up a real defect;
+it is called out separately below and is still unshipped:
 
 - **`tools/crypto_posture_inventory.py`** derives the inventory below from the tree instead of from
   memory, and writes **`docs/crypto-posture-inventory.json`** — the 91 distinct HTTPS/WSS hosts in
   693 production Kotlin files, each in exactly one classification tier, with the public-key
   identities, `minSdk` values, dependency pins and the PRIVACY.md disclosure comparison.
-- **`tools/tests/test_crypto_posture_inventory.py`** is the gate (22 tests, run by the whole-suite
-  step in `build-apk.yml`, which was green at `88503cc`). It fails if the document and the source
+- **`tools/tests/test_crypto_posture_inventory.py`** is the gate (22 tests). It is picked up by the
+  whole-suite step in `build-apk.yml` line 300 — inside the “Check Cleaner source contracts and
+  localization” step, which runs `python3 -m unittest discover -s tools/tests -p 'test_*.py'`. When this
+  section was first written the file was still untracked, so **CI had never run it**; it was committed in
+  `df2542e` and passed there. It fails if the document and the source
   disagree, if any TLS-control keyword appears in production Kotlin, if a second OkHttp version or a
   bundled Conscrypt appears, if the MLS suite strings change, if a host is unclassified or a curated
   host disappears, or if a *new* lookalike "official page" host appears. Verified by doctored copies
   in `TheGateActuallyFails`, and by hand: editing the committed host count made `--check` exit 1.
+- **`cleaner/src/main/java/com/universalrp/cleansweep/data/NewsPolicy.kt` — app source, unshipped.** Backlog
+  item 1 of `docs/next-update-backlog.md` asked for numeric entity decoding in news headlines and was marked
+  still open. Verifying it found it was **already implemented** (`decodeEntities`, `cleanTitle`,
+  `feedDescription`, two existing tests) — but with a real gap: `ENTITY_PATTERN` accepted only lower-case
+  `&#x…;`, while `decodeEntities` had a separate `body.startsWith("#X")` branch that the pattern could never
+  feed, so upper-case numeric references such as `&#X1F537;` reached the banner undecoded and that branch was
+  unreachable. The pattern now accepts `[xX]`; four `NewsPolicyTest` cases cover decimal, lower- and
+  upper-case hex, an astral-plane code point surviving `parseFeed`, unrepresentable references
+  (`&#xD800;`, `&#x110000;`, `&#0;`, malformed, unknown names) left byte-for-byte untouched, and single-pass
+  decoding so `&amp;#8217;` stays escaped. `versionName`/`versionCode` stay `3.14`/`119` on purpose — this is
+  source only, no candidate build, no owner phone test, no publish pins, and nothing was on any phone.
+- **The regression-count pins were moved in the same commit, as the gate demands:** `EXPECTED` entry
+  `NewsPolicyTest` 22 → 26 in `tools/verify_cleaner_regressions.py`, total 966 → 970 in
+  `tools/verify_cleaner_next_update_source.py`, and the matching assertion in
+  `tools/tests/test_liveguard_295_corrections.py`. `len(EXPECTED)` stays 94 because cases were added to an
+  existing suite, not a new one. Those three places are the *entire* enforcement chain — nothing else
+  compares them, so they can only be moved together, which is worth knowing before the next suite lands.
+  `verify_cleaner_regressions.py` is not a list of names: it parses the JUnit XML and fails on any failure,
+  error, skip **or count mismatch**, so the passing CI step is proof the four cases ran on a JVM.
+
+**CI evidence, and a footgun found on the way.** `df2542e` first produced a **cancelled** `Build APK` run,
+not a failed one: `build-apk.yml` declares `concurrency: { group: build-apk, cancel-in-progress: false }` — a
+single global group, whereas every other substantive workflow scopes its group by `${{ github.ref }}`. A push
+on any branch therefore supersedes another branch's queued run, and a commit can sit unvalidated with nothing
+looking red on the branch that pushed it. Re-running attempt 2 of run 48063324383 gave **success**, with
+“Check Cleaner source contracts and localization” and “Verify required CleanSweep regression suites” both
+passing. Making that group branch-scoped looks right but is a CI-behaviour change beyond this screening, so it
+is reported rather than made.
 - Two things the gate found that nobody had told us, recorded as `open_issues` in the document:
   **`TomOrrowLink.OFFICIAL_PAGE` is `https://www.tom-orrow.io/`, a hyphenated lookalike of the
   vendor's domain**, while every other Tomorrow.io reference in the tree uses `tomorrow.io` /

@@ -354,11 +354,25 @@
   "implemented_on_2026_12_08": [
     "tools/crypto_posture_inventory.py (derives the inventory from source; fails closed)",
     "docs/crypto-posture-inventory.json (machine-readable posture inventory, 91 endpoints in 7 tiers)",
-    "tools/tests/test_crypto_posture_inventory.py (22 tests; pinned into CI by build-apk.yml's whole-suite step)"
+    "tools/tests/test_crypto_posture_inventory.py (22 tests; picked up by build-apk.yml line 300's whole-suite step inside 'Check Cleaner source contracts and localization'; untracked when first written so CI had never run it, committed in df2542e and passing there)",
+    "cleaner NewsPolicy.ENTITY_PATTERN now accepts upper-case &#X...; numeric references, closing a real gap where decodeEntities had a '#X' branch the pattern could never feed (app source, unshipped: versions stay 3.14/119)",
+    "NewsPolicyTest +4 cases: decimal, hex and upper-case hex numeric references, an astral code point surviving parseFeed, unrepresentable references left byte-for-byte, single-pass decoding",
+    "regression count pins moved together: EXPECTED NewsPolicyTest 22->26, total 966->970 in verify_cleaner_next_update_source.py and test_liveguard_295_corrections.py; len(EXPECTED) stays 94"
   ],
   "new_findings_from_the_gate": [
     "cleaner/src/main/java/com/universalrp/cleansweep/ui/TomOrrowLink.kt OFFICIAL_PAGE = https://www.tom-orrow.io/ is a hyphenated lookalike of the vendor domain used everywhere else in the weather code; no test covered this constant's host",
     "11 sensitive-tier hosts appear nowhere in PRIVACY.md by hostname or provider name, including api.duckduckgo.com, html.duckduckgo.com (Live Guard web lookup sends the question text), api.bigdatacloud.net and nominatim.openstreetmap.org (reverse geocoding sends coordinates)",
     "12 WebView references: WebView follows the Chromium stack and may already negotiate X25519MLKEM768 while the same app's OkHttp/HttpURLConnection traffic does not"
-  ]
+  ],
+  "verification_evidence": {
+    "local_sandbox": "tools/tests: 1,017 tests, failures=8 errors=1 skipped=1, all pre-existing (six absent Live Guard publish tags in this clone, one missing PyYAML); confirmed pre-existing by stashing the change and re-running",
+    "ci_run": "48063324383",
+    "ci_attempt": 2,
+    "ci_conclusion": "success",
+    "ci_first_attempt": "cancelled while queued: build-apk.yml uses a single global concurrency group \"build-apk\", so a push on any branch supersedes another branch's queued run",
+    "python_step": "Check Cleaner source contracts and localization (build-apk.yml line 300): unittest discover over tools/tests, then verify_cleaner_next_update_source.py",
+    "kotlin_step": "Verify required CleanSweep regression suites: parses JUnit XML, fails on any failure, error, skip or count mismatch",
+    "conclusion": "the 22 new inventory tests and the 4 new NewsPolicyTest cases both executed and passed on CI",
+    "not_done": "no candidate build, no owner phone test, no version bump, no publish pins, nothing published"
+  }
 }
