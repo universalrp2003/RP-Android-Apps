@@ -1,4 +1,4 @@
-"""Candidate guardrails: no paid TURN relay, and no microphone in the offline preview."""
+"""Candidate guardrails: STUN by default, explicit diagnostic TURN only, no preview microphone."""
 from pathlib import Path
 import unittest
 import xml.etree.ElementTree as ET
@@ -11,19 +11,73 @@ TOOLS = '{http://schemas.android.com/tools}'
 
 
 class DirectVoicePolicyTests(unittest.TestCase):
-    def test_direct_stun_only_and_no_credential_broker(self):
+    def test_direct_stun_default_and_explicit_diagnostic_turn_only(self):
         policy = (JAVA / 'DirectVoiceIce.kt').read_text()
         self.assertIn('stun:stun.cloudflare.com:3478', policy)
         self.assertIn('stun:stun.l.google.com:19302', policy)
-        self.assertNotIn('turn:', policy.lower())
-        self.assertNotIn('turns:', policy.lower())
+        self.assertIn('fun servers(turn: DirectTurnConfiguration? = null)', policy)
+        self.assertIn('.setUsername(turn.username)', policy)
+        self.assertIn('.setPassword(turn.password)', policy)
         self.assertFalse((JAVA / 'VoiceIcePolicy.kt').exists())
+        turn = (JAVA / 'DirectTurnSettings.kt').read_text()
+        self.assertIn('BuildConfig.DIAGNOSTIC_TURN_AVAILABLE', turn)
+        self.assertNotIn('DataStore', turn)
+        self.assertNotIn('Log.', turn)
+        self.assertNotIn('writeText', turn)
         panel = (JAVA / 'VoiceCallPanel.kt').read_text()
         holder = (JAVA / 'VoiceCallHolder.kt').read_text()
-        self.assertIn('DirectVoiceIce.servers()', holder)
+        self.assertIn('DirectVoiceIce.servers(DirectTurnSettings.configuration())', holder)
         self.assertIn('Some networks cannot connect', panel)
         self.assertIn('coordinator.hangup(); coordinator.shutdown()', holder)
+        self.assertIn('session.report.callDiagnostics("voice", next.setup.media)', holder)
         self.assertIn('it.setResumed(false); it.setVisible(false)', panel)
+        wifi = (ROOT / 'secretmessage/wifi-test/app/build.gradle.kts').read_text()
+        phone = (ROOT / 'secretmessage/phone-to-phone/app/build.gradle.kts').read_text()
+        self.assertIn('DIAGNOSTIC_TURN_AVAILABLE", "false"', wifi)
+        self.assertIn('DIAGNOSTIC_TURN_AVAILABLE", "true"', phone)
+
+    def test_persistent_turn_switch_and_encrypted_credential_store(self):
+        store = (JAVA / 'DirectTurnCredentialStore.kt').read_text()
+        self.assertIn('getSharedPreferences', store)
+        self.assertIn('AndroidKeyStore', store)
+        self.assertIn('AES/GCM/NoPadding', store)
+        self.assertNotIn('setUserAuthRequired', store)
+        settings = (JAVA / 'DirectTurnSettings.kt').read_text()
+        panel = (JAVA / 'DirectTurnSettingsPanel.kt').read_text()
+        app = (JAVA / 'DirectTurnApp.kt').read_text()
+        freeze = (JAVA / 'Freeze.kt').read_text()
+        self.assertIn('DirectTurnSettings.initialize(this)', app)
+        self.assertIn('fun enableSaved()', settings)
+        self.assertNotIn('DirectTurnSettings.disable()', freeze)
+        self.assertIn('onCheckedChange', panel)
+        self.assertIn('Save and turn on', panel)
+        self.assertNotIn('Turn off and clear TURN', panel)
+        panel_code = '\n'.join(line for line in panel.splitlines() if not line.strip().startswith('//'))
+        self.assertNotIn('rememberSaveable', panel_code)
+        # Turning off keeps the encrypted credential; no clear/off button exists.
+        self.assertIn('fun disable()', settings)
+        self.assertNotIn('fun clear()', settings)
+        self.assertIn('DirectTurnSettings.initialize(this)', app)
+
+    def test_diagnostics_are_observed_and_labelled_not_guessed(self):
+        diagram = (JAVA / 'ConnectionDiagram.kt').read_text()
+        owners = (JAVA / 'NetworkOwners.kt').read_text()
+        dns = (JAVA / 'PublicDns.kt').read_text()
+        relay = (JAVA / 'RelayLink.kt').read_text()
+        self.assertIn('socket()', relay)
+        self.assertNotIn('remoteAddress = NetworkIdentity.resolveOne', relay)
+        self.assertIn('gateway = link.gateway', (JAVA / 'ConnectionDiagnosticsScreen.kt').read_text())
+        self.assertNotIn('private fun gatewayAddress', diagram)
+        self.assertIn('No .1 address is guessed', diagram)
+        self.assertIn('relay IP · fresh lookup', diagram)
+        self.assertIn('not subscriber identity', owners)
+        self.assertIn('https', dns)
+        self.assertIn('dns.google', dns)
+        self.assertIn('cloudflare-dns.com', dns)
+        self.assertIn('RDAP', owners)
+        self.assertIn('Owner not verified', owners)
+        self.assertIn('selectedCandidatePairId', (JAVA / 'DirectMediaDiagnostics.kt').read_text())
+        self.assertIn('voiceDiagnostics()', (JAVA / 'SessionReport.kt').read_text())
 
     def test_speaker_override_is_call_scoped_and_normal_permission_only(self):
         candidate = ET.parse(WIFI / 'AndroidManifest.xml').getroot()

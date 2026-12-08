@@ -154,18 +154,27 @@ class OneRealMapTest(unittest.TestCase):
         self.diagram = (SRC / "ConnectionDiagram.kt").read_text(encoding="utf-8")
 
     def test_the_internet_route_starts_at_the_way_out_of_this_network(self):
-        self.assertIn('title = if (onWifi) "Wi-Fi router" else "Mobile network"', self.diagram)
+        self.assertIn('title = when (onWifiNetwork)', self.diagram)
+        self.assertIn('true -> "Wi-Fi router"', self.diagram)
+        self.assertIn('false -> "Mobile network"', self.diagram)
 
-    def test_the_lookup_and_the_relay_are_separate_hops(self):
-        self.assertIn('"DNS lookup for $host"', self.diagram)
-        self.assertIn("Link(dns, relay, tls, true)", self.diagram)
+    def test_the_lookup_is_not_drawn_as_a_message_hop(self):
+        self.assertIn('lookups = listOf(dns)', self.diagram)
+        self.assertIn('Link(router, relay, tls, true)', self.diagram)
         self.assertIn("Link(relay, otherPhone,", self.diagram)
+        self.assertNotIn('Link(dns, relay', self.diagram)
 
     def test_the_duplicate_dns_box_is_gone(self):
         self.assertNotIn('dns.copy(title = "DNS (other side)"', self.diagram)
 
-    def test_each_hop_names_the_company_that_runs_it(self):
-        self.assertIn("NetworkOwners.blockOwner(it)", self.diagram)
+    def test_address_ownership_comes_from_registry_evidence_not_a_hop_guess(self):
+        self.assertIn('relay IP · fresh lookup', self.diagram)
+        screen = (SRC / "ConnectionDiagnosticsScreen.kt").read_text(encoding="utf-8")
+        owners = (SRC / "NetworkOwners.kt").read_text(encoding="utf-8")
+        self.assertIn("NetworkOwners.owners(", screen)
+        self.assertIn("liveRelay = facts.tls", screen)
+        self.assertIn("RDAP network registration", owners)
+        self.assertNotIn("NetworkOwners.blockOwner", self.diagram)
 
 
 class NothingImportantIsBuriedTest(unittest.TestCase):

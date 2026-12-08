@@ -40,9 +40,10 @@ internal class VoiceCallHolder private constructor(
 
     private val coordinator = VoiceCallCoordinator(session.voiceSignals, handle, SystemClock::elapsedRealtime,
         { microphoneAllowed() && (visible.get() || foregroundService.get()) && !closed.get() },
-        WebRtcVoiceMediaFactory(app, DirectVoiceIce.servers()), { next ->
+        WebRtcVoiceMediaFactory(app) { DirectVoiceIce.servers(DirectTurnSettings.configuration()) }, { next ->
             sound.update(next); incoming.update(next); mutableState.value = next
             session.report.noteCallState("voice", next.connected, next.connecting, next.error)
+            session.report.callDiagnostics("voice", next.setup.media)
             if (!next.connected) main.post { if (!closed.get() && !state.value.connected) clearSpeaker() }
             main.post {
                 if (session.voiceSignals.handle() != handle) close()

@@ -147,11 +147,9 @@ class DiagnosticsTest(unittest.TestCase):
         self.assertIn("Doorbell.link.value == Doorbell.Link.OFF", diag,
                       "this phone being offline must not be reported as the other phone being offline")
 
-    def test_diagnostics_show_only_addresses_that_are_real_or_masked(self):
-        # This test used to forbid addresses outright. The owner then asked for them twice: "need
-        # drawing and IP and next relay IP and this phone", followed by "capture and show all
-        # possible details". So the invariant is no longer "no addresses"; it is "no invented
-        # address, and this phone's own public address is masked".
+    def test_diagnostics_show_only_observed_addresses_with_their_source(self):
+        # The owner asked for the real public IP and real relay/TURN endpoints. The invariant is
+        # therefore no invented address and no fresh lookup disguised as a live socket peer.
         facts = (SHARED / "ConnectionFacts.kt").read_text(encoding="utf-8")
         self.assertIn("val remoteAddress: String?", facts,
                       "the relay's real address belongs on the diagram")
@@ -164,10 +162,13 @@ class DiagnosticsTest(unittest.TestCase):
             if line.strip().startswith("val "):
                 self.assertIn("?", line, f"handshake field must be nullable: {line.strip()}")
         identity = (SHARED / "NetworkIdentity.kt").read_text(encoding="utf-8")
-        self.assertIn("fun maskAddress(", identity,
-                      "this phone's own public address must never be shown in full")
+        self.assertIn("data class PublicAddressObservation", identity,
+                      "each public endpoint must retain the STUN server that observed it")
         screen = (SHARED / "ConnectionDiagnosticsScreen.kt").read_text(encoding="utf-8")
-        self.assertIn("NetworkIdentity.maskAddress", (SHARED / "ConnectionDiagram.kt").read_text(encoding="utf-8"))
+        diagram = (SHARED / "ConnectionDiagram.kt").read_text(encoding="utf-8")
+        self.assertIn("Internet · this phone · $it", diagram)
+        self.assertNotIn("NetworkIdentity.maskAddress", diagram)
+        self.assertIn("publicAddresses.firstOrNull()?.endpoint", screen)
         self.assertNotIn("Log.", screen, "none of this may be logged")
         self.assertNotIn("writeText", screen, "none of this may be written to a file")
 
