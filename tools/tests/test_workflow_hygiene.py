@@ -170,7 +170,7 @@ class WorkflowActionVersionTest(unittest.TestCase):
 
     def walk_steps(self, node):
         if isinstance(node, dict):
-            if isinstance(node.get("uses"), str):
+            if isinstance(node.get("uses"), str) or isinstance(node.get("run"), str):
                 yield node
             for value in node.values():
                 yield from self.walk_steps(value)
@@ -184,7 +184,9 @@ class WorkflowActionVersionTest(unittest.TestCase):
         for workflow in sorted(WORKFLOWS.glob("*.yml")):
             document = yaml.safe_load(workflow.read_text(encoding="utf-8"))
             for step in self.walk_steps(document):
-                uses = step["uses"]
+                uses = step.get("uses", "")
+                if not uses:
+                    continue
                 for action, version in self.ACTIONS.items():
                     if uses.startswith(action + "@") and not uses.startswith(action + "@" + version):
                         violations.append(f"{workflow.name}: {uses} (expected {version})")
@@ -196,10 +198,39 @@ class WorkflowActionVersionTest(unittest.TestCase):
         for workflow in sorted(WORKFLOWS.glob("*.yml")):
             document = yaml.safe_load(workflow.read_text(encoding="utf-8"))
             for step in self.walk_steps(document):
-                if step["uses"].startswith("actions/setup-java@v6"):
+                if step.get("uses", "").startswith("actions/setup-java@v6"):
                     if step.get("with", {}).get("problem-matcher") is not True:
                         missing.append(f"{workflow.name}: {step['uses']}")
         self.assertEqual([], missing, "setup-java problem matcher missing:\n" + "\n".join(missing))
+
+    def test_full_tools_suite_workflows_fetch_git_tag_history(self):
+        """The suite checks release-script chains against git tags, so shallow clones misfail."""
+        import yaml
+        missing_history = []
+        full_suite = re.compile(r"python3?\s+-m\s+unittest\s+discover\s+-s\s+tools/tests")
+        for workflow in sorted(WORKFLOWS.glob("*.yml")):
+            document = yaml.safe_load(workflow.read_text(encoding="utf-8"))
+            for job_name, job in (document.get("jobs") or {}).items():
+                steps = list(self.walk_steps(job))
+                runs_full_suite = any(
+                    any(full_suite.search(line) and not re.search(r"(?:^|\s)-p(?:\s|$)", line.split("tools/tests", 1)[1])
+                        for line in step.get("run", "").splitlines())
+                    for step in steps
+                )
+                if not runs_full_suite:
+                    continue
+                has_full_history = any(
+                    step.get("uses", "").startswith("actions/checkout@")
+                    and step.get("with", {}).get("fetch-depth") in (0, "0")
+                    for step in steps
+                )
+                if not has_full_history:
+                    missing_history.append(f"{workflow.name}:{job_name}")
+        self.assertEqual(
+            [], missing_history,
+            "Full-suite jobs need fetch-depth: 0 for git-tag-dependent checks:\n"
+            + "\n".join(missing_history),
+        )
 
 
 if __name__ == "__main__":

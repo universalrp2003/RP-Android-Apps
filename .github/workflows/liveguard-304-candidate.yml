@@ -18,6 +18,9 @@ jobs:
       BASELINE_SHA: 1422d1efca59f78f2a541d127d406695931b62fc7a65894010be071f2849854f
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The full Python test suite validates release chains using git tags.
+          fetch-depth: 0
       - uses: actions/setup-java@v6
         with: {problem-matcher: true, distribution: temurin, java-version: '17'}
       - uses: ./.github/actions/prepare-release-signing

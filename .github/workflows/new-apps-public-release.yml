@@ -48,6 +48,9 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The full Python test suite validates release chains using git tags.
+          fetch-depth: 0
 
       - name: Resolve one selected app and its immutable release coordinates
         id: target
