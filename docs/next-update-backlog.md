@@ -35,13 +35,14 @@ unit- and instrumentation-tested, built by `store-017-candidate.yml`, phone-test
 
 ## Known gap: update awareness (owner asked 13 November 2026)
 
-- [ ] **System App Disabler and Android TV Guard have no update check.** Twelve of the fourteen apps
-      show the once-a-day foreground "Update available" dialog; Secret Message has none in its shipped
-      build either. The Disabler and TV Guard therefore cannot tell a user that a newer release exists.
-      Add the shared `AppUpdates.Control` / `DailyWebsiteUpdateNotice` path to both (read-only,
-      foreground-only, opens the official site, never downloads or installs), and add each to
-      `AppUpdates.ids`. This needs a Disabler 0.3.0 and a TV Guard 1.6.0, so build, owner-test, pin,
-      then publish — never a rebuild of untested bytes.
+- [ ] **System App Disabler and Android TV Guard have no update check.** Source review confirms neither
+      app calls `AppUpdates.Control`; both IDs are absent from `AppUpdates.ids`, even though TV Guard
+      already compiles the shared update package. Disabler's current version is 0.5.1 and TV Guard's
+      is 1.5.6, so the old 0.3.0/1.6.0 version targets below are obsolete. Add the shared read-only,
+      foreground-only notice to both, with a module-safe integration for Disabler (do not add the
+      entire shared source tree, which its build intentionally avoids), and verify each official
+      site route. Any candidate needs fresh owner testing and a pinned digest; do not publish or
+      rebuild over owner-tested bytes without approval.
 - [ ] **A suspended app can still have a running process.** The 0.3.0 candidate shows
       `suspended — may still run` rather than claiming that it is fully off. The running list and
       suspension list can overlap, and the `turned off` count includes suspensions; make that count
@@ -112,6 +113,27 @@ unit- and instrumentation-tested, built by `store-017-candidate.yml`, phone-test
 - The Shizuku persistence experiment is isolated to an emulator-only debug activity and a fixed
   disposable fixture. The candidate pipeline checks that its activity is absent from the release
   manifest and DEX. Experimental results must not be described as a shipped persistence fix.
+
+### Current source audit
+
+- The release-update gap remains open: `AppUpdates.ids` and its shared-map test explicitly exclude
+  `appdisabler` and `tvguard`, and neither app's main screen calls `AppUpdates.Control`. Disabler
+  already carries a local `SisterApps.kt` copy and intentionally avoids the broad shared source set;
+  integrate only the required updater pieces or a narrowly scoped adapter. No update-check source
+  changes or candidate builds were made in this review.
+- Disabler's current source already separates disabled and suspended counts, labels an ordinary
+  suspended row `suspended — may still run`, and reports a running-process count separately. Its
+  enabled/suspension API checks and remembered suspension state do not establish process termination
+  or other-admin state. Preserve device-specific validation as an open release criterion.
+- Unlisted packages display `Not listed — check first` in gray, rather than the UAD-derived green
+  recommendation; the opt-in Google AI action warns in both row and detail context that answers can
+  be wrong and the app name/package are sent to Google. No answer is consumed as a rating or action.
+- The current Joyose asset text is already qualified: “Effects vary by device.” The old categorical
+  wording issue is fixed in source, but the owner's observation does not establish behavior across
+  devices or after reboot.
+- The short dual-state row is now `disabled and suspended` and remains single-line. It does not say
+  “may still run” in that combined case; process monitoring is separate, so confirm that the current
+  compact wording is understandable on actual phone/TV layouts before closing the UI follow-up.
 
 ## Third-party page review (pasted by the owner, 24 November 2026) — triage
 
