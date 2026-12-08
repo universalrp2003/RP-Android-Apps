@@ -62,25 +62,24 @@ unit- and instrumentation-tested, built by `store-017-candidate.yml`, phone-test
       does not prove it is always running, cannot be disabled or uninstalled, or that disabling is
       safe. The app now distinguishes reported suspension from disable and avoids those claims;
       the saved suspension record can become stale. Verify actual behaviour on the device.
-- [ ] **Joyose description overclaims that it cannot be stopped.** Owner reported it was not
-      running after suspension; Settings showed Force stop greyed out on 14 November 2026. The
-      UAD-derived row description says "can't be stopped". Review and replace that categorical
-      claim with device-dependent wording, without assuming it stays stopped after a reboot.
+- [x] **Joyose's categorical stop claim is removed from the current UAD asset.** The description
+      now says “Effects vary by device.” This corrects the source wording; the owner's observation
+      does not prove whether suspension or force-stop persists across devices or reboot.
 
 ### App Disabler: suspension research and state correctness
 
 - Source now verifies requested suspension results, queries `PackageManager.isPackageSuspended(packageName)` on API 29+, shows unknown on failures/older versions, offers recovery, and separates counts. Unit and device testing remains necessary, especially external/multiple suspenders and user profiles. Don't publish newly rebuilt bytes as the previous owner-tested candidate. See [suspension research](appdisabler-suspension-research.md).
 - Prototype synchronous restriction writes only with disposable fixtures and privileged access; compare immediate-reboot baselines, restore and OEM behavior before claiming a persistence fix. Do not equate suspension with disable or automatically uninstall protected apps.
 
-- [ ] **Unlisted user apps must not automatically read “Safe to disable.”** Owner screenshots of
-      the hash-matched corrected candidate show Aadhaar, AadhaarFaceRd and an IDBI app with that
-      green label; they are absent from the bundled UAD list and the loader defaults non-system
-      apps to SAFE. Design a neutral, understandable classification and test it before rebuilding;
-      functionality and importance depend on the user's needs. Do not publish rebuilt bytes as
-      though they were the current owner-tested APK.
-- [ ] **Overlapping states need clear row text.** In the owner's suspended filter Earphones appears
-      with a “disabled” row. The counts and filters intentionally permit disabled and suspended to
-      overlap, but the row only displays one status. Consider displaying both where both are known.
+- [x] **Unlisted user apps no longer inherit a green “Safe to disable” rating.** Missing UAD
+      packages are `UNLISTED`, render gray as “Not listed — check first,” and require the user's
+      decision. Source-contract tests cover this; the owner has since smoke-tested the 0.5.2
+      candidate generally. That smoke does not verify each named Aadhaar/IDBI package on every
+      device, and no package should be disabled based on this rating alone.
+- [x] **Known disabled and suspended states are both shown on the row.** The source now labels the
+      combined state `disabled and suspended`, and regression tests cover the state precedence. Verify
+      the filter/row with an actual suspended app before release; suspension does not prove the
+      process is absent or stopped.
 
 ### Agreed follow-up: unlisted apps and persistence lab
 
@@ -94,11 +93,11 @@ unit- and instrumentation-tested, built by `store-017-candidate.yml`, phone-test
   and suspend plus hidden flush, with an inert fixture on stock Android 15/16 only. It is research,
   not shipped behavior or a guarantee; no OEM or physical reboot is covered.
 
-- [ ] **AI answers are speculative.** The owner opened Google AI for Live Guard and IDBI in the
-      hash-matched 0.3.0 candidate. Google speculated about OEM/carrier/enterprise origins for this
-      project's own `com.universalrp.cleansweep` and gave categorical banking safety claims. Keep
-      AI opt-in and warn users that answers can be wrong; do not use generated text as a rating or
-      auto-disable recommendation.
+- [x] **AI explanations are opt-in and explicitly non-authoritative.** The source warns that answers
+      can be wrong and that the app name/package are sent to Google; AI output is not consumed as a
+      rating or action. Source tests cover the neutral Unlisted path. The owner's latest general
+      smoke report did not specifically exercise an AI response, and such output must never drive
+      an automatic disable recommendation.
 - [ ] **Compact and unclipped status rows.** In the owner's 0.3.0 screenshots the unlisted cards
       are tall from stacked actions, and the “disabled and suspended — tap Enable to restore”
       status is clipped. Shorten or wrap the status and reduce vertical waste in a future candidate;
