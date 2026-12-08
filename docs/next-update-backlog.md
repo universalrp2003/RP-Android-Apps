@@ -76,10 +76,11 @@ unit- and instrumentation-tested, built by `store-017-candidate.yml`, phone-test
       decision. Source-contract tests cover this; the owner has since smoke-tested the 0.5.2
       candidate generally. That smoke does not verify each named Aadhaar/IDBI package on every
       device, and no package should be disabled based on this rating alone.
-- [x] **Known disabled and suspended states are both shown on the row.** The source now labels the
-      combined state `disabled and suspended`, and regression tests cover the state precedence. Verify
-      the filter/row with an actual suspended app before release; suspension does not prove the
-      process is absent or stopped.
+- [x] **Known disabled and suspended states are both shown on the row.** The current row reports
+      combined state and independently calls out a process visible in the live process list. A
+      suspended package not present in that list is described as `may still run`, not stopped.
+      Disabler 0.5.3 candidate tests cover these combinations; verify on a real suspended app before
+      public release because suspension does not prove the process is absent or stopped.
 
 ### Agreed follow-up: unlisted apps and persistence lab
 
@@ -100,8 +101,12 @@ unit- and instrumentation-tested, built by `store-017-candidate.yml`, phone-test
       an automatic disable recommendation.
 - [ ] **Compact and unclipped status rows.** In the owner's 0.3.0 screenshots the unlisted cards
       are tall from stacked actions, and the “disabled and suspended — tap Enable to restore”
-      status is clipped. Shorten or wrap the status and reduce vertical waste in a future candidate;
-      preserve rating colors and both state labels. Any rebuild needs fresh owner hash-matched tests.
+      status is clipped. Disabler 0.5.3 now shortens these labels, explicitly separates live process
+      visibility from disabled/suspended state, and allows up to two status lines with ellipsis.
+      Candidate CI and TV focus tests pass (run `48038721594`, SHA-256
+      `6852419b68508c848129df11e4e56967d2658541a7e50028a47e76bc41b6e9c1`; signed TV run
+      `48038721702`). Still needs owner visual review of those exact candidate bytes/layouts before
+      this item is closed; the artifact download endpoint returned EOF in this sandbox. No release.
 
 ### Current continuation
 
@@ -124,6 +129,12 @@ unit- and instrumentation-tested, built by `store-017-candidate.yml`, phone-test
   passed 17 unit tests, signer/version checks, public 0.5.1 in-place upgrade, synthetic data/UID
   preservation, and four TV focus tests. Candidate SHA-256 `f0c93065233e2ea1b1763bd4a14e0f869c4c7643e2334b8ed18feca81d58226e`.
   Artifact: [`appdisabler-0.5.2-stable-signed-tested-candidate`](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/48027510533).
+- Disabler 0.5.3 CI: build/test/lint and debug/release APK packaging passed in candidate run
+  `48038721594`; release-signed candidate `48038721702` passed 21 unit tests, signer/version
+  checks, upgrade from public 0.5.1 with synthetic UID/data preservation, and four TV focus tests.
+  Exact tested APK SHA-256 `6852419b68508c848129df11e4e56967d2658541a7e50028a47e76bc41b6e9c1`;
+  no real package was disabled. The artifact endpoint returned EOF on attempted download, so the
+  owner has not hash-read-back or visually reviewed these bytes. No release or publication.
 - TV Guard 1.5.7 signed candidate run `48029897863` passed release tests, signer/version checks,
   and its Android TV mismatch/update/focus cycle. Artifact:
   [`tvguard-1.5.7-stable-signed-tested-candidate`](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/48029897863).
@@ -146,9 +157,11 @@ unit- and instrumentation-tested, built by `store-017-candidate.yml`, phone-test
 - The current Joyose asset text is already qualified: “Effects vary by device.” The old categorical
   wording issue is fixed in source, but the owner's observation does not establish behavior across
   devices or after reboot.
-- The short dual-state row is now `disabled and suspended` and remains single-line. It does not say
-  “may still run” in that combined case; process monitoring is separate, so confirm that the current
-  compact wording is understandable on actual phone/TV layouts before closing the UI follow-up.
+- Disabler 0.5.3 status rows use up to two lines with ellipsis and explicitly qualify process
+  visibility (`running now`) separately from disabled/suspended state; absent process-list entries
+  do not claim suspension stopped a process. The signed candidate's TV upgrade and focus checks
+  passed, but its artifact could not be downloaded here and it has not had owner hash-read-back or
+  visual review. Keep the UI follow-up open until that exact candidate is reviewed.
 
 ## Third-party page review (pasted by the owner, 24 November 2026) — triage
 
