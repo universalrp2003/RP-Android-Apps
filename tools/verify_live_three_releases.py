@@ -5,13 +5,11 @@ Only fixed official paths; no owner data, external submissions or release mutati
 Run in main Pages deploy after the checked artifact is actually deployed.
 """
 import hashlib
-import io
 import json
 import os
 from pathlib import Path
 import time
 import urllib.request
-import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = 'https://universalrp2003.github.io/RP-Android-Apps/'
@@ -42,13 +40,6 @@ def get_bounded(relative, limit):
 def validate_apk(data, size, digest):
     if len(data) != size or hashlib.sha256(data).hexdigest() != digest:
         raise ValueError('Live APK bytes do not match the exact published candidate')
-
-
-def validate_zip(data, name, size, digest):
-    with zipfile.ZipFile(io.BytesIO(data)) as archive:
-        if archive.namelist() != [name] or archive.getinfo(name).file_size != size:
-            raise ValueError('Unexpected mirrored ZIP contents or expansion size')
-        validate_apk(archive.read(name), size, digest)
 
 
 def check_metadata():
@@ -111,7 +102,7 @@ def main():
     checks.append(('System-App-Disabler-v0.5.1.apk', json.loads((ROOT/'docs/system-app-disabler-v0.5.1-publication.json').read_text())))
     current_names = {app['url'].rsplit('/', 1)[-1] for app in json.loads((ROOT/'site/catalog-v2.json').read_text())['apps']}
     # Secret Message is a separately managed app with a large signed APK; its page links directly
-    # to the immutable GitHub release rather than duplicating the APK+ZIP on Pages.
+    # to the immutable GitHub release rather than duplicating the APK on Pages.
     current_names.discard('Secret-Message-v1.2.0.apk')
     checks.append(('Secret-Message-v1.2.0.apk', {'bytes': 78457786, 'apk_sha256': '076e15bb9968a84b89829f20cb94cfaaa3d691a24c9ae6c4f72bbffbcc440ada', 'url': 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/secret-message-v1.2.0/Secret-Message-v1.2.0.apk'}))
     current_names.add('Phone-to-Phone-v1.3.6.apk')
@@ -175,8 +166,7 @@ def main():
             print(f'PASS: immutable historical GitHub APK {name}', flush=True)
             continue
         validate_apk(get_bounded('apks/' + name, pin['bytes']), pin['bytes'], pin['apk_sha256'])
-        validate_zip(get_bounded('apks/' + name[:-4] + '.zip', 120_000_000), name, pin['bytes'], pin['apk_sha256'])
-        print(f'PASS: live APK and ZIP {name}: {pin["bytes"]}B SHA256 {pin["apk_sha256"]}', flush=True)
+        print(f'PASS: live APK {name}: {pin["bytes"]}B SHA256 {pin["apk_sha256"]}', flush=True)
     gallery = json.loads((ROOT/'docs/launcher-1.7-gallery-review.json').read_text())
     for image in gallery['images']:
         data = get_bounded(image['website'], 1_000_000)
@@ -197,7 +187,7 @@ def main():
         validate_apk(get_bounded(image['website'], 1_000_000), image['bytes'], image['sha256'])
     print(f"PASS: {len(animal_gallery['images'])} owner-authorized Animal Sounds screenshots match pinned bytes on the live website", flush=True)
     print('::notice title=Live redacted Oor gallery::Four reviewed masked screenshots and artwork ZIP match pinned bytes on the live website; originals are not published.',flush=True)
-    print(f'PASS: main Pages serves all {len(checks)} exact APK/ZIP pairs and safe Launcher screenshots; no Google/device clearance claimed', flush=True)
+    print(f'PASS: {len(checks)} exact public APKs verified (current Pages mirrors + immutable GitHub history), safe galleries checked; no APK ZIP mirrors or Google/device clearance claimed', flush=True)
 
 
 if __name__ == '__main__':
