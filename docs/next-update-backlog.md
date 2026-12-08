@@ -48,8 +48,10 @@ unit- and instrumentation-tested, built by `store-017-candidate.yml`, phone-test
       still run` from a process visible as `running now`; the disabled and suspended count tiles stay
       separate and may overlap. The old `Off` filter also includes suspended/recovery-needed packages,
       so 0.5.4 renames it `Needs restore` rather than implying those processes are off. Candidate
-      build and owner visual review of the changed filter are still pending; verify actual suspended
-      state on each device before release.
+      build `48044739291`, signed TV upgrade `48044739478`, and standalone TV focus run `48044739591`
+      passed; the exact signed candidate hash is
+      `f6ed3574d84d85f7679cc03c7474cecaa171d031084b2bba90e00ce434878d25`. Owner visual review of
+      the changed filter remains pending; verify actual suspended state on each device before release.
 - [ ] **Suspension differs from disable and the local record may become stale.** The app attempts
       disable first, then suspension if disable fails. A reported successful suspend is not evidence
       that a process is stopped or cannot restart. The app stores its own successful-action record,
@@ -140,6 +142,14 @@ unit- and instrumentation-tested, built by `store-017-candidate.yml`, phone-test
   no real package was disabled. The owner downloaded and installed the signed artifact, confirmed
   About reports 0.5.3 and the status row is unclipped, and shared screenshots of the matching SHA
   sidecar and verification receipt. No package actions, release, or publication.
+- Disabler 0.5.4 changes the ambiguous `Off` filter to `Needs restore`; the same filter still
+  covers disabled, live-suspended, and remembered-but-unknown packages via `needsRestore`. Candidate
+  build/lint/test run `48044739291` passed, including release packaging and digest recording;
+  signed candidate run `48044739478` passed 21 unit tests, signer/version checks, public 0.5.1
+  in-place upgrade with synthetic state preservation, and four focus tests; standalone focus run
+  `48044739591` also passed. Exact signed TV-tested APK SHA-256
+  `f6ed3574d84d85f7679cc03c7474cecaa171d031084b2bba90e00ce434878d25`; no real package was
+  disabled. The owner has not yet reviewed the renamed filter on this candidate. No release.
 - TV Guard 1.5.7 signed candidate run `48029897863` passed release tests, signer/version checks,
   and its Android TV mismatch/update/focus cycle. Artifact:
   [`tvguard-1.5.7-stable-signed-tested-candidate`](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/48029897863).
