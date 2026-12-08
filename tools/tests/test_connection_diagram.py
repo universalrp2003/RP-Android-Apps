@@ -123,7 +123,8 @@ class AddressesSayWhoseTheyAreTest(unittest.TestCase):
 
     def test_relay_peer_is_the_live_socket_not_a_fresh_lookup(self):
         relay = (SRC / "RelayLink.kt").read_text(encoding="utf-8")
-        self.assertIn("connection.route().socket()", relay)
+        self.assertIn("connection.socket()", relay)
+        self.assertNotIn("connection.route().socket()", relay)
         self.assertIn("connectionAcquired", relay)
         self.assertIn("remoteAddress = remote?.hostAddress", relay)
         self.assertNotIn("remoteAddress = NetworkIdentity.resolveOne", relay)

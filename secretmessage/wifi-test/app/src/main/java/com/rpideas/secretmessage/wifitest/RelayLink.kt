@@ -65,7 +65,7 @@ internal class RelayLink(
     private val client = baseClient.newBuilder()
         .eventListener(object : EventListener() {
             override fun connectionAcquired(call: Call, connection: Connection) {
-                connectedSocket = connection.route().socket()
+                connectedSocket = connection.socket()
             }
         })
         .build()
