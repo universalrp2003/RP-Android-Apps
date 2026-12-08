@@ -52,7 +52,7 @@
       "previous_sha256": "0dfade77c0982159f373656e81cf58e56857f5d32a4c0961663bb2ff3aeb6da0",
       "release_note": "releases/tamilan-keyboard-v1.11.md",
       "previous_size": 193776,
-      "status": "OWNER APPROVED 8 December 2026: the owner installed this exact signed APK, confirmed the 75% draw pad and a drawing sent through WhatsApp, and asked for publication everywhere. The lightweight tag tamilan-keyboard-v1.11 points at the candidate source commit.",
+      "status": "PUBLISHED 8 December 2026 after the owner tested this exact signed APK on the phone, confirmed the 75% draw pad and a drawing sent through WhatsApp, and asked for publication everywhere. Release tamilan-keyboard-v1.11, publish run 48095041861; the tag points at the candidate source commit.",
       "run_id": 48087519789,
       "source": "0cd00870e36ef073feb6426155b16a8df15bb33b",
       "artifact_id": 16180711695,
@@ -67,6 +67,16 @@
         "draw_pad_screen_fraction": 0.75,
         "signed_upgrade_from": "1.10",
         "scope": "75% draw-pad panel in portrait and landscape, existing Send/Paste hand-off, typing and navigation regressions"
+      },
+      "published": {
+        "release_id": 473952650,
+        "asset_id": 851091616,
+        "checksum_asset_id": 851091650,
+        "tag": "tamilan-keyboard-v1.11",
+        "published_at": "2026-12-08T15:39:26Z",
+        "publish_run_id": 48095041861,
+        "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.11/Tamilan-Keyboard-v1.11.apk",
+        "release_url": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.11"
       }
     }
   },

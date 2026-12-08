@@ -205,11 +205,11 @@
       "name": "Tamilan Keyboard",
       "tamilName": "தமிழன் விசைப்பலகை",
       "packageName": "com.universalrp.tamilkeyboard.experimental",
-      "version": "1.10",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.10/Tamilan-Keyboard-v1.10.apk",
-      "size": 193776,
-      "sha256": "0dfade77c0982159f373656e81cf58e56857f5d32a4c0961663bb2ff3aeb6da0",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.10"
+      "version": "1.11",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.11/Tamilan-Keyboard-v1.11.apk",
+      "size": 193952,
+      "sha256": "eda826c15f9730e16abfdd4a64e74fae9ff515bf545df9567a0972a07f8a8b58",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.11"
     },
     {
       "id": "phonetophone",
