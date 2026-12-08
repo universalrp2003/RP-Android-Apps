@@ -143,6 +143,8 @@ internal fun WifiTestApp(
             relayEnded = session.report.relayEndedNote(),
             voiceMedia = session.report.voiceOutcome(),
             videoMedia = session.report.videoOutcome(),
+            voiceDiagnostics = session.report.voiceDiagnostics(),
+            videoDiagnostics = session.report.videoDiagnostics(),
             tls = session.report.relayHandshake(),
         )
     }

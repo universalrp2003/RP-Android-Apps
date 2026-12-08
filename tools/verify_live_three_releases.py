@@ -114,8 +114,8 @@ def main():
     # to the immutable GitHub release rather than duplicating the APK+ZIP on Pages.
     current_names.discard('Secret-Message-v1.2.0.apk')
     checks.append(('Secret-Message-v1.2.0.apk', {'bytes': 78457786, 'apk_sha256': '076e15bb9968a84b89829f20cb94cfaaa3d691a24c9ae6c4f72bbffbcc440ada', 'url': 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/secret-message-v1.2.0/Secret-Message-v1.2.0.apk'}))
-    current_names.add('Phone-to-Phone-v1.3.4.apk')
-    checks.append(('Phone-to-Phone-v1.3.4.apk', {'bytes': 78760607, 'apk_sha256': '599760cc461ff6d692ba715c9ce90633ad54c16de78acb66f7b801a307cb7337', 'url': 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/phone-to-phone-v1.3.4/Phone-to-Phone-v1.3.4.apk'}))
+    current_names.add('Phone-to-Phone-v1.3.6.apk')
+    checks.append(('Phone-to-Phone-v1.3.6.apk', {'bytes': 113115827, 'apk_sha256': '0d11015010cb84e9f71798dd1664ffe4caa70164e16f882744bf0b76162fff0b', 'url': 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/phone-to-phone-v1.3.6/Phone-to-Phone-v1.3.6.apk'}))
     # Store 0.14, 0.15 and 0.16 stay byte-checked from their immutable GitHub releases; 0.17 is the mirrored current build.
     checks.append(('Tamilan-Store-v0.14.apk', json.loads((ROOT/'docs/tamilan-store-0.14-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Store-v0.15.apk', json.loads((ROOT/'docs/tamilan-store-0.15-publication-receipt.json').read_text())))
@@ -159,9 +159,9 @@ def main():
     checks.append(('CleanSweep-v3.13.apk', json.loads((ROOT/'docs/live-guard-3.13-publication-receipt.json').read_text())))
     checks.append(('CleanSweep-v2.99.apk', json.loads((ROOT/'docs/live-guard-2.99-publication-receipt.json').read_text())))
     for name, pin in checks:
-        # 80 MB keeps every post-deploy download bounded while admitting Animal Sounds (52.8 MB,
-        # two on-device models); the pinned size and SHA-256 are what the bytes are checked against.
-        assert 0 < pin['bytes'] < 80_000_000
+        # 120 MB keeps every post-deploy download bounded while admitting Phone to Phone 1.3.6
+        # (113.1 MB) and Animal Sounds (52.8 MB); the pinned size and SHA-256 remain the hard checks.
+        assert 0 < pin['bytes'] < 120_000_000
         if name not in current_names:
             # Retain immutable historical releases, but not duplicate Pages mirrors.
             historical_tags = {'Elderly-Launcher-v1.7.apk': 'elderly-launcher-v1.7', 'SMS-Guard-v1.1.17.apk': 'sms-guard-v1.1.17', 'SMS-Guard-v1.1.16.apk': 'sms-guard-v1.1.16', 'CleanSweep-v2.82.apk': 'live-guard-v2.82', 'CleanSweep-v3.05.apk': 'live-guard-v3.05'}
@@ -173,7 +173,7 @@ def main():
             print(f'PASS: immutable historical GitHub APK {name}', flush=True)
             continue
         validate_apk(get_bounded('apks/' + name, pin['bytes']), pin['bytes'], pin['apk_sha256'])
-        validate_zip(get_bounded('apks/' + name[:-4] + '.zip', 80_000_000), name, pin['bytes'], pin['apk_sha256'])
+        validate_zip(get_bounded('apks/' + name[:-4] + '.zip', 120_000_000), name, pin['bytes'], pin['apk_sha256'])
         print(f'PASS: live APK and ZIP {name}: {pin["bytes"]}B SHA256 {pin["apk_sha256"]}', flush=True)
     gallery = json.loads((ROOT/'docs/launcher-1.7-gallery-review.json').read_text())
     for image in gallery['images']:

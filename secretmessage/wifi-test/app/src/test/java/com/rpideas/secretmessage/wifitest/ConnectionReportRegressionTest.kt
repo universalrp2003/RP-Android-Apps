@@ -33,6 +33,14 @@ class ConnectionReportRegressionTest {
         assertTrue(ConnectionFacts(voiceMedia = ConnectionFacts.MediaOutcome.FAILED_OTHER).advice().none { it.contains("could not find a media path") })
     }
 
+    @Test fun emptyTeardownSampleDoesNotEraseObservedMediaEvidence() {
+        val report = SessionReport()
+        val observed = DirectMediaDiagnostics(statsAvailable = true, dtlsState = DirectDtlsState.CONNECTED)
+        report.callDiagnostics("voice", observed)
+        report.callDiagnostics("voice", DirectMediaDiagnostics())
+        assertSame(observed, report.voiceDiagnostics())
+    }
+
     @Test fun mobileInterfaceIsNotLabelledWifi() {
         val picture = ConnectionDiagram.picture(sameWifi = false, thisAddresses = listOf("100.64.0.1"),
             peerAddress = null, relayHost = null, relayResolved = emptyList(), reach = Reach.UNKNOWN,

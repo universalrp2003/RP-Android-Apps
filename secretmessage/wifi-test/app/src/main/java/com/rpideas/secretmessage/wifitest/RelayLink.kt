@@ -10,10 +10,14 @@ import android.system.OsConstants
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
+import java.net.Socket
 import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
+import okhttp3.Call
+import okhttp3.Connection
+import okhttp3.EventListener
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -51,6 +55,20 @@ internal class RelayLink(
     private var pipe: ParcelFileDescriptor? = null
     private var toSession: FileOutputStream? = null
     private val startedAt = SystemClock.elapsedRealtime()
+
+    @Volatile
+    private var connectedSocket: Socket? = null
+
+    // A per-link listener captures the exact connection used by this WebSocket. Response does not
+    // expose its Connection in OkHttp 4.12, and re-resolving the host would describe a different
+    // socket. newBuilder shares the base client's dispatcher/pools while keeping this fact local.
+    private val client = baseClient.newBuilder()
+        .eventListener(object : EventListener() {
+            override fun connectionAcquired(call: Call, connection: Connection) {
+                connectedSocket = connection.socket()
+            }
+        })
+        .build()
 
     @Volatile
     private var connectedAt = 0L
@@ -243,6 +261,11 @@ internal class RelayLink(
             handshake?.peerCertificates?.firstOrNull()
                 ?.let { (it as? java.security.cert.X509Certificate)?.issuerX500Principal?.name }
         }.getOrNull()
+        // The per-link EventListener captured the socket that actually completed this handshake.
+        // Re-resolving the hostname here could describe a connection that was never used.
+        val socketAddress = connectedSocket
+        val remote = socketAddress?.inetAddress
+        val local = socketAddress?.localAddress
         return ConnectionFacts.TlsHandshake(
             httpStatus = response.code,
             httpProtocol = response.protocol.name,
@@ -251,7 +274,10 @@ internal class RelayLink(
             cipherSuite = handshake?.cipherSuite?.javaName,
             certificateSubject = peer,
             certificateIssuer = issuer,
-            remoteAddress = NetworkIdentity.resolveOne(response.request.url.host),
+            remoteAddress = remote?.hostAddress,
+            remotePort = socketAddress?.port,
+            localAddress = local?.hostAddress,
+            localPort = socketAddress?.localPort,
         )
     }
 
@@ -267,7 +293,7 @@ internal class RelayLink(
         /** Pings keep mobile-network connections open and notice a dead one within about 40 s. */
         private const val PING_SECONDS = 20L
 
-        private val client: OkHttpClient by lazy {
+        private val baseClient: OkHttpClient by lazy {
             OkHttpClient.Builder()
                 .connectTimeout(15, TimeUnit.SECONDS)
                 .readTimeout(0, TimeUnit.MILLISECONDS)

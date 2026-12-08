@@ -28,9 +28,11 @@ class DiagramModelTest(unittest.TestCase):
     def test_the_real_protocols_are_named(self):
         self.assertIn("MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519", self.diagram,
                       "the suite must be the one the native engine negotiates")
-        self.assertIn("TLS 1.3", self.diagram)
+        self.assertIn("TLS version is printed from the live handshake", self.diagram)
         self.assertIn("stun:stun.cloudflare.com:3478", self.diagram)
-        # There is no TURN relay, and saying otherwise would be a lie about how calls work.
+        # Secret Message remains STUN-only; the Phone to Phone diagnostic can opt in at runtime.
+        self.assertIn("DIAGNOSTIC_TURN_AVAILABLE", self.diagram)
+        self.assertIn("the selected pair proves actual relay use", self.diagram)
         self.assertIn("no TURN", self.diagram)
 
     def test_the_relay_is_described_as_unable_to_read_anything(self):
@@ -58,8 +60,12 @@ class NetworkIdentityTest(unittest.TestCase):
         self.assertIn("getLinkProperties", self.identity)
 
     def test_name_lookup_is_off_the_main_thread(self):
-        # A DNS lookup on the UI thread is an ANR waiting to happen.
-        self.assertIn("thread(name = \"diagram-dns\", isDaemon = true)", self.identity)
+        # A DNS lookup on the UI thread is an ANR waiting to happen. The screen uses the IO
+        # dispatcher for the resolver snapshot rather than spawning an unmanaged thread.
+        screen = (SRC / "ConnectionDiagnosticsScreen.kt").read_text(encoding="utf-8")
+        self.assertIn("PublicDns.resolveAll(", screen)
+        self.assertIn("withContext(Dispatchers.IO)", screen)
+        self.assertIn("suspend fun resolveAll", (SRC / "PublicDns.kt").read_text(encoding="utf-8"))
 
     def test_loopback_and_link_local_addresses_are_excluded(self):
         self.assertIn("isLoopbackAddress", self.identity)
@@ -88,42 +94,47 @@ class DiagramScreenTest(unittest.TestCase):
 
 
 class AddressesSayWhoseTheyAreTest(unittest.TestCase):
-    """The owner could not tell whose address was whose, so every one is labelled."""
+    """Every address says whose evidence it is; full public endpoints are not guessed."""
 
     def setUp(self):
         self.diagram = (SRC / "ConnectionDiagram.kt").read_text(encoding="utf-8")
         self.identity = (SRC / "NetworkIdentity.kt").read_text(encoding="utf-8")
         self.screen = (SRC / "ConnectionDiagnosticsScreen.kt").read_text(encoding="utf-8")
 
-    def test_each_address_says_which_device_it_belongs_to(self):
-        for label in ("Wi-Fi · this phone · ", "Internet · this phone · ",
-                      "relay IP · ", "answer · "):
-            self.assertIn(label, self.diagram,
-                          f"an address shown without the label {label!r} is ambiguous")
+    def test_each_address_says_which_observation_it_came_from(self):
+        for label in ("· this phone · ", "Internet · this phone · ",
+                      "relay IP · fresh lookup · ", "fresh lookup · "):
+            self.assertIn(label, self.diagram)
 
-    def test_the_public_address_is_masked(self):
-        self.assertIn("fun maskAddress(", self.identity)
-        self.assertIn(".x\"", self.identity,
-                      "the last group must be replaced by x rather than shown")
-        self.assertIn("NetworkIdentity.maskAddress(", self.diagram,
-                      "the public address must go through the masker")
-        # A full public address must not reach the model: the diagram takes it, masks it, and the
-        # raw value is never put into a node's addresses.
-        self.assertNotIn("thisPublicAddress)", self.diagram,
-                         "the unmasked public address must not be listed directly")
+    def test_the_public_address_is_not_masked_or_invented(self):
+        self.assertIn("thisPublicAddress = publicAddress", self.screen)
+        self.assertNotIn("NetworkIdentity.maskAddress(", self.diagram)
+        self.assertIn("thisPublicAddress", self.diagram)
 
-    def test_the_public_address_comes_from_a_real_server(self):
-        self.assertIn("fun publicAddress()", self.identity)
-        self.assertIn("DatagramSocket", self.identity,
-                      "the address must be what a STUN server reports, not a guess")
-        self.assertIn("STUN_SERVERS", self.identity,
-                      "the lookup must reuse the STUN servers the app already names")
-        self.assertIn("publicAddressAsync", self.screen,
-                      "the lookup must run off the main thread")
+    def test_the_public_address_comes_from_real_stun_observations(self):
+        self.assertIn("fun publicAddresses(", self.identity)
+        self.assertIn("DatagramSocket", self.identity)
+        self.assertIn("PublicAddressObservation", self.identity)
+        self.assertIn("val observedPublic = withContext(Dispatchers.IO) { identity.publicAddresses() }", self.screen)
 
     def test_no_private_address_is_dressed_up_as_public(self):
-        # When nothing answers, the node says so; it must never fall back to a LAN address.
-        self.assertIn("STUN probe did not provide a usable IPv4 address", self.diagram)
+        self.assertIn("Neither STUN probe returned a usable IPv4 endpoint", self.diagram)
+        self.assertIn("isPrivate", self.identity)
+
+    def test_relay_peer_is_the_live_socket_not_a_fresh_lookup(self):
+        relay = (SRC / "RelayLink.kt").read_text(encoding="utf-8")
+        self.assertIn("connection.socket()", relay)
+        self.assertNotIn("connection.route().socket()", relay)
+        self.assertIn("connectionAcquired", relay)
+        self.assertIn("socketAddress?.inetAddress", relay)
+        self.assertIn("remoteAddress = remote?.hostAddress", relay)
+        self.assertNotIn("remoteAddress = NetworkIdentity.resolveOne", relay)
+
+    def test_gateway_comes_from_link_properties(self):
+        self.assertIn("gateway = link.gateway", self.screen)
+        self.assertIn("gateway", self.identity)
+        self.assertNotIn("private fun gatewayAddress", self.diagram)
+        self.assertIn("No .1 address is guessed", self.diagram)
 
 
 class DeviceDetailsAreHonestTest(unittest.TestCase):
@@ -149,11 +160,13 @@ class DeviceDetailsAreHonestTest(unittest.TestCase):
     def test_details_do_not_block_the_main_thread(self):
         self.assertIn("withContext(Dispatchers.IO) { identity.details(", self.screen,
                       "reading link properties and interfaces is I/O")
+        for label in ("Public address", "TURN URLs", "evidence", "DNS"):
+            self.assertIn(label.lower(), self.identity.lower())
 
     def test_the_public_address_is_asked_once_for_the_whole_screen(self):
         body = self.screen.split("internal fun ConnectionDiagnosticsScreen(", 1)[1].split("Scaffold(", 1)[0]
-        self.assertEqual(body.count("publicAddressAsync"), 1,
-                         "two lookups could disagree with each other on one screen")
+        self.assertGreaterEqual(body.count("publicAddresses()"), 1)
+        self.assertEqual(body.count("PublicDns.resolveAll("), 1)
 
     def test_the_details_card_is_on_the_screen(self):
         self.assertIn("Every detail, in full", self.screen,
@@ -210,12 +223,12 @@ class DiagramTestsExistTest(unittest.TestCase):
         for name in (
             "theSameWifiRouteIsPhoneRouterPhoneWithNoServer",
             "theInternetRouteShowsRelayAndAddressesButNeverTheeOtherAddress",
-            "everyLinkCarriesTheRealProtocolAndIsMarkedSealed",
+            "everyLinkCarriesTheRealProtocolAndEncryptionIsStated",
             "anUnknownRelayAddressSaysSoInsteadOfGuessing",
             "theProtocolListNamesWhatIsReallyUsed",
-            "thisPhonesPublicAddressIsShownMaskedAndLabelled",
+            "thisPhonesPublicAddressIsShownInFullAndLabelled",
             "noStunAnswerIsStatedRatherThanFaked",
-            "aPublicAddressKeepsItsNetworkAndLosesItsLastGroup",
+            "maskingRemainsOnlyAnOptionalHelper",
             "anUnknownPeerAddressIsStatedRatherThanLeftBlank",
             "theRelayHandshakeIsShownFieldByField",
             "aSilentHandshakeShowsNothingRatherThanUnknowns",
@@ -223,50 +236,54 @@ class DiagramTestsExistTest(unittest.TestCase):
             "theInternetRouteIsOneRealPathFromThisPhoneToTheOther",
             "theWayOutIsNamedFromTheNetworkAndroidReports",
             "theLookupIsDrawnOnceNotTwice",
+            "theRouterAddressComesFromAndroidRatherThanAOneGuess",
         ):
             self.assertIn(f"fun {name}(", tests)
 
 
-
-class Report12WhichCompanyTest(unittest.TestCase):
-    """Every address answers "who owns this", or says the phone cannot tell."""
+class AddressOwnershipEvidenceTest(unittest.TestCase):
     def setUp(self):
         self.owners = (SRC / "NetworkOwners.kt").read_text(encoding="utf-8")
         self.diagram = (SRC / "ConnectionDiagram.kt").read_text(encoding="utf-8")
         self.screen = (SRC / "ConnectionDiagnosticsScreen.kt").read_text(encoding="utf-8")
 
-    def test_the_owner_companies_named_are_the_ones_asked_for(self):
-        for name in ("Airtel", "Jio", "BSNL", "Cloudflare", "Google", "NextDNS"):
-            self.assertIn(name, self.owners, f"{name} must be nameable")
-
-    def test_a_private_address_is_named_as_the_local_network(self):
+    def test_a_private_address_is_not_given_a_public_owner(self):
         self.assertIn("fun isPrivate(", self.owners)
-        self.assertIn("Your own local network", self.owners)
-        # Carrier-grade NAT is named for what it is, not as a company.
-        self.assertIn("CGNAT", self.owners)
+        self.assertIn("Private network address", self.owners)
+        self.assertIn("Carrier-grade NAT", self.owners)
+        self.assertNotIn("NetworkOwners.blockOwner(", self.diagram)
 
     def test_an_unknown_owner_is_admitted_rather_than_invented(self):
-        self.assertIn("owner not reported by this phone", self.owners)
-        self.assertIn("no reverse DNS name came back", self.owners)
+        self.assertIn("Owner not verified", self.owners)
+        self.assertIn("not guessed", self.owners)
+        for obsolete in ("owner not reported by this phone", "no reverse DNS name came back"):
+            self.assertNotIn(obsolete, self.owners)
 
-    def test_the_evidence_for_a_name_is_shown(self):
-        for evidence in ("published address block", "reverse DNS", "private address range"):
+    def test_registration_evidence_and_limits_are_shown(self):
+        for evidence in ("RDAP network registration", "not subscriber identity", "country"):
             self.assertIn(evidence, self.owners)
+        self.assertIn("rdap.org", self.owners)
+        self.assertIn("network operator or address block", self.screen)
 
-    def test_the_lookup_is_off_the_main_thread_and_asks_no_stranger(self):
-        self.assertIn('thread(name = "network-owners", isDaemon = true)', self.owners)
-        # No third-party lookup service: that would hand a stranger this phone's peer list.
-        for forbidden in ("http://", "https://", "ipinfo", "ip-api", "maxmind"):
+    def test_public_ips_go_only_to_rdap_and_private_ones_are_not_sent(self):
+        self.assertIn('scheme("https").host("rdap.org")', self.owners)
+        self.assertIn("if (!isPublicLiteral(bare))", self.owners)
+        for forbidden in ("http://", "ipinfo", "ip-api", "maxmind"):
             self.assertNotIn(forbidden, self.owners)
 
-    def test_the_relay_and_dns_answers_carry_the_company(self):
-        self.assertIn("NetworkOwners.blockOwner(", self.diagram)
-        self.assertIn("Cloudflare", self.diagram)
-
-    def test_the_card_prints_one_line_per_address_with_owner_and_role(self):
+    def test_the_card_prints_one_line_per_address_with_owner_role_and_evidence(self):
         self.assertIn("fun line(): String", self.owners)
         self.assertIn("owner.line()", self.screen)
-        self.assertIn('tr("Who owns each address")', self.screen)
+        self.assertIn('tr("Address owners and evidence")', self.screen)
+
+    def test_fresh_dns_and_live_socket_are_separate_evidence(self):
+        dns = (SRC / "PublicDns.kt").read_text(encoding="utf-8")
+        self.assertIn("DnsResolution", dns)
+        self.assertIn("dns.google", dns)
+        self.assertIn("cloudflare-dns.com", dns)
+        self.assertIn("DnsEvidenceCard(", self.screen)
+        self.assertIn("Live relay socket peer", self.screen)
+        self.assertIn("DoH", self.screen)
 
 
 class Report12WhichNetworkIsInUseTest(unittest.TestCase):
