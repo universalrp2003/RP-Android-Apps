@@ -341,11 +341,12 @@ public class KeyboardDrawPadTest {
         assertNotNull("The large draw-pad panel must be on screen", panel);
         Rect bounds = panel.getVisibleBounds();
         int screenHeight = context().getResources().getDisplayMetrics().heightPixels;
+        int screenWidth = context().getResources().getDisplayMetrics().widthPixels;
         int expected = KeyboardSizing.drawPadPanelHeight(screenHeight);
         int tolerance = (int)(2 * context().getResources().getDisplayMetrics().density) + 1;
         assertEquals("The whole pad panel must use 75% of the screen height", expected, bounds.height(), tolerance);
         assertTrue("The pad stays full width: " + bounds,
-                bounds.width() >= device.getDisplayWidth() - tolerance);
+                bounds.width() >= screenWidth - tolerance);
         assertTrue("The pad must sit at the bottom of the usable screen: " + bounds,
                 bounds.top >= screenHeight - expected - tolerance && bounds.bottom <= screenHeight + tolerance);
 
