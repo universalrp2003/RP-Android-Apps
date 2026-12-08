@@ -286,7 +286,7 @@ class ConnectionDiagramTest {
         val protocols = ConnectionDiagram.protocols().associate { it.first to it.second }
         assertTrue(protocols.getValue("Handshake").contains(ConnectionDiagram.MLS_SUITE))
         assertTrue(protocols.getValue("Call media").contains("stun:stun.cloudflare.com:3478"))
-        assertTrue(protocols.getValue("Call media").contains("no TURN"))
+        assertTrue(protocols.getValue("Call media").contains("TURN"))
         assertTrue(protocols.getValue("Stored on the relay").startsWith("Nothing"))
         // A message is never stored on a server; the phones are the only place it exists.
         assertTrue(protocols.getValue("Stored on the phones").contains("Encrypted"))

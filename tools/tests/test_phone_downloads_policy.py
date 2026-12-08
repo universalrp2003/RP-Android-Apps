@@ -1,5 +1,6 @@
 """Source-level guardrails; runtime MediaStore behavior is tested on Android emulators."""
 import pathlib
+import subprocess
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -19,6 +20,30 @@ class PhoneDownloadsPolicy(unittest.TestCase):
         self.assertIn('resolver.delete(uri', source)
         self.assertNotIn('FLAG_GRANT_WRITE_URI_PERMISSION', source)
         self.assertIn('VERSION_CODES.P', source)
+
+    def test_phone_candidate_requires_android_ten_and_tests_scoped_storage(self):
+        build = (ROOT / 'secretmessage/phone-to-phone/app/build.gradle.kts').read_text()
+        manifest = (ROOT / 'secretmessage/phone-to-phone/app/src/main/AndroidManifest.xml').read_text()
+        script = (ROOT / 'secretmessage/phone-to-phone/run-scoped-download-emulator.sh').read_text()
+        gate = (ROOT / '.github/workflows/secret-message-wifi-test.yml').read_text()
+        self.assertIn('minSdk = 29', build)
+        self.assertIn('versionName = "1.3.6"', build)
+        self.assertIn('versionCode = 10', build)
+        for permission in ('READ_EXTERNAL_STORAGE', 'WRITE_EXTERNAL_STORAGE'):
+            self.assertIn(f'android:name="android.permission.{permission}" tools:node="remove"', manifest)
+        self.assertIn('system-images;android-29;google_apis;x86_64', script)
+        self.assertIn('completedCopyRecoversAfterCrashAndNeverRecreatesDeletedCopy', script)
+        self.assertIn('failedVerificationDoesNotExposeIncompleteDownload', script)
+        self.assertIn('run-scoped-download-emulator.sh', gate)
+
+    def test_android_sdk_badging_guard_accepts_both_aapt2_field_names_only_for_29(self):
+        pattern = r"^(min)?sdkversion:[[:space:]]*'29'$"
+        for line in ("sdkVersion:'29'", "minSdkVersion:'29'"):
+            self.assertEqual(0, subprocess.run(['grep', '-Eiq', pattern], input=line, text=True).returncode)
+        for line in ("minSdkVersion:'28'", "targetSdkVersion:'29'", "sdkVersion:'30'", ''):
+            self.assertNotEqual(0, subprocess.run(['grep', '-Eiq', pattern], input=line, text=True).returncode)
+        script = (ROOT / 'secretmessage/phone-to-phone/build-phone-to-phone.sh').read_text()
+        self.assertIn(pattern, script)
 
     def test_restart_retry_and_privacy_notice(self):
         mailbox = (SRC / 'AttachmentMailbox.kt').read_text()

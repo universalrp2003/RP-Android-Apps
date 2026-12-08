@@ -45,6 +45,9 @@ android {
         buildConfigField("boolean", "CALCULATOR_MODE_AVAILABLE", "true")
         buildConfigField("String", "INVITE_SCHEME", "\"secretmessage\"")
         buildConfigField("boolean", "VIDEO_CALL_AVAILABLE", "true")
+        // The published Secret Message app stays STUN-only. Only the unpublished Phone to Phone
+        // diagnostic candidate exposes the explicit, runtime-credential TURN test.
+        buildConfigField("boolean", "DIAGNOSTIC_TURN_AVAILABLE", "false")
     }
 
     sourceSets {

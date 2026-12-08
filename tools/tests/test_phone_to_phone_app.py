@@ -108,17 +108,20 @@ class PhoneToPhoneBuildContract(unittest.TestCase):
         for app_id in app_links:
             self.assertIn(f'id="{app_id}"', index)
 
-    def test_both_apps_keep_the_same_declared_permissions(self):
+    def test_phone_drops_legacy_storage_and_keeps_other_expected_permissions(self):
         old = ET.parse(WIFI / 'app/src/main/AndroidManifest.xml').getroot()
         new = ET.parse(PHONE / 'app/src/main/AndroidManifest.xml').getroot()
         names = lambda root: {p.get(ANDROID + 'name') for p in root.findall('uses-permission')
                               if p.get(TOOLS + 'node') != 'remove'}
-        # Phone to Phone may request exactly these two more than Secret Message: the camera it now
-        # needs for video, and the full-screen intent that lets an incoming call appear over other
-        # apps and the lock screen. Anything else must be a deliberate, reviewed addition.
+        # Phone to Phone requires Android 10+, so it removes the shared Android 8–9 legacy
+        # permissions. Camera and full-screen intent are its only deliberate additions.
+        legacy = {'android.permission.READ_EXTERNAL_STORAGE', 'android.permission.WRITE_EXTERNAL_STORAGE'}
         self.assertEqual(
-            names(old) | {'android.permission.CAMERA', 'android.permission.USE_FULL_SCREEN_INTENT'},
+            (names(old) - legacy) | {'android.permission.CAMERA', 'android.permission.USE_FULL_SCREEN_INTENT'},
             names(new))
+        self.assertTrue(legacy <= {p.get(ANDROID + 'name') for p in new.findall('uses-permission')
+                                   if p.get(TOOLS + 'node') == 'remove'})
+        self.assertIn('minSdk = 29', (PHONE / 'app/build.gradle.kts').read_text())
         features = lambda root: {(p.get(ANDROID + 'name'), p.get(ANDROID + 'required'))
                                  for p in root.findall('uses-feature') if p.get(TOOLS + 'node') != 'remove'}
         # The camera features are declared optional in both apps now; Phone to Phone adds

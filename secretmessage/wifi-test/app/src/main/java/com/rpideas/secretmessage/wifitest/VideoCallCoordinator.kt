@@ -31,19 +31,29 @@ internal class VideoCallCoordinator(
         fun mute(value: Boolean)
         /** Disable outgoing capture promptly; callback only after camera, mic and devices are closed. */
         fun closeWhenReleased(onReleased: () -> Unit)
+        /** Local-only coarse WebRTC evidence; default keeps fake/legacy adapters source-compatible. */
+        fun sampleDiagnostics() = Unit
     }
     interface MediaEvents {
         fun description(type: DescriptionType, sdp: String)
         fun candidate(mid: String, line: Int, text: String)
         fun connected()
         fun failed()
+        fun diagnostics(diagnostics: DirectMediaDiagnostics) = Unit
     }
     fun interface MediaFactory { fun open(initiator: Boolean, events: MediaEvents): Media? }
     enum class RemoteCamera { ON, OFF, UNAVAILABLE }
+    /** Counts and fixed categories only; never IP addresses, SDP, candidates, identifiers or media. */
+    data class SetupSummary(val descriptionsSent: Int = 0, val descriptionsReceived: Int = 0,
+                            val candidatesSent: Int = 0, val candidatesReceived: Int = 0,
+                            val reflexiveSent: Int = 0, val reflexiveReceived: Int = 0,
+                            val started: Boolean = false, val failureCode: String? = null,
+                            val media: DirectMediaDiagnostics = DirectMediaDiagnostics())
     data class State(val invitation: VideoInvitation.State = VideoInvitation.State(),
                      val connecting: Boolean = false, val connected: Boolean = false,
                      val cameraOn: Boolean = false, val muted: Boolean = false, val error: String? = null,
-                     val remoteCamera: RemoteCamera? = null)
+                     val remoteCamera: RemoteCamera? = null,
+                     val setup: SetupSummary = SetupSummary())
 
     private var state = State()
     private var media: Media? = null
@@ -107,6 +117,7 @@ internal class VideoCallCoordinator(
             nextProbe = future(time, PROBE_RETRY_MS)
         }
         if (state.connecting && deadline != 0L && time >= deadline) abort("timeout")
+        if (media != null && (state.connecting || state.connected)) media?.sampleDiagnostics()
     }
     @Synchronized fun switchCamera(): Boolean = current() && allowed() && state.connected && state.cameraOn && media?.switchCamera() == true
     @Synchronized fun turnCameraOff() {
@@ -152,10 +163,18 @@ internal class VideoCallCoordinator(
                 if (remoteDescriptionReceived || (initiator && type != DescriptionType.ANSWER) || (!initiator && type != DescriptionType.OFFER) ||
                     VideoSdpPolicy.authenticatedFingerprint(signal.text) == null) { abort("description"); return@synchronized }
                 remoteDescriptionReceived = true
+                state = state.copy(setup = state.setup.copy(
+                    descriptionsReceived = minOf(2, state.setup.descriptionsReceived + 1)))
                 media?.description(type, signal.text)
+                emit()
             }
             VideoInvitationCodec.Kind.ICE -> {
-                if (++incomingCandidates > MAX_CANDIDATES) abort("candidates") else media?.candidate(signal.mid, signal.line, signal.text)
+                if (++incomingCandidates > MAX_CANDIDATES) abort("candidates") else {
+                    state = state.copy(setup = state.setup.copy(candidatesReceived = incomingCandidates,
+                        reflexiveReceived = state.setup.reflexiveReceived + if (serverReflexive(signal.text)) 1 else 0))
+                    media?.candidate(signal.mid, signal.line, signal.text)
+                    emit()
+                }
             }
             else -> Unit
         }
@@ -179,7 +198,8 @@ internal class VideoCallCoordinator(
         if (!current() || !audio.held() || !allowed() || media != null) { abort("permission"); return false }
         val id = state.invitation.id ?: return false
         incomingCandidates = 0; outgoingCandidates = 0; localDescriptionSent = false; remoteDescriptionReceived = false
-        state = state.copy(connecting = true); deadline = future(now(), CONNECT_MS)
+        state = state.copy(connecting = true, setup = state.setup.copy(started = true))
+        deadline = future(now(), CONNECT_MS)
         val events = object : MediaEvents {
             override fun description(type: DescriptionType, sdp: String) = synchronized(this@VideoCallCoordinator) {
                 if (!active(id)) return@synchronized
@@ -189,13 +209,22 @@ internal class VideoCallCoordinator(
                 }
                 val kind = if (type == DescriptionType.OFFER) VideoInvitationCodec.Kind.OFFER else VideoInvitationCodec.Kind.ANSWER
                 if (!channel.send(handle, VideoInvitationCodec.Signal(kind, id, text = sdp))) abort("signaling", notifyPeer = false)
-                else localDescriptionSent = true
+                else {
+                    localDescriptionSent = true
+                    state = state.copy(setup = state.setup.copy(descriptionsSent = state.setup.descriptionsSent + 1))
+                    emit()
+                }
             }
             override fun candidate(mid: String, line: Int, text: String) = synchronized(this@VideoCallCoordinator) {
                 if (!active(id)) return@synchronized
                 if (!allowed()) { foregroundLost(); return@synchronized }
                 if (++outgoingCandidates > MAX_CANDIDATES) { abort("candidates"); return@synchronized }
                 if (!channel.send(handle, VideoInvitationCodec.Signal(VideoInvitationCodec.Kind.ICE, id, text, mid, line))) abort("signaling", notifyPeer = false)
+                else {
+                    state = state.copy(setup = state.setup.copy(candidatesSent = outgoingCandidates,
+                        reflexiveSent = state.setup.reflexiveSent + if (serverReflexive(text)) 1 else 0))
+                    emit()
+                }
             }
             override fun connected() = synchronized(this@VideoCallCoordinator) {
                 if (!active(id) || state.connected) return@synchronized
@@ -211,6 +240,12 @@ internal class VideoCallCoordinator(
                 announceCamera(); emit()
             }
             override fun failed() = synchronized(this@VideoCallCoordinator) { if (active(id)) abort("media") }
+            override fun diagnostics(diagnostics: DirectMediaDiagnostics) = synchronized(this@VideoCallCoordinator) {
+                if (active(id) && state.setup.media != diagnostics) {
+                    state = state.copy(setup = state.setup.copy(media = diagnostics))
+                    emit()
+                }
+            }
         }
         opening = true
         val opened = try { mediaFactory.open(initiator, events) } catch (_: Exception) { null }
@@ -240,8 +275,23 @@ internal class VideoCallCoordinator(
         val id = state.invitation.id
         deadline = 0; releaseMedia()
         if (notifyPeer && id != null && current()) channel.send(handle, VideoInvitationCodec.Signal(VideoInvitationCodec.Kind.END, id))
+        val code = state.setup.failureCode ?: when (reason) {
+            "timeout" -> "V01"
+            "media" -> "V02"
+            "description" -> "V03"
+            "candidates" -> "V04"
+            "signaling" -> "V05"
+            "permission" -> "V06"
+            "camera" -> "V07"
+            else -> "V00"
+        }
         state = state.copy(invitation = VideoInvitation.State(VideoInvitation.Phase.ENDED, failure = VideoInvitation.Failure.CANCELLED),
-            connecting = false, connected = false, cameraOn = false, error = reason); emit()
+            connecting = false, connected = false, cameraOn = false, error = reason,
+            setup = state.setup.copy(failureCode = code)); emit()
+    }
+    private fun serverReflexive(candidate: String): Boolean {
+        val parts = candidate.split(' ')
+        return parts.zipWithNext().any { (a, b) -> a == "typ" && b == "srflx" }
     }
     private fun announceCamera() {
         val id = state.invitation.id ?: return

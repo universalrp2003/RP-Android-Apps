@@ -30,7 +30,9 @@ class DiagramModelTest(unittest.TestCase):
                       "the suite must be the one the native engine negotiates")
         self.assertIn("TLS 1.3", self.diagram)
         self.assertIn("stun:stun.cloudflare.com:3478", self.diagram)
-        # There is no TURN relay, and saying otherwise would be a lie about how calls work.
+        # Secret Message remains STUN-only; the Phone to Phone diagnostic can opt in at runtime.
+        self.assertIn("DIAGNOSTIC_TURN_AVAILABLE", self.diagram)
+        self.assertIn("TURN relays media only after explicit setup", self.diagram)
         self.assertIn("no TURN", self.diagram)
 
     def test_the_relay_is_described_as_unable_to_read_anything(self):

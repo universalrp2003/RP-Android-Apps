@@ -59,3 +59,7 @@ The explicit network paths documented above are BSNL fibre Wi-Fi on both phones 
 - Reopen the app and confirm the separate install retains its own settings/remembered peer state. Do not clear app data or uninstall any existing Secret Message install as part of this test.
 
 The owner reports that the required checklist above is complete on the refreshed candidate; detailed results for each device/network combination were not provided here. Phone to Phone remains a signed candidate until its separate release package and public catalog changes are published. Video/camera testing is out of scope for version 1.0.0 and must wait for a later, separately tested release.
+
+## Current unpublished 1.3.6 TURN diagnostic follow-up
+
+The historical 1.0.0 checklist above predates the later voice/video diagnostics and the optional TURN test. Current unpublished 1.3.6 source keeps TURN off by default and exposes runtime-only Open Relay setup only in Phone to Phone. Public 1.3.4 and public Secret Message are unchanged. Free-tier limits, credential handling and the required physical two-phone procedure are documented in [phone-to-phone-turn-test.md](phone-to-phone-turn-test.md). No physical TURN or cross-network pass has been verified for this candidate.

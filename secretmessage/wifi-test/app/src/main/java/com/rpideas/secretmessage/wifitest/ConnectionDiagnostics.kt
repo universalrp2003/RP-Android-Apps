@@ -87,7 +87,7 @@ internal class ConnectionDiagnostics(private val context: Context) {
         fun mediaLabel(outcome: ConnectionFacts.MediaOutcome): String = when (outcome) {
             ConnectionFacts.MediaOutcome.NOT_TRIED -> tr("not tried")
             ConnectionFacts.MediaOutcome.CONNECTED -> tr("connected")
-            ConnectionFacts.MediaOutcome.FAILED_NO_PATH -> tr("no media path (STUN only, no TURN)")
+            ConnectionFacts.MediaOutcome.FAILED_NO_PATH -> tr("no media path")
             ConnectionFacts.MediaOutcome.FAILED_TIMEOUT -> tr("timed out")
             ConnectionFacts.MediaOutcome.FAILED_PERMISSION -> tr("Android permission refused")
             ConnectionFacts.MediaOutcome.FAILED_OTHER -> tr("failed, cause not confirmed")
