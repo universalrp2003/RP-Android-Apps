@@ -60,22 +60,23 @@ unit- and instrumentation-tested, built by `store-017-candidate.yml`, phone-test
       that a process is stopped or cannot restart. The app stores its own successful-action record,
       which may become stale if state changes elsewhere; don't treat it as a live OS check. On the
       owner's HyperOS device, the enabled/disabled package lists did not reveal suspension.
-- [ ] **Running-process matching must include a package's private child processes.** The shell may
-      report a process such as `com.example.app:remote`; comparing only exact package names misses
-      that live process. Disabler 0.5.5 matches exact package names and Android's `package:name`
-      form in the count, running filter, and row status. Candidate build `48049103678`, signed TV
-      upgrade `48049103465`, and standalone focus run `48049103345` passed; 25 unit tests passed.
-      Exact signed candidate SHA-256 `817f40ec42680a8fbcafd9e24361ada99a1c27ebc8cdd952e1ac0e8bca918ec9`.
-      New owner screenshots show Shizuku ready and 67 live-running entries on HyperOS, including
-      suspended packages also marked running. This verifies live process status reaches the UI, but
-      the screenshots do not expose raw process names or isolate a `package:name` child process.
-      Avoid implying this covers custom/shared process names or every OEM.
+- [x] **Running-process matching includes package-private child processes in source and tests.**
+      The shell may report `com.example.app:remote`; comparing only exact package names misses that
+      process. Disabler 0.5.5 matches exact package names and Android's `package:name` form in the
+      count, running filter, and row status. Candidate build `48049103678`, signed TV upgrade
+      `48049103465`, and standalone focus run `48049103345` passed; 25 unit tests passed. Exact
+      signed candidate SHA-256 `817f40ec42680a8fbcafd9e24361ada99a1c27ebc8cdd952e1ac0e8bca918ec9`.
+      Owner screenshots show Shizuku ready and 67 live-running entries on HyperOS, including
+      suspended packages also marked running. The screenshots verify live process status reaches
+      the UI but do not expose raw names or isolate a `package:name` child process; custom/shared
+      process names and other OEMs remain outside this evidence.
 - [x] **Suspension is queried independently of enabled/disabled lists.** On the owner's HyperOS
       device a reported suspension stayed in the `-e` list, and the inspected `flags=` line did not
-      expose it. Disabler 0.5.4 uses the public suspension API on Android 10+; the owner screenshot
-      shows 11 suspended packages and rows labeled `suspended · may still run` with Shizuku not
-      running. This confirms read-only suspension detection on this device/build, not process state,
-      multiple-admin behavior, or other user profiles; keep those compatibility limits explicit.
+      expose it. Disabler 0.5.4+ uses the public suspension API on Android 10+; 0.5.4 screenshots
+      showed 11 suspended packages with Shizuku off. New 0.5.5 screenshots show Shizuku ready and
+      suspended rows labeled `suspended · running now`. This confirms read-only suspension detection
+      and the independent live-process indicator on this device/build, not multiple-admin behavior
+      or other user profiles; keep those compatibility limits explicit.
 - [ ] **Persistent flag and suspension need cautious wording.** HyperComm on the owner's phone
       has `FLAG_PERSISTENT` and was observed running after suspension and force-close. The flag alone
       does not prove it is always running, cannot be disabled or uninstalled, or that disabling is
