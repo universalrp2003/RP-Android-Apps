@@ -152,7 +152,7 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
     fun setBand(index: Int, gainDb: Float) {
         val next = _state.value.gains.toMutableList()
         if (index !in next.indices) return
-        next[index] = gainDb.takeIf { it.isFinite() }?.coerceIn(Bands.MIN_DB, Bands.MAX_DB) ?: 0f
+        next[index] = EqSettingsCodec.sanitizeGain(gainDb)
         val preamp = autoPreamp(next)
         EqCore.applyCurve(ctx, next, preamp)
         mutate {
@@ -193,11 +193,11 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun nudgeAll(delta: Float) {
-        val next = _state.value.gains.map {
-            (it + delta).coerceIn(Bands.MIN_DB, Bands.MAX_DB)
-        }
-        EqCore.applyCurve(ctx, next, autoPreamp(next))
-        mutate { it.copy(gains = next, preampDb = autoPreamp(next), presetName = Presets.matchName(next)) }
+        val safeDelta = delta.takeIf { it.isFinite() } ?: 0f
+        val next = _state.value.gains.map { EqSettingsCodec.sanitizeGain(it + safeDelta) }
+        val preamp = autoPreamp(next)
+        EqCore.applyCurve(ctx, next, preamp)
+        mutate { it.copy(gains = next, preampDb = preamp, presetName = Presets.matchName(next)) }
     }
 
     /** Keeps the loudest boost at 0 dB, the way a sane EQ should. */

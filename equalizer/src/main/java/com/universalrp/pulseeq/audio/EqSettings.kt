@@ -86,6 +86,9 @@ class EqSettings(context: Context) {
 
 /** Locale-stable persistence and bounds for user-controlled equalizer values. */
 internal object EqSettingsCodec {
+    fun sanitizeGain(value: Float): Float =
+        value.takeIf { it.isFinite() }?.coerceIn(Bands.MIN_DB, Bands.MAX_DB) ?: 0f
+
     fun sanitizePreamp(value: Float): Float =
         value.takeIf { it.isFinite() }?.coerceIn(-24f, 12f) ?: 0f
 
@@ -93,17 +96,13 @@ internal object EqSettingsCodec {
         value.takeIf { it.isFinite() }?.coerceIn(0.35f, 1f) ?: 1f
 
     fun encodeGains(values: List<Float>): String = values.joinToString(",") { value ->
-        val safe = value.takeIf { it.isFinite() }?.coerceIn(Bands.MIN_DB, Bands.MAX_DB) ?: 0f
-        String.format(Locale.ROOT, "%.2f", safe)
+        String.format(Locale.ROOT, "%.2f", sanitizeGain(value))
     }
 
     fun decodeGains(raw: String?): List<Float> {
         if (raw.isNullOrBlank()) return List(Bands.COUNT) { 0f }
         val parts = raw.split(',').take(Bands.COUNT).map { token ->
-            token.trim().toFloatOrNull()
-                ?.takeIf { it.isFinite() }
-                ?.coerceIn(Bands.MIN_DB, Bands.MAX_DB)
-                ?: 0f
+            token.trim().toFloatOrNull()?.let { sanitizeGain(it) } ?: 0f
         }
         return parts + List(Bands.COUNT - parts.size) { 0f }
     }

@@ -138,7 +138,7 @@ object DeviceEq {
     /** Pushes the current curve into every attached effect. Safe to call often. */
     fun applyCurve(gains: List<Float>, preampDb: Float, bypass: Boolean) {
         currentGains = List(Bands.COUNT) { index ->
-            gains.getOrNull(index)?.takeIf { it.isFinite() }?.coerceIn(Bands.MIN_DB, Bands.MAX_DB) ?: 0f
+            EqSettingsCodec.sanitizeGain(gains.getOrNull(index) ?: 0f)
         }
         currentPreamp = EqSettingsCodec.sanitizePreamp(preampDb)
         currentBypass = bypass

@@ -41,6 +41,14 @@ class EqSettingsCodecTest {
         )
     }
 
+    @Test fun bandGainAlwaysRemainsFiniteAndWithinDspBounds() {
+        assertEquals(0f, EqSettingsCodec.sanitizeGain(Float.NaN), 0f)
+        assertEquals(0f, EqSettingsCodec.sanitizeGain(Float.NEGATIVE_INFINITY), 0f)
+        assertEquals(Bands.MIN_DB, EqSettingsCodec.sanitizeGain(-100f), 0f)
+        assertEquals(Bands.MAX_DB, EqSettingsCodec.sanitizeGain(100f), 0f)
+        assertEquals(4.5f, EqSettingsCodec.sanitizeGain(4.5f), 0f)
+    }
+
     @Test fun preampAlwaysRemainsFiniteAndWithinDspBounds() {
         assertEquals(0f, EqSettingsCodec.sanitizePreamp(Float.NaN), 0f)
         assertEquals(0f, EqSettingsCodec.sanitizePreamp(Float.NEGATIVE_INFINITY), 0f)
