@@ -61,10 +61,12 @@ unit- and instrumentation-tested, built by `store-017-candidate.yml`, phone-test
       owner's HyperOS device, the enabled/disabled package lists did not reveal suspension.
 - [ ] **Running-process matching must include a package's private child processes.** The shell may
       report a process such as `com.example.app:remote`; comparing only exact package names misses
-      that live process. Disabler 0.5.5 now matches exact package names and Android's `package:name`
-      form in the count, running filter, and row status, with focused Kotlin tests. Candidate build
-      and signed TV validation are pending; the owner's device test still requires Shizuku for a
-      live process table.
+      that live process. Disabler 0.5.5 matches exact package names and Android's `package:name`
+      form in the count, running filter, and row status. Candidate build `48049103678`, signed TV
+      upgrade `48049103465`, and standalone focus run `48049103345` passed; 25 unit tests passed.
+      Exact signed candidate SHA-256 `817f40ec42680a8fbcafd9e24361ada99a1c27ebc8cdd952e1ac0e8bca918ec9`.
+      The owner device has Shizuku off, so private-process matching has not been observed there.
+      Avoid implying this covers custom/shared process names or every OEM.
 - [x] **Suspension is queried independently of enabled/disabled lists.** On the owner's HyperOS
       device a reported suspension stayed in the `-e` list, and the inspected `flags=` line did not
       expose it. Disabler 0.5.4 uses the public suspension API on Android 10+; the owner screenshot
