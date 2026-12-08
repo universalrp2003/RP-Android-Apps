@@ -35,6 +35,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.universalrp.pulseeq.EqTab
 import com.universalrp.pulseeq.EqUiState
 import com.universalrp.pulseeq.EqViewModel
@@ -177,17 +179,16 @@ private fun StatusRow(state: EqUiState, vm: EqViewModel) {
 private fun BandBoard(state: EqUiState, vm: EqViewModel) {
     PanelCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(vertical = 12.dp)) {
-            Row(
+            Column(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
                     "20 bands",
                     style = MaterialTheme.typography.labelLarge,
                     color = TextSecondary,
-                    modifier = Modifier.weight(1f),
                 )
                 Text(
                     "drag to shape • tap label to zero",
@@ -255,8 +256,13 @@ private fun BandFader(
             Text(
                 if (gain >= 0.05f) "+${"%.1f".format(gain)}" else "%.1f".format(gain),
                 style = MaterialTheme.typography.labelSmall,
+                fontSize = 8.sp,
                 color = if (kotlin.math.abs(gain) < 0.05f) TextSecondary else Cyan,
                 fontWeight = if (kotlin.math.abs(gain) < 0.05f) FontWeight.Normal else FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(4.dp))
 
@@ -381,16 +387,36 @@ private fun LevelTools(state: EqUiState, vm: EqViewModel) {
                 colors = SliderDefaults.colors(thumbColor = Warn, activeTrackColor = Warn),
             )
             Spacer(Modifier.height(4.dp))
-            Text(
-                "Shift the whole curve",
-                style = MaterialTheme.typography.labelMedium,
-                color = TextSecondary,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Shift the whole curve",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextSecondary,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = { vm.navigate(EqTab.PRESETS) }) {
+                    Icon(
+                        Icons.Outlined.Equalizer,
+                        contentDescription = null,
+                        tint = Violet,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text("Presets", color = Violet, maxLines = 1, softWrap = false)
+                }
+            }
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                IconChip(Icons.Outlined.Tune, "Louder +2 dB") { vm.nudgeAll(2f) }
-                IconChip(Icons.Outlined.Tune, "Quieter −2 dB") { vm.nudgeAll(-2f) }
-                IconChip(Icons.Outlined.Equalizer, "Presets", tint = Violet) { vm.navigate(EqTab.PRESETS) }
+                IconChip(
+                    Icons.Outlined.Tune,
+                    "Louder +2 dB",
+                    modifier = Modifier.weight(1f),
+                ) { vm.nudgeAll(2f) }
+                IconChip(
+                    Icons.Outlined.Tune,
+                    "Quieter −2 dB",
+                    modifier = Modifier.weight(1f),
+                ) { vm.nudgeAll(-2f) }
             }
         }
     }

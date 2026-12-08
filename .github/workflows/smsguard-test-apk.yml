@@ -48,7 +48,7 @@ jobs:
     timeout-minutes: 35
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Prepare private fresh-install signing identity
         uses: ./.github/actions/prepare-release-signing
@@ -64,13 +64,14 @@ jobs:
           python3 tools/verify_cleaner_next_update_source.py
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
 
+          problem-matcher: true
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "8.14.3"
 
@@ -230,7 +231,7 @@ jobs:
 
       - name: Upload synthetic default-role emulator evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: SMS-Guard-default-role-emulator-evidence
           path: smsguard-role-results/
@@ -241,7 +242,7 @@ jobs:
         run: echo '${{ steps.apk.outputs.sha256 }}  ${{ steps.apk.outputs.path }}' | sha256sum --check
 
       - name: Upload signed SMS Guard Test APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: SMS-Guard-signed-candidate
           path: ${{ steps.apk.outputs.path }}

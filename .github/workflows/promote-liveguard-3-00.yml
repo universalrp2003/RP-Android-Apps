@@ -30,6 +30,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          problem-matcher: true
       - name: Source, signing policy and promotion boundary tests
         run: |
           python3 -m unittest discover -s tools/tests -q

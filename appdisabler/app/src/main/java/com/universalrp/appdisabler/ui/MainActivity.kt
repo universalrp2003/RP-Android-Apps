@@ -52,6 +52,8 @@ import com.universalrp.appdisabler.data.ReviewSnapshots
 import com.universalrp.appdisabler.data.DeviceSnapshot
 import com.universalrp.appdisabler.data.compareSnapshots
 import com.universalrp.appdisabler.data.label
+import com.universalrp.appdisabler.data.appRowStatus
+import com.universalrp.appdisabler.data.packageHasVisibleProcess
 import com.universalrp.updates.SisterApps
 import kotlinx.coroutines.launch
 import rikka.shizuku.Shizuku
@@ -167,6 +169,7 @@ fun RootScreen(onRequestShizuku: () -> Unit, onOpenGuide: () -> Unit) {
     var showAbout by remember { mutableStateOf(false) }
     var autoAsked by remember { mutableStateOf(false) }
     val taFirst = tamilFirst()
+    AppDisablerUpdateNotice(tamilFirst = taFirst)
     val initialFocus = remember { FocusRequester() }
     TvInitialFocus(initialFocus)
 
@@ -492,7 +495,7 @@ fun AppsListWindow(
     var apps by remember { mutableStateOf<List<AppInfo>>(emptyList()) }
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf<DisableCategory?>(null) }
-    var tab by remember { mutableStateOf(0) } // 0 All (per filter), 1 System, 2 Off
+    var tab by remember { mutableStateOf(0) } // 0 All, 1 System, 2 Needs restore
     var confirmApp by remember { mutableStateOf<AppInfo?>(null) }
     var infoApp by remember { mutableStateOf<AppInfo?>(null) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
@@ -560,7 +563,7 @@ fun AppsListWindow(
             }
             // null = no category filter (the header counts drop you into an unfiltered list).
             val matchFilter = filter == null || app.category == filter
-            val matchRunning = !runningOnly || running?.contains(app.packageName) == true
+            val matchRunning = !runningOnly || packageHasVisibleProcess(app.packageName, running)
             val matchQuery = query.isBlank() || app.label.contains(query, true) || app.packageName.contains(query, true)
             tabOk && matchFilter && matchQuery && matchRunning
         }.take(900)
@@ -637,8 +640,8 @@ fun AppsListWindow(
             val disabled = visible.count { !it.isEnabled }
             val suspended = visible.count { it.isSuspended }
             val suspensionUnknown = visible.any { !it.isSuspensionKnown }
-            val runningCount = running?.let { live ->
-                visible.count { app -> live.contains(app.packageName) }
+            val runningCount = running?.let { processNames ->
+                visible.count { app -> packageHasVisibleProcess(app.packageName, processNames) }
             }
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -742,7 +745,7 @@ fun AppsListWindow(
         ) {
             FilterChip(modifier = Modifier.testTag("disabler-filter-all"), selected = tab == 0 && !runningOnly, onClick = { tab = 0; runningOnly = false }, label = { Text("All", style = MaterialTheme.typography.labelSmall) })
             FilterChip(modifier = Modifier.testTag("disabler-filter-system"), selected = tab == 1 && !runningOnly, onClick = { tab = 1; runningOnly = false }, label = { Text("System", style = MaterialTheme.typography.labelSmall) })
-            FilterChip(selected = tab == 2 && !runningOnly, onClick = { tab = 2; runningOnly = false }, label = { Text("Off", style = MaterialTheme.typography.labelSmall) })
+            FilterChip(selected = tab == 2 && !runningOnly, onClick = { tab = 2; runningOnly = false }, label = { Text(biStatic(T.fOff, taFirst), style = MaterialTheme.typography.labelSmall) })
             VerticalDivider(Modifier.height(20.dp))
             // With no category filter the list would otherwise hide everything the header counted.
             FilterChip(selected = filter == null, onClick = { filter = null }, label = { Text("Any", style = MaterialTheme.typography.labelSmall) })
@@ -1148,20 +1151,16 @@ fun AppRow(app: AppInfo, taFirst: Boolean, running: Set<String>? = null, onDisab
                         maxLines = 2
                     )
                 }
-                // Suspension is not a full disable and does not prove that a process is absent.
-                // The local suspension record reflects our last successful action, not a live check.
-                val statusText = when {
-                    !app.isEnabled && app.isSuspended -> "● disabled and suspended"
-                    !app.isEnabled -> "● disabled — Enable tries recovery"
-                    app.isSuspended -> "● suspended — may still run"
-                    !app.isSuspensionKnown && app.isSuspensionRemembered -> "● suspension unknown — Enable to recover"
-                    !app.isSuspensionKnown -> "● suspension status unknown"
-                    running != null && running.contains(app.packageName) -> "● running now"
-                    app.isStopped -> "● marked stopped by Android"
-                    else -> null
-                }
-                statusText?.let {
-                    Text(it, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1)
+                // The row distinguishes the live process table from package suspension and
+                // disable state. A suspension hint alone never implies that the process is absent.
+                appRowStatus(app, running)?.let { status ->
+                    Text(
+                        status,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = tint,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
                 if (app.category == DisableCategory.UNLISTED) {
                     TextButton(onClick = onAskAi, contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp)) {

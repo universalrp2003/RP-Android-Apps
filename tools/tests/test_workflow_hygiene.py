@@ -156,5 +156,51 @@ class WorkflowInventoryTest(unittest.TestCase):
                                 f"{workflow.name}: no trigger section")
 
 
+class WorkflowActionVersionTest(unittest.TestCase):
+    # Keep frequently used actions on releases that run on Node 24. setup-java v6 disables
+    # compiler problem annotations by default, so its input is explicitly preserved in every
+    # invocation below.
+    ACTIONS = {
+        "actions/checkout": "v7",
+        "actions/setup-java": "v6",
+        "gradle/actions/setup-gradle": "v6",
+        "actions/upload-artifact": "v7",
+        "actions/download-artifact": "v8",
+    }
+
+    def walk_steps(self, node):
+        if isinstance(node, dict):
+            if isinstance(node.get("uses"), str):
+                yield node
+            for value in node.values():
+                yield from self.walk_steps(value)
+        elif isinstance(node, list):
+            for value in node:
+                yield from self.walk_steps(value)
+
+    def test_workflows_do_not_reintroduce_legacy_node20_action_majors(self):
+        import yaml
+        violations = []
+        for workflow in sorted(WORKFLOWS.glob("*.yml")):
+            document = yaml.safe_load(workflow.read_text(encoding="utf-8"))
+            for step in self.walk_steps(document):
+                uses = step["uses"]
+                for action, version in self.ACTIONS.items():
+                    if uses.startswith(action + "@") and not uses.startswith(action + "@" + version):
+                        violations.append(f"{workflow.name}: {uses} (expected {version})")
+        self.assertEqual([], violations, "Legacy GitHub Actions found:\n" + "\n".join(violations))
+
+    def test_setup_java_v6_keeps_problem_annotations_enabled(self):
+        import yaml
+        missing = []
+        for workflow in sorted(WORKFLOWS.glob("*.yml")):
+            document = yaml.safe_load(workflow.read_text(encoding="utf-8"))
+            for step in self.walk_steps(document):
+                if step["uses"].startswith("actions/setup-java@v6"):
+                    if step.get("with", {}).get("problem-matcher") is not True:
+                        missing.append(f"{workflow.name}: {step['uses']}")
+        self.assertEqual([], missing, "setup-java problem matcher missing:\n" + "\n".join(missing))
+
+
 if __name__ == "__main__":
     unittest.main()

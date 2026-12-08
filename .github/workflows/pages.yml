@@ -179,7 +179,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Download exact generated catalogs for deployed-byte verification
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: expected-live-catalogs
           path: expected-live-catalogs

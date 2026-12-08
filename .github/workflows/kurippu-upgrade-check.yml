@@ -12,14 +12,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: Kurippu-0.1-candidate
           run-id: 45778178557
           github-token: ${{ github.token }}
           path: /tmp/kurippu-old
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: Kurippu-0.2-candidate
           run-id: 45785691669

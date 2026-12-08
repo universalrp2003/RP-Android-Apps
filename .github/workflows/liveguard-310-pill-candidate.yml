@@ -13,14 +13,14 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       RP_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with: {distribution: temurin, java-version: '17'}
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: {problem-matcher: true, distribution: temurin, java-version: '17'}
       - uses: ./.github/actions/prepare-release-signing
         with:
           keystore-base64: ${{ secrets.RP_RELEASE_KEYSTORE_BASE64 }}
           keystore-password: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with: {gradle-version: '8.14.3'}
       - name: Unit tests, lint, and signed candidate
         run: |
@@ -106,7 +106,7 @@ jobs:
           msg=p.read_text(errors='replace')[-8000:] if p.exists() else 'Emulator script did not start.'
           print('::error::'+msg.replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
           PYTHON
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Live-Guard-3.10-pill-signed-candidate-not-release
           path: /tmp/liveguard310/
