@@ -54,3 +54,7 @@ Use these latest uninstalled candidates, not the earlier 1.6/1.11 archives linke
 - [PulseEQ 1.11 / code 12, artifact 12732937057](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/40501281341/artifacts/12732937057).
 
 The APK and `candidate-info.txt` inside each ZIP identify the actual package/version/code/source/bytes/hash. No phone test or Play Protect clearance is implied. Stop if protection warns. No new release was published and the original Radio/Vasanthi approvals remain tied to run 40495158373. Subsequent handoff edits are documentation/CI metadata only, not changes to compiled Android inputs.
+
+## Owner smoke test of the PulseEQ debug candidate (8 December 2026)
+
+The owner fresh-installed the `PulseEQ-v1.11-debug.apk` candidate from [run 47971121799](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/47971121799) and reported, “All working perfect.” The supplied screenshots show the readable EQ header, band and preamp/LED controls, Presets and About screens, and built-in playback active. This is owner-reported smoke-test evidence for that debug candidate, not release approval or Play Protect clearance. The regular release app had already been removed, so side-by-side install was not tested. Device model/OS and decimal-comma locale persistence were not reported; original screenshots remain private and are not stored in the repository.
