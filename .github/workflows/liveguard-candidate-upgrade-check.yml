@@ -22,7 +22,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
       RP_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: {fetch-depth: 0}
       - name: Check candidate provenance and unchanged application inputs
         run: |
@@ -39,7 +39,7 @@ jobs:
           protected = [p for p in changed if (p.startswith(('cleaner/src/main/', 'shared/', 'gradle/', 'ci-keystore/')) or p in ('cleaner/build.gradle.kts', 'build.gradle.kts', 'settings.gradle.kts', 'gradle.properties'))]
           assert not protected, 'Application inputs changed after pinned candidate: ' + repr(protected)
           PY
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: cleansweep-apk
           path: /tmp/liveguard-candidate
@@ -50,9 +50,9 @@ jobs:
           mkdir -p /tmp/liveguard-baseline
           gh release download live-guard-v3.00 --pattern CleanSweep-v3.00.apk --dir /tmp/liveguard-baseline
           echo '286f172054f0a9b10a16d673f49acff1a3bac3d8b3686c9ddf65c27b2b2a5940  /tmp/liveguard-baseline/CleanSweep-v3.00.apk' | sha256sum -c -
-      - uses: actions/setup-java@v4
-        with: {distribution: temurin, java-version: '17'}
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/setup-java@v6
+        with: {problem-matcher: true, distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v6
         with: {gradle-version: '8.14.3'}
       - uses: ./.github/actions/prepare-release-signing
         with:

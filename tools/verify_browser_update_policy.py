@@ -78,13 +78,36 @@ def verify_sources():
     print('PASS: launcher, podcast and PulseEQ use foreground update checks and browser downloads without installer capabilities')
 
 
-def verify_apk_identity(badging, gradle):
+def verify_apk_identity(badging, gradle, build_type=None):
     values = {}
     for field, pattern in [('applicationId', r'applicationId\s*=\s*"([^"\n]+)"'), ('versionName', r'versionName\s*=\s*"([^"\n]+)"'), ('versionCode', r'versionCode\s*=\s*(\d+)')]:
         matches = re.findall(pattern, gradle)
         if len(matches) != 1:
             raise ValueError(f'Expected exactly one {field}; refusing to guess APK identity')
         values[field] = matches[0]
+
+    if build_type:
+        variant = re.search(rf'\b{re.escape(build_type)}\s*\{{', gradle)
+        if variant:
+            opening = gradle.find('{', variant.start())
+            depth = 1
+            end = opening + 1
+            while end < len(gradle) and depth:
+                if gradle[end] == '{':
+                    depth += 1
+                elif gradle[end] == '}':
+                    depth -= 1
+                end += 1
+            if depth:
+                raise ValueError(f'Unclosed {build_type} build type block')
+            block = gradle[opening + 1:end - 1]
+            for field, key in [('applicationId', 'applicationIdSuffix'), ('versionName', 'versionNameSuffix')]:
+                suffixes = re.findall(rf'{key}\s*=\s*"([^"\n]*)"', block)
+                if len(suffixes) > 1:
+                    raise ValueError(f'Expected at most one {key} in {build_type}; refusing to guess APK identity')
+                if suffixes:
+                    values[field] += suffixes[0]
+
     expected = f"package: name='{values['applicationId']}' versionCode='{values['versionCode']}' versionName='{values['versionName']}'"
     if not any(line.startswith(expected) for line in badging.splitlines()):
         raise ValueError('Actual APK package/version differs from its source configuration')
@@ -110,7 +133,8 @@ def verify_apk(apk):
     if module not in MODULES:
         raise ValueError('Unexpected module for browser-update APK inspection')
     badging = subprocess.check_output([str(aapt), 'dump', 'badging', str(apk)], text=True)
-    identity = verify_apk_identity(badging, (ROOT / module / 'build.gradle.kts').read_text())
+    build_type = apk.parent.name if apk.parent.name in {'debug', 'release'} else None
+    identity = verify_apk_identity(badging, (ROOT / module / 'build.gradle.kts').read_text(), build_type)
     digest = hashlib.sha256()
     with apk.open('rb') as stream:
         for chunk in iter(lambda: stream.read(1024 * 1024), b''):

@@ -1,8 +1,10 @@
 # Voice Notes — குரல் குறிப்பு / Tamil voice notes
 
-**Current stable release:** 1.2 / code 3
+**Current stable release:** 1.3.4 / code 8
 
-**Package:** `com.universalrp.voicenotes`
+**Release package:** `com.universalrp.voicenotes`
+
+**Debug package:** `com.universalrp.voicenotes.debug` (debug builds use Android's debug key and install separately from the release app).
 
 **Minimum Android:** 8.0 / API 26
 
