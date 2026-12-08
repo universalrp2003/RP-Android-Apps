@@ -39,6 +39,34 @@ class PulseEqThemeContractTest(unittest.TestCase):
         self.assertIn("softWrap = false", gain_readout)
         self.assertIn("modifier = Modifier.fillMaxWidth()", gain_readout)
 
+    def test_equalizer_controls_keep_localized_header_and_actions_readable(self):
+        screen = (ROOT / "equalizer/src/main/java/com/universalrp/pulseeq/ui/EqualizerScreen.kt").read_text()
+        band_header = screen.split("private fun BandBoard", 1)[1].split("Spacer(Modifier.height(6.dp))", 1)[0]
+        self.assertIn("Column(", band_header)
+        self.assertIn("drag to shape • tap label to zero", band_header)
+
+        tools = screen.split("private fun LevelTools", 1)[1]
+        self.assertIn("TextButton(onClick = { vm.navigate(EqTab.PRESETS) })", tools)
+        nudge_row = tools.split("Row(horizontalArrangement = Arrangement.spacedBy(8.dp))", 1)[1]
+        self.assertEqual(nudge_row.count("IconChip("), 2)
+        self.assertEqual(nudge_row.count("modifier = Modifier.weight(1f)"), 2)
+
+        components = (ROOT / "equalizer/src/main/java/com/universalrp/pulseeq/ui/EqComponents.kt").read_text()
+        chip = components.split("fun IconChip(", 1)[1].split("@Composable", 1)[0]
+        self.assertIn("maxLines = 1", chip)
+        self.assertIn("softWrap = false", chip)
+
+    def test_tamil_bottom_navigation_labels_use_equal_single_line_slots(self):
+        root = (ROOT / "equalizer/src/main/java/com/universalrp/pulseeq/ui/EqRoot.kt").read_text()
+        bottom_bar = root.split("private fun BottomBar", 1)[1].split("@Composable\nprivate fun BottomItem", 1)[0]
+        self.assertEqual(bottom_bar.count("Modifier.weight(1f)"), 4)
+        bottom_item = root.split("private fun BottomItem", 1)[1]
+        self.assertIn("modifier = Modifier.fillMaxWidth()", bottom_item)
+        self.assertIn("fontSize = 10.sp", bottom_item)
+        self.assertIn("maxLines = 1", bottom_item)
+        self.assertIn("softWrap = false", bottom_item)
+        self.assertIn("overflow = TextOverflow.Ellipsis", bottom_item)
+
 
 if __name__ == "__main__":
     unittest.main()

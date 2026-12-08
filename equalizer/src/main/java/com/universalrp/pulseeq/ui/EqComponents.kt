@@ -89,6 +89,8 @@ fun IconChip(
             style = MaterialTheme.typography.labelMedium,
             color = TextPrimary,
             fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            softWrap = false,
         )
     }
 }
