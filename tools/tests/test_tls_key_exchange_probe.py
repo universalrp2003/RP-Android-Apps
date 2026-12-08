@@ -24,6 +24,7 @@ import json
 import pathlib
 import subprocess
 import tempfile
+import unittest.mock as mock
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -204,6 +205,20 @@ class ProbeHostWithStubbedOpenssl(unittest.TestCase):
             self.assertIn(self.run_probe(weird)["state"], {"measured", "refused", "inconclusive"})
 
 
+class HostNameSanity(unittest.TestCase):
+    """`_resolvable_hostname` is the only thing separating a probe target from a doc placeholder."""
+
+    def test_placeholders_are_rejected(self) -> None:
+        for junk in ("103.x.x.x", "x.x.example", "your-host.example.com".replace("your-host", "XxX"),
+                     "*.example.com", "", "nodots", "trailing.", "-weird", "a" * 70 + ".example"):
+            self.assertFalse(PROBE._resolvable_hostname(junk), junk)
+
+    def test_real_names_are_accepted(self) -> None:
+        for ok in ("a.example", "api.openai.com", "html.duckduckgo.com",
+                   "secretmessage-relay.universalrp2003.workers.dev", "192.168.1.5"):
+            self.assertTrue(PROBE._resolvable_hostname(ok), ok)
+
+
 class ReportUsability(unittest.TestCase):
     CAPABLE = PROBE.environment("OpenSSL 3.5.0 1 Jan 2026")
     INCAPABLE = PROBE.environment("OpenSSL 3.0.20 7 Apr 2026")
@@ -304,79 +319,112 @@ class TheProbeStaysOutOfTheGate(unittest.TestCase):
 class MainPlumbing(unittest.TestCase):
     """`main` end-to-end with the network stubbed out.
 
-    The unit tests above cover the decision functions; these pin the wiring between them, which is
-    where a refactor can leave a NameError that no pure-function test would ever see.
+    The decision functions have their own tests above; these pin the wiring between them, which is
+    where a refactor can leave a NameError that no pure-function test would ever see (one did).
+
+    Patching goes through `mock.patch.object` rather than assigning onto `PROBE.shutil` /
+    `PROBE.subprocess`: those are the stdlib *modules*, so a bare assignment would rewrite
+    `shutil.which` for every other test file running in the same process and only appear to pass.
     """
 
-    def call_main(self, argv, version_text, results):
-        recorded = {}
+    def run_main(self, argv, version_text, host_states, inventory=None):
+        """Call main with openssl, the probe and the inventory all controlled. Returns (exit, report)."""
+        calls = []
 
         def fake_run(command, **kwargs):
             if command[:2] == ["openssl", "version"]:
                 return Completed(stdout=version_text)
             raise AssertionError(f"unexpected subprocess call: {command}")
 
-        real_which, real_run, real_probe = PROBE.shutil.which, PROBE.subprocess.run, PROBE.probe_host
-        PROBE.shutil.which = lambda name: "/usr/bin/openssl"
-        PROBE.subprocess.run = fake_run
-        PROBE.probe_host = lambda host, port=443, timeout=20, runner=None: dict(
-            {"host": host, "port": port}, **results[host])
-        try:
-            with tempfile.TemporaryDirectory() as folder:
-                out = pathlib.Path(folder) / "report.json"
+        def fake_probe(host, port=443, timeout=20, runner=None):
+            calls.append(host)
+            state = host_states.get(host, {"state": "inconclusive", "reason": "unstubbed_host"})
+            return dict({"host": host, "port": port}, **state)
+
+        target_inventory = pathlib.Path(inventory) if inventory else PROBE.INVENTORY
+        with tempfile.TemporaryDirectory() as folder:
+            out = pathlib.Path(folder) / "report.json"
+            with mock.patch.object(PROBE.shutil, "which", return_value="/usr/bin/openssl"), \
+                 mock.patch.object(PROBE.subprocess, "run", side_effect=fake_run), \
+                 mock.patch.object(PROBE, "probe_host", fake_probe), \
+                 mock.patch.object(PROBE, "INVENTORY", target_inventory):
                 code = PROBE.main(list(argv) + ["--out", str(out)])
-                payload = json.loads(out.read_text()) if out.exists() else None
-                recorded["exit"], recorded["report"] = code, payload
-        finally:
-            PROBE.shutil.which, PROBE.subprocess.run, PROBE.probe_host = real_which, real_run, real_probe
-        return recorded
+            report = json.loads(out.read_text(encoding="utf-8")) if out.exists() else None
+            return code, report, calls, out.exists()
+
+    MEASURED = {"state": "measured", "negotiated_group": "X25519", "key_exchange": "classical"}
 
     def test_an_incapable_openssl_exits_non_zero_and_says_why(self) -> None:
-        got = self.call_main(["--host", "a.example"], "OpenSSL 3.0.20 7 Apr 2026",
-                             {"a.example": {"state": "refused",
-                                            "reason": "offered_group_rejected_by_local_openssl"}})
-        self.assertNotEqual(0, got["exit"])
-        self.assertFalse(got["report"]["usable_as_posture"])
-        self.assertEqual("environment_incapable", got["report"]["usable_reason"])
+        code, report, _, _ = self.run_main(
+            ["--host", "a.example"], "OpenSSL 3.0.20 7 Apr 2026",
+            {"a.example": {"state": "refused", "reason": "offered_group_rejected_by_local_openssl"}})
+        self.assertEqual(1, code)
+        self.assertFalse(report["usable_as_posture"])
+        self.assertEqual("environment_incapable", report["usable_reason"])
 
     def test_a_capable_clean_run_exits_zero(self) -> None:
-        got = self.call_main(["--host", "a.example"], "OpenSSL 3.5.2 1 Sep 2026",
-                             {"a.example": {"state": "measured", "negotiated_group": "X25519",
-                                            "key_exchange": "classical"}})
-        self.assertEqual(0, got["exit"])
-        self.assertTrue(got["report"]["usable_as_posture"])
-        self.assertEqual(1, got["report"]["summary"]["classical"])
+        code, report, calls, _ = self.run_main(["--host", "a.example"], "OpenSSL 3.5.2 1 Sep 2026",
+                                               {"a.example": self.MEASURED})
+        self.assertEqual(0, code)
+        self.assertTrue(report["usable_as_posture"])
+        self.assertEqual(1, report["summary"]["classical"])
+        self.assertEqual(["a.example"], calls)
 
     def test_check_only_never_touches_a_host(self) -> None:
-        def boom(command, **kwargs):
-            if command[:2] == ["openssl", "version"]:
-                return Completed(stdout="OpenSSL 3.0.20 7 Apr 2026")
-            raise AssertionError("the probe reached the network during --check-only")
-
-        real_which, real_run = PROBE.shutil.which, PROBE.subprocess.run
-        PROBE.shutil.which = lambda name: "/usr/bin/openssl"
-        PROBE.subprocess.run = boom
-        try:
-            with tempfile.TemporaryDirectory() as folder:
-                self.assertEqual(2, PROBE.main(["--check-only", "--out", str(pathlib.Path(folder) / "x.json")]))
-                self.assertFalse((pathlib.Path(folder) / "x.json").exists())
-        finally:
-            PROBE.shutil.which, PROBE.subprocess.run = real_which, real_run
+        code, report, calls, written = self.run_main(["--check-only"], "OpenSSL 3.0.20 7 Apr 2026", {})
+        self.assertEqual(2, code)
+        self.assertEqual([], calls, "--check-only must not probe anything")
+        self.assertFalse(written, "--check-only must not write a report")
+        self.assertIsNone(report)
 
     def test_missing_openssl_is_a_refusal_not_a_traceback(self) -> None:
-        real_which = PROBE.shutil.which
-        PROBE.shutil.which = lambda name: None
-        try:
+        with mock.patch.object(PROBE.shutil, "which", return_value=None):
             with tempfile.TemporaryDirectory() as folder:
-                self.assertEqual(2, PROBE.main(["--out", str(pathlib.Path(folder) / "x.json")]))
-        finally:
-            PROBE.shutil.which = real_which
+                code = PROBE.main(["--out", str(pathlib.Path(folder) / "x.json")])
+        self.assertEqual(2, code)
 
-    def test_targets_come_from_the_inventory_when_no_host_is_given(self) -> None:
-        # A tier that quietly loses its hosts must not turn into an empty 'all measured' report.
+    def test_a_typo_in_tiers_is_refused_even_when_a_host_is_given(self) -> None:
+        code, _, calls, _ = self.run_main(["--tiers", "alll", "--host", "a.example"],
+                                          "OpenSSL 3.5.2 1 Sep 2026", {})
+        self.assertEqual(2, code)
+        self.assertEqual([], calls, "a refused argument must not reach the network")
+
+    def test_a_missing_inventory_refuses_with_a_fix_hint(self) -> None:
+        code, _, calls, _ = self.run_main([], "OpenSSL 3.5.2 1 Sep 2026", {},
+                                         inventory="/nonexistent/crypto-posture-inventory.json")
+        self.assertEqual(2, code)
+        self.assertEqual([], calls)
+
+    def test_an_explicit_host_needs_no_inventory_and_filters_junk_names(self) -> None:
+        # Two properties: --host works with no inventory present at all, and a placeholder address is
+        # dropped rather than becoming a DNS failure that reads like a network problem.
+        code, report, calls, _ = self.run_main(["--host", "103.x.x.x", "--host", "a.example"],
+                                               "OpenSSL 3.5.2 1 Sep 2026", {"a.example": self.MEASURED},
+                                               inventory="/nonexistent/crypto-posture-inventory.json")
+        self.assertEqual(["a.example"], calls)
+        self.assertEqual(0, code)
+        self.assertTrue(report["usable_as_posture"])
+
+    def test_tier_targets_are_taken_from_the_committed_inventory(self) -> None:
+        # No --host: the run must inherit exactly the inventory's measurable tiers, and never a
+        # `not_a_request_strings` placeholder.
         inventory = json.loads(INVENTORY.read_text(encoding="utf-8"))
-        targets = PROBE.select_targets(inventory, PROBE.MEASURE_TIERS)
-        self.assertGreater(len(targets), 1, "the default run should have work to do")
+        expected = set(PROBE.select_targets(inventory, PROBE.MEASURE_TIERS))
+        self.assertTrue(expected)
+        code, report, calls, _ = self.run_main([], "OpenSSL 3.5.2 1 Sep 2026",
+                                              {host: self.MEASURED for host in expected})
+        self.assertEqual(sorted(expected), sorted(calls))
+        self.assertEqual(0, code)
+        self.assertEqual(len(expected), report["summary"]["targets"])
+
+    def test_no_stale_module_state_leaks_to_other_tests(self) -> None:
+        # Guards the reason mock.patch.object is used: if run_main ever assigns onto the stdlib
+        # modules again, `shutil.which` stays patched for the whole test process.
+        import shutil as stdlib_shutil
+        import subprocess as stdlib_subprocess
+        before = (stdlib_shutil.which, stdlib_subprocess.run)
+        self.run_main(["--host", "a.example"], "OpenSSL 3.5.2 1 Sep 2026", {"a.example": self.MEASURED})
+        self.assertEqual(before, (stdlib_shutil.which, stdlib_subprocess.run))
 
 
 if __name__ == "__main__":

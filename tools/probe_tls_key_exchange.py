@@ -182,6 +182,14 @@ def probe_host(host: str, port: int = 443, timeout: int = 20, runner=subprocess.
                 key_exchange=key_exchange_kind(record.get("negotiated_group"), record.get("server_temp_key")))
 
 
+def _display(path: pathlib.Path) -> str:
+    """Repo-relative when it is inside the repo, absolute otherwise. Never raises."""
+    try:
+        return str(path.relative_to(ROOT))
+    except ValueError:
+        return str(path)
+
+
 def _first_error_line(text: str) -> str | None:
     for line in (text or "").splitlines():
         if "error" in line.lower():
@@ -204,10 +212,21 @@ def select_targets(inventory: dict, tier_names) -> list[str]:
 
 
 def _resolvable_hostname(host: str) -> bool:
+    """A name that could plausibly resolve, i.e. not a documentation placeholder.
+
+    `103.x.x.x` is the case that matters: it is charset-legal and has four labels, so a naive check
+    accepts it and the probe spends a run producing DNS failures that look like network problems.
+    A label made only of x/X characters is the placeholder convention used throughout this tree
+    (and in the inventory's `not_a_request_strings` tier), so it is rejected here.
+    """
     if not host or "*" in host or not re.fullmatch(r"[A-Za-z0-9.-]+", host):
         return False
     labels = host.split(".")
-    return len(labels) >= 2 and all(labels) and all(len(label) <= 63 for label in labels)
+    if len(labels) < 2 or not all(labels) or not all(len(label) <= 63 for label in labels):
+        return False
+    if any(set(label.lower()) == {"x"} for label in labels):
+        return False
+    return True
 
 
 def environment(openssl_text: str) -> dict:
@@ -303,18 +322,38 @@ def main(argv=None) -> int:
     if args.check_only:
         return 0 if env["capable"] else 2
 
-    inventory = json.loads(INVENTORY.read_text(encoding="utf-8"))
-    if args.host:
-        targets = sorted(set(args.host))
-    elif args.tiers == "all":
-        targets = select_targets(inventory, list((inventory.get("tiers") or {}).keys()))
-    elif args.tiers == "sensitive":
-        targets = select_targets(inventory, MEASURE_TIERS)
-    else:
-        print(f"refused: unknown --tiers value {args.tiers!r}.", file=sys.stderr)
+    if args.tiers not in ("sensitive", "all"):
+        # Validated before anything else, so a typo cannot be silently ignored when --host is given.
+        print(f"refused: unknown --tiers value {args.tiers!r}; expected 'sensitive' or 'all'.",
+              file=sys.stderr)
         return 2
+    if args.host:
+        # An explicit --host needs no inventory, so a fresh clone can still measure one endpoint. The
+        # name is still filtered: a placeholder like `103.x.x.x` would produce a DNS failure that reads
+        # like a network problem rather than a bad argument.
+        wanted = sorted(set(args.host))
+        targets = [h for h in wanted if _resolvable_hostname(h)]
+        dropped = [h for h in wanted if h not in targets]
+        if dropped:
+            print(f"dropped as not a resolvable host name: {', '.join(dropped)}", file=sys.stderr)
+    else:
+        try:
+            inventory = json.loads(INVENTORY.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            print(f"refused: {_display(INVENTORY)} is missing; run "
+                  f"python3 tools/crypto_posture_inventory.py --write first, or pass --host.",
+                  file=sys.stderr)
+            return 2
+        except (json.JSONDecodeError, OSError) as error:
+            print(f"refused: cannot read {_display(INVENTORY)} ({type(error).__name__}); "
+                  f"pass --host to probe explicitly.", file=sys.stderr)
+            return 2
+        if args.tiers == "all":
+            targets = select_targets(inventory, list((inventory.get("tiers") or {}).keys()))
+        else:
+            targets = select_targets(inventory, MEASURE_TIERS)
     if not targets:
-        print("refused: no measurable hosts in the selected tiers.", file=sys.stderr)
+        print("refused: nothing measurable to probe.", file=sys.stderr)
         return 2
 
     print(f"probing {len(targets)} host(s) from {args.tiers} tiers "
@@ -325,7 +364,7 @@ def main(argv=None) -> int:
     report = build_report(env, results)
     out = pathlib.Path(args.out)
     out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print(f"wrote {out.relative_to(ROOT) if out.is_relative_to(ROOT) else out}")
+    print(f"wrote {_display(out)}")
     for record in results:
         line = f"{record['host']}: {record['state']}"
         if record["state"] == "measured":
