@@ -1,0 +1,352 @@
+{
+  "monitoring_only": true,
+  "screening_of": "https://youtu.be/QuMcMALeG8I",
+  "channel": "AI Search (theAIsearch)",
+  "video_uploaded_utc": "2026-12-06",
+  "video_length_s": 2254,
+  "checked_utc": "2026-12-08T11:40:00+00:00",
+  "branch": "arena/5b116b6e-rp-android-apps",
+  "base_commit": "f34708847af71fa9e4bd26ecdc4cd8c9a0aaa416",
+  "prose_document": "docs/investigations/2026-12-08-ai-news-screening.md",
+  "verdict_scale": [
+    "act",
+    "test-lab",
+    "watch",
+    "ignore",
+    "advertising"
+  ],
+  "evidence_scale": [
+    "verified",
+    "secondary",
+    "unverified"
+  ],
+  "headline_claim_check": {
+    "claim": "RSA encryption cracked",
+    "status": "false as stated",
+    "rsa2048_broken": false,
+    "largest_publicly_factored": "RSA-896 (19 Sep 2026, no algorithmic improvement claimed)",
+    "what_actually_happened": [
+      "30 Nov 2026: Anthropic publishes four theoretical lattice papers (about ML-KEM/ML-DSA maths, not RSA)",
+      "2 Dec 2026: ONCD+NSA+CISA - AI companies disclosed discoveries affecting 'some cryptography currently in use'; assessed not an immediate, widespread threat; NSA tells NSS operators to immediately accelerate PQC",
+      "3 Dec 2026: eight-lab joint statement; CIRG calls the attack scale 'galactic'; Cloudflare moves fully-PQ from 2029 to 2027",
+      "5 Dec 2026: OpenAI + Anthropic confirm separate, undisclosed weaknesses found while testing unreleased models; 'do not affect NIST's post-quantum standards'"
+    ],
+    "repo_relevant_part": "public statements point at elliptic-curve/RSA stopgap status and harvest-now-decrypt-later; our MLS suite is X25519+Ed25519, our TLS key exchange is classical, and API 26-27 devices receive no Mainline Conscrypt updates",
+    "evidence": "verified"
+  },
+  "repo_findings": [
+    {
+      "id": "tls-pqc-client-gap",
+      "finding": "No app can select a post-quantum TLS key exchange: 47 HttpURLConnection + 24 OkHttpClient sites, OkHttp pinned 4.12.0 (no namedGroups API), no Conscrypt dependency, no network_security_config anywhere, minSdk 26 on every module.",
+      "action": "inventory, measure from a real network with OpenSSL 3.5+, then owner decision",
+      "blocking_facts": [
+        "conscrypt-android 2.7.0 (2026-08-31) defaults to X25519MLKEM768; current 2.10.0 (2026-11-23), minSdk 21",
+        "platform/Mainline Conscrypt PQ default gated behind aconfig flag tlsPqcDefaultNamedGroups, not declared in public AOSP as of 2026-12-03",
+        "hybrid KEX is TLS 1.3 only; SSLContext TLSv1.2 caps rule it out",
+        "ProviderInstaller/GmsCore_OpenSSL can displace a bundled provider; global insertProviderAt breaks AndroidKeyStore keys",
+        "Android 8.0/8.1 (our floor) gets no Mainline module updates at all"
+      ],
+      "evidence": "verified"
+    },
+    {
+      "id": "mls-pq-ciphersuite",
+      "finding": "docs/secret-message-security-design.md already blocks release on RUSTSEC-2026-0330/0331 in libcrux-kem 0.0.9 (the hybrid-KEM/ML-KEM path), unresolvable through the published OpenMLS 0.9.0 graph. After 2 Dec this gate is security-relevant, not just supply-chain. native-mls-rs deliberately does not enable AWS-LC experimental post-quantum suites.",
+      "action": "keep blocked, no local crypto patching; when an official upstream release resolves it, evaluate hybrid suites",
+      "evidence": "verified"
+    },
+    {
+      "id": "cloud-voice-longlife-data",
+      "finding": "SharedNeuralVoiceEngine:305 sends spoken announcement text (may include SMS content, contact names, amounts) to wss://speech.platform.bing.com (unofficial Edge Read-Aloud, token-gated); opt-in and disclosed in PRIVACY.md:77. Long-life + breakable-by-later-decryption + can-die-without-notice.",
+      "action": "candidate for scoped PQ TLS and/or a local TTS spike; do not change behaviour without owner decision",
+      "evidence": "verified"
+    },
+    {
+      "id": "research-intake-rule",
+      "finding": "The aggregator's headline was wrong and its sponsor segment is unlabelled news. Anything reaching a release note, site card, or in-app news banner needs a primary source recorded.",
+      "action": "proposed one-line rule for CONTRIBUTING.md / AGENTS.md",
+      "evidence": "verified"
+    }
+  ],
+  "items": [
+    {
+      "t": "00:53",
+      "name": "Unlimited SVG",
+      "vendor": "Baidu",
+      "url": "https://unlimited-svg.github.io/",
+      "verdict": "watch",
+      "evidence": "secondary",
+      "note": "image to editable SVG on DeepSeek-OCR, <7 GB local; possible tools/site icon helper, no product impact"
+    },
+    {
+      "t": "01:52",
+      "name": "BEN3",
+      "vendor": "Baidu (backgrounderase)",
+      "url": "https://backgrounderase.com/research/ben3",
+      "verdict": "test-lab",
+      "evidence": "secondary",
+      "note": "MIT, <0.5 GB, image+video cutout; could automate Animal Sounds/radio/gallery photos; confirm open-release licence and size first"
+    },
+    {
+      "t": "02:40",
+      "name": "AnyStitch",
+      "vendor": "HKUST-affiliated",
+      "url": "https://cecret3350.github.io/AnyStitch/",
+      "verdict": "ignore",
+      "evidence": "verified",
+      "note": "Apache-2.0 model+dataset, generative parallax panorama; nothing in our apps stitches photos"
+    },
+    {
+      "t": "03:38",
+      "name": "LightNav 0.5",
+      "vendor": "LightOrigins",
+      "url": "https://www.lightorigins.com/en/blog/lightnav-0.5",
+      "verdict": "ignore",
+      "evidence": "secondary",
+      "note": "robot language navigation"
+    },
+    {
+      "t": "05:06",
+      "name": "RefocusCraft",
+      "vendor": "HITZ",
+      "url": "https://generativeintelligence-hitsz.github.io/RefocusCraft/",
+      "verdict": "ignore",
+      "evidence": "secondary",
+      "note": "refocusing/video generation"
+    },
+    {
+      "t": "05:56",
+      "name": "MiniMax M4",
+      "vendor": "MiniMax",
+      "url": "https://www.minimax.io/blog/m4",
+      "verdict": "ignore",
+      "evidence": "secondary",
+      "note": "server-scale LLM API; incompatible with offline-first apps"
+    },
+    {
+      "t": "08:02",
+      "name": "OLMicro",
+      "vendor": "Ai2",
+      "url": "https://github.com/allenai/olmicro",
+      "verdict": "test-lab",
+      "evidence": "verified",
+      "note": "Apache-2.0 base models 275M-2.7B, hybrid Gated DeltaNet 4:1, 64K ctx, full checkpoints+code; LiteRT-LM Pixel 8a CPU port: 25 tok/s decode, 1.1 GB FP32 file with SHA-256; mostly English, no chat template, GPU delegate refused ops"
+    },
+    {
+      "t": "09:05",
+      "name": "Molmo 3",
+      "vendor": "Ai2",
+      "url": "https://allenai.org/blog/molmo3",
+      "verdict": "watch",
+      "evidence": "verified",
+      "note": "4B/8B Apache-2.0 weights with 3D grounding but English-only, fp32 20/35 GB, Mac-only Ollama, no GGUF; non-commercial third-party training data terms block shipping; 67.6/62.3 mean attack success on HoliSafe-Bench"
+    },
+    {
+      "t": "09:58",
+      "name": "VisionPsy2",
+      "vendor": "QVAC",
+      "url": "https://huggingface.co/blog/qvac/visionpsy2-blog",
+      "verdict": "ignore",
+      "evidence": "secondary",
+      "note": "vision-psychology research model"
+    },
+    {
+      "t": "10:54",
+      "name": "Post-quantum cryptography",
+      "vendor": "gov + labs",
+      "url": "https://www.anthropic.com/news/joint-statement-post-quantum-cryptography",
+      "verdict": "act",
+      "evidence": "verified",
+      "note": "see repo_findings; video headline is false, underlying guidance is actionable"
+    },
+    {
+      "t": "14:04",
+      "name": "OpenAI Math - Exotic Four-Spheres",
+      "vendor": "OpenAI",
+      "url": "https://github.com/openai/math/blob/main/history.md",
+      "verdict": "ignore",
+      "evidence": "secondary",
+      "note": "pure mathematics, no product path; cautionary example of breakthrough framing"
+    },
+    {
+      "t": "15:49",
+      "name": "Higgsfield",
+      "vendor": "Higgsfield",
+      "url": "https://higgsfield.ai/ab/ogythh",
+      "verdict": "advertising",
+      "evidence": "verified",
+      "note": "the video's paid sponsor segment"
+    },
+    {
+      "t": "17:02",
+      "name": "SeedAudio 1.5",
+      "vendor": "ByteDance",
+      "url": "https://seed.bytedance.com/en/seedaudio1_5",
+      "verdict": "ignore",
+      "evidence": "secondary",
+      "note": "audio generation; no open-weights evidence"
+    },
+    {
+      "t": "19:10",
+      "name": "FLUX 3.1",
+      "vendor": "Black Forest Labs",
+      "url": "https://bfl.ai/blog/flux-3-1",
+      "verdict": "ignore",
+      "evidence": "unverified",
+      "note": "reported not open weights, the one property that would matter to us"
+    },
+    {
+      "t": "20:26",
+      "name": "Step 5",
+      "vendor": "StepFun",
+      "url": "https://www.stepfun.com/step-5",
+      "verdict": "ignore",
+      "evidence": "secondary",
+      "note": "frontier API model"
+    },
+    {
+      "t": "21:22",
+      "name": "Amazon Ergo",
+      "vendor": "Amazon",
+      "url": "https://www.aboutamazon.com/amazon-ergo",
+      "verdict": "ignore",
+      "evidence": "secondary",
+      "note": "Amazon model/hardware line, not integrable offline"
+    },
+    {
+      "t": "22:52",
+      "name": "Sana Video 2.5",
+      "vendor": "NVIDIA",
+      "url": "https://nvlabs.github.io/Sana/Video25/",
+      "verdict": "ignore",
+      "evidence": "secondary",
+      "note": "faster-than-realtime video generation"
+    },
+    {
+      "t": "23:33",
+      "name": "VelvetVoice",
+      "vendor": "open (Yash Sharma)",
+      "url": "https://github.com/ysharma3501/VelvetVoice",
+      "verdict": "test-lab",
+      "evidence": "verified",
+      "note": "Apache-2.0 code + CC-BY-4.0 model, 0.3B, small/mini bundles, 2x-20x realtime CPU at ~250 MB-2 GB RAM, streaming + cloning; Tamil support not stated anywhere - that is the first gate"
+    },
+    {
+      "t": "24:41",
+      "name": "HY3D 3.6",
+      "vendor": "Tencent",
+      "url": "https://www.tencent.com/tencent-launches-hy3d-3-6-to-advance-professional-3d-asset-generation/",
+      "verdict": "ignore",
+      "evidence": "secondary",
+      "note": "3D asset generation"
+    },
+    {
+      "t": "25:16",
+      "name": "Mesh to Remember",
+      "vendor": "NVIDIA",
+      "url": "https://research.nvidia.com/labs/sil/projects/m2r/",
+      "verdict": "ignore",
+      "evidence": "secondary",
+      "note": "mesh as memory research"
+    },
+    {
+      "t": "26:13",
+      "name": "Holosoma Tracker",
+      "vendor": "Amazon FAR",
+      "url": "https://amazon-far.github.io/holosoma-tracker/",
+      "verdict": "ignore",
+      "evidence": "secondary",
+      "note": "robot tracking/locomotion"
+    },
+    {
+      "t": "27:13",
+      "name": "FiatLux",
+      "vendor": "J. Gao et al.",
+      "url": "https://jasongzy.github.io/FiatLux/",
+      "verdict": "ignore",
+      "evidence": "secondary",
+      "note": "relighting/rendering research"
+    },
+    {
+      "t": "27:55",
+      "name": "Gemini 4 Live / Live Translate",
+      "vendor": "Google",
+      "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-4-live-gemini-4-live-translate/",
+      "verdict": "watch",
+      "evidence": "secondary",
+      "note": "camera-proactive assistant + realtime speech translation: the Vasanthi roadmap shape, but cloud-only with a far larger privacy surface than our opt-in cloud voice. Capability target, not integration"
+    },
+    {
+      "t": "30:02",
+      "name": "Higgs TTS 3.1",
+      "vendor": "Boson AI",
+      "url": "https://www.boson.ai/blog/higgs-tts-3-1",
+      "verdict": "ignore",
+      "evidence": "secondary",
+      "note": "cloud TTS; VelvetVoice covers the local angle"
+    },
+    {
+      "t": "31:05",
+      "name": "MAI-Transcribe 2.5",
+      "vendor": "Microsoft",
+      "url": "https://microsoft.ai/news/mai-transcribe-2-5/",
+      "verdict": "watch",
+      "evidence": "verified",
+      "note": "65 languages WITH Tamil listed, diarisation, 10k bias keywords, $0.10/audio-hour promotional, 300 MB/2 h cap, preview - but hosted-only, no open weights, so it cannot ship in offline apps. Use as accuracy target and as a dev-time Tamil benchmark on the owner's own audio"
+    },
+    {
+      "t": "31:48",
+      "name": "Qwen4-35B-A3B",
+      "vendor": "Qwen",
+      "url": "https://huggingface.co/Qwen/Qwen4-35B-A3B",
+      "verdict": "watch",
+      "evidence": "secondary",
+      "note": "MoE with ~3B active; a viewer claims ~half the file can live in RAM as n-grams (unverified). Still far beyond any phone at minSdk 26; interesting as the trend, not as a component"
+    },
+    {
+      "t": "32:33",
+      "name": "Synchro",
+      "vendor": "academic",
+      "url": "https://synchro-world-model.github.io/",
+      "verdict": "ignore",
+      "evidence": "secondary",
+      "note": "world-model research"
+    },
+    {
+      "t": "33:33",
+      "name": "Haru",
+      "vendor": "Higurashi AI",
+      "url": "https://huggingface.co/higurashi-ai/Haru-122B-A10B-Preview",
+      "verdict": "ignore",
+      "evidence": "secondary",
+      "note": "122B/A10B preview; server-scale"
+    },
+    {
+      "t": "35:21",
+      "name": "Entity3R",
+      "vendor": "L. Liu et al.",
+      "url": "https://liujf1226.github.io/Entity3R/",
+      "verdict": "ignore",
+      "evidence": "secondary",
+      "note": "3D entity reconstruction"
+    },
+    {
+      "t": "36:22",
+      "name": "TACO-Zero",
+      "vendor": "KAIST VICL",
+      "url": "https://kaist-viclab.github.io/taco-zero-site/",
+      "verdict": "ignore",
+      "evidence": "secondary",
+      "note": "tactile/zero-shot research; out of scope"
+    }
+  ],
+  "counts": {
+    "total_chapters": 31,
+    "substantive_items": 30,
+    "act": 1,
+    "test_lab": 3,
+    "watch": 5,
+    "ignore": 20,
+    "advertising": 1
+  },
+  "sandbox_evidence_caveat": "openssl s_client from this workspace returned Peer certificate 'O = E2B, CN = github.com', Server Temp Key X25519, and rejected -groups X25519MLKEM768 (OpenSSL < 3.5). That describes the sandbox inspection proxy, not a phone or a real network; do not quote it as this project's TLS posture."
+}
