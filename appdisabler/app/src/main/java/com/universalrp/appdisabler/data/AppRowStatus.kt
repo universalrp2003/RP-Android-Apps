@@ -4,8 +4,8 @@ package com.universalrp.appdisabler.data
  * Concise row text built only from state the app currently observes. A remembered suspension
  * action is a recovery hint, not a substitute for the live suspension API result.
  */
-internal fun appRowStatus(app: AppInfo, runningPackages: Set<String>?): String? {
-    val processVisible = runningPackages?.contains(app.packageName) == true
+internal fun appRowStatus(app: AppInfo, runningProcessNames: Set<String>?): String? {
+    val processVisible = packageHasVisibleProcess(app.packageName, runningProcessNames)
     return when {
         !app.isEnabled && app.isSuspended && processVisible -> "● disabled + suspended · running now"
         !app.isEnabled && app.isSuspended -> "● disabled + suspended · may run"

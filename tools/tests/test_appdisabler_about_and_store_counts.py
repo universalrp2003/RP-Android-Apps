@@ -152,7 +152,7 @@ class DisablerSafetyGuardTest(unittest.TestCase):
         self.assertIn('visible.count { !it.isEnabled }', ui)
         self.assertIn('visible.count { it.isSuspended }', ui)
         self.assertIn('visible.count { it.isSystem }', ui)
-        self.assertRegex(ui, r'visible\.count \{ app -> live\.contains\(app\.packageName\) \}')
+        self.assertRegex(ui, r'visible\.count \{ app -> packageHasVisibleProcess\(app\.packageName, processNames\) \}')
 
     def test_running_count_says_unknown_without_shizuku_instead_of_zero(self):
         ui = ABOUT.read_text()
@@ -300,7 +300,12 @@ class OwnerUiFeedbackTest(unittest.TestCase):
         row = row[:row.index('fun AboutDialog(')]
         self.assertIn('appRowStatus(app, running)', row, 'state summary must include current process visibility')
         status = (ROOT / 'appdisabler/app/src/main/java/com/universalrp/appdisabler/data/AppRowStatus.kt').read_text()
-        self.assertIn('runningPackages?.contains(app.packageName)', status)
+        self.assertIn('packageHasVisibleProcess(app.packageName, runningProcessNames)', status)
+        visibility = (ROOT / 'appdisabler/app/src/main/java/com/universalrp/appdisabler/data/ProcessVisibility.kt').read_text()
+        self.assertIn('processName.startsWith("$packageName:")', visibility)
+        self.assertIn('processName == packageName', visibility)
+        self.assertIn('packageHasVisibleProcess(app.packageName, running)', self.ui)
+        self.assertRegex(self.ui, r'visible\.count \{ app -> packageHasVisibleProcess\(app\.packageName, processNames\) \}')
 
     def test_search_is_collapsed_until_tapped(self):
         self.assertIn('var searchOpen by remember', self.ui)

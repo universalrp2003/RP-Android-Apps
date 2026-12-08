@@ -53,6 +53,7 @@ import com.universalrp.appdisabler.data.DeviceSnapshot
 import com.universalrp.appdisabler.data.compareSnapshots
 import com.universalrp.appdisabler.data.label
 import com.universalrp.appdisabler.data.appRowStatus
+import com.universalrp.appdisabler.data.packageHasVisibleProcess
 import com.universalrp.updates.SisterApps
 import kotlinx.coroutines.launch
 import rikka.shizuku.Shizuku
@@ -562,7 +563,7 @@ fun AppsListWindow(
             }
             // null = no category filter (the header counts drop you into an unfiltered list).
             val matchFilter = filter == null || app.category == filter
-            val matchRunning = !runningOnly || running?.contains(app.packageName) == true
+            val matchRunning = !runningOnly || packageHasVisibleProcess(app.packageName, running)
             val matchQuery = query.isBlank() || app.label.contains(query, true) || app.packageName.contains(query, true)
             tabOk && matchFilter && matchQuery && matchRunning
         }.take(900)
@@ -639,8 +640,8 @@ fun AppsListWindow(
             val disabled = visible.count { !it.isEnabled }
             val suspended = visible.count { it.isSuspended }
             val suspensionUnknown = visible.any { !it.isSuspensionKnown }
-            val runningCount = running?.let { live ->
-                visible.count { app -> live.contains(app.packageName) }
+            val runningCount = running?.let { processNames ->
+                visible.count { app -> packageHasVisibleProcess(app.packageName, processNames) }
             }
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),

@@ -59,6 +59,12 @@ unit- and instrumentation-tested, built by `store-017-candidate.yml`, phone-test
       that a process is stopped or cannot restart. The app stores its own successful-action record,
       which may become stale if state changes elsewhere; don't treat it as a live OS check. On the
       owner's HyperOS device, the enabled/disabled package lists did not reveal suspension.
+- [ ] **Running-process matching must include a package's private child processes.** The shell may
+      report a process such as `com.example.app:remote`; comparing only exact package names misses
+      that live process. Disabler 0.5.5 now matches exact package names and Android's `package:name`
+      form in the count, running filter, and row status, with focused Kotlin tests. Candidate build
+      and signed TV validation are pending; the owner's device test still requires Shizuku for a
+      live process table.
 - [x] **Suspension is queried independently of enabled/disabled lists.** On the owner's HyperOS
       device a reported suspension stayed in the `-e` list, and the inspected `flags=` line did not
       expose it. Disabler 0.5.4 uses the public suspension API on Android 10+; the owner screenshot

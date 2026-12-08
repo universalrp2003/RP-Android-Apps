@@ -29,6 +29,13 @@ class AppRowStatusTest {
         assertEquals("● disabled · running now", appRowStatus(app(enabled = false), live))
     }
 
+    @Test fun privateSubprocessIsShownAsRunningForItsPackage() {
+        assertEquals(
+            "● suspended · running now",
+            appRowStatus(app(suspended = true), setOf("example.pkg:remote"))
+        )
+    }
+
     @Test fun suspensionIsNeverPresentedAsProcessTermination() {
         assertEquals("● suspended · may still run", appRowStatus(app(suspended = true), emptySet()))
         assertEquals("● suspended · may still run", appRowStatus(app(suspended = true), null))

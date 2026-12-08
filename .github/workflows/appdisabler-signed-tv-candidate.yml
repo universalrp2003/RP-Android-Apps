@@ -42,7 +42,7 @@ jobs:
           mapfile -t apks < <(find appdisabler/app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -type f)
           mapfile -t tests < <(find appdisabler/app/build/outputs/apk/androidTest/release -maxdepth 1 -name '*.apk' -type f)
           test "${#apks[@]}" -eq 1 && test "${#tests[@]}" -eq 1
-          cp "${apks[0]}" "$work/System-App-Disabler-0.5.4-signed-candidate.apk"
+          cp "${apks[0]}" "$work/System-App-Disabler-0.5.5-signed-candidate.apk"
           cp "${tests[0]}" "$work/disabler-release-androidTest.apk"
       - name: Verify version, signer, release build and required unit tests
         run: |
@@ -50,14 +50,14 @@ jobs:
           work="$RUNNER_TEMP/disabler-signed"
           tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
           expected="$(PYTHONPATH=tools python3 -c 'from prepare_release_signing import EXPECTED_SIGNER; print(EXPECTED_SIGNER)')"
-          for file in "$work/old-0.5.1.apk" "$work/System-App-Disabler-0.5.4-signed-candidate.apk" "$work/disabler-release-androidTest.apk"; do
+          for file in "$work/old-0.5.1.apk" "$work/System-App-Disabler-0.5.5-signed-candidate.apk" "$work/disabler-release-androidTest.apk"; do
             "$tools/apksigner" verify --print-certs "$file" > "$work/signer.txt"
             mapfile -t certs < <(sed -n 's/^.*certificate SHA-256 digest: //p' "$work/signer.txt")
             test "${#certs[@]}" -gt 0
             for cert in "${certs[@]}"; do test "$cert" = "$expected"; done
           done
-          "$tools/aapt" dump badging "$work/System-App-Disabler-0.5.4-signed-candidate.apk" > "$work/badging.txt"
-          grep -Fq "package: name='com.universalrp.appdisabler' versionCode='10' versionName='0.5.4'" "$work/badging.txt"
+          "$tools/aapt" dump badging "$work/System-App-Disabler-0.5.5-signed-candidate.apk" > "$work/badging.txt"
+          grep -Fq "package: name='com.universalrp.appdisabler' versionCode='11' versionName='0.5.5'" "$work/badging.txt"
           ! grep -Fq 'application-debuggable' "$work/badging.txt"
           python3 - <<'PY'
           from pathlib import Path
@@ -86,10 +86,10 @@ jobs:
           import hashlib, json, os
           from pathlib import Path
           work = Path(os.environ['RUNNER_TEMP'], 'disabler-signed')
-          apk = work / 'System-App-Disabler-0.5.4-signed-candidate.apk'
+          apk = work / 'System-App-Disabler-0.5.5-signed-candidate.apk'
           sha = hashlib.file_digest(apk.open('rb'), 'sha256').hexdigest()
-          (work / 'System-App-Disabler-0.5.4-signed-candidate.sha256').write_text(f'{sha}  {apk.name}\n')
-          receipt = {'package':'com.universalrp.appdisabler', 'versionName':'0.5.4', 'versionCode':10,
+          (work / 'System-App-Disabler-0.5.5-signed-candidate.sha256').write_text(f'{sha}  {apk.name}\n')
+          receipt = {'package':'com.universalrp.appdisabler', 'versionName':'0.5.5', 'versionCode':11,
                      'apkSha256':sha, 'apkBytes':apk.stat().st_size, 'sourceCommit':os.environ['GITHUB_SHA'],
                      'workflowRun':os.environ['GITHUB_RUN_ID'], 'exactCandidateInstalledAndTested':True,
                      'published':False, 'scope':'same-key upgrade and read-only focus tests on disposable TV emulator'}
@@ -98,10 +98,10 @@ jobs:
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: appdisabler-0.5.4-stable-signed-tested-candidate
+          name: appdisabler-0.5.5-stable-signed-tested-candidate
           path: |
-            ${{ runner.temp }}/disabler-signed/System-App-Disabler-0.5.4-signed-candidate.apk
-            ${{ runner.temp }}/disabler-signed/System-App-Disabler-0.5.4-signed-candidate.sha256
+            ${{ runner.temp }}/disabler-signed/System-App-Disabler-0.5.5-signed-candidate.apk
+            ${{ runner.temp }}/disabler-signed/System-App-Disabler-0.5.5-signed-candidate.sha256
             ${{ runner.temp }}/disabler-signed/verification.json
           retention-days: 30
           if-no-files-found: error

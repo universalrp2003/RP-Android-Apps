@@ -172,7 +172,7 @@ object SisterApps {
         SisterApp(
             id = "appdisabler", name = "System App Disabler (சிஸ்டம் செயலி முடக்கி)",
             tamilName = "சிஸ்டம் செயலி முடக்கி",
-            tagPrefix = "system-app-disabler", version = "0.5.4", publishedVersion = "0.5.1",
+            tagPrefix = "system-app-disabler", version = "0.5.5", publishedVersion = "0.5.1",
             packageName = "com.universalrp.appdisabler",
             aboutLabel = "System App Disabler (சிஸ்டம் செயலி முடக்கி) — GitHub release",
         ),
