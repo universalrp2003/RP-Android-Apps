@@ -298,7 +298,9 @@ class OwnerUiFeedbackTest(unittest.TestCase):
         self.assertIn('val matchRunning = !runningOnly', self.ui)
         row = self.ui[self.ui.index('fun AppRow('):]
         row = row[:row.index('fun AboutDialog(')]
-        self.assertIn('running.contains(app.packageName)', row, 'a running app should say so on its row')
+        self.assertIn('appRowStatus(app, running)', row, 'state summary must include current process visibility')
+        status = (ROOT / 'appdisabler/app/src/main/java/com/universalrp/appdisabler/data/AppRowStatus.kt').read_text()
+        self.assertIn('runningPackages?.contains(app.packageName)', status)
 
     def test_search_is_collapsed_until_tapped(self):
         self.assertIn('var searchOpen by remember', self.ui)
@@ -316,17 +318,25 @@ class OwnerUiFeedbackTest(unittest.TestCase):
         self.assertIn('No apps are changed here.', window)
 
     def test_status_and_detail_labels_are_english_literals(self):
-        self.assertIn('"● running now"', self.ui)
+        status = (ROOT / 'appdisabler/app/src/main/java/com/universalrp/appdisabler/data/AppRowStatus.kt').read_text()
+        self.assertIn('"● running now"', status)
         self.assertIn('"Blocked"', self.ui)
+        self.assertIn('maxLines = 2', self.ui[self.ui.index('appRowStatus(app, running)'):])
+        self.assertIn('overflow = TextOverflow.Ellipsis', self.ui[self.ui.index('appRowStatus(app, running)'):])
 
-    def test_disabled_and_suspended_states_precede_running_status(self):
-        disabled = self.ui.index('!app.isEnabled -> "● disabled — Enable tries recovery"')
-        suspended = self.ui.index('app.isSuspended -> "● suspended — may still run"')
-        running = self.ui.index('-> "● running now"')
-        stopped = self.ui.index('app.isStopped -> "● marked stopped by Android"')
+    def test_disabled_and_suspended_states_precede_fallback_states(self):
+        status = (ROOT / 'appdisabler/app/src/main/java/com/universalrp/appdisabler/data/AppRowStatus.kt').read_text()
+        combined = status.index('        !app.isEnabled && app.isSuspended && processVisible ->')
+        disabled = status.index('        !app.isEnabled && processVisible ->')
+        suspended = status.index('        app.isSuspended && processVisible ->')
+        unknown = status.index('        !app.isSuspensionKnown && app.isSuspensionRemembered && processVisible ->')
+        stopped = status.index('        app.isStopped ->')
+        self.assertLess(combined, disabled)
         self.assertLess(disabled, suspended)
-        self.assertLess(suspended, running)
-        self.assertLess(running, stopped)
+        self.assertLess(suspended, unknown)
+        self.assertLess(unknown, stopped)
+        self.assertIn('disabled + suspended · running now', status)
+        self.assertIn('suspended · may still run', status)
 
     def test_suspension_uses_public_api_not_enabled_lists_or_dumpsys_guess(self):
         manager = self.manager
@@ -351,7 +361,8 @@ class OwnerUiFeedbackTest(unittest.TestCase):
         self.assertIn('isSuspended = suspendedState == true', self.manager)
         self.assertIn('isSuspensionKnown = suspendedState != null', self.manager)
         self.assertIn('isSuspensionRemembered = pkg.packageName in suspended', self.manager)
-        self.assertIn('suspension unknown — Enable to recover', self.ui)
+        status = (ROOT / 'appdisabler/app/src/main/java/com/universalrp/appdisabler/data/AppRowStatus.kt').read_text()
+        self.assertIn('suspension unknown · Enable to recover', status)
 
     def test_actions_verify_state_and_preserve_restore(self):
         suspend_block = self.manager.split('val suspendCmd')[1].split('/** Read-only: why')[0]
@@ -375,7 +386,8 @@ class OwnerUiFeedbackTest(unittest.TestCase):
         self.assertIn('filter == DisableCategory.CAUTION', self.ui)
         self.assertIn('filter == DisableCategory.UNLISTED', self.ui)
         self.assertIn('label = { Text("Unlisted"', self.ui)
-        self.assertIn('!app.isEnabled && app.isSuspended -> "● disabled and suspended"', self.ui)
+        status = (ROOT / 'appdisabler/app/src/main/java/com/universalrp/appdisabler/data/AppRowStatus.kt').read_text()
+        self.assertIn('disabled + suspended · may run', status)
 
 
 

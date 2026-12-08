@@ -52,6 +52,7 @@ import com.universalrp.appdisabler.data.ReviewSnapshots
 import com.universalrp.appdisabler.data.DeviceSnapshot
 import com.universalrp.appdisabler.data.compareSnapshots
 import com.universalrp.appdisabler.data.label
+import com.universalrp.appdisabler.data.appRowStatus
 import com.universalrp.updates.SisterApps
 import kotlinx.coroutines.launch
 import rikka.shizuku.Shizuku
@@ -1149,20 +1150,16 @@ fun AppRow(app: AppInfo, taFirst: Boolean, running: Set<String>? = null, onDisab
                         maxLines = 2
                     )
                 }
-                // Suspension is not a full disable and does not prove that a process is absent.
-                // The local suspension record reflects our last successful action, not a live check.
-                val statusText = when {
-                    !app.isEnabled && app.isSuspended -> "● disabled and suspended"
-                    !app.isEnabled -> "● disabled — Enable tries recovery"
-                    app.isSuspended -> "● suspended — may still run"
-                    !app.isSuspensionKnown && app.isSuspensionRemembered -> "● suspension unknown — Enable to recover"
-                    !app.isSuspensionKnown -> "● suspension status unknown"
-                    running != null && running.contains(app.packageName) -> "● running now"
-                    app.isStopped -> "● marked stopped by Android"
-                    else -> null
-                }
-                statusText?.let {
-                    Text(it, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1)
+                // The row distinguishes the live process table from package suspension and
+                // disable state. A suspension hint alone never implies that the process is absent.
+                appRowStatus(app, running)?.let { status ->
+                    Text(
+                        status,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = tint,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
                 if (app.category == DisableCategory.UNLISTED) {
                     TextButton(onClick = onAskAi, contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp)) {
