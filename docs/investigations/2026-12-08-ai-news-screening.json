@@ -46,7 +46,8 @@
         "ProviderInstaller/GmsCore_OpenSSL can displace a bundled provider; global insertProviderAt breaks AndroidKeyStore keys",
         "Android 8.0/8.1 (our floor) gets no Mainline module updates at all"
       ],
-      "evidence": "verified"
+      "evidence": "verified",
+      "status": "measured and gated 8 Dec 2026: tools/crypto_posture_inventory.py generates docs/crypto-posture-inventory.json (91 hosts, 693 files) and tools/tests/test_crypto_posture_inventory.py pins it in CI; no negotiated-group measurement taken (needs a real network)"
     },
     {
       "id": "mls-pq-ciphersuite",
@@ -64,7 +65,8 @@
       "id": "research-intake-rule",
       "finding": "The aggregator's headline was wrong and its sponsor segment is unlabelled news. Anything reaching a release note, site card, or in-app news banner needs a primary source recorded.",
       "action": "proposed one-line rule for CONTRIBUTING.md / AGENTS.md",
-      "evidence": "verified"
+      "evidence": "verified",
+      "status": "proposed; not yet applied to CONTRIBUTING.md/AGENTS.md"
     }
   ],
   "items": [
@@ -348,5 +350,15 @@
     "ignore": 20,
     "advertising": 1
   },
-  "sandbox_evidence_caveat": "openssl s_client from this workspace returned Peer certificate 'O = E2B, CN = github.com', Server Temp Key X25519, and rejected -groups X25519MLKEM768 (OpenSSL < 3.5). That describes the sandbox inspection proxy, not a phone or a real network; do not quote it as this project's TLS posture."
+  "sandbox_evidence_caveat": "openssl s_client from this workspace returned Peer certificate 'O = E2B, CN = github.com', Server Temp Key X25519, and rejected -groups X25519MLKEM768 (OpenSSL < 3.5). That describes the sandbox inspection proxy, not a phone or a real network; do not quote it as this project's TLS posture.",
+  "implemented_on_2026_12_08": [
+    "tools/crypto_posture_inventory.py (derives the inventory from source; fails closed)",
+    "docs/crypto-posture-inventory.json (machine-readable posture inventory, 91 endpoints in 7 tiers)",
+    "tools/tests/test_crypto_posture_inventory.py (22 tests; pinned into CI by build-apk.yml's whole-suite step)"
+  ],
+  "new_findings_from_the_gate": [
+    "cleaner/src/main/java/com/universalrp/cleansweep/ui/TomOrrowLink.kt OFFICIAL_PAGE = https://www.tom-orrow.io/ is a hyphenated lookalike of the vendor domain used everywhere else in the weather code; no test covered this constant's host",
+    "11 sensitive-tier hosts appear nowhere in PRIVACY.md by hostname or provider name, including api.duckduckgo.com, html.duckduckgo.com (Live Guard web lookup sends the question text), api.bigdatacloud.net and nominatim.openstreetmap.org (reverse geocoding sends coordinates)",
+    "12 WebView references: WebView follows the Chromium stack and may already negotiate X25519MLKEM768 while the same app's OkHttp/HttpURLConnection traffic does not"
+  ]
 }

@@ -74,7 +74,7 @@ object NewsPolicy {
     fun titleKey(title: String): String = Normalizer.normalize(title, Normalizer.Form.NFKC).lowercase(Locale.ROOT)
         .replace(Regex("[^\\p{L}\\p{M}\\p{N}]+"), "").take(500)
 
-    private val ENTITY_PATTERN = Regex("&(#x[0-9a-fA-F]+|#[0-9]+|[a-zA-Z][a-zA-Z0-9]*);")
+    private val ENTITY_PATTERN = Regex("&(#x[0-9a-fA-F]+|#X[0-9a-fA-F]+|#[0-9]+|[a-zA-Z][a-zA-Z0-9]*);")
 
     private val NAMED_ENTITIES = mapOf(
         "amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'", "nbsp" to " ",
@@ -98,8 +98,9 @@ object NewsPolicy {
     )
 
     /**
-     * Decode numeric (&#39;, &#x2019;) and common named HTML entities (&amp;, &rsquo;, &nbsp; …)
-     * that survive into a headline after XML parsing (e.g. double-encoded feed text).
+     * Decode numeric (&#39;, &#x2019;, &#X1F537;) and common named HTML entities (&amp;, &rsquo;,
+     * &nbsp; …) that survive into a headline after XML parsing (e.g. double-encoded feed text).
+     * An astral-plane reference such as &#x1f537; becomes the real character, surrogate pair and all.
      * Single pass — the output is never re-scanned, so "&amp;lt;" stays "&lt;" instead of
      * collapsing to "<". Unknown or out-of-range references are left untouched.
      */

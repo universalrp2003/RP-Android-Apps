@@ -122,7 +122,10 @@ class ReleaseGateTests(unittest.TestCase):
             self.assertIn(text, s)
         expected = runpy.run_path(str(ROOT / 'tools/verify_cleaner_regressions.py'))['EXPECTED']
         # 3.14 added the Wi-Fi percentage suite (+7) and five Wi-Fi pill cases.
-        self.assertEqual(966, sum(expected.values()))
+        # Unshipped (8 Dec 2026) added four entity-decoding cases to NewsPolicyTest, so the pinned
+        # total moves with it; `tools/verify_cleaner_next_update_source.py` carries the same number.
+        # Bumping both together is the point: a suite disappearing must fail, not silently re-base.
+        self.assertEqual(970, sum(expected.values()))
         self.assertEqual(94, len(expected))
         self.assertNotIn('assembleRelease', s)
 

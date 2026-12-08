@@ -215,7 +215,7 @@ def main():
     require(not (ROOT/'cleaner/src/test/java/com/universalrp/cleansweep/voice/LiveStudioVoiceSynthesisTest.kt').read_text().count('@Test') == 0,
             'The live-network suite disappeared instead of being excluded')
     # 3.14: +7 Wi-Fi percentage cases and +5 Wi-Fi pill cases.
-    require(sum(expected.values()) == 966 and len(expected) == 94, 'Future required regression gate count differs')
+    require(sum(expected.values()) == 970 and len(expected) == 94, 'Future required regression gate count differs')
     for name, count in expected.items():
         path = ROOT/'cleaner/src/test/java'/Path(*name.split('.')).with_suffix('.kt')
         require(path.is_file() and len(re.findall(r'@Test\b', path.read_text())) == count, 'Required test source missing: ' + name)

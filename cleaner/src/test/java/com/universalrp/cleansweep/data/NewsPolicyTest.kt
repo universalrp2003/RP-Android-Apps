@@ -105,4 +105,38 @@ class NewsPolicyTest {
         assertEquals("A & B < C > D", NewsPolicy.decodeEntities("A &amp; B &lt; C &gt; D"))
         assertEquals("‘q’ “r” … — ", NewsPolicy.decodeEntities("&lsquo;q&rsquo; &ldquo;r&rdquo; &hellip; &mdash; "))
     }
+
+    // The queued 2.61 polish item asked for numeric references specifically, including an astral-plane
+    // one. Decimal, hexadecimal and upper-case-X forms all have to reach the banner as real characters,
+    // because a headline shown as "&#x1f537; கப்பல் துறை" is the bug the owner reported.
+    @Test fun numericReferencesDecodeIncludingAstralPlaneCodePoints() {
+        assertEquals("’", NewsPolicy.decodeEntities("&#8217;"))
+        assertEquals("🔷", NewsPolicy.decodeEntities("&#x1f537;"))
+        assertEquals("🔷", NewsPolicy.decodeEntities("&#X1F537;"))
+        assertEquals("🔷 கப்பல் துறை", NewsPolicy.decodeEntities("&#x1f537; கப்பல் துறை"))
+    }
+
+    @Test fun numericReferencesReachTheHeadlineThroughParsing() {
+        val xml = "<rss><channel><item><title>&#x1f537; கப்பல் துறை அறிவிப்பு வெளியீடு</title>" +
+            "<link>https://example.org/b</link><pubDate>Sun, 11 Oct 2026 10:00:00 GMT</pubDate></item></channel></rss>"
+        assertEquals("🔷 கப்பல் துறை அறிவிப்பு வெளியீடு", NewsPolicy.parseFeed(xml, "செய்தி", "Publisher").single().title)
+    }
+
+    // Out-of-range, control and lone-surrogate references must be left exactly as the publisher wrote
+    // them. Substituting something plausible, or emitting half a surrogate pair, would be worse than
+    // the unreadable text: the headline would no longer be what the publisher published.
+    @Test fun unrepresentableReferencesAreLeftUntouched() {
+        assertEquals("&#xD800;", NewsPolicy.decodeEntities("&#xD800;"))
+        assertEquals("&#x110000;", NewsPolicy.decodeEntities("&#x110000;"))
+        assertEquals("&#0;", NewsPolicy.decodeEntities("&#0;"))
+        assertEquals("&#; &#x; &#99999999999;", NewsPolicy.decodeEntities("&#; &#x; &#99999999999;"))
+        assertEquals("&notaknownentity;", NewsPolicy.decodeEntities("&notaknownentity;"))
+    }
+
+    // One pass only. A feed that double-encodes gets one level unwrapped and stays visibly escaped
+    // rather than collapsing into markup that cleanTitle would then have to strip.
+    @Test fun decodingIsASinglePassAndNeverReScansItsOwnOutput() {
+        assertEquals("&#8217;", NewsPolicy.decodeEntities("&amp;#8217;"))
+        assertEquals("<", NewsPolicy.decodeEntities("&lt;"))
+    }
 }

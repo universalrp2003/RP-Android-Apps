@@ -50,7 +50,10 @@ EXPECTED = {
     "com.universalrp.cleansweep.ai.SecurityAiPromptTest": 9,
     "com.universalrp.cleansweep.data.ReadingPolicyTest": 10,
     "com.universalrp.cleansweep.data.PhoneAgeEstimatorTest": 12,
-    "com.universalrp.cleansweep.data.NewsPolicyTest": 22,
+    # unshipped (8 Dec 2026): +4 entity-decoding cases — decimal, hexadecimal and upper-case
+    # &#X…; numeric references, an astral-plane code point reaching a parsed headline,
+    # unrepresentable references left byte-for-byte untouched, and decoding staying single-pass.
+    "com.universalrp.cleansweep.data.NewsPolicyTest": 26,
     "com.universalrp.cleansweep.data.BatteryValuePolicyTest": 11,
     "com.universalrp.cleansweep.ai.AssistantEvidencePolicyTest": 10,
     "com.universalrp.cleansweep.widget.WidgetReadingPolicyTest": 12,

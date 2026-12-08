@@ -103,13 +103,50 @@ disclosed in `PRIVACY.md:77`). Our catalog/APK downloads are already integrity-c
 so a later decryption of the channel does not make a substituted file valid — that traffic needs
 confidentiality far less than the two paths above.
 
-### Proposed next steps (owner decision each; nothing implemented)
+### What was implemented on 8 December 2026, and what is still an owner decision
 
-1. **Cryptographic inventory** — one page, following the NSA advisory's own list: where do we use public-key
-   crypto (TLS key exchange, certificate pins, MLS X25519/Ed25519, release signing key, Keystore-wrapped
-   identity keys, Wi-Fi, credentials), which algorithm, what curve/key size, and what data has a life beyond
-   2030. Add to `SECURITY.md`/`docs/security-by-design.md`. Docs-only, no APK bytes change.
-2. **A real measurement, from a real network.** The command below reports the negotiated group per host.
+Implemented, documentation- and tooling-only, no app source, no version, no APK bytes touched:
+
+- **`tools/crypto_posture_inventory.py`** derives the inventory below from the tree instead of from
+  memory, and writes **`docs/crypto-posture-inventory.json`** — the 91 distinct HTTPS/WSS hosts in
+  693 production Kotlin files, each in exactly one classification tier, with the public-key
+  identities, `minSdk` values, dependency pins and the PRIVACY.md disclosure comparison.
+- **`tools/tests/test_crypto_posture_inventory.py`** is the gate (22 tests, run by the whole-suite
+  step in `build-apk.yml`, which was green at `88503cc`). It fails if the document and the source
+  disagree, if any TLS-control keyword appears in production Kotlin, if a second OkHttp version or a
+  bundled Conscrypt appears, if the MLS suite strings change, if a host is unclassified or a curated
+  host disappears, or if a *new* lookalike "official page" host appears. Verified by doctored copies
+  in `TheGateActuallyFails`, and by hand: editing the committed host count made `--check` exit 1.
+- Two things the gate found that nobody had told us, recorded as `open_issues` in the document:
+  **`TomOrrowLink.OFFICIAL_PAGE` is `https://www.tom-orrow.io/`, a hyphenated lookalike of the
+  vendor's domain**, while every other Tomorrow.io reference in the tree uses `tomorrow.io` /
+  `app.tomorrow.io`, and no test asserted this constant's host. And **11 sensitive-tier hosts appear
+  nowhere in PRIVACY.md** — neither by hostname nor by an equivalent provider name — including
+  `api.duckduckgo.com`/`html.duckduckgo.com` (Live Guard's web lookup sends the user's question text),
+  `api.bigdatacloud.net` and `nominatim.openstreetmap.org` (reverse geocoding sends coordinates).
+  The tool compares aliases as well as hostnames, so this list is a genuine absence, not a wording
+  artifact: hosts disclosed as "MalwareBazaar", "Open-Meteo" or "the selected TTS provider" are
+  counted as described and excluded.
+- One asymmetry worth knowing before any TLS decision: the derivation found **12 `WebView`
+  references**. A page opened in WebView follows the Chromium stack, which has offered
+  `X25519MLKEM768` since Chrome 131, while the same app's OkHttp and `HttpURLConnection` traffic does
+  not. So "our TLS is classical" is true per connection, not per app, which is exactly why this is a
+  generated inventory rather than a paragraph.
+
+Still owner decisions, none of them implemented: whether to bundle Conscrypt behind a scoped
+provider, how to word any new PRIVACY.md lines, whether to correct the official-page constant, and
+the Secret Message suite question.
+
+### Proposed next steps (one is now done, marked below)
+
+1. **Cryptographic inventory** — **done as a generated document plus a CI gate**:
+   `tools/crypto_posture_inventory.py` → `docs/crypto-posture-inventory.json`, pinned by
+   `tools/tests/test_crypto_posture_inventory.py`. It follows the advisory's own list (TLS key
+   exchange, certificate pins, MLS X25519/Ed25519, release signing, Keystore-wrapped identity, every
+   endpoint). Not yet done: a pointer to it from `SECURITY.md` and `docs/security-by-design.md`, which
+   still do not mention TLS at all — that is a one-line docs change awaiting the owner's wording.
+2. **A real measurement, from a real network** — *not implemented.* The inventory deliberately
+   records no negotiated-group result, because none was available; the harness still has to be built. The command below reports the negotiated group per host.
    It was *not* usable from this workspace: egress here is through an inspection proxy
    (`Peer certificate: O = E2B, CN = github.com`) and this sandbox's OpenSSL is older than 3.5 and refuses
    `-groups X25519MLKEM768` outright. So the sandbox reading is **inconclusive and must not be quoted as our

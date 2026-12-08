@@ -7,7 +7,59 @@
 
 ## Minor Polish Spotted During `2.61` Screenshot Review (Bundle into Next Future Code Update)
 
-- [ ] **Decode numeric HTML/XML character entities (`&#x1f537;`, `&#8217;`, etc.) in RSS news headlines (`NewsPolicy.kt`)** so external news feeds containing hex/decimal HTML entities render real Unicode symbols (`🔷`, `’`) cleanly on the Home news banner.
+- [x] **Decode numeric HTML/XML character entities (`&#x1f537;`, `&#8217;`, etc.) in RSS news headlines (`NewsPolicy.kt`)** so external news feeds containing hex/decimal HTML entities render real Unicode symbols (`🔷`, `’`) cleanly on the Home news banner.
+  - **Already implemented before this queue entry went stale** — `NewsPolicy.decodeEntities` (`cleaner/src/main/java/com/universalrp/cleansweep/data/NewsPolicy.kt:106`) handles decimal, hexadecimal and named references, is applied in both `cleanTitle` (line 130) and `feedDescription` (line 164), and was covered by `NewsPolicyTest.decodeEntitiesHandlesMixedReferencesDirectly` and `rssDoubleEncodedEntitiesDecodeToReadableHeadlines`.
+  - **One real gap found while verifying it, now fixed (8 December 2026):** the pattern accepted only lower-case `&#x…;` while the decoder had an upper-case `#X` branch, so `&#X1F537;` — a legal numeric reference — reached the banner undecoded and that branch was unreachable. `ENTITY_PATTERN` now accepts `[xX]`.
+  - Tests added, not yet executed (no JVM in this workspace; CI's `:cleaner:testDebugUnitTest :cleaner:testReleaseUnitTest` is the first run): astral-plane decimal/hex/upper-case decoding, one reference reaching a parsed headline, unrepresentable references (`&#xD800;`, `&#x110000;`, `&#0;`, malformed, unknown names) left byte-for-byte untouched, and single-pass decoding so `&amp;#8217;` stays escaped instead of collapsing.
+  - The regression-count pins were moved in the same commit, as the gate requires: `EXPECTED` entry for
+    `NewsPolicyTest` 22 → 26 in `tools/verify_cleaner_regressions.py`, the total 966 → 970 in
+    `tools/verify_cleaner_next_update_source.py`, and the matching assertion in
+    `tools/tests/test_liveguard_295_corrections.py`. Those three are the whole enforcement chain that
+    exists: the `EXPECTED` table, the `require(sum == 970 and len == 94)` in
+    `tools/verify_cleaner_next_update_source.py`, and that one test assertion. Nothing else compares
+    them, so they can only be moved together — which is worth knowing before the next suite is added.
+    `len(EXPECTED)` stays 94 because the fix added cases to an existing suite, not a new one.
+    (`test_liveguard_294_serving_signal.py` and `test_liveguard_300_publication_boundary.py` read the
+    same table for their own historical pins and were checked unchanged.)
+  - **Status: source change only.** `versionName`/`versionCode` stay `3.14`/`119` deliberately — shipping this needs a Live Guard 3.15 candidate, the owner's phone test, and the usual pins. It is not published and not on any phone. No CHANGELOG entry, because nothing was published.
+
+## Queued 8 December 2026 from the AI-news screening — inventory is now a CI gate
+
+`tools/crypto_posture_inventory.py` generates `docs/crypto-posture-inventory.json` from the tree, and
+`tools/tests/test_crypto_posture_inventory.py` pins it in CI (the whole-suite step in `build-apk.yml`).
+The document therefore cannot drift into describing an older repository. Context and reasoning:
+[docs/investigations/2026-12-08-ai-news-screening.md](investigations/2026-12-08-ai-news-screening.md).
+
+- [ ] **Decide the TLS key-exchange posture (owner).** Recorded facts: no module depends on Conscrypt; no
+      production Kotlin file mentions `SSLContext`, `ConnectionSpec`, `namedGroups`, `ProviderInstaller` or
+      a trust manager; OkHttp is a single `4.12.0` pin; the `minSdk` floor is 26, so Android 8.0/8.1 devices
+      receive no Mainline TLS updates at all. Options: state classical-only honestly in `SECURITY.md`
+      (which currently never mentions TLS), bundle `conscrypt-android` behind a *scoped* provider for the
+      long-life paths only, or wait for the platform flag. Never `Security.insertProviderAt` — it breaks
+      AndroidKeyStore-backed keys, and Play Services' `ProviderInstaller` can displace a bundled provider.
+      No negotiated-group measurement exists yet; it needs a real network with OpenSSL 3.5+.
+- [ ] **`TomOrrowLink.OFFICIAL_PAGE` points at `https://www.tom-orrow.io/` (owner decision; gate-carried
+      exception).** Every other Tomorrow.io reference in the tree uses the vendor domain
+      (`api.tomorrow.io`, `app.tomorrow.io`), the file comment says "External page only", and
+      `WeatherUpgradeAndBannerTest` only asserts the API-key URL's host — so nothing covered this
+      constant. Confirm the intended target, then fix the constant or record why the hyphen is correct.
+      Widening `OFFICIAL_PAGE_HOSTS` to make the gate pass is not an acceptable resolution.
+- [ ] **11 sensitive-tier endpoints are described nowhere in `PRIVACY.md` (owner wording).** Including
+      `api.duckduckgo.com`/`html.duckduckgo.com` — Live Guard's web lookup sends the user's question text —
+      and `api.bigdatacloud.net`/`nominatim.openstreetmap.org` — reverse geocoding sends coordinates.
+      The comparison accepts provider names as well as hostnames, so hosts disclosed as "MalwareBazaar",
+      "Open-Meteo" or "the selected TTS provider" are already counted as described and excluded from the
+      list. Shrinking the list is always allowed; growing it is a decision.
+- [ ] **Oor family relay host is invisible to the inventory.** It comes from
+      `BuildConfig.FAMILY_SERVICE_URL`, so a location-sharing endpoint that users are told about in
+      general terms has no recorded destination. Put the deployed host in `PRIVACY.md` and in the
+      curated tiers, or move it to a checked-in constant.
+- [ ] **Secret Message post-quantum suites.** When the documented `libcrux-kem` 0.0.9 / `hpke-rs` 0.7 /
+      OpenMLS 0.9.0 blocker clears upstream, decide whether a hybrid suite is worth enabling;
+      `mls-rs`' AWS-LC provider marks post-quantum suites experimental and they stay disabled. Keep the
+      "never patch cryptographic dependencies locally" rule intact.
+- [ ] **Live Guard 3.15 candidate for the entity-decode fix above** — build, owner phone test, then the
+      usual pins (`verify_live_three_releases.py` receipt + historical tag in the same PR).
 
 ## Queued for the next Tamilan Store build — DONE and PUBLISHED as Store 0.17 (bundled with Vasanthi AI 1.1.6, 24 November 2026)
 

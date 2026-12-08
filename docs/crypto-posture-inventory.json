@@ -1,0 +1,820 @@
+{
+  "_comment": "Machine-derived cryptographic posture inventory. Regenerate with python3 tools/crypto_posture_inventory.py --write; tools/tests/test_crypto_posture_inventory.py fails CI if this file and the source disagree. Facts come from the tree; only the classification tiers below are human judgements.",
+  "schema": "rp-crypto-posture/1",
+  "derived_at_commit": "f347088",
+  "purpose": "Action item 1 of the 2 Dec 2026 ONCD/NSA/CISA guidance, applied to this repository.",
+  "context": "docs/investigations/2026-12-08-ai-news-screening.md",
+  "read_this_first": [
+    "This is an inventory, not a security clearance. Nothing here has been pen-tested.",
+    "Mentions are counts of literal occurrences in non-generated production Kotlin files, not per-request counts; a host in a documentation string is listed and labelled.",
+    "Derived numbers are reproduced by tools/crypto_posture_inventory.py; the tiers are curated."
+  ],
+  "headline_findings": [
+    "No module depends on Conscrypt, so every HTTPS request uses the platform TLS stack, which does not offer a post-quantum key exchange to apps today.",
+    "No file mentions SSLContext, ConnectionSpec, namedGroups, or an X509TrustManager, so there is no code path that could choose a post-quantum group even if a dependency were added.",
+    "The minSdk floor is 26: Android 8.0/8.1 devices receive no Mainline module updates, so their platform TLS can never gain post-quantum key exchange by an OS update.",
+    "The only MLS ciphersuite in the tree is X25519 + Ed25519 based, i.e. the 256-bit curve family that the December 2026 statements pointed at without naming.",
+    "Long-lived data leaves the device on two paths: cloud HD voice text, and Secret Message / Phone to Phone sessions. Release downloads are already integrity-bound by digest and signer.",
+    "Every HTTPS or WebSocket destination in production Kotlin is one of 91 distinct hosts, all classified in the tiers below; 12 of them are named in PRIVACY.md by hostname.",
+    "One exception to the TLS finding: 12 WebView references exist. WebView follows the Chromium stack, which has offered X25519MLKEM768 since Chrome 131, so a page opened in a WebView may already negotiate a hybrid key exchange while the app's own OkHttp and HttpURLConnection traffic does not. That asymmetry is why the inventory is derived rather than summarised."
+  ],
+  "facts": {
+    "schema": "rp-crypto-posture/1",
+    "kotlin_files_scanned": 693,
+    "module_count": 20,
+    "min_sdk_values": {
+      "26": [
+        ":animalvoice",
+        ":appdisabler",
+        ":cleaner",
+        ":dailyvault",
+        ":equalizer",
+        ":expensetracker",
+        ":kurippu",
+        ":launcher",
+        ":oorarivippu",
+        ":podcast",
+        ":radio",
+        ":secretmessage",
+        ":smsguard",
+        ":tamilanstore",
+        ":tamilkeyboard",
+        ":tvguard",
+        ":vasanthi",
+        ":voicenotes",
+        ":weeklymoney"
+      ],
+      "29": [
+        ":vocalremover"
+      ]
+    },
+    "okhttp_versions": {
+      "4.12.0": [
+        ":cleaner",
+        ":equalizer",
+        ":oorarivippu",
+        ":podcast",
+        ":radio",
+        ":smsguard",
+        ":vocalremover",
+        ":voicenotes"
+      ]
+    },
+    "okhttp_modules": [
+      ":cleaner",
+      ":equalizer",
+      ":oorarivippu",
+      ":podcast",
+      ":radio",
+      ":smsguard",
+      ":vocalremover",
+      ":voicenotes"
+    ],
+    "conscrypt_versions": {},
+    "http_stacks": {
+      "HttpURLConnection": {
+        "occurrences": 47,
+        "files": [
+          "cleaner/src/main/java/com/universalrp/cleansweep/data/MalwareCheck.kt",
+          "cleaner/src/main/java/com/universalrp/cleansweep/data/MobileNet.kt",
+          "cleaner/src/main/java/com/universalrp/cleansweep/data/SpeedMeter.kt",
+          "cleaner/src/main/java/com/universalrp/cleansweep/data/TamilInfoStripRepo.kt",
+          "cleaner/src/main/java/com/universalrp/cleansweep/data/WeatherMapData.kt",
+          "cleaner/src/main/java/com/universalrp/cleansweep/net/BoundedHttp.kt",
+          "radio/src/main/java/com/universalrp/tamilnadufm/data/DirectoryClient.kt",
+          "radio/src/main/java/com/universalrp/tamilnadufm/ui/Components.kt",
+          "secretmessage/wifi-test/app/src/main/java/com/rpideas/secretmessage/wifitest/SelfUpdate.kt",
+          "shared/src/main/java/com/universalrp/updates/DailyWebsiteUpdateNotice.kt",
+          "shared/src/main/java/com/universalrp/updates/OfficialReleaseVersion.kt",
+          "shared/src/main/java/com/universalrp/weather/WeatherForecastClient.kt",
+          "smsguard/src/main/java/com/universalrp/smsguard/engine/LinkSecurityScanner.kt",
+          "tamilanstore/src/main/java/com/universalrp/tamilanstore/LiveCatalog.kt",
+          "tamilanstore/src/main/java/com/universalrp/tamilanstore/SelfUpdateCheck.kt",
+          "vocalremover/src/main/java/com/universalrp/vocalremover/model/ModelRepository.kt"
+        ]
+      },
+      "OkHttpClient": {
+        "occurrences": 24,
+        "files": [
+          "cleaner/src/main/java/com/universalrp/cleansweep/data/NewsDisasterUpdates.kt",
+          "cleaner/src/main/java/com/universalrp/cleansweep/data/OfficialCycloneClient.kt",
+          "oorarivippu/src/main/java/com/oorarivippu/voiceannouncer/family/FamilyRepository.kt",
+          "podcast/src/main/java/com/universalrp/podcast/MainActivity.kt",
+          "secretmessage/wifi-test/app/src/main/java/com/rpideas/secretmessage/wifitest/Doorbell.kt",
+          "secretmessage/wifi-test/app/src/main/java/com/rpideas/secretmessage/wifitest/RelayLink.kt",
+          "shared/src/main/java/com/universalrp/voice/SharedNeuralVoiceEngine.kt",
+          "smsguard/src/main/java/com/universalrp/smsguard/service/NeuralCloudVoiceEngine.kt"
+        ]
+      },
+      "WebView": {
+        "occurrences": 12,
+        "files": [
+          "cleaner/src/main/java/com/universalrp/cleansweep/ui/DisasterWebPolicy.kt",
+          "cleaner/src/main/java/com/universalrp/cleansweep/ui/DisasterWebWindow.kt",
+          "smsguard/src/main/java/com/universalrp/smsguard/engine/LinkSecurityScanner.kt"
+        ]
+      }
+    },
+    "tls_control_keywords": {
+      "SSLContext": {
+        "occurrences": 0,
+        "files": []
+      },
+      "ConnectionSpec": {
+        "occurrences": 0,
+        "files": []
+      },
+      "namedGroups": {
+        "occurrences": 0,
+        "files": []
+      },
+      "setNamedGroups": {
+        "occurrences": 0,
+        "files": []
+      },
+      "Conscrypt": {
+        "occurrences": 0,
+        "files": []
+      },
+      "ProviderInstaller": {
+        "occurrences": 0,
+        "files": []
+      },
+      "X509TrustManager": {
+        "occurrences": 0,
+        "files": []
+      },
+      "HostnameVerifier": {
+        "occurrences": 0,
+        "files": []
+      },
+      "TLSv1.3": {
+        "occurrences": 0,
+        "files": []
+      },
+      "TLSv1.2": {
+        "occurrences": 0,
+        "files": []
+      }
+    },
+    "endpoints": {
+      "103.x.x.x": 1,
+      "192.168.1.5": 1,
+      "aistudio.google.com": 1,
+      "anchor.fm": 16,
+      "api.bigdatacloud.net": 1,
+      "api.duckduckgo.com": 1,
+      "api.github.com": 4,
+      "api.groq.com": 1,
+      "api.ipify.org": 1,
+      "api.kilo.ai": 1,
+      "api.met.no": 1,
+      "api.open-meteo.com": 1,
+      "api.openai.com": 1,
+      "api.postalpincode.in": 1,
+      "api.tomorrow.io": 5,
+      "app.tomorrow.io": 1,
+      "at1.api.radio-browser.info": 1,
+      "build.nvidia.com": 1,
+      "commons.wikimedia.org": 33,
+      "console.cloud.google.com": 2,
+      "console.groq.com": 1,
+      "creativecommons.org": 33,
+      "de1.api.radio-browser.info": 1,
+      "de2.api.radio-browser.info": 1,
+      "developers.google.com": 1,
+      "docs.tomorrow.io": 2,
+      "docs.virustotal.com": 1,
+      "en.wikipedia.org": 8,
+      "feeds.bbci.co.uk": 3,
+      "feeds.feedburner.com": 1,
+      "generativelanguage.googleapis.com": 1,
+      "geocoding-api.open-meteo.com": 1,
+      "github.com": 35,
+      "html.duckduckgo.com": 1,
+      "india.mongabay.com": 1,
+      "indianexpress.com": 1,
+      "integrate.api.nvidia.com": 1,
+      "ipapi.co": 1,
+      "ipinfo.io": 1,
+      "mb-api.abuse.ch": 1,
+      "news.google.com": 8,
+      "nl1.api.radio-browser.info": 1,
+      "nominatim.openstreetmap.org": 1,
+      "oai.endpoints.kepler.ai.cloud.ovh.net": 1,
+      "oor-family-relay": 1,
+      "openrouter.ai": 2,
+      "platform.openai.com": 1,
+      "pollinations.ai": 1,
+      "privacy.microsoft.com": 1,
+      "rbi.org.in": 1,
+      "rsmcnewdelhi": 2,
+      "rsmcnewdelhi.imd.gov.in": 6,
+      "sachet.ndma.gov.in": 1,
+      "safebrowsing.googleapis.com": 1,
+      "sbi-pan-kyc.top": 1,
+      "sbi.co.in": 1,
+      "sbs-ondemand.streamguys1.com": 1,
+      "secretmessage-relay.universalrp2003.workers.dev": 1,
+      "security.cloudflare-dns.com": 1,
+      "shizuku.rikka.app": 4,
+      "speech.platform.bing.com": 2,
+      "speed.cloudflare.com": 3,
+      "stream.rcast.net": 1,
+      "tamil.gizbot.com": 1,
+      "tamil.news18.com": 3,
+      "tamil.oneindia.com": 3,
+      "text.pollinations.ai": 1,
+      "thumb.wikimedia.org": 20,
+      "tile.openstreetmap.org": 1,
+      "universalrp2003.github.io": 37,
+      "upload.wikimedia.org": 12,
+      "weather.tomorrow.io": 2,
+      "www.bbc.com": 1,
+      "www.bleepingcomputer.com": 1,
+      "www.cisa.gov": 1,
+      "www.dailythanthi.com": 1,
+      "www.dinamani.com": 2,
+      "www.gdacs.org": 11,
+      "www.google.com": 6,
+      "www.indiapost.gov.in": 1,
+      "www.metoc.navy.mil": 4,
+      "www.nasa.gov": 1,
+      "www.newindianexpress.com": 1,
+      "www.openstreetmap.org": 1,
+      "www.polimernews.com": 1,
+      "www.puthiyathalaimurai.com": 1,
+      "www.thehindu.com": 3,
+      "www.tom-orrow.io": 1,
+      "www.virustotal.com": 2,
+      "www.w3.org": 2,
+      "zenodo.org": 3
+    },
+    "endpoint_count": 91,
+    "public_key_markers": {
+      "openmls_native_suite": {
+        "file": "secretmessage/native/src/lib.rs",
+        "needle": "MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519",
+        "present": true
+      },
+      "mls_rs_native_suite": {
+        "file": "secretmessage/native-mls-rs/src/lib.rs",
+        "needle": "CipherSuite::CURVE25519_AES128",
+        "present": true
+      },
+      "user_visible_suite": {
+        "file": "secretmessage/wifi-test/app/src/main/java/com/rpideas/secretmessage/wifitest/ConnectionDiagram.kt",
+        "needle": "MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519",
+        "present": true
+      }
+    },
+    "official_page_checks": [
+      {
+        "file": "cleaner/src/main/java/com/universalrp/cleansweep/ui/TomOrrowLink.kt",
+        "constant": "OFFICIAL_PAGE",
+        "url": "https://www.tom-orrow.io/",
+        "host": "www.tom-orrow.io",
+        "vendor": "tomorrow.io",
+        "vendor_host_ok": false,
+        "recorded_exception": "https://www.tom-orrow.io/ is a hyphenated lookalike of the vendor domain tomorrow.io. The tests only assert the API-key URL's host, so nothing covered this constant's host. Open issue: confirm the intended target, then correct it or record why the hyphen is right."
+      }
+    ],
+    "privacy_md_names_host": 12,
+    "endpoints_not_named_in_privacy_md": [
+      "103.x.x.x",
+      "192.168.1.5",
+      "aistudio.google.com",
+      "anchor.fm",
+      "api.bigdatacloud.net",
+      "api.duckduckgo.com",
+      "api.github.com",
+      "api.groq.com",
+      "api.ipify.org",
+      "api.open-meteo.com",
+      "api.openai.com",
+      "api.tomorrow.io",
+      "app.tomorrow.io",
+      "at1.api.radio-browser.info",
+      "build.nvidia.com",
+      "commons.wikimedia.org",
+      "console.cloud.google.com",
+      "console.groq.com",
+      "creativecommons.org",
+      "de1.api.radio-browser.info",
+      "de2.api.radio-browser.info",
+      "developers.google.com",
+      "docs.tomorrow.io",
+      "docs.virustotal.com",
+      "en.wikipedia.org",
+      "feeds.bbci.co.uk",
+      "feeds.feedburner.com",
+      "generativelanguage.googleapis.com",
+      "geocoding-api.open-meteo.com",
+      "html.duckduckgo.com",
+      "india.mongabay.com",
+      "indianexpress.com",
+      "integrate.api.nvidia.com",
+      "ipapi.co",
+      "ipinfo.io",
+      "mb-api.abuse.ch",
+      "news.google.com",
+      "nl1.api.radio-browser.info",
+      "nominatim.openstreetmap.org",
+      "oor-family-relay",
+      "openrouter.ai",
+      "platform.openai.com",
+      "rbi.org.in",
+      "rsmcnewdelhi",
+      "rsmcnewdelhi.imd.gov.in",
+      "sachet.ndma.gov.in",
+      "sbi-pan-kyc.top",
+      "sbi.co.in",
+      "sbs-ondemand.streamguys1.com",
+      "secretmessage-relay.universalrp2003.workers.dev",
+      "shizuku.rikka.app",
+      "speed.cloudflare.com",
+      "stream.rcast.net",
+      "tamil.gizbot.com",
+      "tamil.news18.com",
+      "tamil.oneindia.com",
+      "thumb.wikimedia.org",
+      "tile.openstreetmap.org",
+      "upload.wikimedia.org",
+      "weather.tomorrow.io",
+      "www.bbc.com",
+      "www.bleepingcomputer.com",
+      "www.cisa.gov",
+      "www.dailythanthi.com",
+      "www.dinamani.com",
+      "www.gdacs.org",
+      "www.google.com",
+      "www.indiapost.gov.in",
+      "www.metoc.navy.mil",
+      "www.nasa.gov",
+      "www.newindianexpress.com",
+      "www.openstreetmap.org",
+      "www.polimernews.com",
+      "www.puthiyathalaimurai.com",
+      "www.thehindu.com",
+      "www.tom-orrow.io",
+      "www.virustotal.com",
+      "www.w3.org",
+      "zenodo.org"
+    ],
+    "sensitive_privacy_gap_hosts": [
+      "api.bigdatacloud.net",
+      "api.duckduckgo.com",
+      "api.groq.com",
+      "api.openai.com",
+      "generativelanguage.googleapis.com",
+      "html.duckduckgo.com",
+      "integrate.api.nvidia.com",
+      "nominatim.openstreetmap.org",
+      "openrouter.ai",
+      "secretmessage-relay.universalrp2003.workers.dev",
+      "www.google.com"
+    ],
+    "sensitive_hosts_described_without_hostname": [
+      "api.github.com",
+      "api.open-meteo.com",
+      "api.tomorrow.io",
+      "geocoding-api.open-meteo.com",
+      "mb-api.abuse.ch",
+      "www.virustotal.com"
+    ],
+    "privacy_md_total_hosts": 91
+  },
+  "checks": {
+    "no_tls_control_vocabulary_in_production_kotlin": true,
+    "no_conscrypt_dependency": true,
+    "okhttp_single_known_pin": true,
+    "every_module_declares_minSdk": true,
+    "minSdk_floor_is_26": true,
+    "mls_stays_classical_x25519_ed25519": true,
+    "endpoints_are_all_classified": true,
+    "sensitive_privacy_gap_is_recorded": true,
+    "official_page_constants_point_at_vendor_hosts": true,
+    "no_unrecorded_official_page_exception": true
+  },
+  "tiers": {
+    "user_content_endpoints": {
+      "api.duckduckgo.com": {
+        "mentions": 1,
+        "why": "Live Guard web lookup: the user's query text is sent as a URL parameter."
+      },
+      "api.groq.com": {
+        "mentions": 1,
+        "why": "Live Guard custom AI provider; prompt content leaves the device."
+      },
+      "api.kilo.ai": {
+        "mentions": 1,
+        "why": "Live Guard custom AI provider gateway (api.kilo.ai/api/gateway/chat/completions); prompt content leaves the device."
+      },
+      "api.openai.com": {
+        "mentions": 1,
+        "why": "Live Guard custom AI provider; prompt content leaves the device."
+      },
+      "generativelanguage.googleapis.com": {
+        "mentions": 1,
+        "why": "Live Guard custom AI provider; prompt content leaves the device."
+      },
+      "html.duckduckgo.com": {
+        "mentions": 1,
+        "why": "Live Guard web lookup: the user's query text is sent as a URL parameter."
+      },
+      "integrate.api.nvidia.com": {
+        "mentions": 1,
+        "why": "Live Guard custom AI provider; prompt content leaves the device."
+      },
+      "mb-api.abuse.ch": {
+        "mentions": 1,
+        "why": "Live Guard malware lookup sends APK SHA-256 hashes (not APK files) to MalwareBazaar. Disclosed in PRIVACY.md."
+      },
+      "oai.endpoints.kepler.ai.cloud.ovh.net": {
+        "mentions": 1,
+        "why": "Live Guard custom AI provider OpenAI-compatible endpoint; prompt content leaves the device."
+      },
+      "openrouter.ai": {
+        "mentions": 2,
+        "why": "Live Guard custom AI provider; prompt content leaves the device."
+      },
+      "pollinations.ai": {
+        "mentions": 1,
+        "why": "Live Guard custom AI provider; prompt content leaves the device."
+      },
+      "safebrowsing.googleapis.com": {
+        "mentions": 1,
+        "why": "SMS Guard link scanner: hostnames and URLs from the user's SMS are sent to Google Safe Browsing with an API key. Disclosed in PRIVACY.md."
+      },
+      "secretmessage-relay.universalrp2003.workers.dev": {
+        "mentions": 1,
+        "why": "Secret Message / Phone to Phone test relay (wss). It cannot read MLS application messages but sees IP addresses, connection times and volume; documented in README.md and docs/secret-message-security-design.md."
+      },
+      "security.cloudflare-dns.com": {
+        "mentions": 1,
+        "why": "SMS Guard link scanner: SMS link hostnames are resolved through Cloudflare DNS-over-HTTPS. Disclosed in PRIVACY.md."
+      },
+      "speech.platform.bing.com": {
+        "mentions": 2,
+        "why": "Cloud HD voice: spoken announcement text, which for SMS Guard can include sender names, SMS content and amounts. Opt-in since Vasanthi/SMS Guard 1.1.15, disclosed in PRIVACY.md."
+      },
+      "text.pollinations.ai": {
+        "mentions": 1,
+        "why": "Live Guard custom AI provider chat-completions endpoint; prompt content leaves the device."
+      },
+      "www.virustotal.com": {
+        "mentions": 2,
+        "why": "Optional malware lookup: APK SHA-256 hash, only when the user configures a key."
+      }
+    },
+    "credential_or_location_endpoints": {
+      "api.bigdatacloud.net": {
+        "mentions": 1,
+        "why": "BigDataCloud reverse geocoding: latitude and longitude in the query. PRIVACY.md does not name this host."
+      },
+      "api.github.com": {
+        "mentions": 4,
+        "why": "Release metadata lookups; CI tokens belong to tooling, not to the apps."
+      },
+      "api.met.no": {
+        "mentions": 1,
+        "why": "MET Norway location forecast fallback: coordinates in the query."
+      },
+      "api.open-meteo.com": {
+        "mentions": 1,
+        "why": "Open-Meteo forecast fallback: coordinates in the query."
+      },
+      "api.postalpincode.in": {
+        "mentions": 1,
+        "why": "Public India Post PIN directory: a 6-digit PIN entered by the user."
+      },
+      "api.tomorrow.io": {
+        "mentions": 5,
+        "why": "Tomorrow.io timeline and radar map tiles: coordinates, plus an optional personal API key held in Android Keystore."
+      },
+      "geocoding-api.open-meteo.com": {
+        "mentions": 1,
+        "why": "Open-Meteo geocoding: a user-entered place or PIN string."
+      },
+      "nominatim.openstreetmap.org": {
+        "mentions": 1,
+        "why": "OpenStreetMap Nominatim reverse geocoding: latitude and longitude in the query. PRIVACY.md describes geocoding as a category but does not name this host."
+      }
+    },
+    "client_ip_visible_endpoints": {
+      "api.ipify.org": {
+        "mentions": 1,
+        "why": "Public-IP display / network tools: the requester's IP address is the answer."
+      },
+      "ipapi.co": {
+        "mentions": 1,
+        "why": "Public-IP plus approximate locality lookup."
+      },
+      "ipinfo.io": {
+        "mentions": 1,
+        "why": "Public-IP plus approximate locality lookup."
+      },
+      "speed.cloudflare.com": {
+        "mentions": 3,
+        "why": "Speed test: test traffic only, connection metadata by nature."
+      }
+    },
+    "integrity_protected_downloads": {
+      "github.com": {
+        "mentions": 35,
+        "why": "Signed release APKs over HTTPS; digest + size + package/version + signer pin are re-checked before installer handoff, so a later decryption of the channel does not make a substituted file valid."
+      },
+      "universalrp2003.github.io": {
+        "mentions": 37,
+        "why": "Update checks and the Store catalog over HTTPS; catalog entries are validated field by field and last-known-good is retained."
+      }
+    },
+    "user_facing_pages": {
+      "aistudio.google.com": {
+        "mentions": 1,
+        "why": "Provider documentation link shown in Live Guard AI settings."
+      },
+      "app.tomorrow.io": {
+        "mentions": 1,
+        "why": "'Get a free Tomorrow.io key' link (SharedWeatherRuntime.TOMORROW_KEYS_URL)."
+      },
+      "build.nvidia.com": {
+        "mentions": 1,
+        "why": "Provider console link shown in Live Guard AI settings."
+      },
+      "console.cloud.google.com": {
+        "mentions": 2,
+        "why": "Provider console link shown in Live Guard AI settings."
+      },
+      "console.groq.com": {
+        "mentions": 1,
+        "why": "Provider console link shown in Live Guard AI settings."
+      },
+      "developers.google.com": {
+        "mentions": 1,
+        "why": "Safe Browsing get-started documentation link in SMS Guard."
+      },
+      "docs.tomorrow.io": {
+        "mentions": 2,
+        "why": "Tomorrow.io documentation link."
+      },
+      "docs.virustotal.com": {
+        "mentions": 1,
+        "why": "VirusTotal setup documentation link in SMS Guard."
+      },
+      "platform.openai.com": {
+        "mentions": 1,
+        "why": "Provider console link shown in Live Guard AI settings."
+      },
+      "privacy.microsoft.com": {
+        "mentions": 1,
+        "why": "Microsoft privacy statement, opened from the SMS Guard cloud-voice consent dialog - the consent screen points the user at the provider's own policy."
+      },
+      "rbi.org.in": {
+        "mentions": 1,
+        "why": "Reserve Bank of India, quoted inside a banking-safety awareness message body."
+      },
+      "sbi.co.in": {
+        "mentions": 1,
+        "why": "Member of SMS Guard's known-bank domain set used for phishing comparison."
+      },
+      "shizuku.rikka.app": {
+        "mentions": 4,
+        "why": "Shizuku installation documentation."
+      },
+      "weather.tomorrow.io": {
+        "mentions": 2,
+        "why": "Tomorrow.io weather pages referenced from weather code and docs."
+      },
+      "www.bbc.com": {
+        "mentions": 1,
+        "why": "'BBC தமிழ்' button opens the browser."
+      },
+      "www.indiapost.gov.in": {
+        "mentions": 1,
+        "why": "India Post parcel-status link quoted inside a message body."
+      },
+      "www.openstreetmap.org": {
+        "mentions": 1,
+        "why": "OpenStreetMap copyright/attribution link."
+      },
+      "www.polimernews.com": {
+        "mentions": 1,
+        "why": "Polimer News live-TV link in Ramesh Radio."
+      },
+      "www.tom-orrow.io": {
+        "mentions": 1,
+        "why": "Live Guard's TomOrrowLink.OFFICIAL_PAGE. NOTE: this is NOT the vendor's domain - the rest of the weather code uses tomorrow.io and app.tomorrow.io, and the file comment says 'External page only'. Recorded as an open issue, not an approval."
+      }
+    },
+    "user_query_handoff_to_browser": {
+      "www.google.com": {
+        "mentions": 6,
+        "why": "Two handoffs. Animal Sounds opens image search for a species name the user picked (q=<species>, tbm=isch); System App Disabler opens web search for the app the user is investigating (udm=50&q=<query>). The query text is visible to the browser and to Google."
+      }
+    },
+    "public_data_endpoints": {
+      "at1.api.radio-browser.info": {
+        "mentions": 1,
+        "why": "Ramesh Radio station directory mirror."
+      },
+      "de1.api.radio-browser.info": {
+        "mentions": 1,
+        "why": "Ramesh Radio station directory mirror."
+      },
+      "de2.api.radio-browser.info": {
+        "mentions": 1,
+        "why": "Ramesh Radio station directory mirror."
+      },
+      "feeds.bbci.co.uk": {
+        "mentions": 3,
+        "why": "BBC Tamil / science RSS."
+      },
+      "feeds.feedburner.com": {
+        "mentions": 1,
+        "why": "Feedburner-hosted publisher feeds (NDTV and others)."
+      },
+      "india.mongabay.com": {
+        "mentions": 1,
+        "why": "Environment news feed."
+      },
+      "indianexpress.com": {
+        "mentions": 1,
+        "why": "Referenced alongside the New Indian Express feed."
+      },
+      "news.google.com": {
+        "mentions": 8,
+        "why": "Google News RSS."
+      },
+      "nl1.api.radio-browser.info": {
+        "mentions": 1,
+        "why": "Ramesh Radio station directory mirror."
+      },
+      "rsmcnewdelhi.imd.gov.in": {
+        "mentions": 6,
+        "why": "IMD RSMC cyclone advisories."
+      },
+      "sachet.ndma.gov.in": {
+        "mentions": 1,
+        "why": "NDMA Sachet alert endpoint."
+      },
+      "sbs-ondemand.streamguys1.com": {
+        "mentions": 1,
+        "why": "SBS Tamil stream URL in the station seed."
+      },
+      "stream.rcast.net": {
+        "mentions": 1,
+        "why": "Legacy station stream URL in the station seed."
+      },
+      "tamil.gizbot.com": {
+        "mentions": 1,
+        "why": "Tamil science/technology feed."
+      },
+      "tamil.news18.com": {
+        "mentions": 3,
+        "why": "News18 Tamil RSS."
+      },
+      "tamil.oneindia.com": {
+        "mentions": 3,
+        "why": "Oneindia Tamil RSS."
+      },
+      "tile.openstreetmap.org": {
+        "mentions": 1,
+        "why": "OpenStreetMap map tiles for the radar/weather map; attribution link is shown in the same screen."
+      },
+      "www.bleepingcomputer.com": {
+        "mentions": 1,
+        "why": "Security news feed."
+      },
+      "www.cisa.gov": {
+        "mentions": 1,
+        "why": "CISA advisories feed."
+      },
+      "www.dailythanthi.com": {
+        "mentions": 1,
+        "why": "Tamil Nadu news feed."
+      },
+      "www.dinamani.com": {
+        "mentions": 2,
+        "why": "Tamil Nadu news feed."
+      },
+      "www.gdacs.org": {
+        "mentions": 11,
+        "why": "GDACS disaster alerts."
+      },
+      "www.metoc.navy.mil": {
+        "mentions": 4,
+        "why": "Naval METOC tropical cyclone products."
+      },
+      "www.nasa.gov": {
+        "mentions": 1,
+        "why": "Science news feed."
+      },
+      "www.newindianexpress.com": {
+        "mentions": 1,
+        "why": "Tamil Nadu news feed."
+      },
+      "www.puthiyathalaimurai.com": {
+        "mentions": 1,
+        "why": "Tamil news feed."
+      },
+      "www.thehindu.com": {
+        "mentions": 3,
+        "why": "The Hindu science RSS."
+      }
+    },
+    "not_a_request_strings": {
+      "103.x.x.x": {
+        "mentions": 1,
+        "why": "Comment inside SMS Guard's link scanner describing a raw-IP phishing pattern."
+      },
+      "192.168.1.5": {
+        "mentions": 1,
+        "why": "LAN example address in Secret Message strings."
+      },
+      "anchor.fm": {
+        "mentions": 16,
+        "why": "Episode attribution and feed-link text in podcast tooling."
+      },
+      "commons.wikimedia.org": {
+        "mentions": 33,
+        "why": "Image source attribution strings."
+      },
+      "creativecommons.org": {
+        "mentions": 33,
+        "why": "Licence deed URLs inside image credits and about text."
+      },
+      "en.wikipedia.org": {
+        "mentions": 8,
+        "why": "Source attribution links for reference material."
+      },
+      "oor-family-relay": {
+        "mentions": 1,
+        "why": "Token inside a Regex that validates BuildConfig.FAMILY_SERVICE_URL; the real family-relay host is supplied at build time and is therefore NOT visible in source. That is an inventory gap, recorded in the open issues."
+      },
+      "rsmcnewdelhi": {
+        "mentions": 2,
+        "why": "Short form of the IMD RSMC host inside a constructed URL string."
+      },
+      "sbi-pan-kyc.top": {
+        "mentions": 1,
+        "why": "A synthetic phishing example inside a demo message body, not a destination."
+      },
+      "thumb.wikimedia.org": {
+        "mentions": 20,
+        "why": "Attribution thumbnail URLs recorded alongside reference media."
+      },
+      "upload.wikimedia.org": {
+        "mentions": 12,
+        "why": "Attribution URLs recorded alongside reference media."
+      },
+      "www.w3.org": {
+        "mentions": 2,
+        "why": "SSML and XML namespace declarations; parsed as a URI, never fetched."
+      },
+      "zenodo.org": {
+        "mentions": 3,
+        "why": "Dataset citation links in research notes."
+      }
+    }
+  },
+  "open_issues": [
+    {
+      "id": "official-page-lookalike",
+      "where": "cleaner/src/main/java/com/universalrp/cleansweep/ui/TomOrrowLink.kt",
+      "what": "https://www.tom-orrow.io/ is a hyphenated lookalike of the vendor domain tomorrow.io. The tests only assert the API-key URL's host, so nothing covered this constant's host. Open issue: confirm the intended target, then correct it or record why the hyphen is right.",
+      "why_it_matters": "A link we present as the official page is where a user decides whether to trust the app with an account. Every other Tomorrow.io reference in the tree uses the vendor domain.",
+      "owner_decision": "Confirm the intended URL, then correct the constant or record why the hyphenated host is right. Until then the gate carries it as an exception."
+    },
+    {
+      "id": "build-time-relay-hosts-invisible",
+      "where": "oorarivippu/src/main/java/com/oorarivippu/voiceannouncer/family/FamilyRepository.kt",
+      "what": "The Oor family relay host comes from BuildConfig.FAMILY_SERVICE_URL, so it never appears in source and cannot be inventoried from the tree.",
+      "why_it_matters": "The inventory can only be as complete as what is written down; a location-sharing endpoint chosen at build time is exactly the kind that gets forgotten in a privacy statement.",
+      "owner_decision": "Record the deployed host in PRIVACY.md and in this inventory's curated tiers, or move it to a checked-in constant."
+    },
+    {
+      "id": "sensitive-hosts-not-named-in-privacy-md",
+      "hosts": [
+        "api.bigdatacloud.net",
+        "api.duckduckgo.com",
+        "api.groq.com",
+        "api.openai.com",
+        "generativelanguage.googleapis.com",
+        "html.duckduckgo.com",
+        "integrate.api.nvidia.com",
+        "nominatim.openstreetmap.org",
+        "openrouter.ai",
+        "secretmessage-relay.universalrp2003.workers.dev",
+        "www.google.com"
+      ],
+      "what": "11 sensitive-tier endpoints are not named by hostname in PRIVACY.md. The document may describe them as a category; this issue only says the hostname is absent.",
+      "owner_decision": "Decide per host whether naming it helps the reader. Shrinking this list is always allowed."
+    }
+  ],
+  "decisions_open": [
+    "Document classical-only TLS honestly, or bundle conscrypt-android behind a scoped provider for the two long-life paths, or wait for the platform flag. Owner decision.",
+    "Secret Message: when the documented libcrux-kem 0.0.9 gate clears upstream, decide whether a hybrid post-quantum MLS suite is worth enabling. Do not patch crypto dependencies locally.",
+    "Release signing key agility: what happens to pinned digests between now and the NIST 2030 deprecation / 2035 disallowance dates."
+  ]
+}
