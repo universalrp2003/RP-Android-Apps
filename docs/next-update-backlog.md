@@ -71,6 +71,27 @@ The document therefore cannot drift into describing an older repository. Context
       for one long-life path. `docs/crypto-posture-inventory.json` records no negotiated-group fact and
       `test_tls_key_exchange_probe.py` fails if it ever starts reading the probe or if a workflow begins
       running it, so neither measurement can quietly become a recorded posture claim.
+- [ ] **CI reliability: two measured problems, both owner-decision (8 December 2026 numbers).**
+      (a) **`build-apk` cannot tell its branches apart.** Of 55 `Build APK` runs today: 30 green, 17
+      cancelled, 6 failed. **Every one of the 17 cancellations was on an `arena/*` branch — 8 on
+      `9be5e4ce`, 8 on `d64b1cd7`, 1 on `5b116b6e` — and none was on `main`.** Cause: `build-apk.yml`
+      declares `concurrency: { group: build-apk, cancel-in-progress: false }`, one global group, while
+      every other substantive workflow in the repo scopes its group by `${{ github.ref }}`. With three
+      sessions pushing in parallel, a queued run is superseded by any push on any branch, so a commit
+      can sit with no full green run and nothing looks red on its own branch. Fix is one line
+      (`group: build-apk-${{ github.ref }}`); it raises concurrent runner usage, which is why it is
+      asked rather than done.
+      (b) **`:cleaner:testDebugUnitTest` re-downloads one 151 MB Robolectric jar on every run and CI
+      caches nothing.** The failures are always the same single artifact —
+      `org.robolectric:android-all-instrumented:14-robolectric-10818077-i7` — reported as
+      `AssertionError: Failed to fetch maven artifact` by 136 to 181 tests at a time across
+      `data`/`notify`/`widget`, which is why a Maven blip looks like a mass test failure. Facts:
+      `cleaner/build.gradle.kts:112` uses Robolectric 4.14.1 (appdisabler and tvguard pin 4.13), no
+      `robolectric.properties` exists anywhere in the tree, 15 test files request SDK **34 and 35** via
+      `@Config`, and `build-apk.yml` has no cache step for `~/.m2/repository/org/robolectric`. Options:
+      cache that directory, pre-populate it with `robolectric.dependency.dir` + `robolectric.offline=true`,
+      or pin tests to one SDK so a single jar is needed. The 6 failed runs today are 1 mine plus 5 on
+      other branches, whose causes have not been read — do not attribute them to this artifact.
 - [ ] **Oor family relay host is invisible to the inventory.** It comes from
       `BuildConfig.FAMILY_SERVICE_URL`, so a location-sharing endpoint that users are told about in
       general terms has no recorded destination. Put the deployed host in `PRIVACY.md` and in the

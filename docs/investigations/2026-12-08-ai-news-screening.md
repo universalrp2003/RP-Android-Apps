@@ -149,14 +149,30 @@ it is called out separately below and is still unshipped:
   `verify_cleaner_regressions.py` is not a list of names: it parses the JUnit XML and fails on any failure,
   error, skip **or count mismatch**, so the passing CI step is proof the four cases ran on a JVM.
 
-**CI evidence, and a footgun found on the way.** `df2542e` first produced a **cancelled** `Build APK` run,
-not a failed one: `build-apk.yml` declares `concurrency: { group: build-apk, cancel-in-progress: false }` — a
-single global group, whereas every other substantive workflow scopes its group by `${{ github.ref }}`. A push
-on any branch therefore supersedes another branch's queued run, and a commit can sit unvalidated with nothing
-looking red on the branch that pushed it. Re-running attempt 2 of run 48063324383 gave **success**, with
-“Check Cleaner source contracts and localization” and “Verify required CleanSweep regression suites” both
-passing. Making that group branch-scoped looks right but is a CI-behaviour change beyond this screening, so it
-is reported rather than made.
+**CI evidence, and a footgun found on the way — now measured, not just observed.** `df2542e` first produced a
+**cancelled** `Build APK` run, not a failed one: `build-apk.yml` declares
+`concurrency: { group: build-apk, cancel-in-progress: false }` — a single global group, whereas every other
+substantive workflow scopes its group by `${{ github.ref }}`. Re-running attempt 2 of run 48063324383 gave
+**success**, with “Check Cleaner source contracts and localization” and “Verify required CleanSweep regression
+suites” both passing.
+
+By the end of the day it was no longer a curiosity. Of 55 `Build APK` runs on 8 December: **30 green, 17
+cancelled, 6 failed** — and all 17 cancellations fell on the three `arena/*` branches (8 + 8 + 1), none on
+`main`. With three sessions pushing in parallel, a queued run is superseded by a push on *any* branch, so a
+commit can end the day with no full green run while nothing looks red on the branch that pushed it: that is
+what happened to the Tom Orrow correction commit `d9060d0`, whose attempt 1 failed step 12 on the Robolectric
+artifact fetch and whose attempt 2 was cancelled outright.
+
+Two things worth separating there. First, step 11 — which runs the entire `tools/tests` suite, including the
+27 inventory tests and 41 probe tests — **passed on both of those commits**, and neither changed a `.kt` or
+`.kts` file, so the missing full green is not hiding a defect in this work. Second, the step-12 failure was
+not a test failure at all in the usual sense: 136–181 identical `AssertionError: Failed to fetch maven
+artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i7` lines, one 151 MB jar that CI
+re-downloads every run with no cache step for `~/.m2/repository/org/robolectric` (see the CI reliability
+entry in `docs/next-update-backlog.md` for the full set of facts).
+
+Neither fix is made here. Branch-scoping the group is one line but changes shared CI behaviour and raises
+concurrent runner use; caching or pinning the Robolectric jar touches the app build. Both are owner calls.
 - Two things the gate surfaced that nobody had told us. **The first one has since been checked, and my
   reading of it was wrong** — see the correction below. The second stands:
   **11 sensitive-tier hosts appear nowhere in PRIVACY.md** — neither by hostname nor by an equivalent provider name — including
