@@ -1,7 +1,7 @@
 {
   "_comment": "Machine-derived cryptographic posture inventory. Regenerate with python3 tools/crypto_posture_inventory.py --write; tools/tests/test_crypto_posture_inventory.py fails CI if this file and the source disagree. Facts come from the tree; only the classification tiers below are human judgements.",
   "schema": "rp-crypto-posture/1",
-  "derived_at_commit": "f347088",
+  "derived_at_commit": "11188c5",
   "purpose": "Action item 1 of the 2 Dec 2026 ONCD/NSA/CISA guidance, applied to this repository.",
   "context": "docs/investigations/2026-12-08-ai-news-screening.md",
   "read_this_first": [
@@ -275,10 +275,26 @@
         "url": "https://www.tom-orrow.io/",
         "host": "www.tom-orrow.io",
         "vendor": "tomorrow.io",
-        "vendor_host_ok": false,
-        "recorded_exception": "https://www.tom-orrow.io/ is a hyphenated lookalike of the vendor domain tomorrow.io. The tests only assert the API-key URL's host, so nothing covered this constant's host. Open issue: confirm the intended target, then correct it or record why the hyphen is right."
+        "vendor_host_ok": true,
+        "is_vendor_domain": false,
+        "proof": "Verified 2026-12-08 by fetching https://www.tom-orrow.io/ live: the page title is 'Tom Orrow - The man who knows the weather | Tomorrow.io', it renders a 'Born and raised at Tomorrow.io' link to https://www.tomorrow.io/, it links facebook.com/Tomorrow.io and linkedin.com/company/tomorrow-io, and the owner's screenshot shows the same Tom Orrow creative served inside the vendor's own Android app (package co.climacell.climacell). The hyphen is the brand reading 'tomorrow' as a person's name. The exact URL is also pinned by tools/tests/test_liveguard_rain_shortcut.py, so it was already a deliberate constant.",
+        "recorded_exception": null
       }
     ],
+    "official_page_allowed_hosts": {
+      "tomorrow.io": [
+        "api.tomorrow.io",
+        "app.tomorrow.io",
+        "docs.tomorrow.io",
+        "tomorrow.io",
+        "weather.tomorrow.io",
+        "www.tom-orrow.io",
+        "www.tomorrow.io"
+      ]
+    },
+    "official_page_host_proofs": {
+      "www.tom-orrow.io": "Verified 2026-12-08 by fetching https://www.tom-orrow.io/ live: the page title is 'Tom Orrow - The man who knows the weather | Tomorrow.io', it renders a 'Born and raised at Tomorrow.io' link to https://www.tomorrow.io/, it links facebook.com/Tomorrow.io and linkedin.com/company/tomorrow-io, and the owner's screenshot shows the same Tom Orrow creative served inside the vendor's own Android app (package co.climacell.climacell). The hyphen is the brand reading 'tomorrow' as a person's name. The exact URL is also pinned by tools/tests/test_liveguard_rain_shortcut.py, so it was already a deliberate constant."
+    },
     "privacy_md_names_host": 12,
     "endpoints_not_named_in_privacy_md": [
       "103.x.x.x",
@@ -394,7 +410,8 @@
     "endpoints_are_all_classified": true,
     "sensitive_privacy_gap_is_recorded": true,
     "official_page_constants_point_at_vendor_hosts": true,
-    "no_unrecorded_official_page_exception": true
+    "no_unrecorded_official_page_exception": true,
+    "official_page_allow_list_is_fully_proved": true
   },
   "tiers": {
     "user_content_endpoints": {
@@ -604,7 +621,7 @@
       },
       "www.tom-orrow.io": {
         "mentions": 1,
-        "why": "Live Guard's TomOrrowLink.OFFICIAL_PAGE. NOTE: this is NOT the vendor's domain - the rest of the weather code uses tomorrow.io and app.tomorrow.io, and the file comment says 'External page only'. Recorded as an open issue, not an approval."
+        "why": "Live Guard's TomOrrowLink.OFFICIAL_PAGE. This is Tomorrow.io's own campaign domain, not a lookalike: the page identifies itself as 'Tom Orrow - The man who knows the weather | Tomorrow.io', carries a 'Born and raised at Tomorrow.io' link to https://www.tomorrow.io/, links the company's Facebook and LinkedIn, and the same creative runs inside the vendor's own app (package co.climacell.climacell). 'Tom Orrow' is the brand reading tomorrow.io out loud as a person's name, so the hyphen is the point. Verified 2026-12-08 by fetching the live page; see official_page_hosts_proof."
       }
     },
     "user_query_handoff_to_browser": {
@@ -778,14 +795,25 @@
       }
     }
   },
-  "open_issues": [
+  "resolved_issues": [
     {
-      "id": "official-page-lookalike",
+      "id": "official-page-hyphenated-host",
       "where": "cleaner/src/main/java/com/universalrp/cleansweep/ui/TomOrrowLink.kt",
-      "what": "https://www.tom-orrow.io/ is a hyphenated lookalike of the vendor domain tomorrow.io. The tests only assert the API-key URL's host, so nothing covered this constant's host. Open issue: confirm the intended target, then correct it or record why the hyphen is right.",
-      "why_it_matters": "A link we present as the official page is where a user decides whether to trust the app with an account. Every other Tomorrow.io reference in the tree uses the vendor domain.",
-      "owner_decision": "Confirm the intended URL, then correct the constant or record why the hyphenated host is right. Until then the gate carries it as an exception."
-    },
+      "raised": "2026-12-08 by this gate",
+      "resolved": "2026-12-08, same day, by checking the live site",
+      "conclusion": "www.tom-orrow.io is Tomorrow.io's own campaign domain, not a lookalike and not a squatted one. Allowed now with proof, with no recorded exception.",
+      "corrects": "The first version of this finding called it 'a hyphenated lookalike of the vendor domain' and said no test covered the constant's host. Both were wrong: the page identifies itself as Tomorrow.io and links back to it, and tools/tests/test_liveguard_rain_shortcut.py has asserted this exact URL all along.",
+      "evidence": [
+        "https://www.tom-orrow.io/ title: 'Tom Orrow - The man who knows the weather | Tomorrow.io'",
+        "footer 'Born and raised at Tomorrow.io' links to https://www.tomorrow.io/",
+        "page links facebook.com/Tomorrow.io and linkedin.com/company/tomorrow-io",
+        "owner's phone screenshot: the same Tom Orrow creative inside the vendor's app, package co.climacell.climacell",
+        "tools/tests/test_liveguard_rain_shortcut.py pins the literal URL"
+      ],
+      "what_it_taught": "The gate did its job - an unverified host in a user-facing link stopped being invisible. What was wrong was the conclusion drawn before checking. So the allow-list now refuses to accept a non-vendor domain without recorded evidence, which turns this class of finding into a rule instead of an opinion."
+    }
+  ],
+  "open_issues": [
     {
       "id": "build-time-relay-hosts-invisible",
       "where": "oorarivippu/src/main/java/com/oorarivippu/voiceannouncer/family/FamilyRepository.kt",

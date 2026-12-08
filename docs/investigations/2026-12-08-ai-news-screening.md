@@ -120,7 +120,8 @@ it is called out separately below and is still unshipped:
   `df2542e` and passed there. It fails if the document and the source
   disagree, if any TLS-control keyword appears in production Kotlin, if a second OkHttp version or a
   bundled Conscrypt appears, if the MLS suite strings change, if a host is unclassified or a curated
-  host disappears, or if a *new* lookalike "official page" host appears. Verified by doctored copies
+  host disappears, or if a *new* "official page" host appears that is neither the vendor's own domain
+  nor carries recorded proof of vendor ownership. Verified by doctored copies
   in `TheGateActuallyFails`, and by hand: editing the committed host count made `--check` exit 1.
 - **`tools/probe_tls_key_exchange.py` + `tools/tests/test_tls_key_exchange_probe.py` (35 tests)** — the
   measurement harness for the one question the inventory refuses to guess, written so it cannot repeat the
@@ -156,11 +157,9 @@ looking red on the branch that pushed it. Re-running attempt 2 of run 4806332438
 “Check Cleaner source contracts and localization” and “Verify required CleanSweep regression suites” both
 passing. Making that group branch-scoped looks right but is a CI-behaviour change beyond this screening, so it
 is reported rather than made.
-- Two things the gate found that nobody had told us, recorded as `open_issues` in the document:
-  **`TomOrrowLink.OFFICIAL_PAGE` is `https://www.tom-orrow.io/`, a hyphenated lookalike of the
-  vendor's domain**, while every other Tomorrow.io reference in the tree uses `tomorrow.io` /
-  `app.tomorrow.io`, and no test asserted this constant's host. And **11 sensitive-tier hosts appear
-  nowhere in PRIVACY.md** — neither by hostname nor by an equivalent provider name — including
+- Two things the gate surfaced that nobody had told us. **The first one has since been checked, and my
+  reading of it was wrong** — see the correction below. The second stands:
+  **11 sensitive-tier hosts appear nowhere in PRIVACY.md** — neither by hostname nor by an equivalent provider name — including
   `api.duckduckgo.com`/`html.duckduckgo.com` (Live Guard's web lookup sends the user's question text),
   `api.bigdatacloud.net` and `nominatim.openstreetmap.org` (reverse geocoding sends coordinates).
   The tool compares aliases as well as hostnames, so this list is a genuine absence, not a wording
@@ -173,8 +172,51 @@ is reported rather than made.
   generated inventory rather than a paragraph.
 
 Still owner decisions, none of them implemented: whether to bundle Conscrypt behind a scoped
-provider, how to word any new PRIVACY.md lines, whether to correct the official-page constant, and
-the Secret Message suite question.
+provider, how to word any new PRIVACY.md lines, and the Secret Message suite question. The
+official-page question is resolved — see the correction below.
+
+### Correction, same day: `www.tom-orrow.io` is Tomorrow.io's own domain
+
+The gate flagged `TomOrrowLink.OFFICIAL_PAGE = https://www.tom-orrow.io/` because every other Tomorrow.io
+reference in the tree uses `tomorrow.io` or `app.tomorrow.io`, and I called it "a hyphenated lookalike of
+the vendor's domain" and wrote that "no test asserted this constant's host". Both statements were wrong.
+The flag was worth raising — an unverified host in a user-facing link is exactly what should stop being
+invisible — but the conclusion was drawn before checking.
+
+Checked on 8 December 2026, by the owner's phone screenshot and by fetching the live page here:
+
+* page title: *Tom Orrow — The man who knows the weather | **Tomorrow.io***;
+* a "**Born and raised at** Tomorrow.io" footer linking to `https://www.tomorrow.io/`;
+* social links to `facebook.com/Tomorrow.io` and `linkedin.com/company/tomorrow-io` — the company's own
+  profiles, which is not what a squatted lookalike normally points at;
+* the owner's third screenshot is the same Tom Orrow creative running **inside** `co.climacell.climacell`,
+  the vendor's own Android package, so this is a company campaign rather than a third-party page;
+* and `tools/tests/test_liveguard_rain_shortcut.py` has asserted the literal
+  `"https://www.tom-orrow.io/"` all along — my "no test covered it" was simply a bad grep, I had looked
+  only at `WeatherUpgradeAndBannerTest`.
+
+"Tom Orrow" is the brand reading *tomorrow* out loud as a person's name, which is why the hyphen exists.
+
+What changed in the gate, and why that is the useful outcome:
+
+* `www.tom-orrow.io` moved from `OFFICIAL_PAGE_KNOWN_EXCEPTIONS` into `OFFICIAL_PAGE_HOSTS`, and the
+  exception dict is now **empty by design** — an entry there means "unverified risk", not "workaround".
+* New rule `official_page_allow_list_is_fully_proved`: **any** allowed host that is not the vendor's own
+  registrable domain must carry an entry in `OFFICIAL_PAGE_HOST_PROOF` saying how ownership was
+  established. It fails closed on a host with no proof, on proof under 120 characters, on proof that
+  never says anything was verified/fetched/checked, and on a proof whose host has left the list.
+  That rule was written *because* widening a vendor set is the easy way to silence this gate — the old
+  failure message already said so, and this makes it structurally impossible to do quietly.
+* It caught its own first abuse immediately: I had added the bare apex `tom-orrow.io` "same as the www
+  form", and the check refused it (63 characters, and it asserted nothing). I never fetched the apex, so
+  it is not in the list. **Allowed only in the form actually checked.**
+* The finding is recorded in `docs/crypto-posture-inventory.json` under `resolved_issues`, including what
+  the first version got wrong, so the trail stays rather than being edited into a clean story.
+* 27 inventory tests now (was 22); six planted defects in the new rule were all caught.
+
+No app source changed for this: the constant was already right. `sensitive_privacy_gap_hosts` is
+unaffected, because a user-facing page host is not in a sensitive tier.
+
 
 ### Proposed next steps (one is now done, marked below)
 

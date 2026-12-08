@@ -362,7 +362,7 @@
     "tools/tests/test_tls_key_exchange_probe.py (35 tests; no network, stubbed openssl runner; asserts the inventory never reads probe output and no workflow runs the probe)"
   ],
   "new_findings_from_the_gate": [
-    "cleaner/src/main/java/com/universalrp/cleansweep/ui/TomOrrowLink.kt OFFICIAL_PAGE = https://www.tom-orrow.io/ is a hyphenated lookalike of the vendor domain used everywhere else in the weather code; no test covered this constant's host",
+    "CORRECTED, was: 'TomOrrowLink.OFFICIAL_PAGE = https://www.tom-orrow.io/ is a hyphenated lookalike of the vendor domain; no test covered this constant's host'. Checked the same day: www.tom-orrow.io IS Tomorrow.io's own campaign domain (page title ends '| Tomorrow.io', 'Born and raised at Tomorrow.io' links to www.tomorrow.io, social links to the company's own Facebook/LinkedIn, and the owner's screenshot shows the same creative inside the vendor's own app package co.climacell.climacell). And test_liveguard_rain_shortcut.py has asserted the literal URL all along, so 'no test covered it' was a bad grep.",
     "11 sensitive-tier hosts appear nowhere in PRIVACY.md by hostname or provider name, including api.duckduckgo.com, html.duckduckgo.com (Live Guard web lookup sends the question text), api.bigdatacloud.net and nominatim.openstreetmap.org (reverse geocoding sends coordinates)",
     "12 WebView references: WebView follows the Chromium stack and may already negotiate X25519MLKEM768 while the same app's OkHttp/HttpURLConnection traffic does not"
   ],
@@ -400,5 +400,26 @@
     "not_in_ci": "deliberate: a runner network is as unrepresentative of a phone as a sandbox network, and an assertion fails if any workflow starts running it",
     "limit_that_no_flag_fixes": "an OpenSSL reading describes server-side capability, never what a phone negotiated; the device-side measurement is still outstanding",
     "mutation_check": "six planted defects all caught; the sixth (a stale variable in main) needed the new end-to-end tests to be visible at all"
+  },
+  "official_page_finding_resolution": {
+    "resolved_utc": "2026-12-08",
+    "outcome": "constant was already correct; the finding and its wording were wrong and are retracted",
+    "evidence": [
+      "fetched https://www.tom-orrow.io/ — title \"Tom Orrow — The man who knows the weather | Tomorrow.io\"",
+      "footer \"Born and raised at Tomorrow.io\" -> https://www.tomorrow.io/",
+      "links to facebook.com/Tomorrow.io and linkedin.com/company/tomorrow-io",
+      "owner's screenshot: same Tom Orrow creative inside package co.climacell.climacell (vendor's own app)",
+      "tools/tests/test_liveguard_rain_shortcut.py pins the literal \"https://www.tom-orrow.io/\""
+    ],
+    "gate_changes": [
+      "www.tom-orrow.io moved from OFFICIAL_PAGE_KNOWN_EXCEPTIONS into OFFICIAL_PAGE_HOSTS",
+      "OFFICIAL_PAGE_KNOWN_EXCEPTIONS is now empty by design: an entry there means an unverified risk",
+      "new check official_page_allow_list_is_fully_proved: a non-vendor-domain allowed host must carry proof in OFFICIAL_PAGE_HOST_PROOF, failing on missing proof, proof under 120 characters, proof that never says anything was verified/fetched/checked, and orphan proofs",
+      "the rule rejected its own first entry: bare apex tom-orrow.io was dropped because it was never fetched — allowed only in the form actually checked",
+      "docs/crypto-posture-inventory.json gained resolved_issues, recording what the first version got wrong instead of editing the story clean"
+    ],
+    "tests": "27 inventory tests (was 22); six planted defects in the new rule all caught",
+    "unaffected": "no app source change (the constant was right); sensitive_privacy_gap_hosts unchanged — a user-facing page host is not in a sensitive tier",
+    "personal_data_note": "the owner screenshots show a saved home address in the app header; they are deliberately not copied into the repository"
   }
 }

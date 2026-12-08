@@ -41,12 +41,21 @@ The document therefore cannot drift into describing an older repository. Context
       on a normal network — but it has never produced a usable reading, because every machine available
       here rejects the hybrid group. It records `usable_as_posture: false` rather than a number, by
       design; see `docs/investigations/2026-12-08-ai-news-screening.md`.
-- [ ] **`TomOrrowLink.OFFICIAL_PAGE` points at `https://www.tom-orrow.io/` (owner decision; gate-carried
-      exception).** Every other Tomorrow.io reference in the tree uses the vendor domain
-      (`api.tomorrow.io`, `app.tomorrow.io`), the file comment says "External page only", and
-      `WeatherUpgradeAndBannerTest` only asserts the API-key URL's host — so nothing covered this
-      constant. Confirm the intended target, then fix the constant or record why the hyphen is correct.
-      Widening `OFFICIAL_PAGE_HOSTS` to make the gate pass is not an acceptable resolution.
+- [x] **`TomOrrowLink.OFFICIAL_PAGE` points at `https://www.tom-orrow.io/` — resolved 8 December 2026,
+      the constant was already right.** Checked live: `www.tom-orrow.io` is Tomorrow.io's own campaign
+      domain — the page title is "Tom Orrow — The man who knows the weather | Tomorrow.io", it links
+      "Born and raised at Tomorrow.io" to `https://www.tomorrow.io/`, it links the company's own Facebook
+      and LinkedIn, and the owner's screenshot shows the same creative inside the vendor's own app package
+      `co.climacell.climacell`. "Tom Orrow" is the brand reading *tomorrow* as a person's name, so the
+      hyphen is intentional. It now sits in `OFFICIAL_PAGE_HOSTS` with a `OFFICIAL_PAGE_HOST_PROOF` entry,
+      and `OFFICIAL_PAGE_KNOWN_EXCEPTIONS` is empty by design.
+      Two corrections to how this item was first written: it was **not** a lookalike, and it **was**
+      covered by a test — `tools/tests/test_liveguard_rain_shortcut.py` asserts this exact URL; the
+      original grep only looked at `WeatherUpgradeAndBannerTest`.
+      The gate got stricter rather than quieter: `official_page_allow_list_is_fully_proved` now fails if
+      any allowed host is not the vendor's own registrable domain **and** has no recorded proof, so
+      widening the vendor set without evidence is what goes red. It caught its own first abuse — the bare
+      apex `tom-orrow.io`, which nobody fetched, is therefore not allowed. No app source changed.
 - [ ] **11 sensitive-tier endpoints are described nowhere in `PRIVACY.md` (owner wording).** Including
       `api.duckduckgo.com`/`html.duckduckgo.com` — Live Guard's web lookup sends the user's question text —
       and `api.bigdatacloud.net`/`nominatim.openstreetmap.org` — reverse geocoding sends coordinates.

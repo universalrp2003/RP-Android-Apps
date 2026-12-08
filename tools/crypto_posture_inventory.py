@@ -194,9 +194,13 @@ USER_FACING_PAGES = {
     "docs.virustotal.com": "VirusTotal setup documentation link in SMS Guard.",
     "privacy.microsoft.com": "Microsoft privacy statement, opened from the SMS Guard cloud-voice "
         "consent dialog - the consent screen points the user at the provider's own policy.",
-    "www.tom-orrow.io": "Live Guard's TomOrrowLink.OFFICIAL_PAGE. NOTE: this is NOT the vendor's "
-        "domain - the rest of the weather code uses tomorrow.io and app.tomorrow.io, and the file "
-        "comment says 'External page only'. Recorded as an open issue, not an approval.",
+    "www.tom-orrow.io": "Live Guard's TomOrrowLink.OFFICIAL_PAGE. This is Tomorrow.io's own campaign "
+        "domain, not a lookalike: the page identifies itself as 'Tom Orrow - The man who knows the "
+        "weather | Tomorrow.io', carries a 'Born and raised at Tomorrow.io' link to "
+        "https://www.tomorrow.io/, links the company's Facebook and LinkedIn, and the same creative "
+        "runs inside the vendor's own app (package co.climacell.climacell). 'Tom Orrow' is the brand "
+        "reading tomorrow.io out loud as a person's name, so the hyphen is the point. Verified "
+        "2026-12-08 by fetching the live page; see official_page_hosts_proof.",
 }
 
 # Strings in production source that look like hosts but never become a request from the app.
@@ -265,19 +269,36 @@ USER_QUERY_HANDOFF = {
 # present as official is where a user judges whether our app is trustworthy.
 OFFICIAL_PAGE_HOSTS = {
     "tomorrow.io": {"tomorrow.io", "www.tomorrow.io", "app.tomorrow.io", "api.tomorrow.io",
-                    "weather.tomorrow.io", "docs.tomorrow.io"},
+                    "weather.tomorrow.io", "docs.tomorrow.io", "www.tom-orrow.io"},
 }
+# Proof for every allowed host that is NOT the vendor's own domain or a subdomain of it.
+#
+# Widening OFFICIAL_PAGE_HOSTS is the wrong way to answer this gate - "never widen the vendor set to
+# make a gate pass" is in the failure message for a reason. So the set is split: a host that shares
+# the vendor's registrable domain needs nothing further, and a host that merely *claims* to belong to
+# the vendor has to arrive with written evidence of how that was checked. The evidence is validated
+# at derivation time, so an unexplained addition stops the build instead of quietly becoming policy.
+OFFICIAL_PAGE_HOST_PROOF = {
+    "www.tom-orrow.io": "Verified 2026-12-08 by fetching https://www.tom-orrow.io/ live: the page "
+        "title is 'Tom Orrow - The man who knows the weather | Tomorrow.io', it renders a 'Born and "
+        "raised at Tomorrow.io' link to https://www.tomorrow.io/, it links facebook.com/Tomorrow.io "
+        "and linkedin.com/company/tomorrow-io, and the owner's screenshot shows the same Tom Orrow "
+        "creative served inside the vendor's own Android app (package co.climacell.climacell). The "
+        "hyphen is the brand reading 'tomorrow' as a person's name. The exact URL is also pinned by "
+        "tools/tests/test_liveguard_rain_shortcut.py, so it was already a deliberate constant.",
+}
+# A host is allowed only in the form that was actually checked. `tom-orrow.io` without the `www.` is
+# deliberately NOT in the set: it was never fetched, and an allow-list entry that reads "same as the
+# other one" is exactly the kind of unverified surface this list exists to keep out.
+MINIMUM_PROOF_LENGTH = 120
 OFFICIAL_PAGE_CONSTANTS = [
     ("cleaner/src/main/java/com/universalrp/cleansweep/ui/TomOrrowLink.kt", "OFFICIAL_PAGE", "tomorrow.io"),
 ]
-# Recorded, deliberately-allowed exceptions, so the gate passes today and fails the moment a new
-# lookalike appears. Resolve by owner decision: fix the constant or justify the host in writing.
-OFFICIAL_PAGE_KNOWN_EXCEPTIONS = {
-    ("cleaner/src/main/java/com/universalrp/cleansweep/ui/TomOrrowLink.kt", "OFFICIAL_PAGE"):
-        "https://www.tom-orrow.io/ is a hyphenated lookalike of the vendor domain tomorrow.io. The "
-        "tests only assert the API-key URL's host, so nothing covered this constant's host. Open "
-        "issue: confirm the intended target, then correct it or record why the hyphen is right.",
-}
+# Recorded, deliberately-allowed exceptions: a host we have NOT verified and therefore do not want to
+# put in the allow-list. It stays empty by design - an entry here is an open risk, not a workaround.
+# The host that used to sit here (www.tom-orrow.io) turned out to be the vendor's own campaign domain,
+# so it moved into OFFICIAL_PAGE_HOSTS with proof instead of remaining an apology.
+OFFICIAL_PAGE_KNOWN_EXCEPTIONS: dict[tuple[str, str], str] = {}
 
 # (json key, table) in report order. A host belongs to exactly one tier; the derivation refuses to
 # run if two tiers claim the same one, because the whole point of the tiers is the decision they drive.
@@ -291,6 +312,47 @@ TIERS = [
     ("public_data_endpoints", PUBLIC_DATA),
     ("not_a_request_strings", NOT_A_REQUEST),
 ]
+
+
+def is_vendor_domain(host: str, vendor: str) -> bool:
+    """True for the vendor's own registrable domain or any subdomain of it."""
+    return host == vendor or host.endswith("." + vendor)
+
+
+def hosts_needing_proof(hosts_by_vendor: dict[str, set[str]]) -> dict[str, str]:
+    """Allowed hosts that are NOT the vendor's own domain: `{host: vendor}`.
+
+    These are the only entries the allow-list can hide behind, so they are the only ones that have to
+    carry evidence. A host like `www.tomorrow.io` needs no proof - it is the vendor's domain by name.
+    """
+    return {host: vendor
+            for vendor, hosts in hosts_by_vendor.items() for host in sorted(hosts)
+            if not is_vendor_domain(host, vendor)}
+
+
+def proof_problems(hosts_by_vendor: dict[str, set[str]], proofs: dict[str, str]) -> list[str]:
+    """Every way the allow-list has outgrown the evidence recorded for it.
+
+    The rule cuts both ways: an unproved extra host is a security hole waiting to be called a vendor
+    host, and an orphan proof describes a host nobody is allowed to link to any more.
+    """
+    needed = hosts_needing_proof(hosts_by_vendor)
+    problems = []
+    for host, vendor in sorted(needed.items()):
+        proof = proofs.get(host, "")
+        if not proof:
+            problems.append(f"{host} (vendor {vendor}) is allowed without any proof; a host that is "
+                            "not the vendor's own domain has to say how ownership was checked, or it "
+                            "belongs in OFFICIAL_PAGE_KNOWN_EXCEPTIONS as an open risk instead")
+        elif len(proof) < MINIMUM_PROOF_LENGTH:
+            problems.append(f"{host}: proof is {len(proof)} characters, below the {MINIMUM_PROOF_LENGTH} "
+                            "needed to be checkable later")
+        elif not any(word in proof.lower() for word in ("verified", "fetched", "checked")):
+            problems.append(f"{host}: proof does not state what was verified, fetched or checked")
+    for host in sorted(set(proofs) - set(needed)):
+        problems.append(f"proof recorded for {host}, which is not an unproved extra host in the "
+                        "allow-list; delete the stale proof or explain the host")
+    return problems
 
 
 def production_sources() -> list[pathlib.Path]:
@@ -385,6 +447,12 @@ def evaluate(facts: dict) -> dict:
         "no_unrecorded_official_page_exception": sum(
             1 for page in official if not page["vendor_host_ok"]
         ) <= len(OFFICIAL_PAGE_KNOWN_EXCEPTIONS),
+        # The rule that makes widening the allow-list an act of evidence rather than of convenience:
+        # every allowed host that is not the vendor's own domain must say how ownership was established.
+        "official_page_allow_list_is_fully_proved": not proof_problems(
+            {vendor: set(hosts) for vendor, hosts in facts["official_page_allowed_hosts"].items()},
+            facts["official_page_host_proofs"],
+        ),
     }
 
 
@@ -469,11 +537,15 @@ def derive() -> dict:
                 f"FAIL CLOSED: {rel} presents {match.group(1)} to users as the official {vendor} page, "
                 f"but the host is not one of the vendor hosts {sorted(allowed)}. Fix the constant, or "
                 "record why this host is correct in OFFICIAL_PAGE_KNOWN_EXCEPTIONS and raise it as an "
-                "owner decision - never widen the vendor set to make a gate pass."
+                "owner decision. If checking proves the host really is the vendor's, it belongs in "
+                "OFFICIAL_PAGE_HOSTS *with* an entry in OFFICIAL_PAGE_HOST_PROOF saying how that was "
+                "established - never widen the vendor set to make a gate pass."
             )
         official_pages.append({
             "file": rel, "constant": constant, "url": match.group(1), "host": host,
             "vendor": vendor, "vendor_host_ok": host in allowed,
+            "is_vendor_domain": is_vendor_domain(host, vendor),
+            "proof": OFFICIAL_PAGE_HOST_PROOF.get(host),
             "recorded_exception": exception,
         })
 
@@ -515,6 +587,8 @@ def derive() -> dict:
         "endpoint_count": len(endpoints),
         "public_key_markers": public_key,
         "official_page_checks": official_pages,
+        "official_page_allowed_hosts": {vendor: sorted(hosts) for vendor, hosts in OFFICIAL_PAGE_HOSTS.items()},
+        "official_page_host_proofs": dict(sorted(OFFICIAL_PAGE_HOST_PROOF.items())),
         "privacy_md_names_host": len(privacy_named),
         "endpoints_not_named_in_privacy_md": privacy_unnamed,
         "sensitive_privacy_gap_hosts": privacy_gap,
@@ -601,18 +675,34 @@ def render(fresh: dict) -> str:
         "facts": fresh,
         "checks": evaluate(fresh),
         "tiers": {key: tier(mapping) for key, mapping in TIERS},
-        "open_issues": [
+        "resolved_issues": [
             {
-                "id": "official-page-lookalike",
+                "id": "official-page-hyphenated-host",
                 "where": "cleaner/src/main/java/com/universalrp/cleansweep/ui/TomOrrowLink.kt",
-                "what": next((page["recorded_exception"] for page in fresh["official_page_checks"]
-                              if page["recorded_exception"]), ""),
-                "why_it_matters": "A link we present as the official page is where a user decides "
-                    "whether to trust the app with an account. Every other Tomorrow.io reference in "
-                    "the tree uses the vendor domain.",
-                "owner_decision": "Confirm the intended URL, then correct the constant or record why "
-                    "the hyphenated host is right. Until then the gate carries it as an exception.",
+                "raised": "2026-12-08 by this gate",
+                "resolved": "2026-12-08, same day, by checking the live site",
+                "conclusion": "www.tom-orrow.io is Tomorrow.io's own campaign domain, not a lookalike "
+                    "and not a squatted one. Allowed now with proof, with no recorded exception.",
+                "corrects": "The first version of this finding called it 'a hyphenated lookalike of the "
+                    "vendor domain' and said no test covered the constant's host. Both were wrong: the "
+                    "page identifies itself as Tomorrow.io and links back to it, and "
+                    "tools/tests/test_liveguard_rain_shortcut.py has asserted this exact URL all along.",
+                "evidence": [
+                    "https://www.tom-orrow.io/ title: 'Tom Orrow - The man who knows the weather | "
+                    "Tomorrow.io'",
+                    "footer 'Born and raised at Tomorrow.io' links to https://www.tomorrow.io/",
+                    "page links facebook.com/Tomorrow.io and linkedin.com/company/tomorrow-io",
+                    "owner's phone screenshot: the same Tom Orrow creative inside the vendor's app, "
+                    "package co.climacell.climacell",
+                    "tools/tests/test_liveguard_rain_shortcut.py pins the literal URL",
+                ],
+                "what_it_taught": "The gate did its job - an unverified host in a user-facing link "
+                    "stopped being invisible. What was wrong was the conclusion drawn before checking. "
+                    "So the allow-list now refuses to accept a non-vendor domain without recorded "
+                    "evidence, which turns this class of finding into a rule instead of an opinion.",
             },
+        ],
+        "open_issues": [
             {
                 "id": "build-time-relay-hosts-invisible",
                 "where": "oorarivippu/src/main/java/com/oorarivippu/voiceannouncer/family/FamilyRepository.kt",

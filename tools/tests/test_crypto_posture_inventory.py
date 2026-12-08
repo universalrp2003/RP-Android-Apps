@@ -14,9 +14,14 @@ What this gate protects:
   deciding to change the document first;
 * every network endpoint in production Kotlin is classified into exactly one tier, and every tier
   host is still referenced somewhere — a tier entry with zero mentions describes an older repository;
-* a user-facing "official page" constant points at a vendor host. `OFFICIAL_PAGE_KNOWN_EXCEPTIONS`
-  carries the one that currently does not, so the rule is enforced today and its exception is
-  written down instead of hidden;
+* a user-facing "official page" constant points at a vendor host, and every allowed host that is NOT
+  the vendor's own registrable domain arrives with recorded evidence of how ownership was checked.
+  `OFFICIAL_PAGE_KNOWN_EXCEPTIONS` is the place for a host that has no such evidence yet, and it is
+  deliberately empty — an entry there is an open risk, not a workaround. The host that used to sit
+  there, `www.tom-orrow.io`, turned out to be Tomorrow.io's own campaign domain and moved into the
+  allow-list with proof. That rule exists because the first write-up called it a lookalike and said no
+  test covered it; both were wrong, and widening a security list on an unverified guess is how this
+  gate gets defeated from inside;
 * the MLS suite identity in the native crates and the user-visible suite string stay what they are.
 
 None of this opens a socket, changes an APK, or claims that anything here is secure.
@@ -150,12 +155,57 @@ class RecordedFactsAreTrue(unittest.TestCase):
                 "OFFICIAL_PAGE_HOSTS to make this pass.",
             )
 
-    def test_the_recorded_official_page_exception_is_honest_about_being_an_exception(self) -> None:
-        bad = [page for page in self.fresh["official_page_checks"]
-               if not page["vendor_host_ok"]]
-        self.assertEqual(1, len(bad), "the lookalike-host exception count changed; re-read the issue")
-        self.assertIn("tom-orrow.io", bad[0]["url"])
-        self.assertIn("lookalike", bad[0]["recorded_exception"])
+    def test_no_official_page_host_is_carried_as_an_unresolved_exception(self) -> None:
+        # The exception dict is a to-do list, not an escape hatch: it must stay empty unless somebody
+        # is deliberately carrying a known, named risk.
+        self.assertEqual({}, TOOL_MODULE.OFFICIAL_PAGE_KNOWN_EXCEPTIONS,
+                         "an official-page host is allowed only by exception; verify it and add proof, "
+                         "or fix the constant")
+
+    def test_the_hyphenated_tomorrow_host_is_allowed_because_it_was_verified(self) -> None:
+        page = [one for one in self.fresh["official_page_checks"] if "tom-orrow" in one["url"]]
+        self.assertEqual(1, len(page), "TomOrrowLink.OFFICIAL_PAGE disappeared from the gate")
+        self.assertTrue(page[0]["vendor_host_ok"], "www.tom-orrow.io is no longer in the vendor set")
+        self.assertFalse(page[0]["is_vendor_domain"],
+                         "it is not a *.tomorrow.io host, so it has to carry proof — do not reclassify "
+                         "it to dodge the rule")
+        self.assertTrue(page[0]["proof"], "an unproved host is exactly what this rule exists to stop")
+
+    def test_every_extra_vendor_host_is_proved_and_every_proof_is_used(self) -> None:
+        self.assertEqual([], TOOL_MODULE.proof_problems(
+            TOOL_MODULE.OFFICIAL_PAGE_HOSTS, TOOL_MODULE.OFFICIAL_PAGE_HOST_PROOF),
+            "the official-page allow-list has outgrown its evidence")
+        self.assertEqual({"www.tom-orrow.io"},
+                         set(TOOL_MODULE.hosts_needing_proof(TOOL_MODULE.OFFICIAL_PAGE_HOSTS)),
+                         "the set of hosts needing proof changed; re-check each one before editing "
+                         "this expectation")
+
+    def test_is_vendor_domain_separates_the_vendors_own_name_from_claims(self) -> None:
+        for host in ("tomorrow.io", "www.tomorrow.io", "api.tomorrow.io", "a.b.tomorrow.io"):
+            self.assertTrue(TOOL_MODULE.is_vendor_domain(host, "tomorrow.io"), host)
+        for host in ("tom-orrow.io", "www.tom-orrow.io", "tomorrowio.com",
+                     "tomorrow.io.evil.example", "nottomorrow.io", ""):
+            self.assertFalse(TOOL_MODULE.is_vendor_domain(host, "tomorrow.io"), host)
+
+    def test_the_proof_rule_refuses_thin_or_stale_evidence(self) -> None:
+        hosts = {"tomorrow.io": {"www.tomorrow.io", "www.lookalike.io"}}
+        full = TOOL_MODULE.OFFICIAL_PAGE_HOST_PROOF["www.tom-orrow.io"]
+        self.assertTrue(any("without any proof" in x
+                            for x in TOOL_MODULE.proof_problems(hosts, {})))
+        self.assertTrue(any("below" in x for x in TOOL_MODULE.proof_problems(
+            hosts, {"www.lookalike.io": "It seemed fine."})))
+        thin = full
+        for word in ("Verified", "verified", "fetched", "checked"):
+            thin = thin.replace(word, "hearsay")
+        self.assertTrue(any("does not state" in x for x in TOOL_MODULE.proof_problems(
+            hosts, {"www.lookalike.io": thin})),
+            "a long proof that says nothing was checked must still fail")
+        self.assertTrue(any("stale" in x for x in TOOL_MODULE.proof_problems(
+            {"tomorrow.io": {"www.tomorrow.io"}}, {"www.tom-orrow.io": full})))
+        # And the legitimately allowed host must pass on its own evidence, or the rule is only noise.
+        self.assertEqual([], TOOL_MODULE.proof_problems(
+            {"tomorrow.io": {"www.tomorrow.io", "www.tom-orrow.io"}},
+            {"www.tom-orrow.io": full}))
 
 
 class TheGateActuallyFails(unittest.TestCase):
@@ -205,6 +255,16 @@ class TheGateActuallyFails(unittest.TestCase):
             "vendor": "tomorrow.io", "vendor_host_ok": False, "recorded_exception": None,
         })
         self.assertFalse(TOOL_MODULE.evaluate(doctored)["no_unrecorded_official_page_exception"])
+
+    def test_gate_fails_when_the_allow_list_gains_an_unproved_host(self) -> None:
+        # The other half of the same story: adding a plausible lookalike to the *vendor set* is the
+        # move that would make the old rule quiet, so it has to go red on its own.
+        doctored = copy.deepcopy(self.fresh)
+        doctored["official_page_allowed_hosts"] = {
+            "tomorrow.io": sorted(set(self.fresh["official_page_allowed_hosts"]["tomorrow.io"])
+                                  | {"www.tomorrow-io.app"})}
+        self.assertFalse(TOOL_MODULE.evaluate(doctored)["official_page_allow_list_is_fully_proved"],
+                         "a host added to the vendor set without proof must fail the gate")
 
 
 if __name__ == "__main__":
