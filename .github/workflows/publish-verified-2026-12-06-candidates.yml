@@ -1,6 +1,6 @@
 name: Publish the owner-approved Live Guard or Tamilan Keyboard candidate
 
-# One verify-or-publish workflow for the two 6 December 2026 releases, instead of a new
+# One verify-or-publish workflow for the owner-approved Live Guard and Tamilan Keyboard releases, instead of a new
 # per-version receipt script each time (docs/investigations/2026-12-one-off-scripts.md recommends
 # exactly this shape for new releases). It never rebuilds and never replaces an existing release:
 # it downloads the pinned signed candidate, re-checks identity, signer, permissions and the exact
@@ -16,6 +16,7 @@ on:
       - "docs/approved-2026-12-06-candidates.json"
       - "releases/live-guard-v3.14.md"
       - "releases/tamilan-keyboard-v1.10.md"
+      - "releases/tamilan-keyboard-v1.11.md"
   workflow_dispatch:
     inputs:
       app:
