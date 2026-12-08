@@ -38,7 +38,7 @@ class VideoCandidateGuardrails(unittest.TestCase):
                        'holder?.hangup()', 'Turn camera off', 'Switch to rear camera'):
             self.assertIn(needle, panel)
         media = (JAVA / 'VideoMediaPeer.kt').read_text()
-        self.assertIn('DirectVoiceIce.servers()', media)
+        self.assertIn('DirectVoiceIce.servers(DirectTurnSettings.configuration())', media)
         self.assertIn('VideoSdpPolicy.authenticatedFingerprint', media)
         self.assertIn('camera?.suspendFrames()', media)
         coordinator = (JAVA / 'VideoCallCoordinator.kt').read_text()

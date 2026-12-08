@@ -1,5 +1,7 @@
 package com.rpideas.secretmessage.wifitest
 
+import com.rpideas.secretmessage.preview.BuildConfig
+
 /**
  * How the two phones are connected, drawn as a diagram the person can actually read.
  *
@@ -75,8 +77,8 @@ internal object ConnectionDiagram {
     const val MLS_SUITE = "MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519"
 
     /**
-     * Both STUN servers used for call media. Chat never uses these, and neither relays anything:
-     * STUN only tells a phone what its own public address looks like.
+     * The default STUN servers used for call media. Chat never uses these; STUN only reports an
+     * address. The unpublished Phone to Phone build can additionally use runtime TURN servers.
      */
     val STUN_SERVERS = listOf("stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302")
 
@@ -324,7 +326,9 @@ internal object ConnectionDiagram {
         "Over the Internet" to "TLS 1.3 WebSocket to the relay, with MLS sealed inside it",
         "Same Wi-Fi" to "Plain TCP on the private network, with MLS sealed inside it",
         "Call media" to "WebRTC over STUN: " + STUN_SERVERS.joinToString(", ") +
-            " — the address is reported back by Cloudflare and Google, nothing is relayed (no TURN)",
+            if (BuildConfig.DIAGNOSTIC_TURN_AVAILABLE)
+                " — the address is reported back by Cloudflare and Google; TURN relays media only after explicit setup"
+            else " — the address is reported back by Cloudflare and Google, nothing is relayed (no TURN)",
         "Stored on the relay" to "Nothing. It forwards bytes and keeps no copy.",
         "Stored on the phones" to "Encrypted, until the message lifetime you chose runs out.",
     )

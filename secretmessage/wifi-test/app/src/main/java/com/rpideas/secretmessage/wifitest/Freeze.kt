@@ -35,6 +35,8 @@ internal object Freeze {
     /** Applies the freeze now. Safe to call when already frozen. */
     fun apply(context: Context) {
         val app = context.applicationContext
+        // A frozen app must not retain a runtime relay credential or use it after being unfrozen.
+        DirectTurnSettings.disable()
         wasReady = wasReady || ReadyMode.enabled(app)
         val session = WifiChat.existing()
         endedChat = session?.isOpen() == true
