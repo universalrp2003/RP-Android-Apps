@@ -205,12 +205,17 @@ def verify_candidate(app: str, repo: str, work: Path) -> tuple[dict, Path, str]:
     return pin, apk_path, apk_sha
 
 
-def publish(app: str):
+def publish(app: str, *, publish_release: bool):
     if os.environ.get('GITHUB_REF') != 'refs/heads/main':
-        raise ValueError('Publications may only be dispatched from main')
+        raise ValueError('Candidate verification/publication may only be dispatched from main')
     repo = os.environ['GH_REPO']
     work = Path(tempfile.mkdtemp(prefix='rp-approved-candidate-'))
     pin, apk_path, apk_sha = verify_candidate(app, repo, work)
+    print(f"Verified pinned candidate: {pin['title']}\nAPK: {apk_path.name}\n"
+          f"Bytes: {pin['apk_bytes']:,}\nSHA-256: {apk_sha}\n")
+    if not publish_release:
+        print('Verification-only run: no tag or release was created.')
+        return
     notes = ROOT / pin['notes']
     if not notes.is_file():
         raise FileNotFoundError('Reviewed release notes are missing')
@@ -261,9 +266,11 @@ def publish(app: str):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--app', choices=tuple(CANDIDATES), required=True)
+    parser.add_argument('--publish', action='store_true',
+                        help='Create and publish the stable GitHub release (otherwise verify only)')
     args = parser.parse_args()
     try:
-        publish(args.app)
+        publish(args.app, publish_release=args.publish)
     except Exception as error:
         print(f'::error title=Candidate publication refused::{error}', file=sys.stderr)
         raise

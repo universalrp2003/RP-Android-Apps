@@ -4,12 +4,17 @@ on:
   workflow_dispatch:
     inputs:
       app:
-        description: Publish one exact, pinned candidate (dispatch separate runs)
+        description: Verify or publish one exact, pinned candidate
         type: choice
         required: true
         options:
           - appdisabler
           - tvguard
+      publish_release:
+        description: Publish the stable GitHub release after candidate verification (leave off for a no-publication dry run)
+        type: boolean
+        required: true
+        default: false
 
 permissions:
   contents: write
@@ -28,6 +33,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       APPROVED_APP: ${{ inputs.app }}
+      PUBLISH_RELEASE: ${{ inputs.publish_release }}
     steps:
       - name: Checkout publication source and immutable receipts
         uses: actions/checkout@v7
@@ -53,4 +59,9 @@ jobs:
           fi
 
       - name: Verify candidate provenance, APK identity, and publish the exact APK
-        run: python3 tools/publish_approved_tv_candidates.py --app "$APPROVED_APP"
+        run: |
+          args=(--app "$APPROVED_APP")
+          if [[ "$PUBLISH_RELEASE" == "true" ]]; then
+            args+=(--publish)
+          fi
+          python3 tools/publish_approved_tv_candidates.py "${args[@]}"

@@ -38,9 +38,13 @@ class ApprovedCandidatePublisherTests(unittest.TestCase):
         self.assertIn('workflow_dispatch:', workflow)
         self.assertIn("if: github.ref == 'refs/heads/main'", workflow)
         self.assertIn('type: choice', workflow)
+        self.assertIn('publish_release:', workflow)
+        self.assertIn('default: false', workflow)
+        self.assertIn('args+=(--publish)', workflow)
         self.assertIn('cancel-in-progress: false', workflow)
-        self.assertIn('python3 tools/publish_approved_tv_candidates.py --app "$APPROVED_APP"', workflow)
-        self.assertIn("if os.environ.get('GITHUB_REF') != 'refs/heads/main'", (ROOT / 'tools/publish_approved_tv_candidates.py').read_text())
+        script = (ROOT / 'tools/publish_approved_tv_candidates.py').read_text()
+        self.assertIn("if os.environ.get('GITHUB_REF') != 'refs/heads/main'", script)
+        self.assertIn('if not publish_release:', script)
 
     def test_release_notes_disclose_device_test_limits_in_both_languages(self):
         for app, pin in publisher.CANDIDATES.items():
