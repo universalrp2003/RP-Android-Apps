@@ -115,7 +115,7 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         self.assertEqual('Animal Sounds',sounds['name'])
         self.assertEqual('com.universalrp.animalvoice.experimental',sounds['packageName'])
         # The Store 0.18 fallback is frozen at Radio 1.31 and Secret Message 1.1.3; the live feed may safely advance.
-        dynamic_ids = ('radio', 'tvguard', 'secretmessage', 'liveguard')
+        dynamic_ids = ('radio', 'tvguard', 'appdisabler', 'secretmessage', 'liveguard')
         self.assertEqual([a for a in bundled if a['id'] not in ('kurippu', 'tamilkeyboard', 'phonetophone', *dynamic_ids)],
                          [a for a in current['apps'] if a['id'] not in dynamic_ids])
         bundled_secret = next(a for a in bundled if a['id'] == 'secretmessage')

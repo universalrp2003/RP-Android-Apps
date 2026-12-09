@@ -150,22 +150,22 @@
       "name": "Android TV Guard",
       "tamilName": "டிவி காவலன்",
       "packageName": "com.universalrp.tvguard",
-      "version": "1.5.6",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tvguard-v1.5.6/Android-TV-Guard-v1.5.6.apk",
+      "version": "1.5.7",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tvguard-v1.5.7/Android-TV-Guard-v1.5.7.apk",
       "size": 11899863,
-      "sha256": "e0594a4e8f921e913a1cd73c63028ab164fd1842e3e68271617565e3d8abb633",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tvguard-v1.5.6"
+      "sha256": "bdc38e02681bd751d02161838b2e93fd6103058890f95e2d8fa9df997dfab078",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tvguard-v1.5.7"
     },
     {
       "id": "appdisabler",
       "name": "System App Disabler",
       "tamilName": "சிஸ்டம் செயலி முடக்கி",
       "packageName": "com.universalrp.appdisabler",
-      "version": "0.5.1",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/system-app-disabler-v0.5.1/System-App-Disabler-v0.5.1.apk",
-      "size": 11685141,
-      "sha256": "d2336e614f52cfb035a64fa3cbf739bbc823d6b67d6c5c32951ac7dde9ae230a",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/system-app-disabler-v0.5.1"
+      "version": "0.5.5",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/system-app-disabler-v0.5.5/System-App-Disabler-v0.5.5.apk",
+      "size": 11701525,
+      "sha256": "bb5c75c2d3258346b0d7352537ebd73fc8e1b133fc22f7f59101ae3d90fad7a0",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/system-app-disabler-v0.5.5"
     }
   ]
 }
