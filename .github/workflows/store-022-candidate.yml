@@ -117,6 +117,15 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 2048 -cores 2
           script: python3 tamilanstore/tools/signed-upgrade-022-smoke.py release-assets/Tamilan-Store-v0.22.apk "$RUNNER_TEMP/Tamilan-Store-v0.20.apk"
 
+      - name: Upload Android 15 upgrade evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: tamilan-store-0.22-android15-evidence
+          path: store-022-upgrade-results/
+          retention-days: 7
+          if-no-files-found: warn
+
       - name: Recheck exact APK digest after emulator
         run: cd release-assets && sha256sum --check Tamilan-Store-v0.22.sha256
 
