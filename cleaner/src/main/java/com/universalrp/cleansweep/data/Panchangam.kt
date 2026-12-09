@@ -244,11 +244,27 @@ internal object Panchangam {
 
     /**
      * Sunrise at this place on the civil date [date], as a UTC instant, or null when the Sun does not rise
-     * (polar day or night). Altitude -0.833 degrees, the standard refracted solar limb.
+     * on that day (polar day or night).
+     *
+     * Meeus' day number `n` is anchored to noon at Greenwich, so the first candidate it produces is the
+     * transit of the PREVIOUS evening at east longitudes: right time of day, wrong day. This was caught by
+     * CI - `sunriseUtcMillis(CHENNAI, 2026-12-24)` returned 2026-12-23 06:27 IST, and only the day-number
+     * test noticed because a Chennai sunrise is 06:27 on both days. So the candidates around `n` are
+     * scanned and the one that actually falls on [date] locally is returned. Keep that check; do not
+     * "simplify" it back to a single `n`.
      */
     fun sunriseUtcMillis(place: PanchangaPlace, date: LocalDate): Long? {
         val base = date.toEpochDay().toDouble() + 2440587.5
-        val n = floor(base - 2451545.012 + place.longitudeDeg / 360.0)
+        val first = floor(base - 2451545.012 + place.longitudeDeg / 360.0)
+        for (shift in -1..2) {
+            val candidate = sunriseForTransitDay(place, first + shift) ?: continue
+            if (place.localDateOf(candidate) == date) return candidate
+        }
+        return null
+    }
+
+    /** Altitude -0.833 degrees: the standard refracted solar limb, for one of Meeus' transit day numbers. */
+    private fun sunriseForTransitDay(place: PanchangaPlace, n: Double): Long? {
         val star = n - place.longitudeDeg / 360.0
         val m = norm(357.5291 + 0.98560028 * star)
         val c = 1.9148 * sin(m * DEG) + 0.02 * sin(2 * m * DEG) + 0.0003 * sin(3 * m * DEG)
