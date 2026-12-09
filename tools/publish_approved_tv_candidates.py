@@ -228,7 +228,7 @@ def publish(app: str, *, publish_release: bool):
     checksum_path = work / (pin['apk_name'] + '.sha256')
     checksum_path.write_text(f'{apk_sha}  {pin["apk_name"]}\n')
     run(['gh', 'release', 'create', pin['tag'], str(apk_path), str(checksum_path),
-         '--repo', repo, '--draft', '--latest=false', '--target', pin['source'],
+         '--repo', repo, '--draft', '--target', pin['source'],
          '--title', pin['title'], '--notes-file', str(notes)])
 
     staged = work / 'public-check'
@@ -239,7 +239,12 @@ def publish(app: str, *, publish_release: bool):
     if hashlib.sha256(public_apk.read_bytes()).hexdigest() != apk_sha:
         raise ValueError('Draft release download differs from the verified candidate APK')
 
-    run(['gh', 'release', 'edit', pin['tag'], '--repo', repo, '--draft=false', '--latest=false'])
+    # GitHub CLI's --latest is a one-way flag; pass the REST API's explicit string enum
+    # so publishing this app does not displace an unrelated repository-wide Latest release.
+    release_to_publish = api(repo, f'releases/tags/{pin["tag"]}')
+    run(['gh', 'api', '--method', 'PATCH',
+         f'repos/{repo}/releases/{release_to_publish["id"]}',
+         '-F', 'draft=false', '-f', 'make_latest=false'])
     release = None
     for attempt in range(8):
         release = api(repo, f'releases/tags/{pin["tag"]}')
