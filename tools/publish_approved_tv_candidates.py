@@ -158,12 +158,18 @@ def verify_candidate(app: str, repo: str, work: Path) -> tuple[dict, Path, str]:
             apk_bytes = archive.read(by_name['Android-TV-Guard-1.5.7-signed-candidate.apk'])
             listed_sha = archive.read(by_name['Android-TV-Guard-1.5.7-signed-candidate.sha256']).decode().split()[0]
             receipt = json.loads(archive.read(by_name['verification.json']))
-            if (receipt.get('package'), receipt.get('versionName'), receipt.get('versionCode'),
-                    receipt.get('signerSha256'), receipt.get('sourceCommit'), receipt.get('workflowRun'),
-                    receipt.get('exactCandidateInstalledAndTested'), receipt.get('published')) != (
-                    pin['package'], pin['version'], pin['version_code'], SIGNER, pin['source'],
-                    pin['run'], True, False):
-                raise ValueError('TV candidate receipt does not match the pinned tested build')
+            receipt_pins = {
+                'package': pin['package'], 'versionName': pin['version'],
+                'versionCode': pin['version_code'], 'signerSha256': SIGNER,
+                'sourceCommit': pin['source'], 'workflowRun': pin['run'],
+                'exactCandidateInstalledAndTested': True, 'published': False,
+            }
+            receipt_mismatches = [
+                f'{key}: got {receipt.get(key)!r}, expected {expected!r}'
+                for key, expected in receipt_pins.items() if receipt.get(key) != expected
+            ]
+            if receipt_mismatches:
+                raise ValueError('TV candidate receipt mismatch: ' + '; '.join(receipt_mismatches))
             if listed_sha != receipt.get('apkSha256') or len(apk_bytes) != receipt.get('apkBytes'):
                 raise ValueError('TV candidate member bytes do not match the included receipt')
             pin['apk_sha256'] = listed_sha
