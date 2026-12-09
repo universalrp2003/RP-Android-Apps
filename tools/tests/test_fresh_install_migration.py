@@ -73,8 +73,9 @@ class FreshInstallMigrationTest(unittest.TestCase):
 
     def test_replacement_releases_have_unique_version_codes_and_migration_notes(self):
         modules = {
-            # 3.14 is published: the owner tested the Wi-Fi percentage on the phone on 7 December.
-            'cleaner': ('3.14', '119', 'live-guard-v3.14'),
+            # 3.14 is published; 3.15 is the owner-authorized next candidate (Tamil date line,
+            # rain graph scaling, storm rows only when the saved place is threatened).
+            'cleaner': ('3.15', '120', 'live-guard-v3.15'),
             'radio': ('1.33', '33', 'ramesh-radio-v1.33'),
             'equalizer': ('1.11', '12', 'pulseeq-v1.11'),
             'vocalremover': ('0.1.16', '17', 'rp-vocal-remover-studio-v0.1.16'),
