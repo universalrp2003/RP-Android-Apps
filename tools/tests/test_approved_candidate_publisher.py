@@ -25,6 +25,15 @@ class ApprovedCandidatePublisherTests(unittest.TestCase):
                 self.assertTrue((ROOT / pin['notes']).is_file())
                 self.assertTrue(pin['steps'])
 
+    def test_precreated_release_tag_must_point_directly_to_pinned_source(self):
+        tag = 'system-app-disabler-v0.5.5'
+        source = publisher.CANDIDATES['appdisabler']['source']
+        publisher.validate_remote_tag(tag, source, 0, f'{source}\trefs/tags/{tag}\n', '')
+        with self.assertRaisesRegex(ValueError, 'does not point directly at pinned source'):
+            publisher.validate_remote_tag(tag, source, 0, f'other\\trefs/tags/{tag}\\n', '')
+        with self.assertRaises(RuntimeError):
+            publisher.validate_remote_tag(tag, source, 1, '', 'network failure')
+
     def test_pins_match_the_recorded_appdisabler_apk_digest(self):
         pin = publisher.CANDIDATES['appdisabler']
         digest = (ROOT / 'docs/appdisabler-candidate-build-digest.md').read_text()
