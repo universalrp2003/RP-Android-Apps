@@ -161,7 +161,7 @@ def verify_candidate(app: str, repo: str, work: Path) -> tuple[dict, Path, str]:
             receipt_pins = {
                 'package': pin['package'], 'versionName': pin['version'],
                 'versionCode': pin['version_code'], 'signerSha256': SIGNER,
-                'sourceCommit': pin['source'], 'workflowRun': pin['run'],
+                'sourceCommit': pin['source'], 'workflowRun': str(pin['run']),
                 'exactCandidateInstalledAndTested': True, 'published': False,
             }
             receipt_mismatches = [
