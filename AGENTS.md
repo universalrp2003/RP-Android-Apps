@@ -604,3 +604,33 @@ Owner now authorizes publication of this corrected Live Guard version only, afte
 - Promotion41312659562/job124866111589 SUCCESS. Public release430611845/APK698463228/checksum698463220 at2026-11-01T13:44:12Z, exact11521755B/SHA13ce20550e9493f6492a399e5bfad72d8fdd95af9e7d0838b7fd0219f543bfec. Sourcec4331d91/artifact13085047634, no rebuild. Draft/public downloads verified; prior public asset identities/digests preserved. Never rerun this now-completed publisher or replace public tag/assets.
 - Website/feeds/source directory advance only after this successful publication. Three manually reviewed owner screenshot crops exclude all contacts/status/navigation bars and strip EXIF; matching Store assets staged for a future authorized Store build only. Current public Store0.9 and other accepted APKs remain unchanged. Gallery byte pins/provenance in docs/launcher-1.7-gallery-review.json. No raw owner screenshots added.
 - Main-only Pages verification now checks live HTML/date/12+13-app feeds, all four exact public APK/ZIP pairs and all three safe Launcher gallery images. Source302Python/localization checks passed; final branch CI/merge/deployment/live result must still be observed before claiming website complete. Owner acceptance is not independent installed-phone hash, actual hardware audio, emergency call, Google or all-OEM proof.
+
+## Live Guard — owner UI corrections, 9 December 2026
+
+- Owner reviewed live-phone screenshots of the Rain & safety screen, the widget and the notification path,
+  and gave five direct instructions. Recorded here because two of them supersede earlier standing lines.
+- **"Remove that word everywhere" — the regional/local qualifier is off every user-facing disaster
+  surface.** Applies to the spoken add-on (`NewsDisasterPolicy.speech`), the silent notification body
+  (`DisasterUpdateNotifier`), the widget rows and state lines (`DisasterWidgetCache`,
+  `CompactWidgetPolicy`), the what's-new copy (`FeatureUpdatesNotice`) and the weather screen
+  (`SimpleWeatherScreen`). **This supersedes** the "keep one concise regional-not-local qualification"
+  requirement in the 2 November 2026 disaster-speech correction above. What is deliberately KEPT, because
+  it guards a different mistake: **"not an all-clear"** (`ஆபத்தில்லை என்பதல்ல`) on the widget states and
+  "GDACS Green is not an all-clear for your place" on the screen — reading "no report listed" as "you are
+  safe" is still forbidden, and `test_liveguard_293_corrections.py` plus
+  `test_liveguard_signal_followup.py` enforce it. The signal-followup gate used to assert the removed
+  phrase was *present*; it now asserts it is *absent*.
+- **Cyclone speech shape, exactly as asked:** place named once with the distance from it — "ஆலங்குடியில்
+  இருந்து 800 கிலோமீட்டர் தொலைவில் இருக்கிறது. அங்கு காற்றின் வேகம் 76 கிலோமீட்டர்." No "சேமித்த இடம்" and no
+  "கைப்பேசி இருப்பிடம்" lead: how the fix was obtained is our pipeline detail, not user information. Source
+  and dated position stay, so the numbers remain checkable.
+- **Rain graph: no plot when nothing is falling.** A window whose samples are all `0.0 mm/h` drew an empty
+  framed chart on the screen and in the widget. Decision is one function, `RainChartPolicy.allDry`, used by
+  both surfaces. An empty window is NOT dry and a non-finite/negative rate is NOT dry: "no data" and "no
+  rain" stay different statements.
+- **Status pill: no `W` letter.** The Wi-Fi reading is a bare percentage now, told apart from the SIM only
+  by coming first and by the shared dBm scale. The instrumentation test asserts that order.
+- Still open from the same review, not yet implemented: the Tamil date preamble for the day's first news
+  announcement (இன்று <n> <month>, <கார்த்திகை n> <வாரநாள்>, <தேய்பிறை/வளர்பிறை>, plus அம்மாவாசை/பௌர்ணமி
+  when it is one). No Tamil almanac helper exists in this repo, so it needs one, and the lunar fields must
+  be computed and labelled as an approximation — never presented as a temple or panchangam authority.

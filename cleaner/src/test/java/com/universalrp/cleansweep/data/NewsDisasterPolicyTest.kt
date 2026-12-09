@@ -40,13 +40,19 @@ class NewsDisasterPolicyTest {
     @Test fun futureActualRejected() { assertNull(NewsDisasterPolicy.observed(event,timeline(row(at=now+1)),home,now)) }
     @Test fun unsupportedWindNotZero() { val e=NewsDisasterPolicy.observed(event,timeline(row(wind=0.0)),home,now)!!;assertNull(e.windKmh);assertFalse(NewsDisasterPolicy.speech(listOf(e),home,false).contains("wind")) }
     @Test fun unitlessMovementZeroNeverStationary() { val e=NewsDisasterPolicy.observed(event,timeline(row()),home,now)!!;val s=NewsDisasterPolicy.speech(listOf(e),home,false);assertFalse(s.contains("movement speed"));assertFalse(s.contains("movement speed 0")) }
-    @Test fun homeExplicitNotCurrentPhone() { val s=NewsDisasterPolicy.speech(listOf(event),home,false);assertTrue(s.contains("Saved reference"));assertTrue(s.contains("report reference point"));assertFalse(s.contains("from your phone"));assertTrue(s.contains("not local danger warnings")) }
-    @Test fun phoneSampleTimeExplicit() { val s=NewsDisasterPolicy.speech(listOf(event),home.copy(phone=true),false);assertTrue(s.contains("Phone location"));assertFalse(s.contains("Saved reference")) }
-    @Test fun tamilLabelsHomeAndUnavailable() { val s=NewsDisasterPolicy.speech(listOf(event),home,true);assertTrue(s.contains("சேமித்த இடம்"));assertFalse(s.contains("கிடைக்கவில்லை"));assertFalse(s.contains("Green")) }
+    // Owner, 9 December 2026: speech names the place and stops announcing *how* the place was obtained.
+    // "Saved reference" / "Phone location" described our data pipeline, not something a listener can act
+    // on. The dated position wording stays: it is what makes the distance checkable.
+    @Test fun placeIsNamedAndItsSourceIsNeverAnnounced() { val s=NewsDisasterPolicy.speech(listOf(event),home,false);assertFalse(s.contains("Saved reference"));assertFalse(s.contains("Phone location"));assertTrue(s.contains("From Test town"));assertTrue(s.contains("report reference point"));assertFalse(s.contains("from your phone"));assertTrue(s.contains("not local danger warnings")) }
+    @Test fun phoneSampleTimeExplicit() { val s=NewsDisasterPolicy.speech(listOf(event),home.copy(phone=true),false);assertFalse(s.contains("Phone location"));assertFalse(s.contains("Saved reference"));assertTrue(s.contains("Test town")) }
+    @Test fun tamilLabelsHomeAndUnavailable() { val s=NewsDisasterPolicy.speech(listOf(event),home,true);assertFalse(s.contains("சேமித்த இடம்"));assertTrue(s.contains("இருந்து"));assertFalse(s.contains("கிடைக்கவில்லை"));assertFalse(s.contains("Green")) }
     @Test fun emptyReportsNeverAllClear() { assertEquals("",NewsDisasterPolicy.speech(emptyList(),home,false)) }
     @Test fun capsThreeSuccessfulReadsNotAttempts() { var n=0;repeat(5){n=NewsDisasterPolicy.completed(n,false)};assertEquals(0,n);repeat(3){assertTrue(NewsDisasterPolicy.eligible(n));n=NewsDisasterPolicy.completed(n,true)};assertFalse(NewsDisasterPolicy.eligible(n));assertEquals(3,NewsDisasterPolicy.completed(n,true)) }
     @Test fun updatedEpisodeCannotChangeIdentity() { assertEquals(event.key,event.copy(updated=now+1,distanceKm=12.0,positionAt=now,windKmh=90.0).key) }
-    @Test fun scopeIsRegionalNotImpactRadius() { val s=NewsDisasterPolicy.speech(listOf(event),home,false);assertTrue(s.contains("Regional reports"));assertTrue(s.contains("not local danger warnings"));assertFalse(s.contains("safe")) }
+    // Was scopeIsRegionalNotImpactRadius, which asserted the tagline the owner has now removed. The
+    // property that still matters: a regional report must never be spoken as if it settled the user's
+    // own safety. Source, distance and dated position are what stays, so the numbers remain checkable.
+    @Test fun scopeTaglineSpokenNoButNeverClaimsSafety() { val s=NewsDisasterPolicy.speech(listOf(event),home,false);assertFalse(s.contains("Regional reports"));assertFalse(s.contains("local danger warnings"));assertFalse(s.contains("safe"));assertTrue(s.contains("GDACS")) }
 
     private val timelineUrl = "https://www.gdacs.org/gdacsapi/api/export/gettimeline?id=123"
     private fun details(source: String = "JTWC", impact: String = "JTWC", id: Long = 123, url: String = timelineUrl) = JSONObject().put("properties",JSONObject().put("eventid",id).put("eventtype","TC").put("source",source).put("impacts",JSONArray().put(JSONObject().put("source",impact).put("resource",JSONObject().put("timeline",url))))).toString()
@@ -58,7 +64,7 @@ class NewsDisasterPolicyTest {
     @Test fun cycloneHasNameReferencePlaceAndFieldSources() { val e=event.copy(positionAt=now-60_000,windKmh=110.0);val text=NewsDisasterPolicy.speech(listOf(e),home,false);assertTrue(text.contains("Cyclone: Test"));assertTrue(text.contains("Test town"));assertFalse(text.contains("Test district"));assertTrue(text.contains("Source: GDACS; JTWC"));assertTrue(text.contains("reported position at"));assertTrue(text.contains("110 kilometres per hour, not local wind")) }
     @Test fun movementAndLandfallNeverInventedFromWindOrDistance() { val text=NewsDisasterPolicy.speech(listOf(event.copy(windKmh=110.0)),home,false);assertFalse(text.contains("unavailable"));assertFalse(text.contains("gust"));assertFalse(text.contains("movement"));assertFalse(text.contains("landfall"));assertFalse(text.contains("50 kilometres per hour")) }
     @Test fun eventKindsRemainDistinct() { for((kind,label) in listOf("FL" to "Flood","EQ" to "Earthquake")){val text=NewsDisasterPolicy.speech(listOf(event.copy(type=kind,region="India")),home,false);assertTrue(text.contains("$label; India"));assertFalse(text.contains("JTWC advisory"))} }
-    @Test fun unknownPlaceNameNotClaimedToBeHomeOrGpsTown() { val text=NewsDisasterPolicy.speech(listOf(event),home.copy(placeName=""),false);assertFalse(text.contains("unavailable"));assertTrue(text.contains("Saved reference"));assertFalse(text.contains("Alangudi")) }
+    @Test fun unknownPlaceNameNotClaimedToBeHomeOrGpsTown() { val text=NewsDisasterPolicy.speech(listOf(event),home.copy(placeName=""),false);assertFalse(text.contains("unavailable"));assertFalse(text.contains("Saved reference"));assertFalse(text.contains("From "));assertFalse(text.contains("Alangudi")) }
 
     @Test fun compactAddonNamesPlaceOnlyOnceForAllThreeEvents() {
         for(tamil in listOf(false,true)) {

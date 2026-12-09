@@ -105,7 +105,9 @@ class OfficialStatusNativeTest : ExactCandidateNativeTest() {
                 assertFalse(details.text.contains("Tomorrow.io"))
                 assertFalse(view.findViewById<android.widget.TextView>(R.id.widget_brief).text.contains("24×7"))
                 assertTrue(report.text.contains("CI TEST") && report.text.contains("GDACS/JTWC"))
-                assertTrue(report.text.contains("not a local impact prediction"))
+                // December 2026: the qualifier is off the widget; provenance and the report itself stay.
+                assertFalse(report.text.contains("not a local impact prediction"))
+                assertTrue(report.text.contains("GDACS"))
                 assertEquals(android.view.View.VISIBLE,report.visibility)
                 assertTrue("Report must not overlap controls",(report.parent as android.view.View).top + report.bottom <= controls.top)
                 assertTrue("Controls remain inside widget",controls.bottom <= view.measuredHeight)
