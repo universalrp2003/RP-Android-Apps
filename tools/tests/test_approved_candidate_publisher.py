@@ -1,0 +1,54 @@
+import json
+import importlib.util
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location(
+    'approved_tv_candidate_publisher', ROOT / 'tools/publish_approved_tv_candidates.py')
+publisher = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(publisher)
+
+
+class ApprovedCandidatePublisherTests(unittest.TestCase):
+    def test_only_the_two_owner_authorized_immutable_candidates_are_selectable(self):
+        self.assertEqual(set(publisher.CANDIDATES), {'appdisabler', 'tvguard'})
+        for app, pin in publisher.CANDIDATES.items():
+            with self.subTest(app=app):
+                approval = json.loads((ROOT / pin['authorization']).read_text())
+                self.assertTrue(approval['owner_authorized'])
+                self.assertEqual(approval['candidate_run'], pin['run'])
+                self.assertEqual(approval['artifact_id'], pin['artifact_id'])
+                self.assertEqual(approval['artifact_sha256'], pin['artifact_sha256'])
+                self.assertEqual(approval['source'], pin['source'])
+                self.assertFalse(approval['physical_device_test'])
+                self.assertTrue((ROOT / pin['notes']).is_file())
+                self.assertTrue(pin['steps'])
+
+    def test_pins_match_the_recorded_appdisabler_apk_digest(self):
+        pin = publisher.CANDIDATES['appdisabler']
+        digest = (ROOT / 'docs/appdisabler-candidate-build-digest.md').read_text()
+        self.assertIn(f"| run | {pin['run']} |", digest)
+        self.assertIn(f"| commit | {pin['source']} |", digest)
+        self.assertIn(f"| bytes | {pin['apk_bytes']} |", digest)
+        self.assertIn(f"| apk_sha256 | {pin['apk_sha256']} |", digest)
+
+    def test_each_publication_is_single_app_and_targeted_only_at_main(self):
+        workflow = (ROOT / '.github/workflows/publish-approved-tv-candidates.yml').read_text()
+        self.assertIn('workflow_dispatch:', workflow)
+        self.assertIn("if: github.ref == 'refs/heads/main'", workflow)
+        self.assertIn('type: choice', workflow)
+        self.assertIn('cancel-in-progress: false', workflow)
+        self.assertIn('python3 tools/publish_approved_tv_candidates.py --app "$APPROVED_APP"', workflow)
+        self.assertIn("if os.environ.get('GITHUB_REF') != 'refs/heads/main'", (ROOT / 'tools/publish_approved_tv_candidates.py').read_text())
+
+    def test_release_notes_disclose_device_test_limits_in_both_languages(self):
+        for app, pin in publisher.CANDIDATES.items():
+            notes = (ROOT / pin['notes']).read_text()
+            self.assertIn('## தமிழ்', notes)
+            self.assertIn('physical', notes.lower())
+            self.assertIn('சோதிக்கப்படவில்லை', notes)
+
+
+if __name__ == '__main__':
+    unittest.main()
