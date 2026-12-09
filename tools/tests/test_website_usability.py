@@ -75,8 +75,8 @@ class WebsiteUsabilityTest(unittest.TestCase):
     def test_a_card_naming_an_unknown_release_is_rejected(self):
         """A card's own date cannot be invented: it must come from a pinned release."""
         stale = self.source.replace(
-            '<time class="card-date" datetime="2026-11-30T05:26:05Z" data-release-tag="tvguard-v1.5.6">',
-            '<time class="card-date" datetime="2026-11-30T05:26:05Z" data-release-tag="not-a-release">',
+            '<time class="card-date" datetime="2026-12-09T02:10:00Z" data-release-tag="tvguard-v1.5.7">',
+            '<time class="card-date" datetime="2026-12-09T02:10:00Z" data-release-tag="not-a-release">',
             1,
         )
         self.assertNotEqual(stale, self.source)
@@ -113,7 +113,7 @@ class WebsiteUsabilityTest(unittest.TestCase):
         ids = re.findall(r'<h2 id="(app-[^"]+)"', regular)
         self.assertEqual(len(ids), 20)
         localization.verify_newest_first(site, ids)
-        self.assertEqual(ids[:8], ['app-tamilan-keyboard', 'app-phone-to-phone', 'app-live-guard', 'app-secret-message', 'app-tv-guard', 'app-ramesh-radio', 'app-system-app-disabler', 'app-kurippu'])
+        self.assertEqual(ids[:8], ['app-tv-guard', 'app-system-app-disabler', 'app-tamilan-keyboard', 'app-phone-to-phone', 'app-live-guard', 'app-secret-message', 'app-ramesh-radio', 'app-kurippu'])
 
         # Moving the oldest card to the front must be rejected.
         oldest_heading = f'<h2 id="{ids[-1]}"'
@@ -125,7 +125,8 @@ class WebsiteUsabilityTest(unittest.TestCase):
         first = shuffled.index('        <!-- Phone to Phone: distinct published application -->')
         # The two cards published today sit above Phone to Phone, so a card inserted at the very
         # top of the grid is what this asserts against.
-        top_of_grid = shuffled.index('        <article class="card">', shuffled.index('aria-label="20 regular Android applications">'))
+        grid_start = shuffled.index('aria-label="20 regular Android applications">')
+        top_of_grid = re.search(r'<article class="card"[^>]*>', shuffled[grid_start:]).start() + grid_start
         shuffled = shuffled[:top_of_grid] + block + '\n\n' + shuffled[top_of_grid:]
         shuffled_ids = re.findall(
             r'<h2 id="(app-[^"]+)"',
@@ -136,17 +137,18 @@ class WebsiteUsabilityTest(unittest.TestCase):
             localization.verify_newest_first(shuffled, shuffled_ids)
         # And moving a middle card above the newest one must be rejected too.
         pristine = site
-        middle = pristine.index('        <!-- Android TV Guard -->')
+        middle = pristine.index('        <!-- Ramesh Radio -->')
         end = pristine.index('</article>', middle) + len('</article>')
         block = pristine[middle:end]
         reordered = pristine[:middle] + pristine[end:]
-        top = reordered.index('        <article class="card">', reordered.index('aria-label="20 regular Android applications">'))
+        grid_start = reordered.index('aria-label="20 regular Android applications">')
+        top = re.search(r'<article class="card"[^>]*>', reordered[grid_start:]).start() + grid_start
         reordered = reordered[:top] + block + '\n\n' + reordered[top:]
         ids2 = re.findall(
             r'<h2 id="(app-[^"]+)"',
             re.search(r'aria-label="20 regular Android applications">(.*?)</section>', reordered, re.S)[1],
         )
-        self.assertEqual(ids2[0], 'app-tv-guard')
+        self.assertEqual(ids2[0], 'app-ramesh-radio')
         with self.assertRaises(ValueError):
             localization.verify_newest_first(reordered, ids2)
 
