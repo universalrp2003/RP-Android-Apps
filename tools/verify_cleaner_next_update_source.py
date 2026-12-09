@@ -79,7 +79,7 @@ def main():
             all(not path.exists() for path in removed_rating_paths),
             'Arena model-rating card, policy, data and tests must remain removed')
     gradle = (ROOT/'cleaner/build.gradle.kts').read_text()
-    for rule in ('minSdk = 26', 'targetSdk = 36', 'versionCode = 120', 'versionName = "3.15"'):
+    for rule in ('minSdk = 26', 'targetSdk = 36', 'versionCode = 121', 'versionName = "3.16"'):
         require(rule in gradle, 'Release candidate version/API differs: ' + rule)
     for removed in ('com.google.mlkit:translate', 'com.google.mlkit:language-id'):
         require(removed not in gradle, 'Removed reader dependency is still declared: ' + removed)
@@ -215,7 +215,7 @@ def main():
     require(not (ROOT/'cleaner/src/test/java/com/universalrp/cleansweep/voice/LiveStudioVoiceSynthesisTest.kt').read_text().count('@Test') == 0,
             'The live-network suite disappeared instead of being excluded')
     # 3.14: +7 Wi-Fi percentage cases and +5 Wi-Fi pill cases.
-    require(sum(expected.values()) == 989 and len(expected) == 96, 'Future required regression gate count differs')
+    require(sum(expected.values()) == 990 and len(expected) == 96, 'Future required regression gate count differs')
     for name, count in expected.items():
         path = ROOT/'cleaner/src/test/java'/Path(*name.split('.')).with_suffix('.kt')
         require(path.is_file() and len(re.findall(r'@Test\b', path.read_text())) == count, 'Required test source missing: ' + name)

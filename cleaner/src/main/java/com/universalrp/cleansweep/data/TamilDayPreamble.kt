@@ -160,6 +160,46 @@ internal object TamilDayPreamble {
     fun speak(context: Context, date: LocalDate, tamil: Boolean): Pair<String, String> =
         speak(placeFor(context), date, tamil)
 
+    /**
+     * The Tamil day that the instant [atUtcMillis] belongs to, at [place].
+     *
+     * The calendar this line speaks is sunrise-to-sunrise: a day opens at its sunrise, which is why
+     * [Panchangam.monthStart] takes "the last sunrise at or before the ingress" rather than the ingress's
+     * civil date. So an announcement made at 04:30 on Thursday belongs to WEDNESDAY's Tamil day until
+     * Thursday's sun is up. The owner caught this on 9 December 2026: "If today news announcement started
+     * before sunrise, or before 6 am, it would say Thursday as Wednesday" - the watcher was passing
+     * `LocalDate.now()`, so a pre-dawn bulletin named the weekday that had not started yet.
+     *
+     * Before today's sunrise the answer is yesterday's date, and every part of the sentence follows from
+     * that one date together: the weekday, the Tamil month and day number, the paksha and any அமாவாசை or
+     * பௌர்ணமி all describe the same Tamil day. A place where the Sun does not rise today (polar night)
+     * keeps the civil date, because there is no sunrise to turn the day.
+     */
+    fun tamilDayFor(place: PanchangaPlace, atUtcMillis: Long): LocalDate {
+        val civil = place.localDateOf(atUtcMillis)
+        val sunrise = Panchangam.sunriseUtcMillis(place, civil) ?: return civil
+        return if (atUtcMillis < sunrise) civil.minusDays(1) else civil
+    }
+
+    /** [tamilDayFor] for the saved home place. */
+    fun tamilDayFor(context: Context, atUtcMillis: Long): LocalDate = tamilDayFor(placeFor(context), atUtcMillis)
+
+    /**
+     * The day's line for the CURRENT instant, or null if that Tamil day has already had one.
+     *
+     * This is what the news watcher calls: it answers for whichever Tamil day the phone is inside right
+     * now, so a bulletin at 05:00 on Thursday opens Wednesday's day and a bulletin at 09:00 opens
+     * Thursday's. Both are the same key - one line per Tamil day, not one per civil date.
+     */
+    fun pendingOpeningNow(context: Context, nowUtcMillis: Long, tamil: Boolean): Pair<String, String>? {
+        val place = placeFor(context)
+        val day = tamilDayFor(place, nowUtcMillis)
+        return if (alreadyOpenedToday(context, day)) null else speak(place, day, tamil)
+    }
+
+    /** The Tamil day whose line [pendingOpeningNow] would speak right now. Null-safe for scheduling. */
+    fun currentTamilDay(context: Context, nowUtcMillis: Long): LocalDate = tamilDayFor(context, nowUtcMillis)
+
     private const val PREFS = "tamil_day_preamble_v1"
     private const val KEY_OPENED_ON = "opened_on"
 
@@ -168,8 +208,9 @@ internal object TamilDayPreamble {
      *
      * The owner asked for it once a day ("every day at first news announcement time"), not before every
      * headline read, because a spoken date repeated through the day is noise. Keyed on the phone's own
-     * calendar date, so crossing midnight is enough to start a new day; time zones and clock changes are
-     * the phone's business, not this function's.
+     * Tamil day, which begins at that place's sunrise - so the key here is the date [tamilDayFor] returns,
+     * not the phone's civil date. Before sunrise this is still yesterday, and the sentence says yesterday's
+     * weekday because that is the day the listener is still in.
      *
      * Deliberately split from [markOpened]: the caller peeks here and commits only once the audio has
      * actually played. Marking the day before speaking would lose the announcement entirely whenever TTS

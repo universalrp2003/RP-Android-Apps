@@ -372,7 +372,11 @@ object NewsHeadlinesVoiceWatcher {
      * be spent on a check that never says anything out loud.
      */
     private fun bulletinLeadAndDayPreamble(context: Context, tamil: Boolean): Pair<String, java.time.LocalDate?> {
-        val today = runCatching { java.time.LocalDate.now() }.getOrNull()
+        // The Tamil day, not the civil date: it begins at the saved place's sunrise, so a bulletin at
+        // 05:00 still belongs to yesterday and must say yesterday's weekday. The owner caught this on
+        // 9 December 2026 - before sunrise the line named a day that had not started.
+        val nowMs = System.currentTimeMillis()
+        val today = runCatching { TamilDayPreamble.tamilDayFor(context, nowMs) }.getOrNull()
         val preamble = today?.let {
             runCatching { TamilDayPreamble.pendingOpening(context, it, tamil) }.getOrNull()
         }

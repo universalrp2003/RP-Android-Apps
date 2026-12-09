@@ -75,7 +75,7 @@ class FreshInstallMigrationTest(unittest.TestCase):
         modules = {
             # 3.14 is published; 3.15 is the owner-authorized next candidate (Tamil date line,
             # rain graph scaling, storm rows only when the saved place is threatened).
-            'cleaner': ('3.15', '120', 'live-guard-v3.15'),
+            'cleaner': ('3.16', '121', 'live-guard-v3.16'),
             'radio': ('1.33', '33', 'ramesh-radio-v1.33'),
             'equalizer': ('1.11', '12', 'pulseeq-v1.11'),
             'vocalremover': ('0.1.16', '17', 'rp-vocal-remover-studio-v0.1.16'),
