@@ -34,6 +34,21 @@ class ApprovedCandidatePublisherTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             publisher.validate_remote_tag(tag, source, 1, '', 'network failure')
 
+    def test_only_an_exact_candidate_draft_can_be_resumed(self):
+        pin = publisher.CANDIDATES['appdisabler']
+        release = {
+            'id': 42, 'tag_name': pin['tag'], 'draft': True, 'prerelease': False,
+            'assets': [{'name': pin['apk_name']}, {'name': pin['apk_name'] + '.sha256'}],
+        }
+        self.assertEqual(publisher.select_existing_draft([release], pin), release)
+        self.assertIsNone(publisher.select_existing_draft([], pin))
+        wrong_assets = {**release, 'assets': [{'name': 'other.apk'}]}
+        with self.assertRaisesRegex(ValueError, 'asset set mismatch'):
+            publisher.select_existing_draft([wrong_assets], pin)
+        stable_release = {**release, 'draft': False}
+        with self.assertRaisesRegex(ValueError, 'non-draft'):
+            publisher.select_existing_draft([stable_release], pin)
+
     def test_pins_match_the_recorded_appdisabler_apk_digest(self):
         pin = publisher.CANDIDATES['appdisabler']
         digest = (ROOT / 'docs/appdisabler-candidate-build-digest.md').read_text()

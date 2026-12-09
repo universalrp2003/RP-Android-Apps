@@ -95,6 +95,22 @@ def validate_remote_tag(tag: str, source: str, returncode: int, stdout: str, std
     # pre-create this exact lightweight tag; all other existing refs are rejected above.
 
 
+def select_existing_draft(releases: list[dict], pin: dict) -> dict | None:
+    matches = [release for release in releases if release.get('tag_name') == pin['tag']]
+    if len(matches) > 1:
+        raise ValueError('Multiple GitHub releases exist for the candidate tag')
+    if not matches:
+        return None
+    release = matches[0]
+    if not release.get('draft') or release.get('prerelease'):
+        raise ValueError('Refusing to resume a non-draft or prerelease release')
+    expected_assets = sorted([pin['apk_name'], pin['apk_name'] + '.sha256'])
+    actual_assets = sorted(asset.get('name', '') for asset in release.get('assets', []))
+    if actual_assets != expected_assets:
+        raise ValueError(f'Existing draft asset set mismatch: got {actual_assets!r}, expected {expected_assets!r}')
+    return release
+
+
 def verify_candidate(app: str, repo: str, work: Path) -> tuple[dict, Path, str]:
     pin = CANDIDATES[app]
     authorization = json.loads((ROOT / pin['authorization']).read_text())
@@ -237,14 +253,22 @@ def publish(app: str, *, publish_release: bool):
     if not publish_release:
         print('Verification-only run: no tag or release was created.')
         return
-    notes = ROOT / pin['notes']
-    if not notes.is_file():
-        raise FileNotFoundError('Reviewed release notes are missing')
-    checksum_path = work / (pin['apk_name'] + '.sha256')
-    checksum_path.write_text(f'{apk_sha}  {pin["apk_name"]}\n')
-    run(['gh', 'release', 'create', pin['tag'], str(apk_path), str(checksum_path),
-         '--repo', repo, '--draft', '--verify-tag',
-         '--title', pin['title'], '--notes-file', str(notes)])
+    drafts = api(repo, 'releases?per_page=100')
+    draft = select_existing_draft(drafts, pin)
+    if draft is None:
+        notes = ROOT / pin['notes']
+        if not notes.is_file():
+            raise FileNotFoundError('Reviewed release notes are missing')
+        checksum_path = work / (pin['apk_name'] + '.sha256')
+        checksum_path.write_text(f'{apk_sha}  {pin["apk_name"]}\n')
+        run(['gh', 'release', 'create', pin['tag'], str(apk_path), str(checksum_path),
+             '--repo', repo, '--draft', '--verify-tag',
+             '--title', pin['title'], '--notes-file', str(notes)])
+        # Release-by-tag does not return drafts, but the release listing does.
+        drafts = api(repo, 'releases?per_page=100')
+        draft = select_existing_draft(drafts, pin)
+        if draft is None:
+            raise ValueError('Draft release was not visible after creation')
 
     staged = work / 'public-check'
     staged.mkdir()
@@ -256,9 +280,8 @@ def publish(app: str, *, publish_release: bool):
 
     # GitHub CLI's --latest is a one-way flag; pass the REST API's explicit string enum
     # so publishing this app does not displace an unrelated repository-wide Latest release.
-    release_to_publish = api(repo, f'releases/tags/{pin["tag"]}')
     run(['gh', 'api', '--method', 'PATCH',
-         f'repos/{repo}/releases/{release_to_publish["id"]}',
+         f'repos/{repo}/releases/{draft["id"]}',
          '-F', 'draft=false', '-f', 'make_latest=false'])
     release = None
     for attempt in range(8):
