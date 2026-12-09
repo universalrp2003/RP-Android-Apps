@@ -1,0 +1,15 @@
+{
+  "owner_authorized": true,
+  "authorization": "The owner authorized publishing both the System App Disabler and Android TV Guard candidates to the available public channels.",
+  "tag": "tvguard-v1.5.7",
+  "version": "1.5.7",
+  "version_code": 14,
+  "source": "adc30dc15fe7d39ff13a7bcbacdab15769f98554",
+  "candidate_run": 48029897863,
+  "artifact_id": 16153574084,
+  "artifact_name": "tvguard-1.5.7-stable-signed-tested-candidate",
+  "artifact_sha256": "f122648778c1bc75eb83cdc03ae4926db468f42e7d1b4c702e7cdcc74d0f215f",
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "physical_device_test": false,
+  "emulator_candidate_test": true
+}

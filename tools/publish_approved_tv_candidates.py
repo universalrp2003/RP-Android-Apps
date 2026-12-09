@@ -1,0 +1,280 @@
+#!/usr/bin/env python3
+"""Publish one owner-authorized, immutable signed candidate after provenance rechecks.
+
+This is a manual-only publisher for exactly the App Disabler 0.5.5 or TV Guard 1.5.7
+candidate pinned below. It never builds or retags APKs; each dispatch publishes one app.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import time
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+SIGNER = '7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d'
+CANDIDATES = {
+    'appdisabler': {
+        'authorization': 'docs/appdisabler-0.5.5-publication-authorization.json',
+        'run': 48094682187,
+        'source': 'a09ead296644e9c29ed96e614b6db4b909e7f112',
+        'workflow': '.github/workflows/appdisabler-candidate.yml',
+        'job': 'Build, test, and package System App Disabler',
+        'steps': ('Test and assemble System App Disabler', 'Ensure emulator-only lab cannot ship in release',
+                  'Upload non-debuggable release candidate on success', 'Record the release APK digest'),
+        'artifact_id': 16183643596,
+        'artifact_name': 'appdisabler-0.5.5-release-candidate',
+        'artifact_sha256': 'b2ca1e63249492094e595fdaebdc95a94c68bb8c0492e53df7f715ae141f0bf6',
+        'apk_sha256': 'bb5c75c2d3258346b0d7352537ebd73fc8e1b133fc22f7f59101ae3d90fad7a0',
+        'apk_bytes': 11701525,
+        'package': 'com.universalrp.appdisabler',
+        'version': '0.5.5',
+        'version_code': 11,
+        'tag': 'system-app-disabler-v0.5.5',
+        'apk_name': 'System-App-Disabler-v0.5.5.apk',
+        'title': 'System App Disabler 0.5.5',
+        'notes': 'releases/system-app-disabler-v0.5.5.md',
+    },
+    'tvguard': {
+        'authorization': 'docs/tvguard-v1.5.7-publication-authorization.json',
+        'run': 48029897863,
+        'source': 'adc30dc15fe7d39ff13a7bcbacdab15769f98554',
+        'workflow': '.github/workflows/tvguard-candidate.yml',
+        'job': 'Verify a stable-signed TV candidate and update continuity',
+        'steps': ('Verify release unit tests and exact APK identities',
+                  'Exact signed APK, mismatch, same-key upgrade and TV navigation',
+                  'Record the exact verified candidate', 'Offer only the exact tested candidate'),
+        'artifact_id': 16153574084,
+        'artifact_name': 'tvguard-1.5.7-stable-signed-tested-candidate',
+        'artifact_sha256': 'f122648778c1bc75eb83cdc03ae4926db468f42e7d1b4c702e7cdcc74d0f215f',
+        'apk_sha256': None,
+        'apk_bytes': None,
+        'package': 'com.universalrp.tvguard',
+        'version': '1.5.7',
+        'version_code': 14,
+        'tag': 'tvguard-v1.5.7',
+        'apk_name': 'Android-TV-Guard-v1.5.7.apk',
+        'title': 'Android TV Guard 1.5.7',
+        'notes': 'releases/tvguard-v1.5.7.md',
+    },
+}
+
+
+def run(args: list[str], *, check: bool = True, stdout=None):
+    return subprocess.run(args, check=check, text=stdout is None, stdout=stdout,
+                          stderr=subprocess.PIPE if stdout is not None else None)
+
+
+def api(repo: str, path: str):
+    result = subprocess.run(['gh', 'api', f'repos/{repo}/{path}'], check=True,
+                            text=True, stdout=subprocess.PIPE)
+    return json.loads(result.stdout)
+
+
+def verify_candidate(app: str, repo: str, work: Path) -> tuple[dict, Path, str]:
+    pin = CANDIDATES[app]
+    authorization = json.loads((ROOT / pin['authorization']).read_text())
+    for key, expected in {
+        'owner_authorized': True, 'tag': pin['tag'], 'version': pin['version'],
+        'version_code': pin['version_code'], 'source': pin['source'],
+        'candidate_run': pin['run'], 'artifact_id': pin['artifact_id'],
+        'artifact_name': pin['artifact_name'], 'artifact_sha256': pin['artifact_sha256'],
+        'signer': SIGNER,
+    }.items():
+        if authorization.get(key) != expected:
+            raise ValueError(f'Publication authorization/pin drift for {key}: {authorization.get(key)!r}')
+    if authorization.get('physical_device_test') is not False:
+        raise ValueError('The publication record must accurately state that no physical-device test was made')
+    if app == 'tvguard' and authorization.get('emulator_candidate_test') is not True:
+        raise ValueError('The TV candidate must retain its exact-emulator-test evidence')
+
+    run_record = api(repo, f'actions/runs/{pin["run"]}')
+    if (run_record['head_sha'], run_record['status'], run_record['conclusion'], run_record['path']) != (
+            pin['source'], 'completed', 'success', pin['workflow']):
+        raise ValueError('Candidate run provenance/status is not the pinned successful run')
+    jobs = api(repo, f'actions/runs/{pin["run"]}/jobs')['jobs']
+    matching = [job for job in jobs if job['name'] == pin['job']]
+    if len(matching) != 1 or matching[0]['conclusion'] != 'success':
+        raise ValueError('The pinned candidate job did not pass exactly once')
+    steps = {step['name']: step['conclusion'] for step in matching[0]['steps']}
+    failed = [step for step in pin['steps'] if steps.get(step) != 'success']
+    if failed:
+        raise ValueError('Required candidate evidence steps did not pass: ' + ', '.join(failed))
+
+    artifact = api(repo, f'actions/artifacts/{pin["artifact_id"]}')
+    expected_artifact = artifact.get('workflow_run', {})
+    if (artifact.get('name'), artifact.get('expired'), artifact.get('digest'),
+            expected_artifact.get('id'), expected_artifact.get('head_sha')) != (
+            pin['artifact_name'], False, 'sha256:' + pin['artifact_sha256'], pin['run'], pin['source']):
+        raise ValueError('Candidate artifact identity, digest, or source run changed')
+    if not run_record['head_sha'] == pin['source']:
+        raise ValueError('Candidate source mismatch')
+    # Never publish from a source commit that has not landed on main.
+    run(['git', 'merge-base', '--is-ancestor', pin['source'], 'HEAD'])
+
+    tag_check = subprocess.run(['git', 'ls-remote', '--exit-code', '--tags', 'origin',
+                                f'refs/tags/{pin["tag"]}'], text=True,
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if tag_check.returncode == 0 or tag_check.stdout.strip():
+        raise ValueError('Refusing to reuse an existing release tag')
+    if tag_check.returncode != 2 or tag_check.stderr.strip():
+        raise RuntimeError('Could not reliably confirm the release tag is unused')
+    existing = subprocess.run(['gh', 'api', f'repos/{repo}/releases/tags/{pin["tag"]}'],
+                              text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if existing.returncode == 0 or 'HTTP 404' not in existing.stderr:
+        raise ValueError('Release tag lookup was not a clean not-found; refusing to publish')
+
+    archive_path = work / 'candidate-artifact.zip'
+    with archive_path.open('wb') as output:
+        run(['gh', 'api', f'repos/{repo}/actions/artifacts/{pin["artifact_id"]}/zip'], stdout=output)
+    archive_sha = hashlib.sha256(archive_path.read_bytes()).hexdigest()
+    if archive_sha != pin['artifact_sha256']:
+        raise ValueError('Downloaded candidate artifact archive SHA-256 mismatch')
+
+    apk_bytes, receipt = None, None
+    with zipfile.ZipFile(archive_path) as archive:
+        members = [name for name in archive.namelist() if not name.endswith('/')]
+        by_name = {Path(name).name: name for name in members}
+        if app == 'appdisabler':
+            apks = [name for name in members if name.lower().endswith('.apk')]
+            if len(apks) != 1 or len(members) != 1:
+                raise ValueError('Disabler artifact must contain exactly the pinned release APK')
+            apk_bytes = archive.read(apks[0])
+        else:
+            expected = {
+                'Android-TV-Guard-1.5.7-signed-candidate.apk',
+                'Android-TV-Guard-1.5.7-signed-candidate.sha256',
+                'verification.json',
+            }
+            if set(by_name) != expected or len(members) != len(expected):
+                raise ValueError('TV artifact contents differ from the exact candidate receipt bundle')
+            apk_bytes = archive.read(by_name['Android-TV-Guard-1.5.7-signed-candidate.apk'])
+            listed_sha = archive.read(by_name['Android-TV-Guard-1.5.7-signed-candidate.sha256']).decode().split()[0]
+            receipt = json.loads(archive.read(by_name['verification.json']))
+            if (receipt.get('package'), receipt.get('versionName'), receipt.get('versionCode'),
+                    receipt.get('signerSha256'), receipt.get('sourceCommit'), receipt.get('workflowRun'),
+                    receipt.get('exactCandidateInstalledAndTested'), receipt.get('published')) != (
+                    pin['package'], pin['version'], pin['version_code'], SIGNER, pin['source'],
+                    pin['run'], True, False):
+                raise ValueError('TV candidate receipt does not match the pinned tested build')
+            if listed_sha != receipt.get('apkSha256') or len(apk_bytes) != receipt.get('apkBytes'):
+                raise ValueError('TV candidate member bytes do not match the included receipt')
+            pin['apk_sha256'] = listed_sha
+            pin['apk_bytes'] = len(apk_bytes)
+
+    apk_sha = hashlib.sha256(apk_bytes).hexdigest()
+    if pin['apk_sha256'] is not None and apk_sha != pin['apk_sha256']:
+        raise ValueError('APK SHA-256 does not match the immutable publication pin')
+    if pin['apk_bytes'] is not None and len(apk_bytes) != pin['apk_bytes']:
+        raise ValueError('APK length does not match the immutable publication pin')
+    if len(apk_bytes) <= 0:
+        raise ValueError('Empty candidate APK')
+
+    apk_path = work / pin['apk_name']
+    apk_path.write_bytes(apk_bytes)
+    tools_root = Path(os.environ.get('ANDROID_HOME', '/usr/local/lib/android/sdk')) / 'build-tools'
+    tool_dirs = sorted(path for path in tools_root.glob('*') if path.is_dir())
+    if not tool_dirs:
+        raise FileNotFoundError('Android build-tools are unavailable')
+    tools = tool_dirs[-1]
+    aapt = tools / 'aapt'
+    apksigner = tools / 'apksigner'
+    if not aapt.is_file() or not apksigner.is_file():
+        raise FileNotFoundError('aapt/apksigner are unavailable')
+    badging = subprocess.run([str(aapt), 'dump', 'badging', str(apk_path)], check=True,
+                             text=True, stdout=subprocess.PIPE).stdout
+    expected_badging = (f"package: name='{pin['package']}' versionCode='{pin['version_code']}' "
+                        f"versionName='{pin['version']}'")
+    if expected_badging not in badging or 'application-debuggable' in badging:
+        raise ValueError('APK package/version/debuggable identity mismatch')
+    signer_text = subprocess.run([str(apksigner), 'verify', '--print-certs', str(apk_path)], check=True,
+                                 text=True, stdout=subprocess.PIPE).stdout
+    signer_matches = {value.replace(':', '').lower() for value in re.findall(
+        r'certificate SHA-256 digest:\s*([a-fA-F0-9:]+)', signer_text)}
+    if signer_matches != {SIGNER}:
+        raise ValueError('APK signature does not match the pinned fresh-install signer')
+    if apk_sha != hashlib.sha256(apk_path.read_bytes()).hexdigest():
+        raise ValueError('Staged APK bytes changed during verification')
+    return pin, apk_path, apk_sha
+
+
+def publish(app: str, *, publish_release: bool):
+    if os.environ.get('GITHUB_REF') != 'refs/heads/main':
+        raise ValueError('Candidate verification/publication may only be dispatched from main')
+    repo = os.environ['GH_REPO']
+    work = Path(tempfile.mkdtemp(prefix='rp-approved-candidate-'))
+    pin, apk_path, apk_sha = verify_candidate(app, repo, work)
+    print(f"Verified pinned candidate: {pin['title']}\nAPK: {apk_path.name}\n"
+          f"Bytes: {pin['apk_bytes']:,}\nSHA-256: {apk_sha}\n")
+    if not publish_release:
+        print('Verification-only run: no tag or release was created.')
+        return
+    notes = ROOT / pin['notes']
+    if not notes.is_file():
+        raise FileNotFoundError('Reviewed release notes are missing')
+    checksum_path = work / (pin['apk_name'] + '.sha256')
+    checksum_path.write_text(f'{apk_sha}  {pin["apk_name"]}\n')
+    run(['gh', 'release', 'create', pin['tag'], str(apk_path), str(checksum_path),
+         '--repo', repo, '--draft', '--latest=false', '--target', pin['source'],
+         '--title', pin['title'], '--notes-file', str(notes)])
+
+    staged = work / 'public-check'
+    staged.mkdir()
+    run(['gh', 'release', 'download', pin['tag'], '--repo', repo,
+         '--pattern', pin['apk_name'], '--dir', str(staged)])
+    public_apk = staged / pin['apk_name']
+    if hashlib.sha256(public_apk.read_bytes()).hexdigest() != apk_sha:
+        raise ValueError('Draft release download differs from the verified candidate APK')
+
+    run(['gh', 'release', 'edit', pin['tag'], '--repo', repo, '--draft=false', '--latest=false'])
+    release = None
+    for attempt in range(8):
+        release = api(repo, f'releases/tags/{pin["tag"]}')
+        assets = [asset for asset in release.get('assets', []) if asset.get('name') == pin['apk_name']]
+        if len(assets) == 1 and assets[0].get('digest') == 'sha256:' + apk_sha:
+            break
+        if attempt == 7:
+            raise ValueError('Published GitHub asset metadata did not match the exact candidate')
+        time.sleep(5)
+    if release['draft'] or release['prerelease']:
+        raise ValueError('Release was not published as a stable GitHub release')
+    asset = assets[0]
+    summary = (
+        f"Published {pin['title']}\n\n"
+        f"- Tag: `{pin['tag']}`\n"
+        f"- Source: `{pin['source']}`\n"
+        f"- Candidate run: [{pin['run']}](https://github.com/{repo}/actions/runs/{pin['run']})\n"
+        f"- Asset: `{pin['apk_name']}` ({asset['size']:,} bytes)\n"
+        f"- SHA-256: `{apk_sha}`\n"
+        f"- Physical-device test: not performed for these exact APK bytes.\n"
+        f"- Release: {release['html_url']}\n"
+    )
+    summary_path = os.environ.get('GITHUB_STEP_SUMMARY')
+    if summary_path:
+        with open(summary_path, 'a', encoding='utf-8') as output:
+            output.write(summary)
+    print(summary)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--app', choices=tuple(CANDIDATES), required=True)
+    parser.add_argument('--publish', action='store_true',
+                        help='Create and publish the stable GitHub release (otherwise verify only)')
+    args = parser.parse_args()
+    try:
+        publish(args.app, publish_release=args.publish)
+    except Exception as error:
+        print(f'::error title=Candidate publication refused::{error}', file=sys.stderr)
+        raise
+
+
+if __name__ == '__main__':
+    main()

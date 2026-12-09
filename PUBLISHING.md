@@ -58,6 +58,10 @@ then dispatch the same app with publication enabled only after its own checks pa
 - `releases/latest-tag.txt` advances only when Live Guard itself is published; it is the baseline
   for the next permission delta.
 
+### Owner-authorized pinned TV-app candidates (8 December 2026)
+
+The manual-only `.github/workflows/publish-approved-tv-candidates.yml` handles one selected app per run: System App Disabler 0.5.5 or Android TV Guard 1.5.7. Its safe default is verification-only: it downloads and hashes the pinned archive, checks candidate provenance and APK identity/signature, and creates no release. Only set `publish_release` after that app's verification-only run succeeds. The publisher pins the successful candidate run, source commit, immutable artifact ID/digest, APK identity, version and replacement signer; it refuses an existing tag and verifies the downloaded public asset before making the draft stable. Dispatch only from `main` after this workflow is merged. The owner authorized these two candidates; release notes explicitly state that these exact APKs were not tested on physical devices. PulseEQ 1.11 is already public and needs no release. GitHub Releases, the official website, and current Tamilan Store catalog endpoints (`catalog-v2.json` and newer) are configured channels. Preserve the frozen legacy Store endpoint and bundled offline catalog; do not rewrite them. No Google Play publication is configured. Update website and current Store-catalog metadata only after each stable release exists.
+
 ## What triggers the Build APK and website workflows
 
 Both `Build APK` (`.github/workflows/build-apk.yml`) and `Deploy Official Website to GitHub Pages` (`.github/workflows/pages.yml`) ignore the same documentation-only paths, so a commit that touches only `README.md`, `CHANGELOG.md`, `PUBLISHING.md`, `docs/published-release-digests.md` or a `releases/*.md` release note produces **no build run and no site redeploy** — there is nothing to build, nothing to publish and nothing to redeploy. Editing one of those files and seeing no run is the expected behaviour, not a broken pipeline.
