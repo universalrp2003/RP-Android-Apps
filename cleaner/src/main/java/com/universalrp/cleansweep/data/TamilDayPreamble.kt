@@ -135,11 +135,12 @@ internal object TamilDayPreamble {
     /**
      * True during the waxing half of the cycle (வளர்பிறை), false during the waning half (தேய்பிறை).
      *
-     * Known disagreement with one published example: the owner's sample sentence says "10 December,
-     * Karthigai 24, Thursday, தேய்பிறை", but 10 December 2026 is the first day after the 9 December
-     * amavasai, which is வளர்பிறை under the amanta convention used here (fortnight starts the day after
-     * the new moon). The arithmetic is kept as is and the point has been put to the owner; if he reads
-     * paksha by the panchangam sequence instead, flip the call site rather than inventing a second rule.
+     * Resolved with the owner on 10 December 2026, not guessed. His sample sentence read "10 December,
+     * Karthigai 24, Thursday, தேய்பிறை", while that date is the first day after the 9
+     * December amavasai, i.e. வளர்பிறை under the amanta convention (a fortnight begins the
+     * day after the new moon). Asked directly, he confirmed the waxing reading, so the phase word in
+     * that example was illustrating the vocabulary rather than asserting that day's paksha. Leave this
+     * function alone; do not "correct" it back to the sample sentence.
      */
     fun isWaxing(date: LocalDate): Boolean = moonAgeDays(date) < SYNODIC_MONTH_DAYS / 2.0
 

@@ -296,7 +296,7 @@ open class CleanSweepWidget : AppWidgetProvider() {
                                 label("Checked ", "சரிபார்த்தது ") + RainWidgetImage.datedTime(chartCheckedAt) +
                                 label(" · 10 min window", " · 10 நிமிட வரம்பு") + "\n" +
                                 label("Samples only; gaps unknown", "மாதிரிகள் மட்டும்; இடைவெளி தெரியாது") +
-                                if (RainChartPolicy.clipped(peak.rate)) label(" · bars capped at 10 mm/h", " · பட்டி 10 mm/h வரை") else ""
+                                if (RainChartPolicy.clipped(peak.rate, RainChartPolicy.axisMax(chart))) label(" · bars capped at 10 mm/h", " · பட்டி 10 mm/h வரை") else ""
                             // Owner, December 2026: when every sample is 0.0 mm/h the plot was a framed
                             // empty box, which reads as a broken widget rather than as a quiet sky. No
                             // graph is drawn at all then — and a gap or a missing reading never counts
@@ -308,7 +308,7 @@ open class CleanSweepWidget : AppWidgetProvider() {
                                     views.setTextViewText(R.id.widget_data, label("Checked ", "சரிபார்த்தது ") + RainWidgetImage.datedTime(chartCheckedAt) + label(" · 10 min", " · 10 நிமி"))
                                     views.setTextViewText(R.id.widget_chart_note, when {
                                         dry -> label("no rain in samples", "மாதிரிகளில் மழை இல்லை")
-                                        RainChartPolicy.clipped(peak.rate) -> label("mm/h · >10 capped · peak ", "mm/h · >10 வரம்பு · அதிகபட்சம் ") + String.format(java.util.Locale.US, "%.1f", peak.rate)
+                                        RainChartPolicy.clipped(peak.rate, RainChartPolicy.axisMax(chart)) -> label("mm/h · >10 capped · peak ", "mm/h · >10 வரம்பு · அதிகபட்சம் ") + String.format(java.util.Locale.US, "%.1f", peak.rate)
                                         else -> label("mm/h · samples · gaps unknown", "mm/h · மாதிரிகள் · இடைவெளி தெரியாது")
                                     })
                                     views.setViewVisibility(R.id.widget_chart_note, View.VISIBLE)
@@ -333,7 +333,9 @@ open class CleanSweepWidget : AppWidgetProvider() {
                         }
                     }
                     val disaster = if (weather?.enabled == true) DisasterWidgetCache.display(context, tamil, checked) else null
-                    if (disaster != null) {
+                    if (!disaster.isNullOrBlank()) {
+                        // A blank display() means "nothing threatens the saved place", and RemoteViews
+                        // would still reserve a row for an empty TextView, so the section stays hidden.
                         views.setTextViewText(R.id.widget_disaster, disaster)
                         views.setInt(R.id.widget_disaster, "setMaxLines", if (compactGraph) 1 else if (height >= 230) 5 else 3)
                         views.setViewVisibility(R.id.widget_disaster, View.VISIBLE)

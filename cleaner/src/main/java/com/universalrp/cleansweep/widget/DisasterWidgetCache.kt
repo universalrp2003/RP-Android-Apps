@@ -9,6 +9,13 @@ import org.json.JSONObject
 /** Last verified home-region reports from existing news checks. No fetcher or spoken/notification ledger. */
 object DisasterWidgetCache {
     const val PREFS = "disaster_widget_292"
+
+    /**
+     * What [display] returns when the check finished cleanly and found nothing in range: no storm section
+     * at all, so the widget shows rain only. Named because it is a decision with a requirement behind it
+     * (owner, 10 December 2026) and the python gates pin this identifier, not a sentence.
+     */
+    internal const val RAIN_ONLY = ""
     private fun prefs(c: Context) = c.getSharedPreferences(PREFS, 0)
     private fun scope(c: Context): String? = WeatherAlertStore.savedPlace(c)?.let { "${it.latitude}|${it.longitude}|${it.name}" }
     fun save(c: Context, events: List<NewsDisasterPolicy.Event>, origin: NewsDisasterPolicy.Origin, now: Long, complete: Boolean = true, manual: Boolean = false) {
@@ -35,7 +42,19 @@ object DisasterWidgetCache {
         prefs(c).edit().putBoolean("failed", true).apply()
         CleanSweepWidget.refresh(c)
     }
-    /** Always show why there are no details; never turn an empty/failed/stale check into an all-clear. */
+    /**
+     * The storm line under the rain block: what the widget is allowed to claim about disaster reports.
+     *
+     * A check that could not be made always says so - no home set, fetch failed, news off, scope moved,
+     * stale, or only some feeds answered. That is the surviving half of the December 2026 rule "never
+     * render silence as a result": a broken check must never look like a safe one.
+     *
+     * What changed on 10 December 2026 is the clean case. The owner asked that the widget show the
+     * cyclone/quake rows "only when something threatens the saved place", so a check that COMPLETED and
+     * found nothing in range returns [RAIN_ONLY] and the section is not drawn - rain only. Silence there
+     * is an answer about threats, not about whether the check ran, and the rain block's own
+     * "Checked <time>" line still tells him the check happened.
+     */
     fun display(c: Context, tamil: Boolean, now: Long): String {
         fun words(en: String, ta: String) = if (tamil) ta else en
         val p = prefs(c)
@@ -50,7 +69,9 @@ object DisasterWidgetCache {
         val age = now - p.getLong("checked", 0)
         if (age !in 0..3_600_000L) return words("Reports need refresh · tap Refresh", "அறிக்கைகளைப் புதுப்பிக்கவும் · புதுப்பி")
         if (!p.getBoolean("complete", false)) return words("Some reports unavailable · tap Refresh", "சில அறிக்கைகள் கிடைக்கவில்லை · புதுப்பி")
-        return words("No matching GDACS reports in this check", "இச்சரிபார்ப்பில் பொருந்தும் GDACS அறிக்கைகள் இல்லை")
+        // Completed check, nothing in range: rain only, per the owner. Every unclean state
+        // above still returns words, which is where the "silence is not safety" duty lives.
+        return RAIN_ONLY
     }
     fun text(c: Context, tamil: Boolean, now: Long): String? {
         if ((!NewsDisasterUpdates.enabled(c) && !prefs(c).getBoolean("manual", false)) || prefs(c).getString("scope", null) != scope(c)) return null

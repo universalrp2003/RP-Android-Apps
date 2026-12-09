@@ -38,8 +38,13 @@ class LiveGuard293Corrections(unittest.TestCase):
         self.assertIn('minWithOrNull(compareBy<DeviceFix> { it.accuracyM }',s)
         self.assertIn('REFERENCE_MAX_ACCURACY_M',s)
         s=(SRC/'widget/DisasterWidgetCache.kt').read_text()
-        for text in ('No matching GDACS reports', 'not checked', 'need refresh', 'unavailable', 'cached report'):
+        for text in ('not checked', 'need refresh', 'unavailable', 'cached report'):
             self.assertIn(text, s)
+        # Owner, 10 December 2026: the widget stays rain-only when a completed check found nothing, so the
+        # "no matching reports" sentence is gone by design - and the state names above are what carry the
+        # "a broken check must not look safe" duty now. Pinned by identifier, not by wording.
+        self.assertIn('internal const val RAIN_ONLY', s)
+        self.assertNotIn('No matching GDACS reports', s)
         # Owner instruction of 9 December 2026 removed the "not an all-clear" wording from every user
         # surface. The requirement this line used to carry was really "a widget state must say why there
         # are no details", which is what 'No matching GDACS reports' / 'unavailable' / 'need refresh'

@@ -722,3 +722,50 @@ from `NewsHeadlinesVoiceWatcher.playBatch` via `bulletinLeadAndDayPreamble(app, 
   python gates pass, but the Kotlin only executes on CI — and `git fetch && git show <ci-bot
   commit>:ci-build-failure.md` is the only proof that `pickFix`, the flipped test polarity and the Tamil
   string surgery actually compiled.
+
+### 10 December 2026 — refinement round: rain axis auto-scales, widget goes rain-only when there is no threat
+
+Asked what "only the graph and widget need to refined" should mean, the owner chose **better scale for
+light rain** (graph) and **storm rows only when relevant** (widget). Both are now in, and both reverse a
+decision this file used to defend, so the reversals are named:
+
+- **The rain axis is per-window, not fixed.** `RainChartPolicy.axisMax` snaps the axis top to the smallest
+  of `AXIS_STEPS` (0.5, 1, 2.5, 5, 7.5, 10 mm/h) that contains the window's peak. Previously a 0.4 mm/h
+  window filled 4% of the frame, i.e. the same flat line at the floor that `allDry` was introduced to stop
+  drawing. Three limits, and they are the whole design: never above the old 10 mm/h cap (heavy rain still
+  looks heavy and still earns the cap warning), an all-zero/NaN/empty window keeps the full axis rather
+  than collapsing into a maximally-zoomed nothing, and **the axis value is printed** on all three renderers
+  (`axisLabel` in words on the screen, a tick label in the widget and notification bitmaps) because a
+  zoomed axis is only honest if the reader can see the zoom.
+- **`fixedAbsoluteIntensityDoesNotMagnifyDrizzle` was renamed** to `fixedAxisStillMapsIntensityAbsolutely`
+  and keeps its arithmetic: the absolute mapping still exists and the legends still quote it. That test
+  used to argue that magnifying drizzle was wrong; the owner has decided the opposite for the chart, so do
+  not restore the fixed axis "for comparability" without asking him again.
+- **`heightFraction`/`clipped` no longer default their axis.** There are three renderers of this one chart
+  (`ui/RainForecastChart`, `widget/RainWidgetImage`, `work/RainChartImage`) plus the widget's text summary.
+  A default argument would have let two of them scale and two stay flat, which is the exact inconsistency
+  the owner is looking at on his home screen.
+- **Widget storm rows: present only when something threatens the saved place.**
+  `DisasterWidgetCache.display` now returns `RAIN_ONLY` (an internal empty-string marker, named so the
+  python gates pin the decision rather than a sentence) when the check **completed** and found nothing in
+  range, and `CleanSweepWidget` skips the section instead of reserving a row for an empty TextView. The
+  sentence "No matching GDACS reports in this check" is gone from the product. **What did not change:** every
+  unclean state still names itself - no home set, fetch failed, news off, scope moved, stale, some feeds
+  unavailable. That is where the December 2026 "silence must not read as safety" duty now lives, and
+  `test_liveguard_293_corrections.py` / `test_liveguard_signal_followup.py` were moved to assert
+  `RAIN_ONLY` plus the absence of the removed sentence.
+- **Origin resolution is split on purpose, and a comment in `NewsDisasterUpdates.prepare` says why.** The
+  spoken bulletin measures from `pickFix` - the most accurate fresh device fix (owner: "For the location
+  which is accurate tell that one"). The widget keeps the saved home town, because
+  `DisasterWidgetCache.save()` clears its whole cache when a bulletin origin is >1.2 km from home. A first
+  attempt unified both and would have blanked his home widget every time he travels; that is reverted in
+  `cbd1d31` and the 293 gate now pins both halves so neither drifts back.
+- **Paksha question CLOSED, no code change.** Asked whether the day after the 9 December amavasai is
+  வளர்பிறை or தேய்பிறை, the owner confirmed **வளர்பிறை** - the amanta reading the implementation
+  already uses (fortnight begins the day after the new moon). His 9 December example sentence's phase word
+  was therefore illustrative, not a claim about that date. Do not "match the example" by flipping
+  `isWaxing`; the question is answered.
+- **Counts moved with the code:** `NewsDisasterUpdatesTest` 41→45 (`pickFix`), `DisasterWidgetCacheTest`
+  15→16 (rain-only + broken-states split), `RainChartPolicyTest` 7→11 (axis ladder, caps, labels) - totals
+  981 declarations / 95 suites in `verify_cleaner_next_update_source.py` and
+  `tools/tests/test_liveguard_295_corrections.py`.

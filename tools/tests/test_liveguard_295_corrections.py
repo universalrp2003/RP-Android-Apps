@@ -128,7 +128,7 @@ class ReleaseGateTests(unittest.TestCase):
         # publisher. Bumping both together is the point: a suite disappearing must fail, not silently
         # re-base. `tools/promote_verified_liveguard_297.py` still pins 940/92 because that is the
         # evidence for the RELEASED 3.14 APK - it is re-based at publish time, not now.
-        self.assertEqual(980, sum(expected.values()))
+        self.assertEqual(981, sum(expected.values()))
         self.assertEqual(95, len(expected))
         self.assertNotIn('assembleRelease', s)
 

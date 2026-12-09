@@ -30,7 +30,7 @@ class SignalFollowupContracts(unittest.TestCase):
         self.assertNotIn('"Tomorrow.io"',s)
         self.assertIn('label("Model outlook"',s)
         c=(SRC/'widget/DisasterWidgetCache.kt').read_text()
-        for value in ('NewsDisasterUpdates.enabled', 'savedPlace', 'No matching GDACS reports', 'now - at', 'GDACS/JTWC'):
+        for value in ('NewsDisasterUpdates.enabled', 'savedPlace', 'internal const val RAIN_ONLY', 'now - at', 'GDACS/JTWC'):
             self.assertIn(value,c)
         # Owner instruction of 9 December 2026 removed the "regional report / not a local impact
         # prediction" tagline from every alert surface (speech, notification, widget, what's-new copy and
@@ -42,4 +42,6 @@ class SignalFollowupContracts(unittest.TestCase):
         # widget actually knows without editorialising about safety.
         self.assertNotIn('httpGet', c)
         self.assertNotIn('not an all-clear', c)
+        # 10 December 2026: a clean check with nothing in range is deliberately rain-only now.
+        self.assertNotIn('No matching GDACS reports', c)
         self.assertNotIn('ஆபத்தில்லை என்பதல்ல', c)
