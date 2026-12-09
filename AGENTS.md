@@ -818,3 +818,24 @@ into the app: **"actually you can use the same data from that websites. it must 
   transcription. Two port bugs were caught that way (a forward-only sunrise scan that lost the after-midnight
   ingress, and a search window too short to bracket a synodic month). Still not proof of compilation:
   `build` on CI is the only Kotlin signal.
+- **A sunrise is anchored to the local date that was asked for, not to a raw Meeus day number.** The first
+  version returned the right clock time on the wrong day: `sunriseUtcMillis(CHENNAI, 2026-12-24)` gave
+  2026-12-23 06:27 IST, because `n = floor(jd − 2451545.012 + lon/360)` is anchored to midnight at
+  Greenwich and at east longitudes its first candidate is the previous evening's transit. `sunriseUtcMillis`
+  now tries `n-1 … n+2` and returns the candidate whose local date matches; the per-candidate arithmetic
+  lives in `sunriseForTransitDay` and is unchanged. **Keep the `localDateOf(candidate) == date` check** — it
+  is the assertion the old code failed.
+- **Why that bug survived the Python transcription:** the prototypes only ever printed `HH:mm`, and a Chennai
+  sunrise is 06:27 on both 23 and 24 December. The twelve month starts were unmoved because `monthStart`
+  scans four candidate sunrises and keeps the last at or before the ingress, so a uniformly-early sunrise
+  landed inside that window and the scan answered the same day. **A wrong instant that cancels downstream is
+  still wrong**: assert the date of a computed instant, not just its clock string, and re-run the dependent
+  table when the routine underneath changes even if the immediate test numbers are unchanged.
+- **Verified on CI, 9 December 2026:** `build` = success (`:cleaner:testDebugUnitTest`, 989 declarations) and
+  `verify` = success (`tools/tests` + `verify_apps_localization`) on `d12b8dd`. An earlier `verify` failure on
+  `8d367ef` was in the `radio` job's lint/assemble step, not in the python gates, and did not recur; its log
+  blob had expired before it could be read, so treat it as self-clearing unless it comes back.
+- **Sunrise spot-checks after the fix** (computed, compared with published times, all within a minute):
+  Chennai 06:27 on 23 Dec, 06:27 on 24 Dec, 06:28 on 25 Dec, 05:43 on 21 Jun, 06:34 on 15 Jan, 05:56 on 14 Apr.
+  Delhi 07:10, Kanyakumari 06:29, Dubai 07:01, Singapore 07:02, New York 07:17 for 24 December (within five
+  minutes; Kanyakumari is the loosest of them).
