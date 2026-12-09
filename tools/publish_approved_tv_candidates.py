@@ -82,6 +82,19 @@ def api(repo: str, path: str):
     return json.loads(result.stdout)
 
 
+def validate_remote_tag(tag: str, source: str, returncode: int, stdout: str, stderr: str) -> None:
+    if returncode == 0 and stdout.strip():
+        entries = [line.split() for line in stdout.splitlines() if line.split()]
+        matching = [entry for entry in entries if len(entry) >= 2 and entry[1] == f'refs/tags/{tag}']
+        if len(matching) == 1 and matching[0][0] == source:
+            return
+        raise ValueError(f'Refusing existing release tag {tag}: it does not point directly at pinned source {source}')
+    if returncode != 2 or stderr.strip():
+        raise RuntimeError('Could not reliably determine whether the pinned source tag exists')
+    # Repository policy blocks the workflow token from creating git refs. A maintainer may
+    # pre-create this exact lightweight tag; all other existing refs are rejected above.
+
+
 def verify_candidate(app: str, repo: str, work: Path) -> tuple[dict, Path, str]:
     pin = CANDIDATES[app]
     authorization = json.loads((ROOT / pin['authorization']).read_text())
@@ -126,10 +139,8 @@ def verify_candidate(app: str, repo: str, work: Path) -> tuple[dict, Path, str]:
     tag_check = subprocess.run(['git', 'ls-remote', '--exit-code', '--tags', 'origin',
                                 f'refs/tags/{pin["tag"]}'], text=True,
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    if tag_check.returncode == 0 or tag_check.stdout.strip():
-        raise ValueError('Refusing to reuse an existing release tag')
-    if tag_check.returncode != 2 or tag_check.stderr.strip():
-        raise RuntimeError('Could not reliably confirm the release tag is unused')
+    validate_remote_tag(pin['tag'], pin['source'], tag_check.returncode,
+                        tag_check.stdout, tag_check.stderr)
     existing = subprocess.run(['gh', 'api', f'repos/{repo}/releases/tags/{pin["tag"]}'],
                               text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if existing.returncode == 0 or 'HTTP 404' not in existing.stderr:
