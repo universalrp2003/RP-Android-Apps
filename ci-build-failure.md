@@ -2,16 +2,34 @@
 
 ## Kotlin / resource errors
 ```
-e: file:///home/runner/work/RP-Android-Apps/RP-Android-Apps/cleaner/src/main/java/com/universalrp/cleansweep/data/TamilDayPreamble.kt:109:103 Syntax error: Expecting ','.
-e: file:///home/runner/work/RP-Android-Apps/RP-Android-Apps/cleaner/src/main/java/com/universalrp/cleansweep/data/TamilDayPreamble.kt:110:17 Too many arguments for 'constructor(tamil: String, english: String, source: String): TamilDayPreamble.LunarDay'.
-e: file:///home/runner/work/RP-Android-Apps/RP-Android-Apps/cleaner/src/main/java/com/universalrp/cleansweep/data/TamilDayPreamble.kt:109:103 Syntax error: Expecting ','.
-e: file:///home/runner/work/RP-Android-Apps/RP-Android-Apps/cleaner/src/main/java/com/universalrp/cleansweep/data/TamilDayPreamble.kt:110:17 Too many arguments for 'constructor(tamil: String, english: String, source: String): TamilDayPreamble.LunarDay'.
 ```
 
 ## Gradle summary
 ```
+[Incubating] Problems report is available at: file:///home/runner/work/RP-Android-Apps/RP-Android-Apps/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':cleaner:testDebugUnitTest'.
+> There were failing tests. See the report at: file:///home/runner/work/RP-Android-Apps/RP-Android-Apps/cleaner/build/reports/tests/testDebugUnitTest/index.html
+
+* Try:
+> Run with --scan to get full insights.
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD FAILED in 3m 17s
+1321 actionable tasks: 618 executed, 703 from cache
 ```
-(no failing tests in 90 result file(s))
+com.universalrp.cleansweep.widget.DisasterWidgetCacheTest :: verifiedSummaryHasSourceTimeAndNoQualifierTagline
+    java.lang.AssertionError
+
+(1 failing test(s))
 
 ## Store artwork step
 ```
