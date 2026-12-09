@@ -40,6 +40,7 @@ class ApprovedCandidatePublisherTests(unittest.TestCase):
         self.assertIn('type: choice', workflow)
         self.assertIn('publish_release:', workflow)
         self.assertIn('default: false', workflow)
+        self.assertIn('secrets.RP_ANDROID_APPS_RELEASE_TOKEN || github.token', workflow)
         self.assertIn('args+=(--publish)', workflow)
         self.assertIn('cancel-in-progress: false', workflow)
         script = (ROOT / 'tools/publish_approved_tv_candidates.py').read_text()
