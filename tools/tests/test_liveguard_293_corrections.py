@@ -28,14 +28,15 @@ class LiveGuard293Corrections(unittest.TestCase):
         s=(SRC/'data/NewsDisasterUpdates.kt').read_text()
         self.assertIn('widgetOnly || type == "TC"',s)
         self.assertIn('if (!widgetOnly) runCatching',s)
-        # This used to pin the widget's separate branch, which forced the saved home town even when the
-        # phone was somewhere else. Owner, 10 December 2026: "For the location which is accurate tell
-        # that one" - so both surfaces now resolve one reference place, and the old hard-wiring must stay
-        # gone rather than silently returning in a later refactor.
-        self.assertIn('val origin = NewsDisasterUpdates.origin(c, now)',s)
+        # The widget branch stays anchored to the saved home place, deliberately unlike the spoken
+        # bulletin. Owner, 10 December 2026: "For the location which is accurate tell that one" is about
+        # what the app SAYS, and pickFix answers it there; DisasterWidgetCache.save() clears the widget's
+        # cache when a bulletin origin is >1.2 km from home, so making the widget follow a phone fix would
+        # blank it every time he travels. Pinned in both directions so neither half drifts back.
+        self.assertIn('if (widgetOnly) WeatherAlertStore.savedPlace(c)',s)
         self.assertIn('internal fun pickFix',s)
         self.assertIn('minWithOrNull(compareBy<DeviceFix> { it.accuracyM }',s)
-        self.assertNotIn('if (widgetOnly) WeatherAlertStore.savedPlace(c)',s)
+        self.assertIn('REFERENCE_MAX_ACCURACY_M',s)
         s=(SRC/'widget/DisasterWidgetCache.kt').read_text()
         for text in ('No matching GDACS reports', 'not checked', 'need refresh', 'unavailable', 'cached report'):
             self.assertIn(text, s)

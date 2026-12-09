@@ -201,11 +201,17 @@ object NewsDisasterUpdates {
     suspend fun prepare(c: Context, widgetOnly: Boolean = false): Candidate? = withContext(Dispatchers.IO) {
         if (!widgetOnly && !enabled(c)) return@withContext null
         val now = System.currentTimeMillis()
-        // Both surfaces resolve the reference place the same way since the owner's 10 December
-        // instruction: whichever location is actually accurate. A separate widget-only branch here used
-        // to force the saved home town, so the home widget kept reporting distances from a place the
-        // phone had left while the announcement did not.
-        val origin = NewsDisasterUpdates.origin(c, now)
+        // The two surfaces deliberately resolve their reference point differently, and this line is where
+        // that lives. The owner's 10 December instruction - "For the location which is accurate tell that
+        // one" - is about what the app SAYS, and [origin] now answers it with [pickFix], the most accurate
+        // fresh device fix. The widget stays on the saved home town on purpose:
+        // DisasterWidgetCache.save() clears its entire cache when a bulletin origin sits more than 1.2 km
+        // from home (its rows are keyed to the home scope, and distances are measured from them), so
+        // routing this branch through the phone fix would leave the home widget blank every time he
+        // travels. Unifying the two paths "for consistency" is the mistake to avoid here.
+        val origin = if (widgetOnly) WeatherAlertStore.savedPlace(c)?.takeIf { NamedWeatherPlace.usable(it) }?.let {
+            NewsDisasterPolicy.Origin(it.latitude, it.longitude, false, now, NamedWeatherPlace.label(it))
+        } else origin(c, now)
         if (origin == null) return@withContext null
         val fingerprint = fingerprint(c)
         val deadline = SystemClock.elapsedRealtime() + 16_000
