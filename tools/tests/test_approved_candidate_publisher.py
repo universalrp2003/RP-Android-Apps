@@ -45,6 +45,8 @@ class ApprovedCandidatePublisherTests(unittest.TestCase):
         script = (ROOT / 'tools/publish_approved_tv_candidates.py').read_text()
         self.assertIn("if os.environ.get('GITHUB_REF') != 'refs/heads/main'", script)
         self.assertIn('if not publish_release:', script)
+        self.assertNotIn("'--latest=false'", script)
+        self.assertIn("'-f', 'make_latest=false'", script)
 
     def test_release_notes_disclose_device_test_limits_in_both_languages(self):
         for app, pin in publisher.CANDIDATES.items():
