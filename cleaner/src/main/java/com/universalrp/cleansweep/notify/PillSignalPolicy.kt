@@ -30,10 +30,15 @@ object PillSignalPolicy {
      *
      * [wifi] is the phone's current Wi-Fi link; when `null`, or when it is not connected, the SIM
      * labels are returned unchanged.
+     *
+     * The Wi-Fi reading used to carry a `W ` letter ("W 100% 46%"). The owner asked for it gone in
+     * December 2026: a few pixels of pill should show numbers, and the two radios are already told
+     * apart by position (Wi-Fi first) and by colour (both use [SimSignalPolicy.tone], so a weak link
+     * never looks like a strong one). Nothing else in the pill gained a letter as a result.
      */
     fun labels(samples: List<Sample>, mode: Mode, wifi: WifiLink? = null): List<Label> {
         if (mode == Mode.OFF) return emptyList()
-        val wifiLabel = wifi?.percent?.let { Label("W $it%", SimSignalPolicy.tone(it)) }
+        val wifiLabel = wifi?.percent?.let { Label("$it%", SimSignalPolicy.tone(it)) }
         return listOfNotNull(wifiLabel) + simLabels(samples, mode)
     }
 

@@ -34,6 +34,26 @@ class RainChartPolicyTest {
         assertEquals(listOf(2.5, 8.9, 2.0), c.points.map { it.rate })
         assertEquals(at + 60_000L + 360 * 60_000L, c.endMs)
     }
+    // December 2026: the owner asked for no graph when nothing is falling. These pin the decision
+    // itself, because the graph is drawn by two different surfaces from the same Chart.
+    @Test fun everySampleAtZeroIsDryAndNeedsNoPlot() {
+        val c = RainChartPolicy.chart(snapshot(listOf(MinuteRainSample(0, 0.0), MinuteRainSample(60, 0.0),
+            MinuteRainSample(120, 0.0))), at)!!
+        assertTrue(RainChartPolicy.allDry(c))
+        val oneDrop = c.copy(points = c.points.dropLast(1) + RainChartPolicy.Point(c.points.last().atMs, 0.1))
+        assertFalse("one 0.1 mm/h sample must bring the plot back", RainChartPolicy.allDry(oneDrop))
+    }
+    @Test fun noSamplesAndUnknownRatesAreNeverReportedAsDry() {
+        // "I don't know" must not become "it will not rain" — the same distinction as the note the
+        // widget prints, enforced where the drawing decision is actually made.
+        assertFalse(RainChartPolicy.allDry(RainChartPolicy.Chart(at, at + 60_000L, emptyList())))
+        assertFalse(RainChartPolicy.allDry(RainChartPolicy.Chart(at, at + 60_000L,
+            listOf(RainChartPolicy.Point(at, Double.NaN)))))
+        assertFalse(RainChartPolicy.allDry(RainChartPolicy.Chart(at, at + 60_000L,
+            listOf(RainChartPolicy.Point(at, -1.0)))))
+        assertFalse(RainChartPolicy.allDry(RainChartPolicy.Chart(at, at + 60_000L,
+            listOf(RainChartPolicy.Point(at, 0.0), RainChartPolicy.Point(at + 1, Double.NaN)))))
+    }
     @Test fun defaultSixAndSelectedRangesContainOnlyAvailableSamples() {
         val base = snapshot(listOf(MinuteRainSample(0,0.0), MinuteRainSample(60,1.0)))
         val s = base.copy(outlookTimeline = listOf(MinuteRainSample(60,9.0), MinuteRainSample(195,4.0), MinuteRainSample(355,7.0)))

@@ -142,12 +142,16 @@ class PillDefaultsNativeTest : ExactCandidateNativeTest() {
             i.runOnMainSync {
                 val field = StatusPill::class.java.getDeclaredField("dataTextView").apply { isAccessible = true }
                 val text = (field.get(StatusPill) as TextView).text as Spanned
-                // -70 dBm is 60 on the shared scale; -95 dBm is 47.
-                assertTrue(text.toString(), text.toString().contains("W 60%"))
+                // -70 dBm is 60 on the shared scale; -95 dBm is 47. Since December 2026 the Wi-Fi
+                // reading carries no "W" letter, so the two are told apart by order alone: Wi-Fi is
+                // drawn first. That ordering is what this asserts, not the text.
+                assertTrue(text.toString(), text.toString().contains("60%"))
                 assertTrue(text.toString(), text.toString().contains("47%"))
-                val pos = text.toString().indexOf("W 60%")
-                val span = text.getSpans(pos, pos + 5, ForegroundColorSpan::class.java)
-                    .single { text.getSpanStart(it) <= pos && text.getSpanEnd(it) >= pos + 5 }
+                assertTrue("Wi-Fi must precede the SIM: " + text,
+                    text.toString().indexOf("60%") < text.toString().indexOf("47%"))
+                val pos = text.toString().indexOf("60%")
+                val span = text.getSpans(pos, pos + 3, ForegroundColorSpan::class.java)
+                    .single { text.getSpanStart(it) <= pos && text.getSpanEnd(it) >= pos + 3 }
                 assertEquals(Color.parseColor("#00E676"), span.foregroundColor)
             }
             StatusPill.update(c, "12 MB",
@@ -157,7 +161,9 @@ class PillDefaultsNativeTest : ExactCandidateNativeTest() {
             i.runOnMainSync {
                 val field = StatusPill::class.java.getDeclaredField("dataTextView").apply { isAccessible = true }
                 val text = (field.get(StatusPill) as TextView).text.toString()
-                assertFalse("Mobile data must not keep a Wi-Fi reading: " + text, text.contains("W 60%"))
+                // 60% was the Wi-Fi reading (-70 dBm) and 47% the SIM (-95 dBm), so a leftover
+                // "60%" can only mean a stale Wi-Fi value on a mobile-data connection.
+                assertFalse("Mobile data must not keep a Wi-Fi reading: " + text, text.contains("60%"))
                 assertTrue(text, text.contains("47%"))
             }
         } finally {

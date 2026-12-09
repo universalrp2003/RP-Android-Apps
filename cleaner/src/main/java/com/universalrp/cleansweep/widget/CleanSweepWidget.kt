@@ -297,17 +297,33 @@ open class CleanSweepWidget : AppWidgetProvider() {
                                 label(" · 10 min window", " · 10 நிமிட வரம்பு") + "\n" +
                                 label("Samples only; gaps unknown", "மாதிரிகள் மட்டும்; இடைவெளி தெரியாது") +
                                 if (RainChartPolicy.clipped(peak.rate)) label(" · bars capped at 10 mm/h", " · பட்டி 10 mm/h வரை") else ""
+                            // Owner, December 2026: when every sample is 0.0 mm/h the plot was a framed
+                            // empty box, which reads as a broken widget rather than as a quiet sky. No
+                            // graph is drawn at all then — and a gap or a missing reading never counts
+                            // as dry, because RainChartPolicy.allDry only answers true for real zeroes.
+                            val dry = RainChartPolicy.allDry(chart)
+                            val dryLine = label("No rain in these samples · ", "இந்த மாதிரிகளில் மழை இல்லை · ")
                             runCatching {
                                 if (compactGraph) {
                                     views.setTextViewText(R.id.widget_data, label("Checked ", "சரிபார்த்தது ") + RainWidgetImage.datedTime(chartCheckedAt) + label(" · 10 min", " · 10 நிமி"))
-                                    views.setTextViewText(R.id.widget_chart_note, if (RainChartPolicy.clipped(peak.rate)) label("mm/h · >10 capped · peak ", "mm/h · >10 வரம்பு · அதிகபட்சம் ") + String.format(java.util.Locale.US, "%.1f", peak.rate) else label("mm/h · samples · gaps unknown", "mm/h · மாதிரிகள் · இடைவெளி தெரியாது"))
+                                    views.setTextViewText(R.id.widget_chart_note, when {
+                                        dry -> label("no rain in samples", "மாதிரிகளில் மழை இல்லை")
+                                        RainChartPolicy.clipped(peak.rate) -> label("mm/h · >10 capped · peak ", "mm/h · >10 வரம்பு · அதிகபட்சம் ") + String.format(java.util.Locale.US, "%.1f", peak.rate)
+                                        else -> label("mm/h · samples · gaps unknown", "mm/h · மாதிரிகள் · இடைவெளி தெரியாது")
+                                    })
                                     views.setViewVisibility(R.id.widget_chart_note, View.VISIBLE)
                                 }
-                                views.setImageViewBitmap(R.id.widget_rain_chart, RainWidgetImage.render(chart, compactGraph, tamil))
-                                views.setContentDescription(R.id.widget_rain_chart, summary)
-                                views.setTextViewText(R.id.widget_rain_summary, summary)
+                                if (dry) {
+                                    views.setTextViewText(R.id.widget_rain_summary, dryLine + label("Checked ", "சரிபார்த்தது ") + RainWidgetImage.datedTime(chartCheckedAt))
+                                    views.setContentDescription(R.id.widget_rain_chart, dryLine.toString())
+                                    views.setViewVisibility(R.id.widget_rain_chart, View.GONE)
+                                } else {
+                                    views.setImageViewBitmap(R.id.widget_rain_chart, RainWidgetImage.render(chart, compactGraph, tamil))
+                                    views.setContentDescription(R.id.widget_rain_chart, summary)
+                                    views.setTextViewText(R.id.widget_rain_summary, summary)
+                                    views.setViewVisibility(R.id.widget_rain_chart, View.VISIBLE)
+                                }
                                 views.setViewVisibility(R.id.widget_rain_summary, if (compactGraph) View.GONE else View.VISIBLE)
-                                views.setViewVisibility(R.id.widget_rain_chart, View.VISIBLE)
                                 RainWidgetExpiryWorker.schedule(context, expires, checked)
                             }
                         } else {
