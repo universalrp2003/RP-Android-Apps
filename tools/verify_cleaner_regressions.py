@@ -11,6 +11,7 @@ EXPECTED = {
     "com.universalrp.cleansweep.weather.RainForecastDetailsTest": 4,
     "com.universalrp.cleansweep.data.ServingSignalPolicyTest": 18,
     "com.universalrp.cleansweep.notify.PillSignalPolicyTest": 16,
+    "com.universalrp.cleansweep.data.TamilDayPreambleTest": 6,
     "com.universalrp.cleansweep.data.NewsLanguageDefaultTest": 4,
     "com.universalrp.cleansweep.ui.LiveGuardAboutPolicyTest": 4,
     "com.universalrp.cleansweep.data.SimSignalPolicyTest": 12,

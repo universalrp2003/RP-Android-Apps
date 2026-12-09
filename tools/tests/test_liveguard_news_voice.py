@@ -41,6 +41,11 @@ class LiveGuardNewsVoiceTest(unittest.TestCase):
         watcher = src('voice/NewsHeadlinesVoiceWatcher.kt')
         self.assertIn('val spoken = playBatch(app, freshBatch, lang)', watcher)
         self.assertIn('if (spoken) markHeadlinesAnnounced(app, batch, tamil)', watcher)
+        # The Tamil day line (requested 9 Dec 2026) must be peeked before playback and spent only on the
+        # same after-success condition, so a failed or cancelled read cannot consume today's date.
+        self.assertIn('bulletinLeadAndDayPreamble(app, tamil)', watcher)
+        self.assertIn('TamilDayPreamble.pendingOpening(context, it, tamil)', watcher)
+        self.assertIn('if (spoken) preambleDate?.let { TamilDayPreamble.markOpened(app, it) }', watcher)
         self.assertIn('onStarted = { recordAudibleActivity(app) }', watcher)
         self.assertIn('completeBulletin = false', watcher)
         # A start only throttles retries; it must never consume a headline or claim completion.

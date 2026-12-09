@@ -124,9 +124,12 @@ class ReleaseGateTests(unittest.TestCase):
         # 3.14 added the Wi-Fi percentage suite (+7) and five Wi-Fi pill cases.
         # Unshipped (8 Dec 2026) added four entity-decoding cases to NewsPolicyTest, so the pinned
         # total moves with it; `tools/verify_cleaner_next_update_source.py` carries the same number.
-        # Bumping both together is the point: a suite disappearing must fail, not silently re-base.
-        self.assertEqual(970, sum(expected.values()))
-        self.assertEqual(94, len(expected))
+        # TamilDayPreambleTest (6 cases) is the 95th suite; it is pinned here as well as in the
+        # publisher. Bumping both together is the point: a suite disappearing must fail, not silently
+        # re-base. `tools/promote_verified_liveguard_297.py` still pins 940/92 because that is the
+        # evidence for the RELEASED 3.14 APK - it is re-based at publish time, not now.
+        self.assertEqual(976, sum(expected.values()))
+        self.assertEqual(95, len(expected))
         self.assertNotIn('assembleRelease', s)
 
     def test_candidate_gate_keeps_installed_bytes_before_instrumentation(self):

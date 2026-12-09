@@ -634,7 +634,46 @@ Owner now authorizes publication of this corrected Live Guard version only, afte
   rain" stay different statements.
 - **Status pill: no `W` letter.** The Wi-Fi reading is a bare percentage now, told apart from the SIM only
   by coming first and by the shared dBm scale. The instrumentation test asserts that order.
-- Still open from the same review, not yet implemented: the Tamil date preamble for the day's first news
-  announcement (இன்று <n> <month>, <கார்த்திகை n> <வாரநாள்>, <தேய்பிறை/வளர்பிறை>, plus அம்மாவாசை/பௌர்ணமி
-  when it is one). No Tamil almanac helper exists in this repo, so it needs one, and the lunar fields must
-  be computed and labelled as an approximation — never presented as a temple or panchangam authority.
+- **Tamil day preamble is now implemented** (10 December 2026) — see the subsection below. This was the
+  last open item from this review.
+
+### 10 December 2026 — Tamil calendar line opens the day's first news bulletin
+
+Owner's request, 9 December 2026, in his words: "இன்று 10 டிசம்பர், கார்த்திகை 24 வியாழன்
+தேய்பிறை ... according to that day, then start news; if அம்மாவாசை or பௌர்ணமி, need to
+say". Implemented as `cleaner/src/main/java/com/universalrp/cleansweep/data/TamilDayPreamble.kt`, spoken
+from `NewsHeadlinesVoiceWatcher.playBatch` via `bulletinLeadAndDayPreamble(app, tamil)`.
+
+- **Once a day, not once a bulletin.** `pendingOpening` peeks, `markOpened` commits, and the commit sits on
+  the same `if (spoken)` condition that consumes headlines. Two consequences worth knowing: a bulletin that
+  never plays (TTS unavailable, cancelled, user in another app) does NOT burn today's line, and the two
+  callers that only test whether a script would be blank cannot spend it either. That is why
+  `prependWeatherSafetyLead` stayed side-effect-free instead of being folded into the new helper — it has
+  three call sites, two of which are blankness checks.
+- **Trust is split by part, and the split is in the code comments.** Tamil solar month/day number and
+  weekday are arithmetic over a published 2026-2027 sankranti table (`MONTH_STARTS`); the owner's own
+  example falls out of it (Karthigai 1 = Tue 17 Nov 2026, so 10 Dec 2026 = Karthigai 24, Thursday). Paksha
+  is a mean-synodic approximation, measured here against the almanac: one day late on the 9 Dec new moon,
+  within hours of the 24 Dec full moon. Amavasai/pournami are **never computed** — only read from
+  `LUNAR_DAYS`, where each entry carries its own `source` string, because two published 2026 almanacs
+  disagree on whether the new moon was 8 or 9 December. A date absent from that table says nothing.
+- **An unresolved disagreement, asked about rather than guessed.** The owner's example sentence says
+  "10 டிசம்பர் ... தேய்பிறை", but 10 December 2026 is the day after the 9 December amavasai, i.e. the
+  first day of வளர்பிறை (waxing) in the amanta convention this repo assumes. The app therefore says
+  வளர்பிறை for that date. Either the example's phase word was illustrative rather than a claim about
+  that specific day, or the owner reads paksha by the temple/panchangam sequence. Raised with him on
+  10 December 2026; if he confirms the second reading, the fix is one line in `isWaxing`'s caller, not a
+  rewrite. Do not "correct" the app to match the example sentence without his confirmation.
+- **Extending it is a data edit.** `MONTH_STARTS` and `LUNAR_DAYS` are the only places to touch for 2028.
+  A date outside both degrades to "இன்று 5 மே, ஞாயிறு" (Gregorian date + Tamil weekday) instead of
+  inventing a month boundary.
+- **Test and gate moves, same commit:** new `TamilDayPreambleTest` (6 cases) is pinned in
+  `tools/verify_cleaner_regressions.py` (95 suites / 976 declarations), mirrored in
+  `tools/verify_cleaner_next_update_source.py` and `tools/tests/test_liveguard_295_corrections.py`;
+  `tools/tests/test_liveguard_news_voice.py` gained three assertions pinning the peek/commit rule and kept
+  the original `if (spoken) markHeadlinesAnnounced(app, batch, tamil)` needle untouched.
+  `tools/promote_verified_liveguard_297.py` still pins 940/92 on purpose — that is the evidence for the
+  RELEASED 3.14 APK and is re-based at publish time, not now.
+- **Not verified here:** no JDK/Gradle in this workspace, so `Ran 123 tests / OK` is the python gates only.
+  CI is the first execution of `TamilDayPreambleTest`, and for spoken Tamil the owner's ear is the real
+  acceptance test.
