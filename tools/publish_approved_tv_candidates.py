@@ -68,8 +68,12 @@ CANDIDATES = {
 
 
 def run(args: list[str], *, check: bool = True, stdout=None):
-    return subprocess.run(args, check=check, text=stdout is None, stdout=stdout,
-                          stderr=subprocess.PIPE if stdout is not None else None)
+    result = subprocess.run(args, check=False, text=stdout is None, stdout=stdout, stderr=subprocess.PIPE)
+    if check and result.returncode:
+        detail = result.stderr.decode(errors='replace').strip() if isinstance(result.stderr, bytes) else result.stderr.strip()
+        detail = detail or '(no stderr returned)'
+        raise RuntimeError(f'Command failed ({result.returncode}): {args!r}: {detail}')
+    return result
 
 
 def api(repo: str, path: str):
