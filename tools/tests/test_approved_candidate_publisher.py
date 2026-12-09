@@ -57,6 +57,7 @@ class ApprovedCandidatePublisherTests(unittest.TestCase):
         self.assertIn('if not publish_release:', script)
         self.assertNotIn("'--latest=false'", script)
         self.assertIn("'-f', 'make_latest=false'", script)
+        self.assertIn("'--verify-tag'", script)
 
     def test_release_notes_disclose_device_test_limits_in_both_languages(self):
         for app, pin in publisher.CANDIDATES.items():
