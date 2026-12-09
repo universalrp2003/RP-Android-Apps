@@ -6,7 +6,7 @@ on:
       - main
       - "arena/**"
     # Package only actual site inputs. APK/source/docs-only pushes otherwise create
-    # another ~1.46 GB Pages artifact without changing the website. Publication must
+    # another large Pages artifact without changing the website. Publication must
     # still update the pinned site/workflow receipts; dispatch remains available.
     paths:
       - "site/**"
@@ -39,7 +39,7 @@ jobs:
           python3 -m unittest discover -s tools/tests -p 'test_store_live_catalog.py' -v
           python3 -m unittest discover -s tools/tests -p 'test_fresh_install_migration.py' -v
 
-      - name: Fetch official signed APKs and verify SHA-256 for the CDN
+      - name: Fetch official signed APKs, verify SHA-256, and build APK-only CDN mirrors
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -49,13 +49,12 @@ jobs:
           import hashlib, pathlib, urllib.request
 
           RELEASES = [
-              ("tamilan-keyboard-v1.10", "Tamilan-Keyboard-v1.10.apk", 193776, "0dfade77c0982159f373656e81cf58e56857f5d32a4c0961663bb2ff3aeb6da0"),
+              ("tamilan-keyboard-v1.11", "Tamilan-Keyboard-v1.11.apk", 193952, "eda826c15f9730e16abfdd4a64e74fae9ff515bf545df9567a0972a07f8a8b58"),
               ("kurippu-v1.3", "Kurippu-v1.3.apk", 7302471, "aae84788572f1c1f9dbf6862f83236006846d3c9551046e63246b0bcc05f537d"),
               ("animal-sounds-v0.22", "Animal-Sounds-v0.22.apk", 52813729, "dcabd2d99a922b2634b76af5f4fa26db250a0122c527c68bb00716c985cdb708"),
               ("weekly-money-v1.7", "Weekly-Money-v1.7.apk", 7499595, "0dac276f391fb4099fe13ac45d67adfade6fe245b644d634a87a6b6af1cbc81a"),
-              # Retention rule: the current release of every app. Historical releases are
-              # byte-checked at GitHub instead of duplicated in the Pages artifact. The Pages artifact is capped at 1 GB, so older
-              # builds stay on their GitHub release page instead of being mirrored a second time.
+              # Retention rule: the current APK of every app. Historical releases are
+              # byte-checked at GitHub instead of duplicated in the Pages artifact.
               ("live-guard-v3.14", "CleanSweep-v3.14.apk", 14853603, "047c60dfde5e7cd75e85554fb372cec80c8bf639ffc619596557bf3ba4b315e1"),
               ("tamilan-store-v0.22", "Tamilan-Store-v0.22.apk", 24152088, "1305c370a992cee519183a1e1754edb38ce7e275813e3c7310185fcf290c798a"),
               ("voice-notes-v1.3.4", "Voice-Notes-v1.3.4.apk", 13135195, "1aa2ea8eb1037098881ce4a0a4329b6164f77a77e0ab31112610fa2d03f8094a"),
@@ -84,13 +83,14 @@ jobs:
               assert len(data) == expected_size, f"Size mismatch for {apk_name}: {len(data)} != {expected_size}"
               assert actual_sha == expected_sha, f"SHA-256 mismatch for {apk_name}: {actual_sha} != {expected_sha}"
 
-              print(f"VERIFIED CDN APK: {apk_name} ({expected_size:,} B)")
-          # The Pages upload limit is 1 GB; reserve 40 MB for reviewed site assets and
-          # metadata. Keep only signed APKs here; source archives remain separate GitHub links.
+              print(f"VERIFIED APK CDN MIRROR: {apk_name} ({expected_size:,} B)")
+          # APKs are the only binary mirrors. Never create duplicate ZIP copies: the Pages
+          # artifact is capped at 1 GB and the ZIPs doubled storage without adding a download.
+          assert not list(out_dir.glob("*.zip")), "ZIP mirrors are forbidden; publish APKs only"
           mirrored = sum((out_dir / apk_name).stat().st_size for _, apk_name, _, _ in RELEASES)
           APK_BUDGET = 960_000_000
           assert mirrored <= APK_BUDGET, f"Site APK budget exceeded: {mirrored:,} B > {APK_BUDGET:,} B; prune an older mirror"
-          print(f"Site APK budget: {mirrored:,} B of {APK_BUDGET:,} B across {len(RELEASES)} releases")
+          print(f"Site APK mirror budget: {mirrored:,} B of {APK_BUDGET:,} B across {len(RELEASES)} releases")
           PY
 
       - name: Verify Google Search Console meta tag, HTML file, CDN APKs & sitemap exist
@@ -99,7 +99,7 @@ jobs:
           test -f site/google07eb97f28234915c.html
           test -f site/sitemap.xml
           test -f site/robots.txt
-          test -s site/apks/Tamilan-Keyboard-v1.10.apk
+          test -s site/apks/Tamilan-Keyboard-v1.11.apk
           test -s site/apks/Kurippu-v1.3.apk
           test -s site/apks/CleanSweep-v3.14.apk
           test -s site/apks/Android-TV-Guard-v1.5.6.apk
@@ -161,7 +161,7 @@ jobs:
         uses: actions/deploy-pages@v5
         with:
           timeout: 600000 # Upstream maximum: 10 minutes; never skip checks on timeout.
-      - name: Verify deployed metadata, nine exact public APK downloads and safe Launcher screenshots
+      - name: Verify deployed metadata, exact public APK downloads and safe Launcher screenshots
         env:
           PAGES_URL: ${{ steps.deployment.outputs.page_url }}
           EXPECTED_CATALOG_DIR: expected-live-catalogs

@@ -64,11 +64,22 @@ Both `Build APK` (`.github/workflows/build-apk.yml`) and `Deploy Official Websit
 
 Publication is controlled per app, never as a cross-app batch. Manual workflow dispatch requires a single app choice and defaults to candidate-only; the established one-app workflows also accept their app-specific `[publish-<app>]` commit marker. The two new-app releases use separate `[publish-tamilanstore]` or `[publish-dailyvault]` markers. Candidate builds must pass before a release marker is used, and every release workflow repeats its own build, signer, package/version and asset gates. The official Pages mirror is refreshed only after the public release asset's tag, size and SHA-256 have been verified and the site change is on `main`.
 
-### Site APK mirror retention
+### APK-only site mirrors (why old builds are not duplicated)
 
-`pages.yml` downloads and verifies each retained signed APK, then publishes only the `.apk` file on Pages. APK-as-ZIP duplicates are not generated or linked from the website; the app cards offer the direct APK download. Source-code ZIP links and the separately reviewed redacted-image gallery archive are distinct downloads and remain available.
+`pages.yml` stores the current release of each app as `site/apks/<asset>.apk` and verifies its exact
+size and SHA-256. **Never create a duplicate APK ZIP mirror.** APKs are the required website
+downloads; ZIP copies only double the Pages artifact. The workflow fails if any `.zip` appears in
+`site/apks/`, and the website tests reject APK ZIP links or buttons.
 
-The Pages upload limit is 1 GB. The mirror retains the current release of each app plus historical builds that `tools/verify_live_three_releases.py` byte-checks after every deploy. Older builds are **not deleted**: they stay on their GitHub release pages, and historical website links remain unchanged. Retiring a Pages mirror is not a release, retag or asset change. The APK-only mirror is capped by `APK_BUDGET` in `pages.yml` (960,000,000 B, leaving room below the upload limit); `tools/tests/test_website_mirror_budget.py` verifies the APK inventory and budget.
+The Pages upload limit is 1 GB. The APK mirror list is capped by `APK_BUDGET` inside `pages.yml`
+(960,000,000 B), leaving room for the reviewed site assets. Historical APKs are not mirrored:
+`tools/verify_live_three_releases.py` byte-checks them from their immutable GitHub release pages.
+Secret Message is also deliberately direct-to-GitHub. When a new version ships, replace the prior
+current APK mirror in the same change instead of growing the artifact.
+
+Older builds are **not deleted**: they stay on their GitHub release page forever. Retiring a website
+mirror is not a release, a retag or an asset change. Repository source ZIPs and the reviewed
+screenshot-artwork ZIP are not APK mirrors and remain available.
 
 `releases/latest-tag.txt` is deliberately **not** ignored: the Live Guard permission-delta gate reads it as the previous-release baseline, so changing it still triggers a run. `site/**` is of course never ignored — it is the site's own content.
 

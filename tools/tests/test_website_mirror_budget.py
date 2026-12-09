@@ -1,7 +1,8 @@
-"""Static contracts for the GitHub Pages APK mirror set.
+"""Static contracts for the GitHub Pages APK-only mirror set.
 
-Pages publishes one verified APK per retained release. APK ZIP duplicates are not
-published; source-code archives and the reviewed Oor gallery archive are separate assets.
+The Pages artifact is capped at 1 GB. APKs are required downloads, but duplicate ZIP
+copies of the same APK are forbidden because they double storage without adding a
+new download. Historical APKs stay on their immutable GitHub release pages.
 """
 from pathlib import Path
 import re
@@ -12,7 +13,8 @@ PAGES = (ROOT / '.github/workflows/pages.yml').read_text()
 VERIFIER = (ROOT / 'tools/verify_live_three_releases.py').read_text()
 SITE = (ROOT / 'site/index.html').read_text()
 
-MIRROR = re.findall(r'\("([^"]+)", "([^"]+)", (\d+), "([0-9a-f]{64})"\)', PAGES)
+MIRROR = re.findall(r'\("([^"]+)", "([^"]+\.apk)", (\d+), "([0-9a-f]{64})"\)', PAGES)
+# Everything the live verifier pins by asset name; historical APKs stay on GitHub.
 VERIFIED_ASSETS = set(re.findall(r"\('([\w.\-]+\.apk)',\s*(?:json\.loads|store|health)", VERIFIER))
 
 
@@ -26,7 +28,7 @@ class SiteMirrorBudgetTest(unittest.TestCase):
         self.assertIn('run: python3 tools/verify_live_three_releases.py', deploy)
         self.assertNotIn('continue-on-error:', deploy)
 
-    def test_mirror_set_is_current_releases_plus_byte_checked_history(self):
+    def test_apk_mirror_set_is_current_releases(self):
         self.assertGreaterEqual(len(MIRROR), 17)
         self.assertEqual(len(MIRROR), len({tag for tag, _, _, _ in MIRROR}), 'duplicate mirrored tag')
         self.assertEqual(len(MIRROR), len({asset for _, asset, _, _ in MIRROR}), 'duplicate mirrored asset')
@@ -39,7 +41,7 @@ class SiteMirrorBudgetTest(unittest.TestCase):
             self.assertRegex(digest, r'^[0-9a-f]{64}$', tag)
             self.assertTrue(tag in current or asset in VERIFIED_ASSETS,
                             f'{tag} is neither the current release of an app nor a byte-checked historical pin')
-        # Secret Message remains linked directly to GitHub; the other current releases are mirrored.
+        # Secret Message is deliberately direct-to-GitHub; every other current app keeps its APK mirror.
         direct_github = {'secret-message-v1.2.0'}
         self.assertEqual(current - direct_github, mirrored_tags)
         self.assertIn('releases/download/secret-message-v1.2.0/Secret-Message-v1.2.0.apk', SITE)
@@ -47,25 +49,30 @@ class SiteMirrorBudgetTest(unittest.TestCase):
         self.assertIn("if name not in current_names:", VERIFIER)
         self.assertIn("validate_apk(data, pin['bytes'], pin['apk_sha256'])", VERIFIER)
 
-    def test_presence_checks_match_apk_mirror_list_exactly(self):
+    def test_duplicate_zip_mirrors_are_forbidden(self):
+        self.assertNotIn('zipfile', PAGES)
+        self.assertNotIn('ZIP_STORED', PAGES)
+        site_html = '\n'.join(path.read_text() for path in (ROOT / 'site').rglob('*.html'))
+        self.assertNotRegex(site_html, r'apks/[^"\']+\.zip')
+        self.assertNotIn('btn-zip', site_html)
+        self.assertFalse(list((ROOT / 'site/apks').glob('*.zip')), 'an APK ZIP mirror is checked into the site')
+        self.assertNotIn('validate_zip', VERIFIER)
+        self.assertNotRegex(VERIFIER, r"apks/[^\n']+\.zip")
+        self.assertIn('assert not list(out_dir.glob("*.zip"))', PAGES)
+        self.assertIn('APK ZIP mirrors are forbidden', (ROOT / 'docs/github-release-rules.md').read_text())
+        self.assertIn('Never create a duplicate APK ZIP mirror', (ROOT / 'PUBLISHING.md').read_text())
+
+    def test_presence_checks_match_the_apk_list_exactly(self):
         checked = re.findall(r'test -s site/apks/(\S+)', PAGES)
         expected = [asset for _, asset, _, _ in MIRROR]
-        self.assertEqual(sorted(checked), sorted(expected), 'the APK presence checks drifted from RELEASES')
+        self.assertEqual(sorted(checked), sorted(expected), 'the presence checks drifted from RELEASES')
+        self.assertTrue(all(name.endswith('.apk') for name in checked))
         for tag, asset, size, digest in MIRROR:
             self.assertEqual(PAGES.count(f'("{tag}", "{asset}", {size}, "{digest}")'), 1, tag)
 
-    def test_apk_mirror_budget_counts_only_apks(self):
+    def test_apk_bytes_stay_inside_the_pages_budget(self):
         budget = int(re.search(r'APK_BUDGET = ([\d_]+)', PAGES).group(1).replace('_', ''))
         self.assertLess(budget, 1_000_000_000, 'the Pages upload limit is 1 GB')
         mirrored = sum(int(size) for _, _, size, _ in MIRROR)
         self.assertLessEqual(mirrored, budget,
-                             f'{mirrored:,} B exceeds the {budget:,} B APK budget; prune an older mirror')
-        self.assertNotIn('zipfile', PAGES)
-        self.assertNotIn('.zip', PAGES)
-
-    def test_apk_zip_alternatives_are_gone_but_source_and_gallery_archives_remain(self):
-        self.assertNotRegex(SITE, r'href="apks/[^" ]+\.zip"')
-        self.assertIn('Source ZIP · முழுத் தொகுப்பு', SITE)
-        self.assertIn('oor-arivippu-1.1.15-redacted-screenshots.zip', (ROOT / 'site/oor-arivippu-guide.html').read_text())
-        self.assertIn('validate_apk(get_bounded(image[\'website\']', VERIFIER)
-        self.assertNotIn('validate_zip', VERIFIER)
+                             f'{mirrored:,} B exceeds the {budget:,} B APK mirror budget; prune an older mirror')

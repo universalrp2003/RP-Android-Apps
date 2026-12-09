@@ -116,7 +116,9 @@ def main():
     checks.append(('Tamilan-Store-v0.22.apk', json.loads((ROOT/'docs/tamilan-store-0.22-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Store-v0.20.apk', json.loads((ROOT/'docs/tamilan-store-0.20-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Store-v0.19.apk', json.loads((ROOT/'docs/tamilan-store-0.19-publication-receipt.json').read_text())))
-    current_names.add('Tamilan-Keyboard-v1.10.apk')
+    current_names.add('Tamilan-Keyboard-v1.11.apk')
+    checks.append(('Tamilan-Keyboard-v1.11.apk', json.loads((ROOT/'docs/tamilan-keyboard-1.11-publication-receipt.json').read_text())))
+    # 1.10 remains immutable history; it is verified at GitHub, not duplicated on Pages.
     checks.append(('Tamilan-Keyboard-v1.10.apk', json.loads((ROOT/'docs/tamilan-keyboard-1.10-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Keyboard-v1.5.apk', json.loads((ROOT/'docs/tamilan-keyboard-1.5-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Keyboard-v1.4.apk', json.loads((ROOT/'docs/tamilan-keyboard-1.4-publication-receipt.json').read_text())))
@@ -185,7 +187,7 @@ def main():
         validate_apk(get_bounded(image['website'], 1_000_000), image['bytes'], image['sha256'])
     print(f"PASS: {len(animal_gallery['images'])} owner-authorized Animal Sounds screenshots match pinned bytes on the live website", flush=True)
     print('::notice title=Live redacted Oor gallery::Four reviewed masked screenshots and artwork ZIP match pinned bytes on the live website; originals are not published.',flush=True)
-    print(f'PASS: main Pages serves all {len(checks)} exact APK downloads and safe Launcher screenshots; no Google/device clearance claimed', flush=True)
+    print(f'PASS: {len(checks)} exact public APKs verified (current Pages mirrors + immutable GitHub history), safe galleries checked; no APK ZIP mirrors or Google/device clearance claimed', flush=True)
 
 
 if __name__ == '__main__':
