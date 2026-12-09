@@ -26,7 +26,7 @@ internal object RainWidgetImage {
         fun y(rate: Double) = bottom - (RainChartPolicy.heightFraction(rate, axis) * height).toFloat()
         listOf(Triple(if (tamil) "அதி" else "Heavy", 8.75, 7.5),
             Triple(if (tamil) "நடு" else "Med", 5.0, 2.5),
-            Triple(if (tamil) "குறை" else "Light", 1.25, 0.0).filter { it.third < axis }.forEach { (text, position, boundary) ->
+            Triple(if (tamil) "குறை" else "Light", 1.25, 0.0)).filter { it.third < axis }.forEach { (text, position, boundary) ->
             // The band's mid-line label only exists if that height is inside the scaled axis; drawing
             // "Heavy" above the frame on a 0.5 mm/h zoom would label empty space with a false category.
             if (position <= axis) { p.color=Color.LTGRAY; c.drawText(text, 1f, y(position)+6f,p) }
