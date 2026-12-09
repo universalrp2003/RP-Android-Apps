@@ -60,21 +60,23 @@ object NewsDisasterUpdates {
         val home = WeatherAlertStore.savedPlace(c)?.takeIf { NamedWeatherPlace.usable(it) } ?: return null
         if (SavedRainWatches.currentEnabled(c) && WeatherPlaceResolver.hasLocationPermission(c) &&
             WeatherPlaceResolver.isDeviceLocationTurnedOn(c)) {
-            val gps = runCatching {
-                val manager = c.getSystemService(LocationManager::class.java) ?: return@runCatching null
+            val fixes = runCatching {
+                val manager = c.getSystemService(LocationManager::class.java) ?: return@runCatching emptyList()
                 manager.getProviders(true).mapNotNull { provider -> runCatching { manager.getLastKnownLocation(provider) }.getOrNull() }
                     .filter { it.hasAccuracy() && it.accuracy.isFinite() && it.accuracy in 0f..1000f &&
                         now - it.time in 0..NewsDisasterPolicy.GPS_FRESH_MS &&
                         it.elapsedRealtimeNanos > 0 && SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos in 0..NewsDisasterPolicy.GPS_FRESH_MS * 1_000_000 &&
-                        SavedRainWatches.validCoordinates(it.latitude, it.longitude) }.maxByOrNull { it.time }
-            }.getOrNull()
+                        SavedRainWatches.validCoordinates(it.latitude, it.longitude) }
+                    .map { DeviceFix(it.latitude, it.longitude, it.time, it.accuracy) }
+            }.getOrDefault(emptyList())
+            val gps = pickFix(fixes, now)
             val named = SimpleWeatherStore.read(c, SimpleWeatherStore.GPS)?.takeIf { result ->
                 result.snapshot?.let { now - it.fetchedAtMs in 0..SimpleWeatherPolicy.FRESH_MS } == true
             }?.place?.takeIf { place ->
                 gps != null && NamedWeatherPlace.usable(place) &&
                     com.universalrp.weather.WeatherForecastClient.haversineKm(place.latitude, place.longitude, gps.latitude, gps.longitude) <= 1.2
             }
-            if (gps != null && named != null) return NewsDisasterPolicy.Origin(gps.latitude, gps.longitude, true, gps.time, NamedWeatherPlace.label(named))
+            if (gps != null && named != null) return NewsDisasterPolicy.Origin(gps.latitude, gps.longitude, true, gps.atMs, NamedWeatherPlace.label(named))
         }
         if (!SavedRainWatches.validCoordinates(home.latitude, home.longitude)) return null
         return NewsDisasterPolicy.Origin(home.latitude, home.longitude, false, now, NamedWeatherPlace.label(home))
@@ -168,13 +170,42 @@ object NewsDisasterUpdates {
             editor.commit() // Worker only. Process-death/storage-failure delivery gap is not exactly-once proof.
         } finally { draft.events.forEach { inFlight.remove(it.key, draft.token) } }
     }
+    /** Fixes fuzzier than this are never used as the reference point; see [pickFix]. */
+    private const val REFERENCE_MAX_ACCURACY_M = 250f
+
+    /**
+     * A device location candidate, reduced to the only facts the reference-point choice depends on.
+     * Kept as plain data so the decision is testable without a LocationManager.
+     */
+    internal data class DeviceFix(val latitude: Double, val longitude: Double, val atMs: Long, val accuracyM: Float)
+
+    /**
+     * Which device fix, if any, should disaster distances be measured from; null means "use the saved
+     * home place".
+     *
+     * Owner, 10 December 2026: "For the location which is accurate tell that one." The rule is accuracy
+     * first, recency only as a tie-break. The old code took the NEWEST fix, so a coarse 900 m network
+     * fix from a minute ago beat a 20 m GPS fix from four minutes ago - and the announcement then named
+     * a town up to 1.2 km from where the phone actually was.
+     *
+     * [REFERENCE_MAX_ACCURACY_M] is deliberately tighter than the 1 km validity window the fix is
+     * filtered by upstream: a fix that fuzzy cannot be trusted to sit in the town we are about to name,
+     * and the caller additionally requires a confirmed place within 1.2 km. When nothing qualifies, the
+     * saved home town wins, because a distance is only meaningful next to the place being spoken.
+     */
+    internal fun pickFix(fixes: List<DeviceFix>, now: Long): DeviceFix? =
+        fixes.filter { it.accuracyM <= REFERENCE_MAX_ACCURACY_M && now - it.atMs in 0..NewsDisasterPolicy.GPS_FRESH_MS }
+            .minWithOrNull(compareBy<DeviceFix> { it.accuracyM }.thenByDescending { it.atMs })
+
     data class Candidate(val events: List<NewsDisasterPolicy.Event>, val origin: NewsDisasterPolicy.Origin, val fingerprint: String)
     suspend fun prepare(c: Context, widgetOnly: Boolean = false): Candidate? = withContext(Dispatchers.IO) {
         if (!widgetOnly && !enabled(c)) return@withContext null
         val now = System.currentTimeMillis()
-        val origin = if (widgetOnly) WeatherAlertStore.savedPlace(c)?.takeIf { NamedWeatherPlace.usable(it) }?.let {
-            NewsDisasterPolicy.Origin(it.latitude,it.longitude,false,now,NamedWeatherPlace.label(it))
-        } else origin(c, now)
+        // Both surfaces resolve the reference place the same way since the owner's 10 December
+        // instruction: whichever location is actually accurate. A separate widget-only branch here used
+        // to force the saved home town, so the home widget kept reporting distances from a place the
+        // phone had left while the announcement did not.
+        val origin = NewsDisasterUpdates.origin(c, now)
         if (origin == null) return@withContext null
         val fingerprint = fingerprint(c)
         val deadline = SystemClock.elapsedRealtime() + 16_000

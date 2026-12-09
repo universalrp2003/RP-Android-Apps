@@ -28,7 +28,14 @@ class LiveGuard293Corrections(unittest.TestCase):
         s=(SRC/'data/NewsDisasterUpdates.kt').read_text()
         self.assertIn('widgetOnly || type == "TC"',s)
         self.assertIn('if (!widgetOnly) runCatching',s)
-        self.assertIn('if (widgetOnly) WeatherAlertStore.savedPlace(c)',s)
+        # This used to pin the widget's separate branch, which forced the saved home town even when the
+        # phone was somewhere else. Owner, 10 December 2026: "For the location which is accurate tell
+        # that one" - so both surfaces now resolve one reference place, and the old hard-wiring must stay
+        # gone rather than silently returning in a later refactor.
+        self.assertIn('val origin = NewsDisasterUpdates.origin(c, now)',s)
+        self.assertIn('internal fun pickFix',s)
+        self.assertIn('minWithOrNull(compareBy<DeviceFix> { it.accuracyM }',s)
+        self.assertNotIn('if (widgetOnly) WeatherAlertStore.savedPlace(c)',s)
         s=(SRC/'widget/DisasterWidgetCache.kt').read_text()
         for text in ('No matching GDACS reports', 'not checked', 'need refresh', 'unavailable', 'cached report'):
             self.assertIn(text, s)

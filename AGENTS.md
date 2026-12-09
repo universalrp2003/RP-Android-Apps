@@ -689,3 +689,36 @@ from `NewsHeadlinesVoiceWatcher.playBatch` via `bulletinLeadAndDayPreamble(app, 
      After editing `cleaner/src/**/*.kt`, fetch and read the newest `ci-build-failure.md` and treat a red
      `build` check as unfinished work. `cfade1a` built green; `fce80e1` did not - so "the python gates pass"
      is never a reason to call an Android change done.
+
+### 10 December 2026 — wind disclaimer removed, and distances use whichever location is accurate
+
+- **"remove the இது உள்ளூர் காற்றல்ல also"** — `OfficialCycloneBulletin.speech` no longer appends
+  "; இது உள்ளூர் காற்றல்ல" / ", not local wind" in either language. His 9 December "remove that word
+  everywhere" did reach this phrase, so my 10 December hesitation was overruled rather than answered. The
+  sentence now carries the meaning by itself: it opens "புயல் நிலை:" / "Observed at", so the figure is
+  plainly the storm's reported wind at its reported position. `OfficialCyclonePolicyTest`
+  `englishAndTamilNeverClaimLocalWind` kept its original Tamil and English needles with the polarity
+  flipped, so it proves absence instead of presence — the needles were copied from production, which is why
+  nothing had to be retyped.
+- **"For the location which is accurate tell that one"** — refines the standing line at the 234 bullet
+  ("fresh optional phone GPS else explicitly saved home"): the fix must be fresh *and* accurate.
+  `NewsDisasterUpdates.pickFix` ranks fresh device fixes by `accuracyM`, newest only as a tie-break, and
+  rejects anything fuzzier than `REFERENCE_MAX_ACCURACY_M` (250 m). Before this, `maxByOrNull { it.time }`
+  let a 900 m network fix from a minute ago beat a 20 m GPS fix from four minutes ago, and the announcement
+  could name a town the phone was not in. The home widget had its own branch inside `prepare()` that forced
+  the saved home town even when the news path used the phone; that branch is gone and both surfaces resolve
+  one origin.
+- **What did NOT change, and why it matters:** the saved home place is still the fallback whenever no fix
+  qualifies, and a device fix is only used when a place name within 1.2 km confirms it. The bulletin speaks
+  a town name, so the distance and the town must be the same point — an unnamed accurate fix would make the
+  announcement say a distance from a place it cannot name.
+- **Gates moved in the same commit:** `test_liveguard_293_corrections.py` used to pin
+  `if (widgetOnly) WeatherAlertStore.savedPlace(c)` as proof that the widget path stayed independent; it now
+  pins the unified `NewsDisasterUpdates.origin(c, now)` call, the presence of `pickFix`, and the ABSENCE of
+  the old hard-wiring. `NewsDisasterUpdatesTest` gains four `pickFix` cases (41 → 45) — total 980
+  declarations / 95 suites in `verify_cleaner_next_update_source.py` and
+  `tools/tests/test_liveguard_295_corrections.py`.
+- **Still unverified locally, as always:** no JDK here. `tools/verify_apps_localization.py` and the 123
+  python gates pass, but the Kotlin only executes on CI — and `git fetch && git show <ci-bot
+  commit>:ci-build-failure.md` is the only proof that `pickFix`, the flipped test polarity and the Tamil
+  string surgery actually compiled.
