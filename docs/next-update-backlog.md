@@ -77,7 +77,7 @@ The document therefore cannot drift into describing an older repository. Context
       for one long-life path. `docs/crypto-posture-inventory.json` records no negotiated-group fact and
       `test_tls_key_exchange_probe.py` fails if it ever starts reading the probe or if a workflow begins
       running it, so neither measurement can quietly become a recorded posture claim.
-- [ ] **CI reliability: two measured problems, both owner-decision (8 December 2026 numbers).**
+- [ ] **CI reliability: three measured problems, all owner-decision (8 December 2026 numbers).**
       (a) **`build-apk` cannot tell its branches apart.** Of 55 `Build APK` runs today: 30 green, 17
       cancelled, 6 failed. **Every one of the 17 cancellations was on an `arena/*` branch — 8 on
       `9be5e4ce`, 8 on `d64b1cd7`, 1 on `5b116b6e` — and none was on `main`.** Cause: `build-apk.yml`
@@ -98,6 +98,21 @@ The document therefore cannot drift into describing an older repository. Context
       cache that directory, pre-populate it with `robolectric.dependency.dir` + `robolectric.offline=true`,
       or pin tests to one SDK so a single jar is needed. The 6 failed runs today are 1 mine plus 5 on
       other branches, whose causes have not been read — do not attribute them to this artifact.
+      (c) **A merge that touches `.github/workflows/` fans out every workflow at once, and Maven Central
+      answers with 429.** Merging `main` into this branch (commit `54395716`) brought in its workflow set,
+      and the branch push triggered roughly twenty pipelines simultaneously — Shizuku persistence labs,
+      signed-candidate builders, release monitors. Two of them failed on network, not code, and ci-bot
+      filed the reports on this branch as `ci-candidate-vasanthi-failure.md` and
+      `ci-candidate-equalizer-failure.md`: `Execution failed for task ':vasanthi:checkDebugAarMetadata'`
+      → `Could not HEAD 'https://repo.maven.apache.org/maven2/org/tensorflow/tensorflow-lite/2.16.1/…aar'.
+      Received status code 429 from server: Too Many Requests`. Same shape as (b): a shared upstream
+      rate-limits under self-inflicted concurrency, and the failure names a dependency rather than a
+      defect. Aggravating factor for (a): the `Build APK` run for that very merge commit, **48202441230,
+      was cancelled while an `arena/9be5e4ce` run held the global `build-apk` group** — the first
+      reproduction of (a) after the fix for (a) was written down but not made. Options: scope the
+      candidate workflows' concurrency groups by ref as `build-apk` should be, add a Maven retry/backoff
+      or a warm dependency cache, or make the heavy lab workflows `workflow_dispatch`-only so a merge
+      cannot start them. None attempted here.
 - [ ] **Oor family relay host is invisible to the inventory.** It comes from
       `BuildConfig.FAMILY_SERVICE_URL`, so a location-sharing endpoint that users are told about in
       general terms has no recorded destination. Put the deployed host in `PRIVACY.md` and in the
