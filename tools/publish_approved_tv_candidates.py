@@ -243,7 +243,7 @@ def publish(app: str, *, publish_release: bool):
     checksum_path = work / (pin['apk_name'] + '.sha256')
     checksum_path.write_text(f'{apk_sha}  {pin["apk_name"]}\n')
     run(['gh', 'release', 'create', pin['tag'], str(apk_path), str(checksum_path),
-         '--repo', repo, '--draft', '--target', pin['source'],
+         '--repo', repo, '--draft', '--verify-tag',
          '--title', pin['title'], '--notes-file', str(notes)])
 
     staged = work / 'public-check'
