@@ -677,3 +677,15 @@ from `NewsHeadlinesVoiceWatcher.playBatch` via `bulletinLeadAndDayPreamble(app, 
 - **Not verified here:** no JDK/Gradle in this workspace, so `Ran 123 tests / OK` is the python gates only.
   CI is the first execution of `TamilDayPreambleTest`, and for spoken Tamil the owner's ear is the real
   acceptance test.
+
+- **Correction, same day: `fce80e1` broke the build and it stayed broken through `b3d39a7`.** CI's
+  published excerpt (`git show <ci-bot commit>:ci-build-failure.md`) shows `:cleaner:testDebugUnitTest`
+  failing on `NewsDisasterPolicyTest.placeIsNamedAndItsSourceIsNeverAnnounced` and
+  `cycloneHasNameReferencePlaceAndFieldSources` - both still required the qualifier that commit deleted.
+  Fixed alongside `TamilDayPreamble.kt`'s adjacent-string-literal syntax error (legal in Java, not Kotlin).
+  Two standing rules follow:
+  1. Kotlin does not concatenate adjacent string literals. Always write the `+`.
+  2. `python3 -m unittest discover -s tools/tests -p 'test_liveguard_*.py'` proves nothing about Kotlin.
+     After editing `cleaner/src/**/*.kt`, fetch and read the newest `ci-build-failure.md` and treat a red
+     `build` check as unfinished work. `cfade1a` built green; `fce80e1` did not - so "the python gates pass"
+     is never a reason to call an Android change done.

@@ -2,7 +2,6 @@ package com.universalrp.cleansweep.data
 
 import android.content.Context
 import java.time.LocalDate
-import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 
 /**
@@ -106,7 +105,7 @@ internal object TamilDayPreamble {
         LocalDate.of(2026, 12, 9) to LunarDay(
             tamil = "அமாவாசை",
             english = "amavasai",
-            source = "Tamil almanac Dec 2026: Karthigai 23, new-moon day. A second published almanac "
+            source = "Tamil almanac Dec 2026: Karthigai 23, new-moon day. A second published almanac " +
                 "places this amavasai on 8 December, which is why the table is sourced per date.",
         ),
         LocalDate.of(2026, 12, 24) to LunarDay(
