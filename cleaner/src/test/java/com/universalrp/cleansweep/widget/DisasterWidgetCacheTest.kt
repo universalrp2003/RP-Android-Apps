@@ -26,7 +26,17 @@ class DisasterWidgetCacheTest {
     @Test fun boundedCorruptionFailsClosed() { DisasterWidgetCache.save(c,listOf(event()),origin,now);c.getSharedPreferences(DisasterWidgetCache.PREFS,0).edit().putString("rows","bad").commit();assertNull(DisasterWidgetCache.text(c,false,now)) }
     @Test fun cacheDoesNotConsumeSpokenOrNotificationLedgers() { val before=c.getSharedPreferences(NewsDisasterUpdates.PREFS,0).all.toMap();DisasterWidgetCache.save(c,listOf(event("FL")),origin,now);assertEquals(before,c.getSharedPreferences(NewsDisasterUpdates.PREFS,0).all);assertFalse(c.getSharedPreferences(com.universalrp.cleansweep.notify.DisasterUpdateNotifier.PREFS,0).contains("delivered")) }
     @Test fun uncheckedHasVisibleReason() { assertTrue(DisasterWidgetCache.display(c,false,now).contains("not checked")) }
-    @Test fun emptyCheckExplicitlyNotAllClear() { DisasterWidgetCache.save(c,emptyList(),origin,now);assertTrue(DisasterWidgetCache.display(c,false,now).contains("not an all-clear")) }
+    // December 2026: the owner removed the all-clear wording from every surface. What must still be
+    // true is the behaviour that sentence was attached to - an empty check is never rendered as a bare
+    // silence or as "nothing found so you are fine"; it has to name the check that came back empty.
+    @Test fun emptyCheckStillExplainsItselfWithoutTheAllClearPhrase() {
+        DisasterWidgetCache.save(c,emptyList(),origin,now)
+        val d = DisasterWidgetCache.display(c,false,now)
+        assertTrue("an empty check must still say what it was", d.contains("No matching GDACS reports in this check"))
+        assertFalse(d.contains("all-clear"))
+        val ta = DisasterWidgetCache.display(c,true,now)
+        assertTrue(ta.contains("GDACS")); assertFalse(ta.contains("ஆபத்தில்லை என்பதல்ல"))
+    }
     @Test fun failedCheckNotEmptySuccess() { DisasterWidgetCache.failed(c);assertTrue(DisasterWidgetCache.display(c,false,now).contains("unavailable")) }
     @Test fun partialCheckNotEmptySuccess() { DisasterWidgetCache.save(c,emptyList(),origin,now,complete=false);assertTrue(DisasterWidgetCache.display(c,false,now).contains("Some reports unavailable")) }
     @Test fun staleStatusRequestsRefresh() { DisasterWidgetCache.save(c,emptyList(),origin,now);assertTrue(DisasterWidgetCache.display(c,false,now+3_600_001).contains("need refresh")) }

@@ -30,12 +30,16 @@ class SignalFollowupContracts(unittest.TestCase):
         self.assertNotIn('"Tomorrow.io"',s)
         self.assertIn('label("Model outlook"',s)
         c=(SRC/'widget/DisasterWidgetCache.kt').read_text()
-        for value in ('NewsDisasterUpdates.enabled','savedPlace','not an all-clear','now - at','GDACS/JTWC'):
+        for value in ('NewsDisasterUpdates.enabled', 'savedPlace', 'No matching GDACS reports', 'now - at', 'GDACS/JTWC'):
             self.assertIn(value,c)
         # Owner instruction of 9 December 2026 removed the "regional report / not a local impact
         # prediction" tagline from every alert surface (speech, notification, widget, what's-new copy and
         # the weather screen). Reverses the "keep one concise regional-not-local qualification" line in
         # AGENTS.md's 2 November 2026 disaster-speech correction, so the absence is asserted here instead
-        # of the presence - the guard that survives is 'not an all-clear', required above and by
-        # test_liveguard_293_corrections.py, which is the claim AGENTS.md still asks for.
-        self.assertNotIn('httpGet',c)
+        # of the presence. The owner then removed the separate 'not an all-clear' wording too, on the
+        # same day, so this file asserts its absence as well: what survives is the state names
+        # themselves ('No matching GDACS reports', 'unavailable', 'need refresh'), which say what the
+        # widget actually knows without editorialising about safety.
+        self.assertNotIn('httpGet', c)
+        self.assertNotIn('not an all-clear', c)
+        self.assertNotIn('ஆபத்தில்லை என்பதல்ல', c)

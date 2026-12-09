@@ -43,14 +43,14 @@ object DisasterWidgetCache {
         if (report != null) return (if (p.getBoolean("failed", false))
             words("Refresh failed · cached report\n", "புதுப்பித்தல் தோல்வி · சேமித்த அறிக்கை\n") else "") + report
         if (scope(c) == null) return words("Set home in app for disaster reports", "பேரிடர் அறிக்கைக்கு ஆப்பில் வீட்டை அமைக்கவும்")
-        if (p.getBoolean("failed", false)) return words("Reports unavailable · Refresh to retry · not an all-clear", "அறிக்கைகள் கிடைக்கவில்லை · மீண்டும் புதுப்பிக்கவும் · ஆபத்தில்லை என்பதல்ல")
+        if (p.getBoolean("failed", false)) return words("Reports unavailable · tap Refresh to retry", "அறிக்கைகள் கிடைக்கவில்லை · மீண்டும் புதுப்பிக்கவும்")
         if (!NewsDisasterUpdates.enabled(c) && !p.getBoolean("manual", false))
             return words("Disaster news off · Refresh for manual reports", "பேரிடர் செய்திகள் அணைப்பு · அறிக்கைக்கு புதுப்பி")
         if (p.getString("scope", null) != scope(c)) return words("Reports not checked · tap Refresh", "அறிக்கைகள் சரிபார்க்கப்படவில்லை · புதுப்பி")
         val age = now - p.getLong("checked", 0)
-        if (age !in 0..3_600_000L) return words("Reports need refresh · not an all-clear", "அறிக்கைகளைப் புதுப்பிக்கவும் · ஆபத்தில்லை என்பதல்ல")
-        if (!p.getBoolean("complete", false)) return words("Some reports unavailable · not an all-clear · Refresh", "சில அறிக்கைகள் கிடைக்கவில்லை · ஆபத்தில்லை என்பதல்ல · புதுப்பி")
-        return words("No matching GDACS reports in this check · not an all-clear", "இச்சரிபார்ப்பில் பொருந்தும் GDACS அறிக்கைகள் இல்லை · ஆபத்தில்லை என்பதல்ல")
+        if (age !in 0..3_600_000L) return words("Reports need refresh · tap Refresh", "அறிக்கைகளைப் புதுப்பிக்கவும் · புதுப்பி")
+        if (!p.getBoolean("complete", false)) return words("Some reports unavailable · tap Refresh", "சில அறிக்கைகள் கிடைக்கவில்லை · புதுப்பி")
+        return words("No matching GDACS reports in this check", "இச்சரிபார்ப்பில் பொருந்தும் GDACS அறிக்கைகள் இல்லை")
     }
     fun text(c: Context, tamil: Boolean, now: Long): String? {
         if ((!NewsDisasterUpdates.enabled(c) && !prefs(c).getBoolean("manual", false)) || prefs(c).getString("scope", null) != scope(c)) return null

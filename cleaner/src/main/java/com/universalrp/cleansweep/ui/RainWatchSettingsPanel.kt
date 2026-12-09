@@ -122,7 +122,7 @@ private fun CycloneWatchPanel() {
                     storms=CycloneWatchData.fetch(location.latitude,location.longitude);checked=true
                     note=location.name+" · "+WeatherAlertPolicy.format12HourClock(System.currentTimeMillis())
                 } catch(cancelled:kotlinx.coroutines.CancellationException){throw cancelled}
-                catch(_:Exception){note=watchWords("Cyclone feed unavailable. Check IMD; this is not an all-clear.", "புயல் தரவு கிடைக்கவில்லை. IMD-ஐப் பார்க்கவும்; அபாயம் இல்லை என்பதல்ல.")}
+                catch(_:Exception){note=watchWords("Cyclone feed unavailable. Check IMD.", "புயல் தரவு கிடைக்கவில்லை. IMD-ஐப் பார்க்கவும்.")}
                 finally {busy=false}
             }},enabled=!busy) {Text(watchWords("Check current cyclone data", "தற்போதைய புயல் தரவைச் சரிபார்"))}
             if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())

@@ -614,12 +614,16 @@ Owner now authorizes publication of this corrected Live Guard version only, afte
   (`DisasterUpdateNotifier`), the widget rows and state lines (`DisasterWidgetCache`,
   `CompactWidgetPolicy`), the what's-new copy (`FeatureUpdatesNotice`) and the weather screen
   (`SimpleWeatherScreen`). **This supersedes** the "keep one concise regional-not-local qualification"
-  requirement in the 2 November 2026 disaster-speech correction above. What is deliberately KEPT, because
-  it guards a different mistake: **"not an all-clear"** (`ஆபத்தில்லை என்பதல்ல`) on the widget states and
-  "GDACS Green is not an all-clear for your place" on the screen — reading "no report listed" as "you are
-  safe" is still forbidden, and `test_liveguard_293_corrections.py` plus
-  `test_liveguard_signal_followup.py` enforce it. The signal-followup gate used to assert the removed
-  phrase was *present*; it now asserts it is *absent*.
+  requirement in the 2 November 2026 disaster-speech correction above.
+- Asked in the same review, immediately after: **"remove `not an all-clear` / `ஆபத்தில்லை என்பதல்ல`
+  also"** — done on all four widget states, the weather screen line and the IMD fallback note. The two CI
+  gates (`test_liveguard_293_corrections.py`, `test_liveguard_signal_followup.py`) used to require those
+  literals; they now require the **state names** instead ("No matching GDACS reports in this check",
+  "unavailable", "need refresh", "cached report") and additionally assert the removed wording is absent.
+  So the surviving property is behavioural rather than a slogan: a widget state must always say *what the
+  check was*, and must never render silence as a result. The older line above — "no local
+  rain-measurement/all-clear claim" — still forbids asserting safety either way, and the code comment on
+  `DisasterWidgetCache.display` keeps that rule where the next reader will find it.
 - **Cyclone speech shape, exactly as asked:** place named once with the distance from it — "ஆலங்குடியில்
   இருந்து 800 கிலோமீட்டர் தொலைவில் இருக்கிறது. அங்கு காற்றின் வேகம் 76 கிலோமீட்டர்." No "சேமித்த இடம்" and no
   "கைப்பேசி இருப்பிடம்" lead: how the fix was obtained is our pipeline detail, not user information. Source

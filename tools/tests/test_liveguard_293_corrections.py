@@ -30,8 +30,14 @@ class LiveGuard293Corrections(unittest.TestCase):
         self.assertIn('if (!widgetOnly) runCatching',s)
         self.assertIn('if (widgetOnly) WeatherAlertStore.savedPlace(c)',s)
         s=(SRC/'widget/DisasterWidgetCache.kt').read_text()
-        for text in ('not an all-clear','not checked','need refresh','unavailable','cached report'):
-            self.assertIn(text,s)
+        for text in ('No matching GDACS reports', 'not checked', 'need refresh', 'unavailable', 'cached report'):
+            self.assertIn(text, s)
+        # Owner instruction of 9 December 2026 removed the "not an all-clear" wording from every user
+        # surface. The requirement this line used to carry was really "a widget state must say why there
+        # are no details", which is what 'No matching GDACS reports' / 'unavailable' / 'need refresh'
+        # still assert. The phrase itself must now be gone.
+        self.assertNotIn('not an all-clear', s)
+        self.assertNotIn('ஆபத்தில்லை என்பதல்ல', s)
     def test_widget_does_not_guarantee_monitoring(self):
         s=(SRC/'widget/CompactWidgetPolicy.kt').read_text()
         for claim in ('24×7','24/7','1-min radar','Staying quiet · Storm watch'):
