@@ -17,11 +17,12 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
+          problem-matcher: true
       - name: Prepare persistent owner-backed persistent signer (no publication)
         uses: ./.github/actions/prepare-release-signing
         with:
@@ -31,7 +32,7 @@ jobs:
         run: |
           test -d "$ANDROID_HOME"
           echo "Using GitHub-hosted runner Android SDK"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - name: Check app 17 identity and offline source contract
         run: python3 -m unittest discover -s weeklymoney/checks -v
       - name: Test, lint and build signed offline release
@@ -115,7 +116,7 @@ jobs:
           grep -q "application-label:'வார வசூல்'" "$handover/badging.txt"
           (cd "$handover" && sha256sum Weekly-Money-v1.5.apk > Weekly-Money-v1.5.apk.sha256)
           echo "::notice title=APK SHA256::$(cat "$handover/Weekly-Money-v1.5.apk.sha256")"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: success()
         with:
           name: WeeklyMoney-1.5-signed-release

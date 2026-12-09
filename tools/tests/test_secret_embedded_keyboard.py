@@ -105,6 +105,21 @@ class KeyboardLayoutTest(unittest.TestCase):
         self.assertLess(globe, title, "the keys move ahead of the title to the left edge")
         self.assertIn('Drawing copied — paste it in ', self.source)
 
+    def test_draw_pad_panel_uses_three_quarters_of_the_screen(self):
+        # 8 December 2026: "drawing size is very small ... show at 75% screen size". Keep the
+        # sizing policy in one tested place and reserve the controls inside that same panel.
+        sizing = (ROOT / 'tamilkeyboard/app/src/main/java/com/universalrp/tamilkeyboard/'
+                          'KeyboardSizing.java').read_text()
+        self.assertIn('DRAW_PAD_SCREEN_FRACTION = .75f', sizing)
+        self.assertIn('drawPadPanelHeight(int screenHeightPx)', sizing)
+        self.assertIn('drawPadHeight(int panelHeightPx, int chromeHeightPx)', sizing)
+        pad = self.source.split('private void renderDrawPad() {', 1)[1].split('private void chooseKeyboard()', 1)[0]
+        self.assertIn('KeyboardSizing.drawPadPanelHeight(', pad)
+        self.assertIn('getResources().getDisplayMetrics().heightPixels', pad)
+        self.assertIn('KeyboardSizing.drawPadHeight(panelHeight, chromeHeight)', pad)
+        self.assertNotIn('dp(keyHeight) * (landscape ? 2 : 4)', pad,
+                         'the old keyboard-row-sized paper must not come back')
+
     def test_long_press_offers_select_all_copy_paste(self):
         for action, label in (('all', 'Select all'), ('copy', 'Copy'), ('paste', 'Paste')):
             self.assertIn(f'"{label}"', self.source,

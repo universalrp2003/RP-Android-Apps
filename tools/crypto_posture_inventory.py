@@ -30,6 +30,17 @@ SCHEMA = "rp-crypto-posture/1"
 # --- derivation patterns ---------------------------------------------------------------------
 
 URL_HOST = re.compile(r"(?:https?|wss?)://([A-Za-z0-9._-]+)")
+
+# WebRTC ICE servers are written `stun:host:port` and `turn:host:443?transport=tcp` — no `//`, so
+# URL_HOST never saw any of them. That was a real blind spot, not a cosmetic one: a TURN relay
+# forwards the call's media and is configured with a username and password, and a STUN server answers
+# with the device's public address. An inventory that claims to classify "every network endpoint" and
+# misses both is worse than no inventory, because it reads like coverage.
+#
+# `turn:` is an ordinary English word, so the pattern demands a host character immediately after the
+# colon. That is what keeps the Tamil UI string "turn: மற்றும் turns: URL-களை…" out of the results:
+# prose has a space there, an ICE URL does not.
+ICE_HOST = re.compile(r"(?:stuns?|turns?):([A-Za-z0-9._-]+)")
 INCLUDE = re.compile(r'include\("(:[A-Za-z0-9_-]+)"\)')
 PROJECT_DIR = re.compile(r'project\("(:[A-Za-z0-9_-]+)"\)\.projectDir = file\("([^"]+)"\)')
 MIN_SDK = re.compile(r"minSdk\s*=\s*(\d+)")
@@ -127,6 +138,11 @@ USER_CONTENT = {
     "secretmessage-relay.universalrp2003.workers.dev": "Secret Message / Phone to Phone test relay "
         "(wss). It cannot read MLS application messages but sees IP addresses, connection times and "
         "volume; documented in README.md and docs/secret-message-security-design.md.",
+    "standard.relay.metered.ca": "Phone-to-Phone Wi-Fi test's shipped TURN defaults. A TURN relay is "
+        "not metadata the way a STUN server is: when the peers cannot connect directly it forwards the "
+        "call's own media, and it is used with a username and password. Any relay the user pastes "
+        "instead of these examples is invisible to source, which is why build-time-relay-hosts-invisible "
+        "is an open issue rather than a closed one.",
     "safebrowsing.googleapis.com": "SMS Guard link scanner: hostnames and URLs from the user's SMS are "
         "sent to Google Safe Browsing with an API key. Disclosed in PRIVACY.md.",
     "security.cloudflare-dns.com": "SMS Guard link scanner: SMS link hostnames are resolved through "
@@ -141,6 +157,11 @@ CLIENT_IP_VISIBLE = {
     "api.ipify.org": "Public-IP display / network tools: the requester's IP address is the answer.",
     "ipapi.co": "Public-IP plus approximate locality lookup.",
     "ipinfo.io": "Public-IP plus approximate locality lookup.",
+    "stun.cloudflare.com": "Phone-to-Phone Wi-Fi test STUN server "
+        "(ConnectionDiagram.STUN_SERVERS). A STUN binding response tells the server the device's public "
+        "IP and port mapping. No call content and no credentials, but the address is the disclosure.",
+    "stun.l.google.com": "The second STUN server in that same list; same disclosure as "
+        "stun.cloudflare.com.",
     "speed.cloudflare.com": "Speed test: test traffic only, connection metadata by nature.",
 }
 
@@ -174,6 +195,9 @@ INTEGRITY_PROTECTED_DOWNLOADS = {
 USER_FACING_PAGES = {
     "app.tomorrow.io": "'Get a free Tomorrow.io key' link (SharedWeatherRuntime.TOMORROW_KEYS_URL).",
     "docs.tomorrow.io": "Tomorrow.io documentation link.",
+    "www.metered.ca": "Phone-to-Phone Wi-Fi test's 'Open Relay setup page' button "
+        "(DirectTurnSettingsPanel.kt:162) opens Metered's OpenRelay documentation in the browser: a "
+        "handoff to a third-party site, not a request the app itself makes.",
     "weather.tomorrow.io": "Tomorrow.io weather pages referenced from weather code and docs.",
     "docs.virustotal.com": "VirusTotal setup documentation link in SMS Guard.",
     "developers.google.com": "Safe Browsing get-started documentation link in SMS Guard.",
@@ -189,9 +213,6 @@ USER_FACING_PAGES = {
     "console.groq.com": "Provider console link shown in Live Guard AI settings.",
     "platform.openai.com": "Provider console link shown in Live Guard AI settings.",
     "build.nvidia.com": "Provider console link shown in Live Guard AI settings.",
-    "docs.tomorrow.io": "Tomorrow.io documentation link.",
-    "developers.google.com": "Safe Browsing get-started documentation link in SMS Guard.",
-    "docs.virustotal.com": "VirusTotal setup documentation link in SMS Guard.",
     "privacy.microsoft.com": "Microsoft privacy statement, opened from the SMS Guard cloud-voice "
         "consent dialog - the consent screen points the user at the provider's own policy.",
     "www.tom-orrow.io": "Live Guard's TomOrrowLink.OFFICIAL_PAGE. This is Tomorrow.io's own campaign "
@@ -398,7 +419,7 @@ def derive_endpoints(files: list[pathlib.Path]) -> dict[str, int]:
     hosts: dict[str, int] = {}
     for path in files:
         text = path.read_text(encoding="utf-8", errors="replace")
-        for host in URL_HOST.findall(text):
+        for host in list(URL_HOST.findall(text)) + list(ICE_HOST.findall(text)):
             if "{" in host or "example" in host or "evil.test" in host or host.endswith(".invalid"):
                 continue
             host = host.lower().rstrip(".")
@@ -508,7 +529,7 @@ def derive() -> dict:
     unclassified = sorted(set(endpoints) - known)
     if unclassified:
         raise SystemExit(
-            "FAIL CLOSED: network endpoints with no classification in "
+            "FAIL CLOSED: network endpoints with no classification; add each to a tier in "
             "tools/crypto_posture_inventory.py: " + ", ".join(unclassified)
             + "\nAdd the host to the right tier deliberately; an unlisted endpoint is never a warning."
         )

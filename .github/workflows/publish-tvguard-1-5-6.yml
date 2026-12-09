@@ -23,10 +23,10 @@ jobs:
       APK_SHA: e0594a4e8f921e913a1cd73c63028ab164fd1842e3e68271617565e3d8abb633
       ZIP_SHA: 660f384ae74ce1db740e9cef4ca02da5dd560b2e2d53dd8cb615d0a59a12788e
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: {fetch-depth: 0}
-      - uses: actions/setup-java@v4
-        with: {distribution: temurin, java-version: '17'}
+      - uses: actions/setup-java@v6
+        with: {problem-matcher: true, distribution: temurin, java-version: '17'}
       - name: Guard authorization, provenance and existing public release
         run: |
           set -euo pipefail

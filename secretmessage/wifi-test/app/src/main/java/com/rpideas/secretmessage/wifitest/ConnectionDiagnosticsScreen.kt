@@ -61,41 +61,65 @@ internal fun ConnectionDiagnosticsScreen(
     val context = appContext()
     val diagnostics = remember(context) { ConnectionDiagnostics(context) }
     var reach by remember { mutableStateOf(Reach.CHECKING) }
-    // Asked once, at the screen level: both the diagram and the details card describe the same
-    // phone, so they must not disagree by asking a server twice.
-    var publicAddress by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) {
-        val identity = NetworkIdentity(context)
-        identity.publicAddressAsync { publicAddress = it }
-    }
-    // Who owns each address, and which network Android is really using. Both are read off the main
-    // thread because a reverse lookup can take a second, and both are asked once for the screen.
+    // One coherent snapshot for the whole screen. DNS, STUN and RDAP are independent observations,
+    // so each result keeps the server that supplied it instead of being merged into a guessed route.
+    var publicAddresses by remember { mutableStateOf<List<PublicAddressObservation>>(emptyList()) }
+    var link by remember { mutableStateOf(NetworkLinkDetails()) }
+    var dnsReports by remember { mutableStateOf<List<DnsResolution>>(emptyList()) }
+    var registrations by remember { mutableStateOf<Map<String, NetworkOwners.Registration>>(emptyMap()) }
     var owners by remember { mutableStateOf<List<NetworkOwners.Owner>>(emptyList()) }
-    var dnsServers by remember { mutableStateOf<List<NetworkOwners.Owner>>(emptyList()) }
     var routing by remember { mutableStateOf<NetworkOwners.Routing?>(null) }
     var networks by remember { mutableStateOf<List<NetworkChoice.Option>>(emptyList()) }
     var carrier by remember { mutableStateOf<String?>(null) }
     var deviceDetails by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var wifiName by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(publicAddress) {
+    val turnUrls = remember { DirectTurnSettings.savedConfiguration()?.urls.orEmpty() }
+    val stunHosts = remember { ConnectionDiagram.STUN_SERVERS.mapNotNull(PublicDns::hostFromIceUrl) }
+    val turnHosts = remember { turnUrls.mapNotNull(PublicDns::hostFromIceUrl).distinct() }
+    LaunchedEffect(Unit) {
         val identity = NetworkIdentity(context)
+        val observedPublic = withContext(Dispatchers.IO) { identity.publicAddresses() }
+        val observedLink = withContext(Dispatchers.IO) { identity.linkDetails() }
+        publicAddresses = observedPublic
+        link = observedLink
         routing = withContext(Dispatchers.IO) { NetworkOwners.routing(context) }
-        // Every network that is up, with the one Android is using marked. The owner switched from
-        // Wi-Fi to mobile data and the screen kept naming Wi-Fi; both interfaces really are up, so
-        // the answer is to say which one is carrying traffic and what the chat is doing about it.
         networks = withContext(Dispatchers.IO) { NetworkChoice.options(context) }
         carrier = withContext(Dispatchers.IO) { NetworkOwners.carrierName(context) }
         wifiName = withContext(Dispatchers.IO) { NetworkOwners.wifiName(context) }
-        dnsServers = withContext(Dispatchers.IO) { NetworkOwners.dnsServers(context) }
-        // The same list the "everything" drop-down prints: type, metered, interface, addresses,
-        // router, DNS, private DNS. Reading link properties is I/O, so it stays off the main thread.
-        deviceDetails = withContext(Dispatchers.IO) { identity.details(publicAddress) }
+        val reports = PublicDns.resolveAll(listOf(NetworkIdentity.relayHost()) + stunHosts + turnHosts)
+        dnsReports = reports
+        deviceDetails = withContext(Dispatchers.IO) { identity.details(observedLink, observedPublic, turnUrls) }
+        val registrationAddresses = buildList {
+            addAll(observedPublic.map { it.host })
+            addAll(observedLink.dnsServers)
+            addAll(reports.flatMap { it.android + it.public.flatMap { answer -> answer.addresses } })
+            facts.tls?.remoteAddress?.let(::add)
+            listOfNotNull(facts.voiceDiagnostics?.selectedPair, facts.videoDiagnostics?.selectedPair).forEach { pair ->
+                pair.local?.address?.let(::add)
+                pair.local?.relatedAddress?.let(::add)
+                pair.remote?.address?.let(::add)
+            }
+        }
+        registrations = NetworkOwners.lookupRegistrations(registrationAddresses)
+        val relayFresh = reports.firstOrNull { it.host == NetworkIdentity.relayHost() }
+            ?.let { it.android + it.public.flatMap { answer -> answer.addresses } }.orEmpty().distinct()
+        val stunFresh = reports.filter { it.host in stunHosts }
+            .flatMap { it.android + it.public.flatMap { answer -> answer.addresses } }.distinct()
+        val turnFresh = reports.filter { it.host in turnHosts }
+            .flatMap { it.android + it.public.flatMap { answer -> answer.addresses } }.distinct()
         owners = withContext(Dispatchers.IO) {
             NetworkOwners.owners(
-                publicAddress = publicAddress,
-                // Taken from the same name the diagram resolved, so the two cannot disagree.
-                relayResolved = identity.resolve(NetworkIdentity.relayHost()),
-                stunHosts = ConnectionDiagram.STUN_SERVERS,
+                localAddresses = observedLink.localAddresses,
+                publicAddresses = observedPublic,
+                relayResolved = relayFresh,
+                stunHosts = stunHosts,
+                stunResolved = stunFresh,
+                turnHosts = turnHosts,
+                turnResolved = turnFresh,
+                dnsServers = observedLink.dnsServers,
+                registrations = registrations,
+                liveRelay = facts.tls,
+                mediaPairs = listOfNotNull(facts.voiceDiagnostics?.selectedPair, facts.videoDiagnostics?.selectedPair),
             )
         }
     }
@@ -184,21 +208,26 @@ internal fun ConnectionDiagnosticsScreen(
             // report on this screen was the opposite: "More space on the connection check window
             // remove it". So the cards that repeated the same paragraph are gone, the node boxes
             // show only a name and its addresses, and every sentence moved into the one drop-down.
+            val relayReport = dnsReports.firstOrNull { it.host == NetworkIdentity.relayHost() }
+            val relayFresh = relayReport?.let { it.android + it.public.flatMap { answer -> answer.addresses } }
+                .orEmpty().distinct()
             ConnectionDiagramCard(
                 facts = observedFacts,
                 reach = reach,
-                publicAddress = publicAddress,
-                // Whether the way out is Wi-Fi or mobile data, as Android states it — the router
-                // box is labelled from this rather than from the shape of an address.
-                onWifiNetwork = when (networks.firstOrNull { it.isDefault }?.transport) {
+                link = link,
+                publicAddress = publicAddresses.firstOrNull()?.endpoint,
+                publicAddressSource = publicAddresses.firstOrNull()?.source,
+                relayResolved = relayFresh,
+                onWifiNetwork = when (link.transport) {
                     "Wi-Fi" -> true
                     "mobile data" -> false
                     else -> null
                 },
             )
-            OwnersCard(owners = owners, dnsServers = dnsServers, routing = routing,
+            DnsEvidenceCard(reports = dnsReports, handshake = observedFacts.tls)
+            OwnersCard(owners = owners, routing = routing,
                 networks = networks, chatOpen = observedFacts.hasChat(), chatDirect = observedFacts.sameWifi,
-                carrier = carrier, wifiName = wifiName, publicAddress = publicAddress)
+                carrier = carrier, wifiName = wifiName, publicAddresses = publicAddresses)
 
             var showEverything by remember { mutableStateOf(false) }
             Card {
@@ -231,6 +260,14 @@ internal fun ConnectionDiagnosticsScreen(
                                 Text("• $line", style = MaterialTheme.typography.bodySmall)
                             }
                         }
+                        observedFacts.voiceDiagnostics?.let { media ->
+                            Text("• " + tr("Last voice call media evidence"), style = MaterialTheme.typography.bodySmall)
+                            DirectMediaDiagnosticsText(media)
+                        }
+                        observedFacts.videoDiagnostics?.let { media ->
+                            Text("• " + tr("Last video call media evidence"), style = MaterialTheme.typography.bodySmall)
+                            DirectMediaDiagnosticsText(media)
+                        }
                     }
                 }
             }
@@ -243,60 +280,38 @@ internal fun ConnectionDiagnosticsScreen(
     }
 }
 
-/**
- * The drawn route between the two phones: a box per hop, an arrow per link, with the real address
- * and the real protocol on each one.
- *
- * The owner asked for this by name: "need drawing and IP and next relay IP and this phone, full
- * diagram and used protocol, DNS etc, so both users will know everything". It is drawn with boxes
- * and arrows rather than a picture so it stays readable at any font size and can be selected and
- * read aloud.
- */
+/** The drawn route, using only the coherent network snapshot collected by the screen. */
 @Composable
 private fun ConnectionDiagramCard(
     facts: ConnectionFacts,
     reach: Reach,
+    link: NetworkLinkDetails,
     publicAddress: String?,
+    publicAddressSource: String?,
+    relayResolved: List<String>,
     onWifiNetwork: Boolean?,
 ) {
-    val context = appContext()
-    val identity = remember(context) { NetworkIdentity(context) }
-    var thisAddresses by remember { mutableStateOf<List<String>>(emptyList()) }
-    var resolved by remember { mutableStateOf<List<String>>(emptyList()) }
-
-    // The relay's addresses are looked up when it is actually the relay path; there is no point
-    // resolving a name this chat never used. The public address is asked of a STUN server on both
-    // paths, because "which network am I on" is exactly what tells the two people whether a direct
-    // link is possible.
-    LaunchedEffect(facts.sameWifi) {
-        thisAddresses = withContext(Dispatchers.IO) { identity.localAddresses() }
-        if (!facts.sameWifi) {
-            identity.resolveAsync(NetworkIdentity.relayHost()) { found -> resolved = found }
-        }
-    }
-
     val picture = ConnectionDiagram.picture(
         sameWifi = facts.sameWifi,
-        thisAddresses = thisAddresses,
+        thisAddresses = link.localAddresses,
         peerAddress = null,
         relayHost = if (facts.sameWifi) null else NetworkIdentity.relayHost(),
-        relayResolved = resolved,
+        relayResolved = if (facts.sameWifi) emptyList() else relayResolved,
         reach = reach,
         thisPublicAddress = publicAddress,
+        publicAddressSource = publicAddressSource,
+        gateway = link.gateway,
+        dnsServers = link.dnsServers,
         handshake = facts.tls,
         onWifiNetwork = onWifiNetwork,
     )
-
     Card {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(tr("The route your messages take"), fontWeight = FontWeight.Bold)
             Text(picture.route(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-
             picture.nodes.forEachIndexed { index, node ->
                 DiagramNodeRow(node)
                 picture.links.getOrNull(index)?.let { link ->
-                    // Only the protocol name on the arrow: the whole suite on every hop was the
-                    // bulk of the text on this screen. It is printed in full in the drop-down.
                     Text(
                         "      ↓  " + link.protocol.substringBefore(" · MLS"),
                         fontSize = 11.sp,
@@ -305,39 +320,62 @@ private fun ConnectionDiagramCard(
                     )
                 }
             }
+            picture.lookups.forEach { lookup ->
+                Text(tr("Lookup only — not a message hop"), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                DiagramNodeRow(lookup)
+            }
         }
     }
 }
 
-/**
- * Who owns every address this phone is talking to, and which network it is actually using.
- *
- * The owner's request: *"Resolve every ip and tell which company own that like airtel bsnl
- * cloudflare google next dns like all details"*, and, after switching between Wi-Fi and mobile
- * data, *"I switched wifi and mobile data but it shows both its wifi"*.
- *
- * So this card answers both questions in one line per address: the address, the company, what the
- * app uses it for, and how the company was decided. The first line says which network is in use and
- * that the other one is simply still up. An address nobody claims says so, because a named owner
- * that is wrong is worse than an honest gap.
- */
+/** Fresh resolver answers and the live relay socket are shown as separate evidence. */
+@Composable
+private fun DnsEvidenceCard(reports: List<DnsResolution>, handshake: ConnectionFacts.TlsHandshake?) {
+    Card {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(tr("DNS and live address evidence"), fontWeight = FontWeight.Bold)
+            Text(tr("Android's answer is a fresh lookup, not proof of the address an open socket selected. Cloudflare and Google DoH answers are independent encrypted lookups and may differ."), fontSize = 12.sp)
+            if (reports.isEmpty()) Text(tr("Reading DNS answers…"), fontSize = 12.sp)
+            reports.forEach { report ->
+                Text(report.host, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                Text(tr("Android resolver: {0}", report.android.joinToString(", ").ifEmpty { "no answer" }), fontSize = 11.sp)
+                report.public.forEach { answer ->
+                    Text(
+                        tr("{0}: {1}", answer.resolver, answer.addresses.joinToString(", ").ifEmpty { answer.error ?: "no answer" }) +
+                            if (answer.error == null) " (${answer.elapsedMillis} ms)" else "",
+                        fontSize = 11.sp,
+                    )
+                }
+            }
+            handshake?.remoteAddress?.let { remote ->
+                val port = handshake.remotePort
+                Text(
+                    tr("Live relay socket peer: {0}", if (port == null) remote else "$remote:$port"),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Text(tr("DoH sends these public service names to Cloudflare or Google. It does not send chat content, credentials or private addresses."), fontSize = 11.sp)
+        }
+    }
+}
+
+/** Registered network owners, their evidence, and the network Android is actually using. */
 @Composable
 private fun OwnersCard(
     owners: List<NetworkOwners.Owner>,
-    dnsServers: List<NetworkOwners.Owner>,
     routing: NetworkOwners.Routing?,
     networks: List<NetworkChoice.Option>,
     chatOpen: Boolean,
     chatDirect: Boolean,
     carrier: String?,
     wifiName: String?,
-    publicAddress: String?,
+    publicAddresses: List<PublicAddressObservation>,
 ) {
     Card {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(tr("Who owns each address"), fontWeight = FontWeight.Bold)
-            // One sentence, built from what Android reports plus what the chat is doing — the two
-            // together are the only honest answer to "why does it still say Wi-Fi".
+            Text(tr("Address owners and evidence"), fontWeight = FontWeight.Bold)
+            Text(tr("RDAP registration names the network operator or address block, not the subscriber, current route or physical location. Lookups send public IPs to rdap.org and the authoritative regional registry; private addresses are not sent."), fontSize = 11.sp)
             routing?.let { route ->
                 Text(
                     NetworkChoice.sentence(
@@ -348,24 +386,17 @@ private fun OwnersCard(
                     fontSize = 12.sp,
                 )
             }
-            val network = listOfNotNull(
-                wifiName?.let { tr("Wi-Fi network {0}", it) },
-                carrier?.let { tr("Mobile carrier {0}", it) },
-                publicAddress?.let { tr("Internet address {0}", NetworkIdentity.maskAddress(it)) },
-            )
+            val network = buildList {
+                wifiName?.let { add(tr("Wi-Fi network {0}", it)) }
+                carrier?.let { add(tr("Mobile carrier {0}", it)) }
+                publicAddresses.forEach { add(tr("Internet address {0} (observed by {1})", it.endpoint, it.source)) }
+            }
             if (network.isNotEmpty()) {
                 Text(network.joinToString(" · "), fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (owners.isEmpty()) {
-                Text(tr("Reading the addresses…"), fontSize = 12.sp)
-            }
-            owners.forEach { owner ->
-                Text(owner.line(), fontSize = 12.sp)
-            }
-            dnsServers.forEach { owner ->
-                Text(tr("DNS {0}", owner.line()), fontSize = 12.sp)
-            }
+            if (owners.isEmpty()) Text(tr("Reading the addresses…"), fontSize = 12.sp)
+            owners.forEach { owner -> Text(owner.line(), fontSize = 12.sp) }
         }
     }
 }

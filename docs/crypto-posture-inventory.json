@@ -1,7 +1,7 @@
 {
   "_comment": "Machine-derived cryptographic posture inventory. Regenerate with python3 tools/crypto_posture_inventory.py --write; tools/tests/test_crypto_posture_inventory.py fails CI if this file and the source disagree. Facts come from the tree; only the classification tiers below are human judgements.",
   "schema": "rp-crypto-posture/1",
-  "derived_at_commit": "11188c5",
+  "derived_at_commit": "28f91a86",
   "purpose": "Action item 1 of the 2 Dec 2026 ONCD/NSA/CISA guidance, applied to this repository.",
   "context": "docs/investigations/2026-12-08-ai-news-screening.md",
   "read_this_first": [
@@ -15,12 +15,12 @@
     "The minSdk floor is 26: Android 8.0/8.1 devices receive no Mainline module updates, so their platform TLS can never gain post-quantum key exchange by an OS update.",
     "The only MLS ciphersuite in the tree is X25519 + Ed25519 based, i.e. the 256-bit curve family that the December 2026 statements pointed at without naming.",
     "Long-lived data leaves the device on two paths: cloud HD voice text, and Secret Message / Phone to Phone sessions. Release downloads are already integrity-bound by digest and signer.",
-    "Every HTTPS or WebSocket destination in production Kotlin is one of 91 distinct hosts, all classified in the tiers below; 12 of them are named in PRIVACY.md by hostname.",
+    "Every HTTPS or WebSocket destination in production Kotlin is one of 95 distinct hosts, all classified in the tiers below; 12 of them are named in PRIVACY.md by hostname.",
     "One exception to the TLS finding: 12 WebView references exist. WebView follows the Chromium stack, which has offered X25519MLKEM768 since Chrome 131, so a page opened in a WebView may already negotiate a hybrid key exchange while the app's own OkHttp and HttpURLConnection traffic does not. That asymmetry is why the inventory is derived rather than summarised."
   ],
   "facts": {
     "schema": "rp-crypto-posture/1",
-    "kotlin_files_scanned": 693,
+    "kotlin_files_scanned": 706,
     "module_count": 20,
     "min_sdk_values": {
       "26": [
@@ -73,8 +73,9 @@
     "conscrypt_versions": {},
     "http_stacks": {
       "HttpURLConnection": {
-        "occurrences": 47,
+        "occurrences": 50,
         "files": [
+          "appdisabler/app/src/main/java/com/universalrp/appdisabler/ui/AppDisablerUpdateNotice.kt",
           "cleaner/src/main/java/com/universalrp/cleansweep/data/MalwareCheck.kt",
           "cleaner/src/main/java/com/universalrp/cleansweep/data/MobileNet.kt",
           "cleaner/src/main/java/com/universalrp/cleansweep/data/SpeedMeter.kt",
@@ -94,13 +95,15 @@
         ]
       },
       "OkHttpClient": {
-        "occurrences": 24,
+        "occurrences": 28,
         "files": [
           "cleaner/src/main/java/com/universalrp/cleansweep/data/NewsDisasterUpdates.kt",
           "cleaner/src/main/java/com/universalrp/cleansweep/data/OfficialCycloneClient.kt",
           "oorarivippu/src/main/java/com/oorarivippu/voiceannouncer/family/FamilyRepository.kt",
           "podcast/src/main/java/com/universalrp/podcast/MainActivity.kt",
           "secretmessage/wifi-test/app/src/main/java/com/rpideas/secretmessage/wifitest/Doorbell.kt",
+          "secretmessage/wifi-test/app/src/main/java/com/rpideas/secretmessage/wifitest/NetworkOwners.kt",
+          "secretmessage/wifi-test/app/src/main/java/com/rpideas/secretmessage/wifitest/PublicDns.kt",
           "secretmessage/wifi-test/app/src/main/java/com/rpideas/secretmessage/wifitest/RelayLink.kt",
           "shared/src/main/java/com/universalrp/voice/SharedNeuralVoiceEngine.kt",
           "smsguard/src/main/java/com/universalrp/smsguard/service/NeuralCloudVoiceEngine.kt"
@@ -220,7 +223,10 @@
       "shizuku.rikka.app": 4,
       "speech.platform.bing.com": 2,
       "speed.cloudflare.com": 3,
+      "standard.relay.metered.ca": 3,
       "stream.rcast.net": 1,
+      "stun.cloudflare.com": 2,
+      "stun.l.google.com": 2,
       "tamil.gizbot.com": 1,
       "tamil.news18.com": 3,
       "tamil.oneindia.com": 3,
@@ -238,6 +244,7 @@
       "www.gdacs.org": 11,
       "www.google.com": 6,
       "www.indiapost.gov.in": 1,
+      "www.metered.ca": 1,
       "www.metoc.navy.mil": 4,
       "www.nasa.gov": 1,
       "www.newindianexpress.com": 1,
@@ -250,7 +257,7 @@
       "www.w3.org": 2,
       "zenodo.org": 3
     },
-    "endpoint_count": 91,
+    "endpoint_count": 95,
     "public_key_markers": {
       "openmls_native_suite": {
         "file": "secretmessage/native/src/lib.rs",
@@ -349,7 +356,10 @@
       "secretmessage-relay.universalrp2003.workers.dev",
       "shizuku.rikka.app",
       "speed.cloudflare.com",
+      "standard.relay.metered.ca",
       "stream.rcast.net",
+      "stun.cloudflare.com",
+      "stun.l.google.com",
       "tamil.gizbot.com",
       "tamil.news18.com",
       "tamil.oneindia.com",
@@ -365,6 +375,7 @@
       "www.gdacs.org",
       "www.google.com",
       "www.indiapost.gov.in",
+      "www.metered.ca",
       "www.metoc.navy.mil",
       "www.nasa.gov",
       "www.newindianexpress.com",
@@ -388,6 +399,7 @@
       "nominatim.openstreetmap.org",
       "openrouter.ai",
       "secretmessage-relay.universalrp2003.workers.dev",
+      "standard.relay.metered.ca",
       "www.google.com"
     ],
     "sensitive_hosts_described_without_hostname": [
@@ -398,7 +410,7 @@
       "mb-api.abuse.ch",
       "www.virustotal.com"
     ],
-    "privacy_md_total_hosts": 91
+    "privacy_md_total_hosts": 95
   },
   "checks": {
     "no_tls_control_vocabulary_in_production_kotlin": true,
@@ -475,6 +487,10 @@
         "mentions": 2,
         "why": "Cloud HD voice: spoken announcement text, which for SMS Guard can include sender names, SMS content and amounts. Opt-in since Vasanthi/SMS Guard 1.1.15, disclosed in PRIVACY.md."
       },
+      "standard.relay.metered.ca": {
+        "mentions": 3,
+        "why": "Phone-to-Phone Wi-Fi test's shipped TURN defaults. A TURN relay is not metadata the way a STUN server is: when the peers cannot connect directly it forwards the call's own media, and it is used with a username and password. Any relay the user pastes instead of these examples is invisible to source, which is why build-time-relay-hosts-invisible is an open issue rather than a closed one."
+      },
       "text.pollinations.ai": {
         "mentions": 1,
         "why": "Live Guard custom AI provider chat-completions endpoint; prompt content leaves the device."
@@ -534,6 +550,14 @@
       "speed.cloudflare.com": {
         "mentions": 3,
         "why": "Speed test: test traffic only, connection metadata by nature."
+      },
+      "stun.cloudflare.com": {
+        "mentions": 2,
+        "why": "Phone-to-Phone Wi-Fi test STUN server (ConnectionDiagram.STUN_SERVERS). A STUN binding response tells the server the device's public IP and port mapping. No call content and no credentials, but the address is the disclosure."
+      },
+      "stun.l.google.com": {
+        "mentions": 2,
+        "why": "The second STUN server in that same list; same disclosure as stun.cloudflare.com."
       }
     },
     "integrity_protected_downloads": {
@@ -610,6 +634,10 @@
       "www.indiapost.gov.in": {
         "mentions": 1,
         "why": "India Post parcel-status link quoted inside a message body."
+      },
+      "www.metered.ca": {
+        "mentions": 1,
+        "why": "Phone-to-Phone Wi-Fi test's 'Open Relay setup page' button (DirectTurnSettingsPanel.kt:162) opens Metered's OpenRelay documentation in the browser: a handoff to a third-party site, not a request the app itself makes."
       },
       "www.openstreetmap.org": {
         "mentions": 1,
@@ -834,9 +862,10 @@
         "nominatim.openstreetmap.org",
         "openrouter.ai",
         "secretmessage-relay.universalrp2003.workers.dev",
+        "standard.relay.metered.ca",
         "www.google.com"
       ],
-      "what": "11 sensitive-tier endpoints are not named by hostname in PRIVACY.md. The document may describe them as a category; this issue only says the hostname is absent.",
+      "what": "12 sensitive-tier endpoints are not named by hostname in PRIVACY.md. The document may describe them as a category; this issue only says the hostname is absent.",
       "owner_decision": "Decide per host whether naming it helps the reader. Shrinking this list is always allowed."
     }
   ],

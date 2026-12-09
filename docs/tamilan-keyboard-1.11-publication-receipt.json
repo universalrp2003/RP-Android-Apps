@@ -1,0 +1,30 @@
+{
+  "source": "0cd00870e36ef073feb6426155b16a8df15bb33b",
+  "run_id": 48087519789,
+  "publish_run_id": 48095041861,
+  "artifact_id": 16180711695,
+  "artifact_digest": "sha256:eb6090d720b2755c5714cb6b1145939a203c6362180edaca79a793e035f5f2ff",
+  "apk_sha256": "eda826c15f9730e16abfdd4a64e74fae9ff515bf545df9567a0972a07f8a8b58",
+  "bytes": 193952,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "package": "com.universalrp.tamilkeyboard.experimental",
+  "version": "1.11",
+  "version_code": 21,
+  "release_id": 473952650,
+  "asset_id": 851091616,
+  "checksum_asset_id": 851091650,
+  "checksum_asset_sha256": "67e4d3b247fa159446c8625f4594b1d4d642783144326271dd5d1cd4e986e947",
+  "tag": "tamilan-keyboard-v1.11",
+  "published_at": "2026-12-08T15:39:26Z",
+  "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.11/Tamilan-Keyboard-v1.11.apk",
+  "release_url": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.11",
+  "rebuilt": false,
+  "physical_phone_tested": true,
+  "physical_phone_hash_matched": true,
+  "emulator_tested": [
+    "Android 8.1",
+    "Android 15"
+  ],
+  "draw_pad_screen_fraction": 0.75,
+  "note": "Owner installed this exact signed APK, confirmed the 75% draw pad and a drawing sent through WhatsApp, and asked for publication everywhere. The publisher re-downloaded the pinned candidate and verified the exact bytes, signer, identity and permissions without rebuilding."
+}

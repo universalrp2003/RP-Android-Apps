@@ -110,8 +110,8 @@ touched. One app-source change followed, because verifying the backlog item turn
 it is called out separately below and is still unshipped:
 
 - **`tools/crypto_posture_inventory.py`** derives the inventory below from the tree instead of from
-  memory, and writes **`docs/crypto-posture-inventory.json`** — the 91 distinct HTTPS/WSS hosts in
-  693 production Kotlin files, each in exactly one classification tier, with the public-key
+  memory, and writes **`docs/crypto-posture-inventory.json`** — the 95 distinct HTTPS/WSS/ICE hosts in
+  706 production Kotlin files, each in exactly one classification tier, with the public-key
   identities, `minSdk` values, dependency pins and the PRIVACY.md disclosure comparison.
 - **`tools/tests/test_crypto_posture_inventory.py`** is the gate (22 tests). It is picked up by the
   whole-suite step in `build-apk.yml` line 300 — inside the “Check Cleaner source contracts and
@@ -175,7 +175,7 @@ Neither fix is made here. Branch-scoping the group is one line but changes share
 concurrent runner use; caching or pinning the Robolectric jar touches the app build. Both are owner calls.
 - Two things the gate surfaced that nobody had told us. **The first one has since been checked, and my
   reading of it was wrong** — see the correction below. The second stands:
-  **11 sensitive-tier hosts appear nowhere in PRIVACY.md** — neither by hostname nor by an equivalent provider name — including
+  **12 sensitive-tier hosts appear nowhere in PRIVACY.md** — neither by hostname nor by an equivalent provider name — including
   `api.duckduckgo.com`/`html.duckduckgo.com` (Live Guard's web lookup sends the user's question text),
   `api.bigdatacloud.net` and `nominatim.openstreetmap.org` (reverse geocoding sends coordinates).
   The tool compares aliases as well as hostnames, so this list is a genuine absence, not a wording
@@ -233,6 +233,45 @@ What changed in the gate, and why that is the useful outcome:
 No app source changed for this: the constant was already right. `sensitive_privacy_gap_hosts` is
 unaffected, because a user-facing page host is not in a sensitive tier.
 
+
+### Correction, same day again: merging `main` found a hole in the gate itself
+
+`main` had moved 136 commits since this branch was cut, so it was merged in to get the PR to a reviewable
+state. One of those commits added the Phone-to-Phone Wi-Fi test module, and the gate reacted the way a
+fail-closed check should: it refused to build an inventory, naming `www.metered.ca` as unclassified.
+
+That refusal exposed something worse than a missing entry. **`URL_HOST` matched only
+`https?://` and `wss?://`, so it could never have seen a WebRTC ICE server** — those are written
+`stun:host:port` and `turn:host:443?transport=tcp`, with no `//`. The merge did not introduce the blind
+spot; it just happened to be the first code in this repository that made the blind spot matter. Three
+endpoints had been invisible to a document that claims to list *every* network endpoint:
+
+| Host | What actually leaves the device | Where it comes from |
+|---|---|---|
+| `standard.relay.metered.ca` | **the call's own media**, when the peers cannot connect directly, plus a username and password | shipped TURN defaults in the Wi-Fi test |
+| `stun.cloudflare.com` | the device's public IP and port mapping (a STUN binding response *is* the answer) | `ConnectionDiagram.STUN_SERVERS` |
+| `stun.l.google.com` | same as above | same list |
+
+A document that reads like coverage and silently omits the one endpoint that forwards media is more
+dangerous than no document, because nobody goes looking for what it says is not there. So the scanner now
+has an `ICE_HOST` pattern next to `URL_HOST`, the three hosts are classified (the relay into
+`user_content_endpoints`, the two STUN servers into `client_ip_visible`), and `www.metered.ca` — a
+"Open Relay setup page" browser handoff, not a request the app makes — went to `user_facing_pages`.
+The widened scan took the inventory from 91 hosts to 95 and pushed the PRIVACY.md gap list from 11 to 12:
+`standard.relay.metered.ca` is a media-forwarding relay that the privacy statement does not name. **That is
+a genuine open finding, not a bookkeeping artifact**, and it is left for the owner like the other eleven.
+
+Two small traps came with the pattern, both pinned by the added tests. `turn:` is an ordinary English word,
+so `ICE_HOST` requires a host character immediately after the colon — without that, the Tamil UI string
+"turn: மற்றும் turns: URL-களை…" in the same screen parses as a host. And `stun:`/`turn:` can be written
+with or without `//` depending on the caller, so the scheme list is `stuns?|turns?` rather than
+`stun|turn` plus an optional `//`.
+
+The same merge swept up a defect in my own tier tables: `USER_FACING_PAGES` listed `docs.tomorrow.io`,
+`developers.google.com` and `docs.virustotal.com` twice with identical values. Python's dict literal makes
+the later entry win, so nothing was wrong in the output — which is exactly why it survived: a silent
+duplication in a table that is supposed to be the human-readable answer to "where does our code talk to"
+should not depend on a language detail to behave. Deduped.
 
 ### Proposed next steps (one is now done, marked below)
 
@@ -407,6 +446,7 @@ CI-recognised documentation path. Proposed wording, ready to paste once accepted
 | Molmo 3 | Open weights; too big, English-only, non-commercial data terms, safety caveats | [ollama.com/library/molmo3](https://ollama.com/library/molmo3), [release audit](https://www.orcarouter.ai/blog/molmo3-release-open-weights-data-code) | verified |
 | BEN3 | Small MIT background-removal model | video page only | **secondary** |
 | Unlimited SVG | <7 GB local image→SVG, DeepSeek-OCR based | video page only | **secondary** |
+| ICE blind spot in the gate | Fixed, and it is now a permanent gap list of 12 | merged `main`; `grep` for `stun:`/`turn:` in `secretmessage/wifi-test`; `--check` green at 95 endpoints; 11/11 checks true | verified |
 | FLUX 3.1 | Not open weights | video + viewer comments only | **unverified** |
 | Sponsor segment (Higgsfield) | Advertising, not news | video description | verified |
 | Everything in §4 | Out of scope for offline Tamil utilities | video description | verified |

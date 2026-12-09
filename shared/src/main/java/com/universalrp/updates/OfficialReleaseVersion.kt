@@ -25,6 +25,7 @@ object OfficialReleaseVersion {
         "launcher" to "Elderly-Launcher",
         "dailyvault" to "DailyVault",
         "animalvoice" to "Animal-Sounds",
+        "tvguard" to "Android-TV-Guard",
     )
 
     fun expectedAssetName(appId: String, version: String): String =

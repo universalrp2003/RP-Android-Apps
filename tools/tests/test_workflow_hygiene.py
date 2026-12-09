@@ -156,5 +156,82 @@ class WorkflowInventoryTest(unittest.TestCase):
                                 f"{workflow.name}: no trigger section")
 
 
+class WorkflowActionVersionTest(unittest.TestCase):
+    # Keep frequently used actions on releases that run on Node 24. setup-java v6 disables
+    # compiler problem annotations by default, so its input is explicitly preserved in every
+    # invocation below.
+    ACTIONS = {
+        "actions/checkout": "v7",
+        "actions/setup-java": "v6",
+        "gradle/actions/setup-gradle": "v6",
+        "actions/upload-artifact": "v7",
+        "actions/download-artifact": "v8",
+    }
+
+    def walk_steps(self, node):
+        if isinstance(node, dict):
+            if isinstance(node.get("uses"), str) or isinstance(node.get("run"), str):
+                yield node
+            for value in node.values():
+                yield from self.walk_steps(value)
+        elif isinstance(node, list):
+            for value in node:
+                yield from self.walk_steps(value)
+
+    def test_workflows_do_not_reintroduce_legacy_node20_action_majors(self):
+        import yaml
+        violations = []
+        for workflow in sorted(WORKFLOWS.glob("*.yml")):
+            document = yaml.safe_load(workflow.read_text(encoding="utf-8"))
+            for step in self.walk_steps(document):
+                uses = step.get("uses", "")
+                if not uses:
+                    continue
+                for action, version in self.ACTIONS.items():
+                    if uses.startswith(action + "@") and not uses.startswith(action + "@" + version):
+                        violations.append(f"{workflow.name}: {uses} (expected {version})")
+        self.assertEqual([], violations, "Legacy GitHub Actions found:\n" + "\n".join(violations))
+
+    def test_setup_java_v6_keeps_problem_annotations_enabled(self):
+        import yaml
+        missing = []
+        for workflow in sorted(WORKFLOWS.glob("*.yml")):
+            document = yaml.safe_load(workflow.read_text(encoding="utf-8"))
+            for step in self.walk_steps(document):
+                if step.get("uses", "").startswith("actions/setup-java@v6"):
+                    if step.get("with", {}).get("problem-matcher") is not True:
+                        missing.append(f"{workflow.name}: {step['uses']}")
+        self.assertEqual([], missing, "setup-java problem matcher missing:\n" + "\n".join(missing))
+
+    def test_full_tools_suite_workflows_fetch_git_tag_history(self):
+        """The suite checks release-script chains against git tags, so shallow clones misfail."""
+        import yaml
+        missing_history = []
+        full_suite = re.compile(r"python3?\s+-m\s+unittest\s+discover\s+-s\s+tools/tests")
+        for workflow in sorted(WORKFLOWS.glob("*.yml")):
+            document = yaml.safe_load(workflow.read_text(encoding="utf-8"))
+            for job_name, job in (document.get("jobs") or {}).items():
+                steps = list(self.walk_steps(job))
+                runs_full_suite = any(
+                    any(full_suite.search(line) and not re.search(r"(?:^|\s)-p(?:\s|$)", line.split("tools/tests", 1)[1])
+                        for line in step.get("run", "").splitlines())
+                    for step in steps
+                )
+                if not runs_full_suite:
+                    continue
+                has_full_history = any(
+                    step.get("uses", "").startswith("actions/checkout@")
+                    and step.get("with", {}).get("fetch-depth") in (0, "0")
+                    for step in steps
+                )
+                if not has_full_history:
+                    missing_history.append(f"{workflow.name}:{job_name}")
+        self.assertEqual(
+            [], missing_history,
+            "Full-suite jobs need fetch-depth: 0 for git-tag-dependent checks:\n"
+            + "\n".join(missing_history),
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

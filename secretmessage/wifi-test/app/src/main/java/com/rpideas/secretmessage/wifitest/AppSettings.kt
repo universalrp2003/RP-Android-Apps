@@ -76,6 +76,7 @@ internal fun AppSettingsSections(info: AppSettingsInfo, actions: ConnectActions,
     }
 
     if (BuildConfig.CALCULATOR_MODE_AVAILABLE) CalculatorSettings(calculatorEnabled, onCalculatorEnabled)
+    if (BuildConfig.DIAGNOSTIC_TURN_AVAILABLE) DirectTurnSettingsPanel()
 
     // The two switches the owner asked for, at the top because between them they decide whether
     // anything else on this screen can happen at all.

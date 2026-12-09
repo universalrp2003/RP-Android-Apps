@@ -61,7 +61,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Prepare private fresh-install signing identity
         uses: ./.github/actions/prepare-release-signing
@@ -78,13 +78,14 @@ jobs:
           python3 tools/verify_podcast_feeds.py
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
 
+          problem-matcher: true
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "8.14.3"
 
@@ -146,7 +147,7 @@ jobs:
 
       - name: Download immutable phone-tested candidate
         if: steps.promotion.outputs.eligible == 'true'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: ${{ steps.promotion.outputs.artifact }}
           run-id: ${{ steps.promotion.outputs.run }}
@@ -256,7 +257,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload signed candidate artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: podcast-stable-candidate-${{ github.run_number }}
           path: ${{ steps.apk.outputs.path }}

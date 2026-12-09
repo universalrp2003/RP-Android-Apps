@@ -1,7 +1,7 @@
 """The two update-path maps in `shared/` must describe the same apps.
 
 `shared/` has no Gradle module and therefore no Kotlin test source set, so nothing exercises
-`OfficialReleaseVersion.assetPrefixes` or `AppUpdates.ids`. They are the same fourteen apps written
+`OfficialReleaseVersion.assetPrefixes` or `AppUpdates.ids`. They are the same fifteen apps written
 twice, in opposite directions:
 
     assetPrefixes:  "smsguard" -> "SMS-Guard"     (app id -> release asset prefix)
@@ -23,6 +23,8 @@ SHARED = ROOT / "shared" / "src" / "main" / "java" / "com" / "universalrp" / "up
 OFFICIAL = SHARED / "OfficialReleaseVersion.kt"
 APP_UPDATES = SHARED / "AppUpdates.kt"
 SISTER_APPS = SHARED / "SisterApps.kt"
+TVGUARD_MAIN = ROOT / "tvguard/app/src/main/java/com/universalrp/tvguard/ui/MainActivity.kt"
+TVGUARD_GRADLE = ROOT / "tvguard/app/build.gradle.kts"
 
 # `assetPrefixes` uses `"id" to "Prefix",` pairs inside a mapOf(...).
 ASSET_PAIR = re.compile(r'"([a-z]+)"\s+to\s+"([A-Za-z0-9-]+)"')
@@ -30,9 +32,9 @@ ASSET_PAIR = re.compile(r'"([a-z]+)"\s+to\s+"([A-Za-z0-9-]+)"')
 IDS_PAIR = re.compile(r'"([A-Za-z0-9-]+)"\s+to\s+"([a-z]+)"')
 SISTER_ID = re.compile(r'\bid\s*=\s*"([a-z]+)"')
 
-# Apps that deliberately do not take part in the automatic update check: Tamilan Store ships its
-# own StoreUpdateRouter, and these three are not distributed via the self-update notice.
-EXCLUDED_FROM_SELF_UPDATE = {"appdisabler", "tvguard", "tamilanstore", "weeklymoney"}
+# Apps absent from the shared notice: Disabler uses a module-local catalog adapter, while Store
+# owns its update flow and Weekly Money is not in the public release catalog.
+EXCLUDED_FROM_SELF_UPDATE = {"appdisabler", "tamilanstore", "weeklymoney"}
 
 
 def asset_prefixes():
@@ -82,6 +84,17 @@ class SharedUpdateMapTest(unittest.TestCase):
             EXCLUDED_FROM_SELF_UPDATE, missing,
             "the set of apps excluded from the automatic update check changed; update "
             "EXCLUDED_FROM_SELF_UPDATE and the investigation doc if that is intended")
+
+    def test_tv_guard_uses_the_shared_notice_and_release_asset_identity(self):
+        ids = display_ids()
+        prefixes = asset_prefixes()
+        source = TVGUARD_MAIN.read_text(encoding="utf-8")
+        gradle = TVGUARD_GRADLE.read_text(encoding="utf-8")
+        self.assertEqual(ids.get("Android-TV-Guard"), "tvguard")
+        self.assertEqual(prefixes.get("tvguard"), "Android-TV-Guard")
+        self.assertIn('AppUpdates.Control("Android-TV-Guard", automatic = true)', source)
+        self.assertRegex(gradle, r'versionCode\s*=\s*if \(upgradeFixture\) 1 else 14')
+        self.assertRegex(gradle, r'versionName\s*=\s*if \(upgradeFixture\) "1\.0" else "1\.5\.7"')
 
     def test_the_expected_asset_naming_convention_is_uniform(self):
         """`expectedAssetName` hardcodes `-v<version>.apk`; the prefixes must not embed a version."""

@@ -35,6 +35,8 @@ internal object Freeze {
     /** Applies the freeze now. Safe to call when already frozen. */
     fun apply(context: Context) {
         val app = context.applicationContext
+        // Freeze stops the chat, calls and background work, but it does not erase the person's
+        // persisted TURN choice. New calls remain blocked until Freeze is lifted.
         wasReady = wasReady || ReadyMode.enabled(app)
         val session = WifiChat.existing()
         endedChat = session?.isOpen() == true

@@ -21,13 +21,18 @@ import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,35 +73,37 @@ fun EqRoot(vm: EqViewModel) {
         return
     }
 
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Bg)
-    ) {
-        when (state.tab) {
-            EqTab.EQUALIZER -> EqualizerScreen(state, vm, onGuide = { showGuide = true })
-            EqTab.PRESETS -> PresetsScreen(state, vm)
-            EqTab.PLAYER -> PlayerScreen(state, vm)
-            EqTab.SETTINGS -> SettingsScreen(state, vm)
-            EqTab.ABOUT -> AboutScreen(vm)
-        }
-
-        Column(
+    CompositionLocalProvider(LocalContentColor provides TextPrimary) {
+        Box(
             Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
+                .fillMaxSize()
+                .background(Bg)
         ) {
-            SnackbarHost(hostState = snackbarHostState) { data ->
-                Snackbar(
-                    snackbarData = data,
-                    containerColor = SurfaceHigh,
-                    contentColor = TextPrimary,
+            when (state.tab) {
+                EqTab.EQUALIZER -> EqualizerScreen(state, vm, onGuide = { showGuide = true })
+                EqTab.PRESETS -> PresetsScreen(state, vm)
+                EqTab.PLAYER -> PlayerScreen(state, vm)
+                EqTab.SETTINGS -> SettingsScreen(state, vm)
+                EqTab.ABOUT -> AboutScreen(vm)
+            }
+
+            Column(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+            ) {
+                SnackbarHost(hostState = snackbarHostState) { data ->
+                    Snackbar(
+                        snackbarData = data,
+                        containerColor = SurfaceHigh,
+                        contentColor = TextPrimary,
+                    )
+                }
+                BottomBar(
+                    current = state.tab,
+                    onSelect = { vm.navigate(it) },
                 )
             }
-            BottomBar(
-                current = state.tab,
-                onSelect = { vm.navigate(it) },
-            )
         }
     }
 }
@@ -109,13 +116,13 @@ private fun BottomBar(current: EqTab, onSelect: (EqTab) -> Unit) {
             .background(SurfaceC)
             .navigationBarsPadding()
             .padding(horizontal = 8.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BottomItem(EqTab.EQUALIZER, "Bands", Icons.Outlined.GraphicEq, current, onSelect)
-        BottomItem(EqTab.PRESETS, "Presets", Icons.Outlined.Tune, current, onSelect)
-        BottomItem(EqTab.PLAYER, "Player", Icons.Outlined.MusicNote, current, onSelect)
-        BottomItem(EqTab.SETTINGS, "More", Icons.Outlined.Settings, current, onSelect)
+        BottomItem(EqTab.EQUALIZER, "Bands", Icons.Outlined.GraphicEq, current, onSelect, Modifier.weight(1f))
+        BottomItem(EqTab.PRESETS, "Presets", Icons.Outlined.Tune, current, onSelect, Modifier.weight(1f))
+        BottomItem(EqTab.PLAYER, "Player", Icons.Outlined.MusicNote, current, onSelect, Modifier.weight(1f))
+        BottomItem(EqTab.SETTINGS, "More", Icons.Outlined.Settings, current, onSelect, Modifier.weight(1f))
     }
 }
 
@@ -126,12 +133,13 @@ private fun BottomItem(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     current: EqTab,
     onSelect: (EqTab) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val selected = tab == current
     Column(
-        Modifier
+        modifier
             .clickable { onSelect(tab) }
-            .padding(horizontal = 14.dp, vertical = 4.dp),
+            .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(
@@ -143,9 +151,15 @@ private fun BottomItem(
         Spacer(Modifier.height(3.dp))
         Text(
             label,
+            modifier = Modifier.fillMaxWidth(),
             style = MaterialTheme.typography.labelSmall,
+            fontSize = 10.sp,
             color = if (selected) Cyan else TextSecondary,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

@@ -6,8 +6,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Facts about the last chat for the copied test report: how it went and how many payloads of each
- * kind passed. It holds counts only, never message text or drawings, and lives only in memory.
+ * Facts about the last chat for the copied test report: how it went, payload counts and sanitized
+ * connection/call evidence. It never holds message text, drawings, room names or credentials, and
+ * lives only in memory.
  */
 internal class SessionReport {
     private val mutableRevision = MutableStateFlow(0L)
@@ -54,6 +55,8 @@ internal class SessionReport {
         tls = null
         voice = ConnectionFacts.MediaOutcome.NOT_TRIED
         video = ConnectionFacts.MediaOutcome.NOT_TRIED
+        voiceDiagnostics = null
+        videoDiagnostics = null
         changed()
     }
 
@@ -85,13 +88,34 @@ internal class SessionReport {
     private var relayEnded: String? = null
     private var voice: ConnectionFacts.MediaOutcome = ConnectionFacts.MediaOutcome.NOT_TRIED
     private var video: ConnectionFacts.MediaOutcome = ConnectionFacts.MediaOutcome.NOT_TRIED
+    private var voiceDiagnostics: DirectMediaDiagnostics? = null
+    private var videoDiagnostics: DirectMediaDiagnostics? = null
 
-    /** Timings the connection-check screen reads. Counts only; no addresses, no room names. */
+    /** Timings and coarse media evidence the connection-check screen reads; no room names or secrets. */
     @Synchronized fun relayConnectedMillis(): Long? = relayConnected
     @Synchronized fun relayPairedMillis(): Long? = relayPaired
     @Synchronized fun relayEndedNote(): String? = relayEnded
     @Synchronized fun voiceOutcome(): ConnectionFacts.MediaOutcome = voice
     @Synchronized fun videoOutcome(): ConnectionFacts.MediaOutcome = video
+    @Synchronized fun voiceDiagnostics(): DirectMediaDiagnostics? = voiceDiagnostics
+    @Synchronized fun videoDiagnostics(): DirectMediaDiagnostics? = videoDiagnostics
+
+    @Synchronized
+    fun callDiagnostics(kind: String, diagnostics: DirectMediaDiagnostics) {
+        val previous = when (kind) {
+            "voice" -> voiceDiagnostics
+            "video" -> videoDiagnostics
+            else -> return
+        }
+        // A late teardown callback can carry an empty placeholder. Do not erase the last observed
+        // selected route and counters with it.
+        if (!diagnostics.statsAvailable && previous?.statsAvailable == true) return
+        when (kind) {
+            "voice" -> voiceDiagnostics = diagnostics
+            "video" -> videoDiagnostics = diagnostics
+        }
+        changed()
+    }
 
     /** Called with the relay's own summary when a chat over the relay finishes. */
     @Synchronized

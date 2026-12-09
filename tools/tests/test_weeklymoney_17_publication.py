@@ -22,7 +22,7 @@ class WeeklyMoney17PublicationTest(unittest.TestCase):
         self.assertIn(URL, site)
         self.assertIn(SHA, site)
         self.assertIn(('("weekly-money-v1.7", "Weekly-Money-v1.7.apk", 7499595, "' + SHA + '")'), pages)
-        self.assertIn('Weekly-Money-v1.7.zip', pages)
+        self.assertNotIn('Weekly-Money-v1.7.zip', pages)
         self.assertIn('weekly-money-v1.7', (ROOT/'site/weekly-money-guide.html').read_text())
 
     def test_about_version_is_from_the_tested_apk_not_hardcoded(self):

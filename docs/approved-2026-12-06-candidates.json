@@ -1,14 +1,9 @@
 {
   "_comment": [
-    "The two signed candidates built on 6 December 2026, pinned by the workflow run, artifact id and",
-    "artifact digest that GitHub computed. Publishing is a separate, explicit dispatch of",
-    ".github/workflows/publish-verified-2026-12-06-candidates.yml with publish=true; these pins are",
-    "what that dispatch verifies. Nothing here is a release: no tag exists yet for either version.",
-    "apk_sha256 may be null when the candidate run did not print it; the workflow then takes the",
-    "digest from the sha256.txt inside the artifact, which the candidate workflow wrote from the",
-    "same bytes it uploaded, and still checks the APK against it.",
-    "The keyboard pin was withdrawn on 6 December 2026: the owner installed the 1.6 candidate on the phone and asked for three layout corrections plus a working Send, so 1.6 was never published and never will be. Those bytes are recorded below under superseded_keyboard_pins for the audit trail only; the publication workflow no longer has a keyboard pin to dispatch until 1.7 is tested.",
-    "Both pins were published on 7 December 2026 after the owner tested each APK on the phone and asked for publication. Each pin now carries a \"published\" block with the release id, asset id, tag, URL and the run that did it; \"status\" says so in prose. Publishing again is refused because the releases exist."
+    "Pinned signed candidates for the owner-approved Live Guard and Tamilan Keyboard releases.",
+    "Publishing is a separate, explicit dispatch of .github/workflows/publish-verified-2026-12-06-candidates.yml with publish=true; the workflow re-downloads the pinned artifact and verifies the exact APK bytes, signer, identity and permissions.",
+    "The live keyboard pin is the owner-approved 1.11 candidate. The published 1.10 pin is retained under published_keyboard_history; withdrawn 1.6-1.9 candidates remain under superseded_keyboard_pins and are never published.",
+    "A published block records the immutable release and asset ids. Publishing again is refused because the release already exists."
   ],
   "apps": {
     "liveguard": {
@@ -44,34 +39,44 @@
       }
     },
     "keyboard": {
-      "tag": "tamilan-keyboard-v1.10",
+      "tag": "tamilan-keyboard-v1.11",
       "package": "com.universalrp.tamilkeyboard.experimental",
-      "version": "1.10",
-      "version_code": 20,
-      "version_badge": "package: name='com.universalrp.tamilkeyboard.experimental' versionCode='20' versionName='1.10'",
-      "candidate_workflow": ".github/workflows/tamil-keyboard-110-paste-candidate.yml",
-      "artifact": "Tamilan-Keyboard-1.10-paste-signed-candidate",
-      "apk_name": "Tamilan-Keyboard-v1.10.apk",
-      "previous_tag": "tamilan-keyboard-v1.5",
-      "previous_apk": "Tamilan-Keyboard-v1.5.apk",
-      "previous_sha256": "ed319798467416e3930cb25920b1d159d93283e24ca60c514bafc5d748b690b5",
-      "release_note": "releases/tamilan-keyboard-v1.10.md",
-      "previous_size": 180284,
-      "status": "PUBLISHED 7 December 2026: the owner installed this exact signed APK on the phone, confirmed it working, and asked for it to be published. Release tamilan-keyboard-v1.10, run 47751575484; the tag was already at the source commit from the 1.10 candidate build.",
-      "run_id": 47748698791,
-      "source": "c16f258013946a8321ff6613a696ece12f8fc552",
-      "artifact_id": 16030205690,
-      "artifact_digest": "sha256:96ca2db78d99dfac0b6fbf284a527f9baa8e84f0e21acac498ddb866b31df1fb",
-      "apk_size": 193776,
-      "apk_sha256": "0dfade77c0982159f373656e81cf58e56857f5d32a4c0961663bb2ff3aeb6da0",
-      "apk_sha256_note": "Printed by the candidate run's own verification.json and re-checked against the downloaded APK by the verify-or-publish workflow before any release.",
+      "version": "1.11",
+      "version_code": 21,
+      "version_badge": "package: name='com.universalrp.tamilkeyboard.experimental' versionCode='21' versionName='1.11'",
+      "candidate_workflow": ".github/workflows/tamil-keyboard-111-large-pad-candidate.yml",
+      "artifact": "Tamilan-Keyboard-1.11-large-pad-signed-candidate",
+      "apk_name": "Tamilan-Keyboard-v1.11.apk",
+      "previous_tag": "tamilan-keyboard-v1.10",
+      "previous_apk": "Tamilan-Keyboard-v1.10.apk",
+      "previous_sha256": "0dfade77c0982159f373656e81cf58e56857f5d32a4c0961663bb2ff3aeb6da0",
+      "release_note": "releases/tamilan-keyboard-v1.11.md",
+      "previous_size": 193776,
+      "status": "PUBLISHED 8 December 2026 after the owner tested this exact signed APK on the phone, confirmed the 75% draw pad and a drawing sent through WhatsApp, and asked for publication everywhere. Release tamilan-keyboard-v1.11, publish run 48095041861; the tag points at the candidate source commit.",
+      "run_id": 48087519789,
+      "source": "0cd00870e36ef073feb6426155b16a8df15bb33b",
+      "artifact_id": 16180711695,
+      "artifact_digest": "sha256:eb6090d720b2755c5714cb6b1145939a203c6362180edaca79a793e035f5f2ff",
+      "apk_size": 193952,
+      "apk_sha256": "eda826c15f9730e16abfdd4a64e74fae9ff515bf545df9567a0972a07f8a8b58",
+      "apk_sha256_note": "Printed by candidate run 48087519789 verification.json; the verify-or-publish workflow re-downloads the pinned artifact and checks these exact APK bytes, signer, identity and permissions before publication.",
+      "candidate_verification": {
+        "android_8_1_emulator": true,
+        "android_15_emulator": true,
+        "physical_phone_tested": true,
+        "draw_pad_screen_fraction": 0.75,
+        "signed_upgrade_from": "1.10",
+        "scope": "75% draw-pad panel in portrait and landscape, existing Send/Paste hand-off, typing and navigation regressions"
+      },
       "published": {
-        "release_id": 471823551,
-        "tag": "tamilan-keyboard-v1.10",
-        "published_at": "2026-12-07T04:46:30Z",
-        "publish_run_id": 47751575484,
-        "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.10/Tamilan-Keyboard-v1.10.apk",
-        "release_url": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.10"
+        "release_id": 473952650,
+        "asset_id": 851091616,
+        "checksum_asset_id": 851091650,
+        "tag": "tamilan-keyboard-v1.11",
+        "published_at": "2026-12-08T15:39:26Z",
+        "publish_run_id": 48095041861,
+        "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.11/Tamilan-Keyboard-v1.11.apk",
+        "release_url": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.11"
       }
     }
   },
@@ -121,6 +126,39 @@
       "artifact_id": 16027618901,
       "apk_sha256": "1cc2db01bc72f82f0ef216d10e85b112c884b176186ea868bdffd88b2e196070",
       "apk_size": 193352
+    }
+  },
+  "published_keyboard_history": {
+    "1.10": {
+      "tag": "tamilan-keyboard-v1.10",
+      "package": "com.universalrp.tamilkeyboard.experimental",
+      "version": "1.10",
+      "version_code": 20,
+      "version_badge": "package: name='com.universalrp.tamilkeyboard.experimental' versionCode='20' versionName='1.10'",
+      "candidate_workflow": ".github/workflows/tamil-keyboard-110-paste-candidate.yml",
+      "artifact": "Tamilan-Keyboard-1.10-paste-signed-candidate",
+      "apk_name": "Tamilan-Keyboard-v1.10.apk",
+      "previous_tag": "tamilan-keyboard-v1.5",
+      "previous_apk": "Tamilan-Keyboard-v1.5.apk",
+      "previous_sha256": "ed319798467416e3930cb25920b1d159d93283e24ca60c514bafc5d748b690b5",
+      "release_note": "releases/tamilan-keyboard-v1.10.md",
+      "previous_size": 180284,
+      "status": "PUBLISHED 7 December 2026: the owner installed this exact signed APK on the phone, confirmed it working, and asked for it to be published. Release tamilan-keyboard-v1.10, run 47751575484; the tag was already at the source commit from the 1.10 candidate build.",
+      "run_id": 47748698791,
+      "source": "c16f258013946a8321ff6613a696ece12f8fc552",
+      "artifact_id": 16030205690,
+      "artifact_digest": "sha256:96ca2db78d99dfac0b6fbf284a527f9baa8e84f0e21acac498ddb866b31df1fb",
+      "apk_size": 193776,
+      "apk_sha256": "0dfade77c0982159f373656e81cf58e56857f5d32a4c0961663bb2ff3aeb6da0",
+      "apk_sha256_note": "Printed by the candidate run's own verification.json and re-checked against the downloaded APK by the verify-or-publish workflow before any release.",
+      "published": {
+        "release_id": 471823551,
+        "tag": "tamilan-keyboard-v1.10",
+        "published_at": "2026-12-07T04:46:30Z",
+        "publish_run_id": 47751575484,
+        "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.10/Tamilan-Keyboard-v1.10.apk",
+        "release_url": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.10"
+      }
     }
   }
 }

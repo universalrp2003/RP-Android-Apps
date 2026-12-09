@@ -96,19 +96,20 @@ jobs:
       RP_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
     steps:
       - name: Download project code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           # The release-receipt regression suite checks published tag history.
           fetch-depth: 0
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
 
+          problem-matcher: true
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "8.14.3"
 
@@ -318,7 +319,7 @@ jobs:
 
       - name: Upload unit-test reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           retention-days: 14
           name: unit-test-reports
@@ -441,6 +442,17 @@ jobs:
             "$AAPT" dump badging "$CLEANER" | head -1 || true
             "$AAPT" dump badging "$EQ" | head -1 || true
             "$AAPT" dump badging "$RADIO" | head -1 || true
+            EQ_DEBUG_BADGING=$("$AAPT" dump badging "$EQ")
+            echo "$EQ_DEBUG_BADGING" | grep -Fq "package: name='com.universalrp.pulseeq.debug'" || {
+              echo "FAIL: PulseEQ debug APK must use the isolated .debug application ID"; exit 1;
+            }
+            echo "$EQ_DEBUG_BADGING" | grep -Fq "application-label:'PulseEQ (debug)'" || {
+              echo "FAIL: PulseEQ debug APK is missing its explicit debug label"; exit 1;
+            }
+            echo "$EQ_DEBUG_BADGING" | grep -q "application-debuggable" || {
+              echo "FAIL: PulseEQ debug APK is not marked debuggable"; exit 1;
+            }
+            echo "OK: PulseEQ debug APK has isolated package, debug label, and debuggable flag"
             # The installed name must be the one the user asked for.
             CLEANER_LABEL=$("$AAPT" dump badging "$CLEANER" | grep -m1 "application-label:" || true)
             echo "cleaner label: $CLEANER_LABEL"
@@ -1754,7 +1766,7 @@ jobs:
 
       - name: Upload build log on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           retention-days: 14
           name: build-log
@@ -1767,7 +1779,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Upload Google Play bundles (.aab)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           retention-days: 7
           name: store-bundles
@@ -1777,7 +1789,7 @@ jobs:
             radio/build/outputs/bundle/release/*.aab
 
       - name: Upload CleanSweep APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           retention-days: 7
           name: cleansweep-apk
@@ -1786,21 +1798,21 @@ jobs:
             cleaner/build/outputs/apk/*/*.apk.sha256
 
       - name: Upload PulseEQ APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           retention-days: 7
           name: pulseeq-apk
           path: equalizer/build/outputs/apk/*/*.apk
 
       - name: Upload Ramesh Radio APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           retention-days: 7
           name: ramesh-radio-apk
           path: radio/build/outputs/apk/*/*.apk
 
       - name: Upload RP Vocal Remover Studio APKs
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           retention-days: 7
           name: rp-vocal-remover-studio-apks

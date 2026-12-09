@@ -23,5 +23,5 @@ class PhoneFixtureSafety(unittest.TestCase):
         self.assertIn('keytool -genkeypair', workflow)
         self.assertIn('apksigner" verify', workflow)
         self.assertIn('sha256sum', workflow)
-        self.assertIn('actions/upload-artifact@v4', workflow)
+        self.assertIn('actions/upload-artifact@v7', workflow)
         self.assertNotIn('gh release', workflow)

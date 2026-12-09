@@ -11,20 +11,25 @@ object AppUpdates {
         "SMS-Guard" to "smsguard", "Voice-Notes" to "voicenotes", "Expense-Tracker" to "expensetracker",
         "Tamil-Podcast-Player" to "podcast", "Elderly-Launcher" to "launcher", "Vasanthi-AI" to "vasanthi",
         "DailyVault" to "dailyvault", "Secret-Message" to "secretmessage",
-        "Animal-Sounds" to "animalvoice",
+        "Animal-Sounds" to "animalvoice", "Android-TV-Guard" to "tvguard",
     )
 
     fun appId(prefix: String): String? = ids[prefix]
 
     fun newer(candidate: String, installed: String): Boolean {
-        fun parts(value: String): List<Int>? {
-            if (!value.matches(Regex("[0-9]+(?:\\.[0-9]+){1,3}"))) return null
-            return value.split('.').map { it.toIntOrNull() ?: return null }
+        fun parts(value: String): List<String>? {
+            if (value.length > 64 || !value.matches(Regex("[0-9]+(?:\\.[0-9]+){1,3}"))) return null
+            return value.split('.').map { part -> part.trimStart('0').ifEmpty { "0" } }
         }
         val a = parts(candidate) ?: return false
         val b = parts(installed) ?: return false
         for (i in 0 until maxOf(a.size, b.size)) {
-            val delta = a.getOrElse(i) { 0 }.compareTo(b.getOrElse(i) { 0 })
+            val left = a.getOrElse(i) { "0" }
+            val right = b.getOrElse(i) { "0" }
+            // Compare decimal segments without Int parsing so a large, valid version component
+            // cannot overflow into a silent false negative.
+            val lengthDelta = left.length.compareTo(right.length)
+            val delta = if (lengthDelta != 0) lengthDelta else left.compareTo(right)
             if (delta != 0) return delta > 0
         }
         return false

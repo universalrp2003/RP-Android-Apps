@@ -16,11 +16,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
+          problem-matcher: true
       - name: Build and verify an inert fixture
         run: |
           set -euo pipefail
@@ -40,7 +41,7 @@ jobs:
           digest=$(sha256sum "$RUNNER_TEMP/phone-fixture/disabler-phone-fixture.apk" | cut -d' ' -f1)
           echo "::notice title=Phone fixture APK SHA-256::$digest"
           echo "Phone fixture APK SHA-256: \`$digest\`" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: disabler-phone-fixture
           path: ${{ runner.temp }}/phone-fixture/

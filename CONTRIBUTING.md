@@ -26,11 +26,11 @@ of confusion when running commands.
 |---|---|---|---|
 | `:cleaner` | `cleaner/` | `com.universalrp.cleansweep` | Live Guard / CleanSweep |
 | `:radio` | `radio/` | `com.universalrp.tamilnadufm` | Ramesh Radio |
-| `:equalizer` | `equalizer/` | `com.universalrp.pulseeq` | PulseEQ |
+| `:equalizer` | `equalizer/` | `com.universalrp.pulseeq` (release); `com.universalrp.pulseeq.debug` (debug) | PulseEQ |
 | `:vocalremover` | `vocalremover/` | `com.universalrp.vocalremover` | RP Vocal Remover Studio |
 | `:oorarivippu` | `oorarivippu/` | `com.oorarivippu.voiceannouncer` | Oor Arivippu |
 | `:smsguard` | `smsguard/` | `com.universalrp.smsguard` | SMS Guard |
-| `:voicenotes` | `voicenotes/` | `com.universalrp.voicenotes` | Voice Notes |
+| `:voicenotes` | `voicenotes/` | `com.universalrp.voicenotes` (release); `com.universalrp.voicenotes.debug` (debug) | Voice Notes |
 | `:expensetracker` | `expensetracker/` | `com.universalrp.expensetracker` | Expense Tracker |
 | `:vasanthi` | `vasanthi/` | `com.universalrp.vasanthi` | Vasanthi AI |
 | `:podcast` | `podcast/` | `com.universalrp.podcast` | Tamil Podcast Player |

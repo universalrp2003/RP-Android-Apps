@@ -1,6 +1,6 @@
 name: Publish the owner-approved Live Guard or Tamilan Keyboard candidate
 
-# One verify-or-publish workflow for the two 6 December 2026 releases, instead of a new
+# One verify-or-publish workflow for the owner-approved Live Guard and Tamilan Keyboard releases, instead of a new
 # per-version receipt script each time (docs/investigations/2026-12-one-off-scripts.md recommends
 # exactly this shape for new releases). It never rebuilds and never replaces an existing release:
 # it downloads the pinned signed candidate, re-checks identity, signer, permissions and the exact
@@ -16,6 +16,7 @@ on:
       - "docs/approved-2026-12-06-candidates.json"
       - "releases/live-guard-v3.14.md"
       - "releases/tamilan-keyboard-v1.10.md"
+      - "releases/tamilan-keyboard-v1.11.md"
   workflow_dispatch:
     inputs:
       app:
@@ -69,7 +70,7 @@ jobs:
       REQUESTED_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.expected_sha256 || '' }}
       PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.publish || false }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -359,7 +360,7 @@ jobs:
           echo "$TAG $VERSION ($APK_NAME) verified against the pinned run and the published previous APK." >> "$GITHUB_STEP_SUMMARY"
           echo 'No release was created because publish was false.'
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ env.DISPATCH_MATCHES == 'true' }}
         with:
           name: publication-receipt-${{ matrix.app }}

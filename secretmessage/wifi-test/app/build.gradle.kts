@@ -45,6 +45,9 @@ android {
         buildConfigField("boolean", "CALCULATOR_MODE_AVAILABLE", "true")
         buildConfigField("String", "INVITE_SCHEME", "\"secretmessage\"")
         buildConfigField("boolean", "VIDEO_CALL_AVAILABLE", "true")
+        // The published Secret Message app stays STUN-only. Only Phone to Phone exposes the
+        // explicit, persistent Keystore-encrypted TURN setting.
+        buildConfigField("boolean", "DIAGNOSTIC_TURN_AVAILABLE", "false")
     }
 
     sourceSets {

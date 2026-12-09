@@ -5,7 +5,7 @@
 - [x] **Live Guard Home-Screen Widget — 4th `காட்சி` (`View`) Mode (`மழை & புயல்` / `Rain & storm`), Dedicated `CleanSweepWeatherWidget` `2×2` Preset, Urgent Storm Brief Line Across All Views, and Smart `Open` (`திற`) Deep-Link Navigation** (`CompactWidgetPolicy.kt`, `CleanSweepWidget.kt`, `WeatherAlertStore.kt`, `MainActivity.kt`, `CompactWidgetPolicyTest.kt`).
 - [x] **Google Search Console Dual Verification (`HTML tag` + `site/google07eb97f28234915c.html`)** deployed inside `site/`.
 
-## Minor Polish Spotted During `2.61` Screenshot Review (Bundle into Next Future Code Update)
+## Minor Polish Spotted During `2.61` Screenshot Review — completed in current source
 
 - [x] **Decode numeric HTML/XML character entities (`&#x1f537;`, `&#8217;`, etc.) in RSS news headlines (`NewsPolicy.kt`)** so external news feeds containing hex/decimal HTML entities render real Unicode symbols (`🔷`, `’`) cleanly on the Home news banner.
   - **Already implemented before this queue entry went stale** — `NewsPolicy.decodeEntities` (`cleaner/src/main/java/com/universalrp/cleansweep/data/NewsPolicy.kt:106`) handles decimal, hexadecimal and named references, is applied in both `cleanTitle` (line 130) and `feedDescription` (line 164), and was covered by `NewsPolicyTest.decodeEntitiesHandlesMixedReferencesDirectly` and `rssDoubleEncodedEntitiesDecodeToReadableHeadlines`.
@@ -56,9 +56,15 @@ The document therefore cannot drift into describing an older repository. Context
       any allowed host is not the vendor's own registrable domain **and** has no recorded proof, so
       widening the vendor set without evidence is what goes red. It caught its own first abuse — the bare
       apex `tom-orrow.io`, which nobody fetched, is therefore not allowed. No app source changed.
-- [ ] **11 sensitive-tier endpoints are described nowhere in `PRIVACY.md` (owner wording).** Including
+- [ ] **12 sensitive-tier endpoints are described nowhere in `PRIVACY.md` (owner wording).** The count is a
+      snapshot — `docs/crypto-posture-inventory.json` → `open_issues` → `sensitive-hosts-not-named-in-privacy-md`
+      is the list of record, and the gate fails if it changes undisclosed. Including
       `api.duckduckgo.com`/`html.duckduckgo.com` — Live Guard's web lookup sends the user's question text —
-      and `api.bigdatacloud.net`/`nominatim.openstreetmap.org` — reverse geocoding sends coordinates.
+      `api.bigdatacloud.net`/`nominatim.openstreetmap.org` — reverse geocoding sends coordinates — and
+      `standard.relay.metered.ca`, the Phone-to-Phone Wi-Fi test's shipped TURN relay, which is the most
+      consequential of the twelve: a TURN relay forwards the call's own media, not just metadata about it.
+      It was missing before for a structural reason — the scanner only matched `https?://`/`wss?://` and ICE
+      URLs have no `//` — see the 8 December correction in the screening document.
       The comparison accepts provider names as well as hostnames, so hosts disclosed as "MalwareBazaar",
       "Open-Meteo" or "the selected TTS provider" are already counted as described and excluded from the
       list. Shrinking the list is always allowed; growing it is a decision.
@@ -129,50 +135,72 @@ unit- and instrumentation-tested, built by `store-017-candidate.yml`, phone-test
 
 ## Known gap: update awareness (owner asked 13 November 2026)
 
-- [ ] **System App Disabler and Android TV Guard have no update check.** Twelve of the fourteen apps
-      show the once-a-day foreground "Update available" dialog; Secret Message has none in its shipped
-      build either. The Disabler and TV Guard therefore cannot tell a user that a newer release exists.
-      Add the shared `AppUpdates.Control` / `DailyWebsiteUpdateNotice` path to both (read-only,
-      foreground-only, opens the official site, never downloads or installs), and add each to
-      `AppUpdates.ids`. This needs a Disabler 0.3.0 and a TV Guard 1.6.0, so build, owner-test, pin,
-      then publish — never a rebuild of untested bytes.
-- [ ] **A suspended app can still have a running process.** The 0.3.0 candidate shows
-      `suspended — may still run` rather than claiming that it is fully off. The running list and
-      suspension list can overlap, and the `turned off` count includes suspensions; make that count
-      clear without implying the process has stopped. Verify state on each actual device.
+- [x] **System App Disabler and Android TV Guard update awareness is implemented and CI-tested.** TV
+      Guard uses the shared foreground-only read-only notice and validated official release fallback;
+      Disabler uses a narrow local adapter because its module avoids the broad shared source tree.
+      Disabler 0.5.2 passed its release build/tests and signed Android TV emulator upgrade from public
+      0.5.1, including state-preservation and focus checks. TV Guard 1.5.7 passed signed release,
+      continuity, and Android TV emulator checks. The owner has now shown both About versions on
+      device and reports both candidates work normally. This is a visual/functional smoke report,
+      not installed-APK hash read-back or release approval. Candidate links and run-level digests are
+      recorded below; do not publish or treat these as released.
+- [x] **A suspended app is not necessarily a stopped process.** The row distinguishes `suspended ·
+      may still run` from a process visible as `running now`; disabled and suspended count tiles stay
+      separate and may overlap. The old `Off` filter also included suspended/recovery-needed packages,
+      so 0.5.4 renames it `Needs restore`. Candidate build `48044739291`, signed TV upgrade
+      `48044739478`, and standalone TV focus run `48044739591` passed; exact signed candidate SHA-256
+      `f6ed3574d84d85f7679cc03c7474cecaa171d031084b2bba90e00ce434878d25`. The owner installed it,
+      confirmed About 0.5.4, and shared screenshots showing the selected filter's 15 results, separate
+      counts (5 disabled, 11 suspended), and a combined disabled+suspended row. New 0.5.5 owner
+      screenshots show Shizuku ready, 67 apps running, and suspended rows also marked `running now`.
+      This is live process-state evidence on the owner's HyperOS phone; no package actions, release,
+      or publication were performed.
 - [ ] **Suspension differs from disable and the local record may become stale.** The app attempts
       disable first, then suspension if disable fails. A reported successful suspend is not evidence
       that a process is stopped or cannot restart. The app stores its own successful-action record,
       which may become stale if state changes elsewhere; don't treat it as a live OS check. On the
       owner's HyperOS device, the enabled/disabled package lists did not reveal suspension.
-- [ ] **Suspension cannot be inferred from enabled/disabled lists.** On the owner's HyperOS
+- [x] **Running-process matching includes package-private child processes in source and tests.**
+      The shell may report `com.example.app:remote`; comparing only exact package names misses that
+      process. Disabler 0.5.5 matches exact package names and Android's `package:name` form in the
+      count, running filter, and row status. Candidate build `48049103678`, signed TV upgrade
+      `48049103465`, and standalone focus run `48049103345` passed; 25 unit tests passed. Exact
+      signed candidate SHA-256 `817f40ec42680a8fbcafd9e24361ada99a1c27ebc8cdd952e1ac0e8bca918ec9`.
+      Owner screenshots show Shizuku ready and 67 live-running entries on HyperOS, including
+      suspended packages also marked running. The screenshots verify live process status reaches
+      the UI but do not expose raw names or isolate a `package:name` child process; custom/shared
+      process names and other OEMs remain outside this evidence.
+- [x] **Suspension is queried independently of enabled/disabled lists.** On the owner's HyperOS
       device a reported suspension stayed in the `-e` list, and the inspected `flags=` line did not
-      expose it. The newer candidate queries the public suspension API on Android 10+ and shows
-      unknown when unavailable; keep checking real-device compatibility and external state changes.
+      expose it. Disabler 0.5.4+ uses the public suspension API on Android 10+; 0.5.4 screenshots
+      showed 11 suspended packages with Shizuku off. New 0.5.5 screenshots show Shizuku ready and
+      suspended rows labeled `suspended · running now`. This confirms read-only suspension detection
+      and the independent live-process indicator on this device/build, not multiple-admin behavior
+      or other user profiles; keep those compatibility limits explicit.
 - [ ] **Persistent flag and suspension need cautious wording.** HyperComm on the owner's phone
       has `FLAG_PERSISTENT` and was observed running after suspension and force-close. The flag alone
       does not prove it is always running, cannot be disabled or uninstalled, or that disabling is
       safe. The app now distinguishes reported suspension from disable and avoids those claims;
       the saved suspension record can become stale. Verify actual behaviour on the device.
-- [ ] **Joyose description overclaims that it cannot be stopped.** Owner reported it was not
-      running after suspension; Settings showed Force stop greyed out on 14 November 2026. The
-      UAD-derived row description says "can't be stopped". Review and replace that categorical
-      claim with device-dependent wording, without assuming it stays stopped after a reboot.
+- [x] **Joyose's categorical stop claim is removed from the current UAD asset.** The description
+      now says “Effects vary by device.” This corrects the source wording; the owner's observation
+      does not prove whether suspension or force-stop persists across devices or reboot.
 
 ### App Disabler: suspension research and state correctness
 
 - Source now verifies requested suspension results, queries `PackageManager.isPackageSuspended(packageName)` on API 29+, shows unknown on failures/older versions, offers recovery, and separates counts. Unit and device testing remains necessary, especially external/multiple suspenders and user profiles. Don't publish newly rebuilt bytes as the previous owner-tested candidate. See [suspension research](appdisabler-suspension-research.md).
 - Prototype synchronous restriction writes only with disposable fixtures and privileged access; compare immediate-reboot baselines, restore and OEM behavior before claiming a persistence fix. Do not equate suspension with disable or automatically uninstall protected apps.
 
-- [ ] **Unlisted user apps must not automatically read “Safe to disable.”** Owner screenshots of
-      the hash-matched corrected candidate show Aadhaar, AadhaarFaceRd and an IDBI app with that
-      green label; they are absent from the bundled UAD list and the loader defaults non-system
-      apps to SAFE. Design a neutral, understandable classification and test it before rebuilding;
-      functionality and importance depend on the user's needs. Do not publish rebuilt bytes as
-      though they were the current owner-tested APK.
-- [ ] **Overlapping states need clear row text.** In the owner's suspended filter Earphones appears
-      with a “disabled” row. The counts and filters intentionally permit disabled and suspended to
-      overlap, but the row only displays one status. Consider displaying both where both are known.
+- [x] **Unlisted user apps no longer inherit a green “Safe to disable” rating.** Missing UAD
+      packages are `UNLISTED`, render gray as “Not listed — check first,” and require the user's
+      decision. Source-contract tests cover this; the owner has since smoke-tested the 0.5.2
+      candidate generally. That smoke does not verify each named Aadhaar/IDBI package on every
+      device, and no package should be disabled based on this rating alone.
+- [x] **Known disabled and suspended states are both shown on the row.** The current row reports
+      combined state and independently calls out a process visible in the live process list. A
+      suspended package not present in that list is described as `may still run`, not stopped.
+      Disabler 0.5.3 candidate tests cover these combinations; verify on a real suspended app before
+      public release because suspension does not prove the process is absent or stopped.
 
 ### Agreed follow-up: unlisted apps and persistence lab
 
@@ -186,15 +214,21 @@ unit- and instrumentation-tested, built by `store-017-candidate.yml`, phone-test
   and suspend plus hidden flush, with an inert fixture on stock Android 15/16 only. It is research,
   not shipped behavior or a guarantee; no OEM or physical reboot is covered.
 
-- [ ] **AI answers are speculative.** The owner opened Google AI for Live Guard and IDBI in the
-      hash-matched 0.3.0 candidate. Google speculated about OEM/carrier/enterprise origins for this
-      project's own `com.universalrp.cleansweep` and gave categorical banking safety claims. Keep
-      AI opt-in and warn users that answers can be wrong; do not use generated text as a rating or
-      auto-disable recommendation.
-- [ ] **Compact and unclipped status rows.** In the owner's 0.3.0 screenshots the unlisted cards
+- [x] **AI explanations are opt-in and explicitly non-authoritative.** The source warns that answers
+      can be wrong and that the app name/package are sent to Google; AI output is not consumed as a
+      rating or action. Source tests cover the neutral Unlisted path. The owner's latest general
+      smoke report did not specifically exercise an AI response, and such output must never drive
+      an automatic disable recommendation.
+- [x] **Compact and unclipped status rows.** In the owner's 0.3.0 screenshots the unlisted cards
       are tall from stacked actions, and the “disabled and suspended — tap Enable to restore”
-      status is clipped. Shorten or wrap the status and reduce vertical waste in a future candidate;
-      preserve rating colors and both state labels. Any rebuild needs fresh owner hash-matched tests.
+      status is clipped. Disabler 0.5.3 now shortens these labels, explicitly separates live process
+      visibility from disabled/suspended state, and allows up to two status lines with ellipsis.
+      Candidate CI and TV focus tests passed (run `48038721594`, SHA-256
+      `6852419b68508c848129df11e4e56967d2658541a7e50028a47e76bc41b6e9c1`; signed TV run
+      `48038721702`). The owner installed the signed candidate, confirmed About shows 0.5.3, and
+      reports the rows look perfect; screenshots show the disabled row text fully visible. The
+      artifact's SHA sidecar and verification receipt agree with the CI hash. No package actions,
+      release, or publication were performed.
 
 ### Current continuation
 
@@ -206,6 +240,62 @@ unit- and instrumentation-tested, built by `store-017-candidate.yml`, phone-test
 - The Shizuku persistence experiment is isolated to an emulator-only debug activity and a fixed
   disposable fixture. The candidate pipeline checks that its activity is absent from the release
   manifest and DEX. Experimental results must not be described as a shipped persistence fix.
+
+### Current source audit
+
+- Update awareness is now wired in source: TV Guard calls `AppUpdates.Control` and is present in
+  both validated shared maps; Disabler calls its module-local `AppDisablerUpdateNotice`, preserving
+  the narrow shared-source boundary. The notices are read-only, once-daily on foreground/resume,
+  validate official metadata and open the official website only; they never download or install.
+- Disabler 0.5.2 CI: candidate build `48027510484` passed; release-signed candidate `48027510533`
+  passed 17 unit tests, signer/version checks, public 0.5.1 in-place upgrade, synthetic data/UID
+  preservation, and four TV focus tests. Candidate SHA-256 `f0c93065233e2ea1b1763bd4a14e0f869c4c7643e2334b8ed18feca81d58226e`.
+  Artifact: [`appdisabler-0.5.2-stable-signed-tested-candidate`](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/48027510533).
+- Disabler 0.5.3 CI: build/test/lint and debug/release APK packaging passed in candidate run
+  `48038721594`; release-signed candidate `48038721702` passed 21 unit tests, signer/version
+  checks, upgrade from public 0.5.1 with synthetic UID/data preservation, and four TV focus tests.
+  Exact tested APK SHA-256 `6852419b68508c848129df11e4e56967d2658541a7e50028a47e76bc41b6e9c1`;
+  no real package was disabled. The owner downloaded and installed the signed artifact, confirmed
+  About reports 0.5.3 and the status row is unclipped, and shared screenshots of the matching SHA
+  sidecar and verification receipt. No package actions, release, or publication.
+- Disabler 0.5.4 changes the ambiguous `Off` filter to `Needs restore`; the same filter still
+  covers disabled, live-suspended, and remembered-but-unknown packages via `needsRestore`. Candidate
+  build/lint/test run `48044739291` passed, including release packaging and digest recording;
+  signed candidate run `48044739478` passed 21 unit tests, signer/version checks, public 0.5.1
+  in-place upgrade with synthetic state preservation, and four focus tests; standalone focus run
+  `48044739591` also passed. Exact signed TV-tested APK SHA-256
+  `f6ed3574d84d85f7679cc03c7474cecaa171d031084b2bba90e00ce434878d25`; no real package was
+  disabled. The owner confirmed About 0.5.4 and reviewed the selected 15-item filter, including
+  disabled, suspended, and combined states; Shizuku was not running, so live process visibility
+  was not tested. No release or publication.
+- TV Guard 1.5.7 signed candidate run `48029897863` passed release tests, signer/version checks,
+  and its Android TV mismatch/update/focus cycle. Artifact:
+  [`tvguard-1.5.7-stable-signed-tested-candidate`](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/48029897863).
+  Candidate artifact bytes were not fetched into this sandbox; use its attached SHA sidecar and
+  verification receipt. The owner screenshots show About versions 1.5.7 and 0.5.2 and report both
+  apps working normally, but do not include installed APK hash read-back. No release or publication.
+  The public catalog still lists 1.5.6/0.5.1, so no update-available dialog is expected on these
+  newer candidates; the update trigger itself was not visually exercised in this smoke test.
+- The broad Build APK run `48026846648` passed build, required regression suites, APK verification,
+  and candidate-digest recording. Publication was skipped; “Clear the stale failure report” also
+  succeeded on this run, so the earlier exit-128 report-handling failure did not recur. No workflow
+  change was needed from the available evidence.
+- Disabler's current source already separates disabled and suspended counts, labels an ordinary
+  suspended row `suspended — may still run`, and reports a running-process count separately. Its
+  enabled/suspension API checks and remembered suspension state do not establish process termination
+  or other-admin state. Preserve device-specific validation as an open release criterion.
+- Unlisted packages display `Not listed — check first` in gray, rather than the UAD-derived green
+  recommendation; the opt-in Google AI action warns in both row and detail context that answers can
+  be wrong and the app name/package are sent to Google. No answer is consumed as a rating or action.
+- The current Joyose asset text is already qualified: “Effects vary by device.” The old categorical
+  wording issue is fixed in source, but the owner's observation does not establish behavior across
+  devices or after reboot.
+- Disabler 0.5.3 status rows use up to two lines with ellipsis and explicitly qualify process
+  visibility (`running now`) separately from disabled/suspended state; absent process-list entries
+  do not claim suspension stopped a process. The owner installed the signed candidate, confirmed
+  About 0.5.3, reviewed the visible disabled-row status in screenshots, and reported “It's perfect”.
+  The signed artifact's included SHA sidecar matches the verification receipt. UI follow-up closed;
+  no package action, release, or publication was performed.
 
 ## Third-party page review (pasted by the owner, 24 November 2026) — triage
 

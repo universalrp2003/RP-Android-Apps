@@ -146,6 +146,7 @@ import com.universalrp.tvguard.settings.TvFeatureSettings
 import com.universalrp.tvguard.web.HubFeatures
 import com.universalrp.tvguard.web.LocalWebTransferServer
 import com.universalrp.updates.AppGuides
+import com.universalrp.updates.AppUpdates
 import com.universalrp.updates.SisterApps
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -260,6 +261,7 @@ fun TvGuardTheme(content: @Composable () -> Unit) {
 
 @Composable
 fun TvGuardMainScreen(activity: MainActivity) {
+    AppUpdates.Control("Android-TV-Guard", automatic = true)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current

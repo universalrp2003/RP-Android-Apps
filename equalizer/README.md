@@ -2,7 +2,7 @@
 
 > Unreleased candidate 1.11: once-daily foreground release-metadata checks and official website/browser handoff; no in-app APK download/install. INTERNET is retained only for metadata. Not installed on a phone yet; public stable links below are intentionally unchanged. [Changes and phone-test checklist](../docs/2026-10-27-playback-follow-up.md).
 
-PulseEQ is a Tamil-first audio player and 20-band equalizer with an in-app English option. Its latest published release is **1.9 / code 10**, package `com.universalrp.pulseeq`, minimum Android 8.0 (API 26).
+PulseEQ is a Tamil-first audio player and 20-band equalizer with an in-app English option. Its latest published release is **1.9 / code 10**, release package `com.universalrp.pulseeq`, minimum Android 8.0 (API 26). Debug builds use `com.universalrp.pulseeq.debug` and install separately with Android's debug key.
 
 - [Download PulseEQ-v1.9.apk from RP-Android-Apps](https://github.com/universalrp2003/RP-Android-Apps/releases/download/pulseeq-v1.9/PulseEQ-v1.9.apk) · [release notes](../releases/pulseeq-v1.9.md)
 - The published 1.9 asset is 12,100,805 bytes, confirmed from the GitHub release API. Published digests are in [`../docs/published-release-digests.md`](../docs/published-release-digests.md). Integrity checks are not Play Protect clearance.

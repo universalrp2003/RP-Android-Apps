@@ -1,20 +1,20 @@
 """Which build types may carry the production release key, and what may be published.
 
-Ten modules currently sign `debug` with the same keystore as `release`. That is deliberate:
-the Store upgrade harness installs a *debug* build over a published release and asserts it is
-rejected with INSTALL_FAILED_UPDATE_INCOMPATIBLE
-(tamilanstore/tools/signed-upgrade-0*.py). Debug and release therefore have to share a signer
-there, and "stop signing debug with the release key" is not a safe blanket change.
+Several app modules still sign `debug` with the same keystore as `release`. The Store upgrade
+harness historically installs a *debug* build over a published release and asserts it is rejected
+with INSTALL_FAILED_UPDATE_INCOMPATIBLE (tamilanstore/tools/signed-upgrade-0*.py), so signing
+changes must preserve or deliberately replace that check. Voice Notes and PulseEQ now use isolated
+`.debug` application IDs and Android's debug key, while their release identities remain unchanged.
+Do not apply a blanket build-file rewrite without updating package-identity and upgrade tests.
 
 What must stay true is the property that actually protects users:
 
   1. A published APK is always a *release* build. Nothing uploads a debug/variant APK to a
      GitHub release or to a catalog.
-  2. A module that opts into a fast debug install keeps the same package id, so installing a
-     debug build destroys the release-signed app's data (a security trade-off, not a new
-     privilege).
-  3. Release and debug never diverge onto different signers silently, because that would make
-     the upgrade paths above install over each other without warning.
+  2. Voice Notes and PulseEQ opt into side-by-side debug installs with a `.debug` application ID
+     and Android's generated debug key; their release identities remain unchanged.
+  3. Other modules retain their existing signing behavior until migrated deliberately. A signer
+     or application-ID divergence must be documented and covered by a module-specific test.
 
 This test pins those facts so a future edit has to change them consciously.
 """
@@ -22,6 +22,8 @@ This test pins those facts so a future edit has to change them consciously.
 import pathlib
 import re
 import unittest
+
+from tools.verify_browser_update_policy import verify_apk_identity
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SETTINGS = ROOT / "settings.gradle.kts"
@@ -78,6 +80,26 @@ def build_type_blocks(text):
     return blocks
 
 
+class BrowserUpdateApkIdentityTest(unittest.TestCase):
+    def test_pulseeq_debug_suffix_is_accounted_for_when_checking_candidate_apk(self):
+        gradle = modules()[":equalizer"].read_text(encoding="utf-8")
+        badging = "package: name='com.universalrp.pulseeq.debug' versionCode='12' versionName='1.11-debug'"
+
+        identity = verify_apk_identity(badging, gradle, "debug")
+
+        self.assertEqual("com.universalrp.pulseeq.debug", identity["applicationId"])
+        self.assertEqual("1.11-debug", identity["versionName"])
+
+    def test_pulseeq_release_identity_stays_unsuffixed(self):
+        gradle = modules()[":equalizer"].read_text(encoding="utf-8")
+        badging = "package: name='com.universalrp.pulseeq' versionCode='12' versionName='1.11'"
+
+        identity = verify_apk_identity(badging, gradle, "release")
+
+        self.assertEqual("com.universalrp.pulseeq", identity["applicationId"])
+        self.assertEqual("1.11", identity["versionName"])
+
+
 class SigningBoundaryTest(unittest.TestCase):
     def test_build_parsing_finds_both_build_types(self):
         """The parser itself must work, or the checks below silently pass on nothing."""
@@ -107,6 +129,40 @@ class SigningBoundaryTest(unittest.TestCase):
                         bool(re.search(r'signingConfigs\.(find|get)ByName\("(\w+)"\)', debug)),
                         bool(re.search(r'signingConfigs\.(find|get)ByName\("(\w+)"\)', release)),
                         f"{name}: debug and release signing must be edited together")
+
+    def test_voicenotes_debug_isolated_from_release_identity_and_signer(self):
+        """The first signing-boundary pilot must be side-by-side installable and not release-signed."""
+        build_file = modules()[":voicenotes"]
+        text = build_file.read_text(encoding="utf-8")
+        blocks = build_type_blocks(text)
+        self.assertIn('applicationId = "com.universalrp.voicenotes"', text)
+        self.assertIn('applicationIdSuffix = ".debug"', blocks["debug"])
+        self.assertNotIn("signingConfig", blocks["debug"])
+        self.assertIn('signingConfig = signingConfigs.getByName("stable")', blocks["release"])
+
+        debug_label = ROOT / "voicenotes/src/debug/res/values/strings.xml"
+        self.assertIn("Voice Notes (debug)", debug_label.read_text(encoding="utf-8"))
+        preview = (ROOT / ".github/workflows/voicenotes-preview.yml").read_text(encoding="utf-8")
+        self.assertIn('com.universalrp.voicenotes.debug', preview)
+        self.assertIn('application-label:\'Voice Notes (debug)\'', preview)
+
+    def test_pulseeq_debug_isolated_from_release_identity_and_signer(self):
+        """PulseEQ's candidate APK must not replace the installed production app."""
+        build_file = modules()[":equalizer"]
+        text = build_file.read_text(encoding="utf-8")
+        blocks = build_type_blocks(text)
+        self.assertIn('applicationId = "com.universalrp.pulseeq"', text)
+        self.assertIn('applicationIdSuffix = ".debug"', blocks["debug"])
+        self.assertNotIn("signingConfig", blocks["debug"])
+        self.assertIn('signingConfig = signingConfigs.getByName("stable")', blocks["release"])
+
+        debug_label = ROOT / "equalizer/src/debug/res/values/strings.xml"
+        self.assertIn("PulseEQ (debug)", debug_label.read_text(encoding="utf-8"))
+        workflow = (ROOT / ".github/workflows/build-apk.yml").read_text(encoding="utf-8")
+        self.assertIn("assembleDebug", workflow)
+        self.assertIn("equalizer/build/outputs/apk/debug/", workflow)
+        self.assertIn("com.universalrp.pulseeq.debug", workflow)
+        self.assertIn("application-label:'PulseEQ (debug)'", workflow)
 
     def test_published_apks_are_release_builds(self):
         """build-apk.yml must only ever publish the *_REL (release) artifacts."""

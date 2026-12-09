@@ -1,0 +1,152 @@
+name: Tamilan Keyboard 1.11 large draw-pad signed candidate (no publication)
+on:
+  push:
+    branches: ["arena/d64b1cd7-rp-android-apps"]
+    paths:
+      - "tamilkeyboard/**"
+      - "secretmessage/product/src/main/java/com/universalrp/tamilkeyboard/**"
+      - "secretmessage/product/tools/update_embedded_keyboard.py"
+      - "tools/tests/test_secret_embedded_keyboard.py"
+      - "tools/tests/test_keyboard_about_page.py"
+      - ".github/workflows/tamil-keyboard-111-large-pad-candidate.yml"
+  workflow_dispatch:
+permissions: {contents: read}
+concurrency: {group: "keyboard-111-large-pad-${{ github.ref }}", cancel-in-progress: true}
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      RP_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: {distribution: temurin, java-version: '17', problem-matcher: true}
+      - uses: ./.github/actions/prepare-release-signing
+        with:
+          keystore-base64: ${{ secrets.RP_RELEASE_KEYSTORE_BASE64 }}
+          keystore-password: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
+      - uses: gradle/actions/setup-gradle@v6
+        with: {gradle-version: '8.14.3'}
+      - name: Dictionary and embedded-copy gates
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tamilkeyboard/tools/check_wordlists.py
+          python3 secretmessage/product/tools/update_embedded_keyboard.py --check
+          python3 tools/tests/test_secret_embedded_keyboard.py
+          python3 -m unittest tools.tests.test_keyboard_about_page -v
+      - name: Test and build keyboard
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle :tamilkeyboard:testDebugUnitTest :tamilkeyboard:assembleDebug :tamilkeyboard:assembleDebugAndroidTest :tamilkeyboard:assembleRelease :tamilkeyboard:lintRelease --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/keyboard-build.log"
+      - name: Verify signed candidate, 1.11 identity and unchanged permissions
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          mkdir "$RUNNER_TEMP/keyboard-candidate"
+          cp tamilkeyboard/app/build/outputs/apk/release/*.apk "$RUNNER_TEMP/keyboard-candidate/Tamilan-Keyboard-v1.11.apk"
+          apk="$RUNNER_TEMP/keyboard-candidate/Tamilan-Keyboard-v1.11.apk"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
+          grep -F "package: name='com.universalrp.tamilkeyboard.experimental' versionCode='21' versionName='1.11'" "$RUNNER_TEMP/badging"
+          ! grep -Fq application-debuggable "$RUNNER_TEMP/badging"
+          ! grep -E 'uses-permission: name=.android.permission.(INTERNET|RECORD_AUDIO|READ_CONTACTS|WRITE_EXTERNAL_STORAGE|READ_EXTERNAL_STORAGE)' "$RUNNER_TEMP/badging"
+          grep -Eq "provider: name='com.universalrp.tamilkeyboard.experimental.tamilan_drawings'" "$RUNNER_TEMP/badging" \
+            || "$tools/aapt" dump xmltree "$apk" AndroidManifest.xml | grep -q "DrawingProvider"
+          gh release download tamilan-keyboard-v1.10 --pattern Tamilan-Keyboard-v1.10.apk --dir /tmp --repo "$GITHUB_REPOSITORY"
+          echo '0dfade77c0982159f373656e81cf58e56857f5d32a4c0961663bb2ff3aeb6da0  /tmp/Tamilan-Keyboard-v1.10.apk' | sha256sum -c
+          "$tools/aapt" dump badging /tmp/Tamilan-Keyboard-v1.10.apk > "$RUNNER_TEMP/old-badging"
+          python3 - <<'PY'
+          import os, pathlib, sys
+          sys.path.insert(0, 'tools')
+          from verify_release_permission_delta import parse_badging
+          p = pathlib.Path(os.environ['RUNNER_TEMP'])
+          old = parse_badging((p/'old-badging').read_text())
+          new = parse_badging((p/'badging').read_text())
+          assert not new - old, f'added permissions: {sorted(new - old)}'
+          assert not old - new, f'removed permissions: {sorted(old - new)}'
+          PY
+          for file in "$apk" /tmp/Tamilan-Keyboard-v1.10.apk; do
+            "$tools/apksigner" verify --print-certs "$file" > "$RUNNER_TEMP/signer"
+            signer="$(sed -n 's/.*certificate SHA-256 digest:[[:space:]]*//p' "$RUNNER_TEMP/signer" | tr -d ' :\r' | tr -d '\n' | tr A-F a-f)"
+            test "$signer" = 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d
+          done
+          (cd "$RUNNER_TEMP/keyboard-candidate" && sha256sum Tamilan-Keyboard-v1.11.apk > Tamilan-Keyboard-v1.11.apk.sha256)
+      - name: Enable emulator acceleration
+        run: sudo chmod a+rw /dev/kvm && gradle --stop
+      - name: Android 8.1 signed upgrade and 75% draw-pad checks
+        uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 25
+        with:
+          emulator-boot-timeout: 180
+          api-level: 27
+          target: google_apis
+          arch: x86
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -memory 1536 -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash -o pipefail -c 'python3 tamilkeyboard/tools/verify-drawpad-111.py 2>&1 | tee "$RUNNER_TEMP/keyboard-emulator-27.log"'
+      - name: Android 15 signed upgrade, 75% draw pad and orientation checks
+        uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 30
+        with:
+          emulator-boot-timeout: 180
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -memory 1536 -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash -o pipefail -c 'python3 tamilkeyboard/tools/verify-drawpad-111.py 2>&1 | tee "$RUNNER_TEMP/keyboard-emulator-35.log"'
+      - name: Verify tested artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/keyboard-candidate"
+          sha256sum -c Tamilan-Keyboard-v1.11.apk.sha256
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib
+          p = pathlib.Path('Tamilan-Keyboard-v1.11.apk')
+          data = dict(source=os.environ['GITHUB_SHA'], version='1.11', version_code=21,
+                      sha256=hashlib.sha256(p.read_bytes()).hexdigest(), bytes=p.stat().st_size,
+                      from_version='1.10',
+                      signer='7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d',
+                      android_8_1_emulator=True, android_15_emulator=True, physical_phone_tested=False,
+                      published=False, draw_pad_screen_fraction=.75,
+                      scope='signed upgrade, 75% draw-pad panel in portrait and landscape, existing Send/Paste hand-off, typing and navigation regressions')
+          pathlib.Path('verification.json').write_text(json.dumps(data, indent=2) + '\n')
+          print('::notice title=Keyboard candidate::' + json.dumps(data))
+          PY
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Tamilan-Keyboard-1.11-large-pad-signed-candidate
+          path: ${{ runner.temp }}/keyboard-candidate/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Surface failure details
+        if: failure()
+        shell: python
+        run: |
+          import os, pathlib
+          temp = pathlib.Path(os.environ['RUNNER_TEMP'])
+          def emit(title, text):
+              for line in text.splitlines()[-30:]:
+                  print('::error title=' + title + '::'
+                        + line[-900:].replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))
+          for name, title in [('keyboard-emulator-27.log', 'Keyboard emulator 8.1'),
+                              ('keyboard-emulator-35.log', 'Keyboard emulator 15')]:
+              p = temp / name
+              if p.exists() and ('FAILURES' in p.read_text(errors='replace')
+                                 or 'INSTRUMENTATION_FAILED' in p.read_text(errors='replace')):
+                  emit(title, p.read_text(errors='replace'))
+          p = temp / 'keyboard-build.log'
+          if p.exists():
+              lines = [x for x in p.read_text(errors='replace').splitlines()
+                       if any(s in x.lower() for s in ('error:', 'failed', 'exception'))]
+              emit('Keyboard build', '\n'.join(lines[-12:]))
+      - name: Remove signing material
+        if: always()
+        run: rm -f ci-keystore/release.p12
