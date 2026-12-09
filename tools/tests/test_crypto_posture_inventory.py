@@ -267,5 +267,82 @@ class TheGateActuallyFails(unittest.TestCase):
                          "a host added to the vendor set without proof must fail the gate")
 
 
+def endpoints_in(tiers: list[tuple[str, dict[str, str]]]) -> set[str]:
+    return {host for _, mapping in tiers for host in mapping}
+
+
+
+
+class IceEndpointsAreVisible(unittest.TestCase):
+    """The scanner has to see WebRTC ICE servers, not just `https://` links.
+
+    Merging `main` on 8 December 2026 is what surfaced this: the Phone-to-Phone Wi-Fi test module shipped
+    `stun:` and `turn:` endpoints, and `URL_HOST` matched only `https?://` / `wss?://`. ICE URLs are written
+    without `//`, so the inventory could never have seen them — including `standard.relay.metered.ca`, a
+    TURN relay that forwards the call's own media. A "every network endpoint" document that omits the
+    endpoint carrying media is worse than none, because it reads like coverage.
+
+    These tests pin both directions of the pattern, because a regex tuned to catch one tends to silently
+    break the other: it must see ICE URLs written bare *and* slashed, and it must not see the ordinary
+    English word "turn:" in UI copy.
+    """
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.fresh = TOOL_MODULE.derive()
+
+    def test_ice_urls_are_found_with_and_without_slashes(self) -> None:
+        bare = '"turn:standard.relay.metered.ca:443\\nturns:standard.relay.metered.ca:443?transport=tcp"'
+        slashed = 'listOf("stun://stun.cloudflare.com:3478", "turn://relay.example.net:80")'
+        self.assertIn("standard.relay.metered.ca", TOOL_MODULE.ICE_HOST.findall(bare))
+        self.assertIn("stun.cloudflare.com", TOOL_MODULE.ICE_HOST.findall(slashed))
+        self.assertIn("relay.example.net", TOOL_MODULE.ICE_HOST.findall(slashed))
+
+    def test_the_word_turn_in_ui_copy_is_not_an_endpoint(self) -> None:
+        # Real strings in the tree. "turn:" is ordinary English, and one of these UI strings is on the very
+        # screen that configures TURN; matching it would invent a host out of prose and fail the gate closed
+        # with a nonsense name.
+        tamil = '"turn: மற்றும் turns: URL-களை மட்டும் ஒவ்வொன்றாக ஒரு வரியில் நகலெடுக்கவும்"'
+        self.assertEqual([], TOOL_MODULE.ICE_HOST.findall(tamil))
+        for prose in ["return: value", "Reason: not applicable", "overturn: 3 verdicts"]:
+            self.assertEqual([], TOOL_MODULE.ICE_HOST.findall(prose), prose)
+
+    def test_shipped_ice_endpoints_are_classified_exactly_once(self) -> None:
+        tiers = TOOL_MODULE.TIERS
+        wanted = {
+            # A relay forwards media, so it belongs with content, not with metadata.
+            "standard.relay.metered.ca": "user_content_endpoints",
+            # A STUN binding response's whole payload is the client's public address.
+            "stun.cloudflare.com": "client_ip_visible_endpoints",
+            "stun.l.google.com": "client_ip_visible_endpoints",
+            # A browser handoff to documentation, not a request the app makes.
+            "www.metered.ca": "user_facing_pages",
+        }
+        for host, tier in wanted.items():
+            self.assertIn(host, endpoints_in(tiers), f"{host} is in no tier at all")
+            in_tiers = [name for name, mapping in tiers if host in mapping]
+            self.assertEqual([tier], in_tiers, f"{host} must live in exactly one tier, found {in_tiers}")
+
+    def test_the_relay_is_counted_as_a_privacy_gap_not_as_a_warning(self) -> None:
+        # The gate cannot write PRIVACY.md for the owner, so it has to at least keep the host in front of
+        # them. Shrinking the list is always allowed; growing it must be visible.
+        self.assertIn(
+            "standard.relay.metered.ca", self.fresh["endpoints_not_named_in_privacy_md"],
+            "a media-forwarding TURN relay absent from PRIVACY.md must appear in the gap list",
+        )
+
+    def test_an_unclassified_ice_host_fails_the_gate_closed(self) -> None:
+        # The fail-closed rule is tier-based, so it has to apply to an ICE-shaped host too — otherwise
+        # widening the scanner while leaving classification strict would quietly reintroduce a blind spot
+        # for any STUN or TURN server added later.
+        doctored = copy.deepcopy(self.fresh)
+        doctored["endpoints"]["stun.probe-lab.invalid"] = 1
+        self.assertFalse(TOOL_MODULE.evaluate(doctored)["endpoints_are_all_classified"])
+        sneaky = copy.deepcopy(self.fresh)
+        sneaky["endpoints"]["stun.new-ice-provider.test"] = 1
+        self.assertFalse(TOOL_MODULE.evaluate(sneaky)["endpoints_are_all_classified"],
+                         "a new STUN/TURN host must be classified deliberately, never absorbed silently")
+
+
 if __name__ == "__main__":
     unittest.main()

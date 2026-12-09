@@ -37,10 +37,17 @@ URL_HOST = re.compile(r"(?:https?|wss?)://([A-Za-z0-9._-]+)")
 # with the device's public address. An inventory that claims to classify "every network endpoint" and
 # misses both is worse than no inventory, because it reads like coverage.
 #
-# `turn:` is an ordinary English word, so the pattern demands a host character immediately after the
-# colon. That is what keeps the Tamil UI string "turn: மற்றும் turns: URL-களை…" out of the results:
-# prose has a space there, an ICE URL does not.
-ICE_HOST = re.compile(r"(?:stuns?|turns?):([A-Za-z0-9._-]+)")
+# Two shapes have to be handled at once, and they pull in opposite directions:
+#
+#  * ICE URLs appear both bare (`turn:host:443`) and slashed (`turn://host:443?transport=tcp`), so the
+#    separator is `{0,2}` slashes rather than required.
+#  * `turn:` is an ordinary English word. Demanding a host character immediately after the optional
+#    slashes is what keeps the Tamil UI string "turn: மற்றும் turns: URL-களை…" out of the results:
+#    prose has a space there, an ICE URL never does.
+#
+# tools/tests/test_crypto_posture_inventory.py pins both directions, because a pattern written to pass one
+# of them tends to silently break the other.
+ICE_HOST = re.compile(r"(?:stuns?|turns?):(?:/{0,2})([A-Za-z0-9._-]+)")
 INCLUDE = re.compile(r'include\("(:[A-Za-z0-9_-]+)"\)')
 PROJECT_DIR = re.compile(r'project\("(:[A-Za-z0-9_-]+)"\)\.projectDir = file\("([^"]+)"\)')
 MIN_SDK = re.compile(r"minSdk\s*=\s*(\d+)")

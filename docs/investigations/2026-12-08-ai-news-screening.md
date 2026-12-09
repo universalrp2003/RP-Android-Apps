@@ -261,11 +261,16 @@ The widened scan took the inventory from 91 hosts to 95 and pushed the PRIVACY.m
 `standard.relay.metered.ca` is a media-forwarding relay that the privacy statement does not name. **That is
 a genuine open finding, not a bookkeeping artifact**, and it is left for the owner like the other eleven.
 
-Two small traps came with the pattern, both pinned by the added tests. `turn:` is an ordinary English word,
-so `ICE_HOST` requires a host character immediately after the colon — without that, the Tamil UI string
-"turn: மற்றும் turns: URL-களை…" in the same screen parses as a host. And `stun:`/`turn:` can be written
-with or without `//` depending on the caller, so the scheme list is `stuns?|turns?` rather than
-`stun|turn` plus an optional `//`.
+Two traps came with the pattern, and the second one was my own mistake. `turn:` is an ordinary English
+word, so `ICE_HOST` demands a host character immediately after the optional separator — without that, the
+Tamil UI string "turn: மற்றும் turns: URL-களை…" in the same screen parses as a host. And ICE URLs are
+written both bare (`turn:host:443`) and slashed (`stun://host:3478`) depending on the caller, so the
+separator is `{0,2}` slashes rather than required. **My first version handled only the bare form**, and
+nothing in the tree happened to use the slashed form, so a green run would have hidden a second blind spot
+inside the fix for the first one. The added tests now assert both spellings and assert the Tamil string
+stays unmatched. The looseness in the other direction is caught too: widening the character class to allow
+spaces makes `derive()` refuse to build and print the garbage host names it found
+("` URL-`", "` or turns,`"), which is the fail-closed path doing its job rather than a test failing.
 
 The same merge swept up a defect in my own tier tables: `USER_FACING_PAGES` listed `docs.tomorrow.io`,
 `developers.google.com` and `docs.virustotal.com` twice with identical values. Python's dict literal makes
