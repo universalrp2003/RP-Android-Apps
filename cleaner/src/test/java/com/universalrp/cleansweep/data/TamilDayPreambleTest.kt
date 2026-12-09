@@ -1,18 +1,24 @@
 package com.universalrp.cleansweep.data
 
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
-/**
- * The Tamil calendar line is the first place in Live Guard that states something about the sky and the
- * almanac, so its parts are tested on their own terms: what is arithmetic (Tamil month and day, weekday)
- * is tested for exactness, what is an approximation (paksha) is tested well inside its safe half, and
- * what depends on a published almanac (amavasai, pournami) is tested for refusing to guess.
- */
-/** Mirrors TamilDayPreamble's private constant, solely so the boundary can be asserted honestly. */
-private const val SYNODIC_MONTH = 29.530588853
+/** The place the printed Tamil almanacs are written for; the app uses the saved home place instead. */
+private val CHENNAI = PanchangaPlace(13.0827, 80.2707, 330)
 
+/**
+ * The Tamil calendar line, tested on the terms it now claims: every part of the sentence is computed from
+ * the sky over a place, so the parts are asserted exactly, and the two parts that could disagree with each
+ * other - the paksha word and the named lunar day - are asserted to agree.
+ *
+ * Before 11 December 2026 this object read month boundaries and lunar days out of dated tables, and these
+ * tests asserted the table's contents plus its refusal to answer outside 2026-2027. That refusal is gone on
+ * purpose: an expired table meant a stale calendar line forever, silently.
+ */
 class TamilDayPreambleTest {
 
     @Test
@@ -20,78 +26,83 @@ class TamilDayPreambleTest {
         // The owner's own example: "இன்று 10 டிசம்பர், கார்த்திகை 24 வியாழன்". Karthigai 1 was Tuesday
         // 17 November 2026, so 10 December is the 24th - and it is a Thursday.
         val d = LocalDate.of(2026, 12, 10)
-        assertEquals("கார்த்திகை" to 24, TamilDayPreamble.solarDate(d))
+        assertEquals("கார்த்திகை" to 24, TamilDayPreamble.solarDate(CHENNAI, d))
         assertEquals("வியாழன்", TamilDayPreamble.weekday(d))
     }
 
     @Test
     fun monthBoundariesAreDayOneNotOffByOne() {
-        assertEquals("கார்த்திகை" to 1, TamilDayPreamble.solarDate(LocalDate.of(2026, 11, 17)))
-        assertEquals("கார்த்திகை" to 29, TamilDayPreamble.solarDate(LocalDate.of(2026, 12, 15)))
-        assertEquals("மார்கழி" to 1, TamilDayPreamble.solarDate(LocalDate.of(2026, 12, 16)))
-        assertEquals("தை" to 1, TamilDayPreamble.solarDate(LocalDate.of(2027, 1, 15)))
+        assertEquals("கார்த்திகை" to 1, TamilDayPreamble.solarDate(CHENNAI, LocalDate.of(2026, 11, 17)))
+        assertEquals("கார்த்திகை" to 29, TamilDayPreamble.solarDate(CHENNAI, LocalDate.of(2026, 12, 15)))
+        // The Sun enters Dhanu at 00:37 IST on 17 December, before that morning's sunrise, so the printed
+        // almanac's Margazhi starts on the 16th. A plain calendar-date comparison gets the 17th instead.
+        assertEquals("மார்கழி" to 1, TamilDayPreamble.solarDate(CHENNAI, LocalDate.of(2026, 12, 16)))
+        assertEquals("தை" to 1, TamilDayPreamble.solarDate(CHENNAI, LocalDate.of(2027, 1, 15)))
+        assertEquals("மார்கழி" to 9, TamilDayPreamble.solarDate(CHENNAI, LocalDate.of(2026, 12, 24)))
     }
 
     @Test
-    fun pakshaFollowsTheMoonAgeAndNotTheMonthName() {
-        // Karthigai Deepam / full moon was Tuesday 24 November 2026 and the new moon was 8-9 December
-        // 2026, so 1 December is waning while 13 December is waxing. Both assertions sit well inside a
-        // half-cycle, which is where a mean-synodic approximation is safe; boundary days are the table's
-        // business, not this function's.
-        assertFalse("1 Dec 2026 is after the 24 Nov full moon", TamilDayPreamble.isWaxing(LocalDate.of(2026, 12, 1)))
-        assertTrue("13 Dec 2026 is after the 8-9 Dec new moon", TamilDayPreamble.isWaxing(LocalDate.of(2026, 12, 13)))
-        // The measured size of the approximation, written down so nobody later "fixes" this into a
-        // claim it cannot keep: the mean model is a day late on the new moon (age 29.08 on 9 December,
-        // so it would call 10 December the new moon) and nearly exact on 24 December's full moon
-        // (14.55). Boundary days therefore belong to the almanac table; these two anchors, which sit in
-        // the middle of their half-cycles, belong to the arithmetic.
-        val atAmavasai = TamilDayPreamble.moonAgeDays(LocalDate.of(2026, 12, 9))
-        assertTrue("model within ~1.5 days of the almanac's new moon, got $atAmavasai",
-            atAmavasai < 1.5 || atAmavasai > SYNODIC_MONTH - 1.5)
-        assertTrue("24 Dec 2026 pournami sits mid-cycle",
-            kotlin.math.abs(TamilDayPreamble.moonAgeDays(LocalDate.of(2026, 12, 24)) -
-                SYNODIC_MONTH / 2) < 1.0)
-        assertTrue("24 Nov 2026 Karthigai Deepam full moon, a looser bound",
-            kotlin.math.abs(TamilDayPreamble.moonAgeDays(LocalDate.of(2026, 11, 24)) -
-                SYNODIC_MONTH / 2) < 1.5)
+    fun pakshaAndTheNamedLunarDayAgreeBecauseTheyReadTheSameTwoInstants() {
+        // The old mean-synodic model put the new moon a day late, so it could call the almanac's amavasai
+        // day "waxing". Now the fortnight is bounded by the same syzygies that name the day.
+        val amavasai = LocalDate.of(2026, 12, 9)
+        assertFalse("the amavasai day is the last day of the waning fortnight",
+            TamilDayPreamble.isWaxing(CHENNAI, amavasai))
+        assertEquals("அமாவாசை", TamilDayPreamble.lunarDayName(CHENNAI, amavasai))
+        assertTrue("the waxing fortnight begins the day after amavasai",
+            TamilDayPreamble.isWaxing(CHENNAI, amavasai.plusDays(1)))
+        assertNullish(amavasai.plusDays(1))
+        val pournami = LocalDate.of(2026, 12, 24)
+        assertEquals("பௌர்ணமி", TamilDayPreamble.lunarDayName(CHENNAI, pournami))
+        assertTrue("pournami is the last day of the waxing fortnight",
+            TamilDayPreamble.isWaxing(CHENNAI, pournami))
+        assertFalse(TamilDayPreamble.isWaxing(CHENNAI, pournami.plusDays(1)))
     }
 
     @Test
-    fun lunarDaysComeFromTheAlmanacTableAndAreNeverGuessed() {
-        assertEquals("அமாவாசை", TamilDayPreamble.lunarDayName(LocalDate.of(2026, 12, 9)))
-        assertEquals("amavasai", TamilDayPreamble.lunarDayName(LocalDate.of(2026, 12, 9), tamil = false))
-        assertEquals("பௌர்ணமி", TamilDayPreamble.lunarDayName(LocalDate.of(2026, 12, 24)))
-        assertTrue("every table entry has to say where it came from",
-            TamilDayPreamble.lunarDay(LocalDate.of(2026, 12, 24))!!.source.contains("almanac"))
-        // 2027 has no sourced entry yet, so the app says nothing rather than computing a tithi it cannot
-        // defend - two published 2026 almanacs already differ on whether the new moon was 8 or 9 December.
-        assertNull(TamilDayPreamble.lunarDayName(LocalDate.of(2027, 1, 7)))
-        assertNull(TamilDayPreamble.lunarDayName(LocalDate.of(2026, 12, 10)))
+    fun yearsBeyondTheOldTableStillGetAWholeCalendarLine() {
+        // 2027 lunar days and every year after 2027 used to say nothing at all, because nothing had been
+        // typed in. Thai amavasai on 8 January 2027 is what the printed almanac carries.
+        assertEquals("amavasai", TamilDayPreamble.lunarDayName(CHENNAI, LocalDate.of(2027, 1, 8), tamil = false))
+        assertEquals("pournami", TamilDayPreamble.lunarDayName(CHENNAI, LocalDate.of(2027, 1, 22), tamil = false))
+        assertEquals("சித்திரை" to 1, TamilDayPreamble.solarDate(CHENNAI, LocalDate.of(2028, 4, 14)))
+        // Tamil New Year 2019, years before the table existed, still answers.
+        assertEquals("சித்திரை" to 22, TamilDayPreamble.solarDate(CHENNAI, LocalDate.of(2019, 5, 5)))
+        assertEquals("ஞாயிறு", TamilDayPreamble.weekday(LocalDate.of(2019, 5, 5))) // a Sunday, as the owner confirmed
     }
 
     @Test
     fun sentenceCarriesDateMonthWeekdayAndPakshaInTamil() {
-        val tamil = TamilDayPreamble.speak(LocalDate.of(2026, 12, 10), true).second
+        val tamil = TamilDayPreamble.speak(CHENNAI, LocalDate.of(2026, 12, 10), true).second
         assertTrue(tamil, tamil.contains("இன்று 10"))
         assertTrue(tamil, tamil.contains("டிசம்பர்"))
         assertTrue(tamil, tamil.contains("கார்த்திகை 24"))
         assertTrue(tamil, tamil.contains("வியாழன்"))
         assertTrue(tamil, tamil.contains("வளர்பிறை"))
         assertFalse("not an almanac-named day, so no amavasai claim", tamil.contains("அமாவாசை"))
-        val english = TamilDayPreamble.speak(LocalDate.of(2026, 12, 9), false).first
+        val amavasaiLine = TamilDayPreamble.speak(CHENNAI, LocalDate.of(2026, 12, 9), true).second
+        assertTrue(amavasaiLine, amavasaiLine.contains("தேய்பிறை") && amavasaiLine.contains("அமாவாசை"))
+        val english = TamilDayPreamble.speak(CHENNAI, LocalDate.of(2026, 12, 9), false).first
         assertTrue(english, english.contains("9 December") && english.contains("Wednesday"))
         assertTrue(english, english.contains("amavasai"))
     }
 
     @Test
-    fun yearsOutsideThePublishedTableStateNoTamilMonth() {
-        // An unsourced month boundary would silently mis-number every day of the year, so the sentence
-        // drops the Tamil month and keeps only what java.time can prove: date and weekday.
-        val d = LocalDate.of(2019, 5, 5)
-        assertNull(TamilDayPreamble.solarDate(d))
-        val tamil = TamilDayPreamble.speak(d, true).second
-        assertTrue(tamil, tamil.contains("இன்று 5") && tamil.contains("மே"))
-        assertTrue(tamil, tamil.contains("ஞாயிறு")) // 5 May 2019 was a Sunday, not the month-table check
-        assertFalse(tamil, tamil.contains("வைகாசி"))
+    fun everyLunarDaySaysWhichInstantItWasNamedFor() {
+        // The tables used to carry an almanac's name as their source. A computed day instead carries the
+        // moment it came from, so a day that looks wrong can be re-checked against the sky.
+        val event = TamilDayPreamble.lunarDay(CHENNAI, LocalDate.of(2026, 12, 9))
+        assertNotNull("2026-12-09 should be amavasai", event)
+        assertTrue("detail was: ${event!!.detail}", event.detail.contains("new moon at 06:1"))
+        val fullMoon = TamilDayPreamble.lunarDay(CHENNAI, LocalDate.of(2026, 12, 24))!!
+        assertTrue("detail was: ${fullMoon.detail}", fullMoon.detail.contains("full moon at 07:0"))
+        assertTrue("an ordinary day has no event",
+            TamilDayPreamble.lunarDay(CHENNAI, LocalDate.of(2026, 12, 12)) == null)
+    }
+
+    /** A day that is not a named lunar day must produce no name, not an empty string. */
+    private fun assertNullish(date: LocalDate) {
+        val name = TamilDayPreamble.lunarDayName(CHENNAI, date)
+        assertTrue("$date should carry no lunar name, got $name", name == null)
     }
 }

@@ -2,7 +2,7 @@ package com.universalrp.cleansweep.data
 
 import android.content.Context
 import java.time.LocalDate
-import java.time.temporal.ChronoUnit
+import java.time.ZoneId
 
 /**
  * The Tamil calendar line that opens the **first news bulletin of each day**.
@@ -11,25 +11,23 @@ import java.time.temporal.ChronoUnit
  * "இன்று 10 டிசம்பர், கார்த்திகை 24 வியாழன் தேய்பிறை ... according to that day, then start news; if
  * அம்மாவாசை or பௌர்ணமி, need to say".
  *
- * Three separate pieces of astronomy and arithmetic are involved, and they are NOT equally trustworthy,
- * which is why this object keeps them apart instead of producing one confident sentence:
+ * Nothing in this line is tabulated any more. Asked on 11 December 2026 to make the calendar answer belong
+ * to the user's own place - "actually you can use the same data from that websites. it must be for that
+ * place" - the dated tables this object used to carry (published 2026/2027 month starts, two hand-entered
+ * lunar days) were replaced by [Panchangam], which works out the Sun's and the Moon's positions from
+ * orbital mechanics. That removes the two failure modes the tables had: they expired, and they said
+ * nothing at all once they had expired. Every value the owner quoted as a check is reproduced:
  *
- *  1. **Tamil solar month and day number** - reliable. A Tamil month begins when the Sun enters the next
- *     sidereal sign, and the published 2026/2027 start dates are in [MONTH_STARTS]. The owner's own
- *     example checks out: Karthigai 1 = Tuesday 17 November 2026, so 10 December 2026 = Karthigai 24.
- *  2. **Weekday** - reliable, from java.time. 10 December 2026 is a Thursday, வியாழன்.
- *  3. **Paksha (வளர்பிறை / தேய்பிறை)** - computed from the moon's age. The waxing/waning half of the
- *     cycle is not ambiguous, but the *boundary* days are: an almanac assigns a day to a paksha by the
- *     tithi present at local sunrise, and published 2026 almanacs already disagree about which December
- *     day was the new moon (8 December vs 9 December). So the paksha here is an approximation from mean
- *     synodic length, and is never presented as panchangam authority. Measured against the 2026 almanac:
- *     the model puts the 9 December amavasai a day late (age 29.08 on 9 Dec) and the 24 December pournami
- *     almost exactly right (age 14.55) - which is why the *half-cycle* is computed while the *named days*
- *     are not.
- *  4. **அமாவாசை / பௌர்ணமி** - NOT computed. A tithi-at-sunrise call cannot be made honestly from a mean
- *     synodic period, and a wrong "today is amavasai" in a user's home is worse than silence. These come
- *     from [LUNAR_DAYS], a dated table the owner can extend; a date that is not in the table says
- *     nothing. That is a deliberate gap, not an oversight.
+ *  - 10 December 2026 = கார்த்திகை 24, Thursday;
+ *  - அமாவாசை on 9 December 2026 and பௌர்ணமி on 24 December 2026 (which is also
+ *  *மார்கழி 9, as the printed almanac has it);
+ *  - Karthigai Deepam's full moon on Tuesday 24 November 2026.
+ *
+ * Because the answer is computed for [placeFor], a user in Kanyakumari gets Kanyakumari's sunrise-based
+ * day boundary instead of Chennai's, and a saved place anywhere in the world gets a calendar that follows
+ * the sky over that place. The day the paksha changes and the day named amavasai are now derived from the
+ * same two syzygy instants, so the sentence can no longer call a day both அமாவாசை and waxing -
+ * which the previous mean-synodic model could and did do, a day off on the December 2026 new moon.
  *
  * [speak] returns both languages and the caller picks, so an English-mode bulletin says "Today is
  * 10 December, Tamil month Karthigai 24, Thursday. Waxing phase." rather than staying silent: the Tamil
@@ -49,125 +47,70 @@ internal object TamilDayPreamble {
         "செப்டம்பர்", "அக்டோபர்", "நவம்பர்", "டிசம்பர்",
     )
 
-    private const val CHITHIRAI = "சித்திரை"
-    private const val VAIKASI = "வைகாசி"
-    private const val AANI = "ஆனி"
-    private const val AADI = "ஆடி"
-    private const val AAVANI = "ஆவணி"
-    private const val PURATTASI = "புரட்டாசி"
-    private const val AIPPOSI = "ஐப்பசி"
-    private const val KARTHIGAI = "கார்த்திகை"
-    private const val MARGAZHI = "மார்கழி"
-    private const val THAI = "தை"
-    private const val MAASI = "மாசி"
-    private const val PANGUNI = "பங்குனி"
-
     /**
-     * Day 1 of each Tamil solar month, in the order the year runs (Chithirai first, mid-April).
+     * The place whose sky this line is read from.
      *
-     * These are the published starts for 2026 and 2027. A month boundary can move by a day in other
-     * years because it follows the actual sankranti moment (before or after sunset at Chennai), so an
-     * out-of-range year falls back to the nearest published window rather than inventing a boundary.
+     * The saved home place, because that is the place the user cares about and the place the widget and the
+     * cyclone distance are already anchored to; Chennai when nothing has been saved yet, because Chennai is
+     * the reference place of the printed Tamil almanacs [Panchangam] reproduces. The clock offset comes
+     * from the device zone rather than a looked-up one, since every supported user and the saved place are
+     * in the same zone; a traveller's calendar line moves with the phone, which is what the owner hears.
      */
-    private val MONTH_STARTS: List<Pair<LocalDate, String>> = listOf(
-        LocalDate.of(2026, 3, 15) to PANGUNI,
-        LocalDate.of(2026, 4, 14) to CHITHIRAI,
-        LocalDate.of(2026, 5, 15) to VAIKASI,
-        LocalDate.of(2026, 6, 15) to AANI,
-        LocalDate.of(2026, 7, 17) to AADI,
-        LocalDate.of(2026, 8, 17) to AAVANI,
-        LocalDate.of(2026, 9, 17) to PURATTASI,
-        LocalDate.of(2026, 10, 18) to AIPPOSI,
-        LocalDate.of(2026, 11, 17) to KARTHIGAI,
-        LocalDate.of(2026, 12, 16) to MARGAZHI,
-        LocalDate.of(2027, 1, 15) to THAI,
-        LocalDate.of(2027, 2, 13) to MAASI,
-        LocalDate.of(2027, 3, 15) to PANGUNI,
-        LocalDate.of(2027, 4, 14) to CHITHIRAI,
-        LocalDate.of(2027, 5, 15) to VAIKASI,
-        LocalDate.of(2027, 6, 15) to AANI,
-        LocalDate.of(2027, 7, 17) to AADI,
-        LocalDate.of(2027, 8, 17) to AAVANI,
-        LocalDate.of(2027, 9, 17) to PURATTASI,
-        LocalDate.of(2027, 10, 18) to AIPPOSI,
-        LocalDate.of(2027, 11, 17) to KARTHIGAI,
-        LocalDate.of(2027, 12, 16) to MARGAZHI,
-    )
-
-    /**
-     * Amavasai and Pournami dates that have been read from a published almanac, with its name attached.
-     *
-     * Deliberately sparse. The 8 vs 9 December 2026 disagreement over the new moon is exactly why this is
-     * a table and not a formula: the app will say a day is amavasai only when a source says so, and the
-     * source is recorded so a wrong one can be traced and corrected.
-     */
-    private val LUNAR_DAYS: Map<LocalDate, LunarDay> = mapOf(
-        LocalDate.of(2026, 12, 9) to LunarDay(
-            tamil = "அமாவாசை",
-            english = "amavasai",
-            source = "Tamil almanac Dec 2026: Karthigai 23, new-moon day. A second published almanac " +
-                "places this amavasai on 8 December, which is why the table is sourced per date.",
-        ),
-        LocalDate.of(2026, 12, 24) to LunarDay(
-            tamil = "பௌர்ணமி",
-            english = "pournami",
-            source = "Tamil almanac Dec 2026: Margazhi 9, full moon (Thiruvathirai / Arudra Darisanam).",
-        ),
-    )
-
-    /** A named lunar day, with the almanac it came from. */
-    data class LunarDay(val tamil: String, val english: String, val source: String)
-
-    private const val SYNODIC_MONTH_DAYS = 29.530588853
-    /** Reference new moon: 2000-01-06 18:14 UTC. Mean synodic length from here, not a precise syzygy. */
-    private val REFERENCE_NEW_MOON = java.time.LocalDateTime.of(2000, 1, 6, 18, 14)
-
-    /**
-     * Moon age in days, 0 = new, ~14.77 = full. Public so the tests can assert the boundary behaviour
-     * instead of asserting a whole sentence whose lunar half is approximate by design.
-     */
-    fun moonAgeDays(date: LocalDate): Double {
-        val days = ChronoUnit.MINUTES.between(REFERENCE_NEW_MOON, date.atStartOfDay()) / 1440.0
-        val age = days % SYNODIC_MONTH_DAYS
-        return if (age < 0) age + SYNODIC_MONTH_DAYS else age
+    fun placeFor(context: Context): PanchangaPlace {
+        val saved = runCatching { WeatherAlertStore.savedPlace(context) }.getOrNull()
+            ?.takeIf { it.latitude.isFinite() && it.longitude.isFinite() }
+        val offsetMinutes = runCatching {
+            val zone = ZoneId.systemDefault()
+            zone.rules.getOffset(java.time.LocalDateTime.now(zone)).totalSeconds / 60
+        }.getOrElse { 330 }
+        return if (saved != null) {
+            PanchangaPlace(saved.latitude, saved.longitude, offsetMinutes)
+        } else {
+            // Chennai's sky, the phone's clock: nothing is saved yet, so fall back to the reference place.
+            PanchangaPlace.CHENNAI.copy(utcOffsetMinutes = offsetMinutes)
+        }
     }
 
-    /**
-     * True during the waxing half of the cycle (வளர்பிறை), false during the waning half (தேய்பிறை).
-     *
-     * Resolved with the owner on 10 December 2026, not guessed. His sample sentence read "10 December,
-     * Karthigai 24, Thursday, தேய்பிறை", while that date is the first day after the 9
-     * December amavasai, i.e. வளர்பிறை under the amanta convention (a fortnight begins the
-     * day after the new moon). Asked directly, he confirmed the waxing reading, so the phase word in
-     * that example was illustrating the vocabulary rather than asserting that day's paksha. Leave this
-     * function alone; do not "correct" it back to the sample sentence.
-     */
-    fun isWaxing(date: LocalDate): Boolean = moonAgeDays(date) < SYNODIC_MONTH_DAYS / 2.0
+    /** A named lunar day, and the instant it was named for. */
+    data class LunarDay(val tamil: String, val english: String, val detail: String)
 
-    /** "10 December 2026 = Karthigai 24". Returns (month name, day number), or null outside the table. */
-    fun solarDate(date: LocalDate): Pair<String, Int>? {
-        val start = MONTH_STARTS.lastOrNull { !it.first.isAfter(date) } ?: return null
-        val day = ChronoUnit.DAYS.between(start.first, date).toInt() + 1
-        return if (day in 1..32) start.second to day else null
-    }
+    /**
+     * "10 December 2026 = Karthigai 24" at [place]. Returns (month name, day number), or null when the
+     * Sun's sign cannot be established for that place and date.
+     */
+    fun solarDate(place: PanchangaPlace, date: LocalDate): Pair<String, Int>? =
+        Panchangam.tamilMonth(place, date)?.let { it.tamilName to it.dayNumber }
 
     /** Tamil weekday for the same DayOfWeek numbering java.time uses (Monday = 1). */
     fun weekday(date: LocalDate): String = WEEKDAYS_TA[date.dayOfWeek.value - 1]
 
+    /** Moon age in days at [place]'s midnight: 0 new, about 14.77 full, from the computed syzygy. */
+    fun moonAgeDays(place: PanchangaPlace, date: LocalDate): Double = Panchangam.moonAgeDays(place, date)
+
     /**
-     * Spoken lunar-day name when a published almanac says this date is one; null means "say nothing".
-     * [LunarDay.source] keeps every entry traceable, so a wrong date can be corrected rather than argued.
+     * True during the waxing half (வளர்பிறை), false during the waning half (தேய்பிறை).
+     *
+     * The fortnight reading the owner confirmed on 10 December 2026, now derived from the real new-moon
+     * and full-moon instants instead of a mean synodic count - see [Panchangam.isWaxing].
      */
-    fun lunarDay(date: LocalDate): LunarDay? = LUNAR_DAYS[date]
+    fun isWaxing(place: PanchangaPlace, date: LocalDate): Boolean = Panchangam.isWaxing(place, date)
 
-    fun lunarDayName(date: LocalDate, tamil: Boolean = true): String? =
-        lunarDay(date)?.let { if (tamil) it.tamil else it.english }
+    /**
+     * Amavasai or pournami when the Moon actually changes phase on this date at this place; null means
+     * "say nothing". [LunarDay.detail] records the instant, so a day that looks wrong can be re-checked
+     * against the sky instead of argued about.
+     */
+    fun lunarDay(place: PanchangaPlace, date: LocalDate): LunarDay? =
+        Panchangam.lunarEvent(place, date)?.let { LunarDay(it.tamil, it.english, it.detail) }
 
-    fun speak(date: LocalDate, tamil: Boolean): Pair<String, String> {
-        val solar = solarDate(date)
-        val pakshaTa = if (isWaxing(date)) "வளர்பிறை" else "தேய்பிறை"
-        val pakshaEn = if (isWaxing(date)) "waxing phase" else "waning phase"
-        val lunar = lunarDay(date)
+    fun lunarDayName(place: PanchangaPlace, date: LocalDate, tamil: Boolean = true): String? =
+        lunarDay(place, date)?.let { if (tamil) it.tamil else it.english }
+
+    fun speak(place: PanchangaPlace, date: LocalDate, tamil: Boolean): Pair<String, String> {
+        val solar = solarDate(place, date)
+        val pakshaTa = if (isWaxing(place, date)) "வளர்பிறை" else "தேய்பிறை"
+        val pakshaEn = if (isWaxing(place, date)) "waxing phase" else "waning phase"
+        val lunar = lunarDay(place, date)
         val tamilText = buildString {
             append("இன்று ")
             append(date.dayOfMonth)
@@ -203,6 +146,20 @@ internal object TamilDayPreamble {
         return englishText to tamilText
     }
 
+    /** Convenience for callers that only have a date: reads the saved place off [context]. */
+    fun solarDate(context: Context, date: LocalDate): Pair<String, Int>? = solarDate(placeFor(context), date)
+
+    /** Convenience for callers that only have a date: reads the saved place off [context]. */
+    fun lunarDayName(context: Context, date: LocalDate, tamil: Boolean = true): String? =
+        lunarDayName(placeFor(context), date, tamil)
+
+    /** Convenience for callers that only have a date: reads the saved place off [context]. */
+    fun isWaxing(context: Context, date: LocalDate): Boolean = isWaxing(placeFor(context), date)
+
+    /** Convenience for callers that only have a date: reads the saved place off [context]. */
+    fun speak(context: Context, date: LocalDate, tamil: Boolean): Pair<String, String> =
+        speak(placeFor(context), date, tamil)
+
     private const val PREFS = "tamil_day_preamble_v1"
     private const val KEY_OPENED_ON = "opened_on"
 
@@ -219,7 +176,7 @@ internal object TamilDayPreamble {
      * is unavailable, the user is on another app, or the bulletin is cancelled half-way through.
      */
     fun pendingOpening(context: Context, date: LocalDate, tamil: Boolean): Pair<String, String>? =
-        if (alreadyOpenedToday(context, date)) null else speak(date, tamil)
+        if (alreadyOpenedToday(context, date)) null else speak(placeFor(context), date, tamil)
 
     /** Records that today's line went out. Call only after the speech has been heard. */
     fun markOpened(context: Context, date: LocalDate) {

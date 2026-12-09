@@ -769,3 +769,52 @@ decision this file used to defend, so the reversals are named:
   15→16 (rain-only + broken-states split), `RainChartPolicyTest` 7→11 (axis ladder, caps, labels) - totals
   981 declarations / 95 suites in `verify_cleaner_next_update_source.py` and
   `tools/tests/test_liveguard_295_corrections.py`.
+
+## Live Guard — the Tamil calendar line is computed, not tabulated — 11 December 2026
+
+Owner asked for the almanac content to come from the sky over the user's own place instead of dates typed
+into the app: **"actually you can use the same data from that websites. it must be for that place."**
+`data/Panchangam.kt` is new and `TamilDayPreamble.kt` no longer holds a single dated table.
+
+- **Astronomy, not a table.** Meeus' low-precision solar theory (~0.01°), the principal terms of his ch.47
+  lunar theory (~0.1°), Lahiri ayanamsa. New-moon instants land within **1–4 minutes** of the greatest-eclipse
+  times of 8 Apr 2024, 12 Aug 2026 and 6 Feb 2027, and within a minute of the 14 Mar 2025 total lunar eclipse.
+  Those are published facts, not almanac opinion, and `PanchangamTest` asserts them.
+- **Both of the tables' failure modes are gone.** `MONTH_STARTS` stopped at 2027 and `LUNAR_DAYS` held two
+  dates; past their end the line went stale, then silent, with nothing to show it had gone wrong. Every
+  expected value in the tests was read from a printed almanac (or NASA), never from this code.
+- **The Tamil day runs sunrise to sunrise, and that is the whole trick.** The Sun enters Dhanu (மார்கழி)
+  at 00:37 IST on 17 December 2026 — before that morning's sunrise — so the printed almanac calls
+  **16 December** Margazhi 1. A calendar-date comparison of the ingress says 17 and is wrong for four of the
+  twelve months. `Panchangam.sunriseUtcMillis` is therefore part of the calendar, not decoration: all twelve
+  2026-27 month starts reproduce exactly, including Karthigai 17 Nov–15 Dec and `கார்த்திகை 24` on
+  10 December, the owner's own example.
+- **Amavasai / pournami name the civil date the syzygy falls on, not the tithi at sunrise.** The 30th tithi
+  runs out about **five minutes** before Chennai sunrise on 9 December 2026, so a tithi-at-sunrise rule is
+  a coin toss that a truncated lunar series cannot call — and it prints 8 December while every Tamil almanac
+  read so far prints 9. Naming the day of the instant gives 9 December 2026, 24 December 2026 (also
+  `மார்கழி 9`, as the almanac has it), 8 January 2027, 24 November 2026, 8 April 2024, 12 August 2026
+  and 6 February 2027 — seven independent dates, all matching.
+- **The paksha and the named day can no longer contradict each other.** `isWaxing` compares the newest
+  amavasai with the newest pournami instead of reading a mean-synodic moon age, so the fortnight is bounded
+  by the same two instants that produce the spoken word அமாவாசை. The old mean model put the
+  December 2026 new moon a day late and could have called the amavasai day itself வளர்பிறை.
+- **The answer is read for the saved home place** (`placeFor`): its latitude/longitude decide sunrise, the
+  device zone decides which civil date an instant falls on, and Chennai (+05:30) is only the fallback when
+  nothing is saved yet. Kanyakumari, Chennai and Delhi agree on 16 December 2026 = மார்கழி 1, which is
+  the expected result for places inside one zone; the mechanism is the same one that moves the answer for a
+  place whose sunrise falls the other side of an ingress.
+- **`LunarDay.source` became `LunarDay.detail`.** A table's provenance was an almanac's name; a computed
+  day's provenance is the instant it was named for ("new moon at 06:14 local time on 2026-12-09"), so a
+  day that looks wrong is re-checked against the sky instead of argued about.
+- **Counts:** new suite `data.PanchangamTest` with 8 own-line cases, `data.TamilDayPreambleTest` stays at 6
+  (rewritten for the place-aware API) — totals **989 declarations / 96 suites** in
+  `verify_cleaner_regressions.py`, `verify_cleaner_next_update_source.py` and
+  `tools/tests/test_liveguard_295_corrections.py`. `docs/crypto-posture-inventory.json` regenerated
+  (707 → 708 Kotlin files). 123 python gates OK, localization PASS.
+- **How this was verified without a Kotlin toolchain:** the arithmetic was prototyped in Python first, then
+  the finished Kotlin was transcribed *back* into Python statement for statement — same loop bounds, same
+  sunrise scan starting a day before the ingress — and the almanac assertions were run through that
+  transcription. Two port bugs were caught that way (a forward-only sunrise scan that lost the after-midnight
+  ingress, and a search window too short to bracket a synodic month). Still not proof of compilation:
+  `build` on CI is the only Kotlin signal.

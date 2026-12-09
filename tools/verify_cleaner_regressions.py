@@ -12,6 +12,10 @@ EXPECTED = {
     "com.universalrp.cleansweep.data.ServingSignalPolicyTest": 18,
     "com.universalrp.cleansweep.notify.PillSignalPolicyTest": 16,
     "com.universalrp.cleansweep.data.TamilDayPreambleTest": 6,
+    # 11 Dec 2026: the Tamil calendar line stopped being a typed-in table. These eight cases are the
+    # computed almanac itself - month starts, lunar days and the fortnight boundary, each asserted
+    # against a printed almanac or a published eclipse time rather than against the code.
+    "com.universalrp.cleansweep.data.PanchangamTest": 8,
     "com.universalrp.cleansweep.data.NewsLanguageDefaultTest": 4,
     "com.universalrp.cleansweep.ui.LiveGuardAboutPolicyTest": 4,
     "com.universalrp.cleansweep.data.SimSignalPolicyTest": 12,
