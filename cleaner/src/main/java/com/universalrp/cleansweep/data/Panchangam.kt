@@ -263,6 +263,39 @@ internal object Panchangam {
         return null
     }
 
+    /**
+     * Sunset at this place on the civil date [date], as a UTC instant; null where the Sun does not set.
+     *
+     * Computed, not tabulated: same Meeus transit day number as the sunrise but with the hour angle added
+     * rather than subtracted, and the same search for the candidate that actually falls on [date]. If an
+     * earlier version of this file ever looks tempting to "simplify", the sunrise comment above is the
+     * reason the search exists - a right clock time on the wrong day already shipped once.
+     */
+    fun sunsetUtcMillis(place: PanchangaPlace, date: LocalDate): Long? {
+        val base = date.toEpochDay().toDouble() + 2440587.5
+        val first = floor(base - 2451545.012 + place.longitudeDeg / 360.0)
+        for (shift in -1..2) {
+            val candidate = sunsetForTransitDay(place, first + shift) ?: continue
+            if (place.localDateOf(candidate) == date) return candidate
+        }
+        return null
+    }
+
+    /** Altitude -0.833 degrees, the same limb as the sunrise, for one of Meeus' transit day numbers. */
+    private fun sunsetForTransitDay(place: PanchangaPlace, n: Double): Long? {
+        val star = n - place.longitudeDeg / 360.0
+        val m = norm(357.5291 + 0.98560028 * star)
+        val c = 1.9148 * sin(m * DEG) + 0.02 * sin(2 * m * DEG) + 0.0003 * sin(3 * m * DEG)
+        val lambda = norm(m + c + 180.0 + 102.9372)
+        val transit = J2000 + star + 0.0053 * sin(m * DEG) - 0.0069 * sin(2 * lambda * DEG)
+        val sinDecl = sin(lambda * DEG) * sin(23.4397 * DEG)
+        val cosDecl = kotlin.math.sqrt(1.0 - sinDecl * sinDecl)
+        val cosAngle =
+            (sin(-0.833 * DEG) - sin(place.latitudeDeg * DEG) * sinDecl) / (cos(place.latitudeDeg * DEG) * cosDecl)
+        if (cosAngle !in -1.0..1.0) return null
+        return jdToUtcMillis(transit + acos(cosAngle) / DEG / 360.0)
+    }
+
     /** Altitude -0.833 degrees: the standard refracted solar limb, for one of Meeus' transit day numbers. */
     private fun sunriseForTransitDay(place: PanchangaPlace, n: Double): Long? {
         val star = n - place.longitudeDeg / 360.0

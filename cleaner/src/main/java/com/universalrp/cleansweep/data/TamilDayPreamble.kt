@@ -84,6 +84,34 @@ internal object TamilDayPreamble {
     /** Tamil weekday for the same DayOfWeek numbering java.time uses (Monday = 1). */
     fun weekday(date: LocalDate): String = WEEKDAYS_TA[date.dayOfWeek.value - 1]
 
+    /**
+     * A sunrise or sunset time as the rest of this app's Tamil says a clock time: "மாலை 6:19".
+     *
+     * Deliberately not 24-hour. The localization gate forbids an owned 24-hour UI clock
+     * (`verify_cleaner_localization.py` scans the ui/widget/notify trees for `HH:mm`), and a Tamil listener is
+     * told "மாலை 5:00 மணிக்கு" elsewhere in the catalog, so the spoken form is a part of the day plus a
+     * 12-hour time. Morning is never labelled - it is the unmarked case.
+     */
+    fun spokenClock(place: PanchangaPlace, utcMillis: Long, tamil: Boolean): String {
+        val shifted = utcMillis + place.utcOffsetMinutes * 60_000L
+        val minuteOfDay = floor(shifted.toDouble() / 60_000.0).toLong().let { ((it % 1440) + 1440) % 1440 }
+        val hour24 = (minuteOfDay / 60).toInt()
+        val minute = (minuteOfDay % 60).toInt()
+        // 12-hour, the way the catalog says a clock time. Getting this wrong is not cosmetic: TTS reads
+        // "17:42" as seventeen forty-two, and an owned 24-hour clock fails verify_cleaner_localization.py.
+        val hour = when (val h = hour24 % 12) { 0 -> 12; else -> h }
+        val clock = "$hour:%02d".format(minute)
+        val partOfDay = when (hour24) {
+            in 5..11 -> if (tamil) "காலை" else "in the morning"
+            in 12..15 -> if (tamil) "பிற்பகல்" else "in the afternoon"
+            in 16..18 -> if (tamil) "மாலை" else "in the evening"
+            else -> if (tamil) "இரவு" else "at night"
+        }
+        // "6:20 in the morning", not "6:20 o'clock in the morning": TTS already reads the digits as a time,
+        // and the extra word only makes it clunky to listen to.
+        return if (tamil) "$partOfDay $clock" else "$clock $partOfDay"
+    }
+
     /** Moon age in days at [place]'s midnight: 0 new, about 14.77 full, from the computed syzygy. */
     fun moonAgeDays(place: PanchangaPlace, date: LocalDate): Double = Panchangam.moonAgeDays(place, date)
 
@@ -130,6 +158,16 @@ internal object TamilDayPreamble {
                 append(". இன்று ")
                 append(lunar.tamil)
             }
+            // Owner, 10 December 2026: "also include sunrise sunset details". Both are computed for the same
+            // place as the date above, so the three cannot come from different skies.
+            val rise = Panchangam.sunriseUtcMillis(place, date)
+            val set = Panchangam.sunsetUtcMillis(place, date)
+            if (rise != null && set != null) {
+                append(". சூரிய உதயம் ")
+                append(spokenClock(place, rise, true))
+                append(", சூரிய அஸ்தமனம் ")
+                append(spokenClock(place, set, true))
+            }
             append(".")
         }
         val englishText = buildString {
@@ -142,6 +180,11 @@ internal object TamilDayPreamble {
             append(date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH))
             append(". $pakshaEn.")
             if (lunar != null) append(" Today is ${lunar.english}.")
+            val riseEn = Panchangam.sunriseUtcMillis(place, date)
+            val setEn = Panchangam.sunsetUtcMillis(place, date)
+            if (riseEn != null && setEn != null) {
+                append(" Sunrise at ${spokenClock(place, riseEn, false)}, sunset at ${spokenClock(place, setEn, false)}.")
+            }
         }
         return englishText to tamilText
     }
@@ -185,14 +228,34 @@ internal object TamilDayPreamble {
     fun tamilDayFor(context: Context, atUtcMillis: Long): LocalDate = tamilDayFor(placeFor(context), atUtcMillis)
 
     /**
-     * The day's line for the CURRENT instant, or null if that Tamil day has already had one.
+     * True when the Sun is up at [place] at [atUtcMillis], i.e. the Tamil day has actually turned.
      *
-     * This is what the news watcher calls: it answers for whichever Tamil day the phone is inside right
-     * now, so a bulletin at 05:00 on Thursday opens Wednesday's day and a bulletin at 09:00 opens
-     * Thursday's. Both are the same key - one line per Tamil day, not one per civil date.
+     * This is the gate the owner asked for on 10 December 2026: "dont announce date and other details if
+     * news announced before sunrise, just announce date etc details after sunrise news announcement so all
+     * will be accurate". Before sunrise the Tamil day is yesterday's, and speaking yesterday's date over
+     * this morning's headlines is exactly the confusing thing he reported; saying nothing until the first
+     * bulletin after sunrise is both accurate and simpler. Where the Sun neither rises nor sets (polar day)
+     * there is no boundary to wait for, so the day counts as started.
+     */
+    fun dayHasTurned(place: PanchangaPlace, atUtcMillis: Long): Boolean {
+        val civil = place.localDateOf(atUtcMillis)
+        val rise = Panchangam.sunriseUtcMillis(place, civil) ?: return true
+        val set = Panchangam.sunsetUtcMillis(place, civil) ?: return atUtcMillis >= rise
+        return atUtcMillis >= rise && atUtcMillis < set
+    }
+
+    /**
+     * The day's line for the CURRENT instant, or null when it must stay silent.
+     *
+     * Null in two cases, and they are different on purpose:
+     *  - **before sunrise** - the Tamil day has not turned, so no date is spoken at all. The day is not
+     *    spent: the first bulletin after sunrise still gets the whole line.
+     *  - **the day's line has already gone out** - one line per Tamil day, keyed on the day
+     *    [tamilDayFor] returns, not on the civil date.
      */
     fun pendingOpeningNow(context: Context, nowUtcMillis: Long, tamil: Boolean): Pair<String, String>? {
         val place = placeFor(context)
+        if (!dayHasTurned(place, nowUtcMillis)) return null
         val day = tamilDayFor(place, nowUtcMillis)
         return if (alreadyOpenedToday(context, day)) null else speak(place, day, tamil)
     }

@@ -72,28 +72,48 @@ class TamilDayPreambleTest {
     }
 
     /**
-     * The owner's report on 9 December 2026: "If today news announcement started before sunrise, or before
-     * 6 am, it would say Thursday as Wednesday." The Tamil day opens at that place's sunrise, so a bulletin
-     * at 04:30 on a Thursday belongs to Wednesday and must say Wednesday's weekday - and, because it is the
-     * same date, Wednesday's Tamil day number, paksha and lunar day too.
+     * Before sunrise the line is not spoken at all - the owner's decision on 10 December 2026: "dont announce
+     * date and other details if news announced before sunrise, just announce date etc details after sunrise
+     * news announcement so all will be accurate".
      *
-     * Chennai's sunrise is 06:20 on 10 December 2026, so 05:00 IST on the 10th is still the 9th's day.
+     * So a 05:00 bulletin reads the headlines only; the day is NOT spent, and the first bulletin after
+     * Chennai's 06:20 sunrise carries the whole line. Everything in that line then describes the same day.
      */
     @Test
-    fun aBulletinBeforeSunriseStillSaysYesterdaysWeekday() {
+    fun noDateIsSpokenBeforeSunriseAndTheDayIsNotSpent() {
+        val place = CHENNAI
         val beforeDawn = instant(2026, 12, 10, 5, 0)
         val afterSunrise = instant(2026, 12, 10, 9, 0)
-        assertEquals(LocalDate.of(2026, 12, 9), TamilDayPreamble.tamilDayFor(CHENNAI, beforeDawn))
-        assertEquals(LocalDate.of(2026, 12, 10), TamilDayPreamble.tamilDayFor(CHENNAI, afterSunrise))
-        // The sentence follows the day it is speaking, not the clock: Thursday before sunrise, Friday after.
-        val early = TamilDayPreamble.speak(CHENNAI, TamilDayPreamble.tamilDayFor(CHENNAI, beforeDawn), true).second
-        val late = TamilDayPreamble.speak(CHENNAI, TamilDayPreamble.tamilDayFor(CHENNAI, afterSunrise), true).second
-        assertTrue("a 05:00 bulletin must still say Wednesday: " + early, early.contains("புதன்"))
-        assertFalse("a 05:00 bulletin must not say Thursday: " + early, early.contains("வியாழன்"))
-        assertTrue("a 09:00 bulletin must say Thursday: " + late, late.contains("வியாழன்"))
-        // Same day, so the Tamil date follows: the 9th was Karthigai 23, not 24.
-        assertTrue("before sunrise the Tamil day has not moved: " + early, early.contains("கார்த்திகை 23"))
-        assertTrue("after sunrise the Tamil day has: " + late, late.contains("கார்த்திகை 24"))
+        assertFalse("05:00 is before Chennai's 06:20 sunrise", TamilDayPreamble.dayHasTurned(place, beforeDawn))
+        assertTrue("09:00 is after it", TamilDayPreamble.dayHasTurned(place, afterSunrise))
+        // 06:19 is before the computed sunrise, 06:21 after it: the boundary is the sky, not a fixed hour.
+        assertFalse(TamilDayPreamble.dayHasTurned(place, instant(2026, 12, 10, 6, 19)))
+        assertTrue(TamilDayPreamble.dayHasTurned(place, instant(2026, 12, 10, 6, 21)))
+        // The day the sentence describes has still turned correctly at both instants; it is the speaking that waits.
+        assertEquals(LocalDate.of(2026, 12, 10), TamilDayPreamble.tamilDayFor(place, afterSunrise))
+        val late = TamilDayPreamble.speak(place, TamilDayPreamble.tamilDayFor(place, afterSunrise), true).second
+        assertTrue("after sunrise the line says Thursday: " + late, late.contains("வியாழன்"))
+        assertTrue("and the right Tamil date: " + late, late.contains("கார்த்திகை 24"))
+    }
+
+    /** Sunrise and sunset are spoken for the same place as the date, and they are the sky's own times. */
+    @Test
+    fun theLineCarriesSunriseAndSunsetForTheSamePlace() {
+        val tamil = TamilDayPreamble.speak(CHENNAI, LocalDate.of(2026, 12, 10), true).second
+        assertTrue("no sunrise clause: $tamil", tamil.contains("சூரிய உதயம்"))
+        assertTrue("no sunset clause: $tamil", tamil.contains("சூரிய அஸ்தமனம்"))
+        // Chennai, 10 December 2026: sunrise about 06:20, sunset about 17:42 IST.
+        assertTrue("wrong sunrise: $tamil", tamil.contains("காலை 6:20"))
+        assertTrue("wrong sunset: $tamil", tamil.contains("மாலை 5:42"))
+        val english = TamilDayPreamble.speak(CHENNAI, LocalDate.of(2026, 12, 10), false).first
+        assertTrue("no sunrise in English: $english", english.contains("Sunrise at 6:20 in the morning"))
+        assertTrue("no sunset in English: $english", english.contains("sunset at 5:42 in the evening"))
+        // The evening solstice, so the format is not accidentally right for one date only.
+        val june = TamilDayPreamble.speak(CHENNAI, LocalDate.of(2026, 6, 21), true).second
+        assertTrue("June sunrise should be 5:43: $june", june.contains("காலை 5:43"))
+        assertTrue("June sunset should be 6:37 in the evening: $june", june.contains("மாலை 6:37"))
+        // A 24-hour clock would say 17:42 and would also fail the localization gate.
+        assertFalse("24-hour sunrise leaked in: $tamil", tamil.contains("06:20"))
     }
 
     /** The instant the test means, in the place's own clock - IST here, so the arithmetic is explicit. */

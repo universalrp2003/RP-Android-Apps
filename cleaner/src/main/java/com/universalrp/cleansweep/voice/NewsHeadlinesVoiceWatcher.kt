@@ -372,13 +372,15 @@ object NewsHeadlinesVoiceWatcher {
      * be spent on a check that never says anything out loud.
      */
     private fun bulletinLeadAndDayPreamble(context: Context, tamil: Boolean): Pair<String, java.time.LocalDate?> {
-        // The Tamil day, not the civil date: it begins at the saved place's sunrise, so a bulletin at
-        // 05:00 still belongs to yesterday and must say yesterday's weekday. The owner caught this on
-        // 9 December 2026 - before sunrise the line named a day that had not started.
+        // The Tamil day, not the civil date, and nothing at all before sunrise. The owner asked for the
+        // straightforward version on 10 December 2026: "dont announce date and other details if news
+        // announced before sunrise, just announce date etc details after sunrise news announcement so all
+        // will be accurate". So a pre-dawn bulletin reads the headlines only, the day's line is not spent,
+        // and the first bulletin after sunrise carries the date, paksha and the sunrise/sunset times.
         val nowMs = System.currentTimeMillis()
         val today = runCatching { TamilDayPreamble.tamilDayFor(context, nowMs) }.getOrNull()
         val preamble = today?.let {
-            runCatching { TamilDayPreamble.pendingOpening(context, it, tamil) }.getOrNull()
+            runCatching { TamilDayPreamble.pendingOpeningNow(context, nowMs, tamil) }.getOrNull()
         }
         val dayText = preamble?.let { (if (tamil) it.second else it.first).trim() }.orEmpty()
         val lead = runCatching { WeatherAlertStore.readSafetyLeadSpeech(context) }.getOrNull()

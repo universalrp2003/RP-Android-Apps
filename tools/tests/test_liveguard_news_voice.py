@@ -44,7 +44,11 @@ class LiveGuardNewsVoiceTest(unittest.TestCase):
         # The Tamil day line (requested 9 Dec 2026) must be peeked before playback and spent only on the
         # same after-success condition, so a failed or cancelled read cannot consume today's date.
         self.assertIn('bulletinLeadAndDayPreamble(app, tamil)', watcher)
-        self.assertIn('TamilDayPreamble.pendingOpening(context, it, tamil)', watcher)
+        # Revised 10 Dec 2026: the owner asked for no date at all before sunrise - "dont announce date and
+        # other details if news announced before sunrise" - so the peek goes through the gate that also
+        # requires the day to have turned. Reverting to the unguarded peek would speak yesterday's date.
+        self.assertIn('TamilDayPreamble.pendingOpeningNow(context, nowMs, tamil)', watcher)
+        self.assertNotIn('TamilDayPreamble.pendingOpening(context, it, tamil)', watcher)
         self.assertIn('if (spoken) preambleDate?.let { TamilDayPreamble.markOpened(app, it) }', watcher)
         self.assertIn('onStarted = { recordAudibleActivity(app) }', watcher)
         self.assertIn('completeBulletin = false', watcher)
@@ -52,6 +56,20 @@ class LiveGuardNewsVoiceTest(unittest.TestCase):
         activity = watcher.split('internal fun recordAudibleActivity(', 1)[1].split('fun syncSchedule(', 1)[0]
         self.assertNotIn('markHeadlinesAnnounced', activity)
         self.assertNotIn('KEY_LAST_AUTO_SPOKEN_MS', activity)
+
+    def test_calendar_line_waits_for_sunrise(self):
+        # 10 Dec 2026, owner: no date before sunrise. The gate lives in TamilDayPreamble, not in the watcher,
+        # so every future caller gets it; both halves are asserted.
+        preamble = src('data/TamilDayPreamble.kt')
+        self.assertIn('fun dayHasTurned(', preamble)
+        self.assertIn('if (!dayHasTurned(place, nowUtcMillis)) return null', preamble)
+        # A polar day has no sunrise to wait for; that branch must stay, or the line would never be spoken
+        # at all inside the Arctic/Antarctic circles.
+        self.assertIn('?: return true', preamble)
+        # Sunrise and sunset ride in the same sentence, computed for the same place as the date.
+        self.assertIn('Panchangam.sunsetUtcMillis(place, date)', preamble)
+        self.assertIn('சூரிய உதயம்', preamble)
+        self.assertIn('சூரிய அஸ்தமனம்', preamble)
 
     def test_story_checkpoint_is_after_completed_clip_not_preparation_or_start(self):
         source = src('voice/Announcer.kt')
