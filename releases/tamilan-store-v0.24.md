@@ -9,7 +9,7 @@
 ## Update
 
 - This is a normal same-key update over 0.23 (and over 0.22). Install the new APK on top; do not uninstall — update without uninstalling or clearing data: installed apps, private files, language choice and motion preferences are preserved, proven by the signed 0.22-to-0.24 same-key upgrade on an Android 15 emulator.
-- The exact 0.24 bytes were **not installed on a phone**. They passed the full JVM unit suite, release lint, signing, badging, the catalog contract checks and the emulator upgrade test only; no physical-device test was run for these bytes.
+- The exact 0.24 bytes were **not installed on a phone**. They passed the full JVM unit suite, release lint, signing, badging, the catalog contract checks and the signed 0.22-to-0.24 same-key Android 15 emulator upgrade ([candidate run 48578383861](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/48578383861): same UID, private file, language and motion preferences preserved) only; no physical-device test was run for these bytes.
 
 ## தமிழ்
 
