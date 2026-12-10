@@ -1,0 +1,15 @@
+{
+  "release_id": 476571038,
+  "asset_id": 860082789,
+  "published_at": "2026-12-10T11:31:19Z",
+  "apk_bytes": 12791772,
+  "apk_sha256": "10c76827f850264927ccf3e27d1d380650ec81c39868b7b572752aeefbc1b3b5",
+  "publisher_run": 48535720546,
+  "publisher_commit": "9cc8a33",
+  "rebuilt": true,
+  "rebuilt_from_source": "9cc8a33",
+  "owner_tested_candidate_run": null,
+  "owner_tested_source": null,
+  "physical_device_tested": false,
+  "bytes": 12791772
+}

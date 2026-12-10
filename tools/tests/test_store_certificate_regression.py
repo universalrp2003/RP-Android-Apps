@@ -96,9 +96,9 @@ class StoreCertificateRegression(unittest.TestCase):
         self.assertEqual((old['release_id'],old['asset_id']), (462237177,807858382))
         self.assertEqual(old['apk_sha256'], '90f6d1a914e5e8180da4f8b4aad93cc65d6db5d0b3ccd35d68cccca046336100')
         dates = json.loads((ROOT/'site/release-dates.json').read_text())
-        self.assertEqual(dates['releases']['tamilan-store-v0.23'], '2026-12-07T01:14:38Z')
-        self.assertIn('("tamilan-store-v0.23", "Tamilan-Store-v0.23.apk", 24300000, "'
-                      'bc63e216c0188afb77af9e2550e04cb06f989fe10daa0d7e0715567f23c0b989")', mirrors)
+        self.assertEqual(dates['releases']['tamilan-store-v0.23'], '2026-12-10T11:38:28Z')
+        self.assertIn('("tamilan-store-v0.23", "Tamilan-Store-v0.23.apk", 24168204, "'
+                      '3b0a67daa280b194af371f9bde20edfd2504b454fdeb3c2a17dc64880a8d7362")', mirrors)
 
     def test_previous_store18_receipt_is_preserved(self):
         receipt = json.loads((ROOT/'docs/tamilan-store-0.18-publication-receipt.json').read_text())

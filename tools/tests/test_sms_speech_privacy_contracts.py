@@ -71,7 +71,7 @@ class SmsSpeechPrivacyContracts(unittest.TestCase):
 
     def test_published_sms_card_discloses_local_speech_and_scoped_scan(self):
         site = (ROOT / 'site/index.html').read_text()
-        card = site.split('<!-- SMS Guard (newest release, 24 Nov 2026) -->', 1)[1].split('<!-- Vasanthi AI -->', 1)[0]
+        card = site.split('<!-- SMS Guard (newest release, 10 Dec 2026) -->', 1)[1].split('<!-- Vasanthi AI -->', 1)[0]
         for text in ('Default-SMS setup restored', 'one-time explicit SMS-only warning', 'Cancelling leaves your default unchanged', 'Keep Play Protect enabled', 'Installed-phone hash not independently matched', 'Speech never leaves the phone', 'spoken text never leaves the device', 'not an independent audit', 'Incoming MMS is incomplete', 'Do not uninstall/reset'):
             self.assertIn(text, card)
         for text in ('Cloud HD voice is OFF until separate consent', 'sends the spoken text to Microsoft', 'Cloud voice opt-in', 'Play Protect installation block unresolved', 'new default-SMS setup is unavailable', 'nothing is uploaded anywhere', '100% OTP silence', 'Spoof-proof', 'OTP &amp; வங்கி எண்கள் ஒருபோதும் சொல்லப்படாது'):

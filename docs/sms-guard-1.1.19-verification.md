@@ -19,3 +19,7 @@ Kept exactly as before: Read Full Normal SMS, Short Announcement for Every SMS, 
 - Not installed on a phone: these exact bytes have no physical-device test. Every claim above is a source or CI fact.
 
 Receipt (filled by the publish run): see `docs/sms-guard-1.1.19-publication-receipt.json` after publication and the `## Published — SMS Guard 1.1.19` section in `CHANGELOG.md`.
+
+## Publication complete
+
+Published 2026-12-10T11:31:19Z as release `sms-guard-v1.1.19` by [smsguard-release run 48535720546](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/48535720546) from marker commit `9cc8a33`: [`SMS-Guard-v1.1.19.apk`](https://github.com/universalrp2003/RP-Android-Apps/releases/download/sms-guard-v1.1.19/SMS-Guard-v1.1.19.apk), 12,791,772 bytes, SHA-256 `10c76827f850264927ccf3e27d1d380650ec81c39868b7b572752aeefbc1b3b5` (release asset digest verified server-side by the publish step), versionCode 25, signer `7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d`. The publish run rebuilt these bytes from the same source as the verified candidate runs; the exact bytes remain not installed on a phone. Receipt: [`sms-guard-1.1.19-publication-receipt.json`](sms-guard-1.1.19-publication-receipt.json).
