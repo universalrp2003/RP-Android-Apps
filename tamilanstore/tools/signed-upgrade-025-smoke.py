@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the exact Store 0.24 candidate over public 0.22 on a disposable CI emulator."""
+"""Exercise the exact Store 0.25 candidate over public 0.22 on a disposable CI emulator."""
 import hashlib
 import importlib.util
 import json
@@ -15,7 +15,7 @@ spec.loader.exec_module(h)
 
 PKG = 'com.universalrp.tamilanstore'
 OLD_SHA = '1305c370a992cee519183a1e1754edb38ce7e275813e3c7310185fcf290c798a'
-out = Path('store-024-upgrade-results')
+out = Path('store-025-upgrade-results')
 out.mkdir(exist_ok=True)
 
 
@@ -48,7 +48,7 @@ def main():
     h.adb('shell', 'am', 'force-stop', PKG)
     h.adb('install', '-r', str(candidate))
     new = h.package_state()
-    assert (new['name'], new['code']) == ('0.24', 26)
+    assert (new['name'], new['code']) == ('0.25', 27)
     assert new['uid'] == old['uid']
     assert h.adb('shell', 'sha256sum', marker).split()[0] == marker_hash
     assert h.prefs().get('tamil') == 'false' and h.prefs().get('store_motion_v1') == 'false'
@@ -61,13 +61,13 @@ def main():
     text, _ = h.ui()
     (out / 'phone-to-phone-listed.xml').write_text(text)
     assert hashlib.sha256(candidate.read_bytes()).hexdigest() == before_digest
-    result = dict(from_version='0.22', to_version='0.24', version_code=26,
+    result = dict(from_version='0.22', to_version='0.25', version_code=27,
                   package=PKG, same_uid=True, private_file_preserved=True,
                   language_preserved=True, motion_preference_preserved=True,
                   phone_to_phone_listed=True, physical_phone_tested=False,
                   play_protect_tested=False, apk_sha256=before_digest)
     (out / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
-    print('::notice title=Store0.24 candidate upgrade::' + json.dumps(result))
+    print('::notice title=Store0.25 candidate upgrade::' + json.dumps(result))
 
 
 if __name__ == '__main__':
@@ -82,12 +82,12 @@ if __name__ == '__main__':
         for name, command in (
             ('logcat.txt', ['logcat', '-d', '-t', '4000']),
             ('packages.txt', ['shell', 'dumpsys', 'package', PKG]),
-            ('screen.xml', ['shell', 'uiautomator', 'dump', '/sdcard/store-024-failure.xml']),
+            ('screen.xml', ['shell', 'uiautomator', 'dump', '/sdcard/store-025-failure.xml']),
         ):
             try:
                 evidence = h.adb(*command, timeout=30)
                 if name == 'screen.xml':
-                    evidence = h.adb('shell', 'cat', '/sdcard/store-024-failure.xml', timeout=15)
+                    evidence = h.adb('shell', 'cat', '/sdcard/store-025-failure.xml', timeout=15)
                 (out / name).write_text(evidence[-500000:])
             except Exception as evidence_error:
                 (out / (name + '.unavailable.txt')).write_text(str(evidence_error)[-1000:])

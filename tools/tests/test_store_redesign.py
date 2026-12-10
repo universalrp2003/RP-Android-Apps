@@ -45,16 +45,16 @@ class StoreRedesignContracts(unittest.TestCase):
 
     def test_stable_version_does_not_reuse_immutable_public_release(self):
         build = (ROOT/'tamilanstore/build.gradle.kts').read_text()
-        # 0.24 is the release candidate; 0.23 is the last published release.
-        self.assertIn('versionName = "0.24"', build)
-        self.assertIn('versionCode = 26', build)
+        # 0.25 is the release candidate; 0.24 is the last published release.
+        self.assertIn('versionName = "0.25"', build)
+        self.assertIn('versionCode = 27', build)
         sister_apps = (ROOT/'shared/src/main/java/com/universalrp/updates/SisterApps.kt').read_text()
-        self.assertIn('tagPrefix = "tamilan-store", version = "0.24", publishedVersion = "0.24"', sister_apps)
+        self.assertIn('tagPrefix = "tamilan-store", version = "0.25", publishedVersion = "0.25"', sister_apps)
         site = (ROOT/'site/index.html').read_text()
         receipt = (ROOT/'docs/tamilan-store-0.9-upgrade.md').read_text()
         self.assertIn('0.9-rc1', receipt)  # Retain the earlier candidate's separate provenance.
         workflow = (ROOT/'.github/workflows/new-apps-public-release.yml').read_text()
-        self.assertIn("echo 'version=0.24'", workflow)
+        self.assertIn("echo 'version=0.25'", workflow)
         guard = workflow.split('  publish:', 1)[1].split('    strategy:', 1)[0]
         self.assertIn("github.event_name == 'workflow_dispatch'", guard)
         self.assertIn('contains(github.event.head_commit.message', guard)
