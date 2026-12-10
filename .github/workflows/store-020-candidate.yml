@@ -8,7 +8,7 @@ permissions: {contents: read}
 jobs:
   candidate:
     # 0.20 is already public; current source is 0.22, so this historical candidate cannot be rebuilt here.
-    # Keep the archived workflow available for provenance, but direct current builds to store-023-candidate.yml.
+    # Keep the archived workflow available for provenance, but direct current builds to store-024-candidate.yml.
     if: ${{ false }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
