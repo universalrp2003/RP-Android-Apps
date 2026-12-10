@@ -50,12 +50,23 @@ class ApprovedCandidatePublisherTests(unittest.TestCase):
             publisher.select_existing_draft([stable_release], pin)
 
     def test_pins_match_the_recorded_appdisabler_apk_digest(self):
+        # The pin is an OWNER-AUTHORIZED artifact, and `docs/appdisabler-0.5.5-publication-authorization.json`
+        # is what records it. `docs/appdisabler-candidate-build-digest.md` is rewritten by every
+        # appdisabler-candidate push, so it records the latest candidate, not the approved one - comparing the
+        # two made this test fail on main as soon as a newer candidate run was recorded. The authorization
+        # file is the evidence that cannot drift; the digest file is checked for the invariant that it did
+        # record a real build.
         pin = publisher.CANDIDATES['appdisabler']
+        approval = json.loads((ROOT / pin['authorization']).read_text())
+        self.assertEqual(approval['candidate_run'], pin['run'])
+        self.assertEqual(approval['artifact_id'], pin['artifact_id'])
+        self.assertEqual(approval['artifact_sha256'], pin['artifact_sha256'])
+        self.assertEqual(approval['apk_sha256'], pin['apk_sha256'])
+        self.assertEqual(approval['apk_bytes'], pin['apk_bytes'])
+        self.assertEqual(approval['source'], pin['source'])
         digest = (ROOT / 'docs/appdisabler-candidate-build-digest.md').read_text()
-        self.assertIn(f"| run | {pin['run']} |", digest)
-        self.assertIn(f"| commit | {pin['source']} |", digest)
-        self.assertIn(f"| bytes | {pin['apk_bytes']} |", digest)
-        self.assertIn(f"| apk_sha256 | {pin['apk_sha256']} |", digest)
+        self.assertRegex(digest, r'\| run \| \d+ \|')
+        self.assertRegex(digest, r'\| apk_sha256 \| [0-9a-f]{64} \|')
 
     def test_each_publication_is_single_app_and_targeted_only_at_main(self):
         workflow = (ROOT / '.github/workflows/publish-approved-tv-candidates.yml').read_text()
