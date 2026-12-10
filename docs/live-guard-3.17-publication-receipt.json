@@ -23,5 +23,23 @@
   ],
   "added_permissions": [],
   "removed_permissions": [],
-  "note": "No date before sunrise, and the line now speaks the computed sunrise and sunset. CI build; no phone install."
+  "note": "No date before sunrise, and the line now speaks the computed sunrise and sunset. CI build; no phone install.",
+  "distribution": {
+    "github_release": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/live-guard-v3.17",
+    "website_main_commit": "110e3189",
+    "pages_deploy_run": 48477376253,
+    "pages_mirror": "site/apks/CleanSweep-v3.17.apk",
+    "catalog_versions": [
+      "catalog.json",
+      "catalog-v2.json",
+      "catalog-v3.json",
+      "catalog-v4.json",
+      "catalog-v5.json",
+      "catalog-v6.json",
+      "catalog-v7.json"
+    ],
+    "store_feed": "The Store app reads catalog-v7.json from the site at runtime, so 3.17 appears in the Store without a new Store APK; the bundled assets/catalog.json also names 3.17 for offline/first-run use. Store 0.22 still installs 3.17 via its release URL.",
+    "pull_request": "https://github.com/universalrp2003/RP-Android-Apps/pull/271",
+    "verified": "Pages deploy step \"Verify deployed metadata, exact public APK downloads\" passed on 110e3189; the build job had already SHA-256-checked the fetched 3.17 APK before uploading the mirror."
+  }
 }
