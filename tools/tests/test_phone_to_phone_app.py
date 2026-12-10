@@ -102,8 +102,8 @@ class PhoneToPhoneBuildContract(unittest.TestCase):
         self.assertIn('Phone to Phone website and guide', settings)
         self.assertIn('if (BuildConfig.APP_BRAND == "Secret Message")', settings)
         app_links = re.findall(r'RP-Android-Apps/#(app-[a-z0-9-]+)', settings)
-        self.assertEqual(19, len(app_links))
-        self.assertEqual(19, len(set(app_links)))
+        self.assertEqual(17, len(app_links))
+        self.assertEqual(17, len(set(app_links)))
         index = (ROOT / 'site/index.html').read_text()
         for app_id in app_links:
             self.assertIn(f'id="{app_id}"', index)

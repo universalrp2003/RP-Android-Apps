@@ -1,27 +1,32 @@
-"""Integration wiring; actual sanitizer and transport behavior have JVM regression tests."""
+"""Integration wiring; actual sanitizer and transport behavior have JVM regression tests.
+
+Historical note: earlier revisions of this file pinned the cloud-HD-voice consent flow
+(separate consent, bing.com transport, Microsoft disclosure). That feature was removed in
+1.1.19: the cloud engine, consent storage and disclosure UI are gone, and the contract now
+asserts speech can only ever be produced on-device.
+"""
 from pathlib import Path
 import unittest
 ROOT = Path(__file__).resolve().parents[2]
 BASE = ROOT / 'smsguard/src/main/java/com/universalrp/smsguard'
 
 class SmsSpeechPrivacyContracts(unittest.TestCase):
-    def test_consent_is_separate_default_off_and_revocable(self):
+    def test_cloud_speech_is_removed_end_to_end(self):
         store = (BASE / 'data/GuardSettingsStore.kt').read_text()
-        self.assertIn('cloudSpeechConsent: Boolean = false', store)
-        self.assertIn('getBoolean("cloud_speech_consent_v1", false)', store)
-        self.assertIn('getBoolean("cloud_speech_choice_v1", false)', store)
-        self.assertIn('smsguard_neural_tts_v2").deleteRecursively()', store)
+        self.assertNotIn('cloudSpeechConsent', store)
+        self.assertNotIn('cloud_speech', store)
         activity = (BASE / 'MainActivity.kt').read_text()
-        self.assertIn('!prefs.cloudSpeechChoiceMade || showCloudSpeechDisclosure', activity)
-        self.assertIn('CloudSpeechDisclosure', activity)
+        self.assertNotIn('CloudSpeechDisclosure', activity)
+        self.assertNotIn('showCloudSpeechDisclosure', activity)
         controls = (BASE / 'ui/ControlsTab.kt').read_text()
-        self.assertIn('checked = prefs.cloudSpeechConsent', controls)
-        self.assertIn('vm.setCloudSpeechConsent(false)', controls)
+        self.assertNotIn('cloudSpeechConsent', controls)
+        self.assertNotIn('setCloudSpeechConsent', controls)
         vm = (BASE / 'ui/MainViewModel.kt').read_text()
-        revoke = vm.split('fun setCloudSpeechConsent(', 1)[1].split('fun setVoiceEnabled', 1)[0]
-        self.assertIn('SmsVoiceAnnouncer.stop', revoke)
-        internet = vm.split('fun setInternetEnabled(', 1)[1].split('fun setCloudSpeechConsent', 1)[0]
-        self.assertIn('if (!enabled) SmsVoiceAnnouncer.stop', internet)
+        self.assertNotIn('setCloudSpeechConsent', vm)
+        announcer = (BASE / 'service/SmsVoiceAnnouncer.kt').read_text()
+        self.assertNotIn('cloudSpeechConsent', announcer)
+        self.assertNotIn('NeuralCloudVoiceEngine', announcer)
+        self.assertFalse((BASE / 'service/NeuralCloudVoiceEngine.kt').exists())
 
     def test_manual_and_transport_final_boundaries_fail_closed(self):
         vm = (BASE / 'ui/MainViewModel.kt').read_text()
@@ -33,14 +38,11 @@ class SmsSpeechPrivacyContracts(unittest.TestCase):
         self.assertIn('val safeBody = SpeechPrivacy.prepare(body) ?: return null', planner)
         announcer = (BASE / 'service/SmsVoiceAnnouncer.kt').read_text()
         self.assertIn('SpeechPrivacy.prepare(text) ?: return', announcer)
-        self.assertIn('current.internetEnabled, current.cloudSpeechConsent', announcer)
-        self.assertIn('(networkAllowed || !v.isNetworkConnectionRequired)', announcer)
+        # The voice picker admits only installed, non-network voices: no cloud consent gate.
+        self.assertIn('!v.isNetworkConnectionRequired', announcer)
         self.assertIn('if (chosen == null)', announcer)
-        transport = (BASE / 'service/NeuralCloudVoiceEngine.kt').read_text()
-        self.assertIn('if (networkAllowed()) webSocket.send(ssmlMsg)', transport)
-        self.assertIn('if (!networkAllowed()) null else streamWebSocketOnce', transport)
-        self.assertNotIn('networkAllowed: () -> Boolean = { true }', transport)
-        self.assertIn('"v2|', transport)
+        self.assertNotIn('networkAllowed', announcer)
+        self.assertNotIn('speech.platform.bing.com', announcer)
 
     def test_permissions_are_requested_at_point_of_use(self):
         activity = (BASE / 'MainActivity.kt').read_text()
@@ -48,8 +50,9 @@ class SmsSpeechPrivacyContracts(unittest.TestCase):
         for name in ('SEND_SMS', 'READ_CONTACTS', 'READ_PHONE_STATE'):
             self.assertNotIn('Manifest.permission.' + name, setup)
         self.assertIn('SmsReadDisclosure', setup)
-        self.assertIn('onRequestContacts =', activity)
-        self.assertIn('onRequestSimInfo =', activity)
+        # The optional Contacts / SIM-label buttons were removed with the cloud voice settings.
+        self.assertNotIn('onRequestContacts =', activity)
+        self.assertNotIn('onRequestSimInfo =', activity)
         vm = (BASE / 'ui/MainViewModel.kt').read_text()
         self.assertIn('if (!SmsRepository.hasSendSmsPermission(ctx))', vm)
         self.assertIn('onDone(false) // Keep the draft.', vm)
@@ -61,21 +64,23 @@ class SmsSpeechPrivacyContracts(unittest.TestCase):
             self.assertIn(text, note)
         self.assertNotIn('are **never** uploaded', (ROOT / 'PRIVACY.md').read_text().split('### SMS Guard', 1)[1].split('## Release checks', 1)[0])
         ui = (BASE / 'ui/SmsPrivacyDialogs.kt').read_text()
-        for text in ('speech.platform.bing.com', 'sender names', 'transaction amounts', 'on-device voice only', 'Play Protect', 'மறுத்தால்'):
-            self.assertIn(text, ui)
+        self.assertIn('Play Protect', ui)
+        # No cloud-speech disclosure text survives in the dialogs.
+        for text in ('speech.platform.bing.com', 'sender names, ordinary message text and transaction amounts', 'on-device voice only', 'மறுத்தால்'):
+            self.assertNotIn(text, ui)
 
-    def test_published_sms_card_discloses_cloud_sms_only_and_scoped_scan(self):
+    def test_published_sms_card_discloses_local_speech_and_scoped_scan(self):
         site = (ROOT / 'site/index.html').read_text()
-        card = site.split('<!-- SMS Guard (newest release, 24 Nov 2026) -->', 1)[1].split('<!-- Vasanthi AI -->', 1)[0]
-        for text in ('Default-SMS setup restored', 'one-time explicit SMS-only warning', 'Cancelling leaves your default unchanged', 'Keep Play Protect enabled', 'Installed-phone hash not independently matched', 'Cloud HD voice is OFF until separate consent', 'Microsoft', 'not an independent audit', 'Incoming MMS is incomplete', 'Do not uninstall/reset'):
+        card = site.split('<!-- SMS Guard (newest release, 10 Dec 2026) -->', 1)[1].split('<!-- Vasanthi AI -->', 1)[0]
+        for text in ('Default-SMS setup restored', 'one-time explicit SMS-only warning', 'Cancelling leaves your default unchanged', 'Keep Play Protect enabled', 'Installed-phone hash not independently matched', 'Speech never leaves the phone', 'spoken text never leaves the device', 'not an independent audit', 'Incoming MMS is incomplete', 'Do not uninstall/reset'):
             self.assertIn(text, card)
-        for text in ('Play Protect installation block unresolved', 'new default-SMS setup is unavailable', 'nothing is uploaded anywhere', '100% OTP silence', 'Spoof-proof', 'OTP &amp; வங்கி எண்கள் ஒருபோதும் சொல்லப்படாது'):
+        for text in ('Cloud HD voice is OFF until separate consent', 'sends the spoken text to Microsoft', 'Cloud voice opt-in', 'Play Protect installation block unresolved', 'new default-SMS setup is unavailable', 'nothing is uploaded anywhere', '100% OTP silence', 'Spoof-proof', 'OTP &amp; வங்கி எண்கள் ஒருபோதும் சொல்லப்படாது'):
             self.assertNotIn(text, card)
 
     def test_default_sms_acknowledgment_does_not_imply_role_or_cloud_consent(self):
         store = (BASE / 'data/GuardSettingsStore.kt').read_text()
         self.assertIn('smsOnlyDefaultAcknowledged: Boolean = false', store)
-        setter = store.split('fun acknowledgeSmsOnlyDefault(',1)[1].split('@Synchronized',1)[0]
+        setter = store.split('fun acknowledgeSmsOnlyDefault(', 1)[1].split('@Synchronized', 1)[0]
         self.assertIn('putBoolean("sms_only_default_ack_v1", true)', setter)
         self.assertNotIn('cloud_speech', setter)
         activity = (BASE / 'MainActivity.kt').read_text()
@@ -84,9 +89,13 @@ class SmsSpeechPrivacyContracts(unittest.TestCase):
         self.assertNotIn('SmsSecurityNotice(', messages)
         self.assertNotIn('Play Protect status: unresolved', (BASE / 'ui/SmsPrivacyDialogs.kt').read_text())
         self.assertIn('if (prefs.unsupportedMmsCount > 0)', messages)
+        vm = (BASE / 'ui/MainViewModel.kt').read_text()
+        internet = vm.split('fun setInternetEnabled(', 1)[1].split('\n    fun ', 1)[0]
+        self.assertIn('if (!enabled) SmsVoiceAnnouncer.stop', internet)
+        self.assertIn('GuardSettingsStore.updateInternetEnabled(ctx, enabled)', internet)
 
     def test_unsupported_mms_is_visible_without_claiming_download_or_logging_content(self):
-        receiver = (BASE / 'service/SmsReceivers.kt').read_text().split('class MmsDeliverReceiver',1)[1].split('class DefaultSmsChangedReceiver',1)[0]
+        receiver = (BASE / 'service/SmsReceivers.kt').read_text().split('class MmsDeliverReceiver', 1)[1].split('class DefaultSmsChangedReceiver', 1)[0]
         for text in ('WAP_PUSH_DELIVER_ACTION', 'application/vnd.wap.mms-message', 'isDefaultSmsApp', 'UnsupportedMmsNotice.record', 'pending.finish()'):
             self.assertIn(text, receiver)
         self.assertNotIn('getByteArrayExtra', receiver)
@@ -95,3 +104,6 @@ class SmsSpeechPrivacyContracts(unittest.TestCase):
         self.assertIn('POST_NOTIFICATIONS', notice)
         self.assertNotIn('downloadMultimediaMessage', notice)
         self.assertNotIn('SmsVoiceAnnouncer', notice)
+
+if __name__ == '__main__':
+    unittest.main()

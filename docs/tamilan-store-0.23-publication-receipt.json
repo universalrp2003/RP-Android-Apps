@@ -1,0 +1,19 @@
+{
+  "tag": "tamilan-store-v0.23",
+  "version": "0.23",
+  "version_code": 25,
+  "release_id": 476578984,
+  "asset_id": 860109669,
+  "published_at": "2026-12-10T11:38:28Z",
+  "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.23/Tamilan-Store-v0.23.apk",
+  "bytes": 24168204,
+  "apk_sha256": "3b0a67daa280b194af371f9bde20edfd2504b454fdeb3c2a17dc64880a8d7362",
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "rebuilt": true,
+  "owner_reports_working": false,
+  "physical_device_hash_matched": false,
+  "candidate_run": 48534392627,
+  "publisher_run": 48536428306,
+  "publisher_commit": "59897ee",
+  "notes": "Published from the arena/50ac0d17-rp-android-apps branch by the marker-gated new-apps-public-release workflow after the four owner-requested Store changes (Save to Downloads, per-card supported Android version plus the phone's Android version, archived apps delisted from listings). The signed 0.22-to-0.23 same-key upgrade on an Android 15 emulator preserved the UID, a private file, language and motion preferences; the publish run rebuilt from the same source. Not installed on a phone; no physical-device hash matched, and Play Protect plus every device model remain unverified."
+}

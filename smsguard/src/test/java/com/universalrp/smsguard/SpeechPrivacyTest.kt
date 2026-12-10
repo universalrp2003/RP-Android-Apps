@@ -1,7 +1,6 @@
 package com.universalrp.smsguard
 
 import com.universalrp.smsguard.engine.*
-import com.universalrp.smsguard.service.NeuralCloudVoiceEngine
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -33,18 +32,6 @@ class SpeechPrivacyTest {
         assertFalse(requireNotNull(SpeechPrivacy.prepare("Call ９８７６５４３２１０")).contains("9876543210"))
         assertFalse(requireNotNull(SpeechPrivacy.prepare("Rs 1234567890123456")).contains("1234567890123456"))
         assertEquals("MONEYTOKENAEND Rs 500", SpeechPrivacy.prepare("MONEYTOKENAEND Rs 500"))
-    }
-
-    @Test fun everyConsentInternetAndConnectivityCombinationFailsClosed() {
-        for (internet in listOf(false, true)) for (consent in listOf(false, true)) for (online in listOf(false, true)) {
-            assertEquals(internet && consent && online, SpeechPrivacy.cloudAllowed(internet, consent, online))
-        }
-    }
-
-    @Test fun cloudEntryPointsRejectSecretsAndRevokedConsentWithoutNetwork() {
-        assertNull(NeuralCloudVoiceEngine.synthesizeRawMp3("OTP 482910", "en-IN-NeerjaNeural", networkAllowed = { true }))
-        assertNull(NeuralCloudVoiceEngine.synthesizeRawMp3("A normal preview", "en-IN-NeerjaNeural", networkAllowed = { false }))
-        assertNull(NeuralCloudVoiceEngine.synthesizeToFileOrNull(null, "A normal preview", "en-IN-NeerjaNeural", 1, networkAllowed = { false }))
     }
 
     @Test fun plannerScreensFullBodyEvenWhenCallerSuppliesFalseOtpFlagAndShortMode() {

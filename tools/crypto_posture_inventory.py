@@ -220,8 +220,6 @@ USER_FACING_PAGES = {
     "console.groq.com": "Provider console link shown in Live Guard AI settings.",
     "platform.openai.com": "Provider console link shown in Live Guard AI settings.",
     "build.nvidia.com": "Provider console link shown in Live Guard AI settings.",
-    "privacy.microsoft.com": "Microsoft privacy statement, opened from the SMS Guard cloud-voice "
-        "consent dialog - the consent screen points the user at the provider's own policy.",
     "www.tom-orrow.io": "Live Guard's TomOrrowLink.OFFICIAL_PAGE. This is Tomorrow.io's own campaign "
         "domain, not a lookalike: the page identifies itself as 'Tom Orrow - The man who knows the "
         "weather | Tomorrow.io', carries a 'Born and raised at Tomorrow.io' link to "

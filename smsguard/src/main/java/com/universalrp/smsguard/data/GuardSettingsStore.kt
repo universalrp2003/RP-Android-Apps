@@ -53,26 +53,20 @@ data class GuardPrefs(
     val tamil: Boolean = true,
     val internetEnabled: Boolean = true,
     val voiceEnabled: Boolean = true,
-    val cloudSpeechConsent: Boolean = false,
-    val cloudSpeechChoiceMade: Boolean = false,
     val smsOnlyDefaultAcknowledged: Boolean = false,
     val unsupportedMmsCount: Int = 0,
     val senderOnlyVoiceEnabled: Boolean = false,
     val announceOtpSenderOnly: Boolean = false,
     val readFullNormalSmsEnabled: Boolean = true,
     val shortEveryMessageEnabled: Boolean = false, // Default OFF per owner specification
-    val financeEnabled: Boolean = true,
     val mutePromoVoice: Boolean = true,
-    val excludeSelfTransfers: Boolean = true,
     val voiceVolumePercent: Int = 85,
     val speechRateMode: Int = 1,          // 0=Slow, 1=Normal, 2=Fast
     val voiceLanguageMode: Int = 0,       // 0=Follow UI, 1=Tamil, 2=English
-    val autoDailyGenderSwap: Boolean = true, // Alternates Male <-> Female neural voice automatically every day
+    val autoDailyGenderSwap: Boolean = true, // Daily Male <-> Female rotation among installed voices
     val preferredVoiceName: String = "",
-    val paletteIndex: Int = 0,            // 0..5 dark themes
+    val paletteIndex: Int = 6,            // 0..5 dark themes, 6 = Light Day (default since 1.1.19)
     val uiScalePercent: Int = 100,        // 80%..150% whole-app text & layout scale
-    val financeLockEnabled: Boolean = true,
-    val hasCustomFinancePin: Boolean = false,
     val sleepScheduleEnabled: Boolean = false,
     val sleepStartMinutes: Int = 22 * 60, // Default 10:00 PM
     val sleepEndMinutes: Int = 7 * 60,    // Default 7:00 AM
@@ -80,7 +74,6 @@ data class GuardPrefs(
     val previousDefaultSmsPkg: String = "",
     val hasOptionalSafeBrowsingKey: Boolean = false,
     val userAccounts: List<UserAccountProfile> = emptyList(),
-    val excludedFinanceIds: Set<Long> = emptySet(),
     val pendingQueueCount: Int = 0,
     val mutedSenders: List<SenderMutePref> = emptyList(),
     val muteServiceInfoVoice: Boolean = true, // Silence routine data/validity/SMS-balance readouts by default
@@ -102,7 +95,6 @@ data class GuardPrefs(
 object GuardSettingsStore {
     private const val PREFS_FILE = "sms_guard_prefs_v1"
     private const val SECRET_GSB_KEY = "google_safe_browsing_api_key"
-    private const val SECRET_FINANCE_PIN_HASH = "finance_lock_pin_sha256_v1"
     private const val KEY_LINK_CACHE = "cached_links_v3"
     private const val KEY_SLEEP_QUEUE = "sleep_voice_queue_v1"
     private const val KEY_MUTED_SENDERS = "muted_senders_v1"
@@ -154,10 +146,6 @@ object GuardSettingsStore {
             p.edit().putBoolean("speech_privacy_cache_v2", true).apply()
         }
         val accounts = parseUserAccounts(p.getString("user_accounts_json", null))
-        val excluded = p.getStringSet("excluded_finance_ids", emptySet())
-            .orEmpty()
-            .mapNotNull { it.toLongOrNull() }
-            .toSet()
         val archived = p.getStringSet(KEY_ARCHIVED_MESSAGES, emptySet())
             .orEmpty()
             .mapNotNull { it.toLongOrNull() }
@@ -166,7 +154,6 @@ object GuardSettingsStore {
         val sleepQueued = getSleepQueue(context).size
         val bills = getBillReminders(context)
         val hasGsb = !KeystoreSecretStore.getSecret(context, SECRET_GSB_KEY).isNullOrBlank()
-        val hasPin = !KeystoreSecretStore.getSecret(context, SECRET_FINANCE_PIN_HASH).isNullOrBlank()
         if (!p.getBoolean("v113_full_sms_voice_default_on", false)) {
             p.edit()
                 .putBoolean("v113_full_sms_voice_default_on", true)
@@ -177,35 +164,26 @@ object GuardSettingsStore {
             tamil = p.getBoolean("tamil", true),
             internetEnabled = p.getBoolean("internet_enabled", true),
             voiceEnabled = p.getBoolean("voice_enabled", true),
-            cloudSpeechConsent = p.getBoolean("cloud_speech_consent_v1", false),
-            cloudSpeechChoiceMade = p.getBoolean("cloud_speech_choice_v1", false),
             smsOnlyDefaultAcknowledged = p.getBoolean("sms_only_default_ack_v1", false),
             unsupportedMmsCount = p.getInt("unsupported_mms_count", 0).coerceAtLeast(0),
             senderOnlyVoiceEnabled = p.getBoolean("sender_only_voice", false),
             announceOtpSenderOnly = p.getBoolean("announce_otp_sender_only", false),
             readFullNormalSmsEnabled = p.getBoolean("read_full_normal_sms", true),
             shortEveryMessageEnabled = p.getBoolean("short_every_msg_v2", false),
-            financeEnabled = p.getBoolean("finance_enabled", true),
             mutePromoVoice = p.getBoolean("mute_promo_voice", true),
-            excludeSelfTransfers = p.getBoolean("exclude_self_transfers", true),
             voiceVolumePercent = p.getInt("voice_volume_pct", 85).coerceIn(0, 100),
             speechRateMode = p.getInt("speech_rate_mode", 1).coerceIn(0, 2),
             voiceLanguageMode = 0, // Unified language mode: always follows Tamil / ENG selection
-            autoDailyGenderSwap = true, // Automatic daily Male <-> Female HD + system fallback
+            autoDailyGenderSwap = true, // Automatic daily Male <-> Female rotation of installed voices
             preferredVoiceName = "",
-            paletteIndex = p.getInt("palette_index", 0).coerceIn(0, 5),
+            paletteIndex = p.getInt("palette_index", 6).coerceIn(0, 6),
             uiScalePercent = p.getInt("ui_scale_percent", 100).coerceIn(80, 150),
-            financeLockEnabled = p.getBoolean("finance_lock_enabled", true),
-            hasCustomFinancePin = hasPin,
             sleepScheduleEnabled = p.getBoolean("sleep_schedule_enabled", false),
             sleepStartMinutes = p.getInt("sleep_start_minutes", 22 * 60).coerceIn(0, 1439),
             sleepEndMinutes = p.getInt("sleep_end_minutes", 7 * 60).coerceIn(0, 1439),
             sleepQueueCount = sleepQueued,
             previousDefaultSmsPkg = p.getString("prev_default_sms_pkg", "").orEmpty(),
             hasOptionalSafeBrowsingKey = hasGsb,
-            userAccounts = accounts,
-            excludedFinanceIds = excluded,
-            pendingQueueCount = queueSize,
             mutedSenders = parseMutedSenders(p.getString(KEY_MUTED_SENDERS, null)),
             muteServiceInfoVoice = p.getBoolean("mute_service_info_voice", true),
             billRemindersEnabled = p.getBoolean("bill_reminders_enabled", true),
@@ -252,15 +230,6 @@ object GuardSettingsStore {
         reload(context)
     }
 
-    fun updateCloudSpeechConsent(context: Context, enabled: Boolean) {
-        // Publish revocation before potentially slow disk/cache work; transport reads this flow.
-        _state.value = ensureLoaded(context).copy(cloudSpeechConsent = enabled, cloudSpeechChoiceMade = true)
-        prefs(context).edit().putBoolean("cloud_speech_consent_v1", enabled)
-            .putBoolean("cloud_speech_choice_v1", true).commit()
-        if (!enabled) context.cacheDir.resolve("smsguard_neural_tts_v2").deleteRecursively()
-        reload(context)
-    }
-
     fun updateVoiceEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean("voice_enabled", enabled).apply()
         reload(context)
@@ -268,11 +237,6 @@ object GuardSettingsStore {
 
     fun updateShortEveryMessage(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean("short_every_msg_v2", enabled).apply()
-        reload(context)
-    }
-
-    fun updateFinanceEnabled(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean("finance_enabled", enabled).apply()
         reload(context)
     }
 
@@ -378,11 +342,6 @@ object GuardSettingsStore {
         }.getOrDefault(emptyList())
     }
 
-    fun updateExcludeSelfTransfers(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean("exclude_self_transfers", enabled).apply()
-        reload(context)
-    }
-
     fun updateVoiceVolume(context: Context, percent: Int) {
         prefs(context).edit().putInt("voice_volume_pct", percent.coerceIn(0, 100)).apply()
         reload(context)
@@ -409,17 +368,12 @@ object GuardSettingsStore {
     }
 
     fun updatePalette(context: Context, index: Int) {
-        prefs(context).edit().putInt("palette_index", index.coerceIn(0, 5)).apply()
+        prefs(context).edit().putInt("palette_index", index.coerceIn(0, 6)).apply()
         reload(context)
     }
 
     fun updateUiScalePercent(context: Context, percent: Int) {
         prefs(context).edit().putInt("ui_scale_percent", percent.coerceIn(80, 150)).apply()
-        reload(context)
-    }
-
-    fun updateFinanceLockEnabled(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean("finance_lock_enabled", enabled).apply()
         reload(context)
     }
 
@@ -436,28 +390,6 @@ object GuardSettingsStore {
     fun updateSleepEndMinutes(context: Context, minuteOfDay: Int) {
         prefs(context).edit().putInt("sleep_end_minutes", minuteOfDay.coerceIn(0, 1439)).apply()
         reload(context)
-    }
-
-    private fun hashFinancePin(rawPin: String): String {
-        val digest = java.security.MessageDigest.getInstance("SHA-256")
-            .digest(("rp_smsguard_finance_v1::" + rawPin.trim()).toByteArray(Charsets.UTF_8))
-        return digest.joinToString("") { "%02x".format(it) }
-    }
-
-    fun setCustomFinancePin(context: Context, rawPin: String) {
-        val cleaned = rawPin.trim()
-        if (cleaned.isEmpty()) {
-            KeystoreSecretStore.putSecret(context, SECRET_FINANCE_PIN_HASH, "")
-        } else {
-            KeystoreSecretStore.putSecret(context, SECRET_FINANCE_PIN_HASH, hashFinancePin(cleaned))
-        }
-        reload(context)
-    }
-
-    fun verifyCustomFinancePin(context: Context, candidatePin: String): Boolean {
-        val stored = KeystoreSecretStore.getSecret(context, SECRET_FINANCE_PIN_HASH) ?: return false
-        if (stored.isBlank()) return false
-        return stored == hashFinancePin(candidatePin)
     }
 
     fun acknowledgeSmsOnlyDefault(context: Context) {
@@ -543,15 +475,6 @@ object GuardSettingsStore {
         val p = prefs(context)
         if (p.contains(KEY_DELIVERY_TRACKING_SINCE)) return
         p.edit().putLong(KEY_DELIVERY_TRACKING_SINCE, nowMs).apply()
-        reload(context)
-    }
-
-    fun toggleExcludedFinanceMessage(context: Context, messageId: Long) {
-        val current = ensureLoaded(context).excludedFinanceIds.toMutableSet()
-        if (!current.remove(messageId)) current.add(messageId)
-        prefs(context).edit()
-            .putStringSet("excluded_finance_ids", current.map { it.toString() }.toSet())
-            .apply()
         reload(context)
     }
 

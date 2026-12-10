@@ -262,9 +262,7 @@ RELEASE_TAG_PREFIX = {
     "oorarivippu": "oor-arivippu",
     "smsguard": "sms-guard",
     "voicenotes": "voice-notes",
-    "expensetracker": "expense-tracker",
     "vasanthi": "vasanthi-ai",
-    "podcast": "tamil-podcast",
     "launcher": "elderly-launcher",
     "secretmessage": "secret-message",
     "animalvoice": "animal-sounds",
@@ -273,13 +271,13 @@ RELEASE_TAG_PREFIX = {
 # The Store's published version: the module, the shared directory and the site move together, so
 # this constant is the published number, not a candidate ahead of it. Bump it in the same commit that
 # publishes new Store bytes.
-STORE_CANDIDATE_VERSION = "0.22"
+STORE_CANDIDATE_VERSION = "0.23"
 
 
 def _version_tuple(text):
     """'3.14' -> (3, 14); a trailing letter is ignored so '1.2b' cannot crash the compare."""
     return tuple(int(part) for part in re.findall(r"\d+", text)[:2]) or (0,)
-STORE_PUBLISHED_VERSION = "0.22"
+STORE_PUBLISHED_VERSION = "0.23"
 
 
 def module_version(module: str) -> str:
@@ -718,17 +716,15 @@ def verify_about_links() -> None:
     shared_links = "fun releaseLinks()" in sister_apps_source
     if shared_links:
         expected_sister_tags = (
-            'tagPrefix = "sms-guard"', 'version = "1.1.18"',
+            'tagPrefix = "sms-guard"', 'version = "1.1.19"',
             'tagPrefix = "live-guard"', 'publishedVersion = "3.17"',
             'tagPrefix = "ramesh-radio"', 'version = "1.33"',
             'tagPrefix = "pulseeq"', 'version = "1.11"',
             'tagPrefix = "rp-vocal-remover-studio"', 'version = "0.1.16"',
             'tagPrefix = "oor-arivippu"', 'version = "1.1.26"',
             'tagPrefix = "secret-message"', 'version = "1.2.0"',
-            'tagPrefix = "expense-tracker"', 'version = "1.2"',
             'tagPrefix = "voice-notes"', 'version = "1.3.4"',
             'tagPrefix = "vasanthi-ai"', 'version = "1.1.6"',
-            'tagPrefix = "tamil-podcast"', 'version = "1.6"',
             'tagPrefix = "elderly-launcher"', 'publishedVersion = "1.8"',
             'OFFICIAL_WEBSITE_URL = "https://universalrp2003.github.io/RP-Android-Apps/"',
         )
@@ -823,8 +819,8 @@ def verify_about_links() -> None:
     site_index = (ROOT / "site/index.html").read_text(encoding="utf-8")
     site_app_ids = set(re.findall(r'<h2 id="(app-[a-z0-9-]+)"', site_index))
     site_app_ids.discard("app-tamilan-store")
-    if len(secret_app_ids) != 19 or site_app_ids - secret_app_ids != {"app-phone-to-phone"} or secret_app_ids - site_app_ids:
-        raise ValueError("Secret Message 1.2.0 links its then-current 19-app directory; the subsequently published Phone to Phone card is an additional website app.")
+    if len(secret_app_ids) != 17 or site_app_ids - secret_app_ids != {"app-phone-to-phone"} or secret_app_ids - site_app_ids:
+        raise ValueError("Secret Message links its then-current 17-app directory; the subsequently published Phone to Phone card is an additional website app.")
     for required in (
         "https://universalrp2003.github.io/RP-Android-Apps/#regular-apps-title",
         "All RP Ideas apps, guides and source code",
@@ -1069,6 +1065,11 @@ def verify_module_versions_match_sister_apps() -> int:
         ver = re.search(r'versionName = "([^"]+)"', body)
         pkg = re.search(r'namespace = "([^"]+)"', body)
         if not ver or not pkg:
+            continue
+        if gradle.parent.name in ("expensetracker", "podcast"):
+            # Archived apps: delisted from the README, website and Store listings, and removed
+            # from SisterApps on purpose. Their gradle stays only so past tags still build.
+            checked += 1
             continue
         if gradle.parent.name == "dailyvault":
             if pkg.group(1) != "com.universalrp.dailyvault" or ver.group(1) != "0.5":

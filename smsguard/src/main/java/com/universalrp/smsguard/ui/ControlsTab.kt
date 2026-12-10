@@ -45,9 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.universalrp.smsguard.data.GuardPrefs
-import com.universalrp.smsguard.service.NeuralCloudVoiceEngine
 import com.universalrp.smsguard.service.SleepScheduleManager
-import com.universalrp.smsguard.service.VoiceOptionItem
 import com.universalrp.updates.AppUpdates
 import com.universalrp.updates.SisterApps
 import java.time.LocalDate
@@ -55,20 +53,14 @@ import java.time.LocalDate
 @Composable
 fun ControlsTab(
     vm: MainViewModel,
-    onFinanceLockChange: (Boolean) -> Unit,
     prefs: GuardPrefs,
     palette: GuardPalette,
     ui: GuardUiStrings,
     isSpeaking: Boolean,
-    voices: List<VoiceOptionItem>,
     isDefaultSms: Boolean,
     onRequestDefaultSms: () -> Unit,
     onSwitchBackDefaultSms: () -> Unit,
-    onCloudSpeechChoice: () -> Unit,
-    onRequestContacts: () -> Unit,
-    onRequestSimInfo: () -> Unit,
 ) {
-    var expandVoices by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
     fun openTwelveHourPicker(initialMinutes: Int, onPicked: (Int) -> Unit) {
@@ -103,22 +95,6 @@ fun ControlsTab(
                     palette = palette,
                     onCheckedChange = { vm.setInternetEnabled(it) },
                 )
-                ToggleRowItem(
-                    title = if (prefs.tamil) "HD குரலுக்கு உரையைப் பகிர ஒப்புதல்" else "Share announcement text for HD voice",
-                    subtitle = if (prefs.tamil) "Microsoft-க்கு வாசிக்கும் உரை அனுப்பப்படும்; விருப்பத் தேர்வு." else "Spoken text is sent to Microsoft; optional and off until you consent.",
-                    checked = prefs.cloudSpeechConsent,
-                    onCheckedChange = { if (it) onCloudSpeechChoice() else vm.setCloudSpeechConsent(false) },
-                    palette = palette,
-                )
-                TextButton(onClick = onCloudSpeechChoice) {
-                    Text(if (prefs.tamil) "குரல் தரவுப் பகிர்வை மறுபரிசீலனை செய்" else "Review speech data sharing")
-                }
-                TextButton(onClick = onRequestContacts) {
-                    Text(if (prefs.tamil) "விருப்பம்: தொடர்புப் பெயர்களுக்கு Contacts அனுமதி" else "Optional: allow Contacts for saved names")
-                }
-                TextButton(onClick = onRequestSimInfo) {
-                    Text(if (prefs.tamil) "விருப்பம்: SIM பெயர்களுக்கு Phone அனுமதி" else "Optional: allow Phone for SIM labels")
-                }
                 ToggleRowItem(
                     title = ui.toggleVoiceTitle,
                     subtitle = ui.toggleVoiceDesc,
@@ -167,13 +143,6 @@ fun ControlsTab(
                     onCheckedChange = { vm.setShortEveryMessage(it) },
                 )
                 ToggleRowItem(
-                    title = ui.toggleFinanceTitle,
-                    subtitle = ui.toggleFinanceDesc,
-                    checked = prefs.financeEnabled,
-                    palette = palette,
-                    onCheckedChange = { vm.setFinanceEnabled(it) },
-                )
-                ToggleRowItem(
                     title = ui.toggleMutePromoTitle,
                     subtitle = ui.toggleMutePromoDesc,
                     checked = prefs.mutePromoVoice,
@@ -194,17 +163,6 @@ fun ControlsTab(
                     checked = prefs.muteServiceInfoVoice,
                     palette = palette,
                     onCheckedChange = { vm.setMuteServiceInfoVoice(it) },
-                )
-                ToggleRowItem(
-                    title = if (prefs.tamil) "வரவு-செலவு பாதுகாப்பு பூட்டு (கைரேகை / கடவுச்சொல்)" else "Finance Privacy Lock (Biometric / Password)",
-                    subtitle = if (prefs.tamil) {
-                        "வரவு-செலவு பகுதியைத் திறக்கும் முன் கைரேகை அல்லது கடவுச்சொல் சரிபார்க்கும்"
-                    } else {
-                        "Requires fingerprint, phone screen lock, or password before showing bank & UPI totals"
-                    },
-                    checked = prefs.financeLockEnabled,
-                    palette = palette,
-                    onCheckedChange = onFinanceLockChange,
                 )
                 Text("🔐 ${ui.otpSilentBadge}", color = palette.safeGreen, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
@@ -509,9 +467,9 @@ fun ControlsTab(
 
                 Text(
                     text = if (prefs.tamil) {
-                        "🎙️ HD ஆண் ↔ பெண் குரலுக்கு மேகக் குரல் ஒப்புதலும் இணையமும் தேவை. இல்லையெனில் உள்ளூர் குரல்; அது இல்லாவிட்டால் குரல் இல்லை."
+                        "🎙️ குரல் அறிவிப்பு உங்கள் போனில் உள்ள குரல் இயந்திரத்தால் மட்டுமே ஒலிக்கும். உரை எப்போதும் இணையத்திற்கு அனுப்பப்படாது."
                     } else {
-                        "🎙️ HD Male ↔ Female rotation needs cloud consent and Internet. Otherwise an installed non-network voice is used; if unavailable, no speech."
+                        "🎙️ Voice announcements are always spoken by this phone's own voice engine. Text is never sent over the Internet."
                     },
                     fontSize = 11.5.sp,
                     lineHeight = 16.sp,

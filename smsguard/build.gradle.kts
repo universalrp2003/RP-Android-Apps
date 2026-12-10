@@ -17,8 +17,8 @@ android {
         applicationId = "com.universalrp.smsguard"
         minSdk = 26
         targetSdk = 36
-        versionCode = 24
-        versionName = "1.1.18"
+        versionCode = 25
+        versionName = "1.1.19"
         vectorDrawables.useSupportLibrary = true
     }
 
@@ -89,30 +89,5 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 }
 
-// Keep external-service availability separate from deterministic regression tests.
-// The live assertion is unchanged and still fails its dedicated task when synthesis fails.
-val liveSmsVoiceMethod = "com.universalrp.smsguard.SmsGuardEngineTest.liveOnlineNeuralStreamingSynthesizesRealMp3WhenNetworkAvailable"
-val hdFailoverMethod = "com.universalrp.smsguard.SmsGuardEngineTest.liveHdVoiceFailoverSynthesizesWithinProductionDeadline"
-tasks.withType<Test>().configureEach {
-    if (name != "testLiveSmsVoice") filter { excludeTestsMatching(liveSmsVoiceMethod) }
-    if (name != "testHdVoiceFailover") filter { excludeTestsMatching(hdFailoverMethod) }
-}
-tasks.register<Test>("testLiveSmsVoice") {
-    group = "verification"
-    description = "External neural voice availability probe; not a deterministic release test."
-    dependsOn("testReleaseUnitTest")
-    filter { includeTestsMatching(liveSmsVoiceMethod) }
-    // Lazy providers are resolved before Gradle's NO-SOURCE check (doFirst is too late).
-    testClassesDirs = files(provider { tasks.named<Test>("testReleaseUnitTest").get().testClassesDirs })
-    classpath = files(provider { tasks.named<Test>("testReleaseUnitTest").get().classpath })
-}
-
-// Live application-level recovery is separate from the intentionally strict direct-voice probe.
-tasks.register<Test>("testHdVoiceFailover") {
-    group = "verification"
-    description = "Real HD alternatives within the unchanged production deadline; no publication."
-    dependsOn("testReleaseUnitTest")
-    filter { includeTestsMatching(hdFailoverMethod) }
-    testClassesDirs = files(provider { tasks.named<Test>("testReleaseUnitTest").get().testClassesDirs })
-    classpath = files(provider { tasks.named<Test>("testReleaseUnitTest").get().classpath })
-}
+// SMS Guard speaks only with the phone's own installed TTS voices; there is no external
+// synthesis service to probe, so no live-network test task exists for this module.

@@ -28,11 +28,15 @@ class CatalogGenerationTest(unittest.TestCase):
         with self.assertRaises(ValueError):module.generate(self.snapshot,releases)
 
     def test_live_test_is_not_deleted_or_silently_ignored(self):
-        gradle=(ROOT/'smsguard/build.gradle.kts').read_text()
-        self.assertIn('tasks.register<Test>("testLiveSmsVoice")',gradle)
-        self.assertNotIn('ignoreFailures = true',gradle)
+        # SMS Guard's live cloud-voice probe was removed with the cloud engine; the cleaner
+        # studio-voice suite remains the repository's one live synthesis task.
+        gradle=(ROOT/'cleaner/build.gradle.kts').read_text()
+        self.assertIn('tasks.register<Test>("testLiveStudioVoice")',gradle)
         flow=(ROOT/'.github/workflows/live-voice-check.yml').read_text()
-        self.assertIn(':smsguard:testLiveSmsVoice',flow)
+        self.assertIn(':cleaner:testLiveStudioVoice',flow)
+        smsguard_gradle=(ROOT/'smsguard/build.gradle.kts').read_text()
+        self.assertNotIn('testLiveSmsVoice',smsguard_gradle)
+        self.assertNotIn('ignoreFailures = true',smsguard_gradle)
 
 class ReadOnlyFallbackTest(unittest.TestCase):
     def test_fallback_is_bounded_canonical_and_not_an_installer(self):
@@ -60,11 +64,11 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
             current=json.loads((Path(directory)/'catalog-v2.json').read_text())
             v3=json.loads((Path(directory)/'catalog-v3.json').read_text())
             v4=json.loads((Path(directory)/'catalog-v4.json').read_text())
-        self.assertEqual(12,len(legacy['apps']))
-        self.assertEqual(15,len(current['apps']))
+        self.assertEqual(10,len(legacy['apps']))
+        self.assertEqual(13,len(current['apps']))
         # Each newer endpoint is the previous id set plus exactly the app that release added.
-        self.assertEqual(16,len(v3['apps']))
-        self.assertEqual(17,len(v4['apps']))
+        self.assertEqual(14,len(v3['apps']))
+        self.assertEqual(15,len(v4['apps']))
         self.assertEqual({a['id'] for a in current['apps']}|{'weeklymoney'},{a['id'] for a in v3['apps']})
         self.assertEqual({a['id'] for a in v3['apps']}|{'animalvoice'},{a['id'] for a in v4['apps']})
         for added in ('dailyvault','tvguard','appdisabler'):
@@ -73,8 +77,8 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         # Served feeds advance from public releases without changing the APK's bundled fallback.
         served_current=json.loads((ROOT/'site/catalog-v2.json').read_text())
         served_legacy=json.loads((ROOT/'site/catalog.json').read_text())
-        self.assertEqual(12,len(served_legacy['apps']))
-        self.assertEqual(15,len(served_current['apps']))
+        self.assertEqual(10,len(served_legacy['apps']))
+        self.assertEqual(13,len(served_current['apps']))
         # The deployed generator preserves the bundled snapshot metadata; publication
         # timestamps are independently recorded in release-dates.json.
         self.assertEqual(snapshot['updated'],served_current['updated'])
@@ -95,7 +99,7 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         snapshot=json.loads((ROOT/'tamilanstore/src/main/assets/catalog.json').read_text())
         current=json.loads((ROOT/'site/catalog-v3.json').read_text())
         old=json.loads((ROOT/'site/catalog-v2.json').read_text())
-        self.assertEqual(16, len(current['apps']))
+        self.assertEqual(14, len(current['apps']))
         self.assertEqual({a['id'] for a in old['apps']} | {'weeklymoney'}, {a['id'] for a in current['apps']})
         preview=next(a for a in current['apps'] if a['id']=='weeklymoney')
         self.assertEqual('Weekly Money',preview['name'])
@@ -108,8 +112,8 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         bundled=json.loads((ROOT/'tamilanstore/src/main/assets/catalog.json').read_text())['apps']
         current=json.loads((ROOT/'site/catalog-v4.json').read_text())
         old=json.loads((ROOT/'site/catalog-v3.json').read_text())
-        self.assertEqual(17, len(current['apps']))
-        self.assertEqual(16, len(old['apps']))
+        self.assertEqual(15, len(current['apps']))
+        self.assertEqual(14, len(old['apps']))
         self.assertEqual({a['id'] for a in old['apps']} | {'animalvoice'}, {a['id'] for a in current['apps']})
         sounds=next(a for a in current['apps'] if a['id']=='animalvoice')
         self.assertEqual('Animal Sounds',sounds['name'])
@@ -142,8 +146,8 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
             module.write_catalogs(snapshot, directory)
             v4 = json.loads((Path(directory)/'catalog-v4.json').read_text())
             v5 = json.loads((Path(directory)/'catalog-v5.json').read_text())
-        self.assertEqual(17, len(v4['apps']))
-        self.assertEqual(18, len(v5['apps']))
+        self.assertEqual(15, len(v4['apps']))
+        self.assertEqual(16, len(v5['apps']))
         self.assertEqual({a['id'] for a in v4['apps']} | {'kurippu'}, {a['id'] for a in v5['apps']})
         self.assertEqual([a for a in snapshot['apps'] if a['id'] not in ('tamilkeyboard', 'phonetophone')], v5['apps'])
 
@@ -154,8 +158,8 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
             module.write_catalogs(snapshot, directory)
             v5 = json.loads((Path(directory)/'catalog-v5.json').read_text())
             v6 = json.loads((Path(directory)/'catalog-v6.json').read_text())
-        self.assertEqual(len(v5['apps']), 18)
-        self.assertEqual(len(v6['apps']), 19)
+        self.assertEqual(len(v5['apps']), 16)
+        self.assertEqual(len(v6['apps']), 17)
         self.assertEqual({a['id'] for a in v5['apps']} | {'tamilkeyboard'}, {a['id'] for a in v6['apps']})
         frozen_v6 = dict(snapshot, apps=[a for a in snapshot['apps'] if a['id'] != 'phonetophone'])
         self.assertEqual(v6, frozen_v6)
@@ -170,8 +174,8 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
             module.write_catalogs(snapshot, directory)
             v6 = json.loads((Path(directory)/'catalog-v6.json').read_text())
             v7 = json.loads((Path(directory)/'catalog-v7.json').read_text())
-        self.assertEqual(19, len(v6['apps']))
-        self.assertEqual(20, len(v7['apps']))
+        self.assertEqual(17, len(v6['apps']))
+        self.assertEqual(18, len(v7['apps']))
         self.assertEqual({a['id'] for a in v6['apps']} | {'phonetophone'}, {a['id'] for a in v7['apps']})
         self.assertNotIn('phonetophone', {a['id'] for a in v6['apps']})
         app = next(a for a in v7['apps'] if a['id'] == 'phonetophone')

@@ -6,8 +6,8 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class HdVoicePolicyTest(unittest.TestCase):
     def test_both_engines_use_one_shared_policy_without_recursive_same_voice_retry(self):
-        for relative in ['shared/src/main/java/com/universalrp/voice/SharedNeuralVoiceEngine.kt',
-                         'smsguard/src/main/java/com/universalrp/smsguard/service/NeuralCloudVoiceEngine.kt']:
+        # SMS Guard dropped its cloud engine; the shared engine still serves cleaner/oor/voicenotes.
+        for relative in ['shared/src/main/java/com/universalrp/voice/SharedNeuralVoiceEngine.kt']:
             source = (ROOT / relative).read_text()
             self.assertIn('NeuralVoiceFailover.synthesize(', source)
             self.assertEqual(2, source.count('streamWebSocketOnce('), relative)
@@ -19,12 +19,16 @@ class HdVoicePolicyTest(unittest.TestCase):
             self.assertTrue(curated)
             self.assertTrue(all(not p.lstrip().startswith('"ta-IN-ValluvarNeural"') for p in curated))
 
-    def test_probe_remains_direct_and_recovery_is_separately_excluded_from_unit_tasks(self):
-        source = (ROOT / 'smsguard/src/test/java/com/universalrp/smsguard/SmsGuardEngineTest.kt').read_text()
-        self.assertIn('allowVoiceFallback = false', source)
+    def test_smsguard_has_no_external_synthesis_probe_or_live_tasks(self):
+        # SMS Guard 1.1.19 rips out cloud HD voice: no engine, no live-network test tasks.
         build = (ROOT / 'smsguard/build.gradle.kts').read_text()
-        self.assertIn('if (name != "testHdVoiceFailover") filter { excludeTestsMatching(hdFailoverMethod) }', build)
-        self.assertIn('includeTestsMatching(hdFailoverMethod)', build)
+        self.assertNotIn('testLiveSmsVoice', build)
+        self.assertNotIn('testHdVoiceFailover', build)
+        self.assertFalse(
+            (ROOT / 'smsguard/src/main/java/com/universalrp/smsguard/service/NeuralCloudVoiceEngine.kt').exists())
+        source = (ROOT / 'smsguard/src/test/java/com/universalrp/smsguard/SmsGuardEngineTest.kt').read_text()
+        self.assertNotIn('speech.platform.bing.com', source)
+        self.assertNotIn('NeuralCloudVoiceEngine', source)
 
     def test_expense_update_check_does_not_transmit_financial_data_or_install_apks(self):
         main = (ROOT / 'expensetracker/src/main/java/com/universalrp/expensetracker/MainActivity.kt').read_text()
@@ -45,20 +49,14 @@ class HdVoicePolicyTest(unittest.TestCase):
         self.assertIn("if (err.message === 'SHA-256 mismatch')",site)
         self.assertIn('Integrity failure must never become an unchecked direct download',site)
 
-    def test_live_probe_names_the_upstream_cause_instead_of_a_bare_null(self):
-        # Issue #49: an intermittent service answer must be attributable from the CI annotation.
-        engine = (ROOT/'smsguard/src/main/java/com/universalrp/smsguard/service/NeuralCloudVoiceEngine.kt').read_text()
-        for marker in ('FIRST_AUDIO_MS=', 'FRAMES=', 'ELAPSED_MS=', 'NO_TURN_END CLOSE=', 'lastCloseCode'):
-            self.assertIn(marker, engine)
-        # Evidence must never carry speech text, URLs, headers or exception messages.
-        self.assertNotIn('response.header("Set-Cookie")', engine)
-        probe = (ROOT/'smsguard/src/test/java/com/universalrp/smsguard/SmsGuardEngineTest.kt').read_text()
-        self.assertIn('class=$failureClass', probe)
-        for cls in ('HTTP_403_THROTTLE', 'PEER_1011', 'DEADLINE_EXCEEDED', 'NO_TURN_END', 'SOCKET_TIMEOUT'):
-            self.assertIn(cls, probe)
-        # The strict success condition is unchanged: real bytes, direct voice, no fallback.
-        self.assertIn('mp3.size <= 1500', probe)
-        self.assertIn('allowVoiceFallback = false', probe)
+    def test_sms_guard_speech_never_leaves_the_device(self):
+        # Issue #49 history stays documented, but SMS Guard now speaks only through the
+        # phone's own offline TTS: no cloud engine, no consent gate, no network voices.
+        announcer = (ROOT/'smsguard/src/main/java/com/universalrp/smsguard/service/SmsVoiceAnnouncer.kt').read_text()
+        self.assertNotIn('NeuralCloudVoiceEngine', announcer)
+        self.assertNotIn('cloudSpeechConsent', announcer)
+        self.assertNotIn('speech.platform.bing.com', announcer)
+        self.assertIn('!v.isNetworkConnectionRequired', announcer)
         self.assertTrue((ROOT/'docs/sms-voice-null-audio-issue-49.md').exists())
 
     def test_one_deadline_is_shared_55_30_15_so_a_slow_first_voice_is_not_abandoned(self):

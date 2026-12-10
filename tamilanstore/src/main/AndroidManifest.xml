@@ -2,6 +2,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Save-to-Downloads fallback below Android 10 only; API 29+ writes MediaStore with no permission. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <queries>
         <package android:name="com.universalrp.smsguard" />
         <package android:name="com.universalrp.cleansweep" />
@@ -10,10 +12,8 @@
         <package android:name="com.universalrp.vocalremover" />
         <package android:name="com.oorarivippu.voiceannouncer" />
         <package android:name="com.rpideas.secretmessage" />
-        <package android:name="com.universalrp.expensetracker" />
         <package android:name="com.universalrp.voicenotes" />
         <package android:name="com.universalrp.vasanthi" />
-        <package android:name="com.universalrp.podcast" />
         <package android:name="com.universalrp.launcher" />
     <package android:name="com.universalrp.dailyvault" />
         <package android:name="com.universalrp.tvguard" />

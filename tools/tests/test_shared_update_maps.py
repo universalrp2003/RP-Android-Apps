@@ -56,9 +56,9 @@ class SharedUpdateMapTest(unittest.TestCase):
         """Guard against a regex that silently matches nothing and passes every check below."""
         prefixes = asset_prefixes()
         ids = display_ids()
-        self.assertGreaterEqual(len(prefixes), 14, f"parsed only {sorted(prefixes)}")
-        self.assertGreaterEqual(len(ids), 14, f"parsed only {sorted(ids)}")
-        self.assertGreaterEqual(len(sister_app_ids()), 18,
+        self.assertGreaterEqual(len(prefixes), 13, f"parsed only {sorted(prefixes)}")
+        self.assertGreaterEqual(len(ids), 13, f"parsed only {sorted(ids)}")
+        self.assertGreaterEqual(len(sister_app_ids()), 16,
                                 f"parsed only {sorted(sister_app_ids())}")
 
     def test_both_maps_name_the_same_apps(self):

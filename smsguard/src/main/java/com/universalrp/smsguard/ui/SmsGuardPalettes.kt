@@ -2,6 +2,7 @@ package com.universalrp.smsguard.ui
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
 data class GuardPalette(
@@ -18,21 +19,39 @@ data class GuardPalette(
     val safeGreen: Color,
     val warnAmber: Color,
     val dangerRed: Color,
+    val light: Boolean = false,
 ) {
-    fun toColorScheme(): ColorScheme = darkColorScheme(
-        primary = accent,
-        onPrimary = onAccent,
-        secondary = safeGreen,
-        tertiary = warnAmber,
-        background = bg,
-        onBackground = textPrimary,
-        surface = surface,
-        onSurface = textPrimary,
-        surfaceVariant = card,
-        onSurfaceVariant = textMuted,
-        error = dangerRed,
-        onError = Color(0xFFFFFFFF),
-    )
+    fun toColorScheme(): ColorScheme = if (light) {
+        lightColorScheme(
+            primary = accent,
+            onPrimary = onAccent,
+            secondary = safeGreen,
+            tertiary = warnAmber,
+            background = bg,
+            onBackground = textPrimary,
+            surface = surface,
+            onSurface = textPrimary,
+            surfaceVariant = card,
+            onSurfaceVariant = textMuted,
+            error = dangerRed,
+            onError = Color(0xFFFFFFFF),
+        )
+    } else {
+        darkColorScheme(
+            primary = accent,
+            onPrimary = onAccent,
+            secondary = safeGreen,
+            tertiary = warnAmber,
+            background = bg,
+            onBackground = textPrimary,
+            surface = surface,
+            onSurface = textPrimary,
+            surfaceVariant = card,
+            onSurfaceVariant = textMuted,
+            error = dangerRed,
+            onError = Color(0xFFFFFFFF),
+        )
+    }
 }
 
 object SmsGuardPalettes {
@@ -126,6 +145,23 @@ object SmsGuardPalettes {
             safeGreen = Color(0xFF34D399),
             warnAmber = Color(0xFFFBBF24),
             dangerRed = Color(0xFFEF4444),
+        ),
+        // Default since 1.1.19: a plain white/light theme in the same family as Oor Arivippu.
+        GuardPalette(
+            id = 6,
+            nameEn = "Light Day",
+            nameTa = "வெளிர் பகல்",
+            bg = Color(0xFFF8FAFC),
+            surface = Color(0xFFFFFFFF),
+            card = Color(0xFFF1F5F9),
+            accent = Color(0xFF0F766E),
+            onAccent = Color(0xFFFFFFFF),
+            textPrimary = Color(0xFF0F172A),
+            textMuted = Color(0xFF64748B),
+            safeGreen = Color(0xFF15803D),
+            warnAmber = Color(0xFFB45309),
+            dangerRed = Color(0xFFDC2626),
+            light = true,
         ),
     )
 

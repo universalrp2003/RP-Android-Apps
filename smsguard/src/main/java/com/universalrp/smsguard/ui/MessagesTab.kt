@@ -1019,9 +1019,19 @@ fun ThreadDetailScreen(
             confirmButton = {
                 Button(
                     onClick = { blockedLinkDialog = null },
-                    colors = ButtonDefaults.buttonColors(containerColor = palette.safeGreen, contentColor = Color.Black),
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.safeGreen, contentColor = palette.onAccent),
                 ) {
                     Text(ui.blockDangerCloseBtn, fontWeight = FontWeight.Bold)
+                }
+            },
+            // Never a hard block: after reading the warning the user may still open the link.
+            dismissButton = {
+                TextButton(onClick = {
+                    val target = dangerLink.finalUrl.ifBlank { dangerLink.normalizedUrl }
+                    blockedLinkDialog = null
+                    openUrlSafely(context, target)
+                }) {
+                    Text(ui.blockDangerOpenBtn, color = palette.dangerRed, fontWeight = FontWeight.Bold)
                 }
             },
         )

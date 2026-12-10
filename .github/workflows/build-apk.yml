@@ -39,7 +39,6 @@ on:
       - ".github/workflows/build-apk.yml"
       - ".github/workflows/tamilanstore-preview.yml"
       # Monitoring-only workflows/scripts cannot alter any APK bytes or app versions.
-      - ".github/workflows/sms-live-probe.yml"
       - ".github/workflows/oor-live-probe.yml"
       - ".github/workflows/promote-tested-voice.yml"
       - ".github/workflows/secret-handoff-ui-check.yml"

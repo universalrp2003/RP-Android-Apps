@@ -34,6 +34,4 @@ object SpeechPrivacy {
         }
         return text.trim().takeIf { it.isNotEmpty() }
     }
-
-    fun cloudAllowed(internet: Boolean, consent: Boolean, online: Boolean): Boolean = internet && consent && online
 }
