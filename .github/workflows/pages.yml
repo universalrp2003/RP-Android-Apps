@@ -69,8 +69,8 @@ jobs:
               ("ramesh-radio-v1.33", "Ramesh-Radio-v1.33.apk", 15231296, "2be7401b03f054fd985a39d791713c09fa56b207dcbd6747b0a604148c574290"),
               ("pulseeq-v1.11", "PulseEQ-v1.11.apk", 12165793, "bcfb6a606d831ad935efe024bae4960ed33ececcb67157ae408f57c596c43e4a"),
               ("rp-vocal-remover-studio-v0.1.16", "RP-Vocal-Remover-Studio-v0.1.16.apk", 65163821, "6d0b04cd63f18bcb82bd2512d71c0985737268752007d96ccc4327558d38489e"),
-              ("tvguard-v1.5.6", "Android-TV-Guard-v1.5.6.apk", 11899863, "e0594a4e8f921e913a1cd73c63028ab164fd1842e3e68271617565e3d8abb633"),
-              ("system-app-disabler-v0.5.1", "System-App-Disabler-v0.5.1.apk", 11685141, "d2336e614f52cfb035a64fa3cbf739bbc823d6b67d6c5c32951ac7dde9ae230a"),
+              ("tvguard-v1.5.7", "Android-TV-Guard-v1.5.7.apk", 11899863, "bdc38e02681bd751d02161838b2e93fd6103058890f95e2d8fa9df997dfab078"),
+              ("system-app-disabler-v0.5.5", "System-App-Disabler-v0.5.5.apk", 11701525, "bb5c75c2d3258346b0d7352537ebd73fc8e1b133fc22f7f59101ae3d90fad7a0"),
           ]
 
           out_dir = pathlib.Path("site/apks")
@@ -102,8 +102,8 @@ jobs:
           test -s site/apks/Tamilan-Keyboard-v1.11.apk
           test -s site/apks/Kurippu-v1.3.apk
           test -s site/apks/CleanSweep-v3.17.apk
-          test -s site/apks/Android-TV-Guard-v1.5.6.apk
-          test -s site/apks/System-App-Disabler-v0.5.1.apk
+          test -s site/apks/Android-TV-Guard-v1.5.7.apk
+          test -s site/apks/System-App-Disabler-v0.5.5.apk
           test -s site/apks/Animal-Sounds-v0.22.apk
           test -s site/apks/Weekly-Money-v1.7.apk
           test -s site/apks/Tamilan-Store-v0.22.apk

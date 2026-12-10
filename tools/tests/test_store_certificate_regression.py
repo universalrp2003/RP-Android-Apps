@@ -23,7 +23,7 @@ class StoreCertificateRegression(unittest.TestCase):
         self.assertNotIn('phonetophone', live)
         for app in old:
             # These advance on the live feed while the shipped fallback stays frozen.
-            if app not in ('radio', 'tamilkeyboard', 'tvguard', 'secretmessage', 'phonetophone', 'liveguard'):
+            if app not in ('radio', 'tamilkeyboard', 'tvguard', 'appdisabler', 'secretmessage', 'phonetophone', 'liveguard'):
                 self.assertEqual(old[app], live[app], app)
         phone = old['phonetophone']
         # 0.22 shipped with Phone to Phone 1.3.3 in the bundled fallback, matching the live feed.

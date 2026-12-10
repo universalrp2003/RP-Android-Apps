@@ -1,0 +1,16 @@
+{
+  "owner_authorized": true,
+  "authorization": "The owner authorized publishing both the System App Disabler and Android TV Guard candidates to the available public channels.",
+  "tag": "system-app-disabler-v0.5.5",
+  "version": "0.5.5",
+  "version_code": 11,
+  "source": "a09ead296644e9c29ed96e614b6db4b909e7f112",
+  "candidate_run": 48094682187,
+  "artifact_id": 16183643596,
+  "artifact_name": "appdisabler-0.5.5-release-candidate",
+  "artifact_sha256": "b2ca1e63249492094e595fdaebdc95a94c68bb8c0492e53df7f715ae141f0bf6",
+  "apk_sha256": "bb5c75c2d3258346b0d7352537ebd73fc8e1b133fc22f7f59101ae3d90fad7a0",
+  "apk_bytes": 11701525,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "physical_device_test": false
+}

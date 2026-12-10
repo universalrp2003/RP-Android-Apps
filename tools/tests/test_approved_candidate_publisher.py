@@ -1,0 +1,86 @@
+import json
+import importlib.util
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location(
+    'approved_tv_candidate_publisher', ROOT / 'tools/publish_approved_tv_candidates.py')
+publisher = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(publisher)
+
+
+class ApprovedCandidatePublisherTests(unittest.TestCase):
+    def test_only_the_two_owner_authorized_immutable_candidates_are_selectable(self):
+        self.assertEqual(set(publisher.CANDIDATES), {'appdisabler', 'tvguard'})
+        for app, pin in publisher.CANDIDATES.items():
+            with self.subTest(app=app):
+                approval = json.loads((ROOT / pin['authorization']).read_text())
+                self.assertTrue(approval['owner_authorized'])
+                self.assertEqual(approval['candidate_run'], pin['run'])
+                self.assertEqual(approval['artifact_id'], pin['artifact_id'])
+                self.assertEqual(approval['artifact_sha256'], pin['artifact_sha256'])
+                self.assertEqual(approval['source'], pin['source'])
+                self.assertFalse(approval['physical_device_test'])
+                self.assertTrue((ROOT / pin['notes']).is_file())
+                self.assertTrue(pin['steps'])
+
+    def test_precreated_release_tag_must_point_directly_to_pinned_source(self):
+        tag = 'system-app-disabler-v0.5.5'
+        source = publisher.CANDIDATES['appdisabler']['source']
+        publisher.validate_remote_tag(tag, source, 0, f'{source}\trefs/tags/{tag}\n', '')
+        with self.assertRaisesRegex(ValueError, 'does not point directly at pinned source'):
+            publisher.validate_remote_tag(tag, source, 0, f'other\\trefs/tags/{tag}\\n', '')
+        with self.assertRaises(RuntimeError):
+            publisher.validate_remote_tag(tag, source, 1, '', 'network failure')
+
+    def test_only_an_exact_candidate_draft_can_be_resumed(self):
+        pin = publisher.CANDIDATES['appdisabler']
+        release = {
+            'id': 42, 'tag_name': pin['tag'], 'draft': True, 'prerelease': False,
+            'assets': [{'name': pin['apk_name']}, {'name': pin['apk_name'] + '.sha256'}],
+        }
+        self.assertEqual(publisher.select_existing_draft([release], pin), release)
+        self.assertIsNone(publisher.select_existing_draft([], pin))
+        wrong_assets = {**release, 'assets': [{'name': 'other.apk'}]}
+        with self.assertRaisesRegex(ValueError, 'asset set mismatch'):
+            publisher.select_existing_draft([wrong_assets], pin)
+        stable_release = {**release, 'draft': False}
+        with self.assertRaisesRegex(ValueError, 'non-draft'):
+            publisher.select_existing_draft([stable_release], pin)
+
+    def test_pins_match_the_recorded_appdisabler_apk_digest(self):
+        pin = publisher.CANDIDATES['appdisabler']
+        digest = (ROOT / 'docs/appdisabler-candidate-build-digest.md').read_text()
+        self.assertIn(f"| run | {pin['run']} |", digest)
+        self.assertIn(f"| commit | {pin['source']} |", digest)
+        self.assertIn(f"| bytes | {pin['apk_bytes']} |", digest)
+        self.assertIn(f"| apk_sha256 | {pin['apk_sha256']} |", digest)
+
+    def test_each_publication_is_single_app_and_targeted_only_at_main(self):
+        workflow = (ROOT / '.github/workflows/publish-approved-tv-candidates.yml').read_text()
+        self.assertIn('workflow_dispatch:', workflow)
+        self.assertIn("if: github.ref == 'refs/heads/main'", workflow)
+        self.assertIn('type: choice', workflow)
+        self.assertIn('publish_release:', workflow)
+        self.assertIn('default: false', workflow)
+        self.assertIn('secrets.RP_ANDROID_APPS_RELEASE_TOKEN || github.token', workflow)
+        self.assertIn('args+=(--publish)', workflow)
+        self.assertIn('cancel-in-progress: false', workflow)
+        script = (ROOT / 'tools/publish_approved_tv_candidates.py').read_text()
+        self.assertIn("if os.environ.get('GITHUB_REF') != 'refs/heads/main'", script)
+        self.assertIn('if not publish_release:', script)
+        self.assertNotIn("'--latest=false'", script)
+        self.assertIn("'-f', 'make_latest=false'", script)
+        self.assertIn("'--verify-tag'", script)
+
+    def test_release_notes_disclose_device_test_limits_in_both_languages(self):
+        for app, pin in publisher.CANDIDATES.items():
+            notes = (ROOT / pin['notes']).read_text()
+            self.assertIn('## தமிழ்', notes)
+            self.assertIn('physical', notes.lower())
+            self.assertIn('சோதிக்கப்படவில்லை', notes)
+
+
+if __name__ == '__main__':
+    unittest.main()
