@@ -45,7 +45,7 @@ class StoreRedesignContracts(unittest.TestCase):
 
     def test_stable_version_does_not_reuse_immutable_public_release(self):
         build = (ROOT/'tamilanstore/build.gradle.kts').read_text()
-        # 0.25 is the release candidate; 0.24 is the last published release.
+        # 0.25 is the published release; 0.24 is the previous release.
         self.assertIn('versionName = "0.25"', build)
         self.assertIn('versionCode = 27', build)
         sister_apps = (ROOT/'shared/src/main/java/com/universalrp/updates/SisterApps.kt').read_text()

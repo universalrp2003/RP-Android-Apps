@@ -114,7 +114,8 @@ def main():
     checks.append(('Tamilan-Store-v0.15.apk', json.loads((ROOT/'docs/tamilan-store-0.15-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Store-v0.16.apk', json.loads((ROOT/'docs/tamilan-store-0.16-publication-receipt.json').read_text())))
     # 0.22 is the mirrored current build; 0.20 stays byte-checked from its immutable GitHub release.
-    current_names.add('Tamilan-Store-v0.24.apk')
+    current_names.add('Tamilan-Store-v0.25.apk')
+    checks.append(('Tamilan-Store-v0.25.apk', json.loads((ROOT/'docs/tamilan-store-0.25-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Store-v0.24.apk', json.loads((ROOT/'docs/tamilan-store-0.24-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Store-v0.23.apk', json.loads((ROOT/'docs/tamilan-store-0.23-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Store-v0.22.apk', json.loads((ROOT/'docs/tamilan-store-0.22-publication-receipt.json').read_text())))
