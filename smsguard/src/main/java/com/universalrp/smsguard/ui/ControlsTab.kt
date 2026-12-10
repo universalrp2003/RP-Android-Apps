@@ -636,9 +636,9 @@ fun AboutSmsGuardScreen(
             )
             Text(
                 if (tamil) {
-                    "சந்தேக இணைப்புச் சோதனை, அனுப்புநர் ஆய்வு, விருப்பக் குரல் அறிவிப்பு மற்றும் விதிமுறை சார்ந்த வரவு-செலவு கணக்கு."
+                    "சந்தேக இணைப்புச் சோதனை, அனுப்புநர் ஆய்வு மற்றும் விருப்பக் குரல் அறிவிப்பு."
                 } else {
-                    "Suspicious-link checks, sender-header analysis, optional voice summaries and heuristic finance tracking."
+                    "Suspicious-link checks, sender-header analysis and optional voice summaries."
                 },
                 color = palette.textMuted,
                 fontSize = 13.sp,
