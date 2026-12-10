@@ -175,20 +175,16 @@ class SmsGuardCatalogGateTest(unittest.TestCase):
         }
         self.assertEqual(declared, tamil_names)
         self.assertEqual(declared, english_names)
-        # The two hardcoded English subtitles FinanceTab.kt used to carry are gone.
-        tab = (mod.ROOT / "smsguard/src/main/java/com/universalrp/smsguard/ui/FinanceTab.kt").read_text(
-            encoding="utf-8"
+        # The Finance feature (tab, settings rows and its strings) was removed entirely;
+        # none of its catalog fields or the tab itself may resurface.
+        self.assertFalse(
+            (mod.ROOT / "smsguard/src/main/java/com/universalrp/smsguard/ui/FinanceTab.kt").exists(),
+            "FinanceTab.kt was removed with the Finance feature",
         )
-        self.assertNotIn('"${summary.creditCount} verified credits"', tab)
-        self.assertNotIn('"${summary.debitCount} verified debits"', tab)
-        # The trend sentence is no longer pinned to one line, which is what clipped it.
-        self.assertNotIn(
-            "changeText,\n                        color = changeColor,\n"
-            "                        fontWeight = FontWeight.SemiBold,\n"
-            "                        fontSize = 12.sp,\n"
-            "                        maxLines = 1,",
-            tab,
-        )
+        for gone in ("navFinance", "toggleFinanceTitle", "toggleFinanceDesc", "financeTitle",
+                     "financeMasterSwitch", "financeDisabledNotice", "monthlySpendTitle",
+                     "scanInboxFinanceBtn", "noFinanceItemsText"):
+            self.assertNotIn(gone, declared)
 
 
 import re  # noqa: E402  (used by the last test)

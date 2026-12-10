@@ -5,8 +5,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import android.app.Application
+import android.content.ContentValues
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import java.io.File
@@ -303,6 +306,51 @@ class StoreModel(application: Application) : AndroidViewModel(application) {
         }
         if (batch.stage == BatchStage.READY && batch.currentId == app.id) expectedBatchCode = code
         return file
+    }
+    /**
+     * Copy the already-verified private APK into the public Download/ folder. Android 10+
+     * (API 29) writes through MediaStore.Downloads with no permission and no prompt; older
+     * versions write the public directory under the WRITE_EXTERNAL_STORAGE grant the Activity
+     * requests first. Nothing is re-downloaded and nothing is installed: the bytes are the same
+     * verified copy the Install handoff would open, re-checked here before export.
+     */
+    fun saveToDownloads(app: StoreApp, onDone: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    val file = File(directory, "${app.id}.apk")
+                    verify(app, file)
+                    val fileName = app.url.substringAfterLast('/')
+                    if (Build.VERSION.SDK_INT >= 29) {
+                        val resolver = getApplication<Application>().contentResolver
+                        val values = ContentValues().apply {
+                            put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                            put(MediaStore.Downloads.MIME_TYPE, "application/vnd.android.package-archive")
+                            put(MediaStore.Downloads.IS_PENDING, 1)
+                        }
+                        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                            ?: error("MediaStore insert returned null")
+                        try {
+                            resolver.openOutputStream(uri)?.use { out ->
+                                file.inputStream().use { it.copyTo(out) }
+                            } ?: error("MediaStore stream unavailable")
+                            values.clear()
+                            values.put(MediaStore.Downloads.IS_PENDING, 0)
+                            resolver.update(uri, values, null, null)
+                        } catch (failure: Exception) {
+                            resolver.delete(uri, null, null)
+                            throw failure
+                        }
+                    } else {
+                        @Suppress("DEPRECATION")
+                        val public = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                        check(public.exists() || public.mkdirs())
+                        file.copyTo(File(public, fileName), overwrite = true)
+                    }
+                }.isSuccess
+            }
+            onDone(ok)
+        }
     }
     @Suppress("DEPRECATION")
     internal fun verify(app: StoreApp, file: File): Long {

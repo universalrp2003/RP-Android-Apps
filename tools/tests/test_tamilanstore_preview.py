@@ -7,10 +7,10 @@ ROOT = Path(__file__).resolve().parents[2]
 STORE = ROOT / 'tamilanstore'
 
 class TamilanStorePreviewTest(unittest.TestCase):
-    def test_catalog_has_twenty_unique_official_pinned_releases(self):
+    def test_catalog_has_eighteen_unique_official_pinned_releases(self):
         apps = json.loads((STORE / 'src/main/assets/catalog.json').read_text())['apps']
-        self.assertEqual(len(apps), 20)
-        self.assertEqual(len({a['packageName'] for a in apps}), 20)
+        self.assertEqual(len(apps), 18)
+        self.assertEqual(len({a['packageName'] for a in apps}), 18)
         self.assertIn('phonetophone', {a['id'] for a in apps})
         for app in apps:
             self.assertRegex(app['sha256'], r'^[a-f0-9]{64}$')
@@ -37,7 +37,8 @@ class TamilanStorePreviewTest(unittest.TestCase):
         root = ET.parse(STORE / 'src/main/AndroidManifest.xml').getroot()
         ns = '{http://schemas.android.com/apk/res/android}'
         self.assertEqual({e.attrib[ns+'name'] for e in root.findall('uses-permission')}, {
-            'android.permission.INTERNET', 'android.permission.REQUEST_INSTALL_PACKAGES', 'android.permission.POST_NOTIFICATIONS'})
+            'android.permission.INTERNET', 'android.permission.REQUEST_INSTALL_PACKAGES',
+            'android.permission.POST_NOTIFICATIONS', 'android.permission.WRITE_EXTERNAL_STORAGE'})
         apps = json.loads((STORE / 'src/main/assets/catalog.json').read_text())['apps']
         self.assertEqual(len(root.findall('queries/package')), len(apps))
         self.assertEqual({e.attrib[ns+'name'] for e in root.findall('queries/package')}, {a['packageName'] for a in json.loads((STORE / 'src/main/assets/catalog.json').read_text())['apps']})
@@ -130,7 +131,7 @@ class StoreGalleryAndSelfUpdateTest(unittest.TestCase):
         index=json.loads((STORE/'src/main/assets/screenshots/index.json').read_text())
         self.assertEqual({app: len(files) for app, files in index.items()},
                          {'smsguard':6,'liveguard':13,'radio':8,'oorarivippu':5,'pulseeq':4,
-                          'vocalremover':5,'podcast':4,'expensetracker':3,'launcher':3,
+                          'vocalremover':5,'launcher':3,
                           'vasanthi':5,'voicenotes':3,'secretmessage':5,'dailyvault':7,
                           'appdisabler':4,'animalvoice':6,'kurippu':2,'tamilkeyboard':6,'tvguard':3,'weeklymoney':3,'phonetophone':11})
         for app,files in index.items():

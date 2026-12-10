@@ -1,15 +1,11 @@
 package com.universalrp.smsguard
 
 import android.Manifest
-import android.app.KeyguardManager
 import android.app.role.RoleManager
 import android.content.Intent
-import android.hardware.biometrics.BiometricManager
-import android.hardware.biometrics.BiometricPrompt
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.CancellationSignal
 import android.provider.ContactsContract
 import android.provider.Settings
 import android.provider.Telephony
@@ -33,7 +29,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Message
-import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Receipt
@@ -72,7 +67,6 @@ import com.universalrp.smsguard.ui.InboxFilter
 import com.universalrp.smsguard.ui.BilingualCatalog
 import com.universalrp.smsguard.ui.BillsTab
 import com.universalrp.smsguard.ui.ControlsTab
-import com.universalrp.smsguard.ui.FinanceTab
 import com.universalrp.smsguard.ui.MainTab
 import com.universalrp.smsguard.ui.MainViewModel
 import com.universalrp.smsguard.ui.MessagesTab
@@ -99,8 +93,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
-        // Auto-relock Finance privacy view whenever screen turns off or app goes to background
-        vm.relockFinanceSession()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -128,15 +120,7 @@ class MainActivity : ComponentActivity() {
             val statusBanner by vm.statusBanner.collectAsState()
             val manualScanResult by vm.manualScanResult.collectAsState()
             val lastLabOutput by vm.lastLabOutput.collectAsState()
-            val periodMode by vm.periodMode.collectAsState()
-            val selectedYm by vm.selectedYearMonth.collectAsState()
-            val selectedYear by vm.selectedYear.collectAsState()
-            val customStart by vm.customStartDate.collectAsState()
-            val customEnd by vm.customEndDate.collectAsState()
-            val selectedAccountKey by vm.selectedAccountFilter.collectAsState()
-            val financeUnlocked by vm.financeUnlockedInSession.collectAsState()
             val isSpeaking by vm.speakingFlow.collectAsState()
-            val voices by vm.voicesFlow.collectAsState()
             val liveSignalTick by SmsStateChangeSignal.tick.collectAsState()
 
             LaunchedEffect(liveSignalTick) {
@@ -187,13 +171,7 @@ class MainActivity : ComponentActivity() {
                 if (sendPermissionNeeded) sendPermissionLauncher.launch(Manifest.permission.SEND_SMS)
             }
 
-            var showCloudSpeechDisclosure by remember { mutableStateOf(false) }
             var showSmsReadDisclosure by remember { mutableStateOf(false) }
-            if (!prefs.cloudSpeechChoiceMade || showCloudSpeechDisclosure) {
-                com.universalrp.smsguard.ui.CloudSpeechDisclosure(prefs.tamil,
-                    onChoice = { vm.setCloudSpeechConsent(it); showCloudSpeechDisclosure = false },
-                    onDismiss = { vm.setCloudSpeechConsent(false); showCloudSpeechDisclosure = false })
-            }
 
             val permissionsLauncher = rememberLauncherForActivityResult(
                 ActivityResultContracts.RequestMultiplePermissions(),
@@ -220,95 +198,6 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-            }
-
-            var pendingFinanceLockDisable by remember { mutableStateOf(false) }
-            fun finishFinanceAuthentication() {
-                vm.unlockFinanceSession()
-                if (pendingFinanceLockDisable) {
-                    vm.setFinanceLockEnabled(false)
-                    pendingFinanceLockDisable = false
-                }
-            }
-            val deviceCredentialLauncher = rememberLauncherForActivityResult(
-                ActivityResultContracts.StartActivityForResult(),
-            ) { res ->
-                if (res.resultCode == RESULT_OK) finishFinanceAuthentication()
-                pendingFinanceLockDisable = false
-            }
-
-            fun requestFinanceBiometricUnlock() {
-                val title = if (prefs.tamil) "வரவு-செலவு பாதுகாப்பு சரிபார்ப்பு" else "Unlock Finance Summary"
-                val subtitle = if (prefs.tamil) {
-                    "கைரேகை அல்லது போன் திரை பூட்டைப் பயன்படுத்தவும்"
-                } else {
-                    "Verify your fingerprint, face, or phone screen lock"
-                }
-                // Android 8/9 cannot combine framework biometrics with device credentials.
-                // Use the secure phone credential screen so PIN-only phones are not stranded.
-                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-                    val keyguard = getSystemService(KeyguardManager::class.java)
-                    if (keyguard != null && keyguard.isDeviceSecure) {
-                        @Suppress("DEPRECATION")
-                        val credential = keyguard.createConfirmDeviceCredentialIntent(title, subtitle)
-                        if (credential != null) {
-                            deviceCredentialLauncher.launch(credential)
-                            return
-                        }
-                    }
-                }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    val launched = runCatching {
-                        val builder = BiometricPrompt.Builder(this@MainActivity)
-                            .setTitle(title)
-                            .setSubtitle(subtitle)
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                            builder.setAllowedAuthenticators(
-                                BiometricManager.Authenticators.BIOMETRIC_STRONG or
-                                    BiometricManager.Authenticators.BIOMETRIC_WEAK or
-                                    BiometricManager.Authenticators.DEVICE_CREDENTIAL,
-                            )
-                        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                            @Suppress("DEPRECATION")
-                            builder.setDeviceCredentialAllowed(true)
-                        } else {
-                            builder.setNegativeButton(
-                                if (prefs.tamil) "கடவுச்சொல் உள்ளிடு" else "Use Password",
-                                mainExecutor,
-                            ) { _, _ -> pendingFinanceLockDisable = false }
-                        }
-                        builder.build().authenticate(
-                            CancellationSignal(),
-                            mainExecutor,
-                            object : BiometricPrompt.AuthenticationCallback() {
-                                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
-                                    finishFinanceAuthentication()
-                                }
-                                override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
-                                    pendingFinanceLockDisable = false
-                                }
-                            },
-                        )
-                    }.isSuccess
-                    if (launched) return
-                }
-                val km = getSystemService(KeyguardManager::class.java)
-                if (km != null && km.isDeviceSecure) {
-                    @Suppress("DEPRECATION")
-                    val intent = km.createConfirmDeviceCredentialIntent(title, subtitle)
-                    if (intent != null) {
-                        deviceCredentialLauncher.launch(intent)
-                        return
-                    }
-                }
-                pendingFinanceLockDisable = false
-                vm.postBanner(
-                    if (prefs.tamil) {
-                        "போன் திரைப் பூட்டை அமைத்து மீண்டும் முயலுங்கள். ஏற்கெனவே உள்ள வரவு-செலவு கடவுச்சொல்லால் கணக்கைப் பார்க்கலாம்."
-                    } else {
-                        "Set up a phone screen lock and retry. An existing Finance password can still unlock the summary."
-                    },
-                )
             }
 
             var showSmsOnlyDefaultDisclosure by remember { mutableStateOf(false) }
@@ -570,17 +459,6 @@ class MainActivity : ComponentActivity() {
                                     label = { Text(ui.navShield, fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                                 )
                                 NavigationBarItem(
-                                    selected = tab == MainTab.FINANCE,
-                                    onClick = {
-                                        vm.selectTab(MainTab.FINANCE)
-                                        if (prefs.financeLockEnabled && !financeUnlocked) {
-                                            requestFinanceBiometricUnlock()
-                                        }
-                                    },
-                                    icon = { Icon(Icons.Filled.AccountBalanceWallet, contentDescription = ui.navFinance) },
-                                    label = { Text(ui.navFinance, fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                                )
-                                NavigationBarItem(
                                     selected = tab == MainTab.BILLS,
                                     onClick = { vm.selectTab(MainTab.BILLS) },
                                     icon = { Icon(Icons.Filled.Receipt, contentDescription = ui.navBills) },
@@ -675,21 +553,6 @@ class MainActivity : ComponentActivity() {
                                         manualScanResult = manualScanResult,
                                         lastLabOutput = lastLabOutput,
                                     )
-                                    MainTab.FINANCE -> FinanceTab(
-                                        vm = vm,
-                                        prefs = prefs,
-                                        palette = palette,
-                                        ui = ui,
-                                        allMessages = allMessages,
-                                        periodMode = periodMode,
-                                        selectedYm = selectedYm,
-                                        selectedYear = selectedYear,
-                                        customStart = customStart,
-                                        customEnd = customEnd,
-                                        selectedAccountKey = selectedAccountKey,
-                                        financeUnlocked = financeUnlocked,
-                                        onRequestBiometricUnlock = ::requestFinanceBiometricUnlock,
-                                    )
                                     MainTab.BILLS -> BillsTab(
                                         vm = vm,
                                         prefs = prefs,
@@ -698,21 +561,10 @@ class MainActivity : ComponentActivity() {
                                     )
                                     MainTab.CONTROLS -> ControlsTab(
                                         vm = vm,
-                                        onCloudSpeechChoice = { showCloudSpeechDisclosure = true },
-                                        onRequestContacts = { permissionsLauncher.launch(arrayOf(Manifest.permission.READ_CONTACTS)) },
-                                        onRequestSimInfo = { permissionsLauncher.launch(arrayOf(Manifest.permission.READ_PHONE_STATE)) },
-                                        onFinanceLockChange = { enabled ->
-                                            if (enabled) vm.setFinanceLockEnabled(true)
-                                            else {
-                                                pendingFinanceLockDisable = true
-                                                requestFinanceBiometricUnlock()
-                                            }
-                                        },
                                         prefs = prefs,
                                         palette = palette,
                                         ui = ui,
                                         isSpeaking = isSpeaking,
-                                        voices = voices,
                                         isDefaultSms = isDefaultSms,
                                         onRequestDefaultSms = ::requestDefaultSmsRole,
                                         onSwitchBackDefaultSms = ::switchBackToPreviousSmsApp,

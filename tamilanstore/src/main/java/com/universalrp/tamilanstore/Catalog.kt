@@ -18,7 +18,19 @@ object Catalog {
      * Twenty entries (including Tamilan Keyboard and Phone to Phone) is the bundled contract for Store 0.21.
      * Earlier Store versions retain their frozen 12–19-entry snapshots and endpoints.
      */
-    const val EXPECTED_APPS = 20
+    const val EXPECTED_APPS = 18
+    /**
+     * Display-only minimum Android API per app id, mirroring each module's Gradle minSdk (every
+     * suite module is 26 except Phone to Phone and Vocal Remover, both 29). The card shows it so
+     * a visitor can see compatibility before downloading; installation never trusts this map —
+     * verify() reads minSdkVersion from the downloaded APK itself and blocks with TransferFailure.SDK.
+     */
+    fun minSdkFor(id: String): Int = if (id in setOf("phonetophone", "vocalremover")) 29 else 26
+    /** Marketing name for a minSdk API level, the same values the website's install help states. */
+    fun androidVersion(api: Int): String = when (api) {
+        26 -> "8.0"; 27 -> "8.1"; 28 -> "9"; 29 -> "10"; 30 -> "11"; 31 -> "12"; 32 -> "12L"
+        33 -> "13"; 34 -> "14"; 35 -> "15"; 36 -> "16"; else -> api.toString()
+    }
     fun parse(text: String): List<StoreApp> = parse(text, EXPECTED_APPS)
     /** The catalog's own "updated" day, so the About screen can never quote a date the list does not carry. */
     fun updated(text: String): String {

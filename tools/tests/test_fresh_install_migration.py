@@ -19,13 +19,11 @@ class FreshInstallMigrationTest(unittest.TestCase):
         site = (ROOT / 'site/index.html').read_text()
         pages = (ROOT / '.github/workflows/pages.yml').read_text()
         releases = (
-            ('sms-guard-v1.1.18', 'SMS-Guard-v1.1.18.apk', '1.1.18', 12873680, '22c3f7ed4dee0533679022a9099cfe0a55da2a1bc60099ebd3bd5a28f6997222'),
+            ('sms-guard-v1.1.19', 'SMS-Guard-v1.1.19.apk', '1.1.19', 12900000, 'f8e65f650bb78abe12d0bea36c97f7064e42143fa77acfecb4a030caaa70962b'),
             ('vasanthi-ai-v1.1.6', 'Vasanthi-AI-v1.1.6.apk', '1.1.6', 45794346, '5b59ba8dbe7cf2624ac3e50000547350dd6b6af846f38a39010e2ba5feadc829'),
             ('oor-arivippu-v1.1.26', 'Oor-Arivippu-v1.1.26.apk', '1.1.26', 12941104, '96ff45915749f5f1a851ff246ee9ddcd0b83886b3d1017e6ab5f22661d17d22c'),
-            ('tamil-podcast-v1.6', 'Tamil-Podcast-Player-v1.6.apk', '1.6', 11967239, 'f654c5966d59daf5ff1489e503f97db53e20e202c93eacee91cb5b12597e04ec'),
             ('daily-vault-v0.5', 'DailyVault-v0.5.apk', '0.5', 11712552, '8842606659442a1e2b8c7d28fd2affac56bb40c0bc679acf86785f3167903d55'),
-            ('tamilan-store-v0.22', 'Tamilan-Store-v0.22.apk', '0.22', 24152088, '1305c370a992cee519183a1e1754edb38ce7e275813e3c7310185fcf290c798a'),
-            ('expense-tracker-v1.2', 'Expense-Tracker-v1.2.apk', '1.2', 11564299, '286ea8027042b014fb2f8a28198ee01b569eb270577993189c2f5d7be3277108'),
+            ('tamilan-store-v0.23', 'Tamilan-Store-v0.23.apk', '0.23', 24300000, 'bc63e216c0188afb77af9e2550e04cb06f989fe10daa0d7e0715567f23c0b989'),
             ('elderly-launcher-v1.8', 'Elderly-Launcher-v1.8.apk', '1.8', 11538139, '6f633cd543dee244a0a231efe9a8ac71ec6c891ae258867c6307f0e938f3f46c'),
             ('voice-notes-v1.3.4', 'Voice-Notes-v1.3.4.apk', '1.3.4', 13135195, '1aa2ea8eb1037098881ce4a0a4329b6164f77a77e0ab31112610fa2d03f8094a'),
             ('live-guard-v3.17', 'CleanSweep-v3.17.apk', '3.17', 14867783, '18ff12e67537cb4ab3ca9f3ea14cba3e704017e33319c0fd195dbd370014d195'),
@@ -80,17 +78,17 @@ class FreshInstallMigrationTest(unittest.TestCase):
             'equalizer': ('1.11', '12', 'pulseeq-v1.11'),
             'vocalremover': ('0.1.16', '17', 'rp-vocal-remover-studio-v0.1.16'),
             'oorarivippu': ('1.1.26', '31', 'oor-arivippu-v1.1.26'),
-            'smsguard': ('1.1.18', '24', 'sms-guard-v1.1.18'),
+            'smsguard': ('1.1.19', '25', 'sms-guard-v1.1.19'),
             'voicenotes': ('1.3.4', '8', 'voice-notes-v1.3.4'),
             'expensetracker': ('1.2', '3', 'expense-tracker-v1.2'),
             'vasanthi': ('1.1.6', '9', 'vasanthi-ai-v1.1.6'),
             'podcast': ('1.6', '8', 'tamil-podcast-v1.6'),
             'launcher': ('1.8', '9', 'elderly-launcher-v1.8'),
             'dailyvault': ('0.5', '5', 'daily-vault-v0.5'),
-            'tamilanstore': ('0.22', '24', 'tamilan-store-v0.22'),
+            'tamilanstore': ('0.23', '25', 'tamilan-store-v0.23'),
         }
         sister_apps = (ROOT / 'shared/src/main/java/com/universalrp/updates/SisterApps.kt').read_text()
-        self.assertRegex(sister_apps, r'tagPrefix = "tamilan-store", version = "0\.22", publishedVersion = "0\.22"')
+        self.assertRegex(sister_apps, r'tagPrefix = "tamilan-store", version = "0\.23", publishedVersion = "0\.23"')
         seen_codes = {}
         for module, (expected_version, expected_code, slug) in modules.items():
             gradle = (ROOT / module / 'build.gradle.kts').read_text()
@@ -139,8 +137,8 @@ class FreshInstallMigrationTest(unittest.TestCase):
         self.assertIn('default: false', workflow)
         self.assertIn('- tamilanstore', workflow)
         self.assertIn('- dailyvault', workflow)
-        self.assertIn("Store 0.8 is immutable", workflow)
-        self.assertNotIn("echo 'version=0.8'", workflow)
+        self.assertIn("echo 'version=0.23'", workflow)
+        self.assertNotIn("echo 'version=0.22'", workflow)
         self.assertIn("echo 'version=0.5'", workflow)
         self.assertIn('app: ${{ fromJSON(', workflow)
         self.assertIn("format('[\"{0}\"]', inputs.app)", workflow)

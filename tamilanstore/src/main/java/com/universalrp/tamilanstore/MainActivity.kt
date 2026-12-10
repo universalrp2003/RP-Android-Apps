@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Build
 import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -122,6 +123,25 @@ class MainActivity : ComponentActivity() {
             val installedApps = remember(packageRevision, model.apps, model.batch.index, model.batch.stage) { model.apps.associate { it.id to model.installed(it) } }
             val updateCount = model.apps.count { InstalledStatus.resolve(installedApps[it.id], it.version) == AppStatus.UPDATE_AVAILABLE }
             fun bi(ta: String, en: String) = if (tamil) ta else en
+            // Save-to-Downloads: API 29+ goes straight through MediaStore with no prompt; older
+            // Android asks for the storage grant first, then the same verified copy is exported.
+            var pendingSave by remember { mutableStateOf<StoreApp?>(null) }
+            val saveToDownloads: (StoreApp) -> Unit = { app ->
+                model.saveToDownloads(app) { ok ->
+                    val name = app.url.substringAfterLast('/')
+                    message = if (ok) bi("Downloads-ல் சேமிக்கப்பட்டது: $name", "Saved to Downloads: $name")
+                    else bi("Downloads-ல் சேமிக்க முடியவில்லை. சேமிப்பிடத்தைச் சரிபார்க்கவும்.", "Could not save to Downloads. Check storage and retry.")
+                }
+            }
+            val savePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                val app = pendingSave
+                pendingSave = null
+                when {
+                    app == null -> Unit
+                    granted -> saveToDownloads(app)
+                    else -> message = bi("பதிவிறக்கங்களில் சேமிக்க சேமிப்பு அனுமதி தேவை.", "Storage permission is required to save to Downloads on this Android version.")
+                }
+            }
             fun open(url: String) {
                 try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
                 catch (_: Exception) { message = bi("இணைப்பைத் திறக்க முடியவில்லை", "Cannot open link") }
@@ -318,6 +338,7 @@ class MainActivity : ComponentActivity() {
                                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(if (tamil) app.tamilName else app.name, style = MaterialTheme.typography.titleMedium)
                                     Text("${app.version} · ${"%.1f".format(app.size / 1_000_000.0)} MB", style = MaterialTheme.typography.bodySmall)
+                                    Text(bi("தேவை: Android ${Catalog.androidVersion(Catalog.minSdkFor(app.id))}+ · இந்த போன்: Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})", "Requires Android ${Catalog.androidVersion(Catalog.minSdkFor(app.id))}+ · This phone: Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"), style = MaterialTheme.typography.labelSmall)
                                     Text(when (status) {
                                         AppStatus.NOT_INSTALLED -> bi("நிறுவப்படவில்லை", "Not installed")
                                         AppStatus.CURRENT -> bi("நிறுவியது · ${installed?.version ?: "?"}", "Installed · ${installed?.version ?: "?"}")
@@ -372,6 +393,10 @@ class MainActivity : ComponentActivity() {
                                             TextButton(onClick = { open(app.releaseUrl) }) { Text(bi("விவரம்", "Details")) }
                                             // A verified copy is kept across restarts until it is installed; the user
                                             // must also be able to let go of it, or catalog refresh stays closed.
+                                            if (active && transfer.verified && !model.batch.active) TextButton(onClick = {
+                                                if (Build.VERSION.SDK_INT >= 29) saveToDownloads(app)
+                                                else { pendingSave = app; savePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE) }
+                                            }) { Text(bi("Downloads-ல் சேமி", "Save to Downloads")) }
                                             if (active && transfer.verified && !model.batch.active) TextButton(onClick = { model.cancel() }) {
                                                 Text(bi("பதிவிறக்கிய கோப்பை நீக்கு", "Remove downloaded file"))
                                             }

@@ -8,8 +8,8 @@ object AppUpdates {
     private val ids = mapOf(
         "CleanSweep" to "liveguard", "Ramesh-Radio" to "radio", "PulseEQ" to "pulseeq",
         "RP-Vocal-Remover-Studio" to "vocalremover", "Oor-Arivippu" to "oorarivippu",
-        "SMS-Guard" to "smsguard", "Voice-Notes" to "voicenotes", "Expense-Tracker" to "expensetracker",
-        "Tamil-Podcast-Player" to "podcast", "Elderly-Launcher" to "launcher", "Vasanthi-AI" to "vasanthi",
+        "SMS-Guard" to "smsguard", "Voice-Notes" to "voicenotes",
+        "Elderly-Launcher" to "launcher", "Vasanthi-AI" to "vasanthi",
         "DailyVault" to "dailyvault", "Secret-Message" to "secretmessage",
         "Animal-Sounds" to "animalvoice", "Android-TV-Guard" to "tvguard",
     )

@@ -19,11 +19,9 @@ import com.universalrp.smsguard.engine.BillCategory
 import com.universalrp.smsguard.engine.BillReminder
 import com.universalrp.smsguard.engine.BillReminderEngine
 import com.universalrp.smsguard.engine.DltCategory
-import com.universalrp.smsguard.engine.FinanceLedgerEngine
 import com.universalrp.smsguard.engine.LinkScanResult
 import com.universalrp.smsguard.engine.LinkSecurityScanner
 import com.universalrp.smsguard.engine.LinkVerdict
-import com.universalrp.smsguard.engine.PeriodSummary
 import com.universalrp.smsguard.engine.SpoofClassification
 import com.universalrp.smsguard.engine.UserAccountProfile
 import com.universalrp.smsguard.service.IncomingSmsProcessor
@@ -40,13 +38,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
-import java.time.YearMonth
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
-enum class MainTab { MESSAGES, SHIELD, FINANCE, BILLS, CONTROLS }
+enum class MainTab { MESSAGES, SHIELD, BILLS, CONTROLS }
 enum class InboxFilter { ALL, PERSONAL, BANKS, OTP, LINKS, SCAM, PROMO, ARCHIVED }
-enum class FinancePeriodMode { THIS_MONTH, SELECTED_MONTH, YEARLY, CUSTOM_RANGE }
 enum class BillFilter { ALL, UNPAID, PAID, DUE_SOON }
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -119,28 +115,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _lastLabOutput = MutableStateFlow<String?>(null)
     val lastLabOutput: StateFlow<String?> = _lastLabOutput.asStateFlow()
 
-    // Finance state
-    private val _periodMode = MutableStateFlow(FinancePeriodMode.THIS_MONTH)
-    val periodMode: StateFlow<FinancePeriodMode> = _periodMode.asStateFlow()
-
-    private val _selectedYearMonth = MutableStateFlow(YearMonth.now())
-    val selectedYearMonth: StateFlow<YearMonth> = _selectedYearMonth.asStateFlow()
-
-    private val _selectedYear = MutableStateFlow(LocalDate.now().year)
-    val selectedYear: StateFlow<Int> = _selectedYear.asStateFlow()
-
-    private val _customStartDate = MutableStateFlow(LocalDate.now().withDayOfMonth(1))
-    val customStartDate: StateFlow<LocalDate> = _customStartDate.asStateFlow()
-
-    private val _customEndDate = MutableStateFlow(LocalDate.now())
-    val customEndDate: StateFlow<LocalDate> = _customEndDate.asStateFlow()
-
-    private val _selectedAccountFilter = MutableStateFlow<String?>(null)
-    val selectedAccountFilter: StateFlow<String?> = _selectedAccountFilter.asStateFlow()
-
-    private val _financeUnlockedInSession = MutableStateFlow(false)
-    val financeUnlockedInSession: StateFlow<Boolean> = _financeUnlockedInSession.asStateFlow()
-
     // Bill / payment-due reminder state
     private val _billReminders = MutableStateFlow<List<BillReminder>>(emptyList())
     val billReminders: StateFlow<List<BillReminder>> = _billReminders.asStateFlow()
@@ -166,52 +140,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _showGuide.value = false
         _showAbout.value = false
         _openThreadKey.value = null
-        if (_currentTab.value == MainTab.FINANCE && tab != MainTab.FINANCE) {
-            // Auto-relock Finance whenever user leaves the Finance tab!
-            _financeUnlockedInSession.value = false
-        }
         _currentTab.value = tab
-    }
-
-    fun unlockFinanceSession() {
-        _financeUnlockedInSession.value = true
-    }
-
-    fun relockFinanceSession() {
-        _financeUnlockedInSession.value = false
-    }
-
-    fun setFinanceLockEnabled(enabled: Boolean) {
-        // Never allow a settings switch to bypass the Finance authentication gate.
-        if (!enabled && !_financeUnlockedInSession.value) return
-        GuardSettingsStore.updateFinanceLockEnabled(getApplication(), enabled)
-        // Re-enabling the lock must not retain an unlocked session from lock-OFF mode.
-        _financeUnlockedInSession.value = !enabled
-    }
-
-    fun setCustomFinancePin(rawPin: String) {
-        // Creating/replacing/clearing a password is security-sensitive, including first setup.
-        if (prefsFlow.value.financeLockEnabled && !_financeUnlockedInSession.value) {
-            _statusBanner.value = if (prefsFlow.value.tamil) "முதலில் கைரேகை / போன் பூட்டு மூலம் திறக்கவும்" else "Unlock with phone credentials before changing the Finance password"
-            return
-        }
-        val ctx = getApplication<Application>()
-        GuardSettingsStore.setCustomFinancePin(ctx, rawPin)
-        val tamil = prefsFlow.value.tamil
-        _statusBanner.value = if (rawPin.isBlank()) {
-            if (tamil) "வரவு-செலவு கடவுச்சொல் நீக்கப்பட்டது" else "Finance custom password removed"
-        } else {
-            _financeUnlockedInSession.value = true
-            if (tamil) "வரவு-செலவு கடவுச்சொல் பாதுகாப்பாகச் சேமிக்கப்பட்டது ✓" else "Finance password saved securely ✓"
-        }
-    }
-
-    fun verifyFinancePinAndUnlock(candidatePin: String): Boolean {
-        val ok = GuardSettingsStore.verifyCustomFinancePin(getApplication(), candidatePin)
-        if (ok) {
-            _financeUnlockedInSession.value = true
-        }
-        return ok
     }
 
     fun adjustUiScale(deltaPercent: Int) {
@@ -842,91 +771,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // --- Finance Helpers & Custom Accounts ---
-
-    fun setPeriodMode(mode: FinancePeriodMode) {
-        _periodMode.value = mode
-    }
-
-    fun shiftSelectedMonth(deltaMonths: Long) {
-        _selectedYearMonth.value = _selectedYearMonth.value.plusMonths(deltaMonths)
-    }
-
-    fun shiftSelectedYear(deltaYears: Int) {
-        _selectedYear.value = _selectedYear.value + deltaYears
-    }
-
-    fun setCustomStartDate(date: LocalDate) {
-        _customStartDate.value = date
-    }
-
-    fun setCustomEndDate(date: LocalDate) {
-        _customEndDate.value = date
-    }
-
-    fun selectAccountBucket(bucketKey: String?) {
-        _selectedAccountFilter.value = bucketKey
-    }
-
-    fun addUserAccount(label: String, matchToken: String, kind: String) {
-        val ctx = getApplication<Application>()
-        val cleanLabel = label.trim()
-        val cleanToken = matchToken.trim()
-        if (cleanLabel.isEmpty() || cleanToken.isEmpty()) return
-        val updated = prefsFlow.value.userAccounts + UserAccountProfile(
-            id = UUID.randomUUID().toString().take(8),
-            label = cleanLabel,
-            matchToken = cleanToken,
-            kind = kind,
-        )
-        GuardSettingsStore.saveUserAccounts(ctx, updated)
-        refreshAll()
-    }
-
-    fun removeUserAccount(id: String) {
-        val ctx = getApplication<Application>()
-        val updated = prefsFlow.value.userAccounts.filterNot { it.id == id }
-        GuardSettingsStore.saveUserAccounts(ctx, updated)
-        if (_selectedAccountFilter.value == "USER:$id") {
-            _selectedAccountFilter.value = null
-        }
-        refreshAll()
-    }
-
-    fun toggleExcludeTransaction(messageId: Long) {
-        val ctx = getApplication<Application>()
-        GuardSettingsStore.toggleExcludedFinanceMessage(ctx, messageId)
-    }
-
-    fun computeCurrentFinanceSummary(
-        messages: List<EnrichedSmsMessage>,
-        mode: FinancePeriodMode,
-        ym: YearMonth,
-        year: Int,
-        startDate: LocalDate,
-        endDate: LocalDate,
-        accountKey: String?,
-        prefs: GuardPrefs,
-    ): PeriodSummary {
-        val parsed = messages.map { it.finance }
-        val (startMs, endMs) = when (mode) {
-            FinancePeriodMode.THIS_MONTH -> FinanceLedgerEngine.monthBounds(YearMonth.now())
-            FinancePeriodMode.SELECTED_MONTH -> FinanceLedgerEngine.monthBounds(ym)
-            FinancePeriodMode.YEARLY -> FinanceLedgerEngine.yearBounds(year)
-            FinancePeriodMode.CUSTOM_RANGE -> FinanceLedgerEngine.customDateBounds(startDate, endDate)
-        }
-        val chartYear = if (mode == FinancePeriodMode.YEARLY) year else null
-        return FinanceLedgerEngine.summarizePeriod(
-            allParsed = parsed,
-            startEpochMs = startMs,
-            endEpochMsInclusive = endMs,
-            selectedAccountKey = accountKey,
-            excludeSelfTransfers = prefs.excludeSelfTransfers,
-            excludedMessageIds = prefs.excludedFinanceIds,
-            yearForMonthlyBars = chartYear,
-        )
-    }
-
     fun pendingQueueItems(): List<QueuedSmsLinkCheck> =
         GuardSettingsStore.getPendingQueue(getApplication())
 
@@ -1079,11 +923,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun setCloudSpeechConsent(enabled: Boolean) {
-        SmsVoiceAnnouncer.stop(getApplication())
-        GuardSettingsStore.updateCloudSpeechConsent(getApplication(), enabled)
-    }
-
     fun setVoiceEnabled(enabled: Boolean) {
         val ctx = getApplication<Application>()
         GuardSettingsStore.updateVoiceEnabled(ctx, enabled)
@@ -1111,16 +950,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         GuardSettingsStore.updateShortEveryMessage(getApplication(), enabled)
     }
 
-    fun setFinanceEnabled(enabled: Boolean) {
-        GuardSettingsStore.updateFinanceEnabled(getApplication(), enabled)
-    }
-
     fun setMutePromoVoice(enabled: Boolean) {
         GuardSettingsStore.updateMutePromoVoice(getApplication(), enabled)
-    }
-
-    fun setExcludeSelfTransfers(enabled: Boolean) {
-        GuardSettingsStore.updateExcludeSelfTransfers(getApplication(), enabled)
     }
 
     fun setVoiceVolume(percent: Int) {
@@ -1137,24 +968,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setAutoDailyGenderSwap(enabled: Boolean) {
         GuardSettingsStore.updateAutoDailyGenderSwap(getApplication(), enabled)
-    }
-
-    fun selectOnlineVoiceAndPreview(profileId: String) {
-        val ctx = getApplication<Application>()
-        GuardSettingsStore.updateAutoDailyGenderSwap(ctx, false)
-        GuardSettingsStore.updatePreferredVoiceName(ctx, profileId)
-        previewOnlineVoiceById(profileId)
-    }
-
-    fun previewOnlineVoiceById(profileId: String) {
-        val ctx = getApplication<Application>()
-        val prefs = prefsFlow.value
-        val sample = if (prefs.tamil) {
-            "வணக்கம்! குறுஞ்செய்தி காவலன் உயர்தர ஆன்லைன் குரல் சோதனை தயாராக உள்ளது."
-        } else {
-            "Hello! SMS Guard high quality online studio voice is ready."
-        }
-        SmsVoiceAnnouncer.speak(ctx, sample, flushExisting = true, overrideOnlineVoiceId = profileId)
     }
 
     fun setPreferredVoice(voiceName: String) {

@@ -43,30 +43,30 @@ def generate(snapshot, releases):
     return dict(snapshot, apps=apps)
 
 def write_catalogs(result, directory):
-    # Store0.21 reads v7 (20 apps). Store0.20 stays on the frozen v6 identity set (19 apps);
+    # Store0.21 reads v7 (18 apps after the 2026-12-10 archive delist). Store0.20 stays on the v6 identity set (17 apps);
     # older clients continue receiving the exact identity sets they know how to validate.
     directory = Path(directory)
     phone = [a for a in result['apps'] if a['id'] == 'phonetophone']
     if len(phone) != 1: raise ValueError('Store0.21 requires exactly one Phone to Phone entry')
     directory.joinpath('catalog-v7.json').write_text(json.dumps(result, ensure_ascii=False, indent=2)+'\n')
     v6 = dict(result, apps=[a for a in result['apps'] if a['id'] != 'phonetophone'])
-    if len(v6['apps']) != 19: raise ValueError('Store0.20 endpoint must retain its 19 identities')
+    if len(v6['apps']) != 17: raise ValueError('Store0.20 endpoint must retain its 17 identities')
     directory.joinpath('catalog-v6.json').write_text(json.dumps(v6, ensure_ascii=False, indent=2)+'\n')
     v5 = dict(v6, apps=[a for a in v6['apps'] if a['id'] != 'tamilkeyboard'])
-    if len(v5['apps']) != 18: raise ValueError('Store0.18 endpoint must retain its 18 identities')
+    if len(v5['apps']) != 16: raise ValueError('Store0.18 endpoint must retain its 16 identities')
     directory.joinpath('catalog-v5.json').write_text(json.dumps(v5, ensure_ascii=False, indent=2)+'\n')
     v4 = dict(v5, apps=[a for a in v5['apps'] if a['id'] != 'kurippu'])
-    if len(v4['apps']) != 17: raise ValueError('Store0.17 endpoint must retain its 17 identities')
+    if len(v4['apps']) != 15: raise ValueError('Store0.17 endpoint must retain its 15 identities')
     directory.joinpath('catalog-v4.json').write_text(json.dumps(v4, ensure_ascii=False, indent=2)+'\n')
     v3 = dict(v4, apps=[a for a in v4['apps'] if a['id'] != 'animalvoice'])
-    if len(v3['apps']) != 16: raise ValueError('Store0.14 endpoint must retain its 16 identities')
+    if len(v3['apps']) != 14: raise ValueError('Store0.14 endpoint must retain its 14 identities')
     directory.joinpath('catalog-v3.json').write_text(json.dumps(v3, ensure_ascii=False, indent=2)+'\n')
     v2 = dict(v4, apps=[a for a in v4['apps'] if a['id'] not in ('weeklymoney', 'animalvoice')])
-    if len(v2['apps']) != 15: raise ValueError('Store0.13 endpoint must retain its 15 identities')
+    if len(v2['apps']) != 13: raise ValueError('Store0.13 endpoint must retain its 13 identities')
     directory.joinpath('catalog-v2.json').write_text(json.dumps(v2, ensure_ascii=False, indent=2)+'\n')
     legacy = dict(v4, apps=[a for a in v4['apps'] if a['id'] not in LEGACY_EXCLUDED | {'weeklymoney', 'animalvoice'}])
-    if len(legacy['apps']) != 12:
-        raise ValueError('Legacy Store endpoint must retain exactly12 approved suite entries')
+    if len(legacy['apps']) != 10:
+        raise ValueError('Legacy Store endpoint must retain exactly10 approved suite entries')
     directory.joinpath('catalog.json').write_text(json.dumps(legacy, ensure_ascii=False, indent=2)+'\n')
 
 def main():

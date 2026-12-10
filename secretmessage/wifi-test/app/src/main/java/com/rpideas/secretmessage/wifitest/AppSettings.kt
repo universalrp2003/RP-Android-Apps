@@ -369,8 +369,6 @@ private val OTHER_APPS = listOf(
     "Daily Vault · தினக்கணக்கு" to "https://universalrp2003.github.io/RP-Android-Apps/#app-daily-vault",
     "RP Vocal Remover Studio · இசை மட்டும் வேண்டும்" to "https://universalrp2003.github.io/RP-Android-Apps/#app-rp-vocal-remover-studio",
     "PulseEQ · ஒலி சமநிலையாக்கி" to "https://universalrp2003.github.io/RP-Android-Apps/#app-pulseeq",
-    "Expense Tracker · செலவு கண்காணிப்பு" to "https://universalrp2003.github.io/RP-Android-Apps/#app-expense-tracker",
-    "Tamil Podcast Player · கதை சொல்லி" to "https://universalrp2003.github.io/RP-Android-Apps/#app-tamil-podcast",
     "Secret Message · இரகசிய செய்தி" to "https://universalrp2003.github.io/RP-Android-Apps/#app-secret-message",
 )
 

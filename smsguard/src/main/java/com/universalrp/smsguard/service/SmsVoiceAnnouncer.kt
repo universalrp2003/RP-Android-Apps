@@ -5,20 +5,16 @@ import android.content.Intent
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
-import android.media.MediaPlayer
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import com.universalrp.smsguard.data.GuardPrefs
 import com.universalrp.smsguard.data.GuardSettingsStore
-import com.universalrp.smsguard.data.SmsRepository
 import com.universalrp.updates.CallGuard
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.io.File
-import java.io.FileInputStream
 import java.time.LocalDate
 import java.util.Locale
 import java.util.UUID
@@ -35,6 +31,9 @@ data class VoiceOptionItem(
     val requiresNetwork: Boolean,
 )
 
+/** Local male/female choice for on-device system voices (cloud HD voices no longer exist). */
+enum class VoiceGender { MALE, FEMALE }
+
 object SmsVoiceAnnouncer {
 
     private var tts: TextToSpeech? = null
@@ -45,9 +44,6 @@ object SmsVoiceAnnouncer {
     private val initLatch = CountDownLatch(1)
     private val utteranceCompletionLatches = ConcurrentHashMap<String, CountDownLatch>()
     private val playbackEpoch = AtomicLong(1L)
-
-    @Volatile
-    private var activeMediaPlayer: MediaPlayer? = null
 
     @Volatile
     private var screenReceiverRegistered = false
@@ -172,7 +168,6 @@ object SmsVoiceAnnouncer {
         context: Context,
         text: String,
         flushExisting: Boolean = false,
-        overrideOnlineVoiceId: String? = null,
     ) {
         val cleaned = text.trim()
         if (cleaned.isEmpty()) return
@@ -189,7 +184,7 @@ object SmsVoiceAnnouncer {
             try {
                 _isSpeaking.value = true
                 requestTransientDuckFocus(appCtx)
-                speakSingleBlocking(appCtx, cleaned, epoch, overrideOnlineVoiceId)
+                speakSingleBlocking(appCtx, cleaned, epoch)
             } finally {
                 if (playbackEpoch.get() == epoch) {
                     _isSpeaking.value = false
@@ -201,7 +196,7 @@ object SmsVoiceAnnouncer {
 
     /**
      * Reads a list of queued Bank / Money SMS messages cleanly ONE BY ONE in strict order
-     * with a crisp silence pause between each message (Online Neural HD first -> System TTS fallback offline).
+     * with a crisp silence pause between each message (always the phone's own installed voice).
      */
     fun speakSequenceOneByOne(context: Context, utterances: List<String>, gapMs: Long = 700L) {
         val cleaned = utterances.map { it.trim() }.filter { it.isNotEmpty() }
@@ -221,7 +216,7 @@ object SmsVoiceAnnouncer {
                 requestTransientDuckFocus(appCtx)
                 for ((idx, line) in cleaned.withIndex()) {
                     if (playbackEpoch.get() != epoch || CallGuard.inCall(appCtx)) break
-                    speakSingleBlocking(appCtx, line, epoch, overrideOnlineVoiceId = null)
+                    speakSingleBlocking(appCtx, line, epoch)
                     if (idx < cleaned.lastIndex && gapMs > 0L && playbackEpoch.get() == epoch) {
                         runCatching { Thread.sleep(gapMs) }
                     }
@@ -244,124 +239,50 @@ object SmsVoiceAnnouncer {
         else -> containsTamilScript(text) || prefs.tamil
     }
 
-    private fun isPinnedToSystemAndroidVoice(prefs: GuardPrefs, overrideOnlineVoiceId: String?): Boolean {
-        if (overrideOnlineVoiceId != null) return false
-        if (prefs.autoDailyGenderSwap) return false
-        val pref = prefs.preferredVoiceName
-        return pref.isNotBlank() && NeuralCloudVoiceEngine.CURATED_VOICES.none { it.id == pref }
-    }
-
     /**
-     * HD neural voice requires current explicit consent and Internet access.
-     * Otherwise only a non-network installed voice is permitted; no voice means silence.
+     * Announcements are always spoken by this phone's own installed TTS voice.
+     * Text never leaves the device: no cloud synthesis, no network-backed voice.
      */
     private fun speakSingleBlocking(
         context: Context,
         text: String,
         epoch: Long,
-        overrideOnlineVoiceId: String?,
     ) {
         val prefs = GuardSettingsStore.ensureLoaded(context)
         val safeText = com.universalrp.smsguard.engine.SpeechPrivacy.prepare(text) ?: return
         val useTamil = resolveTargetTamilFlag(prefs, safeText)
-        val activeProfile = overrideOnlineVoiceId
-            ?.let { id -> NeuralCloudVoiceEngine.CURATED_VOICES.firstOrNull { it.id == id } }
-            ?: NeuralCloudVoiceEngine.resolveActiveOnlineProfile(
-                autoDailyGenderSwap = prefs.autoDailyGenderSwap,
-                preferredVoiceName = prefs.preferredVoiceName,
-                today = LocalDate.now(),
-            )
-
-        fun networkStillAllowed(): Boolean {
-            val current = GuardSettingsStore.state.value
-            return playbackEpoch.get() == epoch && com.universalrp.smsguard.engine.SpeechPrivacy.cloudAllowed(
-                current.internetEnabled, current.cloudSpeechConsent, SmsRepository.hasValidatedInternet(context))
-        }
-        val onlineAvailable = networkStillAllowed()
-        if (onlineAvailable && !isPinnedToSystemAndroidVoice(prefs, overrideOnlineVoiceId)) {
-            val neuralId = if (useTamil && containsTamilScript(safeText)) {
-                activeProfile.tamilNeuralId
-            } else if (!containsTamilScript(safeText) && prefs.voiceLanguageMode == 1) {
-                activeProfile.tamilNeuralId
-            } else if (containsTamilScript(safeText)) {
-                activeProfile.tamilNeuralId
-            } else {
-                activeProfile.englishNeuralId
-            }
-
-            val mp3File: File? = NeuralCloudVoiceEngine.synthesizeToFileOrNull(
-                cacheDir = context.cacheDir,
-                text = safeText,
-                neuralVoiceName = neuralId,
-                speechRateMode = prefs.speechRateMode,
-                networkAllowed = ::networkStillAllowed,
-            )
-            if (mp3File != null && playbackEpoch.get() == epoch) {
-                _activeVoiceStatus.value = if (prefs.tamil) activeProfile.titleTa else activeProfile.titleEn
-                val played = playMp3Blocking(mp3File, prefs.voiceVolumePercent, epoch)
-                if (played) return
-            }
-        }
-
-        // Seamless instant fallback to installed Android System Voice when offline or if cloud audio unavailable!
-        if (playbackEpoch.get() == epoch) {
-            _activeVoiceStatus.value = if (prefs.tamil) {
-                "📱 போன் சிஸ்டம் குரல் (${if (activeProfile.gender == VoiceGender.MALE) "ஆண்" else "பெண்"})"
-            } else {
-                "📱 Installed System Voice (${if (activeProfile.gender == VoiceGender.MALE) "Male" else "Female"})"
-            }
-            speakViaSystemTtsBlocking(
-                context = context,
-                text = safeText,
-                prefs = prefs,
-                useTamil = useTamil,
-                desiredGender = activeProfile.gender,
-                isOnline = networkStillAllowed(),
-                epoch = epoch,
-            )
-        }
+        if (playbackEpoch.get() != epoch) return
+        _activeVoiceStatus.value = if (prefs.tamil) "📱 போன் சிஸ்டம் குரல்" else "📱 Installed System Voice"
+        speakViaSystemTtsBlocking(
+            context = context,
+            text = safeText,
+            prefs = prefs,
+            useTamil = useTamil,
+            desiredGender = dailyRotationGender(prefs, safeText),
+            epoch = epoch,
+        )
     }
 
-    private fun playMp3Blocking(file: File, volumePercent: Int, epoch: Long): Boolean {
-        val done = CountDownLatch(1)
-        val mp = MediaPlayer()
-        var succeeded = false
-        try {
-            activeMediaPlayer = mp
-            mp.setAudioAttributes(speechAudioAttributes())
-            FileInputStream(file).use { fis ->
-                mp.setDataSource(fis.fd)
-            }
-            val vol = (volumePercent.coerceIn(0, 100) / 100f)
-            mp.setVolume(vol, vol)
-            mp.setOnCompletionListener {
-                succeeded = true
-                done.countDown()
-            }
-            mp.setOnErrorListener { _, _, _ ->
-                done.countDown()
-                true
-            }
-            mp.prepare()
-            if (playbackEpoch.get() != epoch) {
-                return false
-            }
-            mp.start()
-            // Wait neatly until full speech finishes (bounded safely at 90s for long exam/govt SMS)
-            val waitStepMs = 150L
-            var waited = 0L
-            while (waited < 90_000L && playbackEpoch.get() == epoch) {
-                if (done.await(waitStepMs, TimeUnit.MILLISECONDS)) break
-                waited += waitStepMs
-            }
-            return succeeded || playbackEpoch.get() != epoch
-        } catch (_: Throwable) {
-            return false
-        } finally {
-            if (activeMediaPlayer === mp) activeMediaPlayer = null
-            runCatching { mp.stop() }
-            runCatching { mp.release() }
-        }
+    /** The phone's own daily Male <-> Female rotation among installed voices (offline only). */
+    private fun dailyRotationGender(prefs: GuardPrefs, text: String): VoiceGender {
+        val pref = prefs.preferredVoiceName
+        if (pref.isNotBlank() && looksLikeFemaleVoiceName(pref)) return VoiceGender.FEMALE
+        if (pref.isNotBlank() && looksLikeMaleVoiceName(pref)) return VoiceGender.MALE
+        // Stable per-day choice so consecutive announcements do not flip voices mid-list.
+        val seed = LocalDate.now().toEpochDay() + text.length
+        return if (seed % 2L == 0L) VoiceGender.MALE else VoiceGender.FEMALE
+    }
+
+    private fun looksLikeMaleVoiceName(name: String): Boolean {
+        val n = name.lowercase(Locale.US)
+        return "male" in n || n.contains("-tag") || n.contains("-end") || n.contains("-enb") ||
+            n.contains("valluvar") || n.contains("prabhat")
+    }
+
+    private fun looksLikeFemaleVoiceName(name: String): Boolean {
+        val n = name.lowercase(Locale.US)
+        return "female" in n || n.contains("-taf") || n.contains("-enc") || n.contains("-ena") ||
+            n.contains("pallavi") || n.contains("neerja")
     }
 
     private fun voiceLooksMale(v: Voice): Boolean {
@@ -387,7 +308,6 @@ object SmsVoiceAnnouncer {
         prefs: GuardPrefs,
         useTamil: Boolean,
         desiredGender: VoiceGender,
-        isOnline: Boolean,
         epoch: Long,
     ) {
         if (!ready) {
@@ -399,22 +319,22 @@ object SmsVoiceAnnouncer {
         val targetLocale = if (useTamil) Locale.forLanguageTag("ta-IN") else Locale.forLanguageTag("en-IN")
         runCatching { engine.language = targetLocale }
 
-        val networkAllowed = isOnline && GuardSettingsStore.state.value.cloudSpeechConsent
+        // Offline only: a network-backed system voice would send text to its TTS provider.
         val candidates = runCatching { engine.voices?.toList().orEmpty().filter { v ->
             v.locale.language.equals(targetLocale.language, ignoreCase = true) &&
-                (networkAllowed || !v.isNetworkConnectionRequired)
+                !v.isNetworkConnectionRequired
         } }.getOrDefault(emptyList())
         val explicit = candidates.firstOrNull { it.name == prefs.preferredVoiceName }
         val genderMatches = candidates.filter { if (desiredGender == VoiceGender.MALE) voiceLooksMale(it) else voiceLooksFemale(it) }
         val chosen = explicit ?: genderMatches.ifEmpty { candidates }.maxByOrNull { it.quality }
         if (chosen == null) {
-            _activeVoiceStatus.value = if (prefs.tamil) "போனில் தமிழ்/ஆங்கில உள்ளூர் குரலை நிறுவுங்கள்; மேகக் குரல் அனுமதி இல்லை அல்லது இணையம் கிடைக்கவில்லை."
-                else "Install an on-device Tamil/English voice; cloud speech is not allowed or internet is unavailable."
+            _activeVoiceStatus.value = if (prefs.tamil) "போனில் தமிழ்/ஆங்கில உள்ளூர் குரலை நிறுவுங்கள்; SMS Guard உங்கள் உரையை இணையத்திற்கு அனுப்புவதில்லை."
+                else "Install an on-device Tamil/English voice; SMS Guard never sends your text over the Internet."
             return
         }
         val matchedGenderDistinctly = explicit != null || genderMatches.isNotEmpty()
         if (runCatching { engine.voice = chosen }.isFailure) return
-        if (!networkAllowed && engine.voice?.isNetworkConnectionRequired != false) return
+        if (engine.voice?.isNetworkConnectionRequired != false) return
 
         // Subtle natural vocal pitch tuning when device ships only 1 offline voice so daily Male <-> Female still feels distinct!
         val pitch = if (matchedGenderDistinctly) {
@@ -457,7 +377,6 @@ object SmsVoiceAnnouncer {
 
     private fun interruptActivePlayback(context: Context): Long {
         val nextEpoch = playbackEpoch.incrementAndGet()
-        runCatching { activeMediaPlayer?.stop() }
         runCatching { tts?.stop() }
         utteranceCompletionLatches.values.forEach { it.countDown() }
         utteranceCompletionLatches.clear()

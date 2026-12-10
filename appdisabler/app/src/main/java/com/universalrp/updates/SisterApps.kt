@@ -1,7 +1,7 @@
 package com.universalrp.updates
 
 /**
- * One list, all eighteen RP Ideas Android apps (including the Android TV Guard, System App Disabler and Animal Sounds) + official project links.
+ * One list, all sixteen RP Ideas Android apps (including the Android TV Guard, System App Disabler and Animal Sounds) + official project links.
  *
  * Every app's About screen renders this shared directory so adding or bumping an app
  * keeps every app in sync automatically.
@@ -44,8 +44,8 @@ object SisterApps {
             name = "SMS Guard (குறுஞ்செய்தி காவலன்)",
             tamilName = "குறுஞ்செய்தி காவலன்",
             tagPrefix = "sms-guard",
-            version = "1.1.18",
-            publishedVersion = "1.1.18",
+            version = "1.1.19",
+            publishedVersion = "1.1.19",
             packageName = "com.universalrp.smsguard",
             aboutLabel = "SMS Guard (குறுஞ்செய்தி காவலன்) — GitHub release",
         ),
@@ -109,16 +109,6 @@ object SisterApps {
             aboutLabel = "Secret Message — GitHub release",
         ),
         SisterApp(
-            id = "expensetracker",
-            name = "Expense Tracker",
-            tamilName = "செலவு கண்காணிப்பு",
-            tagPrefix = "expense-tracker",
-            version = "1.2",
-            publishedVersion = "1.2",
-            packageName = "com.universalrp.expensetracker",
-            aboutLabel = "Expense Tracker — GitHub release",
-        ),
-        SisterApp(
             id = "voicenotes",
             name = "Voice Notes",
             tamilName = "குரல் குறிப்பு",
@@ -137,16 +127,6 @@ object SisterApps {
             publishedVersion = "1.1.6",
             packageName = "com.universalrp.vasanthi",
             aboutLabel = "Vasanthi AI — GitHub release",
-        ),
-        SisterApp(
-            id = "podcast",
-            name = "Tamil Podcast Player",
-            tamilName = "கதை சொல்லி",
-            tagPrefix = "tamil-podcast",
-            version = "1.6",
-            publishedVersion = "1.6",
-            packageName = "com.universalrp.podcast",
-            aboutLabel = "Tamil Podcast Player — GitHub release",
         ),
         SisterApp(
             id = "launcher",
@@ -190,21 +170,21 @@ object SisterApps {
         ),
         SisterApp(
             id = "tamilanstore", name = "Tamilan Store", tamilName = "தமிழன்",
-            tagPrefix = "tamilan-store", version = "0.22", publishedVersion = "0.22",
+            tagPrefix = "tamilan-store", version = "0.23", publishedVersion = "0.23",
             packageName = "com.universalrp.tamilanstore", aboutLabel = "தமிழன் / Tamilan Store — GitHub release",
         ),
     )
 
     /** Official project hub links shown consistently across all RP Ideas About screens. */
     fun projectLinks(): List<Pair<String, String>> = listOf(
-        "தமிழன் / Tamilan Store — official download" to "$RELEASE_BASE/tamilan-store-v0.22",
+        "தமிழன் / Tamilan Store — official download" to "$RELEASE_BASE/tamilan-store-v0.23",
         "தினக்கணக்கு / DailyVault — official download" to "$RELEASE_BASE/daily-vault-v0.5",
         "RP-Android-Apps Official Website" to OFFICIAL_WEBSITE_URL,
         "RP-Android-Apps GitHub Repository" to GITHUB_REPO_URL,
         "Legacy Mirror Repository" to LEGACY_MIRROR_URL,
     )
 
-    /** `label to url` for all eighteen RP Ideas Android apps. */
+    /** `label to url` for all sixteen RP Ideas Android apps. */
     fun releaseLinks(): List<Pair<String, String>> =
         all.map { it.aboutLabel to releaseUrl(it) }
 

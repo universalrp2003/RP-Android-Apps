@@ -8,6 +8,7 @@ on:
       - "dailyvault/**"
       - "shared/src/main/java/com/universalrp/updates/**"
       - "releases/tamilan-store-v0.7.md"
+      - "releases/tamilan-store-v0.23.md"
       - "releases/daily-vault-v0.5.md"
   workflow_dispatch:
     inputs:
@@ -59,8 +60,11 @@ jobs:
           set -euo pipefail
           case "$APP" in
             tamilanstore)
-              echo '::error::Store 0.8 is immutable. The 0.9 redesign is preview-only; use tamilanstore-preview.yml.'
-              exit 2
+              echo 'module=tamilanstore' >> "$GITHUB_OUTPUT"
+              echo 'version=0.23' >> "$GITHUB_OUTPUT"
+              echo 'code=25' >> "$GITHUB_OUTPUT"
+              echo 'slug=tamilan-store' >> "$GITHUB_OUTPUT"
+              echo 'label=Tamilan-Store' >> "$GITHUB_OUTPUT"
               ;;
             dailyvault)
               echo 'module=dailyvault' >> "$GITHUB_OUTPUT"
@@ -150,15 +154,15 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
 
-      - name: Prepare immutable Store0.7 same-key update fixture
+      - name: Prepare immutable Store0.22 same-key update fixture
         if: matrix.app == 'tamilanstore'
         shell: bash
         run: |
           set -euo pipefail
-          curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.7/Tamilan-Store-v0.7.apk' -o /tmp/Tamilan-Store-v0.7.apk
-          echo 'b6618ea5e101c23ce4aada39b28820e9840bd1eede03140ff2582255fe4fd8fe  /tmp/Tamilan-Store-v0.7.apk' | sha256sum --check
+          curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.22/Tamilan-Store-v0.22.apk' -o /tmp/Tamilan-Store-v0.22.apk
+          echo '1305c370a992cee519183a1e1754edb38ce7e275813e3c7310185fcf290c798a  /tmp/Tamilan-Store-v0.22.apk' | sha256sum --check
           sudo chmod a+rw /dev/kvm
-      - name: Exercise exact Tamilan Store release update, showcase, motion controls and galleries
+      - name: Exercise exact Tamilan Store 0.22-to-0.23 same-key update on Android 15
         if: matrix.app == 'tamilanstore'
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -168,16 +172,16 @@ jobs:
           profile: pixel_2
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 2048 -cores 2
-          script: python3 tamilanstore/tools/showcase-release-smoke.py release-assets/Tamilan-Store-v0.8.apk /tmp/Tamilan-Store-v0.7.apk
+          script: python3 tamilanstore/tools/signed-upgrade-023-smoke.py release-assets/Tamilan-Store-v0.23.apk /tmp/Tamilan-Store-v0.22.apk
       - name: Verify exact Store APK stayed unchanged through emulator testing
         if: matrix.app == 'tamilanstore'
-        run: cd release-assets && sha256sum --check Tamilan-Store-v0.8.sha256
-      - name: Upload synthetic Store release showcase evidence
+        run: cd release-assets && sha256sum --check Tamilan-Store-v0.23.sha256
+      - name: Upload Store same-key upgrade evidence
         if: always() && matrix.app == 'tamilanstore'
         uses: actions/upload-artifact@v7
         with:
-          name: tamilan-store-showcase-emulator-evidence
-          path: store-showcase-results/
+          name: tamilan-store-0.23-android15-evidence
+          path: store-023-upgrade-results/
           retention-days: 14
           if-no-files-found: warn
 

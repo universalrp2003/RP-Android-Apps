@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Exercise the exact Store 0.23 candidate over public 0.22 on a disposable CI emulator."""
+import hashlib
+import importlib.util
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import traceback
+
+spec = importlib.util.spec_from_file_location('store_smoke', Path(__file__).with_name('signed-upgrade-019-smoke.py'))
+h = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(h)
+
+PKG = 'com.universalrp.tamilanstore'
+OLD_SHA = '1305c370a992cee519183a1e1754edb38ce7e275813e3c7310185fcf290c798a'
+out = Path('store-023-upgrade-results')
+out.mkdir(exist_ok=True)
+
+
+def main():
+    assert os.environ.get('CI') == 'true' and os.environ.get('GITHUB_ACTIONS') == 'true'
+    assert h.adb('get-serialno').strip().startswith('emulator-')
+    assert h.adb('shell', 'getprop', 'ro.kernel.qemu').strip() == '1'
+    assert len(sys.argv) == 3
+    candidate, previous = map(Path, sys.argv[1:])
+    assert hashlib.sha256(previous.read_bytes()).hexdigest() == OLD_SHA
+    before_digest = hashlib.sha256(candidate.read_bytes()).hexdigest()
+
+    h.enable_ci_root()
+    h.adb('install', str(previous))
+    h.launch()
+    h.dismiss_system_dialogs()
+    h.click_if_present('English')
+    h.click_if_present('Pause scrolling text')
+    h.wait_text('Enable scrolling text')
+    for _ in range(20):
+        if h.prefs().get('tamil') == 'false' and h.prefs().get('store_motion_v1') == 'false':
+            break
+        h.time.sleep(0.2)
+    assert h.prefs().get('tamil') == 'false' and h.prefs().get('store_motion_v1') == 'false'
+    old = h.package_state()
+    assert (old['name'], old['code']) == ('0.22', 24)
+    marker = f'/data/user/0/{PKG}/files/synthetic-upgrade-marker'
+    h.adb('shell', f'mkdir -p /data/user/0/{PKG}/files; printf synthetic-ci-only > {marker}')
+    marker_hash = h.adb('shell', 'sha256sum', marker).split()[0]
+    h.adb('shell', 'am', 'force-stop', PKG)
+    h.adb('install', '-r', str(candidate))
+    new = h.package_state()
+    assert (new['name'], new['code']) == ('0.23', 25)
+    assert new['uid'] == old['uid']
+    assert h.adb('shell', 'sha256sum', marker).split()[0] == marker_hash
+    assert h.prefs().get('tamil') == 'false' and h.prefs().get('store_motion_v1') == 'false'
+    h.launch()
+    h.wait_text('Tamilan')
+    h.wait_text('Enable scrolling text')
+    # The candidate's bundled snapshot includes the separate app identity; live v6 fallback must
+    # preserve that entry while the new Store candidate waits for publication.
+    h.scroll_until_text('Phone to Phone')
+    text, _ = h.ui()
+    (out / 'phone-to-phone-listed.xml').write_text(text)
+    assert hashlib.sha256(candidate.read_bytes()).hexdigest() == before_digest
+    result = dict(from_version='0.22', to_version='0.23', version_code=25,
+                  package=PKG, same_uid=True, private_file_preserved=True,
+                  language_preserved=True, motion_preference_preserved=True,
+                  phone_to_phone_listed=True, physical_phone_tested=False,
+                  play_protect_tested=False, apk_sha256=before_digest)
+    (out / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
+    print('::notice title=Store0.23 candidate upgrade::' + json.dumps(result))
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except Exception:
+        detail = traceback.format_exc()
+        (out / 'failure.txt').write_text(detail)
+        print('::error title=Store exact upgrade failure::' + detail[-4500:].replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'), flush=True)
+        # The runner is a throwaway emulator. Keep bounded device-only evidence with the
+        # candidate so an intermittent UI/ADB failure can be diagnosed without rerunning blind.
+        for name, command in (
+            ('logcat.txt', ['logcat', '-d', '-t', '4000']),
+            ('packages.txt', ['shell', 'dumpsys', 'package', PKG]),
+            ('screen.xml', ['shell', 'uiautomator', 'dump', '/sdcard/store-023-failure.xml']),
+        ):
+            try:
+                evidence = h.adb(*command, timeout=30)
+                if name == 'screen.xml':
+                    evidence = h.adb('shell', 'cat', '/sdcard/store-023-failure.xml', timeout=15)
+                (out / name).write_text(evidence[-500000:])
+            except Exception as evidence_error:
+                (out / (name + '.unavailable.txt')).write_text(str(evidence_error)[-1000:])
+        try:
+            (out / 'screen.png').write_bytes(subprocess.check_output(
+                ['adb', 'exec-out', 'screencap', '-p'], timeout=30))
+        except Exception as evidence_error:
+            (out / 'screen.png.unavailable.txt').write_text(str(evidence_error)[-1000:])
+        raise
