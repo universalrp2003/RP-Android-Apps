@@ -1,0 +1,27 @@
+{
+  "source": "8408c3a",
+  "run_id": 48344548751,
+  "publish_run_id": 48350007790,
+  "artifact_id": null,
+  "artifact_sha256": null,
+  "apk_sha256": "ad806078e1d233000d39b5f8ee544ab8f399d75a2495bec4cb86bea4081f0779",
+  "bytes": 14866907,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "package": "com.universalrp.cleansweep",
+  "version": "3.15",
+  "version_code": 120,
+  "release_id": 475506727,
+  "asset_id": 856271103,
+  "tag": "live-guard-v3.15",
+  "published_at": "2026-12-09T16:41:27Z",
+  "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.15/CleanSweep-v3.15.apk",
+  "rebuilt": true,
+  "physical_phone_tested": false,
+  "emulator_upgrade_tested": false,
+  "baselines": [
+    "public 3.14"
+  ],
+  "added_permissions": [],
+  "removed_permissions": [],
+  "note": "CI rebuild of the branch source on the owner's instruction 'Publish it'. Not an exact-byte promotion: no APK from this version was installed on a phone before publication."
+}

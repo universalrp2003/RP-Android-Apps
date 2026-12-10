@@ -1,7 +1,7 @@
 package com.universalrp.updates
 
 /**
- * One list, all sixteen RP Ideas Android apps (including the Android TV Guard and this app) + official project links.
+ * One list, all eighteen RP Ideas Android apps (including the Android TV Guard, System App Disabler and Animal Sounds) + official project links.
  *
  * Every app's About screen renders this shared directory so adding or bumping an app
  * keeps every app in sync automatically.
@@ -54,8 +54,8 @@ object SisterApps {
             name = "Live Guard",
             tamilName = "கைபேசி காவலன்",
             tagPrefix = "live-guard",
-            version = "3.14",
-            publishedVersion = "3.14",
+            version = "3.17",
+            publishedVersion = "3.17",
             packageName = "com.universalrp.cleansweep",
             aboutLabel = "Live Guard — GitHub release",
         ),
@@ -170,6 +170,13 @@ object SisterApps {
             aboutLabel = "Android TV Guard (டிவி காவலன்) — Android TV release",
         ),
         SisterApp(
+            id = "appdisabler", name = "System App Disabler (சிஸ்டம் செயலி முடக்கி)",
+            tamilName = "சிஸ்டம் செயலி முடக்கி",
+            tagPrefix = "system-app-disabler", version = "0.5.5", publishedVersion = "0.5.1",
+            packageName = "com.universalrp.appdisabler",
+            aboutLabel = "System App Disabler (சிஸ்டம் செயலி முடக்கி) — GitHub release",
+        ),
+        SisterApp(
             id = "weeklymoney", name = "Weekly Money", tamilName = "வார வசூல்",
             tagPrefix = "weekly-money", version = "1.7", publishedVersion = "1.7",
             packageName = "com.universalrp.weeklymoney.preview.notebook",
@@ -186,12 +193,6 @@ object SisterApps {
             tagPrefix = "tamilan-store", version = "0.22", publishedVersion = "0.22",
             packageName = "com.universalrp.tamilanstore", aboutLabel = "தமிழன் / Tamilan Store — GitHub release",
         ),
-        SisterApp(
-            id = "appdisabler", name = "System App Disabler", tamilName = "சிஸ்டம் செயலி முடக்கி",
-            tagPrefix = "system-app-disabler", version = "0.5.5", publishedVersion = "0.5.1",
-            packageName = "com.universalrp.appdisabler",
-            aboutLabel = "System App Disabler (சிஸ்டம் செயலி முடக்கி) — GitHub release",
-        ),
     )
 
     /** Official project hub links shown consistently across all RP Ideas About screens. */
@@ -203,7 +204,7 @@ object SisterApps {
         "Legacy Mirror Repository" to LEGACY_MIRROR_URL,
     )
 
-    /** `label to url` for all sixteen RP Ideas Android apps. */
+    /** `label to url` for all eighteen RP Ideas Android apps. */
     fun releaseLinks(): List<Pair<String, String>> =
         all.map { it.aboutLabel to releaseUrl(it) }
 
