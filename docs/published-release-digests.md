@@ -14,6 +14,12 @@
 - [Tamilan-Keyboard-v1.10.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.10/Tamilan-Keyboard-v1.10.apk): 193,776 bytes; SHA-256 `0dfade77c0982159f373656e81cf58e56857f5d32a4c0961663bb2ff3aeb6da0`; version 1.10, code 20; signer `7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d`.
 - Built and exercised in the Android 8.1 and 15 emulators in [run 47748698791](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/47748698791) (artifact 16030205690); the owner installed this exact signed APK, confirmed the pad’s Send and Paste with WhatsApp, and asked for publication. Published by [run 47751575484](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/47751575484) without rebuilding. [Release note](../releases/tamilan-keyboard-v1.10.md)
 
+## Live Guard 3.16 — CI-built release, not phone-tested
+
+- [CleanSweep-v3.16.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.16/CleanSweep-v3.16.apk): 14,867,371 bytes; SHA-256 `914c13a4f590e9369573a7def50b5d580ec7f80aa5961d17fae23568451f4c0d`; version 3.16, code 121; signer `7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d`.
+- One fix: the Tamil calendar line said today's weekday before sunrise. The owner reported it on 9 December 2026 — "If today news announcement started before sunrise, or before 6 am, it would say Thursday as Wednesday". A Tamil day opens at the place's sunrise, so `TamilDayPreamble.tamilDayFor` now returns yesterday before it, and the news watcher asks for that instead of `LocalDate.now()`. Green candidate run [48434088862](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/48434088862); published by [48438352075](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/48438352075). No new permission against 3.15. [Release note](../releases/live-guard-v3.16.md)
+- **Same caveat as 3.15**: a CI build of source that has not run on a phone, not an exact-byte promotion of an installed APK.
+
 ## Live Guard 3.15 — CI-built release, not phone-tested
 
 - [CleanSweep-v3.15.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.15/CleanSweep-v3.15.apk): 14,866,907 bytes; SHA-256 `ad806078e1d233000d39b5f8ee544ab8f399d75a2495bec4cb86bea4081f0779`; version 3.15, code 120; signer `7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d`.
