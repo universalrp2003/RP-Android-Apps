@@ -35,8 +35,8 @@ fun SmsMessagingLimitNotice(tamil: Boolean, palette: GuardPalette) {
     SectionCard(palette = palette) {
         Text(if (tamil) "SMS-only பயன்முறை மற்றும் தனியுரிமை" else "SMS-only mode and privacy", color = palette.accent)
         Text(
-            if (tamil) "MMS பெறுதல்/அனுப்புதல் இல்லை. MMS தேவைப்பட்டால் முழுமையான செய்திச் செயலியை இயல்புநிலையாக வைத்திருங்கள். குரல் தரவுப் பகிர்வுக்கு தனி ஒப்புதல் தேவை. மூலநிரலை ஆய்வு செய்யலாம்; அது பாதுகாப்புச் சான்றிதழ் அல்ல."
-            else "MMS receiving/sending is not implemented. Keep a full messaging app as default if you need MMS. Cloud voice needs separate consent. Source is open for audit, not a safety certificate.",
+            if (tamil) "MMS பெறுதல்/அனுப்புதல் இல்லை. MMS தேவைப்பட்டால் முழுமையான செய்திச் செயலியை இயல்புநிலையாக வைத்திருங்கள். அறிவிப்புக் குரல் போனின் உள்ளமைந்த பேச்சு எந்திரத்தைப் பயன்படுத்துகிறது. மூலநிரலை ஆய்வு செய்யலாம்; அது பாதுகாப்புச் சான்றிதழ் அல்ல."
+            else "MMS receiving/sending is not implemented. Keep a full messaging app as default if you need MMS. Voice announcements use the phone's built-in speech engine. Source is open for audit, not a safety certificate.",
             color = palette.textMuted, style = MaterialTheme.typography.bodySmall,
         )
         TextButton(onClick = {
