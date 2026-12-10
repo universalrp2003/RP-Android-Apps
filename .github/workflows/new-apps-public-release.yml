@@ -63,7 +63,7 @@ jobs:
             tamilanstore)
               echo 'module=tamilanstore' >> "$GITHUB_OUTPUT"
               echo 'version=0.24' >> "$GITHUB_OUTPUT"
-              echo 'code=25' >> "$GITHUB_OUTPUT"
+              echo 'code=26' >> "$GITHUB_OUTPUT"
               echo 'slug=tamilan-store' >> "$GITHUB_OUTPUT"
               echo 'label=Tamilan-Store' >> "$GITHUB_OUTPUT"
               ;;
@@ -182,7 +182,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: tamilan-store-0.24-android15-evidence
-          path: store-023-upgrade-results/
+          path: store-024-upgrade-results/
           retention-days: 14
           if-no-files-found: warn
 
