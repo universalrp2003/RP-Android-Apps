@@ -19,11 +19,11 @@ class FreshInstallMigrationTest(unittest.TestCase):
         site = (ROOT / 'site/index.html').read_text()
         pages = (ROOT / '.github/workflows/pages.yml').read_text()
         releases = (
-            ('sms-guard-v1.1.20', 'SMS-Guard-v1.1.20.apk', '1.1.20', 12790000, '1120000011200000112000001120000011200000112000001120000011200000'),
+            ('sms-guard-v1.1.20', 'SMS-Guard-v1.1.20.apk', '1.1.20', 12791772, '79d81de9b988a01dab93e00382fdbfd7c91c647d810ed228d4fa63f7f500e755'),
             ('vasanthi-ai-v1.1.6', 'Vasanthi-AI-v1.1.6.apk', '1.1.6', 45794346, '5b59ba8dbe7cf2624ac3e50000547350dd6b6af846f38a39010e2ba5feadc829'),
             ('oor-arivippu-v1.1.26', 'Oor-Arivippu-v1.1.26.apk', '1.1.26', 12941104, '96ff45915749f5f1a851ff246ee9ddcd0b83886b3d1017e6ab5f22661d17d22c'),
             ('daily-vault-v0.5', 'DailyVault-v0.5.apk', '0.5', 11712552, '8842606659442a1e2b8c7d28fd2affac56bb40c0bc679acf86785f3167903d55'),
-            ('tamilan-store-v0.24', 'Tamilan-Store-v0.24.apk', '0.24', 24160000, '0240000002400000024000000240000002400000024000000240000002400000'),
+            ('tamilan-store-v0.24', 'Tamilan-Store-v0.24.apk', '0.24', 24168168, 'f392f287d3ae1b2638aefd94384f9d57db5e304549c42f72c68978625d9339f7'),
             ('elderly-launcher-v1.8', 'Elderly-Launcher-v1.8.apk', '1.8', 11538139, '6f633cd543dee244a0a231efe9a8ac71ec6c891ae258867c6307f0e938f3f46c'),
             ('voice-notes-v1.3.4', 'Voice-Notes-v1.3.4.apk', '1.3.4', 13135195, '1aa2ea8eb1037098881ce4a0a4329b6164f77a77e0ab31112610fa2d03f8094a'),
             ('live-guard-v3.17', 'CleanSweep-v3.17.apk', '3.17', 14867783, '18ff12e67537cb4ab3ca9f3ea14cba3e704017e33319c0fd195dbd370014d195'),

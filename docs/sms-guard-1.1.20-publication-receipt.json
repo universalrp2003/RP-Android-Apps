@@ -1,0 +1,16 @@
+{
+  "release_id": 476881969,
+  "asset_id": 860983241,
+  "published_at": "2026-12-10T15:23:46Z",
+  "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/sms-guard-v1.1.20/SMS-Guard-v1.1.20.apk",
+  "apk_bytes": 12791772,
+  "apk_sha256": "79d81de9b988a01dab93e00382fdbfd7c91c647d810ed228d4fa63f7f500e755",
+  "publisher_run": 48578667378,
+  "publisher_commit": "b7e6b327",
+  "rebuilt": true,
+  "rebuilt_from_source": "b7e6b327",
+  "owner_tested_candidate_run": null,
+  "owner_tested_source": null,
+  "physical_device_tested": false,
+  "bytes": 12791772
+}

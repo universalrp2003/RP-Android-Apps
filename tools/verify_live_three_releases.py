@@ -79,6 +79,7 @@ def main():
     checks = [('Oor-Arivippu-v1.1.17.apk', json.loads((ROOT/'docs/oor-trip-1.1.17-publication-receipt.json').read_text())),
               ('SMS-Guard-v1.1.18.apk', json.loads((ROOT/'docs/sms-guard-1.1.18-publication-receipt.json').read_text())),
           ('SMS-Guard-v1.1.19.apk', json.loads((ROOT/'docs/sms-guard-1.1.19-publication-receipt.json').read_text())),
+          ('SMS-Guard-v1.1.20.apk', json.loads((ROOT/'docs/sms-guard-1.1.20-publication-receipt.json').read_text())),
               ('SMS-Guard-v1.1.17.apk', json.loads((ROOT/'docs/sms-guard-1.1.17-publication-receipt.json').read_text())),
               ('SMS-Guard-v1.1.16.apk', json.loads((ROOT/'docs/sms-guard-1.1.16-historical-mirror.json').read_text())),
               ('CleanSweep-v2.97.apk', json.loads((ROOT/'docs/live-guard-2.97-publication-receipt.json').read_text())),
@@ -113,7 +114,8 @@ def main():
     checks.append(('Tamilan-Store-v0.15.apk', json.loads((ROOT/'docs/tamilan-store-0.15-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Store-v0.16.apk', json.loads((ROOT/'docs/tamilan-store-0.16-publication-receipt.json').read_text())))
     # 0.22 is the mirrored current build; 0.20 stays byte-checked from its immutable GitHub release.
-    current_names.add('Tamilan-Store-v0.23.apk')
+    current_names.add('Tamilan-Store-v0.24.apk')
+    checks.append(('Tamilan-Store-v0.24.apk', json.loads((ROOT/'docs/tamilan-store-0.24-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Store-v0.23.apk', json.loads((ROOT/'docs/tamilan-store-0.23-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Store-v0.22.apk', json.loads((ROOT/'docs/tamilan-store-0.22-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Store-v0.20.apk', json.loads((ROOT/'docs/tamilan-store-0.20-publication-receipt.json').read_text())))
@@ -164,7 +166,7 @@ def main():
         assert 0 < pin['bytes'] < 120_000_000
         if name not in current_names:
             # Retain immutable historical releases, but not duplicate Pages mirrors.
-            historical_tags = {'Elderly-Launcher-v1.7.apk': 'elderly-launcher-v1.7', 'SMS-Guard-v1.1.18.apk': 'sms-guard-v1.1.18', 'SMS-Guard-v1.1.17.apk': 'sms-guard-v1.1.17', 'SMS-Guard-v1.1.16.apk': 'sms-guard-v1.1.16', 'CleanSweep-v2.82.apk': 'live-guard-v2.82', 'CleanSweep-v3.05.apk': 'live-guard-v3.05', 'CleanSweep-v3.14.apk': 'live-guard-v3.14', 'CleanSweep-v3.15.apk': 'live-guard-v3.15', 'CleanSweep-v3.16.apk': 'live-guard-v3.16'}
+            historical_tags = {'Elderly-Launcher-v1.7.apk': 'elderly-launcher-v1.7', 'SMS-Guard-v1.1.19.apk': 'sms-guard-v1.1.19', 'SMS-Guard-v1.1.18.apk': 'sms-guard-v1.1.18', 'SMS-Guard-v1.1.17.apk': 'sms-guard-v1.1.17', 'SMS-Guard-v1.1.16.apk': 'sms-guard-v1.1.16', 'CleanSweep-v2.82.apk': 'live-guard-v2.82', 'CleanSweep-v3.05.apk': 'live-guard-v3.05', 'CleanSweep-v3.14.apk': 'live-guard-v3.14', 'CleanSweep-v3.15.apk': 'live-guard-v3.15', 'CleanSweep-v3.16.apk': 'live-guard-v3.16'}
             url = pin.get('url') or ('https://github.com/universalrp2003/RP-Android-Apps/releases/download/' + historical_tags[name] + '/' + name)
             assert url and url.startswith('https://github.com/universalrp2003/RP-Android-Apps/releases/download/') and url.endswith('/'+name)
             with urllib.request.urlopen(url, timeout=60) as response:
