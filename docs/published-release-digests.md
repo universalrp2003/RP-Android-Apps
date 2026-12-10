@@ -14,6 +14,12 @@
 - [Tamilan-Keyboard-v1.10.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.10/Tamilan-Keyboard-v1.10.apk): 193,776 bytes; SHA-256 `0dfade77c0982159f373656e81cf58e56857f5d32a4c0961663bb2ff3aeb6da0`; version 1.10, code 20; signer `7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d`.
 - Built and exercised in the Android 8.1 and 15 emulators in [run 47748698791](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/47748698791) (artifact 16030205690); the owner installed this exact signed APK, confirmed the pad’s Send and Paste with WhatsApp, and asked for publication. Published by [run 47751575484](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/47751575484) without rebuilding. [Release note](../releases/tamilan-keyboard-v1.10.md)
 
+## Live Guard 3.17 — CI-built release, not phone-tested
+
+- [CleanSweep-v3.17.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.17/CleanSweep-v3.17.apk): 14,867,783 bytes; SHA-256 `18ff12e67537cb4ab3ca9f3ea14cba3e704017e33319c0fd195dbd370014d195`; version 3.17, code 122; signer `7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d`.
+- The owner's 10 December request: no date before sunrise, and sunrise/sunset in the line. A pre-sunrise bulletin now reads headlines only (`TamilDayPreamble.dayHasTurned`), the day is not spent, and the line carries `சூரிய உதயம் காலை 6:20, சூரிய அஸ்தமனம் மாலை 5:42` computed for the saved place. Green candidate [48464474189](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/48464474189) after one compile fix (`kotlin.math.floor`); published by [48466319231](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/48466319231). No new permission against 3.16. [Release note](../releases/live-guard-v3.17.md)
+- **Same caveat as 3.15/3.16**: a CI build of source that has not run on a phone.
+
 ## Live Guard 3.16 — CI-built release, not phone-tested
 
 - [CleanSweep-v3.16.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.16/CleanSweep-v3.16.apk): 14,867,371 bytes; SHA-256 `914c13a4f590e9369573a7def50b5d580ec7f80aa5961d17fae23568451f4c0d`; version 3.16, code 121; signer `7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d`.
