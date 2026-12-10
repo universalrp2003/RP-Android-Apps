@@ -7,7 +7,7 @@
 - **Catalog:** the Store now lists the 18 regular apps. The archived Expense Tracker (செலவு கண்காணிப்பு) and Tamil Podcast Player (கதை சொல்லி) were removed from Store listings; their past releases remain on GitHub.
 - **One permission added:** `WRITE_EXTERNAL_STORAGE`, used only to save to Downloads on Android 9 and below (declared with `maxSdkVersion 28`). Android 10 and newer need no storage permission for this feature.
 - Same-key update in place over 0.22: install the new APK on top — update without uninstalling or clearing data; all Store preferences, saved downloads settings and app data stay, and no local data is lost.
-- The exact 0.23 bytes were **not installed on a phone**. They passed the full JVM unit suite, release lint, signing, the badging check and the signed 0.22-to-0.23 emulator upgrade test only; no physical-device test was run for these bytes.
+- The exact 0.23 bytes were **not installed on a phone**. They passed the full JVM unit suite, release lint, signing, the badging check and the signed 0.22-to-0.23 same-key emulator upgrade test ([candidate run 48534392627](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/48534392627): same UID, private file, language and motion preferences preserved) only; no physical-device test was run for these bytes.
 
 ## தமிழ்
 
