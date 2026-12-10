@@ -277,7 +277,7 @@ STORE_CANDIDATE_VERSION = "0.24"
 def _version_tuple(text):
     """'3.14' -> (3, 14); a trailing letter is ignored so '1.2b' cannot crash the compare."""
     return tuple(int(part) for part in re.findall(r"\d+", text)[:2]) or (0,)
-STORE_PUBLISHED_VERSION = "0.23"
+STORE_PUBLISHED_VERSION = "0.24"
 
 
 def module_version(module: str) -> str:
