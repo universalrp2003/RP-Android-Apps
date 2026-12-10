@@ -7,11 +7,11 @@
       "name": "SMS Guard (குறுஞ்செய்தி காவலன்)",
       "tamilName": "குறுஞ்செய்தி காவலன்",
       "packageName": "com.universalrp.smsguard",
-      "version": "1.1.19",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/sms-guard-v1.1.19/SMS-Guard-v1.1.19.apk",
+      "version": "1.1.20",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/sms-guard-v1.1.20/SMS-Guard-v1.1.20.apk",
       "size": 12791772,
-      "sha256": "10c76827f850264927ccf3e27d1d380650ec81c39868b7b572752aeefbc1b3b5",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/sms-guard-v1.1.19"
+      "sha256": "79d81de9b988a01dab93e00382fdbfd7c91c647d810ed228d4fa63f7f500e755",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/sms-guard-v1.1.20"
     },
     {
       "id": "liveguard",

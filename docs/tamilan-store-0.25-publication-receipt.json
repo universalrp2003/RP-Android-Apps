@@ -1,0 +1,19 @@
+{
+  "tag": "tamilan-store-v0.25",
+  "version": "0.25",
+  "version_code": 27,
+  "release_id": 477041502,
+  "asset_id": 861465155,
+  "published_at": "2026-12-10T17:28:57Z",
+  "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.25/Tamilan-Store-v0.25.apk",
+  "bytes": 24168200,
+  "apk_sha256": "79f5536f2404b11f8a6fe2a52234d0303a262d36dad7f4028a8adac8fa278e10",
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "rebuilt": true,
+  "owner_reports_working": false,
+  "physical_device_hash_matched": false,
+  "candidate_run": 48599892952,
+  "publisher_run": 48601621713,
+  "publisher_commit": "341fc6bd",
+  "notes": "Published from the arena/50ac0d17-rp-android-apps branch by the marker-gated new-apps-public-release workflow. Bakes the published SMS Guard 1.1.20 digest into the bundled catalog so LiveCatalog.validate accepts the live website feed again and SMS Guard downloads pass their hash check. The signed 0.22-to-0.25 same-key upgrade on an Android 15 emulator preserved the UID, a private file, language and motion preferences and listed Phone to Phone. Not installed on a phone; no physical-device hash matched, and Play Protect plus every device model remain unverified."
+}

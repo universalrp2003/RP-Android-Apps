@@ -271,13 +271,13 @@ RELEASE_TAG_PREFIX = {
 # The Store's published version: the module, the shared directory and the site move together, so
 # this constant is the published number, not a candidate ahead of it. Bump it in the same commit that
 # publishes new Store bytes.
-STORE_CANDIDATE_VERSION = "0.23"
+STORE_CANDIDATE_VERSION = "0.25"
 
 
 def _version_tuple(text):
     """'3.14' -> (3, 14); a trailing letter is ignored so '1.2b' cannot crash the compare."""
     return tuple(int(part) for part in re.findall(r"\d+", text)[:2]) or (0,)
-STORE_PUBLISHED_VERSION = "0.23"
+STORE_PUBLISHED_VERSION = "0.25"
 
 
 def module_version(module: str) -> str:
@@ -716,7 +716,7 @@ def verify_about_links() -> None:
     shared_links = "fun releaseLinks()" in sister_apps_source
     if shared_links:
         expected_sister_tags = (
-            'tagPrefix = "sms-guard"', 'version = "1.1.19"',
+            'tagPrefix = "sms-guard"', 'version = "1.1.20"',
             'tagPrefix = "live-guard"', 'publishedVersion = "3.17"',
             'tagPrefix = "ramesh-radio"', 'version = "1.33"',
             'tagPrefix = "pulseeq"', 'version = "1.11"',
