@@ -104,7 +104,7 @@ object CompactWidgetPolicy {
             "CYCLONE_SEVERE" -> {
                 hero = label("Storm!", "புயல்!")
                 statusLabel = label("Cyclone / storm warning!", "அவசர புயல் எச்சரிக்கை!")
-                brief = label("Regional bulletin · open details", "பிராந்திய அறிக்கை · விவரங்களைத் திறக்கவும்")
+                brief = label("Disaster bulletin · open details", "பேரிடர் அறிக்கை · விவரங்களைத் திறக்கவும்")
             }
             "VERY_HEAVY_RAIN" -> {
                 hero = label("Heavy!", "கனமழை!")

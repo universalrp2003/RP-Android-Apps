@@ -75,4 +75,10 @@ class NewsDisasterUpdatesTest {
     @Test fun unnamedSavedHomeMustBeConfirmedBeforeDisasterSpeech() { WeatherAlertStore.savePlace(c,home.copy(name="Home",details=""));assertNull(NewsDisasterUpdates.origin(c,now)) }
     @Test fun savedReferenceTownIsReturnedWithoutMovingCoordinates() { WeatherAlertStore.savePlace(c,home.copy(name="Alangudi",details="Pudukkottai"));val o=NewsDisasterUpdates.origin(c,now)!!;assertEquals("Alangudi, Pudukkottai",o.placeName);assertEquals(home.latitude,o.lat,0.0) }
 
+    // Reference-point accuracy, owner 10 December 2026: "For the location which is accurate tell that
+    // one." The choice between fixes is pure, so it is tested directly instead of through LocationManager.
+    @Test fun accurateFixWinsOverNewerSloppyFix() { val older=NewsDisasterUpdates.DeviceFix(10.0,78.0,now-240_000,20f);val newer=NewsDisasterUpdates.DeviceFix(10.01,78.01,now-60_000,900f);assertEquals(older,NewsDisasterUpdates.pickFix(listOf(newer,older),now)) }
+    @Test fun newestFixWinsOnlyWhenAccuracyIsEqual() { val older=NewsDisasterUpdates.DeviceFix(10.0,78.0,now-240_000,20f);val newer=NewsDisasterUpdates.DeviceFix(10.0,78.0,now-30_000,20f);assertEquals(newer,NewsDisasterUpdates.pickFix(listOf(older,newer),now)) }
+    @Test fun staleFixIsNeverTheReferencePoint() { assertNull(NewsDisasterUpdates.pickFix(listOf(NewsDisasterUpdates.DeviceFix(10.0,78.0,now-NewsDisasterPolicy.GPS_FRESH_MS-1,5f)),now)) }
+    @Test fun fixTooFuzzyToNameItsOwnTownIsRejected() { assertNull(NewsDisasterUpdates.pickFix(listOf(NewsDisasterUpdates.DeviceFix(10.0,78.0,now,251f)),now));assertNotNull(NewsDisasterUpdates.pickFix(listOf(NewsDisasterUpdates.DeviceFix(10.0,78.0,now,250f)),now)) }
 }

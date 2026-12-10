@@ -11,13 +11,18 @@ EXPECTED = {
     "com.universalrp.cleansweep.weather.RainForecastDetailsTest": 4,
     "com.universalrp.cleansweep.data.ServingSignalPolicyTest": 18,
     "com.universalrp.cleansweep.notify.PillSignalPolicyTest": 16,
+    "com.universalrp.cleansweep.data.TamilDayPreambleTest": 8,
+    # 11 Dec 2026: the Tamil calendar line stopped being a typed-in table. These eight cases are the
+    # computed almanac itself - month starts, lunar days and the fortnight boundary, each asserted
+    # against a printed almanac or a published eclipse time rather than against the code.
+    "com.universalrp.cleansweep.data.PanchangamTest": 8,
     "com.universalrp.cleansweep.data.NewsLanguageDefaultTest": 4,
     "com.universalrp.cleansweep.ui.LiveGuardAboutPolicyTest": 4,
     "com.universalrp.cleansweep.data.SimSignalPolicyTest": 12,
     "com.universalrp.cleansweep.data.RainNoticePolicyTest": 6,
     "com.universalrp.cleansweep.notify.NoSignalPolicyTest": 8,
     "com.universalrp.cleansweep.notify.NoSignalBeepTest": 6,
-    "com.universalrp.cleansweep.widget.DisasterWidgetCacheTest": 15,
+    "com.universalrp.cleansweep.widget.DisasterWidgetCacheTest": 16,
     "com.universalrp.cleansweep.data.NetworkSplitDayTest": 8,
     "com.universalrp.cleansweep.ui.HomeCompactPolicyTest": 4,
     "com.universalrp.cleansweep.notify.DisasterUpdateNotifierTest": 14,
@@ -28,7 +33,7 @@ EXPECTED = {
     "com.universalrp.cleansweep.data.SecurityIdentityPolicyTest": 12,
     "com.universalrp.cleansweep.data.FeatureDiscoveryTest": 29,
     "com.universalrp.cleansweep.data.NewsDisasterPolicyTest": 34,
-    "com.universalrp.cleansweep.data.NewsDisasterUpdatesTest": 41,
+    "com.universalrp.cleansweep.data.NewsDisasterUpdatesTest": 45,
     "com.universalrp.cleansweep.data.NewsSpeechFormattingTest": 12,
     "com.universalrp.cleansweep.ui.DisasterWebPolicyTest": 12,
     "com.universalrp.cleansweep.voice.StableNetworkWindowTest": 6,
@@ -50,7 +55,10 @@ EXPECTED = {
     "com.universalrp.cleansweep.ai.SecurityAiPromptTest": 9,
     "com.universalrp.cleansweep.data.ReadingPolicyTest": 10,
     "com.universalrp.cleansweep.data.PhoneAgeEstimatorTest": 12,
-    "com.universalrp.cleansweep.data.NewsPolicyTest": 22,
+    # unshipped (8 Dec 2026): +4 entity-decoding cases — decimal, hexadecimal and upper-case
+    # &#X…; numeric references, an astral-plane code point reaching a parsed headline,
+    # unrepresentable references left byte-for-byte untouched, and decoding staying single-pass.
+    "com.universalrp.cleansweep.data.NewsPolicyTest": 26,
     "com.universalrp.cleansweep.data.BatteryValuePolicyTest": 11,
     "com.universalrp.cleansweep.ai.AssistantEvidencePolicyTest": 10,
     "com.universalrp.cleansweep.widget.WidgetReadingPolicyTest": 12,

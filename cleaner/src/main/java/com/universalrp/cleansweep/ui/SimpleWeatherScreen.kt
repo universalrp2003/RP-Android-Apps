@@ -342,11 +342,11 @@ private fun SimpleDisasterPanel(home: WeatherPlaceCandidate, gps: WeatherPlaceCa
             OutlinedButton(onClick = { busy = true; scope.launch {
                 try { batch = withContext(Dispatchers.IO) { DisasterReports.fetch(place.latitude, place.longitude) }; at = System.currentTimeMillis() }
                 finally { busy = false }
-            } }, enabled = !busy) { Text(if (busy) watchWords("Checking…", "சரிபார்க்கிறது…") else watchWords("Check regional reports", "பிராந்திய அறிக்கைகளைச் சரிபார்")) }
+            } }, enabled = !busy) { Text(if (busy) watchWords("Checking…", "சரிபார்க்கிறது…") else watchWords("Check disaster reports", "பேரிடர் அறிக்கைகளைச் சரிபார்")) }
             batch?.let { b ->
                 Text(watchWords("Checked ", "சரிபார்த்தது ") + weatherClock(at), style = MaterialTheme.typography.bodySmall)
-                if (b.failedTypes.isNotEmpty()) Text(watchWords("Some reports unavailable—not an all-clear.", "சில அறிக்கைகள் கிடைக்கவில்லை; அபாயம் இல்லை என்பதல்ல."))
-                if (b.reports.isEmpty() && b.failedTypes.isEmpty()) Text(watchWords("No recent matching regional GDACS reports. Check official local warnings below.", "சமீபத்திய பொருந்தும் பிராந்திய GDACS அறிக்கை இல்லை. கீழே அதிகாரப்பூர்வ உள்ளூர் எச்சரிக்கைகளைப் பார்க்கவும்."))
+                if (b.failedTypes.isNotEmpty()) Text(watchWords("Some reports unavailable.", "சில அறிக்கைகள் கிடைக்கவில்லை."))
+                if (b.reports.isEmpty() && b.failedTypes.isEmpty()) Text(watchWords("No recent matching GDACS reports. Check official warnings below.", "சமீபத்திய பொருந்தும் GDACS அறிக்கை இல்லை. கீழே அதிகாரப்பூர்வ எச்சரிக்கைகளைப் பார்க்கவும்."))
                 b.reports.forEach { report ->
                     val type = when (report.type) { "TC" -> watchWords("Cyclone", "புயல்"); "FL" -> watchWords("Flood", "வெள்ளம்"); else -> watchWords("Earthquake", "நிலநடுக்கம்") }
                     Text(report.name + " · " + type + " · GDACS " + report.alert)
@@ -358,7 +358,7 @@ private fun SimpleDisasterPanel(home: WeatherPlaceCandidate, gps: WeatherPlaceCa
             Text(watchWords("Official local weather warnings", "அதிகாரப்பூர்வ உள்ளூர் வானிலை எச்சரிக்கைகள்"), style = MaterialTheme.typography.titleMedium)
             Text(watchWords("IMD rain/thunderstorm warnings are not automatically imported here. No matching GDACS report does not mean no IMD warning. Open the official source below and check affected district, issuer, issue time and valid-until time. An expired advisory is not a current warning.",
                 "IMD மழை/இடி எச்சரிக்கைகள் இங்கு தானாக இறக்குமதி செய்யப்படவில்லை. GDACS அறிக்கை இல்லாததால் IMD எச்சரிக்கை இல்லை என்பதல்ல. கீழே அதிகாரப்பூர்வ மூலத்தைத் திறந்து மாவட்டம், வழங்குநர், வெளியீட்டு நேரம், செல்லுபடிக் காலத்தைச் சரிபார்க்கவும். காலாவதியான அறிக்கை தற்போதைய எச்சரிக்கை அல்ல."), style = MaterialTheme.typography.bodySmall)
-            Text(watchWords("Regional reports are not local impact warnings. GDACS Green is not an all-clear for your place.", "பிராந்திய அறிக்கை உள்ளூர் பாதிப்பு எச்சரிக்கை அல்ல. GDACS பச்சை என்பது உங்கள் இடத்தில் அபாயம் இல்லை என்பதல்ல."), style = MaterialTheme.typography.bodySmall)
+            Text(watchWords("This check does not cover your place; official warnings are below.", "இந்தச் சரிபார்ப்பு உங்கள் இடத்தை உள்ளடக்காது; அதிகாரப்பூர்வ எச்சரிக்கைகள் கீழே."), style = MaterialTheme.typography.bodySmall)
             FlowRow {
                 TextButton(onClick = { website = "https://www.gdacs.org/" }) { Text(watchWords("GDACS map", "GDACS வரைபடம்")) }
                 TextButton(onClick = { website = DisasterWebPolicy.tomorrowForPlace(place) }) { Text("Tomorrow.io") }

@@ -26,13 +26,15 @@ class PillSignalPolicyTest {
         }
     }
 
-    // 3.14: Wi-Fi is measured from dBm like the SIM, but it is labelled "W" so the two radios can
-    // never be confused in a few pixels of pill.
-    @Test fun wifiLabelCarriesItsOwnLetterAndTheSimScale() {
+    // 3.14 asked for a letter, December 2026 asked for it removed: the Wi-Fi reading is now a bare
+    // percentage, distinguished only by coming first and by the shared dBm scale. Both numbers must
+    // still come from the same scale, or a weak Wi-Fi link would read as a strong SIM signal.
+    @Test fun wifiLabelComesFirstWithoutALetterAndSharesTheSimScale() {
         val labels = PillSignalPolicy.labels(listOf(first), PillSignalPolicy.Mode.FIRST,
             WifiLink(connected = true, dbm = -60))
-        assertEquals(listOf("W 80%", "47%"), labels.map { it.text })
+        assertEquals(listOf("80%", "47%"), labels.map { it.text })
         assertEquals(listOf(2, 1), labels.map { it.tone })
+        assertTrue("no radio may carry a letter any more", labels.none { it.text.any { c -> c.isLetter() } })
     }
     @Test fun wifiLabelIsHiddenOnMobileData() {
         val labels = PillSignalPolicy.labels(listOf(first), PillSignalPolicy.Mode.FIRST,

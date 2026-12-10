@@ -78,7 +78,9 @@ object DisasterUpdateNotifier {
             val type = when (e.type) { "TC" -> if (tamil) "புயல்" else "Cyclone"; "FL" -> if (tamil) "வெள்ளம்" else "Flood"; else -> if (tamil) "நிலநடுக்கம்" else "Earthquake" }
             val title = "$type · ${e.name.take(90)}"
             val time = DateTimeFormatter.ofPattern("d MMM h:mm a z").withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(advisory))
-            val body = "$source · $time" + if (tamil) ". பிராந்திய அறிக்கை; உள்ளூர் பாதிப்புக் கணிப்பு அல்ல." else ". Regional report, not a local impact prediction."
+            // Owner, 9 December 2026: no "regional report, not a local impact prediction" on the alert
+            // surfaces. Source and timestamp stay, because those are what make the line checkable.
+            val body = "$source · $time"
             val open = PendingIntent.getActivity(c, e.key.hashCode(), Intent(Intent.ACTION_VIEW, Uri.parse(url)),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val notification = NotificationCompat.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_stat_data)

@@ -604,3 +604,238 @@ Owner now authorizes publication of this corrected Live Guard version only, afte
 - Promotion41312659562/job124866111589 SUCCESS. Public release430611845/APK698463228/checksum698463220 at2026-11-01T13:44:12Z, exact11521755B/SHA13ce20550e9493f6492a399e5bfad72d8fdd95af9e7d0838b7fd0219f543bfec. Sourcec4331d91/artifact13085047634, no rebuild. Draft/public downloads verified; prior public asset identities/digests preserved. Never rerun this now-completed publisher or replace public tag/assets.
 - Website/feeds/source directory advance only after this successful publication. Three manually reviewed owner screenshot crops exclude all contacts/status/navigation bars and strip EXIF; matching Store assets staged for a future authorized Store build only. Current public Store0.9 and other accepted APKs remain unchanged. Gallery byte pins/provenance in docs/launcher-1.7-gallery-review.json. No raw owner screenshots added.
 - Main-only Pages verification now checks live HTML/date/12+13-app feeds, all four exact public APK/ZIP pairs and all three safe Launcher gallery images. Source302Python/localization checks passed; final branch CI/merge/deployment/live result must still be observed before claiming website complete. Owner acceptance is not independent installed-phone hash, actual hardware audio, emergency call, Google or all-OEM proof.
+
+## Live Guard — owner UI corrections, 9 December 2026
+
+- Owner reviewed live-phone screenshots of the Rain & safety screen, the widget and the notification path,
+  and gave five direct instructions. Recorded here because two of them supersede earlier standing lines.
+- **"Remove that word everywhere" — the regional/local qualifier is off every user-facing disaster
+  surface.** Applies to the spoken add-on (`NewsDisasterPolicy.speech`), the silent notification body
+  (`DisasterUpdateNotifier`), the widget rows and state lines (`DisasterWidgetCache`,
+  `CompactWidgetPolicy`), the what's-new copy (`FeatureUpdatesNotice`) and the weather screen
+  (`SimpleWeatherScreen`). **This supersedes** the "keep one concise regional-not-local qualification"
+  requirement in the 2 November 2026 disaster-speech correction above.
+- Asked in the same review, immediately after: **"remove `not an all-clear` / `ஆபத்தில்லை என்பதல்ல`
+  also"** — done on all four widget states, the weather screen line and the IMD fallback note. The two CI
+  gates (`test_liveguard_293_corrections.py`, `test_liveguard_signal_followup.py`) used to require those
+  literals; they now require the **state names** instead ("No matching GDACS reports in this check",
+  "unavailable", "need refresh", "cached report") and additionally assert the removed wording is absent.
+  So the surviving property is behavioural rather than a slogan: a widget state must always say *what the
+  check was*, and must never render silence as a result. The older line above — "no local
+  rain-measurement/all-clear claim" — still forbids asserting safety either way, and the code comment on
+  `DisasterWidgetCache.display` keeps that rule where the next reader will find it.
+- **Cyclone speech shape, exactly as asked:** place named once with the distance from it — "ஆலங்குடியில்
+  இருந்து 800 கிலோமீட்டர் தொலைவில் இருக்கிறது. அங்கு காற்றின் வேகம் 76 கிலோமீட்டர்." No "சேமித்த இடம்" and no
+  "கைப்பேசி இருப்பிடம்" lead: how the fix was obtained is our pipeline detail, not user information. Source
+  and dated position stay, so the numbers remain checkable.
+- **Rain graph: no plot when nothing is falling.** A window whose samples are all `0.0 mm/h` drew an empty
+  framed chart on the screen and in the widget. Decision is one function, `RainChartPolicy.allDry`, used by
+  both surfaces. An empty window is NOT dry and a non-finite/negative rate is NOT dry: "no data" and "no
+  rain" stay different statements.
+- **Status pill: no `W` letter.** The Wi-Fi reading is a bare percentage now, told apart from the SIM only
+  by coming first and by the shared dBm scale. The instrumentation test asserts that order.
+- **Tamil day preamble is now implemented** (10 December 2026) — see the subsection below. This was the
+  last open item from this review.
+
+### 10 December 2026 — Tamil calendar line opens the day's first news bulletin
+
+Owner's request, 9 December 2026, in his words: "இன்று 10 டிசம்பர், கார்த்திகை 24 வியாழன்
+தேய்பிறை ... according to that day, then start news; if அம்மாவாசை or பௌர்ணமி, need to
+say". Implemented as `cleaner/src/main/java/com/universalrp/cleansweep/data/TamilDayPreamble.kt`, spoken
+from `NewsHeadlinesVoiceWatcher.playBatch` via `bulletinLeadAndDayPreamble(app, tamil)`.
+
+- **Once a day, not once a bulletin.** `pendingOpening` peeks, `markOpened` commits, and the commit sits on
+  the same `if (spoken)` condition that consumes headlines. Two consequences worth knowing: a bulletin that
+  never plays (TTS unavailable, cancelled, user in another app) does NOT burn today's line, and the two
+  callers that only test whether a script would be blank cannot spend it either. That is why
+  `prependWeatherSafetyLead` stayed side-effect-free instead of being folded into the new helper — it has
+  three call sites, two of which are blankness checks.
+- **Trust is split by part, and the split is in the code comments.** Tamil solar month/day number and
+  weekday are arithmetic over a published 2026-2027 sankranti table (`MONTH_STARTS`); the owner's own
+  example falls out of it (Karthigai 1 = Tue 17 Nov 2026, so 10 Dec 2026 = Karthigai 24, Thursday). Paksha
+  is a mean-synodic approximation, measured here against the almanac: one day late on the 9 Dec new moon,
+  within hours of the 24 Dec full moon. Amavasai/pournami are **never computed** — only read from
+  `LUNAR_DAYS`, where each entry carries its own `source` string, because two published 2026 almanacs
+  disagree on whether the new moon was 8 or 9 December. A date absent from that table says nothing.
+- **An unresolved disagreement, asked about rather than guessed.** The owner's example sentence says
+  "10 டிசம்பர் ... தேய்பிறை", but 10 December 2026 is the day after the 9 December amavasai, i.e. the
+  first day of வளர்பிறை (waxing) in the amanta convention this repo assumes. The app therefore says
+  வளர்பிறை for that date. Either the example's phase word was illustrative rather than a claim about
+  that specific day, or the owner reads paksha by the temple/panchangam sequence. Raised with him on
+  10 December 2026; if he confirms the second reading, the fix is one line in `isWaxing`'s caller, not a
+  rewrite. Do not "correct" the app to match the example sentence without his confirmation.
+- **Extending it is a data edit.** `MONTH_STARTS` and `LUNAR_DAYS` are the only places to touch for 2028.
+  A date outside both degrades to "இன்று 5 மே, ஞாயிறு" (Gregorian date + Tamil weekday) instead of
+  inventing a month boundary.
+- **Test and gate moves, same commit:** new `TamilDayPreambleTest` (6 cases) is pinned in
+  `tools/verify_cleaner_regressions.py` (95 suites / 976 declarations), mirrored in
+  `tools/verify_cleaner_next_update_source.py` and `tools/tests/test_liveguard_295_corrections.py`;
+  `tools/tests/test_liveguard_news_voice.py` gained three assertions pinning the peek/commit rule and kept
+  the original `if (spoken) markHeadlinesAnnounced(app, batch, tamil)` needle untouched.
+  `tools/promote_verified_liveguard_297.py` still pins 940/92 on purpose — that is the evidence for the
+  RELEASED 3.14 APK and is re-based at publish time, not now.
+- **Not verified here:** no JDK/Gradle in this workspace, so `Ran 123 tests / OK` is the python gates only.
+  CI is the first execution of `TamilDayPreambleTest`, and for spoken Tamil the owner's ear is the real
+  acceptance test.
+
+- **Correction, same day: `fce80e1` broke the build and it stayed broken through `b3d39a7`.** CI's
+  published excerpt (`git show <ci-bot commit>:ci-build-failure.md`) shows `:cleaner:testDebugUnitTest`
+  failing on `NewsDisasterPolicyTest.placeIsNamedAndItsSourceIsNeverAnnounced` and
+  `cycloneHasNameReferencePlaceAndFieldSources` - both still required the qualifier that commit deleted.
+  Fixed alongside `TamilDayPreamble.kt`'s adjacent-string-literal syntax error (legal in Java, not Kotlin).
+  Two standing rules follow:
+  1. Kotlin does not concatenate adjacent string literals. Always write the `+`.
+  2. `python3 -m unittest discover -s tools/tests -p 'test_liveguard_*.py'` proves nothing about Kotlin.
+     After editing `cleaner/src/**/*.kt`, fetch and read the newest `ci-build-failure.md` and treat a red
+     `build` check as unfinished work. `cfade1a` built green; `fce80e1` did not - so "the python gates pass"
+     is never a reason to call an Android change done.
+
+### 10 December 2026 — wind disclaimer removed, and distances use whichever location is accurate
+
+- **"remove the இது உள்ளூர் காற்றல்ல also"** — `OfficialCycloneBulletin.speech` no longer appends
+  "; இது உள்ளூர் காற்றல்ல" / ", not local wind" in either language. His 9 December "remove that word
+  everywhere" did reach this phrase, so my 10 December hesitation was overruled rather than answered. The
+  sentence now carries the meaning by itself: it opens "புயல் நிலை:" / "Observed at", so the figure is
+  plainly the storm's reported wind at its reported position. `OfficialCyclonePolicyTest`
+  `englishAndTamilNeverClaimLocalWind` kept its original Tamil and English needles with the polarity
+  flipped, so it proves absence instead of presence — the needles were copied from production, which is why
+  nothing had to be retyped.
+- **"For the location which is accurate tell that one"** — refines the standing line at the 234 bullet
+  ("fresh optional phone GPS else explicitly saved home"): the fix must be fresh *and* accurate.
+  `NewsDisasterUpdates.pickFix` ranks fresh device fixes by `accuracyM`, newest only as a tie-break, and
+  rejects anything fuzzier than `REFERENCE_MAX_ACCURACY_M` (250 m). Before this, `maxByOrNull { it.time }`
+  let a 900 m network fix from a minute ago beat a 20 m GPS fix from four minutes ago, and the announcement
+  could name a town the phone was not in. The home widget had its own branch inside `prepare()` that forced
+  the saved home town even when the news path used the phone; that branch is gone and both surfaces resolve
+  one origin.
+- **What did NOT change, and why it matters:** the saved home place is still the fallback whenever no fix
+  qualifies, and a device fix is only used when a place name within 1.2 km confirms it. The bulletin speaks
+  a town name, so the distance and the town must be the same point — an unnamed accurate fix would make the
+  announcement say a distance from a place it cannot name.
+- **Gates moved in the same commit:** `test_liveguard_293_corrections.py` used to pin
+  `if (widgetOnly) WeatherAlertStore.savedPlace(c)` as proof that the widget path stayed independent; it now
+  pins the unified `NewsDisasterUpdates.origin(c, now)` call, the presence of `pickFix`, and the ABSENCE of
+  the old hard-wiring. `NewsDisasterUpdatesTest` gains four `pickFix` cases (41 → 45) — total 980
+  declarations / 95 suites in `verify_cleaner_next_update_source.py` and
+  `tools/tests/test_liveguard_295_corrections.py`.
+- **Still unverified locally, as always:** no JDK here. `tools/verify_apps_localization.py` and the 123
+  python gates pass, but the Kotlin only executes on CI — and `git fetch && git show <ci-bot
+  commit>:ci-build-failure.md` is the only proof that `pickFix`, the flipped test polarity and the Tamil
+  string surgery actually compiled.
+
+### 10 December 2026 — refinement round: rain axis auto-scales, widget goes rain-only when there is no threat
+
+Asked what "only the graph and widget need to refined" should mean, the owner chose **better scale for
+light rain** (graph) and **storm rows only when relevant** (widget). Both are now in, and both reverse a
+decision this file used to defend, so the reversals are named:
+
+- **The rain axis is per-window, not fixed.** `RainChartPolicy.axisMax` snaps the axis top to the smallest
+  of `AXIS_STEPS` (0.5, 1, 2.5, 5, 7.5, 10 mm/h) that contains the window's peak. Previously a 0.4 mm/h
+  window filled 4% of the frame, i.e. the same flat line at the floor that `allDry` was introduced to stop
+  drawing. Three limits, and they are the whole design: never above the old 10 mm/h cap (heavy rain still
+  looks heavy and still earns the cap warning), an all-zero/NaN/empty window keeps the full axis rather
+  than collapsing into a maximally-zoomed nothing, and **the axis value is printed** on all three renderers
+  (`axisLabel` in words on the screen, a tick label in the widget and notification bitmaps) because a
+  zoomed axis is only honest if the reader can see the zoom.
+- **`fixedAbsoluteIntensityDoesNotMagnifyDrizzle` was renamed** to `fixedAxisStillMapsIntensityAbsolutely`
+  and keeps its arithmetic: the absolute mapping still exists and the legends still quote it. That test
+  used to argue that magnifying drizzle was wrong; the owner has decided the opposite for the chart, so do
+  not restore the fixed axis "for comparability" without asking him again.
+- **`heightFraction`/`clipped` no longer default their axis.** There are three renderers of this one chart
+  (`ui/RainForecastChart`, `widget/RainWidgetImage`, `work/RainChartImage`) plus the widget's text summary.
+  A default argument would have let two of them scale and two stay flat, which is the exact inconsistency
+  the owner is looking at on his home screen.
+- **Widget storm rows: present only when something threatens the saved place.**
+  `DisasterWidgetCache.display` now returns `RAIN_ONLY` (an internal empty-string marker, named so the
+  python gates pin the decision rather than a sentence) when the check **completed** and found nothing in
+  range, and `CleanSweepWidget` skips the section instead of reserving a row for an empty TextView. The
+  sentence "No matching GDACS reports in this check" is gone from the product. **What did not change:** every
+  unclean state still names itself - no home set, fetch failed, news off, scope moved, stale, some feeds
+  unavailable. That is where the December 2026 "silence must not read as safety" duty now lives, and
+  `test_liveguard_293_corrections.py` / `test_liveguard_signal_followup.py` were moved to assert
+  `RAIN_ONLY` plus the absence of the removed sentence.
+- **Origin resolution is split on purpose, and a comment in `NewsDisasterUpdates.prepare` says why.** The
+  spoken bulletin measures from `pickFix` - the most accurate fresh device fix (owner: "For the location
+  which is accurate tell that one"). The widget keeps the saved home town, because
+  `DisasterWidgetCache.save()` clears its whole cache when a bulletin origin is >1.2 km from home. A first
+  attempt unified both and would have blanked his home widget every time he travels; that is reverted in
+  `cbd1d31` and the 293 gate now pins both halves so neither drifts back.
+- **Paksha question CLOSED, no code change.** Asked whether the day after the 9 December amavasai is
+  வளர்பிறை or தேய்பிறை, the owner confirmed **வளர்பிறை** - the amanta reading the implementation
+  already uses (fortnight begins the day after the new moon). His 9 December example sentence's phase word
+  was therefore illustrative, not a claim about that date. Do not "match the example" by flipping
+  `isWaxing`; the question is answered.
+- **Counts moved with the code:** `NewsDisasterUpdatesTest` 41→45 (`pickFix`), `DisasterWidgetCacheTest`
+  15→16 (rain-only + broken-states split), `RainChartPolicyTest` 7→11 (axis ladder, caps, labels) - totals
+  981 declarations / 95 suites in `verify_cleaner_next_update_source.py` and
+  `tools/tests/test_liveguard_295_corrections.py`.
+
+## Live Guard — the Tamil calendar line is computed, not tabulated — 11 December 2026
+
+Owner asked for the almanac content to come from the sky over the user's own place instead of dates typed
+into the app: **"actually you can use the same data from that websites. it must be for that place."**
+`data/Panchangam.kt` is new and `TamilDayPreamble.kt` no longer holds a single dated table.
+
+- **Astronomy, not a table.** Meeus' low-precision solar theory (~0.01°), the principal terms of his ch.47
+  lunar theory (~0.1°), Lahiri ayanamsa. New-moon instants land within **1–4 minutes** of the greatest-eclipse
+  times of 8 Apr 2024, 12 Aug 2026 and 6 Feb 2027, and within a minute of the 14 Mar 2025 total lunar eclipse.
+  Those are published facts, not almanac opinion, and `PanchangamTest` asserts them.
+- **Both of the tables' failure modes are gone.** `MONTH_STARTS` stopped at 2027 and `LUNAR_DAYS` held two
+  dates; past their end the line went stale, then silent, with nothing to show it had gone wrong. Every
+  expected value in the tests was read from a printed almanac (or NASA), never from this code.
+- **The Tamil day runs sunrise to sunrise, and that is the whole trick.** The Sun enters Dhanu (மார்கழி)
+  at 00:37 IST on 17 December 2026 — before that morning's sunrise — so the printed almanac calls
+  **16 December** Margazhi 1. A calendar-date comparison of the ingress says 17 and is wrong for four of the
+  twelve months. `Panchangam.sunriseUtcMillis` is therefore part of the calendar, not decoration: all twelve
+  2026-27 month starts reproduce exactly, including Karthigai 17 Nov–15 Dec and `கார்த்திகை 24` on
+  10 December, the owner's own example.
+- **Amavasai / pournami name the civil date the syzygy falls on, not the tithi at sunrise.** The 30th tithi
+  runs out about **five minutes** before Chennai sunrise on 9 December 2026, so a tithi-at-sunrise rule is
+  a coin toss that a truncated lunar series cannot call — and it prints 8 December while every Tamil almanac
+  read so far prints 9. Naming the day of the instant gives 9 December 2026, 24 December 2026 (also
+  `மார்கழி 9`, as the almanac has it), 8 January 2027, 24 November 2026, 8 April 2024, 12 August 2026
+  and 6 February 2027 — seven independent dates, all matching.
+- **The paksha and the named day can no longer contradict each other.** `isWaxing` compares the newest
+  amavasai with the newest pournami instead of reading a mean-synodic moon age, so the fortnight is bounded
+  by the same two instants that produce the spoken word அமாவாசை. The old mean model put the
+  December 2026 new moon a day late and could have called the amavasai day itself வளர்பிறை.
+- **The answer is read for the saved home place** (`placeFor`): its latitude/longitude decide sunrise, the
+  device zone decides which civil date an instant falls on, and Chennai (+05:30) is only the fallback when
+  nothing is saved yet. Kanyakumari, Chennai and Delhi agree on 16 December 2026 = மார்கழி 1, which is
+  the expected result for places inside one zone; the mechanism is the same one that moves the answer for a
+  place whose sunrise falls the other side of an ingress.
+- **`LunarDay.source` became `LunarDay.detail`.** A table's provenance was an almanac's name; a computed
+  day's provenance is the instant it was named for ("new moon at 06:14 local time on 2026-12-09"), so a
+  day that looks wrong is re-checked against the sky instead of argued about.
+- **Counts:** new suite `data.PanchangamTest` with 8 own-line cases, `data.TamilDayPreambleTest` stays at 6
+  (rewritten for the place-aware API) — totals **989 declarations / 96 suites** in
+  `verify_cleaner_regressions.py`, `verify_cleaner_next_update_source.py` and
+  `tools/tests/test_liveguard_295_corrections.py`. `docs/crypto-posture-inventory.json` regenerated
+  (707 → 708 Kotlin files). 123 python gates OK, localization PASS.
+- **How this was verified without a Kotlin toolchain:** the arithmetic was prototyped in Python first, then
+  the finished Kotlin was transcribed *back* into Python statement for statement — same loop bounds, same
+  sunrise scan starting a day before the ingress — and the almanac assertions were run through that
+  transcription. Two port bugs were caught that way (a forward-only sunrise scan that lost the after-midnight
+  ingress, and a search window too short to bracket a synodic month). Still not proof of compilation:
+  `build` on CI is the only Kotlin signal.
+- **A sunrise is anchored to the local date that was asked for, not to a raw Meeus day number.** The first
+  version returned the right clock time on the wrong day: `sunriseUtcMillis(CHENNAI, 2026-12-24)` gave
+  2026-12-23 06:27 IST, because `n = floor(jd − 2451545.012 + lon/360)` is anchored to midnight at
+  Greenwich and at east longitudes its first candidate is the previous evening's transit. `sunriseUtcMillis`
+  now tries `n-1 … n+2` and returns the candidate whose local date matches; the per-candidate arithmetic
+  lives in `sunriseForTransitDay` and is unchanged. **Keep the `localDateOf(candidate) == date` check** — it
+  is the assertion the old code failed.
+- **Why that bug survived the Python transcription:** the prototypes only ever printed `HH:mm`, and a Chennai
+  sunrise is 06:27 on both 23 and 24 December. The twelve month starts were unmoved because `monthStart`
+  scans four candidate sunrises and keeps the last at or before the ingress, so a uniformly-early sunrise
+  landed inside that window and the scan answered the same day. **A wrong instant that cancels downstream is
+  still wrong**: assert the date of a computed instant, not just its clock string, and re-run the dependent
+  table when the routine underneath changes even if the immediate test numbers are unchanged.
+- **Verified on CI, 9 December 2026:** `build` = success (`:cleaner:testDebugUnitTest`, 989 declarations) and
+  `verify` = success (`tools/tests` + `verify_apps_localization`) on `d12b8dd`. An earlier `verify` failure on
+  `8d367ef` was in the `radio` job's lint/assemble step, not in the python gates, and did not recur; its log
+  blob had expired before it could be read, so treat it as self-clearing unless it comes back.
+- **Sunrise spot-checks after the fix** (computed, compared with published times, all within a minute):
+  Chennai 06:27 on 23 Dec, 06:27 on 24 Dec, 06:28 on 25 Dec, 05:43 on 21 Jun, 06:34 on 15 Jan, 05:56 on 14 Apr.
+  Delhi 07:10, Kanyakumari 06:29, Dubai 07:01, Singapore 07:02, New York 07:17 for 24 December (within five
+  minutes; Kanyakumari is the loosest of them).

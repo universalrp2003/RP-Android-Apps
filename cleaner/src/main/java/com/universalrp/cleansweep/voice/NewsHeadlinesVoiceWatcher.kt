@@ -15,6 +15,7 @@ import com.universalrp.cleansweep.data.NewsHeadline
 import com.universalrp.cleansweep.data.NewsPolicy
 import com.universalrp.cleansweep.data.NewsSpeechSanitizer
 import com.universalrp.cleansweep.data.TamilInfoStripRepo
+import com.universalrp.cleansweep.data.TamilDayPreamble
 import com.universalrp.cleansweep.data.WeatherAlertStore
 import com.universalrp.updates.CallGuard
 import kotlinx.coroutines.Dispatchers
@@ -308,7 +309,7 @@ object NewsHeadlinesVoiceWatcher {
         val fingerprint=com.universalrp.cleansweep.data.NewsPreferences.fingerprint(app)
         if(batch.any {it.preferenceFingerprint.isNotEmpty() && it.preferenceFingerprint!=fingerprint}) return@withContext false
         val tamil = lang == AppLang.TA
-        val lead = prependWeatherSafetyLead(app, "", tamil)
+        val (lead, preambleDate) = bulletinLeadAndDayPreamble(app, tamil)
         if (batch.isEmpty()) return@withContext false
         val updates = com.universalrp.cleansweep.data.NewsDisasterUpdates
         val draft = updates.prepare(app)?.let { updates.reserve(app, it.events, it.origin, System.currentTimeMillis(), it.fingerprint) }
@@ -335,6 +336,10 @@ object NewsHeadlinesVoiceWatcher {
             )
             completed = spoken
             if (spoken) markHeadlinesAnnounced(app, batch, tamil)
+            // Same success condition as headline consumption: the day's calendar line is spent only once
+            // it has actually been heard, so a cancelled or failed read leaves it pending for the next
+            // bulletin instead of silently losing today's date.
+            if (spoken) preambleDate?.let { TamilDayPreamble.markOpened(app, it) }
             spoken
         } finally {
             if (draft != null) updates.finish(app, draft, completed)
@@ -345,12 +350,45 @@ object NewsHeadlinesVoiceWatcher {
      * Folds an active Very Heavy Rain / Cyclone warning for the user's location into the FRONT of the
      * news bulletin (bilingual), so the spoken announcement leads with life-safety info. Returns the
      * original [newsScript] unchanged when no severe weather is active or there is nothing to read.
+     *
+     * Side-effect free on purpose: two callers use this only to decide whether a bulletin would be
+     * blank, and those calls must not consume anything the speaking path still needs.
      */
     private fun prependWeatherSafetyLead(context: Context, newsScript: String, tamil: Boolean): String {
         val lead = runCatching { WeatherAlertStore.readSafetyLeadSpeech(context) }.getOrNull() ?: return newsScript
         val leadText = (if (tamil) lead.second else lead.first).trim()
         if (leadText.isBlank()) return newsScript
         return (leadText + " " + newsScript).trim()
+    }
+
+    /**
+     * What goes in front of the day's headlines in the audio that actually plays: the life-safety lead
+     * first, then the Tamil calendar line, then the headlines.
+     *
+     * The calendar line is spoken on the FIRST bulletin of the calendar day only (the owner asked for it
+     * "every day at first news announcement time", not before every read). This only *peeks* it and hands
+     * the date back; `playBatch` commits it after the audio completes. The two callers that merely test
+     * for blankness keep using the side-effect-free helper above, otherwise the day's single line would
+     * be spent on a check that never says anything out loud.
+     */
+    private fun bulletinLeadAndDayPreamble(context: Context, tamil: Boolean): Pair<String, java.time.LocalDate?> {
+        // The Tamil day, not the civil date, and nothing at all before sunrise. The owner asked for the
+        // straightforward version on 10 December 2026: "dont announce date and other details if news
+        // announced before sunrise, just announce date etc details after sunrise news announcement so all
+        // will be accurate". So a pre-dawn bulletin reads the headlines only, the day's line is not spent,
+        // and the first bulletin after sunrise carries the date, paksha and the sunrise/sunset times.
+        val nowMs = System.currentTimeMillis()
+        val today = runCatching { TamilDayPreamble.tamilDayFor(context, nowMs) }.getOrNull()
+        val preamble = today?.let {
+            runCatching { TamilDayPreamble.pendingOpeningNow(context, nowMs, tamil) }.getOrNull()
+        }
+        val dayText = preamble?.let { (if (tamil) it.second else it.first).trim() }.orEmpty()
+        val lead = runCatching { WeatherAlertStore.readSafetyLeadSpeech(context) }.getOrNull()
+        val leadText = lead?.let { (if (tamil) it.second else it.first).trim() }.orEmpty()
+        // The date is handed back only when its line is in the text, so the caller can spend it on
+        // success and leave tomorrow's first bulletin untouched if this one never got spoken.
+        return listOf(leadText, dayText).filter { it.isNotBlank() }.joinToString(" ").trim() to
+            today.takeIf { dayText.isNotBlank() }
     }
 }
 

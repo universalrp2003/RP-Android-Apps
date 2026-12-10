@@ -1,0 +1,800 @@
+#!/usr/bin/env python3
+"""Derive the repository's cryptographic posture inventory from source, never from memory.
+
+Action item 1 of the 2 December 2026 ONCD/NSA/CISA guidance is "inventory where cryptography is
+used". The lesson of `docs/investigations/2026-12-08-ai-news-screening.md` is that such an
+inventory is only worth having if it is re-derived: the screening found that nothing in 1,082
+non-generated Kotlin files can even *ask* for a post-quantum TLS group, and that claim is exactly
+the kind that silently stops being true the moment someone adds a dependency.
+
+So the numbers in `docs/crypto-posture-inventory.json` are produced by this file from the tree, and
+`tools/tests/test_crypto_posture_inventory.py` fails CI when the committed document and the source
+disagree. Run `--check` locally, `--write` to refresh the document after a deliberate change.
+
+Fail-closed by construction: an unclassified network endpoint, a missing module, or a new TLS
+control keyword is an error, never a warning. Nothing here opens a socket.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import pathlib
+import re
+import subprocess
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+INVENTORY = ROOT / "docs" / "crypto-posture-inventory.json"
+SCHEMA = "rp-crypto-posture/1"
+
+# --- derivation patterns ---------------------------------------------------------------------
+
+URL_HOST = re.compile(r"(?:https?|wss?)://([A-Za-z0-9._-]+)")
+
+# WebRTC ICE servers are written `stun:host:port` and `turn:host:443?transport=tcp` — no `//`, so
+# URL_HOST never saw any of them. That was a real blind spot, not a cosmetic one: a TURN relay
+# forwards the call's media and is configured with a username and password, and a STUN server answers
+# with the device's public address. An inventory that claims to classify "every network endpoint" and
+# misses both is worse than no inventory, because it reads like coverage.
+#
+# Two shapes have to be handled at once, and they pull in opposite directions:
+#
+#  * ICE URLs appear both bare (`turn:host:443`) and slashed (`turn://host:443?transport=tcp`), so the
+#    separator is `{0,2}` slashes rather than required.
+#  * `turn:` is an ordinary English word. Demanding a host character immediately after the optional
+#    slashes is what keeps the Tamil UI string "turn: மற்றும் turns: URL-களை…" out of the results:
+#    prose has a space there, an ICE URL never does.
+#
+# tools/tests/test_crypto_posture_inventory.py pins both directions, because a pattern written to pass one
+# of them tends to silently break the other.
+ICE_HOST = re.compile(r"(?:stuns?|turns?):(?:/{0,2})([A-Za-z0-9._-]+)")
+INCLUDE = re.compile(r'include\("(:[A-Za-z0-9_-]+)"\)')
+PROJECT_DIR = re.compile(r'project\("(:[A-Za-z0-9_-]+)"\)\.projectDir = file\("([^"]+)"\)')
+MIN_SDK = re.compile(r"minSdk\s*=\s*(\d+)")
+OKHTTP = re.compile(r"com\.squareup\.okhttp3:okhttp:([0-9][^\"'\s]*)")
+CONSCRYPT = re.compile(r"org\.conscrypt:[A-Za-z0-9_.-]+:([0-9][^\"'\s]*)")
+
+# Keywords that would mean the app itself chooses TLS parameters. Each one being absent is a
+# recorded fact in the document, so the day one appears the document must be updated on purpose.
+TLS_CONTROLS = {
+    "SSLContext": r"\bSSLContext\b",
+    "ConnectionSpec": r"\bConnectionSpec\b",
+    "namedGroups": r"\bnamedGroups\b",
+    "setNamedGroups": r"\bsetNamedGroups\b",
+    "Conscrypt": r"\bConscrypt\b",
+    "ProviderInstaller": r"\bProviderInstaller\b",
+    "X509TrustManager": r"\bX509TrustManager\b",
+    "HostnameVerifier": r"\bHostnameVerifier\b",
+    "TLSv1.3": r"\bTLSv1\.3\b",
+    "TLSv1.2": r"\bTLSv1\.2\b",
+}
+
+HTTP_STACKS = {
+    "HttpURLConnection": r"\bHttpURLConnection\b",
+    "OkHttpClient": r"\bOkHttpClient\b",
+    "WebView": r"\bWebView\b",
+}
+
+# Public-key algorithm identities that live in the tree: label -> (file, exact needle). The needles
+# are what must stay findable, so a suite change fails the gate instead of quietly rewriting it.
+PUBLIC_KEY_MARKERS = {
+    "openmls_native_suite": (
+        "secretmessage/native/src/lib.rs", "MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519"),
+    "mls_rs_native_suite": (
+        "secretmessage/native-mls-rs/src/lib.rs", "CipherSuite::CURVE25519_AES128"),
+    "user_visible_suite": (
+        "secretmessage/wifi-test/app/src/main/java/com/rpideas/secretmessage/wifitest/ConnectionDiagram.kt",
+        "MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519"),
+}
+
+# How PRIVACY.md refers to a host when it does not print the hostname. Without this the gap list
+# would claim Microsoft and MalwareBazaar are undisclosed just because the file says
+# "the selected TTS provider" or "MalwareBazaar" instead of the DNS name.
+DISCLOSURE_ALIASES = {
+    "speech.platform.bing.com": ("microsoft's edge read-aloud", "edge read-aloud",
+        "speech.platform.bing.com", "text-to-speech provider", "tts provider"),
+    "mb-api.abuse.ch": ("malwarebazaar", "abuse.ch", "mb-api.abuse.ch"),
+    "www.virustotal.com": ("virustotal",),
+    "safebrowsing.googleapis.com": ("safe browsing", "safebrowsing.googleapis.com"),
+    "security.cloudflare-dns.com": ("cloudflare", "security.cloudflare-dns.com"),
+    "api.kilo.ai": ("kilo", "api.kilo.ai"),
+    "text.pollinations.ai": ("pollinations",),
+    "oai.endpoints.kepler.ai.cloud.ovh.net": ("ovhcloud", "ovh"),
+    "pollinations.ai": ("pollinations",),
+    "api.postalpincode.in": ("india post", "postalpincode"),
+    "api.open-meteo.com": ("open-meteo", "open-meteo", "api.open-meteo.com"),
+    "geocoding-api.open-meteo.com": ("open-meteo geocoding", "open-meteo"),
+    "api.tomorrow.io": ("tomorrow.io",),
+    "api.github.com": ("github",),
+    "github.com": ("github",),
+    "universalrp2003.github.io": ("universalrp2003.github.io", "official website"),
+    "at1.api.radio-browser.info": ("radio-browser",),
+    "de1.api.radio-browser.info": ("radio-browser",),
+    "de2.api.radio-browser.info": ("radio-browser",),
+    "nl1.api.radio-browser.info": ("radio-browser",),
+    "secretmessage-relay.universalrp2003.workers.dev": ("secret message", "relay", "workers.dev"),
+    "api.met.no": ("met norway", "api.met.no"),
+    "www.gdacs.org": ("gdacs",),
+    "rsmcnewdelhi.imd.gov.in": ("imd", "rsmc"),
+    "sachet.ndma.gov.in": ("sachet", "ndma"),
+    "tile.openstreetmap.org": ("openstreetmap",),
+}
+
+# --- curated classification ------------------------------------------------------------------
+
+# Endpoints that can carry user content off the device. Growing this set is an owner decision,
+# exactly like the undeclared-cleartext set in tools/tests/test_cleartext_posture.py.
+USER_CONTENT = {
+    "speech.platform.bing.com": "Cloud HD voice: spoken announcement text, which for SMS Guard can "
+        "include sender names, SMS content and amounts. Opt-in since Vasanthi/SMS Guard 1.1.15, "
+        "disclosed in PRIVACY.md.",
+    "openrouter.ai": "Live Guard custom AI provider; prompt content leaves the device.",
+    "api.groq.com": "Live Guard custom AI provider; prompt content leaves the device.",
+    "api.openai.com": "Live Guard custom AI provider; prompt content leaves the device.",
+    "generativelanguage.googleapis.com": "Live Guard custom AI provider; prompt content leaves the device.",
+    "integrate.api.nvidia.com": "Live Guard custom AI provider; prompt content leaves the device.",
+    "pollinations.ai": "Live Guard custom AI provider; prompt content leaves the device.",
+    "text.pollinations.ai": "Live Guard custom AI provider chat-completions endpoint; prompt content "
+        "leaves the device.",
+    "api.kilo.ai": "Live Guard custom AI provider gateway (api.kilo.ai/api/gateway/chat/completions); "
+        "prompt content leaves the device.",
+    "oai.endpoints.kepler.ai.cloud.ovh.net": "Live Guard custom AI provider OpenAI-compatible endpoint; "
+        "prompt content leaves the device.",
+    "api.duckduckgo.com": "Live Guard web lookup: the user's query text is sent as a URL parameter.",
+    "html.duckduckgo.com": "Live Guard web lookup: the user's query text is sent as a URL parameter.",
+    "secretmessage-relay.universalrp2003.workers.dev": "Secret Message / Phone to Phone test relay "
+        "(wss). It cannot read MLS application messages but sees IP addresses, connection times and "
+        "volume; documented in README.md and docs/secret-message-security-design.md.",
+    "standard.relay.metered.ca": "Phone-to-Phone Wi-Fi test's shipped TURN defaults. A TURN relay is "
+        "not metadata the way a STUN server is: when the peers cannot connect directly it forwards the "
+        "call's own media, and it is used with a username and password. Any relay the user pastes "
+        "instead of these examples is invisible to source, which is why build-time-relay-hosts-invisible "
+        "is an open issue rather than a closed one.",
+    "safebrowsing.googleapis.com": "SMS Guard link scanner: hostnames and URLs from the user's SMS are "
+        "sent to Google Safe Browsing with an API key. Disclosed in PRIVACY.md.",
+    "security.cloudflare-dns.com": "SMS Guard link scanner: SMS link hostnames are resolved through "
+        "Cloudflare DNS-over-HTTPS. Disclosed in PRIVACY.md.",
+    "mb-api.abuse.ch": "Live Guard malware lookup sends APK SHA-256 hashes (not APK files) to "
+        "MalwareBazaar. Disclosed in PRIVACY.md.",
+    "www.virustotal.com": "Optional malware lookup: APK SHA-256 hash, only when the user configures a key.",
+}
+
+# Endpoints whose value is the client's own address or connection metadata.
+CLIENT_IP_VISIBLE = {
+    "api.ipify.org": "Public-IP display / network tools: the requester's IP address is the answer.",
+    "ipapi.co": "Public-IP plus approximate locality lookup.",
+    "ipinfo.io": "Public-IP plus approximate locality lookup.",
+    "stun.cloudflare.com": "Phone-to-Phone Wi-Fi test STUN server "
+        "(ConnectionDiagram.STUN_SERVERS). A STUN binding response tells the server the device's public "
+        "IP and port mapping. No call content and no credentials, but the address is the disclosure.",
+    "stun.l.google.com": "The second STUN server in that same list; same disclosure as "
+        "stun.cloudflare.com.",
+    "speed.cloudflare.com": "Speed test: test traffic only, connection metadata by nature.",
+}
+
+# Endpoints that carry a credential or requested coordinates rather than message content.
+CREDENTIAL_OR_LOCATION = {
+    "api.tomorrow.io": "Tomorrow.io timeline and radar map tiles: coordinates, plus an optional "
+        "personal API key held in Android Keystore.",
+    "api.met.no": "MET Norway location forecast fallback: coordinates in the query.",
+    "api.open-meteo.com": "Open-Meteo forecast fallback: coordinates in the query.",
+    "geocoding-api.open-meteo.com": "Open-Meteo geocoding: a user-entered place or PIN string.",
+    "nominatim.openstreetmap.org": "OpenStreetMap Nominatim reverse geocoding: latitude and longitude "
+        "in the query. PRIVACY.md describes geocoding as a category but does not name this host.",
+    "api.bigdatacloud.net": "BigDataCloud reverse geocoding: latitude and longitude in the query. "
+        "PRIVACY.md does not name this host.",
+    "api.postalpincode.in": "Public India Post PIN directory: a 6-digit PIN entered by the user.",
+    "api.github.com": "Release metadata lookups; CI tokens belong to tooling, not to the apps.",
+}
+
+# Integrity-protected download paths: confidentiality matters least, substitution matters most.
+INTEGRITY_PROTECTED_DOWNLOADS = {
+    "github.com": "Signed release APKs over HTTPS; digest + size + package/version + signer pin are "
+        "re-checked before installer handoff, so a later decryption of the channel does not make a "
+        "substituted file valid.",
+    "universalrp2003.github.io": "Update checks and the Store catalog over HTTPS; catalog entries are "
+        "validated field by field and last-known-good is retained.",
+}
+
+# Hosts opened in the browser from an in-app button or shown as an official/reference page. No app
+# data is appended, so nothing private leaves the app - but a wrong host here sends a user to the
+# wrong company, which is what OFFICIAL_PAGE_HOSTS below checks.
+USER_FACING_PAGES = {
+    "app.tomorrow.io": "'Get a free Tomorrow.io key' link (SharedWeatherRuntime.TOMORROW_KEYS_URL).",
+    "docs.tomorrow.io": "Tomorrow.io documentation link.",
+    "www.metered.ca": "Phone-to-Phone Wi-Fi test's 'Open Relay setup page' button "
+        "(DirectTurnSettingsPanel.kt:162) opens Metered's OpenRelay documentation in the browser: a "
+        "handoff to a third-party site, not a request the app itself makes.",
+    "weather.tomorrow.io": "Tomorrow.io weather pages referenced from weather code and docs.",
+    "docs.virustotal.com": "VirusTotal setup documentation link in SMS Guard.",
+    "developers.google.com": "Safe Browsing get-started documentation link in SMS Guard.",
+    "www.bbc.com": "'BBC தமிழ்' button opens the browser.",
+    "www.openstreetmap.org": "OpenStreetMap copyright/attribution link.",
+    "www.polimernews.com": "Polimer News live-TV link in Ramesh Radio.",
+    "rbi.org.in": "Reserve Bank of India, quoted inside a banking-safety awareness message body.",
+    "www.indiapost.gov.in": "India Post parcel-status link quoted inside a message body.",
+    "sbi.co.in": "Member of SMS Guard's known-bank domain set used for phishing comparison.",
+    "shizuku.rikka.app": "Shizuku installation documentation.",
+    "aistudio.google.com": "Provider documentation link shown in Live Guard AI settings.",
+    "console.cloud.google.com": "Provider console link shown in Live Guard AI settings.",
+    "console.groq.com": "Provider console link shown in Live Guard AI settings.",
+    "platform.openai.com": "Provider console link shown in Live Guard AI settings.",
+    "build.nvidia.com": "Provider console link shown in Live Guard AI settings.",
+    "privacy.microsoft.com": "Microsoft privacy statement, opened from the SMS Guard cloud-voice "
+        "consent dialog - the consent screen points the user at the provider's own policy.",
+    "www.tom-orrow.io": "Live Guard's TomOrrowLink.OFFICIAL_PAGE. This is Tomorrow.io's own campaign "
+        "domain, not a lookalike: the page identifies itself as 'Tom Orrow - The man who knows the "
+        "weather | Tomorrow.io', carries a 'Born and raised at Tomorrow.io' link to "
+        "https://www.tomorrow.io/, links the company's Facebook and LinkedIn, and the same creative "
+        "runs inside the vendor's own app (package co.climacell.climacell). 'Tom Orrow' is the brand "
+        "reading tomorrow.io out loud as a person's name, so the hyphen is the point. Verified "
+        "2026-12-08 by fetching the live page; see official_page_hosts_proof.",
+}
+
+# Strings in production source that look like hosts but never become a request from the app.
+NOT_A_REQUEST = {
+    "www.w3.org": "SSML and XML namespace declarations; parsed as a URI, never fetched.",
+    "creativecommons.org": "Licence deed URLs inside image credits and about text.",
+    "commons.wikimedia.org": "Image source attribution strings.",
+    "upload.wikimedia.org": "Attribution URLs recorded alongside reference media.",
+    "thumb.wikimedia.org": "Attribution thumbnail URLs recorded alongside reference media.",
+    "en.wikipedia.org": "Source attribution links for reference material.",
+    "zenodo.org": "Dataset citation links in research notes.",
+    "anchor.fm": "Episode attribution and feed-link text in podcast tooling.",
+    "103.x.x.x": "Comment inside SMS Guard's link scanner describing a raw-IP phishing pattern.",
+    "192.168.1.5": "LAN example address in Secret Message strings.",
+    "sbi-pan-kyc.top": "A synthetic phishing example inside a demo message body, not a destination.",
+    "oor-family-relay": "Token inside a Regex that validates BuildConfig.FAMILY_SERVICE_URL; the real "
+        "family-relay host is supplied at build time and is therefore NOT visible in source. That is "
+        "an inventory gap, recorded in the open issues.",
+    "rsmcnewdelhi": "Short form of the IMD RSMC host inside a constructed URL string.",
+}
+
+# Public-data lookups: feeds, station directories, station streams, alert bulletins.
+PUBLIC_DATA = {
+    "feeds.bbci.co.uk": "BBC Tamil / science RSS.",
+    "tamil.news18.com": "News18 Tamil RSS.",
+    "tamil.oneindia.com": "Oneindia Tamil RSS.",
+    "tamil.gizbot.com": "Tamil science/technology feed.",
+    "www.thehindu.com": "The Hindu science RSS.",
+    "news.google.com": "Google News RSS.",
+    "feeds.feedburner.com": "Feedburner-hosted publisher feeds (NDTV and others).",
+    "www.dinamani.com": "Tamil Nadu news feed.",
+    "www.dailythanthi.com": "Tamil Nadu news feed.",
+    "www.puthiyathalaimurai.com": "Tamil news feed.",
+    "www.newindianexpress.com": "Tamil Nadu news feed.",
+    "indianexpress.com": "Referenced alongside the New Indian Express feed.",
+    "www.gdacs.org": "GDACS disaster alerts.",
+    "rsmcnewdelhi.imd.gov.in": "IMD RSMC cyclone advisories.",
+    "sachet.ndma.gov.in": "NDMA Sachet alert endpoint.",
+    "www.metoc.navy.mil": "Naval METOC tropical cyclone products.",
+    "www.cisa.gov": "CISA advisories feed.",
+    "www.bleepingcomputer.com": "Security news feed.",
+    "india.mongabay.com": "Environment news feed.",
+    "www.nasa.gov": "Science news feed.",
+    "at1.api.radio-browser.info": "Ramesh Radio station directory mirror.",
+    "de1.api.radio-browser.info": "Ramesh Radio station directory mirror.",
+    "de2.api.radio-browser.info": "Ramesh Radio station directory mirror.",
+    "nl1.api.radio-browser.info": "Ramesh Radio station directory mirror.",
+    "tile.openstreetmap.org": "OpenStreetMap map tiles for the radar/weather map; attribution link "
+        "is shown in the same screen.",
+    "sbs-ondemand.streamguys1.com": "SBS Tamil stream URL in the station seed.",
+    "stream.rcast.net": "Legacy station stream URL in the station seed.",
+}
+
+# The app does not fetch these; it builds a URL containing user-typed text and hands it to the
+# browser. That distinction matters twice over: the search provider sees what the user typed, and
+# our own TLS stack is not the thing making the connection, so a post-quantum decision in our apps
+# changes nothing here.
+USER_QUERY_HANDOFF = {
+    "www.google.com": "Two handoffs. Animal Sounds opens image search for a species name the user "
+        "picked (q=<species>, tbm=isch); System App Disabler opens web search for the app the user is "
+        "investigating (udm=50&q=<query>). The query text is visible to the browser and to Google.",
+}
+
+# Hosts that a user-facing "official page / website" constant may legitimately point at, by vendor.
+# A constant whose host is not in the right set is a build failure with an explanation: a link we
+# present as official is where a user judges whether our app is trustworthy.
+OFFICIAL_PAGE_HOSTS = {
+    "tomorrow.io": {"tomorrow.io", "www.tomorrow.io", "app.tomorrow.io", "api.tomorrow.io",
+                    "weather.tomorrow.io", "docs.tomorrow.io", "www.tom-orrow.io"},
+}
+# Proof for every allowed host that is NOT the vendor's own domain or a subdomain of it.
+#
+# Widening OFFICIAL_PAGE_HOSTS is the wrong way to answer this gate - "never widen the vendor set to
+# make a gate pass" is in the failure message for a reason. So the set is split: a host that shares
+# the vendor's registrable domain needs nothing further, and a host that merely *claims* to belong to
+# the vendor has to arrive with written evidence of how that was checked. The evidence is validated
+# at derivation time, so an unexplained addition stops the build instead of quietly becoming policy.
+OFFICIAL_PAGE_HOST_PROOF = {
+    "www.tom-orrow.io": "Verified 2026-12-08 by fetching https://www.tom-orrow.io/ live: the page "
+        "title is 'Tom Orrow - The man who knows the weather | Tomorrow.io', it renders a 'Born and "
+        "raised at Tomorrow.io' link to https://www.tomorrow.io/, it links facebook.com/Tomorrow.io "
+        "and linkedin.com/company/tomorrow-io, and the owner's screenshot shows the same Tom Orrow "
+        "creative served inside the vendor's own Android app (package co.climacell.climacell). The "
+        "hyphen is the brand reading 'tomorrow' as a person's name. The exact URL is also pinned by "
+        "tools/tests/test_liveguard_rain_shortcut.py, so it was already a deliberate constant.",
+}
+# A host is allowed only in the form that was actually checked. `tom-orrow.io` without the `www.` is
+# deliberately NOT in the set: it was never fetched, and an allow-list entry that reads "same as the
+# other one" is exactly the kind of unverified surface this list exists to keep out.
+MINIMUM_PROOF_LENGTH = 120
+OFFICIAL_PAGE_CONSTANTS = [
+    ("cleaner/src/main/java/com/universalrp/cleansweep/ui/TomOrrowLink.kt", "OFFICIAL_PAGE", "tomorrow.io"),
+]
+# Recorded, deliberately-allowed exceptions: a host we have NOT verified and therefore do not want to
+# put in the allow-list. It stays empty by design - an entry here is an open risk, not a workaround.
+# The host that used to sit here (www.tom-orrow.io) turned out to be the vendor's own campaign domain,
+# so it moved into OFFICIAL_PAGE_HOSTS with proof instead of remaining an apology.
+OFFICIAL_PAGE_KNOWN_EXCEPTIONS: dict[tuple[str, str], str] = {}
+
+# (json key, table) in report order. A host belongs to exactly one tier; the derivation refuses to
+# run if two tiers claim the same one, because the whole point of the tiers is the decision they drive.
+TIERS = [
+    ("user_content_endpoints", USER_CONTENT),
+    ("credential_or_location_endpoints", CREDENTIAL_OR_LOCATION),
+    ("client_ip_visible_endpoints", CLIENT_IP_VISIBLE),
+    ("integrity_protected_downloads", INTEGRITY_PROTECTED_DOWNLOADS),
+    ("user_facing_pages", USER_FACING_PAGES),
+    ("user_query_handoff_to_browser", USER_QUERY_HANDOFF),
+    ("public_data_endpoints", PUBLIC_DATA),
+    ("not_a_request_strings", NOT_A_REQUEST),
+]
+
+
+def is_vendor_domain(host: str, vendor: str) -> bool:
+    """True for the vendor's own registrable domain or any subdomain of it."""
+    return host == vendor or host.endswith("." + vendor)
+
+
+def hosts_needing_proof(hosts_by_vendor: dict[str, set[str]]) -> dict[str, str]:
+    """Allowed hosts that are NOT the vendor's own domain: `{host: vendor}`.
+
+    These are the only entries the allow-list can hide behind, so they are the only ones that have to
+    carry evidence. A host like `www.tomorrow.io` needs no proof - it is the vendor's domain by name.
+    """
+    return {host: vendor
+            for vendor, hosts in hosts_by_vendor.items() for host in sorted(hosts)
+            if not is_vendor_domain(host, vendor)}
+
+
+def proof_problems(hosts_by_vendor: dict[str, set[str]], proofs: dict[str, str]) -> list[str]:
+    """Every way the allow-list has outgrown the evidence recorded for it.
+
+    The rule cuts both ways: an unproved extra host is a security hole waiting to be called a vendor
+    host, and an orphan proof describes a host nobody is allowed to link to any more.
+    """
+    needed = hosts_needing_proof(hosts_by_vendor)
+    problems = []
+    for host, vendor in sorted(needed.items()):
+        proof = proofs.get(host, "")
+        if not proof:
+            problems.append(f"{host} (vendor {vendor}) is allowed without any proof; a host that is "
+                            "not the vendor's own domain has to say how ownership was checked, or it "
+                            "belongs in OFFICIAL_PAGE_KNOWN_EXCEPTIONS as an open risk instead")
+        elif len(proof) < MINIMUM_PROOF_LENGTH:
+            problems.append(f"{host}: proof is {len(proof)} characters, below the {MINIMUM_PROOF_LENGTH} "
+                            "needed to be checkable later")
+        elif not any(word in proof.lower() for word in ("verified", "fetched", "checked")):
+            problems.append(f"{host}: proof does not state what was verified, fetched or checked")
+    for host in sorted(set(proofs) - set(needed)):
+        problems.append(f"proof recorded for {host}, which is not an unproved extra host in the "
+                        "allow-list; delete the stale proof or explain the host")
+    return problems
+
+
+def production_sources() -> list[pathlib.Path]:
+    """Every non-generated Kotlin file in a module, plus the build scripts and native sources.
+
+    Test sources are excluded from endpoint derivation on purpose: a test fixture host is not a
+    promise to a user. Generated and archived trees are excluded, and `shared/` counts because every
+    app compiles it.
+    """
+    out: list[pathlib.Path] = []
+    for path in sorted(ROOT.rglob("*.kt")):
+        rel = path.relative_to(ROOT).as_posix()
+        if "/build/" in f"/{rel}" or rel.startswith("docs/"):
+            continue
+        if "/src/test/" in f"/{rel}" or "/src/androidTest/" in f"/{rel}" or "/androidTest/" in f"/{rel}":
+            continue
+        out.append(path)
+    return out
+
+
+def module_dirs() -> dict[str, str]:
+    text = (ROOT / "settings.gradle.kts").read_text(encoding="utf-8")
+    modules = {m: m.strip(":") for m in INCLUDE.findall(text)}
+    for name, directory in PROJECT_DIR.findall(text):
+        modules[name] = directory
+    return modules
+
+
+def count_pattern(files: list[pathlib.Path], pattern: str) -> tuple[int, list[str]]:
+    rx = re.compile(pattern)
+    total = 0
+    hits: list[str] = []
+    for path in files:
+        text = path.read_text(encoding="utf-8", errors="replace")
+        found = rx.findall(text)
+        if found:
+            total += len(found)
+            hits.append(path.relative_to(ROOT).as_posix())
+    return total, sorted(hits)
+
+
+def derive_endpoints(files: list[pathlib.Path]) -> dict[str, int]:
+    hosts: dict[str, int] = {}
+    for path in files:
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for host in list(URL_HOST.findall(text)) + list(ICE_HOST.findall(text)):
+            if "{" in host or "example" in host or "evil.test" in host or host.endswith(".invalid"):
+                continue
+            host = host.lower().rstrip(".")
+            if host in {"www"}:
+                continue
+            hosts[host] = hosts.get(host, 0) + 1
+    return dict(sorted(hosts.items()))
+
+
+def evaluate(facts: dict) -> dict:
+    """The invariants this repository wants kept, computed from the derived facts.
+
+    Pure, so `--check` can recompute them and the committed document can be proven self-consistent.
+    A check that turns false here is a build failure in
+    tools/tests/test_crypto_posture_inventory.py, which is the point: the claim stops being true
+    the day the code changes unless somebody changes it on purpose.
+    """
+    controls = facts["tls_control_keywords"]
+    stacks = facts["http_stacks"]
+    endpoints = facts["endpoints"]
+    official = facts["official_page_checks"]
+    return {
+        "no_tls_control_vocabulary_in_production_kotlin": all(
+            controls[key]["occurrences"] == 0 for key in
+            ("SSLContext", "ConnectionSpec", "namedGroups", "setNamedGroups", "Conscrypt",
+             "ProviderInstaller", "X509TrustManager", "HostnameVerifier", "TLSv1.2", "TLSv1.3")
+        ),
+        "no_conscrypt_dependency": not facts["conscrypt_versions"],
+        # The version set is the rule; which modules use it is a fact the document pins, so a new
+        # module joining OkHttp 4.12.0 is a documentation change, not a gate failure.
+        "okhttp_single_known_pin": set(facts["okhttp_versions"]) == {"4.12.0"},
+        "every_module_declares_minSdk": sum(len(v) for v in facts["min_sdk_values"].values())
+        == facts["module_count"],
+        "minSdk_floor_is_26": min(int(k) for k in facts["min_sdk_values"]) == 26,
+        "mls_stays_classical_x25519_ed25519": all(
+            v["present"] for v in facts["public_key_markers"].values()
+        ),
+        "endpoints_are_all_classified": set(endpoints) <= known_hosts(),
+        # Deliberately NOT a "PRIVACY.md is complete" claim: the gap itself is stored in facts, so
+        # the gate proves the list has not changed, and a new sensitive host that is not named in
+        # PRIVACY.md lengthens the list and fails until it is either disclosed or explained.
+        "sensitive_privacy_gap_is_recorded": isinstance(facts["sensitive_privacy_gap_hosts"], list),
+        "official_page_constants_point_at_vendor_hosts": all(
+            page["vendor_host_ok"] or page["recorded_exception"] for page in official
+        ),
+        "no_unrecorded_official_page_exception": sum(
+            1 for page in official if not page["vendor_host_ok"]
+        ) <= len(OFFICIAL_PAGE_KNOWN_EXCEPTIONS),
+        # The rule that makes widening the allow-list an act of evidence rather than of convenience:
+        # every allowed host that is not the vendor's own domain must say how ownership was established.
+        "official_page_allow_list_is_fully_proved": not proof_problems(
+            {vendor: set(hosts) for vendor, hosts in facts["official_page_allowed_hosts"].items()},
+            facts["official_page_host_proofs"],
+        ),
+    }
+
+
+def known_hosts() -> set[str]:
+    return set().union(*(dict(m) for _, m in TIERS))
+
+
+def derive() -> dict:
+    files = production_sources()
+    modules = module_dirs()
+
+    min_sdk: dict[str, list[str]] = {}
+    for name, directory in sorted(modules.items()):
+        build = ROOT / directory / "build.gradle.kts"
+        if not build.exists():
+            raise SystemExit(f"FAIL CLOSED: module {name} has no build.gradle.kts at {directory}")
+        match = MIN_SDK.search(build.read_text(encoding="utf-8"))
+        if not match:
+            raise SystemExit(f"FAIL CLOSED: module {name} declares no minSdk")
+        min_sdk.setdefault(match.group(1), []).append(name)
+
+    pins: dict[str, list[str]] = {}
+    conscrypt_pins: dict[str, list[str]] = {}
+    for name, directory in sorted(modules.items()):
+        build = ROOT / directory / "build.gradle.kts"
+        text = build.read_text(encoding="utf-8")
+        for version in sorted(set(OKHTTP.findall(text))):
+            pins.setdefault(version, []).append(name)
+        for version in sorted(set(CONSCRYPT.findall(text))):
+            conscrypt_pins.setdefault(version, []).append(name)
+
+    stacks = {key: list(count_pattern(files, pattern)) for key, pattern in HTTP_STACKS.items()}
+    controls = {key: list(count_pattern(files, pattern)) for key, pattern in TLS_CONTROLS.items()}
+    endpoints = derive_endpoints(files)
+
+    known = known_hosts()  # one place: adding a tier to TIERS is enough
+    for name, tier_map in TIERS:
+        overlap = sorted(set(tier_map) & (known - set(tier_map)))
+        if overlap:
+            raise SystemExit(
+                f"FAIL CLOSED: {name} claims hosts that another tier already owns: " + ", ".join(overlap)
+                + "\nOne host must have exactly one classification."
+            )
+    seen: dict[str, str] = {}
+    for tier_name, tier_map in TIERS:
+        for host in tier_map:
+            if host in seen:
+                raise SystemExit(
+                    f"FAIL CLOSED: {host} is classified in both '{seen[host]}' and '{tier_name}'. "
+                    "One host, one tier: the tier is what tells a reader which decision applies."
+                )
+            seen[host] = tier_name
+    unclassified = sorted(set(endpoints) - known)
+    if unclassified:
+        raise SystemExit(
+            "FAIL CLOSED: network endpoints with no classification; add each to a tier in "
+            "tools/crypto_posture_inventory.py: " + ", ".join(unclassified)
+            + "\nAdd the host to the right tier deliberately; an unlisted endpoint is never a warning."
+        )
+    # A curated host that no longer appears anywhere in production source means this inventory has
+    # started describing an older repository. Refuse to carry the dead entry silently.
+    stale = sorted(host for host in known if host not in endpoints)
+    if stale:
+        raise SystemExit(
+            "FAIL CLOSED: curated endpoints that production source no longer contains: "
+            + ", ".join(stale)
+            + "\nDelete them deliberately; a tier entry with zero mentions is a description of the past."
+        )
+
+    official_pages = []
+    for rel, constant, vendor in OFFICIAL_PAGE_CONSTANTS:
+        text = (ROOT / rel).read_text(encoding="utf-8")
+        match = re.search(rf'{constant}\s*=\s*"([^"]+)"', text)
+        if not match:
+            raise SystemExit(f"FAIL CLOSED: {constant} not found in {rel}")
+        host = URL_HOST.match(match.group(1))
+        host = host.group(1).lower() if host else ""
+        allowed = OFFICIAL_PAGE_HOSTS[vendor]
+        exception = OFFICIAL_PAGE_KNOWN_EXCEPTIONS.get((rel, constant))
+        if host not in allowed and not exception:
+            raise SystemExit(
+                f"FAIL CLOSED: {rel} presents {match.group(1)} to users as the official {vendor} page, "
+                f"but the host is not one of the vendor hosts {sorted(allowed)}. Fix the constant, or "
+                "record why this host is correct in OFFICIAL_PAGE_KNOWN_EXCEPTIONS and raise it as an "
+                "owner decision. If checking proves the host really is the vendor's, it belongs in "
+                "OFFICIAL_PAGE_HOSTS *with* an entry in OFFICIAL_PAGE_HOST_PROOF saying how that was "
+                "established - never widen the vendor set to make a gate pass."
+            )
+        official_pages.append({
+            "file": rel, "constant": constant, "url": match.group(1), "host": host,
+            "vendor": vendor, "vendor_host_ok": host in allowed,
+            "is_vendor_domain": is_vendor_domain(host, vendor),
+            "proof": OFFICIAL_PAGE_HOST_PROOF.get(host),
+            "recorded_exception": exception,
+        })
+
+    privacy = (ROOT / "PRIVACY.md").read_text(encoding="utf-8").lower()
+    privacy_named = sorted(host for host in endpoints if host in privacy)
+    privacy_unnamed = sorted(set(endpoints) - set(privacy_named))
+    sensitive = set(USER_CONTENT) | set(CREDENTIAL_OR_LOCATION) | set(USER_QUERY_HANDOFF)
+
+    def disclosed(host: str) -> bool:
+        if host in privacy:
+            return True
+        return any(alias in privacy for alias in DISCLOSURE_ALIASES.get(host, ()))
+
+    privacy_gap = sorted(host for host in sensitive if host in endpoints and not disclosed(host))
+    described_by_alias = sorted(
+        host for host in sensitive
+        if host in endpoints and host not in privacy and disclosed(host))
+
+    public_key = {}
+    for label, (rel, needle) in PUBLIC_KEY_MARKERS.items():
+        path = ROOT / rel
+        public_key[label] = {
+            "file": rel,
+            "needle": needle,
+            "present": path.exists() and needle in path.read_text(encoding="utf-8", errors="replace"),
+        }
+
+    return {
+        "schema": SCHEMA,
+        "kotlin_files_scanned": len(files),
+        "module_count": len(modules),
+        "min_sdk_values": {k: sorted(v) for k, v in sorted(min_sdk.items(), key=lambda kv: int(kv[0]))},
+        "okhttp_versions": {k: sorted(v) for k, v in pins.items()},
+        "okhttp_modules": sorted({m for group in pins.values() for m in group}),
+        "conscrypt_versions": {k: sorted(v) for k, v in conscrypt_pins.items()},
+        "http_stacks": {k: {"occurrences": v[0], "files": v[1]} for k, v in stacks.items()},
+        "tls_control_keywords": {k: {"occurrences": v[0], "files": v[1]} for k, v in controls.items()},
+        "endpoints": endpoints,
+        "endpoint_count": len(endpoints),
+        "public_key_markers": public_key,
+        "official_page_checks": official_pages,
+        "official_page_allowed_hosts": {vendor: sorted(hosts) for vendor, hosts in OFFICIAL_PAGE_HOSTS.items()},
+        "official_page_host_proofs": dict(sorted(OFFICIAL_PAGE_HOST_PROOF.items())),
+        "privacy_md_names_host": len(privacy_named),
+        "endpoints_not_named_in_privacy_md": privacy_unnamed,
+        "sensitive_privacy_gap_hosts": privacy_gap,
+        "sensitive_hosts_described_without_hostname": described_by_alias,
+        "privacy_md_total_hosts": len(endpoints),
+    }
+
+
+def source_commit() -> str:
+    try:
+        return subprocess.run(
+            ["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+    except Exception:
+        return "unknown"
+
+
+def load_committed() -> dict:
+    if not INVENTORY.exists():
+        raise SystemExit(f"FAIL CLOSED: {INVENTORY.relative_to(ROOT)} is missing")
+    return json.loads(INVENTORY.read_text(encoding="utf-8"))
+
+
+def diff_committed(fresh: dict, committed: dict) -> list[str]:
+    """Field-by-field comparison of the derived block, so a stale document says what went stale."""
+    problems: list[str] = []
+    stored = committed.get("facts")
+    if not isinstance(stored, dict):
+        return ["committed document has no 'facts' object; run --write"]
+    for key, value in fresh.items():
+        if key == "schema":
+            continue
+        if stored.get(key) != value:
+            problems.append(f"{key}: committed {json.dumps(stored.get(key), sort_keys=True)[:200]} != derived {json.dumps(value, sort_keys=True)[:200]}")
+    for key in stored:
+        if key not in fresh:
+            problems.append(f"{key}: present in the committed document but no longer derived; delete it deliberately")
+    return problems
+
+
+def render(fresh: dict) -> str:
+    def tier(names: dict[str, str]) -> dict:
+        return {host: {"mentions": fresh["endpoints"].get(host, 0), "why": why} for host, why in sorted(names.items())}
+
+    endpoints = fresh["endpoints"]
+    unnamed = fresh["endpoints_not_named_in_privacy_md"]
+    document = {
+        "_comment": "Machine-derived cryptographic posture inventory. Regenerate with "
+                    "python3 tools/crypto_posture_inventory.py --write; "
+                    "tools/tests/test_crypto_posture_inventory.py fails CI if this file and the "
+                    "source disagree. Facts come from the tree; only the classification tiers below "
+                    "are human judgements.",
+        "schema": SCHEMA,
+        "derived_at_commit": source_commit(),
+        "purpose": "Action item 1 of the 2 Dec 2026 ONCD/NSA/CISA guidance, applied to this repository.",
+        "context": "docs/investigations/2026-12-08-ai-news-screening.md",
+        "read_this_first": [
+            "This is an inventory, not a security clearance. Nothing here has been pen-tested.",
+            "Mentions are counts of literal occurrences in non-generated production Kotlin files, not "
+            "per-request counts; a host in a documentation string is listed and labelled.",
+            "Derived numbers are reproduced by tools/crypto_posture_inventory.py; the tiers are curated.",
+        ],
+        "headline_findings": [
+            "No module depends on Conscrypt, so every HTTPS request uses the platform TLS stack, which "
+            "does not offer a post-quantum key exchange to apps today.",
+            "No file mentions SSLContext, ConnectionSpec, namedGroups, or an X509TrustManager, so there "
+            "is no code path that could choose a post-quantum group even if a dependency were added.",
+            "The minSdk floor is 26: Android 8.0/8.1 devices receive no Mainline module updates, so their "
+            "platform TLS can never gain post-quantum key exchange by an OS update.",
+            "The only MLS ciphersuite in the tree is X25519 + Ed25519 based, i.e. the 256-bit curve family "
+            "that the December 2026 statements pointed at without naming.",
+            "Long-lived data leaves the device on two paths: cloud HD voice text, and Secret Message / "
+            "Phone to Phone sessions. Release downloads are already integrity-bound by digest and signer.",
+            f"Every HTTPS or WebSocket destination in production Kotlin is one of "
+            f"{fresh['endpoint_count']} distinct hosts, all classified in the tiers below; "
+            f"{fresh['privacy_md_names_host']} of them are named in PRIVACY.md by hostname.",
+            f"One exception to the TLS finding: {fresh['http_stacks']['WebView']['occurrences']} "
+            "WebView references exist. WebView follows the Chromium stack, which has offered "
+            "X25519MLKEM768 since Chrome 131, so a page opened in a WebView may already negotiate a "
+            "hybrid key exchange while the app's own OkHttp and HttpURLConnection traffic does not. "
+            "That asymmetry is why the inventory is derived rather than summarised.",
+        ],
+        "facts": fresh,
+        "checks": evaluate(fresh),
+        "tiers": {key: tier(mapping) for key, mapping in TIERS},
+        "resolved_issues": [
+            {
+                "id": "official-page-hyphenated-host",
+                "where": "cleaner/src/main/java/com/universalrp/cleansweep/ui/TomOrrowLink.kt",
+                "raised": "2026-12-08 by this gate",
+                "resolved": "2026-12-08, same day, by checking the live site",
+                "conclusion": "www.tom-orrow.io is Tomorrow.io's own campaign domain, not a lookalike "
+                    "and not a squatted one. Allowed now with proof, with no recorded exception.",
+                "corrects": "The first version of this finding called it 'a hyphenated lookalike of the "
+                    "vendor domain' and said no test covered the constant's host. Both were wrong: the "
+                    "page identifies itself as Tomorrow.io and links back to it, and "
+                    "tools/tests/test_liveguard_rain_shortcut.py has asserted this exact URL all along.",
+                "evidence": [
+                    "https://www.tom-orrow.io/ title: 'Tom Orrow - The man who knows the weather | "
+                    "Tomorrow.io'",
+                    "footer 'Born and raised at Tomorrow.io' links to https://www.tomorrow.io/",
+                    "page links facebook.com/Tomorrow.io and linkedin.com/company/tomorrow-io",
+                    "owner's phone screenshot: the same Tom Orrow creative inside the vendor's app, "
+                    "package co.climacell.climacell",
+                    "tools/tests/test_liveguard_rain_shortcut.py pins the literal URL",
+                ],
+                "what_it_taught": "The gate did its job - an unverified host in a user-facing link "
+                    "stopped being invisible. What was wrong was the conclusion drawn before checking. "
+                    "So the allow-list now refuses to accept a non-vendor domain without recorded "
+                    "evidence, which turns this class of finding into a rule instead of an opinion.",
+            },
+        ],
+        "open_issues": [
+            {
+                "id": "build-time-relay-hosts-invisible",
+                "where": "oorarivippu/src/main/java/com/oorarivippu/voiceannouncer/family/FamilyRepository.kt",
+                "what": "The Oor family relay host comes from BuildConfig.FAMILY_SERVICE_URL, so it "
+                    "never appears in source and cannot be inventoried from the tree.",
+                "why_it_matters": "The inventory can only be as complete as what is written down; a "
+                    "location-sharing endpoint chosen at build time is exactly the kind that gets "
+                    "forgotten in a privacy statement.",
+                "owner_decision": "Record the deployed host in PRIVACY.md and in this inventory's "
+                    "curated tiers, or move it to a checked-in constant.",
+            },
+            {
+                "id": "sensitive-hosts-not-named-in-privacy-md",
+                "hosts": fresh["sensitive_privacy_gap_hosts"],
+                "what": f"{len(fresh['sensitive_privacy_gap_hosts'])} sensitive-tier endpoints are not "
+                    "named by hostname in PRIVACY.md. The document may describe them as a category; "
+                    "this issue only says the hostname is absent.",
+                "owner_decision": "Decide per host whether naming it helps the reader. Shrinking this "
+                    "list is always allowed.",
+            },
+        ],
+        "decisions_open": [
+            "Document classical-only TLS honestly, or bundle conscrypt-android behind a scoped provider "
+            "for the two long-life paths, or wait for the platform flag. Owner decision.",
+            "Secret Message: when the documented libcrux-kem 0.0.9 gate clears upstream, decide whether a "
+            "hybrid post-quantum MLS suite is worth enabling. Do not patch crypto dependencies locally.",
+            "Release signing key agility: what happens to pinned digests between now and the NIST 2030 "
+            "deprecation / 2035 disallowance dates.",
+        ],
+    }
+    return json.dumps(document, indent=2, ensure_ascii=False) + "\n"
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="fail if the committed inventory is stale")
+    parser.add_argument("--write", action="store_true", help="rewrite the committed inventory from source")
+    parser.add_argument("--print", action="store_true", dest="print_only", help="print derived facts")
+    args = parser.parse_args()
+
+    fresh = derive()
+    if args.print_only:
+        print(json.dumps(fresh, indent=2, sort_keys=True))
+        return 0
+    if args.write:
+        INVENTORY.write_text(render(fresh), encoding="utf-8")
+        print(f"wrote {INVENTORY.relative_to(ROOT)} from {fresh['kotlin_files_scanned']} Kotlin files "
+              f"in {fresh['module_count']} modules at commit {source_commit()}")
+        return 0
+    if args.check:
+        problems = diff_committed(fresh, load_committed())
+        if problems:
+            print("crypto posture inventory is stale:", file=sys.stderr)
+            for problem in problems:
+                print(f"  - {problem}", file=sys.stderr)
+            print("\nIf the source change was deliberate, run: python3 tools/crypto_posture_inventory.py --write",
+                  file=sys.stderr)
+            return 1
+        print(f"crypto posture inventory matches the source ({fresh['kotlin_files_scanned']} files, "
+              f"{len(fresh['endpoints'])} endpoints)")
+        return 0
+    parser.print_help()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -81,16 +81,28 @@ object NewsDisasterPolicy {
         return event.copy(positionAt = latest.first, windKmh = wind,
             distanceKm = WeatherForecastClient.haversineKm(origin.lat, origin.lon, lat, lon))
     }
+    /**
+     * "ஆலங்குடி" + "இருந்து" has to come out as "ஆலங்குடியில் இருந்து", which is how the owner asked to
+     * hear it. The rule is deliberately light: a name ending in the "ி" vowel takes the "யில்"
+     * connective, anything else is spoken as written followed by "இருந்து". Tamil grammar has far more
+     * cases than this covers; it is a speech prefix for place names, which overwhelmingly end in a
+     * vowel, and a wrong connective still reads correctly - unlike a wrong distance.
+     */
+    private fun tamilFrom(name: String): String =
+        if (name.endsWith("ி")) "${name}யில் இருந்து. " else "$name இருந்து. "
+
     private fun stamp(at: Long, tamil: Boolean): String = DateTimeFormatter.ofPattern("d MMM h:mm a z",
         if (tamil) Locale.forLanguageTag("ta-IN") else Locale.ENGLISH).withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(at))
     fun speech(events: List<Event>, origin: Origin, tamil: Boolean): String {
         if (events.isEmpty()) return ""
         val name = NamedWeatherPlace.spokenName(origin.placeName)
-        val reference = if (origin.phone) {
-            if (tamil) "கைப்பேசி இருப்பிடம்" else "Phone location"
-        } else if (tamil) "சேமித்த இடம்" else "Saved reference"
-        // Mention the locality once for the entire add-on, not again for every event.
-        val lead = "$reference${if (name.isBlank()) "" else ": $name"}. "
+        // Owner, 9 December 2026: do not announce "சேமித்த இடம் ஆலங்குடி" / "Saved reference". Name the
+        // place and speak the distance from it. How the place was obtained (saved home vs live phone
+        // fix) is a property of our data pipeline, not information the listener can act on, and AGENTS.md
+        // already requires the locality to be spoken once rather than three times.
+        val lead = if (name.isBlank()) "" else {
+            if (tamil) tamilFrom(name) else "From $name. "
+        }
         return lead + events.take(MAX_EVENTS).joinToString(" ") { e ->
             val cycloneName = e.name.replace(Regex("-[0-9]{2}$"), "").lowercase(Locale.ROOT).replaceFirstChar { it.uppercase() }
             val kind = when (e.type) {
@@ -99,19 +111,24 @@ object NewsDisasterPolicy {
                 else -> if (tamil) "நிலநடுக்கம்" else "Earthquake"
             }
             val distance = e.distanceKm.roundToInt().coerceAtLeast(0)
-            val away = if (tamil) "சுமார் $distance கிலோமீட்டர் தொலைவில்" else "about $distance kilometres away"
+            // The owner's requested shape: "<place>இருந்து <N> கிலோமீட்டர் தொலைவில் இருக்கிறது".
+            val away = if (tamil) "$distance கிலோமீட்டர் தொலைவில் இருக்கிறது"
+                else "$distance kilometres away"
             if (e.official != null) return@joinToString "$kind, $away. ${e.official.speech(tamil)}"
             val at = stamp(e.positionAt ?: e.updated, tamil)
             val position = if (e.positionAt != null) {
                 if (tamil) "$at அறிக்கையின் நிலை" else "reported position at $at"
             } else if (tamil) "$at அறிக்கையின் குறிப்பு இடம்" else "report reference point at $at"
             val wind = e.windKmh?.takeIf { e.type == "TC" && it.isFinite() && it > 0 }?.roundToInt()?.let {
-                if (tamil) " நிலையான காற்று மணிக்கு $it கிலோமீட்டர்; இது உள்ளூர் காற்றல்ல."
-                else " Sustained wind $it kilometres per hour, not local wind."
+                // "அங்கு காற்றின் வேகம் <N> கிலோமீட்டர்" - the owner's wording. The value is still the
+                // storm's published sustained wind at the reported position, never a reading of the
+                // listener's own air, so "அங்கு" (there) carries the distinction in one word.
+                if (tamil) " அங்கு காற்றின் வேகம் $it கிலோமீட்டர்."
+                else " Wind there is $it kilometres per hour."
             }.orEmpty()
             val source = if (tamil) "மூலம்: ஜி டி ஏ சி எஸ்${if (e.type == "TC") "; ஜே டி டபிள்யூ சி" else ""}"
                 else "Source: GDACS${if (e.type == "TC") "; JTWC" else ""}"
             "$kind${if (e.region.isBlank()) "" else "; ${e.region}"}. $position, $away.$wind $source."
-        } + if (tamil) " பிராந்திய அறிக்கை; உள்ளூர் அபாய எச்சரிக்கை அல்ல." else " Regional reports, not local danger warnings."
+        }
     }
 }
