@@ -34,7 +34,7 @@ concurrency:
 jobs:
   candidate:
     # 0.22 is already public; current source is 0.23, so this historical candidate cannot be rebuilt here.
-    # Keep the archived workflow available for provenance, but direct current builds to store-023-candidate.yml.
+    # Keep the archived workflow available for provenance, but direct current builds to store-024-candidate.yml.
     if: ${{ false }}
     name: Build and exercise signed Store 0.22 (candidate only)
     runs-on: ubuntu-24.04

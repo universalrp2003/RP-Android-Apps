@@ -1,4 +1,4 @@
-"""Static consistency checks for the unpublished Store 0.23 candidate gate.
+"""Static consistency checks for the unpublished Store 0.24 candidate gate.
 
 They do not replace the signed APK, upgrade emulator or owner phone tests.
 """
@@ -9,19 +9,19 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 
 
-class Store023CandidateTest(unittest.TestCase):
+class Store024CandidateTest(unittest.TestCase):
     def test_candidate_gate_matches_the_bundled_phone_and_new_store_version(self):
-        workflow = (ROOT / '.github/workflows/store-023-candidate.yml').read_text()
+        workflow = (ROOT / '.github/workflows/store-024-candidate.yml').read_text()
         build = (ROOT / 'tamilanstore/build.gradle.kts').read_text()
         catalog = json.loads((ROOT / 'tamilanstore/src/main/assets/catalog.json').read_text())
         phone = next(a for a in catalog['apps'] if a['id'] == 'phonetophone')
-        self.assertIn('versionCode = 25', build)
-        self.assertIn('versionName = "0.23"', build)
-        self.assertIn("versionCode='25' versionName='0.23'", workflow)
+        self.assertIn('versionCode = 26', build)
+        self.assertIn('versionName = "0.24"', build)
+        self.assertIn("versionCode='26' versionName='0.24'", workflow)
         for value in (phone['packageName'], phone['version'], str(phone['size']), phone['sha256']):
             self.assertIn(value, workflow)
-        self.assertIn('signed-upgrade-023-smoke.py', workflow)
-        self.assertIn('tamilan-store-0.23-signed-candidate', workflow)
+        self.assertIn('signed-upgrade-024-smoke.py', workflow)
+        self.assertIn('tamilan-store-0.24-signed-candidate', workflow)
         self.assertIn('contents: read', workflow)
         self.assertNotIn('gh release', workflow)
 
@@ -32,9 +32,9 @@ class Store023CandidateTest(unittest.TestCase):
         self.assertNotIn('assumeTrue(button', test)
 
     def test_upgrade_fixture_keeps_the_public_previous_version_and_checks_candidate(self):
-        script = (ROOT / 'tamilanstore/tools/signed-upgrade-023-smoke.py').read_text()
+        script = (ROOT / 'tamilanstore/tools/signed-upgrade-024-smoke.py').read_text()
         self.assertIn("('0.22', 24)", script)
-        self.assertIn("('0.23', 25)", script)
+        self.assertIn("('0.24', 26)", script)
         self.assertIn("h.adb('install', '-r', str(candidate))", script)
         self.assertIn('private_file_preserved=True', script)
         self.assertIn('physical_phone_tested=False', script)
