@@ -1,1 +1,1 @@
-live-guard-v3.17
+live-guard-v3.18
