@@ -1,0 +1,12 @@
+{
+  "owner_authorized": true,
+  "authorization": "Owner installed the 1.4 candidate on their phone, confirmed the visible typing cursor and row Copy action are working (screenshots), and authorized publication.",
+  "run_id": 48772498580,
+  "run_attempt": 3,
+  "source": "586d3133bbc2f9c547d7bfde853ff4be57ff27e8",
+  "artifact_id": 16519547598,
+  "artifact_digest": "sha256:0afd1204467a5bddb483344139aa05f59edf959af9a5c99f8f24582e63cb12ac",
+  "apk_sha256": "f2a9665f80ca9fbdd8c42a25c80d4e8d9cc7c1f45276f8f0076b558b7b5d69ec",
+  "bytes": 7302471,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d"
+}

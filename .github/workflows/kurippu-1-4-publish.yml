@@ -1,0 +1,30 @@
+name: Publish verified Kurippu 1.4
+on:
+  push:
+    branches: ["arena/7e1ea4dd-rp-android-apps"]
+    paths: ["docs/kurippu/approved-1.4.json"]
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: kurippu-publish-1-4
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/arena/7e1ea4dd-rp-android-apps'
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: Kurippu-1.4-candidate
+          run-id: 48772498580
+          github-token: ${{ github.token }}
+          path: /tmp/kurippu-release
+      - name: Verify exact signed tested bytes and publish
+        run: |
+          set -euo pipefail
+          python3 tools/publish_kurippu_1_4.py
