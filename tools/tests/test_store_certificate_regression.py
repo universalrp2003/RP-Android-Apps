@@ -53,8 +53,8 @@ class StoreCertificateRegression(unittest.TestCase):
         historical = json.loads((ROOT/'docs/live-guard-3.05-publication-receipt.json').read_text())
         self.assertEqual((historical['version'], historical['apk_sha256']),
             ('3.05', '304c31b778b4020b136dbb24ba2c96fb6f6172c921ba0da268a69585e4e2c42b'))
-        receipt = json.loads((ROOT/'docs/live-guard-3.17-publication-receipt.json').read_text())
-        self.assertEqual(live['liveguard']['version'], '3.17')
+        receipt = json.loads((ROOT/'docs/live-guard-3.18-publication-receipt.json').read_text())
+        self.assertEqual(live['liveguard']['version'], '3.18')
         self.assertEqual(live['liveguard']['sha256'], receipt['apk_sha256'])
         self.assertEqual(live['liveguard']['size'], receipt['bytes'])
         self.assertEqual(live['liveguard']['url'], receipt['url'])

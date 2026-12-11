@@ -17,6 +17,7 @@
 ## Live Guard 3.17 — CI-built release, not phone-tested
 
 - [CleanSweep-v3.17.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.17/CleanSweep-v3.17.apk): 14,867,783 bytes; SHA-256 `18ff12e67537cb4ab3ca9f3ea14cba3e704017e33319c0fd195dbd370014d195`; version 3.17, code 122; signer `7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d`.
+- [CleanSweep-v3.18.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.18/CleanSweep-v3.18.apk): 14,870,715 bytes; SHA-256 `ed59fdcb3f832b33104bd62b7dece2d7c765a9aa972df3f2082d3ff4e36a719e`; version 3.18, code 123; signer `7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d`. CI build; no phone install.
 - The owner's 10 December request: no date before sunrise, and sunrise/sunset in the line. A pre-sunrise bulletin now reads headlines only (`TamilDayPreamble.dayHasTurned`), the day is not spent, and the line carries `சூரிய உதயம் காலை 6:20, சூரிய அஸ்தமனம் மாலை 5:42` computed for the saved place. Green candidate [48464474189](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/48464474189) after one compile fix (`kotlin.math.floor`); published by [48466319231](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/48466319231). No new permission against 3.16. [Release note](../releases/live-guard-v3.17.md)
 - **Same caveat as 3.15/3.16**: a CI build of source that has not run on a phone.
 

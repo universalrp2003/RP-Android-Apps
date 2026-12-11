@@ -152,7 +152,6 @@ def main():
     checks.append(('CleanSweep-v3.04.apk', json.loads((ROOT/'docs/live-guard-3.04-publication-receipt.json').read_text())))
     checks.append(('CleanSweep-v3.05.apk', json.loads((ROOT/'docs/live-guard-3.05-publication-receipt.json').read_text())))
     checks.append(('CleanSweep-v3.12.apk', json.loads((ROOT/'docs/live-guard-3.12-publication-receipt.json').read_text())))
-    current_names.add('CleanSweep-v3.17.apk')
     checks.append(('CleanSweep-v3.17.apk', json.loads((ROOT/'docs/live-guard-3.17-publication-receipt.json').read_text())))
     # 3.15 and 3.16 were published but never mirrored to Pages (3.17 superseded them within a day), so
     # their receipts are recorded while their bytes stay only on GitHub.
@@ -167,7 +166,7 @@ def main():
         assert 0 < pin['bytes'] < 120_000_000
         if name not in current_names:
             # Retain immutable historical releases, but not duplicate Pages mirrors.
-            historical_tags = {'Elderly-Launcher-v1.7.apk': 'elderly-launcher-v1.7', 'SMS-Guard-v1.1.19.apk': 'sms-guard-v1.1.19', 'SMS-Guard-v1.1.18.apk': 'sms-guard-v1.1.18', 'SMS-Guard-v1.1.17.apk': 'sms-guard-v1.1.17', 'SMS-Guard-v1.1.16.apk': 'sms-guard-v1.1.16', 'CleanSweep-v2.82.apk': 'live-guard-v2.82', 'CleanSweep-v3.05.apk': 'live-guard-v3.05', 'CleanSweep-v3.14.apk': 'live-guard-v3.14', 'CleanSweep-v3.15.apk': 'live-guard-v3.15', 'CleanSweep-v3.16.apk': 'live-guard-v3.16'}
+            historical_tags = {'Elderly-Launcher-v1.7.apk': 'elderly-launcher-v1.7', 'SMS-Guard-v1.1.19.apk': 'sms-guard-v1.1.19', 'SMS-Guard-v1.1.18.apk': 'sms-guard-v1.1.18', 'SMS-Guard-v1.1.17.apk': 'sms-guard-v1.1.17', 'SMS-Guard-v1.1.16.apk': 'sms-guard-v1.1.16', 'CleanSweep-v2.82.apk': 'live-guard-v2.82', 'CleanSweep-v3.05.apk': 'live-guard-v3.05', 'CleanSweep-v3.14.apk': 'live-guard-v3.14', 'CleanSweep-v3.15.apk': 'live-guard-v3.15', 'CleanSweep-v3.16.apk': 'live-guard-v3.16', 'CleanSweep-v3.17.apk': 'live-guard-v3.17'}
             url = pin.get('url') or ('https://github.com/universalrp2003/RP-Android-Apps/releases/download/' + historical_tags[name] + '/' + name)
             assert url and url.startswith('https://github.com/universalrp2003/RP-Android-Apps/releases/download/') and url.endswith('/'+name)
             with urllib.request.urlopen(url, timeout=60) as response:
