@@ -183,6 +183,8 @@ Ramesh Radio 1.29 / code 29 (`Ramesh-Radio-v1.29.apk`) was published by [Build A
 
 PulseEQ 1.11 / code 12 (`PulseEQ-v1.11.apk`) was published by [Build APK run 40868591421](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/40868591421) at `universalrp2003/RP-Android-Apps/releases/tag/pulseeq-v1.11`. GitHub reports **12,165,793 bytes** and SHA-256 `bcfb6a606d831ad935efe024bae4960ed33ececcb67157ae408f57c596c43e4a`, matching the workflow's package, signer and asset verification.
 
+PulseEQ 1.12 / code 13 (`PulseEQ-v1.12.apk`) was published by [Build APK run 48686750975](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/48686750975) at `universalrp2003/RP-Android-Apps/releases/tag/pulseeq-v1.12`. GitHub reports **12,198,561 bytes** and SHA-256 `9e95d7660b07b9a12caf326dc3aed06b9b665ec45480ec224c9cb6c31237d715`, matching the workflow's package, signer and asset verification.
+
 RP Vocal Remover Studio 0.1.16 / code 17 (`RP-Vocal-Remover-Studio-v0.1.16.apk`) was published by [Build APK run 40870213211](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/40870213211) at `universalrp2003/RP-Android-Apps/releases/tag/rp-vocal-remover-studio-v0.1.16`. GitHub reports **65,163,821 bytes** and SHA-256 `6d0b04cd63f18bcb82bd2512d71c0985737268752007d96ccc4327558d38489e`, matching the workflow's package, signer and asset verification.
 
 Elderly Launcher 1.5 is the only release with validated phone-tested candidate provenance; do not describe the other exact replacement APKs as phone-tested. The website links and Pages mirror inventory are updated in this branch; deployment still requires the change to reach `main`. No Play Protect clearance is claimed. The older releases and assets remain intact.
