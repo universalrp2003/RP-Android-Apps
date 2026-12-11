@@ -140,9 +140,14 @@ object SherpaVoiceManager {
     ): Long {
         val outFile = File(targetDir, spec.fileName)
         outFile.parentFile?.mkdirs()
-        val urls = buildUrlCandidates(pack, spec)
+        val urls = buildUrlCandidates(pack, spec).toMutableList()
         var lastError: Exception? = null
-        for (url in urls) {
+        val attempted = urls.distinct().toMutableList()
+        val hfExtra = if (spec.url.contains("huggingface.co")) discoverHuggingFaceUrls(spec) else emptyList()
+        for (extra in hfExtra) {
+            if (extra !in attempted) attempted.add(extra)
+        }
+        for (url in attempted) {
             try {
                 val req = Request.Builder().url(url).get().build()
                 client.newCall(req).execute().use { resp ->
@@ -192,15 +197,67 @@ object SherpaVoiceManager {
         throw lastError ?: IllegalStateException("Download failed for ${spec.fileName}")
     }
 
+    /**
+     * Best-effort: query the HuggingFace tree API to find the actual .onnx/.json file.
+     * This makes downloads resilient when a repo's file naming differs from the README.
+     */
+    private fun discoverHuggingFaceUrls(spec: VoiceDownloadFile): List<String> {
+        return try {
+            // spec.url looks like:
+            // https://huggingface.co/<owner>/<repo>/resolve/main/<folder>/<file>?download=true
+            val marker = "/resolve/main/"
+            val idx = spec.url.indexOf(marker)
+            if (idx < 0) return emptyList()
+            val repoBase = spec.url.substring(0, idx) // https://huggingface.co/<owner>/<repo>
+            val after = spec.url.substring(idx + marker.length).substringBefore("?")
+            val folder = after.substringBeforeLast('/', "")
+            if (folder.isBlank()) return emptyList()
+            val repoPath = repoBase.removePrefix("https://huggingface.co/")
+            val listUrl = "https://huggingface.co/api/models/$repoPath/tree/main/$folder"
+            val req = Request.Builder().url(listUrl).get().build()
+            val body = client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return emptyList()
+                resp.body?.string().orEmpty()
+            }
+            // Find matching file by extension
+            val wantJson = spec.fileName.endsWith(".onnx.json")
+            val wantOnnx = spec.fileName.endsWith(".onnx") && !wantJson
+            val regex = """"path"\s*:\s*"([^"]+)"""".toRegex()
+            val paths = regex.findAll(body).map { it.groupValues[1] }.toList()
+            val match = when {
+                wantJson -> paths.firstOrNull { it.endsWith(".onnx.json") && !it.endsWith(".ckpt") }
+                wantOnnx -> paths.firstOrNull { it.endsWith(".onnx") && !it.endsWith(".onnx.json") }
+                else -> null
+            } ?: return emptyList()
+            listOf("https://huggingface.co/$repoPath/resolve/main/$match?download=true")
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
     private fun buildUrlCandidates(pack: SherpaVoicePack, spec: VoiceDownloadFile): List<String> {
-        // Valluvar HF README shows a double-onnx name; be tolerant of either naming.
         if (pack.id == "ta_in_valluvar_medium" && spec.fileName.endsWith(".onnx")) {
-            val base = "https://huggingface.co/Jeyaram-K/piper-tamil-voices/resolve/main/ta_IN-ValluvaNeural-medium"
+            val base = "https://huggingface.co/Jeyaram-K/piper-tamil-voices/resolve/main"
             return listOf(
                 spec.url,
+                "$base/ta_IN-ValluvaNeural-medium/ta_IN-ValluvaNeural-medium.onnx?download=true",
+                "$base/ta_IN-ValluvaNeural-medium/ta_IN-ValluvaNeural-medium.onnx.onnx?download=true",
                 "$base/ta_IN-ValluvaNeural-medium.onnx?download=true",
-                "$base/ta_IN-ValluvaNeural-medium.onnx.onnx?download=true",
+                "$base/ta_IN-Valluvar-medium/ta_IN-Valluvar-medium.onnx?download=true",
+                "$base/ta_IN-Valluvar-medium/ta_IN-Valluvar-medium.onnx.onnx?download=true",
             ).distinct()
+        }
+        if (pack.id == "ta_in_valluvar_medium" && spec.fileName.endsWith(".onnx.json")) {
+            val base = "https://huggingface.co/Jeyaram-K/piper-tamil-voices/resolve/main"
+            return listOf(
+                spec.url,
+                "$base/ta_IN-ValluvaNeural-medium/ta_IN-ValluvaNeural-medium.onnx.json?download=true",
+                "$base/ta_IN-Valluvar-medium/ta_IN-Valluvar-medium.onnx.json?download=true",
+            ).distinct()
+        }
+        // Generic fallback for other HF-hosted Tamil piper models: try double-onnx variant.
+        if (spec.url.contains("huggingface.co") && spec.fileName.endsWith(".onnx") && !spec.url.contains(".onnx.onnx")) {
+            return listOf(spec.url, spec.url.replace(".onnx?download=true", ".onnx.onnx?download=true")).distinct()
         }
         return listOf(spec.url)
     }

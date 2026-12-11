@@ -11,8 +11,8 @@ object SherpaVoiceCatalog {
 
     private const val TTS_MODELS_BASE =
         "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models"
-    private const val HF_VALLUVAR_BASE =
-        "https://huggingface.co/Jeyaram-K/piper-tamil-voices/resolve/main/ta_IN-ValluvaNeural-medium"
+    private const val HF_TAMIL_VOICES_BASE =
+        "https://huggingface.co/Jeyaram-K/piper-tamil-voices/resolve/main"
 
     val voices: List<SherpaVoicePack> = listOf(
         SherpaVoicePack(
@@ -20,8 +20,8 @@ object SherpaVoiceCatalog {
             language = VoiceLanguage.TAMIL,
             titleEn = "Tamil - Valluvar (Medium)",
             titleTa = "தமிழ் - வள்ளுவர் (நடுத்தரம்)",
-            descriptionEn = "Natural Tamil male voice for SMS reading. Best offline Tamil option.",
-            descriptionTa = "SMS வாசிப்புக்கான இயல்பான தமிழ் ஆண் குரல். ஆஃப்லைன் தமிழுக்கு சிறந்த தேர்வு.",
+            descriptionEn = "Natural Tamil male voice for SMS reading. Good offline Tamil option.",
+            descriptionTa = "SMS வாசிப்புக்கான இயல்பான தமிழ் ஆண் குரல். நல்ல ஆஃப்லைன் தமிழ் தேர்வு.",
             genderLabelEn = "Male",
             genderLabelTa = "ஆண்",
             qualityLabel = "Medium",
@@ -30,14 +30,12 @@ object SherpaVoiceCatalog {
             licenseNote = "Model: Jeyaram-K/piper-tamil-voices (Apache-2.0). May struggle with heavy Tamil/English mixing.",
             modelType = SherpaModelType.VITS_PIPER,
             downloads = listOf(
-                // The HF README names the file with a double .onnx extension; the manager also
-                // tries the standard .onnx name as a fallback.
                 VoiceDownloadFile(
-                    url = "$HF_VALLUVAR_BASE/ta_IN-ValluvaNeural-medium.onnx.onnx?download=true",
+                    url = "$HF_TAMIL_VOICES_BASE/ta_IN-ValluvaNeural-medium/ta_IN-ValluvaNeural-medium.onnx?download=true",
                     fileName = "ta_IN-ValluvaNeural-medium.onnx",
                 ),
                 VoiceDownloadFile(
-                    url = "$HF_VALLUVAR_BASE/ta_IN-ValluvaNeural-medium.onnx.json?download=true",
+                    url = "$HF_TAMIL_VOICES_BASE/ta_IN-ValluvaNeural-medium/ta_IN-ValluvaNeural-medium.onnx.json?download=true",
                     fileName = "ta_IN-ValluvaNeural-medium.onnx.json",
                 ),
                 // Shared espeak-ng-data from the official sherpa-onnx release (GitHub).
@@ -52,6 +50,40 @@ object SherpaVoiceCatalog {
             dataDirPath = "espeak-ng-data",
             configJsonPath = "ta_IN-ValluvaNeural-medium.onnx.json",
             recommended = true,
+        ),
+        SherpaVoicePack(
+            id = "ta_in_hemalatha_medium",
+            language = VoiceLanguage.TAMIL,
+            titleEn = "Tamil - HemaLatha (Medium)",
+            titleTa = "தமிழ் - ஹேமலதா (நடுத்தரம்)",
+            descriptionEn = "Natural Tamil female voice for SMS reading.",
+            descriptionTa = "SMS வாசிப்புக்கான இயல்பான தமிழ் பெண் குரல்.",
+            genderLabelEn = "Female",
+            genderLabelTa = "பெண்",
+            qualityLabel = "Medium",
+            approxSizeMb = 64,
+            licenseLabel = "Apache-2.0",
+            licenseNote = "Model: Jeyaram-K/piper-tamil-voices (Apache-2.0). May struggle with heavy Tamil/English mixing.",
+            modelType = SherpaModelType.VITS_PIPER,
+            downloads = listOf(
+                VoiceDownloadFile(
+                    url = "$HF_TAMIL_VOICES_BASE/ta_IN-HemaLatha-medium/ta_IN-HemaLatha-medium.onnx?download=true",
+                    fileName = "ta_IN-HemaLatha-medium.onnx",
+                ),
+                VoiceDownloadFile(
+                    url = "$HF_TAMIL_VOICES_BASE/ta_IN-HemaLatha-medium/ta_IN-HemaLatha-medium.onnx.json?download=true",
+                    fileName = "ta_IN-HemaLatha-medium.onnx.json",
+                ),
+                VoiceDownloadFile(
+                    url = "$TTS_MODELS_BASE/espeak-ng-data.tar.bz2",
+                    fileName = "espeak-ng-data.tar.bz2",
+                    extractTarBz2 = true,
+                ),
+            ),
+            modelPath = "ta_IN-HemaLatha-medium.onnx",
+            tokensPath = "tokens.txt",
+            dataDirPath = "espeak-ng-data",
+            configJsonPath = "ta_IN-HemaLatha-medium.onnx.json",
         ),
         SherpaVoicePack(
             id = "en_us_amy_low",
