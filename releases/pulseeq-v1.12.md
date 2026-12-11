@@ -5,6 +5,7 @@
 - The whole-curve chips in the LED spectrum card keep their Tamil labels on one line: the Tamil label for `Quieter −2 dB` was shortened to `குறை −2 dB`, and the chip renders with a single-line no-wrap contract, so a long translation can no longer split into an uneven second row.
 - The Menu status card is fully translated: `System effect: not active` / `System effect: ACTIVE`, the not-started-yet line and the unknown band-information line now appear in Tamil instead of raw English inside the Tamil UI. The status default now matches its catalog key exactly — it was missing the trailing period, which is why the catalog lookup missed it.
 - No behaviour change: DSP, presets, bass boost, spectrum, cooperating-player sessions and the once-a-day release check are unchanged. The package identity and signing key are the same as 1.11, so this installs as a normal in-place update over 1.11; an install older than 1.11 needs a fresh install after uninstalling the old copy, and uninstalling may erase local data.
+- Candidate verification: [Build APK run 48683523007](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/48683523007) passed the unit, lint, browser-update policy, APK identity (1.12 / code 13) and digest-recording checks on this source.
 - This build was not installed on a phone before publication; verification is CI unit, lint, localization and release-asset checks only. The earlier 1.10 Play Protect block remains unresolved — do not bypass any warning or disable protection.
 
 ## தமிழ்
