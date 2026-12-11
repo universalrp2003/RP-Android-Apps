@@ -1,35 +1,35 @@
 # Candidate build digests
 
-- Workflow run: 48690754666
-- Source commit: 28ff61ef19c48f1b9f1c94c8559377fe2f64cdb4
+- Workflow run: 48740009466
+- Source commit: 92c770e489482542454479ff1e379f33efa96f43
 - Ref: refs/heads/arena/50ac0d17-rp-android-apps
-- Built (UTC): 2026-12-11T01:44:31Z
+- Built (UTC): 2026-12-11T07:58:29Z
 - Note: candidate build output only. GitHub publication is not Play Protect approval.
 
 | File | Bytes | SHA-256 |
 | --- | --- | --- |
-| `cleaner/build/outputs/apk/debug/CleanSweep-v3.17-debug.apk` | 21652395 | `e53dd26e18911e3b08b1137e0c93304bf514db0b69414254f9335359cc2bca21` |
-| `cleaner/build/outputs/apk/release/CleanSweep-v3.17.apk` | 14867855 | `638c4315c18183fcba12c006f302f2aa73934c185658327a4b98783c3f47b1a0` |
+| `cleaner/build/outputs/apk/debug/CleanSweep-v3.18-debug.apk` | 21661319 | `91df55f44154af757bf2b848a6727ae30ecc27308ab4e3208d3cbed5efeabba6` |
+| `cleaner/build/outputs/apk/release/CleanSweep-v3.18.apk` | 14870715 | `703df757afce7dd7e9496536771394739cfb67ebab32579a3438a35cbf009af8` |
 | `dailyvault/build/outputs/apk/debug/dailyvault-debug.apk` | 17957783 | `9fea3a54c1fa191bd09607c060cd7f295225293dd75c37f6eb22f716622fc77f` |
-| `equalizer/build/outputs/apk/debug/PulseEQ-v1.12-debug.apk` | 17801792 | `8245cda6569a6b68ce567138768006a3a83a0cc88eb143057805ac0c9dae104f` |
-| `equalizer/build/outputs/apk/release/PulseEQ-v1.12.apk` | 12198561 | `6503791468fe6b20ebc45e19e408b6325b71da2cafde0ea6f137f4ac8a6d7f62` |
+| `equalizer/build/outputs/apk/debug/PulseEQ-v1.12-debug.apk` | 17801792 | `3817888feef8c346e5a7d49eeec27ad111673b155480cdd5229ceb8bae413ff6` |
+| `equalizer/build/outputs/apk/release/PulseEQ-v1.12.apk` | 12198561 | `fad0e2461f229bc70b611f17e7619b7e603f9ef31caefd6048ce76bf9a0d7839` |
 | `expensetracker/build/outputs/apk/debug/expensetracker-debug.apk` | 17743472 | `803554b26cd8544690e3329a9a71cd56966c69175e65dfe0d8facc7aa19cb262` |
-| `expensetracker/build/outputs/apk/release/Expense-Tracker-v1.2.apk` | 11580683 | `b959466ef33e87482d0215f60a3cb0077056d33a08f38c449383f3b27a9b0ff5` |
+| `expensetracker/build/outputs/apk/release/Expense-Tracker-v1.2.apk` | 11580683 | `d39571f551f879fc3f65f16aab4b28414ae3c8b2a76ae2f8c8fd31c870e26b37` |
 | `launcher/build/outputs/apk/debug/launcher-debug.apk` | 17700994 | `96ee33f8da589b214a4594c4a69ba08180f587cd17bafccfbc8e327a864381a6` |
-| `launcher/build/outputs/apk/release/launcher-release.apk` | 11538139 | `d374de83901466200f063ec143742a03274b30d72bb6477777c050837f4e9f0b` |
-| `oorarivippu/build/outputs/apk/debug/oorarivippu-debug.apk` | 18731121 | `816ff4b716e7351e9e570407dbb2f8def838a44edffe016cd193de51e18486bc` |
+| `launcher/build/outputs/apk/release/launcher-release.apk` | 11538139 | `54aaa3b099319df6f8c60216d7dd7705bad9858303493ec014170706547d7f8c` |
+| `oorarivippu/build/outputs/apk/debug/oorarivippu-debug.apk` | 18731121 | `273db9fabf267694f2570100a4e018b62c7a1ddac73f10f4110d705f4e87c5b7` |
 | `podcast/build/outputs/apk/debug/podcast-debug.apk` | 18327037 | `d8ecaa1e7160741f67f4d22c5d6ed6c20de1d321e796fca56c124440d5b29427` |
-| `podcast/build/outputs/apk/release/podcast-release.apk` | 11983735 | `655e886568877fec67ad4e46bedbfdd7c9cf313135400a062e0944fb98c3e1b3` |
-| `radio/build/outputs/apk/debug/Ramesh-Radio-v1.33-debug.apk` | 21705746 | `44db10033cfb7ac7e5252652bfcce001f2e59b542e010ed6409bb42dea98d909` |
-| `radio/build/outputs/apk/release/Ramesh-Radio-v1.33.apk` | 15227188 | `70f3bcbfcd0141988c4df88d6b111c7a8aec84dc275be39b377f4f6c84f63c68` |
-| `smsguard/build/outputs/apk/debug/smsguard-debug.apk` | 18641001 | `701d4ac52a47753389f992a45ad8251573676d4f41f1d1ecb0af02c1ba8963f3` |
-| `tamilanstore/build/outputs/apk/debug/tamilanstore-debug.apk` | 30413213 | `3fd7a6affbead94cf16fb3ac50c533635781d9b0fb1727295ad2ac0a2bb54494` |
+| `podcast/build/outputs/apk/release/podcast-release.apk` | 11983735 | `6ca7b6a5e0875a00bdf63a8c33aadf28dbe6d00c2b99a55f4ccff0a3db9b6ea8` |
+| `radio/build/outputs/apk/debug/Ramesh-Radio-v1.33-debug.apk` | 21705746 | `c531804f09dad0af78c0774355f6c998fec0970086c7b28ba08418f2eda7e947` |
+| `radio/build/outputs/apk/release/Ramesh-Radio-v1.33.apk` | 15227188 | `2732c26bc3673f7d8b24d37ff2530cb7be6ca342475518d5a212adb0845be257` |
+| `smsguard/build/outputs/apk/debug/smsguard-debug.apk` | 18657385 | `2fca298f563df63d3fd0edcddfac64c1d998f0f5139285448c952f75ac781d40` |
+| `tamilanstore/build/outputs/apk/debug/tamilanstore-debug.apk` | 30413213 | `f3bbce6523073df2933d8585bae600e0947e42c87ae6a254839a286c4b72f6da` |
 | `vasanthi/build/outputs/apk/debug/vasanthi-debug.apk` | 49685246 | `18d0ed8d17362637ca6f88c214d6f63a33c238f6b35ac4e6ef5f0b1edbbeb4b9` |
-| `vasanthi/build/outputs/apk/release/Vasanthi-AI-v1.1.6.apk` | 45794346 | `70e120f89c1679fb5158e0e603815bf1257e43e73bee75980f4db3e4b8f6784c` |
-| `vocalremover/build/outputs/apk/debug/RP-Vocal-Remover-Studio-v0.1.16-debug.apk` | 83710069 | `464e2c69dc3115cc241a08bfc2b7f76617057362ff8d0a16202b523bcb485572` |
-| `vocalremover/build/outputs/apk/release/RP-Vocal-Remover-Studio-v0.1.16.apk` | 65250609 | `72dc0ceca0efaf34711955921216dcb488d70ff93e393c1c98c2cb558a6e60a7` |
-| `voicenotes/build/outputs/apk/debug/voicenotes-debug.apk` | 18915903 | `7ea64cf90112c1efb5c7cf5404faae6b2934e4aaa5f05088c9b352bb1674f2db` |
-| `voicenotes/build/outputs/apk/release/Voice-Notes-v1.3.4.apk` | 1994943 | `f8162a36f15bf7ae8fe95997932e663bb1946d902c05e51effcc2790ce3d52d2` |
-| `cleaner/build/outputs/bundle/release/CleanSweep-v3.17.aab` | 14581509 | `8e7baf4efe3a6133c34ddf03e0d8f3aa600bdfc1146ba0e0b4bfe20f5654d0f8` |
-| `equalizer/build/outputs/bundle/release/PulseEQ-v1.12.aab` | 11864995 | `714bab6221869c9ae3f39abc08b059cc34544407c001e8733ba53340f2e7fed8` |
-| `radio/build/outputs/bundle/release/Ramesh-Radio-v1.33.aab` | 14800480 | `831329b8cf8b3da7249c90d477c1d09bcfd5baff0108c69bc1e558267b4b40f4` |
+| `vasanthi/build/outputs/apk/release/Vasanthi-AI-v1.1.6.apk` | 45794346 | `dba507c7ba1d5941d3e6f11d9af0b3dee41a3592d0a3b1114e7553b3dc7608ba` |
+| `vocalremover/build/outputs/apk/debug/RP-Vocal-Remover-Studio-v0.1.16-debug.apk` | 83714273 | `4c57fcb1d02d7da6c7314678da4cdb82f1b34babd8d38d36d7bf8f1993da798d` |
+| `vocalremover/build/outputs/apk/release/RP-Vocal-Remover-Studio-v0.1.16.apk` | 65253985 | `17321e5862e71f288984737437af70af32639e96850408ed08e619e159b7d037` |
+| `voicenotes/build/outputs/apk/debug/voicenotes-debug.apk` | 18915903 | `5ecf776fca5b48f9b8ee7644d3c8a5e9a3aa6fa443638c0bf21dea16a205f779` |
+| `voicenotes/build/outputs/apk/release/Voice-Notes-v1.3.4.apk` | 1994943 | `0982eb386e099224b8e5ea722ff0523fb8813a3bf84276206c23e280e6ed1e8f` |
+| `cleaner/build/outputs/bundle/release/CleanSweep-v3.18.aab` | 14584379 | `5dc18a9db0e063c8a096916366075df0eb2f23a8442310208e35fb6c26b108c8` |
+| `equalizer/build/outputs/bundle/release/PulseEQ-v1.12.aab` | 11866273 | `60526e02e39cfdda5d610e2f0c7a29d4c3432160921b8c222bd86a4662ff89aa` |
+| `radio/build/outputs/bundle/release/Ramesh-Radio-v1.33.aab` | 14801479 | `86d0695acc7c8983568c4a6b917d33c6ad180757178363ef9b260e6c70a96350` |
