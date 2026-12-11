@@ -1,0 +1,45 @@
+{
+  "source": "aef1c86",
+  "run_id": 48740009466,
+  "publish_run_id": 48742393621,
+  "artifact_id": null,
+  "artifact_sha256": null,
+  "apk_sha256": "ed59fdcb3f832b33104bd62b7dece2d7c765a9aa972df3f2082d3ff4e36a719e",
+  "bytes": 14870715,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "package": "com.universalrp.cleansweep",
+  "version": "3.18",
+  "version_code": 123,
+  "release_id": 477864009,
+  "asset_id": 864413486,
+  "tag": "live-guard-v3.18",
+  "published_at": "2026-12-11T08:17:07Z",
+  "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.18/CleanSweep-v3.18.apk",
+  "rebuilt": true,
+  "physical_phone_tested": false,
+  "emulator_upgrade_tested": false,
+  "baselines": [
+    "public 3.17"
+  ],
+  "added_permissions": [],
+  "removed_permissions": [],
+  "note": "Widget shows today's high/low temperature and high/low wind, and the disaster row shows the distance to an in-range storm with an official verified position. CI build; no phone install.",
+  "distribution": {
+    "github_release": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/live-guard-v3.18",
+    "website_main_commit": null,
+    "pages_deploy_run": null,
+    "pages_mirror": "site/apks/CleanSweep-v3.18.apk",
+    "catalog_versions": [
+      "catalog.json",
+      "catalog-v2.json",
+      "catalog-v3.json",
+      "catalog-v4.json",
+      "catalog-v5.json",
+      "catalog-v6.json",
+      "catalog-v7.json"
+    ],
+    "store_feed": "The Store app reads catalog-v7.json from the site at runtime, so 3.18 appears in the Store without a new Store APK; the bundled assets/catalog.json also names 3.18 for offline/first-run use.",
+    "pull_request": null,
+    "verified": "GitHub release asset digest verified at publish time by Build APK run 48742393621; Pages mirror verification happens at the pages deploy for this integration."
+  }
+}

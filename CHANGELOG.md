@@ -2,6 +2,10 @@
 
 This file indexes all published **RP Ideas** Android applications at [`universalrp2003.github.io/RP-Android-Apps/`](https://universalrp2003.github.io/RP-Android-Apps/): actively maintained utilities including **SMS Guard / குறுஞ்செய்தி காவலன்**, **Live Guard / CleanSweep**, **Ramesh Radio / தமிழன் வானொலி**, **PulseEQ**, **RP Vocal Remover Studio**, **Oor Arivippu / ஊர் அறிவிப்பு**, plus **Vasanthi AI**, **Elderly Launcher**, **DailyVault**, and the separately published **Secret Message / இரகசிய செய்தி** (not independently security-reviewed) and **Android TV Guard / டிவி காவலன்** for Android TV. App-specific details, installation notes and verified APK digests are linked below. Historical GitHub Releases, tags and assets remain available even when no longer represented in the active source tree.
 
+## Published — Live Guard 3.18 / code 123 (11 December 2026)
+
+Published by [Build APK run 48742393621](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/48742393621) from commit `92c770e4`: [`CleanSweep-v3.18.apk`](https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.18/CleanSweep-v3.18.apk), **14,870,715 bytes**, SHA-256 `ed59fdcb3f832b33104bd62b7dece2d7c765a9aa972df3f2082d3ff4e36a719e`, versionCode 123, package `com.universalrp.cleansweep`. Full bilingual notes: [`releases/live-guard-v3.18.md`](releases/live-guard-v3.18.md).
+
 ## Published — PulseEQ 1.12 / code 13 (11 December 2026)
 
 Published by [Build APK run 48686750975](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/48686750975) from marker commit `242a9b9d`: [`PulseEQ-v1.12.apk`](https://github.com/universalrp2003/RP-Android-Apps/releases/download/pulseeq-v1.12/PulseEQ-v1.12.apk), **12,198,561 bytes**, SHA-256 `9e95d7660b07b9a12caf326dc3aed06b9b665ec45480ec224c9cb6c31237d715`, versionCode 13, package `com.universalrp.pulseeq`. Full bilingual notes: [`releases/pulseeq-v1.12.md`](releases/pulseeq-v1.12.md).

@@ -18,11 +18,11 @@
       "name": "Live Guard",
       "tamilName": "கைபேசி காவலன்",
       "packageName": "com.universalrp.cleansweep",
-      "version": "3.17",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.17/CleanSweep-v3.17.apk",
-      "size": 14867783,
-      "sha256": "18ff12e67537cb4ab3ca9f3ea14cba3e704017e33319c0fd195dbd370014d195",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/live-guard-v3.17"
+      "version": "3.18",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.18/CleanSweep-v3.18.apk",
+      "size": 14870715,
+      "sha256": "ed59fdcb3f832b33104bd62b7dece2d7c765a9aa972df3f2082d3ff4e36a719e",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/live-guard-v3.18"
     },
     {
       "id": "radio",
