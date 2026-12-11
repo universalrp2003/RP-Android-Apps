@@ -21,3 +21,6 @@ store-signed-upgrade-results/
 
 # Local owner-private recovery staging; upload to Drive, never commit archives or private references.
 /continuity-backup-staging/
+
+# Downloaded at build time (sherpa-onnx TTS engine for SMS Guard)
+smsguard/libs/*.aar

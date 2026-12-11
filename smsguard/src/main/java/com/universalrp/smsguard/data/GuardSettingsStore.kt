@@ -65,6 +65,8 @@ data class GuardPrefs(
     val voiceLanguageMode: Int = 0,       // 0=Follow UI, 1=Tamil, 2=English
     val autoDailyGenderSwap: Boolean = true, // Daily Male <-> Female rotation among installed voices
     val preferredVoiceName: String = "",
+    val ttsEngineMode: Int = 0,           // 0 = Android System TTS, 1 = downloaded sherpa-onnx voice
+    val sherpaVoiceId: String = "",       // Selected installed downloadable voice pack id
     val paletteIndex: Int = 6,            // 0..5 dark themes, 6 = Light Day (default since 1.1.19)
     val uiScalePercent: Int = 100,        // 80%..150% whole-app text & layout scale
     val sleepScheduleEnabled: Boolean = false,
@@ -176,6 +178,8 @@ object GuardSettingsStore {
             voiceLanguageMode = 0, // Unified language mode: always follows Tamil / ENG selection
             autoDailyGenderSwap = true, // Automatic daily Male <-> Female rotation of installed voices
             preferredVoiceName = "",
+            ttsEngineMode = p.getInt("tts_engine_mode", 0).coerceIn(0, 1),
+            sherpaVoiceId = p.getString("sherpa_voice_id", "").orEmpty(),
             paletteIndex = p.getInt("palette_index", 6).coerceIn(0, 6),
             uiScalePercent = p.getInt("ui_scale_percent", 100).coerceIn(80, 150),
             sleepScheduleEnabled = p.getBoolean("sleep_schedule_enabled", false),
@@ -247,6 +251,16 @@ object GuardSettingsStore {
 
     fun updateMuteServiceInfoVoice(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean("mute_service_info_voice", enabled).apply()
+        reload(context)
+    }
+
+    fun updateTtsEngineMode(context: Context, mode: Int) {
+        prefs(context).edit().putInt("tts_engine_mode", mode.coerceIn(0, 1)).apply()
+        reload(context)
+    }
+
+    fun updateSherpaVoiceId(context: Context, voiceId: String) {
+        prefs(context).edit().putString("sherpa_voice_id", voiceId).apply()
         reload(context)
     }
 

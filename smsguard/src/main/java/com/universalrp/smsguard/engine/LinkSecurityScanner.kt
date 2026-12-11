@@ -190,6 +190,23 @@ object LinkSecurityScanner {
         return result
     }
 
+    /**
+     * True when [host] is an exact match or proper subdomain of a known official root.
+     * Used only to soften NXDOMAIN handling (never to mark a link SAFE).
+     */
+    private fun isTrustedOfficialDomain(host: String): Boolean {
+        val h = host.lowercase(Locale.US).trimEnd('.')
+        if (h.isBlank()) return false
+        val trustedRoots = PROTECTED_BRAND_ROOTS.values.flatten().toSet() + setOf(
+            "gov.in", "nic.in", "rbi.org.in", "npci.org.in", "uidai.gov.in",
+            "sbi.co.in", "onlinesbi.sbi", "hdfcbank.com", "icicibank.com",
+            "axisbank.com", "canarabank.com", "indianbank.in", "iob.in",
+        )
+        return trustedRoots.any { root ->
+            h == root || h.endsWith(".$root")
+        }
+    }
+
     fun scanAllInMessage(
         body: String,
         sender: SenderIdentity,
@@ -346,14 +363,26 @@ object LinkSecurityScanner {
                     )
                 }
                 ThreatDnsVerdict.DOMAIN_DOES_NOT_EXIST -> {
+                    // NXDOMAIN is not proof of malice: it can be transient, resolver-specific,
+                    // or caused by DNS filtering. Do not red-flag legitimate domains (e.g. gov.in)
+                    // as "unsafe/dead". Keep the link unverified until it can be checked.
+                    val trustedOfficial = isTrustedOfficialDomain(host)
                     return LinkScanResult(
                         originalUrl = rawUrl,
                         normalizedUrl = normalizedUrl,
                         finalUrl = effectiveFinalUrl,
                         displayDomain = finalHost,
-                        verdict = LinkVerdict.UNSAFE,
-                        reasonEn = "Suspicious dead or unregistered domain ($host) — do not touch.",
-                        reasonTa = "பதிவு செய்யப்படாத சந்தேகத்திற்குரிய இணையதளம் ($host) — தொடாதீர்கள்.",
+                        verdict = LinkVerdict.PENDING_OFFLINE,
+                        reasonEn = if (trustedOfficial) {
+                            "Could not confirm $host right now (DNS did not resolve). This is a known official domain, but the link was not verified — check your connection and try again."
+                        } else {
+                            "Domain could not be resolved right now ($host). Not verified — do not open until it can be checked."
+                        },
+                        reasonTa = if (trustedOfficial) {
+                            "$host தற்போது DNS-இல் தீர்க்கப்படவில்லை. இது அறியப்பட்ட அதிகாரப்பூர்வ தளம், ஆனால் இணைப்பு சரிபார்க்கப்படவில்லை — இணைப்பைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்."
+                        } else {
+                            "இந்த டொமைனை இப்போது தீர்க்க முடியவில்லை ($host). சரிபார்க்கப்படவில்லை — சரிபார்க்கும் வரை திறக்காதீர்கள்."
+                        },
                     )
                 }
                 ThreatDnsVerdict.NETWORK_UNAVAILABLE -> {

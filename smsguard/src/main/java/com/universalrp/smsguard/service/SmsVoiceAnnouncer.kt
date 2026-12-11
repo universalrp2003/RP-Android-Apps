@@ -11,6 +11,10 @@ import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import com.universalrp.smsguard.data.GuardPrefs
 import com.universalrp.smsguard.data.GuardSettingsStore
+import com.universalrp.smsguard.tts.SherpaOnnxTtsEngine
+import com.universalrp.smsguard.tts.SherpaVoiceCatalog
+import com.universalrp.smsguard.tts.SherpaVoiceManager
+import com.universalrp.smsguard.tts.TtsEngineMode
 import com.universalrp.updates.CallGuard
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -49,6 +53,12 @@ object SmsVoiceAnnouncer {
     private var screenReceiverRegistered = false
 
     private var activeFocusRequest: AudioFocusRequest? = null
+
+    @Volatile
+    private var sherpaEngine: SherpaOnnxTtsEngine? = null
+
+    @Volatile
+    private var sherpaEngineVoiceId: String? = null
 
     private val screenOnReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -240,8 +250,9 @@ object SmsVoiceAnnouncer {
     }
 
     /**
-     * Announcements are always spoken by this phone's own installed TTS voice.
-     * Text never leaves the device: no cloud synthesis, no network-backed voice.
+     * Announcements are spoken on-device. Default is the phone's own installed system TTS voice.
+     * If the user selected a downloaded sherpa-onnx voice, that is used (also on-device, no
+     * network). Text never leaves the device.
      */
     private fun speakSingleBlocking(
         context: Context,
@@ -252,6 +263,25 @@ object SmsVoiceAnnouncer {
         val safeText = com.universalrp.smsguard.engine.SpeechPrivacy.prepare(text) ?: return
         val useTamil = resolveTargetTamilFlag(prefs, safeText)
         if (playbackEpoch.get() != epoch) return
+
+        val mode = TtsEngineMode.fromId(prefs.ttsEngineMode)
+        if (mode == TtsEngineMode.SHERPA_ONNX) {
+            val sherpaOk = speakViaSherpaBlocking(
+                context = context,
+                text = safeText,
+                prefs = prefs,
+                useTamil = useTamil,
+                epoch = epoch,
+            )
+            if (sherpaOk) return
+            // Fall back to system TTS if the downloaded voice is missing/broken.
+            _activeVoiceStatus.value = if (prefs.tamil) {
+                "📱 பதிவிறக்கிய குரல் கிடைக்கவில்லை — சிஸ்டம் குரலுக்கு மாறுகிறது"
+            } else {
+                "📱 Downloaded voice unavailable — falling back to system voice"
+            }
+        }
+
         _activeVoiceStatus.value = if (prefs.tamil) "📱 போன் சிஸ்டம் குரல்" else "📱 Installed System Voice"
         speakViaSystemTtsBlocking(
             context = context,
@@ -261,6 +291,77 @@ object SmsVoiceAnnouncer {
             desiredGender = dailyRotationGender(prefs, safeText),
             epoch = epoch,
         )
+    }
+
+    private fun speakViaSherpaBlocking(
+        context: Context,
+        text: String,
+        prefs: GuardPrefs,
+        useTamil: Boolean,
+        epoch: Long,
+    ): Boolean {
+        val selectedId = prefs.sherpaVoiceId.trim()
+        val preferred = SherpaVoiceCatalog.byId(selectedId)
+        val pack = when {
+            preferred != null && SherpaVoiceManager.isInstalled(context, preferred.id) &&
+                ((useTamil && preferred.language.tag == "ta") || (!useTamil && preferred.language.tag == "en")) -> preferred
+            else -> {
+                // Pick any installed voice matching the requested language.
+                val lang = if (useTamil) "ta" else "en"
+                SherpaVoiceCatalog.voices.firstOrNull { it.language.tag == lang && SherpaVoiceManager.isInstalled(context, it.id) }
+                    ?: preferred?.takeIf { SherpaVoiceManager.isInstalled(context, it.id) }
+            }
+        } ?: return false
+
+        val engine = getOrCreateSherpaEngine(context, pack) ?: return false
+        if (playbackEpoch.get() != epoch) return false
+
+        _activeVoiceStatus.value = if (prefs.tamil) {
+            "⬇️ ${pack.titleTa} (ஆஃப்லைன்)"
+        } else {
+            "⬇️ ${pack.titleEn} (offline)"
+        }
+
+        val speed = when (prefs.speechRateMode) {
+            0 -> 0.86f
+            2 -> 1.18f
+            else -> 1.0f
+        }
+        val volume = (prefs.voiceVolumePercent.coerceIn(0, 100) / 100f)
+        return runCatching {
+            engine.speak(text = text, speed = speed, volume = volume, sid = pack.speakerId)
+        }.onFailure {
+            // Force re-create next time if the engine got into a bad state.
+            synchronized(this) {
+                if (sherpaEngineVoiceId == pack.id) {
+                    runCatching { sherpaEngine?.release() }
+                    sherpaEngine = null
+                    sherpaEngineVoiceId = null
+                }
+            }
+        }.getOrDefault(false)
+    }
+
+    @Synchronized
+    private fun getOrCreateSherpaEngine(context: Context, pack: com.universalrp.smsguard.tts.SherpaVoicePack): SherpaOnnxTtsEngine? {
+        val existing = sherpaEngine
+        if (existing != null && sherpaEngineVoiceId == pack.id) return existing
+        runCatching { existing?.release() }
+        sherpaEngine = null
+        sherpaEngineVoiceId = null
+        return runCatching {
+            SherpaOnnxTtsEngine.create(context.applicationContext, pack)
+        }.onSuccess {
+            sherpaEngine = it
+            sherpaEngineVoiceId = pack.id
+        }.getOrNull()
+    }
+
+    @Synchronized
+    fun releaseSherpaEngine() {
+        runCatching { sherpaEngine?.release() }
+        sherpaEngine = null
+        sherpaEngineVoiceId = null
     }
 
     /** The phone's own daily Male <-> Female rotation among installed voices (offline only). */
@@ -378,6 +479,7 @@ object SmsVoiceAnnouncer {
     private fun interruptActivePlayback(context: Context): Long {
         val nextEpoch = playbackEpoch.incrementAndGet()
         runCatching { tts?.stop() }
+        runCatching { sherpaEngine?.stop() }
         utteranceCompletionLatches.values.forEach { it.countDown() }
         utteranceCompletionLatches.clear()
         return nextEpoch

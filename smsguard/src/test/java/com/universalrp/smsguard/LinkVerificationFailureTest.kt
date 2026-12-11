@@ -118,4 +118,29 @@ class LinkVerificationFailureTest {
         assertEquals(0, transport.probeCalls)
     }
 
+    @Test fun nxdomainIsNotBrandedUnsafeForKnownOfficialDomain() {
+        val transport = Transport(dns = LinkSecurityScanner.ThreatDnsVerdict.DOMAIN_DOES_NOT_EXIST)
+        val result = LinkSecurityScanner.scanSingleUrl(
+            "https://uidai.gov.in/",
+            internetAllowed = true,
+            hasValidatedNetwork = true,
+            transport = transport,
+        )
+        assertEquals(LinkVerdict.PENDING_OFFLINE, result.verdict)
+        assertFalse(result.reasonEn.contains("UNSAFE", ignoreCase = true))
+        assertTrue(result.reasonEn.contains("uidai.gov.in"))
+    }
+
+    @Test fun nxdomainIsNotBrandedUnsafeForUnknownDomain() {
+        val transport = Transport(dns = LinkSecurityScanner.ThreatDnsVerdict.DOMAIN_DOES_NOT_EXIST)
+        val result = LinkSecurityScanner.scanSingleUrl(
+            "https://example-missing-domain.test/",
+            internetAllowed = true,
+            hasValidatedNetwork = true,
+            transport = transport,
+        )
+        assertEquals(LinkVerdict.PENDING_OFFLINE, result.verdict)
+        assertFalse(result.reasonEn.contains("DO NOT TOUCH", ignoreCase = true))
+    }
+
 }

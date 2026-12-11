@@ -29,6 +29,9 @@ import com.universalrp.smsguard.service.BillReminderScheduler
 import com.universalrp.smsguard.service.NetworkReconnectMonitor
 import com.universalrp.smsguard.service.SleepScheduleManager
 import com.universalrp.smsguard.service.SmsVoiceAnnouncer
+import com.universalrp.smsguard.tts.SherpaVoiceManager
+import com.universalrp.smsguard.tts.SherpaVoicePack
+import com.universalrp.smsguard.tts.VoicePackStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,6 +54,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val speakingFlow: StateFlow<Boolean> = SmsVoiceAnnouncer.isSpeaking
     val voicesFlow = SmsVoiceAnnouncer.availableVoices
     val activeVoiceStatusFlow = SmsVoiceAnnouncer.activeVoiceStatus
+    val sherpaVoiceStatuses: StateFlow<Map<String, VoicePackStatus>> = SherpaVoiceManager.statuses
+    val sherpaActiveDownloadId: StateFlow<String?> = SherpaVoiceManager.activeDownloadId
 
     private val _currentTab = MutableStateFlow(MainTab.MESSAGES)
     val currentTab: StateFlow<MainTab> = _currentTab.asStateFlow()
@@ -126,6 +131,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val ctx = getApplication<Application>()
         GuardSettingsStore.ensureLoaded(ctx)
         SmsVoiceAnnouncer.ensureInitialized(ctx)
+        SherpaVoiceManager.refresh(ctx)
         refreshAll()
         refreshBills()
 
@@ -974,6 +980,67 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val ctx = getApplication<Application>()
         GuardSettingsStore.updateAutoDailyGenderSwap(ctx, false)
         GuardSettingsStore.updatePreferredVoiceName(ctx, voiceName)
+    }
+
+    fun setTtsEngineMode(mode: Int) {
+        val ctx = getApplication<Application>()
+        GuardSettingsStore.updateTtsEngineMode(ctx, mode)
+        if (mode == 0) {
+            SmsVoiceAnnouncer.releaseSherpaEngine()
+        }
+    }
+
+    fun setSherpaVoice(voiceId: String) {
+        val ctx = getApplication<Application>()
+        GuardSettingsStore.updateSherpaVoiceId(ctx, voiceId)
+        GuardSettingsStore.updateTtsEngineMode(ctx, 1)
+        SmsVoiceAnnouncer.releaseSherpaEngine()
+    }
+
+    fun refreshSherpaVoiceStatuses() {
+        SherpaVoiceManager.refresh(getApplication())
+    }
+
+    fun installSherpaVoice(pack: SherpaVoicePack) {
+        val ctx = getApplication<Application>()
+        viewModelScope.launch(Dispatchers.IO) {
+            val result = SherpaVoiceManager.install(ctx, pack.id)
+            if (result.isSuccess) {
+                GuardSettingsStore.updateSherpaVoiceId(ctx, pack.id)
+                GuardSettingsStore.updateTtsEngineMode(ctx, 1)
+                SmsVoiceAnnouncer.releaseSherpaEngine()
+                withContext(Dispatchers.Main) {
+                    _statusBanner.value = if (prefsFlow.value.tamil) {
+                        "${pack.titleTa} நிறுவப்பட்டது ✓"
+                    } else {
+                        "${pack.titleEn} installed ✓"
+                    }
+                }
+            } else {
+                withContext(Dispatchers.Main) {
+                    _statusBanner.value = if (prefsFlow.value.tamil) {
+                        "பதிவிறக்கம் தோல்வி: ${result.exceptionOrNull()?.message.orEmpty()}"
+                    } else {
+                        "Download failed: ${result.exceptionOrNull()?.message.orEmpty()}"
+                    }
+                }
+            }
+            SherpaVoiceManager.refresh(ctx)
+        }
+    }
+
+    fun deleteSherpaVoice(packId: String) {
+        val ctx = getApplication<Application>()
+        viewModelScope.launch(Dispatchers.IO) {
+            SherpaVoiceManager.delete(ctx, packId)
+            val prefs = prefsFlow.value
+            if (prefs.sherpaVoiceId == packId) {
+                GuardSettingsStore.updateSherpaVoiceId(ctx, "")
+                GuardSettingsStore.updateTtsEngineMode(ctx, 0)
+                SmsVoiceAnnouncer.releaseSherpaEngine()
+            }
+            SherpaVoiceManager.refresh(ctx)
+        }
     }
 
     fun setPalette(index: Int) {
