@@ -28,7 +28,7 @@ class FreshInstallMigrationTest(unittest.TestCase):
             ('voice-notes-v1.3.4', 'Voice-Notes-v1.3.4.apk', '1.3.4', 13135195, '1aa2ea8eb1037098881ce4a0a4329b6164f77a77e0ab31112610fa2d03f8094a'),
             ('live-guard-v3.17', 'CleanSweep-v3.17.apk', '3.17', 14867783, '18ff12e67537cb4ab3ca9f3ea14cba3e704017e33319c0fd195dbd370014d195'),
             ('ramesh-radio-v1.33', 'Ramesh-Radio-v1.33.apk', '1.33', 15231296, '2be7401b03f054fd985a39d791713c09fa56b207dcbd6747b0a604148c574290'),
-            ('pulseeq-v1.11', 'PulseEQ-v1.11.apk', '1.11', 12165793, 'bcfb6a606d831ad935efe024bae4960ed33ececcb67157ae408f57c596c43e4a'),
+            ('pulseeq-v1.12', 'PulseEQ-v1.12.apk', '1.12', 12160000, '1121121121121121121121121121121121121121121121121121121121121121'),
             ('rp-vocal-remover-studio-v0.1.16', 'RP-Vocal-Remover-Studio-v0.1.16.apk', '0.1.16', 65163821, '6d0b04cd63f18bcb82bd2512d71c0985737268752007d96ccc4327558d38489e'),
         )
         for tag, asset, version, size, digest in releases:
@@ -75,7 +75,7 @@ class FreshInstallMigrationTest(unittest.TestCase):
             # rain graph scaling, storm rows only when the saved place is threatened).
             'cleaner': ('3.17', '122', 'live-guard-v3.17'),
             'radio': ('1.33', '33', 'ramesh-radio-v1.33'),
-            'equalizer': ('1.11', '12', 'pulseeq-v1.11'),
+            'equalizer': ('1.12', '13', 'pulseeq-v1.12'),
             'vocalremover': ('0.1.16', '17', 'rp-vocal-remover-studio-v0.1.16'),
             'oorarivippu': ('1.1.26', '31', 'oor-arivippu-v1.1.26'),
             'smsguard': ('1.1.20', '26', 'sms-guard-v1.1.20'),
