@@ -31,6 +31,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -349,7 +350,18 @@ private fun SheetScreenContent(store: NotebookStore, darkMode: Boolean, setDarkM
             Text("உருவாக்கியது / Created: ${dateTime(row.createdAt)}", modifier = Modifier.testTag("createdTime"))
             Text("கடைசி மாற்றம் / Last edited: ${dateTime(row.updatedAt)}", modifier = Modifier.testTag("updatedTime"))
         }
-    }, confirmButton = { TextButton(onClick = { details = null }) { Text("மூடு / Close") } }, dismissButton = { TextButton(onClick = { details = null; deleting = row }, modifier = Modifier.testTag("deleteRow")) { Text("நீக்கு / Delete") } }) }
+    }, confirmButton = {
+        Row {
+            TextButton(onClick = {
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                val value = listOf(row.text, row.amount).filter { it.isNotBlank() }.joinToString("\n")
+                clipboard.setPrimaryClip(ClipData.newPlainText("குறிப்பு", value))
+                Toast.makeText(context, "நகலெடுக்கப்பட்டது / Copied", Toast.LENGTH_SHORT).show()
+                details = null
+            }, modifier = Modifier.testTag("copyRow")) { Text("நகல் / Copy") }
+            TextButton(onClick = { details = null }) { Text("மூடு / Close") }
+        }
+    }, dismissButton = { TextButton(onClick = { details = null; deleting = row }, modifier = Modifier.testTag("deleteRow")) { Text("நீக்கு / Delete") } }) }
     deleting?.let { row -> AlertDialog(onDismissRequest = { deleting = null }, title = { Text("பதிவை நீக்கவா? / Delete row?") }, text = { Text(row.text.ifBlank { row.amount }) }, confirmButton = {
         TextButton(modifier = Modifier.testTag("confirmDelete"), onClick = { try { rows = store.delete(row); deleting = null; selectedAll = false } catch (_: Exception) { failed = true } }) { Text("நீக்கு / Delete") }
     }, dismissButton = { TextButton(onClick = { deleting = null }) { Text("ரத்து / Cancel") } }) }
@@ -387,10 +399,10 @@ private fun SheetLine(row: SheetRow, calculates: Boolean, showColumn: Boolean, s
     val invalid = calculates && row.amount.isNotBlank() && Amounts.parse(row.amount) == null
     Column(Modifier.fillMaxWidth().background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent).rowLongPress(row.id, onLongPress).testTag("row-${row.id}")) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-            BasicTextField(value = row.text, onValueChange = onText, textStyle = TextStyle(color = ink, fontSize = 18.sp), modifier = Modifier.weight(1f).defaultMinSize(minHeight = 52.dp).padding(horizontal = 16.dp, vertical = 12.dp).testTag("note-${row.id}").semantics { contentDescription = "குறிப்பு / Note" })
+            BasicTextField(value = row.text, onValueChange = onText, textStyle = TextStyle(color = ink, fontSize = 18.sp), cursorBrush = SolidColor(ink), modifier = Modifier.weight(1f).defaultMinSize(minHeight = 52.dp).padding(horizontal = 16.dp, vertical = 12.dp).testTag("note-${row.id}").semantics { contentDescription = "குறிப்பு / Note" })
             if (showColumn) {
                 Box(Modifier.fillMaxHeight().width(1.dp).background(line))
-                BasicTextField(value = row.amount, onValueChange = onAmount, textStyle = TextStyle(color = if (invalid) MaterialTheme.colorScheme.error else ink, fontSize = 18.sp, textAlign = if (calculates) TextAlign.End else TextAlign.Start), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text), singleLine = calculates, modifier = Modifier.weight(.42f).defaultMinSize(minHeight = 52.dp).padding(horizontal = 16.dp, vertical = 12.dp).testTag("amount-${row.id}").semantics { contentDescription = if (calculates) "தொகை / Amount" else "விவரம் / Details" })
+                BasicTextField(value = row.amount, onValueChange = onAmount, textStyle = TextStyle(color = if (invalid) MaterialTheme.colorScheme.error else ink, fontSize = 18.sp, textAlign = if (calculates) TextAlign.End else TextAlign.Start), cursorBrush = SolidColor(if (invalid) MaterialTheme.colorScheme.error else ink), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text), singleLine = calculates, modifier = Modifier.weight(.42f).defaultMinSize(minHeight = 52.dp).padding(horizontal = 16.dp, vertical = 12.dp).testTag("amount-${row.id}").semantics { contentDescription = if (calculates) "தொகை / Amount" else "விவரம் / Details" })
             }
         }
         HorizontalDivider(color = line)
