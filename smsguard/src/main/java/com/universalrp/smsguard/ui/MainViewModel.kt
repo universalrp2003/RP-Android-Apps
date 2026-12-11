@@ -135,6 +135,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         SherpaVoiceManager.refresh(ctx)
         refreshAll()
         refreshBills()
+        maybeAutoDownloadRecommendedVoices()
 
         viewModelScope.launch {
             SmsEvents.pulse.collect { pulse ->
@@ -1009,6 +1010,53 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refreshSherpaVoiceStatuses() {
         SherpaVoiceManager.refresh(getApplication())
+    }
+
+    fun maybeAutoDownloadRecommendedVoices() {
+        val ctx = getApplication<Application>()
+        val prefs = prefsFlow.value
+        if (prefs.sherpaAutoDownloadDone) return
+        if (!prefs.internetEnabled) return
+
+        val hasAnyInstalled = SherpaVoiceCatalog.voices.any { SherpaVoiceManager.isInstalled(ctx, it.id) }
+        val hasAnySelected = prefs.sherpaTamilVoiceId.isNotBlank() || prefs.sherpaEnglishVoiceId.isNotBlank()
+        if (hasAnyInstalled || hasAnySelected) {
+            GuardSettingsStore.markSherpaAutoDownloadDone(ctx)
+            return
+        }
+
+        // Mark done before starting so we don't retry on every launch.
+        GuardSettingsStore.markSherpaAutoDownloadDone(ctx)
+
+        viewModelScope.launch(Dispatchers.IO) {
+            val recommended = listOf("ta_in_valluvar_medium", "en_us_amy_low")
+            for (id in recommended) {
+                val pack = SherpaVoiceCatalog.byId(id) ?: continue
+                if (SherpaVoiceManager.isInstalled(ctx, pack.id)) {
+                    GuardSettingsStore.updateSherpaVoiceForLanguage(ctx, pack.language.tag, pack.id)
+                    GuardSettingsStore.updateTtsEngineMode(ctx, 1)
+                    continue
+                }
+                val result = SherpaVoiceManager.install(ctx, pack.id)
+                if (result.isSuccess) {
+                    GuardSettingsStore.updateSherpaVoiceForLanguage(ctx, pack.language.tag, pack.id)
+                    GuardSettingsStore.updateTtsEngineMode(ctx, 1)
+                    SmsVoiceAnnouncer.releaseSherpaEngine()
+                    withContext(Dispatchers.Main) {
+                        _statusBanner.value = if (prefsFlow.value.tamil) {
+                            "${pack.titleTa} தயார் ✓"
+                        } else {
+                            "${pack.titleEn} ready ✓"
+                        }
+                    }
+                }
+                SherpaVoiceManager.refresh(ctx)
+            }
+            val refreshed = GuardSettingsStore.ensureLoaded(ctx)
+            if (refreshed.sherpaTamilVoiceId.isNotBlank() || refreshed.sherpaEnglishVoiceId.isNotBlank()) {
+                GuardSettingsStore.updateTtsEngineMode(ctx, 1)
+            }
+        }
     }
 
     fun installSherpaVoice(pack: SherpaVoicePack) {

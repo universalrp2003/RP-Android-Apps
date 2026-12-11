@@ -45,8 +45,8 @@ android {
         applicationId = "com.universalrp.smsguard"
         minSdk = 26
         targetSdk = 36
-        versionCode = 29
-        versionName = "1.1.23"
+        versionCode = 30
+        versionName = "1.1.24"
         vectorDrawables.useSupportLibrary = true
         // sherpa-onnx bundles native libs; keep real-phone ABIs to limit APK size.
         ndk {

@@ -70,6 +70,7 @@ data class GuardPrefs(
     val sherpaTamilVoiceId: String = "",  // Selected downloadable Tamil voice pack id
     val sherpaEnglishVoiceId: String = "",// Selected downloadable English voice pack id
     val sherpaAutoSwitchLanguage: Boolean = true, // Auto-pick Tamil/English voice by message language
+    val sherpaAutoDownloadDone: Boolean = false,  // One-time background download of recommended voices
     val paletteIndex: Int = 6,            // 0..5 dark themes, 6 = Light Day (default since 1.1.19)
     val uiScalePercent: Int = 100,        // 80%..150% whole-app text & layout scale
     val sleepScheduleEnabled: Boolean = false,
@@ -200,6 +201,7 @@ object GuardSettingsStore {
                 }
             },
             sherpaAutoSwitchLanguage = p.getBoolean("sherpa_auto_switch_lang", true),
+            sherpaAutoDownloadDone = p.getBoolean("sherpa_auto_download_done_v1", false),
             paletteIndex = p.getInt("palette_index", 6).coerceIn(0, 6),
             uiScalePercent = p.getInt("ui_scale_percent", 100).coerceIn(80, 150),
             sleepScheduleEnabled = p.getBoolean("sleep_schedule_enabled", false),
@@ -306,6 +308,11 @@ object GuardSettingsStore {
 
     fun updateSherpaAutoSwitchLanguage(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean("sherpa_auto_switch_lang", enabled).apply()
+        reload(context)
+    }
+
+    fun markSherpaAutoDownloadDone(context: Context) {
+        prefs(context).edit().putBoolean("sherpa_auto_download_done_v1", true).apply()
         reload(context)
     }
 
