@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.universalrp.cleansweep.ai.AiSecretStorage
 import com.universalrp.cleansweep.voice.Announcer
+import com.universalrp.weather.DailyHighLow
 import com.universalrp.weather.LocationResolutionMode
 import com.universalrp.weather.MinuteRainSample
 import com.universalrp.weather.OfficialCycloneAdvisory
@@ -100,6 +101,10 @@ object WeatherAlertStore {
     private const val KEY_LAST_CUR_CODE = "last_cur_code"
     private const val KEY_LAST_TIMELINE = "last_timeline_json"
     private const val KEY_LAST_CYCLONE = "last_cyclone_json"
+    private const val KEY_LAST_DAILY_HIGH = "last_daily_high_c"
+    private const val KEY_LAST_DAILY_LOW = "last_daily_low_c"
+    private const val KEY_LAST_DAILY_GUST_HIGH = "last_daily_gust_high"
+    private const val KEY_LAST_DAILY_GUST_LOW = "last_daily_gust_low"
 
     fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -162,7 +167,8 @@ object WeatherAlertStore {
             KEY_LAST_PLACE_NAME, KEY_LAST_PLACE_DETAILS, KEY_LAST_LOC_MODE, KEY_LAST_MINS_TO_RAIN,
             KEY_LAST_TEMP_C, KEY_LAST_PEAK_PRECIP, KEY_LAST_PEAK_GUST, KEY_LAST_SOURCE,
             KEY_LAST_CLOUD, KEY_LAST_CUR_PRECIP, KEY_LAST_CUR_GUST, KEY_LAST_CUR_CODE,
-            KEY_LAST_TIMELINE, KEY_LAST_CYCLONE).forEach { editor.remove(it) }
+            KEY_LAST_TIMELINE, KEY_LAST_CYCLONE,
+            KEY_LAST_DAILY_HIGH, KEY_LAST_DAILY_LOW, KEY_LAST_DAILY_GUST_HIGH, KEY_LAST_DAILY_GUST_LOW).forEach { editor.remove(it) }
         SimpleWeatherStore.clear(context, SimpleWeatherStore.HOME)
         com.universalrp.cleansweep.work.WeatherWatchWorker.cancelPlaceAlert(context, SimpleWeatherStore.HOME)
         editor
@@ -229,6 +235,7 @@ object WeatherAlertStore {
         placeDetails: String,
         snapshot: WeatherNowcastSnapshot,
         decision: WeatherAlertDecision,
+        daily: DailyHighLow? = null,
     ) {
         val mem = decision.updatedMemory
         prefs(context).edit()
@@ -254,6 +261,10 @@ object WeatherAlertStore {
             .putInt(KEY_LAST_CUR_CODE, snapshot.currentWeatherCode)
             .putString(KEY_LAST_TIMELINE, encodeTimeline(snapshot.timeline))
             .putString(KEY_LAST_CYCLONE, encodeCyclone(snapshot.activeCyclone))
+            .putString(KEY_LAST_DAILY_HIGH, daily?.highC?.toString() ?: "")
+            .putString(KEY_LAST_DAILY_LOW, daily?.lowC?.toString() ?: "")
+            .putFloat(KEY_LAST_DAILY_GUST_HIGH, daily?.highGustKmh?.toFloat() ?: -1f)
+            .putFloat(KEY_LAST_DAILY_GUST_LOW, daily?.lowGustKmh?.toFloat() ?: -1f)
             .apply()
         runCatching { com.universalrp.cleansweep.widget.CleanSweepWidget.refresh(context.applicationContext) }
     }
@@ -269,6 +280,10 @@ object WeatherAlertStore {
         val lastCheckedAtMs: Long,
         val peakPrecipMmPerHour: Double = 0.0,
         val currentPrecipMmPerHour: Double = 0.0,
+        val dailyHighC: Double? = null,
+        val dailyLowC: Double? = null,
+        val dailyHighGustKmh: Double? = null,
+        val dailyLowGustKmh: Double? = null,
     )
 
     private const val STALE_RAIN_ALERT_MS = 20 * 60_000L
@@ -318,6 +333,10 @@ object WeatherAlertStore {
             lastCheckedAtMs = p.getLong(KEY_LAST_CHECKED_MS, 0L),
             peakPrecipMmPerHour = p.getFloat(KEY_LAST_PEAK_PRECIP, 0f).toDouble(),
             currentPrecipMmPerHour = p.getFloat(KEY_LAST_CUR_PRECIP, 0f).toDouble(),
+            dailyHighC = p.getString(KEY_LAST_DAILY_HIGH, "")?.toDoubleOrNull(),
+            dailyLowC = p.getString(KEY_LAST_DAILY_LOW, "")?.toDoubleOrNull(),
+            dailyHighGustKmh = p.getFloat(KEY_LAST_DAILY_GUST_HIGH, -1f).takeIf { it >= 0f }?.toDouble(),
+            dailyLowGustKmh = p.getFloat(KEY_LAST_DAILY_GUST_LOW, -1f).takeIf { it >= 0f }?.toDouble(),
         )
     }
 

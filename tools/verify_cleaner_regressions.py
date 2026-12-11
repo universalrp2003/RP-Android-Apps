@@ -22,7 +22,7 @@ EXPECTED = {
     "com.universalrp.cleansweep.data.RainNoticePolicyTest": 6,
     "com.universalrp.cleansweep.notify.NoSignalPolicyTest": 8,
     "com.universalrp.cleansweep.notify.NoSignalBeepTest": 6,
-    "com.universalrp.cleansweep.widget.DisasterWidgetCacheTest": 16,
+    "com.universalrp.cleansweep.widget.DisasterWidgetCacheTest": 17,
     "com.universalrp.cleansweep.data.NetworkSplitDayTest": 8,
     "com.universalrp.cleansweep.ui.HomeCompactPolicyTest": 4,
     "com.universalrp.cleansweep.notify.DisasterUpdateNotifierTest": 14,
@@ -88,7 +88,7 @@ EXPECTED = {
     "com.universalrp.cleansweep.notifications.NotificationReadingPolicyTest": 12,
     "com.universalrp.cleansweep.data.CorePrivacyMigrationPolicyTest": 6,
     "com.universalrp.cleansweep.data.LastUnplugPolicyTest": 8,
-    "com.universalrp.cleansweep.widget.CompactWidgetPolicyTest": 11,
+    "com.universalrp.cleansweep.widget.CompactWidgetPolicyTest": 12,
     "com.universalrp.cleansweep.data.FeatureSetupPolicyTest": 8,
     # 2.41: honest battery-side watts/amps, the owner-set 44 °C warning and the AI
     # output-budget + provider-model-check policies.

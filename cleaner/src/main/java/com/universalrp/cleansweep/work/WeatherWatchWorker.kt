@@ -164,6 +164,10 @@ class WeatherWatchWorker(
                         com.universalrp.weather.WeatherPlaceCandidate(gps.name, gps.details, "", gps.latitude, gps.longitude))
                 } else com.universalrp.cleansweep.data.SimpleWeatherStore.clear(ctx, com.universalrp.cleansweep.data.SimpleWeatherStore.GPS)
             }
+            // One small local-day high/low fetch per check for the widget card; presentation-only and best effort.
+            val dailyHighLow = targets.firstOrNull { com.universalrp.cleansweep.data.NamedWeatherPlace.usable(it.place) }?.let { target ->
+                runCatching { WeatherForecastClient.fetchDailyHighLow(target.place.latitude, target.place.longitude) }.getOrNull()
+            }
             var homeDecision: WeatherAlertDecision? = null
             val fetched = mutableListOf<Pair<com.universalrp.weather.WeatherPlaceCandidate, com.universalrp.weather.WeatherNowcastSnapshot>>()
             data class OutlookRequest(val id: String, val place: com.universalrp.weather.WeatherPlaceCandidate,
@@ -212,7 +216,7 @@ class WeatherWatchWorker(
                                 // The primary snapshot is always HOME; moving GPS cannot overwrite its label or history.
                                 WeatherAlertStore.saveEvaluation(ctx, if (id == com.universalrp.cleansweep.data.SimpleWeatherStore.GPS)
                                     com.universalrp.weather.LocationResolutionMode.GPS_AUTOMATIC else com.universalrp.weather.LocationResolutionMode.SAVED_PLACE_FALLBACK,
-                                    place.name, place.details, snapshot, decision.copy(updatedMemory = memory))
+                                    place.name, place.details, snapshot, decision.copy(updatedMemory = memory), daily = dailyHighLow)
                                 homeDecision = decision
                             } else if (id != com.universalrp.cleansweep.data.SimpleWeatherStore.GPS) {
                                 SavedRainWatches.save(ctx, id, memory, WeatherAlertPolicy.format12HourClock(snapshot.fetchedAtMs) + " · " + snapshot.source.name)

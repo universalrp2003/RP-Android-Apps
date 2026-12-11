@@ -157,6 +157,29 @@ object WeatherForecastClient {
             longitude,
         )
 
+    /** Small local-day high/low fetch for the widget weather card (Open-Meteo daily block).
+     * Presentation-only: never used to trigger or suppress an alert. */
+    fun fetchDailyHighLow(latitude: Double, longitude: Double): DailyHighLow? = runCatching {
+        require(latitude.isFinite() && longitude.isFinite() && latitude in -90.0..90.0 && longitude in -180.0..180.0)
+        val daily = JSONObject(httpGet(
+            String.format(
+                Locale.US,
+                "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f" +
+                    "&daily=temperature_2m_max,temperature_2m_min,wind_gusts_10m_max,wind_gusts_10m_min" +
+                    "&forecast_days=1&timezone=auto",
+                latitude,
+                longitude,
+            ),
+            mapOf("accept" to "application/json"),
+        )).optJSONObject("daily") ?: return null
+        fun value(key: String, range: ClosedFloatingPointRange<Double>): Double? =
+            daily.optJSONArray(key)?.takeIf { it.length() > 0 }
+                ?.optDouble(0, Double.NaN)?.takeIf { it.isFinite() && it in range }
+        val high = value("temperature_2m_max", -90.0..60.0) ?: return null
+        val low = value("temperature_2m_min", -90.0..60.0) ?: return null
+        DailyHighLow(high, low, value("wind_gusts_10m_max", 0.0..400.0), value("wind_gusts_10m_min", 0.0..400.0))
+    }.getOrNull()
+
     /**
      * Parses Tomorrow.io `/v4/timelines` response (`data.timelines[{ timestep: "1m"|"1h", intervals: [{ startTime, values }] }]`),
      * returned identically by both keyless default calls and `apikey`-authenticated calls.

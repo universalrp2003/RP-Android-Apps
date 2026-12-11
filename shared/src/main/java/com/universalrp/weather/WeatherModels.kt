@@ -87,6 +87,15 @@ data class WeatherNowcastSnapshot(
 
 )
 
+/** Today's local-day high/low temperature and gust range for the widget weather card.
+ * Presentation-only: never used to trigger or suppress an alert. */
+data class DailyHighLow(
+    val highC: Double,
+    val lowC: Double,
+    val highGustKmh: Double? = null,
+    val lowGustKmh: Double? = null,
+)
+
 data class WeatherEpisodeMemory(
     val episodeActive: Boolean = false,
     val highestAnnouncedRank: Int = 0,
