@@ -116,8 +116,8 @@ class WebsiteRequestsTest(unittest.TestCase):
         self.assertEqual({tag for _, tag in cards}, ld_tags)
         self.assertIn('Tamilan-Store-v0.25.apk', ld_assets)
         self.assertIn('DailyVault-v0.5.apk', ld_assets)
-        self.assertIn('Kurippu-v1.3.apk', ld_assets)
-        self.assertIn('kurippu-v1.3', ld_tags)
+        self.assertIn('Kurippu-v1.4.apk', ld_assets)
+        self.assertIn('kurippu-v1.4', ld_tags)
         optional_tags = {'tamilan-store-v0.25'}
         self.assertTrue(optional_tags.issubset(ld_tags))
         self.assertEqual(len(optional_tags), 1)
