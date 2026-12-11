@@ -446,7 +446,7 @@ object AppStrings {
         "Currently equalizing %s player session(s)." to "%s பிளேயர் அமர்வுகளுக்கு தற்போது ஒலி சமநிலை செய்யப்படுகிறது.",
         "Tip: PulseEQ's own 20-band engine runs inside the built-in player (Player tab) so the curve is exact. The system-wide effect and cooperating players use the device's own equalizer engine, which usually has fewer bands — PulseEQ maps your curve onto it." to "குறிப்பு: உள்ளமைந்த பிளேயரில் (பிளேயர் தாவல்) PulseEQ-இன் 20-பட்டை இயந்திரம் இயங்குவதால் வளைவு துல்லியமாக இருக்கும். முழுச் சாதன விளைவும் ஒத்துழைக்கும் பிளேயர்களும் சாதனத்தின் சமநிலையாக்கியைப் பயன்படுத்தும்; அதில் பட்டைகள் குறைவாக இருக்கலாம் — PulseEQ உங்கள் வளைவை அதற்கு மாற்றும்.",
         "Louder +2 dB" to "அதிக ஒலி +2 dB",
-        "Quieter −2 dB" to "குறைந்த ஒலி −2 dB",
+        "Quieter −2 dB" to "குறை −2 dB",
         "Shift the whole curve" to "முழு வளைவையும் மாற்று",
         "drag to shape • tap label to zero" to "வடிவமைக்க இழுக்கவும் • பூஜ்ஜியமாக்க பெயரைத் தட்டவும்",
         "SYSTEM-WIDE" to "முழுச் சாதனம்",
@@ -456,6 +456,9 @@ object AppStrings {
         "BYPASSED" to "தவிர்க்கப்படுகிறது",
         "Ready-made curves for music, movies and speech — apply one, then fine-tune it by hand" to "இசை, திரைப்படம், பேச்சுக்கான தயாரான வளைவுகள் — ஒன்றைத் தேர்ந்தெடுத்து கைமுறையாகச் சரிசெய்யவும்",
         "Not started yet." to "இன்னும் தொடங்கவில்லை.",
+        "System effect: not active" to "முழுச் சாதன விளைவு: செயல்படவில்லை",
+        "System effect: ACTIVE" to "முழுச் சாதன விளைவு: செயல்படுகிறது",
+        "Unknown" to "தெரியவில்லை",
 
         // RP Vocal Remover Studio home, queue, playback and output browser.
         "Studio" to "ஸ்டுடியோ",

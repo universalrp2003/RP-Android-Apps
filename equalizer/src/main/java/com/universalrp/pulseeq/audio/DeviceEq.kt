@@ -32,7 +32,7 @@ object DeviceEq {
         private set
 
     @Volatile
-    var status: String = "Not started yet"
+    var status: String = "Not started yet."
         private set
 
     @Volatile
