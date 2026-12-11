@@ -716,7 +716,7 @@ def verify_about_links() -> None:
     shared_links = "fun releaseLinks()" in sister_apps_source
     if shared_links:
         expected_sister_tags = (
-            'tagPrefix = "sms-guard"', 'version = "1.1.22"',
+            'tagPrefix = "sms-guard"', 'version = "1.1.23"',
             'tagPrefix = "live-guard"', 'publishedVersion = "3.18"',
             'tagPrefix = "ramesh-radio"', 'version = "1.33"',
             'tagPrefix = "pulseeq"', 'version = "1.12"',

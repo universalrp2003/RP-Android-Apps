@@ -522,7 +522,6 @@ fun ControlsTab(
                 )
 
                 if (selectedEngine == TtsEngineMode.SHERPA_ONNX) {
-                    val selectedPack = SherpaVoiceCatalog.byId(prefs.sherpaVoiceId)
                     Text(
                         text = if (prefs.tamil) "தமிழ் / English பதிவிறக்க குரல்கள்" else "Tamil / English downloadable voices",
                         fontWeight = FontWeight.SemiBold,
@@ -531,18 +530,48 @@ fun ControlsTab(
                     )
                     Text(
                         text = if (prefs.tamil) {
-                            "ஒரு குரலைத் தேர்ந்தெடுத்து பதிவிறக்கவும். பிறகு அது ஆஃப்லைனில் வேலை செய்யும்."
+                            "தமிழ் மற்றும் English குரலை தனித்தனியாக தேர்ந்தெடுக்கலாம். செய்தியின் மொழிக்கு ஏற்ப குரல் தானாக மாறும்."
                         } else {
-                            "Pick a voice and download it. After that it works fully offline."
+                            "Select a Tamil voice and an English voice separately. The voice will auto-switch based on the message language."
                         },
                         fontSize = 11.5.sp,
                         lineHeight = 16.sp,
                         color = palette.textMuted,
                     )
 
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (prefs.tamil) "மொழிக்கு ஏற்ப தானாக மாறு" else "Auto switch by language",
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp,
+                                color = palette.textPrimary,
+                            )
+                            Text(
+                                text = if (prefs.tamil) {
+                                    "தமிழ் செய்திக்கு தமிழ் குரல், English செய்திக்கு English குரல்."
+                                } else {
+                                    "Use Tamil voice for Tamil messages and English voice for English messages."
+                                },
+                                fontSize = 11.sp,
+                                lineHeight = 15.sp,
+                                color = palette.textMuted,
+                            )
+                        }
+                        Switch(
+                            checked = prefs.sherpaAutoSwitchLanguage,
+                            onCheckedChange = { vm.setSherpaAutoSwitchLanguage(it) },
+                        )
+                    }
+
                     VoiceLanguage.entries.forEach { lang ->
                         val packs = SherpaVoiceCatalog.forLanguage(lang)
                         if (packs.isEmpty()) return@forEach
+                        val selectedForLang = if (lang == VoiceLanguage.TAMIL) {
+                            prefs.sherpaTamilVoiceId
+                        } else {
+                            prefs.sherpaEnglishVoiceId
+                        }
                         Text(
                             text = if (lang == VoiceLanguage.TAMIL) {
                                 if (prefs.tamil) "தமிழ் குரல்கள்" else "Tamil voices"
@@ -558,7 +587,7 @@ fun ControlsTab(
                             DownloadableVoiceRow(
                                 pack = pack,
                                 status = status,
-                                selected = prefs.sherpaVoiceId == pack.id,
+                                selected = selectedForLang == pack.id,
                                 tamilUi = prefs.tamil,
                                 palette = palette,
                                 busy = activeDownloadId != null,

@@ -29,6 +29,7 @@ import com.universalrp.smsguard.service.BillReminderScheduler
 import com.universalrp.smsguard.service.NetworkReconnectMonitor
 import com.universalrp.smsguard.service.SleepScheduleManager
 import com.universalrp.smsguard.service.SmsVoiceAnnouncer
+import com.universalrp.smsguard.tts.SherpaVoiceCatalog
 import com.universalrp.smsguard.tts.SherpaVoiceManager
 import com.universalrp.smsguard.tts.SherpaVoicePack
 import com.universalrp.smsguard.tts.VoicePackStatus
@@ -992,9 +993,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setSherpaVoice(voiceId: String) {
         val ctx = getApplication<Application>()
-        GuardSettingsStore.updateSherpaVoiceId(ctx, voiceId)
+        val pack = SherpaVoiceCatalog.byId(voiceId)
+        if (pack != null) {
+            GuardSettingsStore.updateSherpaVoiceForLanguage(ctx, pack.language.tag, voiceId)
+        } else {
+            GuardSettingsStore.updateSherpaVoiceId(ctx, voiceId)
+        }
         GuardSettingsStore.updateTtsEngineMode(ctx, 1)
         SmsVoiceAnnouncer.releaseSherpaEngine()
+    }
+
+    fun setSherpaAutoSwitchLanguage(enabled: Boolean) {
+        GuardSettingsStore.updateSherpaAutoSwitchLanguage(getApplication(), enabled)
     }
 
     fun refreshSherpaVoiceStatuses() {
@@ -1006,7 +1016,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             val result = SherpaVoiceManager.install(ctx, pack.id)
             if (result.isSuccess) {
-                GuardSettingsStore.updateSherpaVoiceId(ctx, pack.id)
+                GuardSettingsStore.updateSherpaVoiceForLanguage(ctx, pack.language.tag, pack.id)
                 GuardSettingsStore.updateTtsEngineMode(ctx, 1)
                 SmsVoiceAnnouncer.releaseSherpaEngine()
                 withContext(Dispatchers.Main) {
@@ -1034,9 +1044,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             SherpaVoiceManager.delete(ctx, packId)
             val prefs = prefsFlow.value
-            if (prefs.sherpaVoiceId == packId) {
-                GuardSettingsStore.updateSherpaVoiceId(ctx, "")
-                GuardSettingsStore.updateTtsEngineMode(ctx, 0)
+            val wasTamil = prefs.sherpaTamilVoiceId == packId
+            val wasEnglish = prefs.sherpaEnglishVoiceId == packId
+            val wasPrimary = prefs.sherpaVoiceId == packId
+            if (wasTamil) {
+                GuardSettingsStore.updateSherpaVoiceForLanguage(ctx, "ta", "")
+            }
+            if (wasEnglish) {
+                GuardSettingsStore.updateSherpaVoiceForLanguage(ctx, "en", "")
+            }
+            if (wasPrimary || wasTamil || wasEnglish) {
+                val refreshed = GuardSettingsStore.ensureLoaded(ctx)
+                val fallback = when {
+                    refreshed.sherpaTamilVoiceId.isNotBlank() -> refreshed.sherpaTamilVoiceId
+                    refreshed.sherpaEnglishVoiceId.isNotBlank() -> refreshed.sherpaEnglishVoiceId
+                    else -> ""
+                }
+                GuardSettingsStore.updateSherpaVoiceId(ctx, fallback)
+                if (fallback.isBlank()) {
+                    GuardSettingsStore.updateTtsEngineMode(ctx, 0)
+                }
                 SmsVoiceAnnouncer.releaseSherpaEngine()
             }
             SherpaVoiceManager.refresh(ctx)

@@ -142,6 +142,8 @@ class SherpaOnnxTtsEngine(
     companion object {
         fun create(context: Context, pack: SherpaVoicePack): SherpaOnnxTtsEngine {
             val appCtx = context.applicationContext
+            // Repair older/broken installs (missing tokens.txt or missing sherpa-onnx ONNX metadata).
+            SherpaVoiceManager.ensureReady(appCtx, pack)
             val model = SherpaVoiceManager.resolveModelFile(appCtx, pack)
                 ?: throw IllegalStateException("Model file missing for ${pack.titleEn}")
             val tokens = SherpaVoiceManager.resolveTokensFile(appCtx, pack)

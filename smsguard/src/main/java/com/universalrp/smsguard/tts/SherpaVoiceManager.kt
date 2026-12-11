@@ -94,6 +94,8 @@ object SherpaVoiceManager {
             }
             // Post-processing: generate tokens.txt for raw Piper model if needed.
             ensureTokensFile(pack, tmpDir)
+            // Patch sherpa-onnx metadata into raw Piper ONNX models (prevents native exit/crash).
+            ensureOnnxMetadata(pack, tmpDir)
 
             // Move into place atomically-ish.
             if (dir.exists()) dir.deleteRecursively()
@@ -194,7 +196,9 @@ object SherpaVoiceManager {
                 outFile.delete()
             }
         }
-        throw lastError ?: IllegalStateException("Download failed for ${spec.fileName}")
+        val tried = attempted.size
+        val detail = lastError?.message ?: "unknown error"
+        throw IllegalStateException("$detail (tried $tried source(s) for ${spec.fileName})")
     }
 
     /**
@@ -211,28 +215,69 @@ object SherpaVoiceManager {
             val repoBase = spec.url.substring(0, idx) // https://huggingface.co/<owner>/<repo>
             val after = spec.url.substring(idx + marker.length).substringBefore("?")
             val folder = after.substringBeforeLast('/', "")
+            val fileHint = after.substringAfterLast('/', after)
             if (folder.isBlank()) return emptyList()
             val repoPath = repoBase.removePrefix("https://huggingface.co/")
-            val listUrl = "https://huggingface.co/api/models/$repoPath/tree/main/$folder"
-            val req = Request.Builder().url(listUrl).get().build()
-            val body = client.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return emptyList()
-                resp.body?.string().orEmpty()
+
+            val candidates = mutableListOf<String>()
+            fun listFolder(folderPath: String): List<String> {
+                val listUrl = "https://huggingface.co/api/models/$repoPath/tree/main/$folderPath"
+                val req = Request.Builder().url(listUrl).get().build()
+                val body = client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) return emptyList()
+                    resp.body?.string().orEmpty()
+                }
+                val regex = """"path"\s*:\s*"([^"]+)"""".toRegex()
+                return regex.findAll(body).map { it.groupValues[1] }.toList()
             }
-            // Find matching file by extension
+
             val wantJson = spec.fileName.endsWith(".onnx.json")
             val wantOnnx = spec.fileName.endsWith(".onnx") && !wantJson
-            val regex = """"path"\s*:\s*"([^"]+)"""".toRegex()
-            val paths = regex.findAll(body).map { it.groupValues[1] }.toList()
-            val match = when {
-                wantJson -> paths.firstOrNull { it.endsWith(".onnx.json") && !it.endsWith(".ckpt") }
-                wantOnnx -> paths.firstOrNull { it.endsWith(".onnx") && !it.endsWith(".onnx.json") }
+
+            fun pick(paths: List<String>): String? = when {
+                wantJson -> paths.firstOrNull { it.endsWith(".onnx.json") && !it.endsWith(".ckpt") && !it.contains("/dataset") }
+                wantOnnx -> paths.firstOrNull { it.endsWith(".onnx") && !it.endsWith(".onnx.json") && !it.endsWith(".ckpt") }
                 else -> null
-            } ?: return emptyList()
-            listOf("https://huggingface.co/$repoPath/resolve/main/$match?download=true")
+            }
+
+            // 1) List the expected folder.
+            val paths = listFolder(folder)
+            pick(paths)?.let { candidates.add("https://huggingface.co/$repoPath/resolve/main/$it?download=true") }
+
+            // 2) If not found, list root and try to locate a matching folder/file.
+            if (candidates.isEmpty()) {
+                val rootPaths = listFolder("")
+                // Maybe the folder is named differently (case/variant)?
+                val folders = rootPaths.filter { !it.contains('.') || it.endsWith(".md") || it.endsWith(".gitattributes") }
+                val altFolder = folders.firstOrNull { it.equals(folder, ignoreCase = true) }
+                    ?: folders.firstOrNull { it.contains("valluvar", ignoreCase = true) && wantOnnxOrJsonForTamil(spec) }
+                if (altFolder != null && altFolder != folder) {
+                    val altPaths = listFolder(altFolder)
+                    pick(altPaths)?.let { candidates.add("https://huggingface.co/$repoPath/resolve/main/$it?download=true") }
+                }
+                // Or maybe the file is at root.
+                pick(rootPaths)?.let { candidates.add("https://huggingface.co/$repoPath/resolve/main/$it?download=true") }
+            }
+
+            // 3) If still nothing and we want valluvar, scan all root folders for a valluvar match.
+            if (candidates.isEmpty() && spec.fileName.contains("Valluva", ignoreCase = true)) {
+                val rootPaths = listFolder("")
+                val valluvarFolder = rootPaths.firstOrNull { it.contains("valluvar", ignoreCase = true) }
+                if (valluvarFolder != null) {
+                    val vPaths = listFolder(valluvarFolder)
+                    pick(vPaths)?.let { candidates.add("https://huggingface.co/$repoPath/resolve/main/$it?download=true") }
+                }
+            }
+
+            candidates.distinct()
         } catch (_: Exception) {
             emptyList()
         }
+    }
+
+    private fun wantOnnxOrJsonForTamil(spec: VoiceDownloadFile): Boolean {
+        val n = spec.fileName.lowercase()
+        return n.endsWith(".onnx") || n.endsWith(".onnx.json")
     }
 
     private fun buildUrlCandidates(pack: SherpaVoicePack, spec: VoiceDownloadFile): List<String> {
@@ -276,6 +321,194 @@ object SherpaVoiceManager {
     }
 
     /**
+     * Raw Piper ONNX models (e.g. from HuggingFace) do not include the sherpa-onnx
+     * metadata that OfflineTtsVitsModel expects (comment="piper", n_speakers, sample_rate,
+     * language, voice, has_espeak, ...). sherpa-onnx exits the process when required metadata
+     * is missing, which looks like "app auto closed".
+     *
+     * We append the required metadata_props to the ONNX protobuf file (field 14, repeated
+     * StringStringEntryProto). ONNX Runtime uses the last value for duplicate keys, so
+     * appending is safe even if the model already has some metadata.
+     */
+    fun ensureOnnxMetadata(pack: SherpaVoicePack, dir: File) {
+        if (pack.modelType != SherpaModelType.VITS_PIPER) return
+        // Only patch raw Piper models that we downloaded as separate onnx+json (HF-style).
+        // Pre-packaged sherpa-onnx tts-models archives already contain proper metadata.
+        if (pack.configJsonPath.isBlank()) return
+        val modelFile = File(dir, pack.modelPath)
+        if (!modelFile.exists() || modelFile.length() < 16) return
+        val marker = File(modelFile.parentFile, modelFile.name + ".sherpa_meta_v1")
+        if (marker.exists()) return
+
+        val configFile = File(dir, pack.configJsonPath)
+        val configJson = if (configFile.exists()) {
+            runCatching { configFile.readText() }.getOrNull()
+        } else null
+
+        val meta = buildPiperMetadata(pack, configJson)
+        if (meta.isEmpty()) return
+
+        val patch = buildMetadataPropsBytes(meta)
+        // Append to a temp copy then rename (atomic-ish, and avoids corrupting original on failure).
+        val tmp = File(modelFile.parentFile, modelFile.name + ".meta_tmp")
+        try {
+            FileInputStream(modelFile).use { input ->
+                FileOutputStream(tmp).use { output ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        output.write(buf, 0, n)
+                    }
+                    output.write(patch)
+                    output.fd.sync()
+                }
+            }
+            if (!tmp.renameTo(modelFile)) {
+                // Fallback: overwrite in place
+                FileInputStream(tmp).use { input ->
+                    FileOutputStream(modelFile).use { output ->
+                        val buf = ByteArray(64 * 1024)
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            output.write(buf, 0, n)
+                        }
+                        output.fd.sync()
+                    }
+                }
+                tmp.delete()
+            }
+            runCatching { marker.writeText("ok") }
+        } finally {
+            if (tmp.exists()) runCatching { tmp.delete() }
+        }
+    }
+
+    private fun buildPiperMetadata(pack: SherpaVoicePack, configJson: String?): LinkedHashMap<String, String> {
+        val meta = linkedMapOf<String, String>()
+        meta["model_type"] = "vits"
+        meta["comment"] = "piper"
+        meta["version"] = "1"
+        meta["has_g2pw"] = "0"
+
+        var sampleRate = 22050
+        var numSpeakers = 1
+        var langCode = when (pack.language) {
+            VoiceLanguage.TAMIL -> "ta_IN"
+            VoiceLanguage.ENGLISH -> "en_US"
+        }
+        var espeakVoice = when (pack.language) {
+            VoiceLanguage.TAMIL -> "ta"
+            VoiceLanguage.ENGLISH -> "en-us"
+        }
+        var phonemeType = "espeak"
+
+        if (!configJson.isNullOrBlank()) {
+            runCatching {
+                val json = JSONObject(configJson)
+                sampleRate = json.optJSONObject("audio")?.optInt("sample_rate", sampleRate) ?: sampleRate
+                if (sampleRate == 22500) sampleRate = 22050
+                numSpeakers = json.optInt("num_speakers", numSpeakers)
+                phonemeType = json.optString("phoneme_type", phonemeType)
+                val langObj = json.optJSONObject("language")
+                val codeFromLang = langObj?.optString("code").orEmpty()
+                if (codeFromLang.isNotBlank()) {
+                    langCode = codeFromLang
+                }
+                val espeakObj = json.optJSONObject("espeak")
+                val espeakVoiceFromConfig = espeakObj?.optString("voice").orEmpty()
+                val langCodeField = json.optString("lang_code", "")
+                espeakVoice = when {
+                    langCodeField.isNotBlank() -> langCodeField
+                    espeakVoiceFromConfig.isNotBlank() -> espeakVoiceFromConfig
+                    else -> langCode
+                }
+            }
+        }
+
+        if (espeakVoice == "pt-PT") espeakVoice = "pt"
+
+        val hasEspeak = !(phonemeType == "pinyin" && (espeakVoice == "zh" || langCode.startsWith("zh")))
+        val hasG2pw = phonemeType == "pinyin" && (espeakVoice == "zh" || langCode.startsWith("zh"))
+
+        meta["has_espeak"] = if (hasEspeak) "1" else "0"
+        meta["has_g2pw"] = if (hasG2pw) "1" else "0"
+        meta["n_speakers"] = numSpeakers.toString()
+        meta["sample_rate"] = sampleRate.toString()
+        meta["language"] = languageDisplayName(langCode)
+        meta["voice"] = espeakVoice
+        // add_blank is used by some models; Piper models default to 1 in practice.
+        // Leave it out to let the model's own value stand if present; sherpa reads default 1.
+        return meta
+    }
+
+    private fun languageDisplayName(code: String): String {
+        val base = code.lowercase().substringBefore('_').substringBefore('-')
+        return when (base) {
+            "ta" -> "Tamil"
+            "en" -> "English"
+            "hi" -> "Hindi"
+            "ml" -> "Malayalam"
+            "te" -> "Telugu"
+            "kn" -> "Kannada"
+            "mr" -> "Marathi"
+            "bn" -> "Bengali"
+            "gu" -> "Gujarati"
+            "pa" -> "Punjabi"
+            "ur" -> "Urdu"
+            "es" -> "Spanish"
+            "fr" -> "French"
+            "de" -> "German"
+            "it" -> "Italian"
+            "pt" -> "Portuguese"
+            "ru" -> "Russian"
+            "ja" -> "Japanese"
+            "ko" -> "Korean"
+            "zh" -> "Chinese"
+            "ar" -> "Arabic"
+            else -> base.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+        }
+    }
+
+    /**
+     * Encode metadata_props (ONNX ModelProto field 14, repeated StringStringEntryProto)
+     * as protobuf wire bytes. Each entry is:
+     *   tag(14, wire2) + len(entry) + tag(1,wire2)+len(key)+key + tag(2,wire2)+len(value)+value
+     */
+    private fun buildMetadataPropsBytes(meta: Map<String, String>): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        for ((key, value) in meta) {
+            val keyBytes = key.toByteArray(Charsets.UTF_8)
+            val valueBytes = value.toByteArray(Charsets.UTF_8)
+            val entry = java.io.ByteArrayOutputStream()
+            // field 1 (key), wire type 2
+            entry.write(0x0a)
+            writeVarint(entry, keyBytes.size)
+            entry.write(keyBytes)
+            // field 2 (value), wire type 2
+            entry.write(0x12)
+            writeVarint(entry, valueBytes.size)
+            entry.write(valueBytes)
+            val entryBytes = entry.toByteArray()
+            // field 14 (metadata_props), wire type 2 => tag = (14<<3)|2 = 114 = 0x72
+            out.write(0x72)
+            writeVarint(out, entryBytes.size)
+            out.write(entryBytes)
+        }
+        return out.toByteArray()
+    }
+
+    private fun writeVarint(out: java.io.OutputStream, value: Int) {
+        var v = value
+        while (v and 0x7F.inv() != 0) {
+            out.write((v and 0x7F) or 0x80)
+            v = v ushr 7
+        }
+        out.write(v)
+    }
+
+    /**
      * Generate sherpa-onnx Piper tokens.txt content from a Piper .onnx.json config.
      * Mirrors the official sherpa-onnx scripts/piper/add_meta_data.py logic.
      */
@@ -311,6 +544,17 @@ object SherpaVoiceManager {
         updateStatus(packId) {
             it.copy(state = DownloadState.NOT_INSTALLED, bytesDownloaded = 0L, totalBytes = -1L, errorMessage = null, installedBytes = 0L)
         }
+    }
+
+    /**
+     * Ensure an installed pack has tokens.txt and sherpa-onnx ONNX metadata.
+     * Safe to call repeatedly (idempotent). Used to repair packs installed by older versions.
+     */
+    fun ensureReady(context: Context, pack: SherpaVoicePack) {
+        val dir = voiceDir(context.applicationContext, pack.id)
+        if (!dir.exists()) return
+        runCatching { ensureTokensFile(pack, dir) }
+        runCatching { ensureOnnxMetadata(pack, dir) }
     }
 
     fun resolveModelFile(context: Context, pack: SherpaVoicePack): File? =
