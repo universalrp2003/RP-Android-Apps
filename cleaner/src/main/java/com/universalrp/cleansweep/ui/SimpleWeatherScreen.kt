@@ -38,6 +38,35 @@ import java.util.Locale
 private fun weatherClock(at: Long): String = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault())
     .format(DateTimeFormatter.ofPattern("dd MMM, h:mm a"))
 
+/**
+ * The app screen's manual "Check disaster reports" is its own GDACS fetch; mirror it into the
+ * widget's home-scoped disaster row so the widget shows the same in-range reports. Same rules as
+ * the news check: verified TC positions from official bulletins only, saved-home scope (a far GPS
+ * check never clears the home cache), freshness and completeness carried through.
+ */
+private suspend fun publishManualDisasterCheck(
+    context: android.content.Context,
+    place: WeatherPlaceCandidate,
+    batch: DisasterReports.Batch,
+    now: Long,
+) {
+    val home = WeatherAlertStore.savedPlace(context) ?: return
+    if (WeatherForecastClient.haversineKm(home.latitude, home.longitude, place.latitude, place.longitude) > 1.2) return
+    val origin = NewsDisasterPolicy.Origin(home.latitude, home.longitude, false, now, NamedWeatherPlace.label(home))
+    val events = batch.reports.map { r -> NewsDisasterPolicy.Event(r.id, r.type, r.name, r.updated, r.distanceKm) }
+    val bulletins = if (events.any { it.type == "TC" }) {
+        runCatching { OfficialCycloneClient.fetch(context, now, android.os.SystemClock.elapsedRealtime() + 10_000) }.getOrDefault(emptyList())
+    } else emptyList()
+    val enriched = events.map { e ->
+        if (e.type != "TC") e else runCatching { OfficialCycloneClient.enrich(e, bulletins, origin, now) }.getOrDefault(e)
+    }
+    runCatching {
+        com.universalrp.cleansweep.widget.DisasterWidgetCache.save(
+            context, enriched, origin, now, complete = batch.failedTypes.isEmpty(), manual = true,
+        )
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WeatherAlertScreen(state: UiState, vm: MainViewModel) {
@@ -340,7 +369,15 @@ private fun SimpleDisasterPanel(home: WeatherPlaceCandidate, gps: WeatherPlaceCa
             if (gps != null) Row { FilterChip(!useGps, { useGps = false }, label = { Text(watchWords("Home", "வழக்கமான இடம்")) }); Spacer(Modifier.width(8.dp)); FilterChip(useGps, { useGps = true }, label = { Text(watchWords("Current location", "தற்போதைய இடம்")) }) }
             Text(place.name)
             OutlinedButton(onClick = { busy = true; scope.launch {
-                try { batch = withContext(Dispatchers.IO) { DisasterReports.fetch(place.latitude, place.longitude) }; at = System.currentTimeMillis() }
+                try {
+                    val result = withContext(Dispatchers.IO) {
+                        val fetched = DisasterReports.fetch(place.latitude, place.longitude)
+                        val checkedAt = System.currentTimeMillis()
+                        runCatching { publishManualDisasterCheck(context, place, fetched, checkedAt) }
+                        fetched to checkedAt
+                    }
+                    batch = result.first; at = result.second
+                }
                 finally { busy = false }
             } }, enabled = !busy) { Text(if (busy) watchWords("Checking…", "சரிபார்க்கிறது…") else watchWords("Check disaster reports", "பேரிடர் அறிக்கைகளைச் சரிபார்")) }
             batch?.let { b ->

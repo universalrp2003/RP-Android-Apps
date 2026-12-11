@@ -3,6 +3,7 @@ package com.universalrp.cleansweep.widget
 import android.content.Context
 import com.universalrp.cleansweep.data.*
 import com.universalrp.weather.WeatherForecastClient
+import kotlin.math.roundToInt
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -30,6 +31,7 @@ object DisasterWidgetCache {
             it.distanceKm in 0.0..(when (it.type) { "TC" -> 2000.0; "FL" -> 500.0; "EQ" -> 300.0; else -> -1.0 }) &&
             (it.type != "TC" || it.positionAt != null) }.take(3).forEach { e ->
             rows.put(JSONObject().put("type", e.type).put("name", NamedWeatherPlace.clean(e.name).take(80))
+                .put("km", e.distanceKm.roundToInt().coerceAtLeast(0))
                 .put("at", e.positionAt ?: e.updated).put("updated", e.updated)
                 .put("source", e.official?.authority ?: if (e.type == "TC") "GDACS/JTWC" else "GDACS")
                 .put("wind", e.official?.windHigh ?: e.windKmh?.toInt() ?: JSONObject.NULL))
@@ -87,9 +89,11 @@ object DisasterWidgetCache {
                 val kind = when(type) { "TC" -> if(tamil) "புயல்" else "Cyclone"; "FL" -> if(tamil) "வெள்ளம்" else "Flood"; else -> if(tamil) "நிலநடுக்கம்" else "Earthquake" }
                 val source = r.getString("source").takeIf { it in setOf("IMD","JTWC","GDACS","GDACS/JTWC") } ?: return@mapNotNull null
                 val wind = r.optInt("wind", -1).takeIf { it in 1..350 }?.let { if(tamil) " · புயல் காற்று $it km/h" else " · storm wind $it km/h" }.orEmpty()
+                // Distance from the saved home to the report reference/observed point, as the app screen shows it.
+                val km = r.optInt("km", -1).takeIf { it in 0..20000 }?.let { " · $it km" }.orEmpty()
                 val stamp = java.time.format.DateTimeFormatter.ofPattern("d MMM h:mm a").withZone(java.time.ZoneId.systemDefault())
                     .format(java.time.Instant.ofEpochMilli(at))
-                "$kind ${NamedWeatherPlace.clean(r.getString("name")).take(80)}$wind · $source · $stamp"
+                "$kind ${NamedWeatherPlace.clean(r.getString("name")).take(80)}$km$wind · $source · $stamp"
             }.takeIf { it.isNotEmpty() }?.joinToString("\n")
         }.getOrNull()
     }

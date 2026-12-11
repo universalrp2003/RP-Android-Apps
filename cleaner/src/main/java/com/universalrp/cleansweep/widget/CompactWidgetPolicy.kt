@@ -52,6 +52,18 @@ object CompactWidgetPolicy {
         return if (tamil) "$num மிமீ/மணி" else "$num mm/hr"
     }
 
+    /** Today's high/low temperature and gust range for the card; null when no daily data was fetched. */
+    fun highLowLabel(tamil: Boolean, highC: Double?, lowC: Double?, highGustKmh: Double?, lowGustKmh: Double?): String? {
+        fun label(en: String, ta: String) = if (tamil) ta else en
+        val temp = if (highC != null && lowC != null && highC.isFinite() && lowC.isFinite())
+            label("H ${highC.roundToInt()}° L ${lowC.roundToInt()}°", "அதிக ${highC.roundToInt()}° குறை ${lowC.roundToInt()}°")
+        else null
+        val wind = if (highGustKmh != null && lowGustKmh != null && highGustKmh.isFinite() && lowGustKmh.isFinite())
+            label("Gusts ${lowGustKmh.roundToInt()}–${highGustKmh.roundToInt()} km/h", "காற்று ${lowGustKmh.roundToInt()}–${highGustKmh.roundToInt()} km/h")
+        else null
+        return listOfNotNull(temp, wind).takeIf { it.isNotEmpty() }?.joinToString(" · ")
+    }
+
     fun formatWeatherCard(
         tamil: Boolean,
         enabled: Boolean,

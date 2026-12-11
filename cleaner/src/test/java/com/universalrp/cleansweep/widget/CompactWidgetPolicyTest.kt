@@ -37,6 +37,14 @@ class CompactWidgetPolicyTest {
         assertEquals("~24m", rainEn.hero)
         assertTrue(rainEn.state.contains("Alangudi") && rainEn.state.contains("~24 min"))
     }
+    @Test fun dailyHighLowLabelFormatsBothLanguages() {
+        assertEquals("H 31° L 24° · Gusts 12–40 km/h",
+            CompactWidgetPolicy.highLowLabel(false, 31.4, 24.4, 40.2, 12.0))
+        assertEquals("அதிக 31° குறை 24° · காற்று 12–40 km/h",
+            CompactWidgetPolicy.highLowLabel(true, 31.4, 24.4, 40.2, 12.0))
+        assertEquals("H 31° L 24°", CompactWidgetPolicy.highLowLabel(false, 31.0, 24.0, null, null))
+        assertNull(CompactWidgetPolicy.highLowLabel(false, null, null, null, null))
+    }
     @Test fun urgentWeatherBriefAppearsOnlyWhenActiveAndFresh() {
         assertNull(CompactWidgetPolicy.urgentBriefOverride(
             tamil = true, enabled = true, placeName = "ஆலங்குடி", severityName = "CLEAR_OR_NORMAL",

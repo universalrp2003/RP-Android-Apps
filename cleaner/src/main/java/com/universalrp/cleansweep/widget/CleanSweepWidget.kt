@@ -267,7 +267,9 @@ open class CleanSweepWidget : AppWidgetProvider() {
                         peakPrecipMmPerHour = weather?.peakPrecipMmPerHour ?: 0.0,
                         currentPrecipMmPerHour = weather?.currentPrecipMmPerHour ?: 0.0,
                     )
-                    views.setTextViewText(R.id.widget_title, card.title)
+                    val highLow = CompactWidgetPolicy.highLowLabel(
+                        tamil, weather?.dailyHighC, weather?.dailyLowC, weather?.dailyHighGustKmh, weather?.dailyLowGustKmh)
+                    views.setTextViewText(R.id.widget_title, listOf(card.title, highLow).filterNotNull().joinToString(" · "))
                     views.setTextViewText(R.id.widget_battery, card.hero)
                     views.setTextViewText(R.id.widget_state, card.state)
                     views.setTextViewText(R.id.widget_data, card.details)

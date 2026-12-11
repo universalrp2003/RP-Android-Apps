@@ -1,7 +1,7 @@
 {
   "_comment": "Machine-derived cryptographic posture inventory. Regenerate with python3 tools/crypto_posture_inventory.py --write; tools/tests/test_crypto_posture_inventory.py fails CI if this file and the source disagree. Facts come from the tree; only the classification tiers below are human judgements.",
   "schema": "rp-crypto-posture/1",
-  "derived_at_commit": "e43fc8c",
+  "derived_at_commit": "e43fc8c7",
   "purpose": "Action item 1 of the 2 Dec 2026 ONCD/NSA/CISA guidance, applied to this repository.",
   "context": "docs/investigations/2026-12-08-ai-news-screening.md",
   "read_this_first": [
@@ -171,7 +171,7 @@
       "api.ipify.org": 1,
       "api.kilo.ai": 1,
       "api.met.no": 1,
-      "api.open-meteo.com": 1,
+      "api.open-meteo.com": 2,
       "api.openai.com": 1,
       "api.postalpincode.in": 1,
       "api.tomorrow.io": 5,
@@ -512,7 +512,7 @@
         "why": "MET Norway location forecast fallback: coordinates in the query."
       },
       "api.open-meteo.com": {
-        "mentions": 1,
+        "mentions": 2,
         "why": "Open-Meteo forecast fallback: coordinates in the query."
       },
       "api.postalpincode.in": {
