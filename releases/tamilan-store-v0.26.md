@@ -2,7 +2,7 @@
 
 - Daily Collection joins the catalog as a separate app from Weekly Money. Includes the Live Guard 3.19 update and a 19-app offline catalog.
 - Restored APKs are verified again. Missing files and invalid download records are rejected. Updates still require your approval in the Android installer.
-- Update without uninstalling or clearing data. Tested on an Android 15 emulator, not a physical device.
+- Update without uninstalling or clearing data. Tested on an Android 15 emulator; not installed on a phone.
 
 ## தமிழ்
 

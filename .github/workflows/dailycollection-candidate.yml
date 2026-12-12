@@ -11,7 +11,7 @@ jobs:
     outputs:
       sha: ${{ steps.signed.outputs.sha }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 55
+    timeout-minutes: 56
     env:
       RP_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
     steps:

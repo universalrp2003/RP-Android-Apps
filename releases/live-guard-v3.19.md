@@ -2,7 +2,7 @@
 
 - Strong gusts and extreme rainfall now show a severe weather forecast rather than claiming a cyclone. The widget shows a cyclone's reported wind range and movement direction when verified observations are available.
 - Missing observations are not displayed as zero. An unreadable or expired report asks for a refresh. No extra background polling or Android permissions.
-- Check official IMD warnings for local decisions. Update without uninstalling or clearing data. Not verified on a physical phone.
+- Check official IMD warnings for local decisions. Update without uninstalling or clearing data. These bytes were not installed on a phone.
 
 ## தமிழ்
 

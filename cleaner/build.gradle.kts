@@ -21,6 +21,7 @@ android {
         minSdk = 26
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         targetSdk = 36
+        // Severe forecast wording and verified bulletin movement.
         versionCode = 124
         versionName = "3.19"
     }

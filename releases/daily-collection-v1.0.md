@@ -2,7 +2,7 @@
 
 - First public release. Record daily collections starting the day after a loan. Each page covers 80 collection days. Mark holidays, review corrections and carry unpaid balances forward without duplicating debt.
 - Separate from Weekly Money. Keep your master password and external encrypted .dvasool backups safe. Weekly Money .vvasool files cannot be imported. Uninstalling may erase local data.
-- The notebook stays on your device. Internet access is for manual update checks. Tested on an Android 15 emulator, not a physical device. Try a sample book and verify backup recovery before using real records.
+- The notebook stays on your device. Internet access is for manual update checks. Tested on an Android 15 emulator; not installed on a phone. Try a sample book and verify backup recovery before using real records.
 
 ## தமிழ்
 
