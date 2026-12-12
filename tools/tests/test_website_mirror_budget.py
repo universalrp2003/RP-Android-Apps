@@ -5,6 +5,7 @@ copies of the same APK are forbidden because they double storage without adding 
 new download. Historical APKs stay on their immutable GitHub release pages.
 """
 from pathlib import Path
+import json
 import re
 import unittest
 
@@ -27,6 +28,17 @@ class SiteMirrorBudgetTest(unittest.TestCase):
         self.assertGreaterEqual(job_minutes * 60_000 - action_ms, 600_000)
         self.assertIn('run: python3 tools/verify_live_three_releases.py', deploy)
         self.assertNotIn('continue-on-error:', deploy)
+
+    def test_current_store_catalog_and_site_pin_the_same_downloads(self):
+        catalog = json.loads((ROOT / 'site/catalog-v8.json').read_text())
+        for app in catalog['apps']:
+            with self.subTest(app=app['id']):
+                asset = app['url'].rsplit('/', 1)[1]
+                tag = app['releaseUrl'].rsplit('/', 1)[1]
+                self.assertEqual(SITE.count(f'data-name="{asset}" data-sha="{app["sha256"]}"'), 2)
+                if app['id'] != 'secretmessage':
+                    self.assertIn((tag, asset, str(app['size']), app['sha256']), MIRROR)
+        self.assertNotIn('tamilanstore', {app['id'] for app in catalog['apps']})
 
     def test_apk_mirror_set_is_current_releases(self):
         self.assertGreaterEqual(len(MIRROR), 17)
