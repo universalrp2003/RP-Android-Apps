@@ -64,13 +64,19 @@ Gradle is provided by the committed wrapper (Gradle 8.14.3).
 # The release build of an app that has one
 ./gradlew :smsguard:testReleaseUnitTest :smsguard:lintRelease :smsguard:assembleRelease
 
-# Everything Python, which is where most behavioural guards live
-python3 -m unittest discover -s tools/tests -p 'test_*.py'
+# Use a virtual environment and a clone with the published tags (git fetch --tags).
+# Workflow tests parse YAML and release-chain checks read local Git tags.
+python3 -m pip install 'PyYAML>=6,<7'
+bash tools/check_repository.sh
 ```
 
 Release signing is skipped automatically when `ci-keystore/release.p12` or
 `RP_RELEASE_KEYSTORE_PASSWORD` is absent, so local builds produce unsigned or debug-signed APKs.
 That is expected; **do not** commit a keystore to make a local build "look like CI".
+
+## Protecting main
+
+After the first successful PR run, a repository administrator can require **Repository source contracts** on `main`. This check runs for every pull request, uses a read-only checkout and needs no signing secrets. Do not require a path-filtered APK job on all PRs: it can leave unrelated changes waiting indefinitely. Block force pushes and deletion. Before enforcing PR-only changes, migrate automated candidate digest and release receipt pushes to reviewed pull requests or a narrowly authorized GitHub App. Never bypass protection for all workflow tokens.
 
 ## Where the behaviour tests live
 

@@ -97,6 +97,9 @@ def main() -> int:
     if not TOKEN or '/' not in REPO:
         print('GITHUB_TOKEN and GITHUB_REPOSITORY are required', file=sys.stderr)
         return 2
+    if KEEP_DAYS < 7 or PAGES_KEEP_DAYS < 7 or not 1 <= MAX_DELETES <= 900:
+        print('Keep at least seven days; maximum deletions must be 1–900.', file=sys.stderr)
+        return 2
     now = datetime.now(timezone.utc)
     artifacts = all_artifacts()
     protected = protected_ids()

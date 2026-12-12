@@ -255,13 +255,13 @@ class DeclarationsResolveTest(unittest.TestCase):
             imported = set(re.findall(r"^import [\w.]+\.(\w+)$", source, re.MULTILINE))
             local = set(re.findall(r"^(?:internal |private |abstract |open |sealed |data |enum |value )*"
                                    r"(?:class|object|interface) (\w+)", source, re.MULTILINE))
+            code = strip_non_code(source)
             for name in declared:
                 if name in local or name in imported or len(name) < 6:
                     continue
                 # Only the case that breaks compilation: the name is used and nothing brings it
                 # in. Strip better-than-nothing matches first — a name that only appears in a
                 # comment, a string, or as the tail of a fully qualified reference is fine.
-                code = strip_non_code(source)
                 if not re.search(rf"(?<![\w.]){name}\b", code):
                     continue
                 if declared[name] <= {package}:

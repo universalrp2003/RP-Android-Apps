@@ -102,6 +102,8 @@ class BookAndScreenshotTest {
         InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
         closed("closeInformation")
         ui.onNodeWithTag("aboutPage").performClick(); waitFor("closeInformation")
+        ui.onNodeWithText("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", substring = true).assertExists()
+        ui.onAllNodesWithText("com.universalrp.weeklymoney", substring = true).assertCountEquals(0)
         ui.onNodeWithTag("closeInformation").performClick(); closed("closeInformation")
         ui.onNodeWithTag("newBook").performClick(); waitFor("bookSave")
         ui.onNodeWithTag("bookSave").performClick(); waitFor("bookError")

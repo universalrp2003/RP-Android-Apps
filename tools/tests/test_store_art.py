@@ -38,7 +38,7 @@ class StoreArtContractTest(unittest.TestCase):
     def test_failure_report_quotes_the_store_art_log(self):
         workflow = (ROOT / '.github/workflows/build-apk.yml').read_text()
         summary = workflow.split('if: failure()', 1)[1]
-        self.assertIn('store-art.log', summary.split('ci-build-failure.md', 1)[0])
+        self.assertIn('store-art.log', summary.split('Upload build log on failure', 1)[0])
         self.assertIn('Store artwork', summary)
 
     def test_a_missing_drawing_tool_cannot_block_the_apk_build(self):

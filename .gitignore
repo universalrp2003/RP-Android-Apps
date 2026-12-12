@@ -24,3 +24,10 @@ store-signed-upgrade-results/
 
 # Downloaded at build time (sherpa-onnx TTS engine for SMS Guard)
 smsguard/libs/*.aar
+
+# Actions diagnostics belong to the originating run, not the next commit.
+/ci-logs/
+/ci-build-failure.md
+/ci-candidate-*-failure.md
+/liveguard-news-source-probe.json
+/*.log

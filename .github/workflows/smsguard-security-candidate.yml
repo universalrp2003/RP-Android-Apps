@@ -136,7 +136,7 @@ jobs:
           sha256="$(sha256sum "$apk" | cut -d ' ' -f 1)"
           echo "::notice title=Security candidate::asset=$asset bytes=$size sha256=$sha256 signer=$signer; unit/live tests NOT run"
           printf '%s  %s\n' "$sha256" "$asset" > "$RUNNER_TEMP/smsguard-test/SHA256SUMS.txt"
-          printf 'Device-test candidate only. Unit/live voice tests NOT run here. Full CI live voice test remains failing. Source: %s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/smsguard-test/TEST-STATUS.txt"
+          printf 'Device-test candidate only. Unit tests NOT run here. The former cloud voice service is not part of current SMS Guard. Source: %s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/smsguard-test/TEST-STATUS.txt"
           echo "path=$apk" >> "$GITHUB_OUTPUT"
           echo "size=$size" >> "$GITHUB_OUTPUT"
           echo "sha256=$sha256" >> "$GITHUB_OUTPUT"

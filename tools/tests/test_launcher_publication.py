@@ -72,8 +72,10 @@ class LauncherPublicationTests(unittest.TestCase):
         store_receipt_sha = json.loads((ROOT/'docs/tamilan-store-0.22-publication-receipt.json').read_text())['apk_sha256']
         self.assertIn(store_receipt_sha, (ROOT/'.github/workflows/new-apps-public-release.yml').read_text())
         self.assertIn('("tamilan-store-v0.25", "Tamilan-Store-v0.25.apk", 24168200, ', pages)
-        sms120_sha = json.loads((ROOT/'docs/sms-guard-1.1.20-publication-receipt.json').read_text())['apk_sha256']
-        self.assertIn(sms120_sha, pages)
+        sms = apps['smsguard']
+        version = sms['version']
+        self.assertRegex(sms['sha256'], r'^[a-f0-9]{64}$')
+        self.assertIn(f'("sms-guard-v{version}", "SMS-Guard-v{version}.apk", {sms["size"]}, "{sms["sha256"]}")', pages)
         store025_sha = json.loads((ROOT/'docs/tamilan-store-0.25-publication-receipt.json').read_text())['apk_sha256']
         self.assertIn(store025_sha, pages)
         self.assertIn('"elderly-launcher-v1.8"', pages)  # the current launcher stays mirrored

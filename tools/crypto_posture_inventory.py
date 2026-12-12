@@ -125,9 +125,9 @@ DISCLOSURE_ALIASES = {
 # Endpoints that can carry user content off the device. Growing this set is an owner decision,
 # exactly like the undeclared-cleartext set in tools/tests/test_cleartext_posture.py.
 USER_CONTENT = {
-    "speech.platform.bing.com": "Cloud HD voice: spoken announcement text, which for SMS Guard can "
-        "include sender names, SMS content and amounts. Opt-in since Vasanthi/SMS Guard 1.1.15, "
-        "disclosed in PRIVACY.md.",
+    "speech.platform.bing.com": "Shared neural speech engine: announcement text for apps using cloud speech. SMS Guard now uses local speech.",
+    "cloudflare-dns.com": "SMS Guard: link hostname sent for DNS-over-HTTPS existence checks.",
+    "dns.google": "SMS Guard: link hostname sent for fallback DNS-over-HTTPS existence checks.",
     "openrouter.ai": "Live Guard custom AI provider; prompt content leaves the device.",
     "api.groq.com": "Live Guard custom AI provider; prompt content leaves the device.",
     "api.openai.com": "Live Guard custom AI provider; prompt content leaves the device.",
@@ -161,6 +161,7 @@ USER_CONTENT = {
 
 # Endpoints whose value is the client's own address or connection metadata.
 CLIENT_IP_VISIBLE = {
+    "huggingface.co": "SMS Guard optional Tamil voice downloads and model discovery: IP, model path and request metadata, not speech text.",
     "api.ipify.org": "Public-IP display / network tools: the requester's IP address is the answer.",
     "ipapi.co": "Public-IP plus approximate locality lookup.",
     "ipinfo.io": "Public-IP plus approximate locality lookup.",

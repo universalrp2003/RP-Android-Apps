@@ -35,13 +35,13 @@ enum class DownloadState {
 
 /** A single file to fetch as part of a voice install. */
 data class VoiceDownloadFile(
-    val url: String,
+    /** Null for raw Tamil files resolved together at one publisher revision. */
+    val url: String? = null,
     /** Relative path inside the voice directory where this file/archive is stored. */
     val fileName: String,
-    /** When true the file is a .tar.bz2 archive that must be extracted into the voice dir. */
-    val extractTarBz2: Boolean = false,
-    /** Optional SHA-256 hex for integrity verification (null = skip hash check). */
+    /** Fixed GitHub asset pins. Unresolved files cannot enter the download path. */
     val sha256: String? = null,
+    val bytes: Long? = null,
 )
 
 data class SherpaVoicePack(
