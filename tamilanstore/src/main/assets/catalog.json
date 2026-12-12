@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-10",
+  "updated": "2026-12-12",
   "apps": [
     {
       "id": "smsguard",
@@ -18,11 +18,11 @@
       "name": "Live Guard",
       "tamilName": "கைபேசி காவலன்",
       "packageName": "com.universalrp.cleansweep",
-      "version": "3.18",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.18/CleanSweep-v3.18.apk",
-      "size": 14870715,
-      "sha256": "ed59fdcb3f832b33104bd62b7dece2d7c765a9aa972df3f2082d3ff4e36a719e",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/live-guard-v3.18"
+      "version": "3.19",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.19/CleanSweep-v3.19.apk",
+      "size": 14871143,
+      "sha256": "8ceeadd1162385d9fbc949711cf2e33208abf039f963975db7639759e849cce9",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/live-guard-v3.19"
     },
     {
       "id": "radio",
@@ -199,6 +199,17 @@
       "size": 78563783,
       "sha256": "75f00a88ff8a9a100f3b6a3e5b3b7826ff7cebfc92cdbe3c3fdea255cf839e87",
       "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/phone-to-phone-v1.3.3"
+    },
+    {
+      "id": "dailycollection",
+      "name": "Daily Collection",
+      "tamilName": "தின வசூல்",
+      "packageName": "com.universalrp.dailycollection.preview.notebook",
+      "version": "1.0",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/daily-collection-v1.0/Daily-Collection-v1.0.apk",
+      "size": 7499563,
+      "sha256": "a3a8cdf1d8f7a4d3d7e1997198d0a21582813d7f1426de6fcb50db4853564bd3",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-collection-v1.0"
     }
   ]
 }

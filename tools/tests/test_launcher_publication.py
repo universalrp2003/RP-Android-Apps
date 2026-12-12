@@ -65,11 +65,11 @@ class LauncherPublicationTests(unittest.TestCase):
         apps = {a['id']: a for a in feed['apps']}
         self.assertEqual((apps['launcher']['version'], apps['launcher']['sha256']), ('1.8', '6f633cd543dee244a0a231efe9a8ac71ec6c891ae258867c6307f0e938f3f46c'))
         for name, version, digest in (
-            ('liveguard', '3.18', 'ed59fdcb3f832b33104bd62b7dece2d7c765a9aa972df3f2082d3ff4e36a719e'),
+            ('liveguard', '3.19', '8ceeadd1162385d9fbc949711cf2e33208abf039f963975db7639759e849cce9'),
             ('voicenotes', '1.3.4', '1aa2ea8eb1037098881ce4a0a4329b6164f77a77e0ab31112610fa2d03f8094a')):
             self.assertEqual((apps[name]['version'], apps[name]['sha256']), (version, digest))
         pages = (ROOT/'.github/workflows/pages.yml').read_text()
-        store_receipt_sha = json.loads((ROOT/'docs/tamilan-store-0.22-publication-receipt.json').read_text())['apk_sha256']
+        store_receipt_sha = json.loads((ROOT/'docs/tamilan-store-0.25-publication-receipt.json').read_text())['apk_sha256']
         self.assertIn(store_receipt_sha, (ROOT/'.github/workflows/new-apps-public-release.yml').read_text())
         self.assertIn('("tamilan-store-v0.25", "Tamilan-Store-v0.25.apk", 24168200, ', pages)
         sms = apps['smsguard']

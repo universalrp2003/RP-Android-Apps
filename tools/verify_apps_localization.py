@@ -271,7 +271,7 @@ RELEASE_TAG_PREFIX = {
 # The Store's published version: the module, the shared directory and the site move together, so
 # this constant is the published number, not a candidate ahead of it. Bump it in the same commit that
 # publishes new Store bytes.
-STORE_CANDIDATE_VERSION = "0.25"
+STORE_CANDIDATE_VERSION = "0.26"
 
 
 def _version_tuple(text):
@@ -717,7 +717,7 @@ def verify_about_links() -> None:
     if shared_links:
         expected_sister_tags = (
             'tagPrefix = "sms-guard"', 'version = "1.1.25"',
-            'tagPrefix = "live-guard"', 'publishedVersion = "3.18"',
+            'tagPrefix = "live-guard"', 'publishedVersion = "3.19"',
             'tagPrefix = "ramesh-radio"', 'version = "1.33"',
             'tagPrefix = "pulseeq"', 'version = "1.12"',
             'tagPrefix = "rp-vocal-remover-studio"', 'version = "0.1.16"',
@@ -819,8 +819,8 @@ def verify_about_links() -> None:
     site_index = (ROOT / "site/index.html").read_text(encoding="utf-8")
     site_app_ids = set(re.findall(r'<h2 id="(app-[a-z0-9-]+)"', site_index))
     site_app_ids.discard("app-tamilan-store")
-    if len(secret_app_ids) != 17 or site_app_ids - secret_app_ids != {"app-phone-to-phone"} or secret_app_ids - site_app_ids:
-        raise ValueError("Secret Message links its then-current 17-app directory; the subsequently published Phone to Phone card is an additional website app.")
+    if len(secret_app_ids) != 17 or site_app_ids - secret_app_ids != {"app-phone-to-phone", "app-daily-collection"} or secret_app_ids - site_app_ids:
+        raise ValueError("Secret Message links its then-current 17-app directory; Phone to Phone and Daily Collection were published later.")
     for required in (
         "https://universalrp2003.github.io/RP-Android-Apps/#regular-apps-title",
         "All RP Ideas apps, guides and source code",
@@ -1007,7 +1007,7 @@ def verify_readme_app_table() -> int:
         raise ValueError("README must list the System App Disabler among the regular apps.")
     if not any("Tamilan Keyboard" in n for n in names) or not any("Kurippu" in n for n in names):
         raise ValueError("README must include the published Keyboard and Kurippu entries.")
-    expected = len(RELEASE_TAG_PREFIX) + 7
+    expected = len(RELEASE_TAG_PREFIX) + 8
     if len(names) != expected:
         raise ValueError(
             "README.md release table has %d rows but %d apps have published releases. A missing row "
@@ -1249,7 +1249,7 @@ def verify_site_versions_match_downloads() -> int:
     # Use its release identities plus the separately listed optional Store for website parity.
     sister_source = (ROOT / "shared" / "src" / "main" / "java" / "com" / "universalrp" / "updates" / "SisterApps.kt").read_text(encoding="utf-8")
     sister_count = len(re.findall(r'^\s+SisterApp\(', sister_source, re.M))
-    catalog_apps = json.loads((ROOT / "site/catalog-v7.json").read_text(encoding="utf-8"))["apps"]
+    catalog_apps = json.loads((ROOT / "site/catalog-v8.json").read_text(encoding="utf-8"))["apps"]
     expected_apps = len(catalog_apps) + 1
     if len(rows) != expected_apps:
         raise ValueError(

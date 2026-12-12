@@ -1,0 +1,16 @@
+{
+  "tag": "daily-collection-v1.0",
+  "version": "1.0",
+  "version_code": 1,
+  "package": "com.universalrp.dailycollection.preview.notebook",
+  "release_id": 479315671,
+  "asset_id": 869327253,
+  "published_at": "2026-12-12T08:51:42Z",
+  "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/daily-collection-v1.0/Daily-Collection-v1.0.apk",
+  "bytes": 7499563,
+  "apk_sha256": "a3a8cdf1d8f7a4d3d7e1997198d0a21582813d7f1426de6fcb50db4853564bd3",
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "publisher_run": 48953764110,
+  "publisher_commit": "aaafa9aa35ee41b379bce03540e735fb3115ac3d",
+  "physical_device_hash_matched": false
+}

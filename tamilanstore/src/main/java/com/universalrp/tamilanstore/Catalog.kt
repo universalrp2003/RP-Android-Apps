@@ -15,10 +15,10 @@ object Catalog {
         "58e370e417cf6f33234689acd5bf379474f5a8c55f79181d9e892a321bc04f08" else SIGNER
     const val WEBSITE = "https://universalrp2003.github.io/RP-Android-Apps/"
     /**
-     * Twenty entries (including Tamilan Keyboard and Phone to Phone) is the bundled contract for Store 0.21.
-     * Earlier Store versions retain their frozen 12–19-entry snapshots and endpoints.
+     * Store 0.26 adds Daily Collection to the 18 existing identities.
+     * Earlier Store versions retain their frozen snapshots and endpoints.
      */
-    const val EXPECTED_APPS = 18
+    const val EXPECTED_APPS = 19
     /**
      * Display-only minimum Android API per app id, mirroring each module's Gradle minSdk (every
      * suite module is 26 except Phone to Phone and Vocal Remover, both 29). The card shows it so

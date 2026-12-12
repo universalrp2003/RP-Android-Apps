@@ -54,8 +54,8 @@ object SisterApps {
             name = "Live Guard",
             tamilName = "கைபேசி காவலன்",
             tagPrefix = "live-guard",
-            version = "3.18",
-            publishedVersion = "3.18",
+            version = "3.19",
+            publishedVersion = "3.19",
             packageName = "com.universalrp.cleansweep",
             aboutLabel = "Live Guard — GitHub release",
         ),
@@ -163,6 +163,12 @@ object SisterApps {
             aboutLabel = "வார வசூல் / Weekly Money — GitHub release",
         ),
         SisterApp(
+            id = "dailycollection", name = "Daily Collection", tamilName = "தின வசூல்",
+            tagPrefix = "daily-collection", version = "1.0", publishedVersion = "1.0",
+            packageName = "com.universalrp.dailycollection.preview.notebook",
+            aboutLabel = "தின வசூல் / Daily Collection — GitHub release",
+        ),
+        SisterApp(
             id = "animalvoice", name = "Animal Sounds (விலங்கு ஒலிகள்)", tamilName = "விலங்கு ஒலிகள்",
             tagPrefix = "animal-sounds", version = "0.22", publishedVersion = "0.22",
             packageName = "com.universalrp.animalvoice.experimental",
@@ -170,7 +176,7 @@ object SisterApps {
         ),
         SisterApp(
             id = "tamilanstore", name = "Tamilan Store", tamilName = "தமிழன்",
-            tagPrefix = "tamilan-store", version = "0.25", publishedVersion = "0.25",
+            tagPrefix = "tamilan-store", version = "0.26", publishedVersion = "0.25",
             packageName = "com.universalrp.tamilanstore", aboutLabel = "தமிழன் / Tamilan Store — GitHub release",
         ),
     )

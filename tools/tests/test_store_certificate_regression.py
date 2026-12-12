@@ -19,11 +19,11 @@ class StoreCertificateRegression(unittest.TestCase):
         # Candidate fallback uses Keyboard 1.1; the live feed can advance separately.
         old = {a['id']: a for a in bundled['apps']}
         live = {a['id']: a for a in published['apps']}
-        self.assertEqual(set(old) - {'phonetophone'}, set(live))
+        self.assertEqual(set(old) - {'phonetophone', 'dailycollection'}, set(live))
         self.assertNotIn('phonetophone', live)
         for app in old:
             # These advance on the live feed while the shipped fallback stays frozen.
-            if app not in ('radio', 'tamilkeyboard', 'tvguard', 'appdisabler', 'secretmessage', 'phonetophone', 'liveguard'):
+            if app not in ('radio', 'tamilkeyboard', 'tvguard', 'appdisabler', 'secretmessage', 'phonetophone', 'dailycollection', 'liveguard'):
                 self.assertEqual(old[app], live[app], app)
         phone = old['phonetophone']
         # 0.22 shipped with Phone to Phone 1.3.3 in the bundled fallback, matching the live feed.
@@ -53,8 +53,8 @@ class StoreCertificateRegression(unittest.TestCase):
         historical = json.loads((ROOT/'docs/live-guard-3.05-publication-receipt.json').read_text())
         self.assertEqual((historical['version'], historical['apk_sha256']),
             ('3.05', '304c31b778b4020b136dbb24ba2c96fb6f6172c921ba0da268a69585e4e2c42b'))
-        receipt = json.loads((ROOT/'docs/live-guard-3.18-publication-receipt.json').read_text())
-        self.assertEqual(live['liveguard']['version'], '3.18')
+        receipt = json.loads((ROOT/'docs/live-guard-3.19-publication-receipt.json').read_text())
+        self.assertEqual(live['liveguard']['version'], '3.19')
         self.assertEqual(live['liveguard']['sha256'], receipt['apk_sha256'])
         self.assertEqual(live['liveguard']['size'], receipt['bytes'])
         self.assertEqual(live['liveguard']['url'], receipt['url'])
@@ -83,7 +83,7 @@ class StoreCertificateRegression(unittest.TestCase):
         old = json.loads((ROOT/'docs/tamilan-store-0.19-publication-receipt.json').read_text())
         text = (ROOT/'shared/src/main/java/com/universalrp/updates/SisterApps.kt').read_text()
         # 0.22 is published now, so the shared directory must not still advertise 0.20.
-        self.assertIn('tagPrefix = "tamilan-store", version = "0.25", publishedVersion = "0.25"', text)
+        self.assertIn('tagPrefix = "tamilan-store", version = "0.26", publishedVersion = "0.25"', text)
         self.assertNotIn('publishedVersion = "0.20"', text)
         site = (ROOT/'site/index.html').read_text()
         mirrors = (ROOT/'.github/workflows/pages.yml').read_text()

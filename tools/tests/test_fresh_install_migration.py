@@ -26,7 +26,7 @@ class FreshInstallMigrationTest(unittest.TestCase):
             ('tamilan-store-v0.25', 'Tamilan-Store-v0.25.apk', '0.25', 24168200, '79f5536f2404b11f8a6fe2a52234d0303a262d36dad7f4028a8adac8fa278e10'),
             ('elderly-launcher-v1.8', 'Elderly-Launcher-v1.8.apk', '1.8', 11538139, '6f633cd543dee244a0a231efe9a8ac71ec6c891ae258867c6307f0e938f3f46c'),
             ('voice-notes-v1.3.4', 'Voice-Notes-v1.3.4.apk', '1.3.4', 13135195, '1aa2ea8eb1037098881ce4a0a4329b6164f77a77e0ab31112610fa2d03f8094a'),
-            ('live-guard-v3.18', 'CleanSweep-v3.18.apk', '3.18', 14870715, 'ed59fdcb3f832b33104bd62b7dece2d7c765a9aa972df3f2082d3ff4e36a719e'),
+            ('live-guard-v3.19', 'CleanSweep-v3.19.apk', '3.19', 14871143, '8ceeadd1162385d9fbc949711cf2e33208abf039f963975db7639759e849cce9'),
             ('ramesh-radio-v1.33', 'Ramesh-Radio-v1.33.apk', '1.33', 15231296, '2be7401b03f054fd985a39d791713c09fa56b207dcbd6747b0a604148c574290'),
             ('pulseeq-v1.12', 'PulseEQ-v1.12.apk', '1.12', 12198561, '9e95d7660b07b9a12caf326dc3aed06b9b665ec45480ec224c9cb6c31237d715'),
             ('rp-vocal-remover-studio-v0.1.16', 'RP-Vocal-Remover-Studio-v0.1.16.apk', '0.1.16', 65163821, '6d0b04cd63f18bcb82bd2512d71c0985737268752007d96ccc4327558d38489e'),
@@ -85,10 +85,10 @@ class FreshInstallMigrationTest(unittest.TestCase):
             'podcast': ('1.6', '8', 'tamil-podcast-v1.6'),
             'launcher': ('1.8', '9', 'elderly-launcher-v1.8'),
             'dailyvault': ('0.5', '5', 'daily-vault-v0.5'),
-            'tamilanstore': ('0.25', '27', 'tamilan-store-v0.25'),
+            'tamilanstore': ('0.26', '28', 'tamilan-store-v0.26'),
         }
         sister_apps = (ROOT / 'shared/src/main/java/com/universalrp/updates/SisterApps.kt').read_text()
-        self.assertRegex(sister_apps, r'tagPrefix = "tamilan-store", version = "0\.25", publishedVersion = "0\.25"')
+        self.assertRegex(sister_apps, r'tagPrefix = "tamilan-store", version = "0\.26", publishedVersion = "0\.25"')
         seen_codes = {}
         for module, (expected_version, expected_code, slug) in modules.items():
             gradle = (ROOT / module / 'build.gradle.kts').read_text()
@@ -138,7 +138,7 @@ class FreshInstallMigrationTest(unittest.TestCase):
         self.assertIn('default: false', workflow)
         self.assertIn('- tamilanstore', workflow)
         self.assertIn('- dailyvault', workflow)
-        self.assertIn("echo 'version=0.25'", workflow)
+        self.assertIn("echo 'version=0.26'", workflow)
         self.assertNotIn("echo 'version=0.24'", workflow)
         self.assertIn("echo 'version=0.5'", workflow)
         self.assertIn('app: ${{ fromJSON(', workflow)

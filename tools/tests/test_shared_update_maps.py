@@ -33,8 +33,8 @@ IDS_PAIR = re.compile(r'"([A-Za-z0-9-]+)"\s+to\s+"([a-z]+)"')
 SISTER_ID = re.compile(r'\bid\s*=\s*"([a-z]+)"')
 
 # Apps absent from the shared notice: Disabler uses a module-local catalog adapter, while Store
-# owns its update flow and Weekly Money is not in the public release catalog.
-EXCLUDED_FROM_SELF_UPDATE = {"appdisabler", "tamilanstore", "weeklymoney"}
+# owns its update flow and the two notebook apps use their own catalog checks.
+EXCLUDED_FROM_SELF_UPDATE = {"appdisabler", "tamilanstore", "weeklymoney", "dailycollection"}
 
 
 def asset_prefixes():

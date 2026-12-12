@@ -5,7 +5,7 @@ import java.net.URL
 
 /** HTTPS transport + pinned package identities; APK signer/hash verification remains separate. */
 object LiveCatalog {
-    const val URL = Catalog.WEBSITE + "catalog-v7.json"
+    const val URL = Catalog.WEBSITE + "catalog-v8.json"
     fun validate(text: String, baseline: List<StoreApp>): List<StoreApp> {
         val next = Catalog.parseLive(text)
         // A live feed can lag this build: the website is regenerated from public releases on its own
@@ -38,7 +38,7 @@ object LiveCatalog {
         bundled
     }
 
-    fun fetch(): String = fetchAt(URL, listOf(Catalog.WEBSITE + "catalog-v6.json", Catalog.WEBSITE + "catalog-v5.json"))
+    fun fetch(): String = fetchAt(URL, listOf(Catalog.WEBSITE + "catalog-v7.json", Catalog.WEBSITE + "catalog-v6.json", Catalog.WEBSITE + "catalog-v5.json"))
     private fun fetchAt(endpoint: String, fallbacks: List<String>): String {
         val connection = java.net.URL(endpoint + "?refresh=" + java.lang.Long.toUnsignedString(System.nanoTime())).openConnection() as HttpURLConnection
         connection.instanceFollowRedirects = false

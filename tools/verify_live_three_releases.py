@@ -44,8 +44,8 @@ def validate_apk(data, size, digest):
 
 def check_metadata():
     expected_catalog_dir = Path(os.environ.get('EXPECTED_CATALOG_DIR', ROOT / 'site'))
-    catalog_names = {f'catalog{suffix}.json' for suffix in ('', '-v2', '-v3', '-v4', '-v5', '-v6', '-v7')}
-    for name in ('index.html', 'oor-arivippu-guide.html', 'tv-guard-guide.html', 'tamilan-keyboard-guide.html', 'release-dates.json', 'catalog.json', 'catalog-v2.json', 'catalog-v3.json', 'catalog-v4.json', 'catalog-v5.json', 'catalog-v6.json', 'catalog-v7.json', 'phone-to-phone-guide.html', 'weekly-money-guide.html', 'live-guard-guide.html', 'animal-sounds-guide.html', 'images/social-preview-v21.png', 'images/tamilan-keyboard/tamil.png', 'images/tamilan-keyboard/english.png', 'images/tamilan-keyboard/symbols.png', 'images/tamilan-keyboard/settings.png', 'images/tamilan-keyboard/picker.png'):
+    catalog_names = {f'catalog{suffix}.json' for suffix in ('', '-v2', '-v3', '-v4', '-v5', '-v6', '-v7', '-v8')}
+    for name in ('index.html', 'oor-arivippu-guide.html', 'tv-guard-guide.html', 'tamilan-keyboard-guide.html', 'release-dates.json', 'catalog.json', 'catalog-v2.json', 'catalog-v3.json', 'catalog-v4.json', 'catalog-v5.json', 'catalog-v6.json', 'catalog-v7.json', 'catalog-v8.json', 'phone-to-phone-guide.html', 'weekly-money-guide.html', 'live-guard-guide.html', 'animal-sounds-guide.html', 'images/social-preview-v22.png', 'images/tamilan-keyboard/tamil.png', 'images/tamilan-keyboard/english.png', 'images/tamilan-keyboard/symbols.png', 'images/tamilan-keyboard/settings.png', 'images/tamilan-keyboard/picker.png'):
         data = get_bounded(name, 2_000_000)
         # Catalogs are deliberately regenerated from canonical public release metadata during
         # the build. Compare Pages to that exact generated artifact, not the older checked-in
@@ -62,7 +62,7 @@ def main():
     assert os.environ.get('GITHUB_ACTIONS') == 'true' and os.environ.get('GITHUB_REF') == 'refs/heads/main'
     assert os.environ['PAGES_URL'].rstrip('/') + '/' == BASE
     expected_catalog_dir = Path(os.environ['EXPECTED_CATALOG_DIR'])
-    for suffix in ('', '-v2', '-v3', '-v4', '-v5', '-v6', '-v7'):
+    for suffix in ('', '-v2', '-v3', '-v4', '-v5', '-v6', '-v7', '-v8'):
         if not (expected_catalog_dir / f'catalog{suffix}.json').is_file():
             raise FileNotFoundError('Generated catalog verification artifact is incomplete')
     # Allow bounded CDN propagation; do not accept stale pages or weaken hash checks.
@@ -114,6 +114,9 @@ def main():
     checks.append(('Tamilan-Store-v0.15.apk', json.loads((ROOT/'docs/tamilan-store-0.15-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Store-v0.16.apk', json.loads((ROOT/'docs/tamilan-store-0.16-publication-receipt.json').read_text())))
     # 0.22 is the mirrored current build; 0.20 stays byte-checked from its immutable GitHub release.
+    current_names.add('Daily-Collection-v1.0.apk')
+    checks.append(('Daily-Collection-v1.0.apk', json.loads((ROOT/'docs/daily-collection-1.0-publication-receipt.json').read_text())))
+    checks.append(('CleanSweep-v3.19.apk', json.loads((ROOT/'docs/live-guard-3.19-publication-receipt.json').read_text())))
     current_names.add('Tamilan-Store-v0.25.apk')
     checks.append(('Tamilan-Store-v0.25.apk', json.loads((ROOT/'docs/tamilan-store-0.25-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Store-v0.24.apk', json.loads((ROOT/'docs/tamilan-store-0.24-publication-receipt.json').read_text())))

@@ -25,9 +25,12 @@ class CatalogTest {
         }
         assertTrue(TransferFailure.INSTALLED_SIGNER.message(false).contains("Do not uninstall"))
     }
-    @Test fun eighteenOfficialEntriesIncludeSeparatePhoneToPhoneIdentity() {
+    @Test fun nineteenOfficialEntriesIncludeSeparatePhoneToPhoneIdentity() {
         val apps = Catalog.parse(catalog())
-        assertEquals(18, apps.size)
+        assertEquals(19, apps.size)
+        val daily = apps.single { it.id == "dailycollection" }
+        assertEquals("com.universalrp.dailycollection.preview.notebook", daily.packageName)
+        assertEquals("1.0", daily.version)
         assertTrue(apps.all { it.url.startsWith("https://github.com/universalrp2003/RP-Android-Apps/releases/download/") })
         val phone = apps.single { it.id == "phonetophone" }
         assertEquals("com.rpideas.phonetophone", phone.packageName)

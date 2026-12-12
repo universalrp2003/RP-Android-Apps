@@ -33,6 +33,8 @@ concurrency:
 
 jobs:
   candidate:
+    # Already public. Run store-026-candidate.yml against current source.
+    if: ${{ false }}
     name: Build and exercise signed Store 0.25 (candidate only)
     runs-on: ubuntu-24.04
     timeout-minutes: 45
