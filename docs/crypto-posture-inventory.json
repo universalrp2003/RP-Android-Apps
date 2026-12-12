@@ -1,7 +1,7 @@
 {
   "_comment": "Machine-derived cryptographic posture inventory. Regenerate with python3 tools/crypto_posture_inventory.py --write; tools/tests/test_crypto_posture_inventory.py fails CI if this file and the source disagree. Facts come from the tree; only the classification tiers below are human judgements.",
   "schema": "rp-crypto-posture/1",
-  "derived_at_commit": "e43fc8c7",
+  "derived_at_commit": "af13b2c",
   "purpose": "Action item 1 of the 2 Dec 2026 ONCD/NSA/CISA guidance, applied to this repository.",
   "context": "docs/investigations/2026-12-08-ai-news-screening.md",
   "read_this_first": [
@@ -15,12 +15,12 @@
     "The minSdk floor is 26: Android 8.0/8.1 devices receive no Mainline module updates, so their platform TLS can never gain post-quantum key exchange by an OS update.",
     "The only MLS ciphersuite in the tree is X25519 + Ed25519 based, i.e. the 256-bit curve family that the December 2026 statements pointed at without naming.",
     "Long-lived data leaves the device on two paths: cloud HD voice text, and Secret Message / Phone to Phone sessions. Release downloads are already integrity-bound by digest and signer.",
-    "Every HTTPS or WebSocket destination in production Kotlin is one of 94 distinct hosts, all classified in the tiers below; 11 of them are named in PRIVACY.md by hostname.",
+    "Every HTTPS or WebSocket destination in production Kotlin is one of 97 distinct hosts, all classified in the tiers below; 13 of them are named in PRIVACY.md by hostname.",
     "One exception to the TLS finding: 12 WebView references exist. WebView follows the Chromium stack, which has offered X25519MLKEM768 since Chrome 131, so a page opened in a WebView may already negotiate a hybrid key exchange while the app's own OkHttp and HttpURLConnection traffic does not. That asymmetry is why the inventory is derived rather than summarised."
   ],
   "facts": {
     "schema": "rp-crypto-posture/1",
-    "kotlin_files_scanned": 706,
+    "kotlin_files_scanned": 711,
     "module_count": 20,
     "min_sdk_values": {
       "26": [
@@ -95,7 +95,7 @@
         ]
       },
       "OkHttpClient": {
-        "occurrences": 25,
+        "occurrences": 28,
         "files": [
           "cleaner/src/main/java/com/universalrp/cleansweep/data/NewsDisasterUpdates.kt",
           "cleaner/src/main/java/com/universalrp/cleansweep/data/OfficialCycloneClient.kt",
@@ -105,7 +105,8 @@
           "secretmessage/wifi-test/app/src/main/java/com/rpideas/secretmessage/wifitest/NetworkOwners.kt",
           "secretmessage/wifi-test/app/src/main/java/com/rpideas/secretmessage/wifitest/PublicDns.kt",
           "secretmessage/wifi-test/app/src/main/java/com/rpideas/secretmessage/wifitest/RelayLink.kt",
-          "shared/src/main/java/com/universalrp/voice/SharedNeuralVoiceEngine.kt"
+          "shared/src/main/java/com/universalrp/voice/SharedNeuralVoiceEngine.kt",
+          "smsguard/src/main/java/com/universalrp/smsguard/tts/SherpaVoiceManager.kt"
         ]
       },
       "WebView": {
@@ -178,6 +179,7 @@
       "app.tomorrow.io": 1,
       "at1.api.radio-browser.info": 1,
       "build.nvidia.com": 1,
+      "cloudflare-dns.com": 1,
       "commons.wikimedia.org": 33,
       "console.cloud.google.com": 2,
       "console.groq.com": 1,
@@ -185,6 +187,7 @@
       "de1.api.radio-browser.info": 1,
       "de2.api.radio-browser.info": 1,
       "developers.google.com": 1,
+      "dns.google": 1,
       "docs.tomorrow.io": 2,
       "docs.virustotal.com": 1,
       "en.wikipedia.org": 8,
@@ -192,8 +195,9 @@
       "feeds.feedburner.com": 1,
       "generativelanguage.googleapis.com": 1,
       "geocoding-api.open-meteo.com": 1,
-      "github.com": 35,
+      "github.com": 36,
       "html.duckduckgo.com": 1,
+      "huggingface.co": 1,
       "india.mongabay.com": 1,
       "indianexpress.com": 1,
       "integrate.api.nvidia.com": 1,
@@ -255,7 +259,7 @@
       "www.w3.org": 1,
       "zenodo.org": 3
     },
-    "endpoint_count": 94,
+    "endpoint_count": 97,
     "public_key_markers": {
       "openmls_native_suite": {
         "file": "secretmessage/native/src/lib.rs",
@@ -300,7 +304,7 @@
     "official_page_host_proofs": {
       "www.tom-orrow.io": "Verified 2026-12-08 by fetching https://www.tom-orrow.io/ live: the page title is 'Tom Orrow - The man who knows the weather | Tomorrow.io', it renders a 'Born and raised at Tomorrow.io' link to https://www.tomorrow.io/, it links facebook.com/Tomorrow.io and linkedin.com/company/tomorrow-io, and the owner's screenshot shows the same Tom Orrow creative served inside the vendor's own Android app (package co.climacell.climacell). The hyphen is the brand reading 'tomorrow' as a person's name. The exact URL is also pinned by tools/tests/test_liveguard_rain_shortcut.py, so it was already a deliberate constant."
     },
-    "privacy_md_names_host": 11,
+    "privacy_md_names_host": 13,
     "endpoints_not_named_in_privacy_md": [
       "103.x.x.x",
       "192.168.1.5",
@@ -353,6 +357,7 @@
       "sbs-ondemand.streamguys1.com",
       "secretmessage-relay.universalrp2003.workers.dev",
       "shizuku.rikka.app",
+      "speech.platform.bing.com",
       "speed.cloudflare.com",
       "standard.relay.metered.ca",
       "stream.rcast.net",
@@ -406,9 +411,10 @@
       "api.tomorrow.io",
       "geocoding-api.open-meteo.com",
       "mb-api.abuse.ch",
+      "speech.platform.bing.com",
       "www.virustotal.com"
     ],
-    "privacy_md_total_hosts": 94
+    "privacy_md_total_hosts": 97
   },
   "checks": {
     "no_tls_control_vocabulary_in_production_kotlin": true,
@@ -440,6 +446,14 @@
       "api.openai.com": {
         "mentions": 1,
         "why": "Live Guard custom AI provider; prompt content leaves the device."
+      },
+      "cloudflare-dns.com": {
+        "mentions": 1,
+        "why": "SMS Guard: link hostname sent for DNS-over-HTTPS existence checks."
+      },
+      "dns.google": {
+        "mentions": 1,
+        "why": "SMS Guard: link hostname sent for fallback DNS-over-HTTPS existence checks."
       },
       "generativelanguage.googleapis.com": {
         "mentions": 1,
@@ -483,7 +497,7 @@
       },
       "speech.platform.bing.com": {
         "mentions": 1,
-        "why": "Cloud HD voice: spoken announcement text, which for SMS Guard can include sender names, SMS content and amounts. Opt-in since Vasanthi/SMS Guard 1.1.15, disclosed in PRIVACY.md."
+        "why": "Shared neural speech engine: announcement text for apps using cloud speech. SMS Guard now uses local speech."
       },
       "standard.relay.metered.ca": {
         "mentions": 3,
@@ -537,6 +551,10 @@
         "mentions": 1,
         "why": "Public-IP display / network tools: the requester's IP address is the answer."
       },
+      "huggingface.co": {
+        "mentions": 1,
+        "why": "SMS Guard revision-pinned Tamil voice downloads with size and SHA-256 checks: IP, model path and request metadata, not speech text."
+      },
       "ipapi.co": {
         "mentions": 1,
         "why": "Public-IP plus approximate locality lookup."
@@ -560,7 +578,7 @@
     },
     "integrity_protected_downloads": {
       "github.com": {
-        "mentions": 35,
+        "mentions": 36,
         "why": "Signed release APKs over HTTPS; digest + size + package/version + signer pin are re-checked before installer handoff, so a later decryption of the channel does not make a substituted file valid."
       },
       "universalrp2003.github.io": {

@@ -11,8 +11,11 @@ object SherpaVoiceCatalog {
 
     private const val TTS_MODELS_BASE =
         "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models"
-    private const val HF_TAMIL_VOICES_BASE =
-        "https://huggingface.co/Jeyaram-K/piper-tamil-voices/resolve/main"
+
+    // Verified in Actions run 48937562285. Keep the previous local Valluvar file names
+    // so upgrades still find installed files; upstream spells the name ValluvarNeural.
+    private const val TAMIL_BASE =
+        "https://huggingface.co/Jeyaram-K/piper-tamil-voices/resolve/693e350f3d9de5ef4053a37629cf32a35cbaca37"
 
     val voices: List<SherpaVoicePack> = listOf(
         SherpaVoicePack(
@@ -30,19 +33,24 @@ object SherpaVoiceCatalog {
             licenseNote = "Model: Jeyaram-K/piper-tamil-voices (Apache-2.0). May struggle with heavy Tamil/English mixing.",
             modelType = SherpaModelType.VITS_PIPER,
             downloads = listOf(
-                VoiceDownloadFile(
-                    url = "$HF_TAMIL_VOICES_BASE/ta_IN-ValluvaNeural-medium/ta_IN-ValluvaNeural-medium.onnx?download=true",
+                VerifiedVoiceFile(
+                    url = "$TAMIL_BASE/ta_IN-ValluvarNeural-medium/ta_IN-ValluvarNeural-medium.onnx?download=true",
                     fileName = "ta_IN-ValluvaNeural-medium.onnx",
+                    sha256 = "42b910a553962c11c78c994adb649c9e74c2f9b286a859706eb161b1645100c4",
+                    bytes = 63511038L,
                 ),
-                VoiceDownloadFile(
-                    url = "$HF_TAMIL_VOICES_BASE/ta_IN-ValluvaNeural-medium/ta_IN-ValluvaNeural-medium.onnx.json?download=true",
+                VerifiedVoiceFile(
+                    url = "$TAMIL_BASE/ta_IN-ValluvarNeural-medium/ta_IN-ValluvarNeural-medium.onnx.json?download=true",
                     fileName = "ta_IN-ValluvaNeural-medium.onnx.json",
+                    sha256 = "f7f997cc5d76751fc22ef676884e3f3c088112792e1c20c02ab55dc02077c30b",
+                    bytes = 7091L,
                 ),
                 // Shared espeak-ng-data from the official sherpa-onnx release (GitHub).
-                VoiceDownloadFile(
-                    url = "$TTS_MODELS_BASE/espeak-ng-data.tar.bz2",
-                    fileName = "espeak-ng-data.tar.bz2",
-                    extractTarBz2 = true,
+                VerifiedVoiceFile(
+                    url = "$TTS_MODELS_BASE/espeak-ng-data.zip",
+                    fileName = "espeak-ng-data.zip",
+                    sha256 = "bc4525eafe31b4e3f5e43aea495f3169e97dd2544f1bbfe95514ce8a61baee39",
+                    bytes = 9037020L,
                 ),
             ),
             modelPath = "ta_IN-ValluvaNeural-medium.onnx",
@@ -66,18 +74,23 @@ object SherpaVoiceCatalog {
             licenseNote = "Model: Jeyaram-K/piper-tamil-voices (Apache-2.0). May struggle with heavy Tamil/English mixing.",
             modelType = SherpaModelType.VITS_PIPER,
             downloads = listOf(
-                VoiceDownloadFile(
-                    url = "$HF_TAMIL_VOICES_BASE/ta_IN-HemaLatha-medium/ta_IN-HemaLatha-medium.onnx?download=true",
+                VerifiedVoiceFile(
+                    url = "$TAMIL_BASE/ta_IN-HemaLatha-medium/ta_IN-HemaLatha-medium.onnx?download=true",
                     fileName = "ta_IN-HemaLatha-medium.onnx",
+                    sha256 = "4cd3bc5f295f549a6c5057a464dcce68d87404fae8257f7b77d9c333b9cce325",
+                    bytes = 63516051L,
                 ),
-                VoiceDownloadFile(
-                    url = "$HF_TAMIL_VOICES_BASE/ta_IN-HemaLatha-medium/ta_IN-HemaLatha-medium.onnx.json?download=true",
+                VerifiedVoiceFile(
+                    url = "$TAMIL_BASE/ta_IN-HemaLatha-medium/ta_IN-HemaLatha-medium.onnx.json?download=true",
                     fileName = "ta_IN-HemaLatha-medium.onnx.json",
+                    sha256 = "9fa22403a37b92c905b775de159f14af817d424d263230576e5904c4b8646efe",
+                    bytes = 4882L,
                 ),
-                VoiceDownloadFile(
-                    url = "$TTS_MODELS_BASE/espeak-ng-data.tar.bz2",
-                    fileName = "espeak-ng-data.tar.bz2",
-                    extractTarBz2 = true,
+                VerifiedVoiceFile(
+                    url = "$TTS_MODELS_BASE/espeak-ng-data.zip",
+                    fileName = "espeak-ng-data.zip",
+                    sha256 = "bc4525eafe31b4e3f5e43aea495f3169e97dd2544f1bbfe95514ce8a61baee39",
+                    bytes = 9037020L,
                 ),
             ),
             modelPath = "ta_IN-HemaLatha-medium.onnx",
@@ -100,10 +113,11 @@ object SherpaVoiceCatalog {
             licenseNote = "Piper voice from rhasspy/piper-voices; verify voice license before commercial redistribution.",
             modelType = SherpaModelType.VITS_PIPER,
             downloads = listOf(
-                VoiceDownloadFile(
+                VerifiedVoiceFile(
                     url = "$TTS_MODELS_BASE/vits-piper-en_US-amy-low.tar.bz2",
                     fileName = "vits-piper-en_US-amy-low.tar.bz2",
-                    extractTarBz2 = true,
+                    sha256 = "c70f5284a09a7fd4ed203b39b2ff51cac1432b422b852eb647b481dade3cf639",
+                    bytes = 67095344L,
                 ),
             ),
             modelPath = "vits-piper-en_US-amy-low/en_US-amy-low.onnx",
@@ -125,10 +139,11 @@ object SherpaVoiceCatalog {
             licenseNote = "Piper voice from rhasspy/piper-voices; verify voice license before commercial redistribution.",
             modelType = SherpaModelType.VITS_PIPER,
             downloads = listOf(
-                VoiceDownloadFile(
+                VerifiedVoiceFile(
                     url = "$TTS_MODELS_BASE/vits-piper-en_US-lessac-medium.tar.bz2",
                     fileName = "vits-piper-en_US-lessac-medium.tar.bz2",
-                    extractTarBz2 = true,
+                    sha256 = "9e3febfacf0abf4270172d2958bcec246032b7e88efc2720840cc80c93de334e",
+                    bytes = 67230653L,
                 ),
             ),
             modelPath = "vits-piper-en_US-lessac-medium/en_US-lessac-medium.onnx",
@@ -151,10 +166,11 @@ object SherpaVoiceCatalog {
             licenseNote = "Piper voice from rhasspy/piper-voices; verify voice license before commercial redistribution.",
             modelType = SherpaModelType.VITS_PIPER,
             downloads = listOf(
-                VoiceDownloadFile(
+                VerifiedVoiceFile(
                     url = "$TTS_MODELS_BASE/vits-piper-en_US-ryan-medium.tar.bz2",
                     fileName = "vits-piper-en_US-ryan-medium.tar.bz2",
-                    extractTarBz2 = true,
+                    sha256 = "c546af78b6395b4e7c4ce1ed899438b64426a362f5d4ec5fecd090ded9ad7505",
+                    bytes = 67213100L,
                 ),
             ),
             modelPath = "vits-piper-en_US-ryan-medium/en_US-ryan-medium.onnx",
@@ -176,10 +192,11 @@ object SherpaVoiceCatalog {
             licenseNote = "LibriTTS-R dataset is CC-BY 4.0. Verify the packaged model's redistribution terms before shipping.",
             modelType = SherpaModelType.VITS_PIPER,
             downloads = listOf(
-                VoiceDownloadFile(
+                VerifiedVoiceFile(
                     url = "$TTS_MODELS_BASE/vits-piper-en_US-libritts_r-medium.tar.bz2",
                     fileName = "vits-piper-en_US-libritts_r-medium.tar.bz2",
-                    extractTarBz2 = true,
+                    sha256 = "10dc268f3e371696d721486123e2705a9fc1faa113491979fde4d88dba1f1b1c",
+                    bytes = 82038311L,
                 ),
             ),
             modelPath = "vits-piper-en_US-libritts_r-medium/en_US-libritts_r-medium.onnx",
@@ -201,10 +218,11 @@ object SherpaVoiceCatalog {
             licenseNote = "Kokoro model license is Apache-2.0 (see model card). Larger and slower than Piper.",
             modelType = SherpaModelType.KOKORO,
             downloads = listOf(
-                VoiceDownloadFile(
+                VerifiedVoiceFile(
                     url = "$TTS_MODELS_BASE/kokoro-int8-en-v0_19.tar.bz2",
                     fileName = "kokoro-int8-en-v0_19.tar.bz2",
-                    extractTarBz2 = true,
+                    sha256 = "c9f0dd393615805b0bab050c340834d5e684e732aec91c0e860cd30e982c08bd",
+                    bytes = 103248205L,
                 ),
             ),
             modelPath = "kokoro-int8-en-v0_19/model.int8.onnx",

@@ -29,6 +29,10 @@ class WeeklyMoney17PublicationTest(unittest.TestCase):
         app = (ROOT/'weeklymoney/app/src/main/java/com/universalrp/weeklymoney/MainActivity.kt').read_text()
         gradle = (ROOT/'weeklymoney/app/build.gradle.kts').read_text()
         self.assertIn('Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})', app)
+        about = app.split('testTag("aboutPage")', 1)[1].split('testTag("closeInformation")', 1)[0]
+        self.assertNotRegex(about, r'APPLICATION_ID|packageName|weeklymoney\.preview')
+        self.assertIn('applicationId = "com.universalrp.weeklymoney.preview"', gradle)
+        self.assertIn('applicationIdSuffix = if (sampleBuild) ".sample" else ".notebook"', gradle)
         self.assertIn('versionName = "1.7"', gradle)
         self.assertIn('versionCode = 19', gradle)
 

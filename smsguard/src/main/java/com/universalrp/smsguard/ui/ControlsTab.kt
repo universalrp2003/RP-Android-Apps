@@ -512,9 +512,9 @@ fun ControlsTab(
 
                 Text(
                     text = if (prefs.tamil) {
-                        "குரல் அறிவிப்பு உங்கள் போனிலேயே உருவாகும். SMS உரை ஒருபோதும் இணையத்திற்கு அனுப்பப்படாது. பதிவிறக்கிய குரல் மாடலைத் தேர்ந்தெடுத்தால், மாடல் கோப்பு மட்டும் ஒருமுறை பதிவிறக்கப்படும்."
+                        "குரல் அறிவிப்பு உங்கள் போனிலேயே உருவாகும். குரல் வாசிப்பிற்கு SMS உரை அனுப்பப்படாது. இணையம் இயக்கப்பட்டிருந்தால் முதல் நிறுவலில் வள்ளுவர், ஏமி குரல்கள் ஒருமுறை தானாகப் பதிவிறங்கலாம். GitHub, Hugging Face சேவைகளுக்கு மாதிரியின் பெயரும் இணைப்பு விவரங்களும் செல்லும்."
                     } else {
-                        "Voice announcements are generated on this phone. SMS text is never sent over the Internet. If you choose a downloaded voice, only the voice model file is downloaded once."
+                        "Voice announcements are generated on this phone. SMS text is not sent for speech. Fresh installs with Internet on may download Valluvar and Amy once. GitHub and Hugging Face receive model requests and connection details."
                     },
                     fontSize = 11.5.sp,
                     lineHeight = 16.sp,

@@ -12,6 +12,7 @@ LEGACY_EXCLUDED = frozenset({'dailyvault', 'tvguard', 'appdisabler'})
 
 def generate(snapshot, releases):
     apps = []
+    updated = snapshot.get("updated", "")
     for app in snapshot['apps']:
         if app['id'] == 'weeklymoney' and app['packageName'] != 'com.universalrp.weeklymoney.preview.notebook':
             raise ValueError('Weekly Money must retain its permanent notebook update package')
@@ -35,12 +36,14 @@ def generate(snapshot, releases):
         if not matches:
             raise ValueError(f'No verified public APK metadata for {app["id"]}')
         _, version, release, asset = max(matches, key=lambda x: x[0])
+        if release.get("published_at"):
+            updated = max(updated, release["published_at"][:10])
         old = tuple(map(int, app['version'].split('.')))
         old = old + (0,) * (4-len(old))
         if tuple(map(int, version.split('.'))) + (0,) * (4-len(version.split('.'))) < old:
             raise ValueError('Refusing catalog rollback')
         apps.append(dict(app, version=version, url=asset['browser_download_url'], size=asset['size'], sha256=asset['digest'][7:], releaseUrl=f'https://github.com/{REPO}/releases/tag/{release["tag_name"]}'))
-    return dict(snapshot, apps=apps)
+    return dict(snapshot, apps=apps, updated=updated)
 
 def write_catalogs(result, directory):
     # Store0.21 reads v7 (18 apps after the 2026-12-10 archive delist). Store0.20 stays on the v6 identity set (17 apps);

@@ -16,7 +16,7 @@ import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
-import java.security.MessageDigest
+import java.util.zip.ZipInputStream
 import java.util.concurrent.TimeUnit
 
 /**
@@ -31,7 +31,7 @@ object SherpaVoiceManager {
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(120, TimeUnit.SECONDS)
         .followRedirects(true)
-        .followSslRedirects(true)
+        .followSslRedirects(false)
         .build()
 
     private val _statuses = MutableStateFlow<Map<String, VoicePackStatus>>(emptyMap())
@@ -79,10 +79,9 @@ object SherpaVoiceManager {
         val appCtx = context.applicationContext
         val pack = SherpaVoiceCatalog.byId(packId)
             ?: return@withContext Result.failure(IllegalArgumentException("Unknown voice: $packId"))
-        if (_activeDownloadId.value != null) {
+        if (!_activeDownloadId.compareAndSet(null, packId)) {
             return@withContext Result.failure(IllegalStateException("Another voice download is already in progress"))
         }
-        _activeDownloadId.value = packId
         updateStatus(packId) { it.copy(state = DownloadState.DOWNLOADING, bytesDownloaded = 0L, totalBytes = -1L, errorMessage = null) }
         val dir = voiceDir(appCtx, packId)
         val tmpDir = File(voiceRoot(appCtx), ".tmp-$packId-${System.currentTimeMillis()}")
@@ -90,7 +89,7 @@ object SherpaVoiceManager {
             tmpDir.mkdirs()
             var downloaded = 0L
             for (file in pack.downloads) {
-                downloaded = downloadFile(appCtx, pack, file, tmpDir, downloaded)
+                downloaded = downloadFile(pack, file, tmpDir, downloaded)
             }
             // Post-processing: generate tokens.txt for raw Piper model if needed.
             ensureTokensFile(pack, tmpDir)
@@ -134,177 +133,48 @@ object SherpaVoiceManager {
     }
 
     private fun downloadFile(
-        context: Context,
         pack: SherpaVoicePack,
-        spec: VoiceDownloadFile,
+        spec: VerifiedVoiceFile,
         targetDir: File,
         alreadyDownloaded: Long,
     ): Long {
         val outFile = File(targetDir, spec.fileName)
-        outFile.parentFile?.mkdirs()
-        val urls = buildUrlCandidates(pack, spec).toMutableList()
-        var lastError: Exception? = null
-        val attempted = urls.distinct().toMutableList()
-        val hfExtra = if (spec.url.contains("huggingface.co")) discoverHuggingFaceUrls(spec) else emptyList()
-        for (extra in hfExtra) {
-            if (extra !in attempted) attempted.add(extra)
-        }
-        for (url in attempted) {
-            try {
-                val req = Request.Builder().url(url).get().build()
-                client.newCall(req).execute().use { resp ->
-                    if (!resp.isSuccessful) {
-                        throw IllegalStateException("HTTP ${resp.code} for ${spec.fileName}")
-                    }
-                    val body = resp.body ?: throw IllegalStateException("Empty response for ${spec.fileName}")
-                    val total = body.contentLength()
-                    var read = alreadyDownloaded
-                    body.byteStream().use { input ->
-                        FileOutputStream(outFile).use { output ->
-                            val buf = ByteArray(64 * 1024)
-                            while (true) {
-                                val n = input.read(buf)
-                                if (n < 0) break
-                                output.write(buf, 0, n)
-                                read += n
-                                updateStatus(pack.id) {
-                                    it.copy(
-                                        state = DownloadState.DOWNLOADING,
-                                        bytesDownloaded = read,
-                                        totalBytes = if (total > 0) alreadyDownloaded + total else -1L,
-                                    )
-                                }
-                            }
-                            output.fd.sync()
+        val request = Request.Builder().url(spec.url).build()
+        client.newCall(request).execute().use { response ->
+            check(response.isSuccessful) { "HTTP ${response.code} for ${spec.fileName}" }
+            requireNotNull(response.body).byteStream().use { input ->
+                FileOutputStream(outFile).use { output ->
+                    spec.copyVerified(input, output) { read ->
+                        updateStatus(pack.id) {
+                            it.copy(state = DownloadState.DOWNLOADING, bytesDownloaded = alreadyDownloaded + read,
+                                totalBytes = alreadyDownloaded + spec.bytes)
                         }
                     }
+                    output.fd.sync()
                 }
-                if (spec.sha256 != null) {
-                    val actual = sha256Hex(outFile)
-                    if (!actual.equals(spec.sha256, ignoreCase = true)) {
-                        outFile.delete()
-                        throw IllegalStateException("Checksum mismatch for ${spec.fileName}")
-                    }
-                }
-                if (spec.extractTarBz2) {
-                    extractTarBz2(outFile, targetDir)
-                    outFile.delete() // remove archive after extraction
-                }
-                return _statuses.value[pack.id]?.bytesDownloaded ?: alreadyDownloaded
-            } catch (e: Exception) {
-                lastError = e
-                outFile.delete()
             }
         }
-        val tried = attempted.size
-        val detail = lastError?.message ?: "unknown error"
-        throw IllegalStateException("$detail (tried $tried source(s) for ${spec.fileName})")
+        // Only verified bytes can reach an archive reader or model post-processing.
+        when {
+            spec.fileName.endsWith(".tar.bz2") -> extractTarBz2(outFile, targetDir)
+            spec.fileName.endsWith(".zip") -> extractZip(outFile, targetDir)
+            else -> return alreadyDownloaded + spec.bytes
+        }
+        outFile.delete()
+        return alreadyDownloaded + spec.bytes
     }
 
-    /**
-     * Best-effort: query the HuggingFace tree API to find the actual .onnx/.json file.
-     * This makes downloads resilient when a repo's file naming differs from the README.
-     */
-    private fun discoverHuggingFaceUrls(spec: VoiceDownloadFile): List<String> {
-        return try {
-            // spec.url looks like:
-            // https://huggingface.co/<owner>/<repo>/resolve/main/<folder>/<file>?download=true
-            val marker = "/resolve/main/"
-            val idx = spec.url.indexOf(marker)
-            if (idx < 0) return emptyList()
-            val repoBase = spec.url.substring(0, idx) // https://huggingface.co/<owner>/<repo>
-            val after = spec.url.substring(idx + marker.length).substringBefore("?")
-            val folder = after.substringBeforeLast('/', "")
-            val fileHint = after.substringAfterLast('/', after)
-            if (folder.isBlank()) return emptyList()
-            val repoPath = repoBase.removePrefix("https://huggingface.co/")
-
-            val candidates = mutableListOf<String>()
-            fun listFolder(folderPath: String): List<String> {
-                val listUrl = "https://huggingface.co/api/models/$repoPath/tree/main/$folderPath"
-                val req = Request.Builder().url(listUrl).get().build()
-                val body = client.newCall(req).execute().use { resp ->
-                    if (!resp.isSuccessful) return emptyList()
-                    resp.body?.string().orEmpty()
-                }
-                val regex = """"path"\s*:\s*"([^"]+)"""".toRegex()
-                return regex.findAll(body).map { it.groupValues[1] }.toList()
-            }
-
-            val wantJson = spec.fileName.endsWith(".onnx.json")
-            val wantOnnx = spec.fileName.endsWith(".onnx") && !wantJson
-
-            fun pick(paths: List<String>): String? = when {
-                wantJson -> paths.firstOrNull { it.endsWith(".onnx.json") && !it.endsWith(".ckpt") && !it.contains("/dataset") }
-                wantOnnx -> paths.firstOrNull { it.endsWith(".onnx") && !it.endsWith(".onnx.json") && !it.endsWith(".ckpt") }
-                else -> null
-            }
-
-            // 1) List the expected folder.
-            val paths = listFolder(folder)
-            pick(paths)?.let { candidates.add("https://huggingface.co/$repoPath/resolve/main/$it?download=true") }
-
-            // 2) If not found, list root and try to locate a matching folder/file.
-            if (candidates.isEmpty()) {
-                val rootPaths = listFolder("")
-                // Maybe the folder is named differently (case/variant)?
-                val folders = rootPaths.filter { !it.contains('.') || it.endsWith(".md") || it.endsWith(".gitattributes") }
-                val altFolder = folders.firstOrNull { it.equals(folder, ignoreCase = true) }
-                    ?: folders.firstOrNull { it.contains("valluvar", ignoreCase = true) && wantOnnxOrJsonForTamil(spec) }
-                if (altFolder != null && altFolder != folder) {
-                    val altPaths = listFolder(altFolder)
-                    pick(altPaths)?.let { candidates.add("https://huggingface.co/$repoPath/resolve/main/$it?download=true") }
-                }
-                // Or maybe the file is at root.
-                pick(rootPaths)?.let { candidates.add("https://huggingface.co/$repoPath/resolve/main/$it?download=true") }
-            }
-
-            // 3) If still nothing and we want valluvar, scan all root folders for a valluvar match.
-            if (candidates.isEmpty() && spec.fileName.contains("Valluva", ignoreCase = true)) {
-                val rootPaths = listFolder("")
-                val valluvarFolder = rootPaths.firstOrNull { it.contains("valluvar", ignoreCase = true) }
-                if (valluvarFolder != null) {
-                    val vPaths = listFolder(valluvarFolder)
-                    pick(vPaths)?.let { candidates.add("https://huggingface.co/$repoPath/resolve/main/$it?download=true") }
+    private fun extractZip(archive: File, targetDir: File) {
+        ZipInputStream(archive.inputStream().buffered()).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                val file = safeResolve(targetDir, entry.name)
+                if (entry.isDirectory) file.mkdirs() else {
+                    file.parentFile?.mkdirs()
+                    file.outputStream().use { zip.copyTo(it) }
                 }
             }
-
-            candidates.distinct()
-        } catch (_: Exception) {
-            emptyList()
         }
-    }
-
-    private fun wantOnnxOrJsonForTamil(spec: VoiceDownloadFile): Boolean {
-        val n = spec.fileName.lowercase()
-        return n.endsWith(".onnx") || n.endsWith(".onnx.json")
-    }
-
-    private fun buildUrlCandidates(pack: SherpaVoicePack, spec: VoiceDownloadFile): List<String> {
-        if (pack.id == "ta_in_valluvar_medium" && spec.fileName.endsWith(".onnx")) {
-            val base = "https://huggingface.co/Jeyaram-K/piper-tamil-voices/resolve/main"
-            return listOf(
-                spec.url,
-                "$base/ta_IN-ValluvaNeural-medium/ta_IN-ValluvaNeural-medium.onnx?download=true",
-                "$base/ta_IN-ValluvaNeural-medium/ta_IN-ValluvaNeural-medium.onnx.onnx?download=true",
-                "$base/ta_IN-ValluvaNeural-medium.onnx?download=true",
-                "$base/ta_IN-Valluvar-medium/ta_IN-Valluvar-medium.onnx?download=true",
-                "$base/ta_IN-Valluvar-medium/ta_IN-Valluvar-medium.onnx.onnx?download=true",
-            ).distinct()
-        }
-        if (pack.id == "ta_in_valluvar_medium" && spec.fileName.endsWith(".onnx.json")) {
-            val base = "https://huggingface.co/Jeyaram-K/piper-tamil-voices/resolve/main"
-            return listOf(
-                spec.url,
-                "$base/ta_IN-ValluvaNeural-medium/ta_IN-ValluvaNeural-medium.onnx.json?download=true",
-                "$base/ta_IN-Valluvar-medium/ta_IN-Valluvar-medium.onnx.json?download=true",
-            ).distinct()
-        }
-        // Generic fallback for other HF-hosted Tamil piper models: try double-onnx variant.
-        if (spec.url.contains("huggingface.co") && spec.fileName.endsWith(".onnx") && !spec.url.contains(".onnx.onnx")) {
-            return listOf(spec.url, spec.url.replace(".onnx?download=true", ".onnx.onnx?download=true")).distinct()
-        }
-        return listOf(spec.url)
     }
 
     private fun ensureTokensFile(pack: SherpaVoicePack, dir: File) {
@@ -625,18 +495,5 @@ object SherpaVoiceManager {
             throw IllegalStateException("Blocked unsafe archive entry: $entryName")
         }
         return out
-    }
-
-    private fun sha256Hex(file: File): String {
-        val md = MessageDigest.getInstance("SHA-256")
-        FileInputStream(file).use { input ->
-            val buf = ByteArray(64 * 1024)
-            while (true) {
-                val n = input.read(buf)
-                if (n < 0) break
-                md.update(buf, 0, n)
-            }
-        }
-        return md.digest().joinToString("") { "%02x".format(it) }
     }
 }

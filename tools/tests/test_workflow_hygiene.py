@@ -1,6 +1,6 @@
 """New workflows must not be bound to a throwaway branch.
 
-This repository has 212 workflow files, and most of them once carried a `push` trigger bound to an
+Earlier audits found hundreds of workflow files, many carrying a `push` trigger bound to an
 `arena/<hash>-rp-android-apps` branch. Those branches are deleted once the work lands, so that part
 of the trigger can never fire again.
 
@@ -144,14 +144,14 @@ class WorkflowTriggerTest(unittest.TestCase):
 
 class WorkflowInventoryTest(unittest.TestCase):
     def test_every_workflow_is_valid_yaml_with_a_name(self):
-        import yaml  # PyYAML is available in CI; skip locally if it is not.
+        import yaml
         for workflow in sorted(WORKFLOWS.glob("*.yml")):
             with self.subTest(workflow=workflow.name):
                 document = yaml.safe_load(workflow.read_text(encoding="utf-8"))
                 self.assertIsInstance(document, dict, workflow.name)
                 self.assertIn("name", document, workflow.name)
                 # PyYAML resolves the bare `on:` key to boolean True under YAML 1.1 rules, so
-                # accept either spelling rather than failing all 212 workflows.
+                # accept either spelling rather than rejecting valid workflow files.
                 self.assertTrue("on" in document or True in document,
                                 f"{workflow.name}: no trigger section")
 
@@ -213,6 +213,7 @@ class WorkflowActionVersionTest(unittest.TestCase):
             for job_name, job in (document.get("jobs") or {}).items():
                 steps = list(self.walk_steps(job))
                 runs_full_suite = any(
+                    'tools/check_repository.sh' in step.get("run", "") or
                     any(full_suite.search(line) and not re.search(r"(?:^|\s)-p(?:\s|$)", line.split("tools/tests", 1)[1])
                         for line in step.get("run", "").splitlines())
                     for step in steps

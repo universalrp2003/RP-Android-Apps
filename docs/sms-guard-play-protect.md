@@ -1,6 +1,12 @@
 # SMS Guard: installation warning, privacy and source audit
 
-Updated 31 October 2026. The owner authorized the bug-fix release despite earlier installation blocks. **Post-publication update,21:17–21:18 IST:** the owner now reports “Google not blocking now”; Play Protect says **“This app looks safe”** for SMS Guard with `SMS-Guard-v1.1.15.apk` visible in the file list, followed by a screenshot of the running app. This is a successful scan/install-and-open observation on this phone, not universal Google approval or proof of safety. Installed APK bytes were not independently hash-matched. See the [verification receipt](sms-guard-1.1.15-verification.md#post-publication-owner-result--31-october-2026-21172118-ist).
+**Current behavior (1.1.25):** Speech runs locally. Fresh installs with Internet on may automatically request two recommended voices once. Model downloads contact GitHub and Hugging Face; online link checks may send domains to Cloudflare and Google. See the [current policy](../PRIVACY.md). The cloud opt-in instructions below describe older versions only.
+
+**தற்போதைய பதிப்பு:** குரல் வாசிப்பு போனிலேயே நடைபெறும். கீழுள்ள மேகக் குரல் விவரங்கள் பழைய பதிப்புகளுக்கு மட்டுமே.
+
+## Historical evidence — 31 October 2026
+
+The owner authorized the bug-fix release despite earlier installation blocks. **Post-publication update,21:17–21:18 IST:** the owner now reports “Google not blocking now”; Play Protect says **“This app looks safe”** for SMS Guard with `SMS-Guard-v1.1.15.apk` visible in the file list, followed by a screenshot of the running app. This is a successful scan/install-and-open observation on this phone, not universal Google approval or proof of safety. Installed APK bytes were not independently hash-matched. See the [verification receipt](sms-guard-1.1.15-verification.md#post-publication-owner-result--31-october-2026-21172118-ist).
 
 The in-app “Play Protect status: unresolved” card is static release-time text, not a live Google status check; it can remain visible after a successful scan. A future wording update should reflect historical warnings/device-dependent results without claiming every installation is blocked or Google-approved.
 

@@ -1,0 +1,42 @@
+name: Repository checks
+
+# A required check must run even for documentation-only changes. Never sign or publish from a PR.
+on:
+  push:
+    branches: [main, "arena/**"]
+    paths: ["tools/check_sms_voice_assets.py", "smsguard/src/main/java/com/universalrp/smsguard/tts/**"]
+  pull_request:
+    branches: [main]
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    name: Repository source contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check source and release metadata
+        shell: bash
+        run: |
+          python3 -c 'import yaml' || python3 -m pip install --target "$RUNNER_TEMP/source-deps" 'PyYAML>=6,<7'
+          export PYTHONPATH="$RUNNER_TEMP/source-deps${PYTHONPATH:+:$PYTHONPATH}"
+          bash tools/check_repository.sh
+
+  voice-assets:
+    name: Verify upstream voice checksums
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: python3 tools/check_sms_voice_assets.py

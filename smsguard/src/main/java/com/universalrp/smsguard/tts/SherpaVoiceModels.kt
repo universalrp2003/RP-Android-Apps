@@ -2,8 +2,7 @@ package com.universalrp.smsguard.tts
 
 /**
  * The TTS engine the user selected. [SYSTEM] is the existing Android TextToSpeech path
- * (default, zero download). [SHERPA_ONNX] uses an on-device sherpa-onnx model that the user
- * downloaded explicitly.
+ * (default, zero download). [SHERPA_ONNX] uses an on-device sherpa-onnx model installed on the phone.
  */
 enum class TtsEngineMode(val id: Int) {
     SYSTEM(0),
@@ -33,17 +32,6 @@ enum class DownloadState {
     FAILED,
 }
 
-/** A single file to fetch as part of a voice install. */
-data class VoiceDownloadFile(
-    val url: String,
-    /** Relative path inside the voice directory where this file/archive is stored. */
-    val fileName: String,
-    /** When true the file is a .tar.bz2 archive that must be extracted into the voice dir. */
-    val extractTarBz2: Boolean = false,
-    /** Optional SHA-256 hex for integrity verification (null = skip hash check). */
-    val sha256: String? = null,
-)
-
 data class SherpaVoicePack(
     val id: String,
     val language: VoiceLanguage,
@@ -59,7 +47,7 @@ data class SherpaVoicePack(
     val licenseNote: String,
     val modelType: SherpaModelType,
     /** Files to download. */
-    val downloads: List<VoiceDownloadFile>,
+    val downloads: List<VerifiedVoiceFile>,
     /**
      * Relative path (inside the installed voice dir) to the ONNX model file.
      * For Piper this is usually "<dir>/<name>.onnx".

@@ -57,7 +57,7 @@ jobs:
         with:
           gradle-version: "8.14.3"
 
-      - name: Run unit tests (including live Neural Cloud TTS verification), release lint & assemble signed release APK
+      - name: Run unit tests (including local voice integrity checks), release lint & assemble signed release APK
         run: >-
           ./gradlew --no-daemon --stacktrace
           :smsguard:testReleaseUnitTest

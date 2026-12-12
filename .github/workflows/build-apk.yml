@@ -87,9 +87,6 @@ concurrency:
 
 jobs:
   build:
-    # This one owner-authorized update has a dedicated signed/native lane. Do not
-    # rebuild sibling apps in the generic matrix for its narrowly marked pushes.
-    if: ${{ !(github.ref == 'refs/heads/arena/282fce0a-rp-android-apps' && contains(github.event.head_commit.message, '[liveguard-294-only]')) && !(github.ref == 'refs/heads/arena/1cd060b0-rp-android-apps' && contains(github.event.head_commit.message, '[weeklymoney-only]')) }}
     runs-on: ubuntu-latest
     env:
       RP_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
@@ -284,22 +281,10 @@ jobs:
 
       - name: Check Cleaner source contracts and localization
         run: |
-          set -o pipefail
-          {
-            python3 tools/verify_cleaner_localization.py
-            python3 tools/verify_continuous_playback.py
-            python3 tools/verify_apps_localization.py
-            # Vasanthi AI: the Tamil sound vocabulary must stay keyed to the model that ships.
-            python3 tools/verify_vasanthi_sound_labels.py
-            # v2.40 core: the retired notification reader must not exist in the manifest,
-            # the production tree or the build scripts. Historical 2.39 sources stay in
-            # docs/archived-notification-reader-2.39 and are never compiled.
-            python3 tools/verify_cleaner_core_manifest.py
-            # 2.42: every tools test runs here, including the permission-delta gate that now
-            # decides when a release needs a recorded device install.
-            python3 -m unittest discover -s tools/tests -p 'test_*.py' -v
-            python3 tools/verify_cleaner_next_update_source.py
-          } 2>&1 | tee source-check.log
+          set -euo pipefail
+          python3 -c 'import yaml' || python3 -m pip install --target "$RUNNER_TEMP/source-deps" 'PyYAML>=6,<7'
+          export PYTHONPATH="$RUNNER_TEMP/source-deps${PYTHONPATH:+:$PYTHONPATH}"
+          bash tools/check_repository.sh 2>&1 | tee source-check.log
 
       - name: Build the APKs
         run: |
@@ -1630,10 +1615,23 @@ jobs:
       - name: Surface build errors
         if: failure()
         run: |
-          # v2.49: the reason must be readable from a phone without signing in. The step summary
-          # is public on the run page; the repo file below cannot be committed from a tag ref.
+          # Keep diagnostics on this run, never commit generated logs into the source tree.
           {
             echo "## Why this run stopped"
+            if [ -f source-check.log ]; then
+              echo '### Source checks'
+              echo '```'
+              grep -E '^(FAIL|ERROR|Traceback|AssertionError|[A-Za-z]+Error:)' source-check.log | cut -c1-400 | head -40 || true
+              tail -60 source-check.log | cut -c1-400
+              echo '```'
+            fi
+            if [ -f build.log ]; then
+              echo '### Gradle and unit tests'
+              echo '```'
+              grep -E '^e: |FAILURE:|^\* What went wrong:' -A 5 build.log | head -80 || true
+              python3 tools/report_failing_tests.py || true
+              echo '```'
+            fi
             echo ""
             if [ -f "$RUNNER_TEMP/release-publication.log" ]; then
               echo '```'
@@ -1666,102 +1664,11 @@ jobs:
             done
           fi
           if [ -f source-check.log ]; then
-            grep '^FAIL:' source-check.log | head -8 | while IFS= read -r line; do
+            grep -E '^(FAIL(:| CLOSED:)|ERROR:)' source-check.log | head -8 | while IFS= read -r line; do
               echo "::error title=Source validation::$line"
             done
           fi
           echo "::error::Build failed - the reason is in this run's summary above."
-
-      # Commits whatever failed into ci-build-failure.md, so the reason is
-      # readable straight from the repository (and from a phone).
-      # A green build should not leave yesterday's failure report lying around.
-      - name: Clear the stale failure report
-        if: success()
-        run: |
-          if [ ! -f ci-build-failure.md ]; then
-            echo "No stale report."
-            exit 0
-          fi
-          git config user.name "ci-bot"
-          git config user.email "ci-bot@users.noreply.github.com"
-          git rm -q -f ci-build-failure.md
-          git commit -q -m "CI: clear the build failure report (build is green again)"
-          for attempt in 1 2 3 4 5; do
-            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" >/dev/null 2>&1 || true
-            if git push origin "HEAD:${GITHUB_REF_NAME}"; then
-              echo "Stale report removed."
-              exit 0
-            fi
-            echo "Push attempt $attempt failed; retrying…"
-            sleep 6
-          done
-          echo "Could not push the cleanup commit; the report will be removed by the next run."
-
-      - name: Publish build failure excerpt
-        if: failure()
-        run: |
-          {
-            echo "# CI build failure excerpt"
-            echo ""
-            if [ -f build.log ]; then
-              echo "## Kotlin / resource errors"
-              echo '```'
-              grep -E "^e: " build.log | sed 's|file:///home/runner/work/InternetRadio/InternetRadio/||' | head -60 || true
-              echo '```'
-              echo ""
-              echo "## Gradle summary"
-              echo '```'
-              grep -B2 -A30 -m1 "FAILURE: Build failed" build.log || true
-              echo '```'
-            else
-              echo "_No Gradle build log: the failure happened before or after the build._"
-            fi
-            # A failing unit test is the one failure this report used to be blind to: Gradle
-            # says only "there were failing tests" and names none of them, which turns a wrong
-            # assertion into guesswork. The JUnit XML is right there, so read it.
-            python3 tools/report_failing_tests.py || true
-
-            if [ -f verify.log ]; then
-              echo ""
-              echo "## APK verification output"
-              echo '```'
-              tail -80 verify.log || true
-              echo '```'
-            fi
-            if [ -f store-art.log ]; then
-              echo ""
-              echo "## Store artwork step"
-              echo '```'
-              tail -60 store-art.log || true
-              echo '```'
-            fi
-            if [ -f "$RUNNER_TEMP/release-publication.log" ]; then
-              echo ""
-              echo "## Release publication step"
-              echo '```'
-              tail -160 "$RUNNER_TEMP/release-publication.log" || true
-              echo '```'
-            fi
-          } > ci-build-failure.md
-          git config user.name "ci-bot"
-          git config user.email "ci-bot@users.noreply.github.com"
-          git add -f ci-build-failure.md
-          if git diff --cached --quiet; then
-            echo "Nothing new to publish."
-          else
-            git commit -m "CI: publish build failure excerpt"
-            # Another workflow (the station refresh) may have pushed to this
-            # branch while the build was running, so rebase before pushing.
-            for attempt in 1 2 3 4 5; do
-              git pull --rebase --autostash origin "${GITHUB_REF_NAME}" >/dev/null 2>&1 || true
-              if git push origin "HEAD:${GITHUB_REF_NAME}"; then
-                echo "Report pushed."
-                break
-              fi
-              echo "Push attempt $attempt failed; retrying…"
-              sleep 6
-            done
-          fi
 
       - name: Upload build log on failure
         if: failure()
@@ -1772,6 +1679,7 @@ jobs:
           # store-art.log matters when the failure is the artwork step, which runs before
           # Gradle and therefore leaves no build.log behind.
           path: |
+            source-check.log
             build.log
             verify.log
             store-art.log

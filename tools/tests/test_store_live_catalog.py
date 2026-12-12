@@ -13,6 +13,11 @@ class CatalogGenerationTest(unittest.TestCase):
         self.releases=[]
         for app in self.snapshot['apps']:
             self.releases.append(dict(tag_name=app['releaseUrl'].split('/')[-1],draft=False,prerelease=False,assets=[dict(name=app['url'].split('/')[-1],browser_download_url=app['url'],size=app['size'],digest='sha256:'+app['sha256'])]))
+    def test_feed_date_tracks_only_selected_public_releases(self):
+        self.releases[0]['published_at'] = '2030-01-02T11:00:00Z'
+        self.releases.append(dict(self.releases[0], draft=True, published_at='2031-01-01T00:00:00Z'))
+        self.assertEqual('2030-01-02', module.generate(self.snapshot, self.releases)['updated'])
+
     def test_exact_public_metadata(self):
         self.assertEqual(self.snapshot,module.generate(self.snapshot,self.releases))
     def test_draft_missing_digest_foreign_url_fail_closed(self):
@@ -79,9 +84,11 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         served_legacy=json.loads((ROOT/'site/catalog.json').read_text())
         self.assertEqual(10,len(served_legacy['apps']))
         self.assertEqual(13,len(served_current['apps']))
-        # The deployed generator preserves the bundled snapshot metadata; publication
-        # timestamps are independently recorded in release-dates.json.
-        self.assertEqual(snapshot['updated'],served_current['updated'])
+        # The live generation date advances independently of the frozen APK fallback.
+        dates = json.loads((ROOT/'site/release-dates.json').read_text())['releases']
+        live = json.loads((ROOT/'site/catalog-v7.json').read_text())
+        newest = max(dates[app['releaseUrl'].split('/')[-1]][:10] for app in live['apps'])
+        self.assertEqual(max(snapshot['updated'], newest), served_current['updated'])
         self.assertEqual(served_legacy,dict(served_current,apps=[a for a in served_current['apps'] if a['id'] not in ('dailyvault','tvguard','appdisabler')]))
         self.assertEqual({a['id'] for a in snapshot['apps'] if a['id'] not in ('weeklymoney','animalvoice','kurippu','tamilkeyboard','phonetophone')},{a['id'] for a in served_current['apps']})
         bundled={a['id']:a for a in snapshot['apps']}

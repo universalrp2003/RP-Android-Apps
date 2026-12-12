@@ -34,10 +34,18 @@ class OorAboutGuideContracts(unittest.TestCase):
     def test_source_only_workflow_never_assembles_or_promotes_apk(self):
         workflow=ROOT/'.github/workflows/oor-about-guide-check.yml'
         if not workflow.exists():
-            # Retired with the dormant-workflow cleanup; the contract it enforced (Oor Arivippu is
-            # compiled, unit-tested and linted but never assembled or promoted) is still enforced
-            # for live builds by build-apk.yml and test_release_signing_boundaries.
-            self.skipTest('oor-about-guide-check.yml was retired')
+            # Its replacements separate the external probe from the gated release build.
+            probe = (workflow.parent / 'oor-live-probe.yml').read_text()
+            self.assertIn('livePlaceAnnouncementSynthesisWorksForTamilAndEnglishStudioVoices', probe)
+            self.assertIn("RP_RUN_LIVE_SPEECH_TEST: 'true'", probe)
+            for forbidden in ('assembleRelease', 'gh release', 'RP_RELEASE_KEYSTORE_PASSWORD', 'contents: write'):
+                self.assertNotIn(forbidden, probe)
+            release = (workflow.parent / 'oorarivippu-release.yml').read_text()
+            build = release.split(':oorarivippu:assembleRelease', 1)[0]
+            for gate in ('verify_apps_localization.py', ':oorarivippu:testReleaseUnitTest', ':oorarivippu:lintRelease'):
+                self.assertIn(gate, build)
+            self.assertIn("env.PUBLISH_REQUESTED == 'true'", release)
+            return
         text=workflow.read_text()
         self.assertIn(':oorarivippu:compileReleaseKotlin',text)
         self.assertIn(':oorarivippu:testReleaseUnitTest',text)

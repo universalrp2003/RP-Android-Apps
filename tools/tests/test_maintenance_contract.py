@@ -16,6 +16,21 @@ class MaintenanceContractTest(unittest.TestCase):
                     self.assertGreaterEqual(int(match.group(1)), 1)
                     self.assertLessEqual(int(match.group(1)), 30)
 
+    def test_failure_diagnostics_stay_on_the_run(self):
+        workflows = ROOT / '.github/workflows'
+        build = (workflows / 'build-apk.yml').read_text()
+        self.assertIn('source-check.log', build.split('- name: Surface build errors')[1].split('- name: Upload build log')[0])
+        self.assertIn('source-check.log', build.split('- name: Upload build log')[1])
+        for name in ('build-apk', 'app-candidates', 'appdisabler-candidate'):
+            text = (workflows / (name + '.yml')).read_text()
+            self.assertNotRegex(text, r'git add (?:-f )?(?:ci-logs|ci-build-failure|ci-candidate)')
+        self.assertFalse(list(ROOT.glob('ci-*-failure.md')))
+
+    def test_no_contact_numbers_in_owner_test_notes(self):
+        for path in (ROOT / 'AGENTS.md', ROOT / 'docs/archive/sms-guard-development-2026-11.md'):
+            self.assertIsNone(re.search(r'(?<!\w)(?:\+91[ -]?)?[6-9]\d{9}(?!\w)', path.read_text()),
+                              f'Redact contact details in {path.name}')
+
     def test_historical_radio_failure_is_archived_not_destroyed(self):
         self.assertFalse((ROOT / 'ci-candidate-radio-failure.md').exists())
         archive = ROOT / 'docs/archive/ci/ci-candidate-radio-failure.md'

@@ -41,6 +41,7 @@ def entries(source):
 class DisablerAboutDirectoryTest(unittest.TestCase):
     def test_local_sister_apps_copy_matches_the_shared_directory(self):
         shared, local = entries(SHARED.read_text()), entries(LOCAL.read_text())
+        self.assertEqual(SHARED.read_bytes(), LOCAL.read_bytes(), "Sync all fields including publishedVersion")
         self.assertGreaterEqual(len(shared), 16)
         self.assertEqual(shared, local,
                          'the Disabler builds against its own SisterApps copy; it must not drift')
@@ -445,7 +446,8 @@ class PublisherPinTest(unittest.TestCase):
             self.assertIn(line, uploader)
 
     def test_the_retired_publisher_cannot_be_dispatched_by_accident(self):
-        retired = (ROOT / '.github/workflows/publish-appdisabler-0-2-0.yml').read_text()
+        self.assertFalse((ROOT / '.github/workflows/publish-appdisabler-0-2-0.yml').exists())
+        retired = (ROOT / 'docs/archive/ci/publish-appdisabler-0-2-0.yml').read_text()
         self.assertTrue(retired.startswith('# RETIRED'), 'the failed publisher must say it is retired')
         self.assertIn('finish-appdisabler-0-2-0.yml', retired)
 
