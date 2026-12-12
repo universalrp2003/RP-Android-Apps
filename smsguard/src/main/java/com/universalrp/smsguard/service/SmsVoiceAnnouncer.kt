@@ -11,6 +11,10 @@ import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import com.universalrp.smsguard.data.GuardPrefs
 import com.universalrp.smsguard.data.GuardSettingsStore
+import com.universalrp.smsguard.tts.SherpaOnnxTtsEngine
+import com.universalrp.smsguard.tts.SherpaVoiceCatalog
+import com.universalrp.smsguard.tts.SherpaVoiceManager
+import com.universalrp.smsguard.tts.TtsEngineMode
 import com.universalrp.updates.CallGuard
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -49,6 +53,8 @@ object SmsVoiceAnnouncer {
     private var screenReceiverRegistered = false
 
     private var activeFocusRequest: AudioFocusRequest? = null
+
+    private val sherpaEngines = LinkedHashMap<String, SherpaOnnxTtsEngine>()
 
     private val screenOnReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -240,8 +246,9 @@ object SmsVoiceAnnouncer {
     }
 
     /**
-     * Announcements are always spoken by this phone's own installed TTS voice.
-     * Text never leaves the device: no cloud synthesis, no network-backed voice.
+     * Announcements are spoken on-device. Default is the phone's own installed system TTS voice.
+     * If the user selected a downloaded sherpa-onnx voice, that is used (also on-device, no
+     * network). Text never leaves the device.
      */
     private fun speakSingleBlocking(
         context: Context,
@@ -252,6 +259,25 @@ object SmsVoiceAnnouncer {
         val safeText = com.universalrp.smsguard.engine.SpeechPrivacy.prepare(text) ?: return
         val useTamil = resolveTargetTamilFlag(prefs, safeText)
         if (playbackEpoch.get() != epoch) return
+
+        val mode = TtsEngineMode.fromId(prefs.ttsEngineMode)
+        if (mode == TtsEngineMode.SHERPA_ONNX) {
+            val sherpaOk = speakViaSherpaBlocking(
+                context = context,
+                text = safeText,
+                prefs = prefs,
+                useTamil = useTamil,
+                epoch = epoch,
+            )
+            if (sherpaOk) return
+            // Fall back to system TTS if the downloaded voice is missing/broken.
+            _activeVoiceStatus.value = if (prefs.tamil) {
+                "📱 பதிவிறக்கிய குரல் கிடைக்கவில்லை — சிஸ்டம் குரலுக்கு மாறுகிறது"
+            } else {
+                "📱 Downloaded voice unavailable — falling back to system voice"
+            }
+        }
+
         _activeVoiceStatus.value = if (prefs.tamil) "📱 போன் சிஸ்டம் குரல்" else "📱 Installed System Voice"
         speakViaSystemTtsBlocking(
             context = context,
@@ -261,6 +287,171 @@ object SmsVoiceAnnouncer {
             desiredGender = dailyRotationGender(prefs, safeText),
             epoch = epoch,
         )
+    }
+
+    private fun speakViaSherpaBlocking(
+        context: Context,
+        text: String,
+        prefs: GuardPrefs,
+        useTamil: Boolean,
+        epoch: Long,
+    ): Boolean {
+        val speed = when (prefs.speechRateMode) {
+            0 -> 0.86f
+            2 -> 1.18f
+            else -> 1.0f
+        }
+        val volume = (prefs.voiceVolumePercent.coerceIn(0, 100) / 100f)
+
+        val autoSwitch = prefs.sherpaAutoSwitchLanguage
+        val segments = if (autoSwitch) splitByLanguage(text) else listOf(LanguageSegment(useTamil, text))
+
+        // If there is no installed voice at all, bail out to system TTS.
+        val anyInstalled = SherpaVoiceCatalog.voices.any { SherpaVoiceManager.isInstalled(context, it.id) }
+        if (!anyInstalled) return false
+
+        var spokeAny = false
+        for (seg in segments) {
+            if (playbackEpoch.get() != epoch) break
+            val segText = seg.text.trim()
+            if (segText.isBlank()) continue
+            val pack = resolveSherpaPackForLanguage(context, prefs, preferTamil = seg.tamil)
+                ?: resolveSherpaPackForLanguage(context, prefs, preferTamil = !seg.tamil)
+                ?: continue
+            val engine = getOrCreateSherpaEngine(context, pack) ?: continue
+            if (playbackEpoch.get() != epoch) break
+
+            _activeVoiceStatus.value = if (prefs.tamil) {
+                "⬇️ ${pack.titleTa} (ஆஃப்லைன்)"
+            } else {
+                "⬇️ ${pack.titleEn} (offline)"
+            }
+
+            val ok = runCatching {
+                engine.speak(text = segText, speed = speed, volume = volume, sid = pack.speakerId)
+            }.onFailure {
+                releaseSherpaEngine(pack.id)
+            }.getOrDefault(false)
+            if (ok) spokeAny = true
+        }
+        return spokeAny
+    }
+
+    private data class LanguageSegment(val tamil: Boolean, val text: String)
+
+    /**
+     * Split text into Tamil / non-Tamil runs so we can speak each with the right voice.
+     * Punctuation and whitespace are attached to the current run to keep speech natural.
+     */
+    private fun splitByLanguage(text: String): List<LanguageSegment> {
+        if (text.isBlank()) return emptyList()
+        val segments = mutableListOf<LanguageSegment>()
+        val current = StringBuilder()
+        var currentTamil: Boolean? = null
+
+        fun flush() {
+            if (current.isNotEmpty() && currentTamil != null) {
+                segments.add(LanguageSegment(currentTamil == true, current.toString()))
+                current.clear()
+            }
+        }
+
+        for (ch in text) {
+            val isTamil = ch.code in 0x0B80..0x0BFF
+            val isLatinLetter = (ch in 'A'..'Z') || (ch in 'a'..'z')
+            val isStrong = isTamil || isLatinLetter
+            when {
+                currentTamil == null && isStrong -> {
+                    currentTamil = isTamil
+                    current.append(ch)
+                }
+                currentTamil == null -> {
+                    // Leading punctuation/whitespace: keep, decide later.
+                    current.append(ch)
+                }
+                isStrong && isTamil == currentTamil -> current.append(ch)
+                isStrong && isTamil != currentTamil -> {
+                    flush()
+                    currentTamil = isTamil
+                    current.append(ch)
+                }
+                else -> {
+                    // Neutral char (digit, space, punctuation) — attach to current segment.
+                    current.append(ch)
+                }
+            }
+        }
+        flush()
+
+        // If we never saw a strong char, treat as English.
+        if (segments.isEmpty() && text.isNotBlank()) {
+            segments.add(LanguageSegment(containsTamilScript(text), text))
+        }
+        return segments
+    }
+
+    private fun resolveSherpaPackForLanguage(
+        context: Context,
+        prefs: GuardPrefs,
+        preferTamil: Boolean,
+    ): com.universalrp.smsguard.tts.SherpaVoicePack? {
+        val preferredId = if (preferTamil) prefs.sherpaTamilVoiceId else prefs.sherpaEnglishVoiceId
+        val legacyId = prefs.sherpaVoiceId
+
+        fun installed(id: String): com.universalrp.smsguard.tts.SherpaVoicePack? {
+            if (id.isBlank()) return null
+            val pack = SherpaVoiceCatalog.byId(id) ?: return null
+            return pack.takeIf { SherpaVoiceManager.isInstalled(context, it.id) }
+        }
+
+        fun matchesLang(pack: com.universalrp.smsguard.tts.SherpaVoicePack): Boolean =
+            if (preferTamil) pack.language.tag == "ta" else pack.language.tag == "en"
+
+        val preferred = installed(preferredId)?.takeIf { matchesLang(it) }
+        if (preferred != null) return preferred
+
+        val legacy = installed(legacyId)?.takeIf { matchesLang(it) }
+        if (legacy != null) return legacy
+
+        // Any installed voice for the requested language.
+        val any = SherpaVoiceCatalog.voices.firstOrNull {
+            matchesLang(it) && SherpaVoiceManager.isInstalled(context, it.id)
+        }
+        if (any != null) return any
+
+        // Last resort: the other-language installed voice (better than silence).
+        return installed(legacyId) ?: SherpaVoiceCatalog.voices.firstOrNull {
+            SherpaVoiceManager.isInstalled(context, it.id)
+        }
+    }
+
+    @Synchronized
+    private fun getOrCreateSherpaEngine(context: Context, pack: com.universalrp.smsguard.tts.SherpaVoicePack): SherpaOnnxTtsEngine? {
+        sherpaEngines[pack.id]?.let { return it }
+        val created = runCatching {
+            SherpaOnnxTtsEngine.create(context.applicationContext, pack)
+        }.getOrNull() ?: return null
+        // Keep at most 2 engines (one per language) to limit memory.
+        while (sherpaEngines.size >= 2) {
+            val oldestKey = sherpaEngines.keys.firstOrNull() ?: break
+            val old = sherpaEngines.remove(oldestKey)
+            runCatching { old?.release() }
+        }
+        sherpaEngines[pack.id] = created
+        return created
+    }
+
+    @Synchronized
+    fun releaseSherpaEngine() {
+        val engines = sherpaEngines.values.toList()
+        sherpaEngines.clear()
+        engines.forEach { runCatching { it.release() } }
+    }
+
+    @Synchronized
+    private fun releaseSherpaEngine(packId: String) {
+        val engine = sherpaEngines.remove(packId) ?: return
+        runCatching { engine.release() }
     }
 
     /** The phone's own daily Male <-> Female rotation among installed voices (offline only). */
@@ -378,6 +569,9 @@ object SmsVoiceAnnouncer {
     private fun interruptActivePlayback(context: Context): Long {
         val nextEpoch = playbackEpoch.incrementAndGet()
         runCatching { tts?.stop() }
+        synchronized(this) {
+            sherpaEngines.values.forEach { runCatching { it.stop() } }
+        }
         utteranceCompletionLatches.values.forEach { it.countDown() }
         utteranceCompletionLatches.clear()
         return nextEpoch

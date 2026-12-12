@@ -29,6 +29,10 @@ import com.universalrp.smsguard.service.BillReminderScheduler
 import com.universalrp.smsguard.service.NetworkReconnectMonitor
 import com.universalrp.smsguard.service.SleepScheduleManager
 import com.universalrp.smsguard.service.SmsVoiceAnnouncer
+import com.universalrp.smsguard.tts.SherpaVoiceCatalog
+import com.universalrp.smsguard.tts.SherpaVoiceManager
+import com.universalrp.smsguard.tts.SherpaVoicePack
+import com.universalrp.smsguard.tts.VoicePackStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,6 +55,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val speakingFlow: StateFlow<Boolean> = SmsVoiceAnnouncer.isSpeaking
     val voicesFlow = SmsVoiceAnnouncer.availableVoices
     val activeVoiceStatusFlow = SmsVoiceAnnouncer.activeVoiceStatus
+    val sherpaVoiceStatuses: StateFlow<Map<String, VoicePackStatus>> = SherpaVoiceManager.statuses
+    val sherpaActiveDownloadId: StateFlow<String?> = SherpaVoiceManager.activeDownloadId
 
     private val _currentTab = MutableStateFlow(MainTab.MESSAGES)
     val currentTab: StateFlow<MainTab> = _currentTab.asStateFlow()
@@ -126,8 +132,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val ctx = getApplication<Application>()
         GuardSettingsStore.ensureLoaded(ctx)
         SmsVoiceAnnouncer.ensureInitialized(ctx)
+        SherpaVoiceManager.refresh(ctx)
         refreshAll()
         refreshBills()
+        maybeAutoDownloadRecommendedVoices()
 
         viewModelScope.launch {
             SmsEvents.pulse.collect { pulse ->
@@ -433,10 +441,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
             if (unchecked.isEmpty()) {
                 NetworkReconnectMonitor.drainPendingQueueNow(ctx, announceVoice = true)
+                refreshAll()
                 // Only surface "all verified" for a deliberate manual scan — never on every app open.
                 if (isManual) {
-                    val msg = if (prefs.tamil) "அனைத்து இணைப்புகளும் சரிபார்க்கப்பட்டன ✓" else "All recent SMS links are verified ✓"
-                    _statusBanner.value = msg
+                    val remaining = GuardSettingsStore.getPendingQueue(ctx).size
+                    _statusBanner.value = if (remaining > 0) {
+                        if (prefs.tamil) {
+                            "இணையம் உள்ளது, ஆனால் $remaining இணைப்பை இப்போது உறுதிப்படுத்த முடியவில்லை (DNS/சேவையகம்)."
+                        } else {
+                            "Internet is on, but $remaining link(s) could not be verified now (DNS/server)."
+                        }
+                    } else {
+                        if (prefs.tamil) "அனைத்து இணைப்புகளும் சரிபார்க்கப்பட்டன ✓" else "All recent SMS links are verified ✓"
+                    }
                 }
                 return@launch
             }
@@ -457,12 +474,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             NetworkReconnectMonitor.drainPendingQueueNow(ctx, announceVoice = true)
             refreshAll()
             val unsafeCount = updated.count { it.verdict == LinkVerdict.UNSAFE }
+            val safeCount = updated.count { it.verdict == LinkVerdict.SAFE }
+            val pendingCount = updated.count { it.verdict == LinkVerdict.PENDING_OFFLINE || it.verdict == LinkVerdict.PENDING_INTERNET_OFF }
             // Danger is always reported; a plain "verified N" summary only for a manual scan.
             if (isManual || unsafeCount > 0) {
                 _statusBanner.value = if (prefs.tamil) {
-                    "${updated.size} இணைப்புகள் சரிபார்க்கப்பட்டன · ஆபத்தானவை: $unsafeCount"
+                    "சரிபார்க்கப்பட்டவை: ${safeCount + unsafeCount} · ஆபத்து: $unsafeCount · உறுதி செய்ய முடியாதவை: $pendingCount"
                 } else {
-                    "Verified ${updated.size} links · Unsafe threats caught: $unsafeCount"
+                    "Verified: ${safeCount + unsafeCount} · Unsafe: $unsafeCount · Could not verify now: $pendingCount"
                 }
             }
         }
@@ -520,12 +539,37 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val ctx = getApplication<Application>()
         val prefs = prefsFlow.value
         viewModelScope.launch(Dispatchers.IO) {
+            val internetSettingOn = prefs.internetEnabled
+            val hasValidated = com.universalrp.smsguard.data.SmsRepository.hasValidatedInternet(ctx)
             val count = NetworkReconnectMonitor.drainPendingQueueNow(ctx, announceVoice = true)
             refreshAll()
-            _statusBanner.value = if (count > 0) {
-                if (prefs.tamil) "$count காத்திருந்த இணைப்புகள் சரிபார்க்கப்பட்டன ✓" else "Verified $count queued links ✓"
-            } else {
-                if (prefs.tamil) "இணைய இணைப்பைச் சரிபார்க்கவும்" else "Check internet connection & Internet ON switch"
+            val remaining = GuardSettingsStore.getPendingQueue(ctx).size
+            _statusBanner.value = when {
+                count > 0 -> if (prefs.tamil) {
+                    "$count காத்திருந்த இணைப்புகள் சரிபார்க்கப்பட்டன ✓"
+                } else {
+                    "Verified $count queued links ✓"
+                }
+                !internetSettingOn -> if (prefs.tamil) {
+                    "செயலியின் Internet அமைப்பு OFF — Controls-ல் Internet ON செய்யவும்"
+                } else {
+                    "App Internet is OFF — turn Internet ON in Controls"
+                }
+                !hasValidated -> if (prefs.tamil) {
+                    "இணைய இணைப்பு இல்லை — Wi-Fi / mobile data சரிபார்க்கவும்"
+                } else {
+                    "No internet connection — check Wi-Fi / mobile data"
+                }
+                remaining > 0 -> if (prefs.tamil) {
+                    "இணையம் உள்ளது, ஆனால் இணைப்பை இப்போது உறுதிப்படுத்த முடியவில்லை (DNS/சேவையகம்). பின்னர் மீண்டும் முயற்சிக்கும்."
+                } else {
+                    "Internet is on, but this link could not be verified now (DNS/server). It will retry later."
+                }
+                else -> if (prefs.tamil) {
+                    "சரிபார்க்க காத்திருக்கும் இணைப்பு இல்லை"
+                } else {
+                    "No pending links to verify"
+                }
             }
         }
     }
@@ -974,6 +1018,140 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val ctx = getApplication<Application>()
         GuardSettingsStore.updateAutoDailyGenderSwap(ctx, false)
         GuardSettingsStore.updatePreferredVoiceName(ctx, voiceName)
+    }
+
+    fun setTtsEngineMode(mode: Int) {
+        val ctx = getApplication<Application>()
+        GuardSettingsStore.updateTtsEngineMode(ctx, mode)
+        if (mode == 0) {
+            SmsVoiceAnnouncer.releaseSherpaEngine()
+        }
+    }
+
+    fun setSherpaVoice(voiceId: String) {
+        val ctx = getApplication<Application>()
+        val pack = SherpaVoiceCatalog.byId(voiceId)
+        if (pack != null) {
+            GuardSettingsStore.updateSherpaVoiceForLanguage(ctx, pack.language.tag, voiceId)
+        } else {
+            GuardSettingsStore.updateSherpaVoiceId(ctx, voiceId)
+        }
+        GuardSettingsStore.updateTtsEngineMode(ctx, 1)
+        SmsVoiceAnnouncer.releaseSherpaEngine()
+    }
+
+    fun setSherpaAutoSwitchLanguage(enabled: Boolean) {
+        GuardSettingsStore.updateSherpaAutoSwitchLanguage(getApplication(), enabled)
+    }
+
+    fun refreshSherpaVoiceStatuses() {
+        SherpaVoiceManager.refresh(getApplication())
+    }
+
+    fun maybeAutoDownloadRecommendedVoices() {
+        val ctx = getApplication<Application>()
+        val prefs = prefsFlow.value
+        if (prefs.sherpaAutoDownloadDone) return
+        if (!prefs.internetEnabled) return
+
+        val hasAnyInstalled = SherpaVoiceCatalog.voices.any { SherpaVoiceManager.isInstalled(ctx, it.id) }
+        val hasAnySelected = prefs.sherpaTamilVoiceId.isNotBlank() || prefs.sherpaEnglishVoiceId.isNotBlank()
+        if (hasAnyInstalled || hasAnySelected) {
+            GuardSettingsStore.markSherpaAutoDownloadDone(ctx)
+            return
+        }
+
+        // Mark done before starting so we don't retry on every launch.
+        GuardSettingsStore.markSherpaAutoDownloadDone(ctx)
+
+        viewModelScope.launch(Dispatchers.IO) {
+            val recommended = listOf("ta_in_valluvar_medium", "en_us_amy_low")
+            for (id in recommended) {
+                val pack = SherpaVoiceCatalog.byId(id) ?: continue
+                if (SherpaVoiceManager.isInstalled(ctx, pack.id)) {
+                    GuardSettingsStore.updateSherpaVoiceForLanguage(ctx, pack.language.tag, pack.id)
+                    GuardSettingsStore.updateTtsEngineMode(ctx, 1)
+                    continue
+                }
+                val result = SherpaVoiceManager.install(ctx, pack.id)
+                if (result.isSuccess) {
+                    GuardSettingsStore.updateSherpaVoiceForLanguage(ctx, pack.language.tag, pack.id)
+                    GuardSettingsStore.updateTtsEngineMode(ctx, 1)
+                    SmsVoiceAnnouncer.releaseSherpaEngine()
+                    withContext(Dispatchers.Main) {
+                        _statusBanner.value = if (prefsFlow.value.tamil) {
+                            "${pack.titleTa} தயார் ✓"
+                        } else {
+                            "${pack.titleEn} ready ✓"
+                        }
+                    }
+                }
+                SherpaVoiceManager.refresh(ctx)
+            }
+            val refreshed = GuardSettingsStore.ensureLoaded(ctx)
+            if (refreshed.sherpaTamilVoiceId.isNotBlank() || refreshed.sherpaEnglishVoiceId.isNotBlank()) {
+                GuardSettingsStore.updateTtsEngineMode(ctx, 1)
+            }
+        }
+    }
+
+    fun installSherpaVoice(pack: SherpaVoicePack) {
+        val ctx = getApplication<Application>()
+        viewModelScope.launch(Dispatchers.IO) {
+            val result = SherpaVoiceManager.install(ctx, pack.id)
+            if (result.isSuccess) {
+                GuardSettingsStore.updateSherpaVoiceForLanguage(ctx, pack.language.tag, pack.id)
+                GuardSettingsStore.updateTtsEngineMode(ctx, 1)
+                SmsVoiceAnnouncer.releaseSherpaEngine()
+                withContext(Dispatchers.Main) {
+                    _statusBanner.value = if (prefsFlow.value.tamil) {
+                        "${pack.titleTa} நிறுவப்பட்டது ✓"
+                    } else {
+                        "${pack.titleEn} installed ✓"
+                    }
+                }
+            } else {
+                withContext(Dispatchers.Main) {
+                    _statusBanner.value = if (prefsFlow.value.tamil) {
+                        "பதிவிறக்கம் தோல்வி: ${result.exceptionOrNull()?.message.orEmpty()}"
+                    } else {
+                        "Download failed: ${result.exceptionOrNull()?.message.orEmpty()}"
+                    }
+                }
+            }
+            SherpaVoiceManager.refresh(ctx)
+        }
+    }
+
+    fun deleteSherpaVoice(packId: String) {
+        val ctx = getApplication<Application>()
+        viewModelScope.launch(Dispatchers.IO) {
+            SherpaVoiceManager.delete(ctx, packId)
+            val prefs = prefsFlow.value
+            val wasTamil = prefs.sherpaTamilVoiceId == packId
+            val wasEnglish = prefs.sherpaEnglishVoiceId == packId
+            val wasPrimary = prefs.sherpaVoiceId == packId
+            if (wasTamil) {
+                GuardSettingsStore.updateSherpaVoiceForLanguage(ctx, "ta", "")
+            }
+            if (wasEnglish) {
+                GuardSettingsStore.updateSherpaVoiceForLanguage(ctx, "en", "")
+            }
+            if (wasPrimary || wasTamil || wasEnglish) {
+                val refreshed = GuardSettingsStore.ensureLoaded(ctx)
+                val fallback = when {
+                    refreshed.sherpaTamilVoiceId.isNotBlank() -> refreshed.sherpaTamilVoiceId
+                    refreshed.sherpaEnglishVoiceId.isNotBlank() -> refreshed.sherpaEnglishVoiceId
+                    else -> ""
+                }
+                GuardSettingsStore.updateSherpaVoiceId(ctx, fallback)
+                if (fallback.isBlank()) {
+                    GuardSettingsStore.updateTtsEngineMode(ctx, 0)
+                }
+                SmsVoiceAnnouncer.releaseSherpaEngine()
+            }
+            SherpaVoiceManager.refresh(ctx)
+        }
     }
 
     fun setPalette(index: Int) {

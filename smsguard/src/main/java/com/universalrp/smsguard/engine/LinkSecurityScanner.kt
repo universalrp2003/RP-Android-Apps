@@ -190,6 +190,23 @@ object LinkSecurityScanner {
         return result
     }
 
+    /**
+     * True when [host] is an exact match or proper subdomain of a known official root.
+     * Used only to soften NXDOMAIN handling (never to mark a link SAFE).
+     */
+    private fun isTrustedOfficialDomain(host: String): Boolean {
+        val h = host.lowercase(Locale.US).trimEnd('.')
+        if (h.isBlank()) return false
+        val trustedRoots = PROTECTED_BRAND_ROOTS.values.flatten().toSet() + setOf(
+            "gov.in", "nic.in", "rbi.org.in", "npci.org.in", "uidai.gov.in",
+            "sbi.co.in", "onlinesbi.sbi", "hdfcbank.com", "icicibank.com",
+            "axisbank.com", "canarabank.com", "indianbank.in", "iob.in",
+        )
+        return trustedRoots.any { root ->
+            h == root || h.endsWith(".$root")
+        }
+    }
+
     fun scanAllInMessage(
         body: String,
         sender: SenderIdentity,
@@ -346,14 +363,26 @@ object LinkSecurityScanner {
                     )
                 }
                 ThreatDnsVerdict.DOMAIN_DOES_NOT_EXIST -> {
+                    // NXDOMAIN is not proof of malice: it can be transient, resolver-specific,
+                    // or caused by DNS filtering. Do not red-flag legitimate domains (e.g. gov.in)
+                    // as "unsafe/dead". Keep the link unverified until it can be checked.
+                    val trustedOfficial = isTrustedOfficialDomain(host)
                     return LinkScanResult(
                         originalUrl = rawUrl,
                         normalizedUrl = normalizedUrl,
                         finalUrl = effectiveFinalUrl,
                         displayDomain = finalHost,
-                        verdict = LinkVerdict.UNSAFE,
-                        reasonEn = "Suspicious dead or unregistered domain ($host) — do not touch.",
-                        reasonTa = "பதிவு செய்யப்படாத சந்தேகத்திற்குரிய இணையதளம் ($host) — தொடாதீர்கள்.",
+                        verdict = LinkVerdict.PENDING_OFFLINE,
+                        reasonEn = if (trustedOfficial) {
+                            "Could not confirm $host right now (DNS did not resolve). This is a known official domain, but the link was not verified — check your connection and try again."
+                        } else {
+                            "Domain could not be resolved right now ($host). Not verified — do not open until it can be checked."
+                        },
+                        reasonTa = if (trustedOfficial) {
+                            "$host தற்போது DNS-இல் தீர்க்கப்படவில்லை. இது அறியப்பட்ட அதிகாரப்பூர்வ தளம், ஆனால் இணைப்பு சரிபார்க்கப்படவில்லை — இணைப்பைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்."
+                        } else {
+                            "இந்த டொமைனை இப்போது தீர்க்க முடியவில்லை ($host). சரிபார்க்கப்படவில்லை — சரிபார்க்கும் வரை திறக்காதீர்கள்."
+                        },
                     )
                 }
                 ThreatDnsVerdict.NETWORK_UNAVAILABLE -> {
@@ -729,10 +758,21 @@ object LinkSecurityScanner {
                 } catch (_: Exception) {
                     false
                 }
-                return if (internetAlive) {
-                    ThreatDnsVerdict.DOMAIN_DOES_NOT_EXIST
-                } else {
-                    ThreatDnsVerdict.NETWORK_UNAVAILABLE
+                if (!internetAlive) return ThreatDnsVerdict.NETWORK_UNAVAILABLE
+
+                // System DNS failed but internet is alive. Some ISP/resolvers return NXDOMAIN
+                // or fail intermittently for real domains; confirm with a public DoH lookup
+                // before declaring the domain non-existent.
+                val dohExists = queryDohDomainExists(host)
+                when (dohExists) {
+                    true -> {
+                        // Domain exists per public DoH, but system DNS failed to resolve it.
+                        // Do not bypass system DNS for the actual connection; report as unavailable
+                        // so the link stays unverified (not falsely "dead"/unsafe).
+                        return ThreatDnsVerdict.NETWORK_UNAVAILABLE
+                    }
+                    false -> return ThreatDnsVerdict.DOMAIN_DOES_NOT_EXIST
+                    null -> return ThreatDnsVerdict.NETWORK_UNAVAILABLE
                 }
             }
 
@@ -760,6 +800,33 @@ object LinkSecurityScanner {
             }
 
             return ThreatDnsVerdict.NETWORK_UNAVAILABLE
+        }
+
+        /**
+         * Returns true when public DoH says the domain exists (NOERROR + answer),
+         * false when NXDOMAIN, or null when inconclusive/unreachable.
+         */
+        private fun queryDohDomainExists(host: String): Boolean? {
+            val encoded = try { URLEncoder.encode(host, "UTF-8") } catch (_: Exception) { host }
+            val endpoints = listOf(
+                "https://cloudflare-dns.com/dns-query?name=$encoded&type=A",
+                "https://dns.google/resolve?name=$encoded&type=A",
+            )
+            var sawInconclusive = false
+            for (endpoint in endpoints) {
+                val json = fetchDohJson(endpoint, timeoutMs = 1500) ?: run {
+                    sawInconclusive = true
+                    continue
+                }
+                val status = json.optInt("Status", -1)
+                val answers = json.optJSONArray("Answer")?.length() ?: 0
+                when (status) {
+                    0 -> if (answers > 0) return true else sawInconclusive = true
+                    3 -> return false // NXDOMAIN
+                    else -> sawInconclusive = true
+                }
+            }
+            return if (sawInconclusive) null else null
         }
 
         private fun isCloudflareSecurityBlocked(sec: JSONObject): Boolean {
