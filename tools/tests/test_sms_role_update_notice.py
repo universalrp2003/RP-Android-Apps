@@ -10,6 +10,17 @@ spec.loader.exec_module(ui)
 
 
 class SmsRoleUpdateNoticeTest(unittest.TestCase):
+    def test_update_that_blocked_the_116_upgrade_smoke(self):
+        # Observed on main in run 48939034528, before the local voice choice appeared.
+        labels = ['', 'புதுப்பிப்பு உள்ளது',
+                  'புதிய பதிப்பு 1.1.25 அதிகாரப்பூர்வ இணையதளத்தில் உள்ளது. உலாவியில் பதிவிறக்குங்கள்; இந்தச் செயலி APK-ஐப் பதிவிறக்கவோ நிறுவவோ செய்யாது.',
+                  '', 'அதிகாரப்பூர்வ இணையதளத்தைத் திற', 'பிறகு', '']
+        nodes = [ET.Element('node', text=t, package=ui.PACKAGE, enabled='true') for t in labels]
+        self.assertIs(ui.known_update_later(nodes), nodes[5])
+        self.assertIsNone(ui.known_update_later(nodes + [nodes[5]]))
+        for notice in ui.notices(ui.published_version()):
+            self.assertIn(notice, ui.NOTICES)
+
     def test_only_exact_app_owned_update_notice_can_be_deferred(self):
         def nodes(labels, package=ui.PACKAGE):
             return [ET.Element('node', text=t, package=package, enabled='true', bounds='[10,20][30,40]') for t in labels]
@@ -27,7 +38,7 @@ class SmsRoleUpdateNoticeTest(unittest.TestCase):
         for labels in (set(), {'Later'}, {'Update available', 'Later'}, {'Harmful app blocked', 'Later'}, {'SMS Guard', 'Set as default'}):
             self.assertIsNone(ui.known_update_later(nodes(labels)))
         import re
-        unknown_version = {re.sub(r'1\.1\.\d+', '1.1.99', text) for text in ui.NOTICES[-1]}
+        unknown_version = {re.sub(r'[0-9]+(?:\.[0-9]+){1,3}', '1.1.99', text) for text in ui.NOTICES[-1]}
         self.assertNotEqual(unknown_version, ui.NOTICES[-1])
         self.assertIsNone(ui.known_update_later(nodes(unknown_version)))
         source = (ROOT/'smsguard/tools/default-role-smoke.py').read_text()

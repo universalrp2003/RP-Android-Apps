@@ -58,6 +58,7 @@ jobs:
 
       - name: Run repository static & bilingual localization gates
         run: |
+          python3 -m unittest discover -s tools/tests -p test_sms_role_update_notice.py -v
           python3 tools/verify_cleaner_localization.py
           python3 tools/verify_apps_localization.py
           python3 tools/verify_cleaner_core_manifest.py
