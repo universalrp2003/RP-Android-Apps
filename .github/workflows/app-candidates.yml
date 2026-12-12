@@ -40,7 +40,7 @@ jobs:
       matrix:
         module: [launcher, podcast, vasanthi, radio, equalizer]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (SHA-pinned)
       - name: Source gates
         run: |
           python3 tools/verify_continuous_playback.py
@@ -55,7 +55,7 @@ jobs:
             launcher|podcast|vasanthi) python3 tools/_tmp_preflight.py ${{ matrix.module }} ;;
             radio|equalizer) echo "Legacy module: real Gradle tests and APK inspection below" ;;
           esac
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6 (SHA-pinned)
         with:
           distribution: temurin
           java-version: "17"
@@ -65,7 +65,7 @@ jobs:
         with:
           keystore-base64: ${{ secrets.RP_RELEASE_KEYSTORE_BASE64 }}
           keystore-password: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb  # v6 (SHA-pinned)
         with:
           gradle-version: "8.14.3"
       - name: Test and compile release candidate
@@ -98,7 +98,7 @@ jobs:
           python3 tools/verify_podcast_feeds.py 2>&1 | tee candidate-feeds.log
       - name: Upload candidate and real JUnit reports
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         with:
           retention-days: 30
           name: ${{ matrix.module }}-candidate

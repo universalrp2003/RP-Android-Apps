@@ -16,13 +16,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (SHA-pinned)
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6 (SHA-pinned)
         with:
           distribution: temurin
           java-version: '17'
           problem-matcher: true
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb  # v6 (SHA-pinned)
       - name: Build the debug app and instrumentation
         run: ./gradlew -p secretmessage/phone-to-phone --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Verify Android 10 scoped Downloads commit and recovery

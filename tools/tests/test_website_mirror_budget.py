@@ -23,7 +23,7 @@ class SiteMirrorBudgetTest(unittest.TestCase):
     def test_deployment_window_leaves_time_for_strict_live_checks(self):
         deploy = PAGES.split('\n  deploy:\n', 1)[1]
         job_minutes = int(re.search(r'timeout-minutes: (\d+)', deploy).group(1))
-        action_ms = int(re.search(r'uses: actions/deploy-pages@v5\s+with:\s+timeout: (\d+)', deploy).group(1))
+        action_ms = int(re.search(r'uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346\s+# v5 \(SHA-pinned\)\s+with:\s+timeout: (\d+)', deploy).group(1))
         self.assertEqual(action_ms, 600_000)
         self.assertGreaterEqual(job_minutes * 60_000 - action_ms, 600_000)
         self.assertIn('run: python3 tools/verify_live_three_releases.py', deploy)

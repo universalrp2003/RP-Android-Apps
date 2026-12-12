@@ -16,17 +16,17 @@ jobs:
       RP_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
       BASELINE_SHA: 1422d1efca59f78f2a541d127d406695931b62fc7a65894010be071f2849854f
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (SHA-pinned)
         with:
           # The full Python test suite validates release chains using git tags.
           fetch-depth: 0
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6 (SHA-pinned)
         with: {problem-matcher: true, distribution: temurin, java-version: '17'}
       - uses: ./.github/actions/prepare-release-signing
         with:
           keystore-base64: ${{ secrets.RP_RELEASE_KEYSTORE_BASE64 }}
           keystore-password: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb  # v6 (SHA-pinned)
         with: {gradle-version: '8.14.3'}
       - name: Source and localization checks
         run: |
@@ -76,7 +76,7 @@ jobs:
           echo "::notice title=Live Guard 3.03 candidate SHA256::$(cat /tmp/liveguard303-candidate/sha256.txt)"
       - run: sudo chmod a+rw /dev/kvm
       - name: In-place upgrade and native session tests on Android
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2 (SHA-pinned)
         with:
           api-level: 35
           target: google_apis
@@ -86,7 +86,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash -o pipefail -c 'python3 tools/run_liveguard_303_upgrade.py 2>&1 | tee /tmp/liveguard303-upgrade.log'
       - name: Archive exact signed tested candidate
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         with:
           name: Live-Guard-3.03-signed-candidate
           path: /tmp/liveguard303-candidate/

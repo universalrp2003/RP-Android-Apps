@@ -20,10 +20,10 @@ jobs:
       GH_REPO: ${{ github.repository }}
       APPROVED_STORE_0_13_PUBLICATION: "1"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (SHA-pinned)
         with:
           fetch-depth: 0
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6 (SHA-pinned)
         with:
           distribution: temurin
           java-version: '17'
@@ -35,7 +35,7 @@ jobs:
           test -f releases/tamilan-store-v0.13.md
       - name: Promote only the pinned exact upgrade-tested Store APK
         run: python3 tools/promote_verified_store_013.py
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         if: always()
         with:
           name: store013-exact-publication-receipt

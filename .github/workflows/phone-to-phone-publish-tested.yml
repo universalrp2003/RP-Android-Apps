@@ -55,7 +55,7 @@ jobs:
       EXPECTED_SHA256: ${{ inputs.expected_sha256 }}
       PUBLISH: ${{ inputs.publish }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (SHA-pinned)
         with:
           # The build-failure bot can advance the branch with a diagnostic-only commit.
           fetch-depth: 0

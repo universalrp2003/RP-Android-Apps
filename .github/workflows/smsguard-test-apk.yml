@@ -48,7 +48,7 @@ jobs:
     timeout-minutes: 35
     steps:
       - name: Check out source
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (SHA-pinned)
 
       - name: Prepare private fresh-install signing identity
         uses: ./.github/actions/prepare-release-signing
@@ -65,14 +65,14 @@ jobs:
           python3 tools/verify_cleaner_next_update_source.py
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6 (SHA-pinned)
         with:
           distribution: temurin
           java-version: "17"
 
           problem-matcher: true
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb  # v6 (SHA-pinned)
         with:
           gradle-version: "8.14.3"
 
@@ -188,7 +188,7 @@ jobs:
         run: sudo chmod a+rw /dev/kvm
 
       - name: Exercise exact signed APK default-SMS consent, chooser, cancellation and receive path
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2 (SHA-pinned)
         with:
           api-level: 35
           target: google_apis
@@ -214,7 +214,7 @@ jobs:
 
       - name: Upload synthetic default-role emulator evidence
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         with:
           name: SMS-Guard-default-role-emulator-evidence
           path: smsguard-role-results/
@@ -225,7 +225,7 @@ jobs:
         run: echo '${{ steps.apk.outputs.sha256 }}  ${{ steps.apk.outputs.path }}' | sha256sum --check
 
       - name: Upload signed SMS Guard Test APK artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         with:
           name: SMS-Guard-signed-candidate
           path: ${{ steps.apk.outputs.path }}
