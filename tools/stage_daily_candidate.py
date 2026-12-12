@@ -17,6 +17,12 @@ def stage():
         raise SystemExit('Requires a clean, disposable Actions checkout without Daily Collection')
     subprocess.run(['git', 'fetch', '--no-tags', 'https://github.com/universalrp2003/RP-Android-Apps.git', SOURCE], check=True)
     subprocess.run(['git', 'restore', '--source=' + SOURCE, '--worktree', '--', 'dailycollection'], check=True)
+    # v3 is frozen for older Store clients. Only v8 includes the new daily identity.
+    updater = Path('dailycollection/app/src/main/java/com/universalrp/dailycollection/UpdateCheck.kt')
+    source = updater.read_text()
+    if source.count('catalog-v3.json') != 1:
+        raise ValueError('Unexpected Daily Collection update endpoint')
+    updater.write_text(source.replace('catalog-v3.json', 'catalog-v8.json'))
     with Path('settings.gradle.kts').open('a') as settings:
         settings.write('\ninclude(":dailycollection")\nproject(":dailycollection").projectDir = file("dailycollection/app")\n')
     inventory = Path('docs/crypto-posture-inventory.json')
