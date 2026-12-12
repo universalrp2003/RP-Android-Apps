@@ -808,3 +808,9 @@ SMS Guard 1.1.18 / code 24 (`SMS-Guard-v1.1.18.apk`) was published by [run 45380
 
 - Tamilan-Keyboard-v0.6.apk — SHA-256 `d4d74573a1ae661338a231781ed869044a49a0cc4b1d48fa67fa450c9b0941a8` (165,184 bytes), exact Android 15 emulator-tested signed artifact.
 - Tamilan-Store-v0.19.apk — SHA-256 `90f6d1a914e5e8180da4f8b4aad93cc65d6db5d0b3ccd35d68cccca046336100` (21,716,972 bytes), exact signed upgrade-tested artifact.
+
+- `Daily-Collection-v1.0.apk` · 7499563 bytes · SHA-256 `a3a8cdf1d8f7a4d3d7e1997198d0a21582813d7f1426de6fcb50db4853564bd3` · [verification](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/48953764110)
+
+- `CleanSweep-v3.19.apk` · 14871143 bytes · SHA-256 `8ceeadd1162385d9fbc949711cf2e33208abf039f963975db7639759e849cce9` · [verification](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/48953764115)
+
+- `Tamilan-Store-v0.26.apk` · 24151940 bytes · SHA-256 `73c685b22ad05cc8184be458801f064de3da3a7212c58922df31fdfcc2df9d19` · [verification](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/48954635072)

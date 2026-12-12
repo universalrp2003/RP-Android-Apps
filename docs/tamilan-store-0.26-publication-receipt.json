@@ -1,0 +1,16 @@
+{
+  "tag": "tamilan-store-v0.26",
+  "version": "0.26",
+  "version_code": 28,
+  "package": "com.universalrp.tamilanstore",
+  "release_id": 479319902,
+  "asset_id": 869348676,
+  "published_at": "2026-12-12T08:58:59Z",
+  "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.26/Tamilan-Store-v0.26.apk",
+  "bytes": 24151940,
+  "apk_sha256": "73c685b22ad05cc8184be458801f064de3da3a7212c58922df31fdfcc2df9d19",
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "publisher_run": 48954635072,
+  "publisher_commit": "5f62fab0b63a9baadd3e93bfadb9e1a1aed8d4fd",
+  "physical_device_hash_matched": false
+}

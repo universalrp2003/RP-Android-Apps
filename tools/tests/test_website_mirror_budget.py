@@ -5,6 +5,7 @@ copies of the same APK are forbidden because they double storage without adding 
 new download. Historical APKs stay on their immutable GitHub release pages.
 """
 from pathlib import Path
+import json
 import re
 import unittest
 
@@ -28,12 +29,23 @@ class SiteMirrorBudgetTest(unittest.TestCase):
         self.assertIn('run: python3 tools/verify_live_three_releases.py', deploy)
         self.assertNotIn('continue-on-error:', deploy)
 
+    def test_current_store_catalog_and_site_pin_the_same_downloads(self):
+        catalog = json.loads((ROOT / 'site/catalog-v8.json').read_text())
+        for app in catalog['apps']:
+            with self.subTest(app=app['id']):
+                asset = app['url'].rsplit('/', 1)[1]
+                tag = app['releaseUrl'].rsplit('/', 1)[1]
+                self.assertEqual(SITE.count(f'data-name="{asset}" data-sha="{app["sha256"]}"'), 2)
+                if app['id'] != 'secretmessage':
+                    self.assertIn((tag, asset, str(app['size']), app['sha256']), MIRROR)
+        self.assertNotIn('tamilanstore', {app['id'] for app in catalog['apps']})
+
     def test_apk_mirror_set_is_current_releases(self):
         self.assertGreaterEqual(len(MIRROR), 17)
         self.assertEqual(len(MIRROR), len({tag for tag, _, _, _ in MIRROR}), 'duplicate mirrored tag')
         self.assertEqual(len(MIRROR), len({asset for _, asset, _, _ in MIRROR}), 'duplicate mirrored asset')
         current = set(re.findall(r'data-release-tag="([^"]+)"', SITE))
-        self.assertEqual(len(current), 19, 'the site no longer names one release per app')
+        self.assertEqual(len(current), 20, 'the site no longer names one release per app')
         self.assertGreaterEqual(len(VERIFIED_ASSETS), 10, 'the live verifier pins fewer assets than expected')
         mirrored_tags = {tag for tag, _, _, _ in MIRROR}
         for tag, asset, size, digest in MIRROR:

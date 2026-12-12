@@ -18,16 +18,16 @@ class ReadmeTableMatchesPublicReleasesTest(unittest.TestCase):
     def test_every_regular_app_row_names_its_current_public_release(self):
         row = re.compile(r'^\| \*{0,2}(?P<title>[^|]+?)\*{0,2}\]?[^|]*\| \[(?P<version>[\d.]+) / code (?P<code>\d+)\]\(' + re.escape(BASE) + r'/tag/(?P<tag>[a-z0-9.-]+)\) \| \[`(?P<asset>[^`]+)`\]\((?P<url>[^)]+)\) \|$', re.M)
         rows = row.findall(README)
-        self.assertEqual(18, len(rows), 'the README table lists the eighteen regular apps')
+        self.assertEqual(19, len(rows), 'the README table lists the nineteen regular apps')
         apps = self.sister_apps()
-        self.assertEqual(16, len(apps))
+        self.assertEqual(17, len(apps))
         # These three public apps are in the live catalog but not yet in the shared
         # SisterApps directory bundled by the original suite.
-        catalog = json.loads((ROOT/'site/catalog-v7.json').read_text())
+        catalog = json.loads((ROOT/'site/catalog-v8.json').read_text())
         for entry in catalog['apps']:
             if entry['id'] in ('kurippu', 'tamilkeyboard', 'phonetophone'):
                 apps[entry['id']] = (entry['releaseUrl'].rsplit('/', 1)[-1].rsplit('-v', 1)[0], entry['version'])
-        self.assertEqual(19, len(apps))
+        self.assertEqual(20, len(apps))
         seen = set()
         for title, version, code, tag, asset, url in rows:
             prefix, published = tag.rsplit('-v', 1)[0], tag.rsplit('-v', 1)[1]

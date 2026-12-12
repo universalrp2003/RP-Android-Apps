@@ -18,11 +18,11 @@ APP_CARDS = {
     'voicenotes': 'voice-notes',
     'vasanthi': 'vasanthi-ai', 'launcher': 'elderly-launcher',
     'dailyvault': 'daily-vault', 'tvguard': 'tv-guard', 'appdisabler': 'system-app-disabler',
-    'weeklymoney': 'weekly-money', 'animalvoice': 'animal-sounds', 'kurippu': 'kurippu',
+    'dailycollection': 'daily-collection', 'weeklymoney': 'weekly-money', 'animalvoice': 'animal-sounds', 'kurippu': 'kurippu',
     'tamilkeyboard': 'tamilan-keyboard', 'phonetophone': 'phone-to-phone',
 }
-# Every catalog app now has real screens: Phone to Phone's are the owner's 1.3.3 captures.
-PENDING = set()
+# Daily Collection has its own launcher icon, not owner screenshots.
+PENDING = {'dailycollection'}
 
 class Cards(HTMLParser):
     def __init__(self):
@@ -46,7 +46,7 @@ class Cards(HTMLParser):
 
 class PictureCoverage(unittest.TestCase):
     def test_site_and_store_catalog_app_coverage(self):
-        catalog = json.loads((SITE / 'catalog-v7.json').read_text())
+        catalog = json.loads((SITE / 'catalog-v8.json').read_text())
         bundled = json.loads((ROOT / 'tamilanstore/src/main/assets/catalog.json').read_text())
         ids = {a['id'] for a in catalog['apps']}
         self.assertEqual(ids, {a['id'] for a in bundled['apps']})

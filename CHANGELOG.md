@@ -2,6 +2,12 @@
 
 This file indexes all published **RP Ideas** Android applications at [`universalrp2003.github.io/RP-Android-Apps/`](https://universalrp2003.github.io/RP-Android-Apps/): actively maintained utilities including **SMS Guard / குறுஞ்செய்தி காவலன்**, **Live Guard / CleanSweep**, **Ramesh Radio / தமிழன் வானொலி**, **PulseEQ**, **RP Vocal Remover Studio**, **Oor Arivippu / ஊர் அறிவிப்பு**, plus **Vasanthi AI**, **Elderly Launcher**, **DailyVault**, and the separately published **Secret Message / இரகசிய செய்தி** (not independently security-reviewed) and **Android TV Guard / டிவி காவலன்** for Android TV. App-specific details, installation notes and verified APK digests are linked below. Historical GitHub Releases, tags and assets remain available even when no longer represented in the active source tree.
 
+## 12 December 2026 — Daily Collection, Live Guard and Tamilan Store
+
+- [தின வசூல் · Daily Collection 1.0 / code 1](releases/daily-collection-v1.0.md) · [APK](https://github.com/universalrp2003/RP-Android-Apps/releases/download/daily-collection-v1.0/Daily-Collection-v1.0.apk) · [SHA-256 and build evidence](docs/daily-collection-1.0-publication-receipt.json)
+- [Live Guard 3.19 / code 124](releases/live-guard-v3.19.md) · [APK](https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.19/CleanSweep-v3.19.apk) · [SHA-256 and build evidence](docs/live-guard-3.19-publication-receipt.json)
+- [Tamilan Store 0.26 / code 28](releases/tamilan-store-v0.26.md) · [APK](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.26/Tamilan-Store-v0.26.apk) · [SHA-256 and build evidence](docs/tamilan-store-0.26-publication-receipt.json)
+
 ## Published — Live Guard 3.18 / code 123 (11 December 2026)
 
 Published by [Build APK run 48742393621](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/48742393621) from commit `92c770e4`: [`CleanSweep-v3.18.apk`](https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.18/CleanSweep-v3.18.apk), **14,870,715 bytes**, SHA-256 `ed59fdcb3f832b33104bd62b7dece2d7c765a9aa972df3f2082d3ff4e36a719e`, versionCode 123, package `com.universalrp.cleansweep`. Full bilingual notes: [`releases/live-guard-v3.18.md`](releases/live-guard-v3.18.md).

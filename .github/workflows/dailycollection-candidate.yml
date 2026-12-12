@@ -1,4 +1,4 @@
-name: Daily Collection test candidate (no publication)
+name: Daily Collection signed build and approved release
 on:
   push:
     branches: ["arena/**"]
@@ -8,8 +8,10 @@ permissions:
   contents: read
 jobs:
   candidate:
+    outputs:
+      sha: ${{ steps.signed.outputs.sha }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 55
+    timeout-minutes: 56
     env:
       RP_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
     steps:
@@ -39,6 +41,7 @@ jobs:
           cp tools/daily_candidate/src/androidTest/OwnerBookTest.kt dailycollection/app/src/androidTest/java/com/universalrp/dailycollection/
           gradle :dailycollection:testDebugUnitTest :dailycollection:lintRelease :dailycollection:assembleRelease :dailycollection:assembleDebugAndroidTest --no-daemon --stacktrace --max-workers=2 2>&1 | tee "$RUNNER_TEMP/daily-build.log"
       - name: Verify signed APK
+        id: signed
         run: |
           set -euo pipefail
           mkdir -p /tmp/daily-handover
@@ -50,6 +53,7 @@ jobs:
           "$tools/apksigner" verify --print-certs /tmp/daily-handover/Daily-Collection-v1.0-test.apk > /tmp/daily-handover/signer.txt
           grep -qi 'certificate SHA-256 digest: 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d' /tmp/daily-handover/signer.txt
           (cd /tmp/daily-handover && sha256sum Daily-Collection-v1.0-test.apk > Daily-Collection-v1.0-test.apk.sha256)
+          echo "sha=$(cut -d ' ' -f1 /tmp/daily-handover/Daily-Collection-v1.0-test.apk.sha256)" >> "$GITHUB_OUTPUT"
       - name: Enable emulator acceleration
         run: sudo chmod a+rw /dev/kvm
       - name: Exercise daily entry, retention and search on Android 15
@@ -115,3 +119,34 @@ jobs:
             dailycollection/app/build/test-results/
             dailycollection/app/build/outputs/androidTest-results/
           retention-days: 14
+  publish:
+    needs: candidate
+    if: github.event_name == 'push' && github.repository == 'universalrp2003/RP-Android-Apps' && contains(github.event.head_commit.message, '[publish-dailycollection-1.0]')
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@v8
+        with:
+          name: Daily-Collection-v1.0-test
+          path: /tmp/tested
+      - name: Publish only the signed, emulator-tested 1.0 APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.candidate.outputs.sha }}
+        run: |
+          set -euo pipefail
+          python3 tools/verify_release_signing_policy.py --fresh-install
+          apk=Daily-Collection-v1.0.apk
+          tag=daily-collection-v1.0
+          cp /tmp/tested/Daily-Collection-v1.0-test.apk "$apk"
+          echo "$SHA  $apk" > "$apk.sha256"
+          sha256sum -c "$apk.sha256"
+          gh release create "$tag" --draft --target "$GITHUB_SHA" --title 'தின வசூல் · Daily Collection 1.0' --notes-file "releases/$tag.md" "$apk" "$apk.sha256"
+          gh release download "$tag" -p "$apk" -D /tmp/draft
+          cmp "$apk" "/tmp/draft/$apk"
+          gh release edit "$tag" --draft=false
+          gh release download "$tag" -p "$apk" -D /tmp/public
+          cmp "$apk" "/tmp/public/$apk"

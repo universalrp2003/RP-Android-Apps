@@ -14,6 +14,8 @@ def generate(snapshot, releases):
     apps = []
     updated = snapshot.get("updated", "")
     for app in snapshot['apps']:
+        if app["id"] == "dailycollection" and app["packageName"] != "com.universalrp.dailycollection.preview.notebook":
+            raise ValueError("Daily Collection must retain its separate notebook package")
         if app['id'] == 'weeklymoney' and app['packageName'] != 'com.universalrp.weeklymoney.preview.notebook':
             raise ValueError('Weekly Money must retain its permanent notebook update package')
         tag = app['releaseUrl'].rsplit('/', 1)[1]
@@ -46,9 +48,15 @@ def generate(snapshot, releases):
     return dict(snapshot, apps=apps, updated=updated)
 
 def write_catalogs(result, directory):
+    directory = Path(directory)
+    # Only Store 0.26+ knows the separate daily notebook package.
+    v7 = dict(result, apps=[a for a in result['apps'] if a['id'] != 'dailycollection'])
+    if len(result['apps']) != 19 or len(v7['apps']) != 18:
+        raise ValueError('Store 0.26 requires exactly one Daily Collection alongside the 18 v7 apps')
+    directory.joinpath('catalog-v8.json').write_text(json.dumps(result, ensure_ascii=False, indent=2)+'\n')
+    result = v7
     # Store0.21 reads v7 (18 apps after the 2026-12-10 archive delist). Store0.20 stays on the v6 identity set (17 apps);
     # older clients continue receiving the exact identity sets they know how to validate.
-    directory = Path(directory)
     phone = [a for a in result['apps'] if a['id'] == 'phonetophone']
     if len(phone) != 1: raise ValueError('Store0.21 requires exactly one Phone to Phone entry')
     directory.joinpath('catalog-v7.json').write_text(json.dumps(result, ensure_ascii=False, indent=2)+'\n')
@@ -92,7 +100,7 @@ def main():
     # produces a *rolled-back* `updated` date and stale versions, which is exactly how
     # tamilanstore/assets/catalog.json drifted (radio 1.31 vs 1.33, secretmessage 1.1.3 vs
     # 1.2.0, tamilkeyboard 1.1 vs 1.5, tvguard 1.5.3 vs 1.5.6) while every consumer kept
-    # reading the live feed. Pass --snapshot site/catalog-v7.json to start from the live one.
+    # reading the live feed. Pass --snapshot site/catalog-v8.json to start from the live one.
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--snapshot', default='tamilanstore/src/main/assets/catalog.json',
                         help='catalog JSON whose app list and identities are authoritative')

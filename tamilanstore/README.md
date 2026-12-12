@@ -1,6 +1,10 @@
-# தமிழன் / Tamilan Store — 0.20
+# தமிழன் / Tamilan Store — 0.26
 
-**Current stable: 0.20/code22.** [Download the verified 0.20 APK](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.20/Tamilan-Store-v0.20.apk). It adds privacy-reviewed Keyboard, TV Guard and Weekly Money galleries. The signed APK passed Android 15 same-key upgrade testing from 0.19 and gallery/hash checks; the owner reports it works, but the installed phone hash was not independently verified. Its bundled offline fallback still pins Keyboard 1.1. [Receipt](../docs/tamilan-store-0.20-publication-receipt.json).
+**Current stable: 0.26/code28.** [Signed APK](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.26/Tamilan-Store-v0.26.apk) · [Publication receipt](../docs/tamilan-store-0.26-publication-receipt.json)
+
+The [v8 catalog](https://universalrp2003.github.io/RP-Android-Apps/catalog-v8.json) lists 19 apps, including Daily Collection and Live Guard 3.19. Upgrade from 0.25 without clearing data to see the new app. The Store checks its own GitHub release separately. The exact signed upgrade was exercised on an Android 15 emulator, not a phone.
+
+**Historical 0.20/code22.** [Download the verified 0.20 APK](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.20/Tamilan-Store-v0.20.apk). It adds privacy-reviewed Keyboard, TV Guard and Weekly Money galleries. The signed APK passed Android 15 same-key upgrade testing from 0.19 and gallery/hash checks; the owner reports it works, but the installed phone hash was not independently verified. Its bundled offline fallback still pins Keyboard 1.1. [Receipt](../docs/tamilan-store-0.20-publication-receipt.json).
 
 **Historical 0.18/code20.** [Download the exact verified APK](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.18/Tamilan-Store-v0.18.apk). [Verification and limits](../docs/tamilan-store-0.18-publication-receipt.json). It adds குறிப்பு and two owner-supplied 1.1 test screenshots. Tested on an Android emulator, not yet on the owner’s phone.
 

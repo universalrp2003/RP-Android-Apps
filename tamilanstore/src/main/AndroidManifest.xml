@@ -18,6 +18,7 @@
     <package android:name="com.universalrp.dailyvault" />
         <package android:name="com.universalrp.tvguard" />
         <package android:name="com.universalrp.appdisabler" />
+        <package android:name="com.universalrp.dailycollection.preview.notebook" />
         <package android:name="com.universalrp.weeklymoney.preview.notebook" />
         <package android:name="com.universalrp.animalvoice.experimental" />
         <package android:name="com.universalrp.kurippu" />

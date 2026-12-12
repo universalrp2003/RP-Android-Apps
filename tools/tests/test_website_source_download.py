@@ -47,7 +47,7 @@ class SourceDownloadTest(unittest.TestCase):
         directories = {
             'live-guard': 'cleaner', 'tamilan-keyboard': 'tamilkeyboard', 'tv-guard': 'tvguard',
             'ramesh-radio': 'radio', 'system-app-disabler': 'appdisabler', 'kurippu': 'kurippu',
-            'weekly-money': 'weeklymoney', 'sms-guard': 'smsguard', 'vasanthi-ai': 'vasanthi',
+            'daily-collection': 'tools/daily_candidate', 'weekly-money': 'weeklymoney', 'sms-guard': 'smsguard', 'vasanthi-ai': 'vasanthi',
             'animal-sounds': 'animalvoice', 'elderly-launcher': 'launcher', 'oor-arivippu': 'oorarivippu',
             'voice-notes': 'voicenotes', 'daily-vault': 'dailyvault', 'rp-vocal-remover-studio': 'vocalremover',
             'pulseeq': 'equalizer',
@@ -61,6 +61,9 @@ class SourceDownloadTest(unittest.TestCase):
             name = re.search(r'<h2[^>]*id="app-([^"]+)', card).group(1)
             self.assertIn(name, directories)
             found.add(name)
+            if name == 'daily-collection':
+                self.assertIn(base + 'tree/50ebb5b71a044939c53aa0a80ff4769ad48cebce/dailycollection', card)
+                self.assertIn(base + 'archive/50ebb5b71a044939c53aa0a80ff4769ad48cebce.zip', card)
             self.assertTrue((root / directories[name]).is_dir())
             download_group = re.search(r'<div class="hero-links">(.*?)</div>', card, re.S).group(1)
             self.assertIn('data-apk=', download_group)
@@ -82,8 +85,8 @@ class SourceDownloadTest(unittest.TestCase):
             self.assertIsNotNone(source, app_id)
             card_sources[app_id] = source.group(1)
         rows = re.findall(r'<tr>\s*<td class="lname"><a href="#(app-[^"]+)">.*?</a> <a class="table-source" href="https://github\.com/universalrp2003/RP-Android-Apps/tree/main/([^"]+)"', html, re.S)
-        self.assertEqual(len(rows), 19)
-        self.assertEqual(len({app_id for app_id, _ in rows}), 19)
+        self.assertEqual(len(rows), 20)
+        self.assertEqual(len({app_id for app_id, _ in rows}), 20)
         for app_id, path in rows:
             self.assertEqual(path, card_sources[app_id])
 

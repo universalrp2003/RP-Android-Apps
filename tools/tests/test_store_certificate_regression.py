@@ -19,11 +19,11 @@ class StoreCertificateRegression(unittest.TestCase):
         # Candidate fallback uses Keyboard 1.1; the live feed can advance separately.
         old = {a['id']: a for a in bundled['apps']}
         live = {a['id']: a for a in published['apps']}
-        self.assertEqual(set(old) - {'phonetophone'}, set(live))
+        self.assertEqual(set(old) - {'phonetophone', 'dailycollection'}, set(live))
         self.assertNotIn('phonetophone', live)
         for app in old:
             # These advance on the live feed while the shipped fallback stays frozen.
-            if app not in ('radio', 'tamilkeyboard', 'tvguard', 'appdisabler', 'secretmessage', 'phonetophone', 'liveguard'):
+            if app not in ('radio', 'tamilkeyboard', 'tvguard', 'appdisabler', 'secretmessage', 'phonetophone', 'dailycollection', 'liveguard'):
                 self.assertEqual(old[app], live[app], app)
         phone = old['phonetophone']
         # 0.22 shipped with Phone to Phone 1.3.3 in the bundled fallback, matching the live feed.
@@ -53,8 +53,8 @@ class StoreCertificateRegression(unittest.TestCase):
         historical = json.loads((ROOT/'docs/live-guard-3.05-publication-receipt.json').read_text())
         self.assertEqual((historical['version'], historical['apk_sha256']),
             ('3.05', '304c31b778b4020b136dbb24ba2c96fb6f6172c921ba0da268a69585e4e2c42b'))
-        receipt = json.loads((ROOT/'docs/live-guard-3.18-publication-receipt.json').read_text())
-        self.assertEqual(live['liveguard']['version'], '3.18')
+        receipt = json.loads((ROOT/'docs/live-guard-3.19-publication-receipt.json').read_text())
+        self.assertEqual(live['liveguard']['version'], '3.19')
         self.assertEqual(live['liveguard']['sha256'], receipt['apk_sha256'])
         self.assertEqual(live['liveguard']['size'], receipt['bytes'])
         self.assertEqual(live['liveguard']['url'], receipt['url'])
@@ -83,7 +83,7 @@ class StoreCertificateRegression(unittest.TestCase):
         old = json.loads((ROOT/'docs/tamilan-store-0.19-publication-receipt.json').read_text())
         text = (ROOT/'shared/src/main/java/com/universalrp/updates/SisterApps.kt').read_text()
         # 0.22 is published now, so the shared directory must not still advertise 0.20.
-        self.assertIn('tagPrefix = "tamilan-store", version = "0.25", publishedVersion = "0.25"', text)
+        self.assertIn('tagPrefix = "tamilan-store", version = "0.26", publishedVersion = "0.26"', text)
         self.assertNotIn('publishedVersion = "0.20"', text)
         site = (ROOT/'site/index.html').read_text()
         mirrors = (ROOT/'.github/workflows/pages.yml').read_text()
@@ -96,9 +96,9 @@ class StoreCertificateRegression(unittest.TestCase):
         self.assertEqual((old['release_id'],old['asset_id']), (462237177,807858382))
         self.assertEqual(old['apk_sha256'], '90f6d1a914e5e8180da4f8b4aad93cc65d6db5d0b3ccd35d68cccca046336100')
         dates = json.loads((ROOT/'site/release-dates.json').read_text())
-        self.assertEqual(dates['releases']['tamilan-store-v0.25'], '2026-12-10T17:28:57Z')
-        self.assertIn('("tamilan-store-v0.25", "Tamilan-Store-v0.25.apk", 24168200, "'
-                      '79f5536f2404b11f8a6fe2a52234d0303a262d36dad7f4028a8adac8fa278e10")', mirrors)
+        self.assertEqual(dates['releases']['tamilan-store-v0.26'], '2026-12-12T08:58:59Z')
+        self.assertIn('("tamilan-store-v0.26", "Tamilan-Store-v0.26.apk", 24151940, "'
+                      '73c685b22ad05cc8184be458801f064de3da3a7212c58922df31fdfcc2df9d19")', mirrors)
 
     def test_previous_store18_receipt_is_preserved(self):
         receipt = json.loads((ROOT/'docs/tamilan-store-0.18-publication-receipt.json').read_text())
