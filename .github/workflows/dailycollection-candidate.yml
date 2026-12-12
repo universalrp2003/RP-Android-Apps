@@ -1,0 +1,117 @@
+name: Daily Collection test candidate (no publication)
+on:
+  push:
+    branches: ["arena/**"]
+    paths: ["dailycollection/**", ".github/workflows/dailycollection-candidate.yml", "tools/stage_daily_candidate.py", "tools/daily_candidate/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      RP_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v7
+        with: {fetch-depth: 0, persist-credentials: false}
+      - name: Stage reviewed candidate and verify integration
+        run: |
+          python3 tools/stage_daily_candidate.py
+          python3 -c 'import yaml' || python3 -m pip install --target "$RUNNER_TEMP/source-deps" 'PyYAML>=6,<7'
+          PYTHONPATH="$RUNNER_TEMP/source-deps" bash tools/check_repository.sh
+      - uses: actions/setup-java@v6
+        with: {problem-matcher: true, distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v6
+        with: {gradle-version: '8.14.3'}
+      - uses: ./.github/actions/prepare-release-signing
+        with:
+          keystore-base64: ${{ secrets.RP_RELEASE_KEYSTORE_BASE64 }}
+          keystore-password: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
+      - name: Source checks
+        run: |
+          python3 -m venv /tmp/daily-checks
+          /tmp/daily-checks/bin/pip install cryptography
+          /tmp/daily-checks/bin/python -m unittest discover -s dailycollection/checks -v
+      - name: Test, lint and build
+        run: |
+          set -eo pipefail
+          cp tools/daily_candidate/src/androidTest/OwnerBookTest.kt dailycollection/app/src/androidTest/java/com/universalrp/dailycollection/
+          gradle :dailycollection:testDebugUnitTest :dailycollection:lintRelease :dailycollection:assembleRelease :dailycollection:assembleDebugAndroidTest --no-daemon --stacktrace --max-workers=2 2>&1 | tee "$RUNNER_TEMP/daily-build.log"
+      - name: Verify signed APK
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/daily-handover
+          cp dailycollection/app/build/outputs/apk/release/*.apk /tmp/daily-handover/Daily-Collection-v1.0-test.apk
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$tools/aapt" dump badging /tmp/daily-handover/Daily-Collection-v1.0-test.apk > /tmp/daily-handover/badging.txt
+          grep -q "package: name='com.universalrp.dailycollection.preview.notebook' versionCode='1' versionName='1.0'" /tmp/daily-handover/badging.txt
+          if grep -q application-debuggable /tmp/daily-handover/badging.txt; then exit 1; fi
+          "$tools/apksigner" verify --print-certs /tmp/daily-handover/Daily-Collection-v1.0-test.apk > /tmp/daily-handover/signer.txt
+          grep -qi 'certificate SHA-256 digest: 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d' /tmp/daily-handover/signer.txt
+          (cd /tmp/daily-handover && sha256sum Daily-Collection-v1.0-test.apk > Daily-Collection-v1.0-test.apk.sha256)
+      - name: Enable emulator acceleration
+        run: sudo chmod a+rw /dev/kvm
+      - name: Exercise daily entry, retention and search on Android 15
+        uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 25
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -memory 1536 -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            gradle :dailycollection:connectedDebugAndroidTest --no-daemon --stacktrace --max-workers=2
+            adb install -r /tmp/daily-handover/Daily-Collection-v1.0-test.apk
+            adb shell am start -W -n com.universalrp.dailycollection.preview.notebook/com.universalrp.dailycollection.MainActivity
+            sleep 4
+            adb shell pidof com.universalrp.dailycollection.preview.notebook
+      - name: Verify all targeted native tests ran
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          files=list(Path('dailycollection/app/build/outputs/androidTest-results').rglob('*.xml'))
+          roots=[ET.parse(p).getroot() for p in files]
+          for name in ('LedgerPageRetentionTest','BookAndScreenshotTest','LedgerSearchPerformanceTest','OwnerBookTest'):
+              cases=[c for root in roots for c in root.iter('testcase') if name in c.get('classname','')]
+              assert cases and all(c.find('failure') is None and c.find('error') is None and c.find('skipped') is None for c in cases), name
+              print('::notice title=Native regression::'+name+' passed '+str(len(cases))+' test(s)')
+          PY
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Daily-Collection-v1.0-test
+          path: /tmp/daily-handover/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Summarize failed candidate checks
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          def report(line):
+              print('::error::' + line[:550].replace('%','%25').replace('\r',' ').replace('\n',' '))
+          log = Path(os.environ['RUNNER_TEMP']) / 'daily-build.log'
+          if log.exists():
+              lines = log.read_text(errors='replace').splitlines()
+              for line in [s for s in lines if re.search(r'^e: |^> |^Execution failed|FAILED$| Error: ', s) and not s.startswith('> Task ')][-10:]:
+                  report(line)
+          for folder in ('test-results', 'outputs/androidTest-results'):
+              for path in (Path('dailycollection/app/build') / folder).rglob('*.xml'):
+                  for case in ET.parse(path).iter('testcase'):
+                      for error in case.findall('failure') + case.findall('error'):
+                          report(case.get('name','') + ': ' + (error.get('message') or error.text or 'failed'))
+          PY
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: Daily-Collection-validation
+          path: |
+            dailycollection/app/build/reports/
+            dailycollection/app/build/test-results/
+            dailycollection/app/build/outputs/androidTest-results/
+          retention-days: 14

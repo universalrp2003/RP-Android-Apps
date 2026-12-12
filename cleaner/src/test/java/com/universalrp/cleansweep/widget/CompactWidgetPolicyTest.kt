@@ -59,6 +59,12 @@ class CompactWidgetPolicyTest {
             minutesUntilRain = 0, lastCheckedAtMs = 10_000L, nowMs = 20_000L, clockLabel = "8:30 PM",
         )
         assertNotNull(live)
-        assertTrue(live!!.contains("ஆலங்குடி") && live.contains("புயல் எச்சரிக்கை!"))
+        assertTrue(live!!.contains("ஆலங்குடி") && live.contains("கடும் வானிலை எச்சரிக்கை!"))
+        val severe = CompactWidgetPolicy.formatWeatherCard(false, true, "Town", "CYCLONE_SEVERE",
+            null, null, 74.0, "", 10_000L, "8:30 PM")
+        assertTrue(severe.state.contains("Severe weather"))
+        assertFalse(severe.state.contains("Cyclone"))
+        assertNull(CompactWidgetPolicy.urgentBriefOverride(false, true, "Town", "CYCLONE_SEVERE",
+            null, 30_000L, 20_000L, "8:30 PM"))
     }
 }

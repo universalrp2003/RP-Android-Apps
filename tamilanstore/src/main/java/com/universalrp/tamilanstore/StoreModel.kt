@@ -245,11 +245,9 @@ class StoreModel(application: Application) : AndroidViewModel(application) {
                     val ready = File(directory, "${app.id}.apk")
                     val part = File(directory, "${app.id}.pending.apk")
                     try {
-                        if (ready.exists() && recovered != null && saved.id < 0) {
-                            verify(app, ready)
-                            if (saved.id >= 0) managed.completed(saved)
-                        } else {
-                            check(saved.id >= 0) { "Verified copy no longer exists" }
+                        val restored = recovered != null && restorePrivateCopy(saved.id, ready) { verify(app, it) }
+                        if (!restored) {
+                            verifyGate(saved.id >= 0, TransferFailure.DOWNLOAD)
                             while (true) {
                                 currentCoroutineContext().ensureActive()
                                 val progress = managed.progress(saved)

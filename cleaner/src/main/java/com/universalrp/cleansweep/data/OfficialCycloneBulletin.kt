@@ -22,7 +22,7 @@ data class OfficialCycloneBulletin(
         fun time(at: Long) = DateTimeFormatter.ofPattern("d MMM h:mm a z", if(tamil) Locale.forLanguageTag("ta-IN") else Locale.ENGLISH)
             .withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(at))
         val wind = if(windLow == windHigh) "$windHigh" else "$windLow–$windHigh"
-        val dir = direction?.let { if (!tamil) (it.toIntOrNull()?.let { degrees -> "$degrees degrees" } ?: it) else mapOf("north" to "வடக்கு", "south" to "தெற்கு", "east" to "கிழக்கு", "west" to "மேற்கு", "northwest" to "வடமேற்கு", "northeast" to "வடகிழக்கு", "southwest" to "தென்மேற்கு", "southeast" to "தென்கிழக்கு", "westnorthwest" to "மேற்கு வடமேற்கு", "northnorthwest" to "வடக்கு வடமேற்கு", "northnortheast" to "வடக்கு வடகிழக்கு", "eastnortheast" to "கிழக்கு வடகிழக்கு", "eastsoutheast" to "கிழக்கு தென்கிழக்கு", "southsoutheast" to "தெற்கு தென்கிழக்கு", "southsouthwest" to "தெற்கு தென்மேற்கு", "westsouthwest" to "மேற்கு தென்மேற்கு")[it] ?: "$it டிகிரி திசை" }
+        val dir = OfficialCyclonePolicy.directionLabel(direction, tamil)
         return if(tamil) "புயல் நிலை: ${time(observedAt)}. நிலையான காற்று${if(authority=="JTWC") "; ஒரு நிமிட சராசரி" else ""} மணிக்கு $wind கிலோமீட்டர்." +
             (gust?.let { " திடீர் பலத்த காற்று மணிக்கு $it கிலோமீட்டர்." } ?: "") +
             (movementKmh?.let { " கடந்த ஆறு மணி நேர இயக்கம்: மணிக்கு $it கிலோமீட்டர்${dir?.let { d -> "; $d" }.orEmpty()}." } ?: "") +
@@ -37,6 +37,33 @@ data class OfficialCycloneBulletin(
 }
 
 object OfficialCyclonePolicy {
+    private val directions = mapOf(
+        "north" to "வடக்கு",
+        "south" to "தெற்கு",
+        "east" to "கிழக்கு",
+        "west" to "மேற்கு",
+        "northwest" to "வடமேற்கு",
+        "northeast" to "வடகிழக்கு",
+        "southwest" to "தென்மேற்கு",
+        "southeast" to "தென்கிழக்கு",
+        "westnorthwest" to "மேற்கு வடமேற்கு",
+        "northnorthwest" to "வடக்கு வடமேற்கு",
+        "northnortheast" to "வடக்கு வடகிழக்கு",
+        "eastnortheast" to "கிழக்கு வடகிழக்கு",
+        "eastsoutheast" to "கிழக்கு தென்கிழக்கு",
+        "southsoutheast" to "தெற்கு தென்கிழக்கு",
+        "southsouthwest" to "தெற்கு தென்மேற்கு",
+        "westsouthwest" to "மேற்கு தென்மேற்கு"
+    )
+
+    /** Never render arbitrary provider/cache strings as a direction. */
+    fun directionLabel(value: String?, tamil: Boolean): String? {
+        if (value == null) return null
+        if (value in directions) return if (tamil) directions[value] else value
+        val degrees = value.toIntOrNull()?.takeIf { it in 0..360 } ?: return null
+        return if (tamil) "$degrees டிகிரி திசை" else "$degrees degrees"
+    }
+
     private fun normalize(raw: String): String = raw.replace(Regex("[\\p{Cc}\\p{Cf}]"), " ").replace(Regex("\\s+"), " ").trim()
     private fun range(low: Int, high: Int, gust: Int?) = low in 1..350 && high in low..350 && (gust == null || gust in high..450)
     private fun utcStamp(code: String, reference: Long): Long? {
@@ -138,7 +165,7 @@ object OfficialCyclonePolicy {
         require(kotlin.math.abs(coordinates.groupValues[1].toDouble()-lat)<0.01 && kotlin.math.abs(coordinates.groupValues[2].toDouble()-lon)<0.01)
 
         val m = Regex("moved (?:nearly )?([a-z-]+?)(?:wards|ward)? with a speed of ([0-9]{1,3}) kmph during (?:the )?past 6 hours",RegexOption.IGNORE_CASE).find(intro)
-        val d = m?.groupValues?.get(1)?.lowercase(Locale.ROOT)?.replace("-", "")?.removeSuffix("wards")?.removeSuffix("ward")?.takeIf { it in setOf("north","south","east","west","northwest","northeast","southwest","southeast","northnorthwest","northnortheast","eastnortheast","eastsoutheast","southsoutheast","southsouthwest","westsouthwest","westnorthwest") }
+        val d = m?.groupValues?.get(1)?.lowercase(Locale.ROOT)?.replace("-", "")?.removeSuffix("wards")?.removeSuffix("ward")?.takeIf { it in directions }
         val movement = m?.groupValues?.get(2)?.toInt()?.takeIf { it in 0..150 && d != null }
         // Only a bounded forecast sentence with explicit coastal crossing AND date/time cues.
         // Whitelisted lexical characters; never read arbitrary instructions/HTML from a PDF.

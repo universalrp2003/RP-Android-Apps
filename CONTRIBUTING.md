@@ -120,3 +120,13 @@ that away.
 Do not open a public issue for an exploitable problem. Contact the maintainer listed in
 [`PRIVACY.md`](PRIVACY.md), or use GitHub's private vulnerability reporting on this repository.
 Signing-key concerns are covered by [`docs/signing-key-exposure-2026-10-28.md`](docs/signing-key-exposure-2026-10-28.md).
+
+## Daily Collection candidate only
+
+The Daily Collection candidate workflow stages `:dailycollection` from the reviewed
+snapshot in `tools/stage_daily_candidate.py` into a disposable checkout. Its package
+is **com.universalrp.dailycollection.preview.notebook** (`dailycollection/app/`).
+It is not included in normal settings, production catalogs or publication jobs.
+To update the snapshot, review the module and inventory delta together. Do not
+merge the old branch workflow. Test only synthetic `.dvasool` notebooks; never
+convert Weekly Money `.vvasool` data into daily receipts.
