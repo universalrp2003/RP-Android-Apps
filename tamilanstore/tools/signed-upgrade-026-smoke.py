@@ -9,6 +9,7 @@ from pathlib import Path
 import subprocess
 import sys
 import traceback
+import time
 
 spec = importlib.util.spec_from_file_location('store_smoke', Path(__file__).with_name('signed-upgrade-019-smoke.py'))
 h = importlib.util.module_from_spec(spec)
@@ -63,16 +64,28 @@ def main():
     h.launch()
     h.wait_text('Tamilan')
     h.wait_text('Enable scrolling text')
-    # The candidate's bundled snapshot includes the separate app identity; live v7 fallback must
-    # preserve that entry while the new Store candidate waits for publication.
-    h.scroll_until_text('Phone to Phone')
-    text, _ = h.ui()
-    (out / 'phone-to-phone-listed.xml').write_text(text)
+    # The old eight-swipe probe could skip a card or stop before the end of the
+    # longer catalog. Inspect overlapping viewports, including the final one.
+    missing = {'Phone to Phone', 'Daily Collection'}
+    for _ in range(32):
+        text, nodes = h.ui()
+        if h.dismiss_launcher_anr(nodes):
+            continue
+        for node in nodes:
+            label = node.get('text')
+            if node.get('package') == PKG and label in missing:
+                (out / (label.lower().replace(' ', '-') + '-listed.xml')).write_text(text)
+                missing.remove(label)
+        if not missing:
+            break
+        h.adb('shell', 'input', 'swipe', '540', '1450', '540', '640', '750')
+        time.sleep(0.6)
+    assert not missing, f'Missing native catalog entries: {sorted(missing)}'
     assert hashlib.sha256(candidate.read_bytes()).hexdigest() == before_digest
     result = dict(from_version='0.25', to_version='0.26', version_code=28,
                   package=PKG, same_uid=True, private_file_preserved=True,
                   language_preserved=True, motion_preference_preserved=True,
-                  phone_to_phone_listed=True, physical_phone_tested=False,
+                  phone_to_phone_listed=True, daily_collection_listed=True, physical_phone_tested=False,
                   play_protect_tested=False, apk_sha256=before_digest)
     (out / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
     print('::notice title=Store0.26 candidate upgrade::' + json.dumps(result))

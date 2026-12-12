@@ -1,10 +1,14 @@
 # Live Guard (CleanSweep)
 
-Current public APK: **3.12 / code 117**, package `com.universalrp.cleansweep`, Android 8.0/API 26+.
+Current public APK: **3.19 / code 124**, package `com.universalrp.cleansweep`, Android 8.0/API 26+.
 
-[Download CleanSweep-v3.12.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.12/CleanSweep-v3.12.apk) · [release notes](../releases/live-guard-v3.12.md) · [guide and screenshots](https://universalrp2003.github.io/RP-Android-Apps/live-guard-guide.html) · [verification](../docs/live-guard-3.12-publication-receipt.json).
+[Download CleanSweep-v3.19.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.19/CleanSweep-v3.19.apk) · [release notes](../releases/live-guard-v3.19.md) · [guide and screenshots](https://universalrp2003.github.io/RP-Android-Apps/live-guard-guide.html) · [verification](../docs/live-guard-3.19-publication-receipt.json).
 
-## This update — 3.12
+## This update — 3.19
+
+The widget displays reported storm movement and wind when available. Extreme rain and gusts alone are not reported as a confirmed cyclone. Follow official IMD warnings for safety decisions. This build has not been tested on a physical phone.
+
+## Earlier update — 3.12
 
 Rain charts support 1, 3 and 6 hours in the app and suitable widgets, with a fresh graph in expanded alerts. The colored pill shows CPU clock relative to maximum, RAM and internet quality. The owner confirmed an earlier candidate on one phone; About/guide text changed afterwards. This exact release passed Android 15 upgrade and synthetic checks, not audible playback or all-device testing. Update without uninstalling or clearing data.
 

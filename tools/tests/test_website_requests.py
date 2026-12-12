@@ -114,11 +114,11 @@ class WebsiteRequestsTest(unittest.TestCase):
         self.assertEqual({asset for asset, _ in cards}, ld_assets)
         self.assertEqual({tag for _, tag in table}, ld_tags)
         self.assertEqual({tag for _, tag in cards}, ld_tags)
-        self.assertIn('Tamilan-Store-v0.25.apk', ld_assets)
+        self.assertIn('Tamilan-Store-v0.26.apk', ld_assets)
         self.assertIn('DailyVault-v0.5.apk', ld_assets)
         self.assertIn('Kurippu-v1.4.apk', ld_assets)
         self.assertIn('kurippu-v1.4', ld_tags)
-        optional_tags = {'tamilan-store-v0.25'}
+        optional_tags = {'tamilan-store-v0.26'}
         self.assertTrue(optional_tags.issubset(ld_tags))
         self.assertEqual(len(optional_tags), 1)
         self.assertEqual(len(ld_tags - optional_tags), 19)
@@ -174,7 +174,7 @@ class WebsiteRequestsTest(unittest.TestCase):
         missing_json_ld = self.source.replace('"position": 16,', '"position": 13,')
         self.assert_site_rejected(missing_json_ld)
         duplicate_card = self.source.replace('data-name="DailyVault-v0.5.apk"',
-                                             'data-name="Tamilan-Store-v0.25.apk"', 1)
+                                             'data-name="Tamilan-Store-v0.26.apk"', 1)
         self.assert_site_rejected(duplicate_card)
         stale_sha = self.source.replace(
             'SHA-256: 8ceeadd1162385d9fbc949711cf2e33208abf039f963975db7639759e849cce9',

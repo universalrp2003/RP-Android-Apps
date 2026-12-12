@@ -99,7 +99,7 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
             numeric=lambda v:tuple(map(int,v.split('.')))+(0,)*(4-len(v.split('.')))
             self.assertGreaterEqual(numeric(app['version']),numeric(before['version']))
         source=(ROOT/'tamilanstore/src/main/java/com/universalrp/tamilanstore/LiveCatalog.kt').read_text()
-        # The v7 endpoint falls back through frozen v6 and v5 catalogs for older deployments.
+        # The v8 endpoint falls back through frozen v7, v6 and v5 catalogs for older deployments.
         self.assertIn('Catalog.WEBSITE + "catalog-v5.json"',source)
 
     def test_new_store_v3_adds_owner_notebook_without_changing_old_id_sets(self):
@@ -187,7 +187,7 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         daily = next(a for a in v8['apps'] if a['id'] == 'dailycollection')
         self.assertEqual(daily['packageName'], 'com.universalrp.dailycollection.preview.notebook')
         self.assertIn(daily, json.loads((ROOT/'site/catalog-v8.json').read_text())['apps'])
-        with self.assertRaises(ValueError):
+        with tempfile.TemporaryDirectory() as directory, self.assertRaises(ValueError):
             module.write_catalogs(v7, directory)
 
     def test_store_v7_adds_phone_to_phone_and_preserves_v6(self):
