@@ -36,7 +36,7 @@ jobs:
       - name: Test, lint and build
         run: |
           set -eo pipefail
-          cp tools/daily_candidate/OwnerBookTest.kt dailycollection/app/src/androidTest/java/com/universalrp/dailycollection/
+          cp tools/daily_candidate/src/androidTest/OwnerBookTest.kt dailycollection/app/src/androidTest/java/com/universalrp/dailycollection/
           gradle :dailycollection:testDebugUnitTest :dailycollection:lintRelease :dailycollection:assembleRelease :dailycollection:assembleDebugAndroidTest --no-daemon --stacktrace --max-workers=2 2>&1 | tee "$RUNNER_TEMP/daily-build.log"
       - name: Verify signed APK
         run: |
