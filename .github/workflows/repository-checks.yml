@@ -3,11 +3,12 @@ name: Repository checks
 # A required check must run even for documentation-only changes. Never sign or publish from a PR.
 on:
   push:
-    branches: ["arena/**"]
+    branches: [main, "arena/**"]
     paths: ["tools/check_sms_voice_assets.py", "smsguard/src/main/java/com/universalrp/smsguard/tts/**"]
   pull_request:
     branches: [main]
   merge_group:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -30,8 +31,8 @@ jobs:
           bash tools/check_repository.sh
 
   voice-assets:
-    name: Verify upstream Tamil voice checksums
-    if: github.event_name == 'push'
+    name: Verify upstream voice checksums
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

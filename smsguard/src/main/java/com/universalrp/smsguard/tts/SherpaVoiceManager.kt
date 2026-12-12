@@ -88,21 +88,7 @@ object SherpaVoiceManager {
         try {
             tmpDir.mkdirs()
             var downloaded = 0L
-            // Reinstalls on this device use the same publisher revision, even after deleting a pack.
-            val pins = appCtx.getSharedPreferences("voice_revisions", Context.MODE_PRIVATE)
-            val snapshot = if (pack.language == VoiceLanguage.TAMIL) {
-                val revision = pins.getString(pack.id, null) ?: "main"
-                val request = Request.Builder().url(TamilVoiceSnapshot.metadataUrl(revision)).build()
-                client.newCall(request).execute().use { response ->
-                    check(response.isSuccessful) { "Cannot verify voice metadata: HTTP ${response.code}" }
-                    TamilVoiceSnapshot(JSONObject(requireNotNull(response.body).string()), revision)
-                }
-            } else null
-            val files = pack.downloads.map { spec ->
-                if (spec.url == null) requireNotNull(snapshot).resolve(spec.fileName)
-                else VerifiedVoiceFile(spec.fileName, spec.url, requireNotNull(spec.bytes), requireNotNull(spec.sha256))
-            }
-            for (file in files) {
+            for (file in pack.downloads) {
                 downloaded = downloadFile(pack, file, tmpDir, downloaded)
             }
             // Post-processing: generate tokens.txt for raw Piper model if needed.
@@ -124,7 +110,6 @@ object SherpaVoiceManager {
                 dir.deleteRecursively()
                 throw IllegalStateException("Downloaded files are incomplete for ${pack.titleEn}")
             }
-            if (snapshot != null) pins.edit().putString(pack.id, snapshot.revision).apply()
             val size = installedBytes(appCtx, packId)
             updateStatus(packId) {
                 it.copy(state = DownloadState.INSTALLED, bytesDownloaded = size, totalBytes = size, errorMessage = null, installedBytes = size)

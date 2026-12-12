@@ -22,7 +22,7 @@
 
 ## Voice integrity in the working source
 
-New downloads are verified before extraction or model preparation. English voices and the shared eSpeak ZIP use fixed sizes and SHA-256 values from the upstream sherpa-onnx `tts-models` release. For Tamil packs, the first install trusts the publisher’s HTTPS metadata. It checks the model against the LFS SHA-256 and the configuration against its Git blob ID or LFS checksum, then remembers the revision for reinstalls. This is not an independently reviewed first-install pin. Clearing app data removes that revision. These checks do not retroactively verify previously installed packs or modify the published APK.
+New downloads are verified before extraction or model preparation. English voices and the shared eSpeak ZIP use fixed sizes and SHA-256 values from the upstream sherpa-onnx `tts-models` release. Tamil models and their configuration files use fixed SHA-256 values, sizes and an immutable upstream revision. [Verification run 48937562285](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/48937562285) measured the bytes and compared them with publisher metadata. These checks do not retroactively verify previously installed packs or modify the published APK.
 
 ## Build and audit
 

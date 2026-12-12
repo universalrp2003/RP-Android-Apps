@@ -1,51 +1,55 @@
 #!/usr/bin/env python3
-"""Verify the two public Tamil Piper models against their upstream revision before pinning."""
+"""Check the exact public SMS Guard voice assets against the Android catalog, without app data."""
 import hashlib
-import json
 import re
-import urllib.parse
+import tempfile
 import urllib.request
+import zipfile
+from pathlib import Path
 
-REPO = 'Jeyaram-K/piper-tamil-voices'
+CATALOG = Path(__file__).resolve().parents[1] / 'smsguard/src/main/java/com/universalrp/smsguard/tts/SherpaVoiceCatalog.kt'
 
 
-def inspect(revision='main'):
-    with urllib.request.urlopen(f'https://huggingface.co/api/models/{REPO}/revision/{revision}?blobs=true', timeout=30) as response:
-        metadata = json.load(response)
-    sha = metadata['sha']
-    if not re.fullmatch('[0-9a-f]{40}', sha) or revision not in ('main', sha):
-        raise ValueError('Unexpected voice repository revision')
-    print(f'::notice title=Tamil voices::revision={sha}', flush=True)
-    count = 0
-    for item in metadata['siblings']:
-        path = item['rfilename']
-        if not re.fullmatch(r'[a-zA-Z0-9_. /-]+\.onnx(?:\.json)?', path) or '..' in path:
-            continue
-        if not re.search('valluv|hema', path, re.I):
-            continue
-        size = item['size']
-        if not 0 < size <= 150_000_000:
-            raise ValueError('Unexpected voice file size')
-        url = f'https://huggingface.co/{REPO}/resolve/{sha}/{urllib.parse.quote(path)}?download=true'
-        digest = hashlib.sha256()
-        blob = hashlib.sha1(f'blob {size}\0'.encode(), usedforsecurity=False)
-        total = 0
+def assets():
+    source = CATALOG.read_text()
+    bases = dict(re.findall(r'private const val (\w+_BASE) =\s*"([^"]+)"', source))
+    if not re.fullmatch(r'https://huggingface\.co/Jeyaram-K/piper-tamil-voices/resolve/[0-9a-f]{40}', bases['TAMIL_BASE']):
+        raise ValueError('Tamil files require a fixed revision')
+    if bases['TTS_MODELS_BASE'] != 'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models':
+        raise ValueError('Unrecognized voice publisher')
+    pins = {}
+    blocks = source.split('VerifiedVoiceFile(')[1:]
+    for block in blocks:
+        entry = block.split(')', 1)[0]
+        base, path = re.search(r'url = "\$(\w+_BASE)/([^"\s]+)"', entry).groups()
+        url = f'{bases[base]}/{path}'
+        size = int(re.search(r'bytes = (\d+)L', entry)[1])
+        digest = re.search(r'sha256 = "([0-9a-f]{64})"', entry)[1]
+        if pins.setdefault(url, (size, digest)) != (size, digest):
+            raise ValueError('Conflicting archive pins')
+    if len(pins) != 10:
+        raise ValueError('Review changed voice file list')
+    return pins
+
+
+def verify(url, size, expected):
+    digest = hashlib.sha256()
+    with tempfile.TemporaryFile() as copy:
         with urllib.request.urlopen(url, timeout=90) as response:
             while chunk := response.read(65536):
-                total += len(chunk)
-                if total > size:
+                if copy.tell() + len(chunk) > size:
                     raise ValueError('Oversized voice file')
                 digest.update(chunk)
-                blob.update(chunk)
-        match = (digest.hexdigest() == item['lfs']['sha256'] if item.get('lfs') else
-                 path.endswith('.json') and blob.hexdigest() == item['blobId'])
-        if total != size or not match:
+                copy.write(chunk)
+        if copy.tell() != size or digest.hexdigest() != expected:
             raise ValueError('Voice checksum or size mismatch')
-        print(f'::notice title=Verified voice::{path} {total} {digest.hexdigest()}', flush=True)
-        count += 1
-    if count != 4:
-        raise ValueError('Review changed voice file list')
+        if url.endswith('.zip'):
+            with zipfile.ZipFile(copy) as archive:
+                if not any(name.endswith('espeak-ng-data/phondata') for name in archive.namelist()):
+                    raise ValueError('Missing eSpeak phoneme data')
+    print(f'::notice title=Verified voice::{url.split("/")[-1]} {size} {expected}', flush=True)
 
 
 if __name__ == '__main__':
-    inspect()
+    for url, (size, expected) in assets().items():
+        verify(url, size, expected)

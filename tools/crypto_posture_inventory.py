@@ -161,7 +161,7 @@ USER_CONTENT = {
 
 # Endpoints whose value is the client's own address or connection metadata.
 CLIENT_IP_VISIBLE = {
-    "huggingface.co": "SMS Guard optional Tamil voice downloads and model discovery: IP, model path and request metadata, not speech text.",
+    "huggingface.co": "SMS Guard revision-pinned Tamil voice downloads with size and SHA-256 checks: IP, model path and request metadata, not speech text.",
     "api.ipify.org": "Public-IP display / network tools: the requester's IP address is the answer.",
     "ipapi.co": "Public-IP plus approximate locality lookup.",
     "ipinfo.io": "Public-IP plus approximate locality lookup.",
