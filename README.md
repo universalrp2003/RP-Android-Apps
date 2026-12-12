@@ -1,32 +1,33 @@
 # RP-Android-Apps (RP Ideas) — Official Open-Source Tamil & English Android Apps
 
-**[தின வசூல் · Daily Collection 1.0](tools/daily_candidate/README.md)** is a separate daily ledger. It does not replace Weekly Money or import its backups. **[Live Guard 3.19](releases/live-guard-v3.19.md)** distinguishes severe weather forecasts from confirmed cyclone reports. Neither new APK was tested on a physical phone.
+## Current releases and updates
 
+- **Daily Collection 1.0** — a separate daily ledger; it does not replace Weekly Money or import its backups. [Release](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-collection-v1.0) · [Guide and source](tools/daily_candidate/README.md). **Not tested on a physical phone.**
+- **Live Guard 3.19** — distinguishes severe-weather forecasts from confirmed cyclone reports. [Release notes](releases/live-guard-v3.19.md). **Not tested on a physical phone.**
+- **Tamilan Store 0.26 / code 28** — adds Daily Collection alongside Weekly Money, includes Live Guard 3.19, and verifies recovered downloads before installation. Its same-key update from 0.25 passed Android 15 emulator testing; **not phone-tested**. [Release](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.26).
+- **Animal Sounds 0.22** — improves Tamil text sizing, Settings and About, and enables reference photos by default. [Release](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/animal-sounds-v0.22); emulator-verified, not phone-tested before publication.
+- **Tamilan Keyboard 1.11** — the owner-tested current keyboard, with a larger drawing panel. [Release](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.11).
+- **Kurippu 1.4** — the current public note app. [Release](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/kurippu-v1.4).
 
-Animal Sounds **0.22** fixes what the owner saw on a phone: Tamil text now reads at the English visual size (no more two-line title), Settings shows every detail without dropdowns, About keeps only the website and GitHub links with the apps as a plain list, and reference photos are on by default. [Signed update](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/animal-sounds-v0.22) installs over 0.21 in place. Emulator-verified only; not phone-tested before publication.
+## About this repository
 
+The official [repository](https://github.com/universalrp2003/RP-Android-Apps) and [download hub](https://universalrp2003.github.io/RP-Android-Apps/) list **19 regular, non-Store Android apps** and the separate, optional Tamilan Store in Tamil and English. The apps include Daily Collection, Weekly Money, DailyVault, SMS Guard, Live Guard, Tamilan Keyboard, and more; Secret Message is separately published and has **not** received an independent security review. The release table below lists current versions, minimum Android versions, and signed APKs. Device-dependent behavior and testing limits are documented per app.
 
-**[Tamilan Store 0.26](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.26)** adds Daily Collection alongside Weekly Money, bundles Live Guard 3.19, and verifies recovered downloads before installation. The signed update from 0.25 was tested on an Android 15 emulator, not a phone.
-
-
-**Tamilan Keyboard 1.11** is the [current public keyboard](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.11): tapping the draw pad now opens a panel about **75% of the screen height** in portrait and landscape, with its header, tools, typing keys and insets kept inside that panel. The bottom row remains **?123 · தமிழ் · , · space · . · ↵**; the pad opens from the toolbar pencil with **⌨** (keyboard switch) and **🌐** (IME picker) at its left edge, and its tools remain **Undo · Clear · Send · Paste**. The owner installed this exact signed APK, confirmed the larger pad and a drawing sent through WhatsApp, and asked for publication. **Kurippu 1.4** is the [current public note app](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/kurippu-v1.4).
-
-
-Official repository (**`universalrp2003/RP-Android-Apps`**) and download hub (**[universalrp2003.github.io/RP-Android-Apps](https://universalrp2003.github.io/RP-Android-Apps/)**) for nineteen regular non-Store open-source Android apps (including DailyVault, Android TV Guard, System App Disabler, Weekly Money and Animal Sounds), plus separate optional Tamilan Store in **தமிழ் (Tamil)** and **English**: utilities including (**SMS Guard / குறுஞ்செய்தி காவலன்**, **Live Guard / CleanSweep**, **Ramesh Radio / தமிழன் வானொலி**, **PulseEQ**, **RP Vocal Remover Studio**, **Oor Arivippu / ஊர் அறிவிப்பு**, **Vasanthi AI / என்னைச் சுற்றி**) plus **Secret Message**, a separately published app that is not independently security-reviewed. Developed by **Rameshprathap R (`@universalrp2003`)** with shared project contributions, including software assistance from **Arena.ai Agent Mode**. Current minimum Android versions and signed GitHub Release APKs are listed below; device-dependent features are described honestly in each app's documentation.
+Developed by **Rameshprathap R (`@universalrp2003`)** with shared project contributions, including software assistance from **Arena.ai Agent Mode**.
 
 ## Application 17: வார வசூல் / Weekly Money
 
 A Tamil-first, single-owner offline weekly collection notebook. [Version 1.7](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/weekly-money-v1.7) updates in place with the same package and signer. Keep the master password and external encrypted backups safe; both are needed to restore on a fresh installation. [Guide](site/weekly-money-guide.html) · [Verification](weeklymoney/BUILD-STATUS.md).
 
-## 19 regular apps + separate optional Tamilan Store
+## Current app releases — 19 regular apps + optional Tamilan Store
 
 DailyVault is a regular app, not the optional Store. The table below lists all 19 public non-Store apps, including Kurippu and Tamilan Keyboard. The optional Store is listed separately. Older release notes are retained as history, not current-version announcements.
 
-- **[Tamilan Store0.26/code28 — current stable APK](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.26/Tamilan-Store-v0.26.apk)** (`73c685b2…`, 24151940 B) · [release notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.26) · [website / updates](https://universalrp2003.github.io/RP-Android-Apps/#st-tamilanstore).
+- **[Tamilan Store 0.26 / code 28 — current stable APK](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.26/Tamilan-Store-v0.26.apk)** (`73c685b2…`, 24151940 B) · [release notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.26) · [website / updates](https://universalrp2003.github.io/RP-Android-Apps/#st-tamilanstore).
 - **[தமிழன் விசைப்பலகை · Tamilan Keyboard 1.11](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.11)** — offline Tamil/English typing; no keyboard internet permission or typing-history storage. Suggestions are uncurated and may be wrong.
-- **[DailyVault0.5/code5 — existing public APK](https://github.com/universalrp2003/RP-Android-Apps/releases/download/daily-vault-v0.5/DailyVault-v0.5.apk)** · [release notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-vault-v0.5) · [website / updates](https://universalrp2003.github.io/RP-Android-Apps/#st-dailyvault).
+- **[DailyVault 0.5 / code 5 — current public APK](https://github.com/universalrp2003/RP-Android-Apps/releases/download/daily-vault-v0.5/DailyVault-v0.5.apk)** · [release notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-vault-v0.5) · [website / updates](https://universalrp2003.github.io/RP-Android-Apps/#st-dailyvault).
 
-**தற்போதைய வெளியீடுகள் கிடைக்கின்றன.** Tamilan Store 0.6, DailyVault 0.4, SMS Guard 1.1.11 and Voice Notes 1.3.3 were published with the replacement signing identity on 29 October 2026; Live Guard 2.79 followed on 30 October. The earlier candidate/publication-hold text is historical, not their current status. Same-key installations update normally: do not uninstall working apps. Only affected old-key installations need backup/export and migration; uninstalling may erase local data. File hashes are not security clearance. Stop if Play Protect warns; never bypass it. [Current signing migration](docs/fresh-install-signing-migration.md) · [Verified release ledger](docs/published-release-digests.md).
+**Historical signing migration note — 29–30 October 2026:** Tamilan Store 0.6, DailyVault 0.4, SMS Guard 1.1.11, Voice Notes 1.3.3 and Live Guard 2.79 were published with the replacement signing identity. These are historical versions, not current releases. Same-key installations update normally: do not uninstall working apps. Only affected old-key installations need backup/export and migration; uninstalling may erase local data. File hashes are not security clearance. Stop if Play Protect warns; never bypass it. [Current signing migration](docs/fresh-install-signing-migration.md) · [Verified release ledger](docs/published-release-digests.md).
 
 **சாதனச் சோதனை — 27 அக்டோபர் 2026:** கதை சொல்லி மற்றும் முதியவர் திரையின் புதிய பதிப்புகளை உரிமையாளர் நிறுவிச் சோதித்து அனைத்தும் நன்றாக இருப்பதாக உறுதிப்படுத்தினார். சோதித்த அதே கோப்புகள் வெளியிடப்பட்டுள்ளன. பாதுகாப்பு எச்சரிக்கை வந்தால் நிறுத்துங்கள்.
 
@@ -58,11 +59,11 @@ DailyVault is a regular app, not the optional Store. The table below lists all 1
 
 **Secret Message is published but is not independently security-reviewed.** No outside security expert has reviewed it, and the mls-rs library has not had a full third-party audit, so do not rely on it where your safety depends on secrecy. The relay sees both phones' IP addresses, when they connect and how much data they send, and the start of each session before the safety-code check; it cannot read messages, drawings or pictures. See [`secretmessage/releases/secret-message-v1.2.0.md`](secretmessage/releases/secret-message-v1.2.0.md) and [`docs/secret-message-security-design.md`](docs/secret-message-security-design.md).
 
-## Latest Live Guard release — 27 November 2026
+## Previous Live Guard release — 27 November 2026 (version 3.17)
 
 **[Live Guard 3.17 / code 122](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/live-guard-v3.17)** opens the day's first news bulletin with the Tamil date computed for the saved place, says nothing before sunrise when the Tamil day has not turned, and names that day's sunrise and sunset. Also: no rain graph when nothing is expected, a rain axis scaled to the window's peak, and storm rows in the widget only when the saved place is threatened. Not installed on a phone. [Release notes](releases/live-guard-v3.17.md) · [Receipt](docs/live-guard-3.17-publication-receipt.json).
 
-### Previous release — 12 November 2026
+### Earlier Live Guard release — 12 November 2026 (version 3.00)
 
 **[Live Guard 3.00 / code 105](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/live-guard-v3.00)** fixes the expired-booster bug (My plan said 2.24 GB left while the card said 5.24 GB on the owner's phone — an ended booster now adds zero), simplifies My plan to one amount + Daily/Total/Unlimited/Booster chooser, moves both “count from now” actions to one place where they really differ, and moves SIM-signal % to Settings as a rough estimate. No new permissions. Same-key update over 2.99 proven on emulator; 954 JVM/93 suites + 16 native tests passed. Published without requiring a new phone test per owner *“It was no a major bug so you can publish with test its oky”* (12 Nov 2026). **Owner then installed the published 3.00 APK on a physical phone** — About reads v3.00 and screenshots of My plan, 4G/5G split and pill size are in the [bilingual guide](https://universalrp2003.github.io/RP-Android-Apps/live-guard-guide.html) (no on-device hash comparison, so hash-match stays false). 14,781,579 bytes; SHA-256 `286f172054f0a9b10a16d673f49acff1a3bac3d8b3686c9ddf65c27b2b2a5940`. [Release notes](releases/live-guard-v3.00.md) · [Publication receipt](docs/live-guard-3.00-publication-receipt.json) · [Guide](https://universalrp2003.github.io/RP-Android-Apps/live-guard-guide.html).
 
@@ -70,7 +71,7 @@ DailyVault is a regular app, not the optional Store. The table below lists all 1
 
 **[System App Disabler 0.5.5 / code 11](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/system-app-disabler-v0.5.5)** adds observed process-state reporting and a daily foreground-only release check that can open the official website; it does not install APKs. The exact signed candidate passed CI unit tests and lint only; it was not installed on a physical phone or TV, and no emulator test was run for this release. System-app behavior and recovery vary by device. 11,701,525 bytes; SHA-256 `bb5c75c2d3258346b0d7352537ebd73fc8e1b133fc22f7f59101ae3d90fad7a0`. [Release notes](releases/system-app-disabler-v0.5.5.md).
 
-Previous latest was **Live Guard 2.79 / code 84** (30 Oct 2026, 14,479,951 bytes, `95a0505…`) — see [2.79 acceptance](docs/live-guard-2.79-owner-acceptance.md).
+Historical predecessor: **Live Guard 2.79 / code 84** (30 October 2026; 14,479,951 bytes). [Acceptance record](docs/live-guard-2.79-owner-acceptance.md).
 
 ## Historical releases and device feedback
 

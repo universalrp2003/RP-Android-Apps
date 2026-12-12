@@ -44,7 +44,7 @@ class ReadmeTableMatchesPublicReleasesTest(unittest.TestCase):
 
     def test_store_bullet_names_the_current_store_release(self):
         prefix, published = self.sister_apps()['tamilanstore']
-        m = re.search(r'Tamilan Store([\d.]+)/code(\d+) — current stable APK\]\((' + re.escape(BASE) + r'/download/[^)]+)\)', README)
+        m = re.search(r'Tamilan Store ([\d.]+) / code (\d+) — current stable APK\]\((' + re.escape(BASE) + r'/download/[^)]+)\)', README)
         self.assertIsNotNone(m, 'the Store bullet with its current stable APK link')
         self.assertEqual(published, m.group(1))
         self.assertEqual(f'{BASE}/download/{prefix}-v{published}/Tamilan-Store-v{published}.apk', m.group(3))
