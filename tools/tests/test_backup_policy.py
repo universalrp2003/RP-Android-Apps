@@ -41,6 +41,10 @@ SHIPPING_MANIFESTS = (
     "secretmessage/product/src/main/AndroidManifest.xml",
 )
 
+# The isolated candidate must pass the same gate; missing manifests fail too.
+if 'include(":dailycollection")' in (ROOT / 'settings.gradle.kts').read_text():
+    SHIPPING_MANIFESTS += ('dailycollection/app/src/main/AndroidManifest.xml',)
+
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 
 
