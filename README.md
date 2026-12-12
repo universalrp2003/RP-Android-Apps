@@ -15,7 +15,7 @@ The official [repository](https://github.com/universalrp2003/RP-Android-Apps) an
 
 Developed by **Rameshprathap R (`@universalrp2003`)** with shared project contributions, including software assistance from **Arena.ai Agent Mode**.
 
-## Application 17: வார வசூல் / Weekly Money
+## Featured app: வார வசூல் / Weekly Money
 
 A Tamil-first, single-owner offline weekly collection notebook. [Version 1.7](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/weekly-money-v1.7) updates in place with the same package and signer. Keep the master password and external encrypted backups safe; both are needed to restore on a fresh installation. [Guide](site/weekly-money-guide.html) · [Verification](weeklymoney/BUILD-STATUS.md).
 
