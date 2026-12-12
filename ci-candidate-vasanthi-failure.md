@@ -1,11 +1,11 @@
 # vasanthi candidate compile failure
-Source: 543957161c3f9bf576bf7dd4107c599371e03df8
+Source: 76aefed4cd31b488003464c81d86b47dcd17453f
 ```
 > Task :vasanthi:checkKotlinGradlePluginConfigurationErrors SKIPPED
 > Task :vasanthi:preBuild UP-TO-DATE
 > Task :vasanthi:preDebugBuild UP-TO-DATE
 > Task :vasanthi:checkDebugAarMetadata FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/compile-1796778792060.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/compile-1797036063091.json
 
 FAILURE: Build failed with an exception.
 
@@ -27,6 +27,6 @@ org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':vasanth
 	at org.gradle.api.internal.tasks.execution.CatchExceptionTaskExecuter.execute(CatchExceptionTaskExecuter.java:38)
 	at org.gradle.api.internal.tasks.execution.EventFiringTaskExecuter$1.executeTask(EventFiringTaskExecuter.java:77)
 --
-BUILD FAILED in 17s
+BUILD FAILED in 23s
 1 actionable task: 1 executed
 ```
