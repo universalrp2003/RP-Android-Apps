@@ -22,3 +22,12 @@ internal class TransferVerificationException(val reason: TransferFailure) : Ille
 internal fun verifyGate(condition: Boolean, failure: TransferFailure) {
     if (!condition) throw TransferVerificationException(failure)
 }
+
+/** Only the completed marker (-1) identifies a private copy. An active system
+ * request must use its own bytes, even when an older cache file exists. */
+internal fun restorePrivateCopy(requestId: Long, ready: java.io.File, verify: (java.io.File) -> Unit): Boolean {
+    if (requestId >= 0) return false
+    verifyGate(requestId == -1L && ready.isFile, TransferFailure.STORAGE)
+    verify(ready)
+    return true
+}

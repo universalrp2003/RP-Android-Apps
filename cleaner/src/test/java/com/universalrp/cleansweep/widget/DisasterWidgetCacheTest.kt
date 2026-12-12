@@ -20,6 +20,32 @@ class DisasterWidgetCacheTest {
     @Before fun init() { listOf(DisasterWidgetCache.PREFS,WeatherAlertStore.PREFS,NewsDisasterUpdates.PREFS).forEach{c.getSharedPreferences(it,0).edit().clear().commit()};WeatherAlertStore.savePlace(c,home) }
     @Test fun emptyIsUnknownNotAllClear() { assertNull(DisasterWidgetCache.text(c,false,now)) }
     @Test fun verifiedSummaryHasSourceTimeAndNoQualifierTagline() { DisasterWidgetCache.save(c,listOf(event()),origin,now);val en=DisasterWidgetCache.text(c,false,now)!!;assertFalse(en.contains("not a local impact prediction"));assertFalse(en.contains("Regional report"));assertFalse(en.contains("local impact"));assertTrue(en.contains("TEST-26")&&en.contains("GDACS/JTWC")&&en.contains("storm wind 100 km/h")&&en.contains("Cyclone"));val ta=DisasterWidgetCache.text(c,true,now)!!;assertFalse(ta.contains("பிராந்திய அறிக்கை"));assertTrue(ta.contains("புயல்")&&ta.contains("புயல் காற்று 100 km/h")&&ta.contains("TEST-26")) }
+    @Test fun onlyMatchedObservedMotionAndWindReachTheWidget() {
+        val at = now
+        val b = OfficialCycloneBulletin("IMD", "TEST", at, at, 10.5, 78.0, 70, 80, 90,
+            12, "northwest", null, "")
+        val report = event().copy(name = "TEST", positionAt = at, official = b)
+        DisasterWidgetCache.save(c, listOf(report), origin, now)
+        val en = DisasterWidgetCache.text(c, false, now)!!
+        assertTrue(en.contains("storm wind 70–80 km/h") && en.contains("moving northwest"))
+        assertTrue(DisasterWidgetCache.text(c, true, now)!!.contains("வடமேற்கு"))
+        assertEquals("305 degrees", OfficialCyclonePolicy.directionLabel("305", false))
+        assertNull(OfficialCyclonePolicy.directionLabel("361", true))
+        assertNull(OfficialCyclonePolicy.directionLabel("unknown", false))
+        DisasterWidgetCache.save(c, listOf(report.copy(official = b.copy(name = "OTHER"))), origin, now)
+        assertNull(DisasterWidgetCache.text(c, false, now))
+    }
+    @Test fun missingMeasurementsAreNotInvented() {
+        for (speed in listOf(null, 0.0, Double.NaN, Double.POSITIVE_INFINITY)) {
+            DisasterWidgetCache.save(c, listOf(event().copy(windKmh = speed)), origin, now)
+            val text = DisasterWidgetCache.text(c, false, now)!!
+            assertTrue(text.contains("50 km"))
+            assertFalse(text.contains("km/h") || text.contains("moving"))
+        }
+        DisasterWidgetCache.save(c, listOf(event().copy(distanceKm = Double.NaN)), origin, now)
+        assertNull(DisasterWidgetCache.text(c, false, now))
+        assertTrue(DisasterWidgetCache.display(c, false, now).contains("unavailable"))
+    }
     @Test fun expiresAndRejectsFuture() { DisasterWidgetCache.save(c,listOf(event()),origin,now);assertNull(DisasterWidgetCache.text(c,false,now+25*3_600_000));assertNull(DisasterWidgetCache.text(c,false,now-60_000)) }
     @Test fun homeMoveOrMasterOffHidesDetails() { DisasterWidgetCache.save(c,listOf(event()),origin,now);NewsDisasterUpdates.setEnabled(c,false);assertNull(DisasterWidgetCache.text(c,false,now));NewsDisasterUpdates.setEnabled(c,true);WeatherAlertStore.savePlace(c,home.copy(latitude=20.0));assertNull(DisasterWidgetCache.text(c,false,now)) }
     @Test fun distantGpsAndUnpositionedCycloneNotShown() { DisasterWidgetCache.save(c,listOf(event()),origin.copy(lat=30.0),now);assertNull(DisasterWidgetCache.text(c,false,now));DisasterWidgetCache.save(c,listOf(event().copy(positionAt=null)),origin,now);assertNull(DisasterWidgetCache.text(c,false,now)) }

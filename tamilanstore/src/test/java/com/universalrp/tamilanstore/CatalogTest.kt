@@ -92,6 +92,26 @@ class CatalogTest {
         val tooMany = org.json.JSONObject(text).put("apps", org.json.JSONArray().also { out -> for (i in 0..full.size) out.put(apps.getJSONObject(i % apps.length())) })
         try { Catalog.parseLive(tooMany.toString()); fail("more entries than the contract must still be refused") } catch (e: IllegalArgumentException) { }
     }
+    @Test fun completedCopiesMustExistAndPassVerificationAgain() {
+        val ready = File.createTempFile("retained", ".apk")
+        try {
+            ready.writeText("synthetic")
+            assertFalse(restorePrivateCopy(42L, ready) { fail("stale file used for an active request") })
+            var checks = 0
+            assertTrue(restorePrivateCopy(-1L, ready) { checks++; assertEquals("synthetic", it.readText()) })
+            assertEquals(1, checks)
+            fun rejected(id: Long, expected: TransferFailure) {
+                try {
+                    restorePrivateCopy(id, ready) { verifyGate(false, TransferFailure.HASH) }
+                    fail("invalid recovery accepted")
+                } catch (error: TransferVerificationException) { assertEquals(expected, error.reason) }
+            }
+            rejected(-1, TransferFailure.HASH)
+            rejected(-2, TransferFailure.STORAGE)
+            assertTrue(ready.delete())
+            rejected(-1, TransferFailure.STORAGE)
+        } finally { ready.delete() }
+    }
     private companion object {
         val ENGLISH_MONTHS = listOf("January","February","March","April","May","June","July","August","September","October","November","December")
         val TAMIL_MONTHS = listOf("ஜனவரி","பிப்ரவரி","மார்ச்","ஏப்ரல்","மே","ஜூன்","ஜூலை","ஆகஸ்ட்","செப்டம்பர்","அக்டோபர்","நவம்பர்","டிசம்பர்")

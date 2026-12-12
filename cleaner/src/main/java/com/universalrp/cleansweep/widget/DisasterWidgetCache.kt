@@ -30,14 +30,20 @@ object DisasterWidgetCache {
         events.filter { NewsDisasterPolicy.fresh(it, now) && it.distanceKm.isFinite() &&
             it.distanceKm in 0.0..(when (it.type) { "TC" -> 2000.0; "FL" -> 500.0; "EQ" -> 300.0; else -> -1.0 }) &&
             (it.type != "TC" || it.positionAt != null) }.take(3).forEach { e ->
+            val bulletin = e.official
+            if (bulletin != null && (!bulletin.fresh(now) || !bulletin.matches(e) ||
+                    bulletin.observedAt != e.positionAt || bulletin.authority !in setOf("IMD", "JTWC"))) return@forEach
+            val wind = bulletin?.windHigh ?: e.windKmh?.takeIf { it.isFinite() && it in 1.0..350.0 }?.roundToInt()
             rows.put(JSONObject().put("type", e.type).put("name", NamedWeatherPlace.clean(e.name).take(80))
                 .put("km", e.distanceKm.roundToInt().coerceAtLeast(0))
                 .put("at", e.positionAt ?: e.updated).put("updated", e.updated)
                 .put("source", e.official?.authority ?: if (e.type == "TC") "GDACS/JTWC" else "GDACS")
-                .put("wind", e.official?.windHigh ?: e.windKmh?.toInt() ?: JSONObject.NULL))
+                .put("wind", wind ?: JSONObject.NULL)
+                .put("low", bulletin?.windLow)
+                .put("direction", bulletin?.direction?.takeIf { (bulletin.movementKmh ?: 0) in 1..150 }))
         }
         prefs(c).edit().putString("scope", savedScope).putString("rows", rows.toString()).putLong("checked", now)
-            .putBoolean("complete", complete).putBoolean("manual", manual).putBoolean("failed", false).apply()
+            .putBoolean("complete", complete && (events.isEmpty() || rows.length() > 0)).putBoolean("manual", manual).putBoolean("failed", false).apply()
         CleanSweepWidget.refresh(c)
     }
     fun failed(c: Context) {
@@ -71,6 +77,8 @@ object DisasterWidgetCache {
         val age = now - p.getLong("checked", 0)
         if (age !in 0..3_600_000L) return words("Reports need refresh · tap Refresh", "அறிக்கைகளைப் புதுப்பிக்கவும் · புதுப்பி")
         if (!p.getBoolean("complete", false)) return words("Some reports unavailable · tap Refresh", "சில அறிக்கைகள் கிடைக்கவில்லை · புதுப்பி")
+        // Nonempty data that could not be rendered (expired or malformed) is not an empty check.
+        if (p.getString("rows", null) != "[]") return words("Reports need refresh · tap Refresh", "அறிக்கைகளைப் புதுப்பிக்கவும் · புதுப்பி")
         // Completed check, nothing in range: rain only, per the owner. Every unclean state
         // above still returns words, which is where the "silence is not safety" duty lives.
         return RAIN_ONLY
@@ -88,12 +96,22 @@ object DisasterWidgetCache {
                 if (now - at !in 0..maxAge || now - updated !in 0..maxAge) return@mapNotNull null
                 val kind = when(type) { "TC" -> if(tamil) "புயல்" else "Cyclone"; "FL" -> if(tamil) "வெள்ளம்" else "Flood"; else -> if(tamil) "நிலநடுக்கம்" else "Earthquake" }
                 val source = r.getString("source").takeIf { it in setOf("IMD","JTWC","GDACS","GDACS/JTWC") } ?: return@mapNotNull null
-                val wind = r.optInt("wind", -1).takeIf { it in 1..350 }?.let { if(tamil) " · புயல் காற்று $it km/h" else " · storm wind $it km/h" }.orEmpty()
+                val wind = r.optInt("wind", -1).takeIf { type == "TC" && it in 1..350 }?.let { high ->
+                    val low = r.optInt("low", high).takeIf { it in 1..high } ?: return@let ""
+                    val speed = if (low == high) "$high" else "$low–$high"
+                    if (tamil) " · புயல் காற்று $speed km/h" else " · storm wind $speed km/h"
+                }.orEmpty()
+                val movement = if (type == "TC" && source in setOf("IMD", "JTWC")) {
+                    OfficialCyclonePolicy.directionLabel(r.optString("direction"), tamil)?.let {
+                        if (tamil) " · நகரும் திசை: $it" else " · moving $it"
+                    }.orEmpty()
+                } else ""
                 // Distance from the saved home to the report reference/observed point, as the app screen shows it.
-                val km = r.optInt("km", -1).takeIf { it in 0..20000 }?.let { " · $it km" }.orEmpty()
-                val stamp = java.time.format.DateTimeFormatter.ofPattern("d MMM h:mm a").withZone(java.time.ZoneId.systemDefault())
+                val km = r.optInt("km", -1).takeIf { it in 0..2000 }?.let { " · $it km" }.orEmpty()
+                val stamp = java.time.format.DateTimeFormatter.ofPattern("d MMM h:mm a",
+                    if (tamil) java.util.Locale.forLanguageTag("ta-IN") else java.util.Locale.ENGLISH).withZone(java.time.ZoneId.systemDefault())
                     .format(java.time.Instant.ofEpochMilli(at))
-                "$kind ${NamedWeatherPlace.clean(r.getString("name")).take(80)}$km$wind · $source · $stamp"
+                "$kind ${NamedWeatherPlace.clean(r.getString("name")).take(80)}$km$wind$movement · $source · $stamp"
             }.takeIf { it.isNotEmpty() }?.joinToString("\n")
         }.getOrNull()
     }

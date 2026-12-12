@@ -114,9 +114,11 @@ object CompactWidgetPolicy {
         val brief: String
         when (severityName) {
             "CYCLONE_SEVERE" -> {
-                hero = label("Storm!", "புயல்!")
-                statusLabel = label("Cyclone / storm warning!", "அவசர புயல் எச்சரிக்கை!")
-                brief = label("Disaster bulletin · open details", "பேரிடர் அறிக்கை · விவரங்களைத் திறக்கவும்")
+                // This bucket also includes gusts and extreme rain without a named cyclone.
+                // Only the separate, dated disaster report can identify a cyclone.
+                hero = label("Severe!", "கடுமை!")
+                statusLabel = label("Severe weather forecast", "கடும் வானிலை முன்னறிவிப்பு")
+                brief = label("Severe weather · open details", "கடும் வானிலை · விவரங்களைத் திறக்கவும்")
             }
             "VERY_HEAVY_RAIN" -> {
                 hero = label("Heavy!", "கனமழை!")
@@ -176,12 +178,12 @@ object CompactWidgetPolicy {
         clockLabel: String,
     ): String? {
         if (!enabled || severityName == "CLEAR_OR_NORMAL" || severityName.isBlank()) return null
-        if (lastCheckedAtMs <= 0L || nowMs - lastCheckedAtMs > URGENT_FRESH_WINDOW_MS) return null
+        if (lastCheckedAtMs <= 0L || nowMs - lastCheckedAtMs !in 0..URGENT_FRESH_WINDOW_MS) return null
         fun label(en: String, ta: String) = if (tamil) ta else en
         val cleanPlace = placeName.trim()
         val prefix = if (cleanPlace.isNotEmpty()) "$cleanPlace: " else ""
         val alertText = when (severityName) {
-            "CYCLONE_SEVERE" -> label("Cyclone alert!", "புயல் எச்சரிக்கை!")
+            "CYCLONE_SEVERE" -> label("Severe weather alert!", "கடும் வானிலை எச்சரிக்கை!")
             "VERY_HEAVY_RAIN" -> label("Very heavy rain!", "மிகக் கனமழை!")
             "RAIN_SOON" -> {
                 val mins = minutesUntilRain?.coerceAtLeast(0)

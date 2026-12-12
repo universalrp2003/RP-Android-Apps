@@ -22,7 +22,7 @@ EXPECTED = {
     "com.universalrp.cleansweep.data.RainNoticePolicyTest": 6,
     "com.universalrp.cleansweep.notify.NoSignalPolicyTest": 8,
     "com.universalrp.cleansweep.notify.NoSignalBeepTest": 6,
-    "com.universalrp.cleansweep.widget.DisasterWidgetCacheTest": 17,
+    "com.universalrp.cleansweep.widget.DisasterWidgetCacheTest": 19,
     "com.universalrp.cleansweep.data.NetworkSplitDayTest": 8,
     "com.universalrp.cleansweep.ui.HomeCompactPolicyTest": 4,
     "com.universalrp.cleansweep.notify.DisasterUpdateNotifierTest": 14,
