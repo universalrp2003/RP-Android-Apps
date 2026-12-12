@@ -441,10 +441,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
             if (unchecked.isEmpty()) {
                 NetworkReconnectMonitor.drainPendingQueueNow(ctx, announceVoice = true)
+                refreshAll()
                 // Only surface "all verified" for a deliberate manual scan — never on every app open.
                 if (isManual) {
-                    val msg = if (prefs.tamil) "அனைத்து இணைப்புகளும் சரிபார்க்கப்பட்டன ✓" else "All recent SMS links are verified ✓"
-                    _statusBanner.value = msg
+                    val remaining = GuardSettingsStore.getPendingQueue(ctx).size
+                    _statusBanner.value = if (remaining > 0) {
+                        if (prefs.tamil) {
+                            "இணையம் உள்ளது, ஆனால் $remaining இணைப்பை இப்போது உறுதிப்படுத்த முடியவில்லை (DNS/சேவையகம்)."
+                        } else {
+                            "Internet is on, but $remaining link(s) could not be verified now (DNS/server)."
+                        }
+                    } else {
+                        if (prefs.tamil) "அனைத்து இணைப்புகளும் சரிபார்க்கப்பட்டன ✓" else "All recent SMS links are verified ✓"
+                    }
                 }
                 return@launch
             }
@@ -465,12 +474,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             NetworkReconnectMonitor.drainPendingQueueNow(ctx, announceVoice = true)
             refreshAll()
             val unsafeCount = updated.count { it.verdict == LinkVerdict.UNSAFE }
+            val safeCount = updated.count { it.verdict == LinkVerdict.SAFE }
+            val pendingCount = updated.count { it.verdict == LinkVerdict.PENDING_OFFLINE || it.verdict == LinkVerdict.PENDING_INTERNET_OFF }
             // Danger is always reported; a plain "verified N" summary only for a manual scan.
             if (isManual || unsafeCount > 0) {
                 _statusBanner.value = if (prefs.tamil) {
-                    "${updated.size} இணைப்புகள் சரிபார்க்கப்பட்டன · ஆபத்தானவை: $unsafeCount"
+                    "சரிபார்க்கப்பட்டவை: ${safeCount + unsafeCount} · ஆபத்து: $unsafeCount · உறுதி செய்ய முடியாதவை: $pendingCount"
                 } else {
-                    "Verified ${updated.size} links · Unsafe threats caught: $unsafeCount"
+                    "Verified: ${safeCount + unsafeCount} · Unsafe: $unsafeCount · Could not verify now: $pendingCount"
                 }
             }
         }
@@ -528,12 +539,37 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val ctx = getApplication<Application>()
         val prefs = prefsFlow.value
         viewModelScope.launch(Dispatchers.IO) {
+            val internetSettingOn = prefs.internetEnabled
+            val hasValidated = com.universalrp.smsguard.data.SmsRepository.hasValidatedInternet(ctx)
             val count = NetworkReconnectMonitor.drainPendingQueueNow(ctx, announceVoice = true)
             refreshAll()
-            _statusBanner.value = if (count > 0) {
-                if (prefs.tamil) "$count காத்திருந்த இணைப்புகள் சரிபார்க்கப்பட்டன ✓" else "Verified $count queued links ✓"
-            } else {
-                if (prefs.tamil) "இணைய இணைப்பைச் சரிபார்க்கவும்" else "Check internet connection & Internet ON switch"
+            val remaining = GuardSettingsStore.getPendingQueue(ctx).size
+            _statusBanner.value = when {
+                count > 0 -> if (prefs.tamil) {
+                    "$count காத்திருந்த இணைப்புகள் சரிபார்க்கப்பட்டன ✓"
+                } else {
+                    "Verified $count queued links ✓"
+                }
+                !internetSettingOn -> if (prefs.tamil) {
+                    "செயலியின் Internet அமைப்பு OFF — Controls-ல் Internet ON செய்யவும்"
+                } else {
+                    "App Internet is OFF — turn Internet ON in Controls"
+                }
+                !hasValidated -> if (prefs.tamil) {
+                    "இணைய இணைப்பு இல்லை — Wi-Fi / mobile data சரிபார்க்கவும்"
+                } else {
+                    "No internet connection — check Wi-Fi / mobile data"
+                }
+                remaining > 0 -> if (prefs.tamil) {
+                    "இணையம் உள்ளது, ஆனால் இணைப்பை இப்போது உறுதிப்படுத்த முடியவில்லை (DNS/சேவையகம்). பின்னர் மீண்டும் முயற்சிக்கும்."
+                } else {
+                    "Internet is on, but this link could not be verified now (DNS/server). It will retry later."
+                }
+                else -> if (prefs.tamil) {
+                    "சரிபார்க்க காத்திருக்கும் இணைப்பு இல்லை"
+                } else {
+                    "No pending links to verify"
+                }
             }
         }
     }

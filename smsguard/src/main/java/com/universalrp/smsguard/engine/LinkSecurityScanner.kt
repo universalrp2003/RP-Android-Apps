@@ -758,10 +758,21 @@ object LinkSecurityScanner {
                 } catch (_: Exception) {
                     false
                 }
-                return if (internetAlive) {
-                    ThreatDnsVerdict.DOMAIN_DOES_NOT_EXIST
-                } else {
-                    ThreatDnsVerdict.NETWORK_UNAVAILABLE
+                if (!internetAlive) return ThreatDnsVerdict.NETWORK_UNAVAILABLE
+
+                // System DNS failed but internet is alive. Some ISP/resolvers return NXDOMAIN
+                // or fail intermittently for real domains; confirm with a public DoH lookup
+                // before declaring the domain non-existent.
+                val dohExists = queryDohDomainExists(host)
+                when (dohExists) {
+                    true -> {
+                        // Domain exists per public DoH, but system DNS failed to resolve it.
+                        // Do not bypass system DNS for the actual connection; report as unavailable
+                        // so the link stays unverified (not falsely "dead"/unsafe).
+                        return ThreatDnsVerdict.NETWORK_UNAVAILABLE
+                    }
+                    false -> return ThreatDnsVerdict.DOMAIN_DOES_NOT_EXIST
+                    null -> return ThreatDnsVerdict.NETWORK_UNAVAILABLE
                 }
             }
 
@@ -789,6 +800,33 @@ object LinkSecurityScanner {
             }
 
             return ThreatDnsVerdict.NETWORK_UNAVAILABLE
+        }
+
+        /**
+         * Returns true when public DoH says the domain exists (NOERROR + answer),
+         * false when NXDOMAIN, or null when inconclusive/unreachable.
+         */
+        private fun queryDohDomainExists(host: String): Boolean? {
+            val encoded = try { URLEncoder.encode(host, "UTF-8") } catch (_: Exception) { host }
+            val endpoints = listOf(
+                "https://cloudflare-dns.com/dns-query?name=$encoded&type=A",
+                "https://dns.google/resolve?name=$encoded&type=A",
+            )
+            var sawInconclusive = false
+            for (endpoint in endpoints) {
+                val json = fetchDohJson(endpoint, timeoutMs = 1500) ?: run {
+                    sawInconclusive = true
+                    continue
+                }
+                val status = json.optInt("Status", -1)
+                val answers = json.optJSONArray("Answer")?.length() ?: 0
+                when (status) {
+                    0 -> if (answers > 0) return true else sawInconclusive = true
+                    3 -> return false // NXDOMAIN
+                    else -> sawInconclusive = true
+                }
+            }
+            return if (sawInconclusive) null else null
         }
 
         private fun isCloudflareSecurityBlocked(sec: JSONObject): Boolean {
