@@ -138,6 +138,7 @@ jobs:
           SHA: ${{ needs.candidate.outputs.sha }}
         run: |
           set -euo pipefail
+          python3 tools/verify_release_signing_policy.py --fresh-install
           apk=Daily-Collection-v1.0.apk
           tag=daily-collection-v1.0
           cp /tmp/tested/Daily-Collection-v1.0-test.apk "$apk"
