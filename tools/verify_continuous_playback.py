@@ -46,6 +46,10 @@ def verify(data):
     need('pulse', 'codec.flush()')
     # The saved pause must survive a seek: a rebuilt track only starts when playback is not paused.
     need('pulse', 'if (!paused) track.play()')
+    # 1.13: the song list is tappable, and a tap plays that row of the queue that is on screen.
+    need('pulse_ui', 'onPlay = { vm.playAt(it) }')
+    need('pulse_ui', '.clickable(onClickLabel = playLabel) { onPlay(index) }')
+    need('pulse', 'fun playAt(index: Int) { if (index in queue.indices) playQueue(queue, index) }')
     need('radio', 'c.shuffleModeEnabled = _state.value.localShuffle')
     need('radio', 'c.repeatMode = _state.value.localRepeat')
     need('radio', 'c.shuffleModeEnabled = false')

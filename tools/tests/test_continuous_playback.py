@@ -38,6 +38,14 @@ class ContinuousPlaybackGateTest(unittest.TestCase):
         data['pulse'] = data['pulse'].replace('if (!paused) track.play()', 'track.play()')
         with self.assertRaises(ValueError): gate.verify(data)
 
+    def test_song_list_rows_must_play_the_tapped_song(self):
+        data = gate.sources()
+        data['pulse_ui'] = data['pulse_ui'].replace('{ onPlay(index) }', '{ }')
+        with self.assertRaises(ValueError): gate.verify(data)
+        data = gate.sources()
+        data['pulse'] = data['pulse'].replace('playQueue(queue, index) }', 'playQueue(queue, 0) }')
+        with self.assertRaises(ValueError): gate.verify(data)
+
     def test_offline_queue_must_not_fall_back_to_streaming(self):
         data = gate.sources()
         data['podcast'] = data['podcast'].replace('0, store.queueOfflineOnly)', '0, false)')

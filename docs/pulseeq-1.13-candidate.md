@@ -17,6 +17,9 @@ needs the owner's explicit go-ahead.
 | `audio/PlayerSeek.kt` | Pure seek arithmetic: clamp to the song, landed position, position after N frames. |
 | `audio/PlayerEngine.kt` | `seekTo(ms)` posts a request; the audio thread applies it. |
 | `EqViewModel.kt` | `playFolder(treeUri)` lists on `Dispatchers.IO`, then starts the queue; `seekTo(ms)`. |
+| `ui/PlayerScreen.kt` (second round) | Owner feedback on the first phone build: the five text buttons became symbol buttons (previous, play / pause, next, stop; random, repeat, continuous lit while on; folder and audio-file pickers), the help paragraph and the `What this player does not do` card were removed, and the freed room is a scrolling song list where a tap plays the song. |
+| `audio/PlaylistTitles.kt` | Row names. `SongNames` (pure, JVM-tested) takes the file name from a phone-storage document id, so a folder queue is named without asking the provider; songs picked one by one are asked for their display name on `Dispatchers.IO`. |
+| `audio/PlayerEngine.kt`, `EqViewModel.kt` (second round) | `queueSnapshot`, `currentIndex`, `queueVersion`, `playAt(index)`; `preloadQueue()` loads the saved queue at start without playing so the list is not empty after a restart. The ViewModel rebuilds the names only when `queueVersion` changes. Each mode change is also said in a short message, because the symbols carry no words. |
 | `shared/.../AppLanguage.kt`, `AppGuides.kt` | Tamil strings and both guide topics. The guide no longer says a drag-to-seek control is missing. |
 
 ## How the seek works
@@ -65,17 +68,25 @@ CI on source `ffd05b3`:
 - Candidate bytes from run 49085034802 (artifact `pulseeq-apk`): `PulseEQ-v1.13.apk`, 12,214,945 bytes, SHA-256 `e55016fff4a69104271a29909a52221930cda3164cac0a1b50650d2cd711bd39`. It is signed with the stable key, so it installs over 1.12 in place for a phone test.
 - Builds are not byte-reproducible: run 49082955626 produced `90d7046e…` from the same app code. Every Build APK run rewrites `docs/candidate-build-digests.md`, so publication must promote the bytes of the run that was phone-tested, not a rebuild.
 
-**Not verified:** this build has not been installed on a phone. CI compiles it, runs the JVM tests and
-inspects the APK; it cannot hear audio or drive the system folder picker.
+**Phone evidence so far (owner's phone, earlier 1.13 build from run 49085034802, before the song list
+and symbol buttons):** a 76-song folder loaded, a song played, and the slider showed `1:16 / 4:59`.
+The owner reported nothing else from the checklist, so the rest stays unverified.
+
+**Not verified:** the build with the song list and symbol buttons has not been installed on a phone.
+CI compiles it, runs the JVM tests and inspects the APK; it cannot hear audio, drive the system folder
+picker or show how the list scrolls. The CI evidence above is for the first round; the run for the
+second round is named in `AGENTS.md` once it has finished.
 
 ## Phone checklist before publication
 
-1. Player → `Choose a folder` → `Downloads/YTDLnis/Audio` → `Use this folder` → `Allow`. All songs queue; the count shown beside `Continuous` matches the folder.
-2. Songs play in file-manager name order; `Next song` / `Previous song` follow that order.
-3. Drag the slider while playing: the left time follows the finger, sound jumps once on release, and there is no burst of the old position.
-4. Pause, drag, then `Play / pause`: it resumes from the new time and did not start playing by itself.
-5. Drag to the very end: the next song starts (with Continuous on).
-6. Seek, then let the song finish normally: the next song starts within about a second, not after a five-second gap.
-7. Force-stop the app, reopen, `Play / pause`: the saved folder queue opens without asking for access again.
-8. An `.m4a`, an `.mp3` and, if available, an `.opus` or `.flac` each seek correctly.
-9. Tamil language: both buttons and the help text fit without clipping.
+1. Player → folder symbol → `Downloads/YTDLnis/Audio` → `Use this folder` → `Allow`. All songs queue; the number beside `Playlist` matches the folder.
+2. The song list scrolls inside its own area, and the page above it can still be scrolled.
+3. Tap a song in the list: it plays, and its row is lit. Long names wrap to two lines without clipping.
+4. Let a song finish, or use the next / previous symbols: the lit row moves with the player and stays in view.
+5. Random, Repeat and Continuous symbols: each lights up while on, Repeat shows a small 1 for repeat-one, and a short message names the new state.
+6. Drag the slider while playing: the left time follows the finger, sound jumps once on release, and there is no burst of the old position.
+7. Pause, drag, then play: it resumes from the new time and did not start playing by itself.
+8. Drag to the very end: the next song starts (with Continuous on). Seek, then let the song finish normally: the next song starts within about a second.
+9. Force-stop the app and reopen: the song list is already shown, nothing plays by itself, and play opens the saved queue without asking for access again.
+10. `Choose audio files` (music-library symbol) with several songs: the list shows their names, not numbers or codes.
+11. Tamil language: the list heading and the mode messages are in Tamil; TalkBack reads a name for every symbol.

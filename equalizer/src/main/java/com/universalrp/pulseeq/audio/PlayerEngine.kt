@@ -88,6 +88,13 @@ class PlayerEngine(private val context: Context, private val eq: EqEngine) {
         private set
     val currentUri: Uri? get() = queue.getOrNull(queueIndex)
     val queueSize: Int get() = queue.size
+    /** The songs of the queue in play order, for the on-screen playlist. */
+    val queueSnapshot: List<Uri> get() = queue
+    /** Position of the current song in [queueSnapshot]. */
+    val currentIndex: Int get() = queueIndex
+    /** Goes up whenever a different set of songs is loaded, so the playlist knows to redraw. */
+    @Volatile var queueVersion = 0
+        private set
     fun toggleRandom() { randomMode = !randomMode; queuePrefs.edit().putBoolean("random", randomMode).apply() }
     fun cycleRepeat() { repeatMode = (repeatMode + 1) % 3; queuePrefs.edit().putInt("repeat", repeatMode).apply() }
     fun playQueue(uris: List<Uri>, start: Int = 0) {
@@ -95,20 +102,36 @@ class PlayerEngine(private val context: Context, private val eq: EqEngine) {
         if (selected.isEmpty()) return
         stop(notify = false)
         if (worker?.isAlive == true) { fail("Previous audio is stopping; please try again."); return }
+        if (selected != queue) queueVersion++
         queue = selected
         queueIndex = start.coerceIn(0, queue.lastIndex)
         persistQueue()
         startWorker()
     }
+    private fun savedQueue(): List<Uri> = runCatching {
+        val array = org.json.JSONArray(queuePrefs.getString("uris", "[]"))
+        (0 until array.length().coerceAtMost(1000)).map { Uri.parse(array.getString(it)) }
+    }.getOrDefault(emptyList())
     fun restoreQueue(): Boolean {
-        val restored = runCatching {
-            val array = org.json.JSONArray(queuePrefs.getString("uris", "[]"))
-            (0 until array.length().coerceAtMost(1000)).map { Uri.parse(array.getString(it)) }
-        }.getOrDefault(emptyList())
+        val restored = savedQueue()
         if (restored.isEmpty()) return false
         playQueue(restored, queuePrefs.getInt("index", 0))
         return true
     }
+    /**
+     * Loads the saved queue so the playlist can be shown when the app opens. Nothing starts
+     * playing; a queue that is already loaded is left alone.
+     */
+    fun preloadQueue() {
+        if (queue.isNotEmpty() || worker?.isAlive == true) return
+        val saved = savedQueue().distinct().filter { it.scheme in listOf("content", "file") }
+        if (saved.isEmpty()) return
+        queue = saved
+        queueIndex = queuePrefs.getInt("index", 0).coerceIn(0, saved.lastIndex)
+        queueVersion++
+    }
+    /** Plays the song at [index] of the current queue: a tap on a playlist row. */
+    fun playAt(index: Int) { if (index in queue.indices) playQueue(queue, index) }
     fun nextTrack() {
         val next = com.universalrp.updates.PlaybackOrder.next(queue.size, queueIndex, if (repeatMode == 1) 0 else repeatMode, randomMode)
         if (next >= 0) playQueue(queue, next)

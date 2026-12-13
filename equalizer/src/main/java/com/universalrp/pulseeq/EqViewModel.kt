@@ -18,10 +18,12 @@ import com.universalrp.pulseeq.audio.EqSettings
 import com.universalrp.pulseeq.audio.EqSettingsCodec
 import com.universalrp.pulseeq.audio.EqStats
 import com.universalrp.pulseeq.audio.PlayerEngine
+import com.universalrp.pulseeq.audio.PlaylistTitles
 import com.universalrp.pulseeq.audio.Presets
 import com.universalrp.pulseeq.service.EqService
 import com.universalrp.updates.AppStrings
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -63,6 +65,10 @@ data class EqUiState(
     val queueSize: Int = 0,
     /** True while a chosen folder is being read for songs. */
     val folderBusy: Boolean = false,
+    /** Names of the queued songs in play order, for the tappable playlist. */
+    val playlist: List<String> = emptyList(),
+    /** Row of [playlist] that is loaded in the player, or -1 when the queue is empty. */
+    val queueIndex: Int = -1,
     // diagnostics
     val engineInfo: String = "",
     val message: String? = null,
@@ -86,15 +92,30 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
             ledBrightness = settings.ledBrightness,
             lastUri = settings.lastUri,
             lastTitle = settings.lastTitle,
+            // The mode symbols must show the saved choice from the first frame.
+            continuous = player.continuous,
+            randomMode = player.randomMode,
+            repeatMode = player.repeatMode,
         )
     )
     val state: StateFlow<EqUiState> = _state
 
+    /** The queue the on-screen playlist was built from; see [syncPlaylist]. */
+    private var playlistVersion = -1
+    private var playlistJob: Job? = null
+
     init {
         EqCore.refreshFromSettings(ctx)
+        // Show the saved songs straight away; nothing plays until the user asks.
+        player.preloadQueue()
         refresh()
+        syncPlaylist()
         player.onStateChanged = { st ->
-            player.currentUri?.let { settings.lastUri = it.toString(); settings.lastTitle = player.title }
+            player.currentUri?.let {
+                settings.lastUri = it.toString()
+                // Stop clears the engine's title; keep the last real name on screen instead of a blank line.
+                if (player.title.isNotBlank()) settings.lastTitle = player.title
+            }
             mutate { it.copy(playerState = st, lastUri = settings.lastUri, lastTitle = settings.lastTitle) }
         }
         // A light ticker so the transport bar and status stay truthful.
@@ -108,6 +129,7 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
                         randomMode = player.randomMode,
                         repeatMode = player.repeatMode,
                         queueSize = player.queueSize,
+                        queueIndex = currentQueueIndex(),
                         playerTitle = player.title,
                         playerError = player.errorMessage,
                         playerPositionMs = player.positionMs,
@@ -119,7 +141,27 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
                         batteryOptimized = isBatteryOptimized(),
                     )
                 }
+                syncPlaylist()
             }
+        }
+    }
+
+    private fun currentQueueIndex(): Int = if (player.queueSize > 0) player.currentIndex else -1
+
+    /**
+     * Rebuilds the playlist names when a different queue has been loaded. Naming songs that were
+     * picked one by one asks their storage provider, so it runs off the main thread; a newer
+     * queue cancels the naming of an older one.
+     */
+    private fun syncPlaylist() {
+        val version = player.queueVersion
+        if (version == playlistVersion) return
+        playlistVersion = version
+        val songs = player.queueSnapshot
+        playlistJob?.cancel()
+        playlistJob = viewModelScope.launch {
+            val names = withContext(Dispatchers.IO) { PlaylistTitles.resolve(ctx, songs) }
+            mutate { it.copy(playlist = names, queueSize = songs.size, queueIndex = currentQueueIndex()) }
         }
     }
 
@@ -304,6 +346,7 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
         EqService.start(ctx)
         player.playQueue(uris.take(1000))
         settings.lastUri = uris.first().toString()
+        syncPlaylist()
     }
 
     /**
@@ -330,8 +373,16 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
                 settings.lastUri = songs.first().toString()
                 val found = if (songs.size == 1) "1 song found" else "${songs.size} songs found"
                 mutate { it.copy(folderBusy = false, queueSize = player.queueSize, message = AppStrings.translate(found)) }
+                syncPlaylist()
             }
         }
+    }
+
+    /** A tap on a playlist row: play that song now. */
+    fun playAt(index: Int) {
+        EqService.start(ctx)
+        player.playAt(index)
+        mutate { it.copy(queueIndex = currentQueueIndex()) }
     }
 
     /** Moves inside the current song; the slider calls this when the finger lifts. */
@@ -340,11 +391,28 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
         mutate { it.copy(playerPositionMs = player.positionMs) }
     }
 
-    fun toggleContinuous() { player.toggleContinuous(); mutate { it.copy(continuous = player.continuous) } }
-    fun toggleRandom() { player.toggleRandom(); mutate { it.copy(randomMode = player.randomMode) } }
-    fun cycleRepeat() { player.cycleRepeat(); mutate { it.copy(repeatMode = player.repeatMode) } }
-    fun nextTrack() { player.nextTrack() }
-    fun previousTrack() { player.previousTrack() }
+    // The mode buttons are symbols without words, so each change is also said in a short message.
+    fun toggleContinuous() {
+        player.toggleContinuous()
+        val said = if (player.continuous) AppStrings.translate("Continuous: on") else AppStrings.translate("Continuous: off")
+        mutate { it.copy(continuous = player.continuous, message = said) }
+    }
+    fun toggleRandom() {
+        player.toggleRandom()
+        val said = if (player.randomMode) AppStrings.translate("Random: on") else AppStrings.translate("Random: off")
+        mutate { it.copy(randomMode = player.randomMode, message = said) }
+    }
+    fun cycleRepeat() {
+        player.cycleRepeat()
+        val said = when (player.repeatMode) {
+            1 -> AppStrings.translate("Repeat: one")
+            2 -> AppStrings.translate("Repeat: all")
+            else -> AppStrings.translate("Repeat: off")
+        }
+        mutate { it.copy(repeatMode = player.repeatMode, message = said) }
+    }
+    fun nextTrack() { player.nextTrack(); mutate { it.copy(queueIndex = currentQueueIndex()) } }
+    fun previousTrack() { player.previousTrack(); mutate { it.copy(queueIndex = currentQueueIndex()) } }
 
     fun playFile(uri: Uri) {
         try {

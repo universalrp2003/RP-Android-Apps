@@ -169,6 +169,8 @@ object AppStrings {
         "Choose audio files" to "ஒலிக் கோப்புகளைத் தேர்ந்தெடு",
         "Reading the folder…" to "கோப்புறையைப் படிக்கிறது…",
         "Song position" to "பாடல் நேரம்",
+        "Playlist" to "பாடல் பட்டியல்",
+        "No songs yet. Tap the folder symbol to choose a song folder." to "இன்னும் பாடல்கள் இல்லை. பாடல் கோப்புறையைத் தேர்ந்தெடுக்க கோப்புறை சின்னத்தைத் தொடவும்.",
         "1 song found" to "1 பாடல் கண்டறியப்பட்டது",
         "No audio files were found in that folder." to "அந்தக் கோப்புறையில் ஒலிக் கோப்புகள் இல்லை.",
         "Could not read that folder." to "அந்தக் கோப்புறையைப் படிக்க முடியவில்லை.",
