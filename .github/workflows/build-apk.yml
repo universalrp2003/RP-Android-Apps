@@ -1,4 +1,8 @@
 # GitHub Actions workflow: builds four maintained apps as candidates and publishes at most one selected app; also compiles the isolated Secret Message preview (debug/test only). Oor Arivippu has a separate release workflow.
+# One run builds only the apps it is about: the app picked in a manual run, the app named by a
+# publish marker or a single-app marker such as [pulseeq-113-only], or the app whose folder
+# changed. Shared code, or a change that names no app, still builds every app. The choice is
+# made by tools/select_build_apps.py and each app uploads only its own artifact.
 # - Live Guard / CleanSweep (:cleaner)
 # - Ramesh Radio (:radio)
 # - PulseEQ (:equalizer)
@@ -58,7 +62,7 @@ on:
   workflow_dispatch:
     inputs:
       app:
-        description: 'Select exactly one app for this candidate or release run'
+        description: 'Build one app. Use "all" to build and check every app together; "all" cannot publish.'
         required: true
         type: choice
         options:
@@ -66,6 +70,7 @@ on:
           - radio
           - equalizer
           - vocalremover
+          - all
       publish:
         description: 'Publish only the selected app after all gates pass (off for candidate-only verification)'
         required: false
@@ -96,6 +101,29 @@ jobs:
         with:
           # The release-receipt regression suite checks published tag history.
           fetch-depth: 0
+
+      # One app per run. A PulseEQ change used to rebuild Live Guard, Ramesh Radio and Vocal
+      # Remover too, upload all their APKs, and stop when an untouched app failed. The rules
+      # are in tools/select_build_apps.py; when in doubt it builds every app.
+      - name: Choose the apps this run builds
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_APP: ${{ inputs.app }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          subject="$(git log -1 --format=%s)"
+          args=(--event "$EVENT_NAME" --input-app "${INPUT_APP:-}" --subject "$subject")
+          # The files this push changed. A new branch, a tag or a force push has no usable
+          # "before" commit; the script then builds every app.
+          if [[ "$EVENT_NAME" == "push" && "${BEFORE_SHA:-}" =~ ^[0-9a-f]{40}$ && ! "$BEFORE_SHA" =~ ^0+$ ]] \
+             && git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+            git diff --name-only "$BEFORE_SHA" "$GITHUB_SHA" > "$RUNNER_TEMP/changed-files.txt"
+            args+=(--changed-files "$RUNNER_TEMP/changed-files.txt")
+          fi
+          python3 tools/select_build_apps.py "${args[@]}" \
+            --github-output "$GITHUB_OUTPUT" --github-env "$GITHUB_ENV" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Set up JDK 17
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6 (SHA-pinned)
@@ -293,16 +321,32 @@ jobs:
           # local-only preview: run its policy tests and build only its debug APK. It is
           # deliberately excluded from every release/bundle task below. Vocal Remover is
           # standalone and distributed by direct APK download, so it has no Play bundle.
-          gradle :cleaner:testDebugUnitTest :cleaner:testReleaseUnitTest :radio:testDebugUnitTest :radio:testReleaseUnitTest :equalizer:testDebugUnitTest :equalizer:testReleaseUnitTest :vocalremover:testDebugUnitTest :vocalremover:testReleaseUnitTest :secretmessage:testDebugUnitTest :expensetracker:testDebugUnitTest :voicenotes:testDebugUnitTest :vasanthi:testDebugUnitTest :podcast:testDebugUnitTest :launcher:testDebugUnitTest assembleDebug :cleaner:assembleRelease :radio:assembleRelease :equalizer:assembleRelease :vocalremover:assembleRelease :expensetracker:assembleRelease :voicenotes:assembleRelease :vasanthi:assembleRelease :podcast:assembleRelease :launcher:assembleRelease :cleaner:bundleRelease :radio:bundleRelease :equalizer:bundleRelease --no-daemon 2>&1 | tee build.log
+          if [ "$BUILD_ALL" = "true" ]; then
+            gradle :cleaner:testDebugUnitTest :cleaner:testReleaseUnitTest :radio:testDebugUnitTest :radio:testReleaseUnitTest :equalizer:testDebugUnitTest :equalizer:testReleaseUnitTest :vocalremover:testDebugUnitTest :vocalremover:testReleaseUnitTest :secretmessage:testDebugUnitTest :expensetracker:testDebugUnitTest :voicenotes:testDebugUnitTest :vasanthi:testDebugUnitTest :podcast:testDebugUnitTest :launcher:testDebugUnitTest assembleDebug :cleaner:assembleRelease :radio:assembleRelease :equalizer:assembleRelease :vocalremover:assembleRelease :expensetracker:assembleRelease :voicenotes:assembleRelease :vasanthi:assembleRelease :podcast:assembleRelease :launcher:assembleRelease :cleaner:bundleRelease :radio:bundleRelease :equalizer:bundleRelease --no-daemon 2>&1 | tee build.log
+          else
+            # One app: its debug and release unit tests, both APKs and, for the three
+            # store-packaged apps, the bundle. Nothing from any other app is compiled.
+            tasks=()
+            for app in $BUILD_APPS; do
+              tasks+=(":$app:testDebugUnitTest" ":$app:testReleaseUnitTest" ":$app:assembleDebug" ":$app:assembleRelease")
+              if [ "$app" != "vocalremover" ]; then tasks+=(":$app:bundleRelease"); fi
+            done
+            echo "Gradle tasks for this run: ${tasks[*]}"
+            gradle "${tasks[@]}" --no-daemon 2>&1 | tee build.log
+          fi
 
       - name: Verify required CleanSweep regression suites
+        if: ${{ steps.scope.outputs.cleaner == 'true' }}
         run: python3 tools/verify_cleaner_regressions.py
 
       - name: Verify Vocal Remover recovery and export regression suites
+        if: ${{ steps.scope.outputs.vocalremover == 'true' }}
         run: python3 tools/verify_vocalremover_reliability.py
 
       - name: Upload unit-test reports
-        if: always()
+        # A one-app run keeps its artifact list to that app's APK; the reports are still
+        # uploaded when such a run fails, which is when they are needed.
+        if: ${{ always() && (steps.scope.outputs.all == 'true' || failure()) }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         with:
           retention-days: 14
@@ -310,6 +354,7 @@ jobs:
           path: |
             cleaner/build/test-results/test*UnitTest/*.xml
             radio/build/test-results/test*UnitTest/*.xml
+            equalizer/build/test-results/test*UnitTest/*.xml
             vocalremover/build/test-results/test*UnitTest/*.xml
             secretmessage/product/build/test-results/testDebugUnitTest/*.xml
             expensetracker/build/test-results/testDebugUnitTest/*.xml
@@ -324,30 +369,43 @@ jobs:
           exec > >(tee verify.log) 2>&1
           WORK=$(mktemp -d)
 
+          # One run builds only the apps chosen by "Choose the apps this run builds".
+          # Every check below is skipped for an app that was not built in this run, and
+          # nothing is skipped for an app that was.
+          want() { case " ${BUILD_APPS:-cleaner radio equalizer vocalremover} " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
+          all_apps() { [ "${BUILD_ALL:-true}" = "true" ]; }
+          echo "Apps verified in this run: ${BUILD_APPS:-cleaner radio equalizer vocalremover}"
+
           echo "=== APK files ==="
           for m in cleaner equalizer radio vocalremover; do
             ls -la "$m/build/outputs/apk/debug/" || true
           done
-          ls -la secretmessage/product/build/outputs/apk/debug/
+          # The Secret Message preview is compiled only by a run that builds every app.
+          if all_apps; then
+            ls -la secretmessage/product/build/outputs/apk/debug/
 
-          SECRET_MESSAGE_PREVIEW=$(ls secretmessage/product/build/outputs/apk/debug/*.apk | head -1)
-          test -n "$SECRET_MESSAGE_PREVIEW" || { echo "FAIL: Secret Message local preview debug APK was not produced"; exit 1; }
-          if compgen -G "secretmessage/product/build/outputs/apk/release/*.apk" >/dev/null; then
-            echo "FAIL: the Secret Message local preview must not produce a release APK"; exit 1
+            SECRET_MESSAGE_PREVIEW=$(ls secretmessage/product/build/outputs/apk/debug/*.apk | head -1)
+            test -n "$SECRET_MESSAGE_PREVIEW" || { echo "FAIL: Secret Message local preview debug APK was not produced"; exit 1; }
+            if compgen -G "secretmessage/product/build/outputs/apk/release/*.apk" >/dev/null; then
+              echo "FAIL: the Secret Message local preview must not produce a release APK"; exit 1
+            fi
           fi
 
-          CLEANER=$(ls cleaner/build/outputs/apk/debug/*.apk | head -1)
-          EQ=$(ls equalizer/build/outputs/apk/debug/*.apk | head -1)
-          RADIO=$(ls radio/build/outputs/apk/debug/*.apk | head -1)
-          VOCAL_REMOVER=$(ls vocalremover/build/outputs/apk/debug/*.apk | head -1)
-          VOCAL_REMOVER_REL=$(ls vocalremover/build/outputs/apk/release/*.apk | head -1)
-          test -n "$VOCAL_REMOVER" || { echo "FAIL: Vocal Remover debug APK was not produced"; exit 1; }
-          test -n "$VOCAL_REMOVER_REL" || { echo "FAIL: Vocal Remover signed release APK was not produced"; exit 1; }
-          if compgen -G "vocalremover/build/outputs/bundle/release/*.aab" >/dev/null; then
-            echo "FAIL: Vocal Remover is distributed as a standalone direct-download APK, not a Play bundle"
-            exit 1
+          CLEANER=""; EQ=""; RADIO=""; VOCAL_REMOVER=""; VOCAL_REMOVER_REL=""
+          if want cleaner; then CLEANER=$(ls cleaner/build/outputs/apk/debug/*.apk | head -1); fi
+          if want equalizer; then EQ=$(ls equalizer/build/outputs/apk/debug/*.apk | head -1); fi
+          if want radio; then RADIO=$(ls radio/build/outputs/apk/debug/*.apk | head -1); fi
+          if want vocalremover; then
+            VOCAL_REMOVER=$(ls vocalremover/build/outputs/apk/debug/*.apk | head -1)
+            VOCAL_REMOVER_REL=$(ls vocalremover/build/outputs/apk/release/*.apk | head -1)
+            test -n "$VOCAL_REMOVER" || { echo "FAIL: Vocal Remover debug APK was not produced"; exit 1; }
+            test -n "$VOCAL_REMOVER_REL" || { echo "FAIL: Vocal Remover signed release APK was not produced"; exit 1; }
+            if compgen -G "vocalremover/build/outputs/bundle/release/*.aab" >/dev/null; then
+              echo "FAIL: Vocal Remover is distributed as a standalone direct-download APK, not a Play bundle"
+              exit 1
+            fi
+            echo "OK: standalone Vocal Remover debug + release APKs: $VOCAL_REMOVER / $VOCAL_REMOVER_REL"
           fi
-          echo "OK: standalone Vocal Remover debug + release APKs: $VOCAL_REMOVER / $VOCAL_REMOVER_REL"
 
           # The user-facing updaters use these exact signed release APKs.
           CLEANER_REL=$(ls cleaner/build/outputs/apk/release/*.apk 2>/dev/null | head -1 || true)
@@ -357,6 +415,7 @@ jobs:
           echo "=== Google Play bundles (.aab) for the three store-packaged apps ==="
           for b in "cleaner|CleanSweep" "equalizer|PulseEQ" "radio|Ramesh-Radio"; do
             mod="${b%%|*}"; pretty="${b##*|}"
+            want "$mod" || continue
             aab=$(ls "$mod"/build/outputs/bundle/release/*.aab 2>/dev/null | head -1 || true)
             if [ -z "$aab" ]; then
               echo "FAIL: no .aab bundle for $mod - Google Play cannot take an APK"
@@ -367,8 +426,16 @@ jobs:
             echo "OK: ${pretty}-v${ver}.aab inside the build"
           done
 
+          # The signed release APKs of the apps built in this run. An app that was chosen but
+          # produced no release APK stays in the list as an empty entry and fails below.
+          RELS=()
+          if want cleaner; then RELS+=("$CLEANER_REL"); fi
+          if want radio; then RELS+=("$RADIO_REL"); fi
+          if want equalizer; then RELS+=("$EQ_REL"); fi
+          if want vocalremover; then RELS+=("$VOCAL_REMOVER_REL"); fi
+
           echo "=== signed release APKs ==="
-          for rel in "$CLEANER_REL" "$RADIO_REL" "$EQ_REL" "$VOCAL_REMOVER_REL"; do
+          for rel in "${RELS[@]}"; do
             if [ -z "$rel" ]; then
               echo "FAIL: a release APK was not produced - stores cannot use the debug build"
               exit 1
@@ -384,28 +451,30 @@ jobs:
             echo "FAIL: aapt2 not found, cannot verify the app icons"
             exit 1
           fi
-          PREVIEW_BADGING=$("$AAPT" dump badging "$SECRET_MESSAGE_PREVIEW")
-          echo "$PREVIEW_BADGING" | grep -Fq "application-label:'Secret Message Preview (NOT SECURE)'" || {
-            echo "FAIL: Secret Message preview APK is missing its explicit not-secure label"; exit 1;
-          }
-          AAPT_LEGACY="$(dirname "$AAPT")/aapt"
-          if [ ! -x "$AAPT_LEGACY" ]; then
-            echo "FAIL: legacy aapt is needed to verify merged APK permissions"; exit 1
+          if all_apps; then
+            PREVIEW_BADGING=$("$AAPT" dump badging "$SECRET_MESSAGE_PREVIEW")
+            echo "$PREVIEW_BADGING" | grep -Fq "application-label:'Secret Message Preview (NOT SECURE)'" || {
+              echo "FAIL: Secret Message preview APK is missing its explicit not-secure label"; exit 1;
+            }
+            AAPT_LEGACY="$(dirname "$AAPT")/aapt"
+            if [ ! -x "$AAPT_LEGACY" ]; then
+              echo "FAIL: legacy aapt is needed to verify merged APK permissions"; exit 1
+            fi
+            PREVIEW_PERMISSIONS=$("$AAPT_LEGACY" dump permissions "$SECRET_MESSAGE_PREVIEW")
+            echo "=== Secret Message preview merged APK permissions ==="
+            if [ -n "$PREVIEW_PERMISSIONS" ]; then printf '%s\n' "$PREVIEW_PERMISSIONS"; else echo "(none reported)"; fi
+            {
+              echo '### Secret Message preview merged APK permissions'
+              echo '```text'
+              if [ -n "$PREVIEW_PERMISSIONS" ]; then printf '%s\n' "$PREVIEW_PERMISSIONS"; else echo '(none reported)'; fi
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            if printf '%s\n' "$PREVIEW_PERMISSIONS" | grep -Eq 'android.permission.(INTERNET|ACCESS_NETWORK_STATE|CHANGE_NETWORK_STATE)'; then
+              echo "FAIL: Secret Message local preview unexpectedly includes a network permission"; exit 1
+            fi
+            echo "OK: Secret Message debug preview is labelled NOT SECURE and includes no network permission"
           fi
-          PREVIEW_PERMISSIONS=$("$AAPT_LEGACY" dump permissions "$SECRET_MESSAGE_PREVIEW")
-          echo "=== Secret Message preview merged APK permissions ==="
-          if [ -n "$PREVIEW_PERMISSIONS" ]; then printf '%s\n' "$PREVIEW_PERMISSIONS"; else echo "(none reported)"; fi
-          {
-            echo '### Secret Message preview merged APK permissions'
-            echo '```text'
-            if [ -n "$PREVIEW_PERMISSIONS" ]; then printf '%s\n' "$PREVIEW_PERMISSIONS"; else echo '(none reported)'; fi
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          if printf '%s\n' "$PREVIEW_PERMISSIONS" | grep -Eq 'android.permission.(INTERNET|ACCESS_NETWORK_STATE|CHANGE_NETWORK_STATE)'; then
-            echo "FAIL: Secret Message local preview unexpectedly includes a network permission"; exit 1
-          fi
-          echo "OK: Secret Message debug preview is labelled NOT SECURE and includes no network permission"
-          for rel in "$CLEANER_REL" "$RADIO_REL" "$EQ_REL" "$VOCAL_REMOVER_REL"; do
+          for rel in "${RELS[@]}"; do
             bad=$("$AAPT" dump badging "$rel" || true)
             icon=$(printf '%s\n' "$bad" | sed -n "s/^application:.*icon='\([^']*\)'.*/\1/p" | head -1)
             dens=$(printf '%s\n' "$bad" | grep -c "^application-icon-" || true)
@@ -423,42 +492,50 @@ jobs:
 
           echo "=== Package info ==="
           if [ -n "$AAPT" ]; then
-            "$AAPT" dump badging "$CLEANER" | head -1 || true
-            "$AAPT" dump badging "$EQ" | head -1 || true
-            "$AAPT" dump badging "$RADIO" | head -1 || true
-            EQ_DEBUG_BADGING=$("$AAPT" dump badging "$EQ")
-            echo "$EQ_DEBUG_BADGING" | grep -Fq "package: name='com.universalrp.pulseeq.debug'" || {
-              echo "FAIL: PulseEQ debug APK must use the isolated .debug application ID"; exit 1;
-            }
-            echo "$EQ_DEBUG_BADGING" | grep -Fq "application-label:'PulseEQ (debug)'" || {
-              echo "FAIL: PulseEQ debug APK is missing its explicit debug label"; exit 1;
-            }
-            echo "$EQ_DEBUG_BADGING" | grep -q "application-debuggable" || {
-              echo "FAIL: PulseEQ debug APK is not marked debuggable"; exit 1;
-            }
-            echo "OK: PulseEQ debug APK has isolated package, debug label, and debuggable flag"
+            if want cleaner; then "$AAPT" dump badging "$CLEANER" | head -1 || true; fi
+            if want equalizer; then "$AAPT" dump badging "$EQ" | head -1 || true; fi
+            if want radio; then "$AAPT" dump badging "$RADIO" | head -1 || true; fi
+            if want equalizer; then
+              EQ_DEBUG_BADGING=$("$AAPT" dump badging "$EQ")
+              echo "$EQ_DEBUG_BADGING" | grep -Fq "package: name='com.universalrp.pulseeq.debug'" || {
+                echo "FAIL: PulseEQ debug APK must use the isolated .debug application ID"; exit 1;
+              }
+              echo "$EQ_DEBUG_BADGING" | grep -Fq "application-label:'PulseEQ (debug)'" || {
+                echo "FAIL: PulseEQ debug APK is missing its explicit debug label"; exit 1;
+              }
+              echo "$EQ_DEBUG_BADGING" | grep -q "application-debuggable" || {
+                echo "FAIL: PulseEQ debug APK is not marked debuggable"; exit 1;
+              }
+              echo "OK: PulseEQ debug APK has isolated package, debug label, and debuggable flag"
+            fi
             # The installed name must be the one the user asked for.
-            CLEANER_LABEL=$("$AAPT" dump badging "$CLEANER" | grep -m1 "application-label:" || true)
-            echo "cleaner label: $CLEANER_LABEL"
-            LABEL=$("$AAPT" dump badging "$RADIO" | grep -m1 "application-label:" || true)
-            echo "radio label: $LABEL"
-            case "$LABEL" in
-              *"Ramesh Radio"*)
-                echo "OK: the built APK is labelled Ramesh Radio"
-                ;;
-              *)
-                echo "FAIL: the radio APK is not labelled Ramesh Radio ($LABEL)"
-                exit 1
-                ;;
-            esac
-            VOCAL_LABEL=$("$AAPT" dump badging "$VOCAL_REMOVER_REL" | grep -m1 "application-label:" || true)
-            echo "vocal-remover label: $VOCAL_LABEL"
-            case "$VOCAL_LABEL" in
-              *"RP VOCAL REMOVER STUDIO"*) echo "OK: the signed APK carries the standalone studio name" ;;
-              *) echo "FAIL: Vocal Remover release label is unexpected ($VOCAL_LABEL)"; exit 1 ;;
-            esac
+            if want cleaner; then
+              CLEANER_LABEL=$("$AAPT" dump badging "$CLEANER" | grep -m1 "application-label:" || true)
+              echo "cleaner label: $CLEANER_LABEL"
+            fi
+            if want radio; then
+              LABEL=$("$AAPT" dump badging "$RADIO" | grep -m1 "application-label:" || true)
+              echo "radio label: $LABEL"
+              case "$LABEL" in
+                *"Ramesh Radio"*)
+                  echo "OK: the built APK is labelled Ramesh Radio"
+                  ;;
+                *)
+                  echo "FAIL: the radio APK is not labelled Ramesh Radio ($LABEL)"
+                  exit 1
+                  ;;
+              esac
+            fi
+            if want vocalremover; then
+              VOCAL_LABEL=$("$AAPT" dump badging "$VOCAL_REMOVER_REL" | grep -m1 "application-label:" || true)
+              echo "vocal-remover label: $VOCAL_LABEL"
+              case "$VOCAL_LABEL" in
+                *"RP VOCAL REMOVER STUDIO"*) echo "OK: the signed APK carries the standalone studio name" ;;
+                *) echo "FAIL: Vocal Remover release label is unexpected ($VOCAL_LABEL)"; exit 1 ;;
+              esac
+            fi
             # A store will not accept a debuggable APK (IzzyOnDroid says so explicitly).
-            for rel in "$CLEANER_REL" "$RADIO_REL" "$EQ_REL" "$VOCAL_REMOVER_REL"; do
+            for rel in "${RELS[@]}"; do
               if "$AAPT" dump badging "$rel" | grep -q "application-debuggable"; then
                 echo "FAIL: $rel carries the debuggable flag - app stores reject that"
                 exit 1
@@ -476,7 +553,7 @@ jobs:
             if [ "$EXPECTED_CERT" != "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d" ]; then
               echo "FAIL: stable signing identity differs from previously published releases"; exit 1
             fi
-            for rel in "$CLEANER_REL" "$RADIO_REL" "$EQ_REL" "$VOCAL_REMOVER_REL"; do
+            for rel in "${RELS[@]}"; do
               # Do not mask signature failures with a pipeline or || true.
               "$APKSIGNER" verify --print-certs "$rel" > "$WORK/signature.txt"
               cat "$WORK/signature.txt"
@@ -495,23 +572,25 @@ jobs:
             done
             # The version in the download filename must match the installable release,
             # and API 26 support must not disappear silently.
-            "$AAPT" dump badging "$CLEANER_REL" > "$WORK/cleaner-release-badging.txt"
-            EXPECTED_CODE=$(sed -nE 's/^[[:space:]]*versionCode = ([0-9]+).*/\1/p' cleaner/build.gradle.kts)
-            EXPECTED_NAME=$(grep -m1 'versionName' cleaner/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/')
-            cat "$WORK/cleaner-release-badging.txt"
-            echo "Expected CleanSweep: versionCode=$EXPECTED_CODE versionName=$EXPECTED_NAME minSdk=26"
-            if ! grep -Fq "versionCode='$EXPECTED_CODE'" "$WORK/cleaner-release-badging.txt"; then
-              echo "FAIL: CleanSweep release versionCode differs from source"; exit 1
+            if want cleaner; then
+              "$AAPT" dump badging "$CLEANER_REL" > "$WORK/cleaner-release-badging.txt"
+              EXPECTED_CODE=$(sed -nE 's/^[[:space:]]*versionCode = ([0-9]+).*/\1/p' cleaner/build.gradle.kts)
+              EXPECTED_NAME=$(grep -m1 'versionName' cleaner/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/')
+              cat "$WORK/cleaner-release-badging.txt"
+              echo "Expected CleanSweep: versionCode=$EXPECTED_CODE versionName=$EXPECTED_NAME minSdk=26"
+              if ! grep -Fq "versionCode='$EXPECTED_CODE'" "$WORK/cleaner-release-badging.txt"; then
+                echo "FAIL: CleanSweep release versionCode differs from source"; exit 1
+              fi
+              if ! grep -Fq "versionName='$EXPECTED_NAME'" "$WORK/cleaner-release-badging.txt"; then
+                echo "FAIL: CleanSweep release versionName differs from source"; exit 1
+              fi
+              # SDK releases use sdkVersion or minSdkVersion, with optional whitespace.
+              # Match the MINIMUM SDK field, not targetSdkVersion or a bare '26' elsewhere.
+              if ! grep -Eiq "(^|[[:space:]])(sdkVersion|minSdkVersion)[[:space:]]*[:=][[:space:]]*['\"]?26(['\"]|[[:space:]]|$)" "$WORK/cleaner-release-badging.txt"; then
+                echo "FAIL: CleanSweep release must declare minimum SDK 26"; exit 1
+              fi
+              echo "OK: CleanSweep release version matches source and still supports API 26"
             fi
-            if ! grep -Fq "versionName='$EXPECTED_NAME'" "$WORK/cleaner-release-badging.txt"; then
-              echo "FAIL: CleanSweep release versionName differs from source"; exit 1
-            fi
-            # SDK releases use sdkVersion or minSdkVersion, with optional whitespace.
-            # Match the MINIMUM SDK field, not targetSdkVersion or a bare '26' elsewhere.
-            if ! grep -Eiq "(^|[[:space:]])(sdkVersion|minSdkVersion)[[:space:]]*[:=][[:space:]]*['\"]?26(['\"]|[[:space:]]|$)" "$WORK/cleaner-release-badging.txt"; then
-              echo "FAIL: CleanSweep release must declare minimum SDK 26"; exit 1
-            fi
-            echo "OK: CleanSweep release version matches source and still supports API 26"
 
             verify_app_version() {
               module="$1"; apk="$2"; required_min_sdk="$3"; app_label="$4"
@@ -528,9 +607,9 @@ jobs:
               grep -Eiq "(^|[[:space:]])(sdkVersion|minSdkVersion)[[:space:]]*[:=][[:space:]]*['\"]?$required_min_sdk(['\"]|[[:space:]]|$)" "$badging_file" || { echo "FAIL: $app_label minSdk in the APK is not $required_min_sdk"; exit 1; }
               echo "OK: $app_label release version=$expected_name code=$expected_code minSdk=$required_min_sdk"
             }
-            verify_app_version radio "$RADIO_REL" 26 "Ramesh Radio"
-            verify_app_version equalizer "$EQ_REL" 26 "PulseEQ"
-            verify_app_version vocalremover "$VOCAL_REMOVER_REL" 29 "RP VOCAL REMOVER STUDIO"
+            if want radio; then verify_app_version radio "$RADIO_REL" 26 "Ramesh Radio"; fi
+            if want equalizer; then verify_app_version equalizer "$EQ_REL" 26 "PulseEQ"; fi
+            if want vocalremover; then verify_app_version vocalremover "$VOCAL_REMOVER_REL" 29 "RP VOCAL REMOVER STUDIO"; fi
           else
             echo "(aapt2 not found; using the Gradle intermediates instead)"
           fi
@@ -538,12 +617,15 @@ jobs:
           # Keep a bounded delivery budget and compatibility with already-installed legacy
           # clients. This is CI sizing only: no app-local APK downloader/installer remains.
           DELIVERY_CAP_MB=128
-          ACTUAL_BYTES=$(stat -c '%s' "$CLEANER_REL")
-          test "$ACTUAL_BYTES" -le "$((50 * 1024 * 1024))" || {
-            echo "FAIL: CleanSweep delivery exceeds the previous 2.39 client's 50MiB cap"; exit 1;
-          }
+          if want cleaner; then
+            ACTUAL_BYTES=$(stat -c '%s' "$CLEANER_REL")
+            test "$ACTUAL_BYTES" -le "$((50 * 1024 * 1024))" || {
+              echo "FAIL: CleanSweep delivery exceeds the previous 2.39 client's 50MiB cap"; exit 1;
+            }
+          fi
           for app_asset in "Live Guard|$CLEANER_REL" "Ramesh Radio|$RADIO_REL" "PulseEQ|$EQ_REL" "RP VOCAL REMOVER STUDIO|$VOCAL_REMOVER_REL"; do
-            app_label="${app_asset%%|*}"; apk="${app_asset##*|}"; bytes=$(stat -c '%s' "$apk")
+            # An empty entry is an app that was not built in this run.
+            app_label="${app_asset%%|*}"; apk="${app_asset##*|}"; [ -n "$apk" ] || continue; bytes=$(stat -c '%s' "$apk")
             if [ "$bytes" -gt "$((DELIVERY_CAP_MB * 1024 * 1024))" ]; then
               echo "FAIL: $app_label APK exceeds the delivery size budget"; exit 1
             fi
@@ -561,7 +643,7 @@ jobs:
           echo "PulseEQ merged manifest: ${MERGED_EQ:-not found}"
           echo "Ramesh Radio merged manifest: ${MERGED_RADIO:-not found}"
           echo "RP Vocal Remover merged manifest: ${MERGED_VOCAL:-not found}"
-          if [ -n "$AAPT" ]; then
+          if [ -n "$AAPT" ] && want equalizer; then
             "$AAPT" dump permissions "$EQ" > "$WORK/eq-perms-aapt.txt" 2>/dev/null || true
             echo "--- aapt2 permissions for PulseEQ ---"
             cat "$WORK/eq-perms-aapt.txt" || true
@@ -569,356 +651,369 @@ jobs:
 
           # Dex checks: extract once, then grep the files (no huge pipes, so no
           # spurious SIGPIPE failures).
-          unzip -p "$CLEANER" "classes*.dex" > "$WORK/cleaner.dex"
+          if want cleaner; then unzip -p "$CLEANER" "classes*.dex" > "$WORK/cleaner.dex"; fi
           # v2.40: the release variant gets its own DEX blob so the retired reader classes
           # are rejected in BOTH shipped variants, not only in debug.
-          unzip -p "$CLEANER_REL" "classes*.dex" > "$WORK/cleaner-release.dex"
-          unzip -p "$EQ" "classes*.dex" > "$WORK/eq.dex"
-          unzip -p "$RADIO" "classes*.dex" > "$WORK/radio.dex"
-          unzip -p "$VOCAL_REMOVER" "classes*.dex" > "$WORK/vocal-remover-debug.dex"
-          unzip -p "$VOCAL_REMOVER_REL" "classes*.dex" > "$WORK/vocal-remover-release.dex"
-          unzip -l "$RADIO" > "$WORK/radio-entries.txt"
+          if want cleaner; then unzip -p "$CLEANER_REL" "classes*.dex" > "$WORK/cleaner-release.dex"; fi
+          if want equalizer; then unzip -p "$EQ" "classes*.dex" > "$WORK/eq.dex"; fi
+          if want radio; then unzip -p "$RADIO" "classes*.dex" > "$WORK/radio.dex"; fi
+          if want vocalremover; then unzip -p "$VOCAL_REMOVER" "classes*.dex" > "$WORK/vocal-remover-debug.dex"; fi
+          if want vocalremover; then unzip -p "$VOCAL_REMOVER_REL" "classes*.dex" > "$WORK/vocal-remover-release.dex"; fi
+          if want radio; then unzip -l "$RADIO" > "$WORK/radio-entries.txt"; fi
 
-          # The estimate must be on the ACTIVE Home layout, not only an unused storage card.
-          grep -Fq 'LiveGuardMetricsMatrix(' cleaner/src/main/java/com/universalrp/cleansweep/ui/HomeScreen.kt
-          grep -Fq 'PhoneAgeBadge(state.phoneAge' cleaner/src/main/java/com/universalrp/cleansweep/ui/LiveGuardMetricsMatrix.kt
-          grep -Fq 'tr("Estimated phone age")' cleaner/src/main/java/com/universalrp/cleansweep/ui/LiveGuardMetricsMatrix.kt
-          echo "OK: active Home matrix retains the labelled phone-age estimate"
+          # --- Live Guard / CleanSweep ---
+          if want cleaner; then
+            # The estimate must be on the ACTIVE Home layout, not only an unused storage card.
+            grep -Fq 'LiveGuardMetricsMatrix(' cleaner/src/main/java/com/universalrp/cleansweep/ui/HomeScreen.kt
+            grep -Fq 'PhoneAgeBadge(state.phoneAge' cleaner/src/main/java/com/universalrp/cleansweep/ui/LiveGuardMetricsMatrix.kt
+            grep -Fq 'tr("Estimated phone age")' cleaner/src/main/java/com/universalrp/cleansweep/ui/LiveGuardMetricsMatrix.kt
+            echo "OK: active Home matrix retains the labelled phone-age estimate"
 
-          echo "=== CleanSweep v1.3 checks ==="
-          if [ -n "$MERGED_CLEANER" ] && grep -qi "accessibilityservice\|BIND_ACCESSIBILITY_SERVICE" "$MERGED_CLEANER"; then
-            echo "FAIL: CleanSweep still declares an Accessibility service"
-            exit 1
-          fi
-          echo "OK: no Accessibility service in CleanSweep's manifest"
-          for symbol in NewsPolicy BatteryValuePolicy AssistantEvidencePolicy WidgetReadingPolicy VoiceDeliveryPolicy VoiceObserverStatus PowerVoiceWorker AutomaticAlerts PhoneAgeEstimator PhoneAgeBadge ReadingPolicy CompatibilityReport SecurityHistoryPolicy ChargeHistoryPolicy DataBudgetPolicy MobileCounterPolicy PermissionObservationPolicy ActionChecklistPolicy InsightsScreen; do
-            if grep -aq "$symbol" "$WORK/cleaner.dex"; then echo "OK: $symbol is in the APK"
-            else echo "FAIL: approved dashboard/history/tools feature $symbol missing from APK"; exit 1; fi
-          done
+            echo "=== CleanSweep v1.3 checks ==="
+            if [ -n "$MERGED_CLEANER" ] && grep -qi "accessibilityservice\|BIND_ACCESSIBILITY_SERVICE" "$MERGED_CLEANER"; then
+              echo "FAIL: CleanSweep still declares an Accessibility service"
+              exit 1
+            fi
+            echo "OK: no Accessibility service in CleanSweep's manifest"
+            for symbol in NewsPolicy BatteryValuePolicy AssistantEvidencePolicy WidgetReadingPolicy VoiceDeliveryPolicy VoiceObserverStatus PowerVoiceWorker AutomaticAlerts PhoneAgeEstimator PhoneAgeBadge ReadingPolicy CompatibilityReport SecurityHistoryPolicy ChargeHistoryPolicy DataBudgetPolicy MobileCounterPolicy PermissionObservationPolicy ActionChecklistPolicy InsightsScreen; do
+              if grep -aq "$symbol" "$WORK/cleaner.dex"; then echo "OK: $symbol is in the APK"
+              else echo "FAIL: approved dashboard/history/tools feature $symbol missing from APK"; exit 1; fi
+            done
 
-          if grep -aq "CacheCleanerService" "$WORK/cleaner.dex"; then
-            echo "FAIL: CacheCleanerService is still compiled into the APK"
-            exit 1
-          fi
-          echo "OK: CacheCleanerService is gone"
+            if grep -aq "CacheCleanerService" "$WORK/cleaner.dex"; then
+              echo "FAIL: CacheCleanerService is still compiled into the APK"
+              exit 1
+            fi
+            echo "OK: CacheCleanerService is gone"
 
-          if grep -aq "CleanSweep Assistant" "$WORK/cleaner.dex"; then
-            echo "OK: the on-device assistant is in the APK"
-          else
-            echo "FAIL: the on-device assistant is missing from the APK"
-            exit 1
-          fi
-
-          if [ -n "$MERGED_CLEANER" ]; then
-            if grep -q "WRITE_EXTERNAL_STORAGE" "$MERGED_CLEANER"; then
-              echo "OK: legacy write permission declared (the Android 8/9/10 delete fix)"
+            if grep -aq "CleanSweep Assistant" "$WORK/cleaner.dex"; then
+              echo "OK: the on-device assistant is in the APK"
             else
-              echo "FAIL: WRITE_EXTERNAL_STORAGE is missing - cleaning would still report 0 MB on API 26-29"
+              echo "FAIL: the on-device assistant is missing from the APK"
               exit 1
             fi
-            if grep -q "NEARBY_WIFI_DEVICES" "$MERGED_CLEANER" && \
-               grep -q "ACCESS_FINE_LOCATION" "$MERGED_CLEANER"; then
-              echo "OK: Wi-Fi device-scan permissions declared"
-            else
-              echo "FAIL: Wi-Fi scan permissions are missing"
-              exit 1
-            fi
-            if grep -q "android.permission.INTERNET" "$MERGED_CLEANER"; then
-              echo "OK: INTERNET declared (used only for the optional AI analysis)"
-            else
-              echo "FAIL: INTERNET is missing - AI analysis could never work"
-              exit 1
-            fi
-          else
-            echo "FAIL: could not find the merged manifest for :cleaner"
-            exit 1
-          fi
 
-          if grep -q "FOREGROUND_SERVICE_SPECIAL_USE" "$MERGED_CLEANER" && \
-             grep -q "ChargeMonitorService" "$MERGED_CLEANER"; then
-            echo "OK: the charging-status service is declared"
-          else
-            echo "FAIL: the charging-status foreground service is missing"
-            exit 1
-          fi
-
-          if grep -q "SYSTEM_ALERT_WINDOW" "$MERGED_CLEANER"; then
-            echo "OK: overlay permission present for the status-bar watt reading"
-          else
-            echo "FAIL: SYSTEM_ALERT_WINDOW is missing (the watt reading needs it)"
-            exit 1
-          fi
-
-          if grep -q "READ_PHONE_STATE" "$MERGED_CLEANER"; then
-            echo "OK: phone-state permission present for the Mobile & data screen"
-          else
-            echo "FAIL: READ_PHONE_STATE is missing (signal / SIM / network type need it)"
-            exit 1
-          fi
-
-          if grep -q "locales_config" "$MERGED_CLEANER"; then
-            echo "OK: locale config present (English + Tamil)"
-          else
-            echo "FAIL: android:localeConfig is missing"
-            exit 1
-          fi
-
-          # A compiled APK has no "values-ta" folder — resources live compiled inside
-          # resources.arsc and the strings in the dex. Search both for the actual Tamil app
-          # name, which is the thing the user cares about.
-          if unzip -p "$CLEANER" resources.arsc | grep -qa "கைபேசி காவலன்"; then
-            echo "OK: the Tamil launcher label is inside the APK resources"
-          else
-            echo "WARN: the Tamil launcher label was not found in resources.arsc"
-          fi
-          if grep -aq "கைபேசி காவலன்" "$WORK/cleaner.dex"; then
-            echo "OK: the Tamil name is in the CleanSweep dex (menu + About)"
-          else
-            echo "WARN: the Tamil name was not found in the CleanSweep dex"
-          fi
-          if grep -aq "தினசரி அறிக்கை" "$WORK/cleaner.dex"; then
-            echo "OK: the Tamil menu (daily brief) is inside the CleanSweep dex"
-          else
-            echo "WARN: the Tamil menu strings were not found in the CleanSweep dex"
-          fi
-
-          if unzip -l "$CLEANER" | grep -q "res/layout/widget_cleansweep"; then
-            echo "OK: the home-screen widget layout is inside the APK"
-          else
-            echo "WARN: the widget layout is missing from the APK"
-          fi
-
-          for symbol in DeviceHealthReader BatteryReader CpuReader AppInventoryLoader \
-                        SecurityScanner NetworkScanner AiClient AiReport identifyDevice \
-                        ChargeMonitorService batteryTimeLabel StatusPill goBack \
-                        defaultSelected useAnotherFreeAi ping AiText MobileNet SpeedMeter \
-                        UsageStats MobileScreen ReadingMovePad moveBy applySaved savedFor \
-                        setDraggable togglePillDrag setSpeedSizeMb speedSizeMb \
-                        Announcer HealthWatchWorker VoiceScreen speakAnswer runDailyBriefNow \
-                        setVoiceEvent setQuietHours speakNow offlineFallback stopVoice setSilentPlaceSlot \
-                        SystemEventWatcher CleanSweepWidget answerLanguage setAnswerLanguage \
-                        setUnplugStartHour ChargerWatchWorker ChargeNotifier canSearchWeb \
-                        setOnlineVoice openScanner CrashLog StatusPillContent showNetworkMeter \
-                        SecuritySettingsRoutes FindingApp SecurityAiPrompt runSecurityAiAnalysis powerConnected \
-                        AiRequestPolicy RequestBudget BoundedHttp ProductEvidencePolicy PermissionReviewStore DisplayTime \
-                        AnswerVoicePreferences FeatureSetupScreen CorePrivacyMigrationPolicy \
-                        inSilentPlace silentPlaceSlots NO_INTERNET SILENT_PLACE \
-                        SilentPlaceSlot toggleSilentPlaceDay VoiceNotifier \
-                        isoDayOfWeek ALL_DAYS SILENT_PLACE_DAY_LABELS \
-                        CorePrivacyMigration DailyWebsiteUpdateNotice UpdateReminderPolicy StoreUpdateRouter \
-                        LastUnplugRepo CompactWidgetPolicy CleanSweepDataWidget CleanSweepPhoneWidget \
-                        LocalReadGate cancelAiReport cancelDeviceIdentification \
-                        ChargingHonestyPolicy ThermalWarningPolicy AiOutputBudgetPolicy; do
-            if grep -aq "$symbol" "$WORK/cleaner.dex"; then
-              echo "OK: $symbol is in the CleanSweep APK"
-            else
-              echo "FAIL: $symbol is missing from the CleanSweep APK"
-              exit 1
-            fi
-          done
-
-          echo "=== removed LM Arena rating feature gate (debug DEX) ==="
-          for retired_rating in ArenaRatingPolicy ArenaRatings ArenaRatingCard; do
-            if grep -aq "$retired_rating" "$WORK/cleaner.dex"; then
-              echo "FAIL: retired model-rating symbol $retired_rating is compiled into CleanSweep"
-              exit 1
-            fi
-            echo "OK: $retired_rating is absent from the CleanSweep APK"
-          done
-
-          echo "=== v2.40 retired notification-reader gate (debug AND release) ==="
-          # Removing a manifest line is not enough: neither shipped variant may contain
-          # the retired reader classes, and the archive/test-only copies must never
-          # leak into production.
-          for retired in MessageReaderService LocalMessageTranslator NotificationReaderPrefs \
-                         NotificationReaderScreen NotificationReadingPolicy NotificationReaderConfig; do
-            if grep -aq "$retired" "$WORK/cleaner.dex"; then
-              echo "FAIL: retired reader class $retired is compiled into the DEBUG APK"
-              exit 1
-            fi
-            if grep -aq "$retired" "$WORK/cleaner-release.dex"; then
-              echo "FAIL: retired reader class $retired is compiled into the RELEASE APK"
-              exit 1
-            fi
-            echo "OK: $retired is absent from both shipped APK variants"
-          done
-          python3 tools/verify_cleaner_core_manifest.py --manifest "$MERGED_CLEANER" --skip-source \
-            --dex "$WORK/cleaner.dex" --dex "$WORK/cleaner-release.dex" || exit 1
-          echo "OK: merged CleanSweep manifest and both DEX blobs declare no retired capability"
-
-          echo "=== v2.41 honest-charging / heat-warning / AI-budget gate (debug AND release) ==="
-          # The 2.41 features must be compiled into the shipped bytes, not only present in
-          # the source tree: the battery-side policy, the owner-set heat warning and the AI
-          # output budget + provider model check must all exist in both variants.
-          for marker in batterySideWatts screenNote shouldAnnounce effectiveOutputTokens checkModel; do
-            if grep -aq "$marker" "$WORK/cleaner.dex"; then
-              echo "OK: $marker is in the CleanSweep DEBUG APK"
-            else
-              echo "FAIL: $marker is missing from the CleanSweep DEBUG APK"
-              exit 1
-            fi
-            if grep -aq "$marker" "$WORK/cleaner-release.dex"; then
-              echo "OK: $marker is in the CleanSweep RELEASE APK"
-            else
-              echo "FAIL: $marker is missing from the CleanSweep RELEASE APK"
-              exit 1
-            fi
-          done
-
-          echo "=== PulseEQ checks ==="
-          python3 tools/verify_browser_update_policy.py --apk "$EQ"
-          if [ -n "$MERGED_EQ" ]; then
-            if grep -Eq 'android\.permission\.(REQUEST_INSTALL_PACKAGES|INSTALL_PACKAGES)|\.updates\.files' "$MERGED_EQ"; then
-              echo "FAIL: PulseEQ merged manifest reintroduces package-install/update-provider capability"
-              exit 1
-            fi
-            if ! grep -q "android.permission.INTERNET" "$MERGED_EQ"; then
-              echo "FAIL: PulseEQ lacks the network permission required for its read-only daily update check"
-              exit 1
-            fi
-            echo "OK: PulseEQ has read-only update-check network access and no package-install/update-provider capability"
-          fi
-
-          if [ -n "$MERGED_EQ" ] && grep -q "EqService" "$MERGED_EQ"; then
-            echo "OK: the background equalizer service is declared"
-            grep -o 'android:name="[^"]*EqService"' "$MERGED_EQ" | head -2 || true
-          elif [ -n "$AAPT" ] && "$AAPT" dump xmltree --file AndroidManifest.xml "$EQ" 2>/dev/null | grep -q "EqService"; then
-            echo "OK: the background equalizer service is declared (aapt2)"
-          else
-            echo "FAIL: EqService could not be found in the equalizer manifest"
-            exit 1
-          fi
-
-          for symbol in PeakingBiquad EqEngine SessionEffectReceiver Bands; do
-            if grep -aq "$symbol" "$WORK/eq.dex"; then
-              echo "OK: $symbol is in the equalizer APK"
-            else
-              echo "FAIL: $symbol is missing from the equalizer APK"
-              exit 1
-            fi
-          done
-
-          echo "=== Ramesh Radio checks ==="
-          if [ -n "$MERGED_RADIO" ]; then
-            if grep -q "android.permission.INTERNET" "$MERGED_RADIO"; then
-              echo "OK: INTERNET permission present (streaming)"
-            else
-              echo "FAIL: Ramesh Radio cannot stream without INTERNET"
-              exit 1
-            fi
-            if grep -q "FOREGROUND_SERVICE_MEDIA_PLAYBACK" "$MERGED_RADIO"; then
-              echo "OK: foreground media playback permission declared"
-            else
-              echo "FAIL: background playback permission missing"
-              exit 1
-            fi
-            if grep -q "READ_MEDIA_AUDIO" "$MERGED_RADIO"; then
-              echo "OK: local audio permission declared"
-            else
-              echo "FAIL: local audio permission missing"
-              exit 1
-            fi
-            if grep -q "androidx.media3.session.MediaSessionService" "$MERGED_RADIO"; then
-              echo "OK: the Media3 playback service is declared"
-            else
-              echo "FAIL: no MediaSessionService intent filter in the manifest"
-              exit 1
-            fi
-            if grep -qi "accessibilityservice" "$MERGED_RADIO"; then
-              echo "FAIL: Ramesh Radio must not declare an Accessibility service"
-              exit 1
-            fi
-            echo "OK: no Accessibility service"
-            echo "Permissions in the merged manifest:"
-            grep -o "android.permission.[A-Z_]*" "$MERGED_RADIO" | sort -u || true
-          else
-            echo "FAIL: could not find the merged manifest for :radio"
-            exit 1
-          fi
-
-          if grep -q "com.universalrp.tamilnadufm.widget.RadioWidgetProvider" "$MERGED_RADIO"; then
-            echo "OK: the home-screen widget receiver is declared in the manifest"
-          else
-            echo "FAIL: the widget receiver is missing from the merged manifest"
-            exit 1
-          fi
-          # v1.2 rule: the language menu reads தமிழ் and it is the first selection.
-          if grep -aq "தமிழ்" "$WORK/radio.dex"; then
-            echo "OK: the தமிழ் menu label is inside the radio APK"
-          else
-            echo "FAIL: the தமிழ் menu label is missing from the radio APK"
-            exit 1
-          fi
-
-          if unzip -l "$RADIO" | grep -q "res/xml/radio_widget_info.xml" || \
-             unzip -l "$RADIO" | grep -q "res/.*/radio_widget_info.xml"; then
-            echo "OK: the widget info is packaged in the APK"
-          else
-            echo "FAIL: res/xml/radio_widget_info.xml is not packaged in the APK"
-            exit 1
-          fi
-
-          for symbol in PlaybackService AudioFx EqPresets StationRepository MainViewModel DirectoryClient RadioWidgetProvider; do
-            if grep -aq "$symbol" "$WORK/radio.dex"; then
-              echo "OK: $symbol is in the Ramesh Radio APK"
-            else
-              echo "FAIL: $symbol is missing from the radio APK"
-              exit 1
-            fi
-          done
-
-          if unzip -p "$RADIO" "assets/stations_seed.json" > "$WORK/seed.json" 2>/dev/null && [ -s "$WORK/seed.json" ]; then
-            echo "OK: the station seed list is packaged ($(wc -c < "$WORK/seed.json") bytes)"
-          else
-            echo "FAIL: assets/stations_seed.json is not packaged in the APK"
-            exit 1
-          fi
-          if python3 tools/check_seed.py "$WORK/seed.json"; then
-            echo "OK: seed list parsed and contains Tamil + news stations"
-          else
-            echo "FAIL: the seed list could not be parsed"
-            exit 1
-          fi
-
-          if grep -q 'android.permission.REQUEST_INSTALL_PACKAGES' "$MERGED_VOCAL"; then
-            echo "FAIL: retired Vocal APK installer capability returned"; exit 1
-          fi
-          echo "=== RP VOCAL REMOVER STUDIO checks (debug and signed release) ==="
-          if [ -z "$MERGED_VOCAL" ]; then
-            echo "FAIL: could not find the merged manifest for :vocalremover"; exit 1
-          fi
-          for permission in android.permission.INTERNET android.permission.FOREGROUND_SERVICE \
-                            android.permission.FOREGROUND_SERVICE_DATA_SYNC \
-                            android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING \
-                            android.permission.WAKE_LOCK; do
-            if grep -q "$permission" "$MERGED_VOCAL"; then
-              echo "OK: Vocal Remover declares $permission"
-            else
-              echo "FAIL: Vocal Remover is missing $permission"; exit 1
-            fi
-          done
-          grep -q 'com.universalrp.vocalremover.processing.SeparationService' "$MERGED_VOCAL" || { echo "FAIL: on-device processing foreground service is not declared"; exit 1; }
-          if grep -Eq 'app_update_paths|\.updates\.files' "$MERGED_VOCAL"; then
-            echo "FAIL: retired Vocal APK provider returned"; exit 1
-          fi
-          for dex in "$WORK/vocal-remover-debug.dex" "$WORK/vocal-remover-release.dex"; do
-            for symbol in ProcessingQueue ProcessingPolicy ChunkedSeparationProcessor \
-                          WavPlaybackController ModelRepository DeviceMonitor SeparationService \
-                          AppUpdates AppLanguage PcmWavToMp3Encoder; do
-              if grep -aq "$symbol" "$dex"; then
-                echo "OK: $symbol is present in $(basename "$dex")"
+            if [ -n "$MERGED_CLEANER" ]; then
+              if grep -q "WRITE_EXTERNAL_STORAGE" "$MERGED_CLEANER"; then
+                echo "OK: legacy write permission declared (the Android 8/9/10 delete fix)"
               else
-                echo "FAIL: $symbol is missing from $(basename "$dex")"; exit 1
+                echo "FAIL: WRITE_EXTERNAL_STORAGE is missing - cleaning would still report 0 MB on API 26-29"
+                exit 1
+              fi
+              if grep -q "NEARBY_WIFI_DEVICES" "$MERGED_CLEANER" && \
+                 grep -q "ACCESS_FINE_LOCATION" "$MERGED_CLEANER"; then
+                echo "OK: Wi-Fi device-scan permissions declared"
+              else
+                echo "FAIL: Wi-Fi scan permissions are missing"
+                exit 1
+              fi
+              if grep -q "android.permission.INTERNET" "$MERGED_CLEANER"; then
+                echo "OK: INTERNET declared (used only for the optional AI analysis)"
+              else
+                echo "FAIL: INTERNET is missing - AI analysis could never work"
+                exit 1
+              fi
+            else
+              echo "FAIL: could not find the merged manifest for :cleaner"
+              exit 1
+            fi
+
+            if grep -q "FOREGROUND_SERVICE_SPECIAL_USE" "$MERGED_CLEANER" && \
+               grep -q "ChargeMonitorService" "$MERGED_CLEANER"; then
+              echo "OK: the charging-status service is declared"
+            else
+              echo "FAIL: the charging-status foreground service is missing"
+              exit 1
+            fi
+
+            if grep -q "SYSTEM_ALERT_WINDOW" "$MERGED_CLEANER"; then
+              echo "OK: overlay permission present for the status-bar watt reading"
+            else
+              echo "FAIL: SYSTEM_ALERT_WINDOW is missing (the watt reading needs it)"
+              exit 1
+            fi
+
+            if grep -q "READ_PHONE_STATE" "$MERGED_CLEANER"; then
+              echo "OK: phone-state permission present for the Mobile & data screen"
+            else
+              echo "FAIL: READ_PHONE_STATE is missing (signal / SIM / network type need it)"
+              exit 1
+            fi
+
+            if grep -q "locales_config" "$MERGED_CLEANER"; then
+              echo "OK: locale config present (English + Tamil)"
+            else
+              echo "FAIL: android:localeConfig is missing"
+              exit 1
+            fi
+
+            # A compiled APK has no "values-ta" folder — resources live compiled inside
+            # resources.arsc and the strings in the dex. Search both for the actual Tamil app
+            # name, which is the thing the user cares about.
+            if unzip -p "$CLEANER" resources.arsc | grep -qa "கைபேசி காவலன்"; then
+              echo "OK: the Tamil launcher label is inside the APK resources"
+            else
+              echo "WARN: the Tamil launcher label was not found in resources.arsc"
+            fi
+            if grep -aq "கைபேசி காவலன்" "$WORK/cleaner.dex"; then
+              echo "OK: the Tamil name is in the CleanSweep dex (menu + About)"
+            else
+              echo "WARN: the Tamil name was not found in the CleanSweep dex"
+            fi
+            if grep -aq "தினசரி அறிக்கை" "$WORK/cleaner.dex"; then
+              echo "OK: the Tamil menu (daily brief) is inside the CleanSweep dex"
+            else
+              echo "WARN: the Tamil menu strings were not found in the CleanSweep dex"
+            fi
+
+            if unzip -l "$CLEANER" | grep -q "res/layout/widget_cleansweep"; then
+              echo "OK: the home-screen widget layout is inside the APK"
+            else
+              echo "WARN: the widget layout is missing from the APK"
+            fi
+
+            for symbol in DeviceHealthReader BatteryReader CpuReader AppInventoryLoader \
+                          SecurityScanner NetworkScanner AiClient AiReport identifyDevice \
+                          ChargeMonitorService batteryTimeLabel StatusPill goBack \
+                          defaultSelected useAnotherFreeAi ping AiText MobileNet SpeedMeter \
+                          UsageStats MobileScreen ReadingMovePad moveBy applySaved savedFor \
+                          setDraggable togglePillDrag setSpeedSizeMb speedSizeMb \
+                          Announcer HealthWatchWorker VoiceScreen speakAnswer runDailyBriefNow \
+                          setVoiceEvent setQuietHours speakNow offlineFallback stopVoice setSilentPlaceSlot \
+                          SystemEventWatcher CleanSweepWidget answerLanguage setAnswerLanguage \
+                          setUnplugStartHour ChargerWatchWorker ChargeNotifier canSearchWeb \
+                          setOnlineVoice openScanner CrashLog StatusPillContent showNetworkMeter \
+                          SecuritySettingsRoutes FindingApp SecurityAiPrompt runSecurityAiAnalysis powerConnected \
+                          AiRequestPolicy RequestBudget BoundedHttp ProductEvidencePolicy PermissionReviewStore DisplayTime \
+                          AnswerVoicePreferences FeatureSetupScreen CorePrivacyMigrationPolicy \
+                          inSilentPlace silentPlaceSlots NO_INTERNET SILENT_PLACE \
+                          SilentPlaceSlot toggleSilentPlaceDay VoiceNotifier \
+                          isoDayOfWeek ALL_DAYS SILENT_PLACE_DAY_LABELS \
+                          CorePrivacyMigration DailyWebsiteUpdateNotice UpdateReminderPolicy StoreUpdateRouter \
+                          LastUnplugRepo CompactWidgetPolicy CleanSweepDataWidget CleanSweepPhoneWidget \
+                          LocalReadGate cancelAiReport cancelDeviceIdentification \
+                          ChargingHonestyPolicy ThermalWarningPolicy AiOutputBudgetPolicy; do
+              if grep -aq "$symbol" "$WORK/cleaner.dex"; then
+                echo "OK: $symbol is in the CleanSweep APK"
+              else
+                echo "FAIL: $symbol is missing from the CleanSweep APK"
+                exit 1
               fi
             done
-          done
-          echo "OK: Vocal Remover ships standalone signed bytes, local-processing runtime, and Store/browser handoff"
+
+            echo "=== removed LM Arena rating feature gate (debug DEX) ==="
+            for retired_rating in ArenaRatingPolicy ArenaRatings ArenaRatingCard; do
+              if grep -aq "$retired_rating" "$WORK/cleaner.dex"; then
+                echo "FAIL: retired model-rating symbol $retired_rating is compiled into CleanSweep"
+                exit 1
+              fi
+              echo "OK: $retired_rating is absent from the CleanSweep APK"
+            done
+
+            echo "=== v2.40 retired notification-reader gate (debug AND release) ==="
+            # Removing a manifest line is not enough: neither shipped variant may contain
+            # the retired reader classes, and the archive/test-only copies must never
+            # leak into production.
+            for retired in MessageReaderService LocalMessageTranslator NotificationReaderPrefs \
+                           NotificationReaderScreen NotificationReadingPolicy NotificationReaderConfig; do
+              if grep -aq "$retired" "$WORK/cleaner.dex"; then
+                echo "FAIL: retired reader class $retired is compiled into the DEBUG APK"
+                exit 1
+              fi
+              if grep -aq "$retired" "$WORK/cleaner-release.dex"; then
+                echo "FAIL: retired reader class $retired is compiled into the RELEASE APK"
+                exit 1
+              fi
+              echo "OK: $retired is absent from both shipped APK variants"
+            done
+            python3 tools/verify_cleaner_core_manifest.py --manifest "$MERGED_CLEANER" --skip-source \
+              --dex "$WORK/cleaner.dex" --dex "$WORK/cleaner-release.dex" || exit 1
+            echo "OK: merged CleanSweep manifest and both DEX blobs declare no retired capability"
+
+            echo "=== v2.41 honest-charging / heat-warning / AI-budget gate (debug AND release) ==="
+            # The 2.41 features must be compiled into the shipped bytes, not only present in
+            # the source tree: the battery-side policy, the owner-set heat warning and the AI
+            # output budget + provider model check must all exist in both variants.
+            for marker in batterySideWatts screenNote shouldAnnounce effectiveOutputTokens checkModel; do
+              if grep -aq "$marker" "$WORK/cleaner.dex"; then
+                echo "OK: $marker is in the CleanSweep DEBUG APK"
+              else
+                echo "FAIL: $marker is missing from the CleanSweep DEBUG APK"
+                exit 1
+              fi
+              if grep -aq "$marker" "$WORK/cleaner-release.dex"; then
+                echo "OK: $marker is in the CleanSweep RELEASE APK"
+              else
+                echo "FAIL: $marker is missing from the CleanSweep RELEASE APK"
+                exit 1
+              fi
+            done
+          fi
+
+          # --- PulseEQ ---
+          if want equalizer; then
+            echo "=== PulseEQ checks ==="
+            python3 tools/verify_browser_update_policy.py --apk "$EQ"
+            if [ -n "$MERGED_EQ" ]; then
+              if grep -Eq 'android\.permission\.(REQUEST_INSTALL_PACKAGES|INSTALL_PACKAGES)|\.updates\.files' "$MERGED_EQ"; then
+                echo "FAIL: PulseEQ merged manifest reintroduces package-install/update-provider capability"
+                exit 1
+              fi
+              if ! grep -q "android.permission.INTERNET" "$MERGED_EQ"; then
+                echo "FAIL: PulseEQ lacks the network permission required for its read-only daily update check"
+                exit 1
+              fi
+              echo "OK: PulseEQ has read-only update-check network access and no package-install/update-provider capability"
+            fi
+
+            if [ -n "$MERGED_EQ" ] && grep -q "EqService" "$MERGED_EQ"; then
+              echo "OK: the background equalizer service is declared"
+              grep -o 'android:name="[^"]*EqService"' "$MERGED_EQ" | head -2 || true
+            elif [ -n "$AAPT" ] && "$AAPT" dump xmltree --file AndroidManifest.xml "$EQ" 2>/dev/null | grep -q "EqService"; then
+              echo "OK: the background equalizer service is declared (aapt2)"
+            else
+              echo "FAIL: EqService could not be found in the equalizer manifest"
+              exit 1
+            fi
+
+            for symbol in PeakingBiquad EqEngine SessionEffectReceiver Bands; do
+              if grep -aq "$symbol" "$WORK/eq.dex"; then
+                echo "OK: $symbol is in the equalizer APK"
+              else
+                echo "FAIL: $symbol is missing from the equalizer APK"
+                exit 1
+              fi
+            done
+          fi
+
+          # --- Ramesh Radio ---
+          if want radio; then
+            echo "=== Ramesh Radio checks ==="
+            if [ -n "$MERGED_RADIO" ]; then
+              if grep -q "android.permission.INTERNET" "$MERGED_RADIO"; then
+                echo "OK: INTERNET permission present (streaming)"
+              else
+                echo "FAIL: Ramesh Radio cannot stream without INTERNET"
+                exit 1
+              fi
+              if grep -q "FOREGROUND_SERVICE_MEDIA_PLAYBACK" "$MERGED_RADIO"; then
+                echo "OK: foreground media playback permission declared"
+              else
+                echo "FAIL: background playback permission missing"
+                exit 1
+              fi
+              if grep -q "READ_MEDIA_AUDIO" "$MERGED_RADIO"; then
+                echo "OK: local audio permission declared"
+              else
+                echo "FAIL: local audio permission missing"
+                exit 1
+              fi
+              if grep -q "androidx.media3.session.MediaSessionService" "$MERGED_RADIO"; then
+                echo "OK: the Media3 playback service is declared"
+              else
+                echo "FAIL: no MediaSessionService intent filter in the manifest"
+                exit 1
+              fi
+              if grep -qi "accessibilityservice" "$MERGED_RADIO"; then
+                echo "FAIL: Ramesh Radio must not declare an Accessibility service"
+                exit 1
+              fi
+              echo "OK: no Accessibility service"
+              echo "Permissions in the merged manifest:"
+              grep -o "android.permission.[A-Z_]*" "$MERGED_RADIO" | sort -u || true
+            else
+              echo "FAIL: could not find the merged manifest for :radio"
+              exit 1
+            fi
+
+            if grep -q "com.universalrp.tamilnadufm.widget.RadioWidgetProvider" "$MERGED_RADIO"; then
+              echo "OK: the home-screen widget receiver is declared in the manifest"
+            else
+              echo "FAIL: the widget receiver is missing from the merged manifest"
+              exit 1
+            fi
+            # v1.2 rule: the language menu reads தமிழ் and it is the first selection.
+            if grep -aq "தமிழ்" "$WORK/radio.dex"; then
+              echo "OK: the தமிழ் menu label is inside the radio APK"
+            else
+              echo "FAIL: the தமிழ் menu label is missing from the radio APK"
+              exit 1
+            fi
+
+            if unzip -l "$RADIO" | grep -q "res/xml/radio_widget_info.xml" || \
+               unzip -l "$RADIO" | grep -q "res/.*/radio_widget_info.xml"; then
+              echo "OK: the widget info is packaged in the APK"
+            else
+              echo "FAIL: res/xml/radio_widget_info.xml is not packaged in the APK"
+              exit 1
+            fi
+
+            for symbol in PlaybackService AudioFx EqPresets StationRepository MainViewModel DirectoryClient RadioWidgetProvider; do
+              if grep -aq "$symbol" "$WORK/radio.dex"; then
+                echo "OK: $symbol is in the Ramesh Radio APK"
+              else
+                echo "FAIL: $symbol is missing from the radio APK"
+                exit 1
+              fi
+            done
+
+            if unzip -p "$RADIO" "assets/stations_seed.json" > "$WORK/seed.json" 2>/dev/null && [ -s "$WORK/seed.json" ]; then
+              echo "OK: the station seed list is packaged ($(wc -c < "$WORK/seed.json") bytes)"
+            else
+              echo "FAIL: assets/stations_seed.json is not packaged in the APK"
+              exit 1
+            fi
+            if python3 tools/check_seed.py "$WORK/seed.json"; then
+              echo "OK: seed list parsed and contains Tamil + news stations"
+            else
+              echo "FAIL: the seed list could not be parsed"
+              exit 1
+            fi
+          fi
+
+          # --- RP Vocal Remover Studio ---
+          if want vocalremover; then
+            if grep -q 'android.permission.REQUEST_INSTALL_PACKAGES' "$MERGED_VOCAL"; then
+              echo "FAIL: retired Vocal APK installer capability returned"; exit 1
+            fi
+            echo "=== RP VOCAL REMOVER STUDIO checks (debug and signed release) ==="
+            if [ -z "$MERGED_VOCAL" ]; then
+              echo "FAIL: could not find the merged manifest for :vocalremover"; exit 1
+            fi
+            for permission in android.permission.INTERNET android.permission.FOREGROUND_SERVICE \
+                              android.permission.FOREGROUND_SERVICE_DATA_SYNC \
+                              android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING \
+                              android.permission.WAKE_LOCK; do
+              if grep -q "$permission" "$MERGED_VOCAL"; then
+                echo "OK: Vocal Remover declares $permission"
+              else
+                echo "FAIL: Vocal Remover is missing $permission"; exit 1
+              fi
+            done
+            grep -q 'com.universalrp.vocalremover.processing.SeparationService' "$MERGED_VOCAL" || { echo "FAIL: on-device processing foreground service is not declared"; exit 1; }
+            if grep -Eq 'app_update_paths|\.updates\.files' "$MERGED_VOCAL"; then
+              echo "FAIL: retired Vocal APK provider returned"; exit 1
+            fi
+            for dex in "$WORK/vocal-remover-debug.dex" "$WORK/vocal-remover-release.dex"; do
+              for symbol in ProcessingQueue ProcessingPolicy ChunkedSeparationProcessor \
+                            WavPlaybackController ModelRepository DeviceMonitor SeparationService \
+                            AppUpdates AppLanguage PcmWavToMp3Encoder; do
+                if grep -aq "$symbol" "$dex"; then
+                  echo "OK: $symbol is present in $(basename "$dex")"
+                else
+                  echo "FAIL: $symbol is missing from $(basename "$dex")"; exit 1
+                fi
+              done
+            done
+            echo "OK: Vocal Remover ships standalone signed bytes, local-processing runtime, and Store/browser handoff"
+          fi
 
           # Store listing inventory. Warnings only: F-Droid shows a listing without
           # screenshots, it simply looks bare, and a missing icon is a polish problem, not a
           # broken build. Printed every run so the gap is always visible.
           echo "=== Store listing inventory (warnings) ==="
           for m in cleaner equalizer radio; do
+            want "$m" || continue
             d="$m/fastlane/metadata/android"
             if [ ! -d "$d" ]; then
               echo "WARN: $m has no fastlane listing at all"
@@ -992,6 +1087,7 @@ jobs:
             echo "- Source commit: $GITHUB_SHA"
             echo "- Ref: $GITHUB_REF"
             echo "- Built (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "- Apps built in this run: ${BUILD_APPS:-cleaner radio equalizer vocalremover}"
             echo "- Note: candidate build output only. GitHub publication is not Play Protect approval."
             echo ""
             echo "| File | Bytes | SHA-256 |"
@@ -1165,9 +1261,16 @@ jobs:
           # The four apps used to move together, which meant a fix in Live Guard pushed a
           # meaningless "update available" notice onto PulseEQ and Vocal Remover. A version whose
           # release already exists is now skipped instead of forcing a new bump on the others.
-          for file in "$CLEANER_REL" "$RADIO_REL" "$EQ_REL" "$VOCAL_REL"; do
-            test -f "$file" || { echo "Missing verified release input: $file"; exit 1; }
-          done
+          # A publishing run builds only the selected app, so only that app's verified APK
+          # is required here. The other three are not built and cannot be published by it.
+          case "${APP_TO_PUBLISH:-}" in
+            cleaner) SELECTED_REL="$CLEANER_REL" ;;
+            radio) SELECTED_REL="$RADIO_REL" ;;
+            equalizer) SELECTED_REL="$EQ_REL" ;;
+            vocalremover) SELECTED_REL="$VOCAL_REL" ;;
+            *) echo "::error::Select exactly one supported app; nothing was published."; exit 1 ;;
+          esac
+          test -f "$SELECTED_REL" || { echo "Missing verified release input: $SELECTED_REL"; exit 1; }
           # The strict Live Guard permission/device-evidence check above remains mandatory;
           # notes must also state plainly, in either direction, whether these exact candidate
           # bytes were device-tested.
@@ -1194,7 +1297,7 @@ jobs:
           # certification, and release notes must never claim a device test that did not
           # happen. Play Protect, the package name and the signing key are untouched.
           # ---------------------------------------------------------------------------
-          CLEANER_REL=$(ls cleaner/build/outputs/apk/release/*.apk | head -1)
+          if [[ "$APP_TO_PUBLISH" == "cleaner" ]]; then CLEANER_REL=$(ls cleaner/build/outputs/apk/release/*.apk | head -1); fi
           CLEANER_VERSION=$(grep -m1 'versionName' cleaner/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/')
           CLEANER_CODE=$(sed -nE 's/^[[:space:]]*versionCode = ([0-9]+).*/\1/p' cleaner/build.gradle.kts)
           # This is a separate step from "Verify built APKs", so its tools are not inherited.
@@ -1686,6 +1789,10 @@ jobs:
           if-no-files-found: warn
 
       - name: Upload Google Play bundles (.aab)
+        # Every-app runs and Live Guard runs keep the bundle artifact (the Live Guard
+        # tested-artifact promotion reads it). A PulseEQ or Radio run still builds and checks
+        # its bundle but uploads only its APK.
+        if: ${{ steps.scope.outputs.all == 'true' || steps.scope.outputs.cleaner == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         with:
           retention-days: 7
@@ -1696,6 +1803,7 @@ jobs:
             radio/build/outputs/bundle/release/*.aab
 
       - name: Upload CleanSweep APK
+        if: ${{ steps.scope.outputs.cleaner == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         with:
           retention-days: 7
@@ -1705,6 +1813,7 @@ jobs:
             cleaner/build/outputs/apk/*/*.apk.sha256
 
       - name: Upload PulseEQ APK
+        if: ${{ steps.scope.outputs.equalizer == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         with:
           retention-days: 7
@@ -1712,6 +1821,7 @@ jobs:
           path: equalizer/build/outputs/apk/*/*.apk
 
       - name: Upload Ramesh Radio APK
+        if: ${{ steps.scope.outputs.radio == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         with:
           retention-days: 7
@@ -1719,6 +1829,7 @@ jobs:
           path: radio/build/outputs/apk/*/*.apk
 
       - name: Upload RP Vocal Remover Studio APKs
+        if: ${{ steps.scope.outputs.vocalremover == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         with:
           retention-days: 7

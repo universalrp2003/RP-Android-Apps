@@ -28,7 +28,7 @@ class FreshInstallMigrationTest(unittest.TestCase):
             ('voice-notes-v1.3.4', 'Voice-Notes-v1.3.4.apk', '1.3.4', 13135195, '1aa2ea8eb1037098881ce4a0a4329b6164f77a77e0ab31112610fa2d03f8094a'),
             ('live-guard-v3.19', 'CleanSweep-v3.19.apk', '3.19', 14871143, '8ceeadd1162385d9fbc949711cf2e33208abf039f963975db7639759e849cce9'),
             ('ramesh-radio-v1.33', 'Ramesh-Radio-v1.33.apk', '1.33', 15231296, '2be7401b03f054fd985a39d791713c09fa56b207dcbd6747b0a604148c574290'),
-            ('pulseeq-v1.12', 'PulseEQ-v1.12.apk', '1.12', 12198561, '9e95d7660b07b9a12caf326dc3aed06b9b665ec45480ec224c9cb6c31237d715'),
+            ('pulseeq-v1.13', 'PulseEQ-v1.13.apk', '1.13', 12214945, '160d26996421e9a73c9f8e2a5062de19745504755b5bb17bd103707059986a9b'),
             ('rp-vocal-remover-studio-v0.1.16', 'RP-Vocal-Remover-Studio-v0.1.16.apk', '0.1.16', 65163821, '6d0b04cd63f18bcb82bd2512d71c0985737268752007d96ccc4327558d38489e'),
         )
         for tag, asset, version, size, digest in releases:
@@ -75,7 +75,8 @@ class FreshInstallMigrationTest(unittest.TestCase):
             # rain graph scaling, storm rows only when the saved place is threatened).
             'cleaner': ('3.19', '124', 'live-guard-v3.19'),
             'radio': ('1.33', '33', 'ramesh-radio-v1.33'),
-            'equalizer': ('1.12', '13', 'pulseeq-v1.12'),
+            # 1.13 is published (folder picker, seek slider, symbol controls and song list).
+            'equalizer': ('1.13', '14', 'pulseeq-v1.13'),
             'vocalremover': ('0.1.16', '17', 'rp-vocal-remover-studio-v0.1.16'),
             'oorarivippu': ('1.1.26', '31', 'oor-arivippu-v1.1.26'),
             'smsguard': ('1.1.25', '31', 'sms-guard-v1.1.25'),
@@ -125,7 +126,7 @@ class FreshInstallMigrationTest(unittest.TestCase):
             ('CleanSweep-v2.75.apk', '2e7ccf2123695e990c74eeda082109bd3d5ce7a916bb3ecf0465f8098137fcbf'),
             ('Ramesh-Radio-v1.29.apk', '11cdb90c4919a13ca23247cf9ba505a13b63b3185f78afa2a5568c79a1af210d'),
             ('PulseEQ-v1.11.apk', 'bcfb6a606d831ad935efe024bae4960ed33ececcb67157ae408f57c596c43e4a'),
-            ('PulseEQ-v1.12.apk', '9e95d7660b07b9a12caf326dc3aed06b9b665ec45480ec224c9cb6c31237d715'),
+            ('PulseEQ-v1.13.apk', '160d26996421e9a73c9f8e2a5062de19745504755b5bb17bd103707059986a9b'),
             ('RP-Vocal-Remover-Studio-v0.1.16.apk', '6d0b04cd63f18bcb82bd2512d71c0985737268752007d96ccc4327558d38489e'),
         ):
             with self.subTest(asset=release[0]):
@@ -152,7 +153,7 @@ class FreshInstallMigrationTest(unittest.TestCase):
 
     def test_build_apk_workflow_requires_one_app_and_defaults_to_candidate(self):
         workflow = (ROOT / '.github/workflows/build-apk.yml').read_text()
-        self.assertIn('Select exactly one app for this candidate or release run', workflow)
+        self.assertIn('Build one app. Use "all" to build and check every app together; "all" cannot publish.', workflow)
         self.assertIn('default: false', workflow)
         self.assertIn('APP_TO_PUBLISH: ${{ inputs.app }}', workflow)
         self.assertIn('Publishing exactly one selected app', workflow)

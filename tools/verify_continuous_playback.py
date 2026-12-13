@@ -38,6 +38,18 @@ def verify(data):
     need('pulse', 'if (!continuous) { state = State.FINISHED; onStateChanged?.invoke(state); break }')
     need('radio_service', 'player?.pauseAtEndOfMediaItems = local && !prefs.getBoolean("continuous", true)')
     need('pulse_ui', 'ActivityResultContracts.OpenMultipleDocuments()')
+    # 1.13: a folder is picked once instead of ticking songs one by one, and the slider really seeks.
+    need('pulse_ui', 'ActivityResultContracts.OpenDocumentTree()')
+    need('pulse_ui', 'if (folder != null) vm.playFolder(folder)')
+    need('pulse_ui', 'onSeek = { vm.seekTo(it) }')
+    need('pulse', 'extractor.seekTo(wanted * 1000L, MediaExtractor.SEEK_TO_CLOSEST_SYNC)')
+    need('pulse', 'codec.flush()')
+    # The saved pause must survive a seek: a rebuilt track only starts when playback is not paused.
+    need('pulse', 'if (!paused) track.play()')
+    # 1.13: the song list is tappable, and a tap plays that row of the queue that is on screen.
+    need('pulse_ui', 'onPlay = { vm.playAt(it) }')
+    need('pulse_ui', '.clickable(onClickLabel = playLabel) { onPlay(index) }')
+    need('pulse', 'fun playAt(index: Int) { if (index in queue.indices) playQueue(queue, index) }')
     need('radio', 'c.shuffleModeEnabled = _state.value.localShuffle')
     need('radio', 'c.repeatMode = _state.value.localRepeat')
     need('radio', 'c.shuffleModeEnabled = false')

@@ -23,6 +23,29 @@ class ContinuousPlaybackGateTest(unittest.TestCase):
         data['pulse_ui'] = data['pulse_ui'].replace('OpenMultipleDocuments()', 'OpenDocument()')
         with self.assertRaises(ValueError): gate.verify(data)
 
+    def test_folder_picker_cannot_be_removed(self):
+        data = gate.sources()
+        data['pulse_ui'] = data['pulse_ui'].replace('OpenDocumentTree()', 'OpenDocument()')
+        with self.assertRaises(ValueError): gate.verify(data)
+
+    def test_seek_slider_cannot_be_cosmetic(self):
+        data = gate.sources()
+        data['pulse'] = data['pulse'].replace('extractor.seekTo(wanted * 1000L', 'extractor.unselectTrack(0); if (false) extractor.seekTo(0L')
+        with self.assertRaises(ValueError): gate.verify(data)
+
+    def test_seek_must_not_restart_paused_playback(self):
+        data = gate.sources()
+        data['pulse'] = data['pulse'].replace('if (!paused) track.play()', 'track.play()')
+        with self.assertRaises(ValueError): gate.verify(data)
+
+    def test_song_list_rows_must_play_the_tapped_song(self):
+        data = gate.sources()
+        data['pulse_ui'] = data['pulse_ui'].replace('{ onPlay(index) }', '{ }')
+        with self.assertRaises(ValueError): gate.verify(data)
+        data = gate.sources()
+        data['pulse'] = data['pulse'].replace('playQueue(queue, index) }', 'playQueue(queue, 0) }')
+        with self.assertRaises(ValueError): gate.verify(data)
+
     def test_offline_queue_must_not_fall_back_to_streaming(self):
         data = gate.sources()
         data['podcast'] = data['podcast'].replace('0, store.queueOfflineOnly)', '0, false)')

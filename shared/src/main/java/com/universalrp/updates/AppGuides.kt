@@ -322,18 +322,23 @@ object AppGuides {
         introTa = "பல்ஸ்இக்யூ தனக்குள் இயக்கும் ஒலியின் தன்மையை மாற்றும்; சில போன்களில் கணினி ஒலியையும் " +
             "சரிசெய்யும். ஒரு தலைப்பைத் தொட்டு விரிவாக்குங்கள்.",
         topics = listOf(
-            topic("Continuous local playlist", "உள்ளூர் பாடல்களைத் தொடர்ந்து கேட்க", "Choose audio files supports multiple selection. Tracks play through the existing DSP in the selected order; Random visits each track once per cycle. Continuous off stops after the current track. Repeat is off, one or all while Continuous is on. Previous/Next change track. The queue and modes are saved; document access must still be valid and cloud files must be available offline.", "ஒலிக் கோப்புகளைத் தேர்ந்தெடு பொத்தானில் பல கோப்புகளைத் தேர்ந்தெடுக்கலாம். அவை ஒலி அமைப்புகள் வழியாகத் தொடர்ந்து இயங்கும். சீரற்ற வரிசையில் ஒரு சுற்றில் ஒவ்வொரு பாடலும் ஒருமுறை இயங்கும். தொடர்ச்சியை நிறுத்தினால் தற்போதைய பாடலுடன் நிற்கும். தொடர்ச்சி இயக்கத்தில் இருக்கும்போது ஒரு பாடலையோ அனைத்தையுமோ மீண்டும் இயக்கலாம். வரிசையும் அமைப்புகளும் சேமிக்கப்படும். கோப்பு அணுகல் செல்லுபடியாகவும் கோப்புகள் இணையமின்றிக் கிடைக்கவும் வேண்டும்."),
+            topic("Continuous local playlist", "உள்ளூர் பாடல்களைத் தொடர்ந்து கேட்க", "Choose a folder queues every song inside that folder and its sub-folders in file-manager order, so songs need not be ticked one by one; choose the folder again after adding songs to it. Choose audio files supports multiple selection. Tracks play through the existing DSP in the selected order; Random visits each track once per cycle. Continuous off stops after the current track. Repeat is off, one or all while Continuous is on. Previous/Next change track. The Playlist under the buttons shows every queued song: scroll it and tap a song to play it; the song now loaded is highlighted. The buttons are symbols: the crossed arrows are Random, the loop is Repeat and the infinity sign is Continuous, each lit while on. The queue and modes are saved; document access must still be valid and cloud files must be available offline.", "கோப்புறையைத் தேர்ந்தெடு பொத்தான் அந்தக் கோப்புறையிலும் அதன் உள் கோப்புறைகளிலும் உள்ள எல்லாப் பாடல்களையும் கோப்பு மேலாளர் வரிசையில் சேர்க்கும்; பாடல்களை ஒவ்வொன்றாகத் தேர்ந்தெடுக்க வேண்டியதில்லை. புதிய பாடல்களைச் சேர்த்த பின் கோப்புறையை மீண்டும் தேர்ந்தெடுக்கவும். ஒலிக் கோப்புகளைத் தேர்ந்தெடு பொத்தானில் பல கோப்புகளைத் தேர்ந்தெடுக்கலாம். அவை ஒலி அமைப்புகள் வழியாகத் தொடர்ந்து இயங்கும். சீரற்ற வரிசையில் ஒரு சுற்றில் ஒவ்வொரு பாடலும் ஒருமுறை இயங்கும். தொடர்ச்சியை நிறுத்தினால் தற்போதைய பாடலுடன் நிற்கும். தொடர்ச்சி இயக்கத்தில் இருக்கும்போது ஒரு பாடலையோ அனைத்தையுமோ மீண்டும் இயக்கலாம். பொத்தான்களுக்குக் கீழே உள்ள பாடல் பட்டியல் வரிசையில் உள்ள எல்லாப் பாடல்களையும் காட்டும்: அதை மேலும் கீழும் நகர்த்தி ஒரு பாடலைத் தொட்டால் அது இயங்கும்; தற்போது ஏற்றப்பட்ட பாடல் தனியாக ஒளிரும். பொத்தான்கள் சின்னங்களாக உள்ளன: குறுக்கு அம்புகள் சீரற்ற வரிசை, வளையம் மீண்டும் இயக்கம், முடிவிலிக் குறி தொடர்ச்சி; இயக்கத்தில் இருக்கும்போது ஒளிரும். வரிசையும் அமைப்புகளும் சேமிக்கப்படும். கோப்பு அணுகல் செல்லுபடியாகவும் கோப்புகள் இணையமின்றிக் கிடைக்கவும் வேண்டும்."),
             topic(
                 "Choosing a file and playing it",
                 "கோப்பைத் தேர்ந்தெடுத்து இயக்குதல்",
-                "Choose a local audio file, then use Play / pause or Stop. The player shows the current position " +
-                    "and the total length when Android can read it. There is not yet a drag-to-seek control, so " +
-                    "use Stop and choose the file again when you need to restart it. Streaming is not supported " +
-                    "in this built-in player.",
-                "சாதனத்தில் உள்ள ஒலிக் கோப்பைத் தேர்ந்தெடுத்து Play / pause அல்லது Stop பயன்படுத்துங்கள். Android " +
-                    "கண்டறிந்தால் தற்போதைய இடமும் மொத்த நீளமும் தெரியும். இழுத்துத் தேடும் கட்டுப்பாடு இன்னும் " +
-                    "இல்லை; மீண்டும் தொடங்க Stop செய்து கோப்பை மறுபடியும் தேர்ந்தெடுக்கவும். இந்த உள்ளமைந்த " +
-                    "இயக்கியில் இணைய ஒலிபரப்பு ஆதரிக்கப்படாது.",
+                "Tap the folder symbol to choose a folder, or the music-library symbol to choose audio files, then " +
+                    "use the play, pause and stop symbols. The time slider shows the " +
+                    "current position and the total length. Drag it, or tap anywhere on it, to jump to that part " +
+                    "of the song; the time on the left follows your finger and the song jumps when you let go. " +
+                    "It works while playing and while paused. When Android cannot read a song's length the " +
+                    "slider is switched off for that song. Streaming is not supported in this built-in player.",
+                "கோப்புறைச் சின்னத்தைத் தொட்டு ஒரு கோப்புறையையோ, இசை நூலகச் சின்னத்தைத் தொட்டு ஒலிக் கோப்புகளையோ " +
+                    "தேர்ந்தெடுத்து, இயக்கு, இடைநிறுத்து, நிறுத்து சின்னங்களைப் " +
+                    "பயன்படுத்துங்கள். நேரப் பட்டை தற்போதைய இடத்தையும் மொத்த நீளத்தையும் காட்டும். அதை இழுத்தோ " +
+                    "அதன் மேல் தட்டியோ பாடலின் விரும்பிய பகுதிக்குச் செல்லலாம்; இடது பக்க நேரம் விரலைப் பின்தொடரும், " +
+                    "விரலை எடுத்ததும் பாடல் அங்கே செல்லும். பாடல் இயங்கும்போதும் இடைநிறுத்தத்திலும் இது வேலை செய்யும். " +
+                    "பாடலின் நீளத்தை Android கண்டறிய முடியாவிட்டால் அந்தப் பாடலுக்கு நேரப் பட்டை செயல்படாது. இந்த " +
+                    "உள்ளமைந்த இயக்கியில் இணைய ஒலிபரப்பு ஆதரிக்கப்படாது.",
             ),
             topic(
                 "The equalizer bands",

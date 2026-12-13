@@ -39,7 +39,10 @@ jobs:
           python3 -m unittest discover -s tools/tests -v
           python3 tools/verify_apps_localization.py
       - name: Both JVM variants, release lint and signed APK
-        run: gradle :radio:testDebugUnitTest :radio:testReleaseUnitTest :radio:lintRelease :radio:assembleRelease --no-daemon --stacktrace
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle :radio:testDebugUnitTest :radio:testReleaseUnitTest :radio:lintRelease :radio:assembleRelease --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/radio-build.log"
       - name: Verify immutable phone-test artifact
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -87,6 +90,18 @@ jobs:
           for file in pathlib.Path('radio/build/reports').glob('lint-results-*.txt'):
               for line in file.read_text().splitlines():
                   if ': Error:' in line:print('::error title=Radio lint::'+line[:700])
+          # A compile or lint failure leaves no test report, and restricted log clients cannot read
+          # the raw log, so name the failing task and its first lines here. Bounded on purpose.
+          import os
+          log=pathlib.Path(os.environ['RUNNER_TEMP'])/'radio-build.log'
+          if log.is_file():
+              lines=log.read_text(errors='replace').splitlines()
+              shown=0
+              for i,line in enumerate(lines):
+                  if line.startswith('e: ') or 'What went wrong' in line or (line.startswith('> Task') and line.endswith('FAILED')) or ': Error:' in line:
+                      print('::error title=Radio build::'+' | '.join(l.strip() for l in lines[i:i+6])[:700].replace('%','%25'))
+                      shown+=1
+                      if shown>=12:break
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         if: always()
         with:
