@@ -12,15 +12,15 @@ jobs:
     env:
       RP_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (SHA-pinned)
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6 (SHA-pinned)
         with: {problem-matcher: true, distribution: temurin, java-version: '17'}
       - name: Prepare owner-backed experimental signer
         uses: ./.github/actions/prepare-release-signing
         with:
           keystore-base64: ${{ secrets.RP_RELEASE_KEYSTORE_BASE64 }}
           keystore-password: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb  # v6 (SHA-pinned)
         with: {gradle-version: '8.14.3'}
       - name: Test and build debug candidate
         shell: bash
@@ -52,7 +52,7 @@ jobs:
       - name: Enable emulator acceleration
         run: sudo chmod a+rw /dev/kvm && gradle --stop
       - name: Check key rendering on Android 10
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2 (SHA-pinned)
         timeout-minutes: 15
         with:
           emulator-boot-timeout: 180
@@ -64,7 +64,7 @@ jobs:
           emulator-options: -no-window -memory 1536 -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: python3 tamilkeyboard/tools/ime-smoke.py --legacy
       - name: Exercise Tamil input in an actual Android editor
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2 (SHA-pinned)
         timeout-minutes: 15
         with:
           emulator-boot-timeout: 180
@@ -82,7 +82,7 @@ jobs:
           gh release download tamilan-keyboard-v1.0 --pattern Tamilan-Keyboard-v1.0.apk --dir /tmp --repo "$GITHUB_REPOSITORY"
           echo 'ae99d430bdd8b89121bf3111ed93404223ec217a4bf645bbf493df5e617e66f2  /tmp/Tamilan-Keyboard-v1.0.apk' | sha256sum -c
       - name: Exercise signed release APK in an Android editor
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2 (SHA-pinned)
         timeout-minutes: 15
         with:
           emulator-boot-timeout: 180
@@ -93,7 +93,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -memory 1536 -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: python3 tamilkeyboard/tools/ime-smoke.py --release
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         with:
           name: tamilan-keyboard-1.1-signed-release-candidate
           path: tamilkeyboard/app/build/outputs/apk/release/*.apk

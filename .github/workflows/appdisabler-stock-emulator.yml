@@ -27,7 +27,7 @@ jobs:
           - api: 36
             android: '16'
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (SHA-pinned)
       - name: Download the exact previously built 0.3.0 release candidate
         env:
           GH_TOKEN: ${{ github.token }}
@@ -40,7 +40,7 @@ jobs:
       - name: Enable emulator acceleration
         run: sudo chmod a+rw /dev/kvm
       - name: Run stock emulator smoke (no Shizuku)
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2 (SHA-pinned)
         with:
           api-level: ${{ matrix.api }}
           target: google_apis
@@ -61,7 +61,7 @@ jobs:
           PY
       - name: Upload bounded smoke evidence
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         with:
           name: appdisabler-stock-android-${{ matrix.android }}-smoke
           path: ${{ runner.temp }}/emulator-evidence/

@@ -1,6 +1,8 @@
 # Moving the source to RP-Android-Apps
 
-**Owner decision, 18 October 2026:** move the code and future development to `universalrp2003/RP-Android-Apps` now, and keep `InternetRadio` as the update backup until the grace-period review (ask_user answer: “Move the code now; keep the backup until November”).
+> **Current status — 12 December 2026:** the owner confirms the migration is complete and archived `universalrp2003/InternetRadio`; GitHub reports the repository is archived/read-only. This supersedes the historical instructions below to keep it unarchived or mirror new releases. Publish only to `RP-Android-Apps`. Some already-installed app versions may still query the old URL; this archive does not by itself remove that client-side fallback. The obsolete `INTERNETRADIO_RELEASE_TOKEN` in `RP-Android-Apps` is no longer needed and should be revoked/deleted from Actions secrets.
+
+**Historical owner decision, 18 October 2026:** move the code and future development to `universalrp2003/RP-Android-Apps` now, and keep `InternetRadio` as the update backup until the grace-period review (ask_user answer: “Move the code now; keep the backup until November”).
 
 **Status:** prepared in `InternetRadio`. On 18 October 2026 the owner added the three secrets below to `RP-Android-Apps` (names checked from the owner's screenshot; the `InternetRadio` token is limited to that one repository with Contents read and write and expires on 15 February 2027). Next: the import, done by a new Arena session opened on `RP-Android-Apps` (an Arena session pushes only to its own branch).
 

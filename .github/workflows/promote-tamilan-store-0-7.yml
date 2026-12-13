@@ -20,7 +20,7 @@ jobs:
       SOURCE: 710cf71e3bfa2aaea8f841db944db04ad46d9043
       ARCHIVE_SHA: 0915caff33ffe1847dcd086635ea957af6006b1084e0e7bbd31b94fae025625e
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (SHA-pinned)
         with:
           fetch-depth: 0
       - name: Verify successful exact-release gates, immutable provenance and publication scope

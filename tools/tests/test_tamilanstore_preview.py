@@ -55,8 +55,10 @@ class TamilanStorePreviewTest(unittest.TestCase):
 
     def test_preview_uses_node24_compatible_github_actions(self):
         text = (ROOT / '.github/workflows/tamilanstore-preview.yml').read_text()
-        for action in ('actions/checkout@v7', 'actions/setup-java@v6',
-                       'gradle/actions/setup-gradle@v6', 'actions/upload-artifact@v7'):
+        for action in ('actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1',
+                       'actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880',
+                       'gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb',
+                       'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9'):
             self.assertIn(action, text)
         self.assertNotRegex(text, r'actions/(?:checkout|setup-java|upload-artifact)@v4')
 

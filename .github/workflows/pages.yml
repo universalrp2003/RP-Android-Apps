@@ -31,7 +31,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (SHA-pinned)
 
       - name: Check website and catalog contracts before packaging
         run: |
@@ -124,7 +124,7 @@ jobs:
         run: python3 tools/build_store_catalog.py
 
       - name: Preserve exact generated catalogs for deployed-byte verification
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         with:
           name: expected-live-catalogs
           path: site/catalog*.json
@@ -132,7 +132,7 @@ jobs:
           retention-days: 1
 
       - name: Upload site artifact
-        uses: actions/upload-pages-artifact@v5
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5 (SHA-pinned)
         with:
           path: ./site
           retention-days: 1
@@ -148,15 +148,15 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (SHA-pinned)
       - name: Download exact generated catalogs for deployed-byte verification
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8 (SHA-pinned)
         with:
           name: expected-live-catalogs
           path: expected-live-catalogs
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5 (SHA-pinned)
         with:
           timeout: 600000 # Upstream maximum: 10 minutes; never skip checks on timeout.
       - name: Verify deployed metadata, exact public APK downloads and safe Launcher screenshots

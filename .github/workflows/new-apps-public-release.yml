@@ -50,7 +50,7 @@ jobs:
       RP_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (SHA-pinned)
         with:
           # The full Python test suite validates release chains using git tags.
           fetch-depth: 0
@@ -87,12 +87,12 @@ jobs:
           keystore-base64: ${{ secrets.RP_RELEASE_KEYSTORE_BASE64 }}
           keystore-password: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6 (SHA-pinned)
         with:
           distribution: temurin
           java-version: '17'
           problem-matcher: true
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb  # v6 (SHA-pinned)
         with:
           gradle-version: '8.14.3'
 
@@ -137,7 +137,7 @@ jobs:
 
       - name: Exercise the exact Daily Vault release APK on Android 15
         if: matrix.app == 'dailyvault'
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2 (SHA-pinned)
         with:
           api-level: 35
           target: google_apis
@@ -149,7 +149,7 @@ jobs:
 
       - name: Upload Daily Vault emulator evidence (synthetic data only)
         if: always() && matrix.app == 'dailyvault'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         with:
           name: dailyvault-release-emulator-evidence
           path: dailyvault-emulator-results/
@@ -166,7 +166,7 @@ jobs:
           sudo chmod a+rw /dev/kvm
       - name: Exercise exact Tamilan Store 0.25-to-0.26 same-key update on Android 15
         if: matrix.app == 'tamilanstore'
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2 (SHA-pinned)
         with:
           api-level: 35
           target: google_apis
@@ -180,14 +180,14 @@ jobs:
         run: cd release-assets && sha256sum --check Tamilan-Store-v0.26.sha256
       - name: Upload Store same-key upgrade evidence
         if: always() && matrix.app == 'tamilanstore'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         with:
           name: tamilan-store-0.26-android15-evidence
           path: store-026-upgrade-results/
           retention-days: 14
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         with:
           name: ${{ matrix.app }}-verified-release-apk
           retention-days: 30

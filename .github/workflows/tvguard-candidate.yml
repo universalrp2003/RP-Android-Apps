@@ -29,15 +29,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (SHA-pinned)
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6 (SHA-pinned)
         with:
           distribution: temurin
           java-version: '17'
 
           problem-matcher: true
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb  # v6 (SHA-pinned)
         with:
           gradle-version: '8.14.3'
 
@@ -99,13 +99,13 @@ jobs:
       - name: Explain debug APK limits
         run: echo '::warning title=Emulator-only APK::This debug APK uses a temporary key and cannot update an existing installation. Use only on a disposable emulator.'
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         with:
           name: tvguard-emulator-only-debug-apk
           path: tvguard/app/build/outputs/apk/debug/*.apk
           retention-days: 30
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         if: always()
         with:
           name: tvguard-test-reports
@@ -120,19 +120,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (SHA-pinned)
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6 (SHA-pinned)
         with:
           distribution: temurin
           java-version: '17'
           problem-matcher: true
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb  # v6 (SHA-pinned)
         with:
           gradle-version: '8.14.3'
       - name: Enable emulator acceleration
         run: sudo chmod a+rw /dev/kvm
       - name: Run focus and opt-in service tests on a disposable TV
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2 (SHA-pinned)
         with:
           api-level: 34
           target: android-tv
@@ -203,7 +203,7 @@ jobs:
               text = '\n'.join(picked[-120:] + ['--- tail ---'] + lines[-40:])
               print('::error title=TV emulator diagnostic::' + text[-12000:].replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))
           PY
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         if: always()
         with:
           name: tvguard-tv-focus-reports
@@ -222,8 +222,8 @@ jobs:
     env:
       RP_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (SHA-pinned)
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6 (SHA-pinned)
         with:
           distribution: temurin
           java-version: '17'
@@ -233,18 +233,18 @@ jobs:
         with:
           keystore-base64: ${{ secrets.RP_RELEASE_KEYSTORE_BASE64 }}
           keystore-password: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb  # v6 (SHA-pinned)
         with:
           gradle-version: '8.14.3'
       - name: Retrieve an older incompatible test APK for a disposable emulator
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8 (SHA-pinned)
         with:
           name: tvguard-debug-apk
           run-id: 42930753694
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/tvguard-old-debug
       - name: Retrieve the previously tested 1.5.4 candidate
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8 (SHA-pinned)
         with:
           name: tvguard-1.5.4-stable-signed-tested-candidate
           run-id: 46337711699
@@ -256,7 +256,7 @@ jobs:
           apk="$RUNNER_TEMP/tvguard-154-baseline/Android-TV-Guard-1.5.4-signed-candidate.apk"
           echo '593c7abbc125e331e317cf856aa1a8c087e15a7c00fa993a3153d73a37f434f1  '"$apk" | sha256sum -c -
       - name: Retrieve and verify the previous 1.5.5 candidate
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8 (SHA-pinned)
         with:
           name: tvguard-1.5.5-stable-signed-tested-candidate
           run-id: 46349205718
@@ -314,7 +314,7 @@ jobs:
       - name: Enable emulator acceleration
         run: sudo chmod a+rw /dev/kvm
       - name: Exact signed APK, mismatch, same-key upgrade and TV navigation
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2 (SHA-pinned)
         with:
           api-level: 34
           target: android-tv
@@ -348,7 +348,7 @@ jobs:
           print('::notice title=Signed TV candidate::Exact tested candidate SHA-256 ' + sha)
           PY
       - name: Offer only the exact tested candidate
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         with:
           name: tvguard-1.5.7-stable-signed-tested-candidate
           path: |
@@ -372,7 +372,7 @@ jobs:
                   text = path.name + ': ' + '\n'.join(selected[-12:])
                   print('::error title=TV signed candidate::' + text[-3500:].replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))
           PY
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         if: failure()
         with:
           name: tvguard-signed-candidate-diagnostics

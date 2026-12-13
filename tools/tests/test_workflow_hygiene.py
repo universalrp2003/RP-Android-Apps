@@ -157,15 +157,28 @@ class WorkflowInventoryTest(unittest.TestCase):
 
 
 class WorkflowActionVersionTest(unittest.TestCase):
-    # Keep frequently used actions on releases that run on Node 24. setup-java v6 disables
-    # compiler problem annotations by default, so its input is explicitly preserved in every
-    # invocation below.
-    ACTIONS = {
-        "actions/checkout": "v7",
-        "actions/setup-java": "v6",
-        "gradle/actions/setup-gradle": "v6",
-        "actions/upload-artifact": "v7",
-        "actions/download-artifact": "v8",
+    # Immutable full commit SHAs resolved from the upstream release refs on 12 December 2026.
+    # Keep the matching human-readable upstream release in each workflow's inline comment.
+    # setup-java v6 disables compiler problem annotations by default, so its input is explicitly
+    # preserved in every invocation below.
+    PINS = {
+        "actions/checkout": {"3d3c42e5aac5ba805825da76410c181273ba90b1"},
+        "actions/deploy-pages": {"368f82528645a54fb793d4d04e342629a3f51346"},
+        "actions/download-artifact": {"9000827ccba6bdab643e8b6fd33ac0654aef8333"},
+        "actions/setup-java": {"d1374f8ac74474200d16ef8ecee22c7ae7a51880"},
+        "actions/setup-node": {
+            "249970729cb0ef3589644e2896645e5dc5ba9c38",
+            "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce",
+        },
+        "actions/setup-python": {"ece7cb06caefa5fff74198d8649806c4678c61a1"},
+        "actions/upload-artifact": {"cf430e030ddbb5b0abf93d22962f4752f3646cd9"},
+        "actions/upload-pages-artifact": {"fc324d3547104276b827a68afc52ff2a11cc49c9"},
+        "dtolnay/rust-toolchain": {
+            "62b06d8e4ae0728df1020d4e7e75e9a881fca394",
+            "8fb61af69707f5f85ec8c197f40cb6180e027d91",
+        },
+        "gradle/actions/setup-gradle": {"e8fca55a592a1b6a1217db26eec54c8faaf5aceb"},
+        "reactivecircus/android-emulator-runner": {"a421e43855164a8197daf9d8d40fe71c6996bb0d"},
     }
 
     def walk_steps(self, node):
@@ -178,19 +191,21 @@ class WorkflowActionVersionTest(unittest.TestCase):
             for value in node:
                 yield from self.walk_steps(value)
 
-    def test_workflows_do_not_reintroduce_legacy_node20_action_majors(self):
+    def test_external_workflow_actions_use_known_full_commit_shas(self):
         import yaml
         violations = []
         for workflow in sorted(WORKFLOWS.glob("*.yml")):
             document = yaml.safe_load(workflow.read_text(encoding="utf-8"))
             for step in self.walk_steps(document):
                 uses = step.get("uses", "")
-                if not uses:
+                if not uses or uses.startswith("./"):
                     continue
-                for action, version in self.ACTIONS.items():
-                    if uses.startswith(action + "@") and not uses.startswith(action + "@" + version):
-                        violations.append(f"{workflow.name}: {uses} (expected {version})")
-        self.assertEqual([], violations, "Legacy GitHub Actions found:\n" + "\n".join(violations))
+                action, separator, revision = uses.rpartition("@")
+                if not separator or not re.fullmatch(r"[0-9a-f]{40}", revision):
+                    violations.append(f"{workflow.name}: {uses} is not pinned to a full commit SHA")
+                elif action not in self.PINS or revision not in self.PINS[action]:
+                    violations.append(f"{workflow.name}: unreviewed action pin {uses}")
+        self.assertEqual([], violations, "Unpinned/unreviewed GitHub Actions found:\n" + "\n".join(violations))
 
     def test_setup_java_v6_keeps_problem_annotations_enabled(self):
         import yaml
@@ -198,7 +213,7 @@ class WorkflowActionVersionTest(unittest.TestCase):
         for workflow in sorted(WORKFLOWS.glob("*.yml")):
             document = yaml.safe_load(workflow.read_text(encoding="utf-8"))
             for step in self.walk_steps(document):
-                if step.get("uses", "").startswith("actions/setup-java@v6"):
+                if step.get("uses", "") == "actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880":
                     if step.get("with", {}).get("problem-matcher") is not True:
                         missing.append(f"{workflow.name}: {step['uses']}")
         self.assertEqual([], missing, "setup-java problem matcher missing:\n" + "\n".join(missing))
