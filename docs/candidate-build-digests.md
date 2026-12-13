@@ -1,14 +1,14 @@
 # Candidate build digests
 
-- Workflow run: 49102326630
-- Source commit: 14278ecadc824a56be8440186ee31cbc86f58506
+- Workflow run: 49102697166
+- Source commit: 851dfd4586ed32f10c581c72d51094f602f19577
 - Ref: refs/heads/arena/18ade40f-rp-android-apps
-- Built (UTC): 2026-12-13T11:14:51Z
-- Apps built in this run: equalizer
+- Built (UTC): 2026-12-13T11:19:08Z
+- Apps built in this run: radio
 - Note: candidate build output only. GitHub publication is not Play Protect approval.
 
 | File | Bytes | SHA-256 |
 | --- | --- | --- |
-| `equalizer/build/outputs/apk/debug/PulseEQ-v1.13-debug.apk` | 17834560 | `3f9122c488055062bfbf1ff8dc21beec352a72f1fe00854c745e9c5b5ee1d458` |
-| `equalizer/build/outputs/apk/release/PulseEQ-v1.13.apk` | 12214945 | `60d82e95e1250d5e2b3179242c59b6b0f9304d953c6c23e7ddfc9f7bd780e533` |
-| `equalizer/build/outputs/bundle/release/PulseEQ-v1.13.aab` | 11885665 | `319915e4873a03cac2bb027679d114cb4ec66ce399d940248221f7db09673d35` |
+| `radio/build/outputs/apk/debug/Ramesh-Radio-v1.33-debug.apk` | 21705746 | `81d13d1ce21d162442e7b3011e9d5fcffaff22f56a1ddd3104feb46917a4b8a4` |
+| `radio/build/outputs/apk/release/Ramesh-Radio-v1.33.apk` | 15227188 | `b81291d37190952234e1193262dadaf331ba572a53f206fe72d3e48e1d9ae954` |
+| `radio/build/outputs/bundle/release/Ramesh-Radio-v1.33.aab` | 14802861 | `0bd2dd441f5bedb0228c7b508b1b7ad59e73a3d78921a46344c33ee5ecff8419` |
