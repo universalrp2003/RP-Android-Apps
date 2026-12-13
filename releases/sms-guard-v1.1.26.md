@@ -1,6 +1,6 @@
 # SMS Guard 1.1.26 — a received message is read aloud, and on time
 
-**Status on 13 December 2026: candidate, not published.** It is built and checked by CI only. It has not been installed on a phone. This line is replaced by the owner's phone result before any publication.
+**Phone test, 13 December 2026:** the owner installed the test build of this same app source (`SMS-Guard-v1.1.26.apk`, 56,731,287 bytes, SHA-256 `b0ba853f87d564e34f65a13edcce68a92c5e4b089e1e070c0edf7d732547b788`, [test run 49120313755](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/49120313755)) over the existing app on their own phone and reported: "Yes its working now". The published file is a new CI build of the same app source, so its bytes differ from the tested file; the published bytes themselves were not installed on a phone before publication.
 
 ## What was wrong
 
@@ -39,7 +39,7 @@ Reading the code found these causes. They were found by reading, not by a log fr
 
 ## தமிழ்
 
-**13 டிசம்பர் 2026 நிலை: சோதனைப் பதிப்பு, வெளியிடப்படவில்லை.** CI மூலம் மட்டும் உருவாக்கிச் சரிபார்க்கப்பட்டது; கைபேசியில் நிறுவப்படவில்லை.
+**கைபேசிச் சோதனை, 13 டிசம்பர் 2026:** இதே நிரலின் சோதனைப் பதிப்பை உரிமையாளர் தம் கைபேசியில் ஏற்கெனவே உள்ள செயலியின் மேல் நிறுவி, "இப்போது வேலை செய்கிறது" என்று தெரிவித்தார். வெளியிடப்படும் கோப்பு அதே நிரலிலிருந்து CI புதிதாக உருவாக்கியது; அதனால் அதன் பைட்டுகள் சோதிக்கப்பட்ட கோப்பிலிருந்து வேறுபடும். வெளியிடப்பட்ட கோப்பே வெளியீட்டுக்கு முன் கைபேசியில் நிறுவப்படவில்லை.
 
 **என்ன தவறு இருந்தது**
 

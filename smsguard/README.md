@@ -2,8 +2,6 @@
 
 **Package:** `com.universalrp.smsguard` · Android 8.0+ · [Version 1.1.25 / code 31](../releases/sms-guard-v1.1.25.md), published 12 December 2026. [Public releases](https://github.com/universalrp2003/RP-Android-Apps/releases?q=sms-guard&expanded=true).
 
-**Candidate 1.1.26 / code 32 (not published, not phone-tested):** fixes a received message not being read aloud, or being read aloud minutes late. See [the candidate notes](../releases/sms-guard-v1.1.26.md). It adds two no-prompt permissions, `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, for a short "Reading message aloud" notice that exists only while the voice is speaking.
-
 ## Read before installing or sharing
 
 **Earlier sensitive-data blocks were followed by an owner 1.1.15 scan saying “This app looks safe” and a running-app screenshot. This is one phone, not universal Google clearance.** The owner reports blocked older APKs and explicitly authorized publishing bug fixes for family/friends with this disclosure. The app still declares SMS read/receive permissions. Installation may remain blocked; keep Play Protect enabled and respect warnings. No Google clearance, malware-free guarantee or exact new-build phone test is claimed. Update same-key installations normally; do not uninstall/reset to force installation and risk local data loss.
