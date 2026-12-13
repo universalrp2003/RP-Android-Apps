@@ -50,20 +50,31 @@ class SmsBackgroundContracts(unittest.TestCase):
         self.assertNotIn("roleLauncher.launch", callback)
 
     def test_regular_work_does_not_expand_into_unused_foreground_capabilities(self):
+        """WorkManager jobs stay ordinary background jobs.
+
+        Until 1.1.26 the manifest also stripped FOREGROUND_SERVICE altogether, because nothing
+        used it. Reading a message aloud now runs under a short foreground service (see
+        test_sms_announcement_keepalive_contracts.py), so the permission is declared - but the
+        link-check worker must still not borrow it, and WorkManager's own foreground component
+        must still be removed.
+        """
         import xml.etree.ElementTree as ET
         manifest = ET.parse(ROOT / "smsguard/src/main/AndroidManifest.xml").getroot()
         android = "{http://schemas.android.com/apk/res/android}"
         tools = "{http://schemas.android.com/tools}"
-        permissions = [p for p in manifest.findall("uses-permission")
-                       if p.get(android + "name") == "android.permission.FOREGROUND_SERVICE"]
-        self.assertEqual(1, len(permissions))
-        self.assertEqual("remove", permissions[0].get(tools + "node"))
         foreground = [s for s in manifest.findall("application/service")
                       if s.get(android + "name") == "androidx.work.impl.foreground.SystemForegroundService"]
+        self.assertEqual(1, len(foreground))
         self.assertEqual("remove", foreground[0].get(tools + "node"))
         worker = (BASE / "service/PendingLinkCheckWorker.kt").read_text()
         self.assertNotIn(".setExpedited(", worker)
         self.assertNotIn("setForeground(", worker)
+        for source in (BASE / "service").glob("*.kt"):
+            if source.name == "SmsAnnouncementService.kt":
+                continue
+            text = source.read_text()
+            self.assertNotIn("startForeground(", text, source.name)
+            self.assertNotIn("SmsAnnouncementService::class", text, source.name)
 
     def test_permission_button_does_not_misrepresent_send_contact_and_sim_requests(self):
         catalog = (BASE / "ui/BilingualCatalog.kt").read_text()

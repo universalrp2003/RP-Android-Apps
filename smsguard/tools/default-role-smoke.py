@@ -145,7 +145,54 @@ launch()
 wait(lambda ns: has(ns, 'ARENA_SMS_DEFAULT_116'), 'SMS survives normal update')
 assert holder()==PKG
 assert not has(nodes(), 'Play Protect நிலை: தீர்க்கப்படவில்லை')
+
+# 1.1.26 voice path. Owner report, 13 December 2026: a bank SMS sat on the lock screen and was
+# never read aloud. Two causes were found in the code: the announcement was not kept running once
+# the SMS broadcast returned, and the lock screen lighting up for the notification cancelled it.
+# Emulator, synthetic message, no audio device: this proves the path on a real Android 15, NOT
+# that a phone speaker produced sound.
+def voice_lines():
+    return [l for l in adb('logcat', '-d', '-s', 'SmsGuardVoice:I').splitlines() if 'SmsGuardVoice' in l]
+
+adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
+time.sleep(2)
+adb('shell', 'input', 'keyevent', 'KEYCODE_SLEEP')
+time.sleep(4)
+power = adb('shell', 'dumpsys', 'power')
+assert 'mWakefulness=Asleep' in power or 'mWakefulness=Dozing' in power, 'Screen did not turn off'
+adb('logcat', '-c')
+adb('emu', 'sms', 'send', '+15551234567', 'Hello this is the lock screen voice check')
+end = time.monotonic() + 45
+while not any('announcement requested' in l for l in voice_lines()):
+    assert time.monotonic() < end, 'Incoming SMS never reached the voice announcer while the screen was off'
+    time.sleep(0.3)
+# What MIUI does by itself for every notification: light the lock screen up.
+adb('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP')
+end = time.monotonic() + 150
+outcome_line = None
+while outcome_line is None:
+    outcome_line = next((l for l in voice_lines() if 'announcement outcome=' in l), None)
+    if outcome_line is None:
+        assert time.monotonic() < end, 'Announcement never finished: ' + repr(voice_lines())
+        time.sleep(1)
+fields = dict(re.findall(r'(\w+)=(\S+)', outcome_line.split('announcement ', 1)[1]))
+foreground = [l.rsplit('foreground=', 1)[1].strip() for l in voice_lines() if 'keepalive foreground=' in l]
+voice = {'outcome': fields['outcome'], 'engine': fields['engine'], 'wait_ms': int(fields['waitMs']),
+         'run_ms': int(fields['runMs']), 'kept_awake': fields['keptAwake'] == 'true',
+         'foreground_service_starts': foreground, 'screen_was_off': True,
+         'lock_screen_woken_after_request': True, 'audible_sound_tested': False}
+print('Voice announcement evidence: ' + json.dumps(voice), flush=True)
+assert voice['outcome'] != 'stopped_screen', 'The notification screen wake cancelled the announcement: ' + outcome_line
+assert voice['wait_ms'] < 5000, 'Voice worker did not start promptly with the screen off: ' + outcome_line
+assert adb('shell', 'pidof', PKG).strip(), 'App process died during the announcement'
+crashes = adb('logcat', '-d', '-s', 'AndroidRuntime:E')
+assert PKG not in crashes, 'App crashed during the announcement: ' + crashes[-600:]
+assert 'false' not in foreground, 'Android refused the reading-aloud foreground service: ' + repr(foreground)
+launch()
+wait(lambda ns: has(ns, 'ARENA_SMS_DEFAULT_116') or has(ns, 'lock screen voice check'), 'app still opens after the announcement')
+
 result={'apk':Path(apk).name,'api':adb('shell','getprop','ro.build.version.sdk').strip(),
+        'voice_announcement':voice,
         'disclosure_decline_preserves_default':True,'real_role_dialog':True,
         'chooser_cancel_preserves_default':True,'acknowledgment_survives_restart':True,
         'role_granted_through_system_ui':True,'synthetic_sms_received':True,

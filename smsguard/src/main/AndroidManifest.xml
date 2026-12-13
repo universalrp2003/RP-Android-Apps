@@ -26,9 +26,14 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
-    <!-- Only ordinary network-constrained WorkManager jobs are used. No foreground/expedited
-         work is requested; remove the library's unused foreground component and permission. -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
+    <!-- Reading a message aloud: a short foreground service runs only while the voice is
+         being prepared and played, so Android does not put the phone back to sleep or freeze
+         the app half-way through (1.1.26). It shows "Reading message aloud" with a Stop button
+         and ends with the announcement. Neither permission shows a prompt.
+         WorkManager still runs only ordinary network-constrained jobs; its own unused
+         foreground component stays removed below. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 
     <queries>
         <intent>
@@ -144,6 +149,12 @@
         <receiver
             android:name=".service.NotificationActionReceiver"
             android:exported="false" />
+
+        <!-- Runs only while a message is being read aloud; never started by another app. -->
+        <service
+            android:name=".service.SmsAnnouncementService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
 
         <!-- Delivery reports: the radio fills in the result code of the PendingIntents created for
              each sent SMS part. Those target this class explicitly, so no intent-filter is needed

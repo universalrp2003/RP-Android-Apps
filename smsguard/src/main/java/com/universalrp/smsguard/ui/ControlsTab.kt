@@ -613,6 +613,9 @@ fun ControlsTab(
                         }
                     }
                 }
+
+                // What happened to the last few announcements, so "it did not speak" has an answer.
+                RecentAnnouncementsCard(tamil = prefs.tamil, palette = palette)
             }
         }
 
