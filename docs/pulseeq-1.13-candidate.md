@@ -61,7 +61,9 @@ CI on source `ffd05b3`:
 
 - [app-candidates run 49082955661](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/49082955661): equalizer job passed the source gates, `:equalizer:testDebugUnitTest`, `:equalizer:assembleRelease`, and the APK capability and identity checks.
 - [Build APK run 49082955626](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/49082955626): attempt 1 failed in "Build the APKs"; attempt 2 on the same commit passed every step, with the publish step skipped. The first attempt's log could not be read from the agent sandbox, so that failure is unexplained.
-- Candidate bytes from that run (artifact `pulseeq-apk`): `PulseEQ-v1.13.apk`, 12,214,945 bytes, SHA-256 `90d7046ea5279b7c0c2e3bca176d8033298335dbb871b90e38f34811db97e8d7`. It is signed with the stable key, so it installs over 1.12 in place for a phone test.
+- [Build APK run 49085034802](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/49085034802) on `0504d17` (the same app code plus these notes): passed on its first attempt, publish step skipped.
+- Candidate bytes from run 49085034802 (artifact `pulseeq-apk`): `PulseEQ-v1.13.apk`, 12,214,945 bytes, SHA-256 `e55016fff4a69104271a29909a52221930cda3164cac0a1b50650d2cd711bd39`. It is signed with the stable key, so it installs over 1.12 in place for a phone test.
+- Builds are not byte-reproducible: run 49082955626 produced `90d7046e…` from the same app code. Every Build APK run rewrites `docs/candidate-build-digests.md`, so publication must promote the bytes of the run that was phone-tested, not a rebuild.
 
 **Not verified:** this build has not been installed on a phone. CI compiles it, runs the JVM tests and
 inspects the APK; it cannot hear audio or drive the system folder picker.
