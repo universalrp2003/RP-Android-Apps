@@ -2,6 +2,8 @@
 
 **Phone test, 13 December 2026:** the owner installed the test build of this same app source (`SMS-Guard-v1.1.26.apk`, 56,731,287 bytes, SHA-256 `b0ba853f87d564e34f65a13edcce68a92c5e4b089e1e070c0edf7d732547b788`, [test run 49120313755](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/49120313755)) over the existing app on their own phone and reported: "Yes its working now". The published file is a new CI build of the same app source, so its bytes differ from the tested file; the published bytes themselves were not installed on a phone before publication.
 
+**Source of this build:** commit [`319ab4b`](https://github.com/universalrp2003/RP-Android-Apps/commit/319ab4bf65904c5c1514235d60e01fada4bc3912). The tag `sms-guard-v1.1.26` points at an earlier commit by mistake (the release workflow did not name a target), so the "Source code" archives attached to the release are the 1.1.25 source. The tag has not been moved.
+
 ## What was wrong
 
 Reported by the owner on 13 December 2026 with screenshots: an ICICI Bank debit SMS was shown on the lock screen and was not read aloud; other messages were read aloud a long time after they arrived. Voice was on, quiet hours were not active, and a downloaded voice was selected.
@@ -40,6 +42,8 @@ Reading the code found these causes. They were found by reading, not by a log fr
 ## தமிழ்
 
 **கைபேசிச் சோதனை, 13 டிசம்பர் 2026:** இதே நிரலின் சோதனைப் பதிப்பை உரிமையாளர் தம் கைபேசியில் ஏற்கெனவே உள்ள செயலியின் மேல் நிறுவி, "இப்போது வேலை செய்கிறது" என்று தெரிவித்தார். வெளியிடப்படும் கோப்பு அதே நிரலிலிருந்து CI புதிதாக உருவாக்கியது; அதனால் அதன் பைட்டுகள் சோதிக்கப்பட்ட கோப்பிலிருந்து வேறுபடும். வெளியிடப்பட்ட கோப்பே வெளியீட்டுக்கு முன் கைபேசியில் நிறுவப்படவில்லை.
+
+**இந்தப் பதிப்பின் மூலநிரல்:** commit `319ab4b`. `sms-guard-v1.1.26` என்ற tag தவறுதலாக முந்தைய commit-ஐக் காட்டுகிறது; அதனால் வெளியீட்டுப் பக்கத்தில் உள்ள "Source code" கோப்புகள் 1.1.25 மூலநிரலாகும். Tag நகர்த்தப்படவில்லை.
 
 **என்ன தவறு இருந்தது**
 

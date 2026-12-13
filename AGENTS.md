@@ -720,3 +720,15 @@ into the app: **"actually you can use the same data from that websites. it must 
 - The emulator gate (`smsguard/tools/default-role-smoke.py`) now sends an SMS with the screen off, wakes the
   screen, and requires the announcement not to be cancelled and the worker to start within 5 s. The emulator
   has no sound device: it is not evidence that a speaker produced sound.
+- **Published 13 December 2026** after the owner's phone test of the candidate ("Yes its working now you can
+  publish everywhere"): release `sms-guard-v1.1.26`, `SMS-Guard-v1.1.26.apk`, 56,731,287 bytes, SHA-256
+  `e5fc5b8ffe8d088d22fab5da0e99735abe4485f938fa7bfc3541899a42c98708`, run 49125460097 from marker commit `319ab4bf`. The owner tested run 49120313755's build
+  (`b0ba853f…`); the published bytes are a separate build of the same app source. The owner's approval is
+  taken as accepting the two permissions, which were named in the report they answered.
+- **The tag `sms-guard-v1.1.26` points at `3ae6391` (1.1.25 source), not at the build commit.**
+  `smsguard-release.yml` called `gh release create` with no `--target`, and GitHub then tags the default
+  branch. It was published from the session branch, so the tag missed. Not moved (tags are never moved);
+  recorded in the release note, CHANGELOG and digest ledger; the workflow now passes `--target "$GITHUB_SHA"`.
+  **The same gap exists in `expensetracker-release.yml`, `vasanthi-release.yml`, `voicenotes-release.yml`
+  and `publish-verified-2026-12-06-candidates.yml`** — fix each before publishing that app from a branch
+  other than `main`. Never run **SMS Guard stable release** again for 1.1.26.

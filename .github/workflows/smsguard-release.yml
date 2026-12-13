@@ -155,8 +155,12 @@ jobs:
           print(f"::notice::asset={asset} bytes={size} sha256={sha256}")
           PY
 
+          # Tag the commit this APK was built from. Without --target GitHub tags the tip of the
+          # default branch: 1.1.26 was published from a session branch and its tag landed on a
+          # main commit that still held the 1.1.25 source.
           gh release create "$tag" "$apk" \
             --repo universalrp2003/RP-Android-Apps \
+            --target "$GITHUB_SHA" \
             --title "SMS Guard (குறுஞ்செய்தி காவலன்) v${version}" \
             --notes-file "$RUNNER_TEMP/notes.md"
 

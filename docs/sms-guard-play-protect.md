@@ -1,6 +1,6 @@
 # SMS Guard: installation warning, privacy and source audit
 
-**Current behavior (1.1.25):** Speech runs locally. Fresh installs with Internet on may automatically request two recommended voices once. Model downloads contact GitHub and Hugging Face; online link checks may send domains to Cloudflare and Google. See the [current policy](../PRIVACY.md). The cloud opt-in instructions below describe older versions only.
+**Current behavior (1.1.26):** Speech runs locally. While a message is read aloud a short foreground service shows a silent "Reading message aloud" notice (two no-prompt permissions added in 1.1.26: `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`). Fresh installs with Internet on may automatically request two recommended voices once. Model downloads contact GitHub and Hugging Face; online link checks may send domains to Cloudflare and Google. See the [current policy](../PRIVACY.md). The cloud opt-in instructions below describe older versions only.
 
 **தற்போதைய பதிப்பு:** குரல் வாசிப்பு போனிலேயே நடைபெறும். கீழுள்ள மேகக் குரல் விவரங்கள் பழைய பதிப்புகளுக்கு மட்டுமே.
 
