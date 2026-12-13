@@ -6,11 +6,15 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Bundle
+import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import com.universalrp.smsguard.data.GuardPrefs
 import com.universalrp.smsguard.data.GuardSettingsStore
+import com.universalrp.smsguard.engine.AnnouncementOutcome
+import com.universalrp.smsguard.engine.AnnouncementRecord
+import com.universalrp.smsguard.engine.AnnouncementStopPolicy
 import com.universalrp.smsguard.tts.SherpaOnnxTtsEngine
 import com.universalrp.smsguard.tts.SherpaVoiceCatalog
 import com.universalrp.smsguard.tts.SherpaVoiceManager
@@ -47,6 +51,7 @@ object SmsVoiceAnnouncer {
 
     private val initLatch = CountDownLatch(1)
     private val utteranceCompletionLatches = ConcurrentHashMap<String, CountDownLatch>()
+    private val failedUtterances = ConcurrentHashMap.newKeySet<String>()
     private val playbackEpoch = AtomicLong(1L)
 
     @Volatile
@@ -56,11 +61,24 @@ object SmsVoiceAnnouncer {
 
     private val sherpaEngines = LinkedHashMap<String, SherpaOnnxTtsEngine>()
 
+    /** Why the current playback generation was ended; read by the job that notices it. */
+    private enum class StopReason { OWNER, SCREEN, REPLACED }
+
+    @Volatile
+    private var lastStopReason = StopReason.OWNER
+
+    /** Monotonic time of the latest announcement request; 0 until the first one. */
+    private val lastRequestElapsedMs = AtomicLong(0L)
+
     private val screenOnReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == android.content.Intent.ACTION_SCREEN_ON) {
-                context?.let { stop(it) }
-            }
+            val action = intent?.action
+            if (action != Intent.ACTION_SCREEN_ON && action != Intent.ACTION_USER_PRESENT) return
+            // The SMS notification wakes the lock screen by itself on many phones. That wake is
+            // not the owner starting to read, and must not cancel the announcement it belongs to.
+            val lastRequest = lastRequestElapsedMs.get().takeIf { it > 0L }
+            if (!AnnouncementStopPolicy.shouldStopForScreenWake(SystemClock.elapsedRealtime(), lastRequest)) return
+            context?.let { stop(it.applicationContext, StopReason.SCREEN) }
         }
     }
 
@@ -68,7 +86,9 @@ object SmsVoiceAnnouncer {
     private fun ensureScreenReceiverRegistered(appCtx: Context) {
         if (screenReceiverRegistered) return
         runCatching {
-            val filter = android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_ON)
+            val filter = android.content.IntentFilter(Intent.ACTION_SCREEN_ON).apply {
+                addAction(Intent.ACTION_USER_PRESENT)
+            }
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
                 appCtx.registerReceiver(screenOnReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
             } else {
@@ -114,7 +134,10 @@ object SmsVoiceAnnouncer {
 
                                 @Deprecated("Deprecated in Java")
                                 override fun onError(utteranceId: String?) {
-                                    utteranceId?.let { utteranceCompletionLatches.remove(it)?.countDown() }
+                                    utteranceId?.let {
+                                        failedUtterances.add(it)
+                                        utteranceCompletionLatches.remove(it)?.countDown()
+                                    }
                                 }
                             })
                         }
@@ -177,27 +200,7 @@ object SmsVoiceAnnouncer {
     ) {
         val cleaned = text.trim()
         if (cleaned.isEmpty()) return
-        val appCtx = context.applicationContext
-        if (CallGuard.inCall(appCtx)) return
-        val prefs = GuardSettingsStore.ensureLoaded(appCtx)
-        if (prefs.voiceVolumePercent <= 0) return
-
-        ensureInitialized(appCtx)
-        val epoch = if (flushExisting) interruptActivePlayback(appCtx) else playbackEpoch.get()
-
-        speechWorker.execute {
-            if (playbackEpoch.get() != epoch || CallGuard.inCall(appCtx)) return@execute
-            try {
-                _isSpeaking.value = true
-                requestTransientDuckFocus(appCtx)
-                speakSingleBlocking(appCtx, cleaned, epoch)
-            } finally {
-                if (playbackEpoch.get() == epoch) {
-                    _isSpeaking.value = false
-                    abandonAudioFocus(appCtx)
-                }
-            }
-        }
+        enqueue(context.applicationContext, listOf(cleaned), gapMs = 0L, flushExisting = flushExisting)
     }
 
     /**
@@ -207,34 +210,137 @@ object SmsVoiceAnnouncer {
     fun speakSequenceOneByOne(context: Context, utterances: List<String>, gapMs: Long = 700L) {
         val cleaned = utterances.map { it.trim() }.filter { it.isNotEmpty() }
         if (cleaned.isEmpty()) return
-        val appCtx = context.applicationContext
-        if (CallGuard.inCall(appCtx)) return
+        enqueue(context.applicationContext, cleaned, gapMs = gapMs, flushExisting = true)
+    }
+
+    private fun enqueue(appCtx: Context, lines: List<String>, gapMs: Long, flushExisting: Boolean) {
+        val requestedAtElapsed = SystemClock.elapsedRealtime()
+        val requestedAtWall = System.currentTimeMillis()
+        if (CallGuard.inCall(appCtx)) {
+            recordOutcome(appCtx, requestedAtWall, AnnouncementOutcome.SKIPPED_CALL, "", 0L, 0L, keptAwake = false)
+            return
+        }
         val prefs = GuardSettingsStore.ensureLoaded(appCtx)
-        if (prefs.voiceVolumePercent <= 0) return
+        if (prefs.voiceVolumePercent <= 0) {
+            recordOutcome(appCtx, requestedAtWall, AnnouncementOutcome.SKIPPED_APP_VOLUME_ZERO, "", 0L, 0L, keptAwake = false)
+            return
+        }
 
         ensureInitialized(appCtx)
-        val epoch = interruptActivePlayback(appCtx)
+        val epoch = if (flushExisting) interruptActivePlayback(appCtx, StopReason.REPLACED) else playbackEpoch.get()
+        lastRequestElapsedMs.set(requestedAtElapsed)
+        AnnouncementDiagnostics.noteRequested()
 
-        speechWorker.execute {
-            if (playbackEpoch.get() != epoch || CallGuard.inCall(appCtx)) return@execute
-            try {
-                _isSpeaking.value = true
-                requestTransientDuckFocus(appCtx)
-                for ((idx, line) in cleaned.withIndex()) {
-                    if (playbackEpoch.get() != epoch || CallGuard.inCall(appCtx)) break
-                    speakSingleBlocking(appCtx, line, epoch)
-                    if (idx < cleaned.lastIndex && gapMs > 0L && playbackEpoch.get() == epoch) {
-                        runCatching { Thread.sleep(gapMs) }
-                    }
-                }
-            } finally {
-                if (playbackEpoch.get() == epoch) {
-                    _isSpeaking.value = false
-                    abandonAudioFocus(appCtx)
+        // Hold the processor and the process for the whole announcement. The caller (an SMS
+        // broadcast) returns as soon as this method does; nothing else keeps the app running.
+        val keptAwake = AnnouncementKeepAlive.begin(appCtx)
+        val submitted = runCatching {
+            speechWorker.execute {
+                runAnnouncement(appCtx, lines, gapMs, epoch, requestedAtElapsed, requestedAtWall, keptAwake)
+            }
+        }.isSuccess
+        if (!submitted) AnnouncementKeepAlive.end(appCtx)
+    }
+
+    private fun runAnnouncement(
+        appCtx: Context,
+        lines: List<String>,
+        gapMs: Long,
+        epoch: Long,
+        requestedAtElapsed: Long,
+        requestedAtWall: Long,
+        keptAwake: Boolean,
+    ) {
+        val startedAt = SystemClock.elapsedRealtime()
+        var outcome = AnnouncementOutcome.FAILED
+        var engineUsed = ""
+        try {
+            if (playbackEpoch.get() != epoch) {
+                outcome = stoppedOutcome()
+                return
+            }
+            if (CallGuard.inCall(appCtx)) {
+                outcome = AnnouncementOutcome.SKIPPED_CALL
+                return
+            }
+            _isSpeaking.value = true
+            requestTransientDuckFocus(appCtx)
+            var best: SpeakResult? = null
+            for ((idx, line) in lines.withIndex()) {
+                if (playbackEpoch.get() != epoch || CallGuard.inCall(appCtx)) break
+                AnnouncementKeepAlive.extend(appCtx)
+                val result = speakSingleBlocking(appCtx, line, epoch)
+                if (best == null || result.outcome == AnnouncementOutcome.SPOKEN) best = result
+                if (idx < lines.lastIndex && gapMs > 0L && playbackEpoch.get() == epoch) {
+                    runCatching { Thread.sleep(gapMs) }
                 }
             }
+            engineUsed = best?.engine.orEmpty()
+            outcome = when {
+                playbackEpoch.get() != epoch -> stoppedOutcome()
+                best == null -> AnnouncementOutcome.SKIPPED_CALL
+                else -> best.outcome
+            }
+        } catch (_: Throwable) {
+            outcome = AnnouncementOutcome.FAILED
+        } finally {
+            if (playbackEpoch.get() == epoch) {
+                _isSpeaking.value = false
+                abandonAudioFocus(appCtx)
+            }
+            recordOutcome(
+                appCtx,
+                requestedAtWall,
+                outcome,
+                engineUsed,
+                waitMs = startedAt - requestedAtElapsed,
+                runMs = SystemClock.elapsedRealtime() - startedAt,
+                keptAwake = keptAwake && AnnouncementKeepAlive.foregroundConfirmed,
+            )
+            AnnouncementKeepAlive.end(appCtx)
         }
     }
+
+    private fun stoppedOutcome(): AnnouncementOutcome = when (lastStopReason) {
+        StopReason.SCREEN -> AnnouncementOutcome.STOPPED_SCREEN
+        StopReason.REPLACED -> AnnouncementOutcome.REPLACED
+        StopReason.OWNER -> AnnouncementOutcome.STOPPED_BY_OWNER
+    }
+
+    private fun recordOutcome(
+        appCtx: Context,
+        requestedAtWall: Long,
+        outcome: AnnouncementOutcome,
+        engine: String,
+        waitMs: Long,
+        runMs: Long,
+        keptAwake: Boolean,
+    ) {
+        runCatching {
+            // Announcements follow the phone's media volume; at zero they are silent however
+            // high the app's own voice volume is set.
+            val mediaVolumeZero = runCatching {
+                appCtx.getSystemService(AudioManager::class.java)
+                    ?.getStreamVolume(AudioManager.STREAM_MUSIC) == 0
+            }.getOrDefault(false)
+            AnnouncementDiagnostics.record(
+                appCtx,
+                AnnouncementRecord(
+                    atEpochMs = requestedAtWall,
+                    outcome = outcome,
+                    engine = engine,
+                    waitMs = waitMs.coerceAtLeast(0L),
+                    runMs = runMs.coerceAtLeast(0L),
+                    keptAwake = keptAwake,
+                    mediaVolumeZero = mediaVolumeZero,
+                ),
+            )
+        }
+    }
+
+    private data class SpeakResult(val outcome: AnnouncementOutcome, val engine: String)
+
+    private val PRIVATE_NOTHING_TO_SAY = SpeakResult(AnnouncementOutcome.SKIPPED_PRIVATE, "")
 
     private fun containsTamilScript(text: String): Boolean =
         text.any { it.code in 0x0B80..0x0BFF }
@@ -254,11 +360,11 @@ object SmsVoiceAnnouncer {
         context: Context,
         text: String,
         epoch: Long,
-    ) {
+    ): SpeakResult {
         val prefs = GuardSettingsStore.ensureLoaded(context)
-        val safeText = com.universalrp.smsguard.engine.SpeechPrivacy.prepare(text) ?: return
+        val safeText = com.universalrp.smsguard.engine.SpeechPrivacy.prepare(text) ?: return PRIVATE_NOTHING_TO_SAY
         val useTamil = resolveTargetTamilFlag(prefs, safeText)
-        if (playbackEpoch.get() != epoch) return
+        if (playbackEpoch.get() != epoch) return SpeakResult(stoppedOutcome(), "")
 
         val mode = TtsEngineMode.fromId(prefs.ttsEngineMode)
         if (mode == TtsEngineMode.SHERPA_ONNX) {
@@ -269,7 +375,8 @@ object SmsVoiceAnnouncer {
                 useTamil = useTamil,
                 epoch = epoch,
             )
-            if (sherpaOk) return
+            if (sherpaOk) return SpeakResult(AnnouncementOutcome.SPOKEN, ENGINE_DOWNLOADED)
+            if (playbackEpoch.get() != epoch) return SpeakResult(stoppedOutcome(), ENGINE_DOWNLOADED)
             // Fall back to system TTS if the downloaded voice is missing/broken.
             _activeVoiceStatus.value = if (prefs.tamil) {
                 "📱 பதிவிறக்கிய குரல் கிடைக்கவில்லை — சிஸ்டம் குரலுக்கு மாறுகிறது"
@@ -279,7 +386,7 @@ object SmsVoiceAnnouncer {
         }
 
         _activeVoiceStatus.value = if (prefs.tamil) "📱 போன் சிஸ்டம் குரல்" else "📱 Installed System Voice"
-        speakViaSystemTtsBlocking(
+        val systemOutcome = speakViaSystemTtsBlocking(
             context = context,
             text = safeText,
             prefs = prefs,
@@ -287,6 +394,7 @@ object SmsVoiceAnnouncer {
             desiredGender = dailyRotationGender(prefs, safeText),
             epoch = epoch,
         )
+        return SpeakResult(systemOutcome, ENGINE_SYSTEM)
     }
 
     private fun speakViaSherpaBlocking(
@@ -328,11 +436,17 @@ object SmsVoiceAnnouncer {
             }
 
             val ok = runCatching {
-                engine.speak(text = segText, speed = speed, volume = volume, sid = pack.speakerId)
+                engine.speak(
+                    text = segText,
+                    speed = speed,
+                    volume = volume,
+                    sid = pack.speakerId,
+                    isCancelled = { playbackEpoch.get() != epoch },
+                )
             }.onFailure {
                 releaseSherpaEngine(pack.id)
             }.getOrDefault(false)
-            if (ok) spokeAny = true
+            if (ok && playbackEpoch.get() == epoch) spokeAny = true
         }
         return spokeAny
     }
@@ -425,19 +539,23 @@ object SmsVoiceAnnouncer {
         }
     }
 
-    @Synchronized
     private fun getOrCreateSherpaEngine(context: Context, pack: com.universalrp.smsguard.tts.SherpaVoicePack): SherpaOnnxTtsEngine? {
-        sherpaEngines[pack.id]?.let { return it }
+        synchronized(this) { sherpaEngines[pack.id]?.let { return it } }
+        // Loading a voice model takes seconds. It is done outside the lock so that Stop - which
+        // arrives on the main thread and needs the same lock - is never kept waiting for it.
+        // Only the single voice worker thread ever creates engines.
         val created = runCatching {
             SherpaOnnxTtsEngine.create(context.applicationContext, pack)
         }.getOrNull() ?: return null
-        // Keep at most 2 engines (one per language) to limit memory.
-        while (sherpaEngines.size >= 2) {
-            val oldestKey = sherpaEngines.keys.firstOrNull() ?: break
-            val old = sherpaEngines.remove(oldestKey)
-            runCatching { old?.release() }
+        synchronized(this) {
+            // Keep at most 2 engines (one per language) to limit memory.
+            while (sherpaEngines.size >= 2) {
+                val oldestKey = sherpaEngines.keys.firstOrNull() ?: break
+                val old = sherpaEngines.remove(oldestKey)
+                runCatching { old?.release() }
+            }
+            sherpaEngines[pack.id] = created
         }
-        sherpaEngines[pack.id] = created
         return created
     }
 
@@ -500,12 +618,16 @@ object SmsVoiceAnnouncer {
         useTamil: Boolean,
         desiredGender: VoiceGender,
         epoch: Long,
-    ) {
+    ): AnnouncementOutcome {
         if (!ready) {
-            runCatching { initLatch.await(2500L, TimeUnit.MILLISECONDS) }
+            // The phone's speech engine is a separate app that has to be started and bound when
+            // SMS Guard itself was just started by the incoming message. 2.5 s was not always
+            // enough; a slow start then meant silence. The announcement is kept alive meanwhile.
+            runCatching { initLatch.await(SYSTEM_VOICE_START_WAIT_MS, TimeUnit.MILLISECONDS) }
         }
-        val engine = tts ?: return
-        if (playbackEpoch.get() != epoch) return
+        val engine = tts ?: return AnnouncementOutcome.FAILED
+        if (!ready) return AnnouncementOutcome.FAILED
+        if (playbackEpoch.get() != epoch) return stoppedOutcome()
 
         val targetLocale = if (useTamil) Locale.forLanguageTag("ta-IN") else Locale.forLanguageTag("en-IN")
         runCatching { engine.language = targetLocale }
@@ -521,11 +643,11 @@ object SmsVoiceAnnouncer {
         if (chosen == null) {
             _activeVoiceStatus.value = if (prefs.tamil) "போனில் தமிழ்/ஆங்கில உள்ளூர் குரலை நிறுவுங்கள்; SMS Guard உங்கள் உரையை இணையத்திற்கு அனுப்புவதில்லை."
                 else "Install an on-device Tamil/English voice; SMS Guard never sends your text over the Internet."
-            return
+            return AnnouncementOutcome.NO_VOICE
         }
         val matchedGenderDistinctly = explicit != null || genderMatches.isNotEmpty()
-        if (runCatching { engine.voice = chosen }.isFailure) return
-        if (engine.voice?.isNetworkConnectionRequired != false) return
+        if (runCatching { engine.voice = chosen }.isFailure) return AnnouncementOutcome.FAILED
+        if (engine.voice?.isNetworkConnectionRequired != false) return AnnouncementOutcome.NO_VOICE
 
         // Subtle natural vocal pitch tuning when device ships only 1 offline voice so daily Male <-> Female still feels distinct!
         val pitch = if (matchedGenderDistinctly) {
@@ -564,9 +686,16 @@ object SmsVoiceAnnouncer {
             }
         }
         utteranceCompletionLatches.remove(uttId)
+        val failed = failedUtterances.remove(uttId)
+        return when {
+            playbackEpoch.get() != epoch -> stoppedOutcome()
+            status != TextToSpeech.SUCCESS || failed -> AnnouncementOutcome.FAILED
+            else -> AnnouncementOutcome.SPOKEN
+        }
     }
 
-    private fun interruptActivePlayback(context: Context): Long {
+    private fun interruptActivePlayback(context: Context, reason: StopReason): Long {
+        lastStopReason = reason
         val nextEpoch = playbackEpoch.incrementAndGet()
         runCatching { tts?.stop() }
         synchronized(this) {
@@ -577,11 +706,18 @@ object SmsVoiceAnnouncer {
         return nextEpoch
     }
 
-    fun stop(context: Context) {
-        interruptActivePlayback(context.applicationContext)
+    /** The owner asked for silence (Stop button in the app or on the notification). */
+    fun stop(context: Context) = stop(context, StopReason.OWNER)
+
+    private fun stop(context: Context, reason: StopReason) {
+        interruptActivePlayback(context.applicationContext, reason)
         _isSpeaking.value = false
         abandonAudioFocus(context.applicationContext)
     }
+
+    private const val SYSTEM_VOICE_START_WAIT_MS = 8_000L
+    private const val ENGINE_DOWNLOADED = "downloaded"
+    private const val ENGINE_SYSTEM = "system"
 
     private fun requestTransientDuckFocus(context: Context) {
         runCatching {

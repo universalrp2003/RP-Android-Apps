@@ -136,6 +136,19 @@ always confirm against your actual bank app / the SMS inbox (where the sender he
 
 ---
 
+## 5a. Permissions added in 1.1.26 (voice announcements)
+
+1.1.26 declares `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_MEDIA_PLAYBACK`. Neither shows a prompt
+and neither grants access to any data. They let `service/SmsAnnouncementService.kt` run as a
+`mediaPlayback` foreground service **only while a message is being read aloud**, with a silent
+"Reading message aloud" notice and a Stop action, and a wake lock capped by
+`engine/AnnouncementPolicy.kt`. The service is not exported, can be started only from inside the app, and stops itself when the speech ends. Speech still runs on the phone: what is
+spoken is not sent anywhere. Residual limits: a message that arrives during a call is not
+read aloud; the quiet-hours morning read-out may run without the foreground notice; an aggressive
+vendor battery saver can still delay speech.
+
+---
+
 ## 6. Build & release gates (CI does the real verification)
 
 This repo's sandbox has no Android SDK, so the authoritative checks run in

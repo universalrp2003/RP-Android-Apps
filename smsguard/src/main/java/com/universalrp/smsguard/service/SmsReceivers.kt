@@ -94,20 +94,25 @@ class DefaultSmsChangedReceiver : BroadcastReceiver() {
 }
 
 /**
- * Notification quick-actions (1-tap Copy OTP directly from notification shade).
+ * Notification quick-actions (1-tap Copy OTP directly from notification shade, and Stop on the
+ * "Reading message aloud" notice).
  */
 class NotificationActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
-        if (intent?.action == ACTION_COPY_OTP) {
-            val code = intent.getStringExtra(EXTRA_OTP).orEmpty()
-            if (code.isNotEmpty()) {
-                IncomingSmsProcessor.copyOtpToClipboard(context, code)
+        when (intent?.action) {
+            ACTION_COPY_OTP -> {
+                val code = intent.getStringExtra(EXTRA_OTP).orEmpty()
+                if (code.isNotEmpty()) {
+                    IncomingSmsProcessor.copyOtpToClipboard(context, code)
+                }
             }
+            ACTION_STOP_VOICE -> SmsVoiceAnnouncer.stop(context.applicationContext)
         }
     }
 
     companion object {
         const val ACTION_COPY_OTP = "com.universalrp.smsguard.ACTION_COPY_OTP"
+        const val ACTION_STOP_VOICE = "com.universalrp.smsguard.ACTION_STOP_VOICE"
         const val EXTRA_OTP = "extra_otp_code"
     }
 }

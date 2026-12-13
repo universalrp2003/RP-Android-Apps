@@ -688,3 +688,47 @@ into the app: **"actually you can use the same data from that websites. it must 
   Chennai 06:27 on 23 Dec, 06:27 on 24 Dec, 06:28 on 25 Dec, 05:43 on 21 Jun, 06:34 on 15 Jan, 05:56 on 14 Apr.
   Delhi 07:10, Kanyakumari 06:29, Dubai 07:01, Singapore 07:02, New York 07:17 for 24 December (within five
   minutes; Kanyakumari is the loosest of them).
+
+### 13 December 2026 — SMS Guard 1.1.26 candidate: a received SMS is read aloud, on time
+
+- **Owner report (five screenshots):** an ICICI Bank debit SMS stayed on the lock screen for nine minutes and
+  was never read aloud; other messages were read aloud "a long time after". Voice on, quiet hours not active,
+  downloaded voice (Valluvar/Lessac, medium) selected, MIUI phone. "Find and fix."
+- **Causes, found by reading the code — no log from the phone exists, so these are inferred, not observed:**
+  1. `SmsVoiceAnnouncer.speak()` only queued work on a background thread; the SMS broadcast then finished and
+     the incoming-check wake lock was released. Nothing kept the CPU on or the process unfrozen while a
+     downloaded voice was loaded and synthesised. Speech resumed whenever the app next ran.
+  2. The 1.1.3 "screen on stops the voice" receiver also fired for the notification's own lock-screen wake,
+     cancelling the announcement of the message that caused it. With a cold process the model load always
+     outlasted that wake, which is why it was usually silent and only sometimes spoke.
+  3. System TTS was given 2.5 s to bind; Stop did not cancel audio still being prepared; a clip whose play
+     position never advanced blocked the single voice thread for ever.
+- **Fix (candidate, session branch only):** wake lock plus a short `mediaPlayback` foreground service
+  (`SmsAnnouncementService`, silent "Reading message aloud" notice with Stop, no message content) for exactly
+  the length of an announcement; a 4 s grace so the notification's own screen wake is ignored
+  (`AnnouncementStopPolicy`); cancellable sherpa playback with a bounded wait; 8 s for system TTS to start;
+  and a "Recent voice announcements" list on the Controls screen that records time and outcome only.
+- **Use `startService`, never `startForegroundService`, for that service.** The latter crashes the app if
+  `startForeground` does not follow within seconds — including when the announcement ends first. An ordinary
+  start is permitted during SMS delivery (default SMS app is temp-allow-listed) and may simply fail elsewhere.
+- **This reverses the earlier "SMS Guard declares no foreground-service permission" position** and adds
+  `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_MEDIA_PLAYBACK` (no prompt). WorkManager's own foreground
+  component stays removed. The owner has not yet been asked to accept the two permissions as such; say so
+  plainly when reporting, and do not publish before the owner's phone test and explicit approval.
+- **Not fixed, by choice:** a message arriving during a call is still dropped, not deferred; the quiet-hours
+  morning read-out is started by an inexact alarm, for which Android may refuse the foreground notice.
+- The emulator gate (`smsguard/tools/default-role-smoke.py`) now sends an SMS with the screen off, wakes the
+  screen, and requires the announcement not to be cancelled and the worker to start within 5 s. The emulator
+  has no sound device: it is not evidence that a speaker produced sound.
+- **Published 13 December 2026** after the owner's phone test of the candidate ("Yes its working now you can
+  publish everywhere"): release `sms-guard-v1.1.26`, `SMS-Guard-v1.1.26.apk`, 56,731,287 bytes, SHA-256
+  `e5fc5b8ffe8d088d22fab5da0e99735abe4485f938fa7bfc3541899a42c98708`, run 49125460097 from marker commit `319ab4bf`. The owner tested run 49120313755's build
+  (`b0ba853f…`); the published bytes are a separate build of the same app source. The owner's approval is
+  taken as accepting the two permissions, which were named in the report they answered.
+- **The tag `sms-guard-v1.1.26` points at `3ae6391` (1.1.25 source), not at the build commit.**
+  `smsguard-release.yml` called `gh release create` with no `--target`, and GitHub then tags the default
+  branch. It was published from the session branch, so the tag missed. Not moved (tags are never moved);
+  recorded in the release note, CHANGELOG and digest ledger; the workflow now passes `--target "$GITHUB_SHA"`.
+  **The same gap exists in `expensetracker-release.yml`, `vasanthi-release.yml`, `voicenotes-release.yml`
+  and `publish-verified-2026-12-06-candidates.yml`** — fix each before publishing that app from a branch
+  other than `main`. Never run **SMS Guard stable release** again for 1.1.26.

@@ -19,7 +19,7 @@ class FreshInstallMigrationTest(unittest.TestCase):
         site = (ROOT / 'site/index.html').read_text()
         pages = (ROOT / '.github/workflows/pages.yml').read_text()
         releases = (
-            ('sms-guard-v1.1.25', 'SMS-Guard-v1.1.25.apk', '1.1.25', 56714795, 'ead7095e3ae61da3936af6cc1a3e2451ac7a72d7c5506589263d3b113c73754d'),
+            ('sms-guard-v1.1.26', 'SMS-Guard-v1.1.26.apk', '1.1.26', 56731287, 'e5fc5b8ffe8d088d22fab5da0e99735abe4485f938fa7bfc3541899a42c98708'),
             ('vasanthi-ai-v1.1.6', 'Vasanthi-AI-v1.1.6.apk', '1.1.6', 45794346, '5b59ba8dbe7cf2624ac3e50000547350dd6b6af846f38a39010e2ba5feadc829'),
             ('oor-arivippu-v1.1.26', 'Oor-Arivippu-v1.1.26.apk', '1.1.26', 12941104, '96ff45915749f5f1a851ff246ee9ddcd0b83886b3d1017e6ab5f22661d17d22c'),
             ('daily-vault-v0.5', 'DailyVault-v0.5.apk', '0.5', 11712552, '8842606659442a1e2b8c7d28fd2affac56bb40c0bc679acf86785f3167903d55'),
@@ -79,7 +79,8 @@ class FreshInstallMigrationTest(unittest.TestCase):
             'equalizer': ('1.13', '14', 'pulseeq-v1.13'),
             'vocalremover': ('0.1.16', '17', 'rp-vocal-remover-studio-v0.1.16'),
             'oorarivippu': ('1.1.26', '31', 'oor-arivippu-v1.1.26'),
-            'smsguard': ('1.1.25', '31', 'sms-guard-v1.1.25'),
+            # 1.1.26 is published (a received SMS is read aloud, and on time).
+            'smsguard': ('1.1.26', '32', 'sms-guard-v1.1.26'),
             'voicenotes': ('1.3.4', '8', 'voice-notes-v1.3.4'),
             'expensetracker': ('1.2', '3', 'expense-tracker-v1.2'),
             'vasanthi': ('1.1.6', '9', 'vasanthi-ai-v1.1.6'),

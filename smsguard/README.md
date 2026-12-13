@@ -1,6 +1,6 @@
 # SMS Guard (குறுஞ்செய்தி காவலன்)
 
-**Package:** `com.universalrp.smsguard` · Android 8.0+ · [Version 1.1.25 / code 31](../releases/sms-guard-v1.1.25.md), published 12 December 2026. [Public releases](https://github.com/universalrp2003/RP-Android-Apps/releases?q=sms-guard&expanded=true).
+**Package:** `com.universalrp.smsguard` · Android 8.0+ · [Version 1.1.26 / code 32](../releases/sms-guard-v1.1.26.md), published 13 December 2026. It fixes a received message not being read aloud, or being read aloud minutes late, and adds two no-prompt permissions (`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`) for a short "Reading message aloud" notice that exists only while the voice is speaking. [Public releases](https://github.com/universalrp2003/RP-Android-Apps/releases?q=sms-guard&expanded=true).
 
 ## Read before installing or sharing
 

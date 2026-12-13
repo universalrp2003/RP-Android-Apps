@@ -9,6 +9,7 @@ import com.k2fsa.sherpa.onnx.OfflineTtsConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
+import com.universalrp.smsguard.engine.PlaybackWaitPolicy
 import java.io.File
 import java.util.concurrent.atomic.AtomicReference
 
@@ -72,15 +73,32 @@ class SherpaOnnxTtsEngine(
 
     /**
      * Synthesize and play [text]. Returns true when playback completed (or was interrupted cleanly).
+     *
+     * [isCancelled] is asked after the voice has been prepared and while it plays. Preparing a
+     * sentence takes seconds on a phone, so "stop" very often arrives before there is anything
+     * to stop; without this check the audio was played anyway once it was ready.
      */
-    fun speak(text: String, speed: Float, volume: Float, sid: Int = pack.speakerId): Boolean {
+    fun speak(
+        text: String,
+        speed: Float,
+        volume: Float,
+        sid: Int = pack.speakerId,
+        isCancelled: () -> Boolean = { false },
+    ): Boolean {
         if (released || text.isBlank()) return false
+        if (isCancelled()) return true
         val audio = tts.generate(text = text, sid = sid, speed = speed)
         if (released) return false
-        return playPcm(audio.samples, audio.sampleRate, volume)
+        if (isCancelled()) return true
+        return playPcm(audio.samples, audio.sampleRate, volume, isCancelled)
     }
 
-    private fun playPcm(samples: FloatArray, sampleRate: Int, volume: Float): Boolean {
+    private fun playPcm(
+        samples: FloatArray,
+        sampleRate: Int,
+        volume: Float,
+        isCancelled: () -> Boolean,
+    ): Boolean {
         if (samples.isEmpty()) return true
         val attrs = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
@@ -107,10 +125,16 @@ class SherpaOnnxTtsEngine(
             if (written <= 0 || released) return false
             track.notificationMarkerPosition = written
             track.play()
-            // Wait for playback to complete. Poll because stop() may interrupt.
-            while (!released && track.playState == AudioTrack.PLAYSTATE_PLAYING) {
-                val pos = track.playbackHeadPosition
-                if (pos >= written) break
+            // Wait for playback to complete. Poll because stop() may interrupt, and never wait
+            // longer than the audio itself lasts: a track whose position stops advancing must
+            // not hold up every later announcement.
+            val deadlineNs = System.nanoTime() +
+                PlaybackWaitPolicy.maxWaitMillis(written, sampleRate) * 1_000_000L
+            while (!released && !isCancelled() && activeTrack.get() === track && System.nanoTime() < deadlineNs) {
+                val finished = runCatching {
+                    track.playState != AudioTrack.PLAYSTATE_PLAYING || track.playbackHeadPosition >= written
+                }.getOrDefault(true)
+                if (finished) break
                 try {
                     Thread.sleep(40)
                 } catch (_: InterruptedException) {
