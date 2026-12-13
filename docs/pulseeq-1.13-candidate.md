@@ -74,8 +74,14 @@ The owner reported nothing else from the checklist, so the rest stays unverified
 
 **Not verified:** the build with the song list and symbol buttons has not been installed on a phone.
 CI compiles it, runs the JVM tests and inspects the APK; it cannot hear audio, drive the system folder
-picker or show how the list scrolls. The CI evidence above is for the first round; the run for the
-second round is named in `AGENTS.md` once it has finished.
+picker or show how the list scrolls. The CI evidence above is for the first round.
+
+CI for the second round:
+
+- Source `6f5ce78` (the player change): [app-candidates run 49090839615](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/49090839615) passed for equalizer and radio; [Build APK run 49090839467](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/49090839467) passed, publish step skipped.
+- Source `47da21d` (same app code plus a radio workflow diagnostic): [Build APK run 49096550641](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/49096550641) passed, publish step skipped. **This is the current candidate:** artifact `pulseeq-apk`, `PulseEQ-v1.13.apk`, 12,214,945 bytes, SHA-256 `6834f1df5a21e2d0eb09c70c0bc7baf802131a507eb078573a1dc0b1f3ade2b4`. The artifact expires on 20 December 2026.
+- The release APK has the same byte count as the first-round build because the package is padded to 16 KB pages; the digest, the debug APK and the bundle all differ.
+- Unexplained: the `Ramesh Radio signed candidate` workflow failed twice on `6f5ce78` in its Gradle step after 28 seconds, before any test ran, at the same log line. The same radio and shared sources passed in Build APK and app-candidates on that commit, a rerun of the older commit passed, and the workflow passed on `47da21d`. The log could not be read from the agent sandbox, so the cause is not established. The workflow now writes the failing task as an annotation if it happens again.
 
 ## Phone checklist before publication
 
