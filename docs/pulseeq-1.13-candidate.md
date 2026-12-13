@@ -66,15 +66,17 @@ CI on source `ffd05b3`:
 - [Build APK run 49082955626](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/49082955626): attempt 1 failed in "Build the APKs"; attempt 2 on the same commit passed every step, with the publish step skipped. The first attempt's log could not be read from the agent sandbox, so that failure is unexplained.
 - [Build APK run 49085034802](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/49085034802) on `0504d17` (the same app code plus these notes): passed on its first attempt, publish step skipped.
 - Candidate bytes from run 49085034802 (artifact `pulseeq-apk`): `PulseEQ-v1.13.apk`, 12,214,945 bytes, SHA-256 `e55016fff4a69104271a29909a52221930cda3164cac0a1b50650d2cd711bd39`. It is signed with the stable key, so it installs over 1.12 in place for a phone test.
-- Builds are not byte-reproducible: run 49082955626 produced `90d7046e…` from the same app code. Every Build APK run rewrites `docs/candidate-build-digests.md`, so publication must promote the bytes of the run that was phone-tested, not a rebuild.
+- Builds are not byte-reproducible: run 49082955626 produced `90d7046e…` from the same app code, and every Build APK run rewrites `docs/candidate-build-digests.md`. A published digest therefore always comes from the publishing run, never from a candidate run.
 
-**Phone evidence so far (owner's phone, earlier 1.13 build from run 49085034802, before the song list
-and symbol buttons):** a 76-song folder loaded, a song played, and the slider showed `1:16 / 4:59`.
-The owner reported nothing else from the checklist, so the rest stays unverified.
+**Phone evidence (owner's phone, owner reports, not independent checks):**
 
-**Not verified:** the build with the song list and symbol buttons has not been installed on a phone.
-CI compiles it, runs the JVM tests and inspects the APK; it cannot hear audio, drive the system folder
-picker or show how the list scrolls. The CI evidence above is for the first round.
+- First-round build (run 49085034802): a 76-song folder loaded, a song played, and the slider showed `1:16 / 4:59`.
+- Second-round build (run 49096550641, the artifact digests in the owner's screenshot match that run): "All looking good". The screenshots show the song list (`Playlist · 76`), the symbol buttons with Continuous lit, and a song playing. Dragging the slider to seek, Tamil layout and the reopen behaviour were not separately reported.
+
+**Owner approval, 13 December 2026:** "you can publish everywhere". Publication uses the standard
+`[publish-pulseeq]` marker in `Build APK`. That publisher builds the release APK in the publishing run;
+it has a tested-artifact promotion path only for Live Guard. So the public 1.13 APK is a fresh build of
+the phone-tested source, not the phone-tested bytes, and the release note says so.
 
 CI for the second round:
 
