@@ -75,7 +75,8 @@ class FreshInstallMigrationTest(unittest.TestCase):
             # rain graph scaling, storm rows only when the saved place is threatened).
             'cleaner': ('3.19', '124', 'live-guard-v3.19'),
             'radio': ('1.33', '33', 'ramesh-radio-v1.33'),
-            'equalizer': ('1.12', '13', 'pulseeq-v1.12'),
+            # 1.12 is published; 1.13 is the held candidate (folder picker and seek slider).
+            'equalizer': ('1.13', '14', 'pulseeq-v1.13'),
             'vocalremover': ('0.1.16', '17', 'rp-vocal-remover-studio-v0.1.16'),
             'oorarivippu': ('1.1.26', '31', 'oor-arivippu-v1.1.26'),
             'smsguard': ('1.1.25', '31', 'sms-guard-v1.1.25'),

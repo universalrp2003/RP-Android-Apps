@@ -12,6 +12,7 @@ import android.net.Uri
 import android.util.Log
 import java.nio.ByteOrder
 import java.nio.ByteBuffer
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * PulseEQ's built-in player — the guaranteed way to hear the 20-band engine.
@@ -40,9 +41,22 @@ class PlayerEngine(private val context: Context, private val eq: EqEngine) {
     var durationMs: Long = 0L
         private set
 
+    /** Where the decoder has reached in the current song. */
     @Volatile
-    var positionMs: Long = 0L
-        private set
+    private var decodedPositionMs: Long = 0L
+
+    /** A seek the audio thread has not applied yet, in milliseconds; -1 when there is none. */
+    private val seekRequestMs = AtomicLong(-1L)
+
+    /**
+     * Position shown by the transport. A seek that is still waiting for the audio thread is
+     * reported straight away, so the slider stays where the finger left it.
+     */
+    val positionMs: Long
+        get() {
+            val pending = seekRequestMs.get()
+            return if (pending >= 0L) pending else decodedPositionMs
+        }
 
     @Volatile
     var errorMessage: String? = null
@@ -113,7 +127,8 @@ class PlayerEngine(private val context: Context, private val eq: EqEngine) {
                 val uri = currentUri ?: break
                 pendingUri = uri
                 title = readTitle(uri)
-                positionMs = 0L
+                seekRequestMs.set(-1L)
+                decodedPositionMs = 0L
                 durationMs = 0L
                 runPipeline(uri)
                 if (stopRequested || state != State.FINISHED) break
@@ -157,6 +172,20 @@ class PlayerEngine(private val context: Context, private val eq: EqEngine) {
         onStateChanged?.invoke(state)
     }
 
+    /**
+     * Jumps to another time inside the current song. The audio thread applies it: the extractor
+     * moves to the nearest sync sample and the decoder and equalizer start clean from there.
+     * Ignored when nothing is loaded or Android could not read the song's length.
+     */
+    fun seekTo(targetMs: Long) {
+        if (state != State.PLAYING && state != State.PAUSED) return
+        val target = PlayerSeek.clampTarget(targetMs, durationMs)
+        if (target < 0L) return
+        seekRequestMs.set(target)
+        // A paused decoder is parked on this lock; wake it so the jump is applied while paused.
+        synchronized(pauseLock) { pauseLock.notifyAll() }
+    }
+
     fun toggle() {
         when (state) {
             State.PLAYING -> pause()
@@ -176,7 +205,8 @@ class PlayerEngine(private val context: Context, private val eq: EqEngine) {
         pendingUri = null
         eq.flush()
         state = State.IDLE
-        positionMs = 0L
+        seekRequestMs.set(-1L)
+        decodedPositionMs = 0L
         durationMs = 0L
         title = ""
         if (notify) onStateChanged?.invoke(state)
@@ -235,9 +265,45 @@ class PlayerEngine(private val context: Context, private val eq: EqEngine) {
             var pcmFloat = false
             var pcm8 = false
             var framesWritten = 0L
+            // Frames written to the current AudioTrack, and the song time its first frame stands for.
+            // Both restart whenever the track is rebuilt (first output, a seek, a new sample rate).
+            var framesInTrack = 0L
+            var trackBaseMs = 0L
             var stereo = FloatArray(16384)
 
-            while (!stopRequested && !outputDone) {
+            while (!stopRequested && (!outputDone || (track != null && seekRequestMs.get() >= 0L))) {
+                if (track != null) {
+                    val wanted = seekRequestMs.getAndSet(-1L)
+                    if (wanted >= 0L) {
+                        val moved = try {
+                            extractor.seekTo(wanted * 1000L, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
+                            true
+                        } catch (t: Throwable) {
+                            Log.w(TAG, "Seek refused by the extractor", t)
+                            false
+                        }
+                        if (moved) {
+                            codec.flush()
+                            inputDone = false
+                            outputDone = false
+                            // A new AudioTrack drops the sound that was already buffered and
+                            // restarts its playback head at zero, which the end-of-song drain needs.
+                            releaseTrack(track)
+                            track = buildTrack(outSampleRate, 2)
+                            eq.flush()
+                            trackBaseMs = PlayerSeek.landedMs(extractor.sampleTime, wanted)
+                            framesInTrack = 0L
+                            decodedPositionMs = trackBaseMs
+                            if (!paused) track.play()
+                        }
+                    }
+                }
+                if (paused) {
+                    holdWhilePaused(track)
+                    if (track != null && seekRequestMs.get() >= 0L) continue
+                }
+                if (stopRequested) break
+
                 if (!inputDone) {
                     val inIndex = codec.dequeueInputBuffer(TIMEOUT_US)
                     if (inIndex >= 0) {
@@ -257,6 +323,7 @@ class PlayerEngine(private val context: Context, private val eq: EqEngine) {
                 when {
                     outIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                         val of = codec.outputFormat
+                        val previousRate = outSampleRate
                         if (of.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
                             outSampleRate = of.getInteger(MediaFormat.KEY_SAMPLE_RATE)
                         }
@@ -269,11 +336,20 @@ class PlayerEngine(private val context: Context, private val eq: EqEngine) {
                                 AudioFormat.ENCODING_PCM_8BIT -> pcm8 = true
                             }
                         }
-                        eq.configure(outSampleRate)
-                        track = buildTrack(outSampleRate, 2)
-                        track.play()
-                        state = State.PLAYING
-                        onStateChanged?.invoke(state)
+                        // Some decoders report the format again after a seek; keep the same
+                        // AudioTrack unless the sample rate really changed.
+                        if (track == null || outSampleRate != previousRate) {
+                            eq.configure(outSampleRate)
+                            releaseTrack(track)
+                            track = buildTrack(outSampleRate, 2)
+                            trackBaseMs = decodedPositionMs
+                            framesInTrack = 0L
+                            if (!paused) track.play()
+                        }
+                        if (!paused) {
+                            state = State.PLAYING
+                            onStateChanged?.invoke(state)
+                        }
                     }
 
                     outIndex >= 0 -> {
@@ -291,16 +367,9 @@ class PlayerEngine(private val context: Context, private val eq: EqEngine) {
                                 eq.process(stereo, frames)
                                 writeToTrack(audioTrack, stereo, frames)
                                 framesWritten += frames
-                                positionMs = framesWritten * 1000L / outSampleRate
-                                if (paused) {
-                                    audioTrack.pause()
-                                    synchronized(pauseLock) {
-                                        while (paused && !stopRequested) {
-                                            pauseLock.wait(120)
-                                        }
-                                    }
-                                    if (!stopRequested) audioTrack.play()
-                                }
+                                framesInTrack += frames
+                                decodedPositionMs = PlayerSeek.positionMs(trackBaseMs, framesInTrack, outSampleRate)
+                                if (paused) holdWhilePaused(audioTrack)
                             }
                         }
                         codec.releaseOutputBuffer(outIndex, false)
@@ -314,7 +383,7 @@ class PlayerEngine(private val context: Context, private val eq: EqEngine) {
                 return
             }
             val drainDeadline = android.os.SystemClock.elapsedRealtime() + 5000L
-            while (!stopRequested && ((track?.playbackHeadPosition?.toLong() ?: framesWritten) and 0xffffffffL) < framesWritten && android.os.SystemClock.elapsedRealtime() < drainDeadline) {
+            while (!stopRequested && ((track?.playbackHeadPosition?.toLong() ?: framesInTrack) and 0xffffffffL) < framesInTrack && android.os.SystemClock.elapsedRealtime() < drainDeadline) {
                 Thread.sleep(10)
             }
             if (!stopRequested) {
@@ -331,7 +400,30 @@ class PlayerEngine(private val context: Context, private val eq: EqEngine) {
             runCatching { track?.stop() }
             runCatching { track?.release() }
             eq.flush()
+            // A seek that arrived too late for this song must not leak into the next one.
+            seekRequestMs.set(-1L)
         }
+    }
+
+    /**
+     * Parks the audio thread while playback is paused. A seek request ends the wait early so the
+     * jump is applied even while paused; the track only starts again once playback is resumed.
+     */
+    private fun holdWhilePaused(track: AudioTrack?) {
+        runCatching { track?.pause() }
+        synchronized(pauseLock) {
+            while (paused && !stopRequested && !(track != null && seekRequestMs.get() >= 0L)) {
+                pauseLock.wait(120)
+            }
+        }
+        if (!stopRequested && !paused) runCatching { track?.play() }
+    }
+
+    private fun releaseTrack(track: AudioTrack?) {
+        if (track == null) return
+        runCatching { track.pause() }
+        runCatching { track.flush() }
+        runCatching { track.release() }
     }
 
     private fun buildTrack(sampleRate: Int, channels: Int): AudioTrack {

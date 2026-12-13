@@ -17,6 +17,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -25,10 +26,18 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -45,6 +54,12 @@ fun PlayerScreen(state: EqUiState, vm: EqViewModel) {
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
         if (uris.isNotEmpty()) vm.playFiles(uris)
+    }
+    // One tap on a folder queues every song inside it, instead of ticking songs one by one.
+    val folderPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { folder ->
+        if (folder != null) vm.playFolder(folder)
     }
 
     LazyColumn(
@@ -116,20 +131,21 @@ fun PlayerScreen(state: EqUiState, vm: EqViewModel) {
                         Text(err, style = MaterialTheme.typography.bodySmall, color = Danger)
                     }
                     Spacer(Modifier.height(6.dp))
-                    Text(
-                        buildString {
-                            append("Position ${formatMs(state.playerPositionMs)}")
-                            if (state.playerDurationMs > 0L) {
-                                append(" / ${formatMs(state.playerDurationMs)}")
-                            }
-                            if (EqStatsRef.sampleRate > 0) {
-                                append("  •  ${EqStatsRef.sampleRate} Hz stereo")
-                            }
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary,
+                    SongSeekBar(
+                        positionMs = state.playerPositionMs,
+                        durationMs = state.playerDurationMs,
+                        enabled = state.playerState == PlayerEngine.State.PLAYING ||
+                            state.playerState == PlayerEngine.State.PAUSED,
+                        onSeek = { vm.seekTo(it) },
                     )
-                    Spacer(Modifier.height(14.dp))
+                    if (EqStatsRef.sampleRate > 0) {
+                        Text(
+                            "${EqStatsRef.sampleRate} Hz stereo",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextSecondary,
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
                             onClick = { vm.togglePlayPause() },
@@ -174,7 +190,8 @@ fun PlayerScreen(state: EqUiState, vm: EqViewModel) {
                     }
                     Spacer(Modifier.height(8.dp))
                     Button(
-                        onClick = { picker.launch(arrayOf("audio/*")) },
+                        onClick = { folderPicker.launch(null) },
+                        enabled = !state.folderBusy,
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = SurfaceHigh,
@@ -183,11 +200,28 @@ fun PlayerScreen(state: EqUiState, vm: EqViewModel) {
                     ) {
                         Icon(Icons.Outlined.FolderOpen, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
+                        Text(
+                            if (state.folderBusy) AppStrings.translate("Reading the folder…")
+                            else AppStrings.translate("Choose a folder")
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Button(
+                        onClick = { picker.launch(arrayOf("audio/*")) },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = SurfaceHigh,
+                            contentColor = TextPrimary,
+                        ),
+                    ) {
+                        Icon(Icons.Outlined.LibraryMusic, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
                         Text(AppStrings.translate("Choose audio files"))
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "Select multiple audio documents for continuous playback. Cloud-provider files must be available offline. " +
+                        "Choose a folder to play every song in it, or pick several audio files. Drag the time slider to jump to any part of a song. " +
+                            "Cloud-provider files must be available offline. " +
                             "Random plays each selected track once per cycle; Repeat chooses off, one or all. Play restores the saved queue when access remains valid.",
                         style = MaterialTheme.typography.labelSmall,
                         color = TextSecondary,
@@ -230,6 +264,57 @@ fun PlayerScreen(state: EqUiState, vm: EqViewModel) {
 /** Read-only view of the engine's sample rate for the transport readout. */
 private object EqStatsRef {
     val sampleRate: Int get() = com.universalrp.pulseeq.audio.EqStats.currentSampleRate
+}
+
+/**
+ * The seek slider with the current and total time under it. While the thumb is being dragged the
+ * left-hand time follows the finger, so the wanted minute is visible before the song jumps; the
+ * jump itself happens once, when the finger lifts.
+ */
+@Composable
+private fun SongSeekBar(
+    positionMs: Long,
+    durationMs: Long,
+    enabled: Boolean,
+    onSeek: (Long) -> Unit,
+) {
+    var dragMs by remember { mutableStateOf<Float?>(null) }
+    val seekable = enabled && durationMs > 0L
+    val total = if (durationMs > 0L) durationMs.toFloat() else 1f
+    val shown = (if (seekable) dragMs ?: positionMs.toFloat() else positionMs.toFloat()).coerceIn(0f, total)
+    val label = AppStrings.translate("Song position")
+
+    Slider(
+        value = if (durationMs > 0L) shown else 0f,
+        onValueChange = { dragMs = it },
+        onValueChangeFinished = {
+            val wanted = dragMs
+            dragMs = null
+            if (wanted != null) onSeek(wanted.toLong())
+        },
+        valueRange = 0f..total,
+        enabled = seekable,
+        colors = SliderDefaults.colors(thumbColor = Cyan, activeTrackColor = Cyan),
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { contentDescription = label },
+    )
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            formatMs(if (durationMs > 0L) shown.toLong() else positionMs),
+            style = MaterialTheme.typography.bodySmall,
+            color = if (dragMs != null && seekable) Cyan else TextSecondary,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+            if (durationMs > 0L) formatMs(durationMs) else "–:––",
+            style = MaterialTheme.typography.bodySmall,
+            color = TextSecondary,
+        )
+    }
 }
 
 private fun formatMs(ms: Long): String {

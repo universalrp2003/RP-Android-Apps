@@ -9,6 +9,8 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.universalrp.pulseeq.audio.AudioFolder
+import com.universalrp.pulseeq.audio.AudioFolderRules
 import com.universalrp.pulseeq.audio.Bands
 import com.universalrp.pulseeq.audio.DeviceEq
 import com.universalrp.pulseeq.audio.EqCore
@@ -18,11 +20,14 @@ import com.universalrp.pulseeq.audio.EqStats
 import com.universalrp.pulseeq.audio.PlayerEngine
 import com.universalrp.pulseeq.audio.Presets
 import com.universalrp.pulseeq.service.EqService
+import com.universalrp.updates.AppStrings
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class EqTab { EQUALIZER, PRESETS, PLAYER, SETTINGS, ABOUT }
 
@@ -56,6 +61,8 @@ data class EqUiState(
     val randomMode: Boolean = false,
     val repeatMode: Int = 0,
     val queueSize: Int = 0,
+    /** True while a chosen folder is being read for songs. */
+    val folderBusy: Boolean = false,
     // diagnostics
     val engineInfo: String = "",
     val message: String? = null,
@@ -298,6 +305,41 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
         player.playQueue(uris.take(1000))
         settings.lastUri = uris.first().toString()
     }
+
+    /**
+     * Plays every song of a folder picked with Android's folder picker: the folder's own songs
+     * first, then its sub-folders, each in file-manager order. One saved read grant on the
+     * folder covers all of its songs, so the queue still opens after a restart.
+     */
+    fun playFolder(treeUri: Uri) {
+        if (_state.value.folderBusy) return
+        runCatching { ctx.contentResolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        mutate { it.copy(folderBusy = true) }
+        viewModelScope.launch {
+            // Listing a folder asks its storage provider; keep that off the main thread.
+            val songs = withContext(Dispatchers.IO) {
+                runCatching { AudioFolder.listSongs(ctx, treeUri) }.getOrNull()
+            }
+            if (songs == null) {
+                mutate { it.copy(folderBusy = false, message = AppStrings.translate("Could not read that folder.")) }
+            } else if (songs.isEmpty()) {
+                mutate { it.copy(folderBusy = false, message = AppStrings.translate("No audio files were found in that folder.")) }
+            } else {
+                EqService.start(ctx)
+                player.playQueue(songs.take(AudioFolderRules.MAX_SONGS))
+                settings.lastUri = songs.first().toString()
+                val found = if (songs.size == 1) "1 song found" else "${songs.size} songs found"
+                mutate { it.copy(folderBusy = false, queueSize = player.queueSize, message = AppStrings.translate(found)) }
+            }
+        }
+    }
+
+    /** Moves inside the current song; the slider calls this when the finger lifts. */
+    fun seekTo(positionMs: Long) {
+        player.seekTo(positionMs)
+        mutate { it.copy(playerPositionMs = player.positionMs) }
+    }
+
     fun toggleContinuous() { player.toggleContinuous(); mutate { it.copy(continuous = player.continuous) } }
     fun toggleRandom() { player.toggleRandom(); mutate { it.copy(randomMode = player.randomMode) } }
     fun cycleRepeat() { player.cycleRepeat(); mutate { it.copy(repeatMode = player.repeatMode) } }
