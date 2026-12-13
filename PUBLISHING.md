@@ -46,9 +46,26 @@ a publish of Ramesh Radio 1.14 compared Live Guard against its own latest tag, c
 previous manifest, failed closed and published nothing. Do not answer a failure like that by
 removing the gate or weakening the fail-closed comparison — scope it to the app being published.
 
-Each release dispatch selects exactly one app. The four-app `Build APK` workflow still runs its
-full candidate build and regression suite, but its publication step filters to the selected module;
-Live Guard's permission/device-evidence gate runs only when Live Guard is selected. The Tamilan
+Each release dispatch selects exactly one app, and since 13 December 2026 the `Build APK` workflow
+also **builds** only that app: a PulseEQ publication compiles, tests, verifies and uploads PulseEQ and
+nothing else. Live Guard's permission/device-evidence gate runs only when Live Guard is selected.
+
+**Which apps one `Build APK` run builds** (`tools/select_build_apps.py`, first match wins):
+
+1. A manual run builds the app chosen in the form. The choice `all` builds every app together and
+   cannot publish.
+2. A push with one publish marker builds that app.
+3. A push whose subject carries a single-app marker — `[pulseeq-113-only]`, `[liveguard-320-only]`,
+   `[radio-only]`, `[vocalremover-0.1.17-only]` — builds that app, also when the commit edits shared
+   Tamil text for it.
+4. Otherwise the changed files decide: a change inside one app's folder builds that app; a change in
+   `shared/`, the root Gradle files or another module builds every app.
+5. When nothing selects an app, every app is built.
+
+A one-app run uploads one artifact, that app's APK (Live Guard also keeps its bundle, which the
+tested-artifact promotion reads). Unit-test reports are uploaded by every-app runs and by any run
+that fails. Before merging a branch that changed `shared/` under a single-app marker, run `Build APK`
+once with `all`, so the other three apps are compiled against the change before it reaches `main`. The Tamilan
 Store/DailyVault workflow also accepts one app per dispatch, and every other app has its own
 standalone workflow. For all workflows, `publish` defaults to **false**; first run candidate-only,
 then dispatch the same app with publication enabled only after its own checks pass.

@@ -40,6 +40,10 @@ actually hit. This is the short list to read before touching GitHub again. It do
   `[publish-tamilanstore]`, `[publish-dailyvault]`. A wrong or invented marker silently does nothing.
 - Mark a single-app round with the `[<app>-only]` suffix (e.g. `[liveguard-295-only]`) so the
   generic sibling matrix skips the other apps, and the intent is readable in `git log`.
+  `Build APK` reads the same suffix: `[pulseeq-113-only]` builds PulseEQ alone and uploads only
+  `pulseeq-apk`. The four words it understands are `liveguard`, `radio`, `pulseeq` and
+  `vocalremover`; without a suffix it looks at the changed files and builds every app when shared
+  code changed (`tools/select_build_apps.py`).
 
 ## 3. Before merging — the gate list
 
@@ -48,7 +52,7 @@ Everything in this table must be green on the branch. If a row is red, do not me
 | Check | Proves |
 | --- | --- |
 | the app's own candidate workflow | release compile, lint, signer, full permissions, required JVM suites, upgrade over the previous public APK, and its Android 35 native tests |
-| `Build APK` | the shared source gates (`verify_cleaner_next_update_source.py` pins version/code/test counts) and the full multi-app build |
+| `Build APK` | the shared source gates (`verify_cleaner_next_update_source.py` pins version/code/test counts) and the build of the app the round is about. A round that changed `shared/` under a single-app marker also needs one green manual run with app `all` |
 | `Website usability checks (no deployment)` | the 14 cards, dates, checksums, keyboard/a11y and the `tools/tests/test_website*.py` contracts |
 | `Deploy Official Website to GitHub Pages` (build job on the branch) | every mirror downloads and SHA-matches, the mirror budget holds |
 | the app's own release workflows (SMS Guard, Oor, Podcast, Vasanthi, …) | they build and verify without publishing |
@@ -112,8 +116,8 @@ Repository source ZIPs and the reviewed screenshot-artwork ZIP are unrelated to 
 `tools/tests/test_website_mirror_budget.py` enforces the APK-only rule and the `APK_BUDGET`
 (960,000,000 B) in `pages.yml`.
 
-**Actions artifacts are a separate pile with the same problem.** Every `Build APK` run uploads five
-APK/bundle packages; at 30-day retention that reached 9,299 packages and ~187 GB (free on a public
+**Actions artifacts are a separate pile with the same problem.** Every `Build APK` run used to upload five
+APK/bundle packages (a one-app run now uploads one); at 30-day retention that reached 9,299 packages and ~187 GB (free on a public
 repository, so it is hygiene rather than a bill, but it buries the runs anyone needs). The five
 heavy uploads now keep **7 days**, and `.github/workflows/cleanup-artifacts.yml` prunes the rest
 every six hours with `tools/cleanup_actions_artifacts.py`: at most 300 packages per run, never

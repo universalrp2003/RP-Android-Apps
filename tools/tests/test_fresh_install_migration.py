@@ -153,7 +153,7 @@ class FreshInstallMigrationTest(unittest.TestCase):
 
     def test_build_apk_workflow_requires_one_app_and_defaults_to_candidate(self):
         workflow = (ROOT / '.github/workflows/build-apk.yml').read_text()
-        self.assertIn('Select exactly one app for this candidate or release run', workflow)
+        self.assertIn('Build one app. Use "all" to build and check every app together; "all" cannot publish.', workflow)
         self.assertIn('default: false', workflow)
         self.assertIn('APP_TO_PUBLISH: ${{ inputs.app }}', workflow)
         self.assertIn('Publishing exactly one selected app', workflow)
