@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-12",
+  "updated": "2026-12-13",
   "apps": [
     {
       "id": "smsguard",
@@ -40,11 +40,11 @@
       "name": "PulseEQ",
       "tamilName": "பல்ஸ்இக்யூ",
       "packageName": "com.universalrp.pulseeq",
-      "version": "1.12",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/pulseeq-v1.12/PulseEQ-v1.12.apk",
-      "size": 12198561,
-      "sha256": "9e95d7660b07b9a12caf326dc3aed06b9b665ec45480ec224c9cb6c31237d715",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/pulseeq-v1.12"
+      "version": "1.13",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/pulseeq-v1.13/PulseEQ-v1.13.apk",
+      "size": 12214945,
+      "sha256": "160d26996421e9a73c9f8e2a5062de19745504755b5bb17bd103707059986a9b",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/pulseeq-v1.13"
     },
     {
       "id": "vocalremover",

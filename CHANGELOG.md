@@ -2,6 +2,12 @@
 
 This file indexes all published **RP Ideas** Android applications at [`universalrp2003.github.io/RP-Android-Apps/`](https://universalrp2003.github.io/RP-Android-Apps/): actively maintained utilities including **SMS Guard / குறுஞ்செய்தி காவலன்**, **Live Guard / CleanSweep**, **Ramesh Radio / தமிழன் வானொலி**, **PulseEQ**, **RP Vocal Remover Studio**, **Oor Arivippu / ஊர் அறிவிப்பு**, plus **Vasanthi AI**, **Elderly Launcher**, **DailyVault**, and the separately published **Secret Message / இரகசிய செய்தி** (not independently security-reviewed) and **Android TV Guard / டிவி காவலன்** for Android TV. App-specific details, installation notes and verified APK digests are linked below. Historical GitHub Releases, tags and assets remain available even when no longer represented in the active source tree.
 
+## Published — PulseEQ 1.13 / code 14 (13 December 2026)
+
+Published by [Build APK run 49099036106](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/49099036106) from marker commit `9c27ca05`: [`PulseEQ-v1.13.apk`](https://github.com/universalrp2003/RP-Android-Apps/releases/download/pulseeq-v1.13/PulseEQ-v1.13.apk), **12,214,945 bytes**, SHA-256 `160d26996421e9a73c9f8e2a5062de19745504755b5bb17bd103707059986a9b`, versionCode 14, package `com.universalrp.pulseeq`. Full bilingual notes: [`releases/pulseeq-v1.13.md`](releases/pulseeq-v1.13.md).
+
+The Player tab can open a whole song folder instead of making you tick songs one by one, has a time slider you can drag to move inside a song, shows the full song list (tap a song to play it), and uses symbol buttons. The long help text and the "What this player does not do" card are gone. No new permission. The owner installed the candidate of the same source ([run 49096550641](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/49096550641), SHA-256 `6834f1df5a21e2d0eb09c70c0bc7baf802131a507eb078573a1dc0b1f3ade2b4`) on a phone and reported that it looks good. The published APK is a fresh build of that source, so its bytes differ from the installed file and were not themselves installed on a phone; dragging the slider to seek was not separately reported.
+
 ## 12 December 2026 — Daily Collection, Live Guard and Tamilan Store
 
 - [தின வசூல் · Daily Collection 1.0 / code 1](releases/daily-collection-v1.0.md) · [APK](https://github.com/universalrp2003/RP-Android-Apps/releases/download/daily-collection-v1.0/Daily-Collection-v1.0.apk) · [SHA-256 and build evidence](docs/daily-collection-1.0-publication-receipt.json)

@@ -1,5 +1,7 @@
 # PulseEQ 1.13 candidate — folder picker and seek slider
 
+> **Published on 13 December 2026.** Build APK run 49099036106 from marker commit `9c27ca05`; `PulseEQ-v1.13.apk`, 12,214,945 bytes, SHA-256 `160d26996421e9a73c9f8e2a5062de19745504755b5bb17bd103707059986a9b` (release API). This page is kept as the record of the candidate rounds; the candidate digests below are not the published file.
+
 Owner request, 13 December 2026, with three phone screenshots (kept private, not committed): the player
 only offered Android's multi-file picker, so a queue of 82 songs had to be ticked one song at a time, and
 there was no way to move to a wanted time inside a song. Asked for a folder option and a manual seek slider.

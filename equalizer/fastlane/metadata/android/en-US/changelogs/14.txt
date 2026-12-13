@@ -1,0 +1,5 @@
+New — choose a whole song folder instead of ticking songs one by one.
+
+New — drag the time slider to move inside a song.
+
+New — the full song list is on the Player tab; tap a song to play it. The player buttons are now symbols.
