@@ -76,7 +76,8 @@ object TvAppCatalog {
         getPrefs(context).edit().putStringSet(KEY_HIDDEN, current).apply()
     }
 
-    fun loadApps(context: Context, includeHidden: Boolean = false): List<LaunchableApp> {
+    /** [withIcons] false skips decoding every icon, for a caller that only needs names. */
+    fun loadApps(context: Context, includeHidden: Boolean = false, withIcons: Boolean = true): List<LaunchableApp> {
         val pm = context.packageManager
         val favorites = getFavorites(context)
         val hidden = getHiddenApps(context)
@@ -92,7 +93,7 @@ object TvAppCatalog {
             val pkg = ri.activityInfo.packageName
             if (pkg == context.packageName) continue
             val label = ri.loadLabel(pm).toString()
-            val icon = ri.loadIcon(pm)
+            val icon = if (withIcons) ri.loadIcon(pm) else null
             val isFav = favorites.contains(pkg)
             val isHid = hidden.contains(pkg)
             if (includeHidden || !isHid) {
@@ -111,7 +112,7 @@ object TvAppCatalog {
             if (pkg == context.packageName) continue
             if (!appMap.containsKey(pkg)) {
                 val label = ri.loadLabel(pm).toString()
-                val icon = ri.loadIcon(pm)
+                val icon = if (withIcons) ri.loadIcon(pm) else null
                 val isFav = favorites.contains(pkg)
                 val isHid = hidden.contains(pkg)
                 if (includeHidden || !isHid) {

@@ -737,7 +737,7 @@ into the app: **"actually you can use the same data from that websites. it must 
 
 - **Request:** download/upload next to the internet-quality word (`500 MB ↓ 345 MB ↑`), today's and this
   month's totals kept in the app, month restarting on the 1st. Candidate only: version 1.5.9 / code 16,
-  `publishedVersion` stays `1.5.7`. Notes for the owner: `docs/tvguard-1.5.9-candidate.md`.
+  `publishedVersion` stays `1.5.7`. Notes for the owner: `docs/tvguard-1.5.10-candidate.md`.
 - **Owner's TV test of the first build (1.5.8 / code 15, 14 December):** the pill reading worked
   (`31 KB ↓ 24 KB ↑` right of `good`), but "Where to find total usage there is no extra menu in settings".
   The totals were a 13sp grey line under the `Pill: …` row. **Lesson: on a TV, anything the owner is meant
@@ -769,3 +769,37 @@ into the app: **"actually you can use the same data from that websites. it must 
 - Publishing TV Guard still goes through `tools/publish_approved_tv_candidates.py`, which is pinned to
   1.5.7. It was not touched. Do not publish 1.5.9 before the owner has tested the candidate on the TV.
 
+## Android TV Guard 1.5.10 candidate — the browser remote (14 December 2026)
+
+- **Request:** "the tv remote on browser … installed another tv ut shows same my tv applications it need
+  to read from that tv and show also need touch pad plus power off restart button", then "Inspect fully
+  make it perfect". Candidate only: 1.5.10 / code 17, `publishedVersion` stays `1.5.7`. Owner notes:
+  `docs/tvguard-1.5.10-candidate.md`.
+- **Cause:** the remote card had four hard-coded app buttons and `launchAppByName` mapped them to fixed
+  package lists. **Never put a package name of a particular app into the hub again**
+  (`HubRemoteTest.theAppListIsWhateverThisTvHasAndNothingElse` checks the page, script and server).
+- **Where things are.** The remote page is three files in `tvguard/app/src/main/assets/hub/`
+  (`remote.html`, `remote.css`, `remote.js`), placed into the dashboard by `LocalWebTransferServer`.
+  Every rule that needs no Android is in `web/HubRemote.kt` (commands, limits, origin check, page text).
+  `web/HubShell.kt` runs a command by root, then Shizuku. `web/PointerOverlay.kt` draws the pointer.
+- **The script is tested by `tvguard/tools/hub_remote_test.js`** (run by `test_hub_remote_js.py`, by the
+  push job and the signed job). No compiler runs that script: change it and run
+  `node tvguard/tools/hub_remote_test.js`. The count "16 of 16" is pinned in the Python wrapper.
+- **Rules that must stay:**
+  1. every route that changes the TV is in `HubRemote.POST_ONLY` and is refused as GET (405);
+  2. a non-GET request whose `Origin` is not the hub's own address is refused (403);
+  3. `HubFeatures.allows` closes everything under `/api/` unless the remote switch is on;
+  4. replies carry a fixed reason word (`HubRemote.reply`), never browser text;
+  5. only apps the page listed (`listedApps`, the launcher list without hidden apps) can be opened or
+     have an icon served;
+  6. an app launch is reported as done only if Android will really do it
+     (`HubRemote.canStartActivities`): from Android 10 a background start is dropped **without an error**.
+- **Shizuku is now used by the remote**, not only by the read-only diagnostics screen. The published
+  store text, website and `shizuku_*` strings describe Shizuku as read-only diagnostics; extend them when
+  this is published. If the owner does not want it, remove `HubShell.viaShizuku`.
+- **Never send `/api/power?action=restart` or `off` in an emulator test**; it ends the job. The tests use
+  an unknown word (400), GET (405) and a foreign Origin (403) instead.
+- `tvguard-shizuku-integration.yml` only triggers on another session's branch; dispatch it by hand
+  (`gh workflow run tvguard-shizuku-integration.yml --ref <branch>`). Its test now also runs the remote's
+  key, click and app-launch commands through real Shizuku.
+- **Not tried on any real TV:** restart, power off, the pointer, Shizuku for the remote, touch-pad feel.

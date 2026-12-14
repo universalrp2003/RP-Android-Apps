@@ -142,7 +142,7 @@
     <string name="feature_file_hub">Wi-Fi file hub</string>
     <string name="feature_file_hub_desc">Start the local listener while the TV Guard activity exists. It can expose Downloads and saved screenshots; the warning above applies. It can start again when Expert is restored.</string>
     <string name="feature_web_remote">Browser remote controls</string>
-    <string name="feature_web_remote_desc">Allow browser keys, text, app launches and installation prompts. Requires the file hub. Remote screenshot and boost also require their own switches.</string>
+    <string name="feature_web_remote_desc">Allow browser keys, pointer, text, app launches, install prompts, restart and power off (by root or Shizuku). Needs the file hub; screenshot and boost need their own switches.</string>
     <string name="feature_hardware_audit">Hardware audit</string>
     <string name="feature_hardware_audit_desc">Run hardware and root evidence checks when enabled or refreshed. A root manager may prompt; reported readings cannot authenticate the device.</string>
     <string name="feature_debloater">TV Debloater</string>

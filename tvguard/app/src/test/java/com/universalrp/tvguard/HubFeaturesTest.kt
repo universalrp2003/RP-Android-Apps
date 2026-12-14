@@ -18,4 +18,22 @@ class HubFeaturesTest {
         assertTrue(HubFeatures(remote = true, screenshot = true).allows("/api/screenshot"))
         assertTrue(HubFeatures(remote = true, ramBoost = true).allows("/api/boost"))
     }
+
+    @Test fun powerPointerAndTheAppListNeedTheRemoteSwitch() {
+        val hubOnly = HubFeatures()
+        val everythingButRemote = HubFeatures(screenshot = true, ramBoost = true)
+        listOf("/api/power", "/api/pointer", "/api/icon").forEach {
+            assertFalse(it, hubOnly.allows(it))
+            assertFalse(it, everythingButRemote.allows(it))
+            assertTrue(it, HubFeatures(remote = true).allows(it))
+        }
+    }
+
+    @Test fun aControlAddedLaterIsClosedUntilTheRemoteSwitchIsOn() {
+        assertFalse(HubFeatures().allows("/api/something-new"))
+        assertFalse(HubFeatures().allows("/api/"))
+        assertTrue(HubFeatures(remote = true).allows("/api/something-new"))
+        // File sharing itself does not depend on the remote.
+        listOf("/", "/download", "/view", "/upload", "/delete").forEach { assertTrue(it, HubFeatures().allows(it)) }
+    }
 }

@@ -44,10 +44,12 @@ android {
         // rejected code 4 install in place. Code 15 (1.5.8) adds today's data use to the pill
         // and keeps today's and this month's totals. Code 16 (1.5.9) gives those totals their own
         // card and screen in Tools: on the TV the owner could not find the one small line 1.5.8 had.
-        versionCode = if (upgradeFixture) 1 else 16
+        // Code 17 (1.5.10) rebuilds the browser remote: the apps of the TV it is served from, a touch
+        // pad, restart and power off, and controls that only a POST from the hub's own page can use.
+        versionCode = if (upgradeFixture) 1 else 17
         // The upgrade fixture deliberately impersonates the older 1.0 / code 1 install so a
         // same-signer in-place upgrade can be exercised; only the real candidate moves on.
-        versionName = if (upgradeFixture) "1.0" else "1.5.9"
+        versionName = if (upgradeFixture) "1.0" else "1.5.10"
         vectorDrawables.useSupportLibrary = true
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }

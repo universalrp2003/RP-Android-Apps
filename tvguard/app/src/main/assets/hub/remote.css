@@ -1,0 +1,26 @@
+.rc-tv { font-size: 12px; font-weight: normal; color: var(--muted); margin-left: auto; }
+.rc-feedback { min-height: 20px; font-size: 13px; font-weight: bold; color: var(--green); margin-bottom: 10px; }
+.rc-feedback.bad { color: #FFB74D; }
+.rc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; align-items: start; }
+.rc-block { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.rc-wide { grid-column: 1 / -1; }
+.rc-title { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.rc-dpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 250px; width: 100%; margin: 0 auto; }
+.rc-dpad .remote-btn { height: 60px; font-size: 20px; padding: 0; }
+.rc-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.rc-row .remote-btn, .rc-row .btn { min-height: 46px; padding: 8px 6px; font-size: 13px; }
+.rc-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.rc-mode { background: transparent; color: var(--muted); border: 1px solid #334155; border-radius: 8px; padding: 9px 6px; font-size: 13px; font-weight: bold; cursor: pointer; }
+.rc-mode.on { background: var(--cyan); color: #0B0F19; border-color: var(--cyan); }
+.rc-pad { height: 230px; border: 2px solid #334155; border-radius: 14px; background: #0B0F19; display: flex; align-items: center; justify-content: center; text-align: center; padding: 14px; color: var(--muted); font-size: 12px; line-height: 1.6; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: crosshair; outline: none; }
+.rc-pad.active { border-color: var(--cyan); background: #101B2E; }
+.rc-pad:focus-visible { border-color: var(--cyan); }
+.rc-note { font-size: 12px; color: var(--muted); line-height: 1.5; }
+.rc-input { width: 100%; background: #0B0F19; border: 1px solid var(--border); color: var(--text); padding: 11px; border-radius: 8px; font-size: 15px; }
+.rc-apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.rc-app { background: #1E293B; color: var(--text); border: 1px solid #334155; border-radius: 10px; padding: 10px 6px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; min-width: 0; touch-action: manipulation; }
+.rc-app:active { background: var(--cyan); color: #0B0F19; }
+.rc-app img { width: 44px; height: 44px; object-fit: contain; border-radius: 8px; }
+.rc-app span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rc-app[hidden] { display: none; }
+.rc-app-emoji { font-size: 30px; height: 44px; line-height: 44px; }

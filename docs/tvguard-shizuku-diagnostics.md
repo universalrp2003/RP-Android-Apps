@@ -21,3 +21,15 @@ This release does not fix the separately documented [TV Guard 1.5.2 security-aud
 - [TV focus run 45558880909](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/45558880909) passed seven D-pad tests. Local source checks: 573 Python tests and resource validation passed.
 - [Read-only receipt inspection run 45559820681](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/45559820681) re-downloaded and verified the candidate APK, hash, byte count, source and receipt without rebuilding.
 - The owner reported the candidate working on one TV and shared screenshots of live diagnostics and the pill; the installed-device hash was not independently read back. The exact tested candidate was published without rebuilding in run 45562138924. Never uninstall or clear data to force an update; update only if Android accepts the existing signer. The earlier public 1.5.2 security-audit limitation remains.
+
+## 1.5.10 candidate: the browser remote also uses Shizuku
+
+Not published. Everything above describes the diagnostics screen, which is unchanged and
+read-only. Separately, when the owner switches on **Browser remote controls**, the hub's remote
+sends its keys, pointer clicks, app launches and the restart or power-off command through root
+or, if there is no root, through a Shizuku service that is running and has allowed TV Guard. It
+does not depend on the diagnostics switch: the permission given in Shizuku is what counts. The
+commands are fixed strings built in `web/HubRemote.kt`; nothing typed in the browser reaches a
+shell except text, which is quoted as one argument. Before publication, the store description
+and the website section about Shizuku need a sentence saying this. Details:
+[tvguard-1.5.10-candidate.md](tvguard-1.5.10-candidate.md).

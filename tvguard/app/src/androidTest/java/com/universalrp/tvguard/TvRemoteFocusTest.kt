@@ -166,14 +166,21 @@ class TvRemoteFocusTest {
         compose.waitUntil(timeoutMillis = 10_000) { LocalWebTransferServer.isRunning == running }
     }
 
-    private fun hubResponse(path: String): String = Socket("127.0.0.1", LocalWebTransferServer.activePort).use { socket ->
-        socket.soTimeout = 3_000
-        socket.getOutputStream().write("GET $path HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n".toByteArray())
-        socket.getOutputStream().flush()
-        socket.getInputStream().bufferedReader().readText()
-    }
+    /** One request to the hub, as a browser would send it. Controls are POST; [origin] is the page that asks. */
+    private fun hubResponse(path: String, method: String = "POST", origin: String? = null): String =
+        Socket("127.0.0.1", LocalWebTransferServer.activePort).use { socket ->
+            socket.soTimeout = 10_000
+            val request = "$method $path HTTP/1.1\r\nHost: localhost\r\n" +
+                (if (origin != null) "Origin: $origin\r\n" else "") +
+                (if (method == "POST") "Content-Length: 0\r\n" else "") +
+                "Connection: close\r\n\r\n"
+            socket.getOutputStream().write(request.toByteArray())
+            socket.getOutputStream().flush()
+            socket.getInputStream().bufferedReader(Charsets.ISO_8859_1).readText()
+        }
 
-    private fun hubStatus(path: String): String = hubResponse(path).substringBefore("\r\n")
+    private fun hubStatus(path: String, method: String = "POST", origin: String? = null): String =
+        hubResponse(path, method, origin).substringBefore("\r\n")
 
     /**
      * The switches exercised by the contiguous D-pad walk.
@@ -309,6 +316,13 @@ class TvRemoteFocusTest {
                     compose.onNodeWithTag(tag).assertIsOn()
                     awaitHub(true)
                     assertEquals("HTTP/1.1 403 Forbidden", hubStatus("/api/key?code=0"))
+                    // File sharing alone gives no control of the TV: no power, pointer or app list.
+                    assertEquals("HTTP/1.1 403 Forbidden", hubStatus("/api/power?action=off"))
+                    assertEquals("HTTP/1.1 403 Forbidden", hubStatus("/api/pointer?dx=1&dy=1"))
+                    assertEquals("HTTP/1.1 403 Forbidden", hubStatus("/api/icon?pkg=${compose.activity.packageName}", "GET"))
+                    val page = hubResponse("/", "GET")
+                    assertEquals("HTTP/1.1 200 OK", page.substringBefore("\r\n"))
+                    assertFalse(page.contains("id=\"remoteCard\""))
                 }
                 TvFeature.WEB_REMOTE -> {
                     toggleFocused(tag)
@@ -323,6 +337,44 @@ class TvRemoteFocusTest {
                     assertFalse(body.getBoolean("success"))
                     assertFalse(body.has("injected"))
                     assertFalse(body.has("app"))
+
+                    // The remote page lists the apps of the TV it is served from: exactly what
+                    // this TV's own launcher list holds, each with an icon the hub serves.
+                    val installed = TvAppCatalog.loadApps(compose.activity).map { it.packageName }
+                    assertFalse("the emulator has no launchable app to list", installed.isEmpty())
+                    val page = hubResponse("/", "GET")
+                    assertEquals("HTTP/1.1 200 OK", page.substringBefore("\r\n"))
+                    assertEquals(true, page.contains("id=\"remoteCard\""))
+                    val listed = Regex("class=\"rc-app\" data-app=\"([^\"]+)\"").findAll(page).map { it.groupValues[1] }.toList()
+                    assertEquals(listOf("settings") + installed, listed)
+                    val icon = hubResponse("/api/icon?pkg=" + URLEncoder.encode(installed.first(), "UTF-8"), "GET")
+                    assertEquals("HTTP/1.1 200 OK", icon.substringBefore("\r\n"))
+                    assertEquals(true, icon.contains("Content-Type: image/png"))
+                    assertEquals(true, icon.substringAfter("\r\n\r\n").startsWith("\u0089PNG"))
+                    assertEquals("HTTP/1.1 404 Not Found", hubStatus("/api/icon?pkg=not.installed.here", "GET"))
+                    // The touch pad, the power buttons and the script that drives them are on the page.
+                    for (part in listOf("id=\"touchPad\"", "data-power=\"restart\"", "data-power=\"off\"", "/api/pointer?", "/api/power?action=")) {
+                        assertEquals(part, true, page.contains(part))
+                    }
+
+                    // Opening an address or following a link never presses a key or switches the TV off.
+                    assertEquals("HTTP/1.1 405 Method Not Allowed", hubStatus("/api/key?code=23", "GET"))
+                    assertEquals("HTTP/1.1 405 Method Not Allowed", hubStatus("/api/power?action=off", "GET"))
+                    assertEquals("HTTP/1.1 405 Method Not Allowed", hubStatus("/delete?file=nothing.txt", "GET"))
+                    // Neither does a page from another site.
+                    assertEquals("HTTP/1.1 403 Forbidden", hubStatus("/api/key?code=23", origin = "http://example.com"))
+                    assertEquals("HTTP/1.1 403 Forbidden", hubStatus("/api/power?action=off", origin = "http://example.com"))
+                    // Power accepts two words only. Neither is sent here: it would restart the emulator.
+                    assertEquals("HTTP/1.1 400 Bad Request", hubStatus("/api/power?action=bootloader"))
+                    // Text the TV cannot type is refused with a reason instead of being half typed.
+                    val tamil = JSONObject(hubResponse("/api/text?text=" + URLEncoder.encode("தமிழ்", "UTF-8")).substringAfter("\r\n\r\n"))
+                    assertFalse(tamil.getBoolean("success"))
+                    assertEquals("ascii", tamil.getString("error"))
+                    // The pointer answers: it moves, or it says the TV has not allowed drawing over apps.
+                    val pointer = hubResponse("/api/pointer?dx=4&dy=4")
+                    assertEquals("HTTP/1.1 200 OK", pointer.substringBefore("\r\n"))
+                    val moved = JSONObject(pointer.substringAfter("\r\n\r\n"))
+                    assertEquals(true, moved.getBoolean("success") || moved.getString("error") == "overlay")
                 }
                 else -> Unit
             }

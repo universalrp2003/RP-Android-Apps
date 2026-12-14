@@ -6,7 +6,7 @@ set -euo pipefail
 work="$RUNNER_TEMP/tvguard-signed-candidate"
 old="$RUNNER_TEMP/tvguard-old-debug/tvguard-debug.apk"
 fixture="$work/synthetic-older-same-key.apk"
-candidate="$work/Android-TV-Guard-1.5.9-signed-candidate.apk"
+candidate="$work/Android-TV-Guard-1.5.10-signed-candidate.apk"
 public="$RUNNER_TEMP/tvguard-public-baseline/Android-TV-Guard-v1.5.3.apk"
 public157="$RUNNER_TEMP/tvguard-public-157/Android-TV-Guard-v1.5.7.apk"
 test_apk="$work/tvguard-release-androidTest.apk"
