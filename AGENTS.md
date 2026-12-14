@@ -805,3 +805,32 @@ into the app: **"actually you can use the same data from that websites. it must 
 - Real-Shizuku emulator run for this change: 49224246851 (success). Signed candidate: run 49225817824 on
   `59c3b81`, APK SHA-256 `86abb798d7170e6e4c94fb4a314f0e3d0fa8111db696b91c6543e165d64d3e74`.
 - **Not tried on any real TV:** restart, power off, the pointer, Shizuku for the remote, touch-pad feel.
+
+### TV Guard 1.5.10 published (14 December 2026)
+
+- The owner installed the candidate on one TV box (RockChip, Android 14) and wrote "Its working you can
+  publish everywhere now". Published as `tvguard-v1.5.10`: `Android-TV-Guard-v1.5.10.apk`, 11,932,404
+  bytes, SHA-256 `86abb798d7170e6e4c94fb4a314f0e3d0fa8111db696b91c6543e165d64d3e74`, release 481291328,
+  published 2026-12-14T08:14:18Z. The same file as the candidate; nothing was rebuilt.
+- **How it was done, in this order** (repeat it for the next TV Guard version):
+  1. PR #302 moved the `tvguard` pin in `tools/publish_approved_tv_candidates.py` to the tested run, added
+     `docs/tvguard-v1.5.10-publication-authorization.json` and `releases/tvguard-v1.5.10.md`. Merge with
+     a **merge commit**, never squash: the publisher requires the source commit to be an ancestor of `main`.
+  2. `gh workflow run publish-approved-tv-candidates.yml --ref main -f app=tvguard -f publish_release=false`
+     (run 49241760624, verification only).
+  3. `git tag tvguard-v1.5.10 <source commit>` and `git push origin refs/tags/tvguard-v1.5.10`. The
+     workflow cannot create the tag; it only accepts one that points at the pinned source.
+  4. The same dispatch with `publish_release=true` (run 49242125292). **Never run it again for this tag.**
+  5. Only then the website, `site/catalog-v2…v8.json`, `pages.yml`, `site/release-dates.json`,
+     `publishedVersion` in both `SisterApps.kt`, README, CHANGELOG and the digest ledger, with the size
+     and date read from the release. The TV Guard card and table row move to the top of the page
+     (newest first is tested). `site/catalog.json` only gets the same `updated` date; the Store's bundled
+     `tamilanstore/src/main/assets/catalog.json` stays frozen.
+- The publisher's pin now has `physical_device_test` per app, and the authorization file must describe
+  the test when it is true. Do not set it to true for a candidate nobody installed.
+- **Left for the next version** (changing them would have changed the tested file):
+  1. in-app `shizuku_subtitle` and `shizuku_ready` (English and Tamil) still say read-only diagnostics;
+     website, store text and release notes already say the remote uses Shizuku;
+  2. on the owner's phone the remote page was wider than the screen (sideways scrolling);
+  3. the Sleep/Wake button's icon showed as an empty box on the owner's phone.
+- Not reported by the owner either way: Power off, a second TV, Shizuku on a real TV.

@@ -4,7 +4,7 @@ The strip draws six readings on top of whatever is on screen:
 
 **processor load · free RAM · free storage · temperature · internet quality · today's data use**
 
-The sixth, data use, is new in the **1.5.9 candidate** (not yet published); 1.5.7 and earlier
+The sixth, data use, is new in **1.5.10** (published 14 December 2026; built as the 1.5.9 candidate); 1.5.7 and earlier
 show the first five.
 
 It is off by default. It sits at the **top** of the screen, on one line, with no panel behind
@@ -40,7 +40,7 @@ to the top.
 | Free storage | `26.0 GB` | `StorageManager` volumes, largest real one | **Changed in 1.4.** This used to read the data partition alone, which is a small slice of the drive: a 16 GB TV showed "26.0 GB free", which cannot be true. The figure now comes from the roomiest volume that exists, and a value larger than its own capacity is rejected rather than shown. |
 | Temperature | `43.2 °C` | `/sys/class/thermal/thermal_zone*`, hottest readable zone | **Not every TV exposes a sensor.** Many OEM builds expose none to an unprivileged app, and some report `0`, which means uncalibrated rather than 0 °C. Then the strip shows `-- °C`. This is the SoC sensor, not room temperature. |
 | Internet quality | `good` / `medium` / `bad` | Real TCP latency to public DNS, about every 15 s | Actual round-trip latency, not download speed. `offline` means no usable connection. Shows `--` when nothing can be measured. |
-| Data use today (**1.5.9 candidate**) | `500 MB ↓ 345 MB ↑` | Android's whole-TV byte counters (`TrafficStats`), about every 5 s | Download first, then upload. Every app and every connection on the TV, **local-network traffic included**; not what one app used and not necessarily what the internet provider bills. White, never coloured: it is an amount, not a verdict. `-- ↓ -- ↑` when the TV keeps no counters. See [below](#data-use-today-and-this-month). |
+| Data use today (**since 1.5.10**) | `500 MB ↓ 345 MB ↑` | Android's whole-TV byte counters (`TrafficStats`), about every 5 s | Download first, then upload. Every app and every connection on the TV, **local-network traffic included**; not what one app used and not necessarily what the internet provider bills. White, never coloured: it is an amount, not a verdict. `-- ↓ -- ↑` when the TV keeps no counters. See [below](#data-use-today-and-this-month). |
 | Security shield (opt-in, **1.5.2**) | `secure` / `review` / `alert` | The Security audit's five findings, sampled about every 60 s | Off by default. Turned on inside **Expert settings → Security audit**; adds a sixth cell and needs the pill on. See [tvguard-security-audit.md](tvguard-security-audit.md). |
 
 Internet quality is a single colour-coded word on purpose: it carries the meaning without
