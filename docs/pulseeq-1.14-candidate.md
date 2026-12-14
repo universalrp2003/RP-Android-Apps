@@ -9,9 +9,11 @@ build PulseEQ without the spectrum and remove that feature completely; add a way
 no publish marker was pushed, and no website, catalog, Store or README pointer was changed. Publishing
 needs the owner's explicit go-ahead.
 
-**What is not known:** the processor load was never measured, before or after. The spectrum was the
-largest always-running cost found by reading the source; whether it alone caused the 100% on the
-owner's TV is not proven. The owner's TV test of this candidate is the first real evidence.
+**What is and is not known about the processor load:** the spectrum was the largest always-running
+cost found by reading the source. The owner's TV test of this candidate (below) read 6% with the player
+stopped and at most 27% while playing, where the report before had been 100% after a few songs. That is
+one owner reading on one TV, not a controlled before-and-after measurement, and it does not separate
+the spectrum from the other changes in this version.
 
 ## What changed
 
@@ -66,9 +68,29 @@ CI on source `a2b1fc9f` (first compile of this code; the agent sandbox has no Ko
 - Unrelated flake on the same commit: `System App Disabler Candidate APK Build` run 49263407935 failed in "Test and assemble" on attempt 1 and passed on attempt 2 with no change. The only System App Disabler file this commit touches is the copied `SisterApps.kt` (one version string and a comment). The first attempt's log could not be read from the agent sandbox, so the cause is not established.
 - Builds are not byte-reproducible. If 1.14 is published, the public file is a fresh build with its own digest.
 
-**Not verified:** no install on a phone or TV; no audible check; no processor measurement; the dialogs
-were not driven by a UI test; the output-failure recovery cannot be triggered in a unit test and has
-never run on a device.
+**Device evidence (owner's phone and TV, owner reports and private screenshots, not independent checks;
+the screenshots are not committed):**
+
+- Build: the candidate of run 49263407872, installed on a phone and on a TV, 14 December 2026.
+- Owner's words: "Now processing is player stop 6% song playing time max 27%".
+- Phone screenshots (English UI): `This song's sound` collapsed (`Strongest: Middle (710–2k)`, `Weakest: Treble (8k–20k)` at 0:19 of a song) and opened with the six bars (`Strongest: Bass (63–180)` at 0:39). The result moved between the two because it is the average of the song so far.
+- TV photos: the Bands page with no spectrum, the status chip `MY CURVE 1` and the `Save this curve` row; the Presets page with `Your saved curves` holding `My curve 1` (preamp −4.0 dB) above `Built-in presets`; the More page with no LED brightness card; the Player page with the six bars while a song plays.
+- The processor figure of the Android TV Guard status pill, visible in the TV photos, is 20%, 24% and 27% on three pages and 49% on the Bands page photo. The owner's stated figures are 6% and 27%; the 49% photo is recorded here as seen and was not explained.
+- Not reported: deleting a saved curve, the Tamil layout, reopening the app, a long listening session.
+
+**Owner approval, 14 December 2026:** "You can publish now everywhere". This approves PulseEQ 1.14 only.
+Publication uses the standard `[publish-pulseeq]` marker in `Build APK`. That publisher builds the
+release APK in the publishing run, so the public 1.14 APK is a fresh build of the device-tested source,
+not the device-tested bytes, and the release note says so.
+
+Before the publish commit, `Build APK` was dispatched once with app `all` on the candidate source
+(`f3a6b294`), because `shared/` changed and Live Guard and Vocal Remover had not been compiled with it:
+[run 49273643620](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/49273643620) passed
+for all four apps, with no publication.
+
+**Not verified:** no audible check by the agent; no controlled processor measurement; the dialogs were
+not driven by a UI test; the output-failure recovery cannot be triggered in a unit test and has not
+been seen working on a device.
 
 ## Device checklist for the owner
 
