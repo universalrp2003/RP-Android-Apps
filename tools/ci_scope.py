@@ -219,7 +219,13 @@ def queue_expression(workflow: str) -> str:
 
 
 def starts(workflow: str, message: str, event: str = "push") -> bool:
-    """Whether the jobs of one guarded workflow run for this commit message or pull-request title."""
+    """Whether the jobs of a workflow run for this commit message or pull-request title.
+
+    A workflow without a guard (Repository checks, the station refresh, ...) always runs
+    once its trigger has started it.
+    """
+    if workflow not in GUARDS:
+        return True
     if workflow in RELEASES:
         return release_runs(GUARDS[workflow], message, RELEASES[workflow], event)
     return runs(GUARDS[workflow], message)

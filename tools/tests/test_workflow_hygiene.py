@@ -218,6 +218,27 @@ class WorkflowWasteTest(unittest.TestCase):
         doubled = [name for name, _, triggers in self.documents() if "pull_request" in triggers]
         self.assertEqual(["repository-checks.yml"], doubled)
 
+    def test_every_release_is_tagged_on_the_commit_it_was_built_from(self):
+        """`gh release create` without --target tags the tip of the default branch.
+
+        A release published from a session branch then carries a tag on a commit that does not
+        hold the released source (SMS Guard 1.1.26). Found again in three release workflows in
+        the 14 December 2026 audit.
+        """
+        missing = []
+        for workflow in sorted(WORKFLOWS.glob("*.yml")):
+            lines = workflow.read_text(encoding="utf-8").splitlines()
+            for index, line in enumerate(lines):
+                if "gh release create" not in line or line.strip().startswith("#"):
+                    continue
+                command, cursor = line, index
+                while command.rstrip().endswith("\\") and cursor + 1 < len(lines):
+                    cursor += 1
+                    command += "\n" + lines[cursor]
+                if "--target" not in command:
+                    missing.append(f"{workflow.name}:{index + 1}")
+        self.assertEqual(missing, [])
+
     def test_the_only_schedules_are_the_three_known_ones(self):
         """A schedule runs for ever without anyone asking. A new one needs a reason written here."""
         scheduled = {name: [entry["cron"] for entry in triggers["schedule"]]

@@ -1,7 +1,7 @@
 .rc-tv { font-size: 12px; font-weight: normal; color: var(--muted); margin-left: auto; }
 .rc-feedback { min-height: 32px; font-size: 13px; font-weight: bold; color: var(--green); margin-bottom: 6px; padding: 6px 0; position: sticky; top: 0; z-index: 2; background: var(--card); }
 .rc-feedback.bad { color: #FFB74D; }
-.rc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; align-items: start; }
+.rc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 18px; align-items: start; }
 .rc-block { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .rc-wide { grid-column: 1 / -1; }
 .rc-title { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
@@ -24,3 +24,4 @@
 .rc-app span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rc-app[hidden] { display: none; }
 .rc-app-emoji { font-size: 30px; height: 44px; line-height: 44px; }
+.rc-icon { width: 1.05em; height: 1.05em; vertical-align: -0.15em; margin-right: 3px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }

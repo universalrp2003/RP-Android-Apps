@@ -3,19 +3,19 @@ Categories:
 License: GPL-3.0-or-later
 AuthorName: Ramesh prathap .R
 AuthorEmail: universalrp2003@gmail.com
-WebSite: https://github.com/universalrp2003/InternetRadio
-SourceCode: https://github.com/universalrp2003/InternetRadio
-IssueTracker: https://github.com/universalrp2003/InternetRadio/issues
+WebSite: https://github.com/universalrp2003/RP-Android-Apps
+SourceCode: https://github.com/universalrp2003/RP-Android-Apps
+IssueTracker: https://github.com/universalrp2003/RP-Android-Apps/issues
 
 AutoName: PulseEQ
 
 RepoType: git
-Repo: https://github.com/universalrp2003/InternetRadio.git
+Repo: https://github.com/universalrp2003/RP-Android-Apps.git
 
 Builds:
-  - versionName: '1.3'
-    versionCode: 4
-    commit: pulseeq-v1.3
+  - versionName: '1.14'
+    versionCode: 15
+    commit: pulseeq-v1.14
     subdir: equalizer
     sudo:
       - apt-get update
@@ -31,5 +31,5 @@ MaintainerNotes: >
 
 AutoUpdateMode: Version
 UpdateCheckMode: RepoManifest
-CurrentVersion: '1.3'
-CurrentVersionCode: 4
+CurrentVersion: '1.14'
+CurrentVersionCode: 15

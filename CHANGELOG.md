@@ -2,6 +2,13 @@
 
 This file indexes all published **RP Ideas** Android applications at [`universalrp2003.github.io/RP-Android-Apps/`](https://universalrp2003.github.io/RP-Android-Apps/): actively maintained utilities including **SMS Guard / குறுஞ்செய்தி காவலன்**, **Live Guard / CleanSweep**, **Ramesh Radio / தமிழன் வானொலி**, **PulseEQ**, **RP Vocal Remover Studio**, **Oor Arivippu / ஊர் அறிவிப்பு**, plus **Vasanthi AI**, **Elderly Launcher**, **DailyVault**, and the separately published **Secret Message / இரகசிய செய்தி** (not independently security-reviewed) and **Android TV Guard / டிவி காவலன்** for Android TV. App-specific details, installation notes and verified APK digests are linked below. Historical GitHub Releases, tags and assets remain available even when no longer represented in the active source tree.
 
+## Candidate, not published — Android TV Guard 1.5.11 / code 18 (14 December 2026)
+
+- **The hub page fits the phone.** On the owner's phone it showed three columns in tiny print and had to be dragged sideways after zooming in. Measured cause: the browser laid the page out 980 px wide, which is what a phone browser does in "Desktop site" mode. The page now enlarges itself to phone size in that case, its columns follow the room there is, and a long file name can no longer widen it (that made the page 1026 px wide on a 393 px phone even in normal mode).
+- **Sleep / Wake and Power off draw their own icon.** The Sleep / Wake sign was an empty box on the owner's phone.
+- **The Shizuku texts in the app say that the browser remote uses Shizuku too** (English and Tamil). No behaviour changed.
+- Not checked on the owner's phone or TV yet. Measurements, what is not established, and test steps: [`docs/tvguard-1.5.11-candidate.md`](docs/tvguard-1.5.11-candidate.md). The published version is still 1.5.10.
+
 ## Published — PulseEQ 1.14 / code 15 (14 December 2026)
 
 Published by [Build APK run 49276195880](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/49276195880) from marker commit `dc9f963c`: [`PulseEQ-v1.14.apk`](https://github.com/universalrp2003/RP-Android-Apps/releases/download/pulseeq-v1.14/PulseEQ-v1.14.apk), **12,231,329 bytes**, SHA-256 `720ccf9254b704b7f92054d8b2160ef645d1aef0d405501aae9e7838211b808b`, versionCode 15, package `com.universalrp.pulseeq`. Full bilingual notes: [`releases/pulseeq-v1.14.md`](releases/pulseeq-v1.14.md).

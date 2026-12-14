@@ -1,14 +1,21 @@
 #!/usr/bin/env python3
 """
-Builds stations_seed.json for Ramesh Radio.
+Adds new stations to stations_seed.json for Ramesh Radio.
 
-Two sources, merged:
+A refresh only ADDS. Every station already in the file stays where it is, exactly as it
+is: the list is reviewed and audited by hand (tools/radio_reference/, the audit receipt
+records its results by position), and the owner's rule is that an availability check must
+not remove a saved station. A station whose stream moved or died is a matter for a Radio
+review round, not for this script. Until 14 December 2026 this script rebuilt the file from
+the directory; see "merge_into_previous" below for what that did.
+
+New stations come from two sources:
 
 1. tools/curated_stations.json - hand-picked popular Tamil / Tamil-diaspora /
    news streams. Every URL here is *probed* (a shallow GET that only checks the
    response, it does not download the stream) and only entries that really answer
-   with audio or a valid HLS playlist are shipped. Curated entries that fail the
-   probe are dropped, so the app never ships a link we know is dead.
+   with audio or a valid HLS playlist are added. A curated entry that is already
+   in the file is not probed again.
 
 2. Radio-Browser (https://www.radio-browser.info) - a free, open, community
    maintained directory of internet radio. The queries below are the ones that
@@ -43,7 +50,7 @@ MIRRORS = [
     "https://fi1.api.radio-browser.info",
 ]
 
-UA = "RameshRadio (+https://github.com/universalrp2003/InternetRadio)"
+UA = "RameshRadio (+https://github.com/universalrp2003/RP-Android-Apps)"
 
 # (category, query parameters, max kept, keep_unverified)
 # keep_unverified=True is only used for Tamil, where the directory is genuinely
@@ -336,7 +343,43 @@ def looks_non_latin(name):
     return foreign / len(letters) > 0.3
 
 
-def usable(row, category, keep_unverified, trust_tamil=False):
+# Searching the directory for one of these names is searching for a Tamil station.
+NAME_IMPLIES_TAMIL = ("tamil", "shakthi", "sooriyan", "minnal", "raaga", "varnam", "yarl",
+                      "lankasri", "oli", "jaffna", "eelam", "malaysia", "kovai", "madurai",
+                      "pondy", "pondicherry", "seithi", "murugan", "bakthi", "kalaignar",
+                      "puthiya", "thanthi", "polimer", "news7")
+
+def searched_name_is_a_word(row, searched):
+    """True when every searched word is a word of the station's name, or begins one.
+
+    The directory's name search matches anywhere inside a word. "oli" (ஒலி, sound) also
+    returned "LOKURA FM 104.5 (Colima)", every station of Mexico's "Radiópolis" and "Maayboli
+    Marathi"; nine Mexican stations and a Greek one were listed under Tamil FM for it. A
+    searched word of up to three letters has to be the whole word; a longer one may begin it
+    ("raaga" in "AIR Raagam", "minnal" in "MinnalFM").
+    """
+    name = (row.get("name") or "").lower()
+    words = [word for word in (searched or "").lower().split() if word]
+    return bool(words) and all(
+        re.search(r"(?<![^\W\d_])" + re.escape(word) + (r"(?![^\W\d_])" if len(word) <= 3 else ""), name)
+        for word in words
+    )
+
+
+def tamil_claim(row, category, trust_tamil=False, searched=None):
+    """Whether a station may be filed under a Tamil category, and if not, why."""
+    if not category.startswith("tamil") or tamil_evidence(row):
+        return True, "ok"
+    if not trust_tamil:
+        return False, "not-tamil"
+    # The search word is the only reason to call this station Tamil, so it has to be the
+    # station's name and not letters inside another word.
+    if searched is not None and not searched_name_is_a_word(row, searched):
+        return False, "name-inside-another-word"
+    return True, "ok"
+
+
+def usable(row, category, keep_unverified, trust_tamil=False, searched=None):
     last_check = row.get("lastcheckok")
     if last_check != 1 and not keep_unverified:
         return False, "unchecked"
@@ -350,9 +393,9 @@ def usable(row, category, keep_unverified, trust_tamil=False):
     if not name:
         return False, "name"
 
-    if category.startswith("tamil"):
-        if not trust_tamil and not tamil_evidence(row):
-            return False, "not-tamil"
+    tamil_ok, tamil_reason = tamil_claim(row, category, trust_tamil, searched)
+    if not tamil_ok:
+        return False, tamil_reason
     if category == "english":
         language = (row.get("language") or "").lower()
         tags = (row.get("tags") or "").lower()
@@ -436,6 +479,10 @@ def load_curated():
 PRESERVED_SOURCES = ("reference-directory", "reference-manual")
 PRESERVED_FIELDS = ("referenceScreen", "auditStatus")
 
+# Appended to the file's note the first time a refresh adds rows to an audited list.
+REFRESH_NOTE = ("On a station added by a later directory refresh, 'verified' is the directory's "
+                "own health check until the next audit.")
+
 
 def load_preserved(out_path):
     """Reviewed stations from the previous seed, keyed by URL, plus their provenance.
@@ -459,6 +506,70 @@ def load_preserved(out_path):
         if url:
             preserved[key_of(url)] = station
     return preserved
+
+
+def load_previous(out_path):
+    """The file as it is now: (whole document, its station rows). Missing or unreadable: ({}, [])."""
+    try:
+        with open(out_path, encoding="utf-8") as handle:
+            document = json.load(handle)
+    except (OSError, ValueError):
+        return {}, []
+    if not isinstance(document, dict):
+        return {}, []
+    rows = [row for row in document.get("stations", [])
+            if isinstance(row, dict) and (row.get("url") or "").strip()]
+    return document, rows
+
+
+def endpoint_key(url):
+    """A looser comparison than key_of, for "is this stream already in the list?".
+
+    The scheme is ignored and the Shoutcast aliases "/;" and "/;stream.mp3" count as the
+    server's root, so http://host:5206/;stream.mp3 and https://host:5206/ are one stream.
+    tools/tests/test_radio_reference_catalogue.py applies the same rule to reviewed rows.
+    """
+    parsed = urllib.parse.urlsplit(url.strip())
+    path = parsed.path.rstrip("/")
+    if path in ("/;", "/;stream.mp3"):
+        path = ""
+    return (parsed.netloc.lower(), path, parsed.query)
+
+
+def merge_into_previous(previous, built):
+    """previous rows, untouched and in place, then the new rows of `built` that fit.
+
+    Why a merge and not a rebuild. The rebuild of 1 December 2026 deleted 240 stations and
+    all 103 reviewed rows. After reviewed rows were preserved, a rebuild still re-created
+    every directory row: it dropped the reviewer's notes on "Punnagai Radio" (the refresh
+    workflow then stopped with "evidence 83->82", eight red runs from 5 to 14 December),
+    and had it got past that it would have changed the order, the ids and the checked
+    flags that the audit receipt and retained-station-ids.json pin.
+
+    `built` is the fresh list in shipping order. A row is new when no previous row has its
+    address (exact or as endpoint_key) or its id. MAX_TOTAL limits generated rows, not
+    reviewed ones: new rows are taken while the list holds fewer than MAX_TOTAL rows whose
+    source is not a reviewed source. Returns (final rows, added rows).
+    """
+    taken_urls = {key_of(row["url"]) for row in previous}
+    taken_endpoints = {endpoint_key(row["url"]) for row in previous}
+    taken_ids = {str(row.get("id") or "").strip() for row in previous}
+    room = MAX_TOTAL - sum(1 for row in previous if row.get("source") not in PRESERVED_SOURCES)
+    added = []
+    for row in built:
+        if len(added) >= room:
+            break
+        url = (row.get("url") or "").strip()
+        station_id = str(row.get("id") or "").strip()
+        if (not url or key_of(url) in taken_urls or endpoint_key(url) in taken_endpoints
+                or (station_id and station_id in taken_ids)):
+            continue
+        added.append(row)
+        taken_urls.add(key_of(url))
+        taken_endpoints.add(endpoint_key(url))
+        if station_id:
+            taken_ids.add(station_id)
+    return list(previous) + added, added
 
 
 def key_of(url):
@@ -509,23 +620,27 @@ def main():
     counts = {}
     debug = []
 
-    # -------------------------------------------------- reviewed reference rows
-    # Seeded before anything else so a directory URL that matches a reviewed station keeps
-    # the reviewed record (add_station never overwrites an existing key) instead of replacing
-    # it with an unreviewed directory row.
-    preserved = load_preserved(out_path)
-    for item_key, station in preserved.items():
-        stations[item_key] = station
+    # ------------------------------------------------------ the list as it is
+    # Every row of the file is seeded before anything else, so neither a curated entry nor a
+    # directory row can be built for a station the list already has (add_station never
+    # overwrites an existing key). What is built below is therefore only what is new.
+    document, previous = load_previous(out_path)
+    for station in previous:
+        stations[key_of(station["url"])] = station
         identity = id_key(station.get("id"))
         if identity:
             stations[identity] = station
         counts[station["category"]] = counts.get(station["category"], 0) + 1
-    if preserved:
-        print(f"kept {len(preserved)} reviewed reference stations with their provenance")
+    known = {id(station) for station in previous}
+    if previous:
+        print(f"the list has {len(previous)} stations, {len(load_preserved(out_path))} of them "
+              f"reviewed reference stations; all stay as they are")
 
     # ---------------------------------------------------------------- curated
-    curated = load_curated()
-    print(f"probing {len(curated)} curated streams")
+    curated = [item for item in load_curated()
+               if key_of(item["url"]) not in stations
+               and not (id_key(item.get("id")) and id_key(item.get("id")) in stations)]
+    print(f"probing {len(curated)} curated streams that are not in the list yet")
     with ThreadPoolExecutor(max_workers=12) as pool:
         results = list(pool.map(lambda item: (item, probe(item["url"])), curated))
 
@@ -549,6 +664,9 @@ def main():
         # 189 rows). A row that replaces an existing key must not be counted twice either.
         item_key = key_of(row["url"])
         replaced = stations.get(item_key)
+        if replaced is not None and id(replaced) in known:
+            # The address that answered belongs to a station the list already has.
+            continue
         if replaced is not None:
             counts[replaced["category"]] = counts.get(replaced["category"], 0) - 1
         stations[item_key] = normalise(row, item.get("category", "tamil"), verified=True)
@@ -566,13 +684,7 @@ def main():
         limit = query["limit"]
         keep_unverified = bool(query.get("keep_unverified", False))
         # A "name=..." search for a specific station implies language.
-        trust_tamil = "name" in params and any(
-            token in params["name"]
-            for token in ("tamil", "shakthi", "sooriyan", "minnal", "raaga", "varnam", "yarl",
-                          "lankasri", "oli", "jaffna", "eelam", "malaysia", "kovai", "madurai",
-                          "pondy", "pondicherry", "seithi", "murugan", "bakthi", "kalaignar",
-                          "puthiya", "thanthi", "polimer", "news7")
-        )
+        trust_tamil = "name" in params and any(token in params["name"] for token in NAME_IMPLIES_TAMIL)
         print(f"-> {category}: {params}")
         rows = fetch(params)
         kept = 0
@@ -582,7 +694,7 @@ def main():
         for row in rows:
             if kept >= limit:
                 break
-            ok, reason = usable(row, category, keep_unverified, trust_tamil)
+            ok, reason = usable(row, category, keep_unverified, trust_tamil, params.get("name"))
             if not ok:
                 rejected[reason] = rejected.get(reason, 0) + 1
                 if "name" in params and len(dropped_names) < 6:
@@ -593,8 +705,17 @@ def main():
                 # stream itself instead of trusting the label.
                 if (reason == "codec" and category in PROBE_CATEGORIES
                         and len(codec_rejects) < PROBE_PER_QUERY
-                        and (trust_tamil or not category.startswith("tamil") or tamil_evidence(row))):
+                        # A wrong codec label is forgiven; a station that is not Tamil is not.
+                        and tamil_claim(row, category, trust_tamil, params.get("name"))[0]):
                     codec_rejects.append(row)
+                continue
+            # A station the list already has takes its place in this query's quota, as it did
+            # when the file was rebuilt. Without this the query would reach further down the
+            # directory's ranking every month and add what a rebuild would never have taken.
+            identity = id_key(row.get("stationuuid") or row.get("id"))
+            existing = stations.get(key_of(url_of(row))) or (stations.get(identity) if identity else None)
+            if existing is not None and id(existing) in known:
+                kept += 1
                 continue
             kept += add_station(stations, counts, row, category, source="directory",
                                 verified=row.get("lastcheckok") == 1)
@@ -634,7 +755,8 @@ def main():
         "world_news": 5,
         "english": 6,
     }
-    unique = list({id(station): station for station in stations.values()}.values())
+    unique = [station for station in {id(s): s for s in stations.values()}.values()
+              if id(station) not in known]
     ordered = sorted(
         unique,
         key=lambda s: (
@@ -645,12 +767,26 @@ def main():
             s["name"].lower(),
         ),
     )
-    # Reviewed rows are never truncated away: MAX_TOTAL caps generated directory content,
-    # not the owner's hand-checked reference catalogue.
-    reviewed = [s for s in ordered if s["source"] in PRESERVED_SOURCES]
-    generated = [s for s in ordered if s["source"] not in PRESERVED_SOURCES]
-    ordered = reviewed + generated[:max(0, MAX_TOTAL - len(reviewed))]
-    verified = sum(1 for s in ordered if s["verified"])
+    # Reviewed rows are never cut: MAX_TOTAL caps generated directory content, not the
+    # owner's hand-checked reference catalogue.
+    found = len(ordered)
+    ordered, added = merge_into_previous(previous, ordered)
+    print(f"new stations found: {found}; added: {len(added)}; not added: {found - len(added)} "
+          f"(the list is full at {MAX_TOTAL} generated rows, or the same stream is already listed)")
+    for station in added:
+        print(f"   + [{station['category']}] {station['name']} ({station['url']})")
+
+    def print_diagnostics():
+        print(f"build diagnostics: {len(debug)} entries (logged only, not written to the asset)")
+        for entry in debug:
+            print("  diag:", json.dumps(entry, ensure_ascii=False)[:300])
+
+    if previous and not added:
+        # Nothing new: leave the file exactly as it is, so there is nothing to commit.
+        print("nothing to add; the file is left as it is")
+        print_diagnostics()
+        return
+    verified = sum(1 for s in ordered if s.get("verified", True))
 
     # Derive the totals from the list that is actually written. The incremental `counts`
     # accumulator above is only a progress readout: any overwrite, dedupe or truncation could
@@ -661,14 +797,19 @@ def main():
         final_counts[station["category"]] = final_counts.get(station["category"], 0) + 1
     final_counts = dict(sorted(final_counts.items()))
 
+    # The file's own description of itself is kept (it describes the audit of the rows that
+    # were there); one sentence says what the flag means on rows a refresh added.
+    note = document.get("note") or (
+        "Seed list shipped with the app. 'verified' means the stream answered a health "
+        "check or a build-time probe; the app marks the rest as unchecked. The app can "
+        "also search the live directory for thousands more stations."
+    )
+    if previous and REFRESH_NOTE not in note:
+        note = f"{note} {REFRESH_NOTE}"
     payload = {
-        "source": "radio-browser.info + curated, probed list",
+        "source": document.get("source") or "radio-browser.info + curated, probed list",
         "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "note": (
-            "Seed list shipped with the app. 'verified' means the stream answered a health "
-            "check or a build-time probe; the app marks the rest as unchecked. The app can "
-            "also search the live directory for thousands more stations."
-        ),
+        "note": note,
         "counts": final_counts,
         "verifiedCount": verified,
         "total": len(ordered),
@@ -681,11 +822,10 @@ def main():
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     with open(out_path, "w", encoding="utf-8") as handle:
         json.dump(payload, handle, ensure_ascii=False, indent=0)
+        handle.write("\n")
     print(f"wrote {len(ordered)} stations ({verified} verified) to {out_path}")
     print("counts:", final_counts)
-    print(f"build diagnostics: {len(debug)} entries (logged only, not written to the asset)")
-    for entry in debug:
-        print("  diag:", json.dumps(entry, ensure_ascii=False)[:300])
+    print_diagnostics()
 
 
 if __name__ == "__main__":

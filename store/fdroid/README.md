@@ -1,16 +1,16 @@
 # F-Droid metadata and build recipes
 
-This directory contains source-build recipes for the three apps currently prepared for store metadata: Live Guard, Ramesh Radio and PulseEQ. The recipes point to public release tags in `universalrp2003/InternetRadio` and select each Gradle module with `subdir`.
+This directory contains source-build recipes for the three apps currently prepared for store metadata: Live Guard, Ramesh Radio and PulseEQ. The recipes point to public release tags in `universalrp2003/RP-Android-Apps` and select each Gradle module with `subdir`.
 
 Prepared recipes:
 
 | App | Metadata file | Source module | Last recipe tag |
 |---|---|---|---|
-| Live Guard (CleanSweep) | `metadata/com.universalrp.cleansweep.yml` | `cleaner` | `live-guard-v2.44` |
-| Ramesh Radio | `metadata/com.universalrp.tamilnadufm.yml` | `radio` | `ramesh-radio-v1.9` |
-| PulseEQ | `metadata/com.universalrp.pulseeq.yml` | `equalizer` | `pulseeq-v1.3` |
+| Live Guard (CleanSweep) | `metadata/com.universalrp.cleansweep.yml` | `cleaner` | `live-guard-v3.19` |
+| Ramesh Radio | `metadata/com.universalrp.tamilnadufm.yml` | `radio` | `ramesh-radio-v1.33` |
+| PulseEQ | `metadata/com.universalrp.pulseeq.yml` | `equalizer` | `pulseeq-v1.14` |
 
-These prepared recipes still reference the preceding versions (2.44, 1.9 and 1.3), not the 14 October bridge releases. F-Droid recipe metadata has not yet been advanced for those releases. The current GitHub APK versions and published hashes are recorded in [`../../docs/published-release-digests.md`](../../docs/published-release-digests.md). RP Vocal Remover Studio is currently a standalone GitHub-release APK and has no recipe here. Recipe presence means only that metadata is prepared; verify the F-Droid issue/merge-request status before stating that an app is accepted or available.
+On 14 December 2026 the three recipes were moved from the archived `InternetRadio` repository and from versions 2.44, 1.9 and 1.3 to this repository and the public tags above (Live Guard 3.19 / code 124, Ramesh Radio 1.33 / code 33, PulseEQ 1.14 / code 15; version and code read from each tag's Gradle file). They were **not** test-built with the F-Droid build tools and nothing has been submitted to F-Droid. The current GitHub APK versions and published hashes are recorded in [`../../docs/published-release-digests.md`](../../docs/published-release-digests.md). RP Vocal Remover Studio is currently a standalone GitHub-release APK and has no recipe here. Recipe presence means only that metadata is prepared; verify the F-Droid issue/merge-request status before stating that an app is accepted or available.
 
 ## Build and signing notes
 
@@ -26,4 +26,4 @@ The recipe's `commit` is the source tag for the version declared by that recipe;
 4. Review permissions, network behavior, bundled assets, licenses and third-party notices against the exact source revision.
 5. Submit the metadata using the current F-Droid contribution process, then record any review outcome in [`REPORT.md`](REPORT.md). Do not describe a submitted request as accepted until the repository listing is live.
 
-The recipe source URL remains on the existing repository until the staged updater migration is complete; see [`../../docs/repository-migration.md`](../../docs/repository-migration.md). The old repository must not be renamed while installed update clients depend on its current API path.
+The recipes name `RP-Android-Apps`, the active source and release repository. The owner archived `InternetRadio` on 12 December 2026; its releases stay readable and some installed app versions may still ask its address as a second update source, so it must not be renamed or deleted. History: [`../../docs/repository-migration.md`](../../docs/repository-migration.md).

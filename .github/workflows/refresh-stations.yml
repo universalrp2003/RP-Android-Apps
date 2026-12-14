@@ -1,8 +1,12 @@
-# Refreshes the station seed list that ships inside the Ramesh Radio APK.
+# Adds new stations to the station list that ships inside the Ramesh Radio APK.
 #
-# The directory (radio-browser.info) is community maintained, so stream URLs come
-# and go. This workflow re-reads it and commits the result — monthly, or whenever
-# you press "Run workflow". It does not overwrite the app's own code.
+# The directory (radio-browser.info) is community maintained. This workflow reads it
+# monthly, or whenever you press "Run workflow", and commits the stations that are new.
+# It only ADDS: a station that is in the list stays where it is, exactly as it is. The
+# list is reviewed and audited by hand, and a rebuild from the directory deleted 240
+# stations on 1 December 2026. A stream that moved or died is for a Radio review round.
+# When nothing is new, or the list is full (tools/fetch_stations.py, MAX_TOTAL), the
+# file is not touched and nothing is committed.
 name: Refresh station list
 
 on:
@@ -33,6 +37,10 @@ jobs:
     steps:
       - name: Download project code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (SHA-pinned)
+        with:
+          # The check below compares with the richest list in the file's history. With the
+          # default (one commit) there is no history and it compared with HEAD only.
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6 (SHA-pinned; Node 24)
@@ -42,7 +50,7 @@ jobs:
       - name: Fetch the station directory
         run: python3 tools/fetch_stations.py radio/src/main/assets/stations_seed.json
 
-      - name: Show what we got, and refuse a silent loss of reviewed rows
+      - name: Show what we got, and refuse any change to a station that was in the list
         run: |
           python3 - <<'PY'
           import json
@@ -124,6 +132,21 @@ jobs:
                     + ", ".join(f"{k} {before[k]}->{after[k]}" for k in lost))
               sys.exit(1)
 
+          # A refresh only adds. Every station of the committed file must still be there, in
+          # the same place and with the same content; anything else is a fault in the fetcher.
+          head = candidates.get("HEAD", {}).get("stations", [])
+          if new["stations"][:len(head)] != head:
+              changed = sum(1 for index, row in enumerate(head)
+                            if index >= len(new["stations"]) or new["stations"][index] != row)
+              print("::error title=refresh-stations::A refresh may only add stations. "
+                    f"{changed} of {len(head)} listed stations were changed, moved or removed.")
+              sys.exit(1)
+          added = new["stations"][len(head):]
+          print(f"::notice title=refresh-stations::{len(added)} new stations added, "
+                f"{len(new['stations'])} in the list now.")
+          for s in added[:60]:
+              print(f"  + [{s.get('category')}] {s.get('name')} ({s.get('url')})")
+
           new_urls = {s.get("url") for s in new["stations"]}
           dropped = [s for s in previous.get("stations", [])
                      if s.get("url") not in new_urls]
@@ -138,6 +161,21 @@ jobs:
           for s in new["stations"][:12]:
               print(f"  [{s['category']}] {s['name']} ({s['codec']} {s['bitrate']}k, {s['country']})")
           PY
+
+      # The same checks Repository checks makes on the list, made before the commit: this
+      # job pushes with the workflow token, and such a push starts no other workflow, so a
+      # list that fails them would sit on the branch unnoticed until the next pull request.
+      - name: Run the station list's own tests on the result
+        run: |
+          set -o pipefail
+          python3 -m unittest \
+            tools/tests/test_station_refresh_preservation.py \
+            tools/tests/test_radio_reference_catalogue.py \
+            tools/tests/test_radio_search_news_regressions.py 2>&1 | tee "$RUNNER_TEMP/seed-tests.log" || {
+              reason="$(grep -m 3 -E '^(FAIL|ERROR):' "$RUNNER_TEMP/seed-tests.log" | tr '\n' ' ')"
+              echo "::error title=refresh-stations::The new list fails its own tests; nothing was committed. ${reason}"
+              exit 1
+            }
 
       - name: Commit if anything changed
         run: |

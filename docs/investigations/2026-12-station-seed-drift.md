@@ -129,3 +129,61 @@ preservation logic and the guard.
 
 Until it runs, the shipped seed is internally consistent and strictly better than `HEAD` (103
 reviewed rows versus 0), which is why the suite is green either way.
+
+## 14 December 2026: the refresh only adds
+
+The dispatch above was never green. Eight runs from 5 to 14 December stopped at the guard with
+"Reviewed station data was lost: evidence 83->82". The guard was right. The fetcher preserved a row
+only when its `source` was a reviewed one, and one annotated row (Punnagai Radio, `referenceName`
+"Punnagai FM") has `source: directory`: the rebuild re-created it from the directory without the
+reviewer's notes, every time.
+
+Carrying the notes over would have fixed that count and nothing else. A rebuild also re-orders the
+list and re-derives ids and `verified`, and `catalogue-audit-receipt.json` (by position) and
+`retained-station-ids.json` (by id) pin all three. So the design changed:
+
+- A station that is in the list stays where it is, byte for byte. The fetcher seeds every listed row
+  first and never probes or replaces it.
+- A station the list does not have (by URL, by endpoint ignoring `http`/`https` and Shoutcast's
+  `/;`, or by id) is appended after the last row, while fewer than `MAX_TOTAL` generated rows exist.
+- Nothing new: the file is not written, so there is no commit.
+- `refresh-stations.yml` fails with "A refresh may only add stations" when
+  `new["stations"][:len(old)] != old`, keeps the reviewed/audit/evidence stop, and runs
+  `test_station_refresh_preservation.py`, `test_radio_reference_catalogue.py` and
+  `test_radio_search_news_regressions.py` on the result before it commits. Those files run on a bare
+  Python there: they must not import PyYAML.
+
+Run 49321172350 (14 December, 6 min 30 s) was the first green one: 47 rows appended, 616 → 663, the
+first 616 identical to the audited list.
+
+### What that run showed about the queries
+
+Four of the 47 were Mexican Spanish stations filed under Tamil FM. The query `name=oli` (ஒலி) is
+trusted to mean Tamil, and the directory matches names inside words: "LOKURA FM 104.5 (**Coli**ma)",
+"… Radióp**oli**s". The fetcher now refuses a station whose only Tamil evidence is the search word unless
+that word is a word of the station's name or, when it is longer than three letters, begins one
+("raaga" in "AIR Raagam") (`searched_name_is_a_word`, `tamil_claim`, `NameSearchTrustTest`). The four rows were removed by hand before the branch was merged: 659 rows.
+
+The next run (49324977376) found four more stations, and the list's own tests refused the result
+before the commit step: one of the four was again not Tamil. It had come through the second way in.
+A station whose codec label the directory has wrong is re-checked by asking the stream itself, and
+that re-check trusted the search word without the new rule. Both ways now ask the same function
+(`tamil_claim`). Nothing was committed by that run; this is what the test step in the workflow is for.
+
+The run after that (49326413520) added "Maayboli Marathi" under Tamil FM: the first version of the
+rule excused any station in India, Sri Lanka, Malaysia or Singapore. Being in India does not make a
+station Tamil. The country exception is gone and the row was removed by hand.
+
+**Where it ended (run 49327824027):** 663 rows. The first 616 are identical to the audited list.
+47 were appended: 34 in Tamil categories, 9 India news, 4 world news, all marked verified by the
+directory's own check. The list holds 560 of 560 generated rows, so a refresh adds nothing more
+until `MAX_TOTAL` is raised or rows are removed. The 47 are in source only; they reach users with
+the next Radio release.
+
+**The audited list has the same fault and it was not changed here:** nine Mexican stations and one
+Greek one (`Alexandroupolis Dee Jay 94.8`) are listed under Tamil FM in the list that Radio 1.33
+ships. Removing them moves every later row, and the audit receipt joins by position, so it needs a
+Radio round that writes a new receipt.
+
+A refresh never removes a station, so a stream that has died stays listed until someone removes it
+in a commit. The app marks what it could not play; the list does not prune itself.

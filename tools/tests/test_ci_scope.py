@@ -230,6 +230,12 @@ class WorkflowGuardTest(unittest.TestCase):
         self.assertEqual(sorted(unguarded), sorted(UNGUARDED_SELF_TRIGGER),
                          "a workflow that starts when its own file is edited needs the one-app guard")
 
+    def test_an_unguarded_workflow_always_runs_once_started(self):
+        for workflow in ("repository-checks.yml", "refresh-stations.yml"):
+            self.assertNotIn(workflow, ci_scope.GUARDS)
+            for message in ("Fix a typo", "Round [pulseeq-115-only]", "Tidy [ci-cleanup-only]"):
+                self.assertTrue(ci_scope.starts(workflow, message))
+
     def test_always_on_list_is_short_and_real(self):
         self.assertEqual(sorted(ci_scope.ALWAYS_ON), ["new-apps-public-release.yml", "pages.yml",
                                                       "repository-checks.yml", "website-usability.yml"])
