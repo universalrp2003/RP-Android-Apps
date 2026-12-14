@@ -249,7 +249,8 @@ class RefreshOnlyAddsTest(unittest.TestCase):
         self.assertGreater(len(again), 400)
         for rows in ([], again):
             with self.subTest(directory_rows=len(rows)):
-                path, log = self.refresh_offline(rows)
+                # Room for ten, so the directory really is asked and its answer really is refused.
+                path, log = self.refresh_offline(rows, room=10)
                 self.assertEqual(path.read_bytes(), self.SEED.read_bytes())
                 self.assertIn("nothing to add", log)
 
@@ -309,7 +310,10 @@ class RefreshOnlyAddsTest(unittest.TestCase):
         offered = [self.directory_row(index) for index in range(30)]
         path, log = self.refresh_offline(offered, room=0)
         self.assertEqual(path.read_bytes(), self.SEED.read_bytes())
-        self.assertIn("added: 0", log)
+        self.assertIn("the list is full", log)
+        # ... and nothing is asked or probed for a list that can take nothing.
+        self.assertNotIn("-> ", log)
+        self.assertNotIn("curated streams answered", log)
 
     def test_a_curated_stream_that_answers_now_is_added_once(self):
         before = json.loads(self.SEED.read_text(encoding="utf-8"))

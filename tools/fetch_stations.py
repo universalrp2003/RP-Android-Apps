@@ -636,6 +636,14 @@ def main():
         print(f"the list has {len(previous)} stations, {len(load_preserved(out_path))} of them "
               f"reviewed reference stations; all stay as they are")
 
+    # A full list can take nothing, whatever the directory offers. Asking it anyway cost seven
+    # minutes of probing and about 180 directory queries (run 49329340073) to add nothing.
+    generated = sum(1 for station in previous if station.get("source") not in PRESERVED_SOURCES)
+    if previous and generated >= MAX_TOTAL:
+        print(f"the list is full ({generated} of {MAX_TOTAL} generated stations); nothing can be "
+              f"added, so the directory is not asked and the file is left as it is")
+        return
+
     # ---------------------------------------------------------------- curated
     curated = [item for item in load_curated()
                if key_of(item["url"]) not in stations
