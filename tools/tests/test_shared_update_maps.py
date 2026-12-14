@@ -93,8 +93,8 @@ class SharedUpdateMapTest(unittest.TestCase):
         self.assertEqual(ids.get("Android-TV-Guard"), "tvguard")
         self.assertEqual(prefixes.get("tvguard"), "Android-TV-Guard")
         self.assertIn('AppUpdates.Control("Android-TV-Guard", automatic = true)', source)
-        self.assertRegex(gradle, r'versionCode\s*=\s*if \(upgradeFixture\) 1 else 17')
-        self.assertRegex(gradle, r'versionName\s*=\s*if \(upgradeFixture\) "1\.0" else "1\.5\.10"')
+        self.assertRegex(gradle, r'versionCode\s*=\s*if \(upgradeFixture\) 1 else 18')
+        self.assertRegex(gradle, r'versionName\s*=\s*if \(upgradeFixture\) "1\.0" else "1\.5\.11"')
 
     def test_the_expected_asset_naming_convention_is_uniform(self):
         """`expectedAssetName` hardcodes `-v<version>.apk`; the prefixes must not embed a version."""

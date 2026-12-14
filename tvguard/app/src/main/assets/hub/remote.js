@@ -280,20 +280,25 @@
 
   function now() { return Date.now(); }
 
+  // Finger travel in the phone's own units. A page that fit.js enlarged (a phone browser in
+  // "Desktop site" mode) reports every movement about two and a half times too long, which
+  // would turn a tap into a swipe and make the pointer race.
+  function finger(value) { return value / (window.hubFit > 1 ? window.hubFit : 1); }
+
   if (pad) {
     pad.addEventListener('touchstart', function (event) {
       event.preventDefault();
       var t = event.touches[0];
-      if (t) { padStart(t.clientX, t.clientY, event.touches.length, now()); }
+      if (t) { padStart(finger(t.clientX), finger(t.clientY), event.touches.length, now()); }
     }, { passive: false });
     pad.addEventListener('touchmove', function (event) {
       event.preventDefault();
       var t = event.touches[0];
-      if (t) { padMove(t.clientX, t.clientY); }
+      if (t) { padMove(finger(t.clientX), finger(t.clientY)); }
     }, { passive: false });
     var touchEnd = function (event) {
       event.preventDefault();
-      if (event.touches.length > 0) { padContinue(event.touches[0].clientX, event.touches[0].clientY); }
+      if (event.touches.length > 0) { padContinue(finger(event.touches[0].clientX), finger(event.touches[0].clientY)); }
       else { padEnd(now()); }
     };
     pad.addEventListener('touchend', touchEnd, { passive: false });

@@ -10,6 +10,7 @@ const assert = require('assert');
 const hub = path.join(__dirname, '..', 'app', 'src', 'main', 'assets', 'hub');
 const script = fs.readFileSync(path.join(hub, 'remote.js'), 'utf8');
 const template = fs.readFileSync(path.join(hub, 'remote.html'), 'utf8');
+const fitScript = fs.readFileSync(path.join(hub, 'fit.js'), 'utf8');
 const APPS =
   '<button type="button" class="rc-app" data-app="settings" data-name="TV Settings"><span>TV Settings</span></button>' +
   '<button type="button" class="rc-app" data-app="com.example.one" data-name="First App"><span>First App</span></button>' +
@@ -77,6 +78,7 @@ function makePage(options) {
     window: {
       localStorage: { getItem: function (k) { return k in storage ? storage[k] : null; }, setItem: function (k, v) { storage[k] = String(v); } },
       confirm: function () { return options.confirm !== false; },
+      hubFit: options.fit,
     },
     navigator: {},
     Date: { now: function () { return clock; } },
@@ -400,6 +402,63 @@ test('a switched-off remote and an unreachable TV are told apart', async functio
   plain.keyButton(3).fire('click');
   await plain.settle();
   assert.ok(/Without root or Shizuku/.test(plain.byId('remoteFeedback').textContent));
+});
+
+// A stand-in for the page head: the width the browser laid the page out at, and the phone's own width.
+function runFit(pageWidth, screenWidth) {
+  const listeners = {};
+  const root = { clientWidth: pageWidth, style: { zoom: 'left over' } };
+  const window = { screen: { width: screenWidth }, addEventListener: function (type, fn) { listeners[type] = fn; } };
+  vm.runInNewContext(fitScript, { document: { documentElement: root }, window: window, Math: Math, String: String }, { filename: 'fit.js' });
+  return { root: root, window: window, listeners: listeners };
+}
+
+test('a phone browser in "Desktop site" mode gets the page at phone size', async function () {
+  // The owner's phone: 1080 px wide, 393 in page units; Brave laid the page out 980 wide.
+  const desktop = runFit(980, 393);
+  assert.strictEqual(desktop.root.style.zoom, '2.494');
+  assert.strictEqual(desktop.window.hubFit, 2.494);
+  // Turned sideways the screen is wide enough for the page as it is: the enlargement is taken back.
+  desktop.root.clientWidth = 980; desktop.window.screen.width = 873;
+  desktop.listeners.resize();
+  assert.strictEqual(desktop.root.style.zoom, '');
+  assert.strictEqual(desktop.window.hubFit, 1);
+  assert.ok(desktop.listeners.orientationchange, 'turning the phone must be noticed too');
+});
+
+test('a phone in its normal mode, a tablet and a laptop are left alone', async function () {
+  [[393, 393], [360, 360], [320, 320], [196, 393], [980, 800], [1280, 1280], [1920, 1920], [980, 0]].forEach(function (pair) {
+    const page = runFit(pair[0], pair[1]);
+    assert.strictEqual(page.root.style.zoom, '', pair.join(' on '));
+    assert.strictEqual(page.window.hubFit, 1, pair.join(' on '));
+  });
+});
+
+test('touch pad on an enlarged page: a finger travels as far as on any other phone', async function () {
+  const page = makePage({ fit: 2.494 });
+  const pad = page.byId('touchPad');
+  // 25 page units is 10 on the phone's glass: still a tap, not a swipe.
+  pad.fire('touchstart', page.touches([[250, 250]]));
+  pad.fire('touchmove', page.touches([[275, 250]]));
+  await page.advance(120);
+  pad.fire('touchend', page.touches([]));
+  await page.settle();
+  assert.deepStrictEqual(page.sent, ['/api/key?code=23']);
+  page.sent.length = 0;
+  // The same swipe as in the arrows test above, as the enlarged page reports it: three keys, not seven.
+  await swipe(page, [100 * 2.494, 100 * 2.494], [220 * 2.494, 104 * 2.494], 12);
+  assert.deepStrictEqual(page.sent, ['/api/key?code=22', '/api/key?code=22', '/api/key?code=22']);
+});
+
+test('no button depends on a sign that phones draw as an empty box', async function () {
+  // U+23FB (power) was an empty box on the owner's phone; U+2B58 is as rare. Both are drawn as SVG now.
+  ['\u23FB', '\u23FC', '\u2B58', '\u23FD', '\u23FE'].forEach(function (sign) {
+    assert.strictEqual(template.indexOf(sign), -1, 'U+' + sign.charCodeAt(0).toString(16).toUpperCase());
+  });
+  const sleep = /<button[^>]*data-key="26"[^>]*>(.*?)<\/button>/.exec(template);
+  const off = /<button[^>]*data-power="off"[^>]*>(.*?)<\/button>/.exec(template);
+  assert.ok(sleep && /^<svg class="rc-icon"[^>]*aria-hidden="true">.*<\/svg>Sleep \/ Wake$/.test(sleep[1]), 'Sleep / Wake');
+  assert.ok(off && /^<svg class="rc-icon"[^>]*aria-hidden="true">.*<\/svg>Power off$/.test(off[1]), 'Power off');
 });
 
 (async function () {

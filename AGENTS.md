@@ -833,7 +833,7 @@ into the app: **"actually you can use the same data from that websites. it must 
   `web/HubShell.kt` runs a command by root, then Shizuku. `web/PointerOverlay.kt` draws the pointer.
 - **The script is tested by `tvguard/tools/hub_remote_test.js`** (run by `test_hub_remote_js.py`, by the
   push job and the signed job). No compiler runs that script: change it and run
-  `node tvguard/tools/hub_remote_test.js`. The count "16 of 16" is pinned in the Python wrapper.
+  `node tvguard/tools/hub_remote_test.js`. The count ("20 of 20" from 1.5.11) is pinned in the Python wrapper.
 - **Rules that must stay:**
   1. every route that changes the TV is in `HubRemote.POST_ONLY` and is refused as GET (405);
   2. a non-GET request whose `Origin` is not the hub's own address is refused (403);
@@ -877,9 +877,22 @@ into the app: **"actually you can use the same data from that websites. it must 
      `tamilanstore/src/main/assets/catalog.json` stays frozen.
 - The publisher's pin now has `physical_device_test` per app, and the authorization file must describe
   the test when it is true. Do not set it to true for a candidate nobody installed.
-- **Left for the next version** (changing them would have changed the tested file):
+- **Left for the next version** (changing them would have changed the tested file); **all three are in the 1.5.11 candidate, see the next section**:
   1. in-app `shizuku_subtitle` and `shizuku_ready` (English and Tamil) still say read-only diagnostics;
      website, store text and release notes already say the remote uses Shizuku;
   2. on the owner's phone the remote page was wider than the screen (sideways scrolling);
   3. the Sleep/Wake button's icon showed as an empty box on the owner's phone.
 - Not reported by the owner either way: Power off, a second TV, Shizuku on a real TV.
+
+### TV Guard 1.5.11 candidate — the hub page on a phone (14 December 2026)
+
+- Version 1.5.11 / code 18. **Not published; 1.5.10 is the published version.** Notes and measurements: `docs/tvguard-1.5.11-candidate.md`.
+- **The "page wider than the phone" was the browser's "Desktop site" mode**, which lays every page out about 980 px wide whatever the page asks for. Rebuilt and measured in headless Chromium: at 980 px the page has 2 / 3 / 8 columns and draws 12 px text at 4.8 px, which is the owner's screenshot; at 393 px it was already one column. Not seen: the setting itself on the owner's phone.
+- `assets/hub/fit.js` (in the page head, always, also when the remote is off) enlarges the page by `page width / screen width` when the screen is under 600 px and the page is more than 1.3 times wider. `window.hubFit` is that factor; `remote.js` divides finger travel by it (`finger()`).
+- **Do not put a `@media (max-width …)` rule into the hub page or `remote.css`.** In that mode the browser answers 980 px. Columns use `repeat(auto-fit, minmax(min(Npx, 100%), 1fr))`; the file tables use a container query on the card. `HubPageFitsAPhoneTest` in `tvguard/tools/test_hub_remote_js.py` holds this.
+- A file name without spaces made the page 1026 px wide on a 393 px phone; names break now.
+- **Do not use U+23FB, U+23FC, U+2B58 or similar signs on a button**: the owner's phone drew an empty box. Sleep / Wake and Power off carry an inline SVG (`.rc-icon`). Tested in `hub_remote_test.js`.
+- `shizuku_subtitle`, `shizuku_ready`, `shizuku_disabled` (English, Tamil) say that the browser remote also uses Shizuku. The card subtitle must stay short: `TvActionCard` is 92 dp high.
+- The signed-candidate job now updates from the public 1.5.10 file (size and SHA-256 pinned) instead of 1.5.7, and from 1.5.3.
+- **How the page was measured** (nothing of it is in the repository): `@sparticuz/chromium` and `puppeteer-core` from npm run in the sandbox once the libraries from the package's `al2023.tar.br` are on `LD_LIBRARY_PATH`; the page is rebuilt from the `append(…)` lines of `LocalWebTransferServer.kt`; `Emulation.setDeviceMetricsOverride` with `width: 980, screenWidth: 393, mobile: true` stands in for the desktop mode.
+- `tools/publish_approved_tv_candidates.py` is still pinned to 1.5.10. To publish 1.5.11 follow the publication order above with a new pin; do not run the publisher before the owner has tried the candidate.
