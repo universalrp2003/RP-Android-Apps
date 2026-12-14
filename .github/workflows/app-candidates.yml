@@ -29,8 +29,43 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # One app per round (owner rule, 14 December 2026). When the commit message names another app
+  # with [<app>-…-only] or [publish-<app>], nothing here runs. When it names one of these five
+  # modules, only that module is verified. Without a marker all five run, as before. The rule
+  # is in tools/ci_scope.py; tools/tests/test_ci_scope.py pins this text.
+  scope:
+    name: Choose the modules this run verifies
+    if: >-
+      ${{ !(contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '-only]')
+      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-'))
+      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[launcher-')
+      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-launcher')
+      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[podcast-')
+      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-podcast')
+      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[vasanthi-')
+      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-vasanthi')
+      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[radio-')
+      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-radio')
+      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[pulseeq-')
+      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-pulseeq')
+      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[equalizer-')
+      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-equalizer') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      modules: ${{ steps.pick.outputs.modules }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (SHA-pinned)
+      - name: Pick the modules
+        id: pick
+        env:
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: python3 tools/ci_scope.py modules --message "$COMMIT_MESSAGE" --github-output "$GITHUB_OUTPUT" | tee -a "$GITHUB_STEP_SUMMARY"
+
   candidate:
     name: Verify ${{ matrix.module }} candidate (no publication)
+    needs: scope
+    if: ${{ needs.scope.outputs.modules != '[]' && needs.scope.outputs.modules != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -38,7 +73,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [launcher, podcast, vasanthi, radio, equalizer]
+        # launcher, podcast, vasanthi, radio, equalizer; narrowed by the scope job above.
+        module: ${{ fromJSON(needs.scope.outputs.modules) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (SHA-pinned)
       - name: Source gates

@@ -62,6 +62,16 @@ nothing else. Live Guard's permission/device-evidence gate runs only when Live G
    `shared/`, the root Gradle files or another module builds every app.
 5. When nothing selects an app, every app is built.
 
+A single-app marker is also read from the body of a merge commit, which carries the pull-request
+title, so the push to `main` builds the same one app. Publish markers count on the subject line only.
+
+**One app per round, all workflows** (`tools/ci_scope.py`, owner rule of 14 December 2026): a commit
+message or pull-request title that names an app with `[<app>-…-only]` or `[publish-<app>]` skips the
+jobs of every workflow that belongs to another app. They are listed as "skipped" and start no
+runner. A commit that names an app outside the four above (`[smsguard-1127-only]`,
+`[tvguard-1511-only]`) therefore skips `Build APK` altogether. Without a marker the path filters
+decide, as before.
+
 A one-app run uploads one artifact, that app's APK (Live Guard also keeps its bundle, which the
 tested-artifact promotion reads). Unit-test reports are uploaded by every-app runs and by any run
 that fails. Before merging a branch that changed `shared/` under a single-app marker, run `Build APK`

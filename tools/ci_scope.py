@@ -1,0 +1,239 @@
+#!/usr/bin/env python3
+"""One app per round: a commit that names one app runs only that app's workflows.
+
+Owner rule, 14 December 2026: "if I asked you to build and publish, just do it for that one
+application; don't touch anything else". Publishing PulseEQ 1.14 had started Expense Tracker,
+SMS Guard, Tamilan Store, Oor Arivippu, Secret Message, Voice Notes, Vasanthi, the launcher,
+the podcast player and System App Disabler builds, three times over (branch push, pull request,
+merge), because the round also edits files those workflows watch: ``shared/``, ``tools/``,
+the website, the Store catalog and the second copy of ``SisterApps.kt``.
+
+The rule
+--------
+A round names its app in the commit message, and in the pull-request title, with one of:
+
+* ``[<app>-…-only]``   for example ``[pulseeq-115-only]`` or ``[smsguard-1127-only]``
+* ``[publish-<app>]``  the publish marker; it scopes the run as well
+
+A workflow that belongs to another app then skips its jobs (shown as "skipped", no runner
+starts). Without such a marker nothing changes: the path filters decide, as before.
+
+GitHub evaluates the job-level ``if`` before any runner exists, so it cannot call this file.
+``guard_expression`` writes the exact expression each guarded workflow carries, ``runs`` is the
+same rule in Python, and ``tools/tests/test_ci_scope.py`` pins the two against the workflows.
+
+A merge commit made by ``gh pr merge --merge`` carries the pull-request title as its body, so a
+marker in the title also covers the push to ``main``.
+
+Always on, never guarded: Repository checks, the website checks and the Pages deploy. They are
+short, and a publication needs the website deploy.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+WORKFLOWS = ROOT / ".github" / "workflows"
+
+# The text GitHub's expression looks at: the head commit message of a push and the title of a
+# pull request. Whichever does not exist for the event is empty.
+SUBJECT = "format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title)"
+
+# Workflow file -> the app words that keep it running when a round is scoped.
+GUARDS: dict[str, tuple[str, ...]] = {
+    "build-apk.yml": ("pulseeq", "equalizer", "liveguard", "cleaner", "cleansweep", "radio", "vocalremover"),
+    "app-candidates.yml": ("launcher", "podcast", "vasanthi", "radio", "pulseeq", "equalizer"),
+    "radio-candidate.yml": ("radio",),
+    "appdisabler-candidate.yml": ("appdisabler",),
+    "appdisabler-signed-tv-candidate.yml": ("appdisabler",),
+    "appdisabler-tv-focus.yml": ("appdisabler",),
+    "expensetracker-release.yml": ("expensetracker",),
+    "launcher-release.yml": ("launcher",),
+    "oorarivippu-release.yml": ("oorarivippu",),
+    "oorarivippu-test-apk.yml": ("oorarivippu",),
+    "podcast-release.yml": ("podcast",),
+    "secret-message-wifi-test.yml": ("secretmessage", "phonetophone"),
+    "smsguard-release.yml": ("smsguard",),
+    "smsguard-test-apk.yml": ("smsguard",),
+    "store-026-candidate.yml": ("tamilanstore",),
+    "tamilanstore-preview.yml": ("tamilanstore",),
+    "vasanthi-release.yml": ("vasanthi",),
+    "voicenotes-preview.yml": ("voicenotes",),
+    "voicenotes-release.yml": ("voicenotes",),
+}
+
+# Workflows another app's round may start and that are left alone, with the reason.
+ALWAYS_ON = {
+    "repository-checks.yml": "the source gates of the whole repository; short",
+    "website-usability.yml": "a publication changes the website",
+    "pages.yml": "a publication deploys the website and mirrors the APK",
+    "new-apps-public-release.yml": "its job already runs only for its own publish markers",
+}
+
+# The matrix of app-candidates.yml: module -> the words that select it.
+CANDIDATE_MODULES: dict[str, tuple[str, ...]] = {
+    "launcher": ("launcher",),
+    "podcast": ("podcast",),
+    "vasanthi": ("vasanthi",),
+    "radio": ("radio",),
+    "equalizer": ("pulseeq", "equalizer"),
+}
+
+# Files a release round of any app edits outside its own folder. The test starts every
+# workflow these would trigger and requires each one to be guarded or listed in ALWAYS_ON.
+ROUND_FILES = (
+    "shared/src/main/java/com/universalrp/updates/SisterApps.kt",
+    "shared/src/main/java/com/universalrp/updates/AppLanguage.kt",
+    "shared/src/main/java/com/universalrp/updates/AppGuides.kt",
+    "appdisabler/app/src/main/java/com/universalrp/updates/SisterApps.kt",
+    "tamilanstore/src/main/assets/catalog.json",
+    "tools/verify_apps_localization.py",
+    "tools/verify_continuous_playback.py",
+    "tools/crypto_posture_inventory.py",
+    "tools/check_repository.sh",
+    "tools/new_round_tool.py",
+    "tools/tests/test_fresh_install_migration.py",
+    "tools/tests/test_website_usability.py",
+    "tools/tests/test_release_signing_boundaries.py",
+    "tools/tests/test_new_round.py",
+    "docs/crypto-posture-inventory.json",
+    "docs/published-release-digests.md",
+    "docs/candidate-build-digests.md",
+    "docs/new-round.md",
+    "AGENTS.md",
+    "README.md",
+    "CHANGELOG.md",
+    "PUBLISHING.md",
+    "releases/new-round-v1.0.md",
+    "site/index.html",
+    "site/catalog.json",
+    "site/catalog-v8.json",
+    "site/release-dates.json",
+    ".github/workflows/pages.yml",
+    "build.gradle.kts",
+    "settings.gradle.kts",
+    "gradle.properties",
+    "gradle/libs.versions.toml",
+)
+
+
+def guard_expression(words: tuple[str, ...] | list[str]) -> str:
+    """The GitHub expression, without ``${{ }}``, that is true when the job may run."""
+    scoped = f"contains({SUBJECT}, '-only]') || contains({SUBJECT}, '[publish-')"
+    mine = " || ".join(
+        f"contains({SUBJECT}, '[{word}-') || contains({SUBJECT}, '[publish-{word}')" for word in words
+    )
+    return f"!({scoped}) || {mine}"
+
+
+def runs(words: tuple[str, ...] | list[str], message: str) -> bool:
+    """The same rule in Python. GitHub's ``contains`` ignores case, so this does too."""
+    text = (message or "").lower()
+    scoped = "-only]" in text or "[publish-" in text
+    mine = any(f"[{word}-" in text or f"[publish-{word}" in text for word in words)
+    return (not scoped) or mine
+
+
+def candidate_modules(message: str) -> list[str]:
+    """The app-candidates modules one run verifies: all without a marker, else the named ones."""
+    return [module for module, words in CANDIDATE_MODULES.items() if runs(words, message)]
+
+
+def normalise(expression: object) -> str:
+    """One line, single spaces, no ``${{ }}`` wrapper, for comparing workflow text."""
+    text = " ".join(str(expression).split())
+    if text.startswith("${{") and text.endswith("}}"):
+        text = text[3:-2].strip()
+    return text
+
+
+# --- which workflows a set of changed files starts (GitHub's path and branch filters) ---------
+
+def _pattern(glob: str) -> re.Pattern[str]:
+    out, index = "", 0
+    while index < len(glob):
+        if glob.startswith("**/", index):
+            out += "(?:.*/)?"
+            index += 3
+        elif glob.startswith("**", index):
+            out += ".*"
+            index += 2
+        elif glob[index] == "*":
+            out += "[^/]*"
+            index += 1
+        elif glob[index] == "?":
+            out += "[^/]"
+            index += 1
+        else:
+            out += re.escape(glob[index])
+            index += 1
+    return re.compile("^" + out + "$")
+
+
+def _paths_match(event: dict, files: list[str]) -> bool:
+    if "paths" in event:
+        for name in files:
+            matched = False
+            for glob in event["paths"]:
+                if glob.startswith("!"):
+                    if _pattern(glob[1:]).match(name):
+                        matched = False
+                elif _pattern(glob).match(name):
+                    matched = True
+            if matched:
+                return True
+        return False
+    if "paths-ignore" in event:
+        ignored = [_pattern(glob) for glob in event["paths-ignore"]]
+        return any(not any(pattern.match(name) for pattern in ignored) for name in files)
+    return True
+
+
+def triggered(files: list[str], event_name: str, branch: str) -> list[str]:
+    """Workflow file names that a push or pull request with these changed files starts."""
+    import yaml
+
+    started = []
+    for path in sorted(WORKFLOWS.glob("*.yml")):
+        document = yaml.safe_load(path.read_text(encoding="utf-8"))
+        triggers = document.get(True, document.get("on"))
+        if not isinstance(triggers, dict) or event_name not in triggers:
+            continue
+        event = triggers[event_name] or {}
+        branches = event.get("branches")
+        if branches is not None and not any(_pattern(glob).match(branch) for glob in branches):
+            continue
+        if _paths_match(event, files):
+            started.append(path.name)
+    return started
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    modules = commands.add_parser("modules", help="print the app-candidates matrix for one message")
+    modules.add_argument("--message", default="")
+    modules.add_argument("--github-output", help="append modules=<json> to this file")
+
+    expression = commands.add_parser("expression", help="print the guard expression of a workflow")
+    expression.add_argument("workflow", choices=sorted(GUARDS))
+
+    args = parser.parse_args()
+    if args.command == "modules":
+        chosen = candidate_modules(args.message)
+        print(f"Modules verified in this run: {' '.join(chosen) or 'none'}")
+        if args.github_output:
+            with open(args.github_output, "a", encoding="utf-8") as handle:
+                handle.write(f"modules={json.dumps(chosen)}\n")
+        return 0
+    print(guard_expression(GUARDS[args.workflow]))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

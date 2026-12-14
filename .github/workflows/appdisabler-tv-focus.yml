@@ -10,6 +10,14 @@ concurrency:
   cancel-in-progress: true
 jobs:
   focus:
+    # One app per round (owner rule, 14 December 2026): when the commit message or the
+    # pull-request title names another app with [<app>-…-only] or [publish-<app>], this job is
+    # skipped. The rule is in tools/ci_scope.py; tools/tests/test_ci_scope.py pins this text.
+    if: >-
+      ${{ !(contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '-only]')
+      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-'))
+      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[appdisabler-')
+      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-appdisabler') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

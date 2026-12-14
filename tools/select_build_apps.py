@@ -12,7 +12,10 @@ Rules, first match wins:
 2. A push whose commit subject has exactly one publish marker: that app.
 3. A push whose commit subject has a single-app marker such as ``[pulseeq-113-only]`` or
    ``[liveguard-320-only]``: that app. This is the author's statement that the round
-   belongs to one app, also when it edits shared Tamil text.
+   belongs to one app, also when it edits shared Tamil text. When the subject has none, the
+   rest of the commit message is read too: a merge commit carries the pull-request title in
+   its body, so the push to ``main`` builds the same one app. Publish markers are never read
+   from the body.
 4. Otherwise the changed files decide. Files inside one app's folder select that app.
    Documentation, release notes, the website, workflows and ``tools/`` select nothing on
    their own. Anything else (``shared/``, the root Gradle files, another module) is code
@@ -20,6 +23,9 @@ Rules, first match wins:
 5. Nothing selected, or the change list is unknown: every app.
 
 The fallback is always "every app". A wrong guess may build too much, never too little.
+
+A commit that names an app outside these four (``[smsguard-…-only]``, ``[publish-tvguard]``)
+never reaches this script: the job-level guard from ``tools/ci_scope.py`` skips the whole run.
 """
 from __future__ import annotations
 
@@ -67,7 +73,8 @@ def classify(path: str) -> str:
     return "shared"
 
 
-def select(event: str, input_app: str, subject: str, changed: list[str] | None) -> tuple[list[str], str]:
+def select(event: str, input_app: str, subject: str, changed: list[str] | None,
+           message: str = "") -> tuple[list[str], str]:
     """Return the apps to build, in the fixed order, and the reason in plain words."""
     if event == "workflow_dispatch":
         if input_app in APPS:
@@ -87,6 +94,11 @@ def select(event: str, input_app: str, subject: str, changed: list[str] | None) 
     if len(only) == 1:
         app = next(iter(only))
         return [app], f"single-app marker for {app}"
+    if not only:
+        body = {ONLY_PREFIXES[word] for word in ONLY_MARKER.findall(message) if word in ONLY_PREFIXES}
+        if len(body) == 1:
+            app = next(iter(body))
+            return [app], f"single-app marker for {app} in the commit message"
 
     if changed is None:
         return list(APPS), "the changed files are unknown"
@@ -104,6 +116,7 @@ def main() -> int:
     parser.add_argument("--event", required=True)
     parser.add_argument("--input-app", default="")
     parser.add_argument("--subject", default="")
+    parser.add_argument("--message", default="", help="the whole commit message; read for single-app markers only")
     parser.add_argument("--changed-files", help="file with one changed path per line; omit when unknown")
     parser.add_argument("--github-output", help="append step outputs to this file")
     parser.add_argument("--github-env", help="append BUILD_APPS and BUILD_ALL to this file")
@@ -112,7 +125,7 @@ def main() -> int:
     changed = None
     if args.changed_files:
         changed = Path(args.changed_files).read_text(encoding="utf-8").splitlines()
-    apps, reason = select(args.event, args.input_app, args.subject, changed)
+    apps, reason = select(args.event, args.input_app, args.subject, changed, args.message)
     build_all = apps == list(APPS)
 
     print(f"Apps built in this run: {' '.join(apps)} ({reason})")
