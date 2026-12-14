@@ -1,13 +1,15 @@
 # PulseEQ 1.14 candidate — LED spectrum removed, named saved curves, "This song's sound"
 
+> **Published on 14 December 2026.** Build APK run 49276195880 from marker commit `dc9f963c`; `PulseEQ-v1.14.apk`, 12,231,329 bytes, SHA-256 `720ccf9254b704b7f92054d8b2160ef645d1aef0d405501aae9e7838211b808b` (release API), release public at 2026-12-14T11:34:26Z. This page is kept as the record of the candidate; the candidate digests below are not the published file.
+
 Owner report and request, 14 December 2026: the TV's processor reached 100% after a few songs in
 PulseEQ. After the source review named the LED spectrum as the most likely cause, the owner wrote:
 build PulseEQ without the spectrum and remove that feature completely; add a way to save a custom
 20-band setting under a name; and maybe show which frequencies are high and low in the current song.
 
-**Status: held candidate 1.14 / code 15. Public PulseEQ stays 1.13 / code 14.** Nothing was published,
-no publish marker was pushed, and no website, catalog, Store or README pointer was changed. Publishing
-needs the owner's explicit go-ahead.
+**Status: published as 1.14 / code 15 on 14 December 2026, after the owner's device test and approval
+(see below).** Until that approval this was a held candidate: nothing was published, no publish marker
+was pushed, and no website, catalog, Store or README pointer was changed.
 
 **What is and is not known about the processor load:** the spectrum was the largest always-running
 cost found by reading the source. The owner's TV test of this candidate (below) read 6% with the player
@@ -87,6 +89,14 @@ Before the publish commit, `Build APK` was dispatched once with app `all` on the
 (`f3a6b294`), because `shared/` changed and Live Guard and Vocal Remover had not been compiled with it:
 [run 49273643620](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/49273643620) passed
 for all four apps, with no publication.
+
+**Publication, 14 December 2026:** marker commit `dc9f963c`, [Build APK run 49276195880](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/49276195880)
+(PulseEQ only), tag `pulseeq-v1.14` on the marker commit, release public at 2026-12-14T11:34:26Z. The
+release API reports `PulseEQ-v1.14.apk`, 12,231,329 bytes, SHA-256
+`720ccf9254b704b7f92054d8b2160ef645d1aef0d405501aae9e7838211b808b`. The size equals the candidate's;
+the digest differs, as expected for a separate build. On the same commit "Expense Tracker stable
+release" run 49276195799 failed in its Gradle step on attempt 1 and passed on attempt 2 with no change;
+the commit changed documentation only, and the cause was not established.
 
 **Not verified:** no audible check by the agent; no controlled processor measurement; the dialogs were
 not driven by a UI test; the output-failure recovery cannot be triggered in a unit test and has not

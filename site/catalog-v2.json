@@ -40,11 +40,11 @@
       "name": "PulseEQ",
       "tamilName": "பல்ஸ்இக்யூ",
       "packageName": "com.universalrp.pulseeq",
-      "version": "1.13",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/pulseeq-v1.13/PulseEQ-v1.13.apk",
-      "size": 12214945,
-      "sha256": "160d26996421e9a73c9f8e2a5062de19745504755b5bb17bd103707059986a9b",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/pulseeq-v1.13"
+      "version": "1.14",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/pulseeq-v1.14/PulseEQ-v1.14.apk",
+      "size": 12231329,
+      "sha256": "720ccf9254b704b7f92054d8b2160ef645d1aef0d405501aae9e7838211b808b",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/pulseeq-v1.14"
     },
     {
       "id": "vocalremover",
