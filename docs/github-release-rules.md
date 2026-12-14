@@ -44,6 +44,16 @@ actually hit. This is the short list to read before touching GitHub again. It do
   `pulseeq-apk`. The four words it understands are `liveguard`, `radio`, `pulseeq` and
   `vocalremover`; without a suffix it looks at the changed files and builds every app when shared
   code changed (`tools/select_build_apps.py`).
+- **The same marker keeps every other app's workflow from starting** (owner rule, 14 December
+  2026). A commit message or pull-request title with `[<app>-…-only]` or `[publish-<app>]` skips
+  the jobs of the workflows that belong to other apps: Expense Tracker, SMS Guard, Tamilan Store,
+  Oor Arivippu, Secret Message, Voice Notes, Vasanthi, the launcher, the podcast player, System App
+  Disabler, the radio candidate and `Build APK`. Put the marker in every commit of the round **and
+  in the pull-request title when you create the pull request**; the merge commit copies the title,
+  so the push to `main` stays with one app too. Repository checks, the website checks and the Pages
+  deploy always run. The rule and the list of words are in `tools/ci_scope.py`.
+- In a one-app round do not dispatch `Build APK` with `all`, and do not rerun or wait for another
+  app's workflow.
 
 ## 3. Before merging — the gate list
 
