@@ -1,4 +1,6 @@
-# Android TV Guard 1.5.10 / code 17 — candidate, not published
+# Android TV Guard 1.5.10 / code 17 — candidate notes (published 14 December 2026)
+
+> **Published.** The owner installed this candidate on one TV box, wrote "Its working you can publish everywhere now", and the same file was published as [`tvguard-v1.5.10`](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tvguard-v1.5.10) on 14 December 2026 (publication run 49242125292). The notes below are kept as they were written before publication.
 
 Two requests are in this candidate. The published version is still **1.5.7**.
 

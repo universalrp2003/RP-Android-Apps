@@ -2,15 +2,19 @@
 
 This file indexes all published **RP Ideas** Android applications at [`universalrp2003.github.io/RP-Android-Apps/`](https://universalrp2003.github.io/RP-Android-Apps/): actively maintained utilities including **SMS Guard / குறுஞ்செய்தி காவலன்**, **Live Guard / CleanSweep**, **Ramesh Radio / தமிழன் வானொலி**, **PulseEQ**, **RP Vocal Remover Studio**, **Oor Arivippu / ஊர் அறிவிப்பு**, plus **Vasanthi AI**, **Elderly Launcher**, **DailyVault**, and the separately published **Secret Message / இரகசிய செய்தி** (not independently security-reviewed) and **Android TV Guard / டிவி காவலன்** for Android TV. App-specific details, installation notes and verified APK digests are linked below. Historical GitHub Releases, tags and assets remain available even when no longer represented in the active source tree.
 
-## Candidate, not published — Android TV Guard 1.5.10 / code 17 (14 December 2026)
+## Published — Android TV Guard 1.5.10 / code 17 (14 December 2026)
+
+- Published as [`tvguard-v1.5.10`](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tvguard-v1.5.10) on 14 December 2026 at 08:14 UTC: `Android-TV-Guard-v1.5.10.apk`, 11,932,404 bytes, SHA-256 `86abb798d7170e6e4c94fb4a314f0e3d0fa8111db696b91c6543e165d64d3e74`. It is the tested candidate file itself (run 49225817824, source `59c3b81`), not a rebuild; publication run 49242125292. It also contains the data-use work listed under 1.5.9 below, which was never published on its own.
+- The owner installed the candidate on one TV box (RockChip, Android 14) and wrote "Its working": the data figures on the strip and the Data usage screen, the remote listing that TV's own apps, and Restart. Not reported either way: Power off, a second TV, Shizuku on a real TV.
+- Known and not changed in this file: the text inside the app still calls Shizuku read-only diagnostics, although the remote now uses it when its switch is on. The website, the store text and the release notes say so; the in-app text follows in the next version.
 
 - **The browser remote lists the apps of the TV it is opened from.** It showed four fixed buttons (SmartTube, YouTube, DuckDuckGo, TV Settings) on every TV. It now reads that TV's own apps on each page load, with icons and a search box, and names the TV in its heading.
 - **Touch pad** (swipe for arrows, or a mouse pointer drawn on the TV), **Restart** and **Power off** (both ask first), media keys, hold-to-repeat, laptop keyboard.
 - Android does not let an ordinary app press keys in other apps or switch a TV off. Outside TV Guard's own screen, keys, pointer clicks, restart and power off need a rooted TV or Shizuku running with TV Guard allowed in it; **using Shizuku for the remote is new** (it was diagnostics-only), and the store and website text must say so before publication.
 - Faults fixed: controls and file deletion could be triggered by a plain link (now POST only) or by another website open on a phone in the same Wi-Fi (now refused); "Launched" was shown when Android had silently blocked the launch; Delete did not ask; a fast swipe could queue keys; non-English text was half typed.
-- **Restart, Power off, the pointer and the Shizuku path have not been tried on a real TV.** Notes, the table of what each kind of TV can do, and test steps: [`docs/tvguard-1.5.10-candidate.md`](docs/tvguard-1.5.10-candidate.md).
+- Before the owner's test, Restart, Power off, the pointer and the Shizuku path had not been tried on a real TV. Notes, the table of what each kind of TV can do, and test steps: [`docs/tvguard-1.5.10-candidate.md`](docs/tvguard-1.5.10-candidate.md).
 
-## Candidate, not published — Android TV Guard 1.5.9 / code 16 (14 December 2026)
+## Candidate, never published on its own — Android TV Guard 1.5.9 / code 16 (14 December 2026; included in 1.5.10)
 
 - **Data use on the status pill.** Directly right of the internet-quality word the pill now shows today's download and upload, for example `500 MB ↓ 345 MB ↑`. While the pill is on, Tools & Settings has a **Data usage** card showing today's figure; it opens a screen with download, upload and total for today and for this month. Today starts again at midnight and the month on the 1st, in the TV's time zone; both survive standby and a restart.
 - The figures are Android's whole-TV byte counters: every app, local-network traffic included, so a provider's bill can differ. No new permission; nothing leaves the TV. Counting needs the pill switched on. Amounts that cannot be placed in a day or month are left out, not estimated.
