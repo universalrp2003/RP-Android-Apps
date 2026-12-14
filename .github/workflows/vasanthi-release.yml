@@ -284,7 +284,10 @@ jobs:
           fi
 
           python3 tools/verify_release_signing_policy.py --fresh-install
-          GH_TOKEN="$GH_TOKEN" gh release create "$TAG" \
+          # Tag the commit this APK was built from. Without --target GitHub puts the tag on
+          # the tip of the default branch, which can be a different commit when the release
+          # is published from a session branch (SMS Guard 1.1.26 was tagged that way).
+          GH_TOKEN="$GH_TOKEN" gh release create "$TAG" --target "${{ github.sha }}" \
             --title "Vasanthi AI $VERSION" \
             --notes-file "releases/${TAG}.md" \
             "$APK_PATH#$ASSET"

@@ -24,8 +24,10 @@ on:
 permissions:
   contents: write
 
+# One queue per branch. With a single global group a push to one branch cancelled the test
+# build of another branch and of main (9 cancelled runs in 2.5 days, counted 14 December 2026).
 concurrency:
-  group: smsguard-test-apk
+  group: smsguard-test-apk-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

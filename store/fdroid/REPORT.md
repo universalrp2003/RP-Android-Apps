@@ -13,12 +13,12 @@ This report describes repository artifacts, not external store acceptance.
 
 | App | Package | Module | Last recipe version / code | Last recipe source tag |
 |---|---|---|---:|---|
-| Live Guard (CleanSweep) | `com.universalrp.cleansweep` | `cleaner` | 2.44 / 49 | `live-guard-v2.44` |
-| Ramesh Radio | `com.universalrp.tamilnadufm` | `radio` | 1.9 / 9 | `ramesh-radio-v1.9` |
-| PulseEQ | `com.universalrp.pulseeq` | `equalizer` | 1.3 / 4 | `pulseeq-v1.3` |
+| Live Guard (CleanSweep) | `com.universalrp.cleansweep` | `cleaner` | 3.19 / 124 | `live-guard-v3.19` |
+| Ramesh Radio | `com.universalrp.tamilnadufm` | `radio` | 1.33 / 33 | `ramesh-radio-v1.33` |
+| PulseEQ | `com.universalrp.pulseeq` | `equalizer` | 1.14 / 15 | `pulseeq-v1.14` |
 
-These prepared recipes have not yet been advanced to the current 14 October releases listed under Current distribution; they are not evidence that F-Droid has built or published any version. F-Droid builds and signs its own APKs, which may not update a GitHub-signed installation in place. Explain signing-key differences and potential local-data consequences before recommending a channel switch.
+The recipes were moved to these tags and to the `RP-Android-Apps` repository on 14 December 2026 (before that they named the archived `InternetRadio` repository and versions 2.44, 1.9 and 1.3). They were not test-built with the F-Droid build tools; they are not evidence that F-Droid has built or published any version. F-Droid builds and signs its own APKs, which may not update a GitHub-signed installation in place. Explain signing-key differences and potential local-data consequences before recommending a channel switch.
 
 ## Repository and migration
 
-The updater clients query `RP-Android-Apps` first and `InternetRadio` second; the prepared F-Droid source recipes still point to the old repository. On 14 October, stable releases for all four apps were seeded on both repositories. Public API metadata and source-selection logic were verified for each newer destination release, with identical asset size/SHA-256 records on the old fallback. This is not yet an on-device retrieval/install test of those exact APK bytes. The owner previously confirmed that all four bridge apps work and manual checks complete without errors; the one-to-two-month grace period is in progress. Keep the old repository and historical assets intact; follow [`../../docs/repository-migration.md`](../../docs/repository-migration.md) before making any repository-URL change.
+The updater clients query `RP-Android-Apps` first and `InternetRadio` second; the prepared F-Droid source recipes pointed to the old repository until 14 December 2026 and name `RP-Android-Apps` now. On 14 October, stable releases for all four apps were seeded on both repositories. Public API metadata and source-selection logic were verified for each newer destination release, with identical asset size/SHA-256 records on the old fallback. This is not yet an on-device retrieval/install test of those exact APK bytes. The owner previously confirmed that all four bridge apps work and manual checks complete without errors; the one-to-two-month grace period is in progress. Keep the old repository and historical assets intact; follow [`../../docs/repository-migration.md`](../../docs/repository-migration.md) before making any repository-URL change.

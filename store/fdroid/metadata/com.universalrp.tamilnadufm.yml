@@ -4,19 +4,19 @@ Categories:
 License: GPL-3.0-or-later
 AuthorName: Ramesh prathap .R
 AuthorEmail: universalrp2003@gmail.com
-WebSite: https://github.com/universalrp2003/InternetRadio
-SourceCode: https://github.com/universalrp2003/InternetRadio
-IssueTracker: https://github.com/universalrp2003/InternetRadio/issues
+WebSite: https://github.com/universalrp2003/RP-Android-Apps
+SourceCode: https://github.com/universalrp2003/RP-Android-Apps
+IssueTracker: https://github.com/universalrp2003/RP-Android-Apps/issues
 
 AutoName: Ramesh Radio
 
 RepoType: git
-Repo: https://github.com/universalrp2003/InternetRadio.git
+Repo: https://github.com/universalrp2003/RP-Android-Apps.git
 
 Builds:
-  - versionName: '1.9'
-    versionCode: 9
-    commit: ramesh-radio-v1.9
+  - versionName: '1.33'
+    versionCode: 33
+    commit: ramesh-radio-v1.33
     subdir: radio
     sudo:
       - apt-get update
@@ -32,5 +32,5 @@ MaintainerNotes: >
 
 AutoUpdateMode: Version
 UpdateCheckMode: RepoManifest
-CurrentVersion: '1.9'
-CurrentVersionCode: 9
+CurrentVersion: '1.33'
+CurrentVersionCode: 33
