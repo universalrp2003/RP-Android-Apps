@@ -87,7 +87,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Displays the user's own CPU, RAM, storage and network readings over other apps while enabled." />
+                android:value="Displays the user's own CPU, RAM, storage, network and data-use readings over other apps while enabled." />
         </service>
 
         <!-- Shizuku binds only after the user starts its service and grants this app access. -->

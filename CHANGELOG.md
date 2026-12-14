@@ -2,6 +2,13 @@
 
 This file indexes all published **RP Ideas** Android applications at [`universalrp2003.github.io/RP-Android-Apps/`](https://universalrp2003.github.io/RP-Android-Apps/): actively maintained utilities including **SMS Guard / குறுஞ்செய்தி காவலன்**, **Live Guard / CleanSweep**, **Ramesh Radio / தமிழன் வானொலி**, **PulseEQ**, **RP Vocal Remover Studio**, **Oor Arivippu / ஊர் அறிவிப்பு**, plus **Vasanthi AI**, **Elderly Launcher**, **DailyVault**, and the separately published **Secret Message / இரகசிய செய்தி** (not independently security-reviewed) and **Android TV Guard / டிவி காவலன்** for Android TV. App-specific details, installation notes and verified APK digests are linked below. Historical GitHub Releases, tags and assets remain available even when no longer represented in the active source tree.
 
+## Candidate, not published — Android TV Guard 1.5.8 / code 15 (13 December 2026)
+
+- **Data use on the status pill.** Directly right of the internet-quality word the pill now shows today's download and upload, for example `500 MB ↓ 345 MB ↑`. Tools & Settings shows today's figure and this month's total. Today starts again at midnight and the month on the 1st, in the TV's time zone; both survive standby and a restart.
+- The figures are Android's whole-TV byte counters: every app, local-network traffic included, so a provider's bill can differ. No new permission; nothing leaves the TV. Counting needs the pill switched on. Amounts that cannot be placed in a day or month are left out, not estimated.
+- The published version is still **1.5.7**. 1.5.8 has passed CI unit tests and emulator checks only; it has not been seen on a real TV. Notes and test steps: [`docs/tvguard-1.5.8-candidate.md`](docs/tvguard-1.5.8-candidate.md).
+- CI: the signed-candidate job no longer depends on artifacts of earlier runs, which GitHub deletes; it updates from the public 1.5.3 and 1.5.7 release assets instead.
+
 ## Published — SMS Guard 1.1.26 / code 32 (13 December 2026)
 
 Published by [SMS Guard release run 49125460097](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/49125460097) from marker commit `319ab4bf`: [`SMS-Guard-v1.1.26.apk`](https://github.com/universalrp2003/RP-Android-Apps/releases/download/sms-guard-v1.1.26/SMS-Guard-v1.1.26.apk), **56,731,287 bytes**, SHA-256 `e5fc5b8ffe8d088d22fab5da0e99735abe4485f938fa7bfc3541899a42c98708`, versionCode 32, package `com.universalrp.smsguard`. Full bilingual notes: [`releases/sms-guard-v1.1.26.md`](releases/sms-guard-v1.1.26.md).

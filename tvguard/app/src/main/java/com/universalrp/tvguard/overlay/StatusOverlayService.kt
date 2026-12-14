@@ -5,8 +5,10 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Color
 import android.os.Build
 import android.os.IBinder
@@ -17,9 +19,13 @@ import android.view.Gravity
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import com.universalrp.tvguard.R
 import com.universalrp.tvguard.diagnostics.ShizukuDiagnostics
 import com.universalrp.tvguard.diagnostics.ShizukuDiagnosticsPreferences
+import com.universalrp.tvguard.network.DataUsageFormat
+import com.universalrp.tvguard.network.DataUsageSnapshot
+import com.universalrp.tvguard.network.DataUsageTracker
 import com.universalrp.tvguard.security.SecurityAuditPreferences
 import com.universalrp.tvguard.settings.TvFeature
 import com.universalrp.tvguard.settings.TvFeaturePreferences
@@ -35,8 +41,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Draws the five readings over other apps while the user has it switched on, plus the opt-in
- * security shield as a sixth cell when the user turned that on in the Security audit.
+ * Draws the readings over other apps while the user has it switched on: processor load, free RAM,
+ * free storage, temperature, internet quality and today's data use, plus the opt-in security
+ * shield as one more cell when the user turned that on in the Security audit.
  *
  * Deliberate properties:
  *  - The window is NOT_FOCUSABLE, so remote keys never reach it. D-pad navigation in the
@@ -62,6 +69,18 @@ class StatusOverlayService : Service() {
     private var position: WindowManager.LayoutParams? = null
     private val rows = linkedMapOf<String, TextView>()
 
+    /**
+     * Writes the data-use totals the moment the TV goes to standby or shuts down. People often
+     * switch a TV off at the wall right after pressing the power button, and the regular save
+     * could otherwise be up to half a minute behind.
+     */
+    private val sleepReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            DataUsageTracker.saveNow(context)
+        }
+    }
+    private var sleepReceiverRegistered = false
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -69,6 +88,14 @@ class StatusOverlayService : Service() {
         startForeground(NOTIFICATION_ID, buildNotification())
         showOverlay()
         OverlaySampler.resetCpuBaseline()
+        try {
+            val filter = IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_SHUTDOWN) }
+            // Both are sent by Android itself; no other app may deliver them to this receiver.
+            ContextCompat.registerReceiver(this, sleepReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            sleepReceiverRegistered = true
+        } catch (_: Exception) {
+            // The totals are still saved on their regular schedule.
+        }
         startSampling()
     }
 
@@ -159,6 +186,7 @@ class StatusOverlayService : Service() {
             var ramMetric: OverlayMetric? = null
             var temperatureMetric: OverlayMetric? = null
             var lastTemp = 0L
+            var lastUsage = 0L
             while (isActive) {
                 if (!isStillWanted()) {
                     stopSelf()
@@ -170,6 +198,12 @@ class StatusOverlayService : Service() {
                     lastProcesses = 0L
                     removeOverlay()
                     showOverlay()
+                }
+                // Data use is read first and on its own: it must not wait behind the network
+                // probe, and a failed probe must not blank it.
+                if (lastUsage == 0L || now - lastUsage >= USAGE_INTERVAL_MS) {
+                    lastUsage = now
+                    updateUsage(withContext(Dispatchers.IO) { DataUsageTracker.sample(this@StatusOverlayService) })
                 }
                 try {
                     update("cpu", OverlaySampler.cpu())
@@ -251,6 +285,16 @@ class StatusOverlayService : Service() {
         )
     }
 
+    /**
+     * Today's download and upload. It is an amount, not a judgement, so it is drawn in plain
+     * white instead of the green, amber and red used by the other readings.
+     */
+    private fun updateUsage(snapshot: DataUsageSnapshot) {
+        val view = rows[OVERLAY_USAGE] ?: return
+        view.text = DataUsageFormat.pair(if (snapshot.available) snapshot.today else null)
+        view.setTextColor(if (snapshot.available) Color.WHITE else Color.rgb(148, 163, 184))
+    }
+
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun buildNotification(): Notification {
@@ -278,6 +322,16 @@ class StatusOverlayService : Service() {
     }
 
     override fun onDestroy() {
+        if (sleepReceiverRegistered) {
+            try {
+                unregisterReceiver(sleepReceiver)
+            } catch (_: Exception) {
+                // Already unregistered.
+            }
+            sleepReceiverRegistered = false
+        }
+        // The pill is closing: keep what was counted up to this moment.
+        DataUsageTracker.saveNow(this)
         sampler?.cancel()
         sampler = null
         scope.coroutineContext[Job]?.cancel()
@@ -313,6 +367,9 @@ class StatusOverlayService : Service() {
         private const val NETWORK_INTERVAL_MS = 15_000L
         private const val SHIELD_INTERVAL_MS = 60_000L
         private const val PROCESS_INTERVAL_MS = 30_000L
+        // Reading Android's byte counters is cheap; five seconds keeps the figure moving
+        // during a download without redrawing the strip on every processor tick.
+        private const val USAGE_INTERVAL_MS = 5_000L
 
         /** True only when the saved settings ask for the overlay; the caller checks permission. */
         fun wanted(context: Context): Boolean {
@@ -369,13 +426,36 @@ class StatusOverlayService : Service() {
     }
 }
 
-/** Exactly the five readings asked for; Wi-Fi strength is deliberately absent. */
+/** Today's download and upload, directly to the right of internet quality. */
+internal const val OVERLAY_USAGE = "usage"
+
+/** The readings asked for; Wi-Fi strength is deliberately absent. */
 // Left to right, exactly the order the readings were asked for.
-internal val OVERLAY_METRICS = listOf("cpu", "ram", "storage", "temp", "net")
+internal val OVERLAY_METRICS = listOf("cpu", "ram", "storage", "temp", "net", OVERLAY_USAGE)
 
 /** The opt-in sixth cell, appended on the right only when the Security audit's shield switch is on. */
 internal const val OVERLAY_SHIELD = "shield"
 internal const val OVERLAY_PROCESSES = "processes"
+
+/**
+ * Each cell's share of the strip, in proportion to the longest text it has to hold at 15sp.
+ *
+ * The data-use cell is by far the longest ("12.5 GB ↓ 1.25 GB ↑"), the processor cell the
+ * shortest ("100%"). Equal shares would cut the long cells short while leaving the short ones
+ * half empty; OverlayRenderTest lays the real views out and fails if any text does not fit.
+ */
+internal fun cellWeight(key: String): Float = when (key) {
+    "cpu" -> 1f
+    "ram" -> 1.45f
+    // Wider than its English text needs: Android writes the unit in the TV's language.
+    "storage" -> 1.75f
+    "temp" -> 1.35f
+    "net" -> 1.35f
+    OVERLAY_USAGE -> 3.1f
+    OVERLAY_SHIELD -> 1.75f
+    OVERLAY_PROCESSES -> 1.5f
+    else -> 1f
+}
 
 /**
  * Builds the pill: one fixed-height row, one weight-shared single-line cell per reading.
@@ -393,7 +473,7 @@ internal fun buildPill(context: Context): Pair<LinearLayout, Int> {
         gravity = Gravity.CENTER_VERTICAL
         setPadding(px(10), px(2), px(10), px(2))
     }
-    // The shield is opt-in and saved in the Security audit; by default the pill has five cells.
+    // The shield is opt-in and saved in the Security audit; by default the pill has six cells.
     val showShield = SecurityAuditPreferences(context).overlayShield &&
         TvFeaturePreferences(context).load().enabled(TvFeature.SECURITY_AUDIT)
     val keys = if (showShield) OVERLAY_METRICS + OVERLAY_SHIELD else OVERLAY_METRICS
@@ -408,7 +488,7 @@ internal fun buildPill(context: Context): Pair<LinearLayout, Int> {
             ellipsize = android.text.TextUtils.TruncateAt.END
             gravity = Gravity.CENTER
             setPadding(px(8), 0, px(8), 0)
-            layoutParams = LinearLayout.LayoutParams(0, rowHeight, if (key == "storage") 2.5f else 1f)
+            layoutParams = LinearLayout.LayoutParams(0, rowHeight, cellWeight(key))
             // A shadow keeps it readable over bright video without a background panel.
             setShadowLayer(6f, 0f, 1f, Color.argb(255, 0, 0, 0))
         }

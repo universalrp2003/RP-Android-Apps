@@ -21,7 +21,8 @@ enum class TvFeature(val key: String) {
 
     /**
      * The single floating status strip over other apps: processor load, free RAM, free
-     * storage, temperature and internet quality. Needs "Display over other apps".
+     * storage, temperature, internet quality and today's data use. Needs "Display over other
+     * apps". It also keeps today's and this month's data-use totals, shown in Tools.
      */
     STATUS_OVERLAY("status_overlay")
 }

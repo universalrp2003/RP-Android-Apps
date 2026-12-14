@@ -79,7 +79,7 @@ fun TvExpertView(settings: TvFeatureSettings, onChange: (TvFeatureSettings) -> U
                 )
             }
             if (settings.expertMode) {
-                // Only real choices are listed. The five readings are drawn by the single
+                // Only real choices are listed. The readings are drawn by the single
                 // status-pill switch, so separate switches for them were redundant.
                 items(USER_SWITCHES, key = { it.key }) { feature ->
                     val waiting = settings.selected(feature) && !settings.enabled(feature)
@@ -131,7 +131,7 @@ internal fun TvFeatureSwitch(
     }
 }
 
-/** One switch per user-facing feature; the pill covers all five readings. */
+/** One switch per user-facing feature; the pill covers every reading. */
 internal val USER_SWITCHES: List<TvFeature> = listOf(
     TvFeature.STATUS_BAR,
     TvFeature.STATUS_OVERLAY,

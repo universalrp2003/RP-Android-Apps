@@ -732,3 +732,32 @@ into the app: **"actually you can use the same data from that websites. it must 
   **The same gap exists in `expensetracker-release.yml`, `vasanthi-release.yml`, `voicenotes-release.yml`
   and `publish-verified-2026-12-06-candidates.yml`** — fix each before publishing that app from a branch
   other than `main`. Never run **SMS Guard stable release** again for 1.1.26.
+
+## Android TV Guard 1.5.8 candidate — data use on the pill (13 December 2026)
+
+- **Request:** download/upload next to the internet-quality word (`500 MB ↓ 345 MB ↑`), today's and this
+  month's totals kept in the app, month restarting on the 1st. Candidate only: version 1.5.8 / code 15,
+  `publishedVersion` stays `1.5.7`. Notes for the owner: `docs/tvguard-1.5.8-candidate.md`.
+- **Source of the numbers is `TrafficStats` (whole TV, since boot), on purpose.** `NetworkStatsManager`
+  would need the usage-access page, which many TV boxes lack. Consequences that must stay stated wherever
+  the feature is described: local-network traffic is included; it is not the provider's figure.
+- **All counting rules live in `network/DataUsage.kt` (`DataUsageRules.advance`), free of Android classes,
+  and `DataUsageRulesTest` has one case per rule.** Do not "simplify" these three:
+  1. a reading dated before `EARLIEST_PLAUSIBLE_MS` (1 Dec 2026) is ignored — TV boxes without a clock
+     battery boot in 1970 and would otherwise wipe the month at every power-on;
+  2. a counter that got smaller is **not** proof of a restart (interfaces drop out of the total); only a
+     changed `Settings.Global.BOOT_COUNT` or uptime going backwards is. Treating a drop as a restart adds
+     everything since boot a second time;
+  3. an amount that cannot be placed in a day or month is left out, never estimated.
+- **The data-use cell has no switch of its own.** The strip is one switch (`STATUS_OVERLAY`); the
+  per-reading switches were removed at the owner's request and must not come back.
+- **Pill cell widths are `cellWeight(key)` in `StatusOverlayService.kt`**, proportional to each cell's
+  longest text. `OverlayRenderTest` lays out the real views; change a weight or a text and run it.
+- **CI repair made in the same change:** `tvguard-candidate.yml`'s signed job depended on three artifacts
+  of earlier runs. The differently-signed debug APK (run 42930753694) had already expired and the 1.5.4 /
+  1.5.5 candidates expire on 30 December 2026. The job now builds and re-signs the differently-signed APK
+  itself and updates from the public 1.5.3 and 1.5.7 **release assets**, which do not expire. When a new
+  version is published, add its release asset there; never depend on a run artifact again.
+- Publishing TV Guard still goes through `tools/publish_approved_tv_candidates.py`, which is pinned to
+  1.5.7. It was not touched. Do not publish 1.5.8 before the owner has tested the candidate on the TV.
+

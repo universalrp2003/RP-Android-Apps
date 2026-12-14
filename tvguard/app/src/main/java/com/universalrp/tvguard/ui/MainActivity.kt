@@ -1839,6 +1839,10 @@ fun TvToolsView(
                         Modifier.testTag("overlay-down").focusRequester(placementDown)
                             .focusProperties { down = placementDown })
                 }
+                // Today's and this month's data use: the same figures the pill shows, kept in
+                // the app. Plain text, so it adds nothing to the remote's focus path.
+                Spacer(Modifier.height(6.dp))
+                TvDataUsageTotals()
             }
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

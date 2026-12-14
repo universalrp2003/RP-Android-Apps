@@ -208,7 +208,7 @@ class TvRemoteFocusTest {
             compose.onNodeWithTag(tag).assertIsOff().performClick().assertIsOn()
         }
 
-        // A per-reading switch must no longer exist: the pill covers all five readings.
+        // A per-reading switch must no longer exist: the pill covers every reading.
         compose.onNodeWithTag("expert-list").performScrollToNode(hasTestTag("expert-master"))
         for (gone in listOf("feature-cpu_pill", "feature-temp_pill", "feature_voice", "feature_ai")) {
             compose.onNodeWithTag(gone).assertDoesNotExist()
