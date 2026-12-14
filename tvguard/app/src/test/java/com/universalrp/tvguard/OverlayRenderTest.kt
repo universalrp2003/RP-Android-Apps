@@ -77,9 +77,9 @@ class OverlayRenderTest {
 
     @Test
     fun theRealPillIsOneShortRowWithEveryReadingVisible() {
-        val container = pill(listOf("62%", "832 MB", "2.6 GB", "50.3 °C", "good"))
+        val container = pill(listOf("62%", "832 MB", "2.6 GB", "50.3 °C", "good", "500 MB ↓ 345 MB ↑"))
         assertEveryCellFits(container)
-        // One row, not five stacked readings.
+        // One row, not six stacked readings.
         assertTrue("the pill must be one short row, was ${container.measuredHeight}px", container.measuredHeight < 200)
         for (i in 0 until container.childCount) {
             assertTrue("cell $i must be visible", cell(container, i).visibility == android.view.View.VISIBLE)
@@ -87,8 +87,8 @@ class OverlayRenderTest {
     }
 
     @Test
-    fun theFiveReadingsSitSideBySideAcrossTheRow() {
-        val container = pill(listOf("62%", "832 MB", "2.6 GB", "50.3 °C", "good"))
+    fun theReadingsSitSideBySideAcrossTheRow() {
+        val container = pill(listOf("62%", "832 MB", "2.6 GB", "50.3 °C", "good", "500 MB ↓ 345 MB ↑"))
         // Each cell must start where the previous one ended: that is "side by side", and it is
         // the opposite of the rejected rendering, which stacked the readings in one column.
         val lefts = (0 until container.childCount).map { cell(container, it).left }
@@ -106,7 +106,7 @@ class OverlayRenderTest {
     fun everyCellKeepsOneLineEvenWithALongReading() {
         // The exact case that collapsed the neighbours on the TV: one cell much longer than the
         // rest. Nothing may wrap, and storage gets a larger share without collapsing the other cells.
-        val container = pill(listOf("62%", "832 MB", "2.6 GB", "50.3 °C", "unavailable"))
+        val container = pill(listOf("62%", "832 MB", "2.6 GB", "50.3 °C", "unavailable", "12.5 GB ↓ 1.25 GB ↑"))
         val widths = (0 until container.childCount).map { cell(container, it).width }
         // The labelled storage cell gets more space.
         assertTrue(
@@ -117,8 +117,23 @@ class OverlayRenderTest {
     }
 
     @Test
+    fun dataUseSitsRightOfInternetQualityAndFitsAtEverySize() {
+        val (plain, _) = buildPill(ApplicationProvider.getApplicationContext())
+        val keys = (0 until plain.childCount).map { plain.getChildAt(it).tag }
+        assertEquals("data use must directly follow internet quality", keys.indexOf("net") + 1, keys.indexOf("usage"))
+        // The widest things each cell can say at once: four-digit RAM, a three-digit percentage,
+        // and both data amounts at their longest.
+        for (usage in listOf("0 KB ↓ 0 KB ↑", "999 MB ↓ 999 MB ↑", "99.9 GB ↓ 99.9 GB ↑", "9999 GB ↓ 9999 GB ↑", "-- ↓ -- ↑")) {
+            val container = pill(listOf("100%", "3832 MB", "128.5 GB", "100.3 °C", "medium", usage))
+            assertEveryCellFits(container)
+            val widths = (0 until container.childCount).map { cell(container, it).width }
+            assertTrue("data use must be the widest cell, got $widths", widths[5] == widths.max())
+        }
+    }
+
+    @Test
     fun thePillPaintsNoBackgroundPanel() {
-        val container = pill(listOf("62%", "832 MB", "2.6 GB", "50.3 °C", "good"))
+        val container = pill(listOf("62%", "832 MB", "2.6 GB", "50.3 °C", "good", "500 MB ↓ 345 MB ↑"))
         assertNull("the strip must have no background", container.background)
         for (i in 0 until container.childCount) {
             assertNull("cell $i must have no background", cell(container, i).background)
@@ -126,9 +141,9 @@ class OverlayRenderTest {
     }
 
     @Test
-    fun theSecurityShieldIsAnOptInSixthCellOnTheRight() {
+    fun theSecurityShieldIsAnOptInLastCellOnTheRight() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        // Default: the user never asked for it, so the pill keeps exactly five cells.
+        // Default: the user never asked for it, so the pill keeps exactly its six readings.
         val (plain, _) = buildPill(context)
         assertEquals(OVERLAY_METRICS.size, plain.childCount)
 
@@ -138,11 +153,11 @@ class OverlayRenderTest {
             .withFeature(com.universalrp.tvguard.settings.TvFeature.SECURITY_AUDIT, true))
         com.universalrp.tvguard.security.SecurityAuditPreferences(context).overlayShield = true
         val (withShield, _) = buildPill(context)
-        assertEquals("five readings plus the shield", OVERLAY_METRICS.size + 1, withShield.childCount)
+assertEquals("the readings plus the shield", OVERLAY_METRICS.size + 1, withShield.childCount)
         assertEquals("shield", withShield.getChildAt(withShield.childCount - 1).tag)
         for (i in 0 until withShield.childCount) {
             (withShield.getChildAt(i) as TextView).text =
-                listOf("62%", "832 MB", "2.6 GB", "50.3 °C", "good", "unavailable")[i]
+                listOf("100%", "3832 MB", "128.5 GB", "100.3 °C", "medium", "99.9 GB ↓ 99.9 GB ↑", "unavailable")[i]
         }
         withShield.measure(
             android.view.View.MeasureSpec.makeMeasureSpec(pillWidth, android.view.View.MeasureSpec.EXACTLY),
@@ -157,7 +172,7 @@ class OverlayRenderTest {
         features.save(com.universalrp.tvguard.settings.TvFeatureSettings())
         assertEquals(OVERLAY_METRICS.size, buildPill(context).first.childCount)
         assertTrue(com.universalrp.tvguard.security.SecurityAuditPreferences(context).overlayShield)
-        // Switching it off again restores the five-cell pill.
+        // Switching it off again restores the pill without the shield.
         com.universalrp.tvguard.security.SecurityAuditPreferences(context).overlayShield = false
         val (again, _) = buildPill(context)
         assertEquals(OVERLAY_METRICS.size, again.childCount)
@@ -165,7 +180,7 @@ class OverlayRenderTest {
 
     @Test
     fun theTextIsReadableAtTVDistance() {
-        val container = pill(listOf("62%", "832 MB", "2.6 GB", "50.3 °C", "good"))
+        val container = pill(listOf("62%", "832 MB", "2.6 GB", "50.3 °C", "good", "500 MB ↓ 345 MB ↑"))
         // 15sp on a 1080p panel: the readings must not shrink below a legible size.
         for (i in 0 until container.childCount) {
             val cell = cell(container, i)

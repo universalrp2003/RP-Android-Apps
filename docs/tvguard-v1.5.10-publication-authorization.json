@@ -1,0 +1,17 @@
+{
+  "owner_authorized": true,
+  "authorization": "On 14 December 2026, after installing the candidate on a TV, the owner wrote: \"Its working you can publish everywhere now\".",
+  "tag": "tvguard-v1.5.10",
+  "version": "1.5.10",
+  "version_code": 17,
+  "source": "59c3b819ba43287a01953ea4f4178bee923655d7",
+  "candidate_run": 49225817824,
+  "artifact_id": 16723552439,
+  "artifact_name": "tvguard-1.5.10-stable-signed-tested-candidate",
+  "artifact_sha256": "f14a2d70a912045e672ce1585ede3343d5c7288e28d1f5f430c8e6155717fa56",
+  "apk_sha256": "86abb798d7170e6e4c94fb4a314f0e3d0fa8111db696b91c6543e165d64d3e74",
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "physical_device_test": true,
+  "physical_device_test_note": "The owner downloaded the candidate archive from the run above, installed it on one TV box (reported by the app as RockChip SYNOVO, Android 14) and sent screenshots: the status strip with today's data use, the Data usage screen, and the browser remote listing that TV's twelve apps and answering 'The TV is restarting' to Restart. The owner's words were 'Its working'. The hash of the installed file was not checked on the TV. Not reported either way: Power off, the mouse pointer, a second TV, and Shizuku on a real TV.",
+  "emulator_candidate_test": true
+}

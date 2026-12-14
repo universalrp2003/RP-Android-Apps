@@ -732,3 +732,76 @@ into the app: **"actually you can use the same data from that websites. it must 
   **The same gap exists in `expensetracker-release.yml`, `vasanthi-release.yml`, `voicenotes-release.yml`
   and `publish-verified-2026-12-06-candidates.yml`** — fix each before publishing that app from a branch
   other than `main`. Never run **SMS Guard stable release** again for 1.1.26.
+
+## Android TV Guard 1.5.9 candidate — data use on the pill (13–14 December 2026)
+
+- **Request:** download/upload next to the internet-quality word (`500 MB ↓ 345 MB ↑`), today's and this
+  month's totals kept in the app, month restarting on the 1st. Candidate only: version 1.5.9 / code 16,
+  `publishedVersion` stays `1.5.7`. Notes for the owner: `docs/tvguard-1.5.10-candidate.md`.
+- **Owner's TV test of the first build (1.5.8 / code 15, 14 December):** the pill reading worked
+  (`31 KB ↓ 24 KB ↑` right of `good`), but "Where to find total usage there is no extra menu in settings".
+  The totals were a 13sp grey line under the `Pill: …` row. **Lesson: on a TV, anything the owner is meant
+  to find must be a card that takes focus, not a line of text.** 1.5.9 replaced the line with a
+  **Data usage** card (first card in Tools while the pill is on, `tools-data-usage`) and a screen
+  (`TvDataUsageView`, `ToolsSubView.DATA_USAGE`) with Today / This month × Download, Upload, Total.
+  `TvRemoteFocusTest` now has **eight** cases; the new one is pinned in `tvguard-candidate.yml` and
+  `signed_candidate_smoke.sh` like the other seven.
+- **Source of the numbers is `TrafficStats` (whole TV, since boot), on purpose.** `NetworkStatsManager`
+  would need the usage-access page, which many TV boxes lack. Consequences that must stay stated wherever
+  the feature is described: local-network traffic is included; it is not the provider's figure.
+- **All counting rules live in `network/DataUsage.kt` (`DataUsageRules.advance`), free of Android classes,
+  and `DataUsageRulesTest` has one case per rule.** Do not "simplify" these three:
+  1. a reading dated before `EARLIEST_PLAUSIBLE_MS` (1 Dec 2026) is ignored — TV boxes without a clock
+     battery boot in 1970 and would otherwise wipe the month at every power-on;
+  2. a counter that got smaller is **not** proof of a restart (interfaces drop out of the total); only a
+     changed `Settings.Global.BOOT_COUNT` or uptime going backwards is. Treating a drop as a restart adds
+     everything since boot a second time;
+  3. an amount that cannot be placed in a day or month is left out, never estimated.
+- **The data-use cell has no switch of its own.** The strip is one switch (`STATUS_OVERLAY`); the
+  per-reading switches were removed at the owner's request and must not come back.
+- **Pill cell widths are `cellWeight(key)` in `StatusOverlayService.kt`**, proportional to each cell's
+  longest text. `OverlayRenderTest` lays out the real views; change a weight or a text and run it.
+- **CI repair made in the same change:** `tvguard-candidate.yml`'s signed job depended on three artifacts
+  of earlier runs. The differently-signed debug APK (run 42930753694) had already expired and the 1.5.4 /
+  1.5.5 candidates expire on 30 December 2026. The job now builds and re-signs the differently-signed APK
+  itself and updates from the public 1.5.3 and 1.5.7 **release assets**, which do not expire. When a new
+  version is published, add its release asset there; never depend on a run artifact again.
+- Publishing TV Guard still goes through `tools/publish_approved_tv_candidates.py`, which is pinned to
+  1.5.7. It was not touched. Do not publish 1.5.9 before the owner has tested the candidate on the TV.
+
+## Android TV Guard 1.5.10 candidate — the browser remote (14 December 2026)
+
+- **Request:** "the tv remote on browser … installed another tv ut shows same my tv applications it need
+  to read from that tv and show also need touch pad plus power off restart button", then "Inspect fully
+  make it perfect". Candidate only: 1.5.10 / code 17, `publishedVersion` stays `1.5.7`. Owner notes:
+  `docs/tvguard-1.5.10-candidate.md`.
+- **Cause:** the remote card had four hard-coded app buttons and `launchAppByName` mapped them to fixed
+  package lists. **Never put a package name of a particular app into the hub again**
+  (`HubRemoteTest.theAppListIsWhateverThisTvHasAndNothingElse` checks the page, script and server).
+- **Where things are.** The remote page is three files in `tvguard/app/src/main/assets/hub/`
+  (`remote.html`, `remote.css`, `remote.js`), placed into the dashboard by `LocalWebTransferServer`.
+  Every rule that needs no Android is in `web/HubRemote.kt` (commands, limits, origin check, page text).
+  `web/HubShell.kt` runs a command by root, then Shizuku. `web/PointerOverlay.kt` draws the pointer.
+- **The script is tested by `tvguard/tools/hub_remote_test.js`** (run by `test_hub_remote_js.py`, by the
+  push job and the signed job). No compiler runs that script: change it and run
+  `node tvguard/tools/hub_remote_test.js`. The count "16 of 16" is pinned in the Python wrapper.
+- **Rules that must stay:**
+  1. every route that changes the TV is in `HubRemote.POST_ONLY` and is refused as GET (405);
+  2. a non-GET request whose `Origin` is not the hub's own address is refused (403);
+  3. `HubFeatures.allows` closes everything under `/api/` unless the remote switch is on;
+  4. replies carry a fixed reason word (`HubRemote.reply`), never browser text;
+  5. only apps the page listed (`listedApps`, the launcher list without hidden apps) can be opened or
+     have an icon served;
+  6. an app launch is reported as done only if Android will really do it
+     (`HubRemote.canStartActivities`): from Android 10 a background start is dropped **without an error**.
+- **Shizuku is now used by the remote**, not only by the read-only diagnostics screen. The published
+  store text, website and `shizuku_*` strings describe Shizuku as read-only diagnostics; extend them when
+  this is published. If the owner does not want it, remove `HubShell.viaShizuku`.
+- **Never send `/api/power?action=restart` or `off` in an emulator test**; it ends the job. The tests use
+  an unknown word (400), GET (405) and a foreign Origin (403) instead.
+- `tvguard-shizuku-integration.yml` only triggers on another session's branch; dispatch it by hand
+  (`gh workflow run tvguard-shizuku-integration.yml --ref <branch>`). Its test now also runs the remote's
+  key, click and app-launch commands through real Shizuku.
+- Real-Shizuku emulator run for this change: 49224246851 (success). Signed candidate: run 49225817824 on
+  `59c3b81`, APK SHA-256 `86abb798d7170e6e4c94fb4a314f0e3d0fa8111db696b91c6543e165d64d3e74`.
+- **Not tried on any real TV:** restart, power off, the pointer, Shizuku for the remote, touch-pad feel.

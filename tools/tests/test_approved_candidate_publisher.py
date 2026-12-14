@@ -21,9 +21,24 @@ class ApprovedCandidatePublisherTests(unittest.TestCase):
                 self.assertEqual(approval['artifact_id'], pin['artifact_id'])
                 self.assertEqual(approval['artifact_sha256'], pin['artifact_sha256'])
                 self.assertEqual(approval['source'], pin['source'])
-                self.assertFalse(approval['physical_device_test'])
+                # The record says what was really done. The disabler candidate had no device test;
+                # the TV Guard candidate was installed by the owner on a TV, and says how.
+                self.assertIs(approval['physical_device_test'], pin['physical_device_test'])
+                if pin['physical_device_test']:
+                    self.assertGreater(len(approval['physical_device_test_note']), 80)
                 self.assertTrue((ROOT / pin['notes']).is_file())
                 self.assertTrue(pin['steps'])
+
+    def test_the_device_test_claim_matches_each_candidate(self):
+        self.assertIs(publisher.CANDIDATES['appdisabler']['physical_device_test'], False)
+        self.assertIs(publisher.CANDIDATES['tvguard']['physical_device_test'], True)
+        approval = json.loads((ROOT / publisher.CANDIDATES['tvguard']['authorization']).read_text())
+        # What the owner did not report must be stated next to what they did.
+        self.assertIn('Not reported either way', approval['physical_device_test_note'])
+        self.assertIn('was not checked on the TV', approval['physical_device_test_note'])
+        self.assertEqual(approval['apk_sha256'], publisher.CANDIDATES['tvguard']['apk_sha256'])
+        script = (ROOT / 'tools/publish_approved_tv_candidates.py').read_text()
+        self.assertIn("is not pin['physical_device_test']", script)
 
     def test_precreated_release_tag_must_point_directly_to_pinned_source(self):
         tag = 'system-app-disabler-v0.5.5'

@@ -14,6 +14,9 @@ import com.universalrp.tvguard.diagnostics.ShizukuDiagnosticsPreferences
 import com.universalrp.tvguard.ui.MainActivity
 import com.universalrp.tvguard.overlay.buildPill
 import com.universalrp.tvguard.overlay.OVERLAY_PROCESSES
+import com.universalrp.tvguard.web.HubRemote
+import com.universalrp.tvguard.web.HubShell
+import java.util.regex.Pattern
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -58,6 +61,19 @@ class ShizukuLiveDiagnosticsTest {
             compose.runOnIdle {
                 assertNull("switching diagnostics off must remove the process pill cell", buildPill(compose.activity).first.findViewWithTag<View>(OVERLAY_PROCESSES))
             }
+
+            // From 1.5.10 the browser remote sends its commands through this same service. These
+            // are the remote's real commands; restart and power off are not run, they would end the test.
+            assertTrue("remote commands must run as the shell user", HubShell.viaShizuku("test \"\$(id -u)\" = 2000"))
+            assertFalse("a command that failed must not be reported as done", HubShell.viaShizuku("exit 3"))
+            assertTrue("root or Shizuku must be found before a restart is promised", HubShell.available())
+            assertTrue("a key must be accepted", HubShell.run(HubRemote.keyCommand(164, longPress = false)!!))
+            assertTrue("a pointer click must be accepted", HubShell.run(HubRemote.tapCommand(HubRemote.Point(3, 3))))
+            assertTrue("opening an app through the shell must be accepted", HubShell.run(HubRemote.SETTINGS_COMMAND))
+            assertTrue(
+                "Android settings must come to the front",
+                device.wait(Until.hasObject(By.pkg(Pattern.compile(".*settings.*"))), 20_000)
+            )
         } finally { preferences.enabled = previous }
     }
 }

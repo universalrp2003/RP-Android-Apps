@@ -1,13 +1,18 @@
 package com.universalrp.tvguard.web
 
+import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.universalrp.tvguard.capture.ScreenCaptureManager
 import com.universalrp.tvguard.debloat.DebloatEngine
+import com.universalrp.tvguard.launcher.TvAppCatalog
 import com.universalrp.tvguard.memory.MemoryTrimmer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -45,6 +50,12 @@ object LocalWebTransferServer {
     @Volatile private var features: HubFeatures = HubFeatures()
     private val clients = ConcurrentHashMap<Socket, Job>()
 
+    /**
+     * The apps the remote page last listed, by package. Only these can be opened or have their icon
+     * fetched, so the page cannot be used to probe for, or start, an app the owner hid.
+     */
+    @Volatile private var listedApps: Map<String, String> = emptyMap()
+
     @Synchronized
     fun configure(features: HubFeatures) {
         val previous = this.features
@@ -55,6 +66,7 @@ object LocalWebTransferServer {
             (previous.screenshot && !features.screenshot) ||
             (previous.ramBoost && !features.ramBoost)
         ) closeClients()
+        if (previous.remote && !features.remote) PointerOverlay.hide()
     }
 
     private fun closeClients() {
@@ -138,6 +150,7 @@ object LocalWebTransferServer {
     @Synchronized
     fun stop() {
         features = HubFeatures()
+        PointerOverlay.hide()
         serverJob?.cancel()
         runCatching { serverSocket?.close() }
         closeClients()
@@ -182,6 +195,12 @@ object LocalWebTransferServer {
                 }
             }
 
+            // Only this hub's own page may change anything; see HubRemote.sameOrigin.
+            if (method != "GET" && !HubRemote.sameOrigin(headersMap)) {
+                sendJsonResponse(output, 403, HubRemote.reply(false, "cross-site"))
+                return
+            }
+
             when {
                 method == "GET" && (path == "/" || path == "/index.html") -> {
                     serveDashboard(context, output)
@@ -197,56 +216,99 @@ object LocalWebTransferServer {
                     serveFileDownload(filename, output, asAttachment = false)
                 }
 
-                method == "POST" && path == "/upload" -> {
+                method == "GET" && path == "/api/icon" -> {
+                    serveAppIcon(context, queryParams["pkg"] ?: "", output)
+                }
+
+                // Opening an address, following a link or a browser's prefetch must never press a
+                // key, delete a file or switch the TV off.
+                path in HubRemote.POST_ONLY && method != "POST" -> {
+                    sendJsonResponse(output, 405, HubRemote.reply(false, "post"))
+                }
+
+                path == "/upload" -> {
                     val contentType = headersMap["content-type"] ?: ""
                     val contentLength = headersMap["content-length"]?.toLongOrNull() ?: 0L
                     handleUpload(context, input, output, contentType, contentLength, queryParams)
                 }
 
-                method == "POST" && path == "/api/screenshot" -> {
+                path == "/api/screenshot" -> {
                     handleApiScreenshot(context, output)
                 }
 
-                method == "POST" && path == "/api/boost" -> {
+                path == "/api/boost" -> {
                     val res = MemoryTrimmer.trim(context)
                     sendJsonResponse(output, 200, "{\"success\":true,\"freedMb\":${res.freedMb}}")
                 }
 
-                method == "POST" && path == "/api/install" -> {
-                    val filename = queryParams["file"] ?: ""
-                    val ok = triggerApkInstall(context, filename)
-                    sendJsonResponse(output, 200, "{\"success\":$ok}")
+                path == "/api/install" -> {
+                    val error = triggerApkInstall(context, queryParams["file"] ?: "")
+                    sendJsonResponse(output, 200, HubRemote.reply(error == null, error))
                 }
 
-                (method == "POST" || method == "GET") && path == "/api/key" -> {
+                path == "/api/key" -> {
                     val code = queryParams["code"]?.toIntOrNull() ?: 0
-                    if (code > 0) {
-                        val ok = sendKeyEvent(code)
-                        sendJsonResponse(output, 200, "{\"success\":$ok,\"code\":$code}")
+                    if (HubRemote.validKeyCode(code)) {
+                        val ok = sendKeyEvent(code, longPress = queryParams["long"] == "1")
+                        sendJsonResponse(output, 200, HubRemote.reply(ok, "input"))
                     } else {
-                        sendJsonResponse(output, 400, "{\"error\":\"Missing or invalid code\"}")
+                        sendJsonResponse(output, 400, HubRemote.reply(false, "bad-request"))
                     }
                 }
 
-                (method == "POST" || method == "GET") && path == "/api/text" -> {
+                path == "/api/text" -> {
                     val text = queryParams["text"] ?: ""
-                    if (text.isNotBlank()) {
-                        val ok = sendTextToTv(text)
-                        sendJsonResponse(output, 200, "{\"success\":$ok}")
-                    } else {
-                        sendJsonResponse(output, 400, "{\"error\":\"Empty text\"}")
+                    when {
+                        text.isEmpty() || text.length > HubRemote.MAX_TEXT ->
+                            sendJsonResponse(output, 400, HubRemote.reply(false, "bad-request"))
+                        !HubRemote.typeable(text) ->
+                            sendJsonResponse(output, 200, HubRemote.reply(false, "ascii"))
+                        else ->
+                            sendJsonResponse(output, 200, HubRemote.reply(sendTextToTv(text), "input"))
                     }
                 }
 
-                (method == "POST" || method == "GET") && path == "/api/launch" -> {
-                    val app = queryParams["app"] ?: ""
-                    val ok = launchAppByName(context, app)
-                    // The browser already knows the requested name; do not splice
-                    // untrusted query text into JSON (quotes or newlines break it).
-                    sendJsonResponse(output, 200, "{\"success\":$ok}")
+                path == "/api/launch" -> {
+                    // The reply carries a fixed reason word, never the requested name: untrusted
+                    // query text spliced into JSON would let quotes or newlines break it.
+                    val error = launchFromHub(context, queryParams["app"] ?: "")
+                    sendJsonResponse(output, 200, HubRemote.reply(error == null, error))
                 }
 
-                (method == "POST" || method == "GET") && path == "/delete" -> {
+                path == "/api/pointer" -> {
+                    val moved = PointerOverlay.move(
+                        context,
+                        queryParams["dx"]?.toIntOrNull() ?: 0,
+                        queryParams["dy"]?.toIntOrNull() ?: 0
+                    )
+                    if (moved == null) {
+                        sendJsonResponse(output, 200, HubRemote.reply(false, "overlay"))
+                    } else {
+                        val command = when {
+                            queryParams["tap"] == "1" -> HubRemote.tapCommand(moved.at)
+                            queryParams["hold"] == "1" -> HubRemote.holdCommand(moved.at)
+                            else -> queryParams["scroll"]?.toIntOrNull()
+                                ?.let { HubRemote.scrollCommand(moved.at, it, moved.screenHeight) }
+                        }
+                        val ok = command == null || runInput(command)
+                        sendJsonResponse(output, 200, HubRemote.reply(ok, "root"))
+                    }
+                }
+
+                path == "/api/power" -> {
+                    val command = HubRemote.powerCommand(queryParams["action"] ?: "")
+                    when {
+                        command == null -> sendJsonResponse(output, 400, HubRemote.reply(false, "bad-request"))
+                        !HubShell.available() -> sendJsonResponse(output, 200, HubRemote.reply(false, "root"))
+                        else -> {
+                            // Answer first: a TV that is already going down cannot.
+                            sendJsonResponse(output, 200, HubRemote.reply(true))
+                            runPowerCommandSoon(command)
+                        }
+                    }
+                }
+
+                path == "/delete" -> {
                     val filename = queryParams["file"] ?: ""
                     deleteFile(filename)
                     sendRedirect(output, "/")
@@ -329,17 +391,23 @@ object LocalWebTransferServer {
         return null
     }
 
-    fun sendKeyEvent(keyCode: Int): Boolean {
-        val rootRes = DebloatEngine.executeRootCommand("input keyevent $keyCode")
-        return rootRes.isSuccess || executeInput("keyevent", keyCode.toString())
+    /**
+     * Root or Shizuku can press a key in whatever app is on screen. Without either, Android only
+     * lets an app send keys to its own window, so the last attempt works inside TV Guard alone.
+     */
+    private fun runInput(command: String): Boolean =
+        HubShell.run(command) || executeInput(*command.removePrefix("input ").split(' ').toTypedArray())
+
+    fun sendKeyEvent(keyCode: Int, longPress: Boolean = false): Boolean {
+        val command = HubRemote.keyCommand(keyCode, longPress) ?: return false
+        return runInput(command)
     }
 
     fun sendTextToTv(text: String): Boolean {
-        // Android 'input text' interprets spaces as %s
-        val formatted = text.replace(" ", "%s")
-        // Treat browser text as data, not a root shell expression (including $ and backticks).
-        val rootRes = DebloatEngine.executeRootCommand("input text ${shellQuote(formatted)}")
-        return rootRes.isSuccess || executeInput("text", formatted)
+        if (!HubRemote.typeable(text)) return false
+        val formatted = HubRemote.textArgument(text)
+        // Treat browser text as data, not a shell expression (including $ and backticks).
+        return HubShell.run("input text ${shellQuote(formatted)}") || executeInput("text", formatted)
     }
 
     /** Starting a process does not prove Android accepted its input event. */
@@ -357,41 +425,120 @@ object LocalWebTransferServer {
         }
     }
 
-    fun launchAppByName(context: Context, appNameOrPkg: String): Boolean {
-        val pm = context.packageManager
-        val lower = appNameOrPkg.lowercase(Locale.ROOT)
-        if (lower == "settings") {
-            return try {
-                val intent = Intent(android.provider.Settings.ACTION_SETTINGS).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                }
-                context.startActivity(intent)
-                true
-            } catch (_: Throwable) { false }
-        }
-
-        val targetPkgs = when (lower) {
-            "smarttube", "smart tube" -> listOf("org.smarttube.stable", "com.teamsmart.videomanager.tv")
-            "youtube" -> listOf("com.google.android.youtube.tv", "com.google.android.youtube")
-            "browser", "duckduckgo" -> listOf("com.duckduckgo.mobile.android", "org.mozilla.tv.firefox", "com.android.chrome")
-            else -> listOf(appNameOrPkg)
-        }
-
-        for (pkg in targetPkgs) {
+    /** A restart outlives the request that asked for it, so it does not run on that request's thread. */
+    private fun runPowerCommandSoon(command: String) {
+        Thread({
             try {
-                val launchIntent = pm.getLaunchIntentForPackage(pkg)
-                    ?: pm.getLeanbackLaunchIntentForPackage(pkg)
-                if (launchIntent != null) {
-                    launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    context.startActivity(launchIntent)
-                    return true
-                }
+                Thread.sleep(800)
+                HubShell.run(command, timeoutSeconds = 20)
+            } catch (_: Exception) {
+                // Interrupted, or the TV went down mid-command: both are the expected end.
+            }
+        }, "tvguard-hub-power").apply { isDaemon = true }.start()
+    }
+
+    /** The apps on this TV that its own launcher shows: hidden apps and TV Guard itself are left out. */
+    private fun readApps(context: Context): List<HubApp> = try {
+        TvAppCatalog.loadApps(context, includeHidden = false, withIcons = false)
+            .map { HubApp(it.packageName, it.appName) }
+    } catch (interrupted: InterruptedException) {
+        throw interrupted
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    private fun isInFront(): Boolean = try {
+        val state = ActivityManager.RunningAppProcessInfo()
+        ActivityManager.getMyMemoryState(state)
+        state.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+    } catch (_: Exception) {
+        false
+    }
+
+    /**
+     * Opens [intent], or says why not. Android 10 and later silently drop an activity started by
+     * an app that is not on screen and may not draw over others; without this check the browser
+     * would be told "opened" while nothing happened on the TV.
+     */
+    private fun startFromHub(context: Context, intent: Intent, shellCommand: String?): String? {
+        val overlayAllowed = try { Settings.canDrawOverlays(context) } catch (_: Exception) { false }
+        if (HubRemote.canStartActivities(Build.VERSION.SDK_INT, isInFront(), overlayAllowed)) {
+            return try {
+                context.startActivity(intent)
+                null
             } catch (_: Exception) {
                 // An app can disappear or reject the launch after it was queried.
+                "not-found"
             }
         }
-        return false
+        if (shellCommand != null && HubShell.run(shellCommand)) return null
+        return "blocked"
     }
+
+    /** Null when the app was opened; otherwise one fixed reason word the page turns into a sentence. */
+    private fun launchFromHub(context: Context, id: String): String? {
+        if (id == HubRemote.SETTINGS_ID) {
+            val intent = Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            return startFromHub(context, intent, HubRemote.SETTINGS_COMMAND)
+        }
+        // A page loaded before the hub restarted, or before an app was installed: read once more.
+        if (id !in listedApps) listedApps = readApps(context).associate { it.packageName to it.name }
+        if (id !in listedApps) return "not-found"
+        val pm = context.packageManager
+        val leanback = try { pm.getLeanbackLaunchIntentForPackage(id) } catch (_: Exception) { null }
+        val intent = leanback
+            ?: (try { pm.getLaunchIntentForPackage(id) } catch (_: Exception) { null })
+            ?: return "not-found"
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val command = intent.component?.flattenToString()?.let { HubRemote.startCommand(it, leanback != null) }
+        return startFromHub(context, intent, command)
+    }
+
+    private fun serveAppIcon(context: Context, pkg: String, out: OutputStream) {
+        val png = if (pkg in listedApps) {
+            try { appIconPng(context, pkg) } catch (_: Exception) { null }
+        } else null
+        if (png == null) {
+            send404(out)
+            return
+        }
+        val header = "HTTP/1.1 200 OK\r\n" +
+                "Content-Type: image/png\r\n" +
+                "X-Content-Type-Options: nosniff\r\n" +
+                "Cache-Control: private, max-age=600\r\n" +
+                "Content-Length: ${png.size}\r\n" +
+                "Connection: close\r\n\r\n"
+        out.write(header.toByteArray(StandardCharsets.UTF_8))
+        out.write(png)
+        out.flush()
+    }
+
+    private fun appIconPng(context: Context, pkg: String): ByteArray {
+        val icon = context.packageManager.getApplicationIcon(pkg)
+        val size = 96
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        try {
+            icon.setBounds(0, 0, size, size)
+            icon.draw(Canvas(bitmap))
+            val bytes = ByteArrayOutputStream()
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, bytes)
+            return bytes.toByteArray()
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    private fun hubAsset(context: Context, name: String): String = try {
+        context.assets.open("hub/$name").bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+    } catch (_: Exception) {
+        ""
+    }
+
+    /** One file row's Delete: a form, so it is sent as POST and asks before it removes anything. */
+    internal fun deleteFormHtml(encodedName: String): String =
+        "<form method=\"POST\" action=\"/delete?file=$encodedName\" style=\"display:inline;\" " +
+            "onsubmit=\"return confirm('Delete this file from the TV?');\">" +
+            "<button type=\"submit\" style=\"color: var(--danger);\">Delete</button></form>"
 
     private fun serveDashboard(context: Context, out: OutputStream) {
         val policy = features
@@ -406,7 +553,7 @@ object LocalWebTransferServer {
         val html = buildString {
             append("<!DOCTYPE html><html lang=\"en\"><head>")
             append("<meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">")
-            append("<title>Android TV Guard | Wi-Fi Manager</title>")
+            append("<title>TV Guard · ").append(htmlEscape(model)).append("</title>")
             append("<style>")
             append(":root { --bg: #0B0F19; --card: #131B2B; --border: #1E293B; --cyan: #00E5FF; --text: #F8FAFC; --muted: #94A3B8; --green: #00E676; --danger: #FF5252; }")
             append("* { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }")
@@ -434,6 +581,7 @@ object LocalWebTransferServer {
             append(".remote-btn:active { background: var(--cyan); color: #0B0F19; transform: scale(0.95); }")
             append(".remote-btn-ok { background: var(--cyan); color: #0B0F19; min-width: 54px; }")
             append(".remote-btn-power { background: rgba(255, 82, 82, 0.2); color: var(--danger); border-color: var(--danger); }")
+            if (policy.remote) append(hubAsset(context, "remote.css"))
             append("</style></head><body>")
             append("<div class=\"container\">")
             append("<header>")
@@ -478,64 +626,12 @@ object LocalWebTransferServer {
             // web update, not a new APK.
             append(storeCardHtml())
 
-            // Card 4: Mobile Virtual Remote Control & Touchpad / Keyboard
+            // Card 4: the remote. Its page lives in assets/hub so it can be read, and tested, as a
+            // page; the app list in it is read from this TV on every load.
             if (policy.remote) {
-            append("<div class=\"card\">")
-            append("<h3>🎮 Mobile Virtual TV Remote & Keyboard</h3>")
-            append("<p style=\"font-size: 13px; color: var(--muted); margin-bottom: 14px;\">Control TV D-Pad navigation, volume, apps, and send typed phone text to the TV.</p>")
-            append("<div style=\"display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; align-items: flex-start;\">")
-
-            // D-Pad
-            append("<div style=\"display: flex; flex-direction: column; align-items: center; gap: 6px;\">")
-            append("<div style=\"font-size: 11px; color: var(--muted); text-transform: uppercase; margin-bottom: 4px;\">D-Pad Directional</div>")
-            append("<button class=\"remote-btn\" onclick=\"sendKey(19)\" style=\"width: 54px;\">▲</button>")
-            append("<div style=\"display: flex; gap: 6px;\">")
-            append("<button class=\"remote-btn\" onclick=\"sendKey(21)\" style=\"width: 54px;\">◀</button>")
-            append("<button class=\"remote-btn remote-btn-ok\" onclick=\"sendKey(23)\">OK</button>")
-            append("<button class=\"remote-btn\" onclick=\"sendKey(22)\" style=\"width: 54px;\">▶</button>")
-            append("</div>")
-            append("<button class=\"remote-btn\" onclick=\"sendKey(20)\" style=\"width: 54px;\">▼</button>")
-            append("</div>")
-
-            // Navigation & Volume
-            append("<div style=\"display: flex; flex-direction: column; gap: 8px; min-width: 140px;\">")
-            append("<div style=\"font-size: 11px; color: var(--muted); text-transform: uppercase;\">System Keys</div>")
-            append("<div style=\"display: grid; grid-template-columns: 1fr 1fr; gap: 8px;\">")
-            append("<button class=\"remote-btn\" onclick=\"sendKey(4)\">↩ Back</button>")
-            append("<button class=\"remote-btn\" onclick=\"sendKey(3)\">🏠 Home</button>")
-            append("<button class=\"remote-btn\" onclick=\"sendKey(82)\">☰ Menu</button>")
-            append("<button class=\"remote-btn remote-btn-power\" onclick=\"sendKey(26)\">⏻ Sleep</button>")
-            append("</div>")
-            append("<div style=\"font-size: 11px; color: var(--muted); text-transform: uppercase; margin-top: 6px;\">Volume</div>")
-            append("<div style=\"display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px;\">")
-            append("<button class=\"remote-btn\" onclick=\"sendKey(24)\">🔊 +</button>")
-            append("<button class=\"remote-btn\" onclick=\"sendKey(25)\">🔉 -</button>")
-            append("<button class=\"remote-btn\" onclick=\"sendKey(164)\">🔇</button>")
-            append("</div>")
-            append("</div>")
-
-            // Quick App Launchers
-            append("<div style=\"display: flex; flex-direction: column; gap: 8px; min-width: 150px;\">")
-            append("<div style=\"font-size: 11px; color: var(--muted); text-transform: uppercase;\">Quick App Launch</div>")
-            append("<button class=\"remote-btn\" style=\"text-align: left; padding: 8px 12px;\" onclick=\"launchApp('smarttube')\">📺 SmartTube</button>")
-            append("<button class=\"remote-btn\" style=\"text-align: left; padding: 8px 12px;\" onclick=\"launchApp('youtube')\">▶ YouTube</button>")
-            append("<button class=\"remote-btn\" style=\"text-align: left; padding: 8px 12px;\" onclick=\"launchApp('browser')\">🌐 DuckDuckGo</button>")
-            append("<button class=\"remote-btn\" style=\"text-align: left; padding: 8px 12px;\" onclick=\"launchApp('settings')\">⚙️ TV Settings</button>")
-            append("</div>")
-
-            // Phone Keyboard Input
-            append("<div style=\"display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 220px;\">")
-            append("<div style=\"font-size: 11px; color: var(--muted); text-transform: uppercase;\">Phone Keyboard to TV</div>")
-            append("<input type=\"text\" id=\"tvTextInput\" placeholder=\"Type search, URL, or text here...\" style=\"background: #0B0F19; border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 8px; font-size: 14px;\" onkeydown=\"if(event.key==='Enter') sendText()\">")
-            append("<div style=\"display: flex; gap: 8px;\">")
-            append("<button class=\"btn\" style=\"flex: 1;\" onclick=\"sendText()\">⌨️ Send to TV</button>")
-            append("<button class=\"btn btn-outline\" onclick=\"sendKey(67)\">⌫ Del</button>")
-            append("</div>")
-            append("<div id=\"remoteFeedback\" style=\"font-size: 12px; color: var(--green); height: 16px; margin-top: 4px;\"></div>")
-            append("</div>")
-
-            append("</div>") // End remote flex
-            append("</div>") // End Remote Card
+                val apps = readApps(context)
+                listedApps = apps.associate { it.packageName to it.name }
+                append(HubRemote.cardHtml(hubAsset(context, "remote.html"), "$model · $ip", apps))
             }
 
             // Card 5: Screenshots Table (saved in /sdcard/Download/Screenshots/)
@@ -558,7 +654,7 @@ object LocalWebTransferServer {
                     append("<td class=\"action-links\">")
                     append("<a href=\"/download?file=").append(encodedName).append("\">Download</a>")
                     append("<a href=\"/view?file=").append(encodedName).append("\" target=\"_blank\">View</a>")
-                    append("<a href=\"/delete?file=").append(encodedName).append("\" style=\"color: var(--danger);\">Delete</a>")
+                    append(deleteFormHtml(encodedName))
                     append("</td>")
                     append("</tr>")
                 }
@@ -590,7 +686,7 @@ object LocalWebTransferServer {
                         append("<button data-file=\"").append(encodedName)
                             .append("\" onclick=\"installApk(decodeURIComponent(this.dataset.file))\">Install on TV</button>")
                     }
-                    append("<a href=\"/delete?file=").append(encodedName).append("\" style=\"color: var(--danger);\">Delete</a>")
+                    append(deleteFormHtml(encodedName))
                     append("</td>")
                     append("</tr>")
                 }
@@ -624,32 +720,11 @@ object LocalWebTransferServer {
             append("function installApk(name) {")
             append("  if(!confirm('Launch package installer on TV for ' + name + '?')) return;")
             append("  fetch('/api/install?file=' + encodeURIComponent(name), { method: 'POST' }).then(r => r.json()).then(d => {")
-            append("    alert(d.success ? 'Install prompt opened on TV!' : 'Could not launch installer');")
+            append("    alert(d.success ? 'Install prompt opened on TV!' : (d.error === 'blocked' ? 'Android blocked the install prompt because another app is in front. Open TV Guard on the TV, or allow Display over other apps for it, and try again.' : 'Could not open the installer for that file.'));")
             append("  });")
             append("}")
-            append("function sendKey(code) {")
-            append("  const fb = document.getElementById('remoteFeedback');")
-            append("  fetch('/api/key?code=' + code, { method: 'POST' }).then(r => r.json()).then(d => {")
-            append("    if (fb) { fb.innerText = d.success ? 'Sent key: ' + code : 'TV did not accept the key'; setTimeout(() => { fb.innerText = ''; }, 1500); }")
-            append("  }).catch(e => { if (fb) fb.innerText = 'Error sending key'; });")
-            append("}")
-            append("function sendText() {")
-            append("  const input = document.getElementById('tvTextInput');")
-            append("  const text = input.value;")
-            append("  if (!text) return;")
-            append("  const fb = document.getElementById('remoteFeedback');")
-            append("  fetch('/api/text?text=' + encodeURIComponent(text), { method: 'POST' }).then(r => r.json()).then(d => {")
-            append("    if (fb) { fb.innerText = d.success ? 'Sent text to TV: \"' + text + '\"' : 'TV did not accept the text'; setTimeout(() => { fb.innerText = ''; }, 2000); }")
-            append("    if (d.success) input.value = '';")
-            append("  }).catch(e => { if (fb) fb.innerText = 'Error sending text'; });")
-            append("}")
-            append("function launchApp(name) {")
-            append("  const fb = document.getElementById('remoteFeedback');")
-            append("  fetch('/api/launch?app=' + encodeURIComponent(name), { method: 'POST' }).then(r => r.json()).then(d => {")
-            append("    if (fb) { fb.innerText = d.success ? 'Launched ' + name : 'App not found'; setTimeout(() => { fb.innerText = ''; }, 2000); }")
-            append("  }).catch(e => { if (fb) fb.innerText = 'Launch error'; });")
-            append("}")
             append("</script>")
+            if (policy.remote) append("<script>").append(hubAsset(context, "remote.js")).append("</script>")
 
             append("</div></body></html>")
         }
@@ -801,9 +876,10 @@ object LocalWebTransferServer {
         }
     }
 
-    private fun triggerApkInstall(context: Context, rawFilename: String): Boolean {
+    /** Null when the TV's installer was opened for the file; otherwise the reason. */
+    private fun triggerApkInstall(context: Context, rawFilename: String): String? {
         val file = findFile(rawFilename)
-        if (file == null || !file.exists() || !file.isFile) return false
+        if (file == null || !file.exists() || !file.isFile) return "not-found"
 
         return try {
             val uri: Uri = FileProvider.getUriForFile(
@@ -815,10 +891,10 @@ object LocalWebTransferServer {
                 setDataAndType(uri, "application/vnd.android.package-archive")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            context.startActivity(intent)
-            true
+            // No shell fallback: the read grant on the file belongs to an activity TV Guard starts itself.
+            startFromHub(context, intent, null)
         } catch (_: Throwable) {
-            false
+            "not-found"
         }
     }
 
@@ -831,7 +907,10 @@ object LocalWebTransferServer {
 
     private fun sendJsonResponse(out: OutputStream, code: Int, json: String) {
         val bytes = json.toByteArray(StandardCharsets.UTF_8)
-        val statusText = when (code) { 200 -> "OK"; 400 -> "Bad Request"; 403 -> "Forbidden"; else -> "Internal Server Error" }
+        val statusText = when (code) {
+            200 -> "OK"; 400 -> "Bad Request"; 403 -> "Forbidden"; 404 -> "Not Found"
+            405 -> "Method Not Allowed"; else -> "Internal Server Error"
+        }
         val header = "HTTP/1.1 $code $statusText\r\n" +
                 "Content-Type: application/json; charset=UTF-8\r\n" +
                 "Content-Length: ${bytes.size}\r\n" +
