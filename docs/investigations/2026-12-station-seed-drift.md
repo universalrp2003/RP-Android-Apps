@@ -160,16 +160,19 @@ first 616 identical to the audited list.
 
 Four of the 47 were Mexican Spanish stations filed under Tamil FM. The query `name=oli` (ஒலி) is
 trusted to mean Tamil, and the directory matches names inside words: "LOKURA FM 104.5 (**Coli**ma)",
-"… Radióp**oli**s". `usable()` now refuses a station whose only Tamil evidence is the search word
-when that word is not a word of the station's name, unless the station is in India, Sri Lanka,
-Malaysia or Singapore (`searched_name_is_a_word`, `TAMIL_BROADCAST_COUNTRIES`,
-`NameSearchTrustTest`). The four rows were removed by hand before the branch was merged: 659 rows.
+"… Radióp**oli**s". The fetcher now refuses a station whose only Tamil evidence is the search word unless
+that word is a word of the station's name or, when it is longer than three letters, begins one
+("raaga" in "AIR Raagam") (`searched_name_is_a_word`, `tamil_claim`, `NameSearchTrustTest`). The four rows were removed by hand before the branch was merged: 659 rows.
 
 The next run (49324977376) found four more stations, and the list's own tests refused the result
 before the commit step: one of the four was again not Tamil. It had come through the second way in.
 A station whose codec label the directory has wrong is re-checked by asking the stream itself, and
 that re-check trusted the search word without the new rule. Both ways now ask the same function
 (`tamil_claim`). Nothing was committed by that run; this is what the test step in the workflow is for.
+
+The run after that (49326413520) added "Maayboli Marathi" under Tamil FM: the first version of the
+rule excused any station in India, Sri Lanka, Malaysia or Singapore. Being in India does not make a
+station Tamil. The country exception is gone and the row was removed by hand.
 
 **The audited list has the same fault and it was not changed here:** nine Mexican stations and one
 Greek one (`Alexandroupolis Dee Jay 94.8`) are listed under Tamil FM in the list that Radio 1.33

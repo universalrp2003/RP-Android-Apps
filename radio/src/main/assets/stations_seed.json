@@ -7,12 +7,12 @@
 "india_news": 30,
 "tamil": 203,
 "tamil_devotional": 38,
-"tamil_fm": 126,
+"tamil_fm": 125,
 "tamil_news": 4,
 "world_news": 152
 },
-"verifiedCount": 583,
-"total": 663,
+"verifiedCount": 582,
+"total": 662,
 "stations": [
 {
 "id": "486ea90c-e280-45ed-8ea7-03c08a80a826",
@@ -13499,26 +13499,6 @@
 "isCustom": false,
 "verified": true,
 "source": "directory-probe",
-"order": 0
-},
-{
-"id": "535f45c2-5d4b-4bac-aaff-88e85bd445a8",
-"name": "Maayboli Marathi",
-"url": "http://stream.zeno.fm/48kybvzrwfeuv",
-"favicon": "",
-"homepage": "http://www.hitsofbollywood.com/",
-"tags": "",
-"country": "India",
-"countryCode": "IN",
-"state": "Mahārāshtra",
-"language": "",
-"codec": "MP3",
-"bitrate": 64,
-"votes": 2176,
-"category": "tamil_fm",
-"isCustom": false,
-"verified": true,
-"source": "directory",
 "order": 0
 },
 {

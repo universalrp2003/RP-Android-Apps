@@ -363,11 +363,12 @@ class NameSearchTrustTest(unittest.TestCase):
         return self.fetcher.usable(row, "tamil_fm", False, True, searched)
 
     def test_letters_inside_another_word_are_not_a_name(self):
-        for name in ("LOKURA FM 104.5 (Colima) - 104.5 FM - XHTTT-FM",
-                     "LA Q 940 (CDMX) - 940 AM - XEQ-AM - Radiópolis",
-                     "Alexandroupolis Dee Jay 94.8"):
-            country = "GR" if name.startswith("Alex") else "MX"
-            self.assertEqual(self.verdict(self.row(name, country, "spanish"), "oli"),
+        for name, country in (("LOKURA FM 104.5 (Colima) - 104.5 FM - XHTTT-FM", "MX"),
+                              ("LA Q 940 (CDMX) - 940 AM - XEQ-AM - Radiópolis", "MX"),
+                              ("Alexandroupolis Dee Jay 94.8", "GR"),
+                              # Being in India does not make a station Tamil (run 49326413520).
+                              ("Maayboli Marathi", "IN")):
+            self.assertEqual(self.verdict(self.row(name, country), "oli"),
                              (False, "name-inside-another-word"), name)
 
     def test_a_station_really_called_that_is_kept(self):
@@ -376,10 +377,12 @@ class NameSearchTrustTest(unittest.TestCase):
                                         ("Minnal-FM", "GB", "minnal")):
             self.assertEqual(self.verdict(self.row(name, country, "english"), searched), (True, "ok"), name)
 
-    def test_a_station_in_a_tamil_broadcast_country_is_kept(self):
-        for country in sorted(self.fetcher.TAMIL_BROADCAST_COUNTRIES):
-            self.assertEqual(self.verdict(self.row("AIR Raagam", country), "raaga"), (True, "ok"), country)
-        self.assertEqual(self.verdict(self.row("Raagam Hits", "DE"), "raaga"), (False, "name-inside-another-word"))
+    def test_a_longer_search_word_may_begin_a_word_of_the_name(self):
+        for name, searched in (("AIR Raagam", "raaga"), ("MinnalFM", "minnal"), ("Shakthifm Colombo", "shakthi")):
+            self.assertEqual(self.verdict(self.row(name, "DE"), searched), (True, "ok"), name)
+        # ... but not end one, and a short word gets no such allowance.
+        self.assertEqual(self.verdict(self.row("Anuraaga Hits", "IN"), "raaga"), (False, "name-inside-another-word"))
+        self.assertEqual(self.verdict(self.row("Olimpica Stereo", "CO"), "oli"), (False, "name-inside-another-word"))
 
     def test_a_station_that_says_it_is_tamil_needs_no_name(self):
         row = self.row("Thamizholi", "DE", "tamil")
@@ -396,8 +399,7 @@ class NameSearchTrustTest(unittest.TestCase):
             if not station["category"].startswith("tamil") or self.fetcher.tamil_evidence(station):
                 continue
             named = any(self.fetcher.searched_name_is_a_word(station, word) for word in self.fetcher.NAME_IMPLIES_TAMIL)
-            self.assertTrue(named or station.get("countryCode") in self.fetcher.TAMIL_BROADCAST_COUNTRIES,
-                            f"{station['name']} ({station.get('countryCode')}) is listed under {station['category']}")
+            self.assertTrue(named, f"{station['name']} ({station.get('countryCode')}) is listed under {station['category']}")
 
 
 class ShippedSeedTest(unittest.TestCase):

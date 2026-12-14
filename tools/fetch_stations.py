@@ -349,21 +349,20 @@ NAME_IMPLIES_TAMIL = ("tamil", "shakthi", "sooriyan", "minnal", "raaga", "varnam
                       "pondy", "pondicherry", "seithi", "murugan", "bakthi", "kalaignar",
                       "puthiya", "thanthi", "polimer", "news7")
 
-# Where a station found by a Tamil station's name can be taken at its word.
-TAMIL_BROADCAST_COUNTRIES = {"IN", "LK", "MY", "SG"}
-
-
 def searched_name_is_a_word(row, searched):
-    """True when every searched word stands as a word of its own in the station's name.
+    """True when every searched word is a word of the station's name, or begins one.
 
-    The directory's name search matches inside words: "oli" (ஒலி, sound) also returned
-    "LOKURA FM 104.5 (Colima)" and every station of Mexico's "Radiópolis", and nine Mexican and
-    one Greek station were listed under Tamil FM for it.
+    The directory's name search matches anywhere inside a word. "oli" (ஒலி, sound) also
+    returned "LOKURA FM 104.5 (Colima)", every station of Mexico's "Radiópolis" and "Maayboli
+    Marathi"; nine Mexican stations and a Greek one were listed under Tamil FM for it. A
+    searched word of up to three letters has to be the whole word; a longer one may begin it
+    ("raaga" in "AIR Raagam", "minnal" in "MinnalFM").
     """
     name = (row.get("name") or "").lower()
     words = [word for word in (searched or "").lower().split() if word]
     return bool(words) and all(
-        re.search(r"(?<![^\W\d_])" + re.escape(word) + r"(?![^\W\d_])", name) for word in words
+        re.search(r"(?<![^\W\d_])" + re.escape(word) + (r"(?![^\W\d_])" if len(word) <= 3 else ""), name)
+        for word in words
     )
 
 
@@ -374,11 +373,8 @@ def tamil_claim(row, category, trust_tamil=False, searched=None):
     if not trust_tamil:
         return False, "not-tamil"
     # The search word is the only reason to call this station Tamil, so it has to be the
-    # station's name and not letters inside another word, unless the station is in a country
-    # where Tamil is broadcast.
-    country = (row.get("countrycode") or "").strip().upper()
-    if searched is not None and country not in TAMIL_BROADCAST_COUNTRIES \
-            and not searched_name_is_a_word(row, searched):
+    # station's name and not letters inside another word.
+    if searched is not None and not searched_name_is_a_word(row, searched):
         return False, "name-inside-another-word"
     return True, "ok"
 
