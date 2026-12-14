@@ -58,7 +58,13 @@ Source checks on the branch:
 - New JVM tests: `SongToneTest` (9 cases: pure tones land in the right range, a loud bass with a quiet high tone ranks both, silence, the three-piece minimum, reset on a new song and on stop, low sample rates, odd block sizes) and `SavedCurvesTest` (10 cases: name cleaning, reserved names, replace and full list, delete, suggested name, naming the current curve, storage round trip, damaged storage, the size limit). `EqEngineTest` and `EqSettingsCodecTest` lost their LED cases; the engine test now checks that a sample-rate change clears filter state.
 - The `SongTone` arithmetic was also run as a Node transcription before the Kotlin was written: 1 kHz reads Middle, 40 Hz Deep bass, 12 kHz Treble; pink noise is flat within 1.2 dB across the six ranges; white noise rises by about 5 dB per range.
 
-CI results are added below once the runs finish.
+CI on source `a2b1fc9f` (first compile of this code; the agent sandbox has no Kotlin compiler):
+
+- [Candidate verification run 49263408016](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/49263408016) (`app-candidates.yml`): the `equalizer` job passed the source gates, `:equalizer:testDebugUnitTest` (which includes the new `SongToneTest` and `SavedCurvesTest`) and `:equalizer:assembleRelease`. Artifact `equalizer-candidate`.
+- [Build APK run 49263407872](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/49263407872): passed on its first attempt, PulseEQ only (`[pulseeq-114-only]`), publish step skipped. The APK checks passed: version 1.14 / code 15, the equalizer classes and `EqService` present, no install permission.
+- **Candidate file:** artifact `pulseeq-apk` of run 49263407872 (expires 21 December 2026): `PulseEQ-v1.14.apk`, 12,231,329 bytes, SHA-256 `74847e9329e73ccc99080d26e834ee25c8686a82833eb05fe5bae02c22bf698b`, as recorded by that run in `docs/candidate-build-digests.md`. It is signed with the stable key, so it installs over 1.13 in place. The agent could not download it, so the digest was not recomputed independently.
+- Unrelated flake on the same commit: `System App Disabler Candidate APK Build` run 49263407935 failed in "Test and assemble" on attempt 1 and passed on attempt 2 with no change. The only System App Disabler file this commit touches is the copied `SisterApps.kt` (one version string and a comment). The first attempt's log could not be read from the agent sandbox, so the cause is not established.
+- Builds are not byte-reproducible. If 1.14 is published, the public file is a fresh build with its own digest.
 
 **Not verified:** no install on a phone or TV; no audible check; no processor measurement; the dialogs
 were not driven by a UI test; the output-failure recovery cannot be triggered in a unit test and has
