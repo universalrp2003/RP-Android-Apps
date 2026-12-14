@@ -19,6 +19,19 @@ app, starting again on the 1st of every month.
 Details, the table of what is and is not counted, and the limits:
 [tvguard-overlay.md](tvguard-overlay.md#data-use-today-and-this-month).
 
+## The candidate APK
+
+- Built by [run 49212489046](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/49212489046)
+  on 14 December 2026, from the session branch. Open the run page, scroll to **Artifacts**, and
+  download `tvguard-1.5.8-stable-signed-tested-candidate` (a zip holding the APK). GitHub asks
+  for a signed-in account and deletes the artifact on 13 January 2027.
+- APK SHA-256: `e4c57d04d15b1ae2081750964979fb582c8b50232747b7df237901b704ffd8de`
+- Signed with the same key as every published TV Guard, so it installs over 1.5.7.
+- The run's first attempt failed while a unit-test library was being downloaded (a network
+  error, before any TV Guard test ran); the rerun passed. 103 unit tests, lint, and on an
+  Android TV emulator: a differently signed APK was refused, updates from public 1.5.3 and
+  public 1.5.7 kept the launcher data, and the seven remote-navigation tests passed.
+
 ## Decisions made without asking, each easy to change
 
 1. **The pill shows today's figure**, not this month's and not "since the TV was switched on".
