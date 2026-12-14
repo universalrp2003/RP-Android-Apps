@@ -22,7 +22,16 @@ Details, the table of what is and is not counted, and the limits:
 
 ## The candidate APK
 
-The 1.5.9 build is recorded here once its signed-candidate run has passed.
+- Built by [run 49216784500](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/49216784500)
+  on 14 December 2026, from the session branch. Open the run page, scroll to **Artifacts**, and
+  download `tvguard-1.5.9-stable-signed-tested-candidate` (a zip holding the APK). GitHub asks
+  for a signed-in account and deletes the artifact on 13 January 2027.
+- APK SHA-256: `270bd35868187ee5175d5d55d4708f3a4def89d498e5fce33f5dcc5047b858e0`
+- Signed with the same key as every published TV Guard, so it installs over 1.5.7 and over the
+  1.5.8 test build.
+- Passed on the first attempt: 104 unit tests, lint, and on an Android TV emulator a differently
+  signed APK was refused, updates from public 1.5.3 and public 1.5.7 kept the launcher data, and
+  the eight remote-navigation tests passed.
 
 ## Decisions made without asking, each easy to change
 
