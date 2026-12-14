@@ -1,0 +1,1 @@
+The browser remote now lists the apps of the TV it is opened from, and adds a touch pad, Restart and Power off. Today's and this month's data use are on the status strip and in Tools. Hub controls can no longer be triggered by a link or another website. Keys in other apps, Restart and Power off need root or Shizuku; when the remote switch is on it now uses Shizuku for them.

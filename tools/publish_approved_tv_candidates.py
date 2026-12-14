@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Publish one owner-authorized, immutable signed candidate after provenance rechecks.
 
-This is a manual-only publisher for exactly the App Disabler 0.5.5 or TV Guard 1.5.7
+This is a manual-only publisher for exactly the App Disabler 0.5.5 or TV Guard 1.5.10
 candidate pinned below. It never builds or retags APKs; each dispatch publishes one app.
 """
 from __future__ import annotations
@@ -34,6 +34,7 @@ CANDIDATES = {
         'artifact_sha256': 'b2ca1e63249492094e595fdaebdc95a94c68bb8c0492e53df7f715ae141f0bf6',
         'apk_sha256': 'bb5c75c2d3258346b0d7352537ebd73fc8e1b133fc22f7f59101ae3d90fad7a0',
         'apk_bytes': 11701525,
+        'physical_device_test': False,
         'package': 'com.universalrp.appdisabler',
         'version': '0.5.5',
         'version_code': 11,
@@ -43,26 +44,31 @@ CANDIDATES = {
         'notes': 'releases/system-app-disabler-v0.5.5.md',
     },
     'tvguard': {
-        'authorization': 'docs/tvguard-v1.5.7-publication-authorization.json',
-        'run': 48029897863,
-        'source': 'adc30dc15fe7d39ff13a7bcbacdab15769f98554',
+        'authorization': 'docs/tvguard-v1.5.10-publication-authorization.json',
+        'run': 49225817824,
+        'source': '59c3b819ba43287a01953ea4f4178bee923655d7',
         'workflow': '.github/workflows/tvguard-candidate.yml',
         'job': 'Verify a stable-signed TV candidate and update continuity',
         'steps': ('Verify release unit tests and exact APK identities',
                   'Exact signed APK, mismatch, same-key upgrade and TV navigation',
                   'Record the exact verified candidate', 'Offer only the exact tested candidate'),
-        'artifact_id': 16153574084,
-        'artifact_name': 'tvguard-1.5.7-stable-signed-tested-candidate',
-        'artifact_sha256': 'f122648778c1bc75eb83cdc03ae4926db468f42e7d1b4c702e7cdcc74d0f215f',
-        'apk_sha256': None,
+        'artifact_id': 16723552439,
+        'artifact_name': 'tvguard-1.5.10-stable-signed-tested-candidate',
+        'artifact_sha256': 'f14a2d70a912045e672ce1585ede3343d5c7288e28d1f5f430c8e6155717fa56',
+        # The digest the candidate run reported for the APK inside the archive. The length is
+        # taken from the receipt in the archive and checked against the bytes.
+        'apk_sha256': '86abb798d7170e6e4c94fb4a314f0e3d0fa8111db696b91c6543e165d64d3e74',
         'apk_bytes': None,
+        'candidate_file': 'Android-TV-Guard-1.5.10-signed-candidate',
+        # The owner installed this candidate on a TV and reported the result; see the authorization file.
+        'physical_device_test': True,
         'package': 'com.universalrp.tvguard',
-        'version': '1.5.7',
-        'version_code': 14,
-        'tag': 'tvguard-v1.5.7',
-        'apk_name': 'Android-TV-Guard-v1.5.7.apk',
-        'title': 'Android TV Guard 1.5.7',
-        'notes': 'releases/tvguard-v1.5.7.md',
+        'version': '1.5.10',
+        'version_code': 17,
+        'tag': 'tvguard-v1.5.10',
+        'apk_name': 'Android-TV-Guard-v1.5.10.apk',
+        'title': 'Android TV Guard 1.5.10',
+        'notes': 'releases/tvguard-v1.5.10.md',
     },
 }
 
@@ -123,8 +129,12 @@ def verify_candidate(app: str, repo: str, work: Path) -> tuple[dict, Path, str]:
     }.items():
         if authorization.get(key) != expected:
             raise ValueError(f'Publication authorization/pin drift for {key}: {authorization.get(key)!r}')
-    if authorization.get('physical_device_test') is not False:
-        raise ValueError('The publication record must accurately state that no physical-device test was made')
+    # The record must say what was really done: no physical-device test for a candidate that had
+    # none, and for one the owner tried on a device, a written account of that test.
+    if authorization.get('physical_device_test') is not pin['physical_device_test']:
+        raise ValueError('The publication record and the pin disagree on whether a physical-device test was made')
+    if pin['physical_device_test'] and not str(authorization.get('physical_device_test_note', '')).strip():
+        raise ValueError('A physical-device test must be described in the publication record')
     if app == 'tvguard' and authorization.get('emulator_candidate_test') is not True:
         raise ValueError('The TV candidate must retain its exact-emulator-test evidence')
 
@@ -179,15 +189,12 @@ def verify_candidate(app: str, repo: str, work: Path) -> tuple[dict, Path, str]:
                 raise ValueError('Disabler artifact must contain exactly the pinned release APK')
             apk_bytes = archive.read(apks[0])
         else:
-            expected = {
-                'Android-TV-Guard-1.5.7-signed-candidate.apk',
-                'Android-TV-Guard-1.5.7-signed-candidate.sha256',
-                'verification.json',
-            }
+            candidate_file = pin['candidate_file']
+            expected = {candidate_file + '.apk', candidate_file + '.sha256', 'verification.json'}
             if set(by_name) != expected or len(members) != len(expected):
                 raise ValueError('TV artifact contents differ from the exact candidate receipt bundle')
-            apk_bytes = archive.read(by_name['Android-TV-Guard-1.5.7-signed-candidate.apk'])
-            listed_sha = archive.read(by_name['Android-TV-Guard-1.5.7-signed-candidate.sha256']).decode().split()[0]
+            apk_bytes = archive.read(by_name[candidate_file + '.apk'])
+            listed_sha = archive.read(by_name[candidate_file + '.sha256']).decode().split()[0]
             receipt = json.loads(archive.read(by_name['verification.json']))
             receipt_pins = {
                 'package': pin['package'], 'versionName': pin['version'],
@@ -203,6 +210,8 @@ def verify_candidate(app: str, repo: str, work: Path) -> tuple[dict, Path, str]:
                 raise ValueError('TV candidate receipt mismatch: ' + '; '.join(receipt_mismatches))
             if listed_sha != receipt.get('apkSha256') or len(apk_bytes) != receipt.get('apkBytes'):
                 raise ValueError('TV candidate member bytes do not match the included receipt')
+            if pin['apk_sha256'] is not None and listed_sha != pin['apk_sha256']:
+                raise ValueError('TV candidate receipt names a different APK than the publication pin')
             pin['apk_sha256'] = listed_sha
             pin['apk_bytes'] = len(apk_bytes)
 
@@ -302,7 +311,9 @@ def publish(app: str, *, publish_release: bool):
         f"- Candidate run: [{pin['run']}](https://github.com/{repo}/actions/runs/{pin['run']})\n"
         f"- Asset: `{pin['apk_name']}` ({asset['size']:,} bytes)\n"
         f"- SHA-256: `{apk_sha}`\n"
-        f"- Physical-device test: not performed for these exact APK bytes.\n"
+        + ("- Physical-device test: the owner installed this candidate on one TV; see the release notes.\n"
+           if pin['physical_device_test'] else
+           "- Physical-device test: not performed for these exact APK bytes.\n") +
         f"- Release: {release['html_url']}\n"
     )
     summary_path = os.environ.get('GITHUB_STEP_SUMMARY')
