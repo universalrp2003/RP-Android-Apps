@@ -433,6 +433,41 @@ class TvRemoteFocusTest {
         compose.onNodeWithTag("home-first-app").assertIsFocused()
     }
 
+    /**
+     * "Where to find total usage?" - the first test build showed the totals as one small grey
+     * line that the owner could not find on the TV. They are now a card in Tools, present while
+     * the status pill is on, and its screen is walked with the remote: the back button, today's
+     * total, this month's total to its right, and the explanation below them.
+     */
+    @Test
+    fun dataUsageOpensFromToolsAndDpadReachesBothTotals() {
+        awaitFocus("home-first-app")
+        compose.onNodeWithTag("tab-tools").performClick()
+        // The pill is off in lightweight mode, and so is the card: nothing is being counted.
+        compose.onNodeWithTag("tools-shizuku").assertExists()
+        compose.onNodeWithTag("tools-data-usage").assertDoesNotExist()
+        sendLauncherHomeIntent()
+
+        enableFeature(TvFeature.STATUS_OVERLAY)
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodes(hasTestTag("tools-data-usage")).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("tools-data-usage").assert(SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick))
+        compose.onNodeWithTag("tools-data-usage").performClick()
+        awaitFocus("data-usage-back")
+        press("data-usage-back", Key.DirectionDown, "data-usage-today")
+        press("data-usage-today", Key.DirectionRight, "data-usage-month")
+        press("data-usage-month", Key.DirectionLeft, "data-usage-today")
+        press("data-usage-today", Key.DirectionDown, "data-usage-note")
+        // The explanation is the end of the screen: Down stays put, Up goes back to the totals.
+        press("data-usage-note", Key.DirectionDown, "data-usage-note")
+        press("data-usage-note", Key.DirectionUp, "data-usage-today")
+        press("data-usage-today", Key.DirectionUp, "data-usage-back")
+        sendLauncherHomeIntent()
+        compose.onNodeWithTag("data-usage-back").assertDoesNotExist()
+        compose.onNodeWithTag("home-first-app").assertIsFocused()
+    }
+
     @Test
     fun networkAndAboutHeadersLeadIntoTheirOwnContent() {
         enableFeature(TvFeature.NETWORK_TOOLS)

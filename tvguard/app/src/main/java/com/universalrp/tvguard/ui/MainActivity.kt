@@ -72,6 +72,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -225,7 +226,8 @@ enum class ToolsSubView {
     ABOUT,
     EXPERT,
     SECURITY,
-    SHIZUKU
+    SHIZUKU,
+    DATA_USAGE
 }
 
 /** Lazy items and Dialog windows can attach after the first composition. */
@@ -351,6 +353,10 @@ fun TvGuardMainScreen(activity: MainActivity) {
             runningApps = emptyList()
         }
         if (!settings.enabled(TvFeature.STATUS_OVERLAY)) tempPill = null
+        // Data use is counted by the pill, so its screen goes when the pill does.
+        if (!settings.enabled(TvFeature.STATUS_OVERLAY) && toolsSubView == ToolsSubView.DATA_USAGE) {
+            toolsSubView = ToolsSubView.OVERVIEW
+        }
         if (!settings.enabled(TvFeature.HARDWARE_AUDIT)) hardwareReport = null
         if (!settings.enabled(TvFeature.NETWORK_TOOLS) && toolsSubView == ToolsSubView.NETWORK) {
             toolsSubView = ToolsSubView.OVERVIEW
@@ -716,6 +722,7 @@ fun TvGuardMainScreen(activity: MainActivity) {
                                     onOpenAbout = { toolsSubView = ToolsSubView.ABOUT },
                                     onOpenSecurity = { toolsSubView = ToolsSubView.SECURITY },
                                     onOpenShizuku = { toolsSubView = ToolsSubView.SHIZUKU },
+                                    onOpenDataUsage = { toolsSubView = ToolsSubView.DATA_USAGE },
                                     onSetDefaultLauncher = { promptSetDefaultLauncher(context) },
                                     // Ask before opening a system screen, and explain why.
                                     // One tap goes straight to the system page: the extra
@@ -910,6 +917,10 @@ fun TvGuardMainScreen(activity: MainActivity) {
 
                             ToolsSubView.SHIZUKU -> {
                                 TvShizukuDiagnosticsView(context, onBack = { toolsSubView = ToolsSubView.OVERVIEW })
+                            }
+
+                            ToolsSubView.DATA_USAGE -> {
+                                TvDataUsageView(onBack = { toolsSubView = ToolsSubView.OVERVIEW })
                             }
 
                             ToolsSubView.SECURITY -> {
@@ -1749,6 +1760,7 @@ fun TvToolsView(
     onOpenAbout: () -> Unit,
     onOpenSecurity: () -> Unit,
     onOpenShizuku: () -> Unit,
+    onOpenDataUsage: () -> Unit,
     onSetDefaultLauncher: () -> Unit,
     onGrantStorage: () -> Unit,
     overlayPlacement: OverlayPlacement,
@@ -1787,9 +1799,15 @@ fun TvToolsView(
                     .focusProperties { down = FocusRequester.Default }
             )
         }
+        // Data usage is the first card whenever the status pill is on, because the pill is what
+        // counts it: today's figure on the card, today and this month on the screen it opens.
         // Optional read-only diagnostics have their own explicit switch and do not require Expert.
         item {
-            Row(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (settings.enabled(TvFeature.STATUS_OVERLAY)) {
+                    TvActionCard(stringResource(R.string.data_usage_title), dataUsageCardSubtitle(rememberDataUsage()),
+                        Icons.Default.SwapVert, Color(0xFF34D399), onOpenDataUsage, Modifier.weight(1f).testTag("tools-data-usage"))
+                }
                 TvActionCard(stringResource(R.string.shizuku_title), stringResource(R.string.shizuku_subtitle),
                     Icons.Default.Info, Color(0xFF38BDF8), onOpenShizuku, Modifier.weight(1f).testTag("tools-shizuku"))
             }
@@ -1839,10 +1857,6 @@ fun TvToolsView(
                         Modifier.testTag("overlay-down").focusRequester(placementDown)
                             .focusProperties { down = placementDown })
                 }
-                // Today's and this month's data use: the same figures the pill shows, kept in
-                // the app. Plain text, so it adds nothing to the remote's focus path.
-                Spacer(Modifier.height(6.dp))
-                TvDataUsageTotals()
             }
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

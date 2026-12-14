@@ -169,7 +169,7 @@
     <string name="overlay_notification_title">நிலை மேலடுக்கு இயக்கத்தில் உள்ளது</string>
     <string name="overlay_notification_text">மற்ற ஆப்களின் மேல் CPU பயன்பாடு, கிடைக்கும் RAM, சேமிப்பகம், நெட்வொர்க் தரம், இன்றைய டேட்டா பயன்பாடு காட்டப்படுகிறது.</string>
     <string name="feature_status_overlay">மற்ற ஆப்களின் மேல் நிலைக் காட்டி</string>
-    <string name="feature_status_overlay_desc">திரையின் மேலே ஒரே வரியில் ஆறு அளவுகளைக் காட்டும்: செயலி சுமை, இலவச RAM, இலவச சேமிப்பு, வெப்பநிலை, இணையத் தரம் மற்றும் இன்றைய டேட்டா பயன்பாடு (பதிவிறக்கம் ↓, பதிவேற்றம் ↑). இன்றைய மற்றும் இந்த மாத மொத்தம் கருவிகள் திரையில் சேமிக்கப்படும்; மாத மொத்தம் 1-ஆம் தேதி மீண்டும் தொடங்கும். "மற்ற ஆப்களுக்கு மேல் காட்டு" அனுமதி தேவை.</string>
+    <string name="feature_status_overlay_desc">திரையின் மேலே ஒரே வரியில் ஆறு அளவுகளைக் காட்டும்: செயலி சுமை, இலவச RAM, இலவச சேமிப்பு, வெப்பநிலை, இணையத் தரம் மற்றும் இன்றைய டேட்டா பயன்பாடு (பதிவிறக்கம் ↓, பதிவேற்றம் ↑). இன்றைய மற்றும் இந்த மாத மொத்தம் கருவிகள் &amp; அமைப்புகள் → டேட்டா பயன்பாடு என்பதில் இருக்கும்; மாத மொத்தம் 1-ஆம் தேதி மீண்டும் தொடங்கும். "மற்ற ஆப்களுக்கு மேல் காட்டு" அனுமதி தேவை.</string>
     <string name="overlay_permission_needed">மேலடுக்குக்கு "மற்ற ஆப்களின் மேல் காட்ட" அனுமதி தேவை.</string>
     <string name="overlay_permission_grant">மேலடுக்கு அனுமதியைத் திற</string>
     <string name="overlay_blocked_note">DRM வீடியோ மற்றும் சில அமைப்பு உரையாடல்கள் போன்ற பாதுகாப்பான திரைகளில் ஆண்ட்ராய்டு மேலடுக்குகளை மறைக்கும். இதற்கு ஆதரவான தீர்வு இல்லை, எனவே அவற்றில் காட்டி தெரியாமல் போகலாம்.</string>
@@ -237,10 +237,19 @@
     <string name="btn_delete">நீக்கு</string>
     <string name="overlay_internal_available">%1$s</string>
     <!-- டேட்டா பயன்பாடு: இன்று மற்றும் இந்த மாதம். அளவுகள் ("500 MB ↓ 345 MB ↑") மொழிபெயர்க்கப்படாது. -->
-    <string name="data_usage_totals">இன்றைய டேட்டா பயன்பாடு: %1$s · இந்த மாதம்: %2$s</string>
-    <string name="data_usage_reading">டேட்டா பயன்பாடு: படிக்கப்படுகிறது…</string>
-    <string name="data_usage_unavailable">டேட்டா பயன்பாடு: இந்த டிவி தன் நெட்வொர்க் எண்ணிக்கைகளை வழங்கவில்லை.</string>
-    <string name="data_usage_note">↓ பதிவிறக்கம், ↑ பதிவேற்றம். நிலைக் காட்டி இயக்கத்தில் இருக்கும்போது, உள்ளூர் நெட்வொர்க் போக்குவரத்து உட்பட முழு டிவிக்கும் Android கணக்கிடும் அளவு. மாத மொத்தம் 1-ஆம் தேதி மீண்டும் தொடங்கும். உங்கள் இணைய நிறுவனத்தின் கணக்கு வேறுபடலாம்.</string>
+    <string name="data_usage_title">டேட்டா பயன்பாடு</string>
+    <string name="data_usage_card_today">இன்று %1$s</string>
+    <string name="data_usage_reading">படிக்கப்படுகிறது…</string>
+    <string name="data_usage_card_unavailable">இந்த டிவி வழங்கவில்லை</string>
+    <string name="data_usage_unavailable">இந்த டிவி தன் நெட்வொர்க் எண்ணிக்கைகளை வழங்கவில்லை; அதனால் டேட்டா பயன்பாட்டைக் காட்ட முடியாது.</string>
+    <string name="data_usage_today">இன்று</string>
+    <string name="data_usage_today_hint">நள்ளிரவில் மீண்டும் தொடங்கும்</string>
+    <string name="data_usage_month">இந்த மாதம்</string>
+    <string name="data_usage_month_hint">ஒவ்வொரு மாதமும் 1-ஆம் தேதி மீண்டும் தொடங்கும்</string>
+    <string name="data_usage_download">பதிவிறக்கம் ↓</string>
+    <string name="data_usage_upload">பதிவேற்றம் ↑</string>
+    <string name="data_usage_total">மொத்தம்</string>
+    <string name="data_usage_note">முழு டிவிக்குமான Android எண்ணிக்கை: எல்லா ஆப்களும் சேர்த்து, உள்ளூர் நெட்வொர்க் போக்குவரத்தும் உட்பட. நிலைக் காட்டி இயக்கத்தில் இருக்கும்போது, இந்த வசதி முதலில் இயக்கப்பட்டதிலிருந்து கணக்கிடப்படும். உங்கள் இணைய வழங்குநரின் எண்ணிக்கை வேறுபடலாம்.</string>
     <string name="storage_honest_free">உள் சேமிப்பு இருப்பு (Android)</string>
     <string name="running_recent">சமீபத்திய பயன்பாடு</string>
     <string name="shizuku_title">ஷிசுகு விவரங்கள்</string>

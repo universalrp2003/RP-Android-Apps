@@ -7,6 +7,9 @@ import java.time.ZoneId
 data class DataBytes(val down: Long, val up: Long) {
     operator fun plus(other: DataBytes): DataBytes = DataBytes(down + other.down, up + other.up)
 
+    /** Download and upload together, which is what an internet plan's allowance counts. */
+    val total: Long get() = down + up
+
     companion object {
         val ZERO = DataBytes(0L, 0L)
     }

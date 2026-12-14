@@ -733,11 +733,19 @@ into the app: **"actually you can use the same data from that websites. it must 
   and `publish-verified-2026-12-06-candidates.yml`** — fix each before publishing that app from a branch
   other than `main`. Never run **SMS Guard stable release** again for 1.1.26.
 
-## Android TV Guard 1.5.8 candidate — data use on the pill (13 December 2026)
+## Android TV Guard 1.5.9 candidate — data use on the pill (13–14 December 2026)
 
 - **Request:** download/upload next to the internet-quality word (`500 MB ↓ 345 MB ↑`), today's and this
-  month's totals kept in the app, month restarting on the 1st. Candidate only: version 1.5.8 / code 15,
-  `publishedVersion` stays `1.5.7`. Notes for the owner: `docs/tvguard-1.5.8-candidate.md`.
+  month's totals kept in the app, month restarting on the 1st. Candidate only: version 1.5.9 / code 16,
+  `publishedVersion` stays `1.5.7`. Notes for the owner: `docs/tvguard-1.5.9-candidate.md`.
+- **Owner's TV test of the first build (1.5.8 / code 15, 14 December):** the pill reading worked
+  (`31 KB ↓ 24 KB ↑` right of `good`), but "Where to find total usage there is no extra menu in settings".
+  The totals were a 13sp grey line under the `Pill: …` row. **Lesson: on a TV, anything the owner is meant
+  to find must be a card that takes focus, not a line of text.** 1.5.9 replaced the line with a
+  **Data usage** card (first card in Tools while the pill is on, `tools-data-usage`) and a screen
+  (`TvDataUsageView`, `ToolsSubView.DATA_USAGE`) with Today / This month × Download, Upload, Total.
+  `TvRemoteFocusTest` now has **eight** cases; the new one is pinned in `tvguard-candidate.yml` and
+  `signed_candidate_smoke.sh` like the other seven.
 - **Source of the numbers is `TrafficStats` (whole TV, since boot), on purpose.** `NetworkStatsManager`
   would need the usage-access page, which many TV boxes lack. Consequences that must stay stated wherever
   the feature is described: local-network traffic is included; it is not the provider's figure.
@@ -759,5 +767,5 @@ into the app: **"actually you can use the same data from that websites. it must 
   itself and updates from the public 1.5.3 and 1.5.7 **release assets**, which do not expire. When a new
   version is published, add its release asset there; never depend on a run artifact again.
 - Publishing TV Guard still goes through `tools/publish_approved_tv_candidates.py`, which is pinned to
-  1.5.7. It was not touched. Do not publish 1.5.8 before the owner has tested the candidate on the TV.
+  1.5.7. It was not touched. Do not publish 1.5.9 before the owner has tested the candidate on the TV.
 

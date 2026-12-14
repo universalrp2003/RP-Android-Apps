@@ -249,4 +249,13 @@ class DataUsageRulesTest {
         // A TV without counters says so instead of showing a zero that looks measured.
         assertEquals("-- ↓ -- ↑", DataUsageFormat.pair(null))
     }
+
+    @Test
+    fun theTotalIsDownloadAndUploadTogether() {
+        // The Data usage screen shows this as "Total": 500 MB down and 345 MB up is 845 MB.
+        val used = DataBytes(mb(500), mb(345))
+        assertEquals(mb(845), used.total)
+        assertEquals("845 MB", DataUsageFormat.amount(used.total))
+        assertEquals(0L, DataBytes.ZERO.total)
+    }
 }

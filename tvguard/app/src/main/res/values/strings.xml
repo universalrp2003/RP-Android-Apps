@@ -169,7 +169,7 @@
     <string name="overlay_notification_title">Status overlay is on</string>
     <string name="overlay_notification_text">Showing CPU load, available RAM, storage, network quality and today\'s data use over other apps.</string>
     <string name="feature_status_overlay">Status pill over other apps</string>
-    <string name="feature_status_overlay_desc">Draws six readings on one line at the top of the screen: processor load, free RAM, free storage, temperature, internet quality and today\'s data use (download ↓, upload ↑). Today\'s and this month\'s totals are kept in Tools and the month restarts on the 1st. Needs "Display over other apps". Secure or system screens may hide it.</string>
+    <string name="feature_status_overlay_desc">Draws six readings on one line at the top of the screen: processor load, free RAM, free storage, temperature, internet quality and today\'s data use (download ↓, upload ↑). Today\'s and this month\'s totals are under Tools &amp; Settings → Data usage; the month restarts on the 1st. Needs "Display over other apps". Secure or system screens may hide it.</string>
     <string name="overlay_permission_needed">Allow "display over other apps" to use the overlay.</string>
     <string name="overlay_permission_grant">Open overlay permission</string>
     <string name="overlay_blocked_note">Android hides overlays over secure or system screens such as DRM video and some dialogs. There is no supported workaround, so the pill may not appear there.</string>
@@ -237,10 +237,19 @@
     <string name="btn_delete">Delete</string>
     <string name="overlay_internal_available">%1$s</string>
     <!-- Data use: today and this month. The amounts ("500 MB ↓ 345 MB ↑") are not translated. -->
-    <string name="data_usage_totals">Data used today: %1$s · This month: %2$s</string>
-    <string name="data_usage_reading">Data used: reading…</string>
-    <string name="data_usage_unavailable">Data used: this TV does not report its network counters.</string>
-    <string name="data_usage_note">↓ download, ↑ upload. Android\'s count for the whole TV, local-network traffic included, while the status pill is on. The month restarts on the 1st. Your internet provider\'s figure can differ.</string>
+    <string name="data_usage_title">Data usage</string>
+    <string name="data_usage_card_today">Today %1$s</string>
+    <string name="data_usage_reading">Reading…</string>
+    <string name="data_usage_card_unavailable">Not reported by this TV</string>
+    <string name="data_usage_unavailable">This TV does not report its network counters, so data use cannot be shown.</string>
+    <string name="data_usage_today">Today</string>
+    <string name="data_usage_today_hint">Starts again at midnight</string>
+    <string name="data_usage_month">This month</string>
+    <string name="data_usage_month_hint">Starts again on the 1st of every month</string>
+    <string name="data_usage_download">Download ↓</string>
+    <string name="data_usage_upload">Upload ↑</string>
+    <string name="data_usage_total">Total</string>
+    <string name="data_usage_note">Android\'s count for the whole TV: every app together, local-network traffic included. It is counted while the status pill is on, starting from when this feature was first switched on. Your internet provider\'s figure can differ.</string>
     <string name="storage_honest_free">Internal available (Android)</string>
     <string name="running_recent">Recent activity</string>
     <string name="shizuku_title">Shizuku diagnostics</string>

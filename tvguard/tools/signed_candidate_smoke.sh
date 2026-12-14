@@ -6,7 +6,7 @@ set -euo pipefail
 work="$RUNNER_TEMP/tvguard-signed-candidate"
 old="$RUNNER_TEMP/tvguard-old-debug/tvguard-debug.apk"
 fixture="$work/synthetic-older-same-key.apk"
-candidate="$work/Android-TV-Guard-1.5.8-signed-candidate.apk"
+candidate="$work/Android-TV-Guard-1.5.9-signed-candidate.apk"
 public="$RUNNER_TEMP/tvguard-public-baseline/Android-TV-Guard-v1.5.3.apk"
 public157="$RUNNER_TEMP/tvguard-public-157/Android-TV-Guard-v1.5.7.apk"
 test_apk="$work/tvguard-release-androidTest.apk"
@@ -65,7 +65,8 @@ python3 tvguard/tools/verify_instrumentation.py "$work/tv-focus.log" \
   --test networkAndAboutHeadersLeadIntoTheirOwnContent \
   --test appendedExpertSwitchesAreReachableScrolledAndOffByDefault \
   --test securityAuditOpensFromToolsAndDpadReachesActions \
-  --test shizukuDiagnosticsSwitchWorksWithoutServiceUsingRemote
+  --test shizukuDiagnosticsSwitchWorksWithoutServiceUsingRemote \
+  --test dataUsageOpensFromToolsAndDpadReachesBothTotals
 
 # Check the platform internal storage API against the running exact candidate.
 adb shell am instrument -w -r -e class com.universalrp.tvguard.InternalStorageInstrumentationTest "$runner" |
@@ -108,4 +109,4 @@ test "${#installed_paths[@]}" -eq 1
 installed_sha="$(adb shell sha256sum "${installed_paths[0]}" | tr -d '\r' | awk '{print $1}')"
 candidate_sha="$(sha256sum "$candidate" | awk '{print $1}')"
 test "$installed_sha" = "$candidate_sha"
-echo "::notice title=Signed TV Guard emulator checks::Different-signature replacement rejected; synthetic, public 1.5.3 and public 1.5.7 same-key updates preserved synthetic favorites, hidden apps, feature choices and a private file; seven TV focus tests passed on the exact candidate APK, with the tile options opened by the Menu key now that the held-OK long press has been removed."
+echo "::notice title=Signed TV Guard emulator checks::Different-signature replacement rejected; synthetic, public 1.5.3 and public 1.5.7 same-key updates preserved synthetic favorites, hidden apps, feature choices and a private file; eight TV focus tests passed on the exact candidate APK, with the tile options opened by the Menu key now that the held-OK long press has been removed."

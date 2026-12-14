@@ -4,7 +4,7 @@ The strip draws six readings on top of whatever is on screen:
 
 **processor load · free RAM · free storage · temperature · internet quality · today's data use**
 
-The sixth, data use, is new in the **1.5.8 candidate** (not yet published); 1.5.7 and earlier
+The sixth, data use, is new in the **1.5.9 candidate** (not yet published); 1.5.7 and earlier
 show the first five.
 
 It is off by default. It sits at the **top** of the screen, on one line, with no panel behind
@@ -40,7 +40,7 @@ to the top.
 | Free storage | `26.0 GB` | `StorageManager` volumes, largest real one | **Changed in 1.4.** This used to read the data partition alone, which is a small slice of the drive: a 16 GB TV showed "26.0 GB free", which cannot be true. The figure now comes from the roomiest volume that exists, and a value larger than its own capacity is rejected rather than shown. |
 | Temperature | `43.2 °C` | `/sys/class/thermal/thermal_zone*`, hottest readable zone | **Not every TV exposes a sensor.** Many OEM builds expose none to an unprivileged app, and some report `0`, which means uncalibrated rather than 0 °C. Then the strip shows `-- °C`. This is the SoC sensor, not room temperature. |
 | Internet quality | `good` / `medium` / `bad` | Real TCP latency to public DNS, about every 15 s | Actual round-trip latency, not download speed. `offline` means no usable connection. Shows `--` when nothing can be measured. |
-| Data use today (**1.5.8 candidate**) | `500 MB ↓ 345 MB ↑` | Android's whole-TV byte counters (`TrafficStats`), about every 5 s | Download first, then upload. Every app and every connection on the TV, **local-network traffic included**; not what one app used and not necessarily what the internet provider bills. White, never coloured: it is an amount, not a verdict. `-- ↓ -- ↑` when the TV keeps no counters. See [below](#data-use-today-and-this-month). |
+| Data use today (**1.5.9 candidate**) | `500 MB ↓ 345 MB ↑` | Android's whole-TV byte counters (`TrafficStats`), about every 5 s | Download first, then upload. Every app and every connection on the TV, **local-network traffic included**; not what one app used and not necessarily what the internet provider bills. White, never coloured: it is an amount, not a verdict. `-- ↓ -- ↑` when the TV keeps no counters. See [below](#data-use-today-and-this-month). |
 | Security shield (opt-in, **1.5.2**) | `secure` / `review` / `alert` | The Security audit's five findings, sampled about every 60 s | Off by default. Turned on inside **Expert settings → Security audit**; adds a sixth cell and needs the pill on. See [tvguard-security-audit.md](tvguard-security-audit.md). |
 
 Internet quality is a single colour-coded word on purpose: it carries the meaning without
@@ -61,12 +61,18 @@ A reading that cannot be measured is shown in grey, never as a guessed green val
 
 ## Data use: today and this month
 
-*1.5.8 candidate. Not published; the description below is what the code does and what its unit
-tests check, not yet something seen on a real TV.*
+*1.5.9 candidate, not published. The owner saw the strip reading on a real TV with the 1.5.8
+test build (14 December 2026: `31 KB ↓ 24 KB ↑` right of `good`). Everything else below is what
+the code does and what its tests check.*
 
 **Where it shows.** On the strip, directly right of the internet-quality word: today's download
-and upload. In **Tools & Settings**, under the `Pill: …` row: one line with today's figure and
-this month's total.
+and upload. In **Tools & Settings**, the first card is **Data usage** (shown while the strip is
+on) with today's figure on it; pressing OK opens a screen with **Today** and **This month** side
+by side, each with Download ↓, Upload ↑ and Total.
+
+The 1.5.8 test build showed the totals only as one small grey line under the `Pill: …` row. On
+the TV the owner could not find it ("Where to find total usage there is no extra menu in
+settings"), so 1.5.9 replaced that line with the card and the screen.
 
 **When it starts again.** Today's figure at midnight; the month's total on the 1st. Both follow
 the TV's own time zone. There is no button to reset them and no way to choose a different day of
@@ -88,7 +94,7 @@ to standby, shuts down or the strip is closed. Nothing is sent anywhere.
 | The strip is on | Everything the TV sends and receives is counted, about every 5 seconds. |
 | The strip was off for a while, the TV stayed on | The next reading catches up. If the gap stayed inside one day it counts for today and the month; if it crossed midnight, for the month only; if it crossed the 1st, it is **not counted**, because how much belongs to the new month cannot be known. |
 | The TV was restarted or unplugged | Android's counters restart from zero. Everything since the restart is counted. What was used in the up-to-30 seconds before a sudden power cut is lost. |
-| The very first reading after installing 1.5.8 | Only marks the starting point. Earlier use is not claimed. |
+| The very first reading after the feature is first switched on | Only marks the starting point. Earlier use is not claimed. |
 | The TV's clock is not set yet (many boxes start in 1970 or on their firmware's date after a power cut) | Nothing is changed until the clock shows a date on or after 1 December 2026; then everything since the restart is counted at once. Without this rule a wrong date would look like a new month and empty the totals at every power-on. |
 | The counters jump backwards without a restart (some TVs do this when Wi-Fi or a VPN reconnects) | Nothing is added for that reading; counting continues from the new value. |
 | The TV keeps no such counters | The strip shows `-- ↓ -- ↑` and Tools says so. |

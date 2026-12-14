@@ -2,11 +2,11 @@
 
 This file indexes all published **RP Ideas** Android applications at [`universalrp2003.github.io/RP-Android-Apps/`](https://universalrp2003.github.io/RP-Android-Apps/): actively maintained utilities including **SMS Guard / குறுஞ்செய்தி காவலன்**, **Live Guard / CleanSweep**, **Ramesh Radio / தமிழன் வானொலி**, **PulseEQ**, **RP Vocal Remover Studio**, **Oor Arivippu / ஊர் அறிவிப்பு**, plus **Vasanthi AI**, **Elderly Launcher**, **DailyVault**, and the separately published **Secret Message / இரகசிய செய்தி** (not independently security-reviewed) and **Android TV Guard / டிவி காவலன்** for Android TV. App-specific details, installation notes and verified APK digests are linked below. Historical GitHub Releases, tags and assets remain available even when no longer represented in the active source tree.
 
-## Candidate, not published — Android TV Guard 1.5.8 / code 15 (13 December 2026)
+## Candidate, not published — Android TV Guard 1.5.9 / code 16 (14 December 2026)
 
-- **Data use on the status pill.** Directly right of the internet-quality word the pill now shows today's download and upload, for example `500 MB ↓ 345 MB ↑`. Tools & Settings shows today's figure and this month's total. Today starts again at midnight and the month on the 1st, in the TV's time zone; both survive standby and a restart.
+- **Data use on the status pill.** Directly right of the internet-quality word the pill now shows today's download and upload, for example `500 MB ↓ 345 MB ↑`. While the pill is on, Tools & Settings has a **Data usage** card showing today's figure; it opens a screen with download, upload and total for today and for this month. Today starts again at midnight and the month on the 1st, in the TV's time zone; both survive standby and a restart.
 - The figures are Android's whole-TV byte counters: every app, local-network traffic included, so a provider's bill can differ. No new permission; nothing leaves the TV. Counting needs the pill switched on. Amounts that cannot be placed in a day or month are left out, not estimated.
-- The published version is still **1.5.7**. 1.5.8 has passed CI unit tests and emulator checks only; it has not been seen on a real TV. Notes and test steps: [`docs/tvguard-1.5.8-candidate.md`](docs/tvguard-1.5.8-candidate.md).
+- The published version is still **1.5.7**. The owner tried the first test build (1.5.8 / code 15) on the TV on 14 December: the pill reading worked, but the totals, then one small line in Tools, could not be found. 1.5.9 gives them the card and screen; that part has passed unit tests and emulator checks only. Notes and test steps: [`docs/tvguard-1.5.9-candidate.md`](docs/tvguard-1.5.9-candidate.md).
 - CI: the signed-candidate job no longer depends on artifacts of earlier runs, which GitHub deletes; it updates from the public 1.5.3 and 1.5.7 release assets instead.
 
 ## Published — SMS Guard 1.1.26 / code 32 (13 December 2026)
