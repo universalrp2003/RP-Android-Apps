@@ -199,11 +199,12 @@ class RefreshOnlyAddsTest(unittest.TestCase):
         self.assertEqual(added, [])
         self.assertEqual(full, result)
 
-    def refresh_offline(self, directory_rows, curated_alive=False, room=None):
+    def refresh_offline(self, directory_rows, curated_alive=False, room=None, answers=None, alive=None):
         """The real main() on a copy of the shipped seed, with the network replaced.
 
         Curated streams that are not in the list do not answer unless curated_alive is set.
         `room` sets how many generated rows still fit, whatever the shipped list holds.
+        `answers(query)` replaces the directory for every query; `alive(url)` decides each probe.
         """
         import contextlib
         import io
@@ -214,8 +215,8 @@ class RefreshOnlyAddsTest(unittest.TestCase):
         path.write_bytes(self.SEED.read_bytes())
         asked = []
         fetcher.fetch = lambda query, retries=2: (
-            asked.append(query) or (directory_rows if len(asked) == 1 else []))
-        fetcher.probe = lambda url, timeout=15: (curated_alive, "stub", url)
+            asked.append(query) or (answers(query) if answers else (directory_rows if len(asked) == 1 else [])))
+        fetcher.probe = lambda url, timeout=15: (alive(url) if alive else curated_alive, "stub", url)
         fetcher.time.sleep = lambda seconds: None
         argv = sys.argv
         sys.argv = ["fetch_stations.py", str(path)]
@@ -285,6 +286,24 @@ class RefreshOnlyAddsTest(unittest.TestCase):
         ids = [s["id"] for s in after["stations"]]
         self.assertEqual(len(ids), len(set(ids)))
         self.assertEqual(path.read_text(encoding="utf-8").count(self.fetcher.REFRESH_NOTE), 1)
+
+    def test_a_wrong_codec_label_does_not_let_a_foreign_station_in(self):
+        """Run 49324977376: a station refused for its name came in through the codec re-check."""
+        mexican = self.directory_row(1, name="LOKURA FM 104.5 (Colima) - 104.5 FM - XHTTT-FM", codec="ASP",
+                                     language="spanish", countrycode="MX", tags="colima,entretenimiento",
+                                     url="https://mx.example/lokura")
+        tamil = self.directory_row(2, name="Oli FM", codec="ASP", language="", countrycode="CA", tags="",
+                                   url="https://ca.example/oli")
+        path, log = self.refresh_offline(
+            [], room=5,
+            answers=lambda query: [mexican, tamil] if query.get("name") == "oli" else [],
+            alive=lambda url: url.endswith(("/lokura", "/oli")))
+        added = json.loads(path.read_text(encoding="utf-8"))["stations"][self.count_now():]
+        self.assertEqual([row["name"] for row in added], ["Oli FM"], log[-600:])
+        self.assertEqual(added[0]["source"], "directory-probe")
+
+    def count_now(self):
+        return len(json.loads(self.SEED.read_text(encoding="utf-8"))["stations"])
 
     def test_a_full_list_takes_nothing_however_much_the_directory_offers(self):
         offered = [self.directory_row(index) for index in range(30)]

@@ -367,6 +367,22 @@ def searched_name_is_a_word(row, searched):
     )
 
 
+def tamil_claim(row, category, trust_tamil=False, searched=None):
+    """Whether a station may be filed under a Tamil category, and if not, why."""
+    if not category.startswith("tamil") or tamil_evidence(row):
+        return True, "ok"
+    if not trust_tamil:
+        return False, "not-tamil"
+    # The search word is the only reason to call this station Tamil, so it has to be the
+    # station's name and not letters inside another word, unless the station is in a country
+    # where Tamil is broadcast.
+    country = (row.get("countrycode") or "").strip().upper()
+    if searched is not None and country not in TAMIL_BROADCAST_COUNTRIES \
+            and not searched_name_is_a_word(row, searched):
+        return False, "name-inside-another-word"
+    return True, "ok"
+
+
 def usable(row, category, keep_unverified, trust_tamil=False, searched=None):
     last_check = row.get("lastcheckok")
     if last_check != 1 and not keep_unverified:
@@ -381,17 +397,9 @@ def usable(row, category, keep_unverified, trust_tamil=False, searched=None):
     if not name:
         return False, "name"
 
-    if category.startswith("tamil"):
-        if not tamil_evidence(row):
-            if not trust_tamil:
-                return False, "not-tamil"
-            # The search word is the only reason to call this station Tamil, so it has to be
-            # the station's name and not letters inside another word, unless the station is in
-            # a country where Tamil is broadcast.
-            country = (row.get("countrycode") or "").strip().upper()
-            if searched is not None and country not in TAMIL_BROADCAST_COUNTRIES \
-                    and not searched_name_is_a_word(row, searched):
-                return False, "name-inside-another-word"
+    tamil_ok, tamil_reason = tamil_claim(row, category, trust_tamil, searched)
+    if not tamil_ok:
+        return False, tamil_reason
     if category == "english":
         language = (row.get("language") or "").lower()
         tags = (row.get("tags") or "").lower()
@@ -701,7 +709,8 @@ def main():
                 # stream itself instead of trusting the label.
                 if (reason == "codec" and category in PROBE_CATEGORIES
                         and len(codec_rejects) < PROBE_PER_QUERY
-                        and (trust_tamil or not category.startswith("tamil") or tamil_evidence(row))):
+                        # A wrong codec label is forgiven; a station that is not Tamil is not.
+                        and tamil_claim(row, category, trust_tamil, params.get("name"))[0]):
                     codec_rejects.append(row)
                 continue
             # A station the list already has takes its place in this query's quota, as it did

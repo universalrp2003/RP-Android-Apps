@@ -165,6 +165,12 @@ when that word is not a word of the station's name, unless the station is in Ind
 Malaysia or Singapore (`searched_name_is_a_word`, `TAMIL_BROADCAST_COUNTRIES`,
 `NameSearchTrustTest`). The four rows were removed by hand before the branch was merged: 659 rows.
 
+The next run (49324977376) found four more stations, and the list's own tests refused the result
+before the commit step: one of the four was again not Tamil. It had come through the second way in.
+A station whose codec label the directory has wrong is re-checked by asking the stream itself, and
+that re-check trusted the search word without the new rule. Both ways now ask the same function
+(`tamil_claim`). Nothing was committed by that run; this is what the test step in the workflow is for.
+
 **The audited list has the same fault and it was not changed here:** nine Mexican stations and one
 Greek one (`Alexandroupolis Dee Jay 94.8`) are listed under Tamil FM in the list that Radio 1.33
 ships. Removing them moves every later row, and the audit receipt joins by position, so it needs a
