@@ -97,6 +97,13 @@ tasks.withType<Test>().configureEach {
 tasks.register<Test>("testLiveStudioVoice") {
     group = "verification"
     description = "Live network synthesis check. Deliberately NOT part of any build or release gate."
+    // A Test task registered by hand has no test classes and no classpath of its own. Gradle then
+    // stops with "Test.getTestClassesDirs() is null" before any test: every weekly run from
+    // 1 November to 13 December 2026 failed that way, so the voice service was never probed.
+    // Both are borrowed from the debug unit-test task, and read only when this task is asked for,
+    // so no other build resolves them.
+    testClassesDirs = files(provider { tasks.named<Test>("testDebugUnitTest").get().testClassesDirs })
+    classpath = files(provider { tasks.named<Test>("testDebugUnitTest").get().classpath })
     filter {
         isFailOnNoMatchingTests = false
         includeTestsMatching("com.universalrp.cleansweep.voice.LiveStudioVoiceSynthesisTest")

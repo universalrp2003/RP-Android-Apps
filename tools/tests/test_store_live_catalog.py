@@ -37,7 +37,14 @@ class CatalogGenerationTest(unittest.TestCase):
         # studio-voice suite remains the repository's one live synthesis task.
         gradle=(ROOT/'cleaner/build.gradle.kts').read_text()
         self.assertIn('tasks.register<Test>("testLiveStudioVoice")',gradle)
+        # The task needs the unit-test classes and classpath. Without them it failed before any
+        # test in every weekly run from 1 November to 13 December 2026 and probed nothing.
+        task=gradle.split('tasks.register<Test>("testLiveStudioVoice")',1)[1].split('\n}\n',1)[0]
+        self.assertIn('testClassesDirs = files(provider { tasks.named<Test>("testDebugUnitTest").get().testClassesDirs })',task)
+        self.assertIn('classpath = files(provider { tasks.named<Test>("testDebugUnitTest").get().classpath })',task)
         flow=(ROOT/'.github/workflows/live-voice-check.yml').read_text()
+        # A red run must say why on the run page; the log is not readable from everywhere.
+        self.assertIn('::error title=Live voice check::',flow)
         self.assertIn(':cleaner:testLiveStudioVoice',flow)
         smsguard_gradle=(ROOT/'smsguard/build.gradle.kts').read_text()
         self.assertNotIn('testLiveSmsVoice',smsguard_gradle)
