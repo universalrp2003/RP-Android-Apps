@@ -166,9 +166,29 @@ test('holding an arrow repeats it, and letting go does not add one more', async 
   right.fire('touchstart');
   await page.advance(480 + 260 + 260 + 10);
   right.fire('touchend');
+  // What a phone's browser sends after the finger lifts: a pretend mouse press, then the click.
+  right.fire('mousedown');
+  right.fire('mouseup');
   right.fire('click');
   await page.advance(2000);
   assert.deepStrictEqual(page.sent, ['/api/key?code=22', '/api/key?code=22', '/api/key?code=22']);
+  // An ordinary tap afterwards is one key, with the same pretend mouse press around it.
+  right.fire('touchstart');
+  right.fire('touchend');
+  right.fire('mousedown');
+  right.fire('mouseup');
+  right.fire('click');
+  await page.advance(2000);
+  assert.strictEqual(page.sent.length, 4);
+  page.sent.length = 3;
+  // A mouse on a laptop: hold repeats, release adds nothing.
+  right.fire('mousedown');
+  await page.advance(480 + 10);
+  right.fire('mouseup');
+  right.fire('click');
+  await page.advance(2000);
+  assert.strictEqual(page.sent.length, 4);
+  page.sent.length = 3;
   // OK does not repeat: holding it is one press.
   const ok = page.keyButton(23);
   ok.fire('touchstart');

@@ -1,5 +1,5 @@
 .rc-tv { font-size: 12px; font-weight: normal; color: var(--muted); margin-left: auto; }
-.rc-feedback { min-height: 20px; font-size: 13px; font-weight: bold; color: var(--green); margin-bottom: 10px; }
+.rc-feedback { min-height: 32px; font-size: 13px; font-weight: bold; color: var(--green); margin-bottom: 6px; padding: 6px 0; position: sticky; top: 0; z-index: 2; background: var(--card); }
 .rc-feedback.bad { color: #FFB74D; }
 .rc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; align-items: start; }
 .rc-block { display: flex; flex-direction: column; gap: 10px; min-width: 0; }

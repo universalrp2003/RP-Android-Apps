@@ -108,14 +108,21 @@ remote page lists exactly the apps that emulator's launcher has, each icon is se
 pad and power buttons are on the page, a plain address or another site's request is refused for
 keys, power and delete, an unknown power word is refused, and the pointer answers.
 
+Checked on an Android TV emulator with the **real Shizuku app** installed and started
+([run 49224246851](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/49224246851),
+same source apart from a later change to the page's script and style): the remote's commands run
+as Android's shell user, a failed command is reported as failed, a key and a pointer click are
+accepted, and opening Android's settings through Shizuku brings them to the front.
+
 **Not checked anywhere, because no test machine can do it:**
 
 - **Restart and Power off were never actually run.** On the emulator they would end the test.
   The commands are Android's standard ones (`svc power reboot`, `svc power shutdown`), but
   whether a particular TV obeys them, and whether "Power off" on that TV means off or standby,
   is unknown until tried.
-- Anything through **Shizuku** in the remote: it follows the same call the diagnostics screen
-  uses, but the remote's use of it has not run against a real Shizuku.
+- **Shizuku on a real TV.** On an emulator it was tried with the real Shizuku app (see above);
+  on a real TV, where Shizuku has to be started through wireless debugging or a computer, it
+  was not.
 - The **mouse pointer** on a real screen: how it looks, how fast it feels, and whether a click
   lands exactly at the arrow's tip on a TV whose picture is scaled.
 - How the touch pad feels on a real phone: swipe distance per step and the hold time are first

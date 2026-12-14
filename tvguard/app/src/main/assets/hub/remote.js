@@ -85,34 +85,41 @@
     }, droppable);
   }
 
+  // A phone sends a pretend mouse press after every touch; it must not count as a second press.
+  var lastTouchAt = 0;
+
   function bindKeyButton(button) {
     var code = parseInt(button.getAttribute('data-key'), 10);
     if (!code) { return; }
     var repeats = button.getAttribute('data-repeat') === '1';
-    var startTimer = null, repeatTimer = null, held = false;
+    var startTimer = null, repeatTimer = null, repeated = false, ignoreClickUntil = 0;
     function stop() {
       if (startTimer) { clearTimeout(startTimer); startTimer = null; }
       if (repeatTimer) { clearInterval(repeatTimer); repeatTimer = null; }
+      // A held button has already sent its keys; the click that follows the release is not one more.
+      if (repeated) { repeated = false; ignoreClickUntil = now() + 600; }
     }
     function start() {
       stop();
-      held = false;
       if (!repeats) { return; }
       startTimer = setTimeout(function () {
-        held = true;
+        startTimer = null;
+        repeated = true;
         sendKey(code, false, true);
         repeatTimer = setInterval(function () { sendKey(code, false, true); }, 260);
       }, 480);
     }
-    button.addEventListener('touchstart', start, { passive: true });
-    button.addEventListener('mousedown', start);
+    button.addEventListener('touchstart', function () { lastTouchAt = now(); start(); }, { passive: true });
+    button.addEventListener('mousedown', function () {
+      if (now() - lastTouchAt < 1200) { return; }
+      start();
+    });
     ['touchend', 'touchcancel', 'mouseup', 'mouseleave'].forEach(function (type) {
       button.addEventListener(type, stop);
     });
     button.addEventListener('click', function () {
       stop();
-      // A held button has already sent its keys; the click that follows the release is not one more.
-      if (held) { held = false; return; }
+      if (now() < ignoreClickUntil) { ignoreClickUntil = 0; return; }
       sendKey(code, false, false);
     });
   }

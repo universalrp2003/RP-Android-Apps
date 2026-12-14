@@ -802,4 +802,5 @@ into the app: **"actually you can use the same data from that websites. it must 
 - `tvguard-shizuku-integration.yml` only triggers on another session's branch; dispatch it by hand
   (`gh workflow run tvguard-shizuku-integration.yml --ref <branch>`). Its test now also runs the remote's
   key, click and app-launch commands through real Shizuku.
+- Real-Shizuku emulator run for this change: 49224246851 (success).
 - **Not tried on any real TV:** restart, power off, the pointer, Shizuku for the remote, touch-pad feel.
