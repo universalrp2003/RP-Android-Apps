@@ -65,8 +65,18 @@ jobs:
           echo "This workflow is monitoring only and never gates a build or a release."
           echo "Results: cleaner/build/reports/tests/testLiveStudioVoice/"
           if ls cleaner/build/test-results/testLiveStudioVoice/*.xml >/dev/null 2>&1; then
-            grep -h -o 'tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' \
-              cleaner/build/test-results/testLiveStudioVoice/*.xml || true
+            counts="$(grep -h -o 'tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' \
+              cleaner/build/test-results/testLiveStudioVoice/*.xml | head -n 1 | tr -d '"' || true)"
+            echo "$counts"
+            # The task never turns the run red for a failed probe (ignoreFailures), so the
+            # counts go on the run page, where they can be read without opening the log.
+            if echo "$counts" | grep -q 'failures=0 errors=0'; then
+              echo "::notice title=Live voice result::The voice service answered. ${counts}"
+            else
+              echo "::warning title=Live voice result::The voice service did not answer every request. ${counts:-No counts in the result file.}"
+            fi
+          else
+            echo "::warning title=Live voice result::No result file. The probe did not run."
           fi
 
       - name: Upload results
