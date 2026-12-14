@@ -19,8 +19,6 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
@@ -178,29 +176,6 @@ fun SettingsScreen(state: EqUiState, vm: EqViewModel) {
                             tint = Warn,
                         ) { vm.requestIgnoreBatteryOptimizations() }
                     }
-                }
-            }
-        }
-
-        item {
-            PanelCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(
-                        "LED brightness",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Slider(
-                        value = state.ledBrightness,
-                        onValueChange = { vm.setLedBrightness(it) },
-                        valueRange = 0.35f..1f,
-                        colors = SliderDefaults.colors(thumbColor = Warn, activeTrackColor = Warn),
-                    )
-                    Text(
-                        "Idle bars dim down automatically; this sets how bright the lit segments are.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary,
-                    )
                 }
             }
         }

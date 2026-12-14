@@ -355,23 +355,50 @@ object AppGuides {
                 "Presets",
                 "முன்னமைவுகள்",
                 "A preset is only a saved set of band positions. Loading one does not change your file, and you " +
-                    "can move any band afterwards. Saving your own preset keeps it on this phone; it is not " +
+                    "can move any band afterwards. To keep your own curve, tap Save on the Bands tab or Save " +
+                    "current on the Presets tab and give it a name; it then appears under Your saved curves. " +
+                    "Tap it to load it; the bin symbol deletes it after asking. Saving again under the same " +
+                    "name replaces the old curve. Up to 30 curves are kept on this phone; they are not " +
                     "uploaded anywhere.",
                 "முன்னமைவு என்பது பட்டைகளின் நிலைகளின் சேமிக்கப்பட்ட தொகுப்பு மட்டுமே. ஒன்றை ஏற்றினால் உங்கள் " +
-                    "கோப்பு மாறாது; பிறகு எந்தப் பட்டையையும் நகர்த்தலாம். உங்கள் சொந்த முன்னமைவு இந்தப் போனில் " +
-                    "மட்டுமே சேமிக்கப்படும்; எங்கும் பதிவேற்றப்படாது.",
+                    "கோப்பு மாறாது; பிறகு எந்தப் பட்டையையும் நகர்த்தலாம். உங்கள் சொந்த வளைவை வைத்துக்கொள்ள, " +
+                    "பட்டைகள் பக்கத்தில் சேமி அல்லது முன்னமைவுகள் பக்கத்தில் தற்போதையதைச் சேமி என்பதைத் தொட்டு " +
+                    "ஒரு பெயர் கொடுங்கள்; அது நீங்கள் சேமித்த வளைவுகள் பகுதியில் தோன்றும். அதைத் தொட்டால் " +
+                    "ஏற்றப்படும்; குப்பைத்தொட்டிச் சின்னம் கேட்டுவிட்டு நீக்கும். அதே பெயரில் மீண்டும் சேமித்தால் " +
+                    "பழைய வளைவு மாற்றப்படும். 30 வளைவுகள் வரை இந்தப் போனில் மட்டுமே சேமிக்கப்படும்; எங்கும் " +
+                    "பதிவேற்றப்படாது.",
             ),
             topic(
-                "Reset, bypass, and the spectrum",
-                "மீட்டமை, பைபாஸ், ஒலி அலைவடிவம்",
+                "Reset and bypass",
+                "மீட்டமை, பைபாஸ்",
                 "Drag a band to change its frequency range; double-tap its label to return just that band to " +
                     "zero. Reset to flat clears the whole curve. Bypass temporarily turns processing off without " +
-                    "erasing the curve, so you can compare the original and adjusted sound. The animated spectrum " +
-                    "is a visual aid, not a measurement of sound quality.",
+                    "erasing the curve, so you can compare the original and adjusted sound.",
                 "ஒரு அதிர்வெண் பகுதியை மாற்ற அதன் பட்டையை இழுக்கவும்; அந்தப் பட்டையை மட்டும் பூஜ்யத்திற்குத் " +
                     "திருப்ப அதன் பெயரை இருமுறை தட்டவும். Reset to flat முழு வளைவையும் சமமாக்கும். Bypass " +
-                    "வளைவை அழிக்காமல் செயலாக்கத்தைத் தற்காலிகமாக அணைத்து, அசல் ஒலியுடன் ஒப்பிட உதவும். நகரும் " +
-                    "ஒலி அலைவடிவம் காட்சிக்கான உதவி மட்டுமே; ஒலி தர அளவீடு அல்ல.",
+                    "வளைவை அழிக்காமல் செயலாக்கத்தைத் தற்காலிகமாக அணைத்து, அசல் ஒலியுடன் ஒப்பிட உதவும்.",
+            ),
+            topic(
+                "This song's sound",
+                "இந்தப் பாடலின் ஒலி",
+                "On the Player tab, a few seconds after a song starts, This song's sound names the strongest and " +
+                    "the weakest of six sound ranges, from Deep bass to Treble. Tap it to see all six as plain " +
+                    "bars. The strongest range reads 0 dB and the others show how far below it they are. The " +
+                    "numbers beside each name are the faders of that range on the Bands tab. It is measured " +
+                    "from the song file itself, before the equalizer, as an average of the part played so far, " +
+                    "so it describes the song and does not change when you move a fader. It is a guide to the " +
+                    "balance of the recording, not a measurement of your speakers or of sound quality. The " +
+                    "moving light display of earlier versions was removed in 1.14 because it kept the " +
+                    "processor busy all the time.",
+                "இயக்கி பக்கத்தில், ஒரு பாடல் தொடங்கிய சில விநாடிகளில், இந்தப் பாடலின் ஒலி என்ற பகுதி ஆழ்ந்த பேஸ் " +
+                    "முதல் உயர் ஒலி வரையான ஆறு ஒலி வரம்புகளில் மிக வலுவானதையும் மிகக் குறைவானதையும் காட்டும். " +
+                    "அதைத் தொட்டால் ஆறும் எளிய பட்டைகளாகத் தெரியும். மிக வலுவான வரம்பு 0 dB எனக் காட்டப்படும்; " +
+                    "மற்றவை அதைவிட எவ்வளவு குறைவு என்பதைக் காட்டும். ஒவ்வொரு பெயருக்கும் அருகிலுள்ள எண்கள் " +
+                    "பட்டைகள் பக்கத்தில் அந்த வரம்பின் கட்டுப்பாடுகளைக் குறிக்கும். இது சமநிலையாக்கிக்கு முன், " +
+                    "பாடல் கோப்பிலிருந்தே, இதுவரை ஒலித்த பகுதியின் சராசரியாக அளக்கப்படுகிறது; எனவே அது பாடலை " +
+                    "விவரிக்கிறது, கட்டுப்பாட்டை நகர்த்தினால் மாறாது. இது பதிவின் ஒலிச் சமநிலைக்கான வழிகாட்டி " +
+                    "மட்டுமே; உங்கள் ஒலிபெருக்கிகளின் அல்லது ஒலித் தரத்தின் அளவீடு அல்ல. முந்தைய பதிப்புகளில் " +
+                    "இருந்த நகரும் ஒளிக் காட்சி, செயலியை எப்போதும் வேலையில் வைத்திருந்ததால் 1.14-இல் நீக்கப்பட்டது.",
             ),
             topic(
                 "Changing other apps' sound",

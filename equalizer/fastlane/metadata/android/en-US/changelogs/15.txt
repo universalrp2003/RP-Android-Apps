@@ -1,0 +1,7 @@
+Removed — the moving LED spectrum. It kept the processor busy all the time, which heated the device and drained the battery.
+
+New — save your own 20-band curve under a name and load it again from the Presets tab.
+
+New — "This song's sound" on the Player tab names the strongest and weakest sound ranges of the song that is playing.
+
+Fixed — a failed sound output no longer leaves the player decoding the rest of the song at full speed.

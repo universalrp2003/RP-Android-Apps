@@ -56,12 +56,4 @@ class EqSettingsCodecTest {
         assertEquals(12f, EqSettingsCodec.sanitizePreamp(100f), 0f)
         assertEquals(4.5f, EqSettingsCodec.sanitizePreamp(4.5f), 0f)
     }
-
-    @Test fun ledBrightnessAlwaysRemainsFiniteAndWithinUiBounds() {
-        assertEquals(1f, EqSettingsCodec.sanitizeLedBrightness(Float.NaN), 0f)
-        assertEquals(1f, EqSettingsCodec.sanitizeLedBrightness(Float.POSITIVE_INFINITY), 0f)
-        assertEquals(0.35f, EqSettingsCodec.sanitizeLedBrightness(0f), 0f)
-        assertEquals(1f, EqSettingsCodec.sanitizeLedBrightness(2f), 0f)
-        assertEquals(0.6f, EqSettingsCodec.sanitizeLedBrightness(0.6f), 0f)
-    }
 }

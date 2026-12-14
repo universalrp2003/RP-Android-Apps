@@ -135,9 +135,10 @@ fun AboutScreen(vm: EqViewModel) {
                     Spacer(Modifier.height(6.dp))
                     Text(
                         "A 20-band equalizer with real DSP of its own — 20 peaking filters per channel, a " +
-                            "preamp and a soft limiter — plus an LED spectrum that lights up to the real " +
-                            "audio energy of each band, ready-made presets for music, movies, speech and " +
-                            "more, and a foreground service that keeps it all running in the background.",
+                            "preamp and a soft limiter — plus ready-made presets for music, movies, speech " +
+                            "and more, your own curves saved under a name, a short reading of which sound " +
+                            "ranges are strong and weak in the song, and a foreground service that keeps " +
+                            "it all running in the background.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary,
                     )
@@ -154,7 +155,7 @@ fun AboutScreen(vm: EqViewModel) {
                     Spacer(Modifier.height(8.dp))
                     Text(
                         "✅ PulseEQ player — guaranteed. Your file is decoded, filtered by our 20-band " +
-                            "engine and played back. The LEDs are live here.\n\n" +
+                            "engine and played back.\n\n" +
                             "✅ Cooperating players — Poweramp, VLC, Musicolet and others announce their " +
                             "audio session, and PulseEQ shapes it through Android's effect API. No capture, " +
                             "no root.\n\n" +
@@ -187,7 +188,7 @@ fun AboutScreen(vm: EqViewModel) {
                     Spacer(Modifier.height(6.dp))
                     Text(
                         "• Internet permission is used only for GitHub release checks; no audio is uploaded.\n" +
-                            "• No microphone permission: the LED spectrum reads the audio you are already " +
+                            "• No microphone permission: the song reading uses the audio you are already " +
                             "playing, not the room.\n" +
                             "• No accounts, no ads, no analytics.\n" +
                             "• Your settings live in the app's own private storage.",

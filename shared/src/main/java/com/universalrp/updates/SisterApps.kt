@@ -74,9 +74,10 @@ object SisterApps {
             name = "PulseEQ",
             tamilName = "பல்ஸ்இக்யூ",
             tagPrefix = "pulseeq",
-            // 1.13 (folder picker and seek slider) is a held candidate; 1.12 stays the public tag
-            // until the owner approves publication and the release asset is digest-verified.
-            version = "1.13",
+            // 1.14 (LED spectrum removed, named saved curves, "This song's sound") is a held
+            // candidate; 1.13 stays the public tag until the owner approves publication and the
+            // release asset is digest-verified.
+            version = "1.14",
             publishedVersion = "1.13",
             packageName = "com.universalrp.pulseeq",
             aboutLabel = "PulseEQ — GitHub release",

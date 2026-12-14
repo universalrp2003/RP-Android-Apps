@@ -20,7 +20,8 @@ import java.util.concurrent.atomic.AtomicLong
  * It decodes your own audio files with MediaCodec, runs every sample through
  * [EqEngine], and writes the result to an AudioTrack. Because the samples pass
  * through our code, the equalizer here is the real 20-band one, not a 5-band
- * device approximation — and the LED spectrum shows what is actually playing.
+ * device approximation. [tone] takes a short piece of the song once per second to say which
+ * sound ranges are strong and weak in it; nothing is analysed or drawn per sample any more.
  *
  * Playback is driven by a single worker thread; the engine is shared with the
  * rest of the app.
@@ -68,6 +69,12 @@ class PlayerEngine(private val context: Context, private val eq: EqEngine) {
 
     private var worker: Thread? = null
     private val pauseLock = Object()
+
+    /** Which sound ranges are strong and weak in the current song; see [SongTone]. */
+    val tone = SongTone()
+
+    /** The 16-bit block handed to the sound output; kept so no new array is made per block. */
+    private var pcm = ShortArray(0)
 
     @Volatile
     private var paused = false
@@ -227,6 +234,7 @@ class PlayerEngine(private val context: Context, private val eq: EqEngine) {
         worker = worker?.takeIf { it.isAlive }
         pendingUri = null
         eq.flush()
+        tone.clear()
         state = State.IDLE
         seekRequestMs.set(-1L)
         decodedPositionMs = 0L
@@ -293,6 +301,8 @@ class PlayerEngine(private val context: Context, private val eq: EqEngine) {
             var framesInTrack = 0L
             var trackBaseMs = 0L
             var stereo = FloatArray(16384)
+            // How many times in a row the sound output had to be opened again after it failed.
+            var outputRebuilds = 0
 
             while (!stopRequested && (!outputDone || (track != null && seekRequestMs.get() >= 0L))) {
                 if (track != null) {
@@ -363,6 +373,8 @@ class PlayerEngine(private val context: Context, private val eq: EqEngine) {
                         // AudioTrack unless the sample rate really changed.
                         if (track == null || outSampleRate != previousRate) {
                             eq.configure(outSampleRate)
+                            // A new song starts its own measurement; a seek inside the song keeps it.
+                            tone.start(outSampleRate)
                             releaseTrack(track)
                             track = buildTrack(outSampleRate, 2)
                             trackBaseMs = decodedPositionMs
@@ -387,12 +399,30 @@ class PlayerEngine(private val context: Context, private val eq: EqEngine) {
                             if (frames > 0) {
                                 if (stereo.size < frames * 2) stereo = FloatArray(frames * 2)
                                 toStereoFloat(outBuf, channels, frames, stereo, pcmFloat, pcm8)
+                                // Measured before the equalizer, so it describes the song itself.
+                                tone.feed(stereo, frames)
                                 eq.process(stereo, frames)
-                                writeToTrack(audioTrack, stereo, frames)
+                                val delivered = writeToTrack(audioTrack, stereo, frames)
                                 framesWritten += frames
                                 framesInTrack += frames
                                 decodedPositionMs = PlayerSeek.positionMs(trackBaseMs, framesInTrack, outSampleRate)
-                                if (paused) holdWhilePaused(audioTrack)
+                                if (delivered) {
+                                    outputRebuilds = 0
+                                } else if (!stopRequested) {
+                                    // The sound output failed or stopped taking sound (for example the
+                                    // TV or headset changed). Open a new one and carry on. Before 1.14
+                                    // the rest of the song was decoded at full speed into nothing.
+                                    outputRebuilds++
+                                    if (outputRebuilds > MAX_OUTPUT_REBUILDS) {
+                                        throw IllegalStateException("The sound output keeps failing")
+                                    }
+                                    releaseTrack(track)
+                                    track = buildTrack(outSampleRate, 2)
+                                    trackBaseMs = decodedPositionMs
+                                    framesInTrack = 0L
+                                    if (!paused) track.play()
+                                }
+                                if (paused) holdWhilePaused(track)
                             }
                         }
                         codec.releaseOutputBuffer(outIndex, false)
@@ -573,19 +603,38 @@ class PlayerEngine(private val context: Context, private val eq: EqEngine) {
         }
     }
 
-    private fun writeToTrack(track: AudioTrack, stereo: FloatArray, frames: Int) {
-        val shorts = ShortArray(frames * 2)
-        for (i in 0 until frames * 2) {
+    /**
+     * Hands one block to the sound output and waits until it is taken. Returns false when the
+     * output reported an error or stopped taking sound, so the caller can open a new one instead
+     * of decoding the rest of the song at full speed into nothing.
+     */
+    private fun writeToTrack(track: AudioTrack, stereo: FloatArray, frames: Int): Boolean {
+        val total = frames * 2
+        if (pcm.size < total) pcm = ShortArray(total)
+        val shorts = pcm
+        for (i in 0 until total) {
             val v = stereo[i].coerceIn(-1f, 1f)
             shorts[i] = (v * 32767f).toInt().toShort()
         }
         var written = 0
-        val total = shorts.size
+        var stalls = 0
         while (written < total && !stopRequested) {
             val n = track.write(shorts, written, total - written, AudioTrack.WRITE_BLOCKING)
-            if (n <= 0) break
+            if (n < 0) return false
+            if (n == 0) {
+                // A paused output takes nothing more; the caller parks until playback resumes.
+                if (paused) return true
+                // Playback is wanted but the output is not running: start it and wait, never spin.
+                stalls++
+                if (stalls > MAX_WRITE_STALLS) return false
+                runCatching { track.play() }
+                Thread.sleep(STALL_WAIT_MS)
+                continue
+            }
+            stalls = 0
             written += n
         }
+        return true
     }
 
     private fun fail(message: String) {
@@ -620,5 +669,12 @@ class PlayerEngine(private val context: Context, private val eq: EqEngine) {
     private companion object {
         const val TAG = "PulseEQ"
         const val TIMEOUT_US = 10_000L
+
+        /** This many failed sound outputs in a row end the song with an error. */
+        const val MAX_OUTPUT_REBUILDS = 3
+
+        /** Two seconds of an output that takes no sound (200 waits of 10 ms) count as a failure. */
+        const val MAX_WRITE_STALLS = 200
+        const val STALL_WAIT_MS = 10L
     }
 }

@@ -20,6 +20,9 @@ import com.universalrp.pulseeq.audio.EqStats
 import com.universalrp.pulseeq.audio.PlayerEngine
 import com.universalrp.pulseeq.audio.PlaylistTitles
 import com.universalrp.pulseeq.audio.Presets
+import com.universalrp.pulseeq.audio.SavedCurve
+import com.universalrp.pulseeq.audio.SavedCurves
+import com.universalrp.pulseeq.audio.ToneSnapshot
 import com.universalrp.pulseeq.service.EqService
 import com.universalrp.updates.AppStrings
 import kotlinx.coroutines.Dispatchers
@@ -48,9 +51,8 @@ data class EqUiState(
     val cooperating: Boolean = true,
     val cooperatingSessions: Int = 0,
     val batteryOptimized: Boolean = true,
-    // leds
-    val ledAnimation: Boolean = true,
-    val ledBrightness: Float = 1f,
+    /** The user's own named curves, in the order they were saved. */
+    val savedCurves: List<SavedCurve> = emptyList(),
     // player
     val playerState: PlayerEngine.State = PlayerEngine.State.IDLE,
     val playerTitle: String = "",
@@ -69,6 +71,8 @@ data class EqUiState(
     val playlist: List<String> = emptyList(),
     /** Row of [playlist] that is loaded in the player, or -1 when the queue is empty. */
     val queueIndex: Int = -1,
+    /** Which sound ranges are strong and weak in the current song; null until enough has played. */
+    val songTone: ToneSnapshot? = null,
     // diagnostics
     val engineInfo: String = "",
     val message: String? = null,
@@ -88,8 +92,7 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
             bypass = settings.bypass,
             systemEqWanted = settings.systemEqWanted,
             cooperating = settings.cooperating,
-            ledAnimation = settings.ledAnimation,
-            ledBrightness = settings.ledBrightness,
+            savedCurves = settings.savedCurves,
             lastUri = settings.lastUri,
             lastTitle = settings.lastTitle,
             // The mode symbols must show the saved choice from the first frame.
@@ -120,8 +123,13 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
         }
         // A light ticker so the transport bar and status stay truthful.
         viewModelScope.launch {
+            var tick = 0
             while (true) {
                 delay(700)
+                // The battery setting is a system call and changes rarely: ask about every ten
+                // seconds instead of on every tick.
+                val battery = if (tick % 15 == 0) isBatteryOptimized() else _state.value.batteryOptimized
+                tick++
                 mutate {
                     it.copy(
                         playerState = player.state,
@@ -138,7 +146,8 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
                         systemStatus = DeviceEq.status,
                         cooperatingSessions = DeviceEq.cooperatingSessions,
                         serviceRunning = settings.serviceWanted,
-                        batteryOptimized = isBatteryOptimized(),
+                        batteryOptimized = battery,
+                        songTone = player.tone.snapshot,
                     )
                 }
                 syncPlaylist()
@@ -208,7 +217,7 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
             it.copy(
                 gains = next,
                 preampDb = preamp,
-                presetName = Presets.matchName(next),
+                presetName = settings.presetName,
             )
         }
     }
@@ -246,7 +255,7 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
         val next = _state.value.gains.map { EqSettingsCodec.sanitizeGain(it + safeDelta) }
         val preamp = autoPreamp(next)
         EqCore.applyCurve(ctx, next, preamp)
-        mutate { it.copy(gains = next, preampDb = preamp, presetName = Presets.matchName(next)) }
+        mutate { it.copy(gains = next, preampDb = preamp, presetName = settings.presetName) }
     }
 
     /** Keeps the loudest boost at 0 dB, the way a sane EQ should. */
@@ -325,17 +334,55 @@ class EqViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // ------------------------------------------------------------------- LEDs
+    // ------------------------------------------------------------ saved curves
 
-    fun setLedAnimation(on: Boolean) {
-        settings.ledAnimation = on
-        mutate { it.copy(ledAnimation = on) }
+    /** A free "My curve N" name to offer in the save dialog, so one tap is enough on a TV remote. */
+    fun suggestedCurveName(): String =
+        SavedCurves.suggestName(_state.value.savedCurves, AppStrings.translate("My curve"))
+
+    /**
+     * Saves the 20 gains and the preamp that are on screen under [rawName]. A curve that already
+     * has this name is replaced. Returns null when it was saved. When the name cannot be used or
+     * the list is full it returns the reason (an English catalogue key), which the dialog shows
+     * inside itself and stays open: a message under the dialog would be hidden by it.
+     */
+    fun saveCurve(rawName: String): String? {
+        val name = SavedCurves.cleanName(rawName)
+        if (name.isEmpty()) return "Type a name first."
+        if (SavedCurves.isReserved(name)) return "That name belongs to a built-in preset. Choose another name."
+        val current = _state.value
+        val updated = SavedCurves.put(
+            settings.savedCurves,
+            SavedCurve(name, current.gains.toList(), EqSettingsCodec.sanitizePreamp(current.preampDb)),
+        )
+            ?: return "The list is full. Delete a saved curve first."
+        settings.savedCurves = updated
+        settings.presetName = name
+        mutate { it.copy(savedCurves = updated, presetName = name, message = AppStrings.translate("Curve saved.")) }
+        return null
     }
 
-    fun setLedBrightness(value: Float) {
-        val safe = EqSettingsCodec.sanitizeLedBrightness(value)
-        settings.ledBrightness = safe
-        mutate { it.copy(ledBrightness = safe) }
+    /** A tap on a saved curve: its 20 gains and its preamp go to the faders and the sound. */
+    fun applySaved(curve: SavedCurve) {
+        EqCore.applyCurve(ctx, curve.gains, curve.preampDb)
+        settings.presetName = curve.name
+        mutate {
+            it.copy(
+                gains = settings.gains,
+                preampDb = settings.preampDb,
+                presetName = curve.name,
+            )
+        }
+        com.universalrp.pulseeq.audio.Sfx.tick(ctx)
+    }
+
+    /** Removes a saved curve from the list. The faders stay where they are. */
+    fun deleteSaved(name: String) {
+        val updated = SavedCurves.remove(settings.savedCurves, name)
+        settings.savedCurves = updated
+        val nowNamed = SavedCurves.nameFor(_state.value.gains, updated)
+        settings.presetName = nowNamed
+        mutate { it.copy(savedCurves = updated, presetName = nowNamed, message = AppStrings.translate("Saved curve deleted.")) }
     }
 
     // ----------------------------------------------------------------- player

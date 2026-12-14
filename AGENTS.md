@@ -4,6 +4,16 @@ For editable work labels, use `YYYY-MM-DD HH:mm IST · N — subject` with the s
 
 [Archived November development notes](docs/archive/sms-guard-development-2026-11.md)
 
+## PulseEQ 1.14 candidate — LED spectrum removed, named saved curves, song ranges, 14 December 2026
+
+- Owner report: the TV's processor reached 100% after a few songs in PulseEQ. The source review found no processor bug in Android TV Guard and named PulseEQ's LED spectrum as the most likely cause. **Nothing was measured.** Owner decision, 14 December 2026: "build pulseeq without spectrum remove that process eating battery drain feature completely", add "save custome 20 band equaliser setting save option with name", and "maybe show which frequency is high and which frequency is low on this song".
+- **The LED spectrum must not come back, also not behind a switch.** `ui/LedSpectrum.kt`, the analyser in `EqEngine` (`BandPassFilter`, `levels`, `peaks`), the switch, both brightness sliders and the two preference keys are removed. Do not add any per-sample analysis or per-frame drawing to PulseEQ. A flat or bypassed engine does no per-sample work.
+- Named curves: `audio/SavedCurves.kt` holds the rules (30 curves, 24-character names, built-in names and `Custom` reserved, same name replaces, tab-separated storage in the private `pulseeq` preferences). `Save` on the Bands page, `Save current` and the `Your saved curves` list on the Presets page. Wherever a curve name is derived, use `SavedCurves.nameFor`, not `Presets.matchName`. A saved name is the user's own text: show it with the plain Material `Text` (`PlainText`), never through the translation wrapper.
+- "This song's sound": `audio/SongTone.kt` takes 8192 frames once per second of music, before the equalizer, runs one FFT and averages over the song so far; six ranges, the strongest reads 0 dB. `ui/SongToneCard.kt` shows two lines and, after a tap, six plain bars. Keep it without animation and keep the player page short (the 13 December rule: no long help text, the song list keeps its room).
+- Also in this candidate: `PlayerEngine.writeToTrack` returns false on a failed output and the loop opens a new `AudioTrack` (three failures in a row end the song) instead of decoding at full speed into nothing; the 16-bit buffer is reused; the battery-optimisation check runs every 15th tick. The 1.13 player rules below still hold.
+- `tools/tests/test_pulseeq_theme_contract.py` still pins `LevelTools` in `ui/EqualizerScreen.kt`: the `Save` row sits before the `Shift the whole curve` row, and nothing may be added after the two `IconChip`s.
+- Held candidate 1.14 / code 15; public PulseEQ stays 1.13 / code 14. `SisterApps` carries `version = "1.14"` with `publishedVersion = "1.13"` (the appdisabler copy must stay byte-identical). No publish marker, no website, catalog, Store or README pointer change until the owner approves. Details, the not-verified list and the device checklist: [docs/pulseeq-1.14-candidate.md](docs/pulseeq-1.14-candidate.md).
+
 ## PulseEQ 1.13 — folder picker and seek slider, 13 December 2026
 
 - Owner request with three private phone screenshots: the player made the owner tick 82 songs one by one in Android's file picker, and had no way to move to a wanted time in a song. Asked for a folder option and a manual seek slider. Do not commit the screenshots.

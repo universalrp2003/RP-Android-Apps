@@ -1,9 +1,7 @@
 package com.universalrp.pulseeq.audio
 
 import java.util.concurrent.atomic.AtomicReference
-import kotlin.math.log10
 import kotlin.math.pow
-import kotlin.math.sqrt
 import kotlin.math.tanh
 
 /**
@@ -14,9 +12,12 @@ import kotlin.math.tanh
  * left/right curve, or an active-band list from a different fader edit. UI curve edits do not
  * mutate filter state and do not wait for the audio thread.
  *
- * Filters, analysers and their delay/energy state are owned by the processing thread. Methods
- * that reset or reconfigure that state synchronize with [process]; ordinary curve edits only
- * touch the atomic configuration reference.
+ * Filters and their delay state are owned by the processing thread. Methods that reset or
+ * reconfigure that state synchronize with [process]; ordinary curve edits only touch the atomic
+ * configuration reference.
+ *
+ * There is no spectrum analyser here any more (removed in 1.14): a flat curve with no preamp
+ * costs nothing per sample, and a bypassed engine does no work at all.
  */
 class EqEngine {
 
@@ -32,10 +33,6 @@ class EqEngine {
     private val filters = Array(Bands.COUNT) { i ->
         PeakingBiquad(Bands.FREQ[i], 0f, Bands.Q, 48000f)
     }
-    private val analysers = Array(Bands.COUNT) { i ->
-        BandPassFilter(Bands.FREQ[i], 1.3f, 48000f)
-    }
-
     private val requestedConfig = AtomicReference(
         makeConfig(FloatArray(Bands.COUNT), 0f, false, 48000f),
     )
@@ -45,15 +42,6 @@ class EqEngine {
     private var activeIndices = IntArray(0)
     private var preampGain = 1f
     private var activeBypass = false
-
-    /** Smoothed 0..1 level per band, for the LED spectrum. Written on the audio thread. */
-    val levels = FloatArray(Bands.COUNT)
-
-    /** Slowly-falling peak markers, also for the LEDs. */
-    val peaks = FloatArray(Bands.COUNT)
-
-    private val energy = FloatArray(Bands.COUNT)
-    private var energyFrames = 0
 
     val preampDb: Float get() = requestedConfig.get().preampDb
 
@@ -70,8 +58,8 @@ class EqEngine {
         }
 
     /**
-     * Reconfigures sample-rate-dependent analysis safely against the processing block. The
-     * configuration CAS carries the latest curve/bypass forward if a fader edit races this call.
+     * Sets the sample rate safely against the processing block. The configuration CAS carries
+     * the latest curve/bypass forward if a fader edit races this call.
      */
     @Synchronized
     fun configure(sampleRateHz: Int) {
@@ -83,15 +71,9 @@ class EqEngine {
         }
         EqStats.currentSampleRate = rate.toInt()
         for (i in 0 until Bands.COUNT) {
-            analysers[i].design(Bands.FREQ[i], 1.3f, rate)
-            analysers[i].reset()
             filters[i].reset()
         }
         appliedConfig = null
-        energyFrames = 0
-        java.util.Arrays.fill(energy, 0f)
-        java.util.Arrays.fill(levels, 0f)
-        java.util.Arrays.fill(peaks, 0f)
     }
 
     /**
@@ -155,11 +137,6 @@ class EqEngine {
     @Synchronized
     fun flush() {
         filters.forEach { it.reset() }
-        analysers.forEach { it.reset() }
-        java.util.Arrays.fill(levels, 0f)
-        java.util.Arrays.fill(peaks, 0f)
-        java.util.Arrays.fill(energy, 0f)
-        energyFrames = 0
     }
 
     /**
@@ -190,36 +167,7 @@ class EqEngine {
                 }
             }
         }
-        analyse(buffer, frames)
         EqStats.framesProcessed += frames
-    }
-
-    /** Feeds the LED spectrum with the real per-band energy of what we just played. */
-    private fun analyse(buffer: FloatArray, frames: Int) {
-        var i = 0
-        for (n in 0 until frames) {
-            val mono = 0.5f * (buffer[i] + buffer[i + 1])
-            for (k in 0 until Bands.COUNT) {
-                val v = analysers[k].process(mono)
-                energy[k] += v * v
-            }
-            i += 2
-        }
-        energyFrames += frames
-        if (energyFrames < 480) return
-
-        val inv = 1f / energyFrames.toFloat()
-        for (k in 0 until Bands.COUNT) {
-            val rms = sqrt(energy[k] * inv)
-            val db = 20f * log10(rms + 1e-7f)
-            // -62 dB .. 0 dB mapped onto the LED height.
-            val target = ((db + 62f) / 62f).coerceIn(0f, 1f)
-            val current = levels[k]
-            levels[k] = if (target > current) target else current * 0.74f + target * 0.26f
-            peaks[k] = if (levels[k] > peaks[k]) levels[k] else (peaks[k] - 0.012f).coerceAtLeast(0f)
-            energy[k] = 0f
-        }
-        energyFrames = 0
     }
 
     /**
