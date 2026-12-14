@@ -24,17 +24,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Equalizer
 import androidx.compose.material.icons.outlined.MenuBook
-import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.PowerSettingsNew
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -54,7 +52,6 @@ import com.universalrp.pulseeq.EqTab
 import com.universalrp.pulseeq.EqUiState
 import com.universalrp.pulseeq.EqViewModel
 import com.universalrp.pulseeq.audio.Bands
-import com.universalrp.pulseeq.audio.EqCore
 import com.universalrp.updates.AppStrings
 
 @Composable
@@ -67,18 +64,6 @@ fun EqualizerScreen(state: EqUiState, vm: EqViewModel, onGuide: () -> Unit = {})
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { Header(state, vm, onGuide) }
-
-        item {
-            LedSpectrum(
-                engine = EqCore.eq,
-                gains = state.gains,
-                bypassed = state.bypass,
-                brightness = state.ledBrightness,
-                animate = state.ledAnimation,
-                live = state.ledAnimation && !state.bypass,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
 
         item { StatusRow(state, vm) }
 
@@ -345,48 +330,36 @@ private fun PreampCard(state: EqUiState, vm: EqViewModel) {
 
 @Composable
 private fun LevelTools(state: EqUiState, vm: EqViewModel) {
+    var saving by remember { mutableStateOf(false) }
+    if (saving) {
+        SaveCurveDialog(
+            suggested = remember { vm.suggestedCurveName() },
+            onSave = { name -> vm.saveCurve(name).also { problem -> if (problem == null) saving = false } },
+            onDismiss = { saving = false },
+        )
+    }
     PanelCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Lightbulb, contentDescription = null, tint = Warn)
+                Icon(Icons.Outlined.Save, contentDescription = null, tint = Cyan)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        "LED spectrum",
+                        "Save this curve",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        if (state.ledAnimation)
-                            "Bars follow the real audio energy in each band"
-                        else
-                            "Bars show your EQ curve instead of live audio",
+                        "Keep these 20 faders under a name of your own. Saved curves are on the Presets tab.",
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary,
                     )
                 }
-                Switch(
-                    checked = state.ledAnimation,
-                    onCheckedChange = { vm.setLedAnimation(it) },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color(0xFF04202A),
-                        checkedTrackColor = Cyan,
-                    ),
-                )
+                TextButton(onClick = { saving = true }) {
+                    Text("Save", color = Cyan, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                }
             }
             Spacer(Modifier.height(8.dp))
-            Text(
-                "Brightness",
-                style = MaterialTheme.typography.labelMedium,
-                color = TextSecondary,
-            )
-            Slider(
-                value = state.ledBrightness,
-                onValueChange = { vm.setLedBrightness(it) },
-                valueRange = 0.35f..1f,
-                colors = SliderDefaults.colors(thumbColor = Warn, activeTrackColor = Warn),
-            )
-            Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     "Shift the whole curve",

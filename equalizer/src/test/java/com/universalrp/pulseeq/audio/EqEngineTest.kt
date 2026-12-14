@@ -57,18 +57,19 @@ class EqEngineTest {
         assertTrue(expected.contentEquals(input))
     }
 
-    @Test fun sampleRateReconfigurationClearsStaleAnalyserLevelsAndPeaks() {
+    @Test fun sampleRateReconfigurationClearsStaleFilterState() {
         val engine = EqEngine()
         engine.configure(48_000)
+        engine.setCurve(List(Bands.COUNT) { if (it == 10) 12f else 0f }, 0f)
         val input = tone(1_000f, 48_000, 0.3f, 2_048)
         engine.process(input, input.size / 2)
-        assertTrue(engine.levels.any { it > 0f })
-        assertTrue(engine.peaks.any { it > 0f })
 
         engine.configure(44_100)
+        val silence = FloatArray(1_024)
+        engine.process(silence, silence.size / 2)
 
-        assertTrue(engine.levels.all { it == 0f })
-        assertTrue(engine.peaks.all { it == 0f })
+        // A filter that kept its old delay values would ring into the silence.
+        assertTrue(silence.all { it == 0f })
     }
 
     @Test fun racingCurveBypassAndSampleRateUpdatesNeverTearAudioState() {

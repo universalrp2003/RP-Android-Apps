@@ -14,6 +14,13 @@ class EqSettings(context: Context) {
     private val prefs: SharedPreferences =
         context.applicationContext.getSharedPreferences("pulseeq", Context.MODE_PRIVATE)
 
+    init {
+        // The LED spectrum was removed in 1.14; its two saved values are deleted once.
+        if (prefs.contains("led_animation") || prefs.contains("led_brightness")) {
+            prefs.edit().remove("led_animation").remove("led_brightness").apply()
+        }
+    }
+
     var gains: List<Float>
         get() = decodeGains(prefs.getString(KEY_GAINS, null))
         set(value) = prefs.edit().putString(KEY_GAINS, encodeGains(value)).apply()
@@ -45,14 +52,20 @@ class EqSettings(context: Context) {
         get() = prefs.getBoolean(KEY_COOPERATING, true)
         set(value) = prefs.edit().putBoolean(KEY_COOPERATING, value).apply()
 
-    var ledAnimation: Boolean
-        get() = prefs.getBoolean(KEY_LED, true)
-        set(value) = prefs.edit().putBoolean(KEY_LED, value).apply()
+    @Volatile
+    private var curvesCache: List<SavedCurve>? = null
 
-    /** 0.35 .. 1.0 multiplier for the LED brightness. */
-    var ledBrightness: Float
-        get() = EqSettingsCodec.sanitizeLedBrightness(prefs.getFloat(KEY_LED_BRIGHTNESS, 1f))
-        set(value) = prefs.edit().putFloat(KEY_LED_BRIGHTNESS, EqSettingsCodec.sanitizeLedBrightness(value)).apply()
+    /**
+     * The user's own named curves. Read on every fader move to name the current curve, so the
+     * decoded list is kept in memory and only written through when it changes.
+     */
+    var savedCurves: List<SavedCurve>
+        get() = curvesCache ?: SavedCurves.decode(prefs.getString(KEY_SAVED_CURVES, null)).also { curvesCache = it }
+        set(value) {
+            val kept = value.take(SavedCurves.MAX_CURVES)
+            curvesCache = kept
+            prefs.edit().putString(KEY_SAVED_CURVES, SavedCurves.encode(kept)).apply()
+        }
 
     /** Last played track, so the player can resume the same file. */
     var lastUri: String?
@@ -77,8 +90,7 @@ class EqSettings(context: Context) {
         const val KEY_SERVICE = "service_wanted"
         const val KEY_SYSTEM_EQ = "system_eq"
         const val KEY_COOPERATING = "cooperating"
-        const val KEY_LED = "led_animation"
-        const val KEY_LED_BRIGHTNESS = "led_brightness"
+        const val KEY_SAVED_CURVES = "saved_curves"
         const val KEY_LAST_URI = "last_uri"
         const val KEY_LAST_TITLE = "last_title"
     }
@@ -91,9 +103,6 @@ internal object EqSettingsCodec {
 
     fun sanitizePreamp(value: Float): Float =
         value.takeIf { it.isFinite() }?.coerceIn(-24f, 12f) ?: 0f
-
-    fun sanitizeLedBrightness(value: Float): Float =
-        value.takeIf { it.isFinite() }?.coerceIn(0.35f, 1f) ?: 1f
 
     fun encodeGains(values: List<Float>): String = values.joinToString(",") { value ->
         String.format(Locale.ROOT, "%.2f", sanitizeGain(value))

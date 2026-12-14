@@ -144,7 +144,7 @@ class EqService : Service() {
             else -> "Preset: ${settings.presetName} • waiting for audio"
         }
         val detail = when {
-            isPlaying -> "LED spectrum live • tap to open PulseEQ"
+            isPlaying -> "Tap to open PulseEQ"
             settings.systemEqWanted && !DeviceEq.globalActive ->
                 "Your ROM blocked the system effect — use the PulseEQ player for guaranteed EQ"
             else -> "Tap to open PulseEQ • Stop to release the effect"

@@ -46,7 +46,8 @@ object EqCore {
         val safePreamp = EqSettingsCodec.sanitizePreamp(preampDb)
         s.gains = gains
         s.preampDb = safePreamp
-        s.presetName = Presets.matchName(gains)
+        // A curve that matches one the user saved keeps that saved name.
+        s.presetName = SavedCurves.nameFor(gains, s.savedCurves)
         eq.setCurve(gains, safePreamp)
         DeviceEq.applyCurve(gains, safePreamp, s.bypass)
     }

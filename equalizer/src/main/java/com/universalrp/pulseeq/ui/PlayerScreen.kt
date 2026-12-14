@@ -67,7 +67,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.universalrp.pulseeq.EqUiState
 import com.universalrp.pulseeq.EqViewModel
-import com.universalrp.pulseeq.audio.EqCore
 import com.universalrp.pulseeq.audio.PlayerEngine
 import com.universalrp.updates.AppStrings
 
@@ -115,17 +114,8 @@ fun PlayerScreen(state: EqUiState, vm: EqViewModel) {
             }
         }
 
-        item {
-            LedSpectrum(
-                engine = EqCore.eq,
-                gains = state.gains,
-                bypassed = state.bypass,
-                brightness = state.ledBrightness,
-                animate = state.ledAnimation,
-                live = playing,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        // Strong and weak sound ranges of the song. Nothing here animates; see SongToneCard.kt.
+        item { SongToneSection(state.songTone) }
 
         item {
             PanelCard(Modifier.fillMaxWidth()) {
