@@ -166,7 +166,19 @@ Details, the table of what is and is not counted, and the limits:
 
 ## The candidate APK
 
-**1.5.10 / code 17:** see the end of this file once the build is recorded.
+**1.5.10 / code 17** (data use and the new remote):
+
+- Built by [run 49225817824](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/49225817824)
+  on 14 December 2026 from commit `59c3b81` of the session branch. Open the run page, scroll to
+  **Artifacts**, and download `tvguard-1.5.10-stable-signed-tested-candidate` (a zip holding
+  the APK). GitHub asks for a signed-in account and deletes the artifact on 13 January 2027.
+- APK SHA-256: `86abb798d7170e6e4c94fb4a314f0e3d0fa8111db696b91c6543e165d64d3e74`
+- Signed with the same key as every published TV Guard, so it installs over 1.5.7 and over the
+  1.5.8 and 1.5.9 test builds.
+- Passed on the first attempt: 120 unit tests, lint, and on an Android TV emulator a differently
+  signed APK was refused, updates from public 1.5.3 and public 1.5.7 kept the launcher data, and
+  the eight remote-navigation tests passed, one of which now also checks the remote page as
+  described above.
 
 The earlier build, **1.5.9 / code 16** (data use only, old remote):
 
