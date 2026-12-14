@@ -20,10 +20,27 @@ on:
     # Oor Arivippu has a separate test/release flow, and the non-shipping Secret Message preview and
     # MLS feasibility lanes have their own test-only workflows; skip their files and workflow-only edits.
     paths-ignore:
+      # Every app folder except the four this workflow builds (cleaner, equalizer, radio,
+      # vocalremover). None of them is compiled into those four: each module takes only its own
+      # folder and shared/. Until 14 December 2026 only four folders were listed, so a push that
+      # changed nothing but tvguard/ or launcher/ built all four apps. The list is checked
+      # against settings.gradle.kts by tools/tests/test_ci_scope.py.
+      - "animalvoice/**"
+      - "appdisabler/**"
+      - "dailyvault/**"
+      - "expensetracker/**"
+      - "kurippu/**"
+      - "launcher/**"
       - "oorarivippu/**"
-      - "tamilanstore/**"
-      - "smsguard/**"
+      - "podcast/**"
       - "secretmessage/**"
+      - "smsguard/**"
+      - "tamilanstore/**"
+      - "tamilkeyboard/**"
+      - "tvguard/**"
+      - "vasanthi/**"
+      - "voicenotes/**"
+      - "weeklymoney/**"
       - "site/**"
       - "README.md"
       - "**/README.md"
@@ -46,8 +63,6 @@ on:
       - ".github/workflows/tamilanstore-preview.yml"
       # Monitoring-only workflows/scripts cannot alter any APK bytes or app versions.
       - ".github/workflows/oor-live-probe.yml"
-      - ".github/workflows/promote-tested-voice.yml"
-      - ".github/workflows/secret-handoff-ui-check.yml"
       - "tools/probe_edge_reference.py"
       - ".github/workflows/pages.yml"
       - ".github/workflows/oorarivippu-release.yml"
@@ -60,7 +75,6 @@ on:
       - ".github/workflows/secret-message-mls-upstream-candidate.yml"
       - ".github/workflows/secret-message-wifi-test.yml"
       - ".github/workflows/secret-message-relay.yml"
-      - ".github/workflows/secret-message-signing-key.yml"
   workflow_dispatch:
     inputs:
       app:
@@ -88,8 +102,29 @@ permissions:
   contents: write
   pull-requests: read
 
+# A run whose job is skipped (another app's round, or no marker) gets a group of its own.
+# GitHub keeps only one waiting run per group, so a skipped run in the shared queue could
+# cancel a publication that is waiting its turn. Text pinned by tools/tests/test_ci_scope.py.
 concurrency:
-  group: build-apk
+  group: >-
+    ${{ (!(contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '-only]')
+    || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-'))
+    || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[pulseeq-')
+    || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-pulseeq')
+    || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[equalizer-')
+    || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-equalizer')
+    || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[liveguard-')
+    || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-liveguard')
+    || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[cleaner-')
+    || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-cleaner')
+    || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[cleansweep-')
+    || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-cleansweep')
+    || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[radio-')
+    || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-radio')
+    || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[vocalremover-')
+    || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-vocalremover'))
+    && 'build-apk'
+    || format('build-apk-skipped-{0}', github.run_id) }}
   cancel-in-progress: false
 
 jobs:
@@ -115,6 +150,9 @@ jobs:
       || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[vocalremover-')
       || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-vocalremover') }}
     runs-on: ubuntu-latest
+    # The longest good run on record took 31 minutes (all four apps). Without this line a hung
+    # Gradle daemon or emulator would hold the runner for GitHub's default of six hours.
+    timeout-minutes: 90
     env:
       RP_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
     steps:

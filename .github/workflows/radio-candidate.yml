@@ -2,7 +2,16 @@ name: Ramesh Radio signed candidate (no publication)
 on:
   push:
     branches: ["arena/**"]
-    paths: ["radio/**", "shared/**", "tools/**", "releases/ramesh-radio-*.md", ".github/workflows/radio-candidate.yml"]
+    # Not tools/**: that started this signed Radio build for every change to any tool or test
+    # in the repository. Only the two tools this job runs are listed; the whole test suite it
+    # also runs is Repository checks' job, on every pull request.
+    paths:
+      - "radio/**"
+      - "shared/**"
+      - "tools/verify_apps_localization.py"
+      - "tools/verify_release_permission_delta.py"
+      - "releases/ramesh-radio-*.md"
+      - ".github/workflows/radio-candidate.yml"
   workflow_dispatch:
 permissions:
   contents: read

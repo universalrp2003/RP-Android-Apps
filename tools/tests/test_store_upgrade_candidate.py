@@ -38,13 +38,17 @@ class StoreUpgradeCandidateTest(unittest.TestCase):
             text = path.read_text()
             import re
             name = re.search(r'^name:\s*(.+)$', text, re.M)
-            group = re.search(r'^\s*group:\s*(.+)$', text, re.M)
+            # The whole value, also when it is a folded block (`group: >-` and the expression on
+            # the following lines), so two long expressions are compared and not two `>-` marks.
+            import yaml
+            concurrency = yaml.safe_load(text).get('concurrency')
+            group = concurrency.get('group') if isinstance(concurrency, dict) else concurrency
             if name:
                 self.assertNotIn(name.group(1).strip(), names,
                                  f'{path.name} duplicates the workflow name of {names.get(name.group(1).strip())}')
                 names[name.group(1).strip()] = path.name
             if group:
-                groups.setdefault(group.group(1).strip(), []).append(path.name)
+                groups.setdefault(' '.join(str(group).split()), []).append(path.name)
         # Different branches, so these two promotion workflows can never be queued together.
         for group, files in groups.items():
             if len(files) > 1:

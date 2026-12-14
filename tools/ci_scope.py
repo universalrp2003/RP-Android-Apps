@@ -16,7 +16,13 @@ A round names its app in the commit message, and in the pull-request title, with
 * ``[publish-<app>]``  the publish marker; it scopes the run as well
 
 A workflow that belongs to another app then skips its jobs (shown as "skipped", no runner
-starts). Without such a marker nothing changes: the path filters decide, as before.
+starts). Without such a marker the path filters decide, with one exception:
+
+The seven stable release workflows (``RELEASES``) build on a push **only when the round names
+their app**. They have no path filter at all, because their publish marker may sit on a commit
+that edits nothing but notes. Until 14 December 2026 they carried deny-lists instead
+(``paths-ignore``), so a commit that changed one line of ``README.md`` started seven signed
+release builds. A candidate of one of these apps is asked for with ``[<app>-…-only]``.
 
 GitHub evaluates the job-level ``if`` before any runner exists, so it cannot call this file.
 ``guard_expression`` writes the exact expression each guarded workflow carries, ``runs`` is the
@@ -64,7 +70,34 @@ GUARDS: dict[str, tuple[str, ...]] = {
     "vasanthi-release.yml": ("vasanthi",),
     "voicenotes-preview.yml": ("voicenotes",),
     "voicenotes-release.yml": ("voicenotes",),
+    # Each of these lists its own file in its path filter, so an edit to the file starts it.
+    "secret-message-preview.yml": ("secretmessage",),
+    "secret-message-relay.yml": ("secretmessage",),
+    "secret-message-mls-upstream-candidate.yml": ("secretmessage",),
+    "dailycollection-candidate.yml": ("dailycollection",),
 }
+
+# The stable release workflows: workflow -> other markers that also start it. A push starts
+# one of these only when the commit message names its app; "Run workflow" always works.
+RELEASES: dict[str, tuple[str, ...]] = {
+    "expensetracker-release.yml": (),
+    "launcher-release.yml": (),
+    "oorarivippu-release.yml": (),
+    "podcast-release.yml": (),
+    "smsguard-release.yml": (),
+    "vasanthi-release.yml": (),
+    "voicenotes-release.yml": ("[candidate-voicenotes]",),
+}
+
+# The top folder of every Gradle module in settings.gradle.kts. Build APK builds four of them
+# and ignores a push that changes only the others.
+APP_FOLDERS = (
+    "animalvoice", "appdisabler", "cleaner", "dailyvault", "equalizer", "expensetracker",
+    "kurippu", "launcher", "oorarivippu", "podcast", "radio", "secretmessage", "smsguard",
+    "tamilanstore", "tamilkeyboard", "tvguard", "vasanthi", "vocalremover", "voicenotes",
+    "weeklymoney",
+)
+BUILD_APK_FOLDERS = ("cleaner", "equalizer", "radio", "vocalremover")
 
 # Workflows another app's round may start and that are left alone, with the reason.
 ALWAYS_ON = {
@@ -138,6 +171,60 @@ def runs(words: tuple[str, ...] | list[str], message: str) -> bool:
     return (not scoped) or mine
 
 
+def release_expression(words: tuple[str, ...] | list[str], extra: tuple[str, ...] = ()) -> str:
+    """The expression of a stable release workflow: manual run, or a push that names the app."""
+    named = [f"contains({SUBJECT}, '[{word}-') || contains({SUBJECT}, '[publish-{word}')" for word in words]
+    named += [f"contains({SUBJECT}, '{marker}')" for marker in extra]
+    return f"github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && ({' || '.join(named)}))"
+
+
+def release_runs(words: tuple[str, ...] | list[str], message: str, extra: tuple[str, ...] = (),
+                 event: str = "push") -> bool:
+    """``release_expression`` in Python."""
+    if event == "workflow_dispatch":
+        return True
+    text = (message or "").lower()
+    named = any(f"[{word}-" in text or f"[publish-{word}" in text for word in words)
+    return event == "push" and (named or any(marker.lower() in text for marker in extra))
+
+
+def workflow_expression(workflow: str) -> str:
+    """The expression the root jobs of one guarded workflow carry."""
+    if workflow in RELEASES:
+        return release_expression(GUARDS[workflow], RELEASES[workflow])
+    return guard_expression(GUARDS[workflow])
+
+
+# Workflows that publish and therefore queue one run behind another. GitHub keeps one waiting
+# run per group and cancels the older waiting one, so a run whose job is skipped must not join
+# the group: it could cancel a publication that is waiting its turn. Value: the group, as a
+# GitHub expression, that a run joins when its job really runs.
+QUEUES: dict[str, str] = {
+    "build-apk.yml": "'build-apk'",
+    "expensetracker-release.yml": "'expensetracker-stable-release'",
+    "launcher-release.yml": "'launcher-stable-release'",
+    "oorarivippu-release.yml": "'oorarivippu-stable-release'",
+    "podcast-release.yml": "'podcast-stable-release'",
+    "smsguard-release.yml": "'smsguard-stable-release'",
+    "vasanthi-release.yml": "'vasanthi-stable-release'",
+    "voicenotes-release.yml": "format('voicenotes-stable-release-{0}', contains(github.event.head_commit.message, "
+                              "'[candidate-voicenotes]') && github.sha || 'publish')",
+}
+
+
+def queue_expression(workflow: str) -> str:
+    """The concurrency group: the shared queue when the job runs, a group of its own when skipped."""
+    own = f"format('{workflow[:-4]}-skipped-{{0}}', github.run_id)"
+    return f"({workflow_expression(workflow)}) && {QUEUES[workflow]} || {own}"
+
+
+def starts(workflow: str, message: str, event: str = "push") -> bool:
+    """Whether the jobs of one guarded workflow run for this commit message or pull-request title."""
+    if workflow in RELEASES:
+        return release_runs(GUARDS[workflow], message, RELEASES[workflow], event)
+    return runs(GUARDS[workflow], message)
+
+
 def candidate_modules(message: str) -> list[str]:
     """The app-candidates modules one run verifies: all without a marker, else the named ones."""
     return [module for module, words in CANDIDATE_MODULES.items() if runs(words, message)]
@@ -195,21 +282,32 @@ def _paths_match(event: dict, files: list[str]) -> bool:
 
 def triggered(files: list[str], event_name: str, branch: str) -> list[str]:
     """Workflow file names that a push or pull request with these changed files starts."""
-    import yaml
-
     started = []
-    for path in sorted(WORKFLOWS.glob("*.yml")):
-        document = yaml.safe_load(path.read_text(encoding="utf-8"))
-        triggers = document.get(True, document.get("on"))
-        if not isinstance(triggers, dict) or event_name not in triggers:
+    for name, triggers in _triggers().items():
+        if event_name not in triggers:
             continue
         event = triggers[event_name] or {}
         branches = event.get("branches")
         if branches is not None and not any(_pattern(glob).match(branch) for glob in branches):
             continue
         if _paths_match(event, files):
-            started.append(path.name)
+            started.append(name)
     return started
+
+
+_TRIGGERS: dict[str, dict] = {}
+
+
+def _triggers() -> dict[str, dict]:
+    """The ``on:`` section of every workflow, read once."""
+    if not _TRIGGERS:
+        import yaml
+
+        for path in sorted(WORKFLOWS.glob("*.yml")):
+            document = yaml.safe_load(path.read_text(encoding="utf-8"))
+            triggers = document.get(True, document.get("on"))
+            _TRIGGERS[path.name] = triggers if isinstance(triggers, dict) else {}
+    return _TRIGGERS
 
 
 def main() -> int:
@@ -231,7 +329,7 @@ def main() -> int:
             with open(args.github_output, "a", encoding="utf-8") as handle:
                 handle.write(f"modules={json.dumps(chosen)}\n")
         return 0
-    print(guard_expression(GUARDS[args.workflow]))
+    print(workflow_expression(args.workflow))
     return 0
 
 
