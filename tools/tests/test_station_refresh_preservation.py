@@ -325,6 +325,62 @@ class RefreshOnlyAddsTest(unittest.TestCase):
         self.assertNotIn(fetcher.REFRESH_NOTE, written["note"])
 
 
+class NameSearchTrustTest(unittest.TestCase):
+    """A station is Tamil because of what it is called, not because of letters inside a word.
+
+    The search for "oli" (ஒலி) returned Mexican stations of "Radiópolis" and of the city of
+    Colima; nine of them and a Greek one are in the list audited on 28 November 2026 under Tamil
+    FM, and the first refresh of 14 December 2026 brought four more before this rule existed.
+    """
+
+    def setUp(self):
+        self.fetcher = load_fetcher()
+
+    def row(self, name, country, language="", tags=""):
+        return {"name": name, "countrycode": country, "language": language, "tags": tags,
+                "lastcheckok": 1, "codec": "MP3", "url": "https://example.invalid/" + name.replace(" ", "-")}
+
+    def verdict(self, row, searched):
+        return self.fetcher.usable(row, "tamil_fm", False, True, searched)
+
+    def test_letters_inside_another_word_are_not_a_name(self):
+        for name in ("LOKURA FM 104.5 (Colima) - 104.5 FM - XHTTT-FM",
+                     "LA Q 940 (CDMX) - 940 AM - XEQ-AM - Radiópolis",
+                     "Alexandroupolis Dee Jay 94.8"):
+            country = "GR" if name.startswith("Alex") else "MX"
+            self.assertEqual(self.verdict(self.row(name, country, "spanish"), "oli"),
+                             (False, "name-inside-another-word"), name)
+
+    def test_a_station_really_called_that_is_kept(self):
+        for name, country, searched in (("Oli FM", "CA", "oli"), ("Jaffna Radio", "CA", "jaffna"),
+                                        ("Raaga FM 90's Hits", "GB", "raaga"), ("OLI 96.8", "AE", "oli"),
+                                        ("Minnal-FM", "GB", "minnal")):
+            self.assertEqual(self.verdict(self.row(name, country, "english"), searched), (True, "ok"), name)
+
+    def test_a_station_in_a_tamil_broadcast_country_is_kept(self):
+        for country in sorted(self.fetcher.TAMIL_BROADCAST_COUNTRIES):
+            self.assertEqual(self.verdict(self.row("AIR Raagam", country), "raaga"), (True, "ok"), country)
+        self.assertEqual(self.verdict(self.row("Raagam Hits", "DE"), "raaga"), (False, "name-inside-another-word"))
+
+    def test_a_station_that_says_it_is_tamil_needs_no_name(self):
+        row = self.row("Thamizholi", "DE", "tamil")
+        self.assertEqual(self.verdict(row, "oli"), (True, "ok"))
+        self.assertEqual(self.fetcher.usable(self.row("Radio Colima", "MX", "spanish"), "tamil", False, False, None),
+                         (False, "not-tamil"))
+
+    def test_every_station_a_refresh_added_is_tamil_for_a_reason(self):
+        """Rows after the audited list are refresh additions; the audited rows are not judged here."""
+        receipt = json.loads((ROOT / "tools/radio_reference/catalogue-audit-receipt.json").read_text(encoding="utf-8"))
+        shipped = json.loads((ROOT / "radio/src/main/assets/stations_seed.json").read_text(encoding="utf-8"))
+        added = shipped["stations"][receipt["shippedChecked"]:]
+        for station in added:
+            if not station["category"].startswith("tamil") or self.fetcher.tamil_evidence(station):
+                continue
+            named = any(self.fetcher.searched_name_is_a_word(station, word) for word in self.fetcher.NAME_IMPLIES_TAMIL)
+            self.assertTrue(named or station.get("countryCode") in self.fetcher.TAMIL_BROADCAST_COUNTRIES,
+                            f"{station['name']} ({station.get('countryCode')}) is listed under {station['category']}")
+
+
 class ShippedSeedTest(unittest.TestCase):
     """The seed committed today, not a regenerated one."""
 

@@ -343,7 +343,31 @@ def looks_non_latin(name):
     return foreign / len(letters) > 0.3
 
 
-def usable(row, category, keep_unverified, trust_tamil=False):
+# Searching the directory for one of these names is searching for a Tamil station.
+NAME_IMPLIES_TAMIL = ("tamil", "shakthi", "sooriyan", "minnal", "raaga", "varnam", "yarl",
+                      "lankasri", "oli", "jaffna", "eelam", "malaysia", "kovai", "madurai",
+                      "pondy", "pondicherry", "seithi", "murugan", "bakthi", "kalaignar",
+                      "puthiya", "thanthi", "polimer", "news7")
+
+# Where a station found by a Tamil station's name can be taken at its word.
+TAMIL_BROADCAST_COUNTRIES = {"IN", "LK", "MY", "SG"}
+
+
+def searched_name_is_a_word(row, searched):
+    """True when every searched word stands as a word of its own in the station's name.
+
+    The directory's name search matches inside words: "oli" (ஒலி, sound) also returned
+    "LOKURA FM 104.5 (Colima)" and every station of Mexico's "Radiópolis", and nine Mexican and
+    one Greek station were listed under Tamil FM for it.
+    """
+    name = (row.get("name") or "").lower()
+    words = [word for word in (searched or "").lower().split() if word]
+    return bool(words) and all(
+        re.search(r"(?<![^\W\d_])" + re.escape(word) + r"(?![^\W\d_])", name) for word in words
+    )
+
+
+def usable(row, category, keep_unverified, trust_tamil=False, searched=None):
     last_check = row.get("lastcheckok")
     if last_check != 1 and not keep_unverified:
         return False, "unchecked"
@@ -358,8 +382,16 @@ def usable(row, category, keep_unverified, trust_tamil=False):
         return False, "name"
 
     if category.startswith("tamil"):
-        if not trust_tamil and not tamil_evidence(row):
-            return False, "not-tamil"
+        if not tamil_evidence(row):
+            if not trust_tamil:
+                return False, "not-tamil"
+            # The search word is the only reason to call this station Tamil, so it has to be
+            # the station's name and not letters inside another word, unless the station is in
+            # a country where Tamil is broadcast.
+            country = (row.get("countrycode") or "").strip().upper()
+            if searched is not None and country not in TAMIL_BROADCAST_COUNTRIES \
+                    and not searched_name_is_a_word(row, searched):
+                return False, "name-inside-another-word"
     if category == "english":
         language = (row.get("language") or "").lower()
         tags = (row.get("tags") or "").lower()
@@ -648,13 +680,7 @@ def main():
         limit = query["limit"]
         keep_unverified = bool(query.get("keep_unverified", False))
         # A "name=..." search for a specific station implies language.
-        trust_tamil = "name" in params and any(
-            token in params["name"]
-            for token in ("tamil", "shakthi", "sooriyan", "minnal", "raaga", "varnam", "yarl",
-                          "lankasri", "oli", "jaffna", "eelam", "malaysia", "kovai", "madurai",
-                          "pondy", "pondicherry", "seithi", "murugan", "bakthi", "kalaignar",
-                          "puthiya", "thanthi", "polimer", "news7")
-        )
+        trust_tamil = "name" in params and any(token in params["name"] for token in NAME_IMPLIES_TAMIL)
         print(f"-> {category}: {params}")
         rows = fetch(params)
         kept = 0
@@ -664,7 +690,7 @@ def main():
         for row in rows:
             if kept >= limit:
                 break
-            ok, reason = usable(row, category, keep_unverified, trust_tamil)
+            ok, reason = usable(row, category, keep_unverified, trust_tamil, params.get("name"))
             if not ok:
                 rejected[reason] = rejected.get(reason, 0) + 1
                 if "name" in params and len(dropped_names) < 6:

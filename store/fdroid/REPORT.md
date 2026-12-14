@@ -1,6 +1,8 @@
-# Store-channel status — 14 October 2026
+# Store-channel status — written 14 October 2026, recipe table updated 14 December 2026
 
-This report describes repository artifacts, not external store acceptance.
+This report describes repository artifacts, not external store acceptance. Only the recipe table and the
+sentences about the recipes were brought up to date in December; the rest is the October text, written when
+the repository published four apps.
 
 ## Current distribution
 
