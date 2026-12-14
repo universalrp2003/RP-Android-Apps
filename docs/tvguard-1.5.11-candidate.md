@@ -67,6 +67,18 @@ browser remote, when its own switch is on, sends keys, restart and power off thr
 Shizuku permission, whether or not diagnostics are on. Three strings now say so, in English and
 Tamil: `shizuku_subtitle`, `shizuku_ready`, `shizuku_disabled`. No behaviour changed.
 
+## The candidate file
+
+- Signed candidate run [49325010316](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/49325010316)
+  on commit `dd3044830848fe71675333fbc390168d2f0a0883`, 14 December 2026, 10 minutes, successful.
+- Artifact `tvguard-1.5.11-stable-signed-tested-candidate` (id 16775416221), kept by GitHub until
+  13 January 2027. It holds `Android-TV-Guard-1.5.11-signed-candidate.apk`.
+- APK SHA-256 `b4eae3764081c892c3b57c87a84f4a7fb46a81ccc006c5846a140cb126b72672`.
+- From the run: 120 release unit tests passed; on the emulator a copy signed with another key was
+  refused, and the synthetic old version, the public 1.5.3 file and the public 1.5.10 file were each
+  updated in place with favourites, hidden apps, feature choices and a private file kept; eight TV
+  focus tests passed on this exact file.
+
 ## What has been checked, and what has not
 
 - The page tests: `node tvguard/tools/hub_remote_test.js` → 20 of 20 (16 before), and

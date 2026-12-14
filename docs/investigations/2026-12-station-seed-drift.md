@@ -174,6 +174,12 @@ The run after that (49326413520) added "Maayboli Marathi" under Tamil FM: the fi
 rule excused any station in India, Sri Lanka, Malaysia or Singapore. Being in India does not make a
 station Tamil. The country exception is gone and the row was removed by hand.
 
+**Where it ended (run 49327824027):** 663 rows. The first 616 are identical to the audited list.
+47 were appended: 34 in Tamil categories, 9 India news, 4 world news, all marked verified by the
+directory's own check. The list holds 560 of 560 generated rows, so a refresh adds nothing more
+until `MAX_TOTAL` is raised or rows are removed. The 47 are in source only; they reach users with
+the next Radio release.
+
 **The audited list has the same fault and it was not changed here:** nine Mexican stations and one
 Greek one (`Alexandroupolis Dee Jay 94.8`) are listed under Tamil FM in the list that Radio 1.33
 ships. Removing them moves every later row, and the audit receipt joins by position, so it needs a
