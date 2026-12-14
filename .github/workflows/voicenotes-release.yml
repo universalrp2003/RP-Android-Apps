@@ -3,16 +3,19 @@ name: Voice Notes stable release
 # Voice Notes (குரல் குறிப்பு) - B1 of the roadmap: a standalone recorder-and-read-back app built on
 # the neural-voice pipeline Live Guard 2.71 proved.
 #
-# Publication runs only when a commit explicitly contains [publish-voicenotes]; an ordinary push
-# builds a candidate and stops there. That is deliberate: this app has never been installed on a
+# Publication runs only when a commit explicitly contains [publish-voicenotes]; a push marked
+# [voicenotes-…-only] builds a candidate and stops there, and any other push is skipped. That is deliberate: this app has never been installed on a
 # phone, so publishing it is a decision the owner makes with a marker, not something a build
 # reaches on its own.
 on:
   push:
     branches: [main, "arena/**"]
-    # Workflow-only edits are not a release candidate and must not start this workflow.
-    paths-ignore:
-      - ".github/workflows/voicenotes-release.yml"
+    # No path filter, on purpose. Until 14 December 2026 this was a deny-list (paths-ignore),
+    # and a commit that changed one line of README.md started this signed release build and
+    # six others like it. The job below now decides: a push builds only when the commit
+    # message names this app, [voicenotes-…-only] for a candidate or [publish-voicenotes] to
+    # publish. With no path filter, a publish marker works on any commit, also one that
+    # edits nothing but notes. Every other push shows this workflow as "skipped".
   workflow_dispatch:
     inputs:
       publish:
@@ -24,21 +27,30 @@ on:
 permissions:
   contents: write
 
+# A run whose job is skipped (another app's round, or no marker) gets a group of its own.
+# GitHub keeps only one waiting run per group, so a skipped run in the shared queue could
+# cancel a publication that is waiting its turn. Text pinned by tools/tests/test_ci_scope.py.
 concurrency:
-  group: voicenotes-stable-release-${{ contains(github.event.head_commit.message, '[candidate-voicenotes]') && github.sha || 'publish' }}
+  group: >-
+    ${{ (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[voicenotes-')
+    || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-voicenotes')
+    || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[candidate-voicenotes]'))))
+    && format('voicenotes-stable-release-{0}', contains(github.event.head_commit.message, '[candidate-voicenotes]') && github.sha || 'publish')
+    || format('voicenotes-release-skipped-{0}', github.run_id) }}
   cancel-in-progress: false
 
 jobs:
   build-verify-publish:
-    # One app per round (owner rule, 14 December 2026): when the commit message or the
-    # pull-request title names another app with [<app>-…-only] or [publish-<app>], this job is
-    # skipped. The rule is in tools/ci_scope.py; tools/tests/test_ci_scope.py pins this text.
+    # One app per round (owner rule, 14 December 2026). A push builds this app only when the
+    # commit message names it: [voicenotes-…-only] or [publish-voicenotes], or [candidate-voicenotes]. "Run workflow"
+    # always works. Every other push is skipped and no runner starts. The rule is in
+    # tools/ci_scope.py (RELEASES); tools/tests/test_ci_scope.py pins this text.
     if: >-
-      ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-      && (!(contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '-only]')
-      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-'))
-      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[voicenotes-')
-      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-voicenotes')) }}
+      ${{ github.event_name == 'workflow_dispatch'
+      || (github.event_name == 'push'
+      && (contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[voicenotes-')
+      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-voicenotes')
+      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[candidate-voicenotes]'))) }}
     name: Test, sign, verify, and optionally publish Voice Notes
     runs-on: ubuntu-latest
     env:

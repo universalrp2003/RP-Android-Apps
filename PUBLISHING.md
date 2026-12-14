@@ -70,12 +70,19 @@ message or pull-request title that names an app with `[<app>-…-only]` or `[pub
 jobs of every workflow that belongs to another app. They are listed as "skipped" and start no
 runner. A commit that names an app outside the four above (`[smsguard-1127-only]`,
 `[tvguard-1511-only]`) therefore skips `Build APK` altogether. Without a marker the path filters
-decide, as before.
+decide, with one exception since the CI audit of 14 December 2026: the seven stable release
+workflows (Expense Tracker, Elderly Launcher, Oor Arivippu, Tamil Podcast Player, SMS Guard,
+Vasanthi AI, Voice Notes) build on a push **only when the commit message names their app**,
+`[<app>-…-only]` for a signed candidate or `[publish-<app>]` to publish. They have no path filter,
+so the marker works on any commit. `Build APK` does not start for a push that changes only the
+folders of apps it does not build. No app workflow runs for a pull request; the push to the
+branch has already run the same commit.
 
 A one-app run uploads one artifact, that app's APK (Live Guard also keeps its bundle, which the
 tested-artifact promotion reads). Unit-test reports are uploaded by every-app runs and by any run
-that fails. Before merging a branch that changed `shared/` under a single-app marker, run `Build APK`
-once with `all`, so the other three apps are compiled against the change before it reaches `main`. The Tamilan
+that fails. A branch that changed `shared/` under a single-app marker is not compiled against the
+other apps in that round; do not dispatch `Build APK` with `all` to cover it (owner rule, 14 December
+2026). A break shows at the next build of the other app. The Tamilan
 Store/DailyVault workflow also accepts one app per dispatch, and every other app has its own
 standalone workflow. For all workflows, `publish` defaults to **false**; first run candidate-only,
 then dispatch the same app with publication enabled only after its own checks pass.

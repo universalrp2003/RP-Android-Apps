@@ -12,16 +12,9 @@ on:
       - "tools/tests/test_store_live_catalog.py"
       - "tools/tests/test_store_certificate_regression.py"
       - "tools/verify_apps_localization.py"
-  pull_request:
-    paths:
-      - ".github/workflows/store-026-candidate.yml"
-      - "tamilanstore/**"
-      - "shared/src/main/java/com/universalrp/updates/SisterApps.kt"
-      - "appdisabler/app/src/main/java/com/universalrp/updates/SisterApps.kt"
-      - "tools/build_store_catalog.py"
-      - "tools/tests/test_store_live_catalog.py"
-      - "tools/tests/test_store_certificate_regression.py"
-      - "tools/verify_apps_localization.py"
+  # No pull_request trigger: every pull request comes from an arena/** branch of this
+  # repository, and the push above has already run the same commit. The second run was a
+  # duplicate (524 runner minutes in 2.5 days, audit of 14 December 2026).
   workflow_dispatch:
 
 permissions:

@@ -8,7 +8,11 @@ name: Refresh station list
 on:
   workflow_dispatch:
   # Also regenerate whenever the fetcher itself changes.
+  # `branches` is required here: GitHub does not apply a path filter to a tag push, so without
+  # it every release tag (tvguard-v1.5.10, live-guard-v3.14, ...) started a station refresh
+  # on the tag. 16 such runs were found on 14 December 2026, 8 of them failed.
   push:
+    branches: [main, "arena/**"]
     paths:
       - "tools/fetch_stations.py"
       - "tools/curated_stations.json"
@@ -25,6 +29,7 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Download project code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (SHA-pinned)

@@ -156,6 +156,79 @@ class WorkflowInventoryTest(unittest.TestCase):
                                 f"{workflow.name}: no trigger section")
 
 
+class WorkflowWasteTest(unittest.TestCase):
+    """Rules from the CI audit of 14 December 2026.
+
+    The owner asked for every unusual or unwanted rule that wastes time and energy to be found.
+    The last 1,000 runs (2.5 days) took 56.9 hours of runner time. Each test below names one kind
+    of rule that was found then, so it cannot come back unnoticed.
+    """
+
+    def documents(self):
+        import yaml
+        for workflow in sorted(WORKFLOWS.glob("*.yml")):
+            document = yaml.safe_load(workflow.read_text(encoding="utf-8"))
+            triggers = document.get(True, document.get("on"))
+            if isinstance(triggers, str):
+                triggers = {triggers: None}
+            elif isinstance(triggers, list):
+                triggers = {name: None for name in triggers}
+            yield workflow.name, document, triggers or {}
+
+    def test_every_job_has_a_time_limit(self):
+        """Without `timeout-minutes` a hung emulator holds a runner for GitHub's default six hours."""
+        missing = [f"{name}: {job}" for name, document, _ in self.documents()
+                   for job, body in document["jobs"].items() if "timeout-minutes" not in body]
+        self.assertEqual([], missing, "jobs with no timeout-minutes:\n" + "\n".join(missing))
+
+    def test_no_workflow_is_switched_off_but_still_triggered(self):
+        """`if: ${{ false }}` on every job with the triggers left in place: seven old Store
+        candidates produced about 170 "skipped" runs in 2.5 days. Delete the file instead; git
+        keeps it."""
+        dead = []
+        for name, document, _ in self.documents():
+            roots = [body for body in document["jobs"].values() if not body.get("needs")]
+            conditions = [" ".join(str(body.get("if", "")).replace("${{", "").replace("}}", "").split())
+                          for body in roots]
+            if roots and all(condition == "false" for condition in conditions):
+                dead.append(name)
+        self.assertEqual([], dead, "workflows whose every job is switched off: " + ", ".join(dead))
+
+    def test_no_job_is_bound_to_a_throwaway_branch(self):
+        """`if: github.ref == 'refs/heads/arena/<hash>-…'`: once that branch is deleted nothing can
+        make the job run, not even "Run workflow". Sixteen such publishers were removed."""
+        bound = []
+        for name, document, _ in self.documents():
+            for job, body in document["jobs"].items():
+                if re.search(r"refs/heads/arena/[0-9a-f]{6,}", str(body.get("if", ""))):
+                    bound.append(f"{name}: {job}")
+        self.assertEqual([], bound, "jobs bound to one arena branch:\n" + "\n".join(bound))
+
+    def test_a_push_trigger_always_names_its_branches(self):
+        """GitHub does not apply `paths` to a tag push. `refresh-stations.yml` had `paths` and no
+        `branches`, so every release tag started a station refresh on the tag (16 runs)."""
+        open_push = [name for name, _, triggers in self.documents()
+                     if "push" in triggers and not (triggers["push"] or {}).get("branches")]
+        self.assertEqual([], open_push, "push triggers with no branches: " + ", ".join(open_push))
+
+    def test_only_repository_checks_runs_on_pull_requests(self):
+        """Every pull request comes from an `arena/**` branch of this repository, and the push to
+        that branch has already run the same commit. Eleven workflows ran everything a second
+        time for the pull request: 524 of 3,400 runner minutes."""
+        doubled = [name for name, _, triggers in self.documents() if "pull_request" in triggers]
+        self.assertEqual(["repository-checks.yml"], doubled)
+
+    def test_the_only_schedules_are_the_three_known_ones(self):
+        """A schedule runs for ever without anyone asking. A new one needs a reason written here."""
+        scheduled = {name: [entry["cron"] for entry in triggers["schedule"]]
+                     for name, _, triggers in self.documents() if "schedule" in triggers}
+        self.assertEqual({
+            "cleanup-artifacts.yml": ["17 */6 * * *"],   # deletes superseded artifact packages, about 1 minute
+            "live-voice-check.yml": ["17 3 * * 0"],      # weekly probe of the voice service
+            "refresh-stations.yml": ["17 3 1 * *"],      # monthly Radio station list
+        }, scheduled)
+
+
 class WorkflowActionVersionTest(unittest.TestCase):
     # Immutable full commit SHAs resolved from the upstream release refs on 12 December 2026.
     # Keep the matching human-readable upstream release in each workflow's inline comment.

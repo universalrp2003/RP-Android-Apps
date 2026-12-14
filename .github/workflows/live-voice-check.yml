@@ -44,7 +44,19 @@ jobs:
 
       # The one task that talks to the network. Never gates anything.
       - name: Run the live studio voice suite
-        run: ./gradlew :cleaner:testLiveStudioVoice --no-daemon --continue
+        shell: bash
+        run: |
+          set -o pipefail
+          if ! ./gradlew :cleaner:testLiveStudioVoice --no-daemon --continue 2>&1 | tee "$RUNNER_TEMP/live-voice.log"; then
+            # Every scheduled run from 1 November to 13 December 2026 failed here within a
+            # minute and left no test result, and nobody could tell why: the log of a run is
+            # not readable from every place the result is read. An annotation is, so Gradle's
+            # own reason goes on the run page.
+            reason="$(awk '/^\* What went wrong:/{on=1; next} /^\* Try:/{on=0} on' "$RUNNER_TEMP/live-voice.log" \
+              | head -n 14 | tr '\n\r%' '   ' | cut -c1-900)"
+            echo "::error title=Live voice check::${reason:-Gradle failed before it printed a reason. See the log of this step.}"
+            exit 1
+          fi
 
       - name: Report
         if: always()
@@ -53,8 +65,18 @@ jobs:
           echo "This workflow is monitoring only and never gates a build or a release."
           echo "Results: cleaner/build/reports/tests/testLiveStudioVoice/"
           if ls cleaner/build/test-results/testLiveStudioVoice/*.xml >/dev/null 2>&1; then
-            grep -h -o 'tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' \
-              cleaner/build/test-results/testLiveStudioVoice/*.xml || true
+            counts="$(grep -h -o 'tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' \
+              cleaner/build/test-results/testLiveStudioVoice/*.xml | head -n 1 | tr -d '"' || true)"
+            echo "$counts"
+            # The task never turns the run red for a failed probe (ignoreFailures), so the
+            # counts go on the run page, where they can be read without opening the log.
+            if echo "$counts" | grep -q 'failures=0 errors=0'; then
+              echo "::notice title=Live voice result::The voice service answered. ${counts}"
+            else
+              echo "::warning title=Live voice result::The voice service did not answer every request. ${counts:-No counts in the result file.}"
+            fi
+          else
+            echo "::warning title=Live voice result::No result file. The probe did not run."
           fi
 
       - name: Upload results

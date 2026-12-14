@@ -69,7 +69,10 @@ class PhoneToPhoneBuildContract(unittest.TestCase):
         self.assertIn('BuildConfig.VIDEO_CALL_AVAILABLE && videoSignals.receive(text)',
                       (source / 'LanChatSession.kt').read_text())
         workflow = (ROOT / '.github/workflows/secret-message-wifi-test.yml').read_text()
-        self.assertGreaterEqual(workflow.count('secretmessage/phone-to-phone/**'), 2)
+        # Once: in the push trigger. The pull-request trigger, which listed it a second time, was
+        # removed on 14 December 2026 because it ran the commit the push had already run.
+        self.assertEqual(workflow.count('- "secretmessage/phone-to-phone/**"'), 1)
+        self.assertNotIn('pull_request:', workflow)
         self.assertIn('Prepare the shared RP Ideas release signer', workflow)
         self.assertIn('Require the signed Phone to Phone release candidate', workflow)
 

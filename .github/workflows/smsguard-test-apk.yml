@@ -16,20 +16,9 @@ on:
       - "gradlew"
       - ".github/workflows/smsguard-test-apk.yml"
       - ".github/workflows/smsguard-release.yml"
-  pull_request:
-    paths:
-      - "smsguard/**"
-      - "shared/src/main/java/**"
-      - "tools/verify_apps_localization.py"
-      - "tools/build_fdroid_repo.py"
-      - "tools/report_failing_tests.py"
-      - "settings.gradle.kts"
-      - "build.gradle.kts"
-      - "gradle/**"
-      - "gradle.properties"
-      - "gradlew"
-      - ".github/workflows/smsguard-test-apk.yml"
-      - ".github/workflows/smsguard-release.yml"
+  # No pull_request trigger: every pull request comes from an arena/** branch of this
+  # repository, and the push above has already run the same commit. The second run was a
+  # duplicate (524 runner minutes in 2.5 days, audit of 14 December 2026).
   workflow_dispatch:
 
 permissions:

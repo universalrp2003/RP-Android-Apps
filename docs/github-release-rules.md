@@ -54,6 +54,18 @@ actually hit. This is the short list to read before touching GitHub again. It do
   deploy always run. The rule and the list of words are in `tools/ci_scope.py`.
 - In a one-app round do not dispatch `Build APK` with `all`, and do not rerun or wait for another
   app's workflow.
+- **The seven stable release workflows build only when named** (CI audit, 14 December 2026):
+  Expense Tracker, Elderly Launcher, Oor Arivippu, Tamil Podcast Player, SMS Guard, Vasanthi AI and
+  Voice Notes. A push builds one of them only when the commit message carries `[<app>-…-only]`
+  (signed candidate) or `[publish-<app>]` (publish). A push without the app's marker lists the
+  workflow as "skipped". They used deny-lists before, and one README line started seven release
+  builds.
+- **Rules for workflow files** (`tools/tests/test_workflow_hygiene.py`, `tools/tests/test_ci_scope.py`):
+  every job has `timeout-minutes`; a `push` trigger names its `branches` (GitHub does not apply
+  `paths` to a tag push); no `pull_request` trigger outside Repository checks; no workflow that is
+  switched off with `if: false` and left triggered; no job bound to one `arena/<id>` branch; no new
+  schedule without a reason in the test; a workflow that lists its own file in its path filter
+  carries the one-app guard. Delete a workflow that can no longer run; git keeps it.
 
 ## 3. Before merging — the gate list
 
@@ -62,7 +74,7 @@ Everything in this table must be green on the branch. If a row is red, do not me
 | Check | Proves |
 | --- | --- |
 | the app's own candidate workflow | release compile, lint, signer, full permissions, required JVM suites, upgrade over the previous public APK, and its Android 35 native tests |
-| `Build APK` | the shared source gates (`verify_cleaner_next_update_source.py` pins version/code/test counts) and the build of the app the round is about. A round that changed `shared/` under a single-app marker also needs one green manual run with app `all` |
+| `Build APK` | the shared source gates (`verify_cleaner_next_update_source.py` pins version/code/test counts) and the build of the app the round is about. A `shared/` change under a single-app marker is not built for the other apps in that round; do not dispatch app `all` for it (owner rule, 14 December 2026) |
 | `Website usability checks (no deployment)` | the 14 cards, dates, checksums, keyboard/a11y and the `tools/tests/test_website*.py` contracts |
 | `Deploy Official Website to GitHub Pages` (build job on the branch) | every mirror downloads and SHA-matches, the mirror budget holds |
 | the app's own release workflows (SMS Guard, Oor, Podcast, Vasanthi, …) | they build and verify without publishing |

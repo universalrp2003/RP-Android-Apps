@@ -9,13 +9,9 @@ on:
       - "tools/tests/test_website*.py"
       - "tools/update_website_release_dates.py"
       - ".github/workflows/website-usability.yml"
-  pull_request:
-    paths:
-      - "site/**"
-      - "tools/website-tests/**"
-      - "tools/tests/test_website*.py"
-      - "tools/update_website_release_dates.py"
-      - ".github/workflows/website-usability.yml"
+  # No pull_request trigger: every pull request comes from an arena/** branch of this
+  # repository, and the push above has already run the same commit. The second run was a
+  # duplicate (524 runner minutes in 2.5 days, audit of 14 December 2026).
 
 permissions:
   contents: read
