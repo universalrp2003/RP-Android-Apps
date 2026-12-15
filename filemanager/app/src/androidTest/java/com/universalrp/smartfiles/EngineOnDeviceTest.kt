@@ -92,8 +92,12 @@ class EngineOnDeviceTest {
         assertFalse(to.exists())
     }
 
+    // Named in numbers on purpose: on Android "the loopback address" is the IPv6 one, and the
+    // page checks the Host line against the address it was started on.
+    private val loopback = InetAddress.getByName("127.0.0.1")
+
     private fun http(port: Int, request: String): String {
-        Socket(InetAddress.getLoopbackAddress(), port).use { socket ->
+        Socket(loopback, port).use { socket ->
             socket.soTimeout = 10_000
             socket.getOutputStream().apply { write(request.toByteArray(Charsets.ISO_8859_1)); flush() }
             val out = ByteArrayOutputStream()
@@ -107,7 +111,7 @@ class EngineOnDeviceTest {
         val dir = folder("wifi")
         File(dir, "hello.txt").writeText("hello from the phone")
         val server = WifiServer(
-            dir, InetAddress.getLoopbackAddress(), WifiServer.Options(true, false, false, "Test phone", "ta"),
+            dir, loopback, WifiServer.Options(true, false, false, "Test phone", "ta"),
             asset = { name -> try { context.assets.open("wifi/$name").use { it.readBytes() } } catch (e: java.io.IOException) { null } },
         )
         val port = server.start(0..0)
@@ -115,7 +119,7 @@ class EngineOnDeviceTest {
             val host = "Host: 127.0.0.1:$port\r\n"
             for (page in listOf("/" to "<!doctype html>", "/app.js" to "'use strict'", "/app.css" to "color-scheme")) {
                 val reply = http(port, "GET ${page.first} HTTP/1.1\r\n$host\r\n")
-                assertTrue(page.first, reply.startsWith("HTTP/1.1 200 "))
+                assertTrue(page.first + " answered " + reply.take(60), reply.startsWith("HTTP/1.1 200 "))
                 assertTrue(page.first, reply.contains(page.second))
             }
             assertTrue(http(port, "GET /api/list?path=/ HTTP/1.1\r\n$host\r\n").startsWith("HTTP/1.1 401 "))

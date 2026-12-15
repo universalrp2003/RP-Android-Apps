@@ -7,7 +7,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -57,33 +56,39 @@ class ScreensTest {
         Prepared.clean(dir)
     }
 
-    private fun exists(tag: String) = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+    // Every look at the screen uses the unmerged tree: its nodes are complete when they are fetched
+    // on the main thread, so this test thread never works anything out while the screen is drawing.
+    private fun node(tag: String) = rule.onNodeWithTag(tag, useUnmergedTree = true)
+    private fun exists(tag: String) = rule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+    private fun shows(text: String) = rule.onAllNodesWithText(text, substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
     private fun await(tag: String) = rule.waitUntil(20_000) { exists(tag) }
     private fun awaitThat(what: () -> Boolean) = rule.waitUntil(20_000) { what() }
-    private fun tap(tag: String) {
-        await(tag)
-        val node = rule.onNodeWithTag(tag)
-        // Bring it into view when it sits in something that scrolls; most buttons do not.
-        try { node.performScrollTo() } catch (e: AssertionError) { }
-        node.performClick()
+    private fun tap(tag: String) { await(tag); node(tag).performClick() }
+    /** For a button inside something that scrolls and may lie outside the visible part. */
+    private fun tapScrolled(tag: String) { await(tag); node(tag).performScrollTo().performClick() }
+    private fun hold(tag: String) { await(tag); node(tag).performTouchInput { longClick() } }
+    private fun type(tag: String, text: String) { await(tag); node(tag).performTextReplacement(text) }
+
+    /** Waits until no task is running and the screen has taken in what the task changed. */
+    private fun settle() {
+        awaitThat { Hub.engine.jobs.all { it.finished } }
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        rule.waitForIdle()
     }
-    private fun hold(tag: String) { await(tag); rule.onNodeWithTag(tag).performTouchInput { longClick() } }
     private fun open(path: File) = rule.runOnUiThread { ui.openFolder(path.path) }
 
     @Test fun aFolderIsMadeRenamedBinnedAndRestored() {
         open(dir)
         await("emptyFolder")
         tap("newFolder")
-        await("nameField")
-        rule.onNodeWithTag("nameField").performTextInput("படங்கள் 2026")
+        type("nameField", "படங்கள் 2026")
         tap("nameOk")
         await("row:படங்கள் 2026")
         assertTrue(File(dir, "படங்கள் 2026").isDirectory)
 
         hold("row:படங்கள் 2026")
-        tap("actRename")
-        await("nameField")
-        rule.onNodeWithTag("nameField").performTextReplacement("Renamed")
+        tapScrolled("actRename")
+        type("nameField", "Renamed")
         tap("nameOk")
         await("row:Renamed")
         assertFalse(File(dir, "படங்கள் 2026").exists())
@@ -94,12 +99,14 @@ class ScreensTest {
         tap("deleteOk")
         awaitThat { !File(dir, "Renamed").exists() }
         awaitThat { Hub.trash.list().any { it.originalPath == File(dir, "Renamed").path } }
+        settle()
         await("emptyFolder")
 
         rule.runOnUiThread { ui.push(Screen.Bin) }
         tap("row:Renamed")
         tap("binRestore")
         awaitThat { File(dir, "Renamed/inside.txt").isFile }
+        settle()
         assertEquals("kept", File(dir, "Renamed/inside.txt").readText())
     }
 
@@ -115,14 +122,17 @@ class ScreensTest {
         tap("row:sub")
         await("row:a.txt")
         tap("paste")
+        // The task stops at the name that is already there and waits for the answer.
+        awaitThat { Hub.engine.jobs.any { it.question != null } }
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
         tap("keepBoth")
         awaitThat { File(dir, "sub/a (1).txt").isFile && File(dir, "sub/b.txt").isFile }
+        settle()
         assertEquals("old", File(dir, "sub/a.txt").readText())
         assertEquals("new", File(dir, "sub/a (1).txt").readText())
         assertEquals("other", File(dir, "sub/b.txt").readText())
         assertEquals("the originals stay after a copy", "new", File(dir, "a.txt").readText())
         await("row:a (1).txt")
-        awaitThat { Hub.engine.jobs.all { it.finished } }
         rule.runOnUiThread { ui.push(Screen.Tasks) }
         await("taskList")
         assertEquals(0, Hub.engine.jobs.sumOf { it.problemCount })
@@ -137,13 +147,12 @@ class ScreensTest {
         tap("row:inner")
         tap("row:deeper")
         await("row:report-2026.pdf")
-        tap("step:" + dir.name)
+        tapScrolled("step:" + dir.name)
         await("row:inner")
         assertEquals(dir.path, ui.current!!.path)
 
         tap("search")
-        await("searchField")
-        rule.onNodeWithTag("searchField").performTextInput("*.pdf")
+        type("searchField", "*.pdf")
         await("row:report-2026.pdf")
         assertFalse(exists("row:notes.txt"))
     }
@@ -153,9 +162,10 @@ class ScreensTest {
         File(dir, "Trip/day1.txt").writeText("first day")
         open(dir)
         hold("row:Trip")
-        tap("actCompress")
+        tapScrolled("actCompress")
         tap("archiveOk")
         awaitThat { File(dir, "Trip.zip").isFile }
+        settle()
         File(dir, "Trip").deleteRecursively()
         rule.runOnUiThread { Hub.filesChanged() }
         tap("row:Trip.zip")
@@ -163,6 +173,7 @@ class ScreensTest {
         await("row:day1.txt")
         tap("extract")
         awaitThat { File(dir, "Trip/Trip/day1.txt").isFile || File(dir, "Trip/day1.txt").isFile }
+        settle()
         val out = listOf(File(dir, "Trip/Trip/day1.txt"), File(dir, "Trip/day1.txt")).first { it.isFile }
         assertEquals("first day", out.readText())
     }
@@ -170,7 +181,7 @@ class ScreensTest {
     @Test fun wifiTransferSwitchesOnShowsTheCodeAndSwitchesOff() {
         rule.runOnUiThread { ui.push(Screen.Wifi) }
         await("wifiWarning")
-        rule.onNodeWithTag("wifiStart").performScrollTo().performClick()
+        tapScrolled("wifiStart")
         awaitThat { exists("wifiUrl") || exists("wifiFailed") }
         if (exists("wifiUrl")) {
             val server = Hub.wifi
@@ -179,10 +190,10 @@ class ScreensTest {
             assertEquals(6, server.code.length)
             await("wifiCode")
             val before = server.code
-            tap("wifiNewCode")
+            tapScrolled("wifiNewCode")
             awaitThat { Hub.wifi?.code != null }
             assertNotNull(before)
-            rule.onNodeWithTag("wifiStop").performScrollTo().performClick()
+            tapScrolled("wifiStop")
             await("wifiStart")
             assertNull(Hub.wifi)
         } else {
@@ -193,16 +204,16 @@ class ScreensTest {
 
     @Test fun homeLanguageAboutGuideAndThePermissionPage() {
         await("volume:primary")
-        assertTrue(rule.onAllNodesWithText("சேமிப்பகம்").fetchSemanticsNodes().isNotEmpty())
+        assertTrue(shows("சேமிப்பகம்"))
         tap("language")
-        awaitThat { rule.onAllNodesWithText("Storage").fetchSemanticsNodes().isNotEmpty() }
+        awaitThat { shows("Storage") }
         tap("menu")
         tap("openAbout")
         await("aboutVersion")
-        assertTrue(rule.onAllNodesWithText("Version 0.1").fetchSemanticsNodes().isNotEmpty())
+        assertTrue(shows("Version 0.1"))
         await("aboutPermissions")
-        tap("openGuide")
-        awaitThat { rule.onAllNodesWithText("The permission it asks for", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        tapScrolled("openGuide")
+        awaitThat { shows("The permission it asks for") }
         rule.runOnUiThread { ui.home() }
         tap("volume:primary")
         await("pathBar")
