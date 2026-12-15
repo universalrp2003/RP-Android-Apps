@@ -42,6 +42,7 @@ of confusion when running commands.
 | `:weeklymoney` | `weeklymoney/app/` | `com.universalrp.weeklymoney.preview.notebook` | Weekly Money |
 | `:animalvoice` | `animalvoice/app/` | `com.universalrp.animalvoice.experimental` | Animal Sounds |
 | `:kurippu` | `kurippu/app/` | `com.universalrp.kurippu` | Kurippu |
+| `:filemanager` | `filemanager/app/` | `com.universalrp.smartfiles` | Smart File Manager (candidate, not published) |
 | `:tamilkeyboard` | `tamilkeyboard/app/` | `com.universalrp.tamilkeyboard.experimental` | Tamilan Keyboard |
 | `:secretmessage` | `secretmessage/product/` | `com.rpideas.secretmessage.preview` | Secret Message (local preview only) |
 

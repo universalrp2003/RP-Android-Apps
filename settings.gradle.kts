@@ -52,6 +52,8 @@ project(":animalvoice").projectDir = file("animalvoice/app")
 // குறிப்பு: a separate, offline notebook candidate; not a published portfolio app.
 include(":kurippu")
 project(":kurippu").projectDir = file("kurippu/app")
+include(":filemanager")
+project(":filemanager").projectDir = file("filemanager/app")
 
 // Offline-first Tamil and English keyboard experiment; no publication integration.
 include(":tamilkeyboard")

@@ -1,7 +1,7 @@
 {
   "_comment": "Machine-derived cryptographic posture inventory. Regenerate with python3 tools/crypto_posture_inventory.py --write; tools/tests/test_crypto_posture_inventory.py fails CI if this file and the source disagree. Facts come from the tree; only the classification tiers below are human judgements.",
   "schema": "rp-crypto-posture/1",
-  "derived_at_commit": "ce6deef0b",
+  "derived_at_commit": "98faad449",
   "purpose": "Action item 1 of the 2 Dec 2026 ONCD/NSA/CISA guidance, applied to this repository.",
   "context": "docs/investigations/2026-12-08-ai-news-screening.md",
   "read_this_first": [
@@ -15,13 +15,13 @@
     "The minSdk floor is 26: Android 8.0/8.1 devices receive no Mainline module updates, so their platform TLS can never gain post-quantum key exchange by an OS update.",
     "The only MLS ciphersuite in the tree is X25519 + Ed25519 based, i.e. the 256-bit curve family that the December 2026 statements pointed at without naming.",
     "Long-lived data leaves the device on two paths: cloud HD voice text, and Secret Message / Phone to Phone sessions. Release downloads are already integrity-bound by digest and signer.",
-    "Every HTTPS or WebSocket destination in production Kotlin is one of 97 distinct hosts, all classified in the tiers below; 13 of them are named in PRIVACY.md by hostname.",
+    "Every HTTPS or WebSocket destination in production Kotlin is one of 98 distinct hosts, all classified in the tiers below; 13 of them are named in PRIVACY.md by hostname.",
     "One exception to the TLS finding: 12 WebView references exist. WebView follows the Chromium stack, which has offered X25519MLKEM768 since Chrome 131, so a page opened in a WebView may already negotiate a hybrid key exchange while the app's own OkHttp and HttpURLConnection traffic does not. That asymmetry is why the inventory is derived rather than summarised."
   ],
   "facts": {
     "schema": "rp-crypto-posture/1",
-    "kotlin_files_scanned": 727,
-    "module_count": 20,
+    "kotlin_files_scanned": 750,
+    "module_count": 21,
     "min_sdk_values": {
       "26": [
         ":animalvoice",
@@ -30,6 +30,7 @@
         ":dailyvault",
         ":equalizer",
         ":expensetracker",
+        ":filemanager",
         ":kurippu",
         ":launcher",
         ":oorarivippu",
@@ -238,6 +239,7 @@
       "universalrp2003.github.io": 35,
       "upload.wikimedia.org": 12,
       "weather.tomorrow.io": 2,
+      "www.apache.org": 1,
       "www.bbc.com": 1,
       "www.bleepingcomputer.com": 1,
       "www.cisa.gov": 1,
@@ -259,7 +261,7 @@
       "www.w3.org": 1,
       "zenodo.org": 3
     },
-    "endpoint_count": 97,
+    "endpoint_count": 98,
     "public_key_markers": {
       "openmls_native_suite": {
         "file": "secretmessage/native/src/lib.rs",
@@ -370,6 +372,7 @@
       "tile.openstreetmap.org",
       "upload.wikimedia.org",
       "weather.tomorrow.io",
+      "www.apache.org",
       "www.bbc.com",
       "www.bleepingcomputer.com",
       "www.cisa.gov",
@@ -414,7 +417,7 @@
       "speech.platform.bing.com",
       "www.virustotal.com"
     ],
-    "privacy_md_total_hosts": 97
+    "privacy_md_total_hosts": 98
   },
   "checks": {
     "no_tls_control_vocabulary_in_production_kotlin": true,
@@ -824,6 +827,10 @@
       "upload.wikimedia.org": {
         "mentions": 12,
         "why": "Attribution URLs recorded alongside reference media."
+      },
+      "www.apache.org": {
+        "mentions": 1,
+        "why": "Apache NOTICE wording in Smart File Manager's licences dialog (ToolScreens.kt); shown as text, never fetched or opened."
       },
       "www.w3.org": {
         "mentions": 1,

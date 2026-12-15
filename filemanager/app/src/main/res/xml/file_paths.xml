@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Which files this app may hand to another app when the person opens or shares one.
+     Access is given for the one chosen file only, and only for reading. -->
+<paths>
+    <external-path name="primary" path="." />
+    <root-path name="storage" path="/storage/" />
+</paths>

@@ -1,0 +1,162 @@
+name: Smart File Manager 0.1 candidate (no publication)
+on:
+  push:
+    branches: ["arena/**"]
+    paths: ["filemanager/**", ".github/workflows/filemanager-candidate.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: filemanager-candidate-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    # One app per round (owner rule, 14 December 2026): when the commit message or the
+    # pull-request title names another app with [<app>-…-only] or [publish-<app>], this job is
+    # skipped. The rule is in tools/ci_scope.py; tools/tests/test_ci_scope.py pins this text.
+    if: >-
+      ${{ !(contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '-only]')
+      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-'))
+      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[filemanager-')
+      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-filemanager') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      RP_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (SHA-pinned)
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6 (SHA-pinned)
+        with: {problem-matcher: true, distribution: temurin, java-version: '17'}
+      - uses: ./.github/actions/prepare-release-signing
+        with:
+          keystore-base64: ${{ secrets.RP_RELEASE_KEYSTORE_BASE64 }}
+          keystore-password: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb  # v6 (SHA-pinned)
+        with: {gradle-version: '8.14.3'}
+      - name: Unit tests, lint and build
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle :filemanager:testDebugUnitTest :filemanager:lintDebug :filemanager:assembleDebug :filemanager:assembleDebugAndroidTest :filemanager:assembleRelease :filemanager:lintRelease --no-daemon --stacktrace --continue 2>&1 | tee /tmp/filemanager-build.log
+      - name: Verify the unit tests ran
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          cases = [c for p in Path('filemanager/app/build/test-results/testDebugUnitTest').glob('*.xml') for c in ET.parse(p).getroot().iter('testcase')]
+          bad = [c.get('name') for c in cases if c.find('failure') is not None or c.find('error') is not None or c.find('skipped') is not None]
+          assert len(cases) >= 68 and not bad, (len(cases), bad)
+          print('::notice title=File engine unit tests::' + str(len(cases)) + ' tests passed')
+          PY
+      - name: Verify signed candidate identity and permissions
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/filemanager
+          cp filemanager/app/build/outputs/apk/release/*.apk /tmp/filemanager/Smart-File-Manager-v0.1.apk
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$tools/aapt" dump badging /tmp/filemanager/Smart-File-Manager-v0.1.apk > /tmp/filemanager/badging.txt
+          grep -q "package: name='com.universalrp.smartfiles' versionCode='1' versionName='0.1'" /tmp/filemanager/badging.txt
+          ! grep -q application-debuggable /tmp/filemanager/badging.txt
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          # Every permission the published file carries, no more and no fewer. A library that
+          # brings a new one must be noticed here, not by the person installing the app.
+          wanted = {
+              'android.permission.MANAGE_EXTERNAL_STORAGE',
+              'android.permission.READ_EXTERNAL_STORAGE',
+              'android.permission.WRITE_EXTERNAL_STORAGE',
+              'android.permission.INTERNET',
+              'android.permission.FOREGROUND_SERVICE',
+              'android.permission.FOREGROUND_SERVICE_DATA_SYNC',
+              'android.permission.POST_NOTIFICATIONS',
+              # Added by AndroidX for receivers that only this app may reach; it grants nothing outside the app.
+              'com.universalrp.smartfiles.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION',
+          }
+          lines = Path('/tmp/filemanager/badging.txt').read_text().splitlines()
+          found = {m.group(1) for line in lines if line.startswith('uses-permission') for m in [re.search(r"name='([^']+)'", line)] if m}
+          assert found == wanted, 'permissions differ: extra ' + str(sorted(found - wanted)) + ' missing ' + str(sorted(wanted - found))
+          print('::notice title=Permissions::' + ', '.join(sorted(p.split('.')[-1] for p in found)))
+          PY
+          "$tools/apksigner" verify --print-certs /tmp/filemanager/Smart-File-Manager-v0.1.apk > /tmp/filemanager/signer.txt
+          grep -qi 'certificate SHA-256 digest: 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d' /tmp/filemanager/signer.txt
+          (cd /tmp/filemanager && sha256sum Smart-File-Manager-v0.1.apk > Smart-File-Manager-v0.1.apk.sha256)
+          echo "::notice title=Candidate APK::$(cat /tmp/filemanager/Smart-File-Manager-v0.1.apk.sha256) $(stat -c %s /tmp/filemanager/Smart-File-Manager-v0.1.apk) bytes"
+      - run: sudo chmod a+rw /dev/kvm
+      - name: Exercise files, archives, the recycle bin and Wi-Fi transfer on Android 15
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2 (SHA-pinned)
+        timeout-minutes: 30
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -memory 2048 -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            adb install -r filemanager/app/build/outputs/apk/debug/app-debug.apk
+            adb shell appops set --uid com.universalrp.smartfiles MANAGE_EXTERNAL_STORAGE allow
+            bash -o pipefail -c 'gradle :filemanager:connectedDebugAndroidTest --no-daemon --stacktrace --max-workers=2 2>&1 | tee /tmp/filemanager-native.log'
+            adb uninstall com.universalrp.smartfiles || true
+            adb install /tmp/filemanager/Smart-File-Manager-v0.1.apk
+            adb shell am start -W -n com.universalrp.smartfiles/.MainActivity
+            sleep 5
+            adb shell pidof com.universalrp.smartfiles
+      - name: Verify native tests ran
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          roots = [ET.parse(p).getroot() for p in Path('filemanager/app/build/outputs/androidTest-results').rglob('*.xml')]
+          for name, count in (('EngineOnDeviceTest', 3), ('ScreensTest', 6)):
+              cases = [c for root in roots for c in root.iter('testcase') if name in c.get('classname', '')]
+              assert len(cases) == count and all(c.find('failure') is None and c.find('error') is None and c.find('skipped') is None for c in cases), name + ' missing or failed'
+              print('::notice title=Emulator tests::' + name + ' passed ' + str(count) + ' tests')
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
+        with:
+          name: Smart-File-Manager-0.1-candidate
+          path: /tmp/filemanager/
+          retention-days: 30
+          if-no-files-found: error
+      - name: Surface failure details
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          def say(title, lines):
+              # GitHub shows at most ten error notes for one step, so the lines travel in a few large notes.
+              text, notes = '', []
+              for line in lines:
+                  if len(text) + len(line) > 3600:
+                      notes.append(text); text = ''
+                  text += line + '\n'
+              if text: notes.append(text)
+              for index, note in enumerate(notes[:4]):
+                  print('::error title=' + title + ' ' + str(index + 1) + '::' + note.replace('%', '%25').replace('\r', ' ').replace('\n', '%0A'))
+          for filename in ('/tmp/filemanager-build.log', '/tmp/filemanager-native.log'):
+              p = Path(filename)
+              if not p.exists():
+                  continue
+              found = []
+              for s in p.read_text(errors='replace').splitlines():
+                  t = s.strip()
+                  if t.startswith('e: ') or ': Error: ' in t or ' FAILED' in t or 'What went wrong' in t or t.startswith('> ') or 'Exception:' in t or 'AssertionError' in t or 'error:' in t.lower():
+                      t = re.sub(r'file:///home/runner/work/[^/]+/[^/]+/', '', t)
+                      t = t.replace('filemanager/app/src/main/java/com/universalrp/smartfiles/', '').replace('/home/runner/work/RP-Android-Apps/RP-Android-Apps/', '')
+                      if t not in found:
+                          found.append(t[:420])
+              say(p.name, found)
+          tests = []
+          for folder in ('filemanager/app/build/outputs/androidTest-results', 'filemanager/app/build/test-results'):
+              for p in Path(folder).rglob('*.xml'):
+                  for case in ET.parse(p).getroot().iter('testcase'):
+                      for failure in case.findall('failure') + case.findall('error'):
+                          tests.append(case.get('name', 'test') + ': ' + (failure.text or failure.get('message') or '')[:1500])
+          say('tests', tests)
+          PY
+      - name: Remove signing material
+        if: always()
+        run: rm -f ci-keystore/release.p12

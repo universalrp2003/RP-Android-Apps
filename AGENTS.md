@@ -910,6 +910,24 @@ into the app: **"actually you can use the same data from that websites. it must 
 - **Seen in the owner's screenshots and not looked into (no decision from the owner yet):** RAM Boost answered "Available memory changed by 0 MB"; Hardware Truth shows "Possible storage mismatch: /data reports 34.36 GB, while candidate /sys/block/mmcblk0/size reports 15.76 GB".
 - The next TV Guard candidate must update in place from public 1.5.11 as well: add it to the baselines of `.github/workflows/tvguard-candidate.yml` in that round.
 
+### Smart File Manager — new app (owner request, 15 December 2026)
+
+- The owner asked for a file manager named "Smart File manager" and chose, in answers of the same
+  day: free, open source, no advertising, no account; phone first; version 1 = folders, tabs,
+  background copy/move/delete, recycle bin, search, home with categories, bookmarks, memory card
+  and USB, ZIP/7z/TAR, checksums and Wi-Fi transfer to a computer browser.
+- It is `filemanager/app/` (module `:filemanager`, package `com.universalrp.smartfiles`, commit
+  marker `[filemanager-…-only]`). The record is `docs/smart-file-manager.md`.
+- **It is a candidate, not published.** Do not add it to `SisterApps.kt`, the website or the
+  Tamilan Store catalogue until the owner has tried it on a phone and asks for publication.
+- It must never install apps or request `REQUEST_INSTALL_PACKAGES`. The workflow fails when the
+  release file carries a permission that is not in the table in `docs/smart-file-manager.md`.
+- Wi-Fi transfer is plain HTTP. The warning on the phone before the start button, and the guide
+  topic that repeats it, must stay as long as that is true.
+- Left for later versions, each needing an owner decision first: `Android/data` through Shizuku,
+  storage clean-up tools, a television layout, network drives, cloud storage, RAR, archive
+  passwords.
+
 ### TV Guard — owner instruction for the next build (15 December 2026)
 
 - The owner wrote on 15 December 2026: "We will investigate on next build store the instruction the boost not working, the storage details also". **Both belong to the next TV Guard version (after 1.5.11). Do not start a TV Guard build for them on their own; take them up when the owner opens the next TV Guard round, and say so at its start.**

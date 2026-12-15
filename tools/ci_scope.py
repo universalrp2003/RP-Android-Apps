@@ -75,6 +75,7 @@ GUARDS: dict[str, tuple[str, ...]] = {
     "secret-message-relay.yml": ("secretmessage",),
     "secret-message-mls-upstream-candidate.yml": ("secretmessage",),
     "dailycollection-candidate.yml": ("dailycollection",),
+    "filemanager-candidate.yml": ("filemanager",),
 }
 
 # The stable release workflows: workflow -> other markers that also start it. A push starts
@@ -93,7 +94,7 @@ RELEASES: dict[str, tuple[str, ...]] = {
 # and ignores a push that changes only the others.
 APP_FOLDERS = (
     "animalvoice", "appdisabler", "cleaner", "dailyvault", "equalizer", "expensetracker",
-    "kurippu", "launcher", "oorarivippu", "podcast", "radio", "secretmessage", "smsguard",
+    "filemanager", "kurippu", "launcher", "oorarivippu", "podcast", "radio", "secretmessage", "smsguard",
     "tamilanstore", "tamilkeyboard", "tvguard", "vasanthi", "vocalremover", "voicenotes",
     "weeklymoney",
 )

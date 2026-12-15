@@ -1,0 +1,573 @@
+package com.universalrp.smartfiles
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.universalrp.smartfiles.core.ArchiveType
+import com.universalrp.smartfiles.core.Archives
+import com.universalrp.smartfiles.core.Category
+import com.universalrp.smartfiles.core.Hashing
+import com.universalrp.smartfiles.core.Item
+import com.universalrp.smartfiles.core.Names
+import com.universalrp.smartfiles.core.Trash
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileInputStream
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
+
+fun sortItems(items: List<Item>, key: SortKey, descending: Boolean): List<Item> {
+    val byName = Comparator<Item> { a, b -> Names.natural(a.name, b.name) }
+    val order: Comparator<Item> = when (key) {
+        SortKey.NAME -> byName
+        SortKey.DATE -> compareBy<Item> { it.modified }.then(byName)
+        SortKey.SIZE -> compareBy<Item> { it.size }.then(byName)
+        SortKey.TYPE -> compareBy<Item> { Names.extension(it.name) }.then(byName)
+    }
+    val chosen = if (descending) order.reversed() else order
+    return items.sortedWith(compareByDescending<Item> { it.isDir }.then(chosen))
+}
+
+fun visibleInList(name: String, showHidden: Boolean): Boolean =
+    name != Trash.BIN_NAME && !(name.startsWith(".sfm-") && name.endsWith(".part")) && (showHidden || !name.startsWith("."))
+
+/** What a tap on a file does: an archive is opened inside the app, an app file is not installed, the rest goes to another app. */
+fun openItem(context: android.content.Context, item: Item, onApk: (File) -> Unit) {
+    val file = File(item.ref)
+    when {
+        Names.category(item.name) == Category.APK -> onApk(file)
+        Archives.typeOf(item.name) != null -> ui.push(Screen.Archive(file))
+        !Opening.open(context, file) -> ui.message = tr("இந்தக் கோப்பைத் திறக்கும் செயலி போனில் இல்லை", "No app on the phone can open this file")
+    }
+}
+
+@Composable
+fun ApkDialog(file: File, onClose: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(file.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        text = { Text(tr(
+            "இந்தச் செயலி, செயலிகளை நிறுவாது; அதற்கான அனுமதியையும் கேட்காது. நிறுவ, போனின் சொந்த \"Files\" செயலியில் இந்தக் கோப்பைத் திறக்கவும். கோப்பின் உள்ளடக்கத்தை இங்கே பார்க்கலாம்.",
+            "This app does not install apps and does not ask for the permission to do so. To install, open this file in the phone's own \"Files\" app. You can look inside the file here.",
+        )) },
+        confirmButton = { TextButton(onClick = { onClose(); ui.push(Screen.Archive(file)) }, modifier = Modifier.testTag("apkInside")) { Text(tr("உள்ளே பார்", "Look inside")) } },
+        dismissButton = { TextButton(onClick = onClose) { Text(tr("மூடு", "Close")) } },
+    )
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun BrowseScreen() {
+    val tab = ui.current
+    if (tab == null) {
+        LaunchedEffect(Unit) { ui.home() }
+        return
+    }
+    val context = LocalContext.current
+    val path = tab.path
+    var items by remember(tab, path) { mutableStateOf<List<Item>?>(null) }
+    var failed by remember(tab, path) { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    var newFolder by remember { mutableStateOf(false) }
+    var sorting by remember { mutableStateOf(false) }
+    var apk by remember { mutableStateOf<File?>(null) }
+
+    LaunchedEffect(path, ui.generation, ui.showHidden, ui.sortKey, ui.sortDescending) {
+        val hidden = ui.showHidden
+        val key = ui.sortKey
+        val descending = ui.sortDescending
+        val result = withContext(Dispatchers.IO) {
+            try { sortItems(Hub.local.list(path).filter { visibleInList(it.name, hidden) }, key, descending) } catch (e: IOException) { null }
+        }
+        failed = result == null
+        items = result ?: emptyList()
+    }
+
+    BackHandler {
+        when {
+            ui.selected.isNotEmpty() -> ui.selected.clear()
+            tab.back.isNotEmpty() -> tab.path = tab.back.removeAt(tab.back.size - 1)
+            else -> ui.pop()
+        }
+    }
+
+    val volume = volumeOf(path)
+    val title = if (volume != null && volume.root.path == path) volumeName(volume) else File(path).name.ifEmpty { "/" }
+    val listState = remember(tab, path) {
+        val saved = tab.positions[path]
+        LazyListState(saved?.first ?: 0, saved?.second ?: 0)
+    }
+    DisposableEffect(tab, path) {
+        onDispose { tab.positions[path] = listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Bar(title, onBack = {
+            when {
+                ui.selected.isNotEmpty() -> ui.selected.clear()
+                tab.back.isNotEmpty() -> tab.path = tab.back.removeAt(tab.back.size - 1)
+                else -> ui.pop()
+            }
+        }) {
+            BarIcon(R.drawable.ic_home, tr("முகப்பு", "Home"), "home") { ui.home() }
+            BarIcon(R.drawable.ic_search, tr("தேடு", "Search"), "search") { ui.push(Screen.Search) }
+            BarIcon(R.drawable.ic_add, tr("புதிய கோப்புறை", "New folder"), "newFolder") { newFolder = true }
+            Box {
+                BarIcon(R.drawable.ic_more, tr("மேலும்", "More"), "menu") { menu = true }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(text = { Text(tr("வரிசைப்படுத்து", "Sort")) }, onClick = { menu = false; sorting = true }, modifier = Modifier.testTag("menuSort"))
+                    DropdownMenuItem(
+                        text = { Text(if (ui.showHidden) tr("மறைந்த கோப்புகளை மறை", "Hide hidden files") else tr("மறைந்த கோப்புகளைக் காட்டு", "Show hidden files")) },
+                        onClick = { menu = false; ui.showHidden = !ui.showHidden; Hub.store.showHidden = ui.showHidden }, modifier = Modifier.testTag("menuHidden"),
+                    )
+                    DropdownMenuItem(text = { Text(tr("அனைத்தையும் தேர்ந்தெடு", "Select all")) }, onClick = {
+                        menu = false
+                        items?.forEach { ui.selected[it.ref] = it }
+                    }, modifier = Modifier.testTag("menuSelectAll"))
+                    val marked = path in ui.bookmarks
+                    DropdownMenuItem(
+                        text = { Text(if (marked) tr("புக்மார்க்கை நீக்கு", "Remove bookmark") else tr("இந்தக் கோப்புறையைப் புக்மார்க் செய்", "Bookmark this folder")) },
+                        onClick = { menu = false; ui.setBookmark(path, !marked) }, modifier = Modifier.testTag("menuBookmark"),
+                    )
+                    DropdownMenuItem(text = { Text(tr("புதிய தாவல்", "New tab")) }, onClick = { menu = false; ui.openFolder(path, newTab = true) }, modifier = Modifier.testTag("menuNewTab"))
+                    DropdownMenuItem(text = { Text(tr("பணிகள்", "Tasks")) }, onClick = { menu = false; ui.push(Screen.Tasks) }, modifier = Modifier.testTag("menuTasks"))
+                }
+            }
+        }
+        if (ui.tabs.size > 1) TabStrip()
+        PathBar(path) { tab.go(it); ui.selected.clear() }
+        HorizontalDivider()
+        val list = items
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            when {
+                list == null -> Text(tr("படிக்கிறது…", "Reading…"), modifier = Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                failed -> Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(tr("இந்தக் கோப்புறையைத் திறக்க முடியவில்லை. அது நீக்கப்பட்டிருக்கலாம், அட்டை அகற்றப்பட்டிருக்கலாம், அல்லது ஆண்ட்ராய்டு இதைச் செயலிகளுக்கு மறைத்திருக்கலாம்.",
+                        "This folder cannot be opened. It may have been deleted, the card may have been taken out, or Android hides it from apps."), modifier = Modifier.testTag("cannotOpen"))
+                    File(path).parent?.let { parent -> Button(onClick = { tab.go(parent) }) { Text(tr("மேல் கோப்புறைக்குச் செல்", "Go to the folder above")) } }
+                }
+                list.isEmpty() -> Text(tr("இந்தக் கோப்புறை காலியாக உள்ளது", "This folder is empty"), modifier = Modifier.padding(24.dp).testTag("emptyFolder"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else -> LazyColumn(state = listState, modifier = Modifier.fillMaxSize().testTag("fileList")) {
+                    items(list, key = { it.ref }) { item ->
+                        val selecting = ui.selected.isNotEmpty()
+                        FileRow(
+                            item, if (item.isDir) dateText(item.modified) else itemSubtitle(item),
+                            selected = ui.selected.containsKey(item.ref), selecting = selecting,
+                            onClick = {
+                                when {
+                                    selecting -> ui.toggle(item)
+                                    item.isDir -> tab.go(item.ref)
+                                    else -> openItem(context, item) { apk = it }
+                                }
+                            },
+                            onLong = { ui.toggle(item) },
+                        )
+                    }
+                }
+            }
+        }
+        val clip = ui.clip
+        if (ui.selected.isNotEmpty()) {
+            SelectionBar(folder = path)
+        } else if (clip != null) {
+            Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (clip.move) tr("${clip.refs.size} உருப்படிகளை நகர்த்த", "Move ${clip.refs.size} items") else tr("${clip.refs.size} உருப்படிகளை நகலெடுக்க", "Copy ${clip.refs.size} items"),
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { ui.clip = null }, modifier = Modifier.testTag("pasteCancel")) { Text(tr("ரத்து", "Cancel")) }
+                    Button(onClick = {
+                        Hub.transfer(clip.refs, path, clip.move)
+                        ui.clip = null
+                    }, enabled = !failed, modifier = Modifier.testTag("paste")) { Text(tr("இங்கே ஒட்டு", "Paste here")) }
+                }
+            }
+        }
+    }
+
+    if (newFolder) NameDialog(tr("புதிய கோப்புறை", "New folder"), "", { newFolder = false }) { name ->
+        try {
+            Hub.local.createDir(path, name)
+            Hub.filesChanged()
+            null
+        } catch (e: IOException) { tr("இந்தப் பெயர் ஏற்கனவே உள்ளது, அல்லது இங்கே எழுத முடியாது", "This name is taken, or nothing can be written here") }
+    }
+    if (sorting) SortDialog { sorting = false }
+    apk?.let { file -> ApkDialog(file) { apk = null } }
+}
+
+@Composable
+private fun TabStrip() {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        ui.tabs.forEachIndexed { index, tab ->
+            val active = index == ui.tab
+            val volume = volumeOf(tab.path)
+            val name = if (volume != null && volume.root.path == tab.path) volumeName(volume) else File(tab.path).name
+            Row(
+                Modifier.padding(end = 6.dp).clip(RoundedCornerShape(10.dp))
+                    .background(if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
+                    .clickable { ui.selected.clear(); ui.tab = index }.testTag("tab:$index").padding(start = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(name, maxLines = 1, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.padding(vertical = 8.dp))
+                Icon(
+                    painterResource(R.drawable.ic_close), contentDescription = tr("தாவலை மூடு", "Close tab"),
+                    modifier = Modifier.clickable {
+                        ui.selected.clear()
+                        ui.tabs.removeAt(index)
+                        if (ui.tab >= ui.tabs.size) ui.tab = ui.tabs.size - 1 else if (index < ui.tab) ui.tab--
+                    }.testTag("closeTab:$index").padding(8.dp).size(18.dp),
+                )
+            }
+        }
+    }
+}
+
+/** The way to this folder, one button per step. A tap jumps there; a long press copies the whole path. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun PathBar(path: String, onJump: (String) -> Unit) {
+    val context = LocalContext.current
+    val volume = volumeOf(path)
+    val steps = ArrayList<Pair<String, String>>()
+    if (volume != null) {
+        steps.add(volumeName(volume) to volume.root.path)
+        var at = volume.root.path
+        for (part in path.removePrefix(volume.root.path).split('/').filter { it.isNotEmpty() }) {
+            at = "$at/$part"
+            steps.add(part to at)
+        }
+    } else {
+        var at = ""
+        steps.add("/" to "/")
+        for (part in path.split('/').filter { it.isNotEmpty() }) {
+            at = "$at/$part"
+            steps.add(part to at)
+        }
+    }
+    val scroll = rememberScrollState()
+    LaunchedEffect(path) { scroll.scrollTo(Int.MAX_VALUE) }
+    Row(Modifier.fillMaxWidth().horizontalScroll(scroll).padding(horizontal = 8.dp).testTag("pathBar"), verticalAlignment = Alignment.CenterVertically) {
+        steps.forEachIndexed { index, (name, target) ->
+            if (index > 0) Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val last = index == steps.size - 1
+            Text(
+                name, maxLines = 1,
+                fontWeight = if (last) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (last) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).combinedClickable(
+                    onClick = { if (!last) onJump(target) },
+                    onLongClick = {
+                        copyText(context, path)
+                        ui.message = tr("பாதை நகலெடுக்கப்பட்டது", "Path copied")
+                    },
+                ).testTag("step:$name").heightIn(min = 44.dp).padding(horizontal = 8.dp, vertical = 11.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SortDialog(onClose: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(tr("வரிசைப்படுத்து", "Sort")) },
+        text = {
+            Column {
+                val names = listOf(SortKey.NAME to tr("பெயர்", "Name"), SortKey.DATE to tr("மாற்றிய நாள்", "Date changed"), SortKey.SIZE to tr("அளவு", "Size"), SortKey.TYPE to tr("வகை", "Type"))
+                for ((key, name) in names) {
+                    Row(Modifier.fillMaxWidth().clickable { ui.sortKey = key; Hub.store.sortKey = key }.testTag("sort:" + key.name), verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = ui.sortKey == key, onClick = { ui.sortKey = key; Hub.store.sortKey = key })
+                        Text(name)
+                    }
+                }
+                Row(Modifier.fillMaxWidth().clickable { ui.sortDescending = !ui.sortDescending; Hub.store.sortDescending = ui.sortDescending }.testTag("sortDescending"), verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = ui.sortDescending, onCheckedChange = { ui.sortDescending = it; Hub.store.sortDescending = it })
+                    Text(tr("தலைகீழ் வரிசை", "Reverse order"))
+                }
+                Text(tr("கோப்புறைகள் எப்போதும் முதலில்.", "Folders always come first."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose, modifier = Modifier.testTag("sortClose")) { Text(tr("மூடு", "Close")) } },
+    )
+}
+
+/** Asks for a name. [apply] does the work away from the screen and returns an error text, or null when it went well. */
+@Composable
+fun NameDialog(title: String, initial: String, onClose: () -> Unit, done: () -> Unit = {}, apply: (String) -> String?) {
+    var text by remember { mutableStateOf(initial) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val name = text.trim()
+    AlertDialog(
+        onDismissRequest = { if (!busy) onClose() },
+        title = { Text(title) },
+        text = {
+            Column {
+                OutlinedTextField(value = text, onValueChange = { text = it; error = null }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("nameField"))
+                val shown = error ?: if (name.isNotEmpty() && !Names.isValid(name)) tr("இந்தப் பெயரைப் பயன்படுத்த முடியாது ( / \\ : * ? \" < > | கூடாது)", "This name cannot be used (no / \\ : * ? \" < > |)") else null
+                if (shown != null) Text(shown, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 6.dp).testTag("nameError"))
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !busy && Names.isValid(name), onClick = {
+                busy = true
+                scope.launch {
+                    val problem = withContext(Dispatchers.IO) { apply(name) }
+                    busy = false
+                    if (problem == null) { done(); onClose() } else error = problem
+                }
+            }, modifier = Modifier.testTag("nameOk")) { Text(tr("சரி", "OK")) }
+        },
+        dismissButton = { TextButton(onClick = { if (!busy) onClose() }) { Text(tr("ரத்து", "Cancel")) } },
+    )
+}
+
+private enum class Ask { DELETE, RENAME, DETAILS, COMPRESS }
+
+/** The actions for what is ticked. [folder] is where a new archive is put; null puts it beside the first item. */
+@Composable
+fun SelectionBar(folder: String?) {
+    val context = LocalContext.current
+    var ask by remember { mutableStateOf<Ask?>(null) }
+    val chosen = ui.selected.values.toList()
+    val refs = chosen.map { it.ref }
+    val single = chosen.singleOrNull()
+    Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth().testTag("selectionBar")) {
+        Column {
+            Row(Modifier.padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("${chosen.size} தேர்ந்தெடுக்கப்பட்டது · ${Names.size(chosen.sumOf { it.size })}", "${chosen.size} selected · ${Names.size(chosen.sumOf { it.size })}"), modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                BarIcon(R.drawable.ic_close, tr("தேர்வை நீக்கு", "Clear the selection"), "clearSelection") { ui.selected.clear() }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp)) {
+                TextButton(onClick = { ui.clip = Clip(refs, false); ui.selected.clear(); ui.message = tr("சேர வேண்டிய கோப்புறையைத் திறந்து \"இங்கே ஒட்டு\" அழுத்தவும்", "Open the folder it should go to and press \"Paste here\"") }, modifier = Modifier.testTag("actCopy")) { Text(tr("நகலெடு", "Copy")) }
+                TextButton(onClick = { ui.clip = Clip(refs, true); ui.selected.clear(); ui.message = tr("சேர வேண்டிய கோப்புறையைத் திறந்து \"இங்கே ஒட்டு\" அழுத்தவும்", "Open the folder it should go to and press \"Paste here\"") }, modifier = Modifier.testTag("actMove")) { Text(tr("நகர்த்து", "Move")) }
+                TextButton(onClick = { ask = Ask.DELETE }, modifier = Modifier.testTag("actDelete")) { Text(tr("நீக்கு", "Delete"), color = MaterialTheme.colorScheme.error) }
+                if (single != null) TextButton(onClick = { ask = Ask.RENAME }, modifier = Modifier.testTag("actRename")) { Text(tr("பெயர் மாற்று", "Rename")) }
+                if (chosen.any { !it.isDir }) TextButton(onClick = {
+                    if (!Opening.share(context, chosen.filter { !it.isDir }.map { File(it.ref) })) ui.message = tr("பகிர முடியவில்லை", "Could not share")
+                }, modifier = Modifier.testTag("actShare")) { Text(tr("பகிர்", "Share")) }
+                TextButton(onClick = { ask = Ask.COMPRESS }, modifier = Modifier.testTag("actCompress")) { Text(tr("சுருக்கு", "Compress")) }
+                if (single != null && !single.isDir && Archives.typeOf(single.name) != null) TextButton(onClick = {
+                    val file = File(single.ref)
+                    ui.selected.clear()
+                    ui.push(Screen.Archive(file))
+                }, modifier = Modifier.testTag("actExtract")) { Text(tr("பிரித்தெடு", "Extract")) }
+                TextButton(onClick = { ask = Ask.DETAILS }, modifier = Modifier.testTag("actDetails")) { Text(tr("விவரங்கள்", "Details")) }
+                if (single != null && single.isDir) {
+                    val marked = single.ref in ui.bookmarks
+                    TextButton(onClick = { ui.setBookmark(single.ref, !marked); ui.selected.clear() }, modifier = Modifier.testTag("actBookmark")) {
+                        Text(if (marked) tr("புக்மார்க்கை நீக்கு", "Remove bookmark") else tr("புக்மார்க்", "Bookmark"))
+                    }
+                }
+            }
+        }
+    }
+    when (ask) {
+        Ask.DELETE -> DeleteDialog(chosen) { ask = null }
+        Ask.RENAME -> if (single != null) NameDialog(tr("பெயர் மாற்று", "Rename"), single.name, { ask = null }, done = { ui.selected.clear() }) { name ->
+            if (name == single.name) null else try {
+                val renamed = Hub.local.rename(single.ref, name)
+                Hub.rescan(listOf(single.ref, renamed))
+                Hub.filesChanged()
+                null
+            } catch (e: IOException) { tr("இந்தப் பெயர் ஏற்கனவே உள்ளது, அல்லது இங்கே எழுத முடியாது", "This name is taken, or nothing can be written here") }
+        }
+        Ask.DETAILS -> DetailsDialog(chosen) { ask = null }
+        Ask.COMPRESS -> CompressDialog(chosen, folder ?: File(chosen.first().ref).parent ?: "/") { ask = null }
+        null -> {}
+    }
+}
+
+@Composable
+private fun DeleteDialog(items: List<Item>, onClose: () -> Unit) {
+    val canBin = remember(items) { items.all { Hub.trash.canBin(File(it.ref)) } }
+    var forever by remember { mutableStateOf(!canBin) }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(if (items.size == 1) tr("நீக்கவா?", "Delete?") else tr("${items.size} உருப்படிகளை நீக்கவா?", "Delete ${items.size} items?")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(items.take(3).joinToString("\n") { it.name } + if (items.size > 3) "\n…" else "", maxLines = 5, overflow = TextOverflow.Ellipsis)
+                if (canBin) {
+                    Text(if (forever) tr("நிரந்தரமாக நீக்கப்படும். இதைத் திரும்பப் பெற முடியாது.", "They will be deleted for good. This cannot be undone.")
+                    else tr("மறுசுழற்சித் தொட்டிக்குச் செல்லும்; அங்கிருந்து மீட்கலாம்.", "They go to the recycle bin and can be restored from there."))
+                    Row(Modifier.clickable { forever = !forever }.testTag("foreverRow"), verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = forever, onCheckedChange = { forever = it })
+                        Text(tr("நிரந்தரமாக நீக்கு", "Delete for good"))
+                    }
+                } else {
+                    Text(tr("இந்த இடத்தில் மறுசுழற்சித் தொட்டி இல்லை. நிரந்தரமாக நீக்கப்படும்; திரும்பப் பெற முடியாது.", "There is no recycle bin in this place. They will be deleted for good; this cannot be undone."), color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val refs = items.map { it.ref }
+                if (forever) Hub.deleteForever(refs) else Hub.toBin(refs)
+                ui.selected.clear()
+                onClose()
+            }, modifier = Modifier.testTag("deleteOk")) { Text(tr("நீக்கு", "Delete"), color = MaterialTheme.colorScheme.error) }
+        },
+        dismissButton = { TextButton(onClick = onClose) { Text(tr("ரத்து", "Cancel")) } },
+    )
+}
+
+@Composable
+private fun DetailsDialog(items: List<Item>, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val single = items.singleOrNull()
+    var measured by remember { mutableStateOf<Pair<Int, Long>?>(null) }
+    var sums by remember { mutableStateOf<Map<String, String>?>(null) }
+    var summing by remember { mutableStateOf(false) }
+    val stop = remember { AtomicBoolean(false) }
+    val scope = rememberCoroutineScope()
+    DisposableEffect(Unit) { onDispose { stop.set(true) } }
+    LaunchedEffect(items) {
+        measured = withContext(Dispatchers.IO) { Hub.ops.measure(items.map { it.ref }) { stop.get() } }
+    }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(tr("விவரங்கள்", "Details")) },
+        text = {
+            Column(Modifier.horizontalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (single != null) {
+                    Detail(tr("பெயர்", "Name"), single.name)
+                    Detail(tr("இடம்", "Place"), File(single.ref).parent ?: "/")
+                    Detail(tr("வகை", "Kind"), if (single.isDir) tr("கோப்புறை", "Folder") else Opening.mime(single.name))
+                    Detail(tr("மாற்றியது", "Changed"), dateText(single.modified))
+                } else {
+                    Detail(tr("உருப்படிகள்", "Items"), items.size.toString())
+                }
+                val m = measured
+                Detail(tr("அளவு", "Size"), if (m == null) tr("கணக்கிடுகிறது…", "Counting…") else Names.size(m.second) + " (" + m.second + " B)")
+                if (m != null && (single == null || single.isDir)) Detail(tr("கோப்புகள்", "Files"), m.first.toString())
+                if (single != null && !single.isDir) {
+                    val done = sums
+                    when {
+                        done != null -> for (name in Hashing.ALGORITHMS) {
+                            val value = done[name]
+                            if (value != null) Column(Modifier.clickable { copyText(context, value); ui.message = tr("$name நகலெடுக்கப்பட்டது", "$name copied") }.testTag("sum:$name")) {
+                                Text(name, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(value, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                        summing -> Text(tr("சரிபார்ப்புத் தொகைகளைக் கணக்கிடுகிறது…", "Working out the checksums…"))
+                        else -> TextButton(onClick = {
+                            summing = true
+                            scope.launch {
+                                sums = withContext(Dispatchers.IO) {
+                                    try { FileInputStream(single.ref).use { Hashing.all(it, { stop.get() }) { } } } catch (e: IOException) { null }
+                                }
+                                summing = false
+                            }
+                        }, modifier = Modifier.testTag("checksums")) { Text(tr("சரிபார்ப்புத் தொகைகள் (MD5, SHA)", "Checksums (MD5, SHA)")) }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose, modifier = Modifier.testTag("detailsClose")) { Text(tr("மூடு", "Close")) } },
+    )
+}
+
+@Composable
+private fun Detail(label: String, value: String) {
+    Column {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, modifier = Modifier.testTag("detail:$label"))
+    }
+}
+
+@Composable
+private fun CompressDialog(items: List<Item>, folder: String, onClose: () -> Unit) {
+    val kinds = listOf(ArchiveType.ZIP to "ZIP (.zip)", ArchiveType.SEVEN_Z to "7z (.7z)", ArchiveType.TAR_GZ to "TAR + GZIP (.tar.gz)", ArchiveType.TAR to "TAR (.tar)")
+    var type by remember { mutableStateOf(ArchiveType.ZIP) }
+    val first = items.first()
+    var text by remember { mutableStateOf(if (items.size == 1) (if (first.isDir) first.name else Names.split(first.name).first) else File(folder).name.ifEmpty { "Archive" }) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val name = text.trim()
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(tr("சுருக்கக் கோப்பு உருவாக்கு", "Make an archive")) },
+        text = {
+            Column {
+                OutlinedTextField(value = text, onValueChange = { text = it; error = null }, singleLine = true, label = { Text(tr("பெயர்", "Name")) }, modifier = Modifier.fillMaxWidth().testTag("archiveName"))
+                for ((kind, label) in kinds) {
+                    Row(Modifier.fillMaxWidth().clickable { type = kind }.testTag("archiveType:" + kind.name), verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = type == kind, onClick = { type = kind })
+                        Text(label)
+                    }
+                }
+                Text(tr("கடவுச்சொல் பூட்டு இந்தப் பதிப்பில் இல்லை.", "Password locking is not in this version."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("archiveError")) }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = Names.isValid(name), onClick = {
+                val dest = File(folder, name + type.suffixes.first())
+                if (dest.exists()) {
+                    error = tr("இந்தப் பெயரில் ஏற்கனவே ஒரு கோப்பு உள்ளது", "A file with this name is already there")
+                } else {
+                    Hub.compress(type, items.map { File(it.ref) }, dest)
+                    ui.selected.clear()
+                    onClose()
+                }
+            }, modifier = Modifier.testTag("archiveOk")) { Text(tr("உருவாக்கு", "Make")) }
+        },
+        dismissButton = { TextButton(onClick = onClose) { Text(tr("ரத்து", "Cancel")) } },
+    )
+}

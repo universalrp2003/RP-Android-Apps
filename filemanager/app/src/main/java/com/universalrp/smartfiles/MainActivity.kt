@@ -1,0 +1,272 @@
+package com.universalrp.smartfiles
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.universalrp.smartfiles.core.Choice
+import com.universalrp.smartfiles.core.Job
+import com.universalrp.smartfiles.core.JobState
+import com.universalrp.smartfiles.core.Names
+import com.universalrp.updates.AppLanguageState
+import com.universalrp.updates.DailyWebsiteUpdateNotice
+import com.universalrp.updates.GuideScreen
+import kotlinx.coroutines.delay
+
+class MainActivity : ComponentActivity() {
+    private val listener: () -> Unit = {
+        ui.tick++
+        if (ui.generation != Hub.generation) ui.generation = Hub.generation
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        Hub.init(this)
+        AppLanguageState.initialize(this)
+        ui.load(Hub.store)
+        ui.access = Device.hasAccess(this)
+        Hub.listen(listener)
+        setContent { SmartTheme { Root() } }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        Hub.uiVisible = true
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // The person may have come back from Android's permission page, or put in a memory card.
+        ui.access = Device.hasAccess(this)
+        Hub.refreshVolumes()
+        if (ui.access) Hub.purgeBinIfDue()
+        ui.resumes++
+        ui.generation = Hub.generation
+    }
+
+    override fun onStop() {
+        Hub.uiVisible = false
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        Hub.unlisten(listener)
+        super.onDestroy()
+    }
+}
+
+@Composable
+private fun Root() {
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+            if (!ui.access) {
+                AccessScreen()
+            } else {
+                AskForNotifications()
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    when (val screen = ui.screen) {
+                        Screen.Home -> HomeScreen()
+                        Screen.Browse -> BrowseScreen()
+                        is Screen.Kind -> KindScreen(screen.category)
+                        Screen.Search -> SearchScreen()
+                        Screen.Bin -> BinScreen()
+                        Screen.Tasks -> TasksScreen()
+                        Screen.Wifi -> WifiScreen()
+                        is Screen.Archive -> ArchiveScreen(screen.file)
+                        Screen.Settings -> SettingsScreen()
+                        Screen.About -> AboutScreen()
+                        Screen.Guide -> GuideScreen(SmartGuide.content, isTamil, onBack = { ui.pop() })
+                    }
+                }
+                if (ui.screen != Screen.Tasks) TaskStrip()
+                MessageLine()
+                ConflictDialog()
+                DailyWebsiteUpdateNotice("filemanager", isTamil)
+            }
+        }
+    }
+}
+
+/** Shown until Android lets the app see the files. Says plainly what is asked and why. */
+@Composable
+private fun AccessScreen() {
+    val context = LocalContext.current
+    var refused by remember { mutableStateOf(false) }
+    val legacy = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        ui.access = granted
+        refused = !granted
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("ஸ்மார்ட் கோப்பு மேலாளர்", "Smart File Manager"), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+            TextButton(onClick = { AppLanguageState.toggle(context) }, modifier = Modifier.testTag("language")) { Text(tr("English", "தமிழ்")) }
+        }
+        Text(tr("உங்கள் கோப்புகளைக் காட்ட அனுமதி தேவை", "Permission is needed to show your files"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(tr(
+            "கோப்புறைகளைக் காட்ட, நகலெடுக்க, நகர்த்த, நீக்க, இந்தச் செயலிக்கு \"அனைத்துக் கோப்புகளுக்கும் அணுகல்\" என்ற ஆண்ட்ராய்டு அனுமதி தேவை. இது பெரிய அனுமதி; ஆகவே தெளிவாகச் சொல்கிறோம்:",
+            "To show folders and to copy, move and delete files, this app needs Android's \"All files access\" permission. It is a big permission, so here is exactly what it is used for:",
+        ))
+        Text(tr(
+            "• கோப்புகள் இந்த போனிலேயே இருக்கும். செயலி அவற்றில் எதையும் இணையத்திற்கு அனுப்பாது.\n• விளம்பரம் இல்லை, கணக்கு இல்லை, கண்காணிப்பு இல்லை.\n• நீங்கள் \"வைஃபை பரிமாற்றம்\" என்பதை இயக்கினால் மட்டும், நீங்கள் தேர்ந்த கோப்புறை உங்கள் வைஃபையில் உள்ள கணினிக்குத் தெரியும்.\n• நீக்கியவை முதலில் மறுசுழற்சித் தொட்டிக்குச் செல்லும்; \"நிரந்தரமாக நீக்கு\" என்று நீங்கள் தேர்ந்தால் மட்டும் அப்படிச் செல்லாது.",
+            "• Your files stay on this phone. The app sends none of them to the internet.\n• No ads, no account, no tracking.\n• Only when you switch on \"Wi-Fi transfer\" does the folder you choose become visible to a computer on your Wi-Fi.\n• What you delete goes to the recycle bin first, unless you choose \"Delete for good\".",
+        ))
+        Button(
+            onClick = {
+                if (Build.VERSION.SDK_INT >= 30) {
+                    val opened = Device.accessIntents(context).any { intent ->
+                        try { context.startActivity(intent); true } catch (e: Exception) { false }
+                    }
+                    if (!opened) refused = true
+                } else {
+                    legacy.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                }
+            },
+            modifier = Modifier.fillMaxWidth().testTag("grant"),
+        ) { Text(tr("அனுமதிப் பக்கத்தைத் திற", "Open the permission page")) }
+        if (Build.VERSION.SDK_INT >= 30) Text(
+            tr("திறக்கும் பக்கத்தில் \"அனைத்துக் கோப்புகளையும் நிர்வகிக்க அனுமதி\" என்பதை இயக்கி, பின் திரும்பி வாருங்கள்.", "On the page that opens, switch on \"Allow access to manage all files\", then come back."),
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (refused) Text(
+            tr("அனுமதி கிடைக்கவில்லை. போனின் அமைப்புகள் → செயலிகள் → Smart File Manager → அனுமதிகள் என்பதில் இயக்கலாம்.", "Permission was not given. You can switch it on in the phone's Settings → Apps → Smart File Manager → Permissions."),
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
+}
+
+/** Android 13 and later hide the progress notice unless the person allows notifications. Asked once. */
+@Composable
+private fun AskForNotifications() {
+    if (Build.VERSION.SDK_INT < 33) return
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(Unit) {
+        if (!Hub.store.notificationsAsked && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            Hub.store.notificationsAsked = true
+            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+}
+
+fun jobPercent(job: Job): Float = when {
+    job.totalBytes > 0 -> (job.doneBytes.toFloat() / job.totalBytes).coerceIn(0f, 1f)
+    job.totalFiles > 0 -> (job.doneFiles.toFloat() / job.totalFiles).coerceIn(0f, 1f)
+    else -> 0f
+}
+
+/** One line above the bottom edge while work is going on; a tap opens the list of tasks. */
+@Composable
+private fun TaskStrip() {
+    ui.tick
+    val job = Hub.engine.jobs.firstOrNull { !it.finished } ?: return
+    val waiting = Hub.engine.jobs.count { !it.finished } - 1
+    Surface(color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth().clickable { ui.push(Screen.Tasks) }.testTag("taskStrip")) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+            val state = if (job.state == JobState.PAUSED) tr("இடைநிறுத்தம்", "Paused") else JobService.kindName(job.kind)
+            Text(
+                state + ": " + job.currentName.ifEmpty { job.title } + (if (waiting > 0) "  (+$waiting)" else ""),
+                maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+            Spacer(Modifier.height(6.dp))
+            LinearProgressIndicator(progress = { jobPercent(job) }, modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
+
+@Composable
+private fun MessageLine() {
+    val message = ui.message ?: return
+    LaunchedEffect(message) {
+        delay(4000)
+        if (ui.message == message) ui.message = null
+    }
+    Surface(color = MaterialTheme.colorScheme.inverseSurface, modifier = Modifier.fillMaxWidth().clickable { ui.message = null }.testTag("message")) {
+        Text(message, color = MaterialTheme.colorScheme.inverseOnSurface, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+    }
+}
+
+/** "A file with this name is already there": the task waits here for the person's choice. */
+@Composable
+private fun ConflictDialog() {
+    ui.tick
+    val job = Hub.engine.jobs.firstOrNull { it.question != null } ?: return
+    val question = job.question ?: return
+    var all by remember(job.id) { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = { },
+        title = { Text(tr("இதே பெயரில் ஏற்கனவே உள்ளது", "This name is already there")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(question.incoming.name, fontWeight = FontWeight.SemiBold)
+                Text(tr("அங்கே உள்ளது: ", "Already there: ") + Names.size(question.existing.size) + " · " + dateText(question.existing.modified))
+                Text(tr("வருவது: ", "Coming: ") + Names.size(question.incoming.size) + " · " + dateText(question.incoming.modified))
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { all = !all }.testTag("forAll")) {
+                    Checkbox(checked = all, onCheckedChange = { all = it })
+                    Text(tr("மீதமுள்ள எல்லாவற்றுக்கும் இதையே செய்", "Do the same for all that follow"))
+                }
+            }
+        },
+        confirmButton = {
+            Column(Modifier.fillMaxWidth()) {
+                TextButton(onClick = { job.answer(Choice.KEEP_BOTH, all) }, modifier = Modifier.testTag("keepBoth")) { Text(tr("இரண்டையும் வைத்திரு", "Keep both")) }
+                TextButton(onClick = { job.answer(Choice.SKIP, all) }, modifier = Modifier.testTag("skip")) { Text(tr("தவிர்", "Skip")) }
+                TextButton(onClick = { job.answer(Choice.OVERWRITE, all) }, modifier = Modifier.testTag("replace")) { Text(tr("மாற்றி எழுது", "Replace"), color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = { job.cancel() }, modifier = Modifier.testTag("stopTask")) { Text(tr("பணியை நிறுத்து", "Stop the task")) }
+            }
+        },
+    )
+}
+
+/** Opens a website in the person's browser. The app itself downloads nothing. */
+fun openLink(context: android.content.Context, url: String): Boolean = try {
+    context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+    true
+} catch (e: Exception) { false }
+
+@Composable
+fun BackToPrevious() {
+    BackHandler(enabled = ui.stack.size > 1) { ui.pop() }
+}
