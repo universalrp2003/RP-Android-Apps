@@ -12,5 +12,6 @@
   "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
   "publisher_run": 49513230357,
   "publisher_commit": "99aa24d59709d11382e01b3be4f3c39017462007",
-  "physical_device_hash_matched": false
+  "physical_device_hash_matched": false,
+  "owner_phone_test_after_publication": "15 December 2026: the owner downloaded the published file from the website in Brave (the page's SHA-256 check said 'File verified') and installed it on one Android phone; Google Play Protect showed 'This app looks safe'; the Store listed Smart File Manager 0.5 and verified its downloaded file. The hash of the installed file was not read from the phone, so physical_device_hash_matched stays false."
 }
