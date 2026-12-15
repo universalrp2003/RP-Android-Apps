@@ -70,7 +70,9 @@ class ReadOnlyFallbackTest(unittest.TestCase):
         # catalog-v2.json is held at 13 apps. An app that joined later must read a feed that
         # names it, or its update notice stays silent for ever (Smart File Manager 0.5 did).
         notice = (ROOT/'shared/src/main/java/com/universalrp/updates/DailyWebsiteUpdateNotice.kt').read_text()
-        self.assertIn('internal fun updateFeedFor(appId: String): String = if (appId == "filemanager") "catalog-v9.json" else "catalog-v2.json"', notice)
+        self.assertIn('internal fun updateFeedFor(appId: String): String = if (appId in appsOfTheLaterFeed) "catalog-v9.json" else "catalog-v2.json"', notice)
+        later = set(re.findall(r'"([a-z]+)"', re.search(r'private val appsOfTheLaterFeed = setOf\(([^)]*)\)', notice).group(1)))
+        self.assertEqual({'animalvoice', 'filemanager'}, later)
         self.assertIn('SisterApps.OFFICIAL_WEBSITE_URL + updateFeedFor(appId)', notice)
         old = {app['id'] for app in json.loads((ROOT/'site/catalog-v2.json').read_text())['apps']}
         new = {app['id']: app for app in json.loads((ROOT/'site/catalog-v9.json').read_text())['apps']}
@@ -81,14 +83,40 @@ class ReadOnlyFallbackTest(unittest.TestCase):
         for path in users:
             ids.update(re.findall(r'DailyWebsiteUpdateNotice\("([a-z]+)"', path.read_text(errors='ignore')))
         self.assertIn('filemanager', ids)
-        # Found by this test on 15 December 2026 and not corrected in the Smart File Manager
-        # round (one app per round): Animal Sounds reads catalog-v2.json and is not named there,
-        # so its notice is silent as well. Take it out of this set when its feed is corrected.
-        known_silent = {'animalvoice'}
-        for app_id in sorted(ids - {'filemanager'} - known_silent):
-            self.assertIn(app_id, old, app_id + ' reads catalog-v2.json and is not named there')
-        for app_id in sorted(known_silent):
-            self.assertNotIn(app_id, old, app_id + ' is named now: remove it from known_silent')
+        self.assertIn('animalvoice', ids)
+        # Every app that shows the notice is named in the feed it reads. Animal Sounds 0.21 and
+        # 0.22 read catalog-v2.json, which does not name it; 0.23 reads catalog-v9.json.
+        for app_id in sorted(ids):
+            feed = new if app_id in later else old
+            self.assertIn(app_id, feed, app_id + ' reads a feed that does not name it: its update notice would be silent')
+        for app_id in sorted(later):
+            self.assertNotIn(app_id, old, app_id + ' is named in catalog-v2.json now and needs no later feed')
+
+    def test_the_later_feed_passes_every_check_the_notice_makes(self):
+        # websiteReleaseVersion() in DailyWebsiteUpdateNotice.kt throws on the first check that
+        # fails, and a thrown check is silent. These are its checks, on the feed in the repository.
+        sisters = (ROOT/'shared/src/main/java/com/universalrp/updates/SisterApps.kt').read_text()
+        official = (ROOT/'shared/src/main/java/com/universalrp/updates/OfficialReleaseVersion.kt').read_text()
+        feed = json.loads((ROOT/'site/catalog-v9.json').read_text())
+        self.assertEqual(1, feed['schema'])
+        repo = 'https://github.com/universalrp2003/RP-Android-Apps'
+        self.assertIn('"' + repo + '"', sisters)
+        for app_id in ('animalvoice', 'filemanager'):
+            block = re.search(r'SisterApp\(\s*id = "' + app_id + r'".*?\),', sisters, re.S).group(0)
+            prefix = re.search(r'tagPrefix = "([a-z-]+)"', block).group(1)
+            package = re.search(r'packageName = "([A-Za-z.]+)"', block).group(1)
+            asset = re.search(r'"' + app_id + r'" to "([A-Za-z-]+)"', official).group(1)
+            entries = [app for app in feed['apps'] if app.get('id') == app_id]
+            self.assertEqual(1, len(entries), app_id)
+            entry = entries[0]
+            self.assertEqual(package, entry['packageName'])
+            version = entry['version']
+            self.assertRegex(version, r'^[0-9]+(?:\.[0-9]+){1,3}$')
+            tag = prefix + '-v' + version
+            self.assertEqual(repo + '/releases/tag/' + tag, entry['releaseUrl'])
+            self.assertEqual(repo + '/releases/download/' + tag + '/' + asset + '-v' + version + '.apk', entry['url'])
+            self.assertTrue(1 <= entry['size'] <= 200_000_000)
+            self.assertRegex(entry['sha256'], r'^[a-f0-9]{64}$')
 
 
 class CatalogEndpointCompatibilityTest(unittest.TestCase):
