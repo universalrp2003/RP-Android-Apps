@@ -115,8 +115,8 @@ def main():
     checks.append(('Tamilan-Store-v0.16.apk', json.loads((ROOT/'docs/tamilan-store-0.16-publication-receipt.json').read_text())))
     # 0.22 is the mirrored current build; 0.20 stays byte-checked from its immutable GitHub release.
     current_names.add('Daily-Collection-v1.0.apk')
-    current_names.add('Smart-File-Manager-v0.5.apk')
-    checks.append(('Smart-File-Manager-v0.5.apk', {'bytes': 8845770, 'apk_sha256': 'c3039848194d6c4358db01245f5b19abc931d1bf649cf9d6dd5b1c4d0c424aa6', 'url': 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-file-manager-v0.5/Smart-File-Manager-v0.5.apk'}))
+    current_names.add('Smart-File-Manager-v0.7.apk')
+    checks.append(('Smart-File-Manager-v0.7.apk', {'bytes': 8845770, 'apk_sha256': 'c0f7e652c45ae14f95117ea03713b48a824260ac02d358d9ddeafca93f310650', 'url': 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-file-manager-v0.7/Smart-File-Manager-v0.7.apk'}))
     checks.append(('Daily-Collection-v1.0.apk', json.loads((ROOT/'docs/daily-collection-1.0-publication-receipt.json').read_text())))
     checks.append(('CleanSweep-v3.19.apk', json.loads((ROOT/'docs/live-guard-3.19-publication-receipt.json').read_text())))
     current_names.add('Tamilan-Store-v0.27.apk')

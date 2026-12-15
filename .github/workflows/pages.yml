@@ -69,7 +69,7 @@ jobs:
               ("pulseeq-v1.14", "PulseEQ-v1.14.apk", 12231329, "720ccf9254b704b7f92054d8b2160ef645d1aef0d405501aae9e7838211b808b"),
               ("rp-vocal-remover-studio-v0.1.16", "RP-Vocal-Remover-Studio-v0.1.16.apk", 65163821, "6d0b04cd63f18bcb82bd2512d71c0985737268752007d96ccc4327558d38489e"),
               ("tvguard-v1.5.11", "Android-TV-Guard-v1.5.11.apk", 11950971, "b4eae3764081c892c3b57c87a84f4a7fb46a81ccc006c5846a140cb126b72672"),
-              ("smart-file-manager-v0.5", "Smart-File-Manager-v0.5.apk", 8845770, "c3039848194d6c4358db01245f5b19abc931d1bf649cf9d6dd5b1c4d0c424aa6"),
+              ("smart-file-manager-v0.7", "Smart-File-Manager-v0.7.apk", 8845770, "c0f7e652c45ae14f95117ea03713b48a824260ac02d358d9ddeafca93f310650"),
               ("system-app-disabler-v0.5.5", "System-App-Disabler-v0.5.5.apk", 11701525, "bb5c75c2d3258346b0d7352537ebd73fc8e1b133fc22f7f59101ae3d90fad7a0"),
           ]
 
@@ -104,7 +104,7 @@ jobs:
           test -s site/apks/Daily-Collection-v1.0.apk
           test -s site/apks/CleanSweep-v3.19.apk
           test -s site/apks/Android-TV-Guard-v1.5.11.apk
-          test -s site/apks/Smart-File-Manager-v0.5.apk
+          test -s site/apks/Smart-File-Manager-v0.7.apk
           test -s site/apks/System-App-Disabler-v0.5.5.apk
           test -s site/apks/Animal-Sounds-v0.22.apk
           test -s site/apks/Weekly-Money-v1.7.apk

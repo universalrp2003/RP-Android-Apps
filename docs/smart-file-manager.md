@@ -3,7 +3,7 @@
 A file manager for Android phones and televisions: Tamil first, English as an option, free, open source, no
 advertising and no account. Requested by the owner on 15 December 2026.
 
-**Status: 0.5 (version code 5) is published on GitHub since 15 December 2026** as [`smart-file-manager-v0.5`](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.5). **On the website since 15 December 2026** (card, table row, Pages mirror, `catalog-v9.json`) and in **Tamilan Store 0.27**, published the same day as [`tamilan-store-v0.27`](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.27) (run 49513230357; 24,863,214 bytes; SHA-256 `086e5153…5b2a`). See "The owner's test of 0.5 and its publication". The owner tried 0.4, asked for
+**Status: 0.7 (version code 7) is published on GitHub since 15 December 2026, 12:52 UTC** as [`smart-file-manager-v0.7`](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.7) (release 483222628, publication run 49544231025; never dispatch `filemanager` for this tag again). The website, the Pages mirror and `catalog-v9.json` name 0.7. The owner tested the candidate on his phone and wrote "Its works now you can publish it everywhere"; installation through Shizuku is left out on his word ("Leave 3 now"). What follows in this paragraph is the history of 0.5. 0.5 (version code 5) was published the same day as [`smart-file-manager-v0.5`](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.5). **On the website since 15 December 2026** (card, table row, Pages mirror, `catalog-v9.json`) and in **Tamilan Store 0.27**, published the same day as [`tamilan-store-v0.27`](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.27) (run 49513230357; 24,863,214 bytes; SHA-256 `086e5153…5b2a`). See "The owner's test of 0.5 and its publication". The owner tried 0.4, asked for
 publication, and Play Protect blocked 0.4 on his phone; 0.5 is the test of whether the install
 permission was the cause (see "The owner's test of 0.4"). Version 0.5 was built before the app had an entry in `SisterApps.kt`, so its daily update check
 does nothing; a later version is the first that can announce an update. The notice of 0.5 also reads
@@ -19,7 +19,21 @@ does nothing; a later version is the first that can announce an update. The noti
 | Commit marker | `[filemanager-…-only]` |
 | Android | 8.0 (API 26) and later |
 
-## Version 0.7 (candidate, not published)
+## Version 0.7 (published 15 December 2026)
+
+**The owner's test of the 0.7 candidate (two pictures, 18:13).** WhatsApp ("Message yourself"):
+the file `Smart-File-Manager-v0.7.apk` forwarded at 18:12 and, a minute later, the message of
+"Address and code" with a link preview of the website page, the whole first line as one link,
+"Code: 564 777" and the plain address last (again with only its numbers linked). Brave on the
+same phone: `192.168.10.100:8080` with the phone's own Wi-Fi page asking for the code. The
+device name on that page is `2406ERN9CI`. So the link, the website page and the step on to the
+phone work in WhatsApp and Brave on that phone. Not shown: a second device, an SMS app, the
+code entered, a file taken, Play Protect's answer for 0.7.
+
+Publication: pin and notes in PR #326; tag `smart-file-manager-v0.7` on `3c265c57`;
+verification-only run 49544120295; publication run 49544231025 (once). The published file is
+the candidate's file, byte for byte.
+
 
 **The owner's test of the 0.6 candidate (15 December 2026, two pictures, 17:31 and 17:36).** He
 installed the 0.6 candidate on the phone. The Wi-Fi transfer page shows both new buttons, and
@@ -95,8 +109,8 @@ the other person presses it instead of typing it.
   version newer than the installed one is in the feed, so 0.6 can first show one for 0.7.
 - **The workflow now updates the published 0.5 to the candidate** on the emulator (same owner
   id before and after, all files access kept, the app opens) instead of a fresh install only.
-- Not in 0.6: installing app files (through Shizuku or otherwise). The owner has not answered
-  that question.
+- Not in 0.6: installing app files (through Shizuku or otherwise). The owner answered on
+  15 December 2026 ("Leave 3 now"): leave it out for now. Do not ask again unless he raises it.
 
 **Candidate run 49530137007** (15 December 2026, commit `a66b6e30a4ce7de49894bcd2e354ffb0417a55fc`):
 108 unit tests, lint, the permission check (the same nine as 0.5, `REQUEST_INSTALL_PACKAGES`
