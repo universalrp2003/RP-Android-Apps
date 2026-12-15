@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-14",
+  "updated": "2026-12-15",
   "apps": [
     {
       "id": "smsguard",
@@ -128,11 +128,11 @@
       "name": "Android TV Guard",
       "tamilName": "டிவி காவலன்",
       "packageName": "com.universalrp.tvguard",
-      "version": "1.5.10",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tvguard-v1.5.10/Android-TV-Guard-v1.5.10.apk",
-      "size": 11932404,
-      "sha256": "86abb798d7170e6e4c94fb4a314f0e3d0fa8111db696b91c6543e165d64d3e74",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tvguard-v1.5.10"
+      "version": "1.5.11",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tvguard-v1.5.11/Android-TV-Guard-v1.5.11.apk",
+      "size": 11950971,
+      "sha256": "b4eae3764081c892c3b57c87a84f4a7fb46a81ccc006c5846a140cb126b72672",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tvguard-v1.5.11"
     },
     {
       "id": "appdisabler",

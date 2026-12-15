@@ -24,12 +24,12 @@ This release does not fix the separately documented [TV Guard 1.5.2 security-aud
 
 ## Since 1.5.10: the browser remote also uses Shizuku
 
-Not published. Everything above describes the diagnostics screen, which is unchanged and
+Published with 1.5.10. Everything above describes the diagnostics screen, which is unchanged and
 read-only. Separately, when the owner switches on **Browser remote controls**, the hub's remote
 sends its keys, pointer clicks, app launches and the restart or power-off command through root
 or, if there is no root, through a Shizuku service that is running and has allowed TV Guard. It
 does not depend on the diagnostics switch: the permission given in Shizuku is what counts. The
 commands are fixed strings built in `web/HubRemote.kt`; nothing typed in the browser reaches a
-shell except text, which is quoted as one argument. Before publication, the store description
-and the website section about Shizuku need a sentence saying this. Details:
-[tvguard-1.5.10-candidate.md](tvguard-1.5.10-candidate.md).
+shell except text, which is quoted as one argument. The store description and the website guide
+say this since 1.5.10; the three Shizuku texts inside the app (English and Tamil) say it since
+1.5.11. Details: [tvguard-1.5.10-candidate.md](tvguard-1.5.10-candidate.md).

@@ -25,18 +25,20 @@ class TvGuard153PublicationTest(unittest.TestCase):
             tv = next(a for a in catalog['apps'] if a['id']=='tvguard')
             self.assertEqual((tv['version'],tv['size'],tv['sha256'],tv['url']), (current['version'],current['size'],current['sha256'],current['url']))
         self.assertEqual((current['version'], current['size'], current['sha256']),
-                         ('1.5.10', 11932404, '86abb798d7170e6e4c94fb4a314f0e3d0fa8111db696b91c6543e165d64d3e74'))
+                         ('1.5.11', 11950971, 'b4eae3764081c892c3b57c87a84f4a7fb46a81ccc006c5846a140cb126b72672'))
         self.assertIn(current['sha256'], page)
-        # 1.5.10 was installed by the owner on one TV box; the page must say how far that goes.
-        self.assertIn('The owner installed it on one TV box (RockChip, Android 14) and reported that it works.', page)
-        self.assertIn('No other TV model or remote was tested, and Shizuku was tried on an emulator only, not on a physical TV.', page)
+        # 1.5.11 was installed by the owner on one TV box and opened in one phone browser; the
+        # page must say how far that goes, and what was not reported for this version.
+        self.assertIn('The owner installed it on one TV box (RockChip, Android 14), opened the hub page in Brave on a phone in mobile and in Desktop site mode, and reported that everything is fine.', page)
+        self.assertIn('The touch pad in the enlarged page, Restart and Power off were not reported for this version.', page)
+        self.assertIn('No other TV model, phone or browser was tested.', page)
         self.assertNotIn('No physical TV, remote, manufacturer firmware or Shizuku service was tested', page)
         # The remote's use of Shizuku and the open hub are disclosed where people download.
-        self.assertIn('not only for read-only diagnostics', page)
+        self.assertIn('the browser remote uses Shizuku too', page)
         self.assertIn('the browser remote also sends keys, clicks, app launches and the Restart or Power off command through Shizuku', guide)
         self.assertIn('The hub has no password and no encryption.', guide)
         self.assertIn('The security audit can still miss findings', guide)
         self.assertIn('not a verified measure of physical disk capacity', guide)
         workflow = (ROOT / '.github/workflows/pages.yml').read_text()
         self.assertIn(current['sha256'], workflow)
-        self.assertIn('Android-TV-Guard-v1.5.10.apk', workflow)
+        self.assertIn('Android-TV-Guard-v1.5.11.apk', workflow)
