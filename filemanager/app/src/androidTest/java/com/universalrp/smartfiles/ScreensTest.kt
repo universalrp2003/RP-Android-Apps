@@ -58,6 +58,10 @@ class ScreensTest {
             ui.tabs.clear()
             ui.tab = 0
             ui.clip = null
+            // A test may end with a row still ticked; the next one starts with nothing ticked.
+            ui.selected.clear()
+            ui.lastTicked = null
+            ui.videoPlace = null
             ui.message = null
             ui.showHidden = false
             ui.sortKey = SortKey.NAME
