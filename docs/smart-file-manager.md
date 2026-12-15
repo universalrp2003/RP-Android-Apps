@@ -139,7 +139,14 @@ signed file of that run is 8,708,934 bytes and is kept for 30 days as the run's 
 a checksum is only valid for the run it came from. The emulator steps are in
 `filemanager/ci/emulator-test.sh`.
 
-An emulator run is not a phone test.
+Run for 0.2: workflow run 49465963038 on 15 December 2026 (commit `8b88e48fe`): 72 unit tests, lint,
+the permission and signer checks, and all 12 emulator tests passed. The signed file of that run
+is 8,730,334 bytes, artifact `Smart-File-Manager-0.2-candidate`. The run before it (49465535387)
+failed on one lint finding (the window was taken from a cast `LocalContext`; it now comes from
+`LocalActivity`).
+
+An emulator run is not a phone test. The emulator cannot show whether the phone's Wi-Fi page
+opens on the owner's TV, nor how the new colours look on a real screen.
 
 ## The owner's test of 0.1 (15 December 2026) and what 0.2 changes
 
