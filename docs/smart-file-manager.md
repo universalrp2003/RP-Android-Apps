@@ -225,6 +225,27 @@ Not known, and not shown by any test here:
   build machine: it refuses the certificate by default, and the whole page works over https once
   the certificate is accepted).
 
+### The owner's answer: the browser is TV Bro, and `http` was typed by hand
+
+The owner answered after 0.3 was built (not yet after trying it): at 10:48 the page opened
+because `http` was typed by hand, and the TV's browser is TV Bro. TV Bro's source
+(`github.com/truefedex/tv-bro`, read at commit `56f86b6a`, version 3.2.1; the version on the
+owner's TV is not known) explains the pictures:
+
+- `UrlInputResolver.resolve` puts `https` in front of every typed address that has no scheme.
+  That is the "https auto fill": it is the browser's rule, not a setting of the phone or the TV.
+- With TV Bro's WebView engine a certificate that cannot be verified leads to its page
+  "Connection is not secure" with the buttons "Back to safety" (focused first) and "Details".
+  "Details" uncovers "Continue. I understand the risk", which loads the page again and accepts
+  that one certificate. So 0.3 should open there after those two presses.
+- With TV Bro's GeckoView engine the same error page has no way to continue. There `http` must
+  still be typed by hand, as with 0.2.
+- With 0.2 the https try was closed at once; the browser reports that as a failed handshake and
+  shows the same page without "Continue", which matches what the owner met.
+
+This was read, not run: TV Bro was not installed or started anywhere here, and which of its two
+engines the owner's TV uses is not known.
+
 `tools/crypto_posture_inventory.py` records the two server-side files under `inbound_tls_server`
 and keeps them out of the check that no outgoing connection chooses its own TLS parameters; a
 test fails if a third file is exempted or if one of the two starts to act as a client.
