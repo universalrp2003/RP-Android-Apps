@@ -1,0 +1,18 @@
+{
+  "owner_authorized": true,
+  "authorization": "On 15 December 2026, after installing the 0.7 candidate on a phone and sending two screenshots (18:13), the owner wrote: \"Its works now you can publish it everywhere\". In the same message he wrote \"Leave 3 now\": installation of app files through Shizuku is left out.",
+  "tag": "smart-file-manager-v0.7",
+  "version": "0.7",
+  "version_code": 7,
+  "source": "3c265c57e78570104235fde6ae01f6dbad2eb96c",
+  "candidate_run": 49538673584,
+  "artifact_id": 16879099616,
+  "artifact_name": "Smart-File-Manager-0.7-candidate",
+  "artifact_sha256": "e6a93a1d8e77ad83530203c7004f1317e041cb45c58daacefb06bc55c2163d46",
+  "apk_sha256": "c0f7e652c45ae14f95117ea03713b48a824260ac02d358d9ddeafca93f310650",
+  "apk_bytes": 8845770,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "physical_device_test": true,
+  "physical_device_test_note": "Run 49538673584 is the only build of version 0.7 that exists. The owner's two screenshots of 15 December 2026, 18:13, from one Android phone show: in WhatsApp ('Message yourself') the forwarded file 'Smart-File-Manager-v0.7.apk, 8.8 MB' and, one minute later, the message that only 0.7 writes: a preview 'Smart File Manager · Wi-Fi transfer | RP Ideas', the first line https://universalrp2003.github.io/RP-Android-Apps/wifi.html#192-168-10-100-8080 shown whole as one link, 'Code: 564 777', and the plain address in the last line with only its four numbers linked; and in the Brave browser on the same phone the address 192.168.10.100:8080 with the Wi-Fi transfer page of the phone ('Smart File Manager', device name, 'Code shown in the app', 'Open', the notice that the connection is not encrypted). He wrote 'Its works now'. The 0.6 candidate, tried by him an hour earlier, had sent the plain address, of which WhatsApp linked only the numbers. Not reported for 0.7: the SHA-256 of the installed file; what Google Play Protect said at this installation (for 0.5 it showed 'This app looks safe' on the same phone); the link pressed on a second device (the browser picture shows the phone opening its own page); an SMS app or any other message app; whether the code was entered and files were taken; any television, a remote control, copying, moving, the recycle bin, archives, the Tamil texts, the update notice.",
+  "emulator_candidate_test": true
+}
