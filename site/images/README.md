@@ -6,4 +6,6 @@ SMS images: one Controls hero plus five gallery images; raw inbox/finance summar
 
 New uploads should use demonstration records and hide messages, OTPs, sender/phone/account identifiers, passwords and personal financial data. Use actual JPEG/PNG encoding matching filenames (do not just rename a PNG to JPG). Public website publication requires main Pages; bundled Store image changes require a normally versioned APK update, never replacement of an existing release asset.
 
+**Smart File Manager (added 15 December 2026):** six screens of version 0.5 from the owner's phone in `smart-file-manager/`, reduced to 720 px wide and saved again without metadata; the same six are bundled in the Store as `filemanager-0.5-*.jpg`. They show the phone's storage figures and file counts, and the Wi-Fi transfer page with a home-network address (192.168.…) and a one-time code. The owner wrote on 15 December 2026 that nothing in them needs hiding. The seventh picture he sent, the dialog of an app file, is left out because its sentence about "Open with another app" did not hold on his phone.
+
 **Android TV Guard (added 11 November 2026):** ten screens from a Sony Bravia via the app's own screenshot button, English interface, 1.5 build. See `tv-guard/README.md` for the per-file list and the review notes. No personal data appears; they are not a security certification.

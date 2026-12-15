@@ -918,8 +918,10 @@ into the app: **"actually you can use the same data from that websites. it must 
   and USB, ZIP/7z/TAR, checksums and Wi-Fi transfer to a computer browser.
 - It is `filemanager/app/` (module `:filemanager`, package `com.universalrp.smartfiles`, commit
   marker `[filemanager-…-only]`). The record is `docs/smart-file-manager.md`.
-- **0.5 is published on GitHub (15 December 2026); the owner asked for the website and the
-  Tamilan Store too, and that round is still to do.** Until 0.5 it was a candidate only.
+- **0.5 is published on GitHub and listed on the website (15 December 2026); Tamilan Store 0.27
+  carries it in its list.** The website and Store round is recorded in
+  `docs/smart-file-manager.md` ("The website and the Tamilan Store"). Until 0.5 it was a
+  candidate only.
 - Until 0.3 it never requested `REQUEST_INSTALL_PACKAGES`. **The owner reversed that on
   15 December 2026** ("no apk install function it must needed"; asked again, he chose "add the
   permission, show an Install button", after being told that Play Protect blocked Elderly
@@ -978,14 +980,16 @@ into the app: **"actually you can use the same data from that websites. it must 
   publisher refuses `REQUEST_INSTALL_PACKAGES`); order as for TV Guard. **Done: release
   482924454, published 2026-12-15T09:01:35Z, 8,845,770 bytes, SHA-256 `c3039848…424aa6`
   (publication run 49503219285; never dispatch `filemanager` for this tag again). The website
-  and the Store are NOT done; `docs/smart-file-manager.md` says what that round needs.** **He also reported that
+  listing and Tamilan Store 0.27 followed the same day on his words "you can publish website and
+  new application store build and publish it".** **He also reported that
   "Open with another app" only showed the inside of the APK** (it went to CX File Explorer,
   which shows a handed app file as an archive). Next version: correct or remove that button and
   its sentence, and ask him about installation through Shizuku; he needs APK install on the
-  TV. Listing in the Tamilan Store needs a new Store version (a new app id is refused by
-  `LiveCatalog.validate` of the published Store, and `write_catalogs` pins 19 apps): that is a
-  separate Store round. His thirteen pictures of 0.5 show his own file counts, the phone's
-  home address and a transfer code; choose and crop before any goes to the website.
+  TV. A new app id is refused by `LiveCatalog.validate` of an older Store, so each new app
+  needs a new feed (`catalog-v9.json` for this one) and a new Store version; `write_catalogs`
+  pins the counts (20 for v9, 19 for v8). His pictures of 0.5 show his own file counts, the
+  phone's home address and a transfer code; he wrote that nothing in them needs hiding, and six
+  are on the website and in the Store.
 - Left for later versions, each needing an owner decision first: `Android/data` through Shizuku,
   storage analysis and clean-up tools, a list of installed apps, a video player, a PDF viewer,
   answering "choose a folder" for other apps (a documents provider), network drives, cloud

@@ -16,6 +16,8 @@ def generate(snapshot, releases):
     for app in snapshot['apps']:
         if app["id"] == "dailycollection" and app["packageName"] != "com.universalrp.dailycollection.preview.notebook":
             raise ValueError("Daily Collection must retain its separate notebook package")
+        if app['id'] == 'filemanager' and app['packageName'] != 'com.universalrp.smartfiles':
+            raise ValueError('Smart File Manager must keep its package')
         if app['id'] == 'weeklymoney' and app['packageName'] != 'com.universalrp.weeklymoney.preview.notebook':
             raise ValueError('Weekly Money must retain its permanent notebook update package')
         tag = app['releaseUrl'].rsplit('/', 1)[1]
@@ -49,6 +51,13 @@ def generate(snapshot, releases):
 
 def write_catalogs(result, directory):
     directory = Path(directory)
+    # Only Store 0.27+ knows Smart File Manager. Store 0.26 refuses a feed that names an app it
+    # does not know, so its endpoint (v8) keeps exactly the 19 identities it shipped with.
+    v8 = dict(result, apps=[a for a in result['apps'] if a['id'] != 'filemanager'])
+    if len(result['apps']) != 20 or len(v8['apps']) != 19:
+        raise ValueError('Store 0.27 requires exactly one Smart File Manager alongside the 19 v8 apps')
+    directory.joinpath('catalog-v9.json').write_text(json.dumps(result, ensure_ascii=False, indent=2)+'\n')
+    result = v8
     # Only Store 0.26+ knows the separate daily notebook package.
     v7 = dict(result, apps=[a for a in result['apps'] if a['id'] != 'dailycollection'])
     if len(result['apps']) != 19 or len(v7['apps']) != 18:
@@ -100,7 +109,7 @@ def main():
     # produces a *rolled-back* `updated` date and stale versions, which is exactly how
     # tamilanstore/assets/catalog.json drifted (radio 1.31 vs 1.33, secretmessage 1.1.3 vs
     # 1.2.0, tamilkeyboard 1.1 vs 1.5, tvguard 1.5.3 vs 1.5.6) while every consumer kept
-    # reading the live feed. Pass --snapshot site/catalog-v8.json to start from the live one.
+    # reading the live feed. Pass --snapshot site/catalog-v9.json to start from the live one.
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--snapshot', default='tamilanstore/src/main/assets/catalog.json',
                         help='catalog JSON whose app list and identities are authoritative')

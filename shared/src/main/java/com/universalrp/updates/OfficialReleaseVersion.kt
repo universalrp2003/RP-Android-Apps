@@ -24,6 +24,7 @@ object OfficialReleaseVersion {
         "dailyvault" to "DailyVault",
         "animalvoice" to "Animal-Sounds",
         "tvguard" to "Android-TV-Guard",
+        "filemanager" to "Smart-File-Manager",
     )
 
     fun expectedAssetName(appId: String, version: String): String =

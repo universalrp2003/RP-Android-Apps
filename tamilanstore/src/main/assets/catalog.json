@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-14",
+  "updated": "2026-12-15",
   "apps": [
     {
       "id": "smsguard",
@@ -210,6 +210,17 @@
       "size": 7499563,
       "sha256": "a3a8cdf1d8f7a4d3d7e1997198d0a21582813d7f1426de6fcb50db4853564bd3",
       "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-collection-v1.0"
+    },
+    {
+      "id": "filemanager",
+      "name": "Smart File Manager",
+      "tamilName": "ஸ்மார்ட் கோப்பு மேலாளர்",
+      "packageName": "com.universalrp.smartfiles",
+      "version": "0.5",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-file-manager-v0.5/Smart-File-Manager-v0.5.apk",
+      "size": 8845770,
+      "sha256": "c3039848194d6c4358db01245f5b19abc931d1bf649cf9d6dd5b1c4d0c424aa6",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.5"
     }
   ]
 }

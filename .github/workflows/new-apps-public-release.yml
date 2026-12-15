@@ -11,6 +11,7 @@ on:
       - "releases/tamilan-store-v0.23.md"
       - "releases/tamilan-store-v0.24.md"
       - "releases/tamilan-store-v0.26.md"
+      - "releases/tamilan-store-v0.27.md"
       - "releases/daily-vault-v0.5.md"
   workflow_dispatch:
     inputs:
@@ -63,8 +64,8 @@ jobs:
           case "$APP" in
             tamilanstore)
               echo 'module=tamilanstore' >> "$GITHUB_OUTPUT"
-              echo 'version=0.26' >> "$GITHUB_OUTPUT"
-              echo 'code=28' >> "$GITHUB_OUTPUT"
+              echo 'version=0.27' >> "$GITHUB_OUTPUT"
+              echo 'code=29' >> "$GITHUB_OUTPUT"
               echo 'slug=tamilan-store' >> "$GITHUB_OUTPUT"
               echo 'label=Tamilan-Store' >> "$GITHUB_OUTPUT"
               ;;
@@ -156,15 +157,15 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
 
-      - name: Prepare immutable Store0.25 same-key update fixture
+      - name: Prepare immutable Store0.26 same-key update fixture
         if: matrix.app == 'tamilanstore'
         shell: bash
         run: |
           set -euo pipefail
-          curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.25/Tamilan-Store-v0.25.apk' -o /tmp/Tamilan-Store-v0.25.apk
-          echo '79f5536f2404b11f8a6fe2a52234d0303a262d36dad7f4028a8adac8fa278e10  /tmp/Tamilan-Store-v0.25.apk' | sha256sum --check
+          curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.26/Tamilan-Store-v0.26.apk' -o /tmp/Tamilan-Store-v0.26.apk
+          echo '73c685b22ad05cc8184be458801f064de3da3a7212c58922df31fdfcc2df9d19  /tmp/Tamilan-Store-v0.26.apk' | sha256sum --check
           sudo chmod a+rw /dev/kvm
-      - name: Exercise exact Tamilan Store 0.25-to-0.26 same-key update on Android 15
+      - name: Exercise exact Tamilan Store 0.26-to-0.27 same-key update on Android 15
         if: matrix.app == 'tamilanstore'
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2 (SHA-pinned)
         with:
@@ -174,16 +175,16 @@ jobs:
           profile: pixel_2
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 2048 -cores 2
-          script: python3 tamilanstore/tools/signed-upgrade-026-smoke.py release-assets/Tamilan-Store-v0.26.apk /tmp/Tamilan-Store-v0.25.apk
+          script: python3 tamilanstore/tools/signed-upgrade-027-smoke.py release-assets/Tamilan-Store-v0.27.apk /tmp/Tamilan-Store-v0.26.apk
       - name: Verify exact Store APK stayed unchanged through emulator testing
         if: matrix.app == 'tamilanstore'
-        run: cd release-assets && sha256sum --check Tamilan-Store-v0.26.sha256
+        run: cd release-assets && sha256sum --check Tamilan-Store-v0.27.sha256
       - name: Upload Store same-key upgrade evidence
         if: always() && matrix.app == 'tamilanstore'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         with:
-          name: tamilan-store-0.26-android15-evidence
-          path: store-026-upgrade-results/
+          name: tamilan-store-0.27-android15-evidence
+          path: store-027-upgrade-results/
           retention-days: 14
           if-no-files-found: warn
 

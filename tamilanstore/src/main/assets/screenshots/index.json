@@ -133,5 +133,13 @@
     "phonetophone-9.jpg",
     "phonetophone-10.jpg",
     "phonetophone-11.jpg"
+  ],
+  "filemanager": [
+    "filemanager-0.5-home.jpg",
+    "filemanager-0.5-picture-viewer.jpg",
+    "filemanager-0.5-settings.jpg",
+    "filemanager-0.5-about.jpg",
+    "filemanager-0.5-wifi-transfer.jpg",
+    "filemanager-0.5-wifi-transfer-on.jpg"
   ]
 }
