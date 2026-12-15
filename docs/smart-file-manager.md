@@ -320,7 +320,15 @@ published Store 0.26 refuses a feed that names an app it does not know
 - The seventh picture (the dialog of an app file) is not used: its sentence "hands this file to
   another app that can install it" did not hold on the owner's phone.
 - **The owner did not install Store 0.27 before it was published.** He asked for build and
-  publication in one message. It was tested on the Android 15 emulator only.
+  publication in one message. Before publication it was tested on the Android 15 emulator only.
+- **The owner's test after publication (15 December 2026, four screenshots, "everything fine"):**
+  Store 0.27 downloaded from the website in Brave ("File verified") and installed; Play Protect
+  "This app looks safe"; the Store lists "Smart File Manager, 0.5 · 8.8 MB" and shows "File
+  verified. Tap Install to open Android's confirmation." after the download; the website card
+  shows the six screenshots. The Store showed "Not installed" for Smart File Manager at that
+  moment although 0.5 had been on the phone two hours earlier; asked the owner whether he had
+  removed it. If he had not, the Store's installed check for this package needs a look
+  (`StoreInventory.kt`, `<queries>` has the package).
 
 ## The owner's test of 0.4 (15 December 2026) and what 0.5 changes
 
