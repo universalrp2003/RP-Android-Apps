@@ -59,6 +59,14 @@ the person to type the address. Run in this workspace on 15 December 2026: 30 of
 checks passed. Not tested anywhere: WhatsApp or an SMS app showing the new link, and a real
 phone browser going from the website page to a real phone.
 
+**Candidate run 49538673584** (15 December 2026, commit `3c265c57`): 111 unit tests, lint, the
+same nine permissions, the signer check, 22 emulator tests on Android 15 and the update from
+the published 0.5. File `Smart-File-Manager-v0.7.apk`, 8,845,770 bytes, SHA-256
+`c0f7e652c45ae14f95117ea03713b48a824260ac02d358d9ddeafca93f310650`; artifact
+`Smart-File-Manager-0.7-candidate` (id 16879099616, kept 30 days). Website checks run
+49538673583 on the same commit: 30 browser checks. The 0.6 candidate is replaced by this one and
+is not to be published.
+
 ## Version 0.6 (candidate, not published)
 
 Asked for by the owner on 15 December 2026 (16:29, with a picture of the Wi-Fi transfer page and
