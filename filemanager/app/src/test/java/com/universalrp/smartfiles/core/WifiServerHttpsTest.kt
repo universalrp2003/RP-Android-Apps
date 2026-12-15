@@ -240,6 +240,25 @@ class WifiServerHttpsTest {
         assertArrayEquals(bytes.copyOfRange(1000000, 1000100), part.body)
     }
 
+    @Test fun aTicketFromTheEncryptedPageAlsoWorksForADownloaderThatUsesThePlainForm() {
+        val s = start(); signIn(s)
+        File(shared, "film.bin").writeBytes(ByteArray(70_000) { (it % 251).toByte() })
+        val made = call("POST", "/api/ticket?path=/film.bin")
+        assertEquals(200, made.status)
+        val word = Regex("\"ticket\":\"([0-9a-f]{32})\"").find(made.text)!!.groupValues[1]
+        // A TV browser's downloader turns the phone's own certificate away, so it asks plainly.
+        assertEquals(200, plain("GET", "/dl?ticket=$word"))
+        val secure = call("GET", "/dl?ticket=$word", auth = false)
+        assertEquals(200, secure.status); assertEquals(70_000, secure.body.size)
+        // The sign-in itself still does not cross over: only the one ticketed file does.
+        assertEquals(401, plain("GET", "/dl?path=/film.bin", cookie))
+        assertEquals(401, plain("GET", "/api/list?path=/", cookie))
+        synchronized(events) {
+            val downloads = events.filter { it.kind == WifiServer.EventKind.DOWNLOAD }
+            assertEquals(listOf(false, true), downloads.map { it.encrypted })
+        }
+    }
+
     @Test fun aWrongCodeIsCountedOverHttpsToo() {
         val s = start()
         repeat(WifiServer.MAX_WRONG_CODES) { call("POST", "/api/login", "000000x".toByteArray(), auth = false) }

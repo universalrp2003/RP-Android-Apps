@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -84,7 +83,7 @@ fun HomeScreen() {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize()) {
         Bar(tr("ஸ்மார்ட் கோப்பு மேலாளர்", "Smart File Manager"), onBack = null) {
-            BarIcon(R.drawable.ic_search, tr("தேடு", "Search"), "search") { ui.push(Screen.Search) }
+            BarIcon(R.drawable.ic_search, tr("தேடு", "Search"), "search") { ui.openSearch() }
             BarIcon(R.drawable.ic_settings, tr("அமைப்புகள்", "Settings"), "settingsIcon") { ui.push(Screen.Settings) }
             Box {
                 BarIcon(R.drawable.ic_more, tr("மேலும்", "More"), "menu") { menu = true }
@@ -95,7 +94,8 @@ fun HomeScreen() {
                 }
             }
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+        // The scroll place lives in the app's state: after a folder or a tool, Back shows the home page where it was.
+        Column(Modifier.weight(1f).verticalScroll(ui.homeScroll).padding(horizontal = 16.dp)) {
             Section(tr("சேமிப்பகம்", "Storage"))
             // A storage is a card in the app's own colour, so the first thing seen is how full the phone is.
             val card = if (ui.dark) colors.primaryContainer else colors.primary
@@ -109,7 +109,9 @@ fun HomeScreen() {
                 Surface(
                     color = card, shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(18.dp))
-                        .clickable { ui.openFolder(volume.root.path) }.testTag("volume:" + (if (volume.primary) "primary" else volume.root.name)),
+                        .returnFocus("home", "volume:" + volume.root.path)
+                        .clickable { ui.lastOpened["home"] = "volume:" + volume.root.path; ui.openFolder(volume.root.path) }
+                        .testTag("volume:" + (if (volume.primary) "primary" else volume.root.name)),
                 ) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(48.dp).clip(CircleShape).background(onCard.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
@@ -137,7 +139,8 @@ fun HomeScreen() {
                 Section(tr("புக்மார்க்குகள்", "Bookmarks"))
                 for (path in ui.bookmarks) {
                     Row(
-                        Modifier.fillMaxWidth().clickable {
+                        Modifier.fillMaxWidth().returnFocus("home", "bookmark:$path").clickable {
+                            ui.lastOpened["home"] = "bookmark:$path"
                             if (File(path).isDirectory) ui.openFolder(path) else ui.message = tr("இந்தக் கோப்புறை இப்போது இல்லை", "This folder is not there now")
                         }.testTag("bookmark:" + File(path).name).heightIn(min = 52.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -153,7 +156,7 @@ fun HomeScreen() {
                 }
             }
 
-            Section(tr("வகைகள்", "Categories"))
+            Section(tr("வகைகளும் கருவிகளும்", "Categories and tools"))
             val cells = ArrayList<HomeCell>()
             for (kind in listOf(Category.IMAGE, Category.VIDEO, Category.AUDIO, Category.DOCUMENT, Category.ARCHIVE, Category.APK)) {
                 val total = totals?.get(kind)
@@ -164,20 +167,23 @@ fun HomeScreen() {
             }
             cells.add(HomeCell("downloads", R.drawable.ic_download, Color(0xFF1E88E5), tr("பதிவிறக்கங்கள்", "Downloads"), tr("கோப்புறை", "Folder")) { ui.openFolder(Media.downloads().path) })
             cells.add(HomeCell("recent", R.drawable.ic_recent, Color(0xFF546E7A), categoryName(null), tr("கடைசியாக மாறியவை", "Last changed")) { ui.push(Screen.Kind(null)) })
+            // The four tools stand in the same grid, right after "Recent": twelve cells, four full lines.
+            ui.tick
+            val active = Hub.engine.jobs.count { !it.finished }
+            cells.add(HomeCell("openBin", R.drawable.ic_delete, Color(0xFF6D4C41), tr("மறுசுழற்சித் தொட்டி", "Recycle bin"),
+                if (binSize > 0) Names.size(binSize) else if (binSize == 0L) tr("காலி", "Empty") else "…") { ui.push(Screen.Bin) })
+            cells.add(HomeCell("openWifi", R.drawable.ic_wifi, Color(0xFF1E66D0), tr("வைஃபை பரிமாற்றம்", "Wi-Fi transfer"),
+                if (Hub.wifi != null) tr("இயக்கத்தில்", "On") else tr("அணைக்கப்பட்டுள்ளது", "Off")) { ui.push(Screen.Wifi) })
+            cells.add(HomeCell("openTasks", R.drawable.ic_tasks, Color(0xFFEF6C00), tr("பணிகள்", "Tasks"),
+                if (active > 0) tr("$active நடக்கிறது", "$active running") else tr("எதுவும் இல்லை", "None running")) { ui.push(Screen.Tasks) })
+            cells.add(HomeCell("homeSettings", R.drawable.ic_settings, Color(0xFF00796B), tr("அமைப்புகள்", "Settings"),
+                tr("மொழி, நிறம்", "Language, colours")) { ui.push(Screen.Settings) })
             for (row in cells.chunked(3)) {
                 Row(Modifier.fillMaxWidth()) {
                     for (cell in row) BadgeCell(Modifier.weight(1f), cell)
                     repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
-
-            Section(tr("கருவிகள்", "Tools"))
-            ToolRow(R.drawable.ic_delete, Color(0xFF546E7A), tr("மறுசுழற்சித் தொட்டி", "Recycle bin"), if (binSize > 0) Names.size(binSize) else if (binSize == 0L) tr("காலி", "Empty") else "", "openBin") { ui.push(Screen.Bin) }
-            ui.tick
-            ToolRow(R.drawable.ic_wifi, Color(0xFF1E66D0), tr("வைஃபை பரிமாற்றம்", "Wi-Fi transfer"), if (Hub.wifi != null) tr("இயக்கத்தில்", "On") else tr("அணைக்கப்பட்டுள்ளது", "Off"), "openWifi") { ui.push(Screen.Wifi) }
-            val active = Hub.engine.jobs.count { !it.finished }
-            ToolRow(R.drawable.ic_tasks, Color(0xFFEF6C00), tr("பணிகள்", "Tasks"), if (active > 0) tr("$active நடக்கிறது", "$active running") else "", "openTasks") { ui.push(Screen.Tasks) }
-            ToolRow(R.drawable.ic_settings, Color(0xFF00796B), tr("அமைப்புகள்", "Settings"), tr("மொழி, நிறம்", "Language, colours"), "homeSettings") { ui.push(Screen.Settings) }
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -186,22 +192,13 @@ fun HomeScreen() {
 @Composable
 private fun BadgeCell(modifier: Modifier, cell: HomeCell) {
     Column(
-        modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = cell.onClick).testTag(cell.tag).padding(horizontal = 4.dp, vertical = 10.dp),
+        modifier.clip(RoundedCornerShape(14.dp)).returnFocus("home", cell.tag)
+            .clickable { ui.lastOpened["home"] = cell.tag; cell.onClick() }.testTag(cell.tag).padding(horizontal = 4.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Badge(cell.icon, cell.color, 56.dp)
         Spacer(Modifier.height(8.dp))
         Text(cell.title, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(cell.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-@Composable
-private fun ToolRow(icon: Int, color: Color, title: String, detail: String, tag: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).testTag(tag).heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
-        Badge(icon, color, 40.dp)
-        Spacer(Modifier.width(14.dp))
-        Text(title, modifier = Modifier.weight(1f))
-        Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

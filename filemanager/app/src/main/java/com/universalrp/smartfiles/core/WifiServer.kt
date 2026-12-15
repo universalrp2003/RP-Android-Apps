@@ -38,7 +38,10 @@ import java.util.concurrent.atomic.AtomicInteger
  *    Origin and Host must be this server), so a link or another website cannot trigger it;
  *  - a file is always sent as a download, never shown as a page, and the page builds its list
  *    from text only, so a file's name or content cannot run as script;
- *  - a deletion from the computer goes to the phone's recycle bin.
+ *  - a deletion from the computer goes to the phone's recycle bin;
+ *  - the "Download" button of the page fetches one file with a ticket: a long random word that
+ *    only a signed-in page can ask for, that names that one file and nothing else, and that
+ *    stops working after ten minutes, at sign-out, at a new code and when the page is switched off.
  *
  * What does not: the plain form is not encrypted. Someone who records the Wi-Fi traffic can read
  * the files that are sent and the session. Use it on a network you trust.
@@ -79,6 +82,9 @@ class WifiServer(
         private const val IDLE_CONNECTION_MS = 10_000
         private const val REQUEST_MS = 30_000
         private const val SESSION_IDLE_MS = 30L * 60 * 1000
+        /** How long a download ticket can start (or continue) the download of its one file. */
+        const val TICKET_MS = 10L * 60 * 1000
+        private const val MAX_TICKETS = 64
         private const val COOKIE = "sfm"
         private val random = SecureRandom()
 
@@ -128,6 +134,13 @@ class WifiServer(
     }
 
     private class Session(val token: String, @Volatile var seen: Long, val encrypted: Boolean)
+    /**
+     * Lets a browser's own downloader fetch one file. That downloader is a separate program part:
+     * on a TV browser it does not carry the page's sign-in, and it turns the phone's own
+     * certificate away. So the ticket is accepted on both forms of the address, and the page of
+     * such a browser uses the plain one for this one file (see docs/smart-file-manager.md).
+     */
+    private class Ticket(val file: File, val until: Long, val owner: String)
     private class Request(val method: String, val path: String, val query: Map<String, String>,
                           val headers: Map<String, String>, val input: InputStream, val peer: String,
                           val encrypted: Boolean)
@@ -135,6 +148,9 @@ class WifiServer(
 
     private val root: File = root.canonicalFile
     private val sessions = ConcurrentHashMap<String, Session>()
+    private val tickets = ConcurrentHashMap<String, Ticket>()
+    /** For tests: the clock the tickets run out by. */
+    @Volatile internal var now: () -> Long = { System.currentTimeMillis() }
     private val wrong = AtomicInteger(0)
     private val contactCount = AtomicInteger(0)
     private val refusedCount = AtomicInteger(0)
@@ -224,6 +240,7 @@ class WifiServer(
         pool = null
         own = null
         sessions.clear()
+        tickets.clear()
     }
 
     /** A new code from the phone: unlocks the door and signs every computer out. */
@@ -232,6 +249,7 @@ class WifiServer(
         wrong.set(0)
         locked = false
         sessions.clear()
+        tickets.clear()
     }
 
     val signedIn: Int get() = sessions.size
@@ -397,11 +415,11 @@ class WifiServer(
         val cookies = r.headers["cookie"] ?: return null
         val value = cookies.split(';').map { it.trim() }.firstOrNull { it.startsWith("$COOKIE=") }?.substring(COOKIE.length + 1) ?: return null
         val s = sessions[value] ?: return null
-        val now = System.currentTimeMillis()
-        if (now - s.seen > SESSION_IDLE_MS) { sessions.remove(value); return null }
+        val time = System.currentTimeMillis()
+        if (time - s.seen > SESSION_IDLE_MS) { sessions.remove(value); return null }
         // A sign-in made on the encrypted form is not taken on the plain one, or the other way round.
         if (s.encrypted != r.encrypted) return null
-        s.seen = now
+        s.seen = time
         return s
     }
 
@@ -429,7 +447,8 @@ class WifiServer(
             "/favicon.ico" -> throw Reply(404, "Not found")
             "/api/state" -> state(r, out)
             "/api/login" -> login(r, out)
-            "/api/logout" -> { mayChange(r); r.headers["cookie"]?.let { c -> sessions.keys.filter { c.contains(it) }.forEach(sessions::remove) }; send(out, 200, "application/json", "{}".toByteArray()) }
+            "/api/logout" -> logout(r, out)
+            "/api/ticket" -> ticket(r, out)
             "/api/list" -> list(r, out)
             "/dl" -> download(r, out)
             "/api/upload" -> upload(r, out)
@@ -524,10 +543,10 @@ class WifiServer(
                 val count = wrong.incrementAndGet()
                 if (count >= MAX_WRONG_CODES) {
                     locked = true
-                    events(Event(EventKind.LOCKED, r.peer))
+                    events(Event(EventKind.LOCKED, r.peer, encrypted = r.encrypted))
                     throw Reply(423, "Locked")
                 }
-                events(Event(EventKind.WRONG_CODE, r.peer))
+                events(Event(EventKind.WRONG_CODE, r.peer, encrypted = r.encrypted))
                 try { Thread.sleep(300) } catch (e: InterruptedException) { }
                 throw Reply(403, (MAX_WRONG_CODES - count).toString())
             }
@@ -542,6 +561,13 @@ class WifiServer(
         events(Event(EventKind.SIGNED_IN, r.peer, encrypted = r.encrypted))
         send(out, 200, "application/json", ("{\"token\":" + json(s.token) + "}").toByteArray(),
             listOf("Set-Cookie: $COOKIE=$id; Path=/; HttpOnly; SameSite=Strict" + if (r.encrypted) "; Secure" else ""))
+    }
+
+    private fun logout(r: Request, out: OutputStream) {
+        val s = mayChange(r)
+        sessions.entries.removeIf { it.value === s }
+        tickets.entries.removeIf { it.value.owner == s.token }
+        send(out, 200, "application/json", "{}".toByteArray())
     }
 
     // ---------------------------------------------------------------- files
@@ -579,10 +605,38 @@ class WifiServer(
         send(out, 200, "application/json", sb.toString().toByteArray(Charsets.UTF_8))
     }
 
+    /** Gives the signed-in page a ticket for one file. */
+    private fun ticket(r: Request, out: OutputStream) {
+        val s = mayChange(r)
+        val file = resolve(r.query["path"])
+        if (!file.isFile) throw Reply(404, "Not found")
+        val time = now()
+        tickets.entries.removeIf { it.value.until < time }
+        if (tickets.size >= MAX_TICKETS) tickets.entries.minByOrNull { it.value.until }?.let { tickets.remove(it.key) }
+        val word = hex(16)
+        tickets[word] = Ticket(file, time + TICKET_MS, s.token)
+        send(out, 200, "application/json", ("{\"ticket\":" + json(word) + "}").toByteArray())
+    }
+
+    private fun ticketed(word: String): File {
+        val t = tickets[word] ?: throw Reply(403, "This download link has run out. Press Download again.")
+        // It ends with the sign-in it came from.
+        if (now() > t.until || sessions.values.none { it.token == t.owner }) {
+            tickets.remove(word)
+            throw Reply(403, "This download link has run out. Press Download again.")
+        }
+        // The file is named again from the shared folder, so a ticket never reaches a file that
+        // was moved out of sight (hidden, binned, or replaced by a link) after it was given.
+        return try { resolve(relative(t.file)) } catch (e: IllegalArgumentException) { throw Reply(404, "Not found") }
+    }
+
     private fun download(r: Request, out: OutputStream) {
         if (r.method != "GET") throw Reply(405, "Method not allowed")
-        session(r) ?: throw Reply(401, "Sign in first")
-        val file = resolve(r.query["path"])
+        val word = r.query["ticket"]
+        val file = if (word != null) ticketed(word) else {
+            session(r) ?: throw Reply(401, "Sign in first")
+            resolve(r.query["path"])
+        }
         if (!file.isFile) throw Reply(404, "Not found")
         val length = file.length()
         var start = 0L
@@ -613,7 +667,7 @@ class WifiServer(
         if (status == 206) extra += "Content-Range: bytes $start-$end/$length"
         // Always a download and never a page: an uploaded HTML file must not run here as script.
         head(out, status, "application/octet-stream", count.coerceAtLeast(0), extra)
-        if (start == 0L) events(Event(EventKind.DOWNLOAD, r.peer, file.name))
+        if (start == 0L) events(Event(EventKind.DOWNLOAD, r.peer, file.name, encrypted = r.encrypted))
         RandomAccessFile(file, "r").use { raf ->
             raf.seek(start)
             val buffer = ByteArray(64 * 1024)
@@ -672,7 +726,7 @@ class WifiServer(
             if (!part.renameTo(target)) { part.delete(); throw Reply(507, "Could not save the file") }
             target
         }
-        events(Event(EventKind.UPLOAD, r.peer, final.name))
+        events(Event(EventKind.UPLOAD, r.peer, final.name, encrypted = r.encrypted))
         send(out, 200, "application/json", ("{\"name\":" + json(final.name) + "}").toByteArray(Charsets.UTF_8))
     }
 
@@ -684,7 +738,7 @@ class WifiServer(
         val folder = File(dir, name(r))
         if (folder.exists()) throw Reply(409, "That name is taken")
         if (!folder.mkdir()) throw Reply(507, "Could not make the folder")
-        events(Event(EventKind.NEW_FOLDER, r.peer, folder.name))
+        events(Event(EventKind.NEW_FOLDER, r.peer, folder.name, encrypted = r.encrypted))
         send(out, 200, "application/json", "{}".toByteArray())
     }
 
@@ -701,7 +755,7 @@ class WifiServer(
         val target = File(file.parentFile, name(r))
         if (target.exists()) throw Reply(409, "That name is taken")
         if (!file.renameTo(target)) throw Reply(507, "Could not rename")
-        events(Event(EventKind.RENAME, r.peer, target.name))
+        events(Event(EventKind.RENAME, r.peer, target.name, encrypted = r.encrypted))
         send(out, 200, "application/json", "{}".toByteArray())
     }
 
@@ -709,7 +763,7 @@ class WifiServer(
         val file = changeable(r)
         val name = file.name
         if (bin?.invoke(file) != true) throw Reply(507, "Could not move it to the recycle bin")
-        events(Event(EventKind.DELETE, r.peer, name))
+        events(Event(EventKind.DELETE, r.peer, name, encrypted = r.encrypted))
         send(out, 200, "application/json", "{}".toByteArray())
     }
 }

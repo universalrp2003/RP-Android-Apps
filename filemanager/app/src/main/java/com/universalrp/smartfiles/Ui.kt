@@ -6,6 +6,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,16 +32,21 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -58,6 +64,7 @@ import com.universalrp.smartfiles.core.Names
 import com.universalrp.updates.AppLanguage
 import com.universalrp.updates.AppLanguageState
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.DateFormat
@@ -78,6 +85,10 @@ sealed class Screen {
     object Tasks : Screen()
     object Wifi : Screen()
     class Archive(val file: File) : Screen()
+    /** The built-in picture viewer, audio player, and text viewer and editor. */
+    class Picture(val file: File) : Screen()
+    class Sound(val file: File) : Screen()
+    class Words(val file: File) : Screen()
     object Settings : Screen()
     object About : Screen()
     object Guide : Screen()
@@ -122,6 +133,18 @@ class AppState {
     var night by mutableStateOf(false)
     /** True when the phone itself is set to dark. */
     var phoneDark by mutableStateOf(false)
+    /** True when this app answers "open a document" for other apps on this device (see Picker.kt). */
+    var picker by mutableStateOf(false)
+    /** False while the app is not on the screen; the audio player pauses then. */
+    var shown by mutableStateOf(true)
+    /** Where the home page is scrolled to. Kept here, so coming back from a folder shows the same place. */
+    var homeScroll by mutableStateOf(ScrollState(0))
+    /** Where each list that is not a folder (one kind of file, the recent files) is scrolled to. */
+    val listPlaces = HashMap<String, Pair<Int, Int>>()
+    /** What was opened last from each list, so that a TV remote's cursor goes back to it. */
+    val lastOpened = HashMap<String, String>()
+    /** What is typed into the search field; it is still there when a found file has been looked at. */
+    var searchQuery by mutableStateOf("")
 
     /** Whether the screens are drawn dark right now. */
     val dark: Boolean
@@ -156,6 +179,12 @@ class AppState {
     fun home() {
         selected.clear()
         while (stack.size > 1) stack.removeAt(stack.size - 1)
+    }
+
+    /** A new search starts with an empty field. */
+    fun openSearch() {
+        searchQuery = ""
+        push(Screen.Search)
     }
 
     /** Shows a folder from another screen: the open tab starts afresh there, or a new tab is made. */
@@ -311,6 +340,29 @@ fun Bar(title: String, onBack: (() -> Unit)?, actions: @Composable RowScope.() -
     }
 }
 
+/**
+ * For a TV remote or a keyboard: when a list is shown again, the cursor goes back to what was
+ * opened from it last, instead of starting at the top. It happens once for each return. A finger
+ * has no cursor, and there this changes nothing.
+ */
+fun Modifier.returnFocus(place: String, key: String): Modifier = composed {
+    val wanted = remember(place, key) { ui.lastOpened[place] == key }
+    val requester = remember { FocusRequester() }
+    if (wanted) LaunchedEffect(requester) {
+        // The row may not be laid out in the very first moment; then it is tried again shortly after.
+        for (attempt in 0 until 5) {
+            try {
+                requester.requestFocus()
+                break
+            } catch (e: IllegalStateException) {
+                delay(60)
+            }
+        }
+        if (ui.lastOpened[place] == key) ui.lastOpened.remove(place)
+    }
+    if (wanted) Modifier.focusRequester(requester) else Modifier
+}
+
 @Composable
 fun BarIcon(icon: Int, label: String, tag: String, onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = Modifier.testTag(tag)) { Icon(painterResource(icon), contentDescription = label) }
@@ -392,11 +444,20 @@ fun FileIcon(item: Item) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun FileRow(item: Item, subtitle: String, selected: Boolean, selecting: Boolean, onClick: () -> Unit, onLong: () -> Unit, trailing: (@Composable () -> Unit)? = null) {
+fun FileRow(
+    item: Item, subtitle: String, selected: Boolean, selecting: Boolean, onClick: () -> Unit, onLong: () -> Unit,
+    trailing: (@Composable () -> Unit)? = null,
+    /** The list this row stands in, when the cursor should come back to the row that was opened. */
+    place: String? = null,
+) {
     Row(
         Modifier.fillMaxWidth()
             .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-            .combinedClickable(onClick = onClick, onLongClick = onLong)
+            .then(if (place != null) Modifier.returnFocus(place, item.ref) else Modifier)
+            .combinedClickable(onClick = {
+                if (place != null && !selecting) ui.lastOpened[place] = item.ref
+                onClick()
+            }, onLongClick = onLong)
             .testTag("row:" + item.name)
             .heightIn(min = 60.dp).padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,

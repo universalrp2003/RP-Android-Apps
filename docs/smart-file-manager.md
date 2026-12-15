@@ -1,9 +1,9 @@
 # Smart File Manager
 
-A file manager for Android phones: Tamil first, English as an option, free, open source, no
+A file manager for Android phones and televisions: Tamil first, English as an option, free, open source, no
 advertising and no account. Requested by the owner on 15 December 2026.
 
-**Status: candidate 0.3 (version code 3). Not published.** It has no entry on the website, in the
+**Status: candidate 0.4 (version code 4). Not published.** It has no entry on the website, in the
 Tamilan Store catalogue or in `SisterApps.kt`, so the daily update check does nothing yet.
 
 | | |
@@ -15,7 +15,7 @@ Tamilan Store catalogue or in `SisterApps.kt`, so the daily update check does no
 | Commit marker | `[filemanager-…-only]` |
 | Android | 8.0 (API 26) and later |
 
-## What version 0.3 does
+## What version 0.4 does
 
 - Shows folders with a path bar: a tap on any step jumps there.
 - Up to eight tabs.
@@ -24,8 +24,17 @@ Tamilan Store catalogue or in `SisterApps.kt`, so the daily update check does no
 - Recycle bin, kept for 7, 15 or 30 days, or until emptied (chosen in Settings). One tap on a
   row restores an item or deletes it for good; a tap on the row ticks several.
 - Search by name, with `*` and `?`.
-- Home screen with a card for each storage, bookmarks under it, file kinds as coloured round
-  badges, Downloads and recent files.
+- Home screen with a card for each storage, bookmarks under it, and one block of coloured round
+  badges: the file kinds, Downloads, recent files, and (0.4) the recycle bin, Wi-Fi transfer,
+  tasks and Settings, three to a line.
+- Remembers the place (0.4): the home screen, every folder, every list of one kind of file and
+  the search come back where they were left, and with a TV remote or a keyboard the cursor
+  returns to what was opened.
+- Opens pictures, audio files and text files inside the app (0.4); text can be changed and
+  saved. Everything else goes to another app, and "Open with" sends any file there.
+- Hands an app file (`.apk`) to Android's own installer when the person presses "Install" (0.4).
+- Appears on a television's home screen and works with a remote control (0.4).
+- Lets another app ask the person for files (0.4); see "Choosing files for another app".
 - Memory card and USB drive, when Android has mounted them.
 - Opens and extracts ZIP, 7z, TAR, TAR.GZ, TAR.BZ2 and TAR.XZ. Makes ZIP, 7z, TAR and TAR.GZ.
   Extract is the first action when an archive is ticked: one tap puts everything into a new
@@ -33,6 +42,7 @@ Tamilan Store catalogue or in `SisterApps.kt`, so the daily update check does no
 - File details with MD5, SHA-1, SHA-256 and SHA-512.
 - Wi-Fi transfer: a page that a computer, a TV or another phone on the same network opens in
   its browser. A browser that changes the address to https by itself is answered too (0.3).
+  Every file on that page has a "Download" button (0.4).
 - Colours, chosen in Settings: white by day and dark from 19:00 to 06:00 by the phone's clock
   (the default), or the phone's own dark mode, or always white, or always dark.
 - Language (Tamil or English) is chosen in Settings; the permission page of the first start has
@@ -40,13 +50,23 @@ Tamilan Store catalogue or in `SisterApps.kt`, so the daily update check does no
 
 ## What it does not do
 
-- It does not install apps and does not request `REQUEST_INSTALL_PACKAGES`.
+- It does not install anything by itself and has no silent installation. Since 0.4 it requests
+  `REQUEST_INSTALL_PACKAGES` so that Android opens its own installer for an app file the person
+  chose; see "Installing app files". Bundles of several parts (`.apks`, `.xapk`, `.apkm`) cannot
+  be installed.
+- It has no video player and no PDF or office viewer; those files open in another app.
+- Its audio player stops when the page or the app is left. It does not play in the background,
+  has no playlist of its own, no equalizer and no notification.
+- It does not offer a whole folder to another app (Android's "choose a folder" question).
 - It cannot open `Android/data` and `Android/obb`. Android closes them to every app.
 - It does not open RAR files.
 - It does not open password-locked ZIP files and does not make password-locked archives.
   It opens a 7z file that has a password.
 - On Android 8 to 10 it can read a memory card but cannot change it.
-- It has no cloud storage, no network drives and no television layout.
+- It has no cloud storage and no network drives (SMB, FTP, WebDAV).
+- It has no screen made for a television only: a television shows the phone's screens, moved
+  through with the remote control.
+- It has no storage analysis, no duplicate finder and no list of installed apps.
 
 ## Permissions
 
@@ -60,6 +80,7 @@ The workflow fails when the release file carries any permission that is not in t
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` | To keep a long copy, or the Wi-Fi transfer page, running and visible in a notification. |
 | `POST_NOTIFICATIONS` | To show that notification on Android 13 and later. |
 | `WAKE_LOCK` | Added in 0.2. With the screen off a phone puts its processor and its Wi-Fi to sleep; a long copy then stands still and the Wi-Fi page stops answering. The service holds a wake lock while a task runs, and a Wi-Fi lock while Wi-Fi transfer is on, and lets both go when the work ends (six hours at most). |
+| `REQUEST_INSTALL_PACKAGES` | Added in 0.4, by the owner's decision of 15 December 2026. Since Android 8, Android opens its installer for an app file only when the app that hands the file over holds this permission and the person has allowed that app as a source on Android's own page. The app uses it for nothing else. |
 | `<package>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | Added by AndroidX. It grants nothing outside the app. |
 
 Android 15 stops a `dataSync` foreground service after six hours in a day. The app then pauses
@@ -89,6 +110,8 @@ What protects the files:
 - Only the folder that the person chose is visible. A path cannot leave it.
 - The recycle bin is never shown.
 - An upload never replaces a file: it gets a new name.
+- A download uses a ticket (0.4): a word that names one file for ten minutes and nothing else.
+  See "Download tickets".
 - Uploading can be switched off. Renaming and deleting are off until the person allows them.
 - A delete from the computer moves the file to the phone's recycle bin.
 - The server stops after 30 minutes without a request.
@@ -147,10 +170,11 @@ What does not protect them:
 ## Code layout
 
 - `core/`: the file engine. It has no Android imports, so the unit tests run on a plain JVM.
-- `Device.kt`, `Store.kt`, `Hub.kt`, `JobService.kt`, `Media.kt`, `Opening.kt`, `Thumbs.kt`:
-  the Android side without screens.
+- `Device.kt`, `Store.kt`, `Hub.kt`, `JobService.kt`, `Media.kt`, `Opening.kt`, `Thumbs.kt`,
+  `Picker.kt`: the Android side without screens.
 - `Ui.kt`, `MainActivity.kt`, `HomeScreen.kt`, `BrowseScreen.kt`, `ListScreens.kt`,
-  `ToolScreens.kt`: the screens (Jetpack Compose).
+  `ToolScreens.kt`, `Viewers.kt` (picture, audio, text): the screens (Jetpack Compose).
+- `PickActivity.kt`: the file chooser that other apps open.
 - `SmartGuide.kt`: the built-in guide in Tamil and English. It lives in the app, not in
   `shared/…/AppGuides.kt`, so that a change to it does not rebuild the other apps.
 
@@ -158,12 +182,14 @@ Archives use Apache Commons Compress and XZ for Java. Both are plain Java, with 
 
 ## Tests
 
-- 86 unit tests in `src/test/` cover names, copy and move, the recycle bin, search, archives
-  (including unsafe paths inside an archive), the Wi-Fi server in its plain and its https form,
-  the certificate and the day and night hours.
-- 13 tests in `src/androidTest/` run on an Android 15 emulator in the workflow: the engine on the
+- 104 unit tests in `src/test/` cover names, copy and move, the recycle bin, search, archives
+  (including unsafe paths inside an archive), the Wi-Fi server in its plain and its https form
+  (with the download tickets of 0.4), the certificate, the day and night hours, reading and
+  saving text files, and the kinds of file another app may ask for.
+- 22 tests in `src/androidTest/` run on an Android 15 emulator in the workflow: the engine on the
   phone's real storage (including a 2 MB file sent and taken over https with Android's own TLS
-  code), and the screens driven by taps.
+  code), the screens driven by taps (with the three viewers, the install dialog, the home
+  block and the returning cursor), and the file chooser as another app opens it.
 
 First complete run: workflow run 49451397825 on 15 December 2026 (commit `d82a5b39c`): 68 unit
 tests, lint, the signed file's permission and signer checks, and all 9 emulator tests passed. The
@@ -192,6 +218,166 @@ be read from here.
 An emulator run is not a phone test. The emulator cannot show whether the phone's Wi-Fi page
 opens on the owner's TV, what the TV's browser does at the certificate warning, nor how the
 colours look on a real screen.
+
+## The owner's test of 0.3 (15 December 2026) and what 0.4 changes
+
+The owner tried 0.3 with the TV's browser (TV Bro) and sent eight pictures, then one photo of
+PulseEQ on the TV. In his words: the page "shows error and connected" (the certificate warning,
+then the page), "it send files but how to copy the files from phone to tv", "no apk install
+function it must needed", "need built in image audio player and text view and edit", "move this
+tools to that line", and later: "I removed cx file explore now pulseeq on tv after that song not
+playing", "everytime click any folder and come back to home it again go to top", "it need to
+replace all cx file explorer functions".
+
+| Asked | Change in 0.4 |
+| --- | --- |
+| How to copy a file from the phone to the TV | Every file row of the Wi-Fi page has a "Download" button, as visible as "Send files"; a tap on the name does the same. The page stays on the list and says "Download started: … Look in the downloads of this browser." |
+| APK install | "Install" in the dialog of an app file; see "Installing app files". |
+| Picture viewer, audio player, text viewer and editor | `Viewers.kt`; see "The built-in viewers". |
+| Tools in the same block as the kinds of files | Recycle bin, Wi-Fi transfer, Tasks and Settings are cells after "Recent": twelve cells, four full lines. The separate "Tools" list is gone. |
+| Coming back goes to the top | The place is kept; see "Remembering the place". |
+| Songs do not play in PulseEQ on the TV | See "PulseEQ on the TV after CX File Explorer was removed". |
+| Replace all functions of CX File Explorer | See the table "CX File Explorer's functions". |
+
+Also changed without being asked: the sign-in page of the Wi-Fi page said "not encrypted" when
+it was served over https; it now says which of the two it is.
+
+### Download tickets (Wi-Fi page)
+
+TV Bro fetches a download with its own code, not with the page that showed the certificate
+warning, and that code does not accept the phone's own certificate (read in its source, not
+run). So a download link that needs the https session would fail there. 0.4 gives each download
+a ticket:
+
+- `POST /api/ticket?path=<file>` (signed in, same origin, page secret) answers
+  `{"ticket":"<32 hex digits>"}`. It answers 401 without sign-in, 405 for GET, 403 for a wrong
+  page secret or a foreign origin, and 404 for a folder, a hidden, a missing or an outside file.
+- `GET /dl?ticket=<word>` sends that one file without a cookie, over http or https. A ticket
+  names one file, opens no list, lasts ten minutes, and ends at sign-out, at "New code" and when
+  Wi-Fi transfer stops. A `path` beside the ticket is ignored.
+- A page served over https inside a browser of TV Bro's kind sends the download to the plain
+  `http` address with the ticket, and says so under the list: **in that browser the downloaded
+  file itself travels without encryption**; the rest of the page stays encrypted. Over a
+  hand-typed `http` address everything is plain, as before.
+
+Walked with a headless Chromium against the test server in four forms (https and http, inside an
+embedded browser view and in an ordinary one): a 3,000,000-byte file and a file with a Tamil
+name arrived with the same bytes and the right names. **Not tried in TV Bro and not on the
+owner's TV.**
+
+### Installing app files
+
+The owner chose this on 15 December 2026, knowing the risk named below; it reverses the earlier
+rule that the app never requests `REQUEST_INSTALL_PACKAGES`.
+
+- A tap on an `.apk` file shows its name, version and package (read from the file; nothing is
+  run) and three buttons: "Install", "Look inside", "Close".
+- "Install" first looks whether Android has allowed Smart File Manager as a source of apps. If
+  not, the dialog says so and offers "Open the permission page"
+  (`Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES`). The person switches it on there and presses
+  "Install" again.
+- Then the file goes to Android's own installer (`ACTION_VIEW`, a FileProvider address, read
+  access to that one file). The installer shows the app and asks the person. The app never
+  installs by itself, never uses a silent path and never installs its own updates.
+- **Risk, told to the owner before he chose:** Play Protect can warn about or block an app that
+  can ask for installations. Elderly Launcher and Podcast Player of this project were blocked
+  while they carried this permission; that the permission was the cause was never proven. If
+  Smart File Manager is blocked on a phone, this is the first thing to take out again.
+
+### The built-in viewers
+
+- **Pictures** (JPEG, PNG, WebP, GIF as a still picture, BMP, HEIC): turned as the camera held
+  them, enlarged by pinching, by a double tap, or with "Larger" and "Smaller" (for a remote
+  control); arrows go to the next and the previous picture of the folder. A picture is read no
+  larger than 4096 points on its longer side.
+- **Audio** (MP3, M4A, AAC, FLAC, WAV, OGG, Opus, AMR, MIDI, with Android's own decoder): play,
+  pause, a bar to jump, next and previous; the next file of the folder starts when one ends.
+  The sound stops when the page or the app is left. Other audio kinds go to another app.
+- **Text** (`.txt`, `.md`, `.json`, `.xml`, `.csv`, `.log`, source files and the like; any file
+  through "Open as text"): shown up to 2 MB. It can be changed when it is at most 256 KB and
+  valid UTF-8. Saving writes a new file beside the old one and puts it in its place in one
+  step, so a failure leaves the old file whole; the line endings and a byte-order mark stay as
+  they were. If something else changed the file meanwhile, the app asks before it replaces
+  that. Leaving with unsaved changes asks: save, leave without saving, or keep editing.
+- "Open with" (in the viewer's bar, and among the actions of a ticked file) always shows the
+  list of other apps.
+
+### Remembering the place
+
+- The home screen's scroll place lives in the app's state (it was lost each time the screen
+  was left).
+- Folders kept their place already; lists of one kind of file, the recent files and the search
+  (with what was typed) keep it since 0.4.
+- With a remote control or a keyboard, the row or cell that was opened is remembered, and the
+  cursor is put back on it at the return (`Modifier.returnFocus` in `Ui.kt`). A finger has no
+  cursor; there it does nothing.
+
+### Television
+
+The manifest now names the app for a television's home screen (`LEANBACK_LAUNCHER`, a banner,
+touch screen not required). The screens are the phone's screens. Enlarging a picture works with
+two buttons; moving an enlarged picture sideways needs a finger.
+
+### Choosing files for another app
+
+`PickActivity` is what another app opens to ask the person for files.
+
+- "Attach a file" (`ACTION_GET_CONTENT`): Smart File Manager is one of the choices, on every
+  device.
+- "Open a document" (`ACTION_OPEN_DOCUMENT`): on a phone Android's own Files app answers it, and
+  Smart File Manager stays out. Its entry for this (`.PickDocument`) is off in the manifest;
+  `Picker.settle` switches it on at the start of the app only when no other app on the device
+  answers that question, and off again when one does. Settings says which of the two holds.
+- The asking app gets read access to exactly the ticked files (at most 500), with the right to
+  keep that access after a restart. It gets no folder, no list and no write access. The access
+  ends when Smart File Manager is removed.
+- "Choose a folder" (`ACTION_OPEN_DOCUMENT_TREE`) is not answered. That needs a documents
+  provider, which is a larger piece of work and was not asked for by name.
+
+### PulseEQ on the TV after CX File Explorer was removed
+
+The owner's photo shows "Could not play that file … No content provider:
+content://com.cxinventor.file.explorer.fileprovider/root/storage/emulated/0/Download/Songs/…",
+"Playlist · 81".
+
+- What is known: PulseEQ keeps the addresses that the file chooser gave it. These 81 addresses
+  were given by CX File Explorer and are served by it. With CX removed nothing answers them.
+  The songs themselves are still in `Download/Songs`.
+- What follows: the saved playlist cannot play again, whatever is installed. The songs have to
+  be added again in PulseEQ.
+- What is not known: whether the TV has a file chooser of its own. That CX answered suggests it
+  has none, or that CX was chosen from a list. If it has none, PulseEQ's "add songs" opened
+  nothing after CX was removed; with 0.4 installed and opened once, it opens Smart File
+  Manager's chooser. PulseEQ's "play a folder" asks for a whole folder, which 0.4 does not
+  answer.
+- PulseEQ itself was not changed (no 1.15 without the owner asking for it). Songs added through
+  Smart File Manager have the same weakness as before: they stop playing if Smart File Manager
+  is removed. A PulseEQ that reads the music folder by itself would not depend on any file
+  manager; that is a PulseEQ change for the owner to decide.
+- **Nothing of this was tried on the TV.**
+
+### CX File Explorer's functions
+
+Taken from the app's public description, not from its code. "Yes" means present in 0.4 and
+covered by the tests named above, not tried on the owner's TV.
+
+| Function | In 0.4 |
+| --- | --- |
+| Browse, copy, move, rename, delete, new folder, search | Yes |
+| Recycle bin | Yes |
+| ZIP, 7z, TAR: open, extract, make | Yes (no RAR; no password-locked ZIP) |
+| Memory card and USB drive | Yes |
+| Install an app file | Yes, through Android's installer |
+| Picture viewer | Yes |
+| Audio player | Yes, a simple one (no background play) |
+| Text viewer and editor | Yes |
+| File chooser for other apps (files) | Yes |
+| File chooser for other apps (a whole folder) | No |
+| Video player | No: opens in another app |
+| Transfer from a computer or another device | Yes, through the Wi-Fi page in a browser (CX uses FTP) |
+| Network drives (SMB, FTP, SFTP, WebDAV) and cloud storage | No |
+| Storage analysis | No |
+| List of installed apps (uninstall, save the app file) | No |
 
 ## The owner's test of 0.2 (15 December 2026) and what 0.3 changes
 
@@ -283,7 +469,8 @@ Left for a later version, each needing the owner's decision: a QR code for the W
 folder sizes and a duplicate finder, built-in text, picture and PDF viewers, batch rename,
 `Android/data` through Shizuku, Material You colours.
 
-Not taken: opening an APK with Android's installer. Since Android 8 that needs
-`REQUEST_INSTALL_PACKAGES`, which this app must never request (see "What it does not do").
+Not taken in 0.2: opening an APK with Android's installer. Since Android 8 that needs
+`REQUEST_INSTALL_PACKAGES`. The owner asked for it after trying 0.3, and 0.4 has it (see
+"Installing app files").
 The review's remark that the whole storage is shared over Wi-Fi does not hold for the default:
 the app shares the Downloads folder unless the person chooses another folder or "everything".

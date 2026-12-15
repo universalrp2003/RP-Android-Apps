@@ -40,6 +40,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -60,6 +61,7 @@ import com.universalrp.smartfiles.core.Category
 import com.universalrp.smartfiles.core.Hashing
 import com.universalrp.smartfiles.core.Item
 import com.universalrp.smartfiles.core.Names
+import com.universalrp.smartfiles.core.TextFiles
 import com.universalrp.smartfiles.core.Trash
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -84,27 +86,84 @@ fun sortItems(items: List<Item>, key: SortKey, descending: Boolean): List<Item> 
 fun visibleInList(name: String, showHidden: Boolean): Boolean =
     name != Trash.BIN_NAME && !(name.startsWith(".sfm-") && name.endsWith(".part")) && (showHidden || !name.startsWith("."))
 
-/** What a tap on a file does: an archive is opened inside the app, an app file is not installed, the rest goes to another app. */
+/** The audio kinds the phone's own decoder plays; the others go to another app. */
+private val playable = setOf("mp3", "m4a", "aac", "flac", "wav", "ogg", "opus", "amr", "mid", "midi")
+
+fun openOutside(context: android.content.Context, file: File, choose: Boolean = false) {
+    if (!Opening.open(context, file, choose)) ui.message = tr("இந்தக் கோப்பைத் திறக்கும் செயலி போனில் இல்லை", "No app on the phone can open this file")
+}
+
+/**
+ * What a tap on a file does: text, pictures and audio open inside the app, an archive is looked
+ * into, an app file asks first, and the rest goes to another app.
+ */
 fun openItem(context: android.content.Context, item: Item, onApk: (File) -> Unit) {
     val file = File(item.ref)
+    val kind = Names.category(item.name)
+    val ending = Names.extension(item.name)
     when {
-        Names.category(item.name) == Category.APK -> onApk(file)
+        kind == Category.APK -> onApk(file)
         Archives.typeOf(item.name) != null -> ui.push(Screen.Archive(file))
-        !Opening.open(context, file) -> ui.message = tr("இந்தக் கோப்பைத் திறக்கும் செயலி போனில் இல்லை", "No app on the phone can open this file")
+        TextFiles.isText(item.name) -> ui.push(Screen.Words(file))
+        kind == Category.IMAGE && Thumbs.supports(ending) -> ui.push(Screen.Picture(file))
+        kind == Category.AUDIO && ending in playable -> ui.push(Screen.Sound(file))
+        else -> openOutside(context, file)
     }
 }
 
+fun isPlayable(name: String): Boolean = Names.extension(name) in playable
+
+/**
+ * An app file was tapped. The app installs nothing by itself: "Install" hands the file to
+ * Android's own installer, which shows the app and asks the person. Android opens its installer
+ * for an app only after the person has allowed that app as a source, on a page of its own.
+ */
 @Composable
 fun ApkDialog(file: File, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val installable = Names.extension(file.name) == "apk"
+    val about by produceState<Opening.ApkInfo?>(null, file) { value = withContext(Dispatchers.IO) { Opening.apkInfo(context, file) } }
+    // Looked at again whenever the person comes back from Android's permission page.
+    val allowed = remember(ui.resumes) { Opening.mayInstall(context) }
+    var explain by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(file.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-        text = { Text(tr(
-            "இந்தச் செயலி, செயலிகளை நிறுவாது; அதற்கான அனுமதியையும் கேட்காது. நிறுவ, போனின் சொந்த \"Files\" செயலியில் இந்தக் கோப்பைத் திறக்கவும். கோப்பின் உள்ளடக்கத்தை இங்கே பார்க்கலாம்.",
-            "This app does not install apps and does not ask for the permission to do so. To install, open this file in the phone's own \"Files\" app. You can look inside the file here.",
-        )) },
-        confirmButton = { TextButton(onClick = { onClose(); ui.push(Screen.Archive(file)) }, modifier = Modifier.testTag("apkInside")) { Text(tr("உள்ளே பார்", "Look inside")) } },
-        dismissButton = { TextButton(onClick = onClose) { Text(tr("மூடு", "Close")) } },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                about?.let { Text(it.label + "\n" + tr("பதிப்பு ", "Version ") + it.version + "\n" + it.packageName, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("apkAbout")) }
+                Text(when {
+                    !installable -> tr(
+                        "இந்த வகைச் செயலிக் கோப்பு பல பகுதிகளின் தொகுப்பு; ஆண்ட்ராய்டின் நிறுவி இதைத் திறக்காது. இங்கே அதன் உள்ளே பார்க்கலாம்.",
+                        "This kind of app file is a bundle of several parts; Android's installer does not open it. You can look inside it here.",
+                    )
+                    explain && !allowed -> tr(
+                        "செயலிக் கோப்புகளை நிறுவியிடம் கொடுக்க, ஆண்ட்ராய்டு இந்தச் செயலிக்கு இன்னும் அனுமதி தரவில்லை. \"அனுமதிப் பக்கத்தைத் திற\" அழுத்தி, \"இந்த மூலத்திலிருந்து அனுமதி\" என்பதை இயக்கி, திரும்பி வந்து \"நிறுவு\" அழுத்தவும்.",
+                        "Android has not yet allowed this app to hand app files to its installer. Press \"Open the permission page\", switch \"Allow from this source\" on, come back and press \"Install\".",
+                    )
+                    else -> tr(
+                        "\"நிறுவு\" இந்தக் கோப்பை ஆண்ட்ராய்டின் சொந்த நிறுவியிடம் கொடுக்கும். ஆண்ட்ராய்டு அந்தச் செயலியைக் காட்டி, நிறுவும் முன் உங்களிடம் கேட்கும். நீங்கள் நம்பும் கோப்புகளை மட்டும் நிறுவவும்: தெரியாத இடத்திலிருந்து வந்த செயலிக் கோப்பு போனுக்குத் தீங்கு செய்யலாம்.",
+                        "\"Install\" hands this file to Android's own installer. Android shows the app and asks you before anything is installed. Install only files you trust: an app file from an unknown place can harm the phone.",
+                    )
+                }, modifier = Modifier.testTag("apkNote"))
+            }
+        },
+        confirmButton = {
+            Column(Modifier.fillMaxWidth()) {
+                if (installable && explain && !allowed) TextButton(onClick = {
+                    // A television may have no such page; then Android's installer asks by itself.
+                    val opened = try { context.startActivity(Opening.installSettings(context)); true } catch (e: Exception) { false }
+                    if (!opened && Opening.install(context, file)) onClose()
+                }, modifier = Modifier.testTag("apkAllow")) { Text(tr("அனுமதிப் பக்கத்தைத் திற", "Open the permission page")) }
+                else if (installable) TextButton(onClick = {
+                    if (!allowed) explain = true
+                    else if (Opening.install(context, file)) onClose()
+                    else ui.message = tr("ஆண்ட்ராய்டின் நிறுவியைத் திறக்க முடியவில்லை", "Android's installer could not be opened")
+                }, modifier = Modifier.testTag("apkInstall")) { Text(tr("நிறுவு", "Install"), fontWeight = FontWeight.Bold) }
+                TextButton(onClick = { onClose(); ui.push(Screen.Archive(file)) }, modifier = Modifier.testTag("apkInside")) { Text(tr("உள்ளே பார்", "Look inside")) }
+                TextButton(onClick = onClose, modifier = Modifier.testTag("apkClose")) { Text(tr("மூடு", "Close")) }
+            }
+        },
     )
 }
 
@@ -163,7 +222,7 @@ fun BrowseScreen() {
             }
         }) {
             BarIcon(R.drawable.ic_home, tr("முகப்பு", "Home"), "home") { ui.home() }
-            BarIcon(R.drawable.ic_search, tr("தேடு", "Search"), "search") { ui.push(Screen.Search) }
+            BarIcon(R.drawable.ic_search, tr("தேடு", "Search"), "search") { ui.openSearch() }
             BarIcon(R.drawable.ic_add, tr("புதிய கோப்புறை", "New folder"), "newFolder") { newFolder = true }
             Box {
                 BarIcon(R.drawable.ic_more, tr("மேலும்", "More"), "menu") { menu = true }
@@ -214,6 +273,7 @@ fun BrowseScreen() {
                                 }
                             },
                             onLong = { ui.toggle(item) },
+                            place = "folder:$path",
                         )
                     }
                 }
@@ -428,6 +488,15 @@ fun SelectionBar(folder: String?) {
     if (chosen.any { !it.isDir }) acts.add(Act("actShare", R.drawable.ic_share, tr("பகிர்", "Share")) {
         if (!Opening.share(context, chosen.filter { !it.isDir }.map { File(it.ref) })) ui.message = tr("பகிர முடியவில்லை", "Could not share")
     })
+    if (single != null && !single.isDir) {
+        // A tap opens text, pictures and audio inside the app; this is the way to another app.
+        acts.add(Act("actOpenWith", R.drawable.ic_open_with, tr("வேறு செயலியில் திற", "Open with")) {
+            ui.selected.clear(); openOutside(context, File(single.ref), choose = true)
+        })
+        if (!TextFiles.isText(single.name)) acts.add(Act("actAsText", R.drawable.ic_document, tr("உரையாகத் திற", "Open as text")) {
+            ui.push(Screen.Words(File(single.ref)))
+        })
+    }
     acts.add(Act("actCompress", R.drawable.ic_archive, tr("சுருக்கு", "Compress")) { ask = Ask.COMPRESS })
     acts.add(Act("actDetails", R.drawable.ic_info, tr("விவரங்கள்", "Details")) { ask = Ask.DETAILS })
     if (single != null && single.isDir) {

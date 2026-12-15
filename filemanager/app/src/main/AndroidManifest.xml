@@ -15,10 +15,30 @@
     <!-- With the screen off a phone puts its processor and Wi-Fi to sleep; then a long copy stands
          still and the Wi-Fi transfer page stops answering. Held only while such work runs. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- Not requested, on purpose: REQUEST_INSTALL_PACKAGES. This app does not install apps. -->
+    <!-- Needed since Android 8 before Android opens its own installer for an app file that this
+         app hands to it. The app installs nothing by itself: the person presses "Install" on an
+         app file, has to allow this app as a source on Android's own page first, and Android's
+         installer then shows the app and asks again. Play Protect may warn about apps that hold
+         this permission; see docs/smart-file-manager.md. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- The app also works on a television: with a remote control, without a touch screen. -->
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <!-- Asked once at the start: does another app on this device answer "open a document"?
+         Only when none does (some televisions) this app offers its own file chooser for it. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.OPEN_DOCUMENT" />
+            <category android:name="android.intent.category.OPENABLE" />
+            <data android:mimeType="*/*" />
+        </intent>
+    </queries>
 
     <application
         android:allowBackup="false"
+        android:banner="@drawable/tv_banner"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:requestLegacyExternalStorage="true"
@@ -30,9 +50,41 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- The same start, shown among the apps of a television's home screen. -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
         </activity>
+        <!-- Another app asks the person for a file ("attach", "add songs"). That app gets read
+             access to the files the person ticks here, and to nothing else. -->
+        <activity android:name=".PickActivity" android:exported="true" android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.GET_CONTENT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.OPENABLE" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+        <!-- "Open a document" is answered by Android's own Files app on a phone. This entry is
+             off and is switched on by the app only on a device where nothing else answers it,
+             so a phone never shows one more choice. See Picker.kt. -->
+        <activity-alias
+            android:name=".PickDocument"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:targetActivity=".PickActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.OPEN_DOCUMENT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.OPENABLE" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity-alias>
         <service android:name=".JobService" android:exported="false" android:foregroundServiceType="dataSync" />
-        <!-- Lets another app read the one file the person chose to open or share. Never exported. -->
+        <!-- Lets another app read the files the person chose to open, share or hand over, and
+             Android's installer the app file the person chose to install. Never exported. -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

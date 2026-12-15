@@ -12,7 +12,11 @@
       download: 'Download', rename: 'Rename', del: 'Delete', folderName: 'Name of the new folder', newName: 'New name',
       confirmDelete: 'Move to the recycle bin?', home: 'Shared folder', sent: 'Sent', failed: 'Failed',
       offline: 'No answer. Is the transfer still switched on in the app?', signedOut: 'Signed out by the app. Enter the code again.',
-      uploadOff: 'Sending files is switched off in the app.'
+      uploadOff: 'Sending files is switched off in the app.',
+      secure: 'This connection is encrypted with the phone\'s own certificate. Nobody else has checked that certificate, which is why the browser warned first. Use it only on a Wi-Fi network you trust, and switch the transfer off in the app when you have finished.',
+      dlHelp: 'To copy a file from the phone to this device, press "Download" beside it. The browser saves it in its download folder.',
+      dlPlain: 'To copy a file from the phone to this device, press "Download" beside it. The browser saves it in its download folder. In this browser the downloaded file itself travels without encryption, because the browser\'s downloader does not accept the phone\'s own certificate; the rest of this page stays encrypted.',
+      started: 'Download started: ', startedTail: '. Look in the downloads of this browser.'
     },
     ta: {
       lang: 'English', signout: 'வெளியேறு', codeLabel: 'செயலியில் காட்டப்படும் குறியீடு', signin: 'திற',
@@ -23,10 +27,21 @@
       download: 'பதிவிறக்கு', rename: 'பெயர் மாற்று', del: 'நீக்கு', folderName: 'புதிய கோப்புறையின் பெயர்', newName: 'புதிய பெயர்',
       confirmDelete: 'மறுசுழற்சித் தொட்டிக்கு நகர்த்தவா?', home: 'பகிர்ந்த கோப்புறை', sent: 'அனுப்பப்பட்டது', failed: 'தோல்வி',
       offline: 'பதில் இல்லை. செயலியில் பரிமாற்றம் இன்னும் இயக்கத்தில் உள்ளதா?', signedOut: 'செயலி வெளியேற்றியது. குறியீட்டை மீண்டும் உள்ளிடுங்கள்.',
-      uploadOff: 'கோப்பு அனுப்புவது செயலியில் அணைக்கப்பட்டுள்ளது.'
+      uploadOff: 'கோப்பு அனுப்புவது செயலியில் அணைக்கப்பட்டுள்ளது.',
+      secure: 'இந்த இணைப்பு, போனின் சொந்தச் சான்றிதழால் மறையாக்கம் செய்யப்பட்டுள்ளது. அந்தச் சான்றிதழை வேறு யாரும் சரிபார்க்கவில்லை; அதனால்தான் உலாவி முதலில் எச்சரித்தது. நீங்கள் நம்பும் வைஃபை வலையில் மட்டும் பயன்படுத்தவும்; முடிந்ததும் செயலியில் பரிமாற்றத்தை அணைக்கவும்.',
+      dlHelp: 'போனில் உள்ள கோப்பை இந்தச் சாதனத்துக்கு நகலெடுக்க, அதன் அருகில் உள்ள "பதிவிறக்கு" பொத்தானை அழுத்தவும். உலாவி அதைத் தன் பதிவிறக்கக் கோப்புறையில் சேமிக்கும்.',
+      dlPlain: 'போனில் உள்ள கோப்பை இந்தச் சாதனத்துக்கு நகலெடுக்க, அதன் அருகில் உள்ள "பதிவிறக்கு" பொத்தானை அழுத்தவும். உலாவி அதைத் தன் பதிவிறக்கக் கோப்புறையில் சேமிக்கும். இந்த உலாவியில், பதிவிறக்கப்படும் கோப்பு மட்டும் மறையாக்கம் இல்லாமல் செல்லும்; ஏனெனில் உலாவியின் பதிவிறக்கி, போனின் சொந்தச் சான்றிதழை ஏற்காது. இந்தப் பக்கத்தின் மற்றவை மறையாக்கத்துடனேயே இருக்கும்.',
+      started: 'பதிவிறக்கம் தொடங்கியது: ', startedTail: '. இந்த உலாவியின் பதிவிறக்கங்களில் பார்க்கவும்.'
     }
   };
   var lang = 'en', token = '', state = {}, path = '/';
+  // Which form of the address this page was opened with: the note under the code must say the truth.
+  var secure = window.location.protocol === 'https:';
+  // A browser that is part of another app (TV Bro on a television, any Android WebView) hands a
+  // download to a separate downloader. That one never saw the person accept the phone's own
+  // certificate and refuses it, so there the file is fetched over the plain form of this address.
+  var embedded = !!window.TVBro || /; wv\)|TV ?Bro/i.test(window.navigator.userAgent || '');
+  var plainDownload = secure && embedded;
   function $(id) { return document.getElementById(id); }
   function t(key) { return T[lang][key]; }
   function el(tag, text, cls) { var e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
@@ -42,7 +57,7 @@
     function p(x) { return (x < 10 ? '0' : '') + x; }
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
   }
-  function say(message) { $('msg').textContent = message || ''; }
+  function say(message, good) { $('msg').textContent = message || ''; $('msg').className = good ? 'good' : ''; }
   function join(dir, name) { return (dir === '/' ? '' : dir) + '/' + name; }
 
   function call(method, url, body, done) {
@@ -66,7 +81,8 @@
     $('signout').textContent = t('signout');
     $('codeLabel').textContent = t('codeLabel');
     $('signin').textContent = t('signin');
-    $('plainNote').textContent = t('plain');
+    $('plainNote').textContent = t(secure ? 'secure' : 'plain');
+    $('dlNote').textContent = t(plainDownload ? 'dlPlain' : 'dlHelp');
     $('uploadBtn').textContent = t('upload');
     $('newFolder').textContent = t('newFolder');
     $('drop').textContent = t('drop');
@@ -115,8 +131,18 @@
     });
   }
 
-  function load(target) {
-    say('');
+  // Asks the phone for a ticket for this one file and lets the browser download with it. The
+  // ticket, not the sign-in, opens the file, so it also works in a downloader that carries no cookie.
+  function fetchFile(full, name) {
+    call('POST', '/api/ticket?path=' + encodeURIComponent(full), null, function (s, d) {
+      if (s !== 200 || !d.ticket) { say(d.error || t('failed')); return; }
+      say(t('started') + name + t('startedTail'), true);
+      window.location.href = (plainDownload ? 'http://' + window.location.host : '') + '/dl?ticket=' + encodeURIComponent(d.ticket);
+    });
+  }
+
+  function load(target, keep) {
+    if (!keep) say('');
     call('GET', '/api/list?path=' + encodeURIComponent(target), null, function (status, data) {
       if (status !== 200) { if (target !== '/') load('/'); return; }
       path = data.path;
@@ -137,12 +163,19 @@
           var link = el('a', item.n, 'entry');
           link.href = '/dl?path=' + encodeURIComponent(full);
           link.setAttribute('download', item.n);
+          link.addEventListener('click', function (e) { e.preventDefault(); fetchFile(full, item.n); });
           name.appendChild(link);
         }
         tr.appendChild(name);
         tr.appendChild(el('td', item.d ? '' : size(item.s), 'num'));
         tr.appendChild(el('td', when(item.m), 'date'));
         var actions = el('td', null, 'actions');
+        if (!item.d) {
+          var dl = el('button', t('download'), 'primary dl');
+          dl.type = 'button';
+          dl.addEventListener('click', function () { fetchFile(full, item.n); });
+          actions.appendChild(dl);
+        }
         if (state.change) {
           var rn = el('button', t('rename'));
           rn.type = 'button';
@@ -151,7 +184,7 @@
             if (!next || next === item.n) return;
             call('POST', '/api/rename?path=' + encodeURIComponent(full) + '&name=' + encodeURIComponent(next), null, function (s, d) {
               if (s !== 200) say(d.error || t('failed'));
-              load(path);
+              load(path, s !== 200);
             });
           });
           var rm = el('button', t('del'), 'danger');
@@ -160,7 +193,7 @@
             if (!window.confirm(t('confirmDelete') + '\n' + item.n)) return;
             call('POST', '/api/delete?path=' + encodeURIComponent(full), null, function (s, d) {
               if (s !== 200) say(d.error || t('failed'));
-              load(path);
+              load(path, s !== 200);
             });
           });
           actions.appendChild(rn);
@@ -200,7 +233,7 @@
       if (!ok) job.row.className = 'failed';
       else window.setTimeout(function () { job.row.remove(); }, 4000);
       sending = false;
-      if (job.dir === path) load(path);
+      if (job.dir === path) load(path, true);
       next();
     }
     x.onload = function () {
@@ -237,7 +270,7 @@
     if (!name) return;
     call('POST', '/api/mkdir?path=' + encodeURIComponent(path) + '&name=' + encodeURIComponent(name), null, function (s, d) {
       if (s !== 200) say(d.error || t('failed'));
-      load(path);
+      load(path, s !== 200);
     });
   });
   var drop = $('drop');

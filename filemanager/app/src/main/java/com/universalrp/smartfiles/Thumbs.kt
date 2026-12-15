@@ -18,6 +18,41 @@ object Thumbs {
     private fun key(path: String, modified: Long) = "$path|$modified"
     fun cached(path: String, modified: Long): Bitmap? = cache.get(key(path, modified))
 
+    /** A picture read for the viewer, with the size the file itself has. */
+    class Full(val bitmap: Bitmap, val width: Int, val height: Int)
+
+    /**
+     * Reads a picture for the built-in viewer: turned the way the camera held it, and made
+     * smaller only as far as needed so that its longer side is about [px]. Not kept in memory
+     * after the viewer closes. Call it away from the screen's thread.
+     */
+    fun full(path: String, px: Int): Full? {
+        return try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(path, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            var sample = 1
+            // Halved until the longer side fits: a picture larger than that could not be drawn at all.
+            while (maxOf(bounds.outWidth, bounds.outHeight) / sample > px) sample *= 2
+            var bitmap = BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+            val turn = try {
+                when (ExifInterface(path).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+                    ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                    ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                    ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                    else -> 0f
+                }
+            } catch (e: Exception) { 0f }
+            if (turn != 0f) {
+                val turned = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, Matrix().apply { postRotate(turn) }, true)
+                if (turned !== bitmap) bitmap.recycle()
+                bitmap = turned
+            }
+            val sideways = turn == 90f || turn == 270f
+            Full(bitmap, if (sideways) bounds.outHeight else bounds.outWidth, if (sideways) bounds.outWidth else bounds.outHeight)
+        } catch (e: Exception) { null } catch (e: OutOfMemoryError) { null }
+    }
+
     /** Reads and shrinks the picture. Call it away from the screen's thread. */
     fun load(path: String, modified: Long, px: Int): Bitmap? {
         cached(path, modified)?.let { return it }
