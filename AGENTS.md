@@ -986,7 +986,13 @@ into the app: **"actually you can use the same data from that websites. it must 
   "Open with another app" only showed the inside of the APK** (it went to CX File Explorer,
   which shows a handed app file as an archive). Next version: correct or remove that button and
   its sentence, and ask him about installation through Shizuku; he needs APK install on the
-  TV. A new app id is refused by `LiveCatalog.validate` of an older Store, so each new app
+  TV. **Done in 0.7 (published 15 December 2026, release 483222628, publication run
+  49544231025, SHA-256 `c0f7e652…310650`; never dispatch `filemanager` for this tag again):**
+  the sentence is corrected, and the Wi-Fi transfer address is sent by message as a link of
+  the website page `site/wifi.html` (keep that page and its address rule in step with
+  `core/WifiInvite.kt`; published apps depend on it). Shizuku: he answered "Leave 3 now", so
+  it stays out until he asks. 0.6 was a candidate only. The next version is 0.8 / code 8; the
+  workflow's update test still starts from the published 0.5 and may be moved to 0.7 then. A new app id is refused by `LiveCatalog.validate` of an older Store, so each new app
   needs a new feed (`catalog-v9.json` for this one) and a new Store version; `write_catalogs`
   pins the counts (20 for v9, 19 for v8). His pictures of 0.5 show his own file counts, the
   phone's home address and a transfer code; he wrote that nothing in them needs hiding, and six
