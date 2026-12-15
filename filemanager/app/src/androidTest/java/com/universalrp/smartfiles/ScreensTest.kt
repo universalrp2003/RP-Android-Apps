@@ -354,7 +354,11 @@ class ScreensTest {
 
     private fun focused(tag: String): Boolean =
         rule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().any { it.config.getOrNull(SemanticsProperties.Focused) == true }
-    private fun back() = rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+    /** The Back key. The screen is drawn first: a screen that is not there yet cannot take the key, and the app would close. */
+    private fun back() {
+        rule.waitForIdle()
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+    }
 
     @Test fun aTextFileOpensInsideIsChangedAndSaved() {
         val notes = File(dir, "notes.txt")
