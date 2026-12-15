@@ -918,8 +918,8 @@ into the app: **"actually you can use the same data from that websites. it must 
   and USB, ZIP/7z/TAR, checksums and Wi-Fi transfer to a computer browser.
 - It is `filemanager/app/` (module `:filemanager`, package `com.universalrp.smartfiles`, commit
   marker `[filemanager-…-only]`). The record is `docs/smart-file-manager.md`.
-- **It is a candidate, not published.** Do not add it to `SisterApps.kt`, the website or the
-  Tamilan Store catalogue until the owner has tried it on a phone and asks for publication.
+- **0.5 is published on GitHub (15 December 2026); the owner asked for the website and the
+  Tamilan Store too, and that round is still to do.** Until 0.5 it was a candidate only.
 - Until 0.3 it never requested `REQUEST_INSTALL_PACKAGES`. **The owner reversed that on
   15 December 2026** ("no apk install function it must needed"; asked again, he chose "add the
   permission, show an Install button", after being told that Play Protect blocked Elderly
@@ -975,7 +975,10 @@ into the app: **"actually you can use the same data from that websites. it must 
   you can publish now everywhere … use this wanted screenshot for website and tamilan
   application store". Published as `smart-file-manager-v0.5` with the `filemanager` pin of
   `tools/publish_approved_tv_candidates.py` (same file as candidate run 49496818187; the
-  publisher refuses `REQUEST_INSTALL_PACKAGES`); order as for TV Guard. **He also reported that
+  publisher refuses `REQUEST_INSTALL_PACKAGES`); order as for TV Guard. **Done: release
+  482924454, published 2026-12-15T09:01:35Z, 8,845,770 bytes, SHA-256 `c3039848…424aa6`
+  (publication run 49503219285; never dispatch `filemanager` for this tag again). The website
+  and the Store are NOT done; `docs/smart-file-manager.md` says what that round needs.** **He also reported that
   "Open with another app" only showed the inside of the APK** (it went to CX File Explorer,
   which shows a handed app file as an archive). Next version: correct or remove that button and
   its sentence, and ask him about installation through Shizuku; he needs APK install on the

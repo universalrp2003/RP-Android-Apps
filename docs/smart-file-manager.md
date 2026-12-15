@@ -3,7 +3,7 @@
 A file manager for Android phones and televisions: Tamil first, English as an option, free, open source, no
 advertising and no account. Requested by the owner on 15 December 2026.
 
-**Status: 0.5 (version code 5) is being published; see "The owner's test of 0.5 and its publication".** The owner tried 0.4, asked for
+**Status: 0.5 (version code 5) is published on GitHub since 15 December 2026** as [`smart-file-manager-v0.5`](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.5). **Not yet on the website or in the Tamilan Store**; see "The owner's test of 0.5 and its publication". The owner tried 0.4, asked for
 publication, and Play Protect blocked 0.4 on his phone; 0.5 is the test of whether the install
 permission was the cause (see "The owner's test of 0.4"). It has no entry on the website, in the
 Tamilan Store catalogue or in `SisterApps.kt`, so the daily update check does nothing yet.
@@ -289,6 +289,25 @@ Publication of 0.5 as `smart-file-manager-v0.5`, the same file as the candidate:
 `REQUEST_INSTALL_PACKAGES`. The order is the one of TV Guard (`AGENTS.md`, "TV Guard 1.5.10
 published"): merge with a merge commit, verification-only dispatch, tag by hand, one
 publication dispatch, then the website.
+
+**Done on 15 December 2026:** PR #319 (merge commit `503543c1`) → verification-only run
+49503079301 → tag `smart-file-manager-v0.5` pushed by hand onto `23a54eb7` → publication run
+49503219285, dispatched once. Release 482924454, published 2026-12-15T09:01:35Z; asset
+`Smart-File-Manager-v0.5.apk` (id 884232975), 8,845,770 bytes, GitHub's digest
+`sha256:c3039848…424aa6`, equal to the candidate. **Never dispatch the publisher for this tag
+again.**
+
+**Not done, the next round:** the website and the Tamilan Store. They belong together: the
+website's cards are checked against `site/catalog-v8.json` (19 apps and the Store), and the
+published Store 0.26 refuses a feed that names an app it does not know
+(`LiveCatalog.validate`), so a twentieth entry must go into a new `catalog-v9.json` that only a
+new Store version (0.27, with Smart File Manager in its bundled list) reads. That round also
+adds the app to both `SisterApps.kt` (until then the daily update check of 0.5 does nothing),
+`site/index.html`, a guide page, `site/release-dates.json`, the Pages mirror in `pages.yml`,
+README and CHANGELOG. The Store version is a candidate for the owner to try before it is
+published, like every Store version. The owner's pictures for the card are in
+`/tmp/arena-coding-uploads/` of the session (not in the repository); see the note in
+`AGENTS.md` about what they show.
 
 ## The owner's test of 0.4 (15 December 2026) and what 0.5 changes
 
