@@ -235,6 +235,15 @@ storage card when the emulator was put out of touch mode, and the chooser gave b
 the ticked files with read access. What it did not show: Android's installer itself, any
 real television, a remote control, TV Bro, or PulseEQ taking songs from the chooser.
 
+Run for 0.5: workflow run 49496818187 (commit `23a54eb76`), first attempt: 105 unit tests, lint,
+the permission check (nine permissions, `REQUEST_INSTALL_PACKAGES` absent), the signer check
+and 22 emulator tests (EngineOnDeviceTest 4, ScreensTest 16, PickTest 2). File
+`Smart-File-Manager-v0.5.apk`, 8,845,770 bytes, SHA-256
+`c3039848194d6c4358db01245f5b19abc931d1bf649cf9d6dd5b1c4d0c424aa6`; artifact
+`Smart-File-Manager-0.5-candidate` (id 16859261456). The emulator has no Play Protect, and
+"Open with another app" was not pressed in the test (it leaves the app): the owner's phone is
+the test for both.
+
 An emulator run is not a phone test. The emulator cannot show whether the phone's Wi-Fi page
 opens on the owner's TV, what the TV's browser does at the certificate warning, nor how the
 colours look on a real screen.
