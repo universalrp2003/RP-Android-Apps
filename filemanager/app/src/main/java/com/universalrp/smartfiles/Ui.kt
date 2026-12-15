@@ -446,9 +446,9 @@ fun FileIcon(item: Item) {
 @Composable
 fun FileRow(
     item: Item, subtitle: String, selected: Boolean, selecting: Boolean, onClick: () -> Unit, onLong: () -> Unit,
-    trailing: (@Composable () -> Unit)? = null,
     /** The list this row stands in, when the cursor should come back to the row that was opened. */
     place: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
         Modifier.fillMaxWidth()
