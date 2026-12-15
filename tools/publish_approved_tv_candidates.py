@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Publish one owner-authorized, immutable signed candidate after provenance rechecks.
 
-This is a manual-only publisher for exactly the App Disabler 0.5.5 or TV Guard 1.5.11
-candidate pinned below. It never builds or retags APKs; each dispatch publishes one app.
+This is a manual-only publisher for exactly the App Disabler 0.5.5, TV Guard 1.5.11 or
+Smart File Manager 0.5 candidate pinned below. It never builds or retags APKs; each dispatch
+publishes one app.
 """
 from __future__ import annotations
 
@@ -70,6 +71,40 @@ CANDIDATES = {
         'apk_name': 'Android-TV-Guard-v1.5.11.apk',
         'title': 'Android TV Guard 1.5.11',
         'notes': 'releases/tvguard-v1.5.11.md',
+    },
+    'filemanager': {
+        'authorization': 'docs/smart-file-manager-v0.5-publication-authorization.json',
+        'run': 49496818187,
+        'source': '23a54eb76a48cae5c4379b61dcfde4a07d4c9887',
+        'workflow': '.github/workflows/filemanager-candidate.yml',
+        'job': 'verify',
+        'steps': ('Unit tests, lint and build', 'Verify the unit tests ran',
+                  'Verify signed candidate identity and permissions',
+                  'Exercise files, the built-in viewers, the file chooser and Wi-Fi transfer on Android 15',
+                  'Verify native tests ran'),
+        'artifact_id': 16859261456,
+        'artifact_name': 'Smart-File-Manager-0.5-candidate',
+        'artifact_sha256': 'c26c90a963bb726853627826813c73da83778dab53b153817117aa4e225bd18e',
+        'apk_sha256': 'c3039848194d6c4358db01245f5b19abc931d1bf649cf9d6dd5b1c4d0c424aa6',
+        'apk_bytes': 8845770,
+        # The archive holds the file under its public name, its checksum line and the two
+        # reports the candidate run wrote about it.
+        'bundle': ('Smart-File-Manager-v0.5.apk', 'Smart-File-Manager-v0.5.apk.sha256',
+                   'badging.txt', 'signer.txt'),
+        # A permission that must not be in the published file: Play Protect blocked 0.4, which
+        # carried it, on the owner's phone.
+        'refused_permissions': ('android.permission.REQUEST_INSTALL_PACKAGES',),
+        # The owner installed this candidate on a phone, where Play Protect scanned and passed
+        # it; see the authorization file.
+        'physical_device_test': True,
+        'device_summary': 'the owner installed this candidate on one Android phone; see the release notes.',
+        'package': 'com.universalrp.smartfiles',
+        'version': '0.5',
+        'version_code': 5,
+        'tag': 'smart-file-manager-v0.5',
+        'apk_name': 'Smart-File-Manager-v0.5.apk',
+        'title': 'Smart File Manager 0.5',
+        'notes': 'releases/smart-file-manager-v0.5.md',
     },
 }
 
@@ -189,6 +224,13 @@ def verify_candidate(app: str, repo: str, work: Path) -> tuple[dict, Path, str]:
             if len(apks) != 1 or len(members) != 1:
                 raise ValueError('Disabler artifact must contain exactly the pinned release APK')
             apk_bytes = archive.read(apks[0])
+        elif 'bundle' in pin:
+            if set(by_name) != set(pin['bundle']) or len(members) != len(pin['bundle']):
+                raise ValueError('Candidate artifact contents differ from the pinned bundle')
+            apk_bytes = archive.read(by_name[pin['apk_name']])
+            listed = archive.read(by_name[pin['apk_name'] + '.sha256']).decode().split()
+            if listed != [pin['apk_sha256'], pin['apk_name']]:
+                raise ValueError('The checksum line in the candidate artifact names a different APK')
         else:
             candidate_file = pin['candidate_file']
             expected = {candidate_file + '.apk', candidate_file + '.sha256', 'verification.json'}
@@ -241,6 +283,9 @@ def verify_candidate(app: str, repo: str, work: Path) -> tuple[dict, Path, str]:
                         f"versionName='{pin['version']}'")
     if expected_badging not in badging or 'application-debuggable' in badging:
         raise ValueError('APK package/version/debuggable identity mismatch')
+    for permission in pin.get('refused_permissions', ()):
+        if f"name='{permission}'" in badging:
+            raise ValueError(f'APK carries a permission this publication refuses: {permission}')
     signer_text = subprocess.run([str(apksigner), 'verify', '--print-certs', str(apk_path)], check=True,
                                  text=True, stdout=subprocess.PIPE).stdout
     signer_matches = {value.replace(':', '').lower() for value in re.findall(
@@ -312,7 +357,8 @@ def publish(app: str, *, publish_release: bool):
         f"- Candidate run: [{pin['run']}](https://github.com/{repo}/actions/runs/{pin['run']})\n"
         f"- Asset: `{pin['apk_name']}` ({asset['size']:,} bytes)\n"
         f"- SHA-256: `{apk_sha}`\n"
-        + ("- Physical-device test: the owner installed this candidate on one TV; see the release notes.\n"
+        + ("- Physical-device test: "
+           + pin.get('device_summary', 'the owner installed this candidate on one TV; see the release notes.') + "\n"
            if pin['physical_device_test'] else
            "- Physical-device test: not performed for these exact APK bytes.\n") +
         f"- Release: {release['html_url']}\n"

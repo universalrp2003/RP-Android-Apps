@@ -3,7 +3,7 @@
 A file manager for Android phones and televisions: Tamil first, English as an option, free, open source, no
 advertising and no account. Requested by the owner on 15 December 2026.
 
-**Status: candidate 0.5 (version code 5). Not published.** The owner tried 0.4, asked for
+**Status: 0.5 (version code 5) is being published; see "The owner's test of 0.5 and its publication".** The owner tried 0.4, asked for
 publication, and Play Protect blocked 0.4 on his phone; 0.5 is the test of whether the install
 permission was the cause (see "The owner's test of 0.4"). It has no entry on the website, in the
 Tamilan Store catalogue or in `SisterApps.kt`, so the daily update check does nothing yet.
@@ -247,6 +247,48 @@ the test for both.
 An emulator run is not a phone test. The emulator cannot show whether the phone's Wi-Fi page
 opens on the owner's TV, what the TV's browser does at the certificate warning, nor how the
 colours look on a real screen.
+
+## The owner's test of 0.5 and its publication (15 December 2026)
+
+The owner opened `Smart-File-Manager-v0.5.apk` from CX File Explorer on the phone, over the
+installed 0.4, and sent thirteen pictures (14:13 to 14:16):
+
+- CX's dialog: "com.universalrp.smartfiles 0.5 (5), Installed version 0.4 (4)", "UPDATE"; the
+  checksum file with `c3039848…424aa6`.
+- **Google Play Protect: "App scan recommended. Play Protect hasn't seen this app before"**, and
+  after "Scan app": **"This app looks safe. You can continue to install it."**
+- In the app: the home grid, the built-in picture viewer, Settings, About with "Version 0.5",
+  the new permission sentence and three links, the Wi-Fi transfer page before and after it was
+  switched on, the app-file dialog with "Open with another app".
+
+He wrote: "All ok but without apk installation how its not useful our like case , i will do
+multiple apk installation thats ok now you can publish now everywhere after few days use google
+play maybe remove the warning , use this wanted screenshot for website and tamilan application
+store". And then: "If i click apk than open with another app it just opens look inside".
+
+What this shows:
+
+- The build without `REQUEST_INSTALL_PACKAGES` was accepted where the one with it was blocked,
+  on the same phone on the same day. That is strong evidence that the permission was the cause;
+  it is one phone and one day, not a statement by Google.
+- **"Open with another app" is of little use on his phone.** The last picture is CX File
+  Explorer showing the folders inside the APK. So the file went to CX (as the only other app that takes
+  an app file, or chosen from a list; he did not say), and CX showed what is inside it instead
+  of offering to install, although CX does install an app file tapped in its own list.
+  Smart File Manager did what it was written to do, but the sentence in its dialog
+  ("another app that can install it") promises more than that. **For the next version:**
+  correct the sentence, or take the button out; and decide with the owner whether to offer
+  installation through Shizuku, which needs no install permission (he uses Shizuku with TV
+  Guard already). He needs APK installation on the TV; 0.5 does not give it.
+
+Publication of 0.5 as `smart-file-manager-v0.5`, the same file as the candidate:
+`tools/publish_approved_tv_candidates.py` has a `filemanager` pin (run 49496818187, source
+`23a54eb7`, artifact 16859261456, archive SHA-256 `c26c90a9…5bd18e`), the record is
+`docs/smart-file-manager-v0.5-publication-authorization.json`, the notes are
+`releases/smart-file-manager-v0.5.md`. The publisher refuses a file that carries
+`REQUEST_INSTALL_PACKAGES`. The order is the one of TV Guard (`AGENTS.md`, "TV Guard 1.5.10
+published"): merge with a merge commit, verification-only dispatch, tag by hand, one
+publication dispatch, then the website.
 
 ## The owner's test of 0.4 (15 December 2026) and what 0.5 changes
 
