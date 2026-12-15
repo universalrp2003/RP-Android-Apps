@@ -93,15 +93,7 @@ jobs:
           profile: pixel_2
           disable-animations: true
           emulator-options: -no-window -memory 2048 -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: |
-            adb install -r filemanager/app/build/outputs/apk/debug/app-debug.apk
-            adb shell appops set --uid com.universalrp.smartfiles MANAGE_EXTERNAL_STORAGE allow
-            bash -o pipefail -c 'gradle :filemanager:connectedDebugAndroidTest --no-daemon --stacktrace --max-workers=2 2>&1 | tee /tmp/filemanager-native.log'
-            adb uninstall com.universalrp.smartfiles || true
-            adb install /tmp/filemanager/Smart-File-Manager-v0.1.apk
-            adb shell am start -W -n com.universalrp.smartfiles/.MainActivity
-            sleep 5
-            adb shell pidof com.universalrp.smartfiles
+          script: bash filemanager/ci/emulator-test.sh
       - name: Verify native tests ran
         run: |
           python3 - <<'PY'
@@ -153,6 +145,9 @@ jobs:
                       if t not in found:
                           found.append(t[:420])
               say(p.name, found)
+              if p.name == 'filemanager-native.log':
+                  lines = p.read_text(errors='replace').splitlines()
+                  say('emulator log, parts and last lines', [x[:300] for x in lines if x.startswith('STEP ')] + [x[:300] for x in lines[-25:]])
           tests = []
           for folder in ('filemanager/app/build/outputs/androidTest-results', 'filemanager/app/build/test-results'):
               for p in Path(folder).rglob('*.xml'):
