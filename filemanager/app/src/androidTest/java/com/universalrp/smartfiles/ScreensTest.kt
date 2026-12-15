@@ -339,8 +339,14 @@ class ScreensTest {
         tap("menu")
         tap("openAbout")
         await("aboutVersion")
-        assertTrue(shows("Version 0.4"))
+        assertTrue(shows("Version 0.5"))
         await("aboutPermissions")
+        // The links the owner kept for this app: the store, the website and the source.
+        assertTrue(shows("Tamilan Store"))
+        assertTrue(shows("Official Website"))
+        assertTrue(shows("GitHub Repository"))
+        assertFalse(shows("DailyVault"))
+        assertFalse(shows("Legacy Mirror"))
         tapScrolled("openGuide")
         awaitThat { shows("The permission it asks for") }
         rule.runOnUiThread { ui.home() }
@@ -450,25 +456,22 @@ class ScreensTest {
         await("row:one.wav")
     }
 
-    @Test fun anAppFileOffersAndroidsInstaller() {
+    @Test fun anAppFileIsHandedToAnotherAppAndNeverInstalledFromHere() {
         File(dir, "demo.apk").writeText("not a real app file")
-        File(dir, "bundle.xapk").writeText("not a real bundle")
         open(dir)
         tap("row:demo.apk")
-        await("apkInstall")
+        await("apkOpenWith")
         await("apkInside")
-        // On a fresh device Android has not allowed this app as a source: the dialog says how, and opens nothing by itself.
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        assertFalse(Opening.mayInstall(context))
-        tap("apkInstall")
-        await("apkAllow")
+        await("apkNote")
+        // 0.4 had an Install button and the permission behind it; Play Protect blocked that version.
         assertFalse(exists("apkInstall"))
+        assertFalse(exists("apkAllow"))
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        @Suppress("DEPRECATION")
+        val asked = context.packageManager.getPackageInfo(context.packageName, android.content.pm.PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty()
+        assertFalse("the install permission is not requested", asked.contains("android.permission.REQUEST_INSTALL_PACKAGES"))
         tap("apkClose")
-        await("row:bundle.xapk")
-        tap("row:bundle.xapk")
-        await("apkInside")
-        assertFalse("a bundle of several parts cannot be handed to the installer", exists("apkInstall"))
-        tap("apkClose")
+        await("row:demo.apk")
     }
 
     @Test fun theToolsStandInTheGridAndHomeStaysWhereItWas() {

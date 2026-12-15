@@ -15,12 +15,10 @@
     <!-- With the screen off a phone puts its processor and Wi-Fi to sleep; then a long copy stands
          still and the Wi-Fi transfer page stops answering. Held only while such work runs. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- Needed since Android 8 before Android opens its own installer for an app file that this
-         app hands to it. The app installs nothing by itself: the person presses "Install" on an
-         app file, has to allow this app as a source on Android's own page first, and Android's
-         installer then shows the app and asks again. Play Protect may warn about apps that hold
-         this permission; see docs/smart-file-manager.md. -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Not requested: REQUEST_INSTALL_PACKAGES. Version 0.4 requested it for an "Install"
+         button, and Google Play Protect then blocked that version on the owner's phone as a
+         harmful app (15 December 2026). This app cannot start Android's installer; it can hand
+         an app file to another app. See docs/smart-file-manager.md. -->
 
     <!-- The app also works on a television: with a remote control, without a touch screen. -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
@@ -33,6 +31,11 @@
             <action android:name="android.intent.action.OPEN_DOCUMENT" />
             <category android:name="android.intent.category.OPENABLE" />
             <data android:mimeType="*/*" />
+        </intent>
+        <!-- Which other apps take an app file, for "Open with another app". -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="application/vnd.android.package-archive" />
         </intent>
     </queries>
 
@@ -83,8 +86,7 @@
             </intent-filter>
         </activity-alias>
         <service android:name=".JobService" android:exported="false" android:foregroundServiceType="dataSync" />
-        <!-- Lets another app read the files the person chose to open, share or hand over, and
-             Android's installer the app file the person chose to install. Never exported. -->
+        <!-- Lets another app read the files the person chose to open, share or hand over. Never exported. -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"
