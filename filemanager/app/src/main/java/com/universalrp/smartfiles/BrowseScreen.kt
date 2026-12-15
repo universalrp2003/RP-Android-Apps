@@ -114,52 +114,36 @@ fun openItem(context: android.content.Context, item: Item, onApk: (File) -> Unit
 fun isPlayable(name: String): Boolean = Names.extension(name) in playable
 
 /**
- * An app file was tapped. The app installs nothing by itself: "Install" hands the file to
- * Android's own installer, which shows the app and asks the person. Android opens its installer
- * for an app only after the person has allowed that app as a source, on a page of its own.
+ * An app file was tapped. This app installs nothing and cannot start Android's installer: it
+ * does not hold the permission for that (Play Protect blocked version 0.4, which held it).
+ * The file can be handed to another app that installs, and it can be looked into.
  */
 @Composable
 fun ApkDialog(file: File, onClose: () -> Unit) {
     val context = LocalContext.current
-    val installable = Names.extension(file.name) == "apk"
     val about by produceState<Opening.ApkInfo?>(null, file) { value = withContext(Dispatchers.IO) { Opening.apkInfo(context, file) } }
-    // Looked at again whenever the person comes back from Android's permission page.
-    val allowed = remember(ui.resumes) { Opening.mayInstall(context) }
-    var explain by remember { mutableStateOf(false) }
+    var none by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(file.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 about?.let { Text(it.label + "\n" + tr("பதிப்பு ", "Version ") + it.version + "\n" + it.packageName, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("apkAbout")) }
-                Text(when {
-                    !installable -> tr(
-                        "இந்த வகைச் செயலிக் கோப்பு பல பகுதிகளின் தொகுப்பு; ஆண்ட்ராய்டின் நிறுவி இதைத் திறக்காது. இங்கே அதன் உள்ளே பார்க்கலாம்.",
-                        "This kind of app file is a bundle of several parts; Android's installer does not open it. You can look inside it here.",
-                    )
-                    explain && !allowed -> tr(
-                        "செயலிக் கோப்புகளை நிறுவியிடம் கொடுக்க, ஆண்ட்ராய்டு இந்தச் செயலிக்கு இன்னும் அனுமதி தரவில்லை. \"அனுமதிப் பக்கத்தைத் திற\" அழுத்தி, \"இந்த மூலத்திலிருந்து அனுமதி\" என்பதை இயக்கி, திரும்பி வந்து \"நிறுவு\" அழுத்தவும்.",
-                        "Android has not yet allowed this app to hand app files to its installer. Press \"Open the permission page\", switch \"Allow from this source\" on, come back and press \"Install\".",
-                    )
-                    else -> tr(
-                        "\"நிறுவு\" இந்தக் கோப்பை ஆண்ட்ராய்டின் சொந்த நிறுவியிடம் கொடுக்கும். ஆண்ட்ராய்டு அந்தச் செயலியைக் காட்டி, நிறுவும் முன் உங்களிடம் கேட்கும். நீங்கள் நம்பும் கோப்புகளை மட்டும் நிறுவவும்: தெரியாத இடத்திலிருந்து வந்த செயலிக் கோப்பு போனுக்குத் தீங்கு செய்யலாம்.",
-                        "\"Install\" hands this file to Android's own installer. Android shows the app and asks you before anything is installed. Install only files you trust: an app file from an unknown place can harm the phone.",
-                    )
-                }, modifier = Modifier.testTag("apkNote"))
+                Text(tr(
+                    "இந்தச் செயலி, செயலிகளை நிறுவாது; ஆண்ட்ராய்டின் நிறுவியையும் இதனால் திறக்க முடியாது. \"வேறு செயலியில் திற\" என்பது, நிறுவக்கூடிய வேறொரு செயலியிடம் (எடுத்துக்காட்டாக போனின் சொந்தக் கோப்புச் செயலி) இந்தக் கோப்பைக் கொடுக்கும். நீங்கள் நம்பும் கோப்புகளை மட்டும் நிறுவவும்: தெரியாத இடத்திலிருந்து வந்த செயலிக் கோப்பு போனுக்குத் தீங்கு செய்யலாம்.",
+                    "This app does not install apps and cannot open Android's installer. \"Open with another app\" hands this file to another app that can install it, for example the phone's own file app. Install only files you trust: an app file from an unknown place can harm the phone.",
+                ), modifier = Modifier.testTag("apkNote"))
+                if (none) Text(tr(
+                    "செயலிக் கோப்புகளை ஏற்கும் வேறு செயலி இந்தச் சாதனத்தில் இல்லை. சாதனத்தின் சொந்தக் கோப்புச் செயலியிலிருந்து இந்தக் கோப்பைத் திறக்கவும்.",
+                    "No other app on this device takes app files. Open this file from the device's own file app.",
+                ), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("apkNone"))
             }
         },
         confirmButton = {
             Column(Modifier.fillMaxWidth()) {
-                if (installable && explain && !allowed) TextButton(onClick = {
-                    // A television may have no such page; then Android's installer asks by itself.
-                    val opened = try { context.startActivity(Opening.installSettings(context)); true } catch (e: Exception) { false }
-                    if (!opened && Opening.install(context, file)) onClose()
-                }, modifier = Modifier.testTag("apkAllow")) { Text(tr("அனுமதிப் பக்கத்தைத் திற", "Open the permission page")) }
-                else if (installable) TextButton(onClick = {
-                    if (!allowed) explain = true
-                    else if (Opening.install(context, file)) onClose()
-                    else ui.message = tr("ஆண்ட்ராய்டின் நிறுவியைத் திறக்க முடியவில்லை", "Android's installer could not be opened")
-                }, modifier = Modifier.testTag("apkInstall")) { Text(tr("நிறுவு", "Install"), fontWeight = FontWeight.Bold) }
+                TextButton(onClick = {
+                    if (Opening.handOver(context, file)) onClose() else none = true
+                }, modifier = Modifier.testTag("apkOpenWith")) { Text(tr("வேறு செயலியில் திற", "Open with another app"), fontWeight = FontWeight.Bold) }
                 TextButton(onClick = { onClose(); ui.push(Screen.Archive(file)) }, modifier = Modifier.testTag("apkInside")) { Text(tr("உள்ளே பார்", "Look inside")) }
                 TextButton(onClick = onClose, modifier = Modifier.testTag("apkClose")) { Text(tr("மூடு", "Close")) }
             }

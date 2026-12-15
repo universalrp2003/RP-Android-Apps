@@ -2,19 +2,17 @@ package com.universalrp.smartfiles
 
 import android.content.ActivityNotFoundException
 import android.content.ClipData
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.provider.Settings
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
+import com.universalrp.smartfiles.core.Kinds
 import com.universalrp.smartfiles.core.Names
 import java.io.File
 
-/**
- * Hands a file to another app for viewing or sharing, or to Android's installer, with read
- * access to that one file only.
- */
+/** Hands a file to another app for viewing, sharing or installing, with read access to that one file only. */
 object Opening {
     private const val APK_TYPE = "application/vnd.android.package-archive"
 
@@ -37,24 +35,28 @@ object Opening {
         } catch (e: Exception) { null }
     }
 
-    /** True when the person has allowed this app, on Android's own page, as a source of app files. */
-    fun mayInstall(context: Context): Boolean = try { context.packageManager.canRequestPackageInstalls() } catch (e: SecurityException) { false }
-
-    /** Android's page where the person allows or forbids this app as a source of app files. */
-    fun installSettings(context: Context): Intent =
-        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.fromParts("package", context.packageName, null))
-
     /**
-     * Opens Android's own installer with this app file. The installer shows the app and asks the
-     * person; this app cannot install anything by itself and never does so unasked.
+     * Hands an app file to another app that can install it, for example the phone's own file
+     * app. This app cannot start Android's installer itself: since Android 8 the installer
+     * answers only an app that holds REQUEST_INSTALL_PACKAGES, and this app does not hold it
+     * (Play Protect blocked version 0.4, which did). Android's installer is therefore left out
+     * of the list: choosing it would do nothing. False when no other app takes the file.
      */
-    fun install(context: Context, file: File): Boolean {
+    fun handOver(context: Context, file: File): Boolean {
         val uri = uri(context, file) ?: return false
-        val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, APK_TYPE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, APK_TYPE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        view.clipData = ClipData.newRawUri(null, uri)
         return try {
-            context.startActivity(intent)
+            val takers = context.packageManager.queryIntentActivities(view, 0).mapNotNull { it.activityInfo }
+            val installers = takers.filter { Kinds.isInstaller(it.packageName) }
+            if (takers.size == installers.size) return false
+            val chooser = Intent.createChooser(view, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (installers.isNotEmpty()) {
+                chooser.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, installers.map { ComponentName(it.packageName, it.name) }.toTypedArray())
+            }
+            context.startActivity(chooser)
             true
-        } catch (e: ActivityNotFoundException) { false } catch (e: SecurityException) { false }
+        } catch (e: ActivityNotFoundException) { false } catch (e: RuntimeException) { false }
     }
 
     /** A content address of the file for another app, or null when the file lies where none can be given. */

@@ -47,6 +47,17 @@ class KindsTest {
     }
 
     @Test
+    fun androidsInstallerIsKnownByItsName() {
+        assertTrue(Kinds.isInstaller("com.google.android.packageinstaller"))
+        assertTrue(Kinds.isInstaller("com.android.packageinstaller"))
+        assertTrue(Kinds.isInstaller("com.miui.packageinstaller"))
+        assertTrue(Kinds.isInstaller("com.samsung.android.packageinstaller"))
+        assertFalse(Kinds.isInstaller("com.google.android.apps.nbu.files"))
+        assertFalse(Kinds.isInstaller("com.android.documentsui"))
+        assertFalse(Kinds.isInstaller("com.universalrp.smartfiles"))
+    }
+
+    @Test
     fun theChooserStepsAsideOnlyForAnotherApp() {
         val own = "com.universalrp.smartfiles"
         assertFalse(Kinds.othersAnswer(emptyList(), own))

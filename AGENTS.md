@@ -923,10 +923,10 @@ into the app: **"actually you can use the same data from that websites. it must 
 - Until 0.3 it never requested `REQUEST_INSTALL_PACKAGES`. **The owner reversed that on
   15 December 2026** ("no apk install function it must needed"; asked again, he chose "add the
   permission, show an Install button", after being told that Play Protect blocked Elderly
-  Launcher and Podcast Player while they carried it, cause never proven). Since 0.4 "Install"
-  hands the file to Android's own installer. It must still never install by itself, silently,
-  or as its own updater. If Play Protect blocks Smart File Manager, take the permission out
-  first. The workflow fails when the release file carries a permission that is not in the table
+  Launcher and Podcast Player while they carried it, cause never proven). 0.4 had "Install",
+  which handed the file to Android's own installer. **Play Protect then blocked 0.4, and 0.5
+  took the permission and the button out again** (see the 0.5 entry below). It must never
+  install by itself, silently, or as its own updater. The workflow fails when the release file carries a permission that is not in the table
   in `docs/smart-file-manager.md`.
 - The Wi-Fi address the phone shows is plain HTTP. The warning on the phone before the start
   button, and the guide topic that repeats it, must stay as long as that is true.
@@ -958,6 +958,18 @@ into the app: **"actually you can use the same data from that websites. it must 
   owner's PulseEQ playlist on the TV held addresses of CX File Explorer and cannot play again;
   he has to add the songs again. **None of 0.4 was tried on his TV or in TV Bro**; ask for
   that result first. PulseEQ was not changed.
+- **0.5 (15 December 2026): Play Protect blocked 0.4 on the owner's phone** ("Harmful app
+  blocked", only "OK"; the first installation had passed without a warning). He had written
+  "you can publish everywhere"; nothing was published, and asked what to do he chose a test
+  build without the install permission. 0.5 does not request `REQUEST_INSTALL_PACKAGES`, has
+  "Open with another app" instead of "Install" (Android's installer is left out of that list),
+  and shows three links in About (he crossed out the DailyVault download and the legacy
+  mirror; the filter is in this app only). **Do not publish until he reports that Play Protect
+  accepts 0.5 on the phone.** Do not put the permission back without a new decision by him and
+  a way past Play Protect. If 0.5 is blocked too, ask him to open the 0.3 file again before
+  changing anything else. APK install on his TV stays open (appeal to Google, or a separate
+  file for his TV only: his decision). When it is published he has offered screenshots: ask
+  him for them then.
 - Left for later versions, each needing an owner decision first: `Android/data` through Shizuku,
   storage analysis and clean-up tools, a list of installed apps, a video player, a PDF viewer,
   answering "choose a folder" for other apps (a documents provider), network drives, cloud

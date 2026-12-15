@@ -17,7 +17,7 @@ gradle :filemanager:connectedDebugAndroidTest --no-daemon --stacktrace --max-wor
 
 echo "STEP 4: install the signed release file fresh and open it"
 adb uninstall "$PKG" || true
-adb install /tmp/filemanager/Smart-File-Manager-v0.4.apk
+adb install /tmp/filemanager/Smart-File-Manager-v0.5.apk
 adb shell am start -W -n "$PKG/.MainActivity"
 sleep 5
 adb shell pidof "$PKG"

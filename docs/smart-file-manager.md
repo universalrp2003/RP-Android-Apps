@@ -3,7 +3,9 @@
 A file manager for Android phones and televisions: Tamil first, English as an option, free, open source, no
 advertising and no account. Requested by the owner on 15 December 2026.
 
-**Status: candidate 0.4 (version code 4). Not published.** It has no entry on the website, in the
+**Status: candidate 0.5 (version code 5). Not published.** The owner tried 0.4, asked for
+publication, and Play Protect blocked 0.4 on his phone; 0.5 is the test of whether the install
+permission was the cause (see "The owner's test of 0.4"). It has no entry on the website, in the
 Tamilan Store catalogue or in `SisterApps.kt`, so the daily update check does nothing yet.
 
 | | |
@@ -15,7 +17,7 @@ Tamilan Store catalogue or in `SisterApps.kt`, so the daily update check does no
 | Commit marker | `[filemanager-…-only]` |
 | Android | 8.0 (API 26) and later |
 
-## What version 0.4 does
+## What version 0.5 does
 
 - Shows folders with a path bar: a tap on any step jumps there.
 - Up to eight tabs.
@@ -32,7 +34,8 @@ Tamilan Store catalogue or in `SisterApps.kt`, so the daily update check does no
   returns to what was opened.
 - Opens pictures, audio files and text files inside the app (0.4); text can be changed and
   saved. Everything else goes to another app, and "Open with" sends any file there.
-- Hands an app file (`.apk`) to Android's own installer when the person presses "Install" (0.4).
+- Shows the name, version and package of an app file (`.apk`) and hands it to another app that
+  can install it (0.5). The "Install" button of 0.4 is gone; see "The owner's test of 0.4".
 - Appears on a television's home screen and works with a remote control (0.4).
 - Lets another app ask the person for files (0.4); see "Choosing files for another app".
 - Memory card and USB drive, when Android has mounted them.
@@ -50,10 +53,10 @@ Tamilan Store catalogue or in `SisterApps.kt`, so the daily update check does no
 
 ## What it does not do
 
-- It does not install anything by itself and has no silent installation. Since 0.4 it requests
-  `REQUEST_INSTALL_PACKAGES` so that Android opens its own installer for an app file the person
-  chose; see "Installing app files". Bundles of several parts (`.apks`, `.xapk`, `.apkm`) cannot
-  be installed.
+- It does not install apps and cannot open Android's installer: it does not request
+  `REQUEST_INSTALL_PACKAGES` (0.4 did, and Play Protect blocked 0.4). On a device with no other
+  app that installs, such as a television without a file app, an app file cannot be installed
+  from here.
 - It has no video player and no PDF or office viewer; those files open in another app.
 - Its audio player stops when the page or the app is left. It does not play in the background,
   has no playlist of its own, no equalizer and no notification.
@@ -80,8 +83,10 @@ The workflow fails when the release file carries any permission that is not in t
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` | To keep a long copy, or the Wi-Fi transfer page, running and visible in a notification. |
 | `POST_NOTIFICATIONS` | To show that notification on Android 13 and later. |
 | `WAKE_LOCK` | Added in 0.2. With the screen off a phone puts its processor and its Wi-Fi to sleep; a long copy then stands still and the Wi-Fi page stops answering. The service holds a wake lock while a task runs, and a Wi-Fi lock while Wi-Fi transfer is on, and lets both go when the work ends (six hours at most). |
-| `REQUEST_INSTALL_PACKAGES` | Added in 0.4, by the owner's decision of 15 December 2026. Since Android 8, Android opens its installer for an app file only when the app that hands the file over holds this permission and the person has allowed that app as a source on Android's own page. The app uses it for nothing else. |
 | `<package>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | Added by AndroidX. It grants nothing outside the app. |
+
+`REQUEST_INSTALL_PACKAGES` was in 0.4 only. It must not come back without a new decision by the
+owner and a way past Play Protect; the workflow fails when the release file carries it.
 
 Android 15 stops a `dataSync` foreground service after six hours in a day. The app then pauses
 its tasks, switches Wi-Fi transfer off and shows a notice.
@@ -182,7 +187,7 @@ Archives use Apache Commons Compress and XZ for Java. Both are plain Java, with 
 
 ## Tests
 
-- 104 unit tests in `src/test/` cover names, copy and move, the recycle bin, search, archives
+- 105 unit tests in `src/test/` cover names, copy and move, the recycle bin, search, archives
   (including unsafe paths inside an archive), the Wi-Fi server in its plain and its https form
   (with the download tickets of 0.4), the certificate, the day and night hours, reading and
   saving text files, and the kinds of file another app may ask for.
@@ -234,6 +239,61 @@ An emulator run is not a phone test. The emulator cannot show whether the phone'
 opens on the owner's TV, what the TV's browser does at the certificate warning, nor how the
 colours look on a real screen.
 
+## The owner's test of 0.4 (15 December 2026) and what 0.5 changes
+
+The owner installed 0.4, sent eleven pictures from the phone and wrote: "Everything works
+perfectly you can publish everywhere". He wrote nothing separate about the TV, the remote,
+TV Bro or PulseEQ.
+
+Seen in his pictures:
+
+- The home grid with the four tools; the app-file dialog with "Install" and, after a press,
+  "Open the permission page".
+- Wi-Fi transfer in both directions. The phone's list shows a second device (192.168.10.104)
+  signing in over https, taking `tvbro-3.1.0-generic-geckoExcluded.apk` (listed twice) and sending
+  `uptodown-app-store-7-34.apk`. Brave on the phone opened that device's page
+  (`192.168.10.104:8081`), pressed "Download", got Brave's notice "File can't be downloaded
+  securely" with "Discard" and "Keep", and after "Keep" the 4.04 MB file was complete. Why Brave
+  shows that notice was not looked into further (the page is https with the device's own
+  certificate); it is the browser's notice, and "Keep" works.
+- **Google Play Protect: "Harmful app blocked. Smart File Manager. This app may be harmful."**,
+  with "More details" and only "OK", at 13:39. The dialog stands over another file app that
+  shows the folder `Smart-File-Manager-0.4-candidate` (`badging.txt`, `signer.txt`), so it
+  came when the 0.4 file was opened there. By the owner's answer, the first installation of
+  0.4 (before 13:22) went through without any warning. So Play Protect's judgement came after
+  the app was already on the phone. What "More details" says is not in the picture.
+
+This is the risk that was named before the "Install" button was added. Publishing 0.4 would
+have given other people a file that their phones refuse, so nothing was published. Asked what
+to do, the owner chose: **a test build without the install permission first**.
+
+| | 0.4 | 0.5 |
+| --- | --- | --- |
+| `REQUEST_INSTALL_PACKAGES` | requested | not requested |
+| Tap on an app file | "Install", "Look inside", "Close" | "Open with another app", "Look inside", "Close" |
+| About, links | five | three: Tamilan Store, the website, the GitHub repository (the owner crossed out "DailyVault — official download" and "Legacy Mirror Repository" in a picture) |
+
+"Open with another app" shows the other apps that take an app file. Android's own installer is
+left out of that list, because it answers only an app that holds the permission; choosing it
+would do nothing. When no other app is there, the dialog says so. The filter for the links is in
+this app's About screen only; `SisterApps.projectLinks()` and the other apps are unchanged.
+
+What is known and what is not:
+
+- Known: the owner tried 0.3 (without the permission) and reported no block; 0.4 (with it) was
+  blocked. Elderly Launcher and Podcast Player were blocked while
+  they carried the same permission.
+- Not known: whether the permission is the cause. 0.4 also added the file chooser for other
+  apps, the television entry and a `<queries>` entry, and 0.5 keeps all of them and adds one
+  more `<queries>` entry (which apps take an app file). Not known either: whether Play
+  Protect's judgement now holds for the package name or the signing key whatever the file
+  contains. **The owner's try of 0.5 on the phone decides this**: accepted means the permission
+  was very probably the cause; blocked means it was not the only cause, and the next test is
+  to open the 0.3 file again on the same phone.
+- The owner's wish for APK install on the TV stays open. Ways that remain, each for him to
+  decide: an appeal to Google for the version with the permission; a separate file with
+  "Install" for his own TV only; nothing.
+
 ## The owner's test of 0.3 (15 December 2026) and what 0.4 changes
 
 The owner tried 0.3 with the TV's browser (TV Bro) and sent eight pictures, then one photo of
@@ -280,9 +340,12 @@ embedded browser view and in an ordinary one): a 3,000,000-byte file and a file 
 name arrived with the same bytes and the right names. **Not tried in TV Bro and not on the
 owner's TV.**
 
-### Installing app files
+### Installing app files (0.4 only; taken out in 0.5)
 
-The owner chose this on 15 December 2026, knowing the risk named below; it reverses the earlier
+**This part describes 0.4. Play Protect blocked 0.4 on the owner's phone, and 0.5 does not have
+the permission or the "Install" button.**
+
+The owner chose this on 15 December 2026, knowing the risk named below; it reversed the earlier
 rule that the app never requests `REQUEST_INSTALL_PACKAGES`.
 
 - A tap on an `.apk` file shows its name, version and package (read from the file; nothing is
@@ -382,7 +445,7 @@ covered by the tests named above, not tried on the owner's TV.
 | Recycle bin | Yes |
 | ZIP, 7z, TAR: open, extract, make | Yes (no RAR; no password-locked ZIP) |
 | Memory card and USB drive | Yes |
-| Install an app file | Yes, through Android's installer |
+| Install an app file | No (0.5). 0.4 did it through Android's installer and was blocked by Play Protect. 0.5 hands the file to another app that installs, if the device has one |
 | Picture viewer | Yes |
 | Audio player | Yes, a simple one (no background play) |
 | Text viewer and editor | Yes |

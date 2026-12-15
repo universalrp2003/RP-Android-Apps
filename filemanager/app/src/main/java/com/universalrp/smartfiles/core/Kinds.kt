@@ -35,6 +35,13 @@ object Kinds {
     }
 
     /**
+     * True for the part of Android that installs apps, by its package name (Google's, the plain
+     * Android one, and the makers' own, all carry "packageinstaller"). It answers only an app
+     * that holds the install permission, so it is left out of this app's "open with" list.
+     */
+    fun isInstaller(packageName: String): Boolean = packageName.lowercase().contains("packageinstaller")
+
+    /**
      * True when an app other than [own] answers "open a document" on this device; [handlers]
      * are the package names that answer it. Then this app leaves that question alone.
      */
