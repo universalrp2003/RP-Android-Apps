@@ -328,7 +328,7 @@ class ScreensTest {
         tap("menu")
         tap("openAbout")
         await("aboutVersion")
-        assertTrue(shows("Version 0.2"))
+        assertTrue(shows("Version 0.3"))
         await("aboutPermissions")
         tapScrolled("openGuide")
         awaitThat { shows("The permission it asks for") }
