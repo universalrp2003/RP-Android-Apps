@@ -11,8 +11,11 @@ spec.loader.exec_module(publisher)
 
 
 class ApprovedCandidatePublisherTests(unittest.TestCase):
-    def test_only_the_two_owner_authorized_immutable_candidates_are_selectable(self):
-        self.assertEqual(set(publisher.CANDIDATES), {'appdisabler', 'tvguard'})
+    def test_only_the_owner_authorized_immutable_candidates_are_selectable(self):
+        self.assertEqual(set(publisher.CANDIDATES), {'appdisabler', 'tvguard', 'filemanager'})
+        workflow = (ROOT / '.github/workflows/publish-approved-tv-candidates.yml').read_text()
+        for app in publisher.CANDIDATES:
+            self.assertIn(f'          - {app}\n', workflow)
         for app, pin in publisher.CANDIDATES.items():
             with self.subTest(app=app):
                 approval = json.loads((ROOT / pin['authorization']).read_text())
@@ -39,6 +42,28 @@ class ApprovedCandidatePublisherTests(unittest.TestCase):
         self.assertEqual(approval['apk_sha256'], publisher.CANDIDATES['tvguard']['apk_sha256'])
         script = (ROOT / 'tools/publish_approved_tv_candidates.py').read_text()
         self.assertIn("is not pin['physical_device_test']", script)
+
+    def test_the_file_manager_is_published_without_the_install_permission(self):
+        pin = publisher.CANDIDATES['filemanager']
+        approval = json.loads((ROOT / pin['authorization']).read_text())
+        self.assertIs(pin['physical_device_test'], True)
+        self.assertEqual(approval['apk_sha256'], pin['apk_sha256'])
+        self.assertEqual(approval['apk_bytes'], pin['apk_bytes'])
+        self.assertEqual(approval['tag'], pin['tag'])
+        # Play Protect blocked 0.4, which carried the permission; the publisher refuses it.
+        self.assertEqual(pin['refused_permissions'], ('android.permission.REQUEST_INSTALL_PACKAGES',))
+        script = (ROOT / 'tools/publish_approved_tv_candidates.py').read_text()
+        self.assertIn("for permission in pin.get('refused_permissions', ()):", script)
+        # What the owner saw and what nobody saw stand next to each other.
+        note = approval['physical_device_test_note']
+        self.assertIn('This app looks safe', note)
+        self.assertIn('Not reported', note)
+        self.assertIn('television', note)
+        # The archive is taken apart by name: the file, its checksum line and two reports.
+        self.assertEqual(set(pin['bundle']), {pin['apk_name'], pin['apk_name'] + '.sha256', 'badging.txt', 'signer.txt'})
+        # The Store's feed builder finds a release by these two names.
+        self.assertEqual(pin['tag'], 'smart-file-manager-v' + pin['version'])
+        self.assertEqual(pin['apk_name'], 'Smart-File-Manager-v' + pin['version'] + '.apk')
 
     def test_precreated_release_tag_must_point_directly_to_pinned_source(self):
         tag = 'system-app-disabler-v0.5.5'

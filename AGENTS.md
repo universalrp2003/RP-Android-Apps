@@ -970,6 +970,19 @@ into the app: **"actually you can use the same data from that websites. it must 
   changing anything else. APK install on his TV stays open (appeal to Google, or a separate
   file for his TV only: his decision). When it is published he has offered screenshots: ask
   him for them then.
+- **0.5 accepted by Play Protect and approved for publication (15 December 2026).** On the
+  owner's phone Play Protect scanned 0.5 and showed "This app looks safe"; he wrote "All ok …
+  you can publish now everywhere … use this wanted screenshot for website and tamilan
+  application store". Published as `smart-file-manager-v0.5` with the `filemanager` pin of
+  `tools/publish_approved_tv_candidates.py` (same file as candidate run 49496818187; the
+  publisher refuses `REQUEST_INSTALL_PACKAGES`); order as for TV Guard. **He also reported that
+  "Open with another app" only showed the inside of the APK** (it went to CX File Explorer,
+  which shows a handed app file as an archive). Next version: correct or remove that button and
+  its sentence, and ask him about installation through Shizuku; he needs APK install on the
+  TV. Listing in the Tamilan Store needs a new Store version (a new app id is refused by
+  `LiveCatalog.validate` of the published Store, and `write_catalogs` pins 19 apps): that is a
+  separate Store round. His thirteen pictures of 0.5 show his own file counts, the phone's
+  home address and a transfer code; choose and crop before any goes to the website.
 - Left for later versions, each needing an owner decision first: `Android/data` through Shizuku,
   storage analysis and clean-up tools, a list of installed apps, a video player, a PDF viewer,
   answering "choose a folder" for other apps (a documents provider), network drives, cloud

@@ -1,0 +1,18 @@
+{
+  "owner_authorized": true,
+  "authorization": "On 15 December 2026, after installing the candidate on a phone and sending thirteen screenshots, the owner wrote: \"All ok but without apk installation how its not useful our like case , i will do multiple apk installation thats ok now you can publish now everywhere after few days use google play maybe remove the warning , use this wanted screenshot for website and tamilan application store\".",
+  "tag": "smart-file-manager-v0.5",
+  "version": "0.5",
+  "version_code": 5,
+  "source": "23a54eb76a48cae5c4379b61dcfde4a07d4c9887",
+  "candidate_run": 49496818187,
+  "artifact_id": 16859261456,
+  "artifact_name": "Smart-File-Manager-0.5-candidate",
+  "artifact_sha256": "c26c90a963bb726853627826813c73da83778dab53b153817117aa4e225bd18e",
+  "apk_sha256": "c3039848194d6c4358db01245f5b19abc931d1bf649cf9d6dd5b1c4d0c424aa6",
+  "apk_bytes": 8845770,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "physical_device_test": true,
+  "physical_device_test_note": "The owner downloaded the candidate archive from the run above and opened Smart-File-Manager-v0.5.apk from another file app (CX File Explorer) on one Android phone on 15 December 2026, over the installed 0.4. His screenshots show: the checksum file with c3039848194d6c4358db01245f5b19abc931d1bf649cf9d6dd5b1c4d0c424aa6; the other file app's dialog 'com.universalrp.smartfiles 0.5 (5), Installed version 0.4 (4)'; Google Play Protect 'App scan recommended. Play Protect hasn't seen this app before', and after the scan 'This app looks safe. You can continue to install it'; then, in the app, the home grid, the built-in picture viewer, Settings, About with 'Version 0.5' and three links, the Wi-Fi transfer page before and after it was switched on, and the dialog of an app file with 'Open with another app', 'Look inside' and 'Close'. He wrote 'All ok'. He also reported that 'Open with another app' opened the contents of the app file: the phone's only other app that takes app files (CX File Explorer) shows what is inside instead of installing; the release notes say so. Version 0.4, which carried REQUEST_INSTALL_PACKAGES, had been blocked by Play Protect on the same phone ('Harmful app blocked') earlier the same day. Not reported for 0.5: any television, a remote control, a file sent or taken over Wi-Fi, copying, moving, the recycle bin, archives, the Tamil texts, the file chooser for other apps. Play Protect's answer is the answer of one phone on one day; it is not a promise by Google for other phones or later days.",
+  "emulator_candidate_test": true
+}
