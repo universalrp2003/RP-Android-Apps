@@ -215,6 +215,21 @@ the https lines of the Wi-Fi screen were drawn in the emulator is not known: tha
 screen test runs only when the emulator has a local network address, and the run's log cannot
 be read from here.
 
+Run for 0.4: workflow run 49488162886 on 15 December 2026 (commit `bad4b12f5`): 104 unit tests,
+lint, the permission and signer checks, and all 22 emulator tests passed (4 engine, 16 screens,
+2 file chooser). The signed file of that run is 8,845,730 bytes, artifact
+`Smart-File-Manager-0.4-candidate`; it carries the nine permissions of 0.3 and
+`REQUEST_INSTALL_PACKAGES`. Two runs before it failed: 49486247572 did not compile (the new
+parameter of a list row took the place of the row's trailing buttons), and 49486716398 passed
+everything except one new screen test, which pressed Back before the opened screen was drawn
+and so closed the app; the test now waits, the app was not changed for it. What the emulator
+showed: a WAV file played and paused in the built-in player, a PNG was shown and stepped, a
+text file was changed and saved, the install dialog asked for Android's permission page, the
+home page kept its scroll place, the cursor returned to the opened folder and to the opened
+storage card when the emulator was put out of touch mode, and the chooser gave back exactly
+the ticked files with read access. What it did not show: Android's installer itself, any
+real television, a remote control, TV Bro, or PulseEQ taking songs from the chooser.
+
 An emulator run is not a phone test. The emulator cannot show whether the phone's Wi-Fi page
 opens on the owner's TV, what the TV's browser does at the certificate warning, nor how the
 colours look on a real screen.
