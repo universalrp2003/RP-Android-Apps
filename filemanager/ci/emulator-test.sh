@@ -15,7 +15,7 @@ adb shell appops set --uid "$PKG" MANAGE_EXTERNAL_STORAGE allow
 echo "STEP 3: run the tests on the emulator"
 gradle :filemanager:connectedDebugAndroidTest --no-daemon --stacktrace --max-workers=2
 
-echo "STEP 4: install the published 0.5, open it, and update it to the signed 0.6 without removing it"
+echo "STEP 4: install the published 0.5, open it, and update it to the signed 0.7 without removing it"
 adb uninstall "$PKG" || true
 adb install /tmp/filemanager-previous/Smart-File-Manager-v0.5.apk
 adb shell appops set --uid "$PKG" MANAGE_EXTERNAL_STORAGE allow
@@ -34,8 +34,8 @@ before="$(owner)"
 adb shell am force-stop "$PKG"
 adb shell input keyevent KEYCODE_HOME
 sleep 2
-adb install -r /tmp/filemanager/Smart-File-Manager-v0.6.apk
-new="$(state)"; grep -q "versionName=0.6" <<<"$new"
+adb install -r /tmp/filemanager/Smart-File-Manager-v0.7.apk
+new="$(state)"; grep -q "versionName=0.7" <<<"$new"
 after="$(owner)"
 test -n "$before" && test "$before" = "$after"
 # All files access given to 0.5 is still there after the update.

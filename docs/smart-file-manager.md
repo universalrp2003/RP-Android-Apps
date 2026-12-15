@@ -19,6 +19,54 @@ does nothing; a later version is the first that can announce an update. The noti
 | Commit marker | `[filemanager-…-only]` |
 | Android | 8.0 (API 26) and later |
 
+## Version 0.7 (candidate, not published)
+
+**The owner's test of the 0.6 candidate (15 December 2026, two pictures, 17:31 and 17:36).** He
+installed the 0.6 candidate on the phone. The Wi-Fi transfer page shows both new buttons, and
+"Address and code" sent the message to WhatsApp twice (codes 679 305 and 142 983); a third
+message held the address alone. In all three WhatsApp made a link of `192.168.10.100` only: the
+`http` before it and the `:8080` after it stayed plain text. A press on that link asks the
+phone at port 80, where nothing answers. His words: "not easy click and open, need to cut the
+text then paste". The sharing works; the link does not.
+
+What 0.7 changes:
+
+- **The message begins with a link of the official website**, for example
+  `https://universalrp2003.github.io/RP-Android-Apps/wifi.html#192-168-10-100-8080`. A message
+  app makes one whole link of an https address with a name. The page `site/wifi.html` reads the
+  part after `#` in the browser and goes on to `http://192.168.10.100:8080/`.
+- The part after `#` is never sent to the website (a browser keeps it to itself), and the page
+  fetches nothing. The page accepts only an address of a home network (10.x, 172.16 to 172.31,
+  192.168.x) with a port from 1024 up, so the link cannot send anyone to another website.
+  `core/WifiInvite.kt` holds the same rule; an address outside it is sent as in 0.6.
+- The plain address is still in the message, in the last line, for a device without internet:
+  the website's page cannot load there. WhatsApp will again make a half link of it; the line
+  says to type it.
+- The page uses `location.replace`, so the browser's Back button returns to the message.
+- Limits: the receiving device needs internet for the link, must be on the same Wi-Fi, and the
+  transfer must be on. When the phone cannot be reached the browser shows its own error page,
+  not a page of ours.
+- Why not another way: a port below 1024 (so that the half link would work) needs root; a name
+  service such as nip.io puts a third party between the two devices and many routers refuse
+  its answers; a `.local` name is not resolved by most Android browsers.
+
+Tests: 111 unit tests (six for the message and the link). Six browser tests in
+`tools/website-tests/usability.mjs` drive `wifi.html` in headless Chromium: it goes on to the
+phone's address (also when the page is served under the website's https address), accepts the
+three home ranges, refuses 25 other inputs without any request outside the website, is readable
+at four widths and at 200% text, passes the accessibility rules, and without JavaScript tells
+the person to type the address. Run in this workspace on 15 December 2026: 30 of 30 browser
+checks passed. Not tested anywhere: WhatsApp or an SMS app showing the new link, and a real
+phone browser going from the website page to a real phone.
+
+**Candidate run 49538673584** (15 December 2026, commit `3c265c57`): 111 unit tests, lint, the
+same nine permissions, the signer check, 22 emulator tests on Android 15 and the update from
+the published 0.5. File `Smart-File-Manager-v0.7.apk`, 8,845,770 bytes, SHA-256
+`c0f7e652c45ae14f95117ea03713b48a824260ac02d358d9ddeafca93f310650`; artifact
+`Smart-File-Manager-0.7-candidate` (id 16879099616, kept 30 days). Website checks run
+49538673583 on the same commit: 30 browser checks. The 0.6 candidate is replaced by this one and
+is not to be published.
+
 ## Version 0.6 (candidate, not published)
 
 Asked for by the owner on 15 December 2026 (16:29, with a picture of the Wi-Fi transfer page and

@@ -342,7 +342,7 @@ class ScreensTest {
         tap("menu")
         tap("openAbout")
         await("aboutVersion")
-        assertTrue(shows("Version 0.6"))
+        assertTrue(shows("Version 0.7"))
         await("aboutPermissions")
         // The links the owner kept for this app: the store, the website and the source.
         assertTrue(shows("Tamilan Store"))

@@ -310,6 +310,79 @@ try {
     assert.equal(await page.locator('details').first().evaluate(node=>node.open),true);
     assert.equal(await page.locator('#tamil').count(),1);
   }, {javaScriptEnabled:false});
+  // Smart File Manager sends wifi.html#192-168-10-100-8080 by message; the page goes on to the phone.
+  const phone = 'http://192.168.10.100:8080/';
+  await test('Wi-Fi link page goes on to the phone at a home address', async page => {
+    const asked = [];
+    await page.route(phone + '**', route => { asked.push(route.request().url()); return route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>phone</title><p id="phone">phone</p>' }); });
+    await page.goto(base + '/wifi.html#192-168-10-100-8080');
+    await page.waitForURL(phone);
+    assert.equal(await page.locator('#phone').innerText(), 'phone');
+    assert.deepEqual(asked, [phone]);
+    // The page replaced itself: Back leaves it behind instead of opening the phone again.
+    await page.goBack();
+    assert.equal(page.url(), 'about:blank', 'Back does not return to the link page');
+  });
+  await test('Wi-Fi link page goes from the https address of the website to the plain address of the phone', async page => {
+    // The published page is https and the phone answers in plain http. The page is served here under
+    // the website's real address from the local file; nothing is fetched from the internet.
+    const { readFile } = await import('node:fs/promises');
+    const live = 'https://universalrp2003.github.io/RP-Android-Apps/wifi.html';
+    const body = await readFile(path.resolve('site/wifi.html'), 'utf8');
+    await page.route(live, route => route.fulfill({ contentType: 'text/html; charset=utf-8', body }));
+    await page.route(phone + '**', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>phone</title><p id="phone">phone</p>' }));
+    await page.goto(live + '#192-168-10-100-8080');
+    await page.waitForURL(phone);
+    assert.equal(await page.locator('#phone').innerText(), 'phone');
+  }, { ignoreHTTPSErrors: true });
+  await test('Wi-Fi link page accepts the three home ranges, dots and a colon', async page => {
+    for (const [hash, want] of [['10-0-0-7-8080', 'http://10.0.0.7:8080/'], ['172-16-0-1-8081', 'http://172.16.0.1:8081/'], ['172-31-255-254-65535', 'http://172.31.255.254:65535/'], ['192.168.43.1:1024', 'http://192.168.43.1:1024/']]) {
+      await page.goto(base + '/wifi.html');
+      assert.equal(await page.evaluate(text => phoneAddress(text), hash), want, hash);
+    }
+  });
+  await test('Wi-Fi link page refuses every address that is not a phone on a home network', async page => {
+    const outside = [];
+    page.on('request', request => { if (new URL(request.url()).origin !== new URL(base).origin) outside.push(request.url()); });
+    const refused = ['', '8-8-8-8-8080', '192-168-10-100-80', '192-168-10-100-443', '192-168-10-100-70000', '192-168-10-100', '172-15-0-1-8080', '172-32-0-1-8080', '192-169-1-1-8080', '127-0-0-1-8080', '169-254-1-1-8080', '100-64-0-1-8080',
+      '256-168-1-1-8080', '0192-168-1-1-8080', '192-168-01-1-8080', '192-168-1-1-08080', 'example.com', 'https://example.com', '//example.com', '192-168-10-100-8080/x', '192-168-10-100-8080@example.com', '192-168-10-100-8080#x', ' 192-168-10-100-8080', 'javascript:alert(1)', '%31%39%32-168-10-100-8080'];
+    for (const hash of refused) {
+      await page.goto(base + '/wifi.html');
+      assert.equal(await page.evaluate(text => phoneAddress(text), hash), null, 'function refuses ' + JSON.stringify(hash));
+      await page.goto('about:blank');
+      await page.goto(base + '/wifi.html' + (hash ? '#' + hash : ''));
+      await page.locator('#missing').waitFor({ state: 'visible' });
+      assert.equal(await page.locator('#found').isVisible(), false, 'no button for ' + JSON.stringify(hash));
+      assert.equal(await page.locator('#open').getAttribute('href'), './');
+      assert.equal(new URL(page.url()).origin, new URL(base).origin);
+    }
+    assert.deepEqual(outside, []);
+  });
+  await test('Wi-Fi link page is readable at 320/390/768/1280, at 200% text, and accessible in both states', async page => {
+    await page.goto(base + '/wifi.html');
+    for (const state of ['missing', 'found']) {
+      await page.evaluate(shown => {
+        document.getElementById('missing').hidden = shown !== 'missing';
+        document.getElementById('found').hidden = shown !== 'found';
+        document.getElementById('address').textContent = 'http://192.168.100.100:65535';
+      }, state);
+      const result = await new AxeBuilder({ page }).withTags(['wcag2a','wcag2aa','wcag21aa','wcag22aa']).analyze();
+      assert.deepEqual(result.violations.map(item => ({ id: item.id, nodes: item.nodes.map(node => node.html) })), [], state);
+      for (const width of [320, 390, 768, 1280]) {
+        await page.setViewportSize({ width, height: 900 });
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, state + ' width ' + width);
+      }
+      await page.setViewportSize({ width: 320, height: 900 });
+      await page.evaluate(() => document.documentElement.style.fontSize = '200%');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, state + ' text scale');
+      await page.evaluate(() => document.documentElement.style.fontSize = '');
+    }
+  });
+  await test('Wi-Fi link page without JavaScript tells the person to type the address', async page => {
+    await page.goto(base + '/wifi.html#192-168-10-100-8080');
+    assert.match(await page.locator('body').innerText(), /This page needs JavaScript/);
+    assert.equal(new URL(page.url()).origin, new URL(base).origin);
+  }, { javaScriptEnabled: false });
   console.log(`${passed} browser checks passed.`);
   console.log('::notice title=Website browser verification::'+passed+' browser checks passed, including Oor guide mobile/text-scale, keyboard, Tamil, no-JS and accessibility.');
 } catch (error) {

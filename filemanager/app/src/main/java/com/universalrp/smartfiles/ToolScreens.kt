@@ -232,13 +232,15 @@ fun WifiScreen() {
                 Text(tr("அது கேட்கும்போது இந்தக் குறியீட்டை உள்ளிடவும்:", "When it asks, enter this code:"))
                 Text(server.code.chunked(3).joinToString(" "), fontSize = 34.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, modifier = Modifier.testTag("wifiCode"))
                 // The address by message (owner's request, 15 December 2026): the other person presses it instead of typing it.
+                // 0.7: the message carries a link of the official website that goes on to this address, because
+                // WhatsApp made a link of the number only and left the port out (owner's test of 0.6).
                 Wrap {
-                    OutlinedButton(onClick = { noSender = !Opening.shareText(context, WifiInvite.text(server.url, null, isTamil)) }, modifier = Modifier.padding(end = 10.dp).testTag("wifiShare")) { Text(tr("முகவரியைப் பகிர்", "Share the address")) }
-                    OutlinedButton(onClick = { noSender = !Opening.shareText(context, WifiInvite.text(server.url, server.code, isTamil)) }, modifier = Modifier.testTag("wifiShareCode")) { Text(tr("முகவரியும் குறியீடும்", "Address and code")) }
+                    OutlinedButton(onClick = { noSender = !Opening.shareText(context, WifiInvite.text(SisterApps.OFFICIAL_WEBSITE_URL, server.url, null, isTamil)) }, modifier = Modifier.padding(end = 10.dp).testTag("wifiShare")) { Text(tr("முகவரியைப் பகிர்", "Share the address")) }
+                    OutlinedButton(onClick = { noSender = !Opening.shareText(context, WifiInvite.text(SisterApps.OFFICIAL_WEBSITE_URL, server.url, server.code, isTamil)) }, modifier = Modifier.testTag("wifiShareCode")) { Text(tr("முகவரியும் குறியீடும்", "Address and code")) }
                 }
                 Note(tr(
-                    "முகவரியை SMS, WhatsApp அல்லது வேறு செயலி வழியாக அனுப்பலாம்; பெறுபவர் அதை அழுத்தினால் போதும். பரிமாற்றம் இயங்கும் வரை, முகவரியும் குறியீடும் உள்ளவர் பகிரப்பட்ட கோப்புறையைப் பார்க்கலாம்; குறியீட்டை அதைப் பார்க்கலாம் என்பவருக்கு மட்டும் அனுப்புங்கள்.",
-                    "Send the address by SMS, WhatsApp or any other app; the other person only has to press it. While the transfer is on, whoever has the address and the code can see the shared folder, so send the code only to someone who may.",
+                    "முகவரியை SMS, WhatsApp அல்லது வேறு செயலி வழியாக அனுப்பலாம்; பெறுபவர் செய்தியின் முதல் வரியில் உள்ள இணைப்பை அழுத்தினால் போதும். அந்த இணைப்பு அதிகாரப்பூர்வ இணையதளத்தின் ஒரு பக்கம்; அது உலாவியை இந்த முகவரிக்குக் கொண்டு செல்லும், அதற்கு அந்தக் கருவியில் இணையம் தேவை. பரிமாற்றம் இயங்கும் வரை, முகவரியும் குறியீடும் உள்ளவர் பகிரப்பட்ட கோப்புறையைப் பார்க்கலாம்; குறியீட்டை அதைப் பார்க்கலாம் என்பவருக்கு மட்டும் அனுப்புங்கள்.",
+                    "Send the address by SMS, WhatsApp or any other app; the other person only has to press the link in the first line of the message. That link is a page of the official website that takes the browser on to this address, so that device needs internet for it. While the transfer is on, whoever has the address and the code can see the shared folder, so send the code only to someone who may.",
                 ))
                 if (noSender) Text(tr("செய்தி அனுப்பக்கூடிய செயலி எதுவும் இந்தச் சாதனத்தில் இல்லை.", "No app on this device can send a message."), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("wifiNoSender"))
                 if (server.locked) Text(tr("பல தவறான குறியீடுகள் வந்ததால் பூட்டப்பட்டது. தொடர \"புதிய குறியீடு\" அழுத்தவும்.", "Locked after too many wrong codes. Press \"New code\" to go on."), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("wifiLocked"))
