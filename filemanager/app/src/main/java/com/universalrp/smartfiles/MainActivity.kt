@@ -128,6 +128,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         AppLanguageState.initialize(this)
         ui.access = Device.hasAccess(this)
+        ui.picker = Picker.settle(this)
         // What ended before this screen was opened is old news.
         for (job in Hub.engine.jobs) if (job.finished) told.add(job.id)
         Hub.listen(listener)
@@ -141,6 +142,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         Hub.uiVisible = true
+        ui.shown = true
     }
 
     override fun onResume() {
@@ -162,6 +164,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         Hub.uiVisible = false
+        // The built-in audio player stops here: it has no part that runs in the background.
+        ui.shown = false
         super.onStop()
     }
 
@@ -191,6 +195,9 @@ private fun Root() {
                         is Screen.Archive -> ArchiveScreen(screen.file)
                         Screen.Settings -> SettingsScreen()
                         Screen.About -> AboutScreen()
+                        is Screen.Picture -> PictureScreen(screen.file)
+                        is Screen.Sound -> SoundScreen(screen.file)
+                        is Screen.Words -> WordsScreen(screen.file)
                         Screen.Guide -> GuideScreen(SmartGuide.content, isTamil, onBack = { ui.pop() })
                     }
                 }

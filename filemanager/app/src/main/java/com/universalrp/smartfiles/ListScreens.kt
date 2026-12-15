@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -29,6 +30,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,9 +59,17 @@ import java.io.File
 
 /** A list of files from anywhere on the phone, with the same ticking and actions as a folder. */
 @Composable
-private fun FoundList(list: List<Item>, modifier: Modifier, onApk: (File) -> Unit) {
+private fun FoundList(list: List<Item>, modifier: Modifier, place: String, onApk: (File) -> Unit) {
     val context = LocalContext.current
-    LazyColumn(modifier.testTag("fileList")) {
+    // The list comes back where it was left, after a file was looked at or another screen was opened.
+    val state = remember(place) {
+        val saved = ui.listPlaces[place]
+        LazyListState(saved?.first ?: 0, saved?.second ?: 0)
+    }
+    DisposableEffect(place) {
+        onDispose { ui.listPlaces[place] = state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset }
+    }
+    LazyColumn(modifier.testTag("fileList"), state = state) {
         items(list, key = { it.ref }) { item ->
             val selecting = ui.selected.isNotEmpty()
             FileRow(
@@ -73,6 +83,7 @@ private fun FoundList(list: List<Item>, modifier: Modifier, onApk: (File) -> Uni
                     }
                 },
                 onLong = { ui.toggle(item) },
+                place = place,
             )
         }
     }
@@ -104,7 +115,7 @@ fun KindScreen(category: Category?) {
                 tr("இங்கே எதுவும் இல்லை. புதிய கோப்புகள் ஆண்ட்ராய்டின் பட்டியலில் சேர சிறிது நேரம் ஆகலாம்.", "Nothing here. New files can take a moment to reach Android's index."),
                 modifier = Modifier.weight(1f).padding(24.dp).testTag("emptyKind"), color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            else -> FoundList(shown, Modifier.weight(1f)) { apk = it }
+            else -> FoundList(shown, Modifier.weight(1f), "kind:" + (category?.name ?: "recent")) { apk = it }
         }
         if (ui.selected.isNotEmpty()) SelectionBar(folder = null)
     }
@@ -114,7 +125,8 @@ fun KindScreen(category: Category?) {
 @Composable
 fun SearchScreen() {
     val here = ui.current?.path?.takeIf { File(it).isDirectory }
-    var query by remember { mutableStateOf("") }
+    // Kept in the app's state: after a found file was looked at, the search is still there.
+    val query = ui.searchQuery
     var everywhere by remember { mutableStateOf(here == null) }
     var results by remember { mutableStateOf(listOf<Item>()) }
     var searching by remember { mutableStateOf(false) }
@@ -159,7 +171,7 @@ fun SearchScreen() {
     Column(Modifier.fillMaxSize()) {
         Bar(tr("தேடு", "Search"), onBack = { if (ui.selected.isNotEmpty()) ui.selected.clear() else ui.pop() })
         OutlinedTextField(
-            value = query, onValueChange = { query = it }, singleLine = true,
+            value = query, onValueChange = { ui.searchQuery = it }, singleLine = true,
             label = { Text(tr("கோப்பு அல்லது கோப்புறையின் பெயர்", "Name of a file or folder")) },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).testTag("searchField"),
         )
@@ -178,7 +190,7 @@ fun SearchScreen() {
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp).testTag("searchStatus"),
         )
-        FoundList(results, Modifier.weight(1f)) { apk = it }
+        FoundList(results, Modifier.weight(1f), "search") { apk = it }
         if (ui.selected.isNotEmpty()) SelectionBar(folder = null)
     }
     apk?.let { file -> ApkDialog(file) { apk = null } }

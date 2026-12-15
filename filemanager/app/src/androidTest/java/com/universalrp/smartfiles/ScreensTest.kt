@@ -1,5 +1,10 @@
 package com.universalrp.smartfiles
 
+import android.graphics.Bitmap
+import androidx.compose.foundation.ScrollState
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
@@ -8,6 +13,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -59,6 +65,11 @@ class ScreensTest {
             ui.bookmarks = emptyList()
             ui.theme = ThemeChoice.DAY_NIGHT
             Hub.store.theme = ThemeChoice.DAY_NIGHT
+            // The app remembers where each page was; every test starts from the top.
+            ui.homeScroll = ScrollState(0)
+            ui.listPlaces.clear()
+            ui.lastOpened.clear()
+            ui.searchQuery = ""
             Hub.engine.clearFinished()
         }
     }
@@ -225,7 +236,7 @@ class ScreensTest {
         hold("row:Trip.zip")
         await("actExtract")
         // Extract and every other action are on the screen at once.
-        for (tag in listOf("actExtract", "actCopy", "actMove", "actDelete", "actRename", "actShare", "actCompress", "actDetails")) node(tag).assertIsDisplayed()
+        for (tag in listOf("actExtract", "actCopy", "actMove", "actDelete", "actRename", "actShare", "actOpenWith", "actAsText", "actCompress", "actDetails")) node(tag).assertIsDisplayed()
         tap("actExtract")
         awaitThat { File(dir, "Trip/Trip/day1.txt").isFile || File(dir, "Trip/day1.txt").isFile }
         settle()
@@ -328,7 +339,7 @@ class ScreensTest {
         tap("menu")
         tap("openAbout")
         await("aboutVersion")
-        assertTrue(shows("Version 0.3"))
+        assertTrue(shows("Version 0.4"))
         await("aboutPermissions")
         tapScrolled("openGuide")
         awaitThat { shows("The permission it asks for") }
@@ -339,5 +350,183 @@ class ScreensTest {
         await("grant")
         rule.runOnUiThread { ui.access = true }
         await("pathBar")
+    }
+
+    private fun focused(tag: String): Boolean =
+        rule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().any { it.config.getOrNull(SemanticsProperties.Focused) == true }
+    /** The Back key. The screen is drawn first: a screen that is not there yet cannot take the key, and the app would close. */
+    private fun back() {
+        rule.waitForIdle()
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+    }
+
+    @Test fun aTextFileOpensInsideIsChangedAndSaved() {
+        val notes = File(dir, "notes.txt")
+        notes.writeText("first line\nsecond line\n")
+        // Not text in UTF-8: it may be read here, and it must not be changed here.
+        File(dir, "old.txt").writeBytes(byteArrayOf(0x41, 0xE9.toByte(), 0x42, 0x0A))
+        open(dir)
+        tap("row:notes.txt")
+        await("textShown")
+        awaitThat { shows("second line") }
+        tap("textEdit")
+        type("textField", "changed here")
+        tap("textSave")
+        awaitThat { notes.readText() == "changed here" }
+        await("textShown")
+        awaitThat { shows("changed here") }
+        assertFalse("no half-written file is left beside it", dir.list()!!.any { it.endsWith(".part") })
+        back()
+        await("row:notes.txt")
+
+        tap("row:old.txt")
+        await("textReadOnly")
+        assertFalse(exists("textEdit"))
+        back()
+        await("row:old.txt")
+        assertEquals(4L, File(dir, "old.txt").length())
+    }
+
+    @Test fun aChangedTextAsksBeforeItIsLeft() {
+        val notes = File(dir, "list.txt")
+        notes.writeText("milk")
+        open(dir)
+        tap("row:list.txt")
+        tap("textEdit")
+        type("textField", "milk, rice")
+        back()
+        await("textDiscard")
+        tap("textStay")
+        await("textField")
+        back()
+        tap("textDiscard")
+        await("row:list.txt")
+        assertEquals("milk", notes.readText())
+    }
+
+    @Test fun aPictureOpensInsideAndStepsToTheNext() {
+        for ((name, width) in listOf("a.png" to 40, "b.png" to 64)) {
+            val bitmap = Bitmap.createBitmap(width, 30, Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(0xFF0B6B62.toInt())
+            File(dir, name).outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        File(dir, "broken.png").writeText("this is not a picture")
+        open(dir)
+        tap("row:a.png")
+        await("pictureShown")
+        awaitThat { shows("40 × 30") }
+        awaitThat { shows("1 / 3") }
+        tap("pictureLarger")
+        tap("pictureSmaller")
+        tap("viewNext")
+        awaitThat { shows("64 × 30") }
+        tap("viewNext")
+        // A file that only has a picture's name says so, and offers another app.
+        await("pictureFailed")
+        back()
+        await("row:a.png")
+    }
+
+    @Test fun aSongPlaysInsideAndPauses() {
+        // Twenty seconds of silence as a plain WAV file: 8000 samples a second, one channel, 16 bits.
+        val samples = 160000
+        val header = java.nio.ByteBuffer.allocate(44).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        header.put("RIFF".toByteArray()).putInt(36 + samples * 2).put("WAVE".toByteArray())
+        header.put("fmt ".toByteArray()).putInt(16).putShort(1).putShort(1).putInt(8000).putInt(16000).putShort(2).putShort(16)
+        header.put("data".toByteArray()).putInt(samples * 2)
+        for (name in listOf("one.wav", "two.wav")) File(dir, name).writeBytes(header.array() + ByteArray(samples * 2))
+        open(dir)
+        tap("row:one.wav")
+        await("soundSeek")
+        awaitThat { shows("0:20") }
+        assertFalse(exists("soundFailed"))
+        awaitThat { shows("1 / 2") }
+        await("soundPause")
+        tap("soundPause")
+        await("soundPlay")
+        tap("soundNext")
+        awaitThat { shows("2 / 2") }
+        back()
+        await("row:one.wav")
+    }
+
+    @Test fun anAppFileOffersAndroidsInstaller() {
+        File(dir, "demo.apk").writeText("not a real app file")
+        File(dir, "bundle.xapk").writeText("not a real bundle")
+        open(dir)
+        tap("row:demo.apk")
+        await("apkInstall")
+        await("apkInside")
+        // On a fresh device Android has not allowed this app as a source: the dialog says how, and opens nothing by itself.
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        assertFalse(Opening.mayInstall(context))
+        tap("apkInstall")
+        await("apkAllow")
+        assertFalse(exists("apkInstall"))
+        tap("apkClose")
+        await("row:bundle.xapk")
+        tap("row:bundle.xapk")
+        await("apkInside")
+        assertFalse("a bundle of several parts cannot be handed to the installer", exists("apkInstall"))
+        tap("apkClose")
+    }
+
+    @Test fun theToolsStandInTheGridAndHomeStaysWhereItWas() {
+        // Enough bookmarks to make the home page longer than the screen.
+        val folders = (1..10).map { File(dir, "Folder $it").apply { mkdirs() } }
+        rule.runOnUiThread { for (folder in folders) ui.setBookmark(folder.path, true) }
+        try {
+            await("volume:primary")
+            assertTrue("the tools belong to the same block as the kinds of files", shows("வகைகளும் கருவிகளும்"))
+            for (tag in listOf("recent", "openBin", "openWifi", "openTasks", "homeSettings")) await(tag)
+            tapScrolled("openBin")
+            await("binKeeps")
+            back()
+            tapScrolled("openTasks")
+            awaitThat { ui.screen == Screen.Tasks }
+            back()
+            tapScrolled("homeSettings")
+            await("langTamil")
+            var before = 0
+            rule.runOnUiThread { before = ui.homeScroll.value }
+            assertTrue("the page had to be moved to reach Settings", before > 0)
+            back()
+            await("homeSettings")
+            rule.waitForIdle()
+            var after = -1
+            rule.runOnUiThread { after = ui.homeScroll.value }
+            assertEquals("home is where it was left", before, after)
+            node("homeSettings").assertIsDisplayed()
+        } finally {
+            rule.runOnUiThread { for (folder in folders) ui.setBookmark(folder.path, false) }
+        }
+    }
+
+    @Test fun theCursorComesBackToWhatWasOpened() {
+        // The folder that is opened is neither the first row nor the last one.
+        for (name in listOf("a-first", "inner", "z-last")) File(dir, name).mkdirs()
+        File(dir, "zebra.bin").writeText("z")
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        // As with a TV remote: no finger, so a row can hold the cursor.
+        instrumentation.setInTouchMode(false)
+        try {
+            await("volume:primary")
+            node("volume:primary").performSemanticsAction(SemanticsActions.OnClick)
+            await("pathBar")
+            back()
+            await("volume:primary")
+            awaitThat { focused("volume:primary") }
+
+            open(dir)
+            await("row:inner")
+            node("row:inner").performSemanticsAction(SemanticsActions.OnClick)
+            await("emptyFolder")
+            back()
+            await("row:inner")
+            awaitThat { focused("row:inner") }
+            assertFalse(focused("row:a-first"))
+        } finally {
+            instrumentation.setInTouchMode(true)
+        }
     }
 }

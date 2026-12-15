@@ -329,6 +329,80 @@ class WifiServerTest {
         assertEquals(0, shared.list()!!.size)
     }
 
+    private fun ticketFor(path: String): String {
+        val r = call("POST", "/api/ticket?path=$path")
+        assertEquals(200, r.status)
+        return Regex("\"ticket\":\"([0-9a-f]{32})\"").find(r.text)!!.groupValues[1]
+    }
+
+    @Test fun aTicketFetchesItsOneFileWithoutTheSignInAndMoreThanOnce() {
+        val s = start(); signIn(s)
+        t.file("shared/song.mp3", "0123456789"); t.file("shared/other.txt", "other")
+        val word = ticketFor("/song.mp3")
+        // A browser's downloader asks again after the browser itself has asked, and carries no cookie.
+        repeat(2) {
+            val got = call("GET", "/dl?ticket=$word", auth = false)
+            assertEquals(200, got.status); assertEquals("0123456789", got.text)
+            assertTrue(got.headers["content-disposition"]!!.startsWith("attachment;"))
+            assertEquals("application/octet-stream", got.headers["content-type"])
+        }
+        val rest = call("GET", "/dl?ticket=$word", headers = mapOf("Range" to "bytes=4-"), auth = false)
+        assertEquals(206, rest.status); assertEquals("456789", rest.text)
+        // The ticket names its file: a path beside it changes nothing, and it opens no list.
+        assertEquals("0123456789", call("GET", "/dl?ticket=$word&path=/other.txt", auth = false).text)
+        assertEquals(401, call("GET", "/api/list?path=/&ticket=$word", auth = false).status)
+        assertEquals(403, call("GET", "/dl?ticket=" + "0".repeat(32), auth = false).status)
+        assertEquals(403, call("GET", "/dl?ticket=", auth = false).status)
+    }
+
+    @Test fun aTicketIsGivenOnlyToTheSignedInPageAndOnlyForAFileInTheSharedFolder() {
+        val s = start()
+        t.file("shared/a.txt", "a"); t.dir("shared/Folder"); t.file("shared/.hidden.txt", "h"); t.file("secret.txt", "s")
+        assertEquals(401, call("POST", "/api/ticket?path=/a.txt").status)
+        signIn(s)
+        assertEquals(405, call("GET", "/api/ticket?path=/a.txt").status)
+        assertEquals(403, call("POST", "/api/ticket?path=/a.txt", headers = mapOf("X-SFM-Token" to "wrong")).status)
+        assertEquals(403, call("POST", "/api/ticket?path=/a.txt", headers = mapOf("Origin" to "http://evil.example")).status)
+        assertEquals(404, call("POST", "/api/ticket?path=/Folder").status)
+        assertEquals(404, call("POST", "/api/ticket?path=/.hidden.txt").status)
+        assertEquals(404, call("POST", "/api/ticket?path=/../secret.txt").status)
+        assertEquals(404, call("POST", "/api/ticket?path=/missing.txt").status)
+        assertEquals(200, call("POST", "/api/ticket?path=/a.txt").status)
+    }
+
+    @Test fun aTicketRunsOutAfterTenMinutesAtSignOutAndAtANewCode() {
+        val s = start(); signIn(s)
+        t.file("shared/a.txt", "a")
+        var clock = 1_000_000L
+        s.now = { clock }
+        val timed = ticketFor("/a.txt")
+        clock += WifiServer.TICKET_MS
+        assertEquals(200, call("GET", "/dl?ticket=$timed", auth = false).status)
+        clock += 1
+        assertEquals(403, call("GET", "/dl?ticket=$timed", auth = false).status)
+
+        val left = ticketFor("/a.txt")
+        assertEquals(200, call("POST", "/api/logout").status)
+        assertEquals(403, call("GET", "/dl?ticket=$left", auth = false).status)
+
+        cookie = ""; token = ""
+        signIn(s)
+        val renewed = ticketFor("/a.txt")
+        s.renewCode()
+        assertEquals(403, call("GET", "/dl?ticket=$renewed", auth = false).status)
+    }
+
+    @Test fun aTicketDoesNotReachAFileThatWasTakenAwayOrHiddenAfterwards() {
+        val s = start(); signIn(s)
+        val file = t.file("shared/a.txt", "a")
+        val word = ticketFor("/a.txt")
+        assertTrue(file.renameTo(File(shared, ".a.txt")))
+        assertEquals(404, call("GET", "/dl?ticket=$word", auth = false).status)
+        assertTrue(File(shared, ".a.txt").delete())
+        t.dir("shared/a.txt")
+        assertEquals(404, call("GET", "/dl?ticket=$word", auth = false).status)
+    }
+
     @Test fun signingOutEndsTheSession() {
         val s = start(); signIn(s)
         assertEquals(200, call("POST", "/api/logout").status)

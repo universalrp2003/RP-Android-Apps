@@ -1,4 +1,4 @@
-name: Smart File Manager 0.3 candidate (no publication)
+name: Smart File Manager 0.4 candidate (no publication)
 on:
   push:
     branches: ["arena/**"]
@@ -45,18 +45,21 @@ jobs:
           import xml.etree.ElementTree as ET
           cases = [c for p in Path('filemanager/app/build/test-results/testDebugUnitTest').glob('*.xml') for c in ET.parse(p).getroot().iter('testcase')]
           bad = [c.get('name') for c in cases if c.find('failure') is not None or c.find('error') is not None or c.find('skipped') is not None]
-          assert len(cases) >= 86 and not bad, (len(cases), bad)
+          assert len(cases) >= 104 and not bad, (len(cases), bad)
           print('::notice title=File engine unit tests::' + str(len(cases)) + ' tests passed')
           PY
       - name: Verify signed candidate identity and permissions
         run: |
           set -euo pipefail
           mkdir -p /tmp/filemanager
-          cp filemanager/app/build/outputs/apk/release/*.apk /tmp/filemanager/Smart-File-Manager-v0.3.apk
+          cp filemanager/app/build/outputs/apk/release/*.apk /tmp/filemanager/Smart-File-Manager-v0.4.apk
           tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
-          "$tools/aapt" dump badging /tmp/filemanager/Smart-File-Manager-v0.3.apk > /tmp/filemanager/badging.txt
-          grep -q "package: name='com.universalrp.smartfiles' versionCode='3' versionName='0.3'" /tmp/filemanager/badging.txt
+          "$tools/aapt" dump badging /tmp/filemanager/Smart-File-Manager-v0.4.apk > /tmp/filemanager/badging.txt
+          grep -q "package: name='com.universalrp.smartfiles' versionCode='4' versionName='0.4'" /tmp/filemanager/badging.txt
           ! grep -q application-debuggable /tmp/filemanager/badging.txt
+          # A television shows the app on its home screen and does not ask for a touch screen.
+          grep -q "leanback-launchable-activity" /tmp/filemanager/badging.txt
+          grep -q "uses-feature-not-required: name='android.hardware.touchscreen'" /tmp/filemanager/badging.txt
           python3 - <<'PY'
           import re
           from pathlib import Path
@@ -71,6 +74,9 @@ jobs:
               'android.permission.FOREGROUND_SERVICE_DATA_SYNC',
               'android.permission.POST_NOTIFICATIONS',
               'android.permission.WAKE_LOCK',
+              # Since 0.4, by the owner's decision of 15 December 2026: lets Android open its own
+              # installer for an app file the person chose. See docs/smart-file-manager.md.
+              'android.permission.REQUEST_INSTALL_PACKAGES',
               # Added by AndroidX for receivers that only this app may reach; it grants nothing outside the app.
               'com.universalrp.smartfiles.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION',
           }
@@ -79,12 +85,12 @@ jobs:
           assert found == wanted, 'permissions differ: extra ' + str(sorted(found - wanted)) + ' missing ' + str(sorted(wanted - found))
           print('::notice title=Permissions::' + ', '.join(sorted(p.split('.')[-1] for p in found)))
           PY
-          "$tools/apksigner" verify --print-certs /tmp/filemanager/Smart-File-Manager-v0.3.apk > /tmp/filemanager/signer.txt
+          "$tools/apksigner" verify --print-certs /tmp/filemanager/Smart-File-Manager-v0.4.apk > /tmp/filemanager/signer.txt
           grep -qi 'certificate SHA-256 digest: 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d' /tmp/filemanager/signer.txt
-          (cd /tmp/filemanager && sha256sum Smart-File-Manager-v0.3.apk > Smart-File-Manager-v0.3.apk.sha256)
-          echo "::notice title=Candidate APK::$(cat /tmp/filemanager/Smart-File-Manager-v0.3.apk.sha256) $(stat -c %s /tmp/filemanager/Smart-File-Manager-v0.3.apk) bytes"
+          (cd /tmp/filemanager && sha256sum Smart-File-Manager-v0.4.apk > Smart-File-Manager-v0.4.apk.sha256)
+          echo "::notice title=Candidate APK::$(cat /tmp/filemanager/Smart-File-Manager-v0.4.apk.sha256) $(stat -c %s /tmp/filemanager/Smart-File-Manager-v0.4.apk) bytes"
       - run: sudo chmod a+rw /dev/kvm
-      - name: Exercise files, archives, the recycle bin and Wi-Fi transfer on Android 15
+      - name: Exercise files, the built-in viewers, the file chooser and Wi-Fi transfer on Android 15
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2 (SHA-pinned)
         timeout-minutes: 30
         with:
@@ -101,14 +107,14 @@ jobs:
           from pathlib import Path
           import xml.etree.ElementTree as ET
           roots = [ET.parse(p).getroot() for p in Path('filemanager/app/build/outputs/androidTest-results').rglob('*.xml')]
-          for name, count in (('EngineOnDeviceTest', 4), ('ScreensTest', 9)):
+          for name, count in (('EngineOnDeviceTest', 4), ('ScreensTest', 16), ('PickTest', 2)):
               cases = [c for root in roots for c in root.iter('testcase') if name in c.get('classname', '')]
               assert len(cases) == count and all(c.find('failure') is None and c.find('error') is None and c.find('skipped') is None for c in cases), name + ' missing or failed'
               print('::notice title=Emulator tests::' + name + ' passed ' + str(count) + ' tests')
           PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         with:
-          name: Smart-File-Manager-0.3-candidate
+          name: Smart-File-Manager-0.4-candidate
           path: /tmp/filemanager/
           retention-days: 30
           if-no-files-found: error

@@ -17,6 +17,7 @@ button.danger { color: var(--bad); }
 #loginForm { display: grid; gap: .6rem; }
 #code { font-size: 1.8rem; letter-spacing: .3em; text-align: center; padding: .4rem; border: 1px solid var(--line); border-radius: 8px; background: var(--page); color: var(--ink); width: 100%; }
 #loginMsg, #msg { color: var(--bad); min-height: 1.5em; }
+#msg.good { color: var(--accent); font-weight: 600; }
 .note { color: var(--soft); font-size: .92rem; }
 #crumbs { display: flex; flex-wrap: wrap; gap: .25rem; align-items: center; margin-bottom: .75rem; }
 #crumbs button { min-height: 36px; padding: .2rem .6rem; }
@@ -40,4 +41,4 @@ td.actions button { min-height: 34px; padding: .15rem .55rem; margin-left: .25re
 a.entry { text-decoration: none; }
 a.entry:hover, .entry:hover { text-decoration: underline; }
 .kind { display: inline-block; width: 1.6em; }
-@media (max-width: 600px) { td.date, #thDate { display: none; } }
+@media (max-width: 600px) { td.date, #thDate { display: none; } td.actions { white-space: normal; } td.actions button { margin-top: .15rem; } }

@@ -920,8 +920,14 @@ into the app: **"actually you can use the same data from that websites. it must 
   marker `[filemanager-…-only]`). The record is `docs/smart-file-manager.md`.
 - **It is a candidate, not published.** Do not add it to `SisterApps.kt`, the website or the
   Tamilan Store catalogue until the owner has tried it on a phone and asks for publication.
-- It must never install apps or request `REQUEST_INSTALL_PACKAGES`. The workflow fails when the
-  release file carries a permission that is not in the table in `docs/smart-file-manager.md`.
+- Until 0.3 it never requested `REQUEST_INSTALL_PACKAGES`. **The owner reversed that on
+  15 December 2026** ("no apk install function it must needed"; asked again, he chose "add the
+  permission, show an Install button", after being told that Play Protect blocked Elderly
+  Launcher and Podcast Player while they carried it, cause never proven). Since 0.4 "Install"
+  hands the file to Android's own installer. It must still never install by itself, silently,
+  or as its own updater. If Play Protect blocks Smart File Manager, take the permission out
+  first. The workflow fails when the release file carries a permission that is not in the table
+  in `docs/smart-file-manager.md`.
 - The Wi-Fi address the phone shows is plain HTTP. The warning on the phone before the start
   button, and the guide topic that repeats it, must stay as long as that is true.
 - 0.2 (owner's test of 0.1 on a phone and a TV box, 15 December 2026): language and colours are
@@ -941,9 +947,21 @@ into the app: **"actually you can use the same data from that websites. it must 
   "Details" → "Continue. I understand the risk" at the warning and its GeckoView engine offers
   no way on. That was read, not run, and the owner has **not yet reported** a try of 0.3 on the
   TV; ask for that result before building further on it.
+- 0.4 (owner's try of 0.3 with TV Bro, and his removal of CX File Explorer from the TV,
+  15 December 2026): a "Download" button per file on the Wi-Fi page with ten-minute download
+  tickets (`/api/ticket`, `/dl?ticket=`; in TV Bro over https the downloaded file travels
+  plain, and the page says so); "Install" for app files; built-in picture viewer, audio player
+  and text editor (`Viewers.kt`, `core/TextFiles.kt`); the four tools inside the home grid;
+  the scroll place and the remote's cursor come back after a return (`returnFocus` in `Ui.kt`);
+  a television launcher entry; and a file chooser for other apps (`PickActivity.kt`), which
+  answers "open a document" only on a device where nothing else does (`Picker.kt`). The
+  owner's PulseEQ playlist on the TV held addresses of CX File Explorer and cannot play again;
+  he has to add the songs again. **None of 0.4 was tried on his TV or in TV Bro**; ask for
+  that result first. PulseEQ was not changed.
 - Left for later versions, each needing an owner decision first: `Android/data` through Shizuku,
-  storage clean-up tools, a television layout, network drives, cloud storage, RAR, archive
-  passwords.
+  storage analysis and clean-up tools, a list of installed apps, a video player, a PDF viewer,
+  answering "choose a folder" for other apps (a documents provider), network drives, cloud
+  storage, RAR, archive passwords.
 
 ### TV Guard — owner instruction for the next build (15 December 2026)
 

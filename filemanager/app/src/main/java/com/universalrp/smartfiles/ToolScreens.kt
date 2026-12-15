@@ -338,6 +338,15 @@ fun SettingsScreen() {
                 }
             }
             Gap()
+            Text(tr("மற்ற செயலிகளுக்குக் கோப்புத் தேர்வு", "Choosing files for other apps"), fontWeight = FontWeight.SemiBold)
+            Note(if (ui.picker) tr(
+                "இந்தச் சாதனத்தில் \"ஆவணத்தைத் திற\" என்பதற்குப் பதில் சொல்லும் வேறு செயலி இல்லை. அதனால், இசை இயக்கி போன்ற ஒரு செயலி கோப்புகளைக் கேட்கும்போது இந்தச் செயலியின் தேர்வுப் பக்கம் திறக்கும். நீங்கள் தேர்ந்தெடுக்கும் கோப்புகளை மட்டும் அந்தச் செயலி படிக்க முடியும்.",
+                "No other app on this device answers \"open a document\". So when an app such as a music player asks for files, this app's chooser opens. That app can read only the files you choose.",
+            ) else tr(
+                "இந்தச் சாதனத்தில் \"ஆவணத்தைத் திற\" என்பதற்கு ஆண்ட்ராய்டின் சொந்தக் கோப்புச் செயலி பதில் சொல்கிறது; இந்தச் செயலி அதில் தலையிடாது. ஒரு செயலி \"கோப்பை இணை\" எனக் கேட்கும்போது மட்டும் இதைத் தேர்வுகளில் காணலாம்.",
+                "On this device Android's own Files app answers \"open a document\", and this app stays out of it. It appears as a choice only when an app asks to attach a file.",
+            ), "pickerNote")
+            Gap()
             HorizontalDivider()
             TextButton(onClick = { ui.push(Screen.Guide) }, modifier = Modifier.testTag("settingsGuide")) { Text(tr("பயன்பாட்டு வழிகாட்டி", "How to use")) }
             TextButton(onClick = { ui.push(Screen.About) }, modifier = Modifier.testTag("settingsAbout")) { Text(tr("இந்தச் செயலி பற்றி", "About")) }
@@ -368,8 +377,8 @@ fun AboutScreen() {
 
             Text(tr("இந்தச் செயலி கேட்கும் அனுமதிகள்", "The permissions this app asks for"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(tr(
-                "• அனைத்துக் கோப்புகளுக்கும் அணுகல்: கோப்புறைகளைக் காட்டவும், நகலெடுக்க, நகர்த்த, நீக்கவும். கோப்புகள் போனை விட்டு வெளியேறாது.\n• இணையம் (வலை அணுகல்): வைஃபை பரிமாற்றப் பக்கத்தை உங்கள் உள்ளூர் வலையில் வழங்கவும், செயலி இணையதளத்தில் வெளியிடப்பட்ட பின், நாளுக்கு ஒரு முறை புதிய பதிப்பு உள்ளதா என அதிகாரப்பூர்வ இணையதளத்தில் பார்க்கவும் மட்டும்.\n• அறிவிப்புகள், பின்னணிச் சேவை: நீண்ட நகலெடுப்பு நடக்கும்போதும் வைஃபை பரிமாற்றம் இயங்கும்போதும் அதைக் காட்ட.\n• போனை விழித்திருக்க வைத்தல்: திரை அணைந்தாலும் நீண்ட நகலெடுப்பும் வைஃபை பரிமாற்றமும் நிற்காமல் இருக்க. அத்தகைய வேலை நடக்கும்போது மட்டுமே இது பயன்படும்.\n• செயலிகளை நிறுவும் அனுமதி கேட்கப்படவில்லை; இந்தச் செயலி APK கோப்புகளை நிறுவாது.",
-                "• All files access: to show folders and to copy, move and delete. The files do not leave the phone.\n• Internet (network access): only to serve the Wi-Fi transfer page on your local network, and, once the app has been published on the website, to look there once a day for a newer version.\n• Notifications and a background service: to show a long copy, or the Wi-Fi transfer, while it runs.\n• Keeping the phone awake: so that a long copy and the Wi-Fi transfer do not stop when the screen goes off. It is used only while such work runs.\n• The permission to install apps is not asked for; this app does not install APK files.",
+                "• அனைத்துக் கோப்புகளுக்கும் அணுகல்: கோப்புறைகளைக் காட்டவும், நகலெடுக்க, நகர்த்த, நீக்கவும். கோப்புகள் போனை விட்டு வெளியேறாது.\n• இணையம் (வலை அணுகல்): வைஃபை பரிமாற்றப் பக்கத்தை உங்கள் உள்ளூர் வலையில் வழங்கவும், செயலி இணையதளத்தில் வெளியிடப்பட்ட பின், நாளுக்கு ஒரு முறை புதிய பதிப்பு உள்ளதா என அதிகாரப்பூர்வ இணையதளத்தில் பார்க்கவும் மட்டும்.\n• அறிவிப்புகள், பின்னணிச் சேவை: நீண்ட நகலெடுப்பு நடக்கும்போதும் வைஃபை பரிமாற்றம் இயங்கும்போதும் அதைக் காட்ட.\n• போனை விழித்திருக்க வைத்தல்: திரை அணைந்தாலும் நீண்ட நகலெடுப்பும் வைஃபை பரிமாற்றமும் நிற்காமல் இருக்க. அத்தகைய வேலை நடக்கும்போது மட்டுமே இது பயன்படும்.\n• செயலிகளை நிறுவக் கேட்கும் அனுமதி: செயலிக் கோப்பில் (APK) \"நிறுவு\" அழுத்தும்போது, ஆண்ட்ராய்டு தன் சொந்த நிறுவியைத் திறக்க. இந்தச் செயலி தானாக எதையும் நிறுவாது: முதலில் ஆண்ட்ராய்டின் பக்கத்தில் இதை ஒரு மூலமாக நீங்கள் அனுமதிக்க வேண்டும்; பிறகு ஆண்ட்ராய்டின் நிறுவி அந்தச் செயலியைக் காட்டி மீண்டும் கேட்கும். இந்த அனுமதி உள்ள செயலிகளைப் பற்றி Play Protect எச்சரிக்கலாம்.",
+                "• All files access: to show folders and to copy, move and delete. The files do not leave the phone.\n• Internet (network access): only to serve the Wi-Fi transfer page on your local network, and, once the app has been published on the website, to look there once a day for a newer version.\n• Notifications and a background service: to show a long copy, or the Wi-Fi transfer, while it runs.\n• Keeping the phone awake: so that a long copy and the Wi-Fi transfer do not stop when the screen goes off. It is used only while such work runs.\n• Asking to install apps: so that Android opens its own installer when you press \"Install\" on an app file (APK). This app installs nothing by itself: you first allow it as a source on Android's own page, and Android's installer then shows the app and asks you again. Play Protect may warn about apps that hold this permission.",
             ), modifier = Modifier.testTag("aboutPermissions"))
             Text(tr(
                 "புதிய பதிப்பு இருந்தால், செயலி உங்களை அதிகாரப்பூர்வ இணையதளத்திற்கு அனுப்பும்; தானாக எதையும் பதிவிறக்காது, நிறுவாது.",
