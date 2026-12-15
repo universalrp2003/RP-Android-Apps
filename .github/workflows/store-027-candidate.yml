@@ -68,7 +68,7 @@ jobs:
       - name: Test, lint and build Store 0.27 release APK
         run: ./gradlew :tamilanstore:testReleaseUnitTest :tamilanstore:lintRelease :tamilanstore:assembleRelease --no-daemon --stacktrace
 
-      - name: Verify APK package, version, signer and Phone to Phone catalog pin
+      - name: Verify APK package, version, signer and the catalog pins
         shell: bash
         run: |
           set -euo pipefail
@@ -90,7 +90,9 @@ jobs:
           with zipfile.ZipFile(apk) as z:
               data=json.loads(z.read('assets/catalog.json'))
           phone=[a for a in data['apps'] if a['id']=='phonetophone']
-          assert len(data['apps'])==19 and len(phone)==1
+          files=[a for a in data['apps'] if a['id']=='filemanager']
+          assert len(data['apps'])==20 and len(phone)==1 and len(files)==1
+          assert (files[0]['packageName'],files[0]['version'],files[0]['size'],files[0]['sha256']) == ('com.universalrp.smartfiles','0.5',8845770,'c3039848194d6c4358db01245f5b19abc931d1bf649cf9d6dd5b1c4d0c424aa6')
           assert (phone[0]['packageName'],phone[0]['version'],phone[0]['size'],phone[0]['sha256']) == ('com.rpideas.phonetophone','1.3.3',78563783,'75f00a88ff8a9a100f3b6a3e5b3b7826ff7cebfc92cdbe3c3fdea255cf839e87')
           (Path('release-assets/Tamilan-Store-v0.27.sha256')).write_text(hashlib.sha256(apk.read_bytes()).hexdigest()+'  Tamilan-Store-v0.27.apk\n')
           print('Store 0.27 candidate SHA-256:', hashlib.sha256(apk.read_bytes()).hexdigest())

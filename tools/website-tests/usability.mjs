@@ -34,7 +34,7 @@ try {
     assert.equal(await page.locator('.card-date').count(), 21);
     assert.equal(await page.locator('.trust-ticker').count(), 1);
     assert.equal(await page.locator('.release-brief').count(), 21);
-    assert.equal(await page.locator('a[data-apk][aria-label]').count(), 40);
+    assert.equal(await page.locator('a[data-apk][aria-label]').count(), 42);
     assert.equal(await page.locator('[data-copy-sha]').count(), 21);
   });
   await test('cards and release table are ordered newest release first', async page => {
@@ -49,7 +49,7 @@ try {
     assert.equal(await page.locator('#list-order').innerText().then(t => /Most recently updated first/.test(t) || /சமீபத்தில்/.test(t)), true);
   });
   for (const width of [320, 390, 768]) {
-    await test(`all 40 APK buttons have correct visible unwrapped versions at ${width}px`, async page => {
+    await test(`all 42 APK buttons have correct visible unwrapped versions at ${width}px`, async page => {
       await page.setViewportSize({ width, height: 844 });
       await page.goto(base);
       const buttons = await page.locator('a[data-apk]').evaluateAll(nodes => nodes.map(a => ({
@@ -57,7 +57,7 @@ try {
         wraps: getComputedStyle(a).whiteSpace,
         clipped: a.scrollWidth > a.clientWidth + 1,
       })));
-      assert.equal(buttons.length, 40);
+      assert.equal(buttons.length, 42);
       for (const button of buttons) {
         const version = button.apk.match(/-v([0-9.]+)\.apk$/)[1];
         assert.equal(button.label, `APK · v${version}`);
