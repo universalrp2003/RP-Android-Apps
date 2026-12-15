@@ -108,5 +108,12 @@ Archives use Apache Commons Compress and XZ for Java. Both are plain Java, with 
 - 9 tests in `src/androidTest/` run on an Android 15 emulator in the workflow: the engine on the
   phone's real storage, and the screens driven by taps.
 
+First complete run: workflow run 49451397825 on 15 December 2026 (commit `d82a5b39c`): 68 unit
+tests, lint, the signed file's permission and signer checks, and all 9 emulator tests passed. The
+signed file of that run is 8,708,934 bytes and is kept for 30 days as the run's artifact
+`Smart-File-Manager-0.1-candidate`. Two builds of the same source do not give the same SHA-256, so
+a checksum is only valid for the run it came from. The emulator steps are in
+`filemanager/ci/emulator-test.sh`.
+
 An emulator run is not a phone test. Nobody has yet run this app on a real phone, with a real
 memory card or USB drive, or against a real computer browser.
