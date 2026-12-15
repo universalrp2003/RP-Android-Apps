@@ -233,6 +233,53 @@ class WifiServerTest {
         assertEquals(400, call("GET", "/", host = "127.0.0.1").status)
     }
 
+    @Test fun thePhoneCanTellWhichDeviceReachedIt() {
+        val s = start()
+        val told = java.util.concurrent.atomic.AtomicInteger(0)
+        s.onContact = { told.incrementAndGet() }
+        assertEquals(0, s.contacts)
+        assertEquals("", s.lastPeer)
+        assertEquals(200, call("GET", "/").status)
+        assertEquals(1, s.contacts)
+        assertEquals("127.0.0.1", s.lastPeer)
+        assertTrue(s.lastContact > 0)
+        assertEquals(1, told.get())
+        // A request that is turned away still counts: the device did reach the phone.
+        assertEquals(400, call("GET", "/", host = "evil.example").status)
+        assertEquals(2, s.contacts)
+        assertEquals(0, s.refused)
+        assertFalse(s.httpsTried)
+    }
+
+    @Test fun anHttpsGreetingIsClosedAtOnceAndNoted() {
+        val s = start()
+        val began = System.currentTimeMillis()
+        Socket(InetAddress.getLoopbackAddress(), s.port).use { socket ->
+            socket.soTimeout = 8_000
+            // The first bytes a browser sends when it tries https:// on this address.
+            socket.getOutputStream().write(byteArrayOf(0x16, 0x03, 0x01, 0x02, 0x00, 0x01, 0x00, 0x01, 0xfc.toByte(), 0x03, 0x03))
+            socket.getOutputStream().flush()
+            assertEquals(-1, socket.getInputStream().read())
+        }
+        assertTrue("closed without waiting", System.currentTimeMillis() - began < 4_000)
+        assertTrue(s.httpsTried)
+        assertEquals(200, call("GET", "/").status)
+    }
+
+    @Test fun spareConnectionsThatSendNothingDoNotShutOutARealRequest() {
+        val s = start()
+        val spare = (1..12).map { Socket(InetAddress.getLoopbackAddress(), s.port) }
+        try {
+            Thread.sleep(200)
+            assertEquals(200, call("GET", "/").status)
+            assertEquals(200, call("GET", "/app.js").status)
+            // They sent nothing, so they are not counted as a device that reached the page.
+            assertEquals(2, s.contacts)
+        } finally {
+            for (socket in spare) try { socket.close() } catch (e: java.io.IOException) { }
+        }
+    }
+
     @Test fun sendingToThePhoneCanBeSwitchedOff() {
         val s = start(upload = false); signIn(s)
         assertEquals(403, call("POST", "/api/upload?path=/&name=x.txt", "x".toByteArray()).status)

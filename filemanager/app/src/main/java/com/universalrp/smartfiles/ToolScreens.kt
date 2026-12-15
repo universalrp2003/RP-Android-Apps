@@ -1,9 +1,10 @@
 package com.universalrp.smartfiles
 
 import android.os.Build
+import android.view.WindowManager
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,6 +27,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,6 +55,8 @@ import com.universalrp.updates.SisterApps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.text.DateFormat
+import java.util.Date
 
 /** Looks inside an archive without unpacking it, and unpacks all of it or only what is ticked. */
 @Composable
@@ -186,17 +190,23 @@ fun WifiScreen() {
     var upload by remember { mutableStateOf(Hub.store.wifiUpload) }
     var change by remember { mutableStateOf(Hub.store.wifiChange) }
     var failed by remember { mutableStateOf(false) }
+    // While the address is on show the screen stays on: a phone that goes to sleep may stop answering.
+    val window = LocalActivity.current?.window
+    DisposableEffect(server != null) {
+        if (server != null) window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    }
     Column(Modifier.fillMaxSize()) {
         Bar(tr("வைஃபை பரிமாற்றம்", "Wi-Fi transfer"), onBack = { ui.pop() })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (server == null) {
                 Note(tr(
-                    "அதே வைஃபையில் உள்ள கணினியின் உலாவியில் ஒரு முகவரியைத் திறந்து, கம்பி இல்லாமல் கோப்புகளை எடுக்கலாம், அனுப்பலாம். கணினியில் எதையும் நிறுவ வேண்டாம்.",
-                    "Open an address in the browser of a computer on the same Wi-Fi and take or send files without a cable. Nothing has to be installed on the computer.",
+                    "அதே வைஃபையில் உள்ள கணினி, டிவி அல்லது வேறொரு போனின் உலாவியில் ஒரு முகவரியைத் திறந்து, கம்பி இல்லாமல் கோப்புகளை எடுக்கலாம், அனுப்பலாம். அங்கே எதையும் நிறுவ வேண்டாம்.",
+                    "Open an address in the browser of a computer, a TV or another phone on the same Wi-Fi and take or send files without a cable. Nothing has to be installed there.",
                 ))
                 Text(tr("கணினிக்குத் தெரியும் கோப்புறை", "The folder the computer will see"), fontWeight = FontWeight.SemiBold)
                 Text(folder, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("wifiFolder"))
-                Row(Modifier.horizontalScroll(rememberScrollState())) {
+                Wrap {
                     Pill(tr("பதிவிறக்கங்கள்", "Downloads"), folder == Media.downloads().path, "wifiDownloads") { folder = Media.downloads().path }
                     if (here != null) Pill(tr("திறந்துள்ள கோப்புறை", "The open folder"), folder == here, "wifiHere") { folder = here }
                     if (primary != null) Pill(tr("உள் சேமிப்பு முழுவதும்", "All internal storage"), folder == primary, "wifiAll") { folder = primary }
@@ -214,13 +224,35 @@ fun WifiScreen() {
                 }, modifier = Modifier.fillMaxWidth().testTag("wifiStart")) { Text(tr("பரிமாற்றத்தை இயக்கு", "Switch the transfer on")) }
                 if (failed) Text(tr("போன் எந்த வைஃபை வலையிலும் இல்லை. வைஃபையை இணைக்கவும், அல்லது போனின் ஹாட்ஸ்பாட்டை இயக்கி கணினியை அதில் இணைக்கவும்.", "The phone is on no Wi-Fi network. Connect to Wi-Fi, or switch on the phone's hotspot and connect the computer to it."), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("wifiFailed"))
             } else {
-                Text(tr("கணினியின் உலாவியில் இந்த முகவரியைத் திறக்கவும்:", "Open this address in the computer's browser:"))
+                Text(tr("கணினி, டிவி அல்லது மற்ற போனின் உலாவியில் இந்த முகவரியைத் திறக்கவும்:", "Open this address in the browser of the computer, TV or other phone:"))
                 Text(server.url, fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("wifiUrl"))
                 Text(tr("அது கேட்கும்போது இந்தக் குறியீட்டை உள்ளிடவும்:", "When it asks, enter this code:"))
                 Text(server.code.chunked(3).joinToString(" "), fontSize = 34.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, modifier = Modifier.testTag("wifiCode"))
                 if (server.locked) Text(tr("பல தவறான குறியீடுகள் வந்ததால் பூட்டப்பட்டது. தொடர \"புதிய குறியீடு\" அழுத்தவும்.", "Locked after too many wrong codes. Press \"New code\" to go on."), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("wifiLocked"))
+                // Where a failed try stopped: did the other device reach the phone at all?
+                Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            if (server.contacts == 0) tr("இதுவரை வேறு எந்தக் கருவியும் இந்தக் கருவியை அடையவில்லை.", "No other device has reached this one yet.")
+                            else tr("கடைசியாக இங்கே வந்தடைந்த கருவி: ${server.lastPeer} (${timeText(server.lastContact)})", "Last device that reached this one: ${server.lastPeer} (${timeText(server.lastContact)})"),
+                            fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("wifiContact"),
+                        )
+                        if (server.httpsTried) Text(tr(
+                            "ஒரு உலாவி மறையாக்கப்பட்ட வடிவில் (https) முயன்றது; இந்தப் பக்கத்திற்கு அது இல்லை. முகவரியை மேலே காட்டியபடியே தட்டச்சு செய்யவும்: அது http என்று தொடங்கும், s இல்லாமல்.",
+                            "A browser tried the encrypted form (https), which this page does not have. Type the address exactly as shown above: it begins with http, without an s.",
+                        ), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                        if (server.refused > 0) Text(tr(
+                            "${server.lastRefused} இலிருந்து வந்த இணைப்பு மறுக்கப்பட்டது: அது இந்த உள்ளூர் வலையில் இல்லை.",
+                            "A connection from ${server.lastRefused} was refused: it is not on this local network.",
+                        ), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                        if (server.contacts == 0) Text(tr(
+                            "மற்ற கருவியில் பக்கம் திறக்கவில்லை என்றால்:\n• இரண்டும் ஒரே வைஃபையில் இருக்க வேண்டும்.\n• முகவரியை அப்படியே தட்டச்சு செய்யவும்: தொடக்கத்தில் http (https அல்ல), பின் எல்லா எண்களும் புள்ளிகளும்.\n• இந்தப் பக்கத்தை இங்கே திறந்தே வைத்திருங்கள்; அதுவரை திரை அணையாது.\n• சில ரவுட்டர்கள் கருவிகளை ஒன்றுக்கொன்று பிரித்து வைக்கும் (\"AP isolation\", விருந்தினர் வைஃபை).\n• தன் சொந்த சேவையகம் வழியாகப் பக்கங்களை ஏற்றும் உலாவி (எ.கா. Puffin) வீட்டு முகவரியைத் திறக்காது; வேறு உலாவியைப் பயன்படுத்தவும்.",
+                            "If the page does not open on the other device:\n• Both must be on the same Wi-Fi.\n• Type the address exactly: http at the start (not https), then every number and dot.\n• Keep this page open here; the screen stays on while it is.\n• Some routers keep devices apart (\"AP isolation\", guest Wi-Fi).\n• A browser that loads pages through its own servers (for example Puffin) cannot open a home address; use another browser.",
+                        ), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
                 Note(tr("பகிரப்படும் கோப்புறை: ", "Shared folder: ") + (Hub.wifiFolder?.path ?: ""))
-                Note(tr("இணைந்துள்ள கணினிகள்: ${server.signedIn}. யாரும் பயன்படுத்தாமல் 30 நிமிடம் ஆனால் தானாக அணையும்.", "Computers signed in: ${server.signedIn}. It switches itself off after 30 minutes without use."))
+                Note(tr("இணைந்துள்ள கருவிகள்: ${server.signedIn}. யாரும் பயன்படுத்தாமல் 30 நிமிடம் ஆனால் தானாக அணையும்.", "Devices signed in: ${server.signedIn}. It switches itself off after 30 minutes without use."))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(onClick = { Hub.stopWifi() }, modifier = Modifier.testTag("wifiStop")) { Text(tr("அணை", "Switch off")) }
                     OutlinedButton(onClick = { server.renewCode(); ui.tick++ }, modifier = Modifier.testTag("wifiNewCode")) { Text(tr("புதிய குறியீடு", "New code")) }
@@ -236,6 +268,15 @@ fun WifiScreen() {
     }
 }
 
+fun themeName(choice: ThemeChoice): String = when (choice) {
+    ThemeChoice.DAY_NIGHT -> tr("பகல் வெள்ளை, இரவு இருள்", "Day white, night dark")
+    ThemeChoice.PHONE -> tr("போனைப் பின்பற்று", "Follow the phone")
+    ThemeChoice.LIGHT -> tr("எப்போதும் வெள்ளை", "Always white")
+    ThemeChoice.DARK -> tr("எப்போதும் இருள்", "Always dark")
+}
+
+fun timeText(time: Long): String = if (time <= 0) "" else DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(time))
+
 @Composable
 fun SettingsScreen() {
     BackToPrevious()
@@ -245,10 +286,26 @@ fun SettingsScreen() {
         Bar(tr("அமைப்புகள்", "Settings"), onBack = { ui.pop() })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp)) {
             Text(tr("மொழி", "Language"), fontWeight = FontWeight.SemiBold)
-            Row {
+            Wrap {
                 Pill("தமிழ்", isTamil, "langTamil") { if (!isTamil) AppLanguageState.toggle(context) }
                 Pill("English", !isTamil, "langEnglish") { if (isTamil) AppLanguageState.toggle(context) }
             }
+            Gap()
+            Text(tr("நிறம்", "Colours"), fontWeight = FontWeight.SemiBold)
+            Wrap {
+                for (choice in ThemeChoice.values()) {
+                    Pill(themeName(choice), ui.theme == choice, "theme:" + choice.name) {
+                        ui.theme = choice
+                        Hub.store.theme = choice
+                    }
+                }
+            }
+            Note(when (ui.theme) {
+                ThemeChoice.DAY_NIGHT -> tr("பகலில் வெள்ளைப் பின்னணி; மாலை 7 மணி முதல் காலை 6 மணி வரை தானாக இருண்ட பின்னணி.", "A white page by day; dark by itself from 7 in the evening to 6 in the morning.")
+                ThemeChoice.PHONE -> tr("போனின் சொந்த இருள் முறை அமைப்பைப் பின்பற்றும்.", "Follows the phone's own dark mode setting.")
+                ThemeChoice.LIGHT -> tr("எப்போதும் வெள்ளைப் பின்னணி.", "Always a white page.")
+                ThemeChoice.DARK -> tr("எப்போதும் இருண்ட பின்னணி.", "Always a dark page.")
+            }, "themeNote")
             Gap()
             SettingRow(tr("மறைந்த கோப்புகளைக் காட்டு", "Show hidden files"), tr("புள்ளியில் தொடங்கும் பெயர்கள்", "Names that begin with a dot"), ui.showHidden, "settingHidden") {
                 ui.showHidden = it
@@ -256,7 +313,7 @@ fun SettingsScreen() {
             }
             Gap()
             Text(tr("மறுசுழற்சித் தொட்டியில் வைத்திருக்கும் காலம்", "How long the recycle bin keeps things"), fontWeight = FontWeight.SemiBold)
-            Row(Modifier.horizontalScroll(rememberScrollState())) {
+            Wrap {
                 for (option in listOf(7, 15, 30, 0)) {
                     Pill(if (option == 0) tr("நானே காலி செய்யும் வரை", "Until I empty it") else tr("$option நாள்", "$option days"), days == option, "settingBin:$option") {
                         days = option
@@ -295,8 +352,8 @@ fun AboutScreen() {
 
             Text(tr("இந்தச் செயலி கேட்கும் அனுமதிகள்", "The permissions this app asks for"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(tr(
-                "• அனைத்துக் கோப்புகளுக்கும் அணுகல்: கோப்புறைகளைக் காட்டவும், நகலெடுக்க, நகர்த்த, நீக்கவும். கோப்புகள் போனை விட்டு வெளியேறாது.\n• இணையம் (வலை அணுகல்): வைஃபை பரிமாற்றப் பக்கத்தை உங்கள் உள்ளூர் வலையில் வழங்கவும், நாளுக்கு ஒரு முறை புதிய பதிப்பு உள்ளதா என அதிகாரப்பூர்வ இணையதளத்தில் பார்க்கவும் மட்டும்.\n• அறிவிப்புகள், பின்னணிச் சேவை: நீண்ட நகலெடுப்பு நடக்கும்போதும் வைஃபை பரிமாற்றம் இயங்கும்போதும் அதைக் காட்ட.\n• செயலிகளை நிறுவும் அனுமதி கேட்கப்படவில்லை; இந்தச் செயலி APK கோப்புகளை நிறுவாது.",
-                "• All files access: to show folders and to copy, move and delete. The files do not leave the phone.\n• Internet (network access): only to serve the Wi-Fi transfer page on your local network, and to look once a day on the official website for a newer version.\n• Notifications and a background service: to show a long copy, or the Wi-Fi transfer, while it runs.\n• The permission to install apps is not asked for; this app does not install APK files.",
+                "• அனைத்துக் கோப்புகளுக்கும் அணுகல்: கோப்புறைகளைக் காட்டவும், நகலெடுக்க, நகர்த்த, நீக்கவும். கோப்புகள் போனை விட்டு வெளியேறாது.\n• இணையம் (வலை அணுகல்): வைஃபை பரிமாற்றப் பக்கத்தை உங்கள் உள்ளூர் வலையில் வழங்கவும், செயலி இணையதளத்தில் வெளியிடப்பட்ட பின், நாளுக்கு ஒரு முறை புதிய பதிப்பு உள்ளதா என அதிகாரப்பூர்வ இணையதளத்தில் பார்க்கவும் மட்டும்.\n• அறிவிப்புகள், பின்னணிச் சேவை: நீண்ட நகலெடுப்பு நடக்கும்போதும் வைஃபை பரிமாற்றம் இயங்கும்போதும் அதைக் காட்ட.\n• போனை விழித்திருக்க வைத்தல்: திரை அணைந்தாலும் நீண்ட நகலெடுப்பும் வைஃபை பரிமாற்றமும் நிற்காமல் இருக்க. அத்தகைய வேலை நடக்கும்போது மட்டுமே இது பயன்படும்.\n• செயலிகளை நிறுவும் அனுமதி கேட்கப்படவில்லை; இந்தச் செயலி APK கோப்புகளை நிறுவாது.",
+                "• All files access: to show folders and to copy, move and delete. The files do not leave the phone.\n• Internet (network access): only to serve the Wi-Fi transfer page on your local network, and, once the app has been published on the website, to look there once a day for a newer version.\n• Notifications and a background service: to show a long copy, or the Wi-Fi transfer, while it runs.\n• Keeping the phone awake: so that a long copy and the Wi-Fi transfer do not stop when the screen goes off. It is used only while such work runs.\n• The permission to install apps is not asked for; this app does not install APK files.",
             ), modifier = Modifier.testTag("aboutPermissions"))
             Text(tr(
                 "புதிய பதிப்பு இருந்தால், செயலி உங்களை அதிகாரப்பூர்வ இணையதளத்திற்கு அனுப்பும்; தானாக எதையும் பதிவிறக்காது, நிறுவாது.",

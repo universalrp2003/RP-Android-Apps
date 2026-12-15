@@ -189,7 +189,7 @@ object Hub {
 
     // ---------------------------------------------------------------- Wi-Fi transfer
 
-    /** Starts the page for a computer. Returns false when the phone is on no local network. */
+    /** Starts the page for another device. Returns false when the phone is on no local network. */
     @Synchronized fun startWifi(folder: File, deviceName: String): Boolean {
         stopWifi()
         val address = Device.localAddress() ?: return false
@@ -206,6 +206,8 @@ object Hub {
             },
             bin = { file -> try { trash.bin(file); true } catch (e: IOException) { false } },
         )
+        // Runs on a server thread; changed() hands it over to the main thread.
+        server.onContact = { changed() }
         try { server.start() } catch (e: IOException) { return false }
         wifiEvents.clear()
         wifi = server

@@ -12,6 +12,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- With the screen off a phone puts its processor and Wi-Fi to sleep; then a long copy stands
+         still and the Wi-Fi transfer page stops answering. Held only while such work runs. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Not requested, on purpose: REQUEST_INSTALL_PACKAGES. This app does not install apps. -->
 
     <application

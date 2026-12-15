@@ -2,7 +2,6 @@ package com.universalrp.smartfiles
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,13 +14,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -188,7 +189,7 @@ fun BinScreen() {
     var entries by remember { mutableStateOf<List<Trash.Entry>?>(null) }
     var picked by remember { mutableStateOf(setOf<String>()) }
     var confirm by remember { mutableStateOf<List<Trash.Entry>?>(null) }
-    var days by remember { mutableStateOf(Hub.store.binDays) }
+    val days = Hub.store.binDays
     LaunchedEffect(ui.generation) {
         entries = withContext(Dispatchers.IO) { try { Hub.trash.list().sortedByDescending { it.deletedAt } } catch (e: Exception) { emptyList() } }
         picked = emptySet()
@@ -199,16 +200,15 @@ fun BinScreen() {
         Bar(tr("மறுசுழற்சித் தொட்டி", "Recycle bin"), onBack = { if (picked.isNotEmpty()) picked = emptySet() else ui.pop() }) {
             if (!list.isNullOrEmpty()) TextButton(onClick = { confirm = list }, modifier = Modifier.testTag("emptyBin")) { Text(tr("காலி செய்", "Empty"), color = MaterialTheme.colorScheme.error) }
         }
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
-            Text(tr("நீக்கியவற்றை இத்தனை நாள் வைத்திரு:", "Keep deleted items for:"), style = MaterialTheme.typography.bodyMedium)
-            Row(Modifier.horizontalScroll(rememberScrollState())) {
-                for (option in listOf(7, 15, 30, 0)) {
-                    Pill(if (option == 0) tr("நானே காலி செய்யும் வரை", "Until I empty it") else tr("$option நாள்", "$option days"), days == option, "binDays:$option") {
-                        days = option
-                        Hub.store.binDays = option
-                    }
-                }
-            }
+        // How long things are kept is chosen in Settings; here one line says it and leads there.
+        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (days > 0) tr("நீக்கியவை $days நாள் இங்கே இருக்கும்.", "Deleted items stay here for $days days.")
+                else tr("நீங்கள் காலி செய்யும் வரை நீக்கியவை இங்கே இருக்கும்.", "Deleted items stay here until you empty the bin."),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f).testTag("binKeeps"),
+            )
+            TextButton(onClick = { ui.push(Screen.Settings) }, modifier = Modifier.testTag("binSettings")) { Text(tr("மாற்று", "Change")) }
         }
         HorizontalDivider()
         when {
@@ -223,10 +223,18 @@ fun BinScreen() {
                     FileRow(
                         item,
                         Names.size(entry.size) + " · " + (File(entry.originalPath).parent ?: "") + (if (left >= 0) " · " + tr("$left நாளில் நீங்கும்", "goes in $left days") else ""),
-                        selected = on, selecting = true,
+                        selected = on, selecting = picked.isNotEmpty(),
                         onClick = { picked = if (on) picked - key else picked + key },
                         onLong = { picked = if (on) picked - key else picked + key },
-                    )
+                    ) {
+                        // One tap for one item; tapping the row itself ticks it, for several at once.
+                        IconButton(onClick = { Hub.restore(listOf(entry)) }, modifier = Modifier.testTag("restore:" + entry.name)) {
+                            Icon(painterResource(R.drawable.ic_restore), contentDescription = tr("மீட்டெடு", "Restore"), tint = MaterialTheme.colorScheme.primary)
+                        }
+                        IconButton(onClick = { confirm = listOf(entry) }, modifier = Modifier.testTag("forget:" + entry.name)) {
+                            Icon(painterResource(R.drawable.ic_delete), contentDescription = tr("நிரந்தரமாக நீக்கு", "Delete for good"), tint = MaterialTheme.colorScheme.error)
+                        }
+                    }
                 }
             }
         }
@@ -243,7 +251,7 @@ fun BinScreen() {
     confirm?.let { doomed ->
         AlertDialog(
             onDismissRequest = { confirm = null },
-            title = { Text(tr("${doomed.size} உருப்படிகளை நிரந்தரமாக நீக்கவா?", "Delete ${doomed.size} items for good?")) },
+            title = { Text(if (doomed.size == 1) tr("\"${doomed[0].name}\" நிரந்தரமாக நீக்கவா?", "Delete \"${doomed[0].name}\" for good?") else tr("${doomed.size} உருப்படிகளை நிரந்தரமாக நீக்கவா?", "Delete ${doomed.size} items for good?")) },
             text = { Text(tr("இதைத் திரும்பப் பெற முடியாது. விடுபடும் இடம்: ", "This cannot be undone. Room set free: ") + Names.size(doomed.sumOf { it.size })) },
             confirmButton = { TextButton(onClick = { Hub.emptyBin(doomed); confirm = null; picked = emptySet() }, modifier = Modifier.testTag("binDeleteOk")) { Text(tr("நீக்கு", "Delete"), color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton(onClick = { confirm = null }) { Text(tr("ரத்து", "Cancel")) } },

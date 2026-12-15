@@ -1,4 +1,4 @@
-name: Smart File Manager 0.1 candidate (no publication)
+name: Smart File Manager 0.2 candidate (no publication)
 on:
   push:
     branches: ["arena/**"]
@@ -45,17 +45,17 @@ jobs:
           import xml.etree.ElementTree as ET
           cases = [c for p in Path('filemanager/app/build/test-results/testDebugUnitTest').glob('*.xml') for c in ET.parse(p).getroot().iter('testcase')]
           bad = [c.get('name') for c in cases if c.find('failure') is not None or c.find('error') is not None or c.find('skipped') is not None]
-          assert len(cases) >= 68 and not bad, (len(cases), bad)
+          assert len(cases) >= 72 and not bad, (len(cases), bad)
           print('::notice title=File engine unit tests::' + str(len(cases)) + ' tests passed')
           PY
       - name: Verify signed candidate identity and permissions
         run: |
           set -euo pipefail
           mkdir -p /tmp/filemanager
-          cp filemanager/app/build/outputs/apk/release/*.apk /tmp/filemanager/Smart-File-Manager-v0.1.apk
+          cp filemanager/app/build/outputs/apk/release/*.apk /tmp/filemanager/Smart-File-Manager-v0.2.apk
           tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
-          "$tools/aapt" dump badging /tmp/filemanager/Smart-File-Manager-v0.1.apk > /tmp/filemanager/badging.txt
-          grep -q "package: name='com.universalrp.smartfiles' versionCode='1' versionName='0.1'" /tmp/filemanager/badging.txt
+          "$tools/aapt" dump badging /tmp/filemanager/Smart-File-Manager-v0.2.apk > /tmp/filemanager/badging.txt
+          grep -q "package: name='com.universalrp.smartfiles' versionCode='2' versionName='0.2'" /tmp/filemanager/badging.txt
           ! grep -q application-debuggable /tmp/filemanager/badging.txt
           python3 - <<'PY'
           import re
@@ -70,6 +70,7 @@ jobs:
               'android.permission.FOREGROUND_SERVICE',
               'android.permission.FOREGROUND_SERVICE_DATA_SYNC',
               'android.permission.POST_NOTIFICATIONS',
+              'android.permission.WAKE_LOCK',
               # Added by AndroidX for receivers that only this app may reach; it grants nothing outside the app.
               'com.universalrp.smartfiles.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION',
           }
@@ -78,10 +79,10 @@ jobs:
           assert found == wanted, 'permissions differ: extra ' + str(sorted(found - wanted)) + ' missing ' + str(sorted(wanted - found))
           print('::notice title=Permissions::' + ', '.join(sorted(p.split('.')[-1] for p in found)))
           PY
-          "$tools/apksigner" verify --print-certs /tmp/filemanager/Smart-File-Manager-v0.1.apk > /tmp/filemanager/signer.txt
+          "$tools/apksigner" verify --print-certs /tmp/filemanager/Smart-File-Manager-v0.2.apk > /tmp/filemanager/signer.txt
           grep -qi 'certificate SHA-256 digest: 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d' /tmp/filemanager/signer.txt
-          (cd /tmp/filemanager && sha256sum Smart-File-Manager-v0.1.apk > Smart-File-Manager-v0.1.apk.sha256)
-          echo "::notice title=Candidate APK::$(cat /tmp/filemanager/Smart-File-Manager-v0.1.apk.sha256) $(stat -c %s /tmp/filemanager/Smart-File-Manager-v0.1.apk) bytes"
+          (cd /tmp/filemanager && sha256sum Smart-File-Manager-v0.2.apk > Smart-File-Manager-v0.2.apk.sha256)
+          echo "::notice title=Candidate APK::$(cat /tmp/filemanager/Smart-File-Manager-v0.2.apk.sha256) $(stat -c %s /tmp/filemanager/Smart-File-Manager-v0.2.apk) bytes"
       - run: sudo chmod a+rw /dev/kvm
       - name: Exercise files, archives, the recycle bin and Wi-Fi transfer on Android 15
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2 (SHA-pinned)
@@ -100,14 +101,14 @@ jobs:
           from pathlib import Path
           import xml.etree.ElementTree as ET
           roots = [ET.parse(p).getroot() for p in Path('filemanager/app/build/outputs/androidTest-results').rglob('*.xml')]
-          for name, count in (('EngineOnDeviceTest', 3), ('ScreensTest', 6)):
+          for name, count in (('EngineOnDeviceTest', 3), ('ScreensTest', 9)):
               cases = [c for root in roots for c in root.iter('testcase') if name in c.get('classname', '')]
               assert len(cases) == count and all(c.find('failure') is None and c.find('error') is None and c.find('skipped') is None for c in cases), name + ' missing or failed'
               print('::notice title=Emulator tests::' + name + ' passed ' + str(count) + ' tests')
           PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         with:
-          name: Smart-File-Manager-0.1-candidate
+          name: Smart-File-Manager-0.2-candidate
           path: /tmp/filemanager/
           retention-days: 30
           if-no-files-found: error

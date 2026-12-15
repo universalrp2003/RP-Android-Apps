@@ -10,7 +10,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +20,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
@@ -44,10 +44,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.universalrp.smartfiles.core.Category
 import com.universalrp.smartfiles.core.Fault
@@ -115,6 +117,20 @@ class AppState {
     var bookmarks by mutableStateOf(listOf<String>())
     var message by mutableStateOf<String?>(null)
     var access by mutableStateOf(false)
+    var theme by mutableStateOf(ThemeChoice.DAY_NIGHT)
+    /** True from seven in the evening to six in the morning; the activity keeps it up to date. */
+    var night by mutableStateOf(false)
+    /** True when the phone itself is set to dark. */
+    var phoneDark by mutableStateOf(false)
+
+    /** Whether the screens are drawn dark right now. */
+    val dark: Boolean
+        get() = when (theme) {
+            ThemeChoice.DAY_NIGHT -> night
+            ThemeChoice.PHONE -> phoneDark
+            ThemeChoice.LIGHT -> false
+            ThemeChoice.DARK -> true
+        }
 
     val screen: Screen get() = stack.last()
     val current: Tab? get() = tabs.getOrNull(tab)
@@ -124,6 +140,7 @@ class AppState {
         sortKey = store.sortKey
         sortDescending = store.sortDescending
         bookmarks = store.bookmarks
+        theme = store.theme
     }
 
     fun push(screen: Screen) {
@@ -169,23 +186,34 @@ class AppState {
 
 val ui = AppState()
 
-private val Teal = Color(0xFF0B6B62)
+// By day: a plain white page with strong colours. At night: a neutral dark page with the same
+// colours made lighter, so they stay easy to tell apart.
 private val Light = lightColorScheme(
-    primary = Teal, onPrimary = Color.White, primaryContainer = Color(0xFFBFE9E3), onPrimaryContainer = Color(0xFF00201C),
-    secondary = Color(0xFF3F6560), secondaryContainer = Color(0xFFD3ECE7), onSecondaryContainer = Color(0xFF0A1F1C),
-    background = Color(0xFFF4F8F8), surface = Color(0xFFF4F8F8), surfaceVariant = Color(0xFFE1EAE9), onSurfaceVariant = Color(0xFF445856),
-    error = Color(0xFFA3261B),
+    primary = Color(0xFF00796B), onPrimary = Color.White, primaryContainer = Color(0xFFB2F1E8), onPrimaryContainer = Color(0xFF00201C),
+    secondary = Color(0xFF00695C), onSecondary = Color.White, secondaryContainer = Color(0xFFE0F5F1), onSecondaryContainer = Color(0xFF06201C),
+    tertiary = Color(0xFF1565C0), onTertiary = Color.White,
+    background = Color.White, onBackground = Color(0xFF10191C), surface = Color.White, onSurface = Color(0xFF10191C),
+    surfaceVariant = Color(0xFFEEF3F6), onSurfaceVariant = Color(0xFF47575D), outline = Color(0xFF82939A), outlineVariant = Color(0xFFD5DEE2),
+    surfaceTint = Color(0xFF00796B), inverseSurface = Color(0xFF263238), inverseOnSurface = Color.White,
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF8FAFB), surfaceContainer = Color(0xFFF3F6F8),
+    surfaceContainerHigh = Color(0xFFEDF1F3), surfaceContainerHighest = Color(0xFFE5EAED),
+    error = Color(0xFFC62828), onError = Color.White,
 )
 private val Dark = darkColorScheme(
-    primary = Color(0xFF58C9BB), onPrimary = Color(0xFF00372F), primaryContainer = Color(0xFF005046), onPrimaryContainer = Color(0xFFBFE9E3),
-    secondary = Color(0xFFA9CCC6), secondaryContainer = Color(0xFF274B46), onSecondaryContainer = Color(0xFFD3ECE7),
-    background = Color(0xFF0F1A1C), surface = Color(0xFF0F1A1C), surfaceVariant = Color(0xFF233235), onSurfaceVariant = Color(0xFFA9BDBB),
-    error = Color(0xFFFF9A8F),
+    primary = Color(0xFF4FD8C4), onPrimary = Color(0xFF003730), primaryContainer = Color(0xFF00504A), onPrimaryContainer = Color(0xFFB2F1E8),
+    secondary = Color(0xFF9FD8CE), onSecondary = Color(0xFF00382F), secondaryContainer = Color(0xFF1F4A44), onSecondaryContainer = Color(0xFFD3F0EA),
+    tertiary = Color(0xFF90CAF9), onTertiary = Color(0xFF00315C),
+    background = Color(0xFF0E1113), onBackground = Color(0xFFE8EDEF), surface = Color(0xFF0E1113), onSurface = Color(0xFFE8EDEF),
+    surfaceVariant = Color(0xFF1F262A), onSurfaceVariant = Color(0xFFB5C2C7), outline = Color(0xFF809096), outlineVariant = Color(0xFF39444A),
+    surfaceTint = Color(0xFF4FD8C4), inverseSurface = Color(0xFFE8EDEF), inverseOnSurface = Color(0xFF10191C),
+    surfaceContainerLowest = Color(0xFF090B0C), surfaceContainerLow = Color(0xFF14181B), surfaceContainer = Color(0xFF191E21),
+    surfaceContainerHigh = Color(0xFF22282C), surfaceContainerHighest = Color(0xFF2C3338),
+    error = Color(0xFFFF8A80), onError = Color(0xFF5F0A0A),
 )
 
 @Composable
 fun SmartTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, content = content)
+    MaterialTheme(colorScheme = if (ui.dark) Dark else Light, content = content)
 }
 
 fun copyText(context: Context, text: String) {
@@ -217,15 +245,29 @@ fun categoryIcon(category: Category): Int = when (category) {
     Category.OTHER -> R.drawable.ic_file
 }
 
-fun categoryColor(category: Category): Color = when (category) {
-    Category.IMAGE -> Color(0xFF2E7D32)
-    Category.VIDEO -> Color(0xFFC62828)
-    Category.AUDIO -> Color(0xFF6A1B9A)
-    Category.DOCUMENT -> Color(0xFF1565C0)
-    Category.ARCHIVE -> Color(0xFF8D6E00)
-    Category.APK -> Color(0xFF00796B)
-    Category.OTHER -> Color(0xFF607D8B)
+/** The strong colour of a kind of file: the round badges on the home screen use it with a white picture. */
+fun badgeColor(category: Category): Color = when (category) {
+    Category.IMAGE -> Color(0xFF8E24AA)
+    Category.VIDEO -> Color(0xFFE53935)
+    Category.AUDIO -> Color(0xFF00897B)
+    Category.DOCUMENT -> Color(0xFF1E66D0)
+    Category.ARCHIVE -> Color(0xFFEF6C00)
+    Category.APK -> Color(0xFF558B2F)
+    Category.OTHER -> Color(0xFF546E7A)
 }
+
+/** The colour of a file's picture in a list: strong on white, lighter on the dark page. */
+fun categoryColor(category: Category): Color = if (!ui.dark) badgeColor(category) else when (category) {
+    Category.IMAGE -> Color(0xFFCE93D8)
+    Category.VIDEO -> Color(0xFFEF9A9A)
+    Category.AUDIO -> Color(0xFF80CBC4)
+    Category.DOCUMENT -> Color(0xFF90CAF9)
+    Category.ARCHIVE -> Color(0xFFFFB74D)
+    Category.APK -> Color(0xFFAED581)
+    Category.OTHER -> Color(0xFFB0BEC5)
+}
+
+val FolderColor = Color(0xFFF6A609)
 
 fun faultText(fault: Fault): String = when (fault) {
     Fault.NOT_FOUND -> tr("கிடைக்கவில்லை", "Not found")
@@ -289,6 +331,46 @@ fun Pill(text: String, selected: Boolean, tag: String = "", onClick: () -> Unit)
     )
 }
 
+/** A white picture on a round patch of strong colour. */
+@Composable
+fun Badge(icon: Int, color: Color, size: Dp = 52.dp) {
+    Box(Modifier.size(size).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
+        Icon(painterResource(icon), contentDescription = null, tint = Color.White, modifier = Modifier.size(size * 0.5f))
+    }
+}
+
+/** Puts its children side by side and starts a new line when the row is full, so nothing has to be slid into view. */
+@Composable
+fun Wrap(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Layout(content = content, modifier = modifier) { measurables, constraints ->
+        val placeables = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+        val widest = constraints.maxWidth
+        val xs = IntArray(placeables.size)
+        val ys = IntArray(placeables.size)
+        var x = 0
+        var y = 0
+        var line = 0
+        var used = 0
+        placeables.forEachIndexed { index, placeable ->
+            if (x > 0 && x + placeable.width > widest) {
+                x = 0
+                y += line
+                line = 0
+            }
+            xs[index] = x
+            ys[index] = y
+            x += placeable.width
+            if (x > used) used = x
+            if (placeable.height > line) line = placeable.height
+        }
+        val width = (if (constraints.hasBoundedWidth) widest else used).coerceAtLeast(constraints.minWidth)
+        val height = (y + line).coerceIn(constraints.minHeight, constraints.maxHeight)
+        layout(width, height) {
+            placeables.forEachIndexed { index, placeable -> placeable.placeRelative(xs[index], ys[index]) }
+        }
+    }
+}
+
 @Composable
 fun FileIcon(item: Item) {
     val category = if (item.isDir) Category.OTHER else Names.category(item.name)
@@ -301,7 +383,7 @@ fun FileIcon(item: Item) {
         if (shown != null) {
             Image(shown.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)))
         } else if (item.isDir) {
-            Icon(painterResource(R.drawable.ic_folder), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(34.dp))
+            Icon(painterResource(R.drawable.ic_folder), contentDescription = null, tint = FolderColor, modifier = Modifier.size(36.dp))
         } else {
             Icon(painterResource(categoryIcon(category)), contentDescription = null, tint = categoryColor(category), modifier = Modifier.size(30.dp))
         }
@@ -310,7 +392,7 @@ fun FileIcon(item: Item) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun FileRow(item: Item, subtitle: String, selected: Boolean, selecting: Boolean, onClick: () -> Unit, onLong: () -> Unit) {
+fun FileRow(item: Item, subtitle: String, selected: Boolean, selecting: Boolean, onClick: () -> Unit, onLong: () -> Unit, trailing: (@Composable () -> Unit)? = null) {
     Row(
         Modifier.fillMaxWidth()
             .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
@@ -322,10 +404,11 @@ fun FileRow(item: Item, subtitle: String, selected: Boolean, selecting: Boolean,
         FileIcon(item)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(item.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            // One line, shortened in the middle: the start of a long name and its ending (.zip, .pdf) both stay readable.
+            Text(item.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
             if (subtitle.isNotEmpty()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (selecting) Checkbox(checked = selected, onCheckedChange = { onClick() })
+        if (selecting) Checkbox(checked = selected, onCheckedChange = { onClick() }) else trailing?.invoke()
     }
 }
 
