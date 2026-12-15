@@ -88,14 +88,16 @@ fun visibleInList(name: String, showHidden: Boolean): Boolean =
 
 /** The audio kinds the phone's own decoder plays; the others go to another app. */
 private val playable = setOf("mp3", "m4a", "aac", "flac", "wav", "ogg", "opus", "amr", "mid", "midi")
+/** The video files Android's own decoders play on nearly every device; the others go to another app. */
+private val watchable = setOf("mp4", "m4v", "3gp", "webm", "mkv", "mov")
 
 fun openOutside(context: android.content.Context, file: File, choose: Boolean = false) {
     if (!Opening.open(context, file, choose)) ui.message = tr("இந்தக் கோப்பைத் திறக்கும் செயலி போனில் இல்லை", "No app on the phone can open this file")
 }
 
 /**
- * What a tap on a file does: text, pictures and audio open inside the app, an archive is looked
- * into, an app file asks first, and the rest goes to another app.
+ * What a tap on a file does: text, pictures, audio and video open inside the app, an archive is
+ * looked into, an app file asks first, and the rest goes to another app.
  */
 fun openItem(context: android.content.Context, item: Item, onApk: (File) -> Unit) {
     val file = File(item.ref)
@@ -107,11 +109,13 @@ fun openItem(context: android.content.Context, item: Item, onApk: (File) -> Unit
         TextFiles.isText(item.name) -> ui.push(Screen.Words(file))
         kind == Category.IMAGE && Thumbs.supports(ending) -> ui.push(Screen.Picture(file))
         kind == Category.AUDIO && ending in playable -> ui.push(Screen.Sound(file))
+        kind == Category.VIDEO && ending in watchable -> ui.push(Screen.Video(file))
         else -> openOutside(context, file)
     }
 }
 
 fun isPlayable(name: String): Boolean = Names.extension(name) in playable
+fun isWatchable(name: String): Boolean = Names.extension(name) in watchable
 
 /**
  * An app file was tapped. This app installs nothing and cannot start Android's installer: it
@@ -243,7 +247,9 @@ fun BrowseScreen() {
                     File(path).parent?.let { parent -> Button(onClick = { tab.go(parent) }) { Text(tr("மேல் கோப்புறைக்குச் செல்", "Go to the folder above")) } }
                 }
                 list.isEmpty() -> Text(tr("இந்தக் கோப்புறை காலியாக உள்ளது", "This folder is empty"), modifier = Modifier.padding(24.dp).testTag("emptyFolder"), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                else -> LazyColumn(state = listState, modifier = Modifier.fillMaxSize().testTag("fileList")) {
+                else -> {
+                  KeepTickedInView(listState, list)
+                  LazyColumn(state = listState, modifier = Modifier.fillMaxSize().testTag("fileList")) {
                     items(list, key = { it.ref }) { item ->
                         val selecting = ui.selected.isNotEmpty()
                         FileRow(
@@ -260,6 +266,7 @@ fun BrowseScreen() {
                             place = "folder:$path",
                         )
                     }
+                  }
                 }
             }
         }
@@ -287,6 +294,7 @@ fun BrowseScreen() {
         try {
             Hub.local.createDir(path, name)
             Hub.filesChanged()
+            ui.done(tr("புதிய கோப்புறை உருவாக்கப்பட்டது: $name", "New folder made: \"$name\""))
             null
         } catch (e: IOException) { tr("இந்தப் பெயர் ஏற்கனவே உள்ளது, அல்லது இங்கே எழுத முடியாது", "This name is taken, or nothing can be written here") }
     }
@@ -487,6 +495,7 @@ fun SelectionBar(folder: String?) {
         val marked = single.ref in ui.bookmarks
         acts.add(Act("actBookmark", R.drawable.ic_star, if (marked) tr("புக்மார்க் நீக்கு", "Unbookmark") else tr("புக்மார்க்", "Bookmark")) {
             ui.setBookmark(single.ref, !marked); ui.selected.clear()
+            ui.done(if (marked) tr("புக்மார்க் நீக்கப்பட்டது: ${single.name}", "Bookmark removed: \"${single.name}\"") else tr("புக்மார்க் சேர்க்கப்பட்டது: ${single.name}", "Bookmark added: \"${single.name}\""))
         })
     }
     Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth().testTag("selectionBar")) {
@@ -495,6 +504,12 @@ fun SelectionBar(folder: String?) {
                 Text(tr("${chosen.size} தேர்ந்தெடுக்கப்பட்டது · ${Names.size(chosen.sumOf { it.size })}", "${chosen.size} selected · ${Names.size(chosen.sumOf { it.size })}"), modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
                 BarIcon(R.drawable.ic_close, tr("தேர்வை நீக்கு", "Clear the selection"), "clearSelection") { ui.selected.clear() }
             }
+            // The names of what is ticked, so that it is clear what an action will work on even when the row is scrolled away.
+            Text(
+                chosen.take(3).joinToString(", ") { it.name } + if (chosen.size > 3) " …" else "",
+                style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.MiddleEllipsis,
+                modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 2.dp).testTag("selectionNames"),
+            )
             // Every action is in view at once, four to a line; nothing has to be slid sideways.
             for (line in acts.chunked(4)) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
@@ -511,6 +526,7 @@ fun SelectionBar(folder: String?) {
                 val renamed = Hub.local.rename(single.ref, name)
                 Hub.rescan(listOf(single.ref, renamed))
                 Hub.filesChanged()
+                ui.done(tr("பெயர் மாற்றப்பட்டது: $name", "Renamed to \"$name\""))
                 null
             } catch (e: IOException) { tr("இந்தப் பெயர் ஏற்கனவே உள்ளது, அல்லது இங்கே எழுத முடியாது", "This name is taken, or nothing can be written here") }
         }

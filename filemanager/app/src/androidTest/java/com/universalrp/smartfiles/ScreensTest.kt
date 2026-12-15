@@ -58,6 +58,10 @@ class ScreensTest {
             ui.tabs.clear()
             ui.tab = 0
             ui.clip = null
+            // A test may end with a row still ticked; the next one starts with nothing ticked.
+            ui.selected.clear()
+            ui.lastTicked = null
+            ui.videoPlace = null
             ui.message = null
             ui.showHidden = false
             ui.sortKey = SortKey.NAME
@@ -99,6 +103,10 @@ class ScreensTest {
         rule.waitForIdle()
     }
     private fun open(path: File) = rule.runOnUiThread { ui.openFolder(path.path) }
+    /** The words of one piece of text on the screen; empty while it is not there. */
+    private fun textOf(tag: String): String =
+        rule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()
+            ?.config?.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text } ?: ""
 
     @Test fun aFolderIsMadeRenamedBinnedAndRestored() {
         open(dir)
@@ -249,6 +257,9 @@ class ScreensTest {
     @Test fun wifiTransferSwitchesOnShowsTheCodeAndSwitchesOff() {
         rule.runOnUiThread { ui.push(Screen.Wifi) }
         await("wifiWarning")
+        // The page also says what to do without a Wi-Fi router, and leads to the hotspot switch.
+        await("wifiOtherWays")
+        await("wifiHotspot")
         tapScrolled("wifiStart")
         awaitThat { exists("wifiUrl") || exists("wifiFailed") }
         if (exists("wifiUrl")) {
@@ -342,7 +353,7 @@ class ScreensTest {
         tap("menu")
         tap("openAbout")
         await("aboutVersion")
-        assertTrue(shows("Version 0.7"))
+        assertTrue(shows("Version 0.8"))
         await("aboutPermissions")
         // The links the owner kept for this app: the store, the website and the source.
         assertTrue(shows("Tamilan Store"))
@@ -434,6 +445,93 @@ class ScreensTest {
         await("pictureFailed")
         back()
         await("row:a.png")
+    }
+
+    /** Owner's request, 15 December 2026: copy, delete and rename each say "done" with what was done. */
+    @Test fun everyActionSaysThatItIsDone() {
+        File(dir, "a.txt").writeText("one")
+        File(dir, "sub").mkdirs()
+        open(dir)
+        hold("row:a.txt")
+        // What is ticked is named above the actions.
+        awaitThat { textOf("selectionNames").contains("a.txt") }
+        tap("actCopy")
+        tap("row:sub")
+        await("emptyFolder")
+        tap("paste")
+        awaitThat { File(dir, "sub/a.txt").isFile }
+        await("messageDone")
+        awaitThat { textOf("messageText").contains("நகலெடுக்கப்பட்டது") && textOf("messageText").contains("sub") }
+        settle()
+
+        hold("row:a.txt")
+        tap("actDelete")
+        tap("deleteOk")
+        awaitThat { !File(dir, "sub/a.txt").exists() }
+        awaitThat { exists("messageDone") && textOf("messageText").contains("தொட்டிக்கு") }
+        settle()
+
+        open(dir)
+        hold("row:a.txt")
+        tap("actRename")
+        type("nameField", "b.txt")
+        tap("nameOk")
+        await("row:b.txt")
+        awaitThat { exists("messageDone") && textOf("messageText").contains("b.txt") }
+        assertTrue(File(dir, "b.txt").isFile)
+    }
+
+    /**
+     * Owner's report, 15 December 2026: a ticked row near the bottom lay out of view once the
+     * actions had taken the lower part of the screen. It is brought up to stand above them.
+     */
+    @Test fun theTickedRowStaysInViewAboveTheActions() {
+        val names = (10..59).map { "file $it.txt" }
+        for (name in names) File(dir, name).writeText("x")
+        open(dir)
+        await("row:file 10.txt")
+        rule.waitForIdle()
+        val list = node("fileList").fetchSemanticsNode().boundsInRoot
+        fun row(name: String) = rule.onAllNodesWithTag("row:$name", useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()
+        // The last row that is wholly on the screen: the actions will take its place.
+        val low = names.last { name -> row(name)?.let { it.positionInRoot.y + it.size.height <= list.bottom + 1f } == true }
+        assertTrue("the folder must be longer than the screen", low != names.last())
+        hold("row:$low")
+        await("selectionBar")
+        awaitThat {
+            val ticked = row(low)
+            val bar = node("selectionBar").fetchSemanticsNode().positionInRoot.y
+            ticked != null && ticked.positionInRoot.y >= list.top - 1f && ticked.positionInRoot.y + ticked.size.height <= bar + 1f
+        }
+        assertTrue(textOf("selectionNames").contains(low))
+    }
+
+    @Test fun aVideoPlaysInsideAndPauses() {
+        // Six seconds of a test picture with a tone, 160 × 120, H.264 and AAC in an MP4 file.
+        val clip = InstrumentationRegistry.getInstrumentation().context.assets.open("clip.mp4").use { it.readBytes() }
+        for (name in listOf("one.mp4", "two.mp4")) File(dir, name).writeBytes(clip)
+        File(dir, "broken.mp4").writeText("this is not a video")
+        open(dir)
+        tap("row:one.mp4")
+        await("videoSurface")
+        // It starts by itself; the buttons stay for its first seconds.
+        tap("videoPause")
+        await("videoPlay")
+        assertFalse(exists("videoFailed"))
+        awaitThat { textOf("videoLength").startsWith("0:0") }
+        awaitThat { textOf("videoPlace") == "2 / 3" }
+        assertTrue(textOf("videoTitle").contains("one.mp4"))
+        tap("videoNext")
+        awaitThat { textOf("videoTitle").contains("two.mp4") }
+        back()
+        await("row:one.mp4")
+
+        // A file that only has a video's name says so, and offers another app.
+        tap("row:broken.mp4")
+        await("videoFailed")
+        await("videoOutside")
+        back()
+        await("row:broken.mp4")
     }
 
     @Test fun aSongPlaysInsideAndPauses() {

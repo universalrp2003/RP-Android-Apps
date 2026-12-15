@@ -76,10 +76,11 @@ import java.io.IOException
 import java.util.Locale
 
 // The built-in viewers. A tap on a picture, a song or a text file opens it here, inside the
-// app; nothing is handed to another app unless the person presses "Open with".
+// app; nothing is handed to another app unless the person presses "Open with". The video
+// player is in VideoScreen.kt.
 
 /** The files of the same folder that the same viewer shows, in the order of their names. */
-private fun neighbours(file: File, hidden: Boolean, accept: (String) -> Boolean): List<File> {
+fun neighbours(file: File, hidden: Boolean, accept: (String) -> Boolean): List<File> {
     val all = try { file.parentFile?.listFiles() } catch (e: SecurityException) { null } ?: return listOf(file)
     val list = all.filter { it.isFile && visibleInList(it.name, hidden) && accept(it.name) }.sortedWith { a, b -> Names.natural(a.name, b.name) }
     return if (list.any { it.path == file.path }) list else listOf(file)
@@ -271,7 +272,7 @@ private class SoundPlayer(context: Context) {
     }
 }
 
-private fun clock(ms: Int): String {
+fun playTime(ms: Int): String {
     val seconds = ms / 1000
     return if (seconds >= 3600) String.format(Locale.ROOT, "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
     else String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60)
@@ -333,8 +334,8 @@ fun SoundScreen(start: File) {
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).testTag("soundSeek"),
         )
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
-            Text(clock((dragged ?: position.toFloat()).toInt()), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f).testTag("soundPosition"))
-            Text(if (player.ready) clock(player.length) else "", style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("soundLength"))
+            Text(playTime((dragged ?: position.toFloat()).toInt()), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f).testTag("soundPosition"))
+            Text(if (player.ready) playTime(player.length) else "", style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("soundLength"))
         }
         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { list.getOrNull(index - 1)?.let { file = it } }, enabled = index > 0, modifier = Modifier.size(56.dp).testTag("soundPrevious")) {

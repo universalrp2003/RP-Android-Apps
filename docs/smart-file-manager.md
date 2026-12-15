@@ -19,6 +19,83 @@ does nothing; a later version is the first that can announce an update. The noti
 | Commit marker | `[filemanager-…-only]` |
 | Android | 8.0 (API 26) and later |
 
+## Version 0.8 (candidate, not published)
+
+**Candidate only; it is published only when the owner asks.** Workflow run 49552119628 on
+15 December 2026, commit `ed69a5c3`, passed at its first attempt: 111 unit tests, lint, the nine
+permissions, the signer, 25 emulator tests on Android 15 (19 of the screens, 4 of the engine, 2
+of the file chooser) and the update from the published 0.7 without removing it. Signed file
+`Smart-File-Manager-v0.8.apk`: 8,878,538 bytes, SHA-256
+`abe42851a2eea3787edaf6814015d5127413ff5db5044077c10c5e992e812f79`; artifact
+`Smart-File-Manager-0.8-candidate` (id 16886085608, zip SHA-256
+`33a04bf95351fd0aada97f62985f05c02a1bcd98d6b2e44cfd18ef829b6be7e3`), kept 30 days.
+
+The owner wrote on 15 December 2026, 18:36, with pictures of 0.7 on his phone (folder
+"Download", one `.zip` file ticked): the ticked file "hiding behind the option selection menu";
+"every action done need to show done message"; "If no wifi how to transfer files other way? like
+ftp are somthing for transfer file via internet maybe hotspot"; "Maybe you can add video player
+also". (His fifth point, the silent update notice of Animal Sounds, is another app and has a
+round of its own.)
+
+1. **The ticked row stays in view.** The actions take the lower third of the screen and the
+   list gets shorter by that much, so a row near the bottom lay out of view. `KeepTickedInView`
+   (`Ui.kt`) moves the list when its height changes or another row is ticked, until the row
+   that was ticked last stands above the actions. A finger that scrolls afterwards is left
+   alone. "Select all" moves nothing. The same holds in the lists of one kind of file, the
+   recent files and the search. The names of what is ticked (the first three) also stand in a
+   line above the actions (`selectionNames`), so an action is never taken blind.
+2. **Every action says "done".** The line at the bottom of the screen has three tones
+   (`Tone` in `Ui.kt`): a plain word (grey, four seconds), **done** (green, a tick, the word
+   "Done" / "முடிந்தது" and what was done, six seconds), and a failure (the colour of an error,
+   "This did not work"). Copy, move, delete, move to the bin, restore, empty the bin, extract
+   and compress answer through `MainActivity.tellFinished` and `doneText`; rename, new folder
+   and bookmark answer where they happen. In 0.7 only extract and compress said anything
+   ("Ready: name"), in the grey of every other line, and a copy that ended said nothing. When
+   every file of a copy was skipped the line says that nothing was changed, not "done". A
+   screen reader reads the line by itself. On the Tasks page the line stays away as before:
+   that page shows each task's end.
+3. **Without a Wi-Fi router.** Nothing in the transfer had to change: since 0.1
+   `Device.localAddress` also takes the address of the phone's own hotspot, so the transfer
+   works over a hotspot with no router and no internet. The owner could not know that; the page
+   only said so after a failed start. The Wi-Fi page now has a block "No Wi-Fi router? Other
+   ways" (`wifiOtherWays`) with three ways: this phone's hotspot, the other phone's hotspot,
+   and "Share" for a device that shares no network or is far away (Bluetooth or Quick Share
+   beside you; WhatsApp, e-mail or Drive far away). A button opens Android's page with the
+   hotspot switch (`Opening.hotspotSettings`; the app cannot switch the hotspot on itself and
+   holds no permission for it). Over a hotspot the link of the message works only when the
+   other device has internet through the phone's mobile data; otherwise the address is typed.
+   **Not built, and why:** an FTP server (browsers no longer open FTP, so the other device
+   would need an FTP app; FTP sends its password and the files unencrypted; the browser page
+   already takes and sends files); a transfer of this app's own over the internet (two phones
+   on mobile data cannot reach each other directly, so it needs a server in between that
+   somebody runs and pays for and through which the files pass; the project has none, and
+   GitHub Pages cannot be one).
+4. **A video player** (`VideoScreen.kt`). A tap on an MP4, M4V, 3GP, WebM, MKV or MOV file
+   plays it inside the app with Android's own `MediaPlayer` on a `SurfaceView`: no library, no
+   new permission, nothing leaves the phone. Play and pause, a bar to jump, the time, next and
+   previous video of the folder, "Open with". A tap on the picture shows or hides the buttons;
+   while it plays they go away after five seconds and Android's bars with them, so the picture
+   has the whole screen. The screen stays on while it plays. It pauses when the app leaves the
+   screen and when a call or another player takes the sound. Turning the phone goes on from the
+   same place (`ui.videoPlace`). A file the device cannot decode says so and offers another
+   app; AVI, FLV, WMV and MPEG files go to another app at once. It does not play in the
+   background, has no subtitles, no choice of sound track and no speed setting.
+
+The permissions are the same nine. The update test of the workflow now starts from the
+published 0.7 (it started from 0.5).
+
+**Tested by the workflow (emulator, Android 15):** a copy, a move to the bin and a rename each
+show the green line with their own words; a row at the bottom of a folder of fifty files is
+ticked and then stands above the actions, with its name over them; a six-second H.264 video
+starts by itself, pauses, shows its length and its place in the folder, goes to the next one,
+and a file that only has a video's name says so and offers another app; the Wi-Fi page shows
+the block of other ways and the hotspot button. **Not tested:** nothing of 0.8 has been on a
+real phone or television. The video player has played one small H.264 file on an emulator
+only; which of a phone's own videos it plays depends on that phone's decoders. The hotspot way
+was not tried on any device: the emulator has no hotspot, and the claim rests on the address
+rule in `Device.kt`. The hotspot settings button was not pressed on a real phone; a phone
+without that page gets Android's network page instead.
+
 ## Version 0.7 (published 15 December 2026)
 
 **The owner's test of the 0.7 candidate (two pictures, 18:13).** WhatsApp ("Message yourself"):
@@ -175,7 +252,9 @@ the test for that.
   `REQUEST_INSTALL_PACKAGES` (0.4 did, and Play Protect blocked 0.4). On a device with no other
   app that installs, such as a television without a file app, an app file cannot be installed
   from here.
-- It has no video player and no PDF or office viewer; those files open in another app.
+- It has no PDF or office viewer; those files open in another app. Its video player (0.8) plays
+  what the device's own decoders play, in the foreground only, without subtitles.
+- It has no FTP server and no transfer of its own over the internet (see "Version 0.8" for why).
 - Its audio player stops when the page or the app is left. It does not play in the background,
   has no playlist of its own, no equalizer and no notification.
 - It does not offer a whole folder to another app (Android's "choose a folder" question).
@@ -320,7 +399,8 @@ Archives use Apache Commons Compress and XZ for Java. Both are plain Java, with 
   (including unsafe paths inside an archive), the Wi-Fi server in its plain and its https form
   (with the download tickets of 0.4), the certificate, the day and night hours, reading and
   saving text files, and the kinds of file another app may ask for.
-- 22 tests in `src/androidTest/` run on an Android 15 emulator in the workflow: the engine on the
+- 25 tests in `src/androidTest/` (22 until 0.7; 0.8 adds the "done" line, the ticked row above
+  the actions, and the video player) run on an Android 15 emulator in the workflow: the engine on the
   phone's real storage (including a 2 MB file sent and taken over https with Android's own TLS
   code), the screens driven by taps (with the three viewers, the install dialog, the home
   block and the returning cursor), and the file chooser as another app opens it.
@@ -596,6 +676,7 @@ rule that the app never requests `REQUEST_INSTALL_PACKAGES`.
   step, so a failure leaves the old file whole; the line endings and a byte-order mark stay as
   they were. If something else changed the file meanwhile, the app asks before it replaces
   that. Leaving with unsaved changes asks: save, leave without saving, or keep editing.
+- **Video** (0.8: MP4, M4V, 3GP, WebM, MKV, MOV, with Android's own decoder): see "Version 0.8".
 - "Open with" (in the viewer's bar, and among the actions of a ticked file) always shows the
   list of other apps.
 
