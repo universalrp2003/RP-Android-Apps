@@ -75,8 +75,8 @@ class WebsiteUsabilityTest(unittest.TestCase):
     def test_a_card_naming_an_unknown_release_is_rejected(self):
         """A card's own date cannot be invented: it must come from a pinned release."""
         stale = self.source.replace(
-            '<time class="card-date" datetime="2026-12-14T08:14:18Z" data-release-tag="tvguard-v1.5.10">',
-            '<time class="card-date" datetime="2026-12-14T08:14:18Z" data-release-tag="not-a-release">',
+            '<time class="card-date" datetime="2026-12-15T01:07:17Z" data-release-tag="tvguard-v1.5.11">',
+            '<time class="card-date" datetime="2026-12-15T01:07:17Z" data-release-tag="not-a-release">',
             1,
         )
         self.assertNotEqual(stale, self.source)
@@ -113,7 +113,7 @@ class WebsiteUsabilityTest(unittest.TestCase):
         ids = re.findall(r'<h2 id="(app-[^"]+)"', regular)
         self.assertEqual(len(ids), 19)
         localization.verify_newest_first(site, ids)
-        self.assertEqual(ids[:8], ['app-pulseeq', 'app-tv-guard', 'app-sms-guard', 'app-daily-collection', 'app-live-guard', 'app-kurippu', 'app-system-app-disabler', 'app-tamilan-keyboard'])
+        self.assertEqual(ids[:8], ['app-tv-guard', 'app-pulseeq', 'app-sms-guard', 'app-daily-collection', 'app-live-guard', 'app-kurippu', 'app-system-app-disabler', 'app-tamilan-keyboard'])
 
         # Moving the oldest card to the front must be rejected.
         oldest_heading = f'<h2 id="{ids[-1]}"'

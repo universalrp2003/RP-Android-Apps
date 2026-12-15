@@ -1,8 +1,9 @@
-# Android TV Guard 1.5.11 / code 18 — candidate notes (14 December 2026)
+# Android TV Guard 1.5.11 / code 18 — candidate notes (published 15 December 2026)
 
-Not published yet. The published version is 1.5.10 / code 17. This candidate carries the three
-items that 1.5.10 left for the next version, and nothing else. **The owner tried it on the TV and
-the phone on 15 December 2026 and approved it for publication; see "The owner's test" below.**
+> **Published.** The owner installed this candidate on one TV box, opened the hub page in Brave on the phone, wrote "I two times switched desktop and mobile mode on brave everything is fine you can publish now", and the same file was published as [`tvguard-v1.5.11`](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tvguard-v1.5.11) on 15 December 2026 (publication run 49435334595; 11,950,971 bytes, SHA-256 `b4eae3764081c892c3b57c87a84f4a7fb46a81ccc006c5846a140cb126b72672`). The notes below are kept as they were written before publication, with the owner's test added.
+
+When these notes were written the published version was 1.5.10 / code 17. This candidate carries
+the three items that 1.5.10 left for the next version, and nothing else.
 
 ## 1. The hub page on the owner's phone
 
