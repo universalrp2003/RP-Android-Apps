@@ -69,6 +69,24 @@ TLS_CONTROLS = {
     "TLSv1.2": r"\bTLSv1\.2\b",
 }
 
+# The one place where an app answers TLS instead of asking for it: Smart File Manager's Wi-Fi page
+# on the local network, for a browser that will only use https. These files hold a server-side
+# SSLContext with the phone's own (self-signed, per-start, in-memory) certificate. They are left
+# out of TLS_CONTROLS on purpose, because that list is about the parameters of OUTGOING
+# connections, and they are recorded on their own under `inbound_tls_server` instead. A listed file
+# that is missing, or that starts to make an outgoing connection, fails the checks below.
+INBOUND_TLS_SERVER_FILES = (
+    "filemanager/app/src/main/java/com/universalrp/smartfiles/core/SelfSigned.kt",
+    "filemanager/app/src/main/java/com/universalrp/smartfiles/core/TlsChannel.kt",
+)
+# What would turn a server-side file into a client: none of these may appear in the files above.
+INBOUND_TLS_CLIENT_SIGNS = {
+    "client_mode": r"useClientMode\s*=\s*true",
+    "socket_factory": r"\b(?:SSLSocketFactory|socketFactory)\b",
+    "trust_manager": r"\b(?:TrustManager|TrustManagerFactory|X509TrustManager|HostnameVerifier)\b",
+    "outgoing_connection": r"\b(?:HttpURLConnection|OkHttpClient|openConnection|URL\()",
+}
+
 HTTP_STACKS = {
     "HttpURLConnection": r"\bHttpURLConnection\b",
     "OkHttpClient": r"\bOkHttpClient\b",
@@ -454,6 +472,12 @@ def evaluate(facts: dict) -> dict:
             ("SSLContext", "ConnectionSpec", "namedGroups", "setNamedGroups", "Conscrypt",
              "ProviderInstaller", "X509TrustManager", "HostnameVerifier", "TLSv1.2", "TLSv1.3")
         ),
+        # The files left out of the check above must exist and must stay a server: a stale entry
+        # or a client-side use would otherwise hide TLS control code from the check.
+        "inbound_tls_server_files_exist_and_only_answer": (
+            not facts["inbound_tls_server"]["missing_files"]
+            and all(count == 0 for count in facts["inbound_tls_server"]["client_signs"].values())
+        ),
         "no_conscrypt_dependency": not facts["conscrypt_versions"],
         # The version set is the rule; which modules use it is a fact the document pins, so a new
         # module joining OkHttp 4.12.0 is a documentation change, not a gate failure.
@@ -513,7 +537,20 @@ def derive() -> dict:
             conscrypt_pins.setdefault(version, []).append(name)
 
     stacks = {key: list(count_pattern(files, pattern)) for key, pattern in HTTP_STACKS.items()}
-    controls = {key: list(count_pattern(files, pattern)) for key, pattern in TLS_CONTROLS.items()}
+    inbound_paths = [ROOT / rel for rel in INBOUND_TLS_SERVER_FILES]
+    outgoing = [path for path in files if path.relative_to(ROOT).as_posix() not in INBOUND_TLS_SERVER_FILES]
+    controls = {key: list(count_pattern(outgoing, pattern)) for key, pattern in TLS_CONTROLS.items()}
+    inbound_present = [path for path in inbound_paths if path in files]
+    inbound_tls = {
+        "what": "Smart File Manager answers a browser's https request on the local Wi-Fi with the "
+                "phone's own self-signed certificate. Server side only; no outgoing connection.",
+        "listed_files": list(INBOUND_TLS_SERVER_FILES),
+        "missing_files": sorted(set(INBOUND_TLS_SERVER_FILES)
+                                - {path.relative_to(ROOT).as_posix() for path in inbound_present}),
+        "keywords": {key: count_pattern(inbound_present, pattern)[0] for key, pattern in TLS_CONTROLS.items()},
+        "client_signs": {key: count_pattern(inbound_present, pattern)[0]
+                         for key, pattern in INBOUND_TLS_CLIENT_SIGNS.items()},
+    }
     endpoints = derive_endpoints(files)
 
     known = known_hosts()  # one place: adding a tier to TIERS is enough
@@ -611,6 +648,7 @@ def derive() -> dict:
         "conscrypt_versions": {k: sorted(v) for k, v in conscrypt_pins.items()},
         "http_stacks": {k: {"occurrences": v[0], "files": v[1]} for k, v in stacks.items()},
         "tls_control_keywords": {k: {"occurrences": v[0], "files": v[1]} for k, v in controls.items()},
+        "inbound_tls_server": inbound_tls,
         "endpoints": endpoints,
         "endpoint_count": len(endpoints),
         "public_key_markers": public_key,
@@ -683,8 +721,15 @@ def render(fresh: dict) -> str:
         "headline_findings": [
             "No module depends on Conscrypt, so every HTTPS request uses the platform TLS stack, which "
             "does not offer a post-quantum key exchange to apps today.",
-            "No file mentions SSLContext, ConnectionSpec, namedGroups, or an X509TrustManager, so there "
-            "is no code path that could choose a post-quantum group even if a dependency were added.",
+            "No file that makes an outgoing connection mentions SSLContext, ConnectionSpec, namedGroups, "
+            "or an X509TrustManager, so there is no code path that could choose a post-quantum group for "
+            "outgoing traffic even if a dependency were added.",
+            f"One inbound exception, recorded under facts.inbound_tls_server: "
+            f"{len(fresh['inbound_tls_server']['listed_files'])} Smart File Manager files answer a "
+            "browser's https request on the local Wi-Fi with the phone's own self-signed certificate "
+            "(new key at every start, memory only, TLS 1.2/1.3 from the platform stack). The browser "
+            "cannot verify that certificate, so this keeps a passive listener out and nothing more; it "
+            "is not an outgoing connection and chooses no key-exchange group.",
             "The minSdk floor is 26: Android 8.0/8.1 devices receive no Mainline module updates, so their "
             "platform TLS can never gain post-quantum key exchange by an OS update.",
             "The only MLS ciphersuite in the tree is X25519 + Ed25519 based, i.e. the 256-bit curve family "

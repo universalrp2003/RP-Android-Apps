@@ -19,10 +19,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.InetAddress
 import java.net.Socket
+import java.security.KeyStore
+import java.security.cert.CertificateFactory
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.TrustManagerFactory
 
 /** The file engine on a real Android system: the same code as the unit tests, on the phone's own storage. */
 @RunWith(AndroidJUnit4::class)
@@ -132,6 +138,94 @@ class EngineOnDeviceTest {
             val file = http(port, "GET /dl?path=/hello.txt HTTP/1.1\r\n${host}Cookie: sfm=${cookie.groupValues[1]}\r\n\r\n")
             assertTrue(file.endsWith("hello from the phone"))
             assertTrue(file.contains("Content-Disposition: attachment"))
+        } finally {
+            server.stop()
+        }
+    }
+
+    /** One https request to the server, from a browser whose person has chosen to go on (or has not). */
+    private class Secure(val status: String, val head: String, val body: ByteArray, val version: String)
+
+    private fun https(server: WifiServer, port: Int, head: String, body: ByteArray? = null, goOn: Boolean = true): Secure {
+        val context = SSLContext.getInstance("TLS")
+        if (goOn) {
+            // From here on the browser accepts this one certificate of the phone, and no other.
+            val phone = CertificateFactory.getInstance("X.509").generateCertificate(ByteArrayInputStream(server.certificate!!))
+            val store = KeyStore.getInstance(KeyStore.getDefaultType())
+            store.load(null, null)
+            store.setCertificateEntry("phone", phone)
+            val trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
+            trust.init(store)
+            context.init(null, trust.trustManagers, null)
+        } else {
+            context.init(null, null, null)
+        }
+        (context.socketFactory.createSocket(loopback, port) as SSLSocket).use { socket ->
+            socket.soTimeout = 30_000
+            socket.startHandshake()
+            val version = socket.session.protocol
+            socket.outputStream.write(head.toByteArray(Charsets.ISO_8859_1))
+            if (body != null) socket.outputStream.write(body)
+            socket.outputStream.flush()
+            val raw = ByteArrayOutputStream()
+            socket.inputStream.copyTo(raw)
+            val bytes = raw.toByteArray()
+            val text = String(bytes, Charsets.ISO_8859_1)
+            val split = text.indexOf("\r\n\r\n")
+            assertTrue("no complete answer: " + text.take(80), split > 0)
+            return Secure(text.substringBefore("\r\n"), text.substring(0, split), bytes.copyOfRange(split + 4, bytes.size), version)
+        }
+    }
+
+    @Test fun aBrowserThatUsesHttpsIsAnsweredWithThePhonesOwnCertificateOnAndroid() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val dir = folder("wifi-https")
+        val server = WifiServer(
+            dir, loopback, WifiServer.Options(true, false, false, "Test phone", "en"),
+            asset = { name -> try { context.assets.open("wifi/$name").use { it.readBytes() } } catch (e: java.io.IOException) { null } },
+        )
+        val port = server.start(0..0)
+        try {
+            assertTrue("this Android could not make a certificate", server.encryptedOffered)
+            assertEquals(95, server.fingerprint.length)
+            val host = "Host: 127.0.0.1:$port\r\n"
+            // Before the person has chosen to go on, the browser must not accept the certificate,
+            // and the phone shows that it is waiting there.
+            val refused = try { https(server, port, "GET / HTTP/1.1\r\n$host\r\n", goOn = false); false } catch (e: java.io.IOException) { true }
+            assertTrue("an unknown certificate was accepted silently", refused)
+            val until = System.currentTimeMillis() + 10_000
+            while (!server.httpsWaiting && System.currentTimeMillis() < until) Thread.sleep(50)
+            assertTrue(server.httpsWaiting)
+            assertEquals(0, server.encryptedRequests)
+
+            val page = https(server, port, "GET / HTTP/1.1\r\n$host\r\n")
+            assertEquals("HTTP/1.1 200 OK", page.status)
+            assertTrue(String(page.body, Charsets.UTF_8).contains("<!doctype html>"))
+            assertTrue("agreed " + page.version, page.version == "TLSv1.3" || page.version == "TLSv1.2")
+            assertFalse(server.httpsWaiting)
+            assertTrue(server.lastEncrypted)
+
+            val login = https(server, port, "POST /api/login HTTP/1.1\r\n${host}Origin: https://127.0.0.1:$port\r\nContent-Length: 6\r\n\r\n${server.code}")
+            assertEquals(login.head, "HTTP/1.1 200 OK", login.status)
+            assertTrue(login.head, login.head.contains("; Secure"))
+            val cookie = Regex("sfm=([0-9a-f]+)").find(login.head)!!.groupValues[1]
+            val token = Regex("\"token\":\"([0-9a-f]+)\"").find(String(login.body, Charsets.UTF_8))!!.groupValues[1]
+
+            // Large enough to cross many encrypted records in both directions.
+            val bytes = ByteArray(2 * 1024 * 1024 + 17) { ((it * 31) % 253).toByte() }
+            val sent = https(server, port,
+                "POST /api/upload?path=/&name=up.bin HTTP/1.1\r\n${host}Cookie: sfm=$cookie\r\nX-SFM-Token: $token\r\nContent-Length: ${bytes.size}\r\n\r\n", bytes)
+            assertEquals(String(sent.body, Charsets.UTF_8), "HTTP/1.1 200 OK", sent.status)
+            assertTrue(bytes.contentEquals(File(dir, "up.bin").readBytes()))
+            val back = https(server, port, "GET /dl?path=/up.bin HTTP/1.1\r\n${host}Cookie: sfm=$cookie\r\n\r\n")
+            assertEquals("HTTP/1.1 200 OK", back.status)
+            assertTrue("the file came back changed", bytes.contentEquals(back.body))
+
+            // The sign-in made over https is not taken on the plain form, which still works beside it.
+            assertTrue(http(port, "GET /api/list?path=/ HTTP/1.1\r\n${host}Cookie: sfm=$cookie\r\n\r\n").startsWith("HTTP/1.1 401 "))
+            assertTrue(http(port, "GET / HTTP/1.1\r\n$host\r\n").startsWith("HTTP/1.1 200 "))
+            assertFalse(server.lastEncrypted)
+            assertTrue(server.encryptedRequests >= 4)
         } finally {
             server.stop()
         }

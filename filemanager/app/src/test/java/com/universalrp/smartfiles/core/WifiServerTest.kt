@@ -22,13 +22,14 @@ class WifiServerTest {
 
     @After fun clean() { server?.stop(); t.clean() }
 
-    private fun start(upload: Boolean = true, change: Boolean = false, hidden: Boolean = false): WifiServer {
+    private fun start(upload: Boolean = true, change: Boolean = false, hidden: Boolean = false, encrypted: Boolean = true): WifiServer {
         val s = WifiServer(
             shared, InetAddress.getLoopbackAddress(),
             WifiServer.Options(upload, change, hidden, "Test phone", "en"),
             asset = { name -> ("asset:$name").toByteArray() },
             events = { synchronized(events) { events.add(it.kind) } },
             bin = { f -> binned.add(f.name); f.deleteRecursively() },
+            offerEncrypted = encrypted,
         )
         s.start(0..0)
         server = s
@@ -251,8 +252,10 @@ class WifiServerTest {
         assertFalse(s.httpsTried)
     }
 
-    @Test fun anHttpsGreetingIsClosedAtOnceAndNoted() {
-        val s = start()
+    @Test fun withoutACertificateAnHttpsGreetingIsClosedAtOnceAndNoted() {
+        val s = start(encrypted = false)
+        assertFalse(s.encryptedOffered)
+        assertEquals("", s.fingerprint)
         val began = System.currentTimeMillis()
         Socket(InetAddress.getLoopbackAddress(), s.port).use { socket ->
             socket.soTimeout = 8_000
@@ -263,7 +266,11 @@ class WifiServerTest {
         }
         assertTrue("closed without waiting", System.currentTimeMillis() - began < 4_000)
         assertTrue(s.httpsTried)
+        assertTrue(s.httpsWaiting)
+        // The notice on the phone ends as soon as the plain address is used.
         assertEquals(200, call("GET", "/").status)
+        assertFalse(s.httpsWaiting)
+        assertFalse(s.lastEncrypted)
     }
 
     @Test fun spareConnectionsThatSendNothingDoNotShutOutARealRequest() {
