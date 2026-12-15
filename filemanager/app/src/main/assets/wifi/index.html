@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Smart File Manager</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header>
+  <h1>Smart File Manager</h1>
+  <span id="device"></span>
+  <span class="grow"></span>
+  <button id="lang" type="button"></button>
+  <button id="signout" type="button" hidden></button>
+</header>
+<main>
+  <section id="login" hidden>
+    <form id="loginForm">
+      <label for="code" id="codeLabel"></label>
+      <input id="code" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]{6}" required>
+      <button id="signin" type="submit"></button>
+    </form>
+    <p id="loginMsg" role="alert"></p>
+    <p id="plainNote" class="note"></p>
+  </section>
+  <section id="files" hidden>
+    <nav id="crumbs" aria-label="Folder"></nav>
+    <div id="tools">
+      <button id="uploadBtn" type="button"></button>
+      <input id="picker" type="file" multiple hidden>
+      <button id="newFolder" type="button"></button>
+      <span class="grow"></span>
+      <span id="free"></span>
+    </div>
+    <p id="drop" class="note"></p>
+    <ul id="uploads"></ul>
+    <table>
+      <thead><tr><th id="thName"></th><th id="thSize" class="num"></th><th id="thDate"></th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p id="empty" class="note" hidden></p>
+  </section>
+  <p id="msg" role="status"></p>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>

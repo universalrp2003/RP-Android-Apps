@@ -234,6 +234,7 @@ USER_FACING_PAGES = {
 NOT_A_REQUEST = {
     "www.w3.org": "SSML and XML namespace declarations; parsed as a URI, never fetched.",
     "creativecommons.org": "Licence deed URLs inside image credits and about text.",
+    "www.apache.org": "Apache NOTICE wording in Smart File Manager's licences dialog (ToolScreens.kt); shown as text, never fetched or opened.",
     "commons.wikimedia.org": "Image source attribution strings.",
     "upload.wikimedia.org": "Attribution URLs recorded alongside reference media.",
     "thumb.wikimedia.org": "Attribution thumbnail URLs recorded alongside reference media.",

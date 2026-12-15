@@ -29,6 +29,7 @@ on:
       - "appdisabler/**"
       - "dailyvault/**"
       - "expensetracker/**"
+      - "filemanager/**"
       - "kurippu/**"
       - "launcher/**"
       - "oorarivippu/**"

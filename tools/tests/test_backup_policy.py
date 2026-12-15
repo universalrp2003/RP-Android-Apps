@@ -37,6 +37,7 @@ SHIPPING_MANIFESTS = (
     "weeklymoney/app/src/main/AndroidManifest.xml",
     "animalvoice/app/src/main/AndroidManifest.xml",
     "kurippu/app/src/main/AndroidManifest.xml",
+    "filemanager/app/src/main/AndroidManifest.xml",
     "tamilkeyboard/app/src/main/AndroidManifest.xml",
     "secretmessage/product/src/main/AndroidManifest.xml",
 )
