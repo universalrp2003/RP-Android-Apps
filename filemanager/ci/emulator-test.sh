@@ -19,6 +19,10 @@ echo "STEP 4: install the published 0.5, open it, and update it to the signed 0.
 adb uninstall "$PKG" || true
 adb install /tmp/filemanager-previous/Smart-File-Manager-v0.5.apk
 adb shell appops set --uid "$PKG" MANAGE_EXTERNAL_STORAGE allow
+# A person answers Android's question about notifications at the first start; nobody is here to
+# answer it. Left open, the question stays on top of the app's task, and the start after the
+# update only brings that question forward without starting the app (runs 49526176824, 49528158522).
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
 adb shell am start -W -n "$PKG/.MainActivity"
 sleep 5
 adb shell pidof "$PKG"
@@ -28,8 +32,6 @@ owner() { adb shell cmd package list packages -U "$PKG" | tr -d '\r' | sed -n "s
 old="$(state)"; grep -q "versionName=0.5" <<<"$old"
 before="$(owner)"
 adb shell am force-stop "$PKG"
-# The first start of 0.5 left Android's question about notifications on top. Left there, the
-# start after the update goes to that question and the app itself never starts (run 49526176824).
 adb shell input keyevent KEYCODE_HOME
 sleep 2
 adb install -r /tmp/filemanager/Smart-File-Manager-v0.6.apk
@@ -40,6 +42,7 @@ test -n "$before" && test "$before" = "$after"
 access="$(adb shell appops get "$PKG" MANAGE_EXTERNAL_STORAGE)"; grep -q "allow" <<<"$access"
 adb shell am start -W -S -n "$PKG/.MainActivity"
 sleep 5
+for attempt in 1 2 3 4 5 6; do adb shell pidof "$PKG" && break; sleep 5; done
 adb shell pidof "$PKG"
 # The app that is open is the new one, not a screen of Android.
 top="$(adb shell dumpsys activity activities)"; grep -q "$PKG/.MainActivity" <<<"$top"
