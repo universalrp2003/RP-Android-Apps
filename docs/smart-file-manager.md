@@ -50,6 +50,29 @@ the other person presses it instead of typing it.
 - Not in 0.6: installing app files (through Shizuku or otherwise). The owner has not answered
   that question.
 
+**Candidate run 49530137007** (15 December 2026, commit `a66b6e30a4ce7de49894bcd2e354ffb0417a55fc`):
+108 unit tests, lint, the permission check (the same nine as 0.5, `REQUEST_INSTALL_PACKAGES`
+absent), the signer check, 22 emulator tests on Android 15 (EngineOnDeviceTest 4, ScreensTest
+16, PickTest 2) and the update from the published 0.5. File `Smart-File-Manager-v0.6.apk`,
+8,845,770 bytes, SHA-256 `ce9e1ef9155aeefa135b89a45e81a05b5ff819c814ab7103197e90ecb7809451`;
+artifact `Smart-File-Manager-0.6-candidate` (id 16875545518, kept 30 days). The size is the same
+number as 0.5 to the byte; the hash differs, and the workflow read version code 6 and name 0.6
+from the file. The artifact could not be downloaded into this workspace, so the file was not
+opened here.
+
+Two earlier runs failed in the new update step and nowhere else: 49526176824 and 49528158522.
+Android's question about notifications, left open by the first start of 0.5, stayed on top of
+the app's task, and the start after the update brought only that question forward. The script
+now grants the notification permission before the first start, as a person would answer. Each
+run builds its own file with its own hash (`fb0328cf…`, `13c67550…`, `ce9e1ef9…`); only the
+file of run 49530137007 is the candidate.
+
+What the emulator test does and does not show for the new buttons: both buttons are on the page
+when the transfer is on, and the words of the message are unit-tested. The buttons were **not
+pressed** in the test (the chooser belongs to Android and leaves the app), so no message was
+sent, and no message app has shown whether it makes a link of the address. The owner's phone is
+the test for that.
+
 ## What version 0.5 does
 
 - Shows folders with a path bar: a tap on any step jumps there.
