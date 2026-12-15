@@ -40,8 +40,12 @@ import java.util.concurrent.atomic.AtomicInteger
  *    from text only, so a file's name or content cannot run as script;
  *  - a deletion from the computer goes to the phone's recycle bin.
  *
- * What does not: the connection is plain HTTP. Someone who records the Wi-Fi traffic can read
+ * What does not: the plain form is not encrypted. Someone who records the Wi-Fi traffic can read
  * the files that are sent and the session. Use it on a network you trust.
+ *
+ * A browser that will only use the encrypted form (https) is answered on the same port with the
+ * phone's own certificate ([SelfSigned]). That keeps a listener out, but the browser cannot check
+ * who it is talking to, so it is not a reason to use this on a network that is not trusted.
  */
 class WifiServer(
     root: File,
@@ -50,6 +54,8 @@ class WifiServer(
     private val asset: (String) -> ByteArray?,
     private val events: (Event) -> Unit = {},
     private val bin: ((File) -> Boolean)? = null,
+    /** Answer a browser that uses https with the phone's own certificate. */
+    private val offerEncrypted: Boolean = true,
 ) {
     class Options(
         val allowUpload: Boolean,
@@ -60,12 +66,14 @@ class WifiServer(
     )
 
     enum class EventKind { SIGNED_IN, WRONG_CODE, LOCKED, DOWNLOAD, UPLOAD, NEW_FOLDER, RENAME, DELETE }
-    class Event(val kind: EventKind, val peer: String, val name: String = "", val at: Long = System.currentTimeMillis())
+    class Event(val kind: EventKind, val peer: String, val name: String = "", val at: Long = System.currentTimeMillis(),
+                val encrypted: Boolean = false)
 
     companion object {
         const val MAX_WRONG_CODES = 5
         private const val MAX_HEAD = 16 * 1024
         private const val MAX_SESSIONS = 8
+        private const val MAX_ACCEPTED = 32
         private const val MAX_WORKERS = 24
         /** A connection that sends nothing is closed after this long. */
         private const val IDLE_CONNECTION_MS = 10_000
@@ -119,9 +127,10 @@ class WifiServer(
         }
     }
 
-    private class Session(val token: String, @Volatile var seen: Long)
+    private class Session(val token: String, @Volatile var seen: Long, val encrypted: Boolean)
     private class Request(val method: String, val path: String, val query: Map<String, String>,
-                          val headers: Map<String, String>, val input: InputStream, val peer: String)
+                          val headers: Map<String, String>, val input: InputStream, val peer: String,
+                          val encrypted: Boolean)
     private class Reply(val status: Int, val text: String) : Exception()
 
     private val root: File = root.canonicalFile
@@ -146,8 +155,28 @@ class WifiServer(
     /** Connections from outside the local network, which are closed unanswered. */
     val refused: Int get() = refusedCount.get()
     @Volatile var lastRefused = ""; private set
-    /** A browser tried https here; this page speaks plain http only. */
+    /** A browser used the encrypted form (https) here at least once. */
     @Volatile var httpsTried = false; private set
+    /**
+     * The newest https try did not get through and nothing has been answered since: the browser
+     * is showing its certificate warning, or (without a certificate) cannot go on at all.
+     * It ends as soon as any request is answered, so the phone never keeps an old warning.
+     */
+    @Volatile var httpsWaiting = false; private set
+    /** The request answered last came over the encrypted form. */
+    @Volatile var lastEncrypted = false; private set
+    private val encryptedCount = AtomicInteger(0)
+    /** Requests answered over the encrypted form. */
+    val encryptedRequests: Int get() = encryptedCount.get()
+    @Volatile private var own: SelfSigned? = null
+    /** Devices whose browser has gone on past the certificate warning. */
+    private val accepted: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    /** True when a browser that uses https can be answered. */
+    val encryptedOffered: Boolean get() = own != null
+    /** SHA-256 of the phone's certificate as a browser shows it, or empty. */
+    val fingerprint: String get() = own?.fingerprint ?: ""
+    /** The certificate itself (it is public), or null when https is not answered. */
+    val certificate: ByteArray? get() = own?.certificate?.encoded
     /** Called (on a worker thread) when one of the values above changes. */
     @Volatile var onContact: (() -> Unit)? = null
     val running: Boolean get() = server?.isClosed == false
@@ -166,6 +195,9 @@ class WifiServer(
         }
         val s = server ?: throw last ?: IOException("no free port")
         port = s.localPort
+        // A new key and certificate for every start, in memory only. A phone that cannot make
+        // one goes on with the plain form alone.
+        own = if (offerEncrypted) try { SelfSigned.make(address) } catch (e: Exception) { null } else null
         // A browser opens several connections at once and keeps spare ones open without sending
         // anything; with too few workers those spare ones would shut the real requests out.
         val workers = ThreadPoolExecutor(2, MAX_WORKERS, 30, TimeUnit.SECONDS, SynchronousQueue()) { r ->
@@ -190,6 +222,7 @@ class WifiServer(
         server = null
         pool?.shutdownNow()
         pool = null
+        own = null
         sessions.clear()
     }
 
@@ -227,32 +260,95 @@ class WifiServer(
                 lastPeer = peer.hostAddress ?: "?"
                 lastContact = System.currentTimeMillis()
                 if (first == 0x16) {
-                    // The first byte of an encrypted (https) greeting. Closing at once lets the
-                    // browser fall back to plain http without a long wait.
+                    // The first byte of an encrypted (https) greeting.
                     httpsTried = true
-                    onContact?.invoke()
+                    val certificate = own
+                    if (certificate == null) {
+                        // Closing at once lets the browser fall back to plain http without a long wait.
+                        httpsWaiting = true
+                        onContact?.invoke()
+                        return
+                    }
+                    val channel = TlsChannel(certificate.context, input, output)
+                    try {
+                        channel.handshake()
+                    } catch (e: IOException) {
+                        stoppedAtCertificate(peer.hostAddress ?: "?")
+                        return
+                    } catch (e: RuntimeException) {
+                        stoppedAtCertificate(peer.hostAddress ?: "?")
+                        return
+                    }
+                    val secureIn = BufferedInputStream(channel.input, 16 * 1024)
+                    val secureOut = BufferedOutputStream(channel.output, 16 * 1024)
+                    try {
+                        // As with the plain form: a spare connection that asks nothing is closed
+                        // after the short wait, so that it does not hold a worker.
+                        secureIn.mark(1)
+                        if (secureIn.read() < 0) return
+                        secureIn.reset()
+                        it.soTimeout = REQUEST_MS
+                        serve(secureIn, secureOut, peer.hostAddress ?: "?", true)
+                    } finally {
+                        try { secureOut.flush() } catch (e: IOException) { }
+                        channel.close()
+                    }
                     return
                 }
-                onContact?.invoke()
                 it.soTimeout = REQUEST_MS
-                val request = try { parse(input, peer.hostAddress ?: "?") } catch (r: Reply) {
-                    text(output, r.status, r.text)
-                    return
-                } ?: return
-                lastActivity = System.currentTimeMillis()
-                try {
-                    route(request, output)
-                } catch (r: Reply) {
-                    text(output, r.status, r.text)
-                }
-                output.flush()
+                serve(input, output, peer.hostAddress ?: "?", false)
             } catch (e: SocketException) {
             } catch (e: IOException) {
+            } catch (e: RuntimeException) {
+                // A fault in one connection must not take the whole page down.
             }
         }
     }
 
-    private fun parse(input: InputStream, peer: String): Request? {
+    /** Reads one request from a connection of either form and answers it. */
+    private fun serve(input: InputStream, output: OutputStream, peer: String, encrypted: Boolean) {
+        val request = try { parse(input, peer, encrypted) } catch (r: Reply) {
+            answered(encrypted, peer)
+            text(output, r.status, r.text)
+            return
+        }
+        if (request == null) {
+            // The connection ended before a whole request arrived.
+            onContact?.invoke()
+            return
+        }
+        answered(encrypted, peer)
+        lastActivity = System.currentTimeMillis()
+        try {
+            route(request, output)
+        } catch (r: Reply) {
+            text(output, r.status, r.text)
+        }
+        output.flush()
+    }
+
+    private fun answered(encrypted: Boolean, peer: String) {
+        httpsWaiting = false
+        lastEncrypted = encrypted
+        if (encrypted) {
+            encryptedCount.incrementAndGet()
+            if (accepted.size >= MAX_ACCEPTED) accepted.clear()
+            accepted.add(peer)
+        }
+        onContact?.invoke()
+    }
+
+    /**
+     * The browser ended the greeting when it saw the certificate: it is asking its person first.
+     * A browser whose person has already chosen to go on still begins many connections this way
+     * and repeats them at once, so a device that has been answered before is not reported again.
+     */
+    private fun stoppedAtCertificate(peer: String) {
+        if (!accepted.contains(peer)) httpsWaiting = true
+        onContact?.invoke()
+    }
+
+    private fun parse(input: InputStream, peer: String, encrypted: Boolean): Request? {
         val head = ByteArrayOutputStream(1024)
         var state = 0
         while (state < 4) {
@@ -294,7 +390,7 @@ class WifiServer(
         // The address typed into the browser must be this server's own: a web page elsewhere that
         // points a made-up name at this address ("DNS rebinding") is turned away here.
         if (headers["host"] != hostHeader) throw Reply(400, "Bad host")
-        return Request(method, path, query, headers, input, peer)
+        return Request(method, path, query, headers, input, peer, encrypted)
     }
 
     private fun session(r: Request): Session? {
@@ -303,13 +399,16 @@ class WifiServer(
         val s = sessions[value] ?: return null
         val now = System.currentTimeMillis()
         if (now - s.seen > SESSION_IDLE_MS) { sessions.remove(value); return null }
+        // A sign-in made on the encrypted form is not taken on the plain one, or the other way round.
+        if (s.encrypted != r.encrypted) return null
         s.seen = now
         return s
     }
 
     private fun fromThisPage(r: Request): Boolean {
         val origin = r.headers["origin"]
-        return origin == null || origin == "http://$hostHeader"
+        // The page's own address in the same form (plain or encrypted) as this connection.
+        return origin == null || origin == (if (r.encrypted) "https://$hostHeader" else "http://$hostHeader")
     }
 
     /** A request that changes something: signed in, a POST, from this page, with the page's secret. */
@@ -438,11 +537,11 @@ class WifiServer(
             sessions.entries.minByOrNull { it.value.seen }?.let { sessions.remove(it.key) }
         }
         val id = hex(16)
-        val s = Session(hex(16), System.currentTimeMillis())
+        val s = Session(hex(16), System.currentTimeMillis(), r.encrypted)
         sessions[id] = s
-        events(Event(EventKind.SIGNED_IN, r.peer))
+        events(Event(EventKind.SIGNED_IN, r.peer, encrypted = r.encrypted))
         send(out, 200, "application/json", ("{\"token\":" + json(s.token) + "}").toByteArray(),
-            listOf("Set-Cookie: $COOKIE=$id; Path=/; HttpOnly; SameSite=Strict"))
+            listOf("Set-Cookie: $COOKIE=$id; Path=/; HttpOnly; SameSite=Strict" + if (r.encrypted) "; Secure" else ""))
     }
 
     // ---------------------------------------------------------------- files

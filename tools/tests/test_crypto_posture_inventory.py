@@ -97,6 +97,17 @@ class RecordedFactsAreTrue(unittest.TestCase):
                         "TLSv1.2", "TLSv1.3"):
             self.assertEqual(0, controls[keyword]["occurrences"], f"{keyword} appeared in production Kotlin")
 
+    def test_the_inbound_tls_exception_is_exactly_the_wifi_page_server(self) -> None:
+        inbound = self.fresh["inbound_tls_server"]
+        self.assertEqual(
+            ["filemanager/app/src/main/java/com/universalrp/smartfiles/core/SelfSigned.kt",
+             "filemanager/app/src/main/java/com/universalrp/smartfiles/core/TlsChannel.kt"],
+            inbound["listed_files"], "a new file was exempted from the TLS control check")
+        self.assertEqual([], inbound["missing_files"])
+        self.assertGreater(inbound["keywords"]["SSLContext"], 0, "the exemption is no longer needed")
+        self.assertEqual({"client_mode": 0, "socket_factory": 0, "trust_manager": 0, "outgoing_connection": 0},
+                         inbound["client_signs"])
+
     def test_no_module_bundles_conscrypt(self) -> None:
         self.assertEqual({}, self.fresh["conscrypt_versions"])
 
@@ -225,6 +236,16 @@ class TheGateActuallyFails(unittest.TestCase):
         doctored = copy.deepcopy(self.fresh)
         doctored["tls_control_keywords"]["SSLContext"] = {"occurrences": 3, "files": ["x.kt"]}
         self.assertFalse(TOOL_MODULE.evaluate(doctored)["no_tls_control_vocabulary_in_production_kotlin"])
+
+    def test_an_inbound_tls_file_that_turns_client_or_goes_missing_is_caught(self) -> None:
+        name = "inbound_tls_server_files_exist_and_only_answer"
+        self.assertTrue(TOOL_MODULE.evaluate(self.fresh)[name])
+        doctored = copy.deepcopy(self.fresh)
+        doctored["inbound_tls_server"]["client_signs"]["socket_factory"] = 1
+        self.assertFalse(TOOL_MODULE.evaluate(doctored)[name])
+        doctored = copy.deepcopy(self.fresh)
+        doctored["inbound_tls_server"]["missing_files"] = ["gone.kt"]
+        self.assertFalse(TOOL_MODULE.evaluate(doctored)[name])
 
     def test_a_bundled_conscrypt_is_caught(self) -> None:
         doctored = copy.deepcopy(self.fresh)

@@ -922,14 +922,22 @@ into the app: **"actually you can use the same data from that websites. it must 
   Tamilan Store catalogue until the owner has tried it on a phone and asks for publication.
 - It must never install apps or request `REQUEST_INSTALL_PACKAGES`. The workflow fails when the
   release file carries a permission that is not in the table in `docs/smart-file-manager.md`.
-- Wi-Fi transfer is plain HTTP. The warning on the phone before the start button, and the guide
-  topic that repeats it, must stay as long as that is true.
+- The Wi-Fi address the phone shows is plain HTTP. The warning on the phone before the start
+  button, and the guide topic that repeats it, must stay as long as that is true.
 - 0.2 (owner's test of 0.1 on a phone and a TV box, 15 December 2026): language and colours are
   chosen in Settings (default: white by day, dark 19:00–06:00), Extract is the first action and
   works with one tap, `WAKE_LOCK` was added for copies and Wi-Fi transfer with the screen off.
   The phone's Wi-Fi page did not open in the owner's TV browser and **the cause is not known**;
-  the Wi-Fi screen now says whether another device reached the phone. Ask the owner what that
-  line showed before changing the server again.
+  the Wi-Fi screen now says whether another device reached the phone.
+- 0.3 (owner's pictures of 0.2, 15 December 2026, "The https auto fill problem"): the cause on
+  the owner's TV is that its browser uses https for the typed address. The server now answers
+  https on the same port with a self-signed certificate made at every start
+  (`core/SelfSigned.kt`, `core/TlsChannel.kt`); the browser shows a certificate warning that the
+  person has to accept. This is encryption without verification: never describe it as secure,
+  never drop the plain-HTTP warning because of it, and never add a trust-all client or an
+  outgoing use to those two files (`tools/crypto_posture_inventory.py` lists them under
+  `inbound_tls_server` and its tests fail on a third file). Whether the owner's TV browser
+  allows going on past the warning is **not known**; ask before building further on it.
 - Left for later versions, each needing an owner decision first: `Android/data` through Shizuku,
   storage clean-up tools, a television layout, network drives, cloud storage, RAR, archive
   passwords.

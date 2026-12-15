@@ -24,9 +24,16 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.IOException
 import java.net.Socket
 import java.net.URI
+import java.security.KeyStore
+import java.security.cert.CertificateFactory
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.TrustManagerFactory
 
 /** The screens, driven the way a person would: taps, long presses and typed names, on real files. */
 @RunWith(AndroidJUnit4::class)
@@ -250,6 +257,29 @@ class ScreensTest {
                 assertTrue(socket.getInputStream().readBytes().toString(Charsets.UTF_8).startsWith("HTTP/1.1 200"))
             }
             awaitThat { server.contacts > 0 && shows(server.lastPeer) }
+            // A browser that uses https by itself: first it stops at the phone's own certificate,
+            // and the screen says what to choose there, without the old red notice.
+            assertTrue(server.encryptedOffered)
+            val strict = SSLContext.getInstance("TLS").apply { init(null, null, null) }
+            val stopped = try {
+                (strict.socketFactory.createSocket(address.host, address.port) as SSLSocket).use { it.soTimeout = 10_000; it.startHandshake() }
+                false
+            } catch (e: IOException) { true }
+            assertTrue("an unknown certificate was accepted silently", stopped)
+            awaitThat { server.httpsWaiting && exists("wifiHttpsWaiting") && exists("wifiPrint") }
+            // Then the person chooses to go on: the page is answered and the notice changes.
+            val phone = CertificateFactory.getInstance("X.509").generateCertificate(ByteArrayInputStream(server.certificate!!))
+            val store = KeyStore.getInstance(KeyStore.getDefaultType()).apply { load(null, null); setCertificateEntry("phone", phone) }
+            val trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(store) }
+            val going = SSLContext.getInstance("TLS").apply { init(null, trust.trustManagers, null) }
+            (going.socketFactory.createSocket(address.host, address.port) as SSLSocket).use { socket ->
+                socket.soTimeout = 10_000
+                socket.startHandshake()
+                socket.outputStream.write(("GET / HTTP/1.1\r\nHost: " + address.host + ":" + address.port + "\r\n\r\n").toByteArray())
+                socket.outputStream.flush()
+                assertTrue(socket.inputStream.readBytes().toString(Charsets.UTF_8).startsWith("HTTP/1.1 200"))
+            }
+            awaitThat { !server.httpsWaiting && server.lastEncrypted && exists("wifiHttpsUsed") && !exists("wifiHttpsWaiting") }
             val before = server.code
             tapScrolled("wifiNewCode")
             awaitThat { Hub.wifi?.code != null }
@@ -298,7 +328,7 @@ class ScreensTest {
         tap("menu")
         tap("openAbout")
         await("aboutVersion")
-        assertTrue(shows("Version 0.2"))
+        assertTrue(shows("Version 0.3"))
         await("aboutPermissions")
         tapScrolled("openGuide")
         awaitThat { shows("The permission it asks for") }

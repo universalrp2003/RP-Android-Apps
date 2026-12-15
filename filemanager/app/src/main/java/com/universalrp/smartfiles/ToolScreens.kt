@@ -168,7 +168,7 @@ fun ArchiveScreen(file: File) {
 }
 
 private fun eventText(event: WifiServer.Event): String = when (event.kind) {
-    WifiServer.EventKind.SIGNED_IN -> tr("ஒரு கணினி இணைந்தது", "A computer signed in")
+    WifiServer.EventKind.SIGNED_IN -> tr("ஒரு கணினி இணைந்தது", "A computer signed in") + if (event.encrypted) " (https)" else ""
     WifiServer.EventKind.WRONG_CODE -> tr("தவறான குறியீடு உள்ளிடப்பட்டது", "A wrong code was entered")
     WifiServer.EventKind.LOCKED -> tr("பல தவறான குறியீடுகள்: பூட்டப்பட்டது", "Too many wrong codes: locked")
     WifiServer.EventKind.DOWNLOAD -> tr("கணினி பெற்றது: ", "The computer took: ") + event.name
@@ -215,8 +215,8 @@ fun WifiScreen() {
                 SettingRow(tr("கணினி பெயர் மாற்றலாம், நீக்கலாம்", "The computer may rename and delete"), tr("நீக்கியவை போனின் மறுசுழற்சித் தொட்டிக்குச் செல்லும்", "What it deletes goes to the phone's recycle bin"), change, "wifiChange") { change = it; Hub.store.wifiChange = it }
                 Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(12.dp)) {
                     Text(tr(
-                        "கவனிக்க: இந்த இணைப்பு மறையாக்கம் செய்யப்படாதது (HTTP). அதே வைஃபையில் உள்ள ஒருவர் போக்குவரத்தைப் பதிவு செய்தால், அனுப்பப்படும் கோப்புகளைப் படிக்க முடியும். உங்கள் வீட்டு வைஃபை அல்லது போனின் சொந்த ஹாட்ஸ்பாட் போன்ற நீங்கள் நம்பும் வலையில் மட்டும் பயன்படுத்துங்கள்; பொது வைஃபையில் வேண்டாம். முடிந்ததும் அணையுங்கள்.",
-                        "Please note: this connection is not encrypted (HTTP). Someone on the same Wi-Fi who records the traffic can read the files that are sent. Use it only on a network you trust, such as your home Wi-Fi or the phone's own hotspot, not on public Wi-Fi. Switch it off when you have finished.",
+                        "கவனிக்க: காட்டப்படும் முகவரி மறையாக்கம் செய்யப்படாதது (HTTP). அதே வைஃபையில் உள்ள ஒருவர் போக்குவரத்தைப் பதிவு செய்தால், அனுப்பப்படும் கோப்புகளைப் படிக்க முடியும். தானாகவே https பயன்படுத்தும் உலாவிக்குப் போன் தன் சொந்தச் சான்றிதழுடன் பதில் தரும்; அது ஒட்டுக்கேட்பவரைத் தடுக்கும், ஆனால் அது உண்மையில் இந்தப் போன்தான் என்று உலாவியால் சரிபார்க்க முடியாது; அதனால் முதலில் எச்சரிக்கும். எப்படியிருந்தாலும், உங்கள் வீட்டு வைஃபை அல்லது போனின் சொந்த ஹாட்ஸ்பாட் போன்ற நீங்கள் நம்பும் வலையில் மட்டும் பயன்படுத்துங்கள்; பொது வைஃபையில் வேண்டாம். முடிந்ததும் அணையுங்கள்.",
+                        "Please note: the address shown is not encrypted (HTTP). Someone on the same Wi-Fi who records the traffic can read the files that are sent. A browser that uses https by itself is answered with the phone's own certificate; that keeps a listener out, but the browser cannot check that it is really this phone, so it warns first. Either way, use it only on a network you trust, such as your home Wi-Fi or the phone's own hotspot, not on public Wi-Fi. Switch it off when you have finished.",
                     ), modifier = Modifier.padding(12.dp).testTag("wifiWarning"), style = MaterialTheme.typography.bodyMedium)
                 }
                 Button(onClick = {
@@ -237,17 +237,33 @@ fun WifiScreen() {
                             else tr("கடைசியாக இங்கே வந்தடைந்த கருவி: ${server.lastPeer} (${timeText(server.lastContact)})", "Last device that reached this one: ${server.lastPeer} (${timeText(server.lastContact)})"),
                             fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("wifiContact"),
                         )
-                        if (server.httpsTried) Text(tr(
-                            "ஒரு உலாவி மறையாக்கப்பட்ட வடிவில் (https) முயன்றது; இந்தப் பக்கத்திற்கு அது இல்லை. முகவரியை மேலே காட்டியபடியே தட்டச்சு செய்யவும்: அது http என்று தொடங்கும், s இல்லாமல்.",
-                            "A browser tried the encrypted form (https), which this page does not have. Type the address exactly as shown above: it begins with http, without an s.",
-                        ), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                        if (server.httpsWaiting && server.encryptedOffered) Text(tr(
+                            "அங்குள்ள உலாவி மறையாக்கப்பட்ட வடிவைப் (https) பயன்படுத்துகிறது; சான்றிதழ் பற்றிய எச்சரிக்கையில் நின்றுள்ளது. அந்த எச்சரிக்கை எதிர்பார்த்ததே: சான்றிதழ் இந்தப் போனின் சொந்தமானது; வெளியே யாரும் அதை உறுதிப்படுத்தவில்லை. அந்தக் கருவியில் \"Advanced\" (அல்லது \"Details\") தேர்ந்து, பின் \"Continue\" அல்லது \"Proceed\" தேர்ந்தால் பக்கம் திறக்கும். அல்லது முகவரியை மேலே காட்டியபடி, http என்று தொடங்கி (s இல்லாமல்), தட்டச்சு செய்யவும்.",
+                            "The browser there is using the encrypted form (https) and has stopped at a warning about the certificate. That warning is expected: the certificate is this phone's own, and nobody outside has confirmed it. On that device choose \"Advanced\" (or \"Details\") and then \"Continue\" or \"Proceed\"; the page then opens. Or type the address as shown above, beginning with http, without an s.",
+                        ), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("wifiHttpsWaiting"))
+                        else if (server.httpsWaiting) Text(tr(
+                            "ஒரு உலாவி மறையாக்கப்பட்ட வடிவில் (https) முயன்றது; இந்தப் போனால் அதற்குப் பதில் தர முடியவில்லை. முகவரியை மேலே காட்டியபடியே தட்டச்சு செய்யவும்: அது http என்று தொடங்கும், s இல்லாமல்.",
+                            "A browser tried the encrypted form (https), which this phone could not answer. Type the address exactly as shown above: it begins with http, without an s.",
+                        ), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("wifiHttpsWaiting"))
+                        else if (server.contacts > 0 && server.lastEncrypted) Text(tr(
+                            "அந்தக் கருவி மறையாக்கப்பட்ட வடிவைப் (https) பயன்படுத்துகிறது.",
+                            "That device is using the encrypted form (https).",
+                        ), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("wifiHttpsUsed"))
+                        if (server.httpsTried && server.encryptedOffered) {
+                            Text(tr(
+                                "போனின் சான்றிதழ் (SHA-256); உலாவி காட்டுவதுடன் ஒப்பிட விரும்பினால்:",
+                                "The phone's certificate (SHA-256), if you want to compare it with what the browser shows:",
+                            ), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(server.fingerprint, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("wifiPrint"))
+                        }
                         if (server.refused > 0) Text(tr(
                             "${server.lastRefused} இலிருந்து வந்த இணைப்பு மறுக்கப்பட்டது: அது இந்த உள்ளூர் வலையில் இல்லை.",
                             "A connection from ${server.lastRefused} was refused: it is not on this local network.",
                         ), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                         if (server.contacts == 0) Text(tr(
-                            "மற்ற கருவியில் பக்கம் திறக்கவில்லை என்றால்:\n• இரண்டும் ஒரே வைஃபையில் இருக்க வேண்டும்.\n• முகவரியை அப்படியே தட்டச்சு செய்யவும்: தொடக்கத்தில் http (https அல்ல), பின் எல்லா எண்களும் புள்ளிகளும்.\n• இந்தப் பக்கத்தை இங்கே திறந்தே வைத்திருங்கள்; அதுவரை திரை அணையாது.\n• சில ரவுட்டர்கள் கருவிகளை ஒன்றுக்கொன்று பிரித்து வைக்கும் (\"AP isolation\", விருந்தினர் வைஃபை).\n• தன் சொந்த சேவையகம் வழியாகப் பக்கங்களை ஏற்றும் உலாவி (எ.கா. Puffin) வீட்டு முகவரியைத் திறக்காது; வேறு உலாவியைப் பயன்படுத்தவும்.",
-                            "If the page does not open on the other device:\n• Both must be on the same Wi-Fi.\n• Type the address exactly: http at the start (not https), then every number and dot.\n• Keep this page open here; the screen stays on while it is.\n• Some routers keep devices apart (\"AP isolation\", guest Wi-Fi).\n• A browser that loads pages through its own servers (for example Puffin) cannot open a home address; use another browser.",
+                            "மற்ற கருவியில் பக்கம் திறக்கவில்லை என்றால்:\n• இரண்டும் ஒரே வைஃபையில் இருக்க வேண்டும்.\n• முகவரியை அப்படியே, எல்லா எண்களும் புள்ளிகளும் சேர்த்து, தட்டச்சு செய்யவும். உலாவி தானாகவே அதை https ஆக மாற்றினால், முதலில் சான்றிதழ் பற்றிய எச்சரிக்கை வரும்: \"Advanced\" தேர்ந்து, பின் \"Continue\" தேர்ந்தெடுக்கவும்.\n• இந்தப் பக்கத்தை இங்கே திறந்தே வைத்திருங்கள்; அதுவரை திரை அணையாது.\n• சில ரவுட்டர்கள் கருவிகளை ஒன்றுக்கொன்று பிரித்து வைக்கும் (\"AP isolation\", விருந்தினர் வைஃபை).\n• தன் சொந்த சேவையகம் வழியாகப் பக்கங்களை ஏற்றும் உலாவி (எ.கா. Puffin) வீட்டு முகவரியைத் திறக்காது; வேறு உலாவியைப் பயன்படுத்தவும்.",
+                            "If the page does not open on the other device:\n• Both must be on the same Wi-Fi.\n• Type the address exactly, every number and dot. If the browser turns it into https by itself, it shows a warning about the certificate first: choose \"Advanced\" and then \"Continue\".\n• Keep this page open here; the screen stays on while it is.\n• Some routers keep devices apart (\"AP isolation\", guest Wi-Fi).\n• A browser that loads pages through its own servers (for example Puffin) cannot open a home address; use another browser.",
                         ), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }

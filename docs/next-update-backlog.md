@@ -31,8 +31,10 @@ The document therefore cannot drift into describing an older repository. Context
 [docs/investigations/2026-12-08-ai-news-screening.md](investigations/2026-12-08-ai-news-screening.md).
 
 - [ ] **Decide the TLS key-exchange posture (owner).** Recorded facts: no module depends on Conscrypt; no
-      production Kotlin file mentions `SSLContext`, `ConnectionSpec`, `namedGroups`, `ProviderInstaller` or
-      a trust manager; OkHttp is a single `4.12.0` pin; the `minSdk` floor is 26, so Android 8.0/8.1 devices
+      production Kotlin file that makes an outgoing connection mentions `SSLContext`, `ConnectionSpec`,
+      `namedGroups`, `ProviderInstaller` or a trust manager (the one inbound exception, Smart File
+      Manager's local Wi-Fi page answering https with its own certificate, is listed separately in the
+      inventory under `inbound_tls_server`); OkHttp is a single `4.12.0` pin; the `minSdk` floor is 26, so Android 8.0/8.1 devices
       receive no Mainline TLS updates at all. Options: state classical-only honestly in `SECURITY.md`
       (which currently never mentions TLS), bundle `conscrypt-android` behind a *scoped* provider for the
       long-life paths only, or wait for the platform flag. Never `Security.insertProviderAt` — it breaks
