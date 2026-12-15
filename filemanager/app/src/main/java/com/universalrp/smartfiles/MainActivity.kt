@@ -28,12 +28,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -49,6 +52,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -97,25 +104,27 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * A task that ends while the app is on the screen says so in the line at the bottom, so that
-     * a failure is never silent and a new folder or archive is named.
+     * A task that ends while the app is on the screen says so in the line at the bottom: "done"
+     * with what was done, or what went wrong. Nothing ends silently.
      */
     private fun tellFinished() {
         for (job in Hub.engine.jobs) {
             if (!job.finished || !told.add(job.id)) continue
             if (job.state == JobState.CANCELLED || ui.screen == Screen.Tasks) continue
             val failure = job.failure
-            val made = job.result?.substringAfterLast('/')
-            ui.message = when {
+            val copying = job.kind == JobKind.COPY || job.kind == JobKind.MOVE
+            when {
                 job.state == JobState.FAILED && job.kind == JobKind.EXTRACT && (failure?.fault == Fault.ENCRYPTED || failure?.fault == Fault.WRONG_PASSWORD) ->
-                    tr("இது கடவுச்சொல்லால் பூட்டப்பட்டுள்ளது. கோப்பைத் தொட்டுத் திறந்து கடவுச்சொல்லை உள்ளிடவும்.", "This archive is locked with a password. Tap the file to open it and enter the password.")
+                    ui.failed(tr("இது கடவுச்சொல்லால் பூட்டப்பட்டுள்ளது. கோப்பைத் தொட்டுத் திறந்து கடவுச்சொல்லை உள்ளிடவும்.", "This archive is locked with a password. Tap the file to open it and enter the password."))
                 job.state == JobState.FAILED ->
-                    tr("பணி தோல்வியடைந்தது: ", "The task failed: ") + faultText(failure?.fault ?: Fault.OTHER) + tr(". விவரம் \"பணிகள்\" பக்கத்தில்.", ". Details are on the Tasks page.")
+                    ui.failed(tr("பணி தோல்வியடைந்தது: ", "The task failed: ") + faultText(failure?.fault ?: Fault.OTHER) + tr(". விவரம் \"பணிகள்\" பக்கத்தில்.", ". Details are on the Tasks page."))
                 job.problemCount > 0 ->
-                    tr("பணி ${job.problemCount} சிக்கல்களுடன் முடிந்தது. விவரம் \"பணிகள்\" பக்கத்தில்.", "The task ended with ${job.problemCount} problems. Details are on the Tasks page.")
-                (job.kind == JobKind.EXTRACT || job.kind == JobKind.COMPRESS) && made != null ->
-                    tr("தயார்: ", "Ready: ") + made
-                else -> continue
+                    ui.failed(tr("பணி ${job.problemCount} சிக்கல்களுடன் முடிந்தது. விவரம் \"பணிகள்\" பக்கத்தில்.", "The task ended with ${job.problemCount} problems. Details are on the Tasks page."))
+                // Every name was already there and every one was skipped: nothing was done, and "done" would be untrue.
+                copying && job.skipped > 0 && job.doneFiles <= job.skipped ->
+                    ui.message = tr("எதுவும் மாற்றப்படவில்லை: ${job.skipped} தவிர்க்கப்பட்டன", "Nothing was changed: ${job.skipped} skipped")
+                // Owner's request, 15 December 2026: every action that ends says so, not only the ones that fail.
+                else -> ui.done(doneText(job.kind, job.itemCount, job.skipped, job.result?.substringAfterLast('/'), job.destination?.let { folderTitle(it) }))
             }
         }
     }
@@ -197,6 +206,7 @@ private fun Root() {
                         Screen.About -> AboutScreen()
                         is Screen.Picture -> PictureScreen(screen.file)
                         is Screen.Sound -> SoundScreen(screen.file)
+                        is Screen.Video -> VideoScreen(screen.file)
                         is Screen.Words -> WordsScreen(screen.file)
                         Screen.Guide -> GuideScreen(SmartGuide.content, isTamil, onBack = { ui.pop() })
                     }
@@ -296,15 +306,40 @@ private fun TaskStrip() {
     }
 }
 
+/**
+ * The line at the bottom of the screen. "Done" is green with a tick and stays six seconds; a
+ * failure has the colour of an error; a plain word is grey and stays four. A tap removes it.
+ */
 @Composable
 private fun MessageLine() {
     val message = ui.message ?: return
-    LaunchedEffect(message) {
-        delay(4000)
+    val tone = ui.tone
+    LaunchedEffect(message, tone) {
+        delay(if (tone == Tone.INFO) 4000 else 6000)
         if (ui.message == message) ui.message = null
     }
-    Surface(color = MaterialTheme.colorScheme.inverseSurface, modifier = Modifier.fillMaxWidth().clickable { ui.message = null }.testTag("message")) {
-        Text(message, color = MaterialTheme.colorScheme.inverseOnSurface, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+    val back = when (tone) {
+        Tone.DONE -> DoneGreen
+        Tone.FAILED -> MaterialTheme.colorScheme.error
+        Tone.INFO -> MaterialTheme.colorScheme.inverseSurface
+    }
+    val front = when (tone) {
+        Tone.DONE -> OnDoneGreen
+        Tone.FAILED -> MaterialTheme.colorScheme.onError
+        Tone.INFO -> MaterialTheme.colorScheme.inverseOnSurface
+    }
+    Surface(color = back, modifier = Modifier.fillMaxWidth().clickable { ui.message = null }.semantics { liveRegion = LiveRegionMode.Polite }.testTag("message")) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (tone == Tone.DONE) {
+                Icon(painterResource(R.drawable.ic_done), contentDescription = null, tint = front, modifier = Modifier.size(24.dp))
+                Spacer(Modifier.width(12.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                if (tone == Tone.DONE) Text(tr("முடிந்தது", "Done"), color = front, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("messageDone"))
+                if (tone == Tone.FAILED) Text(tr("நடக்கவில்லை", "This did not work"), color = front, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("messageFailed"))
+                Text(message, color = front, modifier = Modifier.testTag("messageText"))
+            }
+        }
     }
 }
 

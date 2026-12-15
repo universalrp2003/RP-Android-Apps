@@ -69,6 +69,7 @@ private fun FoundList(list: List<Item>, modifier: Modifier, place: String, onApk
     DisposableEffect(place) {
         onDispose { ui.listPlaces[place] = state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset }
     }
+    KeepTickedInView(state, list)
     LazyColumn(modifier.testTag("fileList"), state = state) {
         items(list, key = { it.ref }) { item ->
             val selecting = ui.selected.isNotEmpty()

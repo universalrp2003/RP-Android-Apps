@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
@@ -41,6 +43,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -60,11 +63,13 @@ import androidx.compose.ui.unit.dp
 import com.universalrp.smartfiles.core.Category
 import com.universalrp.smartfiles.core.Fault
 import com.universalrp.smartfiles.core.Item
+import com.universalrp.smartfiles.core.JobKind
 import com.universalrp.smartfiles.core.Names
 import com.universalrp.updates.AppLanguage
 import com.universalrp.updates.AppLanguageState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.DateFormat
@@ -74,6 +79,9 @@ import java.util.Date
 fun tr(ta: String, en: String): String = if (AppLanguageState.current == AppLanguage.TAMIL) ta else en
 
 val isTamil: Boolean get() = AppLanguageState.current == AppLanguage.TAMIL
+
+/** How the line at the bottom of the screen speaks: a plain word, "done", or "this did not work". */
+enum class Tone { INFO, DONE, FAILED }
 
 sealed class Screen {
     object Home : Screen()
@@ -85,9 +93,10 @@ sealed class Screen {
     object Tasks : Screen()
     object Wifi : Screen()
     class Archive(val file: File) : Screen()
-    /** The built-in picture viewer, audio player, and text viewer and editor. */
+    /** The built-in picture viewer, audio player, video player, and text viewer and editor. */
     class Picture(val file: File) : Screen()
     class Sound(val file: File) : Screen()
+    class Video(val file: File) : Screen()
     class Words(val file: File) : Screen()
     object Settings : Screen()
     object About : Screen()
@@ -126,7 +135,17 @@ class AppState {
     var sortKey by mutableStateOf(SortKey.NAME)
     var sortDescending by mutableStateOf(false)
     var bookmarks by mutableStateOf(listOf<String>())
-    var message by mutableStateOf<String?>(null)
+    private val messageText = mutableStateOf<String?>(null)
+    /** The line at the bottom of the screen. Set this way it is a plain word; [done] and [failed] give it their colour. */
+    var message: String?
+        get() = messageText.value
+        set(value) { tone = Tone.INFO; messageText.value = value }
+    var tone by mutableStateOf(Tone.INFO)
+        private set
+    /** The row that was ticked last. It is kept in view when the actions take the lower part of the screen. */
+    var lastTicked by mutableStateOf<String?>(null)
+    /** Where the video that was open last had come to, so that turning the phone goes on from there. */
+    var videoPlace: Pair<String, Int>? = null
     var access by mutableStateOf(false)
     var theme by mutableStateOf(ThemeChoice.DAY_NIGHT)
     /** True from seven in the evening to six in the morning; the activity keeps it up to date. */
@@ -204,7 +223,24 @@ class AppState {
     }
 
     fun toggle(item: Item) {
-        if (selected.containsKey(item.ref)) selected.remove(item.ref) else selected[item.ref] = item
+        if (selected.containsKey(item.ref)) {
+            selected.remove(item.ref)
+            if (lastTicked == item.ref) lastTicked = null
+        } else {
+            selected[item.ref] = item
+            lastTicked = item.ref
+        }
+    }
+
+    /** Says that an action has been carried out (owner's request, 15 December 2026: every action answers). */
+    fun done(text: String) {
+        message = text
+        tone = Tone.DONE
+    }
+
+    fun failed(text: String) {
+        message = text
+        tone = Tone.FAILED
     }
 
     fun setBookmark(path: String, on: Boolean) {
@@ -322,6 +358,70 @@ fun volumeOf(path: String): Volume? =
 
 fun volumeName(volume: Volume): String =
     if (volume.primary) tr("உள் சேமிப்பு", "Internal storage") else volume.description
+
+/** The colour of "done" in the line at the bottom; white letters on it are easy to read by day and by night. */
+val DoneGreen = Color(0xFF1B7F3B)
+val OnDoneGreen = Color.White
+
+/** The name a folder goes by on the screen: "Internal storage" for the top of the phone's storage, else its own name. */
+fun folderTitle(path: String): String {
+    val volume = volumeOf(path)
+    return if (volume != null && volume.root.path == path) volumeName(volume) else File(path).name.ifEmpty { "/" }
+}
+
+private fun counted(count: Int): String = if (count == 1) tr("1 உருப்படி", "1 item") else tr("$count உருப்படிகள்", "$count items")
+
+/**
+ * What is said when a task has ended well. [made] is the name of the one new thing the task made
+ * (the folder of an extracted archive, a new archive), [into] the name of the folder a copy went to.
+ */
+fun doneText(kind: JobKind, count: Int, skipped: Int, made: String?, into: String?): String {
+    val text = when (kind) {
+        JobKind.COPY -> if (into.isNullOrEmpty()) tr("நகலெடுக்கப்பட்டது: ${counted(count)}", "Copied ${counted(count)}")
+            else tr("நகலெடுக்கப்பட்டது: ${counted(count)} → $into", "Copied ${counted(count)} to \"$into\"")
+        JobKind.MOVE -> if (into.isNullOrEmpty()) tr("நகர்த்தப்பட்டது: ${counted(count)}", "Moved ${counted(count)}")
+            else tr("நகர்த்தப்பட்டது: ${counted(count)} → $into", "Moved ${counted(count)} to \"$into\"")
+        JobKind.DELETE -> tr("நிரந்தரமாக நீக்கப்பட்டது: ${counted(count)}", "Deleted for ever: ${counted(count)}")
+        JobKind.TRASH -> tr("மறுசுழற்சித் தொட்டிக்கு நகர்த்தப்பட்டது: ${counted(count)}", "Moved to the recycle bin: ${counted(count)}")
+        JobKind.RESTORE -> tr("மீட்டெடுக்கப்பட்டது: ${counted(count)}", "Restored: ${counted(count)}")
+        JobKind.EMPTY_BIN -> tr("தொட்டியிலிருந்து நீக்கப்பட்டது: ${counted(count)}", "Removed from the recycle bin: ${counted(count)}")
+        JobKind.EXTRACT -> if (made.isNullOrEmpty()) tr("பிரித்தெடுக்கப்பட்டது", "Extracted")
+            else tr("பிரித்தெடுக்கப்பட்டது. புதிய கோப்புறை: $made", "Extracted into the new folder \"$made\"")
+        JobKind.COMPRESS -> if (made.isNullOrEmpty()) tr("சுருக்கப்பட்டது", "Compressed")
+            else tr("சுருக்கப்பட்டது. புதிய கோப்பு: $made", "Compressed into the new file \"$made\"")
+    }
+    return if (skipped > 0) text + tr(" ($skipped தவிர்க்கப்பட்டன)", " ($skipped skipped)") else text
+}
+
+/**
+ * The row that was ticked last stays where it can be seen (owner's request, 15 December 2026).
+ * The actions take the lower part of the screen when something is ticked, and the list gets
+ * shorter by that much; a row near the bottom would then lie out of view, and nobody could
+ * see what is about to be deleted or moved. The list is moved only when its height changes or
+ * another row is ticked: a finger that scrolls away afterwards is left alone.
+ */
+@Composable
+fun KeepTickedInView(state: LazyListState, list: List<Item>) {
+    val ref = ui.lastTicked
+    val nothing = ui.selected.isEmpty()
+    LaunchedEffect(nothing) { if (nothing) ui.lastTicked = null }
+    LaunchedEffect(state, list, ref) {
+        if (ref == null) return@LaunchedEffect
+        val index = list.indexOfFirst { it.ref == ref }
+        if (index < 0) return@LaunchedEffect
+        snapshotFlow { state.layoutInfo.viewportEndOffset }.collectLatest { end ->
+            if (!ui.selected.containsKey(ref)) return@collectLatest
+            val info = state.layoutInfo
+            val row = info.visibleItemsInfo.firstOrNull { it.index == index }
+            when {
+                // Wholly below the shorter list: brought to about the middle of it.
+                row == null -> state.animateScrollToItem(index, -((end - info.viewportStartOffset) / 2).coerceAtLeast(0))
+                row.offset + row.size > end -> state.animateScrollBy((row.offset + row.size - end).toFloat())
+                row.offset < info.viewportStartOffset -> state.animateScrollBy((row.offset - info.viewportStartOffset).toFloat())
+            }
+        }
+    }
+}
 
 @Composable
 fun Bar(title: String, onBack: (() -> Unit)?, actions: @Composable RowScope.() -> Unit = {}) {

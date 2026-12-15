@@ -204,8 +204,8 @@ fun WifiScreen() {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (server == null) {
                 Note(tr(
-                    "அதே வைஃபையில் உள்ள கணினி, டிவி அல்லது வேறொரு போனின் உலாவியில் ஒரு முகவரியைத் திறந்து, கம்பி இல்லாமல் கோப்புகளை எடுக்கலாம், அனுப்பலாம். அங்கே எதையும் நிறுவ வேண்டாம்.",
-                    "Open an address in the browser of a computer, a TV or another phone on the same Wi-Fi and take or send files without a cable. Nothing has to be installed there.",
+                    "அதே வைஃபையில் (அல்லது இந்தப் போனின் ஹாட்ஸ்பாட்டில்) உள்ள கணினி, டிவி அல்லது வேறொரு போனின் உலாவியில் ஒரு முகவரியைத் திறந்து, கம்பி இல்லாமல் கோப்புகளை எடுக்கலாம், அனுப்பலாம். அங்கே எதையும் நிறுவ வேண்டாம்.",
+                    "Open an address in the browser of a computer, a TV or another phone on the same Wi-Fi (or on this phone's hotspot) and take or send files without a cable. Nothing has to be installed there.",
                 ))
                 Text(tr("கணினிக்குத் தெரியும் கோப்புறை", "The folder the computer will see"), fontWeight = FontWeight.SemiBold)
                 Text(folder, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("wifiFolder"))
@@ -226,6 +226,27 @@ fun WifiScreen() {
                     failed = !Hub.startWifi(File(folder), Build.MODEL ?: "Android")
                 }, modifier = Modifier.fillMaxWidth().testTag("wifiStart")) { Text(tr("பரிமாற்றத்தை இயக்கு", "Switch the transfer on")) }
                 if (failed) Text(tr("போன் எந்த வைஃபை வலையிலும் இல்லை. வைஃபையை இணைக்கவும், அல்லது போனின் ஹாட்ஸ்பாட்டை இயக்கி கணினியை அதில் இணைக்கவும்.", "The phone is on no Wi-Fi network. Connect to Wi-Fi, or switch on the phone's hotspot and connect the computer to it."), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("wifiFailed"))
+                // Owner's question, 15 December 2026: "If no wifi how to transfer files other way?"
+                Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().testTag("wifiOtherWays")) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(tr("வைஃபை ரவுட்டர் இல்லையா? வேறு வழிகள்", "No Wi-Fi router? Other ways"), fontWeight = FontWeight.SemiBold)
+                        Text(tr(
+                            "1. இந்தப் போனின் ஹாட்ஸ்பாட் (ரவுட்டரும் இணையமும் தேவையில்லை): ஹாட்ஸ்பாட்டை இயக்கி, மற்ற கருவியை வைஃபையில் இணைப்பது போல அதில் இணைக்கவும்; பிறகு இங்கே \"பரிமாற்றத்தை இயக்கு\" அழுத்தவும். இந்தப் பக்கம் காட்டும் முகவரியை மற்ற கருவியின் உலாவியில் தட்டச்சு செய்யவும். செய்தியில் வரும் இணைப்பு, அந்தக் கருவிக்கு இணையம் இருந்தால் மட்டுமே (இந்தப் போனின் மொபைல் டேட்டா இயக்கத்தில் இருந்தால்) வேலை செய்யும்.",
+                            "1. This phone's hotspot (no router and no internet needed): switch the hotspot on, join the other device to it the way it joins a Wi-Fi, then press \"Switch the transfer on\" here. Type the address this page shows into the browser of the other device. The link in the message works only when that device has internet (when this phone's mobile data is on).",
+                        ), style = MaterialTheme.typography.bodyMedium)
+                        Text(tr(
+                            "2. மற்ற போனின் ஹாட்ஸ்பாட்டும் அதே போல் வேலை செய்யும்: இந்தப் போனை அதில் இணைத்து, பரிமாற்றத்தை இயக்கவும்.",
+                            "2. The other phone's hotspot works the same way: join this phone to it and switch the transfer on.",
+                        ), style = MaterialTheme.typography.bodyMedium)
+                        Text(tr(
+                            "3. பொதுவான வலை எதுவும் இல்லை, அல்லது மற்றவர் தொலைவில் உள்ளார்: கோப்புறையில் கோப்புகளைத் தேர்ந்தெடுத்து \"பகிர்\" அழுத்தவும். அருகில் உள்ள கருவிக்கு Bluetooth அல்லது Quick Share; தொலைவில் உள்ளவருக்கு WhatsApp, மின்னஞ்சல் அல்லது Drive. இணையம் வழியாக அனுப்பும்போது கோப்புகள் நீங்கள் தேர்ந்த அந்தச் சேவை வழியாகச் செல்லும்; இந்தச் செயலிக்குச் சொந்த சர்வர் இல்லை, அது தானாக எதையும் எங்கும் அனுப்பாது.",
+                            "3. No network in common, or the other person is far away: tick the files in a folder and press \"Share\". Bluetooth or Quick Share for a device beside you; WhatsApp, e-mail or Drive for someone far away. Over the internet the files pass through the service you choose; this app has no server of its own and sends nothing anywhere by itself.",
+                        ), style = MaterialTheme.typography.bodyMedium)
+                        OutlinedButton(onClick = {
+                            if (!Opening.hotspotSettings(context)) ui.message = tr("இந்தக் கருவியில் ஹாட்ஸ்பாட் அமைப்புப் பக்கம் இல்லை", "This device has no page for the hotspot")
+                        }, modifier = Modifier.testTag("wifiHotspot")) { Text(tr("ஹாட்ஸ்பாட் அமைப்புகளைத் திற", "Open the hotspot settings")) }
+                    }
+                }
             } else {
                 Text(tr("கணினி, டிவி அல்லது மற்ற போனின் உலாவியில் இந்த முகவரியைத் திறக்கவும்:", "Open this address in the browser of the computer, TV or other phone:"))
                 Text(server.url, fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("wifiUrl"))

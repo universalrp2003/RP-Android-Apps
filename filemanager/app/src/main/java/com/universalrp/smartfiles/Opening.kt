@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.Settings
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import com.universalrp.smartfiles.core.Kinds
@@ -15,6 +16,24 @@ import java.io.File
 /** Hands a file to another app for viewing, sharing or installing, with read access to that one file only. */
 object Opening {
     private const val APK_TYPE = "application/vnd.android.package-archive"
+    /** Android's page with the hotspot switch. Most phones have it; where it is missing, the page of the networks opens. */
+    private const val HOTSPOT_PAGE = "android.settings.TETHER_SETTINGS"
+
+    /**
+     * Opens Android's settings where the person switches the hotspot on. The app cannot switch it
+     * on by itself, and holds no permission for it: the person does it there.
+     */
+    fun hotspotSettings(context: Context): Boolean {
+        for (action in listOf(HOTSPOT_PAGE, Settings.ACTION_WIRELESS_SETTINGS)) {
+            try {
+                context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return true
+            } catch (e: RuntimeException) {
+                // This device has no such page, or keeps it to itself; the next one is tried.
+            }
+        }
+        return false
+    }
 
     /** What an app file says about itself. Read from the file; nothing is installed or run. */
     class ApkInfo(val label: String, val version: String, val packageName: String)
