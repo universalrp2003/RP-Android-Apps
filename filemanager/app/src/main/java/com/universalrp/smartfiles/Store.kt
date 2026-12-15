@@ -6,6 +6,16 @@ import org.json.JSONArray
 
 enum class SortKey { NAME, DATE, SIZE, TYPE }
 
+/** The colours of the screens. The names are kept in the settings file; do not rename them. */
+enum class ThemeChoice {
+    /** White by day, dark from seven in the evening to six in the morning. */
+    DAY_NIGHT,
+    /** Whatever the phone itself is set to. */
+    PHONE,
+    LIGHT,
+    DARK,
+}
+
 /** The few settings the app keeps. Everything stays on the phone. */
 class Store(context: Context) {
     private val prefs: SharedPreferences = context.applicationContext.getSharedPreferences("smartfiles", Context.MODE_PRIVATE)
@@ -19,6 +29,9 @@ class Store(context: Context) {
     var sortDescending: Boolean
         get() = prefs.getBoolean("desc", false)
         set(v) = prefs.edit().putBoolean("desc", v).apply()
+    var theme: ThemeChoice
+        get() = try { ThemeChoice.valueOf(prefs.getString("theme", null) ?: "DAY_NIGHT") } catch (e: IllegalArgumentException) { ThemeChoice.DAY_NIGHT }
+        set(v) = prefs.edit().putString("theme", v.name).apply()
     /** Days an item stays in the recycle bin; 0 keeps it until the person empties the bin. */
     var binDays: Int
         get() = prefs.getInt("binDays", 30)

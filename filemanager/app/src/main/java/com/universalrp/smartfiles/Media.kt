@@ -43,7 +43,8 @@ object Media {
         rows<Unit>(context, null) { path, size, _ ->
             if (shown(path, showHidden)) {
                 val category = Names.category(path.substringAfterLast('/'))
-                if (category != Category.OTHER && size > 0) totals.getValue(category).let { it.count++; it.bytes += size }
+                // The index can still name a file that is gone; the lists leave such a row out, so the count does too.
+                if (category != Category.OTHER && size > 0 && File(path).isFile) totals.getValue(category).let { it.count++; it.bytes += size }
             }
             null
         }

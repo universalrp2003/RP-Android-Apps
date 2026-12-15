@@ -4,26 +4,26 @@
   'use strict';
   var T = {
     en: {
-      lang: 'தமிழ்', signout: 'Sign out', codeLabel: 'Code shown on the phone', signin: 'Open',
-      plain: 'This connection is not encrypted. Use it only on a Wi-Fi network you trust, and switch the transfer off on the phone when you have finished.',
-      wrong: 'Wrong code. Tries left: ', locked: 'Too many wrong codes. Press "New code" on the phone, then reload this page.',
-      upload: 'Send files to the phone', newFolder: 'New folder', drop: 'Or drop files here to send them into this folder.',
-      name: 'Name', size: 'Size', date: 'Changed', empty: 'This folder is empty.', free: 'Free on the phone: ',
+      lang: 'தமிழ்', signout: 'Sign out', codeLabel: 'Code shown in the app', signin: 'Open',
+      plain: 'This connection is not encrypted. Use it only on a Wi-Fi network you trust, and switch the transfer off in the app when you have finished.',
+      wrong: 'Wrong code. Tries left: ', locked: 'Too many wrong codes. Press "New code" in the app, then reload this page.',
+      upload: 'Send files', newFolder: 'New folder', drop: 'Or drop files here to send them into this folder.',
+      name: 'Name', size: 'Size', date: 'Changed', empty: 'This folder is empty.', free: 'Free space: ',
       download: 'Download', rename: 'Rename', del: 'Delete', folderName: 'Name of the new folder', newName: 'New name',
-      confirmDelete: 'Move to the phone\'s recycle bin?', home: 'Shared folder', sent: 'Sent', failed: 'Failed',
-      offline: 'The phone does not answer. Is the transfer still switched on?', signedOut: 'Signed out by the phone. Enter the code again.',
-      uploadOff: 'Sending files to the phone is switched off on the phone.'
+      confirmDelete: 'Move to the recycle bin?', home: 'Shared folder', sent: 'Sent', failed: 'Failed',
+      offline: 'No answer. Is the transfer still switched on in the app?', signedOut: 'Signed out by the app. Enter the code again.',
+      uploadOff: 'Sending files is switched off in the app.'
     },
     ta: {
-      lang: 'English', signout: 'வெளியேறு', codeLabel: 'போனில் காட்டப்படும் குறியீடு', signin: 'திற',
-      plain: 'இந்த இணைப்பு மறையாக்கம் செய்யப்படவில்லை. நீங்கள் நம்பும் வைஃபை வலையில் மட்டும் பயன்படுத்துங்கள்; முடிந்ததும் போனில் பரிமாற்றத்தை அணையுங்கள்.',
-      wrong: 'தவறான குறியீடு. மீதமுள்ள முயற்சிகள்: ', locked: 'பல தவறான குறியீடுகள். போனில் "புதிய குறியீடு" அழுத்தி, இந்தப் பக்கத்தை மீண்டும் ஏற்றுங்கள்.',
-      upload: 'கோப்புகளைப் போனுக்கு அனுப்பு', newFolder: 'புதிய கோப்புறை', drop: 'அல்லது இந்தக் கோப்புறைக்கு அனுப்ப, கோப்புகளை இங்கே இழுத்து விடுங்கள்.',
-      name: 'பெயர்', size: 'அளவு', date: 'மாற்றியது', empty: 'இந்தக் கோப்புறை காலியாக உள்ளது.', free: 'போனில் காலி இடம்: ',
+      lang: 'English', signout: 'வெளியேறு', codeLabel: 'செயலியில் காட்டப்படும் குறியீடு', signin: 'திற',
+      plain: 'இந்த இணைப்பு மறையாக்கம் செய்யப்படவில்லை. நீங்கள் நம்பும் வைஃபை வலையில் மட்டும் பயன்படுத்துங்கள்; முடிந்ததும் செயலியில் பரிமாற்றத்தை அணையுங்கள்.',
+      wrong: 'தவறான குறியீடு. மீதமுள்ள முயற்சிகள்: ', locked: 'பல தவறான குறியீடுகள். செயலியில் "புதிய குறியீடு" அழுத்தி, இந்தப் பக்கத்தை மீண்டும் ஏற்றுங்கள்.',
+      upload: 'கோப்புகளை அனுப்பு', newFolder: 'புதிய கோப்புறை', drop: 'அல்லது இந்தக் கோப்புறைக்கு அனுப்ப, கோப்புகளை இங்கே இழுத்து விடுங்கள்.',
+      name: 'பெயர்', size: 'அளவு', date: 'மாற்றியது', empty: 'இந்தக் கோப்புறை காலியாக உள்ளது.', free: 'காலி இடம்: ',
       download: 'பதிவிறக்கு', rename: 'பெயர் மாற்று', del: 'நீக்கு', folderName: 'புதிய கோப்புறையின் பெயர்', newName: 'புதிய பெயர்',
-      confirmDelete: 'போனின் மறுசுழற்சித் தொட்டிக்கு நகர்த்தவா?', home: 'பகிர்ந்த கோப்புறை', sent: 'அனுப்பப்பட்டது', failed: 'தோல்வி',
-      offline: 'போன் பதிலளிக்கவில்லை. பரிமாற்றம் இன்னும் இயக்கத்தில் உள்ளதா?', signedOut: 'போன் வெளியேற்றியது. குறியீட்டை மீண்டும் உள்ளிடுங்கள்.',
-      uploadOff: 'போனுக்குக் கோப்பு அனுப்புவது போனில் அணைக்கப்பட்டுள்ளது.'
+      confirmDelete: 'மறுசுழற்சித் தொட்டிக்கு நகர்த்தவா?', home: 'பகிர்ந்த கோப்புறை', sent: 'அனுப்பப்பட்டது', failed: 'தோல்வி',
+      offline: 'பதில் இல்லை. செயலியில் பரிமாற்றம் இன்னும் இயக்கத்தில் உள்ளதா?', signedOut: 'செயலி வெளியேற்றியது. குறியீட்டை மீண்டும் உள்ளிடுங்கள்.',
+      uploadOff: 'கோப்பு அனுப்புவது செயலியில் அணைக்கப்பட்டுள்ளது.'
     }
   };
   var lang = 'en', token = '', state = {}, path = '/';

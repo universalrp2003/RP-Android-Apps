@@ -8,10 +8,12 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import com.universalrp.smartfiles.core.Job
 import com.universalrp.smartfiles.core.JobKind
 import com.universalrp.smartfiles.core.JobState
@@ -33,6 +35,8 @@ class JobService : Service() {
         private const val ID = 1
         private const val DONE_ID = 2
         private const val WIFI_IDLE_MS = 30L * 60 * 1000
+        /** Never longer than Android lets this kind of service run in a day. */
+        private const val AWAKE_MS = 6L * 60 * 60 * 1000
         @Volatile private var running = false
 
         fun start(context: Context) {
@@ -93,6 +97,8 @@ class JobService : Service() {
     }
 
     private val handler = Handler(Looper.getMainLooper())
+    private var awake: PowerManager.WakeLock? = null
+    private var radio: WifiManager.WifiLock? = null
     private var lastShown = 0L
     private var later = false
     private val listener: () -> Unit = { update(false) }
@@ -131,9 +137,51 @@ class JobService : Service() {
         return START_NOT_STICKY
     }
 
+    /**
+     * With the screen off a phone puts its processor and its Wi-Fi to sleep, and then a copy
+     * stands still and the Wi-Fi page stops answering other devices. While there is such work
+     * the processor is kept awake, and while the Wi-Fi page is on the Wi-Fi is too. Both are
+     * let go the moment the work ends.
+     */
+    private fun keepAwake() {
+        try {
+            if (awake == null) {
+                val lock = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SmartFiles:work")
+                lock.setReferenceCounted(false)
+                lock.acquire(AWAKE_MS)
+                awake = lock
+            }
+            val wanted = Hub.wifi != null
+            if (wanted && radio == null) {
+                val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+                @Suppress("DEPRECATION")
+                val lock = wifi?.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "SmartFiles:wifi")
+                lock?.setReferenceCounted(false)
+                lock?.acquire()
+                radio = lock
+            } else if (!wanted && radio != null) {
+                releaseRadio()
+            }
+        } catch (e: RuntimeException) {
+            // The work goes on; it may only be slower with the screen off.
+        }
+    }
+
+    private fun releaseRadio() {
+        try { radio?.let { if (it.isHeld) it.release() } } catch (e: RuntimeException) { }
+        radio = null
+    }
+
+    private fun sleepAgain() {
+        releaseRadio()
+        try { awake?.let { if (it.isHeld) it.release() } } catch (e: RuntimeException) { }
+        awake = null
+    }
+
     override fun onTimeout(startId: Int, fgsType: Int) {
         for (job in Hub.engine.jobs) if (!job.finished) job.pause()
         Hub.stopWifi()
+        sleepAgain()
         notice(this, t("பணிகள் இடைநிறுத்தப்பட்டன", "Tasks were paused"),
             t("ஆண்ட்ராய்டு அனுமதிக்கும் பின்னணி நேரம் முடிந்தது. தொடர செயலியைத் திறக்கவும்.", "Android's daily limit for background work was reached. Open the app to continue."))
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -142,6 +190,7 @@ class JobService : Service() {
 
     override fun onDestroy() {
         running = false
+        sleepAgain()
         Hub.unlisten(listener)
         handler.removeCallbacksAndMessages(null)
         super.onDestroy()
@@ -151,10 +200,12 @@ class JobService : Service() {
         if (!Hub.engine.active && Hub.wifi == null) {
             // A task that starts from now on must start the service again.
             running = false
+            sleepAgain()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return
         }
+        keepAwake()
         val now = System.currentTimeMillis()
         if (!force && now - lastShown < 700) {
             if (!later) {

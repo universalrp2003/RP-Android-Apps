@@ -3,7 +3,7 @@
 A file manager for Android phones: Tamil first, English as an option, free, open source, no
 advertising and no account. Requested by the owner on 15 December 2026.
 
-**Status: candidate 0.1 (version code 1). Not published.** It has no entry on the website, in the
+**Status: candidate 0.2 (version code 2). Not published.** It has no entry on the website, in the
 Tamilan Store catalogue or in `SisterApps.kt`, so the daily update check does nothing yet.
 
 | | |
@@ -15,19 +15,28 @@ Tamilan Store catalogue or in `SisterApps.kt`, so the daily update check does no
 | Commit marker | `[filemanager-…-only]` |
 | Android | 8.0 (API 26) and later |
 
-## What version 0.1 does
+## What version 0.2 does
 
 - Shows folders with a path bar: a tap on any step jumps there.
 - Up to eight tabs.
 - Copy, move, delete and rename in the background, with progress, pause, resume and stop.
 - Asks when a name is already there: keep both, skip, or replace.
-- Recycle bin, kept for 7, 15 or 30 days, or until emptied.
+- Recycle bin, kept for 7, 15 or 30 days, or until emptied (chosen in Settings). One tap on a
+  row restores an item or deletes it for good; a tap on the row ticks several.
 - Search by name, with `*` and `?`.
-- Home screen with storage bars, file kinds, Downloads, recent files and bookmarks.
+- Home screen with a card for each storage, bookmarks under it, file kinds as coloured round
+  badges, Downloads and recent files.
 - Memory card and USB drive, when Android has mounted them.
 - Opens and extracts ZIP, 7z, TAR, TAR.GZ, TAR.BZ2 and TAR.XZ. Makes ZIP, 7z, TAR and TAR.GZ.
+  Extract is the first action when an archive is ticked: one tap puts everything into a new
+  folder in the same place.
 - File details with MD5, SHA-1, SHA-256 and SHA-512.
-- Wi-Fi transfer: a page that a computer on the same network opens in its browser.
+- Wi-Fi transfer: a page that a computer, a TV or another phone on the same network opens in
+  its browser.
+- Colours, chosen in Settings: white by day and dark from 19:00 to 06:00 by the phone's clock
+  (the default), or the phone's own dark mode, or always white, or always dark.
+- Language (Tamil or English) is chosen in Settings; the permission page of the first start has
+  its own language button.
 
 ## What it does not do
 
@@ -50,6 +59,7 @@ The workflow fails when the release file carries any permission that is not in t
 | `INTERNET` | To serve the Wi-Fi transfer page on the local network. After publication, also to read the release list of the official website at most once a day. No file is uploaded. |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` | To keep a long copy, or the Wi-Fi transfer page, running and visible in a notification. |
 | `POST_NOTIFICATIONS` | To show that notification on Android 13 and later. |
+| `WAKE_LOCK` | Added in 0.2. With the screen off a phone puts its processor and its Wi-Fi to sleep; a long copy then stands still and the Wi-Fi page stops answering. The service holds a wake lock while a task runs, and a Wi-Fi lock while Wi-Fi transfer is on, and lets both go when the work ends (six hours at most). |
 | `<package>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | Added by AndroidX. It grants nothing outside the app. |
 
 Android 15 stops a `dataSync` foreground service after six hours in a day. The app then pauses
@@ -68,7 +78,7 @@ switched on. The page is in `src/main/assets/wifi/`.
 
 What protects the files:
 
-- The server answers only computers on the local network.
+- The server answers only devices on the local network.
 - A six-digit code, shown on the phone, is needed before any file name is shown.
 - Five wrong codes lock the page until the person presses "New code" on the phone.
 - "New code" signs every computer out.
@@ -82,6 +92,20 @@ What protects the files:
 - A delete from the computer moves the file to the phone's recycle bin.
 - The server stops after 30 minutes without a request.
 - The phone lists each sign-in and each file taken or sent.
+
+When the address does not open on the other device (added in 0.2):
+
+- The Wi-Fi screen says whether any other device has reached the phone, and from which address.
+  "No other device has reached this one yet" means the request never arrived: a different
+  network, a router that keeps devices apart, a mistyped address, or a browser that loads pages
+  through its own servers. An address on that line means the phone was reached and the fault is
+  in the page or the browser.
+- A browser that tries `https://` is turned away at once and the screen says so.
+- The screen stays on while the address is shown, and the service keeps the processor and the
+  Wi-Fi awake, so a sleeping phone is no longer a possible cause.
+- The server now serves up to 24 connections at a time (8 before) and closes a connection that
+  sends nothing for 10 seconds. A browser keeps spare connections open; with 8 workers those
+  could shut a real request out.
 
 What does not protect them:
 
@@ -103,9 +127,9 @@ Archives use Apache Commons Compress and XZ for Java. Both are plain Java, with 
 
 ## Tests
 
-- 68 unit tests in `src/test/` cover names, copy and move, the recycle bin, search, archives
-  (including unsafe paths inside an archive) and the Wi-Fi server.
-- 9 tests in `src/androidTest/` run on an Android 15 emulator in the workflow: the engine on the
+- 72 unit tests in `src/test/` cover names, copy and move, the recycle bin, search, archives
+  (including unsafe paths inside an archive), the Wi-Fi server and the day and night hours.
+- 12 tests in `src/androidTest/` run on an Android 15 emulator in the workflow: the engine on the
   phone's real storage, and the screens driven by taps.
 
 First complete run: workflow run 49451397825 on 15 December 2026 (commit `d82a5b39c`): 68 unit
@@ -115,5 +139,42 @@ signed file of that run is 8,708,934 bytes and is kept for 30 days as the run's 
 a checksum is only valid for the run it came from. The emulator steps are in
 `filemanager/ci/emulator-test.sh`.
 
-An emulator run is not a phone test. Nobody has yet run this app on a real phone, with a real
-memory card or USB drive, or against a real computer browser.
+An emulator run is not a phone test.
+
+## The owner's test of 0.1 (15 December 2026) and what 0.2 changes
+
+The owner installed 0.1 on a phone and on an Android TV box (SYNOVO, Android 14). Seen working on
+the phone: first start in Tamil, the permission page, home, About, the recycle bin, the name-clash
+dialog, the archive view, Wi-Fi transfer switched on. The TV's Wi-Fi page opened in the phone's
+browser. **The phone's Wi-Fi page did not open in the TV's browser; the cause is not known.** In a
+local run the same server and page work in a desktop Chromium, so 0.2 removes the causes that can
+be removed in the app and shows on the phone where a failed try stopped (see "Wi-Fi transfer").
+Not yet shown by the owner: a memory card, a USB drive, a computer browser, making archives.
+
+The owner asked for four changes; all are in 0.2:
+
+| Request | Change |
+| --- | --- |
+| The phone's page does not open from the TV | Reach line and hints on the Wi-Fi screen, screen kept on, wake and Wi-Fi locks, https tries turned away, 24 connections. |
+| Extract needs sliding | The actions for ticked items stand in a grid, four to a line, with pictures; Extract is first and works with one tap. |
+| Language switch into Settings | Removed from the home bar; a gear on the home bar and a Settings row under Tools lead there. |
+| Dull colours; white background; dark at night | White page, stronger colours, coloured round badges; dark from 19:00 to 06:00 by default, with three other choices in Settings. |
+
+The owner also sent a review written by Google Gemini. What was taken from it into 0.2:
+
+- The "keep for" choice is no longer repeated at the top of the recycle bin; one line says how
+  long things stay and leads to Settings.
+- A long file name is shortened in the middle, so its start and its ending stay readable.
+- One-tap Restore and Delete for good on each row of the recycle bin.
+- Bookmarks stand right under the storage on the home screen.
+- The count on a home badge leaves out index rows whose file is gone, as the list behind it does.
+- Theme choice in Settings.
+
+Left for a later version, each needing the owner's decision: a QR code for the Wi-Fi address,
+folder sizes and a duplicate finder, built-in text, picture and PDF viewers, batch rename,
+`Android/data` through Shizuku, Material You colours.
+
+Not taken: opening an APK with Android's installer. Since Android 8 that needs
+`REQUEST_INSTALL_PACKAGES`, which this app must never request (see "What it does not do").
+The review's remark that the whole storage is shared over Wi-Fi does not hold for the default:
+the app shares the Downloads folder unless the person chooses another folder or "everything".

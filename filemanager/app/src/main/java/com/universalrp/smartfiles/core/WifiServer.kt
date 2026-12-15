@@ -66,6 +66,10 @@ class WifiServer(
         const val MAX_WRONG_CODES = 5
         private const val MAX_HEAD = 16 * 1024
         private const val MAX_SESSIONS = 8
+        private const val MAX_WORKERS = 24
+        /** A connection that sends nothing is closed after this long. */
+        private const val IDLE_CONNECTION_MS = 10_000
+        private const val REQUEST_MS = 30_000
         private const val SESSION_IDLE_MS = 30L * 60 * 1000
         private const val COOKIE = "sfm"
         private val random = SecureRandom()
@@ -123,6 +127,8 @@ class WifiServer(
     private val root: File = root.canonicalFile
     private val sessions = ConcurrentHashMap<String, Session>()
     private val wrong = AtomicInteger(0)
+    private val contactCount = AtomicInteger(0)
+    private val refusedCount = AtomicInteger(0)
     private var server: ServerSocket? = null
     private var pool: ThreadPoolExecutor? = null
 
@@ -130,6 +136,20 @@ class WifiServer(
     @Volatile var locked = false; private set
     @Volatile var port = 0; private set
     @Volatile var lastActivity = System.currentTimeMillis(); private set
+
+    // What the phone's screen shows so that a person can tell where a failed try stopped:
+    // whether any device reached the phone at all, and whether it was turned away.
+    /** Requests that arrived from the local network. */
+    val contacts: Int get() = contactCount.get()
+    @Volatile var lastPeer = ""; private set
+    @Volatile var lastContact = 0L; private set
+    /** Connections from outside the local network, which are closed unanswered. */
+    val refused: Int get() = refusedCount.get()
+    @Volatile var lastRefused = ""; private set
+    /** A browser tried https here; this page speaks plain http only. */
+    @Volatile var httpsTried = false; private set
+    /** Called (on a worker thread) when one of the values above changes. */
+    @Volatile var onContact: (() -> Unit)? = null
     val running: Boolean get() = server?.isClosed == false
     val url: String get() = "http://${address.hostAddress}:$port"
     private val hostHeader: String get() = "${address.hostAddress}:$port"
@@ -146,7 +166,9 @@ class WifiServer(
         }
         val s = server ?: throw last ?: IOException("no free port")
         port = s.localPort
-        val workers = ThreadPoolExecutor(2, 8, 30, TimeUnit.SECONDS, SynchronousQueue()) { r ->
+        // A browser opens several connections at once and keeps spare ones open without sending
+        // anything; with too few workers those spare ones would shut the real requests out.
+        val workers = ThreadPoolExecutor(2, MAX_WORKERS, 30, TimeUnit.SECONDS, SynchronousQueue()) { r ->
             Thread(r, "smartfiles-wifi").apply { isDaemon = true }
         }
         pool = workers
@@ -188,10 +210,31 @@ class WifiServer(
             try {
                 val peer = it.inetAddress
                 // Only computers of the same local network; a forwarded port from outside is refused.
-                if (!(peer.isSiteLocalAddress || peer.isLoopbackAddress || peer.isLinkLocalAddress)) return
-                it.soTimeout = 30_000
+                if (!(peer.isSiteLocalAddress || peer.isLoopbackAddress || peer.isLinkLocalAddress)) {
+                    refusedCount.incrementAndGet()
+                    lastRefused = peer.hostAddress ?: "?"
+                    onContact?.invoke()
+                    return
+                }
+                it.soTimeout = IDLE_CONNECTION_MS
                 val input = BufferedInputStream(it.getInputStream(), 64 * 1024)
                 val output = BufferedOutputStream(it.getOutputStream(), 64 * 1024)
+                input.mark(1)
+                val first = input.read()
+                if (first < 0) return
+                input.reset()
+                contactCount.incrementAndGet()
+                lastPeer = peer.hostAddress ?: "?"
+                lastContact = System.currentTimeMillis()
+                if (first == 0x16) {
+                    // The first byte of an encrypted (https) greeting. Closing at once lets the
+                    // browser fall back to plain http without a long wait.
+                    httpsTried = true
+                    onContact?.invoke()
+                    return
+                }
+                onContact?.invoke()
+                it.soTimeout = REQUEST_MS
                 val request = try { parse(input, peer.hostAddress ?: "?") } catch (r: Reply) {
                     text(output, r.status, r.text)
                     return
@@ -495,14 +538,14 @@ class WifiServer(
 
     private fun upload(r: Request, out: OutputStream) {
         mayChange(r)
-        if (!options.allowUpload) throw Reply(403, "Sending files to the phone is switched off")
+        if (!options.allowUpload) throw Reply(403, "Sending files is switched off")
         val dir = resolve(r.query["path"])
         if (!dir.isDirectory) throw Reply(404, "Not found")
         val wanted = name(r)
         val length = r.headers["content-length"]?.toLongOrNull() ?: throw Reply(411, "Length required")
         if (length < 0) throw Reply(400, "Bad request")
         val free = dir.usableSpace
-        if (free in 1 until length) throw Reply(507, "Not enough free space on the phone")
+        if (free in 1 until length) throw Reply(507, "Not enough free space")
         val part = File(dir, ".sfm-" + UUID.randomUUID().toString().take(8) + ".part")
         var got = 0L
         try {
@@ -536,7 +579,7 @@ class WifiServer(
 
     private fun mkdir(r: Request, out: OutputStream) {
         mayChange(r)
-        if (!options.allowUpload) throw Reply(403, "Sending files to the phone is switched off")
+        if (!options.allowUpload) throw Reply(403, "Sending files is switched off")
         val dir = resolve(r.query["path"])
         if (!dir.isDirectory) throw Reply(404, "Not found")
         val folder = File(dir, name(r))

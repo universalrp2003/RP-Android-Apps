@@ -3,9 +3,15 @@ package com.universalrp.smartfiles
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -47,29 +53,89 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.universalrp.smartfiles.core.Choice
+import com.universalrp.smartfiles.core.DayNight
+import com.universalrp.smartfiles.core.Fault
 import com.universalrp.smartfiles.core.Job
+import com.universalrp.smartfiles.core.JobKind
 import com.universalrp.smartfiles.core.JobState
 import com.universalrp.smartfiles.core.Names
 import com.universalrp.updates.AppLanguageState
 import com.universalrp.updates.DailyWebsiteUpdateNotice
 import com.universalrp.updates.GuideScreen
 import kotlinx.coroutines.delay
+import java.util.Calendar
 
 class MainActivity : ComponentActivity() {
+    /** Tasks whose end has been told to the person already. */
+    private val told = HashSet<Long>()
+
     private val listener: () -> Unit = {
         ui.tick++
         if (ui.generation != Hub.generation) ui.generation = Hub.generation
+        tellFinished()
+    }
+
+    private val clock = Handler(Looper.getMainLooper())
+    /** Looks at the time once a minute while the app is on the screen, for the day and night colours. */
+    private val minute = object : Runnable {
+        override fun run() {
+            readTime()
+            clock.postDelayed(this, 60_000)
+        }
+    }
+
+    private fun readTime() {
+        ui.night = DayNight.isNight(Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
+        ui.phoneDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+    }
+
+    /** The clock and battery signs at the top are drawn dark on the white page and light on the dark one. */
+    private fun colourBars(dark: Boolean) {
+        val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+        window.setBackgroundDrawable(ColorDrawable(if (dark) 0xFF0E1113.toInt() else Color.WHITE))
+    }
+
+    /**
+     * A task that ends while the app is on the screen says so in the line at the bottom, so that
+     * a failure is never silent and a new folder or archive is named.
+     */
+    private fun tellFinished() {
+        for (job in Hub.engine.jobs) {
+            if (!job.finished || !told.add(job.id)) continue
+            if (job.state == JobState.CANCELLED || ui.screen == Screen.Tasks) continue
+            val failure = job.failure
+            val made = job.result?.substringAfterLast('/')
+            ui.message = when {
+                job.state == JobState.FAILED && job.kind == JobKind.EXTRACT && (failure?.fault == Fault.ENCRYPTED || failure?.fault == Fault.WRONG_PASSWORD) ->
+                    tr("இது கடவுச்சொல்லால் பூட்டப்பட்டுள்ளது. கோப்பைத் தொட்டுத் திறந்து கடவுச்சொல்லை உள்ளிடவும்.", "This archive is locked with a password. Tap the file to open it and enter the password.")
+                job.state == JobState.FAILED ->
+                    tr("பணி தோல்வியடைந்தது: ", "The task failed: ") + faultText(failure?.fault ?: Fault.OTHER) + tr(". விவரம் \"பணிகள்\" பக்கத்தில்.", ". Details are on the Tasks page.")
+                job.problemCount > 0 ->
+                    tr("பணி ${job.problemCount} சிக்கல்களுடன் முடிந்தது. விவரம் \"பணிகள்\" பக்கத்தில்.", "The task ended with ${job.problemCount} problems. Details are on the Tasks page.")
+                (job.kind == JobKind.EXTRACT || job.kind == JobKind.COMPRESS) && made != null ->
+                    tr("தயார்: ", "Ready: ") + made
+                else -> continue
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
-        super.onCreate(savedInstanceState)
         Hub.init(this)
-        AppLanguageState.initialize(this)
         ui.load(Hub.store)
+        readTime()
+        colourBars(ui.dark)
+        super.onCreate(savedInstanceState)
+        AppLanguageState.initialize(this)
         ui.access = Device.hasAccess(this)
+        // What ended before this screen was opened is old news.
+        for (job in Hub.engine.jobs) if (job.finished) told.add(job.id)
         Hub.listen(listener)
-        setContent { SmartTheme { Root() } }
+        setContent {
+            val dark = ui.dark
+            LaunchedEffect(dark) { colourBars(dark) }
+            SmartTheme { Root() }
+        }
     }
 
     override fun onStart() {
@@ -85,6 +151,13 @@ class MainActivity : ComponentActivity() {
         if (ui.access) Hub.purgeBinIfDue()
         ui.resumes++
         ui.generation = Hub.generation
+        clock.removeCallbacks(minute)
+        minute.run()
+    }
+
+    override fun onPause() {
+        clock.removeCallbacks(minute)
+        super.onPause()
     }
 
     override fun onStop() {

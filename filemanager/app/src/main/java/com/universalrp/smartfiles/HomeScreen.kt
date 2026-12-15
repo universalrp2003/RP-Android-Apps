@@ -1,11 +1,12 @@
 package com.universalrp.smartfiles
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -14,16 +15,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,11 +38,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.universalrp.smartfiles.core.Category
 import com.universalrp.smartfiles.core.Names
-import com.universalrp.updates.AppLanguageState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -60,6 +60,16 @@ fun Tile(modifier: Modifier, tag: String, onClick: () -> Unit, content: @Composa
     ) { Box(Modifier.padding(14.dp)) { content() } }
 }
 
+/** A bar that shows how much of something is used. */
+@Composable
+fun Meter(fraction: Float, color: Color, track: Color, modifier: Modifier = Modifier) {
+    Box(modifier.height(8.dp).clip(RoundedCornerShape(50)).background(track)) {
+        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().background(color))
+    }
+}
+
+private class HomeCell(val tag: String, val icon: Int, val color: Color, val title: String, val detail: String, val onClick: () -> Unit)
+
 @Composable
 fun HomeScreen() {
     val context = LocalContext.current
@@ -71,10 +81,11 @@ fun HomeScreen() {
     val binSize by produceState(-1L, ui.generation, ui.resumes) {
         value = withContext(Dispatchers.IO) { try { Hub.trash.totalSize() } catch (e: Exception) { -1L } }
     }
+    val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize()) {
         Bar(tr("ஸ்மார்ட் கோப்பு மேலாளர்", "Smart File Manager"), onBack = null) {
             BarIcon(R.drawable.ic_search, tr("தேடு", "Search"), "search") { ui.push(Screen.Search) }
-            TextButton(onClick = { AppLanguageState.toggle(context) }, modifier = Modifier.testTag("language")) { Text(tr("English", "தமிழ்")) }
+            BarIcon(R.drawable.ic_settings, tr("அமைப்புகள்", "Settings"), "settingsIcon") { ui.push(Screen.Settings) }
             Box {
                 BarIcon(R.drawable.ic_more, tr("மேலும்", "More"), "menu") { menu = true }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -86,49 +97,39 @@ fun HomeScreen() {
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             Section(tr("சேமிப்பகம்", "Storage"))
+            // A storage is a card in the app's own colour, so the first thing seen is how full the phone is.
+            val card = if (ui.dark) colors.primaryContainer else colors.primary
+            val onCard = if (ui.dark) colors.onPrimaryContainer else colors.onPrimary
             for (volume in volumes) {
                 val total = volume.total
                 val free = volume.free
                 val used = (total - free).coerceAtLeast(0)
-                Tile(Modifier.fillMaxWidth().padding(bottom = 10.dp), "volume:" + (if (volume.primary) "primary" else volume.root.name), { ui.openFolder(volume.root.path) }) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(painterResource(if (volume.primary) R.drawable.ic_phone else R.drawable.ic_sd), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
+                val fraction = if (total > 0) used.toFloat() / total else 0f
+                val nearlyFull = total > 0 && free < total / 10
+                Surface(
+                    color = card, shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(18.dp))
+                        .clickable { ui.openFolder(volume.root.path) }.testTag("volume:" + (if (volume.primary) "primary" else volume.root.name)),
+                ) {
+                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(48.dp).clip(CircleShape).background(onCard.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+                            Icon(painterResource(if (volume.primary) R.drawable.ic_phone else R.drawable.ic_sd), contentDescription = null, tint = onCard, modifier = Modifier.size(28.dp))
+                        }
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(volumeName(volume), style = MaterialTheme.typography.titleMedium)
-                            Spacer(Modifier.height(6.dp))
-                            LinearProgressIndicator(
-                                progress = { if (total > 0) used.toFloat() / total else 0f },
-                                color = if (total > 0 && free < total / 10) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.fillMaxWidth().height(8.dp),
-                            )
-                            Spacer(Modifier.height(6.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(volumeName(volume), style = MaterialTheme.typography.titleMedium, color = onCard, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                if (total > 0) Text("${(fraction * 100).toInt()}%", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = onCard)
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Meter(fraction, if (nearlyFull) Color(0xFFFFC107) else onCard, onCard.copy(alpha = 0.25f), Modifier.fillMaxWidth())
+                            Spacer(Modifier.height(8.dp))
                             Text(
                                 tr("${Names.size(total)} இல் ${Names.size(free)} காலி", "${Names.size(free)} free of ${Names.size(total)}"),
-                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyMedium, color = onCard,
                             )
                         }
                     }
-                }
-            }
-
-            Section(tr("வகைகள்", "Categories"))
-            val kinds = listOf(Category.IMAGE, Category.VIDEO, Category.AUDIO, Category.DOCUMENT, Category.ARCHIVE, Category.APK)
-            for (pair in kinds.chunked(2)) {
-                Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    for (kind in pair) {
-                        val total = totals?.get(kind)
-                        KindTile(Modifier.weight(1f), "kind:" + kind.name, categoryIcon(kind), categoryColor(kind), categoryName(kind),
-                            if (total == null) "…" else tr("${total.count} கோப்புகள் · ${Names.size(total.bytes)}", "${total.count} files · ${Names.size(total.bytes)}")) { ui.push(Screen.Kind(kind)) }
-                    }
-                }
-            }
-            Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                KindTile(Modifier.weight(1f), "downloads", R.drawable.ic_download, MaterialTheme.colorScheme.primary, tr("பதிவிறக்கங்கள்", "Downloads"), tr("கோப்புறை", "Folder")) {
-                    ui.openFolder(Media.downloads().path)
-                }
-                KindTile(Modifier.weight(1f), "recent", R.drawable.ic_recent, MaterialTheme.colorScheme.primary, categoryName(null), tr("கடைசியாக மாறியவை", "Last changed")) {
-                    ui.push(Screen.Kind(null))
                 }
             }
 
@@ -152,33 +153,53 @@ fun HomeScreen() {
                 }
             }
 
+            Section(tr("வகைகள்", "Categories"))
+            val cells = ArrayList<HomeCell>()
+            for (kind in listOf(Category.IMAGE, Category.VIDEO, Category.AUDIO, Category.DOCUMENT, Category.ARCHIVE, Category.APK)) {
+                val total = totals?.get(kind)
+                cells.add(HomeCell(
+                    "kind:" + kind.name, categoryIcon(kind), badgeColor(kind), categoryName(kind),
+                    if (total == null) "…" else tr("${total.count} கோப்புகள்", "${total.count} files") + "\n" + Names.size(total.bytes),
+                ) { ui.push(Screen.Kind(kind)) })
+            }
+            cells.add(HomeCell("downloads", R.drawable.ic_download, Color(0xFF1E88E5), tr("பதிவிறக்கங்கள்", "Downloads"), tr("கோப்புறை", "Folder")) { ui.openFolder(Media.downloads().path) })
+            cells.add(HomeCell("recent", R.drawable.ic_recent, Color(0xFF546E7A), categoryName(null), tr("கடைசியாக மாறியவை", "Last changed")) { ui.push(Screen.Kind(null)) })
+            for (row in cells.chunked(3)) {
+                Row(Modifier.fillMaxWidth()) {
+                    for (cell in row) BadgeCell(Modifier.weight(1f), cell)
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+
             Section(tr("கருவிகள்", "Tools"))
-            ToolRow(R.drawable.ic_delete, tr("மறுசுழற்சித் தொட்டி", "Recycle bin"), if (binSize > 0) Names.size(binSize) else if (binSize == 0L) tr("காலி", "Empty") else "", "openBin") { ui.push(Screen.Bin) }
+            ToolRow(R.drawable.ic_delete, Color(0xFF546E7A), tr("மறுசுழற்சித் தொட்டி", "Recycle bin"), if (binSize > 0) Names.size(binSize) else if (binSize == 0L) tr("காலி", "Empty") else "", "openBin") { ui.push(Screen.Bin) }
             ui.tick
-            ToolRow(R.drawable.ic_wifi, tr("வைஃபை பரிமாற்றம் (கணினிக்கு)", "Wi-Fi transfer (to a computer)"), if (Hub.wifi != null) tr("இயக்கத்தில்", "On") else tr("அணைக்கப்பட்டுள்ளது", "Off"), "openWifi") { ui.push(Screen.Wifi) }
+            ToolRow(R.drawable.ic_wifi, Color(0xFF1E66D0), tr("வைஃபை பரிமாற்றம்", "Wi-Fi transfer"), if (Hub.wifi != null) tr("இயக்கத்தில்", "On") else tr("அணைக்கப்பட்டுள்ளது", "Off"), "openWifi") { ui.push(Screen.Wifi) }
             val active = Hub.engine.jobs.count { !it.finished }
-            ToolRow(R.drawable.ic_tasks, tr("பணிகள்", "Tasks"), if (active > 0) tr("$active நடக்கிறது", "$active running") else "", "openTasks") { ui.push(Screen.Tasks) }
+            ToolRow(R.drawable.ic_tasks, Color(0xFFEF6C00), tr("பணிகள்", "Tasks"), if (active > 0) tr("$active நடக்கிறது", "$active running") else "", "openTasks") { ui.push(Screen.Tasks) }
+            ToolRow(R.drawable.ic_settings, Color(0xFF00796B), tr("அமைப்புகள்", "Settings"), tr("மொழி, நிறம்", "Language, colours"), "homeSettings") { ui.push(Screen.Settings) }
             Spacer(Modifier.height(24.dp))
         }
     }
 }
 
 @Composable
-private fun KindTile(modifier: Modifier, tag: String, icon: Int, tint: Color, title: String, detail: String, onClick: () -> Unit) {
-    Tile(modifier, tag, onClick) {
-        Column {
-            Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(28.dp))
-            Spacer(Modifier.height(8.dp))
-            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
+private fun BadgeCell(modifier: Modifier, cell: HomeCell) {
+    Column(
+        modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = cell.onClick).testTag(cell.tag).padding(horizontal = 4.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Badge(cell.icon, cell.color, 56.dp)
+        Spacer(Modifier.height(8.dp))
+        Text(cell.title, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(cell.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
-private fun ToolRow(icon: Int, title: String, detail: String, tag: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).testTag(tag).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
+private fun ToolRow(icon: Int, color: Color, title: String, detail: String, tag: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).testTag(tag).heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
+        Badge(icon, color, 40.dp)
         Spacer(Modifier.width(14.dp))
         Text(title, modifier = Modifier.weight(1f))
         Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

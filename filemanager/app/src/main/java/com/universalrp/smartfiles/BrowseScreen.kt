@@ -51,6 +51,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.universalrp.smartfiles.core.ArchiveType
@@ -379,6 +380,25 @@ fun NameDialog(title: String, initial: String, onClose: () -> Unit, done: () -> 
 
 private enum class Ask { DELETE, RENAME, DETAILS, COMPRESS }
 
+private class Act(val tag: String, val icon: Int, val label: String, val danger: Boolean = false, val strong: Boolean = false, val onClick: () -> Unit)
+
+@Composable
+private fun ActCell(modifier: Modifier, act: Act) {
+    val colors = MaterialTheme.colorScheme
+    val tint = when {
+        act.danger -> colors.error
+        act.strong -> colors.primary
+        else -> colors.onSecondaryContainer
+    }
+    Column(
+        modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = act.onClick).testTag(act.tag).heightIn(min = 56.dp).padding(horizontal = 2.dp, vertical = 7.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(painterResource(act.icon), contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+        Text(act.label, style = MaterialTheme.typography.labelMedium, color = tint, fontWeight = if (act.strong) FontWeight.Bold else FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 /** The actions for what is ticked. [folder] is where a new archive is put; null puts it beside the first item. */
 @Composable
 fun SelectionBar(folder: String?) {
@@ -387,32 +407,46 @@ fun SelectionBar(folder: String?) {
     val chosen = ui.selected.values.toList()
     val refs = chosen.map { it.ref }
     val single = chosen.singleOrNull()
+    val paste = tr("சேர வேண்டிய கோப்புறையைத் திறந்து \"இங்கே ஒட்டு\" அழுத்தவும்", "Open the folder it should go to and press \"Paste here\"")
+    val acts = ArrayList<Act>()
+    if (single != null && !single.isDir && Archives.typeOf(single.name) != null) {
+        // First in the row, and one tap does the whole work: the contents go into a new folder beside the archive.
+        acts.add(Act("actExtract", R.drawable.ic_extract, tr("பிரித்தெடு", "Extract"), strong = true) {
+            val file = File(single.ref)
+            val parent = file.parentFile
+            ui.selected.clear()
+            if (parent == null) ui.push(Screen.Archive(file)) else {
+                Hub.extract(file, parent, null, null)
+                ui.message = tr("இதே இடத்தில் ஒரு புதிய கோப்புறையில் பிரித்தெடுக்கிறது…", "Extracting into a new folder in this place…")
+            }
+        })
+    }
+    acts.add(Act("actCopy", R.drawable.ic_copy, tr("நகலெடு", "Copy")) { ui.clip = Clip(refs, false); ui.selected.clear(); ui.message = paste })
+    acts.add(Act("actMove", R.drawable.ic_move, tr("நகர்த்து", "Move")) { ui.clip = Clip(refs, true); ui.selected.clear(); ui.message = paste })
+    acts.add(Act("actDelete", R.drawable.ic_delete, tr("நீக்கு", "Delete"), danger = true) { ask = Ask.DELETE })
+    if (single != null) acts.add(Act("actRename", R.drawable.ic_edit, tr("பெயர் மாற்று", "Rename")) { ask = Ask.RENAME })
+    if (chosen.any { !it.isDir }) acts.add(Act("actShare", R.drawable.ic_share, tr("பகிர்", "Share")) {
+        if (!Opening.share(context, chosen.filter { !it.isDir }.map { File(it.ref) })) ui.message = tr("பகிர முடியவில்லை", "Could not share")
+    })
+    acts.add(Act("actCompress", R.drawable.ic_archive, tr("சுருக்கு", "Compress")) { ask = Ask.COMPRESS })
+    acts.add(Act("actDetails", R.drawable.ic_info, tr("விவரங்கள்", "Details")) { ask = Ask.DETAILS })
+    if (single != null && single.isDir) {
+        val marked = single.ref in ui.bookmarks
+        acts.add(Act("actBookmark", R.drawable.ic_star, if (marked) tr("புக்மார்க் நீக்கு", "Unbookmark") else tr("புக்மார்க்", "Bookmark")) {
+            ui.setBookmark(single.ref, !marked); ui.selected.clear()
+        })
+    }
     Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth().testTag("selectionBar")) {
-        Column {
+        Column(Modifier.padding(bottom = 4.dp)) {
             Row(Modifier.padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("${chosen.size} தேர்ந்தெடுக்கப்பட்டது · ${Names.size(chosen.sumOf { it.size })}", "${chosen.size} selected · ${Names.size(chosen.sumOf { it.size })}"), modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
                 BarIcon(R.drawable.ic_close, tr("தேர்வை நீக்கு", "Clear the selection"), "clearSelection") { ui.selected.clear() }
             }
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp)) {
-                TextButton(onClick = { ui.clip = Clip(refs, false); ui.selected.clear(); ui.message = tr("சேர வேண்டிய கோப்புறையைத் திறந்து \"இங்கே ஒட்டு\" அழுத்தவும்", "Open the folder it should go to and press \"Paste here\"") }, modifier = Modifier.testTag("actCopy")) { Text(tr("நகலெடு", "Copy")) }
-                TextButton(onClick = { ui.clip = Clip(refs, true); ui.selected.clear(); ui.message = tr("சேர வேண்டிய கோப்புறையைத் திறந்து \"இங்கே ஒட்டு\" அழுத்தவும்", "Open the folder it should go to and press \"Paste here\"") }, modifier = Modifier.testTag("actMove")) { Text(tr("நகர்த்து", "Move")) }
-                TextButton(onClick = { ask = Ask.DELETE }, modifier = Modifier.testTag("actDelete")) { Text(tr("நீக்கு", "Delete"), color = MaterialTheme.colorScheme.error) }
-                if (single != null) TextButton(onClick = { ask = Ask.RENAME }, modifier = Modifier.testTag("actRename")) { Text(tr("பெயர் மாற்று", "Rename")) }
-                if (chosen.any { !it.isDir }) TextButton(onClick = {
-                    if (!Opening.share(context, chosen.filter { !it.isDir }.map { File(it.ref) })) ui.message = tr("பகிர முடியவில்லை", "Could not share")
-                }, modifier = Modifier.testTag("actShare")) { Text(tr("பகிர்", "Share")) }
-                TextButton(onClick = { ask = Ask.COMPRESS }, modifier = Modifier.testTag("actCompress")) { Text(tr("சுருக்கு", "Compress")) }
-                if (single != null && !single.isDir && Archives.typeOf(single.name) != null) TextButton(onClick = {
-                    val file = File(single.ref)
-                    ui.selected.clear()
-                    ui.push(Screen.Archive(file))
-                }, modifier = Modifier.testTag("actExtract")) { Text(tr("பிரித்தெடு", "Extract")) }
-                TextButton(onClick = { ask = Ask.DETAILS }, modifier = Modifier.testTag("actDetails")) { Text(tr("விவரங்கள்", "Details")) }
-                if (single != null && single.isDir) {
-                    val marked = single.ref in ui.bookmarks
-                    TextButton(onClick = { ui.setBookmark(single.ref, !marked); ui.selected.clear() }, modifier = Modifier.testTag("actBookmark")) {
-                        Text(if (marked) tr("புக்மார்க்கை நீக்கு", "Remove bookmark") else tr("புக்மார்க்", "Bookmark"))
-                    }
+            // Every action is in view at once, four to a line; nothing has to be slid sideways.
+            for (line in acts.chunked(4)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+                    for (act in line) ActCell(Modifier.weight(1f), act)
+                    repeat(4 - line.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
@@ -444,14 +478,14 @@ private fun DeleteDialog(items: List<Item>, onClose: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(items.take(3).joinToString("\n") { it.name } + if (items.size > 3) "\n…" else "", maxLines = 5, overflow = TextOverflow.Ellipsis)
                 if (canBin) {
-                    Text(if (forever) tr("நிரந்தரமாக நீக்கப்படும். இதைத் திரும்பப் பெற முடியாது.", "They will be deleted for good. This cannot be undone.")
-                    else tr("மறுசுழற்சித் தொட்டிக்குச் செல்லும்; அங்கிருந்து மீட்கலாம்.", "They go to the recycle bin and can be restored from there."))
+                    Text(if (forever) tr("நிரந்தரமாக நீக்கப்படும். இதைத் திரும்பப் பெற முடியாது.", if (items.size == 1) "It will be deleted for good. This cannot be undone." else "They will be deleted for good. This cannot be undone.")
+                    else tr("மறுசுழற்சித் தொட்டிக்குச் செல்லும்; அங்கிருந்து மீட்கலாம்.", if (items.size == 1) "It goes to the recycle bin and can be restored from there." else "They go to the recycle bin and can be restored from there."))
                     Row(Modifier.clickable { forever = !forever }.testTag("foreverRow"), verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = forever, onCheckedChange = { forever = it })
                         Text(tr("நிரந்தரமாக நீக்கு", "Delete for good"))
                     }
                 } else {
-                    Text(tr("இந்த இடத்தில் மறுசுழற்சித் தொட்டி இல்லை. நிரந்தரமாக நீக்கப்படும்; திரும்பப் பெற முடியாது.", "There is no recycle bin in this place. They will be deleted for good; this cannot be undone."), color = MaterialTheme.colorScheme.error)
+                    Text(tr("இந்த இடத்தில் மறுசுழற்சித் தொட்டி இல்லை. நிரந்தரமாக நீக்கப்படும்; திரும்பப் பெற முடியாது.", if (items.size == 1) "There is no recycle bin in this place. It will be deleted for good; this cannot be undone." else "There is no recycle bin in this place. They will be deleted for good; this cannot be undone."), color = MaterialTheme.colorScheme.error)
                 }
             }
         },

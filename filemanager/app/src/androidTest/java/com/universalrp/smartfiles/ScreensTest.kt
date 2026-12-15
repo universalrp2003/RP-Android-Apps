@@ -1,5 +1,6 @@
 package com.universalrp.smartfiles
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -24,6 +25,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.net.Socket
+import java.net.URI
 
 /** The screens, driven the way a person would: taps, long presses and typed names, on real files. */
 @RunWith(AndroidJUnit4::class)
@@ -47,6 +50,8 @@ class ScreensTest {
             ui.sortKey = SortKey.NAME
             ui.sortDescending = false
             ui.bookmarks = emptyList()
+            ui.theme = ThemeChoice.DAY_NIGHT
+            Hub.store.theme = ThemeChoice.DAY_NIGHT
             Hub.engine.clearFinished()
         }
     }
@@ -87,7 +92,8 @@ class ScreensTest {
         assertTrue(File(dir, "படங்கள் 2026").isDirectory)
 
         hold("row:படங்கள் 2026")
-        tapScrolled("actRename")
+        // The actions stand in a grid; none of them has to be slid into view.
+        tap("actRename")
         type("nameField", "Renamed")
         tap("nameOk")
         await("row:Renamed")
@@ -103,11 +109,28 @@ class ScreensTest {
         await("emptyFolder")
 
         rule.runOnUiThread { ui.push(Screen.Bin) }
+        await("binKeeps")
+        assertFalse("how long the bin keeps things is chosen in Settings only", exists("binDays:30"))
         tap("row:Renamed")
         tap("binRestore")
         awaitThat { File(dir, "Renamed/inside.txt").isFile }
         settle()
         assertEquals("kept", File(dir, "Renamed/inside.txt").readText())
+    }
+
+    @Test fun oneItemIsRestoredFromTheBinWithOneTap() {
+        File(dir, "note.txt").writeText("back again")
+        open(dir)
+        hold("row:note.txt")
+        tap("actDelete")
+        tap("deleteOk")
+        awaitThat { !File(dir, "note.txt").exists() }
+        settle()
+        rule.runOnUiThread { ui.push(Screen.Bin) }
+        tap("restore:note.txt")
+        awaitThat { File(dir, "note.txt").isFile }
+        settle()
+        assertEquals("back again", File(dir, "note.txt").readText())
     }
 
     @Test fun aCopyIntoAFolderThatHasTheNameAsksAndKeepsBoth() {
@@ -162,7 +185,7 @@ class ScreensTest {
         File(dir, "Trip/day1.txt").writeText("first day")
         open(dir)
         hold("row:Trip")
-        tapScrolled("actCompress")
+        tap("actCompress")
         tap("archiveOk")
         awaitThat { File(dir, "Trip.zip").isFile }
         settle()
@@ -178,6 +201,33 @@ class ScreensTest {
         assertEquals("first day", out.readText())
     }
 
+    @Test fun anArchiveIsExtractedWithOneTapFromTheSelection() {
+        File(dir, "Trip").mkdirs()
+        File(dir, "Trip/day1.txt").writeText("first day")
+        open(dir)
+        hold("row:Trip")
+        tap("actCompress")
+        tap("archiveOk")
+        awaitThat { File(dir, "Trip.zip").isFile }
+        settle()
+        File(dir, "Trip").deleteRecursively()
+        rule.runOnUiThread { Hub.filesChanged() }
+        await("row:Trip.zip")
+        awaitThat { !exists("row:Trip") }
+
+        hold("row:Trip.zip")
+        await("actExtract")
+        // Extract and every other action are on the screen at once.
+        for (tag in listOf("actExtract", "actCopy", "actMove", "actDelete", "actRename", "actShare", "actCompress", "actDetails")) node(tag).assertIsDisplayed()
+        tap("actExtract")
+        awaitThat { File(dir, "Trip/Trip/day1.txt").isFile || File(dir, "Trip/day1.txt").isFile }
+        settle()
+        val out = listOf(File(dir, "Trip/Trip/day1.txt"), File(dir, "Trip/day1.txt")).first { it.isFile }
+        assertEquals("first day", out.readText())
+        assertTrue("the archive itself stays", File(dir, "Trip.zip").isFile)
+        await("row:Trip")
+    }
+
     @Test fun wifiTransferSwitchesOnShowsTheCodeAndSwitchesOff() {
         rule.runOnUiThread { ui.push(Screen.Wifi) }
         await("wifiWarning")
@@ -189,6 +239,17 @@ class ScreensTest {
             assertTrue(server!!.url.startsWith("http://"))
             assertEquals(6, server.code.length)
             await("wifiCode")
+            // The screen says whether another device has come through; before anyone has, it says so.
+            await("wifiContact")
+            assertEquals(0, server.contacts)
+            val address = URI(server.url)
+            Socket(address.host, address.port).use { socket ->
+                socket.soTimeout = 10_000
+                socket.getOutputStream().write(("GET / HTTP/1.1\r\nHost: " + address.host + ":" + address.port + "\r\nConnection: close\r\n\r\n").toByteArray())
+                socket.getOutputStream().flush()
+                assertTrue(socket.getInputStream().readBytes().toString(Charsets.UTF_8).startsWith("HTTP/1.1 200"))
+            }
+            awaitThat { server.contacts > 0 && shows(server.lastPeer) }
             val before = server.code
             tapScrolled("wifiNewCode")
             awaitThat { Hub.wifi?.code != null }
@@ -202,15 +263,42 @@ class ScreensTest {
         }
     }
 
+    @Test fun settingsHoldTheLanguageAndTheColours() {
+        await("volume:primary")
+        assertFalse("the language button has moved to Settings", exists("language"))
+        tap("settingsIcon")
+        await("langTamil")
+        tap("langEnglish")
+        awaitThat { shows("Colours") }
+        tapScrolled("theme:DARK")
+        awaitThat { ui.dark }
+        assertEquals(ThemeChoice.DARK, Hub.store.theme)
+        tapScrolled("theme:LIGHT")
+        awaitThat { !ui.dark }
+        tapScrolled("theme:DAY_NIGHT")
+        awaitThat { ui.theme == ThemeChoice.DAY_NIGHT }
+        // White by day, dark from seven in the evening to six in the morning, whatever the phone is set to.
+        rule.runOnUiThread { ui.night = true }
+        awaitThat { ui.dark }
+        rule.runOnUiThread { ui.night = false }
+        awaitThat { !ui.dark }
+        assertEquals(ThemeChoice.DAY_NIGHT, Hub.store.theme)
+        tapScrolled("langTamil")
+        awaitThat { shows("நிறம்") }
+    }
+
     @Test fun homeLanguageAboutGuideAndThePermissionPage() {
         await("volume:primary")
         assertTrue(shows("சேமிப்பகம்"))
-        tap("language")
+        tapScrolled("homeSettings")
+        tap("langEnglish")
+        awaitThat { shows("Language") }
+        rule.runOnUiThread { ui.home() }
         awaitThat { shows("Storage") }
         tap("menu")
         tap("openAbout")
         await("aboutVersion")
-        assertTrue(shows("Version 0.1"))
+        assertTrue(shows("Version 0.2"))
         await("aboutPermissions")
         tapScrolled("openGuide")
         awaitThat { shows("The permission it asks for") }
