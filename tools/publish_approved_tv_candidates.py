@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Publish one owner-authorized, immutable signed candidate after provenance rechecks.
 
-This is a manual-only publisher for exactly the App Disabler 0.5.5, TV Guard 1.5.11 or
-Smart File Manager 0.8 candidate pinned below. It never builds or retags APKs; each dispatch
+This is a manual-only publisher for exactly the App Disabler 0.5.5, TV Guard 1.5.11,
+Smart File Manager 0.8 or Animal Sounds 0.23 candidate pinned below. It never builds or retags APKs; each dispatch
 publishes one app.
 """
 from __future__ import annotations
@@ -106,6 +106,41 @@ CANDIDATES = {
         'apk_name': 'Smart-File-Manager-v0.8.apk',
         'title': 'Smart File Manager 0.8',
         'notes': 'releases/smart-file-manager-v0.8.md',
+    },
+    'animalvoice': {
+        'authorization': 'docs/animal-sounds-v0.23-publication-authorization.json',
+        'run': 49556626299,
+        'source': '304ad825442b9f862c57d4282fc81322f2c90213',
+        'workflow': '.github/workflows/animalvoice-candidate.yml',
+        'job': 'verify',
+        'steps': ('Verify the bundled model, then unit tests, lint and build', 'Verify the unit tests ran',
+                  'Verify signed candidate identity, permissions and size',
+                  'Download and pin the published 0.22 for the update test',
+                  'Screens at large text in Tamil and English, the bundled model, and the update from 0.22, on Android 15'),
+        'artifact_id': 16887223702,
+        'artifact_name': 'Animal-Sounds-0.23-candidate',
+        'artifact_sha256': '69e7d79604bf2442ed4273c3f92e08eaab5693fbc4ae2e013c6b63200b11ec30',
+        # The length equals that of 0.21 and 0.22 to the byte; the hashes differ.
+        'apk_sha256': 'a253d85db35e4844ae1be5725f3c1237f279d372d9619dadfde4c3f3f16c86e6',
+        'apk_bytes': 52813729,
+        'bundle': ('Animal-Sounds-v0.23.apk', 'Animal-Sounds-v0.23.apk.sha256',
+                   'badging.txt', 'signer.txt'),
+        # The app listens through the microphone and keeps the audio on the phone. A file that
+        # could read storage or the phone's identity is not the one that was approved.
+        'refused_permissions': ('android.permission.READ_EXTERNAL_STORAGE',
+                                'android.permission.WRITE_EXTERNAL_STORAGE',
+                                'android.permission.READ_PHONE_STATE'),
+        # The owner installed this candidate on a phone and sent three pictures of it; see the
+        # authorization file.
+        'physical_device_test': True,
+        'device_summary': 'the owner installed this candidate on one Android phone; see the release notes.',
+        'package': 'com.universalrp.animalvoice.experimental',
+        'version': '0.23',
+        'version_code': 23,
+        'tag': 'animal-sounds-v0.23',
+        'apk_name': 'Animal-Sounds-v0.23.apk',
+        'title': 'விலங்கு ஒலிகள் · Animal Sounds 0.23',
+        'notes': 'releases/animal-sounds-v0.23.md',
     },
 }
 
