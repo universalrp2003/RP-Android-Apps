@@ -23,8 +23,16 @@ class StoreCertificateRegression(unittest.TestCase):
         self.assertNotIn('phonetophone', live)
         for app in old:
             # These advance on the live feed while the shipped fallback stays frozen.
-            if app not in ('radio', 'tamilkeyboard', 'tvguard', 'appdisabler', 'secretmessage', 'phonetophone', 'dailycollection', 'filemanager', 'liveguard'):
+            if app not in ('radio', 'tamilkeyboard', 'tvguard', 'appdisabler', 'secretmessage', 'phonetophone', 'dailycollection', 'filemanager', 'liveguard', 'animalvoice'):
                 self.assertEqual(old[app], live[app], app)
+        # Animal Sounds 0.23 was published after Store 0.27 shipped: the bundled fallback keeps the
+        # 0.22 entry, the live feed names the receipt's exact bytes.
+        sounds_receipt = json.loads((ROOT/'docs/animal-sounds-0.23-publication-receipt.json').read_text())
+        self.assertEqual(old['animalvoice']['version'], '0.22')
+        for key in ('id', 'name', 'tamilName', 'packageName'):
+            self.assertEqual(old['animalvoice'][key], live['animalvoice'][key])
+        for key, field in [('version', 'version'), ('sha256', 'apk_sha256'), ('size', 'bytes'), ('url', 'url')]:
+            self.assertEqual(live['animalvoice'][key], sounds_receipt[field])
         phone = old['phonetophone']
         # 0.22 shipped with Phone to Phone 1.3.3 in the bundled fallback, matching the live feed.
         self.assertEqual((phone['packageName'], phone['version'], phone['size'], phone['sha256']),

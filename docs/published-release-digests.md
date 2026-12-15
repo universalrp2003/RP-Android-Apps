@@ -804,6 +804,13 @@ Exact `CleanSweep-v2.97.apk`: **14,784,299B**, SHA-256 `121b2c757996910849c76b70
 - APK: `Tamilan-Store-v0.15.apk`, 20,713,379 bytes, SHA-256 `c9284fbf067c664bf496c39bc0dee9230b8e1510a4882757d933013d9bcfb84b`, same package and signer, code 17. Ships 17 catalog entries (adds Animal Sounds 0.21 experimental); catalog-v4.json with the frozen v3/v2/legacy endpoints.
 - Android 15 same-key in-place upgrade over public 0.14: same UID, private marker, language and motion preferences preserved, restart and manual catalog refresh passed, debug-over-release rejected, identical permissions. Not installed on a physical phone. [Receipt](tamilan-store-0.15-publication-receipt.json).
 
+## Animal Sounds 0.23 — public
+
+- Release: https://github.com/universalrp2003/RP-Android-Apps/releases/tag/animal-sounds-v0.23
+- Published: 2026-12-15T15:07:42Z (release 483418254, asset 885680872). Exact file of candidate run 49556626299 (source `304ad825442b9f862c57d4282fc81322f2c90213`, artifact 16887223702, archive SHA-256 `69e7d79604bf2442ed4273c3f92e08eaab5693fbc4ae2e013c6b63200b11ec30`), verification-only run 49571316986, published without rebuilding by run 49571581863. Never dispatch `animalvoice` for this tag again.
+- APK: `Animal-Sounds-v0.23.apk`, 52,813,729 bytes, SHA-256 `a253d85db35e4844ae1be5725f3c1237f279d372d9619dadfde4c3f3f16c86e6`, signer `7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d`, package `com.universalrp.animalvoice.experimental`, code 23. The length equals that of 0.21 and 0.22 to the byte; the hashes differ. The daily update notice now reads `catalog-v9.json`, which names the app; 0.21 and 0.22 read `catalog-v2.json`, which does not, and stay silent. [Receipt](animal-sounds-0.23-publication-receipt.json)
+- 26 unit tests, lint, the update from the published 0.22 and 17 Android 15 emulator tests at 2.0x font scale passed, among them the feed read from the official website. The owner installed the candidate on one phone (three pictures; checksum not reported). The "Update available" card has not been seen: no newer version exists. [Approval](animal-sounds-v0.23-publication-authorization.json)
+
 ## Animal Sounds 0.22 — public
 
 - Release: https://github.com/universalrp2003/RP-Android-Apps/releases/tag/animal-sounds-v0.22
