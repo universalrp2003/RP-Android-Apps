@@ -89,7 +89,7 @@ class RuleTest(unittest.TestCase):
             "Publish SMS Guard 1.1.27 [publish-smsguard]": ["smsguard-release.yml", "smsguard-test-apk.yml"],
             "Publish Expense Tracker 1.2 [publish-expensetracker]": ["expensetracker-release.yml"],
             "Publish Voice Notes [publish-voicenotes]": ["voicenotes-preview.yml", "voicenotes-release.yml"],
-            "Publish the Store [publish-tamilanstore]": ["store-026-candidate.yml", "tamilanstore-preview.yml"],
+            "Publish the Store [publish-tamilanstore]": ["store-027-candidate.yml", "tamilanstore-preview.yml"],
             "Publish [publish-secretmessage]": ["secret-message-mls-upstream-candidate.yml", "secret-message-preview.yml",
                                                 "secret-message-relay.yml", "secret-message-wifi-test.yml"],
         }
@@ -260,7 +260,7 @@ class WorkflowGuardTest(unittest.TestCase):
         self.assertTrue(ci_scope._paths_match({"paths-ignore": ["docs/**"]}, ["docs/a.md", "AGENTS.md"]))
         # The PulseEQ 1.14 pointer commit, as it happened: these builds started on the branch push.
         started = ci_scope.triggered(list(ci_scope.ROUND_FILES), "push", "arena/example")
-        for name in ("expensetracker-release.yml", "smsguard-test-apk.yml", "store-026-candidate.yml",
+        for name in ("expensetracker-release.yml", "smsguard-test-apk.yml", "store-027-candidate.yml",
                      "oorarivippu-test-apk.yml", "secret-message-wifi-test.yml", "build-apk.yml"):
             self.assertIn(name, started)
         # Build APK does not start for a push that changes only apps it does not build.

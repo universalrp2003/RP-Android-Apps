@@ -12,7 +12,7 @@
     'ramesh-radio': 'media', 'pulseeq': 'media', 'rp-vocal-remover-studio': 'media', 'tamil-podcast': 'media',
     'kurippu': 'productivity', 'daily-collection': 'productivity', 'weekly-money': 'productivity', 'daily-vault': 'productivity', 'expense-tracker': 'productivity', 'voice-notes': 'productivity',
     'animal-sounds': 'utility', 'oor-arivippu': 'utility', 'elderly-launcher': 'utility', 'vasanthi-ai': 'utility', 'tamilan-store': 'utility',
-    'tv-guard': 'utility',
+    'tv-guard': 'utility', 'smart-file-manager': 'utility',
     'system-app-disabler': 'utility', 'tamilan-keyboard': 'utility'
   };
   var cards = Array.from(document.querySelectorAll('article.card')).map(function (card) {

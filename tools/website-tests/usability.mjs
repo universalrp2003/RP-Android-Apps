@@ -26,25 +26,25 @@ async function test(name, run, options = {}) {
 }
 const count = page => page.locator('article.card:visible').count();
 try {
-  await test('all 20 cards and real publication dates; default Both', async page => {
+  await test('all 21 cards and real publication dates; default Both', async page => {
     await page.goto(base);
     assert.equal(await page.locator('#site-language').inputValue(), 'both');
-    assert.equal(await count(page), 20);
-    assert.equal(await page.locator('.latest tbody time[data-release-tag]').count(), 20);
-    assert.equal(await page.locator('.card-date').count(), 20);
+    assert.equal(await count(page), 21);
+    assert.equal(await page.locator('.latest tbody time[data-release-tag]').count(), 21);
+    assert.equal(await page.locator('.card-date').count(), 21);
     assert.equal(await page.locator('.trust-ticker').count(), 1);
-    assert.equal(await page.locator('.release-brief').count(), 20);
+    assert.equal(await page.locator('.release-brief').count(), 21);
     assert.equal(await page.locator('a[data-apk][aria-label]').count(), 40);
-    assert.equal(await page.locator('[data-copy-sha]').count(), 20);
+    assert.equal(await page.locator('[data-copy-sha]').count(), 21);
   });
   await test('cards and release table are ordered newest release first', async page => {
     await page.goto(base);
-    // The optional Store has its own section and its own date, so this checks the 19 regular cards.
-    const dates = await page.locator('section[aria-label="19 regular Android applications"] article.card time[data-release-tag]').evaluateAll(nodes => nodes.map(n => n.getAttribute('datetime')));
-    assert.equal(dates.length, 19);
+    // The optional Store has its own section and its own date, so this checks the 20 regular cards.
+    const dates = await page.locator('section[aria-label="20 regular Android applications"] article.card time[data-release-tag]').evaluateAll(nodes => nodes.map(n => n.getAttribute('datetime')));
+    assert.equal(dates.length, 20);
     assert.deepEqual([...dates].sort().reverse(), dates, 'cards run newest first');
     const rows = await page.locator('.latest tbody time[data-release-tag]').evaluateAll(nodes => nodes.map(n => n.getAttribute('datetime')));
-    assert.equal(rows.length, 20);
+    assert.equal(rows.length, 21);
     assert.deepEqual([...rows].sort().reverse(), rows, 'release table runs newest first');
     assert.equal(await page.locator('#list-order').innerText().then(t => /Most recently updated first/.test(t) || /சமீபத்தில்/.test(t)), true);
   });
@@ -78,7 +78,7 @@ try {
                  mobileVisible: getComputedStyle(mobile).display !== 'none',
                  desktopVisible: getComputedStyle(desktop).display !== 'none' };
       }));
-      assert.equal(sizes.length, 20);
+      assert.equal(sizes.length, 21);
       for (const size of sizes) {
         assert.match(size.mobile, /^\d+\.\d MB$/);
         assert.equal(size.mobile, size.desktop);
@@ -90,7 +90,7 @@ try {
   });
   await test('mobile APK sizes remain visible without JavaScript', async page => {
     await page.goto(base);
-    assert.equal(await page.locator('.latest tbody .apk-size-mobile:visible').count(), 20);
+    assert.equal(await page.locator('.latest tbody .apk-size-mobile:visible').count(), 21);
     assert.equal(await page.locator('.latest tbody tr').filter({ has: page.locator('a[data-apk*="Weekly-Money"]') }).locator('.apk-size-mobile').innerText(), '7.5 MB');
   }, { javaScriptEnabled: false });
   await test('filters and table agree, and jump reveals/focuses a hidden app', async page => {
@@ -110,7 +110,7 @@ try {
     assert.equal(await page.evaluate(() => document.activeElement.id), 'app-kurippu');
     assert.equal(await page.locator('.latest tbody tr').filter({ has: page.locator('a[href="#app-kurippu"]') }).count(), 1);
     await page.selectOption('#jump-app', 'app-live-guard');
-    assert.equal(await count(page), 20);
+    assert.equal(await count(page), 21);
     await page.waitForURL('**/#app-live-guard');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'app-live-guard');
   });
@@ -246,13 +246,13 @@ try {
   });
   await test('without JavaScript all releases, warnings and anchors remain readable', async page => {
     await page.goto(base);
-    assert.equal(await count(page), 20);
+    assert.equal(await count(page), 21);
     assert.equal(await page.locator('.site-tools').isVisible(), false);
     assert.equal(await page.locator('.migration-notice').count(), 0);
     assert.equal(await page.locator('#signing-limitation p:visible').count(), 0);
     await page.locator('#signing-limitation summary').click();
     assert.equal(await page.locator('#signing-limitation p:visible').count(), 2);
-    assert.equal(await page.locator('.latest tbody tr').count(), 20);
+    assert.equal(await page.locator('.latest tbody tr').count(), 21);
     await page.locator('a[href="#app-live-guard"]').first().click();
     await page.waitForURL('**/#app-live-guard');
     assert.equal(await page.locator('#app-live-guard').isVisible(), true);

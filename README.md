@@ -2,6 +2,7 @@
 
 ## Current releases and updates
 
+- **Smart File Manager 0.5** — a file manager for phones and Android TV with Wi-Fi transfer through a browser. It does not install apps (it has no install permission). [Release](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.5) · [Notes and source](docs/smart-file-manager.md). The owner installed this exact file on one phone, where Play Protect accepted it; **not tested on a physical television**.
 - **Daily Collection 1.0** — a separate daily ledger; it does not replace Weekly Money or import its backups. [Release](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-collection-v1.0) · [Guide and source](tools/daily_candidate/README.md). **Not tested on a physical phone.**
 - **Live Guard 3.19** — distinguishes severe-weather forecasts from confirmed cyclone reports. [Release notes](releases/live-guard-v3.19.md). **Not tested on a physical phone.**
 - **Tamilan Store 0.26 / code 28** — adds Daily Collection alongside Weekly Money, includes Live Guard 3.19, and verifies recovered downloads before installation. Its same-key update from 0.25 passed Android 15 emulator testing; **not phone-tested**. [Release](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.26).
@@ -11,7 +12,7 @@
 
 ## About this repository
 
-The official [repository](https://github.com/universalrp2003/RP-Android-Apps) and [download hub](https://universalrp2003.github.io/RP-Android-Apps/) list **19 regular, non-Store Android apps** and the separate, optional Tamilan Store in Tamil and English. The apps include Daily Collection, Weekly Money, DailyVault, SMS Guard, Live Guard, Tamilan Keyboard, and more; Secret Message is separately published and has **not** received an independent security review. The release table below lists current versions, minimum Android versions, and signed APKs. Device-dependent behavior and testing limits are documented per app.
+The official [repository](https://github.com/universalrp2003/RP-Android-Apps) and [download hub](https://universalrp2003.github.io/RP-Android-Apps/) list **20 regular, non-Store Android apps** and the separate, optional Tamilan Store in Tamil and English. The apps include Daily Collection, Weekly Money, DailyVault, SMS Guard, Live Guard, Tamilan Keyboard, and more; Secret Message is separately published and has **not** received an independent security review. The release table below lists current versions, minimum Android versions, and signed APKs. Device-dependent behavior and testing limits are documented per app.
 
 Developed by **Rameshprathap R (`@universalrp2003`)** with shared project contributions, including software assistance from **Arena.ai Agent Mode**.
 
@@ -19,9 +20,9 @@ Developed by **Rameshprathap R (`@universalrp2003`)** with shared project contri
 
 A Tamil-first, single-owner offline weekly collection notebook. [Version 1.7](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/weekly-money-v1.7) updates in place with the same package and signer. Keep the master password and external encrypted backups safe; both are needed to restore on a fresh installation. [Guide](site/weekly-money-guide.html) · [Verification](weeklymoney/BUILD-STATUS.md).
 
-## Current app releases — 19 regular apps + optional Tamilan Store
+## Current app releases — 20 regular apps + optional Tamilan Store
 
-DailyVault is a regular app, not the optional Store. The table below lists all 19 public non-Store apps, including Kurippu and Tamilan Keyboard. The optional Store is listed separately. Older release notes are retained as history, not current-version announcements.
+DailyVault is a regular app, not the optional Store. The table below lists all 20 public non-Store apps, including Kurippu and Tamilan Keyboard. The optional Store is listed separately. Older release notes are retained as history, not current-version announcements.
 
 - **[Tamilan Store 0.26 / code 28 — current stable APK](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.26/Tamilan-Store-v0.26.apk)** (`73c685b2…`, 24151940 B) · [release notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.26) · [website / updates](https://universalrp2003.github.io/RP-Android-Apps/#st-tamilanstore).
 - **[தமிழன் விசைப்பலகை · Tamilan Keyboard 1.11](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.11)** — offline Tamil/English typing; no keyboard internet permission or typing-history storage. Suggestions are uncurated and may be wrong.
@@ -39,6 +40,7 @@ DailyVault is a regular app, not the optional Store. The table below lists all 1
 | [**தமிழன் விசைப்பலகை · Tamilan Keyboard**](tamilkeyboard/README.md) · 8.0+ (API 26) | [1.11 / code 21](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.11) | [`Tamilan-Keyboard-v1.11.apk`](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.11/Tamilan-Keyboard-v1.11.apk) |
 | [**குறிப்பு · Kurippu Note**](kurippu/README.md) · 8.0+ (API 26) | [1.4 / code 11](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/kurippu-v1.4) | [`Kurippu-v1.4.apk`](https://github.com/universalrp2003/RP-Android-Apps/releases/download/kurippu-v1.4/Kurippu-v1.4.apk) |
 | [**Animal Sounds (விலங்கு ஒலிகள்)**](animalvoice/README.md) · 8.0+ (API 26) | [0.22 / code 22](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/animal-sounds-v0.22) | [`Animal-Sounds-v0.22.apk`](https://github.com/universalrp2003/RP-Android-Apps/releases/download/animal-sounds-v0.22/Animal-Sounds-v0.22.apk) |
+| [**ஸ்மார்ட் கோப்பு மேலாளர் · Smart File Manager**](docs/smart-file-manager.md) · 8.0+ (API 26) | [0.5 / code 5](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.5) | [`Smart-File-Manager-v0.5.apk`](https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-file-manager-v0.5/Smart-File-Manager-v0.5.apk) |
 | [**தின வசூல் · Daily Collection**](tools/daily_candidate/README.md) · 8.0+ (API 26) | [1.0 / code 1](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-collection-v1.0) | [`Daily-Collection-v1.0.apk`](https://github.com/universalrp2003/RP-Android-Apps/releases/download/daily-collection-v1.0/Daily-Collection-v1.0.apk) |
 | [**வார வசூல் · Weekly Money**](weeklymoney/README.md) · 8.0+ (API 26) | [1.7 / code 19](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/weekly-money-v1.7) | [`Weekly-Money-v1.7.apk`](https://github.com/universalrp2003/RP-Android-Apps/releases/download/weekly-money-v1.7/Weekly-Money-v1.7.apk) |
 | [**SMS Guard (குறுஞ்செய்தி காவலன்)**](smsguard/README.md) · 8.0+ (API 26) | [1.1.26 / code 32](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/sms-guard-v1.1.26) | [`SMS-Guard-v1.1.26.apk`](https://github.com/universalrp2003/RP-Android-Apps/releases/download/sms-guard-v1.1.26/SMS-Guard-v1.1.26.apk) |

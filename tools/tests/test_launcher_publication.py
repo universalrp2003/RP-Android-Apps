@@ -69,7 +69,7 @@ class LauncherPublicationTests(unittest.TestCase):
             ('voicenotes', '1.3.4', '1aa2ea8eb1037098881ce4a0a4329b6164f77a77e0ab31112610fa2d03f8094a')):
             self.assertEqual((apps[name]['version'], apps[name]['sha256']), (version, digest))
         pages = (ROOT/'.github/workflows/pages.yml').read_text()
-        store_receipt_sha = json.loads((ROOT/'docs/tamilan-store-0.25-publication-receipt.json').read_text())['apk_sha256']
+        store_receipt_sha = json.loads((ROOT/'docs/tamilan-store-0.26-publication-receipt.json').read_text())['apk_sha256']
         self.assertIn(store_receipt_sha, (ROOT/'.github/workflows/new-apps-public-release.yml').read_text())
         self.assertIn('("tamilan-store-v0.26", "Tamilan-Store-v0.26.apk", 24151940, ', pages)
         sms = apps['smsguard']

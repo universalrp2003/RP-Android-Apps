@@ -12,6 +12,7 @@ object AppUpdates {
         "Elderly-Launcher" to "launcher", "Vasanthi-AI" to "vasanthi",
         "DailyVault" to "dailyvault", "Secret-Message" to "secretmessage",
         "Animal-Sounds" to "animalvoice", "Android-TV-Guard" to "tvguard",
+        "Smart-File-Manager" to "filemanager",
     )
 
     fun appId(prefix: String): String? = ids[prefix]

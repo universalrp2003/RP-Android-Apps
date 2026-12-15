@@ -3,10 +3,11 @@
 A file manager for Android phones and televisions: Tamil first, English as an option, free, open source, no
 advertising and no account. Requested by the owner on 15 December 2026.
 
-**Status: 0.5 (version code 5) is published on GitHub since 15 December 2026** as [`smart-file-manager-v0.5`](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.5). **Not yet on the website or in the Tamilan Store**; see "The owner's test of 0.5 and its publication". The owner tried 0.4, asked for
+**Status: 0.5 (version code 5) is published on GitHub since 15 December 2026** as [`smart-file-manager-v0.5`](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.5). **On the website since 15 December 2026** (card, table row, Pages mirror, `catalog-v9.json`) and in the bundled list of **Tamilan Store 0.27**; whether Store 0.27 itself is published is recorded in `docs/published-release-digests.md` and `CHANGELOG.md`. See "The owner's test of 0.5 and its publication". The owner tried 0.4, asked for
 publication, and Play Protect blocked 0.4 on his phone; 0.5 is the test of whether the install
-permission was the cause (see "The owner's test of 0.4"). It has no entry on the website, in the
-Tamilan Store catalogue or in `SisterApps.kt`, so the daily update check does nothing yet.
+permission was the cause (see "The owner's test of 0.4"). Version 0.5 was built before the app had an entry in `SisterApps.kt`, so its daily update check
+does nothing; a later version is the first that can announce an update. Also open: the notice reads
+`catalog-v2.json`, which is held at the 13 apps of Store 0.13 and does not name this app.
 
 | | |
 | --- | --- |
@@ -297,17 +298,29 @@ publication dispatch, then the website.
 `sha256:c3039848…424aa6`, equal to the candidate. **Never dispatch the publisher for this tag
 again.**
 
-**Not done, the next round:** the website and the Tamilan Store. They belong together: the
-website's cards are checked against `site/catalog-v8.json` (19 apps and the Store), and the
+**The website and the Tamilan Store (15 December 2026, same day).** The owner wrote: "no need to
+hide anything in screenshot you can use it its just wifi ip address and phone storage details you
+can publish website and new application store build and publish it". Done in one round, because
+the two belong together: the website's cards are checked against the Store feed, and the
 published Store 0.26 refuses a feed that names an app it does not know
-(`LiveCatalog.validate`), so a twentieth entry must go into a new `catalog-v9.json` that only a
-new Store version (0.27, with Smart File Manager in its bundled list) reads. That round also
-adds the app to both `SisterApps.kt` (until then the daily update check of 0.5 does nothing),
-`site/index.html`, a guide page, `site/release-dates.json`, the Pages mirror in `pages.yml`,
-README and CHANGELOG. The Store version is a candidate for the owner to try before it is
-published, like every Store version. The owner's pictures for the card are in
-`/tmp/arena-coding-uploads/` of the session (not in the repository); see the note in
-`AGENTS.md` about what they show.
+(`LiveCatalog.validate`).
+
+- New feed `site/catalog-v9.json` with 20 apps; `catalog-v8.json` keeps the 19 apps of Store 0.26
+  (`tools/build_store_catalog.py`, `test_store_v9_adds_only_smart_file_manager`).
+- Tamilan Store 0.27 (version code 29): reads `catalog-v9.json` and falls back to v8, v7, v6, v5;
+  bundled list of 20 apps; `<queries>` entry for `com.universalrp.smartfiles`; six of the owner's
+  pictures in `tamilanstore/src/main/assets/screenshots/filemanager-0.5-*.jpg`. Nothing else in
+  the Store changed. Candidate workflow `store-027-candidate.yml`; the emulator test
+  `tamilanstore/tools/signed-upgrade-027-smoke.py` installs the published 0.26, updates to 0.27
+  and looks for "Smart File Manager" in the list.
+- Website: card and table row in `site/index.html` (first, as the newest release), JSON-LD item,
+  `site/release-dates.json`, the Pages mirror in `pages.yml`, category in `site-controls.js`,
+  `site/images/smart-file-manager/` and `social-preview-v23.png` (21 apps). No guide page.
+- Both `SisterApps.kt` copies, `OfficialReleaseVersion.kt` and `AppUpdates.kt` name the app.
+- The seventh picture (the dialog of an app file) is not used: its sentence "hands this file to
+  another app that can install it" did not hold on the owner's phone.
+- **The owner did not install Store 0.27 before it was published.** He asked for build and
+  publication in one message. It was tested on the Android 15 emulator only.
 
 ## The owner's test of 0.4 (15 December 2026) and what 0.5 changes
 
