@@ -12,7 +12,7 @@ spec.loader.exec_module(publisher)
 
 class ApprovedCandidatePublisherTests(unittest.TestCase):
     def test_only_the_owner_authorized_immutable_candidates_are_selectable(self):
-        self.assertEqual(set(publisher.CANDIDATES), {'appdisabler', 'tvguard', 'filemanager'})
+        self.assertEqual(set(publisher.CANDIDATES), {'appdisabler', 'tvguard', 'filemanager', 'animalvoice'})
         workflow = (ROOT / '.github/workflows/publish-approved-tv-candidates.yml').read_text()
         for app in publisher.CANDIDATES:
             self.assertIn(f'          - {app}\n', workflow)
@@ -75,6 +75,32 @@ class ApprovedCandidatePublisherTests(unittest.TestCase):
         # The Store's feed builder finds a release by these two names.
         self.assertEqual(pin['tag'], 'smart-file-manager-v' + pin['version'])
         self.assertEqual(pin['apk_name'], 'Smart-File-Manager-v' + pin['version'] + '.apk')
+
+    def test_animal_sounds_is_published_from_the_candidate_the_owner_installed(self):
+        pin = publisher.CANDIDATES['animalvoice']
+        approval = json.loads((ROOT / pin['authorization']).read_text())
+        self.assertIs(pin['physical_device_test'], True)
+        for key in ('apk_sha256', 'apk_bytes', 'tag', 'version', 'version_code'):
+            self.assertEqual(approval[key], pin[key], key)
+        self.assertEqual((pin['version'], pin['version_code'], pin['run']), ('0.23', 23, 49556626299))
+        self.assertEqual(pin['package'], 'com.universalrp.animalvoice.experimental')
+        note = approval['physical_device_test_note']
+        # What the owner showed, and what nobody has seen: the notice this version repairs.
+        self.assertIn('Version 0.23', note)
+        self.assertIn('The update notice was not seen and could not be', note)
+        self.assertIn('Not reported', note)
+        notes = (ROOT / pin['notes']).read_text()
+        self.assertIn('0.21 and 0.22 cannot announce this version', notes)
+        self.assertIn('has not been seen', notes)
+        self.assertIn(pin['apk_sha256'], notes)
+        self.assertEqual(set(pin['bundle']), {pin['apk_name'], pin['apk_name'] + '.sha256', 'badging.txt', 'signer.txt'})
+        # The update notice and the Store's feed builder find a release by these two names.
+        self.assertEqual(pin['tag'], 'animal-sounds-v' + pin['version'])
+        self.assertEqual(pin['apk_name'], 'Animal-Sounds-v' + pin['version'] + '.apk')
+        # The steps are those of the candidate workflow, word for word.
+        workflow = (ROOT / pin['workflow']).read_text()
+        for step in pin['steps']:
+            self.assertIn('- name: ' + step + '\n', workflow)
 
     def test_precreated_release_tag_must_point_directly_to_pinned_source(self):
         tag = 'system-app-disabler-v0.5.5'

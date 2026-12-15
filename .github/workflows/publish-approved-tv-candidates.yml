@@ -11,6 +11,7 @@ on:
           - appdisabler
           - tvguard
           - filemanager
+          - animalvoice
       publish_release:
         description: Publish the stable GitHub release after candidate verification (leave off for a no-publication dry run)
         type: boolean

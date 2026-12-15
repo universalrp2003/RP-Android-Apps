@@ -1,0 +1,18 @@
+{
+  "owner_authorized": true,
+  "authorization": "On 15 December 2026, after installing the 0.23 candidate on a phone and sending three screenshots of it (20:15 to 20:16), together with four screenshots of the Smart File Manager 0.8 candidate, the owner wrote: \"All perfect you can publish both everywhere\".",
+  "tag": "animal-sounds-v0.23",
+  "version": "0.23",
+  "version_code": 23,
+  "source": "304ad825442b9f862c57d4282fc81322f2c90213",
+  "candidate_run": 49556626299,
+  "artifact_id": 16887223702,
+  "artifact_name": "Animal-Sounds-0.23-candidate",
+  "artifact_sha256": "69e7d79604bf2442ed4273c3f92e08eaab5693fbc4ae2e013c6b63200b11ec30",
+  "apk_sha256": "a253d85db35e4844ae1be5725f3c1237f279d372d9619dadfde4c3f3f16c86e6",
+  "apk_bytes": 52813729,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "physical_device_test": true,
+  "physical_device_test_note": "Run 49556626299 is the only build of version 0.23 that exists (one run, first attempt, one artifact named Animal-Sounds-0.23-candidate). The owner's three screenshots of 15 December 2026, 20:15 to 20:16, from one Android phone, in English, show: (1) the About page, 'Animal Sounds · விலங்கு ஒலிகள்', 'Version 0.23 · experimental prototype', 'Created by', 'Links' and the start of 'Updates'; (2) the main screen 'Listen and identify' with 'Species model: Ready ✓ · works offline after download', '3 seconds' chosen, the button 'Identify animal sound' greyed, a progress bar and 'Stop', that is an identification in progress; (3) the About page further down with 'Model credits & licences' and 'Our apps', eighteen names from Tamilan Store to Smart File Manager, 'Animal Sounds (விலங்கு ஒலிகள்) — this app' marked. He wrote 'All perfect'. Not reported for 0.23: the SHA-256 of the installed file; whether it was installed over 0.22 (the species model shown as ready suggests kept data, but he did not say); the result of the identification; the Tamil screens; what Google Play Protect said. The update notice was not seen and could not be: no version newer than 0.23 exists, so the card can first appear when a later version is published. The candidate run read the official feed from an emulator with every check the app makes and it passed.",
+  "emulator_candidate_test": true
+}
