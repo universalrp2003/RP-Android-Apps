@@ -56,7 +56,12 @@ class ApprovedCandidatePublisherTests(unittest.TestCase):
         self.assertIn("for permission in pin.get('refused_permissions', ()):", script)
         # What the owner saw and what nobody saw stand next to each other.
         note = approval['physical_device_test_note']
-        self.assertIn('This app looks safe', note)
+        # 0.7: the owner showed the message in WhatsApp and the page in the browser. What Play
+        # Protect said at this installation was not reported, and the record says so.
+        self.assertIn('WhatsApp', note)
+        self.assertIn('wifi.html#192-168-10-100-8080', note)
+        self.assertIn('what Google Play Protect said at this installation', note)
+        self.assertEqual((pin['version'], pin['version_code'], pin['run']), ('0.7', 7, 49538673584))
         self.assertIn('Not reported', note)
         self.assertIn('television', note)
         # The archive is taken apart by name: the file, its checksum line and two reports.

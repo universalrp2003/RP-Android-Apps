@@ -2,7 +2,7 @@
 """Publish one owner-authorized, immutable signed candidate after provenance rechecks.
 
 This is a manual-only publisher for exactly the App Disabler 0.5.5, TV Guard 1.5.11 or
-Smart File Manager 0.5 candidate pinned below. It never builds or retags APKs; each dispatch
+Smart File Manager 0.7 candidate pinned below. It never builds or retags APKs; each dispatch
 publishes one app.
 """
 from __future__ import annotations
@@ -73,38 +73,39 @@ CANDIDATES = {
         'notes': 'releases/tvguard-v1.5.11.md',
     },
     'filemanager': {
-        'authorization': 'docs/smart-file-manager-v0.5-publication-authorization.json',
-        'run': 49496818187,
-        'source': '23a54eb76a48cae5c4379b61dcfde4a07d4c9887',
+        'authorization': 'docs/smart-file-manager-v0.7-publication-authorization.json',
+        'run': 49538673584,
+        'source': '3c265c57e78570104235fde6ae01f6dbad2eb96c',
         'workflow': '.github/workflows/filemanager-candidate.yml',
         'job': 'verify',
         'steps': ('Unit tests, lint and build', 'Verify the unit tests ran',
                   'Verify signed candidate identity and permissions',
                   'Exercise files, the built-in viewers, the file chooser and Wi-Fi transfer on Android 15',
                   'Verify native tests ran'),
-        'artifact_id': 16859261456,
-        'artifact_name': 'Smart-File-Manager-0.5-candidate',
-        'artifact_sha256': 'c26c90a963bb726853627826813c73da83778dab53b153817117aa4e225bd18e',
-        'apk_sha256': 'c3039848194d6c4358db01245f5b19abc931d1bf649cf9d6dd5b1c4d0c424aa6',
+        'artifact_id': 16879099616,
+        'artifact_name': 'Smart-File-Manager-0.7-candidate',
+        'artifact_sha256': 'e6a93a1d8e77ad83530203c7004f1317e041cb45c58daacefb06bc55c2163d46',
+        'apk_sha256': 'c0f7e652c45ae14f95117ea03713b48a824260ac02d358d9ddeafca93f310650',
         'apk_bytes': 8845770,
         # The archive holds the file under its public name, its checksum line and the two
         # reports the candidate run wrote about it.
-        'bundle': ('Smart-File-Manager-v0.5.apk', 'Smart-File-Manager-v0.5.apk.sha256',
+        'bundle': ('Smart-File-Manager-v0.7.apk', 'Smart-File-Manager-v0.7.apk.sha256',
                    'badging.txt', 'signer.txt'),
         # A permission that must not be in the published file: Play Protect blocked 0.4, which
         # carried it, on the owner's phone.
         'refused_permissions': ('android.permission.REQUEST_INSTALL_PACKAGES',),
-        # The owner installed this candidate on a phone, where Play Protect scanned and passed
-        # it; see the authorization file.
+        # The owner installed this candidate on a phone and sent its Wi-Fi message through
+        # WhatsApp; see the authorization file. 0.5 (run 49496818187) was published from this pin
+        # on 15 December 2026 and must never be dispatched again.
         'physical_device_test': True,
         'device_summary': 'the owner installed this candidate on one Android phone; see the release notes.',
         'package': 'com.universalrp.smartfiles',
-        'version': '0.5',
-        'version_code': 5,
-        'tag': 'smart-file-manager-v0.5',
-        'apk_name': 'Smart-File-Manager-v0.5.apk',
-        'title': 'Smart File Manager 0.5',
-        'notes': 'releases/smart-file-manager-v0.5.md',
+        'version': '0.7',
+        'version_code': 7,
+        'tag': 'smart-file-manager-v0.7',
+        'apk_name': 'Smart-File-Manager-v0.7.apk',
+        'title': 'Smart File Manager 0.7',
+        'notes': 'releases/smart-file-manager-v0.7.md',
     },
 }
 
