@@ -1008,8 +1008,10 @@ into the app: **"actually you can use the same data from that websites. it must 
   pins the counts (20 for v9, 19 for v8). His pictures of 0.5 show his own file counts, the
   phone's home address and a transfer code; he wrote that nothing in them needs hiding, and six
   are on the website and in the Store.
-- **Animal Sounds 0.23 / code 23 is a candidate (not published; publish only when the owner
-  asks).** The owner reported its update notice as silent. Cause: 0.21 and 0.22 ask
+- **Animal Sounds 0.23 / code 23 is published (15 December 2026, release 483418254,
+  publication run 49571581863 of `publish-approved-tv-candidates.yml -f app=animalvoice`, pin
+  in PR #332; never dispatch `animalvoice` for this tag again; the owner installed the
+  candidate on his phone and wrote "All perfect you can publish both everywhere").** The owner reported its update notice as silent. Cause: 0.21 and 0.22 ask
   `catalog-v2.json`, which does not name `animalvoice`, so the "exactly one entry" check fails
   and a failed check shows nothing. `updateFeedFor` now sends `animalvoice` and `filemanager`
   to `catalog-v9.json`; `tools/tests/test_store_live_catalog.py` fails for any app whose
@@ -1021,8 +1023,11 @@ into the app: **"actually you can use the same data from that websites. it must 
   the network; update test from the published 0.22). `DailyWebsiteUpdateNotice.kt` is compiled
   into Animal Sounds, DailyVault, Smart File Manager and Secret Message: the other three get
   the same text at their next build and behave as before. Candidate run 49556626299 (commit
-  `304ad825`, SHA-256 `a253d85d…6c86e6`, 52,813,729 bytes) passed; nothing of 0.23 was on a
-  real phone, and the notice card itself was not made to appear in a test.
+  `304ad825`, SHA-256 `a253d85d…6c86e6`, 52,813,729 bytes) passed. The notice card itself has not been seen
+  anywhere; it can first appear when 0.24 is published, so look for it then. The feeds
+  `catalog-v4.json` to `catalog-v9.json` name 0.23 (edited by hand; the Store's bundled list
+  still names 0.22 and changes with the next Store version). The next version is 0.24 / code
+  24; move the workflow's update test from 0.22 to 0.23 then.
 - Left for later versions, each needing an owner decision first: `Android/data` through Shizuku,
   storage analysis and clean-up tools, a list of installed apps, a PDF viewer,
   answering "choose a folder" for other apps (a documents provider), network drives, cloud
