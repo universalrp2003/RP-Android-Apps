@@ -112,3 +112,17 @@ Fixes from the owner's phone screenshots of 0.21. Published 2026-11-23 from the 
 - **About page.** Links carry only the official website and the GitHub repository. **Our apps** is a plain list of all 18 app names (Tamilan Store and DailyVault first) plus one button to the official website; per-app download links and the legacy mirror link are removed from this app only.
 - **Reference photos on by default** (owner choice): after each identification only species names go to Wikipedia/Wikimedia Commons and a credited, free-licence photo is shown; no audio is sent. The Settings switch turns it off. This also applies to existing installations that never touched the switch.
 - Version code 22, version name 0.22. Signed with the same key as 0.17–0.21, so it installs over 0.21 in place and keeps the downloaded model and settings.
+
+### Version 0.23 (candidate, not published)
+
+The owner reported on 15 December 2026 that the update notice of Animal Sounds stays silent.
+
+- **Cause.** Since 0.21 the app asks the website once a day which version is published. It asked the feed `catalog-v2.json`, which is held at the 13 apps of Tamilan Store 0.13 and has no entry for Animal Sounds. The check "exactly one entry for this app" then failed, and a failed check shows nothing by design. So 0.21 and 0.22 could never show the notice, whatever was published.
+- **Correction.** The app now asks `catalog-v9.json`, which names it (`updateFeedFor` in `shared/src/main/java/com/universalrp/updates/DailyWebsiteUpdateNotice.kt`). Nothing else in the app changed.
+- **An installed 0.21 or 0.22 stays silent.** The fault is inside those versions, so they cannot announce 0.23. Whoever has one installs 0.23 once by hand from the website or from Tamilan Store; from then on the notice works.
+- **What the notice does is unchanged:** at most one read of public release data per day, a card "Update available", and a button that opens the official website in the browser. The app downloads and installs nothing. Audio never leaves the phone.
+- Version code 23, version name 0.23. Signed with the same key as 0.17–0.22, so it installs over 0.22 in place and keeps the downloaded model and settings.
+
+**Candidate only; it is published only when the owner asks.** Workflow `.github/workflows/animalvoice-candidate.yml`, run 49556626299 on 15 December 2026, commit `304ad825`, passed at its first attempt. Signed file `Animal-Sounds-v0.23.apk`: 52,813,729 bytes, SHA-256 `a253d85db35e4844ae1be5725f3c1237f279d372d9619dadfde4c3f3f16c86e6`; artifact `Animal-Sounds-0.23-candidate` (id 16887223702), kept 30 days.
+
+**Tested by the workflow:** the pinned YAMNet model, 26 unit tests, lint, the package name and version, the four permissions (microphone, internet, network state, and the AndroidX one that reaches nothing outside the app), the signer, and on an Android 15 emulator: the published 0.22 is installed, opened and updated to 0.23 without removing it, then 17 tests at twice the text size (the screens in Tamil and English, the bundled model, and the update feed read from the official website with every check the app makes). **Not tested:** nothing of 0.23 has been on a real phone. The card itself was not made to appear in a test, because no version newer than the candidate is published; the test reads the feed from the emulator the way the app does and checks that the answer would count as an update for an older version.

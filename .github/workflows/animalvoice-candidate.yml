@@ -1,0 +1,151 @@
+name: Animal Sounds 0.23 candidate (no publication)
+on:
+  push:
+    branches: ["arena/**"]
+    paths: ["animalvoice/app/**", "animalvoice/run-emulator-checks.sh", "shared/src/main/java/com/universalrp/updates/DailyWebsiteUpdateNotice.kt", ".github/workflows/animalvoice-candidate.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: animalvoice-candidate-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    # One app per round (owner rule, 14 December 2026): when the commit message or the
+    # pull-request title names another app with [<app>-…-only] or [publish-<app>], this job is
+    # skipped. The rule is in tools/ci_scope.py; tools/tests/test_ci_scope.py pins this text.
+    if: >-
+      ${{ !(contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '-only]')
+      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-'))
+      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[animalvoice-')
+      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-animalvoice') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      RP_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (SHA-pinned)
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6 (SHA-pinned)
+        with: {problem-matcher: true, distribution: temurin, java-version: '17'}
+      - uses: ./.github/actions/prepare-release-signing
+        with:
+          keystore-base64: ${{ secrets.RP_RELEASE_KEYSTORE_BASE64 }}
+          keystore-password: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb  # v6 (SHA-pinned)
+        with: {gradle-version: '8.14.3'}
+      - name: Verify the bundled model, then unit tests, lint and build
+        shell: bash
+        run: |
+          set -o pipefail
+          echo '10c95ea3eb9a7bb4cb8bddf6feb023250381008177ac162ce169694d05c317de  animalvoice/app/src/main/assets/yamnet.tflite' | sha256sum -c
+          gradle :animalvoice:testDebugUnitTest :animalvoice:lintDebug :animalvoice:assembleDebug :animalvoice:assembleDebugAndroidTest :animalvoice:assembleRelease --no-daemon --stacktrace --continue 2>&1 | tee /tmp/animalvoice-build.log
+      - name: Verify the unit tests ran
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          cases = [c for p in Path('animalvoice/app/build/test-results/testDebugUnitTest').glob('*.xml') for c in ET.parse(p).getroot().iter('testcase')]
+          bad = [c.get('name') for c in cases if c.find('failure') is not None or c.find('error') is not None or c.find('skipped') is not None]
+          assert len(cases) == 26 and not bad, (len(cases), bad)
+          print('::notice title=Animal Sounds unit tests::' + str(len(cases)) + ' tests passed')
+          PY
+      - name: Verify signed candidate identity, permissions and size
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/animalvoice
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          cp animalvoice/app/build/outputs/apk/release/*.apk /tmp/animalvoice/Animal-Sounds-v0.23.apk
+          "$tools/aapt" dump badging /tmp/animalvoice/Animal-Sounds-v0.23.apk > /tmp/animalvoice/badging.txt
+          grep -q "package: name='com.universalrp.animalvoice.experimental' versionCode='23' versionName='0.23'" /tmp/animalvoice/badging.txt
+          ! grep -q application-debuggable /tmp/animalvoice/badging.txt
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          # Every permission the signed file carries, no more and no fewer.
+          wanted = {
+              'android.permission.RECORD_AUDIO',
+              'android.permission.INTERNET',
+              'android.permission.ACCESS_NETWORK_STATE',
+              # Added by AndroidX for receivers that only this app may reach; it grants nothing outside the app.
+              'com.universalrp.animalvoice.experimental.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION',
+          }
+          lines = Path('/tmp/animalvoice/badging.txt').read_text().splitlines()
+          found = {m.group(1) for line in lines if line.startswith('uses-permission') for m in [re.search(r"name='([^']+)'", line)] if m}
+          assert found == wanted, 'permissions differ: extra ' + str(sorted(found - wanted)) + ' missing ' + str(sorted(wanted - found))
+          print('::notice title=Permissions::' + ', '.join(sorted(p.split('.')[-1] for p in found)))
+          PY
+          "$tools/apksigner" verify --print-certs /tmp/animalvoice/Animal-Sounds-v0.23.apk > /tmp/animalvoice/signer.txt
+          grep -qi 'certificate SHA-256 digest: 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d' /tmp/animalvoice/signer.txt
+          # A native runtime or a model that came back by mistake would show here first.
+          test "$(stat -c %s /tmp/animalvoice/Animal-Sounds-v0.23.apk)" -lt 150000000
+          (cd /tmp/animalvoice && sha256sum Animal-Sounds-v0.23.apk > Animal-Sounds-v0.23.apk.sha256)
+          echo "::notice title=Candidate APK::$(cat /tmp/animalvoice/Animal-Sounds-v0.23.apk.sha256) $(stat -c %s /tmp/animalvoice/Animal-Sounds-v0.23.apk) bytes"
+      - name: Download and pin the published 0.22 for the update test
+        run: |
+          mkdir -p /tmp/animalvoice-previous
+          curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/animal-sounds-v0.22/Animal-Sounds-v0.22.apk' -o /tmp/animalvoice-previous/Animal-Sounds-v0.22.apk
+          echo 'dcabd2d99a922b2634b76af5f4fa26db250a0122c527c68bb00716c985cdb708  /tmp/animalvoice-previous/Animal-Sounds-v0.22.apk' | sha256sum --check
+      - run: sudo chmod a+rw /dev/kvm
+      - name: Screens at large text in Tamil and English, the bundled model, and the update from 0.22, on Android 15
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2 (SHA-pinned)
+        timeout-minutes: 30
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -memory 2048 -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash animalvoice/run-emulator-checks.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
+        with:
+          name: Animal-Sounds-0.23-candidate
+          path: /tmp/animalvoice/
+          retention-days: 30
+          if-no-files-found: error
+      - name: Surface failure details
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          def say(title, lines):
+              # GitHub shows at most ten error notes for one step, so the lines travel in a few large notes.
+              text, notes = '', []
+              for line in lines:
+                  if len(text) + len(line) > 3600:
+                      notes.append(text); text = ''
+                  text += line + '\n'
+              if text: notes.append(text)
+              for index, note in enumerate(notes[:4]):
+                  print('::error title=' + title + ' ' + str(index + 1) + '::' + note.replace('%', '%25').replace('\r', ' ').replace('\n', '%0A'))
+          p = Path('/tmp/animalvoice-build.log')
+          if p.exists():
+              found = []
+              for s in p.read_text(errors='replace').splitlines():
+                  t = s.strip()
+                  if t.startswith('> Task ') or t.startswith('> Configure '):
+                      wanted = ' FAILED' in t
+                  else:
+                      wanted = t.startswith('e: ') or ': Error: ' in t or ' FAILED' in t or 'What went wrong' in t or t.startswith('> ') or 'Exception:' in t or 'AssertionError' in t or 'error:' in t.lower()
+                  if wanted:
+                      t = re.sub(r'file:///home/runner/work/[^/]+/[^/]+/', '', t).replace('/home/runner/work/RP-Android-Apps/RP-Android-Apps/', '')
+                      if t not in found:
+                          found.append(t[:420])
+              say(p.name, found)
+          p = Path('/tmp/animalvoice-native.log')
+          if p.exists():
+              lines = p.read_text(errors='replace').splitlines()
+              marks = ('INSTRUMENTATION_STATUS: test=', 'INSTRUMENTATION_STATUS: stack=', 'INSTRUMENTATION_STATUS_CODE', 'OK (', 'FAILURES', 'shortMsg', 'Process crashed', 'INSTRUMENTATION_FAILED', 'STEP ')
+              say('emulator log, tests and last lines', [x[:300] for x in lines if any(m in x for m in marks)] + [x[:300] for x in lines[-25:]])
+          tests = []
+          for q in Path('animalvoice/app/build/test-results').rglob('*.xml'):
+              for case in ET.parse(q).getroot().iter('testcase'):
+                  for failure in case.findall('failure') + case.findall('error'):
+                      tests.append(case.get('name', 'test') + ': ' + (failure.text or failure.get('message') or '')[:1500])
+          say('tests', tests)
+          PY
+      - name: Remove signing material
+        if: always()
+        run: rm -f ci-keystore/release.p12

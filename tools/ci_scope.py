@@ -76,6 +76,7 @@ GUARDS: dict[str, tuple[str, ...]] = {
     "secret-message-mls-upstream-candidate.yml": ("secretmessage",),
     "dailycollection-candidate.yml": ("dailycollection",),
     "filemanager-candidate.yml": ("filemanager",),
+    "animalvoice-candidate.yml": ("animalvoice",),
 }
 
 # The stable release workflows: workflow -> other markers that also start it. A push starts
