@@ -1,8 +1,8 @@
 package com.universalrp.smartfiles
 
-import android.app.Activity
 import android.os.Build
 import android.view.WindowManager
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -191,7 +191,7 @@ fun WifiScreen() {
     var change by remember { mutableStateOf(Hub.store.wifiChange) }
     var failed by remember { mutableStateOf(false) }
     // While the address is on show the screen stays on: a phone that goes to sleep may stop answering.
-    val window = (LocalContext.current as? Activity)?.window
+    val window = LocalActivity.current?.window
     DisposableEffect(server != null) {
         if (server != null) window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
