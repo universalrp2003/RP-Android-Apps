@@ -1,6 +1,7 @@
 import copy
 import importlib.util
 import json
+import re
 from pathlib import Path
 import unittest
 ROOT=Path(__file__).resolve().parents[2]
@@ -64,6 +65,30 @@ class ReadOnlyFallbackTest(unittest.TestCase):
         self.assertIn('catch (unavailable: java.io.IOException)', notice)
         self.assertIn('OfficialReleaseVersion.latest(app)', notice)
         self.assertIn('openWebsite(context, appId)', notice)
+
+    def test_every_app_reads_an_update_feed_that_names_it(self):
+        # catalog-v2.json is held at 13 apps. An app that joined later must read a feed that
+        # names it, or its update notice stays silent for ever (Smart File Manager 0.5 did).
+        notice = (ROOT/'shared/src/main/java/com/universalrp/updates/DailyWebsiteUpdateNotice.kt').read_text()
+        self.assertIn('internal fun updateFeedFor(appId: String): String = if (appId == "filemanager") "catalog-v9.json" else "catalog-v2.json"', notice)
+        self.assertIn('SisterApps.OFFICIAL_WEBSITE_URL + updateFeedFor(appId)', notice)
+        old = {app['id'] for app in json.loads((ROOT/'site/catalog-v2.json').read_text())['apps']}
+        new = {app['id']: app for app in json.loads((ROOT/'site/catalog-v9.json').read_text())['apps']}
+        self.assertNotIn('filemanager', old)
+        self.assertEqual('com.universalrp.smartfiles', new['filemanager']['packageName'])
+        users = [path for path in ROOT.glob('*/**/src/main/**/*.kt') if 'DailyWebsiteUpdateNotice("' in path.read_text(errors='ignore')]
+        ids = set()
+        for path in users:
+            ids.update(re.findall(r'DailyWebsiteUpdateNotice\("([a-z]+)"', path.read_text(errors='ignore')))
+        self.assertIn('filemanager', ids)
+        # Found by this test on 15 December 2026 and not corrected in the Smart File Manager
+        # round (one app per round): Animal Sounds reads catalog-v2.json and is not named there,
+        # so its notice is silent as well. Take it out of this set when its feed is corrected.
+        known_silent = {'animalvoice'}
+        for app_id in sorted(ids - {'filemanager'} - known_silent):
+            self.assertIn(app_id, old, app_id + ' reads catalog-v2.json and is not named there')
+        for app_id in sorted(known_silent):
+            self.assertNotIn(app_id, old, app_id + ' is named now: remove it from known_silent')
 
 
 class CatalogEndpointCompatibilityTest(unittest.TestCase):

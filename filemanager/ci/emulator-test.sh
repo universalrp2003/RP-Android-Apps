@@ -15,9 +15,25 @@ adb shell appops set --uid "$PKG" MANAGE_EXTERNAL_STORAGE allow
 echo "STEP 3: run the tests on the emulator"
 gradle :filemanager:connectedDebugAndroidTest --no-daemon --stacktrace --max-workers=2
 
-echo "STEP 4: install the signed release file fresh and open it"
+echo "STEP 4: install the published 0.5, open it, and update it to the signed 0.6 without removing it"
 adb uninstall "$PKG" || true
-adb install /tmp/filemanager/Smart-File-Manager-v0.5.apk
+adb install /tmp/filemanager-previous/Smart-File-Manager-v0.5.apk
+adb shell appops set --uid "$PKG" MANAGE_EXTERNAL_STORAGE allow
+adb shell am start -W -n "$PKG/.MainActivity"
+sleep 5
+adb shell pidof "$PKG"
+# Whole answers are read first and searched afterwards: a search that stops early would break the pipe.
+state() { adb shell dumpsys package "$PKG"; }
+owner() { adb shell cmd package list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p"; }
+old="$(state)"; grep -q "versionName=0.5" <<<"$old"
+before="$(owner)"
+adb shell am force-stop "$PKG"
+adb install -r /tmp/filemanager/Smart-File-Manager-v0.6.apk
+new="$(state)"; grep -q "versionName=0.6" <<<"$new"
+after="$(owner)"
+test -n "$before" && test "$before" = "$after"
+# All files access given to 0.5 is still there after the update.
+access="$(adb shell appops get "$PKG" MANAGE_EXTERNAL_STORAGE)"; grep -q "allow" <<<"$access"
 adb shell am start -W -n "$PKG/.MainActivity"
 sleep 5
 adb shell pidof "$PKG"

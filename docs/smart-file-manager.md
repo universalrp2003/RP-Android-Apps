@@ -6,8 +6,9 @@ advertising and no account. Requested by the owner on 15 December 2026.
 **Status: 0.5 (version code 5) is published on GitHub since 15 December 2026** as [`smart-file-manager-v0.5`](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.5). **On the website since 15 December 2026** (card, table row, Pages mirror, `catalog-v9.json`) and in **Tamilan Store 0.27**, published the same day as [`tamilan-store-v0.27`](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.27) (run 49513230357; 24,863,214 bytes; SHA-256 `086e5153…5b2a`). See "The owner's test of 0.5 and its publication". The owner tried 0.4, asked for
 publication, and Play Protect blocked 0.4 on his phone; 0.5 is the test of whether the install
 permission was the cause (see "The owner's test of 0.4"). Version 0.5 was built before the app had an entry in `SisterApps.kt`, so its daily update check
-does nothing; a later version is the first that can announce an update. Also open: the notice reads
-`catalog-v2.json`, which is held at the 13 apps of Store 0.13 and does not name this app.
+does nothing; a later version is the first that can announce an update. The notice of 0.5 also reads
+`catalog-v2.json`, which is held at the 13 apps of Store 0.13 and does not name this app. The
+0.6 candidate corrects both (see "Version 0.6").
 
 | | |
 | --- | --- |
@@ -17,6 +18,37 @@ does nothing; a later version is the first that can announce an update. Also ope
 | Workflow | `.github/workflows/filemanager-candidate.yml` |
 | Commit marker | `[filemanager-…-only]` |
 | Android | 8.0 (API 26) and later |
+
+## Version 0.6 (candidate, not published)
+
+Asked for by the owner on 15 December 2026 (16:29, with a picture of the Wi-Fi transfer page and
+the address circled): the address must go out through SMS, WhatsApp or any other app, so that
+the other person presses it instead of typing it.
+
+- **Wi-Fi transfer page, two new buttons under the address and the code.** "Share the address"
+  (`wifiShare`) sends the address without the code; "Address and code" (`wifiShareCode`) sends
+  both. Android's own chooser lists the apps. The words come from `core/WifiInvite.kt`: the
+  address stands alone on the first line, because a message app makes a link only of an address
+  it can find the end of. A note under the buttons says who can see the folder when both are
+  sent. Two buttons, not one: the code is the only lock on the page, and a message can be
+  forwarded; the person who sends decides.
+- **Limits that the button does not change.** The address works only on the same Wi-Fi (or the
+  phone's own hotspot) and only while the transfer is on. A person in another place cannot open
+  it. Some message apps make no link of an address that begins with `http` and a number; then
+  the receiver copies the line into the browser.
+- **"Open with another app" for an app file: the words are corrected.** 0.5 said the other app
+  "can install it". On the owner's phone CX File Explorer only showed what was inside. The
+  dialog and the guide now say that the other app may offer to install or may only show the
+  inside, and that the phone's own file app is the way to install. The function is unchanged.
+- **The update notice can work for the first time.** `DailyWebsiteUpdateNotice` reads
+  `catalog-v9.json` for this app (`updateFeedFor`); `catalog-v2.json` stays at 13 apps and never
+  named it. All other apps read the same feed as before. 0.6 is the first version built with
+  the `SisterApps.kt` entry. Proven only by reading the code: a notice appears only when a
+  version newer than the installed one is in the feed, so 0.6 can first show one for 0.7.
+- **The workflow now updates the published 0.5 to the candidate** on the emulator (same owner
+  id before and after, all files access kept, the app opens) instead of a fresh install only.
+- Not in 0.6: installing app files (through Shizuku or otherwise). The owner has not answered
+  that question.
 
 ## What version 0.5 does
 
@@ -73,6 +105,16 @@ does nothing; a later version is the first that can announce an update. Also ope
 - It has no storage analysis, no duplicate finder and no list of installed apps.
 
 ## Permissions
+
+**Why Play Protect accepted Tamilan Store but blocked 0.4 (the owner's question, 15 December
+2026).** Google does not publish the rule, so this is the likely reason and not a known one.
+Tamilan Store holds the install permission with three ordinary ones (internet, notifications,
+and the old storage permission that Android 11 and later ignore). 0.4 held the install
+permission together with all files access (`MANAGE_EXTERNAL_STORAGE`). An app that can read
+every file and can also start installations has the shape of an app that fetches and installs
+other apps unseen. What is measured: 0.4 with both was blocked, 0.5 without the install
+permission passed on the same phone, the same day, with the same signing key. One test with one
+change supports the explanation; it does not prove it.
 
 The workflow fails when the release file carries any permission that is not in this table.
 
@@ -188,7 +230,8 @@ Archives use Apache Commons Compress and XZ for Java. Both are plain Java, with 
 
 ## Tests
 
-- 105 unit tests in `src/test/` cover names, copy and move, the recycle bin, search, archives
+- 108 unit tests in `src/test/` (105 in 0.5; counted by `@Test` in the sources) cover the words
+  of the Wi-Fi invitation (0.6), names, copy and move, the recycle bin, search, archives
   (including unsafe paths inside an archive), the Wi-Fi server in its plain and its https form
   (with the download tickets of 0.4), the certificate, the day and night hours, reading and
   saving text files, and the kinds of file another app may ask for.
@@ -326,9 +369,9 @@ published Store 0.26 refuses a feed that names an app it does not know
   "This app looks safe"; the Store lists "Smart File Manager, 0.5 · 8.8 MB" and shows "File
   verified. Tap Install to open Android's confirmation." after the download; the website card
   shows the six screenshots. The Store showed "Not installed" for Smart File Manager at that
-  moment although 0.5 had been on the phone two hours earlier; asked the owner whether he had
-  removed it. If he had not, the Store's installed check for this package needs a look
-  (`StoreInventory.kt`, `<queries>` has the package).
+  moment although 0.5 had been on the phone two hours earlier. **Closed:** the owner wrote at
+  16:29 that he had uninstalled it himself to test the installation from the Store. The Store's
+  answer was correct.
 
 ## The owner's test of 0.4 (15 December 2026) and what 0.5 changes
 

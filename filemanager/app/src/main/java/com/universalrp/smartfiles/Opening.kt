@@ -36,8 +36,9 @@ object Opening {
     }
 
     /**
-     * Hands an app file to another app that can install it, for example the phone's own file
-     * app. This app cannot start Android's installer itself: since Android 8 the installer
+     * Hands an app file to another app that takes app files. What that app does with it is its
+     * own matter: some offer to install it, some only show what is inside (CX File Explorer did
+     * so on the owner's phone, 15 December 2026). This app cannot start Android's installer itself: since Android 8 the installer
      * answers only an app that holds REQUEST_INSTALL_PACKAGES, and this app does not hold it
      * (Play Protect blocked version 0.4, which did). Android's installer is therefore left out
      * of the list: choosing it would do nothing. False when no other app takes the file.
@@ -79,6 +80,17 @@ object Opening {
             context.startActivity(intent)
             true
         } catch (e: ActivityNotFoundException) { false } catch (e: SecurityException) { false }
+    }
+
+    /** Hands a few words (the address of the Wi-Fi transfer) to a message app the user chooses. */
+    fun shareText(context: Context, text: String): Boolean {
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+        // No look-up of the apps first: Android hides most of them from such a question, and the
+        // chooser itself says so when the device has none.
+        return try {
+            context.startActivity(Intent.createChooser(send, null))
+            true
+        } catch (e: ActivityNotFoundException) { false } catch (e: RuntimeException) { false }
     }
 
     fun share(context: Context, files: List<File>): Boolean {
