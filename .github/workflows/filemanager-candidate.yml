@@ -1,4 +1,4 @@
-name: Smart File Manager 0.5 candidate (no publication)
+name: Smart File Manager 0.6 candidate (no publication)
 on:
   push:
     branches: ["arena/**"]
@@ -45,17 +45,17 @@ jobs:
           import xml.etree.ElementTree as ET
           cases = [c for p in Path('filemanager/app/build/test-results/testDebugUnitTest').glob('*.xml') for c in ET.parse(p).getroot().iter('testcase')]
           bad = [c.get('name') for c in cases if c.find('failure') is not None or c.find('error') is not None or c.find('skipped') is not None]
-          assert len(cases) >= 105 and not bad, (len(cases), bad)
+          assert len(cases) >= 108 and not bad, (len(cases), bad)
           print('::notice title=File engine unit tests::' + str(len(cases)) + ' tests passed')
           PY
       - name: Verify signed candidate identity and permissions
         run: |
           set -euo pipefail
           mkdir -p /tmp/filemanager
-          cp filemanager/app/build/outputs/apk/release/*.apk /tmp/filemanager/Smart-File-Manager-v0.5.apk
+          cp filemanager/app/build/outputs/apk/release/*.apk /tmp/filemanager/Smart-File-Manager-v0.6.apk
           tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
-          "$tools/aapt" dump badging /tmp/filemanager/Smart-File-Manager-v0.5.apk > /tmp/filemanager/badging.txt
-          grep -q "package: name='com.universalrp.smartfiles' versionCode='5' versionName='0.5'" /tmp/filemanager/badging.txt
+          "$tools/aapt" dump badging /tmp/filemanager/Smart-File-Manager-v0.6.apk > /tmp/filemanager/badging.txt
+          grep -q "package: name='com.universalrp.smartfiles' versionCode='6' versionName='0.6'" /tmp/filemanager/badging.txt
           ! grep -q application-debuggable /tmp/filemanager/badging.txt
           # A television shows the app on its home screen and does not ask for a touch screen.
           grep -q "leanback-launchable-activity" /tmp/filemanager/badging.txt
@@ -84,10 +84,15 @@ jobs:
           assert found == wanted, 'permissions differ: extra ' + str(sorted(found - wanted)) + ' missing ' + str(sorted(wanted - found))
           print('::notice title=Permissions::' + ', '.join(sorted(p.split('.')[-1] for p in found)))
           PY
-          "$tools/apksigner" verify --print-certs /tmp/filemanager/Smart-File-Manager-v0.5.apk > /tmp/filemanager/signer.txt
+          "$tools/apksigner" verify --print-certs /tmp/filemanager/Smart-File-Manager-v0.6.apk > /tmp/filemanager/signer.txt
           grep -qi 'certificate SHA-256 digest: 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d' /tmp/filemanager/signer.txt
-          (cd /tmp/filemanager && sha256sum Smart-File-Manager-v0.5.apk > Smart-File-Manager-v0.5.apk.sha256)
-          echo "::notice title=Candidate APK::$(cat /tmp/filemanager/Smart-File-Manager-v0.5.apk.sha256) $(stat -c %s /tmp/filemanager/Smart-File-Manager-v0.5.apk) bytes"
+          (cd /tmp/filemanager && sha256sum Smart-File-Manager-v0.6.apk > Smart-File-Manager-v0.6.apk.sha256)
+          echo "::notice title=Candidate APK::$(cat /tmp/filemanager/Smart-File-Manager-v0.6.apk.sha256) $(stat -c %s /tmp/filemanager/Smart-File-Manager-v0.6.apk) bytes"
+      - name: Download and pin the published 0.5 for the update test
+        run: |
+          mkdir -p /tmp/filemanager-previous
+          curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-file-manager-v0.5/Smart-File-Manager-v0.5.apk' -o /tmp/filemanager-previous/Smart-File-Manager-v0.5.apk
+          echo 'c3039848194d6c4358db01245f5b19abc931d1bf649cf9d6dd5b1c4d0c424aa6  /tmp/filemanager-previous/Smart-File-Manager-v0.5.apk' | sha256sum --check
       - run: sudo chmod a+rw /dev/kvm
       - name: Exercise files, the built-in viewers, the file chooser and Wi-Fi transfer on Android 15
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2 (SHA-pinned)
@@ -113,7 +118,7 @@ jobs:
           PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         with:
-          name: Smart-File-Manager-0.5-candidate
+          name: Smart-File-Manager-0.6-candidate
           path: /tmp/filemanager/
           retention-days: 30
           if-no-files-found: error

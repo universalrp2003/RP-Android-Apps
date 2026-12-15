@@ -49,6 +49,7 @@ import com.universalrp.smartfiles.core.Fault
 import com.universalrp.smartfiles.core.FaultException
 import com.universalrp.smartfiles.core.Item
 import com.universalrp.smartfiles.core.Names
+import com.universalrp.smartfiles.core.WifiInvite
 import com.universalrp.smartfiles.core.WifiServer
 import com.universalrp.updates.AppLanguageState
 import com.universalrp.updates.SisterApps
@@ -190,6 +191,8 @@ fun WifiScreen() {
     var upload by remember { mutableStateOf(Hub.store.wifiUpload) }
     var change by remember { mutableStateOf(Hub.store.wifiChange) }
     var failed by remember { mutableStateOf(false) }
+    var noSender by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     // While the address is on show the screen stays on: a phone that goes to sleep may stop answering.
     val window = LocalActivity.current?.window
     DisposableEffect(server != null) {
@@ -228,6 +231,16 @@ fun WifiScreen() {
                 Text(server.url, fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("wifiUrl"))
                 Text(tr("அது கேட்கும்போது இந்தக் குறியீட்டை உள்ளிடவும்:", "When it asks, enter this code:"))
                 Text(server.code.chunked(3).joinToString(" "), fontSize = 34.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, modifier = Modifier.testTag("wifiCode"))
+                // The address by message (owner's request, 15 December 2026): the other person presses it instead of typing it.
+                Wrap {
+                    OutlinedButton(onClick = { noSender = !Opening.shareText(context, WifiInvite.text(server.url, null, isTamil)) }, modifier = Modifier.padding(end = 10.dp).testTag("wifiShare")) { Text(tr("முகவரியைப் பகிர்", "Share the address")) }
+                    OutlinedButton(onClick = { noSender = !Opening.shareText(context, WifiInvite.text(server.url, server.code, isTamil)) }, modifier = Modifier.testTag("wifiShareCode")) { Text(tr("முகவரியும் குறியீடும்", "Address and code")) }
+                }
+                Note(tr(
+                    "முகவரியை SMS, WhatsApp அல்லது வேறு செயலி வழியாக அனுப்பலாம்; பெறுபவர் அதை அழுத்தினால் போதும். பரிமாற்றம் இயங்கும் வரை, முகவரியும் குறியீடும் உள்ளவர் பகிரப்பட்ட கோப்புறையைப் பார்க்கலாம்; குறியீட்டை அதைப் பார்க்கலாம் என்பவருக்கு மட்டும் அனுப்புங்கள்.",
+                    "Send the address by SMS, WhatsApp or any other app; the other person only has to press it. While the transfer is on, whoever has the address and the code can see the shared folder, so send the code only to someone who may.",
+                ))
+                if (noSender) Text(tr("செய்தி அனுப்பக்கூடிய செயலி எதுவும் இந்தச் சாதனத்தில் இல்லை.", "No app on this device can send a message."), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("wifiNoSender"))
                 if (server.locked) Text(tr("பல தவறான குறியீடுகள் வந்ததால் பூட்டப்பட்டது. தொடர \"புதிய குறியீடு\" அழுத்தவும்.", "Locked after too many wrong codes. Press \"New code\" to go on."), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("wifiLocked"))
                 // Where a failed try stopped: did the other device reach the phone at all?
                 Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {

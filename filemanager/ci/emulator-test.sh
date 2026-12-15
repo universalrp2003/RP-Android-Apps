@@ -15,10 +15,35 @@ adb shell appops set --uid "$PKG" MANAGE_EXTERNAL_STORAGE allow
 echo "STEP 3: run the tests on the emulator"
 gradle :filemanager:connectedDebugAndroidTest --no-daemon --stacktrace --max-workers=2
 
-echo "STEP 4: install the signed release file fresh and open it"
+echo "STEP 4: install the published 0.5, open it, and update it to the signed 0.6 without removing it"
 adb uninstall "$PKG" || true
-adb install /tmp/filemanager/Smart-File-Manager-v0.5.apk
+adb install /tmp/filemanager-previous/Smart-File-Manager-v0.5.apk
+adb shell appops set --uid "$PKG" MANAGE_EXTERNAL_STORAGE allow
+# A person answers Android's question about notifications at the first start; nobody is here to
+# answer it. Left open, the question stays on top of the app's task, and the start after the
+# update only brings that question forward without starting the app (runs 49526176824, 49528158522).
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
 adb shell am start -W -n "$PKG/.MainActivity"
 sleep 5
 adb shell pidof "$PKG"
+# Whole answers are read first and searched afterwards: a search that stops early would break the pipe.
+state() { adb shell dumpsys package "$PKG"; }
+owner() { adb shell cmd package list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p"; }
+old="$(state)"; grep -q "versionName=0.5" <<<"$old"
+before="$(owner)"
+adb shell am force-stop "$PKG"
+adb shell input keyevent KEYCODE_HOME
+sleep 2
+adb install -r /tmp/filemanager/Smart-File-Manager-v0.6.apk
+new="$(state)"; grep -q "versionName=0.6" <<<"$new"
+after="$(owner)"
+test -n "$before" && test "$before" = "$after"
+# All files access given to 0.5 is still there after the update.
+access="$(adb shell appops get "$PKG" MANAGE_EXTERNAL_STORAGE)"; grep -q "allow" <<<"$access"
+adb shell am start -W -S -n "$PKG/.MainActivity"
+sleep 5
+for attempt in 1 2 3 4 5 6; do adb shell pidof "$PKG" && break; sleep 5; done
+adb shell pidof "$PKG"
+# The app that is open is the new one, not a screen of Android.
+top="$(adb shell dumpsys activity activities)"; grep -q "$PKG/.MainActivity" <<<"$top"
 echo "STEP 5: finished"

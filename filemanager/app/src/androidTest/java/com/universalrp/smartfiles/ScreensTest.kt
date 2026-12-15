@@ -257,6 +257,9 @@ class ScreensTest {
             assertTrue(server!!.url.startsWith("http://"))
             assertEquals(6, server.code.length)
             await("wifiCode")
+            // The address can be sent by message, with or without the code.
+            await("wifiShare")
+            await("wifiShareCode")
             // The screen says whether another device has come through; before anyone has, it says so.
             await("wifiContact")
             assertEquals(0, server.contacts)
@@ -339,7 +342,7 @@ class ScreensTest {
         tap("menu")
         tap("openAbout")
         await("aboutVersion")
-        assertTrue(shows("Version 0.5"))
+        assertTrue(shows("Version 0.6"))
         await("aboutPermissions")
         // The links the owner kept for this app: the store, the website and the source.
         assertTrue(shows("Tamilan Store"))
@@ -463,6 +466,8 @@ class ScreensTest {
         await("apkOpenWith")
         await("apkInside")
         await("apkNote")
+        // On the owner's phone the other app only showed the inside of the file; the note no longer promises an installation.
+        assertTrue(shows("may only show what is inside") || shows("உள்ளே இருப்பதை மட்டும் காட்டலாம்"))
         // 0.4 had an Install button and the permission behind it; Play Protect blocked that version.
         assertFalse(exists("apkInstall"))
         assertFalse(exists("apkAllow"))

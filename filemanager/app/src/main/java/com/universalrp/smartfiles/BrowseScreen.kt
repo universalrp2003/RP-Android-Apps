@@ -116,7 +116,7 @@ fun isPlayable(name: String): Boolean = Names.extension(name) in playable
 /**
  * An app file was tapped. This app installs nothing and cannot start Android's installer: it
  * does not hold the permission for that (Play Protect blocked version 0.4, which held it).
- * The file can be handed to another app that installs, and it can be looked into.
+ * The file can be handed to another app that takes app files, and it can be looked into.
  */
 @Composable
 fun ApkDialog(file: File, onClose: () -> Unit) {
@@ -130,8 +130,8 @@ fun ApkDialog(file: File, onClose: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 about?.let { Text(it.label + "\n" + tr("பதிப்பு ", "Version ") + it.version + "\n" + it.packageName, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("apkAbout")) }
                 Text(tr(
-                    "இந்தச் செயலி, செயலிகளை நிறுவாது; ஆண்ட்ராய்டின் நிறுவியையும் இதனால் திறக்க முடியாது. \"வேறு செயலியில் திற\" என்பது, நிறுவக்கூடிய வேறொரு செயலியிடம் (எடுத்துக்காட்டாக போனின் சொந்தக் கோப்புச் செயலி) இந்தக் கோப்பைக் கொடுக்கும். நீங்கள் நம்பும் கோப்புகளை மட்டும் நிறுவவும்: தெரியாத இடத்திலிருந்து வந்த செயலிக் கோப்பு போனுக்குத் தீங்கு செய்யலாம்.",
-                    "This app does not install apps and cannot open Android's installer. \"Open with another app\" hands this file to another app that can install it, for example the phone's own file app. Install only files you trust: an app file from an unknown place can harm the phone.",
+                    "இந்தச் செயலி, செயலிகளை நிறுவாது; ஆண்ட்ராய்டின் நிறுவியையும் இதனால் திறக்க முடியாது. \"வேறு செயலியில் திற\" என்பது, செயலிக் கோப்புகளை ஏற்கும் வேறொரு செயலியிடம் இந்தக் கோப்பைக் கொடுக்கும். அந்தச் செயலி அதை நிறுவ முன்வரலாம், அல்லது உள்ளே இருப்பதை மட்டும் காட்டலாம்; அது அந்தச் செயலியைப் பொறுத்தது. நிறுவ, போனின் சொந்தக் கோப்புச் செயலியில் இந்தக் கோப்பைத் திறக்கவும். நீங்கள் நம்பும் கோப்புகளை மட்டும் நிறுவவும்: தெரியாத இடத்திலிருந்து வந்த செயலிக் கோப்பு போனுக்குத் தீங்கு செய்யலாம்.",
+                    "This app does not install apps and cannot open Android's installer. \"Open with another app\" hands this file to another app that takes app files. That app may offer to install it or may only show what is inside; that depends on the app. To install, open this file in the phone's own file app. Install only files you trust: an app file from an unknown place can harm the phone.",
                 ), modifier = Modifier.testTag("apkNote"))
                 if (none) Text(tr(
                     "செயலிக் கோப்புகளை ஏற்கும் வேறு செயலி இந்தச் சாதனத்தில் இல்லை. சாதனத்தின் சொந்தக் கோப்புச் செயலியிலிருந்து இந்தக் கோப்பைத் திறக்கவும்.",

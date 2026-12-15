@@ -119,8 +119,14 @@ fun DailyWebsiteUpdateNotice(appId: String, tamil: Boolean) {
     }
 }
 
+/**
+ * The feed that names [appId]. `catalog-v2.json` is held at the 13 apps of Store 0.13, so an app
+ * that joined later is named only in a newer feed. Smart File Manager is in `catalog-v9.json`.
+ */
+internal fun updateFeedFor(appId: String): String = if (appId == "filemanager") "catalog-v9.json" else "catalog-v2.json"
+
 private fun websiteReleaseVersion(packageName: String, appId: String, tagPrefix: String): String {
-    val connection = URL(SisterApps.OFFICIAL_WEBSITE_URL + "catalog-v2.json").openConnection() as HttpURLConnection
+    val connection = URL(SisterApps.OFFICIAL_WEBSITE_URL + updateFeedFor(appId)).openConnection() as HttpURLConnection
     connection.instanceFollowRedirects = false
     connection.requestMethod = "GET"
     connection.doOutput = false
