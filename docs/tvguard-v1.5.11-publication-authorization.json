@@ -1,0 +1,17 @@
+{
+  "owner_authorized": true,
+  "authorization": "On 15 December 2026, after installing the candidate on a TV and opening its hub page in Brave on a phone, the owner wrote: \"I two times switched desktop and mobile mode on brave everything is fine you can publish now\".",
+  "tag": "tvguard-v1.5.11",
+  "version": "1.5.11",
+  "version_code": 18,
+  "source": "dd3044830848fe71675333fbc390168d2f0a0883",
+  "candidate_run": 49325010316,
+  "artifact_id": 16775416221,
+  "artifact_name": "tvguard-1.5.11-stable-signed-tested-candidate",
+  "artifact_sha256": "8060fa9d5eee7f6febb4c81e9935483c13d20e571c797bd673a1ce25eac9aed1",
+  "apk_sha256": "b4eae3764081c892c3b57c87a84f4a7fb46a81ccc006c5846a140cb126b72672",
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "physical_device_test": true,
+  "physical_device_test_note": "The owner downloaded the candidate archive from the run above (the TV's Download list shows tvguard-1.5.11-stable-signed-tested-candidate.zip at 10.84 MB, which is the archive's 11,364,697 bytes), installed the APK over 1.5.10 on one TV box (reported by the app as RockChip SYNOVO, Android 14) and sent eleven screenshots on 15 December 2026. On the TV: About shows 'Version 1.5.11'; the Shizuku card and the connected diagnostics screen carry the new sentences about the browser remote. On the phone (Brave): the hub page in one column with readable print, the heading on one line with the TV name below it, a drawn icon on Sleep / Wake and on Power off where 1.5.10 showed an empty box, and the file list as one block per file with buttons that no longer overlap. The owner then wrote that the page was switched between desktop and mobile mode twice and 'everything is fine'. A first set of screenshots sent the same morning was of 1.5.10 and is not counted. The hash of the installed file was not checked on the TV. Not reported either way: a screenshot of the page in desktop mode (the owner's sentence is the evidence for that mode), the touch pad and mouse pointer with the enlarged page, Sleep / Wake, Restart and Power off pressed in this version, the Tamil texts, another phone or browser, and a second TV.",
+  "emulator_candidate_test": true
+}

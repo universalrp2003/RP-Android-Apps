@@ -1,7 +1,8 @@
 # Android TV Guard 1.5.11 / code 18 — candidate notes (14 December 2026)
 
-Not published. The published version is 1.5.10 / code 17. This candidate carries the three items
-that 1.5.10 left for the next version, and nothing else.
+Not published yet. The published version is 1.5.10 / code 17. This candidate carries the three
+items that 1.5.10 left for the next version, and nothing else. **The owner tried it on the TV and
+the phone on 15 December 2026 and approved it for publication; see "The owner's test" below.**
 
 ## 1. The hub page on the owner's phone
 
@@ -47,7 +48,8 @@ than the screen. 320 px phone: not wider than the screen. Long file name on a 39
 Laptop: unchanged, except that the upload card now takes the full row when the maintenance card
 beside it is switched off.
 
-**Not established:** that the owner's Brave has "Desktop site" on. The screenshots fit it in every
+**Not established on 14 December (settled on 15 December, see "The owner's test"):** that the
+owner's Brave has "Desktop site" on. The screenshots fit it in every
 measurable respect and nothing else was found that produces three columns on a phone, but the
 setting itself was not seen. The check is the owner's phone: open the hub page; it should be one
 column in readable print without zooming. If it is not, the next thing to look at is what
@@ -78,6 +80,46 @@ Tamil: `shizuku_subtitle`, `shizuku_ready`, `shizuku_disabled`. No behaviour cha
   refused, and the synthetic old version, the public 1.5.3 file and the public 1.5.10 file were each
   updated in place with favourites, hidden apps, feature choices and a private file kept; eight TV
   focus tests passed on this exact file.
+
+## The owner's test, 15 December 2026
+
+**A first set of screenshots (05:51 to 05:57) was of 1.5.10, not of this candidate**, and is not
+counted. Three things showed it: an empty box before Sleep / Wake; the old Shizuku sentences on the
+TV; and `Android-TV-Guard-v1.5.10.apk` (the website's file) in the TV's Download list. They are
+still useful: at 05:51:30 the page is in the wide three-column layout and at 05:51:41 the same
+page is in the phone layout. 1.5.10 cannot change that by itself, so the browser's mode changed
+between the two. In its phone layout 1.5.10 also showed the heading squeezed into three narrow
+columns, the "TV Remote" heading squeezed the same way, and Download overlapping Install on TV.
+
+**The second set (06:11 to 06:14, eleven screenshots) is of this candidate.** The TV's Download
+list shows `tvguard-1.5.11-stable-signed-tested-candidate.zip` at 10.84 MB, which is the
+archive's 11,364,697 bytes.
+
+| Checked | Seen in the owner's screenshots |
+| --- | --- |
+| Version | About & RP Apps: "Version 1.5.11" |
+| Page heading | "Android TV Guard · Wi-Fi File Hub" on one line, the TV name below it |
+| "TV Remote" heading | on one line, the TV name below it |
+| Power buttons | a drawn icon on Sleep / Wake and on Power off; no empty box |
+| File list | one block per file; Download, Install on TV and Delete side by side, not overlapping |
+| App list | three apps per row, twelve apps |
+| Shizuku card | "Process and memory details; remote uses it too" |
+| Shizuku screen, connected | "… If Browser remote controls are on, the remote also sends its keys, restart and power off through Shizuku." |
+
+The screenshots do not show which mode Brave was in. Asked for that check, the owner wrote: "I two
+times switched desktop and mobile mode on brave everything is fine you can publish now". That
+sentence is the evidence for "Desktop site" mode on the phone, and it is the publication approval.
+
+**One flaw seen and left:** "Sleep / Wake" breaks onto two lines in its button on the owner's
+phone. The icon and the words are a little wider than a third of the row.
+
+**Not reported either way:** the touch pad and mouse pointer with the enlarged page; Sleep / Wake,
+Restart and Power off pressed in this version; the Tamil texts; another phone or browser; a second
+TV. The hash of the installed file was not read back on the TV.
+
+**Also in the screenshots, not part of this version:** RAM Boost answered "Available memory changed
+by 0 MB", and Hardware Truth shows "Possible storage mismatch: /data reports 34.36 GB, while
+candidate /sys/block/mmcblk0/size reports 15.76 GB". Neither was looked into.
 
 ## What has been checked, and what has not
 
