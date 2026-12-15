@@ -154,8 +154,9 @@ class Job internal constructor(
             forAll?.let { return it }
             if (cancelled) throw Cancelled()
             answer = null
-            question = q
+            // The state first: whoever sees the question must also see that the job is asking.
             state = JobState.ASKING
+            question = q
             speed = 0
             changed(this)
             while (answer == null && !cancelled) lock.wait()

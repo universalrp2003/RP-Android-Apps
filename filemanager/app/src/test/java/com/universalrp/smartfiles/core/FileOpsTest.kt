@@ -189,12 +189,13 @@ class FileOpsTest {
     @Test fun aPausedJobStopsAndGoesOnWhenResumed() {
         val big = t.file("src/a.bin", "x".repeat(3_000_000))
         val dest = t.dir("dest")
-        var job: Job? = null
+        // The job as its own worker thread sees it: the test thread gets its copy only after submit() returns.
+        var inside: Job? = null
         var paused = false
-        val faulty = Faulty(local, onWrite = { if (!paused) { paused = true; job!!.pause() } })
+        val faulty = Faulty(local, onWrite = { if (!paused) { paused = true; inside!!.pause() } })
         val ops2 = FileOps(Storages(listOf(faulty, local)))
         val engine = JobEngine { }
-        job = engine.submit(JobKind.COPY, "t", 1, null) { ops2.transfer(it, listOf(big.path), "faulty:" + dest.path, false) }
+        val job = engine.submit(JobKind.COPY, "t", 1, null) { inside = it; ops2.transfer(it, listOf(big.path), "faulty:" + dest.path, false) }
         val end = System.currentTimeMillis() + 10_000
         while (job.state != JobState.PAUSED && System.currentTimeMillis() < end) Thread.sleep(5)
         assertEquals(JobState.PAUSED, job.state)

@@ -143,7 +143,11 @@ jobs:
               found = []
               for s in p.read_text(errors='replace').splitlines():
                   t = s.strip()
-                  if t.startswith('e: ') or ': Error: ' in t or ' FAILED' in t or 'What went wrong' in t or t.startswith('> ') or 'Exception:' in t or 'AssertionError' in t or 'error:' in t.lower():
+                  if t.startswith('> Task ') or t.startswith('> Configure '):
+                      wanted = ' FAILED' in t
+                  else:
+                      wanted = t.startswith('e: ') or ': Error: ' in t or ' FAILED' in t or 'What went wrong' in t or t.startswith('> ') or 'Exception:' in t or 'AssertionError' in t or 'error:' in t.lower()
+                  if wanted:
                       t = re.sub(r'file:///home/runner/work/[^/]+/[^/]+/', '', t)
                       t = t.replace('filemanager/app/src/main/java/com/universalrp/smartfiles/', '').replace('/home/runner/work/RP-Android-Apps/RP-Android-Apps/', '')
                       if t not in found:
