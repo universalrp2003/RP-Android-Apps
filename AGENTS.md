@@ -919,7 +919,8 @@ into the app: **"actually you can use the same data from that websites. it must 
 - It is `filemanager/app/` (module `:filemanager`, package `com.universalrp.smartfiles`, commit
   marker `[filemanager-…-only]`). The record is `docs/smart-file-manager.md`.
 - **0.5 is published on GitHub and listed on the website (15 December 2026); Tamilan Store 0.27
-  carries it in its list.** The website and Store round is recorded in
+  carries it in its list and is published too (`tamilan-store-v0.27`, run 49513230357; never
+  dispatch `new-apps-public-release.yml` with `publish=true` for 0.27 again).** The website and Store round is recorded in
   `docs/smart-file-manager.md` ("The website and the Tamilan Store"). Until 0.5 it was a
   candidate only.
 - Until 0.3 it never requested `REQUEST_INSTALL_PACKAGES`. **The owner reversed that on
