@@ -3,7 +3,7 @@
 A file manager for Android phones and televisions: Tamil first, English as an option, free, open source, no
 advertising and no account. Requested by the owner on 15 December 2026.
 
-**Status: 0.5 (version code 5) is published on GitHub since 15 December 2026** as [`smart-file-manager-v0.5`](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.5). **On the website since 15 December 2026** (card, table row, Pages mirror, `catalog-v9.json`) and in the bundled list of **Tamilan Store 0.27**; whether Store 0.27 itself is published is recorded in `docs/published-release-digests.md` and `CHANGELOG.md`. See "The owner's test of 0.5 and its publication". The owner tried 0.4, asked for
+**Status: 0.5 (version code 5) is published on GitHub since 15 December 2026** as [`smart-file-manager-v0.5`](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.5). **On the website since 15 December 2026** (card, table row, Pages mirror, `catalog-v9.json`) and in **Tamilan Store 0.27**, published the same day as [`tamilan-store-v0.27`](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.27) (run 49513230357; 24,863,214 bytes; SHA-256 `086e5153…5b2a`). See "The owner's test of 0.5 and its publication". The owner tried 0.4, asked for
 publication, and Play Protect blocked 0.4 on his phone; 0.5 is the test of whether the install
 permission was the cause (see "The owner's test of 0.4"). Version 0.5 was built before the app had an entry in `SisterApps.kt`, so its daily update check
 does nothing; a later version is the first that can announce an update. Also open: the notice reads

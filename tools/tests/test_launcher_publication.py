@@ -71,13 +71,13 @@ class LauncherPublicationTests(unittest.TestCase):
         pages = (ROOT/'.github/workflows/pages.yml').read_text()
         store_receipt_sha = json.loads((ROOT/'docs/tamilan-store-0.26-publication-receipt.json').read_text())['apk_sha256']
         self.assertIn(store_receipt_sha, (ROOT/'.github/workflows/new-apps-public-release.yml').read_text())
-        self.assertIn('("tamilan-store-v0.26", "Tamilan-Store-v0.26.apk", 24151940, ', pages)
+        self.assertIn('("tamilan-store-v0.27", "Tamilan-Store-v0.27.apk", 24863214, ', pages)
         sms = apps['smsguard']
         version = sms['version']
         self.assertRegex(sms['sha256'], r'^[a-f0-9]{64}$')
         self.assertIn(f'("sms-guard-v{version}", "SMS-Guard-v{version}.apk", {sms["size"]}, "{sms["sha256"]}")', pages)
-        store026_sha = json.loads((ROOT/'docs/tamilan-store-0.26-publication-receipt.json').read_text())['apk_sha256']
-        self.assertIn(store026_sha, pages)
+        store027_sha = json.loads((ROOT/'docs/tamilan-store-0.27-publication-receipt.json').read_text())['apk_sha256']
+        self.assertIn(store027_sha, pages)
         self.assertIn('"elderly-launcher-v1.8"', pages)  # the current launcher stays mirrored
         # 1.5 and older are still public release assets; only current builds are mirrored now.
         self.assertNotIn('"elderly-launcher-v1.5"', pages)
