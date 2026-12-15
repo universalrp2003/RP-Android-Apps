@@ -1,0 +1,18 @@
+{
+  "owner_authorized": true,
+  "authorization": "On 15 December 2026, after installing the 0.8 candidate on a phone and sending four screenshots of it (20:10), together with three screenshots of the Animal Sounds 0.23 candidate, the owner wrote: \"All perfect you can publish both everywhere\".",
+  "tag": "smart-file-manager-v0.8",
+  "version": "0.8",
+  "version_code": 8,
+  "source": "ed69a5c3cc4099b74e886a943506e665d2b531ee",
+  "candidate_run": 49552119628,
+  "artifact_id": 16886085608,
+  "artifact_name": "Smart-File-Manager-0.8-candidate",
+  "artifact_sha256": "33a04bf95351fd0aada97f62985f05c02a1bcd98d6b2e44cfd18ef829b6be7e3",
+  "apk_sha256": "abe42851a2eea3787edaf6814015d5127413ff5db5044077c10c5e992e812f79",
+  "apk_bytes": 8878538,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "physical_device_test": true,
+  "physical_device_test_note": "Run 49552119628 is the only run of version 0.8 that offered a file (its artifact is the only one named Smart-File-Manager-0.8-candidate; the earlier runs of 0.8 failed before the upload). The owner's four screenshots of 15 December 2026, 20:10, from one Android phone, dark theme, English, show screens that only 0.8 has: (1) the folder Download with two folders ticked, 'Smart-File-Manager-0.8-candidate' and 'YTDLnis', both visible above the actions, the line '2 selected · 0 B', the names 'YTDLnis, Smart-File-Manager-0.8-candidate' written over the actions Copy, Move, Delete, Compress, Details; (2) the same folder with the green line 'Done / Moved to the recycle bin: 1 item'; (3) the recycle bin with the green line 'Done / Restored: 1 item'; (4) the Wi-Fi transfer page with the notice about the unencrypted address, the button 'Switch the transfer on', the block 'No Wi-Fi router? Other ways' with its three ways and the button 'Open the hotspot settings'. He wrote 'All perfect'. Not reported for 0.8: the SHA-256 of the installed file; whether it was installed over 0.7; what Google Play Protect said at this installation; the video player (no picture of it); a transfer over a hotspot and the hotspot settings button pressed; copy, move, extract, compress, rename, new folder and bookmark with their 'Done' line; a failure line; any television, a remote control, the Tamil texts, the update notice.",
+  "emulator_candidate_test": true
+}
