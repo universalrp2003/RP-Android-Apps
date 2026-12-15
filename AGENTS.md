@@ -936,8 +936,11 @@ into the app: **"actually you can use the same data from that websites. it must 
   person has to accept. This is encryption without verification: never describe it as secure,
   never drop the plain-HTTP warning because of it, and never add a trust-all client or an
   outgoing use to those two files (`tools/crypto_posture_inventory.py` lists them under
-  `inbound_tls_server` and its tests fail on a third file). Whether the owner's TV browser
-  allows going on past the warning is **not known**; ask before building further on it.
+  `inbound_tls_server` and its tests fail on a third file). The owner's TV browser is TV Bro,
+  which puts `https` in front of every typed address; by its source its WebView engine offers
+  "Details" → "Continue. I understand the risk" at the warning and its GeckoView engine offers
+  no way on. That was read, not run, and the owner has **not yet reported** a try of 0.3 on the
+  TV; ask for that result before building further on it.
 - Left for later versions, each needing an owner decision first: `Android/data` through Shizuku,
   storage clean-up tools, a television layout, network drives, cloud storage, RAR, archive
   passwords.
