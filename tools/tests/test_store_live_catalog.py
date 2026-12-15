@@ -266,13 +266,14 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
                          ('com.universalrp.smartfiles', '0.5', 8845770,
                           'c3039848194d6c4358db01245f5b19abc931d1bf649cf9d6dd5b1c4d0c424aa6'))
         # Store 0.27 carries 0.5 in its own list. The feed it reads names what is published now:
-        # 0.7 since 15 December 2026 (release 483222628). Only the version fields differ.
+        # 0.8 since 15 December 2026 (release 483399824; 0.7 was release 483222628). Only the
+        # version fields differ.
         live = next(a for a in json.loads((ROOT/'site/catalog-v9.json').read_text())['apps'] if a['id'] == 'filemanager')
         self.assertEqual((live['packageName'], live['version'], live['size'], live['sha256']),
-                         ('com.universalrp.smartfiles', '0.7', 8845770,
-                          'c0f7e652c45ae14f95117ea03713b48a824260ac02d358d9ddeafca93f310650'))
-        self.assertEqual(live['url'], 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-file-manager-v0.7/Smart-File-Manager-v0.7.apk')
-        self.assertEqual(live['releaseUrl'], 'https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.7')
+                         ('com.universalrp.smartfiles', '0.8', 8878538,
+                          'abe42851a2eea3787edaf6814015d5127413ff5db5044077c10c5e992e812f79'))
+        self.assertEqual(live['url'], 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-file-manager-v0.8/Smart-File-Manager-v0.8.apk')
+        self.assertEqual(live['releaseUrl'], 'https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.8')
         self.assertEqual({k: v for k, v in live.items() if k not in ('version', 'url', 'size', 'sha256', 'releaseUrl')},
                          {k: v for k, v in files.items() if k not in ('version', 'url', 'size', 'sha256', 'releaseUrl')})
         # Store 0.26 refuses a feed with an app it does not know: its endpoint must not carry it.

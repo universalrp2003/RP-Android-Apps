@@ -3,7 +3,7 @@
 A file manager for Android phones and televisions: Tamil first, English as an option, free, open source, no
 advertising and no account. Requested by the owner on 15 December 2026.
 
-**Status: 0.7 (version code 7) is published on GitHub since 15 December 2026, 12:52 UTC** as [`smart-file-manager-v0.7`](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.7) (release 483222628, publication run 49544231025; never dispatch `filemanager` for this tag again). The website, the Pages mirror and `catalog-v9.json` name 0.7. The owner tested the candidate on his phone and wrote "Its works now you can publish it everywhere"; installation through Shizuku is left out on his word ("Leave 3 now"). What follows in this paragraph is the history of 0.5. 0.5 (version code 5) was published the same day as [`smart-file-manager-v0.5`](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.5). **On the website since 15 December 2026** (card, table row, Pages mirror, `catalog-v9.json`) and in **Tamilan Store 0.27**, published the same day as [`tamilan-store-v0.27`](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.27) (run 49513230357; 24,863,214 bytes; SHA-256 `086e5153…5b2a`). See "The owner's test of 0.5 and its publication". The owner tried 0.4, asked for
+**Status: 0.8 (version code 8) is published on GitHub since 15 December 2026, 14:55 UTC** as [`smart-file-manager-v0.8`](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.8) (release 483399824, publication run 49568917511; never dispatch `filemanager` for this tag again). The website, the Pages mirror and `catalog-v9.json` name 0.8. The owner installed the candidate on his phone and wrote "All perfect you can publish both everywhere" (the other one is Animal Sounds 0.23). What follows in this paragraph is the history of 0.7 and 0.5. 0.7 (version code 7) was published the same day, 12:52 UTC, as [`smart-file-manager-v0.7`](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.7) (release 483222628, publication run 49544231025). The owner tested the 0.7 candidate on his phone and wrote "Its works now you can publish it everywhere"; installation through Shizuku is left out on his word ("Leave 3 now"). What follows in this paragraph is the history of 0.5. 0.5 (version code 5) was published the same day as [`smart-file-manager-v0.5`](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.5). **On the website since 15 December 2026** (card, table row, Pages mirror, `catalog-v9.json`) and in **Tamilan Store 0.27**, published the same day as [`tamilan-store-v0.27`](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.27) (run 49513230357; 24,863,214 bytes; SHA-256 `086e5153…5b2a`). See "The owner's test of 0.5 and its publication". The owner tried 0.4, asked for
 publication, and Play Protect blocked 0.4 on his phone; 0.5 is the test of whether the install
 permission was the cause (see "The owner's test of 0.4"). Version 0.5 was built before the app had an entry in `SisterApps.kt`, so its daily update check
 does nothing; a later version is the first that can announce an update. The notice of 0.5 also reads
@@ -19,9 +19,23 @@ does nothing; a later version is the first that can announce an update. The noti
 | Commit marker | `[filemanager-…-only]` |
 | Android | 8.0 (API 26) and later |
 
-## Version 0.8 (candidate, not published)
+## Version 0.8 (published 15 December 2026)
 
-**Candidate only; it is published only when the owner asks.** Workflow run 49552119628 on
+**The owner's test of the 0.8 candidate (four pictures, 20:10; one phone, dark theme, English).**
+The folder "Download" with two folders ticked, both in view above the actions, "2 selected · 0 B"
+and their names written over Copy, Move, Delete, Compress and Details; the same folder with the
+green line "Done / Moved to the recycle bin: 1 item"; the recycle bin with "Done / Restored:
+1 item"; the Wi-Fi page with the block "No Wi-Fi router? Other ways" and the button "Open the
+hotspot settings". He wrote "All perfect you can publish both everywhere". Not shown: the video
+player, a transfer over a hotspot, the hotspot button pressed, a copy, an extract, a rename, a
+failure line, the Tamil texts, a television, Play Protect's answer for 0.8. The pictures show
+his own folder names; they are not on the website (he was not asked).
+
+Publication: pin and notes in PR #330; tag `smart-file-manager-v0.8` on `ed69a5c3`;
+verification-only run 49568674268; publication run 49568917511 (once); release 483399824,
+published 2026-12-15T14:55:31Z. The published file is the candidate's file, byte for byte.
+
+The candidate: workflow run 49552119628 on
 15 December 2026, commit `ed69a5c3`, passed at its first attempt: 111 unit tests, lint, the nine
 permissions, the signer, 25 emulator tests on Android 15 (19 of the screens, 4 of the engine, 2
 of the file chooser) and the update from the published 0.7 without removing it. Signed file
@@ -89,8 +103,8 @@ show the green line with their own words; a row at the bottom of a folder of fif
 ticked and then stands above the actions, with its name over them; a six-second H.264 video
 starts by itself, pauses, shows its length and its place in the folder, goes to the next one,
 and a file that only has a video's name says so and offers another app; the Wi-Fi page shows
-the block of other ways and the hotspot button. **Not tested:** nothing of 0.8 has been on a
-real phone or television. The video player has played one small H.264 file on an emulator
+the block of other ways and the hotspot button. **Not tested by the workflow:** a real phone
+or television (for the owner's phone see above). The video player has played one small H.264 file on an emulator
 only; which of a phone's own videos it plays depends on that phone's decoders. The hotspot way
 was not tried on any device: the emulator has no hotspot, and the claim rests on the address
 rule in `Device.kt`. The hotspot settings button was not pressed on a real phone; a phone

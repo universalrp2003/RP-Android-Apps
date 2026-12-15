@@ -991,15 +991,19 @@ into the app: **"actually you can use the same data from that websites. it must 
   the sentence is corrected, and the Wi-Fi transfer address is sent by message as a link of
   the website page `site/wifi.html` (keep that page and its address rule in step with
   `core/WifiInvite.kt`; published apps depend on it). Shizuku: he answered "Leave 3 now", so
-  it stays out until he asks. 0.6 was a candidate only. **0.8 / code 8 is a candidate (not published; publish only when
-  the owner asks):** the ticked row is kept in view above the actions, every action says
+  it stays out until he asks. 0.6 was a candidate only. **0.8 / code 8 is published (15 December 2026, release 483399824, publication run
+  49568917511, PR #330; never dispatch `filemanager` for this tag again; the owner installed
+  the candidate on his phone and wrote "All perfect you can publish both everywhere"):** the ticked row is kept in view above the actions, every action says
   "done" (`Tone`, `doneText`, `tellFinished`), the Wi-Fi page explains the hotspot and "Share"
   for a device without a common network, and a video player (`VideoScreen.kt`, platform
   `MediaPlayer`, no new permission) is built in. An FTP server and a transfer over the internet
   were asked about and not built; the reasons are in `docs/smart-file-manager.md`. The
   workflow's update test starts from the published 0.7. Candidate run 49552119628 (commit
   `ed69a5c3`, SHA-256 `abe42851…812f79`, 8,878,538 bytes): 111 unit tests and 25 emulator tests
-  passed; nothing of 0.8 was on a real phone. The next version after it is 0.9 / code 9. A new app id is refused by `LiveCatalog.validate` of an older Store, so each new app
+  passed. On his phone the owner showed the ticked rows, the "done" line and the Wi-Fi page; the
+  video player and the hotspot way were not reported from a real device. The next version is
+  0.9 / code 9; the workflow's update test still starts from the published 0.7 and may be
+  moved to 0.8 then. A new app id is refused by `LiveCatalog.validate` of an older Store, so each new app
   needs a new feed (`catalog-v9.json` for this one) and a new Store version; `write_catalogs`
   pins the counts (20 for v9, 19 for v8). His pictures of 0.5 show his own file counts, the
   phone's home address and a transfer code; he wrote that nothing in them needs hiding, and six

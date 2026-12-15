@@ -216,11 +216,11 @@
       "name": "Smart File Manager",
       "tamilName": "ஸ்மார்ட் கோப்பு மேலாளர்",
       "packageName": "com.universalrp.smartfiles",
-      "version": "0.7",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-file-manager-v0.7/Smart-File-Manager-v0.7.apk",
-      "size": 8845770,
-      "sha256": "c0f7e652c45ae14f95117ea03713b48a824260ac02d358d9ddeafca93f310650",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.7"
+      "version": "0.8",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-file-manager-v0.8/Smart-File-Manager-v0.8.apk",
+      "size": 8878538,
+      "sha256": "abe42851a2eea3787edaf6814015d5127413ff5db5044077c10c5e992e812f79",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.8"
     }
   ]
 }
