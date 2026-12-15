@@ -178,8 +178,20 @@ is 8,730,334 bytes, artifact `Smart-File-Manager-0.2-candidate`. The run before 
 failed on one lint finding (the window was taken from a cast `LocalContext`; it now comes from
 `LocalActivity`).
 
+Run for 0.3: workflow run 49474072250 on 15 December 2026 (commit `718540148`): 86 unit tests, lint,
+the permission and signer checks, and all 13 emulator tests passed. The signed file of that run
+is 8,730,334 bytes, artifact `Smart-File-Manager-0.3-candidate`; the permissions are the same nine
+as in 0.2. The run before it (49473271083) built and passed everything except one screen test
+that still looked for the text "Version 0.2". The on-device test
+`aBrowserThatUsesHttpsIsAnsweredWithThePhonesOwnCertificateOnAndroid` passed in both runs, so the
+https answer works with Android 15's own TLS code, not only with the build machine's. Whether
+the https lines of the Wi-Fi screen were drawn in the emulator is not known: that part of the
+screen test runs only when the emulator has a local network address, and the run's log cannot
+be read from here.
+
 An emulator run is not a phone test. The emulator cannot show whether the phone's Wi-Fi page
-opens on the owner's TV, nor how the new colours look on a real screen.
+opens on the owner's TV, what the TV's browser does at the certificate warning, nor how the
+colours look on a real screen.
 
 ## The owner's test of 0.2 (15 December 2026) and what 0.3 changes
 
