@@ -21,8 +21,14 @@ does nothing; a later version is the first that can announce an update. The noti
 
 ## Version 0.8 (candidate, not published)
 
-**Candidate only.** Built by `.github/workflows/filemanager-candidate.yml`; the run is recorded
-here once it has passed. It is published only when the owner asks.
+**Candidate only; it is published only when the owner asks.** Workflow run 49552119628 on
+15 December 2026, commit `ed69a5c3`, passed at its first attempt: 111 unit tests, lint, the nine
+permissions, the signer, 25 emulator tests on Android 15 (19 of the screens, 4 of the engine, 2
+of the file chooser) and the update from the published 0.7 without removing it. Signed file
+`Smart-File-Manager-v0.8.apk`: 8,878,538 bytes, SHA-256
+`abe42851a2eea3787edaf6814015d5127413ff5db5044077c10c5e992e812f79`; artifact
+`Smart-File-Manager-0.8-candidate` (id 16886085608, zip SHA-256
+`33a04bf95351fd0aada97f62985f05c02a1bcd98d6b2e44cfd18ef829b6be7e3`), kept 30 days.
 
 The owner wrote on 15 December 2026, 18:36, with pictures of 0.7 on his phone (folder
 "Download", one `.zip` file ticked): the ticked file "hiding behind the option selection menu";
@@ -78,7 +84,12 @@ round of its own.)
 The permissions are the same nine. The update test of the workflow now starts from the
 published 0.7 (it started from 0.5).
 
-**Tested by the workflow:** see the run above. **Not tested:** nothing of 0.8 has been on a
+**Tested by the workflow (emulator, Android 15):** a copy, a move to the bin and a rename each
+show the green line with their own words; a row at the bottom of a folder of fifty files is
+ticked and then stands above the actions, with its name over them; a six-second H.264 video
+starts by itself, pauses, shows its length and its place in the folder, goes to the next one,
+and a file that only has a video's name says so and offers another app; the Wi-Fi page shows
+the block of other ways and the hotspot button. **Not tested:** nothing of 0.8 has been on a
 real phone or television. The video player has played one small H.264 file on an emulator
 only; which of a phone's own videos it plays depends on that phone's decoders. The hotspot way
 was not tried on any device: the emulator has no hotspot, and the claim rests on the address
