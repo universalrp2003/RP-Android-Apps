@@ -24,4 +24,12 @@ class LocalTest {
     assertFalse(target("person","slippers"))
     assertFalse(target("cabinet","trash box"))
  }
+ @Test fun feedback(){
+    assertTrue(possibleBin("basket","குப்பை தொட்டி"))
+    assertFalse(possibleBin("basket","leg"))
+    assertFalse(reliableReading("Air is everywhere",77))
+    assertFalse(reliableReading("aன் s2rr",95))
+    assertTrue(reliableReading("Air is everywhere",95))
+    assertEquals("இது என்ன",heardOnce("இது என்ன? இது என்ன?"))
+ }
 }

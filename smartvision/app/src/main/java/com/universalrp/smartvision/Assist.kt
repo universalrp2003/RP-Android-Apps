@@ -11,13 +11,13 @@ import android.content.SharedPreferences
 import java.util.concurrent.Executor
 
 private val families=listOf(
-    "bin|trash box|dustbin|trash can|garbage bin|waste bin|wastebasket|குப்பைத்தொட்டி|குப்பை தொட்டி",
-    "shoe|shoes|sandal|sandals|slipper|slippers|footwear|flip flops|செருப்பு|காலணி",
+    "bin|trash box|dustbin|trash can|garbage bin|waste bin|wastebasket|குப்பைத்தொட்டி|குப்பை தொட்டி|குப்பைத் தொட்டி|குப்பைத் தொட்டி|குப்ப தொட்டி",
+    "leg|legs|கால்|கால்கள்","shoe|shoes|sandal|sandals|slipper|slippers|footwear|flip flops|செருப்பு|காலணி",
     "phone|mobile|cell phone|smartphone|கைபேசி", "glasses|spectacles|eyeglasses|கண்ணாடி",
     "bucket|pail|வாளி","keys|key|keychain|சாவி","wallet|purse|பணப்பை"
 ).map{it.split('|')}
 internal fun target(label:String,q:String):Boolean{
-    val key=q.trim().lowercase();val text=label.trim().lowercase()
+    val key=q.trim().lowercase().replace("குப்பைத் தொட்டி","குப்பைத்தொட்டி");val text=label.trim().lowercase()
     return text.contains(key)||families.any{group->key in group && group.any{text==it||text.endsWith(" $it")}}
 }
 internal fun sample(b:Bitmap,x:Float,y:Float):Int{
@@ -58,3 +58,17 @@ internal fun preparePage(src:Bitmap,prefs:SharedPreferences):Bitmap{
         TextButton({invert=!invert;prefs.edit().putBoolean("invert",invert).apply()}){Text(tr("Invert","எதிர்நிறம்")+if(invert)" ✓" else "")}
     }
 }
+
+internal fun possibleBin(label:String,q:String):Boolean =
+    q.isNotBlank() && target("dustbin",q) && label.lowercase() in setOf("basket","plastic basket","laundry basket")
+
+internal fun reliableReading(text:String,score:Int):Boolean {
+    if(score<85 || text.count{it.isLetter()}<4)return false
+    val tokens=text.split(Regex("\\s+")).filter{it.isNotBlank()}
+    val odd=tokens.count{word->
+        val latin=word.any{it.lowercaseChar() in 'a'..'z'}
+        (latin && word.any{it.code in 0xb80..0xbff || it.isDigit()}) || word.any{it in "|{}~^"}
+    }
+    return odd*12<tokens.size
+}
+internal fun heardOnce(raw:String):String=raw.split(Regex("[?!.]+" )).map{it.trim()}.filter{it.isNotBlank()}.distinct().joinToString(". ").take(120)
