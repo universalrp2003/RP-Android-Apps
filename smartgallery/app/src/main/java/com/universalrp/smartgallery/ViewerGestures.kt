@@ -18,8 +18,9 @@ import android.graphics.Bitmap
 
 /** Fit mode pages with one finger. A pinch or a pan never turns the page on release. */
 @Composable
-fun ViewerBitmap(bitmap: Bitmap, label: String, tag: String, zoom: Float, setZoom: (Float) -> Unit) {
+fun ViewerBitmap(bitmap: Bitmap, label: String, tag: String, zoom: Float, setZoom: (Float) -> Unit, toggle: () -> Unit) {
     var pan by remember(label) { mutableStateOf(Offset.Zero) }
+    val tap by rememberUpdatedState(toggle)
     val scale by rememberUpdatedState(zoom)
     val change by rememberUpdatedState(setZoom)
     fun bound(offset: Offset, z: Float, width: Float, height: Float): Offset {
@@ -30,7 +31,7 @@ fun ViewerBitmap(bitmap: Bitmap, label: String, tag: String, zoom: Float, setZoo
     }
     LaunchedEffect(zoom) { if (zoom == 1f) pan = Offset.Zero }
     Box(Modifier.fillMaxSize().clipToBounds().pointerInput(label) {
-        detectTapGestures(onDoubleTap = { pan = Offset.Zero; change(if (scale > 1f) 1f else 2.5f) })
+        detectTapGestures(onTap = { tap() }, onDoubleTap = { pan = Offset.Zero; change(if (scale > 1f) 1f else 2.5f) })
     }.pointerInput(label) {
         awaitEachGesture {
             val start = awaitFirstDown(requireUnconsumed = false).position

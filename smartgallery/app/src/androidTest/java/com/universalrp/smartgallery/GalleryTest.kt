@@ -99,6 +99,8 @@ class GalleryTest {
             ui.waitUntil(10000) { ui.onAllNodesWithTag("photo").fetchSemanticsNodes().isNotEmpty() }
             ui.onNodeWithContentDescription("Favourite").performClick()
             ui.onNodeWithContentDescription("Edit").performClick()
+            ui.onNodeWithTag("cropFrame").assertIsDisplayed()
+            ui.onNodeWithText("Transform").performClick()
             ui.onNodeWithText("Rotate").performClick()
             ui.onNodeWithText("Square crop").performClick()
             ui.onNodeWithText("Free crop").performClick()

@@ -75,11 +75,22 @@ import kotlinx.coroutines.*
             }
         }
     }
+    var immersive by remember { mutableStateOf(false) }
+    DisposableEffect(immersive) {
+        val bars = androidx.core.view.WindowCompat.getInsetsController(host.window, host.window.decorView)
+        val mask = androidx.core.view.WindowInsetsCompat.Type.systemBars()
+        if (immersive) {
+            bars.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            bars.hide(mask)
+        }
+        onDispose { bars.show(mask) }
+    }
+    BackHandler(immersive) { immersive = false }
     if (edit && bitmap != null) {
         Editor(shot, bitmap!!, { edit = false }, refresh)
     } else {
         BackHandler(zoom > 1f) { zoom = 1f }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        if (!immersive) Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton({ open(null) }) { Icon(Icons.Default.ArrowBack, tr("Back", "பின்")) }
             Column(Modifier.weight(1f)) {
                 Text("${shot.date}   ·   ${index + 1} / ${items.size}")
@@ -116,7 +127,7 @@ import kotlinx.coroutines.*
                         setOnErrorListener { _, _, _ -> error = true; true }
                     } }, onRelease = { it.stopPlayback() }, update = {})
                     image != null -> ViewerBitmap(image, entry.name, if (active) "photo" else "neighbour",
-                        if (active) zoom else 1f, { if (active) zoom = it })
+                        if (active) zoom else 1f, { if (active) zoom = it }) { immersive = !immersive }
                     error -> Text(tr("Cannot display this file", "கோப்பைக் காட்ட முடியவில்லை"))
                     else -> coil.compose.AsyncImage(remember(entry) {
                         ImageRequest.Builder(host).data(entry.uri).size(320).memoryCacheKey("${entry.id}:${entry.modified}").build()
@@ -124,15 +135,16 @@ import kotlinx.coroutines.*
                 }
             }
         }
-        LazyRow(state = strip, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (!immersive) LazyRow(state = strip, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             items(items, key = { it.id }) { entry ->
                 val shape = RoundedCornerShape(10.dp)
                 Cover(entry, Modifier.size(54.dp).then(if (entry == shot) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, shape) else Modifier)
                     .clip(shape).clickable { playing = false; scope.launch { pager.scrollToPage(items.indexOf(entry)) } })
             }
         }
-        if (restoring) Button(trash, Modifier.fillMaxWidth()) { Text(tr("Restore", "மீட்டெடு")) }
-        else Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        if (immersive && shot.video) TextButton({ immersive = false }) { Text(tr("Show controls", "கட்டுப்பாடுகள்")) }
+        if (!immersive && restoring) Button(trash, Modifier.fillMaxWidth()) { Text(tr("Restore", "மீட்டெடு")) }
+        else if (!immersive) Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             IconButton({
                 val send = Intent(Intent.ACTION_SEND).setType(shot.type).putExtra(Intent.EXTRA_STREAM, shot.uri)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -239,7 +251,7 @@ internal fun ContentResolver.saveCopy(bitmap: Bitmap): android.net.Uri {
         val scale = minOf(1f, 900f / maxOf(source.width, source.height))
         Bitmap.createScaledBitmap(source, (source.width * scale).toInt().coerceAtLeast(1), (source.height * scale).toInt().coerceAtLeast(1), true)
     }
-    var tool by remember { mutableIntStateOf(0) }
+    var tool by remember { mutableIntStateOf(1) }
     val previewSpec = if (tool == 1) adjust.copy(cropX = 0f..1f, cropY = 0f..1f, caption = "", strokes = emptyList()) else adjust
     val preview by produceState(small, previewSpec) {
         value = withContext(Dispatchers.Default) { previewSpec.render(small) }

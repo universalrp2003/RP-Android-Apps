@@ -11,6 +11,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -121,10 +123,30 @@ internal val Tamil = compositionLocalOf { false }
     val restricted = permissions.take(2).any { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
     Onboarding(permissions, restricted) { revision++ }
     val access = rememberLauncherForActivityResult(RequestMultiplePermissions()) { revision++ }
+    var undoId by rememberSaveable { mutableStateOf<String?>(null) }
+    val snack = remember { SnackbarHostState() }
+    val undo = rememberLauncherForActivityResult(StartIntentSenderForResult()) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            undoId?.let { rememberBinEvent(listOf(it), true); opened = it }; revision++
+        }
+        undoId = null
+    }
+    var notice by remember { mutableStateOf<String?>(null) }
+    val moved = tr("Moved to bin", "குப்பைக்கு நகர்த்தப்பட்டது")
+    val undoLabel = tr("Undo", "மீட்டெடு")
+    LaunchedEffect(notice) {
+        val id = notice ?: return@LaunchedEffect
+        if (Build.VERSION.SDK_INT >= 30 && snack.showSnackbar(moved, undoLabel, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
+            undoId = id
+            runCatching { undo.launch(IntentSenderRequest.Builder(MediaStore.createTrashRequest(contentResolver, listOf(android.net.Uri.parse(id)), false)).build()) }
+        }
+        notice = null
+    }
     var afterTrash by rememberSaveable { mutableStateOf<String?>(null) }
     val trash = rememberLauncherForActivityResult(StartIntentSenderForResult()) {
         if (it.resultCode == android.app.Activity.RESULT_OK) {
             val removed = opened
+            if (removed != null) { rememberBinEvent(listOf(removed), category == 9); if (category != 9) notice = removed }
             opened = afterTrash
             shots = shots?.filterNot { item -> item.id == removed }
             revision++
@@ -138,9 +160,12 @@ internal val Tamil = compositionLocalOf { false }
         tr("Exact duplicates", "ஒரே கோப்புகள்"), tr("Similar photos", "ஒத்த படங்கள்"), tr("Possibly blurry", "மங்கலான படங்கள்"),
         tr("Recycle bin", "குப்பைத் தொட்டி"), tr("Private vault", "தனிப்பட்ட பெட்டகம்"))
     val today = LocalDate.now()
-    val items = remember(shots, tab, category, folder, query, favourites, today) {
+    var hidden by remember { mutableStateOf(prefs.getStringSet("hidden", emptySet()).orEmpty().toSet()) }
+    var calendar by remember { mutableStateOf(false) }
+    var selected by remember(tab, category, folder, query) { mutableStateOf(emptySet<String>()) }
+    val items = remember(shots, tab, category, folder, query, favourites, today, hidden) {
         shots.orEmpty().filter { s ->
-            (tab != 2 || s.id in favourites) && (folder == null || s.folder == folder) &&
+            (category == 9 || s.folder !in hidden) && (tab != 2 || s.id in favourites) && (folder == null || s.folder == folder) &&
                 (query.isBlank() || listOf(s.name, s.album, s.type, s.date.toString()).any { it.contains(query.trim(), true) }) &&
                 when (category) {
                     0 -> s.video
@@ -172,8 +197,13 @@ internal val Tamil = compositionLocalOf { false }
     }
     val nested = settings || folder != null || category >= 0 || search
     BackHandler(nested || tab != 0 || current >= 0) { if (current >= 0) opened = null else close() }
+    BackHandler(selected.isNotEmpty()) { selected = emptySet() }
+    if (calendar) CalendarPicker(shots.orEmpty().filter { it.folder !in hidden }.map { it.date }) { date ->
+        calendar = false
+        if (date != null) { query = date.toString(); search = true }
+    }
     val state = key(tab, category, folder, query) { rememberLazyGridState() }
-    Scaffold(bottomBar = {
+    Scaffold(snackbarHost = { SnackbarHost(snack) }, bottomBar = {
         if (!settings && current < 0) NavigationBar {
             names.forEachIndexed { i, label -> NavigationBarItem(tab == i, {
                 tab = i; folder = null; category = -1; query = ""; search = false
@@ -201,15 +231,26 @@ internal val Tamil = compositionLocalOf { false }
                 Text(title, Modifier.weight(1f).padding(start = 6.dp), style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (!settings) {
+                    if (tab == 0) IconButton({ calendar = true }) { Icon(Icons.Default.DateRange, tr("Calendar", "நாட்காட்டி")) }
+                    if (folder != null) TextButton({
+                        hidden = hidden + checkNotNull(folder)
+                        prefs.edit().putStringSet("hidden", hidden).apply(); folder = null
+                    }) { Text(tr("Hide album", "மறை")) }
                     if (!library && category != 10) IconButton({ search = !search; query = "" }) { Icon(Icons.Default.Search, tr("Search", "தேடு")) }
                     IconButton({ settings = true }) { Icon(Icons.Default.Settings, tr("Settings", "அமைப்புகள்")) }
                 }
             }
             if (settings) {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text("Smart Gallery   /   0.3", color = MaterialTheme.colorScheme.primary)
+                    Text("Smart Gallery   /   0.4", color = MaterialTheme.colorScheme.primary)
                     OutlinedButton(language) { Text(tr("தமிழ்", "English")) }
                     Preferences(mode, choose)
+                    if (hidden.isNotEmpty()) {
+                        Text(tr("Hidden albums · tap to show", "மறைத்த ஆல்பங்கள் · மீட்க தொடவும்"))
+                        hidden.forEach { id -> TextButton({ hidden = hidden - id; prefs.edit().putStringSet("hidden", hidden).apply() }) {
+                            Text(shots?.find { it.folder == id }?.album ?: id)
+                        } }
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(tr("AMOLED black", "AMOLED கருப்பு"), Modifier.weight(1f))
                         Switch(black, { changeBlack() })
@@ -222,6 +263,10 @@ internal val Tamil = compositionLocalOf { false }
                 }
                 return@Column
             }
+            if (selected.isNotEmpty()) SelectionBar(items.filter { it.id in selected }, shots.orEmpty(), category == 9) {
+                selected = emptySet(); revision++
+            }
+            if (category == 9 && selected.isEmpty()) BinPanel(shots.orEmpty()) { revision++ }
             if (search) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
                 placeholder = { Text(tr("Name, album, format or YYYY-MM", "பெயர், ஆல்பம், வகை அல்லது YYYY-MM")) })
             if (restricted) TextButton({ access.launch(permissions) }) {
@@ -248,9 +293,17 @@ internal val Tamil = compositionLocalOf { false }
                         else tr("No matching media", "ஊடகம் இல்லை"))
                 }
                 else -> {
-                    Timeline(items, albums, category, columns, state, today, {
+                    Timeline(items, albums, category, columns, state, today, selected, {
+                        if (selected.size < 2000) selected = selected + it
+                    }, {
                         folder = it; search = false; query = ""
-                    }, { opened = it })
+                    }, { id ->
+                        when {
+                            selected.isEmpty() -> opened = id
+                            id in selected -> selected = selected - id
+                            selected.size < 2000 -> selected = selected + id
+                        }
+                    })
                 }
             }
         }
@@ -258,12 +311,22 @@ internal val Tamil = compositionLocalOf { false }
 }
 
 @Composable private fun Timeline(items: List<Shot>, albums: Boolean, category: Int, columns: Int,
-    state: LazyGridState, today: LocalDate, enter: (String) -> Unit, view: (String) -> Unit) {
+    state: LazyGridState, today: LocalDate, selected: Set<String>, select: (String) -> Unit, enter: (String) -> Unit, view: (String) -> Unit) {
     val sections = remember(items, albums, category) { items.groupBy {
         if (albums) it.folder else if (category in 6..8) "scan" else if (category == 3) "size" else it.date.toString()
     } }
     val format = DateTimeFormatter.ofPattern("EEE, d MMM yyyy", Locale.forLanguageTag(tr("en", "ta")))
-    LazyVerticalGrid(GridCells.Fixed(if (albums) 2 else columns), state = state,
+    val selectMedia by rememberUpdatedState(select)
+    val drag = if (albums) Modifier else Modifier.pointerInput(state) {
+        fun hit(p: androidx.compose.ui.geometry.Offset) {
+            val key = state.layoutInfo.visibleItemsInfo.firstOrNull {
+                p.x >= it.offset.x && p.x < it.offset.x + it.size.width && p.y >= it.offset.y && p.y < it.offset.y + it.size.height
+            }?.key as? String
+            if (key != null && key.startsWith("content://")) selectMedia(key)
+        }
+        detectDragGesturesAfterLongPress(onDragStart = { hit(it) }) { change, _ -> change.consume(); hit(change.position) }
+    }
+    LazyVerticalGrid(GridCells.Fixed(if (albums) 2 else columns), modifier = drag, state = state,
         horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         sections.forEach { (key, batch) ->
             val first = batch.first()
@@ -284,7 +347,7 @@ internal val Tamil = compositionLocalOf { false }
                     Text("$label  ·  ${batch.size}", Modifier.padding(10.dp), fontWeight = FontWeight.Medium)
                 }
                 items(batch, key = { it.id }) { s ->
-                    Cover(s, Modifier.aspectRatio(1f).clip(RoundedCornerShape(9.dp)).clickable { view(s.id) })
+                    Cover(s, Modifier.aspectRatio(1f).then(if (s.id in selected) Modifier.border(5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(9.dp)) else Modifier).clip(RoundedCornerShape(9.dp)).clickable { view(s.id) })
                 }
             }
         }
