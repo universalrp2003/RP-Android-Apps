@@ -60,23 +60,44 @@ private suspend fun analyse(root: File, hidden: Boolean, duplicates: Boolean): L
     return matches
 }
 
+enum class AnalysisMode { LARGEST, DUPLICATES, TOP }
+private enum class Ranking { FILES, FOLDERS, APPS }
+
 @Composable
-fun AnalysisScreen(root: File) {
+fun AnalysisScreen(start: File, mode: AnalysisMode) {
     BackToPrevious()
-    var duplicates by remember { mutableStateOf(false) }
+    var root by remember(start) { mutableStateOf(start) }
+    var ranking by remember { mutableStateOf(Ranking.FILES) }
     val hidden = ui.showHidden
+    val top = mode == AnalysisMode.TOP
+    val title = when (mode) {
+        AnalysisMode.TOP -> tr("முதல் 10", "Top 10")
+        AnalysisMode.DUPLICATES -> tr("நகல்கள்", "Duplicate finder")
+        AnalysisMode.LARGEST -> tr("சேமிப்பக ஆய்வு", "Storage analyser")
+    }
     Column(Modifier.fillMaxSize()) {
-        Bar(root.name, { ui.pop() })
-        Wrap {
-            Pill(tr("பெரியவை", "Largest"), !duplicates) { duplicates = false }
-            Pill(tr("நகல்கள்", "Duplicates"), duplicates) { duplicates = true }
+        Bar(title, { ui.pop() })
+        if (top) Wrap {
+            Pill(tr("கோப்புகள்", "Files"), ranking == Ranking.FILES) { ranking = Ranking.FILES }
+            Pill(tr("கோப்புறைகள்", "Folders"), ranking == Ranking.FOLDERS) { ranking = Ranking.FOLDERS }
+            Pill(tr("செயலிகள்", "Apps"), ranking == Ranking.APPS) { ranking = Ranking.APPS }
         }
-        key(duplicates, root, hidden, ui.generation) {
+        if (ranking == Ranking.APPS) {
+            AppRanking()
+            return@Column
+        }
+        if (Hub.volumes.size > 1) Wrap {
+            for (volume in Hub.volumes) Pill(volumeName(volume), root == volume.root) { root = volume.root }
+        }
+        if (ranking == Ranking.FOLDERS) Text(tr("முதன்மைக் கோப்புறைகள்", "Top-level folders, including their contents"), Modifier.padding(12.dp))
+        key(root, hidden, ui.generation) {
+            val selected = root
             val rows by produceState<List<Item>?>(null) {
-                val mode = duplicates
-                value = withContext(Dispatchers.IO) { analyse(root, hidden, mode) }
+                value = withContext(Dispatchers.IO) { analyse(selected, hidden, mode == AnalysisMode.DUPLICATES) }
             }
-            val result = rows
+            val result = rows?.let { all ->
+                if (top) all.asSequence().filter { it.isDir == (ranking == Ranking.FOLDERS) }.take(10).toList() else all
+            }
             if (result == null) LinearProgressIndicator(Modifier.fillMaxWidth())
             else if (result.isEmpty()) Text(tr("எதுவும் இல்லை", "No matches"), Modifier.padding(16.dp))
             else LazyColumn(Modifier.weight(1f)) {

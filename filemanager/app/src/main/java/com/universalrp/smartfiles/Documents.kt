@@ -113,6 +113,7 @@ private fun office(file: File, page: Int): Preview = ZipFile(file).use { zip ->
 
 @Composable
 fun DocumentScreen(file: File) {
+    BackToPrevious()
     val context = LocalContext.current
     var password by remember(file) { mutableStateOf("") }
     var entered by remember(file) { mutableStateOf("") }
@@ -204,15 +205,14 @@ fun DocumentScreen(file: File) {
                     }
                     TextButton({ page++ }, enabled = page + 1 < preview.count) { Text("›") }
                 }
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                    if (preview.bitmap != null) BoxWithConstraints(Modifier.fillMaxWidth()) {
-                        val width = maxWidth * zoom
-                        Row(Modifier.horizontalScroll(rememberScrollState())) {
-                            Image(preview.bitmap.asImageBitmap(), file.name, Modifier.testTag("pdfRendered").width(width)
-                                .aspectRatio(preview.bitmap.width.toFloat() / preview.bitmap.height), contentScale = ContentScale.Fit)
+                if (preview.bitmap != null) {
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        ViewerBitmap(preview.bitmap, file.name, "pdfRendered", zoom, { zoom = it }, true) { delta ->
+                            page = (page + delta).coerceIn(0, preview.count - 1)
                         }
                     }
-                    else {
+                } else {
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                         Text(tr("உரை முன்னோட்டம்", "Text preview"), Modifier.padding(12.dp))
                         SelectionContainer { Text(preview.text, Modifier.padding(12.dp)) }
                     }

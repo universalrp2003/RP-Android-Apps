@@ -8,8 +8,6 @@ import android.media.MediaPlayer
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,14 +44,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -61,7 +55,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.universalrp.smartfiles.core.Category
@@ -126,40 +119,20 @@ fun PictureScreen(start: File) {
         failed = read == null
     }
     var zoom by remember(file) { mutableFloatStateOf(1f) }
-    var shift by remember(file) { mutableStateOf(Offset.Zero) }
-    var box by remember { mutableStateOf(IntSize.Zero) }
-    fun held(to: Offset, at: Float): Offset {
-        val x = box.width * (at - 1f) / 2f
-        val y = box.height * (at - 1f) / 2f
-        return Offset(to.x.coerceIn(-x, x), to.y.coerceIn(-y, y))
-    }
     val index = list.indexOfFirst { it.path == file.path }
     Column(Modifier.fillMaxSize()) {
         Bar(file.name, onBack = { ui.pop() }) {
             BarIcon(R.drawable.ic_open_with, tr("வேறு செயலியில் திற", "Open with"), "viewOpenWith") { openOutside(context, file, choose = true) }
         }
         Box(
-            Modifier.weight(1f).fillMaxWidth().background(Color.Black).clipToBounds().onSizeChanged { box = it }
-                .pointerInput(file) {
-                    detectTransformGestures { _, pan, change, _ ->
-                        val next = (zoom * change).coerceIn(1f, 8f)
-                        zoom = next
-                        shift = if (next == 1f) Offset.Zero else held(shift + pan, next)
-                    }
-                }
-                .pointerInput(file) {
-                    detectTapGestures(onDoubleTap = {
-                        if (zoom > 1f) { zoom = 1f; shift = Offset.Zero } else zoom = 2.5f
-                    })
-                },
+            Modifier.weight(1f).fillMaxWidth().background(Color.Black),
             contentAlignment = Alignment.Center,
         ) {
             val shown = picture
             when {
-                shown != null -> Image(
-                    shown.bitmap.asImageBitmap(), contentDescription = file.name, contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize().graphicsLayer(scaleX = zoom, scaleY = zoom, translationX = shift.x, translationY = shift.y).testTag("pictureShown"),
-                )
+                shown != null -> ViewerBitmap(shown.bitmap, file.name, "pictureShown", zoom, { zoom = it }, false) { step ->
+                    list.getOrNull(index + step)?.let { file = it }
+                }
                 failed -> Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(tr("இந்தப் படத்தை இங்கே காட்ட முடியவில்லை.", "This picture cannot be shown here."), color = Color.White, modifier = Modifier.testTag("pictureFailed"))
                     Button(onClick = { openOutside(context, file, choose = true) }) { Text(tr("வேறு செயலியில் திற", "Open with another app")) }
@@ -173,7 +146,7 @@ fun PictureScreen(start: File) {
         }
         // A remote control has no two fingers: these two buttons do what pinching does.
         Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.Center) {
-            TextButton(onClick = { zoom = (zoom / 1.5f).coerceAtLeast(1f); shift = if (zoom == 1f) Offset.Zero else held(shift, zoom) }, enabled = zoom > 1f, modifier = Modifier.testTag("pictureSmaller")) {
+            TextButton(onClick = { zoom = (zoom / 1.5f).coerceAtLeast(1f) }, enabled = zoom > 1f, modifier = Modifier.testTag("pictureSmaller")) {
                 Text(tr("சிறிதாக்கு", "Smaller"))
             }
             Spacer(Modifier.width(12.dp))

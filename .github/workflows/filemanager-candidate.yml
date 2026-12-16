@@ -75,6 +75,7 @@ jobs:
               'android.permission.POST_NOTIFICATIONS',
               'android.permission.WAKE_LOCK',
               # BiometricPrompt and its Android 8 fingerprint fallback.
+              'android.permission.PACKAGE_USAGE_STATS',
               'android.permission.USE_BIOMETRIC',
               'android.permission.USE_FINGERPRINT',
               # REQUEST_INSTALL_PACKAGES must not come back: 0.4 carried it and Google Play Protect

@@ -8,6 +8,10 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -210,7 +214,7 @@ class ScreensTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(context)
         com.tom_roush.pdfbox.pdmodel.PDDocument().use { doc ->
-            doc.addPage(com.tom_roush.pdfbox.pdmodel.PDPage())
+            repeat(2) { doc.addPage(com.tom_roush.pdfbox.pdmodel.PDPage()) }
             val policy = com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy(
                 "owner-fixture", "reader-fixture", com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission())
             policy.encryptionKeyLength = 128
@@ -226,6 +230,13 @@ class ScreensTest {
         type("pdfPassword", "reader-fixture")
         tap("pdfUnlock")
         await("pdfRendered")
+        node("pdfRendered").performTouchInput { swipeUp() }
+        awaitThat { shows("2 / 2") }
+        node("pdfRendered").performTouchInput { swipeDown() }
+        awaitThat { shows("1 / 2") }
+        back()
+        await("row:protected.pdf")
+        assertEquals(dir.path, ui.current!!.path)
         assertTrue(original.contentEquals(pdf.readBytes()))
     }
 
@@ -460,6 +471,10 @@ class ScreensTest {
         await("pictureShown")
         awaitThat { shows("40 × 30") }
         awaitThat { shows("1 / 3") }
+        node("pictureShown").performTouchInput { swipeLeft() }
+        awaitThat { shows("64 × 30") }
+        node("pictureShown").performTouchInput { swipeRight() }
+        awaitThat { shows("40 × 30") }
         tap("pictureLarger")
         tap("pictureSmaller")
         tap("viewNext")
@@ -604,7 +619,7 @@ class ScreensTest {
     @Test fun theToolsStandInTheGridAndHomeStaysWhereItWas() {
         await("volume:primary")
         assertFalse(shows("வகைகளும் கருவிகளும்"))
-        for (tag in listOf("recent", "openBin", "openWifi", "openTasks", "homeSettings")) await(tag)
+        for (tag in listOf("recent", "openBin", "openWifi", "openTasks", "homeSettings", "analyse", "duplicates", "topTen")) await(tag)
         tapScrolled("openBin")
         await("binKeeps")
         back()

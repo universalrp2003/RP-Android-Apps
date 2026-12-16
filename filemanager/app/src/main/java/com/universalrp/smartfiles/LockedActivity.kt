@@ -1,7 +1,6 @@
 package com.universalrp.smartfiles
 
 import android.os.Bundle
-import android.view.WindowManager.LayoutParams.FLAG_SECURE
 import android.widget.Toast
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
@@ -22,6 +21,8 @@ abstract class LockedActivity : FragmentActivity() {
     private var enabled by mutableStateOf(false)
     private val methods = BIOMETRIC_WEAK or DEVICE_CREDENTIAL
     private lateinit var prompt: BiometricPrompt
+    private var prompting = false
+    private var retry by mutableStateOf(false)
     private var leftAt: Long? = null
     private var requestedSetting: Boolean? = null
 
@@ -29,14 +30,13 @@ abstract class LockedActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         enabled = Hub.store.biometricLock
         locked = enabled
-        if (enabled) window.addFlags(FLAG_SECURE)
         prompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this), object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                prompting = false
                 if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) return
                 requestedSetting?.let {
                     enabled = it
                     Hub.store.biometricLock = it
-                    if (it) window.addFlags(FLAG_SECURE) else window.clearFlags(FLAG_SECURE)
                 }
                 requestedSetting = null
                 locked = false
@@ -44,6 +44,8 @@ abstract class LockedActivity : FragmentActivity() {
             }
 
             override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                prompting = false
+                retry = locked
                 requestedSetting = null
                 Toast.makeText(this@LockedActivity, errString, Toast.LENGTH_SHORT).show()
             }
@@ -53,13 +55,18 @@ abstract class LockedActivity : FragmentActivity() {
     override fun onStart() {
         super.onStart()
         enabled = Hub.store.biometricLock
-        if (enabled) window.addFlags(FLAG_SECURE)
         val elapsed = leftAt?.let { android.os.SystemClock.elapsedRealtime() - it }
         locked = enabled && (elapsed == null || elapsed >= Hub.store.lockSeconds * 1000L)
         leftAt = null
     }
 
+    override fun onPostResume() {
+        super.onPostResume()
+        if (locked && !prompting && !retry) authenticate()
+    }
+
     override fun onStop() {
+        retry = false
         if (enabled && !locked) {
             leftAt = android.os.SystemClock.elapsedRealtime()
             locked = true
@@ -69,9 +76,12 @@ abstract class LockedActivity : FragmentActivity() {
 
     private fun authenticate(setting: Boolean? = null) {
         if (BiometricManager.from(this).canAuthenticate(methods) != BiometricManager.BIOMETRIC_SUCCESS) {
+            retry = locked
             Toast.makeText(this, tr("முதலில் திரைப் பூட்டை அமைக்கவும்", "Set up a screen lock in Android Settings first"), Toast.LENGTH_LONG).show()
             return
         }
+        prompting = true
+        retry = false
         requestedSetting = setting
         prompt.authenticate(BiometricPrompt.PromptInfo.Builder()
             .setTitle(tr("ஸ்மார்ட் கோப்பு மேலாளர்", "Smart File Manager"))
@@ -103,7 +113,7 @@ abstract class LockedActivity : FragmentActivity() {
         if (!locked) content() else {
             Surface(Modifier.fillMaxSize()) {
                 Box(contentAlignment = Alignment.Center) {
-                    Button({ authenticate() }) { Text(tr("திறக்கவும்", "Unlock")) }
+                    if (retry) Button({ authenticate() }) { Text(tr("மீண்டும் முயலவும்", "Try again")) }
                 }
             }
         }

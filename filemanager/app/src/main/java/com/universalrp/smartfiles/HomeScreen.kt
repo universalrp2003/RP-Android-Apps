@@ -156,6 +156,13 @@ fun HomeScreen() {
                 if (active > 0) tr("$active நடக்கிறது", "$active running") else tr("எதுவும் இல்லை", "None running")) { ui.push(Screen.Tasks) })
             cells.add(HomeCell("homeSettings", R.drawable.ic_settings, Color(0xFF00796B), tr("அமைப்புகள்", "Settings"),
                 tr("மொழி, நிறம்", "Language, colours")) { ui.push(Screen.Settings) })
+            val primary = volumes.firstOrNull { it.primary }?.root ?: android.os.Environment.getExternalStorageDirectory()
+            cells.add(HomeCell("analyse", R.drawable.ic_analyse, Color(0xFF00695C), tr("சேமிப்பக ஆய்வு", "Storage analyser"),
+                tr("இடப் பயன்பாடு", "Space used")) { ui.push(Screen.Analysis(primary)) })
+            cells.add(HomeCell("duplicates", R.drawable.ic_copy, Color(0xFF5E35B1), tr("நகல்கள்", "Duplicate finder"),
+                tr("ஒரே உள்ளடக்கம்", "Identical files")) { ui.push(Screen.Analysis(primary, AnalysisMode.DUPLICATES)) })
+            cells.add(HomeCell("topTen", R.drawable.ic_rank, Color(0xFFC44419), tr("முதல் 10", "Top 10"),
+                tr("அதிக இடம்", "Largest items")) { ui.push(Screen.Analysis(primary, AnalysisMode.TOP)) })
             for (row in cells.chunked(3)) {
                 Row(Modifier.fillMaxWidth()) {
                     for (cell in row) BadgeCell(Modifier.weight(1f), cell)
