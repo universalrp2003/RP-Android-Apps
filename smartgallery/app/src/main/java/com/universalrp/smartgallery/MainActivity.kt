@@ -102,6 +102,7 @@ internal val Tamil = compositionLocalOf { false }
     }
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable private fun MainActivity.Browser(colors:(Boolean,Int)->Unit, mode: Int, choose: (Int) -> Unit, columns: Int, black: Boolean, changeColumns: (Int) -> Unit,
     changeBlack: () -> Unit, language: () -> Unit) {
     val prefs = remember { getSharedPreferences("gallery", 0) }
@@ -119,12 +120,28 @@ internal val Tamil = compositionLocalOf { false }
     var shots by remember(scanMode) { mutableStateOf<List<Shot>?>(null) }
     var failed by remember { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { revision++ }
+    var refreshing by remember { mutableStateOf(false) }
+    DisposableEffect(scanMode, opened) {
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        val reload = Runnable { revision++ }
+        val observer = object : android.database.ContentObserver(main) {
+            override fun onChange(selfChange: Boolean) {
+                main.removeCallbacks(reload)
+                main.postDelayed(reload, 350)
+            }
+        }
+        if (opened == null && scanMode !in 6..8) {
+            contentResolver.registerContentObserver(android.net.Uri.parse("content://media"), true, observer)
+        }
+        onDispose { contentResolver.unregisterContentObserver(observer); main.removeCallbacks(reload) }
+    }
     LaunchedEffect(revision, scanMode) {
         failed = false
         shots = try { withContext(Dispatchers.IO) { val all = contentResolver.library(scanMode == 9)
             if (scanMode in 6..8) contentResolver.scan(all, scanMode) else all } }
         catch (e: CancellationException) { throw e }
         catch (_: Exception) { failed = true; emptyList() }
+        refreshing = false
     }
     val permissions = when {
         Build.VERSION.SDK_INT >= 34 -> arrayOf(READ_MEDIA_IMAGES, READ_MEDIA_VIDEO, READ_MEDIA_VISUAL_USER_SELECTED)
@@ -280,7 +297,7 @@ internal val Tamil = compositionLocalOf { false }
             }
             if (settings) {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text("Smart Gallery   /   0.7", color = MaterialTheme.colorScheme.primary)
+                    Text("Smart Gallery   /   0.8", color = MaterialTheme.colorScheme.primary)
                     OutlinedButton(language) { Text(tr("தமிழ்", "English")) }
                     GuideLinks()
                     Preferences(mode, choose)
@@ -327,6 +344,10 @@ internal val Tamil = compositionLocalOf { false }
             if (restricted) TextButton({ access.launch(permissions) }) {
                 Text(tr("Allow all photos and videos", "படங்கள் மற்றும் காணொளிகளைத் தேர்ந்தெடு"))
             }
+            androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+                isRefreshing = refreshing, onRefresh = { refreshing = true; revision++ },
+                modifier = Modifier.fillMaxSize()
+            ) {
             when {
                 category == 20 -> FolderTree(items) { tab=1; category=-1; folder=it; search=false; query="" }
                 category == 11 -> StorageReport(items)
@@ -345,7 +366,7 @@ internal val Tamil = compositionLocalOf { false }
                     }
                     TextButton({ revision++ }) { Text(tr("Refresh library", "புதுப்பி")) }
                 }
-                items.isEmpty() -> Box(Modifier.fillMaxSize(), Alignment.Center) {
+                items.isEmpty() -> Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Alignment.Center) {
                     Text(if (tab == 2 && !search) tr("Tap the heart on a photo to save it here.", "விருப்பப் படத்தில் இதயத்தைத் தொடவும்.")
                         else tr("No matching media", "ஊடகம் இல்லை"))
                 }
@@ -363,6 +384,7 @@ internal val Tamil = compositionLocalOf { false }
                         }
                     })
                     if (sort == 0 && !albums && items.size > 40 && category !in 3..8) DateRail(items, state)
+                    }
                     }
                 }
             }

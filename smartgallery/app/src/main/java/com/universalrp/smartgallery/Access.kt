@@ -108,6 +108,7 @@ class OpenPhoto : ProtectedActivity() {
     if (welcome) AlertDialog({}, title = { Text(tr("Welcome to Smart Gallery","ஸ்மார்ட் கேலரிக்கு வரவேற்கிறோம்")) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             PrivacyStatement()
+            GuideLinks(welcome = true)
             Spacer(Modifier.height(12.dp))
             Text(tr("Next, choose which photos and videos to show. Find the full guide in Settings.","அடுத்து காட்ட வேண்டிய படங்கள் மற்றும் காணொளிகளைத் தேர்ந்தெடுக்கவும். அமைப்புகளில் வழிகாட்டி உள்ளது."))
         }
