@@ -132,7 +132,7 @@ object SherpaVoiceManager {
         alreadyDownloaded: Long, context: Context, inputs: List<android.net.Uri>,
     ): Long {
         val outFile = File(targetDir, spec.fileName)
-        val input = if (inputs.isEmpty() || spec.fileName == "espeak-ng-data.zip") context.assets.open("voices/" + spec.fileName)
+        val input = if (inputs.isEmpty() || (spec.fileName == "espeak-ng-data.zip" && !context.packageName.endsWith(".lite"))) context.assets.open("voices/" + spec.fileName)
         else requireNotNull(context.contentResolver.openInputStream(inputs.single { uri ->
             context.contentResolver.openAssetFileDescriptor(uri,"r")?.use { it.length == spec.bytes } == true
         }))

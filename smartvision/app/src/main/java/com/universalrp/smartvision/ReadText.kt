@@ -17,7 +17,7 @@ import org.json.JSONArray
 import java.io.ByteArrayOutputStream
 
 @Suppress("SetJavaScriptEnabled")
-@Composable internal fun ReadText(photo: Bitmap, speak: (String)->Unit, stop:()->Unit, busy:()->Boolean, close: () -> Unit) {
+@Composable internal fun ReadText(photo: Bitmap, speak: (String)->Unit, stop:()->Unit, busy:()->Boolean, autoplay:Boolean=false, close: () -> Unit) {
     var result by remember { mutableStateOf<String?>(null) }
     var web by remember { mutableStateOf<WebView?>(null) }
     val clipboard = LocalClipboardManager.current
@@ -35,6 +35,7 @@ import java.io.ByteArrayOutputStream
     var index by remember {mutableIntStateOf(0)}
     var reading by remember {mutableStateOf(false)}
     val lines=remember(result){result.orEmpty().split(Regex("(?<=[.!?])\\s+|\\n+")).filter{it.isNotBlank()}}
+    LaunchedEffect(result){if(autoplay && !result.isNullOrBlank() && result!="OCR timed out") reading=true}
     val ctx=androidx.compose.ui.platform.LocalContext.current
     val save=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/plain")){uri-> if(uri!=null) runCatching{ctx.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use{it.write(result.orEmpty())}} }
     DisposableEffect(Unit){onDispose{stop()}}

@@ -23,8 +23,10 @@ internal fun overlap(a:FloatArray,b:FloatArray):Float {
 internal fun combine(a:List<OverlayView.Obj>,b:List<OverlayView.Obj>,strict:Boolean):List<OverlayView.Obj>{
     fun key(s:String)=when(s.lowercase()){ "man","woman","child"->"person";"sofa"->"couch";"mobile phone","phone"->"cell phone";else->s.lowercase() }
     fun same(x:OverlayView.Obj,y:OverlayView.Obj)=key(x.name)==key(y.name)&&overlap(x.box,y.box)>.3f
-    if(strict) return a.filter{x->b.any{same(x,it)}}
-    return a+b.filter{x->a.none{same(x,it)}}
+    val candidates=if(strict) (a.filter{x->b.any{same(x,it)}}+b.filter{x->a.any{same(x,it)}}) else a+b
+    val kept=mutableListOf<OverlayView.Obj>()
+    for(x in candidates.sortedByDescending{it.score}) if(kept.none{same(x,it)}) kept.add(x)
+    return kept
 }
 private val corners=listOf(Offset.Zero,Offset(1f,0f),Offset(1f,1f),Offset(0f,1f))
 internal fun detectSheet(image: Bitmap): List<Offset> {

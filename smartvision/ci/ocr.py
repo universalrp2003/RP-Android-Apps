@@ -57,3 +57,7 @@ fetch('https://storage.googleapis.com/download.tensorflow.org/models/tflite/task
 model=root.parent/'embedding.tflite'
 subprocess.run(['curl','-fsSL','--retry','2','https://storage.googleapis.com/mediapipe-models/image_embedder/mobilenet_v3_small/float32/1/mobilenet_v3_small.tflite','-o',str(model)],check=True)
 print('::notice::embedding '+hashlib.sha256(model.read_bytes()).hexdigest())
+with (root.parent/'checksums.txt').open('w') as out:
+    for f in sorted(root.parent.rglob('*')):
+        if f.is_file() and f.name!='checksums.txt':
+            print(hashlib.sha256(f.read_bytes()).hexdigest(),f.relative_to(root.parent),file=out)
