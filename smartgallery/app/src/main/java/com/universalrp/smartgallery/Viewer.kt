@@ -20,6 +20,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.pager.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,6 +45,11 @@ import kotlinx.coroutines.*
     star: () -> Unit, trash: () -> Unit, refresh: () -> Unit) {
     val shot = items[index]
     val host = androidx.activity.compose.LocalActivity.current as MainActivity
+    val pager = key(items) { rememberPagerState(initialPage = index) { items.size } }
+    val latestOpen by rememberUpdatedState(open)
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.settledPage }.collect { page -> items.getOrNull(page)?.let { latestOpen(it.id) } }
+    }
     val strip = rememberLazyListState(index)
     LaunchedEffect(index) { strip.animateScrollToItem((index - 2).coerceAtLeast(0)) }
     val scope = rememberCoroutineScope()
@@ -53,81 +59,93 @@ import kotlinx.coroutines.*
         if (playing) {
             delay(prefs.getInt("interval", 4) * 1000L)
             val next = (1 until items.size).asSequence().map { items[(index + it) % items.size] }.firstOrNull { !it.video }
-            if (next == null) playing = false else open(next.id)
+            if (next == null) playing = false else pager.scrollToPage(items.indexOf(next))
         }
     }
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_PAUSE) { playing = false }
-    key(shot) {
-        var edit by remember { mutableStateOf(false) }
-        var info by remember { mutableStateOf(false) }
-        var zoom by remember { mutableFloatStateOf(1f) }
-        var error by remember { mutableStateOf(false) }
-        val bitmap by produceState<Bitmap?>(null, shot) {
+    var edit by remember(shot) { mutableStateOf(false) }
+    var info by remember { mutableStateOf(false) }
+    var zoom by remember(shot) { mutableFloatStateOf(1f) }
+    val bitmap by key(shot) {
+        produceState<Bitmap?>(null, shot) {
             if (!shot.video) {
                 val request = ImageRequest.Builder(host).data(shot.uri).allowHardware(false)
                     .memoryCacheKey("full:${shot.id}:${shot.modified}").size(3072, 3072).scale(Scale.FIT).build()
                 value = (host.loader.execute(request).drawable as? BitmapDrawable)?.bitmap
-                error = value == null
             }
         }
-        if (edit && bitmap != null) {
-            Editor(shot, bitmap!!, { edit = false }, refresh)
-        } else {
-            BackHandler(zoom > 1f) { zoom = 1f }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton({ open(null) }) { Icon(Icons.Default.ArrowBack, tr("Back", "பின்")) }
-                Column(Modifier.weight(1f)) {
-                    Text("${shot.date}   ·   ${index + 1} / ${items.size}")
-                    Text(shot.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
+    }
+    if (edit && bitmap != null) {
+        Editor(shot, bitmap!!, { edit = false }, refresh)
+    } else {
+        BackHandler(zoom > 1f) { zoom = 1f }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton({ open(null) }) { Icon(Icons.Default.ArrowBack, tr("Back", "பின்")) }
+            Column(Modifier.weight(1f)) {
+                Text("${shot.date}   ·   ${index + 1} / ${items.size}")
+                Text(shot.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
+            }
+            IconButton({ playing = false; info = true }) { Icon(Icons.Default.Info, tr("Details", "விவரம்")) }
+            if (!shot.video && !restoring) WallpaperMenu(bitmap) { playing = false }
+        }
+        if (info) PhotoDetails(shot, index, items.size, { info = false }) { page -> scope.launch { pager.scrollToPage(page) } }
+        HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f), beyondViewportPageCount = 1,
+            userScrollEnabled = zoom == 1f, key = { items[it].id }) { page ->
+            val entry = items[page]
+            val active = index == page
+            var error by remember(entry) { mutableStateOf(false) }
+            val screen by produceState<Bitmap?>(null, entry) {
+                if (!entry.video) {
+                    val request = ImageRequest.Builder(host).data(entry.uri).allowHardware(false)
+                        .memoryCacheKey("screen:${entry.id}:${entry.modified}").size(1440,1440).scale(Scale.FIT).build()
+                    value = (host.loader.execute(request).drawable as? BitmapDrawable)?.bitmap
+                    error = value == null
                 }
-                IconButton({ info = true }) { Icon(Icons.Default.Info, tr("Details", "விவரம்")) }
             }
-            if (info) AlertDialog({ info = false }, confirmButton = { TextButton({ info = false }) { Text("OK") } },
-                title = { Text(shot.name) }, text = { Text("${shot.album}\n${shot.type}\n${android.text.format.Formatter.formatFileSize(host, shot.bytes)}\n${shot.date}") })
-            val opacity = remember { androidx.compose.animation.core.Animatable(if (playing && prefs.getBoolean("fade", true)) 0f else 1f) }
-            LaunchedEffect(bitmap, error) {
-                if (bitmap != null || error) opacity.animateTo(1f, androidx.compose.animation.core.tween(500))
-            }
-            Box(Modifier.fillMaxWidth().weight(1f).graphicsLayer { this.alpha = opacity.value }, Alignment.Center) {
+            val image = if (active && zoom > 1f) bitmap ?: screen else screen ?: bitmap.takeIf { active }
+            val opacity by androidx.compose.animation.core.animateFloatAsState(
+                if (playing && prefs.getBoolean("fade", true) && !active) 0f else 1f)
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = opacity }, Alignment.Center) {
                 when {
-                    error -> Text(tr("Cannot display this file", "கோப்பைக் காட்ட முடியவில்லை"))
-                    shot.video -> AndroidView(factory = { context -> VideoView(context).apply {
-                        setVideoURI(shot.uri)
+                    entry.video && active && !error -> AndroidView(factory = { context -> VideoView(context).apply {
+                        setVideoURI(entry.uri)
                         setMediaController(MediaController(context))
                         setOnPreparedListener { seekTo(1) }
                         setOnErrorListener { _, _, _ -> error = true; true }
                     } }, onRelease = { it.stopPlayback() }, update = {})
-                    bitmap != null -> ViewerBitmap(bitmap!!, shot.name, "photo", zoom, { zoom = it }, false) { delta ->
-                        items.getOrNull(index + delta)?.let { open(it.id) }
-                    }
-                    else -> CircularProgressIndicator()
+                    image != null -> ViewerBitmap(image, entry.name, if (active) "photo" else "neighbour",
+                        if (active) zoom else 1f, { if (active) zoom = it })
+                    error -> Text(tr("Cannot display this file", "கோப்பைக் காட்ட முடியவில்லை"))
+                    else -> coil.compose.AsyncImage(remember(entry) {
+                        ImageRequest.Builder(host).data(entry.uri).size(320).memoryCacheKey("${entry.id}:${entry.modified}").build()
+                    }, null, host.loader, Modifier.fillMaxSize())
                 }
             }
-            LazyRow(state = strip, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                items(items, key = { it.id }) { entry ->
-                    val shape = RoundedCornerShape(10.dp)
-                    Cover(entry, Modifier.size(54.dp).then(if (entry == shot) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, shape) else Modifier)
-                        .clip(shape).clickable { open(entry.id) })
-                }
+        }
+        LazyRow(state = strip, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            items(items, key = { it.id }) { entry ->
+                val shape = RoundedCornerShape(10.dp)
+                Cover(entry, Modifier.size(54.dp).then(if (entry == shot) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, shape) else Modifier)
+                    .clip(shape).clickable { playing = false; scope.launch { pager.scrollToPage(items.indexOf(entry)) } })
             }
-            if (restoring) Button(trash, Modifier.fillMaxWidth()) { Text(tr("Restore", "மீட்டெடு")) }
-            else Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                IconButton({
-                    val send = Intent(Intent.ACTION_SEND).setType(shot.type).putExtra(Intent.EXTRA_STREAM, shot.uri)
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    host.startActivity(Intent.createChooser(send, null))
-                }) { Icon(Icons.Default.Share, tr("Share", "பகிர்")) }
-                IconToggleButton(starred, { star() }) {
-                    Icon(if (starred) Icons.Default.Favorite else Icons.Default.FavoriteBorder, tr("Favourite", "விருப்பம்"))
-                }
-                if (bitmap != null && Build.VERSION.SDK_INT >= 29) IconButton({ playing = false; edit = true }) { Icon(Icons.Default.Edit, tr("Edit", "திருத்து")) }
-                bitmap?.let { image ->
-                    IconButton({ playing = !playing }) { Icon(if (playing) Icons.Default.Close else Icons.Default.PlayArrow, tr("Slideshow", "படத் தொடர்")) }
-                    IconButton({ playing = false; host.protect(image, scope) }) { Icon(Icons.Default.Lock, tr("Encrypt JPEG copy", "மறையாக்க நகல்")) }
-                    TextButton({ playing = false; scope.launch { host.cleanShare(image) } }) { Text(tr("Private share", "பாதுகாப்பாகப் பகிர்")) }
-                }
-                if (Build.VERSION.SDK_INT >= 30) IconButton(trash) { Icon(Icons.Default.Delete, tr("Move to trash", "குப்பைக்கு நகர்த்து")) }
+        }
+        if (restoring) Button(trash, Modifier.fillMaxWidth()) { Text(tr("Restore", "மீட்டெடு")) }
+        else Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+            IconButton({
+                val send = Intent(Intent.ACTION_SEND).setType(shot.type).putExtra(Intent.EXTRA_STREAM, shot.uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                host.startActivity(Intent.createChooser(send, null))
+            }) { Icon(Icons.Default.Share, tr("Share", "பகிர்")) }
+            IconToggleButton(starred, { star() }) {
+                Icon(if (starred) Icons.Default.Favorite else Icons.Default.FavoriteBorder, tr("Favourite", "விருப்பம்"))
             }
+            if (!shot.video && Build.VERSION.SDK_INT >= 29) IconButton({ playing = false; edit = true }, enabled = bitmap != null) { Icon(Icons.Default.Edit, tr("Edit", "திருத்து")) }
+            bitmap?.let { image ->
+                IconButton({ playing = !playing }) { Icon(if (playing) Icons.Default.Close else Icons.Default.PlayArrow, tr("Slideshow", "படத் தொடர்")) }
+                IconButton({ playing = false; host.protect(image, scope) }) { Icon(Icons.Default.Lock, tr("Encrypt JPEG copy", "மறையாக்க நகல்")) }
+                TextButton({ playing = false; scope.launch { host.cleanShare(image) } }) { Text(tr("Private share", "பாதுகாப்பாகப் பகிர்")) }
+            }
+            if (Build.VERSION.SDK_INT >= 30) IconButton(trash) { Icon(Icons.Default.Delete, tr("Move to trash", "குப்பைக்கு நகர்த்து")) }
         }
     }
 }
@@ -220,11 +238,11 @@ internal fun ContentResolver.saveCopy(bitmap: Bitmap): android.net.Uri {
         val scale = minOf(1f, 900f / maxOf(source.width, source.height))
         Bitmap.createScaledBitmap(source, (source.width * scale).toInt().coerceAtLeast(1), (source.height * scale).toInt().coerceAtLeast(1), true)
     }
-    val preview by produceState(small, adjust) {
-        val spec = adjust
-        value = withContext(Dispatchers.Default) { spec.render(small) }
-    }
     var tool by remember { mutableIntStateOf(0) }
+    val previewSpec = if (tool == 1) adjust.copy(cropX = 0f..1f, cropY = 0f..1f, caption = "", strokes = emptyList()) else adjust
+    val preview by produceState(small, previewSpec) {
+        value = withContext(Dispatchers.Default) { previewSpec.render(small) }
+    }
     var brush by remember { mutableFloatStateOf(.015f) }
     var warning by remember { mutableStateOf(false) }
     val host = androidx.activity.compose.LocalActivity.current as MainActivity
@@ -270,7 +288,7 @@ internal fun ContentResolver.saveCopy(bitmap: Bitmap): android.net.Uri {
         }
         Button({ save(false) }, enabled = !busy) { Text(tr("Save copy", "நகல் சேமி")) }
     }
-    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(6.dp), contentAlignment = Alignment.Center) {
         val ratio = preview.width.toFloat() / preview.height
         val width = minOf(maxWidth, maxHeight * ratio)
         Image(preview.asImageBitmap(), null, Modifier.size(width, width / ratio).pointerInput(tool) {
@@ -287,6 +305,7 @@ internal fun ContentResolver.saveCopy(bitmap: Bitmap): android.net.Uri {
                 }
             }
         })
+        if (tool == 1) CropFrame(Modifier.size(width, width / ratio), adjust) { adjust = it }
     }
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(tr("Transform", "மாற்றம்"), tr("Free crop", "விருப்ப வெட்டு"), tr("Adjust", "சீரமை"), tr("Text", "உரை"),
@@ -306,8 +325,18 @@ internal fun ContentResolver.saveCopy(bitmap: Bitmap): android.net.Uri {
                 Text(tr("Copies: JPEG · up to 3072 px · transparent areas become black", "JPEG · அதிகபட்சம் 3072 px · வெளிப்படை பகுதிகள் கருப்பாகும்"))
             }
             1 -> {
-                Text(tr("Left / right", "இடது / வலது")); RangeSlider(adjust.cropX, { if (it.endInclusive - it.start >= .03f) adjust = adjust.copy(cropX = it) })
-                Text(tr("Top / bottom", "மேல் / கீழ்")); RangeSlider(adjust.cropY, { if (it.endInclusive - it.start >= .03f) adjust = adjust.copy(cropY = it) })
+                Text(tr("Drag corners or edges to resize · drag inside to move", "மூலைகளை இழுக்கவும் · உள்ளே இழுத்து நகர்த்தவும்"))
+                Row(Modifier.horizontalScroll(rememberScrollState())) {
+                    TextButton({ adjust = adjust.copy(cropX = 0f..1f, cropY = 0f..1f, square = false) }) { Text(tr("Full", "முழு")) }
+                    for ((w,h) in listOf(1 to 1, 4 to 3, 3 to 4, 16 to 9, 9 to 16)) {
+                        TextButton({
+                            val ratio = (w.toFloat() / h) * preview.height / preview.width
+                            val dx = minOf(1f, ratio) / 2; val dy = minOf(1f, 1f / ratio) / 2
+                            adjust = adjust.copy(cropX = (.5f-dx)..(.5f+dx), cropY = (.5f-dy)..(.5f+dy))
+                        }) { Text("$w:$h") }
+                    }
+                }
+                Button({ tool = 0 }) { Text(tr("Apply crop", "வெட்டைச் செய்")) }
             }
             2 -> {
                 Row {

@@ -49,6 +49,39 @@ class GalleryTest {
         } finally { resolver.delete(first, null, null) }
     }
 
+    @Test fun swipeDetailsAndWallpaperChoices() {
+        val resolver = ui.activity.contentResolver
+        val image = Bitmap.createBitmap(320, 200, Bitmap.Config.ARGB_8888)
+        val uris = mutableListOf<android.net.Uri>()
+        try {
+            for (color in listOf(Color.YELLOW, Color.BLUE, Color.GREEN)) {
+                image.eraseColor(color)
+                uris.add(resolver.saveCopy(image))
+            }
+            val shots = resolver.library().filter { it.name.startsWith("SmartGallery_") }
+            ui.activityRule.scenario.recreate()
+            ui.waitUntil(10000) { ui.onAllNodesWithContentDescription(shots[0].name).fetchSemanticsNodes().isNotEmpty() }
+            ui.onNodeWithContentDescription(shots[0].name).performClick()
+            fun swipe(left: Boolean, name: String) {
+                ui.waitUntil(10000) { ui.onAllNodesWithTag("photo").fetchSemanticsNodes().isNotEmpty() }
+                ui.onNodeWithTag("photo").performTouchInput { if (left) swipeLeft() else swipeRight() }
+                ui.waitUntil(10000) { ui.onAllNodesWithText(name).fetchSemanticsNodes().isNotEmpty() }
+            }
+            swipe(true, shots[1].name)
+            swipe(false, shots[0].name)
+            ui.onNodeWithContentDescription("Set wallpaper").performClick()
+            ui.onNodeWithText("Home screen").assertExists()
+            ui.onNodeWithText("Lock screen").assertExists()
+            ui.onNodeWithText("Both screens").assertExists()
+            androidx.test.espresso.Espresso.pressBack()
+            ui.onNodeWithContentDescription("Details").performClick()
+            ui.waitUntil(10000) { ui.onAllNodesWithText("File information").fetchSemanticsNodes().isNotEmpty() }
+            ui.onNodeWithText("image/jpeg").assertExists()
+            ui.onNodeWithContentDescription("Next").performClick()
+            ui.waitUntil(10000) { ui.onAllNodesWithText(shots[1].name).fetchSemanticsNodes().isNotEmpty() }
+        } finally { uris.forEach { resolver.delete(it,null,null) } }
+    }
+
     @Test fun copyAndBrowse() {
         val resolver = ui.activity.contentResolver
         val image = Bitmap.createBitmap(120, 80, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) }
@@ -67,6 +100,9 @@ class GalleryTest {
             ui.onNodeWithContentDescription("Edit").performClick()
             ui.onNodeWithText("Rotate").performClick()
             ui.onNodeWithText("Square crop").performClick()
+            ui.onNodeWithText("Free crop").performClick()
+            ui.onNodeWithTag("cropFrame").performTouchInput { swipe(topLeft + androidx.compose.ui.geometry.Offset(3f,3f), center, 500) }
+            ui.onNodeWithText("Apply crop").performClick()
             ui.onNodeWithText("Text").performScrollTo().performClick()
             ui.onNode(hasSetTextAction()).performTextInput("Hello")
             ui.onNode(hasSetTextAction()).performTextReplacement("Edited")

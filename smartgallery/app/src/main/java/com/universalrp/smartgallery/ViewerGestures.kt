@@ -14,16 +14,14 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import android.graphics.Bitmap
-import kotlin.math.abs
+
 
 /** Fit mode pages with one finger. A pinch or a pan never turns the page on release. */
 @Composable
-fun ViewerBitmap(bitmap: Bitmap, label: String, tag: String, zoom: Float, setZoom: (Float) -> Unit,
-                 vertical: Boolean, step: (Int) -> Unit) {
-    var pan by remember(bitmap) { mutableStateOf(Offset.Zero) }
+fun ViewerBitmap(bitmap: Bitmap, label: String, tag: String, zoom: Float, setZoom: (Float) -> Unit) {
+    var pan by remember(label) { mutableStateOf(Offset.Zero) }
     val scale by rememberUpdatedState(zoom)
     val change by rememberUpdatedState(setZoom)
-    val navigate by rememberUpdatedState(step)
     fun bound(offset: Offset, z: Float, width: Float, height: Float): Offset {
         val fit = minOf(width / bitmap.width, height / bitmap.height)
         val dx = ((bitmap.width * fit * z - width) / 2f).coerceAtLeast(0f)
@@ -31,10 +29,9 @@ fun ViewerBitmap(bitmap: Bitmap, label: String, tag: String, zoom: Float, setZoo
         return Offset(offset.x.coerceIn(-dx, dx), offset.y.coerceIn(-dy, dy))
     }
     LaunchedEffect(zoom) { if (zoom == 1f) pan = Offset.Zero }
-    Box(Modifier.fillMaxSize().clipToBounds().pointerInput(bitmap) {
+    Box(Modifier.fillMaxSize().clipToBounds().pointerInput(label) {
         detectTapGestures(onDoubleTap = { pan = Offset.Zero; change(if (scale > 1f) 1f else 2.5f) })
-    }.pointerInput(bitmap) {
-        val threshold = 48.dp.toPx()
+    }.pointerInput(label) {
         awaitEachGesture {
             val start = awaitFirstDown(requireUnconsumed = false).position
             var z = scale
@@ -53,12 +50,8 @@ fun ViewerBitmap(bitmap: Bitmap, label: String, tag: String, zoom: Float, setZoo
                     z = next
                     change(z)
                 }
-                if (event.changes.size > 1 || distance.getDistance() > viewConfiguration.touchSlop) {
+                if (!paging && (event.changes.size > 1 || distance.getDistance() > viewConfiguration.touchSlop)) {
                     event.changes.forEach { it.consume() }
-                }
-                if (paging && !finger.pressed) {
-                    val delta = if (abs(distance.x) > abs(distance.y)) distance.x else if (vertical) distance.y else 0f
-                    if (abs(delta) >= threshold) navigate(if (delta < 0f) 1 else -1)
                 }
             } while (event.changes.any { it.pressed })
         }
