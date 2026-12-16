@@ -274,10 +274,10 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         # version fields differ.
         live = next(a for a in json.loads((ROOT/'site/catalog-v9.json').read_text())['apps'] if a['id'] == 'filemanager')
         self.assertEqual((live['packageName'], live['version'], live['size'], live['sha256']),
-                         ('com.universalrp.smartfiles', '0.9', 18415119,
-                          '88325122011d26458163838d2a6f0ef9715c07f1e9fdcd0992dd997f75adf5bc'))
-        self.assertEqual(live['url'], 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-file-manager-v0.9/Smart-File-Manager-v0.9.apk')
-        self.assertEqual(live['releaseUrl'], 'https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.9')
+                         ('com.universalrp.smartfiles', '0.10', 18415119,
+                          'ceee57b9f3f1df1e1c40bfe12bf7d2c5ab01ac61142b7bd5e0fe0138e484e2be'))
+        self.assertEqual(live['url'], 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-file-manager-v0.10/Smart-File-Manager-v0.10.apk')
+        self.assertEqual(live['releaseUrl'], 'https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.10')
         self.assertEqual({k: v for k, v in live.items() if k not in ('version', 'url', 'size', 'sha256', 'releaseUrl')},
                          {k: v for k, v in files.items() if k not in ('version', 'url', 'size', 'sha256', 'releaseUrl')})
         # Store 0.26 refuses a feed with an app it does not know: its endpoint must not carry it.
