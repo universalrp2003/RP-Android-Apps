@@ -51,6 +51,12 @@ def generate(snapshot, releases):
 
 def write_catalogs(result, directory):
     directory = Path(directory)
+    gallery = [a for a in result["apps"] if a["id"] == "smartgallery"]
+    if gallery:
+        if len(gallery) != 1 or gallery[0]["packageName"] != "com.universalrp.smartgallery" or len(result["apps"]) != 21:
+            raise ValueError("Invalid Gallery catalog identity")
+        directory.joinpath("catalog-v10.json").write_text(json.dumps(result, ensure_ascii=False, indent=2)+"\n")
+        result = dict(result, apps=[a for a in result["apps"] if a["id"] != "smartgallery"])
     # Only Store 0.27+ knows Smart File Manager. Store 0.26 refuses a feed that names an app it
     # does not know, so its endpoint (v8) keeps exactly the 19 identities it shipped with.
     v8 = dict(result, apps=[a for a in result['apps'] if a['id'] != 'filemanager'])

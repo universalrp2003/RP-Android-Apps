@@ -10,7 +10,7 @@ module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
 
 class CatalogGenerationTest(unittest.TestCase):
     def setUp(self):
-        self.snapshot=json.loads((ROOT/'tamilanstore/src/main/assets/catalog.json').read_text())
+        self.snapshot=json.loads((ROOT/'tools/tests/store-027.json').read_text())
         self.releases=[]
         for app in self.snapshot['apps']:
             self.releases.append(dict(tag_name=app['releaseUrl'].split('/')[-1],draft=False,prerelease=False,assets=[dict(name=app['url'].split('/')[-1],browser_download_url=app['url'],size=app['size'],digest='sha256:'+app['sha256'])]))
@@ -122,7 +122,7 @@ class ReadOnlyFallbackTest(unittest.TestCase):
 class CatalogEndpointCompatibilityTest(unittest.TestCase):
     def test_old_store_keeps_twelve_entries_new_store_gets_dailyvault(self):
         import tempfile
-        snapshot=json.loads((ROOT/'tamilanstore/src/main/assets/catalog.json').read_text())
+        snapshot=json.loads((ROOT/'tools/tests/store-027.json').read_text())
         with tempfile.TemporaryDirectory() as directory:
             module.write_catalogs(snapshot,directory)
             legacy=json.loads((Path(directory)/'catalog.json').read_text())
@@ -164,7 +164,7 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         self.assertIn('Catalog.WEBSITE + "catalog-v5.json"',source)
 
     def test_new_store_v3_adds_owner_notebook_without_changing_old_id_sets(self):
-        snapshot=json.loads((ROOT/'tamilanstore/src/main/assets/catalog.json').read_text())
+        snapshot=json.loads((ROOT/'tools/tests/store-027.json').read_text())
         current=json.loads((ROOT/'site/catalog-v3.json').read_text())
         old=json.loads((ROOT/'site/catalog-v2.json').read_text())
         self.assertEqual(14, len(current['apps']))
@@ -177,7 +177,7 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         self.assertIn('connection.responseCode == 404 && fallbacks.isNotEmpty()', source)
 
     def test_new_store_v4_adds_animal_sounds_without_changing_old_id_sets(self):
-        bundled=json.loads((ROOT/'tamilanstore/src/main/assets/catalog.json').read_text())['apps']
+        bundled=json.loads((ROOT/'tools/tests/store-027.json').read_text())['apps']
         current=json.loads((ROOT/'site/catalog-v4.json').read_text())
         old=json.loads((ROOT/'site/catalog-v3.json').read_text())
         self.assertEqual(15, len(current['apps']))
@@ -207,13 +207,13 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         for key in ('id', 'name', 'tamilName', 'packageName'):
             self.assertEqual(bundled_radio[key], live_radio[key])
         source=(ROOT/'tamilanstore/src/main/java/com/universalrp/tamilanstore/LiveCatalog.kt').read_text()
-        self.assertIn('const val URL = Catalog.WEBSITE + "catalog-v9.json"',source)
+        self.assertIn('const val URL = Catalog.WEBSITE + "catalog-v10.json"',source)
         self.assertIn('Catalog.WEBSITE + "catalog-v6.json"', source)
         self.assertIn('Catalog.WEBSITE + "catalog-v5.json"', source)
 
     def test_store_v5_adds_kurippu_and_keeps_old_feed_frozen(self):
         import tempfile
-        snapshot = json.loads((ROOT/'tamilanstore/src/main/assets/catalog.json').read_text())
+        snapshot = json.loads((ROOT/'tools/tests/store-027.json').read_text())
         with tempfile.TemporaryDirectory() as directory:
             module.write_catalogs(snapshot, directory)
             v4 = json.loads((Path(directory)/'catalog-v4.json').read_text())
@@ -225,7 +225,7 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
 
     def test_store_v6_adds_verified_keyboard_without_changing_v5_identity_set(self):
         import tempfile
-        snapshot = json.loads((ROOT/'tamilanstore/src/main/assets/catalog.json').read_text())
+        snapshot = json.loads((ROOT/'tools/tests/store-027.json').read_text())
         with tempfile.TemporaryDirectory() as directory:
             module.write_catalogs(snapshot, directory)
             v5 = json.loads((Path(directory)/'catalog-v5.json').read_text())
@@ -241,7 +241,7 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
 
     def test_store_v8_adds_only_daily_collection(self):
         import tempfile
-        snapshot = json.loads((ROOT/"tamilanstore/src/main/assets/catalog.json").read_text())
+        snapshot = json.loads((ROOT/"tools/tests/store-027.json").read_text())
         with tempfile.TemporaryDirectory() as directory:
             module.write_catalogs(snapshot, directory)
             v8 = json.loads((Path(directory)/'catalog-v8.json').read_text())
@@ -257,7 +257,7 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
 
     def test_store_v9_adds_only_smart_file_manager(self):
         import tempfile
-        snapshot = json.loads((ROOT/"tamilanstore/src/main/assets/catalog.json").read_text())
+        snapshot = json.loads((ROOT/"tools/tests/store-027.json").read_text())
         with tempfile.TemporaryDirectory() as directory:
             module.write_catalogs(snapshot, directory)
             v9 = json.loads((Path(directory)/'catalog-v9.json').read_text())
@@ -287,7 +287,7 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
 
     def test_store_v7_adds_phone_to_phone_and_preserves_v6(self):
         import tempfile
-        snapshot = json.loads((ROOT/'tamilanstore/src/main/assets/catalog.json').read_text())
+        snapshot = json.loads((ROOT/'tools/tests/store-027.json').read_text())
         with tempfile.TemporaryDirectory() as directory:
             module.write_catalogs(snapshot, directory)
             v6 = json.loads((Path(directory)/'catalog-v6.json').read_text())
@@ -302,7 +302,7 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         self.assertEqual((app['packageName'], app['version'], app['size'], app['sha256']),
                          ('com.rpideas.phonetophone', '1.3.3', 78563783, '75f00a88ff8a9a100f3b6a3e5b3b7826ff7cebfc92cdbe3c3fdea255cf839e87'))
         source = (ROOT/'tamilanstore/src/main/java/com/universalrp/tamilanstore/LiveCatalog.kt').read_text()
-        self.assertIn('const val URL = Catalog.WEBSITE + "catalog-v9.json"', source)
+        self.assertIn('const val URL = Catalog.WEBSITE + "catalog-v10.json"', source)
         self.assertIn('Catalog.WEBSITE + "catalog-v6.json"', source)
         self.assertIn('Catalog.WEBSITE + "catalog-v5.json"', source)
 
@@ -322,3 +322,14 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
                 self.assertIn(f'releases/download/{tag}/{asset}', site)
             else:
                 self.assertIn(receipt, pages)
+
+class GalleryCatalogTest(unittest.TestCase):
+    def test_current_store_and_legacy_feed(self):
+        import tempfile
+        current = json.loads((ROOT/'tamilanstore/src/main/assets/catalog.json').read_text())
+        self.assertEqual(current, json.loads((ROOT/'site/catalog-v10.json').read_text()))
+        with tempfile.TemporaryDirectory() as directory:
+            module.write_catalogs(current, directory)
+            for v in (9, 10):
+                name = f'catalog-v{v}.json'
+                self.assertEqual(json.loads((Path(directory)/name).read_text()), json.loads((ROOT/'site'/name).read_text()))
