@@ -32,7 +32,7 @@ private val worker = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
 private val model by lazy { CactusEngine() }
 private val tamil = compositionLocalOf { false }
 @Composable fun tr(en:String, ta:String) = if(tamil.current) ta else en
-private val words = "wooden cabinet:மர அலமாரி,wooden floor:மரத்தரை,tiled floor:ஓட்டுத் தரை,carpet:தரைவிரிப்பு,leg:கால்,foot:பாதம்,hand:கை,face:முகம்,cellphone:கைபேசி,backpack:முதுகுப்பை,umbrella:குடை,banana:வாழைப்பழம்,apple:ஆப்பிள்,bowl:கிண்ணம்,truck:சரக்கு வண்டி,motorcycle:இருசக்கர வாகனம்,light fixture:விளக்கு,light:விளக்கு,air conditioner:குளிர்சாதனம்,fan:மின்விசிறி,sofa:சோபா,couch:சோபா,paper:காகிதம்,fabric:துணி,floral pattern:மலர் வடிவம்,blanket:போர்வை,rug:விரிப்பு,plant:செடி,floor:தரை,painting:ஓவியம்,blinds:திரைச்சீலை,curtain:திரைச்சீலை,wardrobe:அலமாரி,cabinet:அலமாரி,pillow:தலையணை,mirror:கண்ணாடி,television:தொலைக்காட்சி,tv:தொலைக்காட்சி,remote control:தொலை இயக்கி,clothes:ஆடைகள்,shelf:தட்டு,mattress:மெத்தை,ceiling:மேற்கூரை,dog:நாய்,cat:பூனை,cow:மாடு,bird:பறவை,car:கார்,person:மனிதர்,man:ஆண்,woman:பெண்,child:குழந்தை,chair:நாற்காலி,table:மேசை,bottle:பாட்டில்,water bottle:தண்ணீர் பாட்டில்,book:புத்தகம்,phone:கைபேசி,cell phone:கைபேசி,mobile phone:கைபேசி,tree:மரம்,flower:பூ,door:கதவு,window:சாளரம்,cup:கோப்பை,bag:பை,bed:படுக்கை,computer:கணினி,laptop:மடிக்கணினி,bus:பேருந்து,bicycle:மிதிவண்டி,train:ரயில்,road:சாலை,house:வீடு,wall:சுவர்,screen:திரை,sky:வானம்,clock:கடிகாரம்".split(',').associate { it.substringBefore(':') to it.substringAfter(':') }
+private val words = "framed picture:சட்டமிட்ட படம்,picture frame:படச்சட்டம்,trophy:கோப்பை,toy:பொம்மை,document:ஆவணம்,photo:புகைப்படம்,traffic light:போக்குவரத்து விளக்கு,dining table:உணவு மேசை,potted plant:தொட்டிச் செடி,vase:பூச்சாடி,keyboard:விசைப்பலகை,mouse:சுட்டி,remote:தொலை இயக்கி,bench:இருக்கை,handbag:கைப்பை,suitcase:பயணப்பெட்டி,train station:ரயில் நிலையம்,elephant:யானை,horse:குதிரை,sheep:செம்மறியாடு,orange:ஆரஞ்சு,carrot:கேரட்,spoon:கரண்டி,refrigerator:குளிர்சாதனப் பெட்டி,sink:தொட்டி,wooden cabinet:மர அலமாரி,wooden floor:மரத்தரை,tiled floor:ஓட்டுத் தரை,carpet:தரைவிரிப்பு,leg:கால்,foot:பாதம்,hand:கை,face:முகம்,cellphone:கைபேசி,backpack:முதுகுப்பை,umbrella:குடை,banana:வாழைப்பழம்,apple:ஆப்பிள்,bowl:கிண்ணம்,truck:சரக்கு வண்டி,motorcycle:இருசக்கர வாகனம்,light fixture:விளக்கு,light:விளக்கு,air conditioner:குளிர்சாதனம்,fan:மின்விசிறி,sofa:சோபா,couch:சோபா,paper:காகிதம்,fabric:துணி,floral pattern:மலர் வடிவம்,blanket:போர்வை,rug:விரிப்பு,plant:செடி,floor:தரை,painting:ஓவியம்,blinds:திரைச்சீலை,curtain:திரைச்சீலை,wardrobe:அலமாரி,cabinet:அலமாரி,pillow:தலையணை,mirror:கண்ணாடி,television:தொலைக்காட்சி,tv:தொலைக்காட்சி,remote control:தொலை இயக்கி,clothes:ஆடைகள்,shelf:தட்டு,mattress:மெத்தை,ceiling:மேற்கூரை,dog:நாய்,cat:பூனை,cow:மாடு,bird:பறவை,car:கார்,person:மனிதர்,man:ஆண்,woman:பெண்,child:குழந்தை,chair:நாற்காலி,table:மேசை,bottle:பாட்டில்,water bottle:தண்ணீர் பாட்டில்,book:புத்தகம்,phone:கைபேசி,cell phone:கைபேசி,mobile phone:கைபேசி,tree:மரம்,flower:பூ,door:கதவு,window:சாளரம்,cup:கோப்பை,bag:பை,bed:படுக்கை,computer:கணினி,laptop:மடிக்கணினி,bus:பேருந்து,bicycle:மிதிவண்டி,train:ரயில்,road:சாலை,house:வீடு,wall:சுவர்,screen:திரை,sky:வானம்,clock:கடிகாரம்".split(',').associate { it.substringBefore(':') to it.substringAfter(':') }
 private fun name(s:String,ta:Boolean)=if(ta) words[s.lowercase()] ?: s else s
 private fun Bitmap.limit(edge:Int):Bitmap {
     val k=minOf(1f,edge.toFloat()/maxOf(width,height))
@@ -123,6 +123,8 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
         var simple by remember{mutableStateOf(prefs.getBoolean("simple",false))}
         var models by remember{mutableStateOf(false)}
         var hint by remember{mutableStateOf("")}
+        var lastPage by remember{mutableStateOf("")}
+        var resumeReader by remember{mutableStateOf(false)}
         var expanded by remember{mutableStateOf(false)}
         var mode by remember { mutableIntStateOf(prefs.getInt("engine",2)) }
         var focus by remember { mutableStateOf(false) }
@@ -216,11 +218,12 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
                     idle=if(difference(fp,before)<1.4) idle+1 else 0;before=fp
                     if(live && start-started>600000){live=false;error="Camera paused • 10 min";break}
                     if(live && page){
+                        if(lastPage.isNotEmpty() && difference(fp,lastPage)<3.5){frame=b;hint=if(ta)"அடுத்த உரையைக் காட்டவும்" else "Show different text";delay(800);continue}
                         frame=b
                         val paper=detectSheet(b).first()!=androidx.compose.ui.geometry.Offset.Zero
                         val tip=guidance(b,ta,idle>=2,paper)
                         if(tip.isEmpty() && (paper || withContext(worker){analyse(b).texts.any{it.string.length>=3}})){
-                            still=scan(b);live=false;page=false;ocr=true;break
+                            lastPage=fp;resumeReader=true;hint="";still=scan(b);live=false;page=false;ocr=true;break
                         }
                         hint=tip.ifBlank{if(ta)"உரையை அருகில் காட்டவும்" else "Bring text closer"}
                         if(hint!=spoken && start-last>3500){say(hint,ta,rate);spoken=hint;last=start}
@@ -259,7 +262,7 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
         }
         val summary=description(result)
         if(code.isNotBlank()) AlertDialog({code=""},title={Text("QR / Barcode")},text={Text(code,Modifier.verticalScroll(rememberScrollState()))},confirmButton={TextButton({clip.setText(AnnotatedString(code));code=""}){Text(tr("Copy","நகல்"))}},dismissButton={TextButton({say(code,ta,rate)}){Text(tr("Speak","பேசு"))}})
-        if(teach) AlertDialog({teach=false},title={Text(tr("Remember this view","இந்தக் காட்சியை நினைவில் வை"))},text={Column{Text(tr("Centre the item. Save several angles under the same name. Stores MobileNet features, not photos. Matches are estimates.","ஒரே பெயரில் பல கோணங்களைச் சேர்க்கவும். படம் சேமிக்கப்படாது."));OutlinedTextField(label,{label=it.take(60)})}},confirmButton={TextButton({still?.let{val item=label;scope.launch{withContext(worker){memory.save(it,item)};personal=item}};teach=false},enabled=label.isNotBlank()){Text(tr("Save","சேமி"))}},dismissButton={TextButton({val edit=prefs.edit();prefs.all.keys.filter{it.startsWith("example:")||it.startsWith("vector:")}.forEach{edit.remove(it)};edit.apply();personal="";teach=false}){Text(tr("Forget all","அழி"))}})
+        if(teach) AlertDialog({teach=false},title={Text(tr("Remember this view","இந்தக் காட்சியை நினைவில் வை"))},text={Column{Text(tr("Centre the item. Save several angles under the same name. Stores MobileNet features, not photos. Matches are estimates.","ஒரே பெயரில் பல கோணங்களைச் சேர்க்கவும். படம் சேமிக்கப்படாது."));OutlinedTextField(label,{label=it.take(60)})}},confirmButton={TextButton({still?.let{val item=label;scope.launch{try{withContext(worker){memory.save(it,item)};personal=item}catch(_:Exception){error="Could not store example"}}};teach=false},enabled=label.isNotBlank()){Text(tr("Save","சேமி"))}},dismissButton={TextButton({val edit=prefs.edit();prefs.all.keys.filter{it.startsWith("example:")||it.startsWith("vector:")}.forEach{edit.remove(it)};edit.apply();personal="";teach=false}){Text(tr("Forget all","அழி"))}})
         val image=still
         val colourName=frame?.let{colour(it.getPixel(it.width/2,it.height/2),ta)}.orEmpty()
         val saveText=rememberLauncherForActivityResult(CreateDocument("text/plain")){uri->if(uri!=null) runCatching{contentResolver.openOutputStream(uri)?.bufferedWriter()?.use{it.write(summary)}}}
@@ -282,9 +285,9 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
         }}
         if(voices) Voices(ta,{say(if(ta) "வணக்கம். அறிவுக் கண்" else "Smart Vision is ready",ta,rate)},{stopSpeech()}){voices=false}
         if(studio && image!=null) Studio(image,result.objects){studio=false}
-        if(ocr && image!=null) ReadText(image,{text->say(text,text.any{it.code in 0xB80..0xBFF},rate)},{stopSpeech()},{local.busy||voice?.isSpeaking==true},tool==Tool.READER){ocr=false}
+        if(ocr && image!=null) ReadText(image,{text->say(text,text.any{it.code in 0xB80..0xBFF},rate)},{stopSpeech()},{local.busy||voice?.isSpeaking==true},tool==Tool.READER){ocr=false;if(resumeReader){resumeReader=false;still=null;live=true;page=true}}
         if(models) Models({models=false;voices=true}){models=false}
-        fun home(){live=false;still=null;auto=false;page=false;scanCode=false;tool=null;query="";hint="";expanded=false;focus=false;error="";stopSpeech();mic?.cancel()}
+        fun home(){lastPage="";resumeReader=false;live=false;still=null;auto=false;page=false;scanCode=false;tool=null;query="";hint="";expanded=false;focus=false;error="";stopSpeech();mic?.cancel()}
         BackHandler(tool!=null){home()}
         Column(Modifier.safeDrawingPadding().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){
@@ -292,7 +295,7 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
                 Text(if(ready) "அறிவுக் கண்  •  OFFLINE" else "Loading Mirage…",color=MaterialTheme.colorScheme.primary)
             };TextButton(language){Text(if(ta) "English" else "தமிழ்")};TextButton({guide=true}){Text(tr("Guide","உதவி"))}}
             if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error)
-                if(history){val saved=prefs.getString("notes","").orEmpty();AlertDialog({history=false},title={Text(tr("Local notes","குறிப்புகள்"))},text={Text(saved,Modifier.verticalScroll(rememberScrollState()))},confirmButton={TextButton({prefs.edit().putString("notes",(summary+"\n\n"+saved).take(20000)).apply();history=false}){Text(tr("Save current","சேமி"))}},dismissButton={TextButton({prefs.edit().remove("notes").apply();history=false}){Text(tr("Clear","நீக்கு"))}})}
+            if(history){val saved=prefs.getString("notes","").orEmpty();AlertDialog({history=false},title={Text(tr("Local notes","குறிப்புகள்"))},text={Text(saved,Modifier.verticalScroll(rememberScrollState()))},confirmButton={TextButton({prefs.edit().putString("notes",(summary+"\n\n"+saved).take(20000)).apply();history=false}){Text(tr("Save current","சேமி"))}},dismissButton={TextButton({prefs.edit().remove("notes").apply();history=false}){Text(tr("Clear","நீக்கு"))}})}
             if(tool==null) Home(simple,{simple=!simple;prefs.edit().putBoolean("simple",simple).apply()}){chosen->
                 when(chosen){
                     Tool.NOTES->history=true
@@ -319,7 +322,7 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
                 if(tool !in listOf(Tool.READER,Tool.COLOR,Tool.QR,Tool.CUT)) frame?.let{b->AndroidView({OverlayView(it)},Modifier.fillMaxSize(),update={it.setResult(result.copy(objects=result.objects.filter{it.name.contains(query,true)||name(it.name,true).contains(query)}.map{it.copy(name=name(it.name,ta))}),b.width,b.height,masks,false)})}
             }
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                Button({error="";if(live){still=frame;live=false}else{still=null;permission.launch(android.Manifest.permission.CAMERA)}},Modifier.weight(1f)){Text(if(live) tr("Freeze","நிறுத்து") else tr("Live camera","கேமரா"))}
+                Button({error="";if(live){still=frame;live=false;page=false}else{page=tool==Tool.READER;scanCode=tool==Tool.QR;still=null;permission.launch(android.Manifest.permission.CAMERA)}},Modifier.weight(1f)){Text(if(live) tr("Freeze","நிறுத்து") else tr("Live camera","கேமரா"))}
                 OutlinedButton({open.launch(arrayOf("image/*"))},Modifier.weight(1f)){Text(tr("Open image","படம் திற"))}
             }
             if(hint.isNotBlank()) Text(hint)

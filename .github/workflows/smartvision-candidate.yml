@@ -45,13 +45,13 @@ jobs:
           if [[ '${{ matrix.edition }}' == Lite ]]; then flags+=(-Plite); fi
           gradle "${flags[@]}" :smartvision:testDebugUnitTest :smartvision:assembleRelease :smartvision:lintDebug --no-daemon --max-workers=2 --continue 2>&1 | tee /tmp/gallery.log
           mkdir -p /tmp/gallery
-          cp smartvision/app/build/outputs/apk/release/*.apk /tmp/gallery/RP-Smart-Vision-AI-v0.4.apk
+          cp smartvision/app/build/outputs/apk/release/*.apk /tmp/gallery/RP-Smart-Vision-AI-v0.4-${{ matrix.edition }}.apk
           cd /tmp/gallery
           tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
-          "$tools/apksigner" verify --print-certs RP-Smart-Vision-AI-v0.4.apk | grep -i '7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d'
-          "$tools/aapt" dump permissions RP-Smart-Vision-AI-v0.4.apk > permissions.txt
+          "$tools/apksigner" verify --print-certs RP-Smart-Vision-AI-v0.4-${{ matrix.edition }}.apk | grep -i '7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d'
+          "$tools/aapt" dump permissions RP-Smart-Vision-AI-v0.4-${{ matrix.edition }}.apk > permissions.txt
           if grep -E 'android.permission.(INTERNET|MANAGE_EXTERNAL_STORAGE)' permissions.txt; then exit 1; fi
-          unzip -Z1 RP-Smart-Vision-AI-v0.4.apk > entries.txt
+          unzip -Z1 RP-Smart-Vision-AI-v0.4-${{ matrix.edition }}.apk > entries.txt
           grep -q 'assets/embedding.tflite' entries.txt
           if [[ '${{ matrix.edition }}' == Complete ]]; then
           grep -q "assets/voices/ta_IN-ValluvaNeural-medium.onnx$" entries.txt
@@ -62,8 +62,8 @@ jobs:
             if grep -E 'assets/(voices/|tiny-)' entries.txt; then exit 1; fi
           fi
           rm entries.txt
-          sha256sum RP-Smart-Vision-AI-v0.4.apk > RP-Smart-Vision-AI-v0.4.apk.sha256
-          echo "::notice::$(cat RP-Smart-Vision-AI-v0.4.apk.sha256) $(stat -c %s RP-Smart-Vision-AI-v0.4.apk) bytes"
+          sha256sum RP-Smart-Vision-AI-v0.4-${{ matrix.edition }}.apk > RP-Smart-Vision-AI-v0.4-${{ matrix.edition }}.apk.sha256
+          echo "::notice::$(cat RP-Smart-Vision-AI-v0.4-${{ matrix.edition }}.apk.sha256) $(stat -c %s RP-Smart-Vision-AI-v0.4-${{ matrix.edition }}.apk) bytes"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: RP-Smart-Vision-AI-0.4-${{ matrix.edition }}

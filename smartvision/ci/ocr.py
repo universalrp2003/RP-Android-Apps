@@ -40,7 +40,7 @@ if not lite:
             subprocess.run(['curl','-fsSL','--retry','3','--proto','=https','--proto-redir','=https',bases[base]+'/'+path,'-o',str(f)],check=True)
             if hashlib.sha256(f.read_bytes()).hexdigest()!=re.search(r'sha256 = "([a-f0-9]+)"',spec)[1]: raise ValueError(f)
     assert len(list(voices.iterdir()))==4
-    
+
 def fetch(url, dest):
     subprocess.run(['curl','-fsSL','--retry','2','--proto','=https','--proto-redir','=https',url,'-o',str(dest)],check=True)
     pins={'objects.tflite':'2e04c53bfeac0ac2a30c057c7e2a777594ce39baaac35a92f74fb1e8c4fc4e0b', 'tiny.tar.bz2':'c46116994e539aa165266d96b325252728429c12535eb9d8b6a2b10f129e66b1'}
@@ -56,7 +56,7 @@ fetch('https://storage.googleapis.com/download.tensorflow.org/models/tflite/task
 
 model=root.parent/'embedding.tflite'
 subprocess.run(['curl','-fsSL','--retry','2','https://storage.googleapis.com/mediapipe-models/image_embedder/mobilenet_v3_small/float32/1/mobilenet_v3_small.tflite','-o',str(model)],check=True)
-print('::notice::embedding '+hashlib.sha256(model.read_bytes()).hexdigest())
+if hashlib.sha256(model.read_bytes()).hexdigest()!='bbbb4c51a55a53905af1daec995ca1aae355046f8839bb8c9f5ce9271394bc40': raise ValueError(model)
 with (root.parent/'checksums.txt').open('w') as out:
     for f in sorted(root.parent.rglob('*')):
         if f.is_file() and f.name!='checksums.txt':
