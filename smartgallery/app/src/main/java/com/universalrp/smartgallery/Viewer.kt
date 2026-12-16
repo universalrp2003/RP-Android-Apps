@@ -76,7 +76,14 @@ import kotlinx.coroutines.*
             }
         }
     }
-    var immersive by remember { mutableStateOf(false) }
+    var fullMovie by remember { mutableStateOf(false) }
+    var hiddenControls by remember { mutableStateOf(false) }
+    val immersive = host.pip || fullMovie || hiddenControls
+    DisposableEffect(fullMovie) {
+        if (fullMovie) host.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        onDispose { host.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+    }
+    LaunchedEffect(shot) { if (!shot.video) fullMovie = false }
     DisposableEffect(immersive) {
         val previous = host.window.decorView.keepScreenOn
         if (prefs.getBoolean("awake",false)) host.window.decorView.keepScreenOn = true
@@ -88,7 +95,7 @@ import kotlinx.coroutines.*
         }
         onDispose { bars.show(mask); host.window.decorView.keepScreenOn = previous }
     }
-    BackHandler(immersive) { immersive = false }
+    BackHandler(immersive) { hiddenControls = false; fullMovie = false }
     if (edit && bitmap != null) {
         Editor(shot, bitmap!!, { edit = false }, refresh)
     } else {
@@ -123,9 +130,12 @@ import kotlinx.coroutines.*
                 if (playing && prefs.getBoolean("fade", true) && !active) 0f else 1f)
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = opacity }, Alignment.Center) {
                 when {
-                    entry.video && active -> host.Movie(entry, refresh)
+                    entry.video && active -> host.Movie(entry, refresh, fullMovie, { fullMovie = !fullMovie }) {
+                        val next = (index+1 until items.size).firstOrNull { items[it].video }
+                        if (next != null) scope.launch { pager.scrollToPage(next) }
+                    }
                     image != null -> ViewerBitmap(image, entry.name, if (active) "photo" else "neighbour",
-                        if (active) zoom else 1f, { if (active) zoom = it }, prefs.getFloat("zoom",2.5f), { open(null) }) { immersive = !immersive }
+                        if (active) zoom else 1f, { if (active) zoom = it }, prefs.getFloat("zoom",2.5f), { open(null) }) { hiddenControls = !hiddenControls }
                     error -> Text(tr("Cannot display this file", "கோப்பைக் காட்ட முடியவில்லை"))
                     else -> coil.compose.AsyncImage(remember(entry) {
                         ImageRequest.Builder(host).data(entry.uri).size(320).memoryCacheKey("${entry.id}:${entry.modified}").build()
@@ -140,13 +150,17 @@ import kotlinx.coroutines.*
                     .clip(shape).clickable { playing = false; scope.launch { pager.scrollToPage(items.indexOf(entry)) } })
             }
         }
-        if (immersive && shot.video) TextButton({ immersive = false }) { Text(tr("Show controls", "கட்டுப்பாடுகள்")) }
+        if (!host.pip && hiddenControls && shot.video) TextButton({ hiddenControls = false; fullMovie = false }) { Text(tr("Show controls", "கட்டுப்பாடுகள்")) }
         if (!immersive && restoring) Button(trash, Modifier.fillMaxWidth()) { Text(tr("Restore", "மீட்டெடு")) }
         else if (!immersive) Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             IconButton({
+                if (!shot.video && prefs.getBoolean("cleanShare",false)) {
+                    bitmap?.let { image -> scope.launch { host.cleanShare(image) } }
+                } else {
                 val send = Intent(Intent.ACTION_SEND).setType(shot.type).putExtra(Intent.EXTRA_STREAM, shot.uri)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 host.startActivity(Intent.createChooser(send, null))
+                }
             }) { Icon(Icons.Default.Share, tr("Share", "பகிர்")) }
             IconToggleButton(starred, { star() }) {
                 Icon(if (starred) Icons.Default.Favorite else Icons.Default.FavoriteBorder, tr("Favourite", "விருப்பம்"))

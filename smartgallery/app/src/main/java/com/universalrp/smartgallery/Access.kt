@@ -38,16 +38,23 @@ internal fun FragmentActivity.authenticate(cipher: javax.crypto.Cipher? = null, 
 abstract class ProtectedActivity : FragmentActivity() {
     private var locked by mutableStateOf(true)
     private var asking = false
+    private var leftAt = 0L
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         locked = getSharedPreferences("gallery", 0).getBoolean("lock", false)
     }
     override fun onStop() {
-        locked = getSharedPreferences("gallery", 0).getBoolean("lock", false)
+        leftAt = android.os.SystemClock.elapsedRealtime()
+        val prefs = getSharedPreferences("gallery",0)
+        if (prefs.getBoolean("lock",false) && prefs.getInt("lockDelay",0)==0) locked = true
         super.onStop()
     }
     override fun onResume() {
         super.onResume()
+        val prefs = getSharedPreferences("gallery",0)
+        if (android.os.Build.VERSION.SDK_INT>=33) setRecentsScreenshotEnabled(!prefs.getBoolean("hideRecent",false))
+        if (leftAt>0 && prefs.getBoolean("lock",false) && android.os.SystemClock.elapsedRealtime()-leftAt >= prefs.getInt("lockDelay",0)*1000L) locked=true
+        leftAt=0
         if (locked) unlock()
     }
     private fun unlock() {

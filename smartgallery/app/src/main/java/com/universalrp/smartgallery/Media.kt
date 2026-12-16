@@ -8,7 +8,7 @@ import android.provider.MediaStore
 import java.time.*
 
 internal data class Shot(val uri: Uri, val name: String, val folder: String, val album: String,
-    val date: LocalDate, val bytes: Long, val type: String, val seconds: Long, val modified: Long, val expires: Long = 0L, val path: String? = null, val keep: Boolean = false, val pixels: Long = 0) {
+    val date: LocalDate, val bytes: Long, val type: String, val seconds: Long, val modified: Long, val expires: Long = 0L, val path: String? = null, val keep: Boolean = false, val pixels: Long = 0, val taken: Long = 0) {
     val video get() = type.startsWith("video/")
     val id get() = uri.toString()
 }
@@ -42,7 +42,7 @@ internal fun ContentResolver.library(trashed: Boolean = false): List<Shot> = bui
                         "$volume:${c.getString(2)}", c.getString(3).orEmpty(),
                         Instant.ofEpochMilli(time).atZone(zone).toLocalDate(), c.getLong(6),
                         c.getString(7) ?: if (video) "video/*" else "image/*",
-                        if (video) c.getLong(fields.lastIndex) / 1000 else 0, changed, if (trashed && Build.VERSION.SDK_INT >= 30) c.getLong(9) else 0, if (modern) c.getString(fields.indexOf("relative_path")) else null, pixels = c.getLong(fields.indexOf("width")) * c.getLong(fields.indexOf("height"))))
+                        if (video) c.getLong(fields.lastIndex) / 1000 else 0, changed, if (trashed && Build.VERSION.SDK_INT >= 30) c.getLong(9) else 0, if (modern) c.getString(fields.indexOf("relative_path")) else null, taken = time, pixels = c.getLong(fields.indexOf("width")) * c.getLong(fields.indexOf("height"))))
                 }
             }
         } catch (_: SecurityException) { /* Android lets users allow images or videos independently. */ }

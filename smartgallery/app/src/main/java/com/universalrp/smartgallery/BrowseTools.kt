@@ -79,6 +79,15 @@ internal fun Modifier.pinchColumns(columns: Int, resize: (Int)->Unit) = pointerI
     val context = androidx.compose.ui.platform.LocalContext.current
     fun size(total: Long) = android.text.format.Formatter.formatFileSize(context,total)
     Column(Modifier.verticalScroll(rememberScrollState())) {
+        var estimate by remember(shots) { mutableStateOf<Long?>(null) }
+        var busy by remember { mutableStateOf(false) }
+        val scope = rememberCoroutineScope()
+        Button({busy=true;scope.launch {
+            estimate=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { context.contentResolver.scan(shots,6).filterNot { it.keep }.sumOf { it.bytes } }
+            busy=false
+        }},enabled=!busy) { Text(tr("Estimate duplicate savings","சேமிக்கக்கூடிய இடம்")) }
+        if(busy) LinearProgressIndicator()
+        estimate?.let { Text(tr("Potential savings: ","சேமிப்பு: ")+size(it)) }
         val total = shots.sumOf { it.bytes }
         Text("${shots.size} · ${size(total)}",style = MaterialTheme.typography.headlineMedium)
         for ((title, groups) in listOf(tr("By format","வகை") to shots.groupBy { it.type },tr("By album","ஆல்பம்") to shots.groupBy { it.album })) {

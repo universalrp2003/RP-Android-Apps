@@ -42,6 +42,10 @@ import java.util.Locale
 import kotlinx.coroutines.*
 
 class MainActivity : ProtectedActivity() {
+    var pip by mutableStateOf(false)
+    override fun onPictureInPictureModeChanged(value: Boolean, config: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(value,config); pip = value
+    }
     internal val loader by lazy {
         ImageLoader.Builder(this).components { add(VideoFrameDecoder.Factory()) }.build()
     }
@@ -79,26 +83,32 @@ internal val Tamil = compositionLocalOf { false }
     var black by remember { mutableStateOf(prefs.getBoolean("black", true)) }
     var cols by remember { mutableIntStateOf(prefs.getInt("columns", 3)) }
     var mode by remember { mutableIntStateOf(prefs.getInt("mode", 3)) }
+    var day by remember { mutableIntStateOf(prefs.getInt("dayColor",0)) }
+    var night by remember { mutableIntStateOf(prefs.getInt("nightColor",0)) }
     val dark = scheduledDark(mode)
     SideEffect { androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark } }
-    val colors = if (!dark) lightColorScheme(primary = Color(0xff00796b), background = Color.White) else darkColorScheme(primary = Color(0xffb8bcff), secondaryContainer = Color(0xff38395f),
+    val colors = if (!dark) lightColorScheme(primary = lightAccents[day], background = Color.White) else darkColorScheme(primary = darkAccents[night], secondaryContainer = Color(0xff38395f),
         onSecondaryContainer = Color(0xffe3e3ff), surfaceContainer = Color(0xff17171f),
         background = if (black) Color.Black else Color(0xff14141b))
     CompositionLocalProvider(Tamil provides tamil) {
         MaterialTheme(colorScheme = colors) {
-            Browser(mode, { mode = it; prefs.edit().putInt("mode", it).apply() }, cols, black, { cols = it; prefs.edit().putInt("columns", it).apply() },
+            Browser({ isNight, color ->
+                if(isNight) night=color else day=color
+                prefs.edit().putInt(if(isNight) "nightColor" else "dayColor",color).apply()
+            }, mode, { mode = it; prefs.edit().putInt("mode", it).apply() }, cols, black, { cols = it; prefs.edit().putInt("columns", it).apply() },
                 { black = !black; prefs.edit().putBoolean("black", black).apply() },
                 { tamil = !tamil; prefs.edit().putBoolean("ta", tamil).apply() })
         }
     }
 }
 
-@Composable private fun MainActivity.Browser(mode: Int, choose: (Int) -> Unit, columns: Int, black: Boolean, changeColumns: (Int) -> Unit,
+@Composable private fun MainActivity.Browser(colors:(Boolean,Int)->Unit, mode: Int, choose: (Int) -> Unit, columns: Int, black: Boolean, changeColumns: (Int) -> Unit,
     changeBlack: () -> Unit, language: () -> Unit) {
     val prefs = remember { getSharedPreferences("gallery", 0) }
     var favourites by remember { mutableStateOf(prefs.getStringSet("stars", emptySet()).orEmpty().toSet()) }
-    var tab by rememberSaveable { mutableIntStateOf(0) }
-    var folder by rememberSaveable { mutableStateOf<String?>(null) }
+    val albumShortcut = remember { intent.getStringExtra("album") }
+    var tab by rememberSaveable { mutableIntStateOf(if(albumShortcut==null) 0 else 1) }
+    var folder by rememberSaveable { mutableStateOf(albumShortcut) }
     var category by rememberSaveable { mutableIntStateOf(-1) }
     var settings by rememberSaveable { mutableStateOf(false) }
     var search by rememberSaveable { mutableStateOf(false) }
@@ -161,14 +171,17 @@ internal val Tamil = compositionLocalOf { false }
         tr("Exact duplicates", "ஒரே கோப்புகள்"), tr("Similar photos", "ஒத்த படங்கள்"), tr("Possibly blurry", "மங்கலான படங்கள்"),
         tr("Recycle bin", "குப்பைத் தொட்டி"), tr("Private vault", "தனிப்பட்ட பெட்டகம்"),
         tr("Storage analyser", "சேமிப்பு விவரம்"), "WhatsApp · " + tr("Received images", "பெற்ற படங்கள்"),
-        "WhatsApp · " + tr("Sent images", "அனுப்பிய படங்கள்"), "WhatsApp · " + tr("Videos", "காணொளிகள்"), tr("Tagged media", "குறிச்சொற்கள்"))
+        "WhatsApp · " + tr("Sent images", "அனுப்பிய படங்கள்"), "WhatsApp · " + tr("Videos", "காணொளிகள்"), tr("Tagged media", "குறிச்சொற்கள்"),
+        tr("Camera","கேமரா"),tr("Downloads","பதிவிறக்கங்கள்"),"Bluetooth",tr("Messaging apps","செய்தி செயலிகள்"),tr("Folders","கோப்புறைகள்"))
     val today = LocalDate.now()
     var hidden by remember { mutableStateOf(prefs.getStringSet("hidden", emptySet()).orEmpty().toSet()) }
     var calendar by remember { mutableStateOf(false) }
     var selected by remember(tab, category, folder, query) { mutableStateOf(emptySet<String>()) }
     var pins by remember { mutableStateOf(prefs.getStringSet("pins",emptySet()).orEmpty().toSet()) }
     val tags = remember(revision) { getSharedPreferences("tags",0).all }
-    val items = remember(tags,pins,shots, tab, category, folder, query, favourites, today, hidden) {
+    var sort by remember { mutableIntStateOf(prefs.getInt("sort",0)) }
+    val covers = remember(revision) { getSharedPreferences("covers",0).all }
+    val items = remember(sort,tags,pins,shots, tab, category, folder, query, favourites, today, hidden) {
         shots.orEmpty().filter { s ->
             (category == 9 || s.folder !in hidden) && (tab != 2 || s.id in favourites) && (folder == null || s.folder == folder) &&
                 (query.isBlank() || listOf(s.name, s.album, s.type, s.date.toString(), tags[s.id] as? String ?: "").any { it.contains(query.trim(), true) }) &&
@@ -184,9 +197,19 @@ internal val Tamil = compositionLocalOf { false }
                         path.contains("WhatsApp",true) && if (category == 14) s.video else !s.video && (path.contains("/Sent/",true) == (category == 13))
                     }
                     15 -> tags.containsKey(s.id)
+                    16 -> s.album.equals("camera",true)
+                    17 -> s.album.startsWith("Download",true) || s.path?.startsWith("Download/",true)==true
+                    18 -> (s.path ?: s.album).contains("bluetooth",true)
+                    19 -> listOf("WhatsApp","Telegram","Messenger","Signal","Messages","Viber").any { (s.path ?: s.album).contains(it,true) }
                     else -> true
                 }
-        }.let { if (category == 3) it.sortedByDescending(Shot::bytes) else if (tab == 1 && folder == null) it.sortedByDescending { s -> s.folder in pins } else it }
+        }.let { if (category == 3) it.sortedByDescending(Shot::bytes) else if(category in 6..8) it else when(sort) {
+            1 -> it.sortedByDescending(Shot::modified)
+            2 -> it.sortedBy { s -> s.name.lowercase() }
+            3 -> it.sortedByDescending(Shot::bytes)
+            4 -> it.sortedByDescending(Shot::pixels)
+            else -> it.sortedByDescending(Shot::taken)
+        } }.let { if (tab==1 && folder==null) it.sortedByDescending { s->s.folder in pins } else it }
     }
     val albums = tab == 1 && folder == null
     val library = tab == 3 && category < 0
@@ -245,6 +268,7 @@ internal val Tamil = compositionLocalOf { false }
                 Text(title, Modifier.weight(1f).padding(start = 6.dp), style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (!settings) {
+                    if (!library && category !in 6..11 && category != 20 && category != 3) SortMenu(sort) { sort=it; prefs.edit().putInt("sort",it).apply() }
                     if (tab == 0) IconButton({ calendar = true }) { Icon(Icons.Default.DateRange, tr("Calendar", "நாட்காட்டி")) }
                     if (folder != null) TextButton({
                         hidden = hidden + checkNotNull(folder)
@@ -256,10 +280,11 @@ internal val Tamil = compositionLocalOf { false }
             }
             if (settings) {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text("Smart Gallery   /   0.5", color = MaterialTheme.colorScheme.primary)
+                    Text("Smart Gallery   /   0.6", color = MaterialTheme.colorScheme.primary)
                     OutlinedButton(language) { Text(tr("தமிழ்", "English")) }
                     Preferences(mode, choose)
                     GridPreferences(prefs)
+                    MoreSettings(colors)
                     if (hidden.isNotEmpty()) {
                         Text(tr("Hidden albums · tap to show", "மறைத்த ஆல்பங்கள் · மீட்க தொடவும்"))
                         hidden.forEach { id -> TextButton({ hidden = hidden - id; prefs.edit().putStringSet("hidden", hidden).apply() }) {
@@ -280,9 +305,17 @@ internal val Tamil = compositionLocalOf { false }
             }
             if (folder != null) {
                 val id = checkNotNull(folder)
+                Row(Modifier.horizontalScroll(rememberScrollState())) {
+                items.firstOrNull()?.let { s -> TextButton({ shortcut(s) }) { Text(tr("Home shortcut","முகப்பில் சேர்")) } }
                 TextButton({ pins = if (id in pins) pins - id else pins + id; prefs.edit().putStringSet("pins",pins).apply() }) {
                     Text(if (id in pins) tr("Unpin album", "நீக்கு") else tr("Pin album", "முன்னிலை"))
                 }
+            }
+            }
+            if(selected.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState())) {
+                TextButton({ selected=items.map { it.id }.toSet() }) { Text(tr("Select all","அனைத்தும்")) }
+                TextButton({ selected=emptySet() }) { Text(tr("Deselect all","நீக்கு")) }
+                TextButton({ selected=items.map { it.id }.toSet()-selected }) { Text(tr("Invert","எதிர்மாற்று")) }
             }
             if (selected.isNotEmpty()) SelectionBar(items.filter { it.id in selected }, shots.orEmpty(), category == 9) {
                 selected = emptySet(); revision++
@@ -294,6 +327,7 @@ internal val Tamil = compositionLocalOf { false }
                 Text(tr("Allow all photos and videos", "படங்கள் மற்றும் காணொளிகளைத் தேர்ந்தெடு"))
             }
             when {
+                category == 20 -> FolderTree(items) { tab=1; category=-1; folder=it; search=false; query="" }
                 category == 11 -> StorageReport(items)
                 category == 10 -> Vault { revision++ }
                 shots == null -> Column { CircularProgressIndicator(); if (scanMode in 6..8) Text(tr("Scanning on device…", "தேடுகிறது…")) }
@@ -316,7 +350,7 @@ internal val Tamil = compositionLocalOf { false }
                 }
                 else -> {
                     Box(Modifier.fillMaxSize().then(if (!albums) Modifier.pinchColumns(columns, changeColumns) else Modifier)) {
-                    Timeline(items, albums, category, columns, state, today, selected, {
+                    Timeline(items, covers, sort, albums, category, columns, state, today, selected, {
                         if (selected.size < 2000) selected = selected + it
                     }, {
                         folder = it; search = false; query = ""
@@ -327,7 +361,7 @@ internal val Tamil = compositionLocalOf { false }
                             selected.size < 2000 -> selected = selected + id
                         }
                     })
-                    if (!albums && items.size > 40 && category !in 3..8) DateRail(items, state)
+                    if (sort == 0 && !albums && items.size > 40 && category !in 3..8) DateRail(items, state)
                     }
                 }
             }
@@ -335,10 +369,10 @@ internal val Tamil = compositionLocalOf { false }
     }
 }
 
-@Composable private fun Timeline(items: List<Shot>, albums: Boolean, category: Int, columns: Int,
+@Composable private fun Timeline(items: List<Shot>, covers: Map<String,*>, sort:Int, albums: Boolean, category: Int, columns: Int,
     state: LazyGridState, today: LocalDate, selected: Set<String>, select: (String) -> Unit, enter: (String) -> Unit, view: (String) -> Unit) {
-    val sections = remember(items, albums, category) { items.groupBy {
-        if (albums) it.folder else if (category in 6..8) "scan" else if (category == 3) "size" else it.date.toString()
+    val sections = remember(items, albums, category, sort) { items.groupBy {
+        if (albums) it.folder else if (category in 6..8) "scan" else if (category == 3 || sort!=0) "size" else it.date.toString()
     } }
     val format = DateTimeFormatter.ofPattern("EEE, d MMM yyyy", Locale.forLanguageTag(tr("en", "ta")))
     val selectMedia by rememberUpdatedState(select)
@@ -354,7 +388,7 @@ internal val Tamil = compositionLocalOf { false }
     LazyVerticalGrid(GridCells.Fixed(if (albums) 2 else columns), modifier = drag, state = state,
         horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         sections.forEach { (key, batch) ->
-            val first = batch.first()
+            val first = if(albums) batch.firstOrNull { it.id == covers[key] } ?: batch.first() else batch.first()
             if (albums) item(key) {
                 Column(Modifier.padding(4.dp).clickable { enter(first.folder) }) {
                     Cover(first, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(18.dp)))
@@ -365,6 +399,7 @@ internal val Tamil = compositionLocalOf { false }
                     val label = when {
                         category in 6..8 -> tr("Review before deleting", "நீக்குவதற்கு முன் சரிபார்க்கவும்")
                         category == 3 -> tr("Largest first", "பெரியது முதலில்")
+                        sort != 0 -> tr("Sorted media","வரிசை")
                         first.date == today -> tr("Today", "இன்று")
                         first.date == today.minusDays(1) -> tr("Yesterday", "நேற்று")
                         else -> format.format(first.date)

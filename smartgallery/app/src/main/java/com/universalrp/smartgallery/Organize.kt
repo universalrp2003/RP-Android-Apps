@@ -84,7 +84,11 @@ internal fun ContentResolver.organize(s: Shot, action: String, name: String) {
     if (busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); return }
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Button(done) { Text("×  ${chosen.size}") }
-        if (Build.VERSION.SDK_INT >= 30) OutlinedButton({
+        if (!bin && chosen.size == 1) TextButton({
+            val item=chosen.single(); getSharedPreferences("covers",0).edit().putString(item.folder,item.id).apply(); done()
+        }) { Text(tr("Set album cover","அட்டைப்படம்")) }
+        if (chosen.size > 2000) Text(tr("Use batches of 2000 for Android permissions","2000 வரை தேர்வு செய்யவும்"))
+        if (Build.VERSION.SDK_INT >= 30 && chosen.size <= 2000) OutlinedButton({
             runCatching { trash.launch(IntentSenderRequest.Builder(MediaStore.createTrashRequest(contentResolver, chosen.map { it.uri }, !bin)).build()) }.onFailure { error() }
         }) { Text(if (bin) tr("Restore", "மீட்டெடு") else tr("Trash", "குப்பை")) }
         if (!bin) {
@@ -92,7 +96,7 @@ internal fun ContentResolver.organize(s: Shot, action: String, name: String) {
             if (Build.VERSION.SDK_INT >= 29 && chosen.none { it.video }) OutlinedButton({ studio = true }) { Text(tr("Studio", "ஸ்டுடியோ")) }
             OutlinedButton({ tags = true }) { Text(tr("Tags", "குறிச்சொற்கள்")) }
             if (Build.VERSION.SDK_INT >= 29) OutlinedButton({ action = "copy"; name = "" }) { Text(tr("Copy", "நகல்")) }
-            if (Build.VERSION.SDK_INT >= 30) {
+            if (Build.VERSION.SDK_INT >= 30 && chosen.size <= 2000) {
                 OutlinedButton({ action = "move"; name = "" }) { Text(tr("Move", "நகர்த்து")) }
                 if (chosen.size == 1) OutlinedButton({ action = "rename"; name = chosen.first().name.substringBeforeLast('.') }) { Text(tr("Rename", "பெயர் மாற்று")) }
             }
