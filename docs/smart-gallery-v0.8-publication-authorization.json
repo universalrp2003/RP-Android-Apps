@@ -1,0 +1,39 @@
+{
+  "authorization": "Owner: I tested all its perfect; you can publish all.",
+  "run": 49764198649,
+  "source": "b626712343c86fec3eceec7d1b9fbcc780090b02",
+  "workflow": ".github/workflows/smartgallery-candidate.yml",
+  "job": "verify",
+  "steps": [
+    "Check and sign gallery only",
+    "Exercise gallery on Android 15"
+  ],
+  "artifact_id": 16981164903,
+  "artifact_name": "Smart-Gallery-0.8-candidate",
+  "artifact_sha256": "35e4948a8cb6bd2a39757e4904d03b531cc49ff7524acf0f1a7e0c096767240d",
+  "apk_sha256": "60dbad853372c57b1764a14b8460da5ad3d49fdf8e42041cb99a3ec17243f53c",
+  "apk_bytes": 17342272,
+  "bundle": [
+    "Smart-Gallery-v0.8.apk",
+    "Smart-Gallery-v0.8.apk.sha256",
+    "permissions.txt"
+  ],
+  "refused_permissions": [
+    "android.permission.INTERNET",
+    "android.permission.MANAGE_EXTERNAL_STORAGE"
+  ],
+  "physical_device_test": true,
+  "package": "com.universalrp.smartgallery",
+  "version": "0.8",
+  "version_code": 8,
+  "tag": "smart-gallery-v0.8",
+  "apk_name": "Smart-Gallery-v0.8.apk",
+  "title": "Smart Gallery 0.8",
+  "notes": "releases/smart-gallery-v0.8.md",
+  "device_summary": "Owner reported successful physical testing of the supplied updates and authorized publication. No independent device matrix.",
+  "candidate_run": 49764198649,
+  "owner_authorized": true,
+  "physical_device_test_note": "Owner reported successful physical testing of the supplied updates and authorized publication. No independent device matrix.",
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "emulator_candidate_test": true
+}

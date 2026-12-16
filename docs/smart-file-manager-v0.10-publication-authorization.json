@@ -1,0 +1,42 @@
+{
+  "authorization": "Owner: I tested all its perfect; you can publish all.",
+  "run": 49764136671,
+  "source": "6ed69aa9c38e7f13a1a7555c86cba785afa293aa",
+  "workflow": ".github/workflows/filemanager-candidate.yml",
+  "job": "verify",
+  "steps": [
+    "Unit tests, lint and build",
+    "Verify the unit tests ran",
+    "Verify signed candidate identity and permissions",
+    "Exercise files, the built-in viewers, the file chooser and Wi-Fi transfer on Android 15",
+    "Verify native tests ran"
+  ],
+  "artifact_id": 16982302771,
+  "artifact_name": "Smart-File-Manager-0.10-candidate",
+  "artifact_sha256": "275c93d7de71ad651f99ddcd29b5aab02d04c4b7462789f048ad1a708532c03d",
+  "apk_sha256": "ceee57b9f3f1df1e1c40bfe12bf7d2c5ab01ac61142b7bd5e0fe0138e484e2be",
+  "apk_bytes": 18415119,
+  "bundle": [
+    "Smart-File-Manager-v0.10.apk",
+    "Smart-File-Manager-v0.10.apk.sha256",
+    "badging.txt",
+    "signer.txt"
+  ],
+  "refused_permissions": [
+    "android.permission.REQUEST_INSTALL_PACKAGES"
+  ],
+  "physical_device_test": true,
+  "package": "com.universalrp.smartfiles",
+  "version": "0.10",
+  "version_code": 10,
+  "tag": "smart-file-manager-v0.10",
+  "apk_name": "Smart-File-Manager-v0.10.apk",
+  "title": "Smart File Manager 0.10",
+  "notes": "releases/smart-file-manager-v0.10.md",
+  "device_summary": "Owner reported successful physical testing of the supplied updates and authorized publication. No independent device matrix.",
+  "candidate_run": 49764136671,
+  "owner_authorized": true,
+  "physical_device_test_note": "Owner reported successful physical testing of the supplied updates and authorized publication. No independent device matrix.",
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "emulator_candidate_test": true
+}
