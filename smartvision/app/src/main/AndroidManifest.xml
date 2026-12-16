@@ -8,6 +8,6 @@
  <uses-feature android:name="android.hardware.microphone" android:required="false"/>
  <uses-feature android:name="android.hardware.camera" android:required="false"/>
  <queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>
- <application android:usesCleartextTraffic="false" android:allowBackup="false" android:label="RP Smart Vision AI" android:icon="@drawable/eye" android:theme="@android:style/Theme.Material.NoActionBar">
+ <application android:usesCleartextTraffic="false" android:allowBackup="false" android:label="${visionLabel}" android:icon="@drawable/eye" android:theme="@android:style/Theme.Material.NoActionBar">
  <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
  </application></manifest>

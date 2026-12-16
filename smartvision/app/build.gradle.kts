@@ -44,8 +44,10 @@ android {
         minSdk = 26
         ndk { abiFilters.add("arm64-v8a") }
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.3"
+        versionCode = 4
+        manifestPlaceholders["visionLabel"] = if(project.hasProperty("lite")) "RP Smart Vision Lite" else "RP Smart Vision AI"
+        versionName = "0.4"
+        if (project.hasProperty("lite")) applicationIdSuffix = ".lite"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
@@ -77,6 +79,7 @@ android {
 }
 
 dependencies {
+    implementation("org.tensorflow:tensorflow-lite:2.14.0")
     implementation("org.tensorflow:tensorflow-lite-task-vision:0.4.4")
     implementation("com.google.zxing:core:3.5.3")
     implementation(files(sherpaOnnxAar).builtBy(downloadSherpaOnnxAar))
@@ -104,7 +107,7 @@ dependencies {
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
 }
 
-val offlineOcr = layout.buildDirectory.dir("generated/offlineOcr")
+val offlineOcr = layout.buildDirectory.dir(if(project.hasProperty("lite")) "generated/liteOcr" else "generated/offlineOcr")
 val ocrAssets = tasks.register<Exec>("prepareLocalOcr") {
     val script = file("../ci/ocr.py")
     inputs.file(script)
