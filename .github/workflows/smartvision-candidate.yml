@@ -36,7 +36,7 @@ jobs:
       - name: Check and sign vision only
         run: |
           set -o pipefail
-          sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" "cmake;3.22.1"
           gradle :smartvision:testDebugUnitTest :smartvision:assembleRelease :smartvision:lintDebug --no-daemon --max-workers=2 --continue 2>&1 | tee /tmp/gallery.log
           mkdir -p /tmp/gallery
           cp smartvision/app/build/outputs/apk/release/*.apk /tmp/gallery/RP-Smart-Vision-AI-v0.1.apk
