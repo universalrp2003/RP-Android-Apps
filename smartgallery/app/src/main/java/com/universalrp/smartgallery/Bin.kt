@@ -4,6 +4,7 @@ import android.app.job.*
 import android.content.*
 import androidx.lifecycle.lifecycleScope
 import android.os.Build
+import android.os.Bundle
 import android.provider.MediaStore
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -50,13 +51,7 @@ class BinJob : JobService() {
                 val days = bin.getInt("days", 0)
                 if (days > 0) for (s in contentResolver.library(true)) {
                     ensureActive()
-                    val at = bin.getLong(s.id, 0)
-                    if (!due(at, days, System.currentTimeMillis()) || !s.sameEvent(at) || bin.getInt("days", 0) != days) continue
-                    // Enforce state in the delete itself. Android rejects unprivileged writes; those stay for review.
-                    val deleted = runCatching {
-                        contentResolver.delete(s.uri, "is_trashed=1 AND date_expires=?", arrayOf(s.expires.toString()))
-                    }.getOrDefault(0)
-                    if (deleted == 1) bin.edit().remove(s.id).apply()
+                    purgeIfDue(s, days, System.currentTimeMillis())
                 }
             } catch (_: Exception) { /* Leave media untouched on unavailable storage. */ }
             if (isActive) jobFinished(params, false)
@@ -64,6 +59,22 @@ class BinJob : JobService() {
         return true
     }
     override fun onStopJob(params: JobParameters): Boolean { task?.cancel(); return true }
+}
+
+@androidx.annotation.RequiresApi(30)
+internal fun Context.purgeIfDue(s: Shot, days: Int, now: Long): Boolean {
+    val at = bin.getLong(s.id, 0)
+    if (!due(at, days, now) || !s.sameEvent(at) || bin.getInt("days", 0) != days) return false
+    // Enforce state at write time. Restored items must not be removed even after a stale query.
+    val deleted = runCatching {
+        contentResolver.delete(s.uri, Bundle().apply {
+            putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_ONLY)
+            putString(ContentResolver.QUERY_ARG_SQL_SELECTION, "is_trashed=1 AND date_expires=?")
+            putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arrayOf(s.expires.toString()))
+        })
+    }.getOrDefault(0)
+    if (deleted == 1) bin.edit().remove(s.id).apply()
+    return deleted == 1
 }
 
 // Standard MediaStore trash expires after 30 days. Nonstandard providers are left to Android.

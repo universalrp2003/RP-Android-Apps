@@ -169,7 +169,7 @@ internal data class Adjust(val turns: Int = 0, val flip: Boolean = false, val sq
     val cropY: ClosedFloatingPointRange<Float> = 0f..1f, val caption: String = "", val ink: Int = Color.WHITE,
     val position: Offset = Offset(.5f,.5f), val font: Float = .08f, val strokes: List<Stroke> = emptyList())
 
-internal data class Stroke(val points: List<Offset>, val color: Int, val width: Float, val tool: Int)
+internal data class Stroke(val points: List<Offset>, val color: Int, val width: Float, val tool: Int, val strength: Float = .025f)
 
 internal fun Adjust.render(source: Bitmap): Bitmap {
     val side = minOf(source.width, source.height)
@@ -203,6 +203,7 @@ internal fun Adjust.render(source: Bitmap): Bitmap {
             pen.style = Paint.Style.STROKE
             val a = line.points.first(); val b = line.points.last()
             when (line.tool) {
+                7, 8 -> privacy(result, line, pen)
                 5 -> drawRect(minOf(a.x,b.x)*width, minOf(a.y,b.y)*height, maxOf(a.x,b.x)*width, maxOf(a.y,b.y)*height, pen)
                 6 -> {
                     pen.style = Paint.Style.FILL; pen.color = Color.BLACK
@@ -222,7 +223,7 @@ internal fun Adjust.render(source: Bitmap): Bitmap {
 }
 
 @androidx.annotation.RequiresApi(29)
-internal fun ContentResolver.saveCopy(bitmap: Bitmap): android.net.Uri {
+internal fun ContentResolver.saveCopy(bitmap: Bitmap, quality: Int = 95, targetKB: Int = 0): android.net.Uri {
     val values = ContentValues().apply {
         put("_display_name", "SmartGallery_${System.currentTimeMillis()}.jpg")
         put("mime_type", "image/jpeg")
@@ -231,7 +232,7 @@ internal fun ContentResolver.saveCopy(bitmap: Bitmap): android.net.Uri {
     }
     val uri = checkNotNull(insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values))
     try {
-        checkNotNull(openOutputStream(uri)).use { check(bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it)) }
+        checkNotNull(openOutputStream(uri)).use { bitmap.jpeg(it, quality, targetKB) }
         check(update(uri, ContentValues().apply { put("is_pending", 0) }, null, null) == 1)
         return uri
     } catch (e: Exception) {
@@ -256,22 +257,29 @@ internal fun ContentResolver.saveCopy(bitmap: Bitmap): android.net.Uri {
     val preview by produceState(small, previewSpec) {
         value = withContext(Dispatchers.Default) { previewSpec.render(small) }
     }
+    var full by remember { mutableStateOf(false) }
+    var quality by remember { mutableIntStateOf(95) }
+    var target by remember { mutableIntStateOf(0) }
+    var strength by remember { mutableFloatStateOf(.025f) }
     var brush by remember { mutableFloatStateOf(.015f) }
     var warning by remember { mutableStateOf(false) }
     val host = androidx.activity.compose.LocalActivity.current as MainActivity
     fun save(replace: Boolean) {
         if (Build.VERSION.SDK_INT < 29 || busy) return
         val spec = adjust
+        val original = full
+        val q = quality
+        val kb = target
         busy = true
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
-                    val output = spec.render(source)
-                    if (replace) host.overwrite(shot, output) else context.contentResolver.saveCopy(output)
+                    val output = spec.render(if (original) host.original(shot, source) else source)
+                    if (replace) host.overwrite(shot, output) else context.contentResolver.saveCopy(output, q, kb)
                 }.isSuccess
             }
             busy = false
-            Toast.makeText(context, if (!ok) failure else if (replace) "Original updated" else saved, Toast.LENGTH_LONG).show()
+            Toast.makeText(context, if (!ok && original) "Full-resolution export failed. Try standard size." else if (!ok) failure else if (replace) "Original updated" else saved, Toast.LENGTH_LONG).show()
             if (ok) {
                 host.loader.memoryCache?.clear()
                 refresh(); close()
@@ -283,7 +291,7 @@ internal fun ContentResolver.saveCopy(bitmap: Bitmap): android.net.Uri {
         if (it.resultCode == android.app.Activity.RESULT_OK) save(true)
     }
     if (warning) AlertDialog({ warning = false }, title = { Text(tr("Replace original?", "அசலை மாற்றவா?")) },
-        text = { Text(tr("This permanently replaces the file with a flattened image up to 3072 px. Metadata and transparency are lost. Save a copy first if needed.",
+        text = { Text(tr("This permanently replaces the file with a flattened image at the selected resolution (standard: up to 3072 px). Metadata and transparency are lost. Save a copy first if needed.",
             "அசல், மெட்டாடேட்டா மற்றும் வெளிப்படைத்தன்மை இழக்கப்படும். அதிகபட்சம் 3072 px. முதலில் நகல் சேமிக்கவும்.")) },
         confirmButton = { TextButton({
             warning = false
@@ -306,9 +314,9 @@ internal fun ContentResolver.saveCopy(bitmap: Bitmap): android.net.Uri {
         val width = minOf(maxWidth, maxHeight * ratio)
         Image(preview.asImageBitmap(), null, Modifier.size(width, width / ratio).pointerInput(tool) {
             fun point(p: Offset) = Offset((p.x / size.width).coerceIn(0f,1f), (p.y / size.height).coerceIn(0f,1f))
-            if (tool >= 3) detectDragGestures(onDragStart = {
+            if (tool in 3..8) detectDragGestures(onDragStart = {
                 if (tool == 3) adjust = adjust.copy(position = point(it))
-                else adjust = adjust.copy(strokes = adjust.strokes + Stroke(listOf(point(it)), adjust.ink, brush, tool))
+                else adjust = adjust.copy(strokes = adjust.strokes + Stroke(listOf(point(it)), adjust.ink, brush, tool, strength))
             }) { change, _ ->
                 change.consume()
                 val p = point(change.position)
@@ -322,7 +330,8 @@ internal fun ContentResolver.saveCopy(bitmap: Bitmap): android.net.Uri {
     }
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(tr("Transform", "மாற்றம்"), tr("Free crop", "விருப்ப வெட்டு"), tr("Adjust", "சீரமை"), tr("Text", "உரை"),
-            tr("Draw", "வரை"), tr("Box", "பெட்டி"), tr("Redact", "மறை")).forEachIndexed { i, label ->
+            tr("Draw", "வரை"), tr("Box", "பெட்டி"), tr("Redact", "மறை"), tr("Blur", "மங்கல்"),
+            tr("Pixelate", "பிக்சல்"), tr("Export", "ஏற்றுமதி")).forEachIndexed { i, label ->
             FilterChip(tool == i, { tool = i }, { Text(label) })
         }
     }
@@ -335,7 +344,7 @@ internal fun ContentResolver.saveCopy(bitmap: Bitmap): android.net.Uri {
                     FilterChip(adjust.square, { adjust = adjust.copy(square = !adjust.square) }, { Text(tr("Square crop", "சதுரம்")) })
                 }
                 Text(tr("Straighten", "சாய்வு")); Slider(adjust.tilt, { adjust = adjust.copy(tilt = it) }, valueRange = -45f..45f)
-                Text(tr("Copies: JPEG · up to 3072 px · transparent areas become black", "JPEG · அதிகபட்சம் 3072 px · வெளிப்படை பகுதிகள் கருப்பாகும்"))
+                TextButton({ tool = 9 }) { Text(tr("Resolution & compression", "அளவு மற்றும் சுருக்கம்")) }
             }
             1 -> {
                 Text(tr("Drag corners or edges to resize · drag inside to move", "மூலைகளை இழுக்கவும் · உள்ளே இழுத்து நகர்த்தவும்"))
@@ -361,6 +370,20 @@ internal fun ContentResolver.saveCopy(bitmap: Bitmap): android.net.Uri {
                 Text(tr("Saturation", "வண்ணச் செறிவு")); Slider(adjust.saturation, { adjust = adjust.copy(saturation = it) }, valueRange = 0f..2f)
                 Text(tr("Warmth", "வெப்பம்")); Slider(adjust.warmth, { adjust = adjust.copy(warmth = it) }, valueRange = -90f..90f)
             }
+            9 -> {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("Original resolution", "அசல் அளவு"), Modifier.weight(1f))
+                    Switch(full, { full = it })
+                }
+                Text(tr("Standard: up to 3072 px. Copies are JPEG; transparency becomes black. Size targets can reduce resolution.", "சாதாரண அளவு 3072 px வரை. JPEG நகல்கள். சுருக்கம் அளவைக் குறைக்கலாம்."))
+                Text(tr("Copy quality", "நகல் தரம்") + " · $quality%")
+                Slider(quality.toFloat(), { quality = it.toInt() }, valueRange = 30f..100f)
+                Row(Modifier.horizontalScroll(rememberScrollState())) {
+                    listOf(0,100,200,500,1024,2048).forEach { kb ->
+                        FilterChip(target == kb, { target = kb }, { Text(if (kb == 0) tr("No limit", "வரம்பில்லை") else "$kb KB") })
+                    }
+                }
+            }
             else -> {
                 if (tool == 3) OutlinedTextField(adjust.caption, { adjust = adjust.copy(caption = it.take(500)) },
                     Modifier.fillMaxWidth(), label = { Text(tr("Text · drag on image to move", "உரை · படத்தில் இழுக்கவும்")) })
@@ -368,7 +391,13 @@ internal fun ContentResolver.saveCopy(bitmap: Bitmap): android.net.Uri {
                     Text(tr("Drag on the photo", "படத்தில் இழுக்கவும்"))
                     TextButton({ adjust = adjust.copy(strokes = adjust.strokes.dropLast(1)) }) { Text(tr("Undo", "திரும்பு")) }
                 }
-                if (tool != 6) {
+                if (tool == 7 || tool == 8) {
+                    Text(tr("Brush size", "தூரிகை அளவு"))
+                    Slider(brush, { brush = it }, valueRange = 0.01f..0.4f)
+                    Text(tr("Strength", "தீவிரம்"))
+                    Slider(strength, { strength = it }, valueRange = 0.005f..0.1f)
+                    Text(tr("Use Redact for sensitive text.", "முக்கிய உரைக்கு மறை பயன்படுத்தவும்."))
+                } else if (tool != 6) {
                     Row(Modifier.horizontalScroll(rememberScrollState())) {
                         for (color in listOf(Color.WHITE, Color.BLACK, Color.RED, Color.YELLOW, Color.GREEN, Color.CYAN, Color.BLUE, Color.MAGENTA)) {
                             Box(Modifier.size(42.dp).padding(4.dp).border(if (adjust.ink == color) 4.dp else 1.dp, Swatch.Gray,

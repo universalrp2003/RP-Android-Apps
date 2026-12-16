@@ -28,6 +28,30 @@ class GalleryTest {
         ui.onNodeWithText("English").performClick()
     }
 
+    @Test fun binOptionsAndCalendar() {
+        ui.onNodeWithContentDescription("Calendar").performClick()
+        ui.onNodeWithText("Cancel").performClick()
+        ui.onNodeWithText("Library").performClick()
+        ui.onNodeWithText("Recycle bin").performScrollTo().performClick()
+        ui.onNodeWithText("Empty bin", substring = true).assertIsDisplayed()
+        ui.onNodeWithText("Auto-delete", substring = true).performClick()
+        ui.onNodeWithText("Android default only").assertExists()
+        ui.onNodeWithText("Cancel").performClick()
+    }
+
+    @Test fun compressionAndBrushes() {
+        val image = Bitmap.createBitmap(512,512,Bitmap.Config.ARGB_8888)
+        image.setPixels(IntArray(512*512) { (it * 45201) or Color.BLACK },0,512,0,0,512,512)
+        val points = listOf(androidx.compose.ui.geometry.Offset.Zero, androidx.compose.ui.geometry.Offset(1f,1f))
+        for (mode in listOf(7,8)) {
+            val result = Adjust(strokes = listOf(Stroke(points,Color.BLACK,.2f,mode))).render(image)
+            Assert.assertFalse(result.sameAs(image))
+            val bytes = java.io.ByteArrayOutputStream()
+            result.jpeg(bytes,95,100)
+            Assert.assertTrue(bytes.size() in 1..102400)
+        }
+    }
+
     @Test fun cropCaptionAndScan() {
         val source = Bitmap.createBitmap(200, 160, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLUE) }
         val edited = Adjust(cropX = .25f..0.75f, cropY = 0f..0.5f, caption = "Test", ink = Color.RED, font = .3f).render(source)
