@@ -11,7 +11,7 @@ class AppDisabler030Publication(unittest.TestCase):
         self.assertEqual(receipt['candidate_run'], 43557688697)
         self.assertFalse(receipt['rebuilt'])
         self.assertEqual(receipt['apk_sha256'], 'd09ab49e57e7ac3daed7e4edac4a9d8b7fc9292ccbce6ff2a4b48065977f30a0')
-        fallback = json.loads((ROOT / 'tamilanstore/src/main/assets/catalog.json').read_text())
+        fallback = json.loads((ROOT / 'tools/tests/store-027.json').read_text())
         old = next(app for app in fallback['apps'] if app['id'] == 'appdisabler')
         self.assertEqual((old['version'], old['sha256'], old['size']),
                          ('0.5.1', 'd2336e614f52cfb035a64fa3cbf739bbc823d6b67d6c5c32951ac7dde9ae230a', 11685141))
