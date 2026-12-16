@@ -58,7 +58,7 @@ internal val Tamil = compositionLocalOf { false }
 @Composable internal fun tr(en: String, ta: String) = if (Tamil.current) ta else en
 
 @Composable internal fun Cover(shot: Shot, modifier: Modifier) {
-    val host = LocalContext.current as MainActivity
+    val host = androidx.activity.compose.LocalActivity.current as MainActivity
     val request = remember(shot) {
         ImageRequest.Builder(host).data(shot.uri).memoryCacheKey("${shot.id}:${shot.modified}").build()
     }
@@ -230,35 +230,42 @@ internal val Tamil = compositionLocalOf { false }
                         else tr("No matching media", "ஊடகம் இல்லை"))
                 }
                 else -> {
-                    val sections = remember(items, albums, category) { items.groupBy {
-                        if (albums) it.folder else if (category == 3) "size" else it.date.toString()
-                    } }
-                    val format = DateTimeFormatter.ofPattern("EEE, d MMM yyyy", Locale.forLanguageTag(tr("en", "ta")))
-                    LazyVerticalGrid(GridCells.Fixed(if (albums) 2 else columns), state = state,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        sections.forEach { (key, batch) ->
-                            val first = batch.first()
-                            if (albums) item(key) {
-                                Column(Modifier.padding(4.dp).clickable { folder = first.folder; search = false; query = "" }) {
-                                    Cover(first, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(18.dp)))
-                                    Text("${first.album}  ·  ${batch.size}", Modifier.padding(8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            } else {
-                                item(key, span = { GridItemSpan(maxLineSpan) }) {
-                                    val label = when {
-                                        category == 3 -> tr("Largest first", "பெரியது முதலில்")
-                                        first.date == today -> tr("Today", "இன்று")
-                                        first.date == today.minusDays(1) -> tr("Yesterday", "நேற்று")
-                                        else -> format.format(first.date)
-                                    }
-                                    Text("$label  ·  ${batch.size}", Modifier.padding(10.dp), fontWeight = FontWeight.Medium)
-                                }
-                                items(batch, key = { it.id }) { s ->
-                                    Cover(s, Modifier.aspectRatio(1f).clip(RoundedCornerShape(9.dp)).clickable { opened = s.id })
-                                }
-                            }
-                        }
+                    Timeline(items, albums, category, columns, state, today, {
+                        folder = it; search = false; query = ""
+                    }, { opened = it })
+                }
+            }
+        }
+    }
+}
+
+@Composable private fun Timeline(items: List<Shot>, albums: Boolean, category: Int, columns: Int,
+    state: LazyGridState, today: LocalDate, enter: (String) -> Unit, view: (String) -> Unit) {
+    val sections = remember(items, albums, category) { items.groupBy {
+        if (albums) it.folder else if (category == 3) "size" else it.date.toString()
+    } }
+    val format = DateTimeFormatter.ofPattern("EEE, d MMM yyyy", Locale.forLanguageTag(tr("en", "ta")))
+    LazyVerticalGrid(GridCells.Fixed(if (albums) 2 else columns), state = state,
+        horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        sections.forEach { (key, batch) ->
+            val first = batch.first()
+            if (albums) item(key) {
+                Column(Modifier.padding(4.dp).clickable { enter(first.folder) }) {
+                    Cover(first, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(18.dp)))
+                    Text("${first.album}  ·  ${batch.size}", Modifier.padding(8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            } else {
+                item(key, span = { GridItemSpan(maxLineSpan) }) {
+                    val label = when {
+                        category == 3 -> tr("Largest first", "பெரியது முதலில்")
+                        first.date == today -> tr("Today", "இன்று")
+                        first.date == today.minusDays(1) -> tr("Yesterday", "நேற்று")
+                        else -> format.format(first.date)
                     }
+                    Text("$label  ·  ${batch.size}", Modifier.padding(10.dp), fontWeight = FontWeight.Medium)
+                }
+                items(batch, key = { it.id }) { s ->
+                    Cover(s, Modifier.aspectRatio(1f).clip(RoundedCornerShape(9.dp)).clickable { view(s.id) })
                 }
             }
         }

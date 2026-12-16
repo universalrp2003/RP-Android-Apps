@@ -33,7 +33,7 @@ import kotlinx.coroutines.*
 @Composable internal fun ColumnScope.Viewer(items: List<Shot>, index: Int, starred: Boolean, open: (String?) -> Unit,
     star: () -> Unit, trash: () -> Unit, refresh: () -> Unit) {
     val shot = items[index]
-    val host = LocalContext.current as MainActivity
+    val host = androidx.activity.compose.LocalActivity.current as MainActivity
     val strip = rememberLazyListState(index)
     LaunchedEffect(index) { strip.animateScrollToItem((index - 2).coerceAtLeast(0)) }
     key(shot) {
