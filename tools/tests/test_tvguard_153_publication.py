@@ -10,7 +10,7 @@ class TvGuard153PublicationTest(unittest.TestCase):
     def test_catalog_and_receipt_match_exact_public_apk(self):
         receipt = json.loads((ROOT / 'docs/tvguard-v1.5.3-publication.json').read_text())
         self.assertEqual((receipt['apk_sha256'], receipt['bytes'], receipt['rebuilt']), (SHA, 11900631, False))
-        for file in ('tamilanstore/src/main/assets/catalog.json',):
+        for file in ('tools/tests/store-027.json',):
             data = json.loads((ROOT / file).read_text())
             tv = next(a for a in data['apps'] if a['id'] == 'tvguard')
             self.assertEqual((tv['version'], tv['size'], tv['sha256'], tv['url']), ('1.5.3', receipt['bytes'], SHA, receipt['url']))

@@ -25,23 +25,24 @@ class CatalogTest {
         }
         assertTrue(TransferFailure.INSTALLED_SIGNER.message(false).contains("Do not uninstall"))
     }
-    @Test fun twentyOfficialEntriesIncludeSeparatePhoneToPhoneIdentity() {
+    @Test fun twentyOneOfficialEntriesIncludeSeparatePhoneToPhoneIdentity() {
         val apps = Catalog.parse(catalog())
-        assertEquals(20, apps.size)
+        assertEquals(21, apps.size)
+        assertEquals("com.universalrp.smartgallery", apps.single { it.id == "smartgallery" }.packageName)
         val files = apps.single { it.id == "filemanager" }
         assertEquals("com.universalrp.smartfiles", files.packageName)
-        assertEquals("0.5", files.version)
-        assertEquals(8_845_770L, files.size)
-        assertEquals("c3039848194d6c4358db01245f5b19abc931d1bf649cf9d6dd5b1c4d0c424aa6", files.sha256)
+        assertEquals("0.10", files.version)
+        assertEquals(18_415_119L, files.size)
+        assertEquals("ceee57b9f3f1df1e1c40bfe12bf7d2c5ab01ac61142b7bd5e0fe0138e484e2be", files.sha256)
         val daily = apps.single { it.id == "dailycollection" }
         assertEquals("com.universalrp.dailycollection.preview.notebook", daily.packageName)
         assertEquals("1.0", daily.version)
         assertTrue(apps.all { it.url.startsWith("https://github.com/universalrp2003/RP-Android-Apps/releases/download/") })
         val phone = apps.single { it.id == "phonetophone" }
         assertEquals("com.rpideas.phonetophone", phone.packageName)
-        assertEquals("1.3.3", phone.version)
-        assertEquals(78_563_783L, phone.size)
-        assertEquals("75f00a88ff8a9a100f3b6a3e5b3b7826ff7cebfc92cdbe3c3fdea255cf839e87", phone.sha256)
+        assertEquals("1.3.6", phone.version)
+        assertEquals(113_115_827L, phone.size)
+        assertEquals("0d11015010cb84e9f71798dd1664ffe4caa70164e16f882744bf0b76162fff0b", phone.sha256)
         assertNotEquals("com.rpideas.secretmessage", phone.packageName)
     }
     @Test fun foreignDownloadRejected() {

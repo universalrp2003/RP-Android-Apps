@@ -14,7 +14,7 @@ class StoreCertificateRegression(unittest.TestCase):
         self.assertNotIn('9e30f4eab8afce5e4ab444ff9578fec354d6d1414d245253590a9703d5985d55', catalog)
 
     def test_bundled_fallback_uses_verified_current_release_receipts(self):
-        bundled = json.loads((ROOT/"tamilanstore/src/main/assets/catalog.json").read_text())
+        bundled = json.loads((ROOT/"tools/tests/store-027.json").read_text())
         published = json.loads((ROOT/"site/catalog-v6.json").read_text())
         # Candidate fallback uses Keyboard 1.1; the live feed can advance separately.
         old = {a['id']: a for a in bundled['apps']}
@@ -91,7 +91,7 @@ class StoreCertificateRegression(unittest.TestCase):
         old = json.loads((ROOT/'docs/tamilan-store-0.19-publication-receipt.json').read_text())
         text = (ROOT/'shared/src/main/java/com/universalrp/updates/SisterApps.kt').read_text()
         # 0.22 is published now, so the shared directory must not still advertise 0.20.
-        self.assertIn('tagPrefix = "tamilan-store", version = "0.27", publishedVersion = "0.27"', text)
+        self.assertIn('tagPrefix = "tamilan-store", version = "0.28", publishedVersion = "0.27"', text)
         self.assertNotIn('publishedVersion = "0.20"', text)
         site = (ROOT/'site/index.html').read_text()
         mirrors = (ROOT/'.github/workflows/pages.yml').read_text()

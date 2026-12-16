@@ -18,7 +18,7 @@ object Catalog {
      * Store 0.27 adds Smart File Manager to the 19 identities of Store 0.26.
      * Earlier Store versions retain their frozen snapshots and endpoints.
      */
-    const val EXPECTED_APPS = 20
+    const val EXPECTED_APPS = 21
     /**
      * Display-only minimum Android API per app id, mirroring each module's Gradle minSdk (every
      * suite module is 26 except Phone to Phone and Vocal Remover, both 29). The card shows it so

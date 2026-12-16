@@ -47,15 +47,19 @@ class Cards(HTMLParser):
 
 class PictureCoverage(unittest.TestCase):
     def test_site_and_store_catalog_app_coverage(self):
-        catalog = json.loads((SITE / 'catalog-v9.json').read_text())
+        catalog = json.loads((SITE / 'catalog-v10.json').read_text())
         bundled = json.loads((ROOT / 'tamilanstore/src/main/assets/catalog.json').read_text())
         ids = {a['id'] for a in catalog['apps']}
         self.assertEqual(ids, {a['id'] for a in bundled['apps']})
-        self.assertEqual(ids, set(APP_CARDS))
+        self.assertEqual(ids, set(APP_CARDS) | {'smartgallery'})
         cards = Cards()
         cards.feed((SITE / 'index.html').read_text())
         self.assertEqual(set(cards.cards), set(APP_CARDS.values()) | {'tamilan-store'})
         index = json.loads((ASSETS / 'index.json').read_text())
+        self.assertEqual(len(index['smartgallery']), 13)
+        for name in index['smartgallery']:
+            image = name.removeprefix('smartgallery-')
+            self.assertEqual((ASSETS/name).read_bytes(), (SITE/'images/smart-gallery'/image).read_bytes())
         self.assertEqual(ids - set(index), PENDING)
         self.assertEqual(set(index) - ids, set())
         for app, slug in APP_CARDS.items():
