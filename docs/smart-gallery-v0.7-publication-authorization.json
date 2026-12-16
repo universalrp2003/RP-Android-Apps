@@ -1,0 +1,36 @@
+{
+  "authorization": "Owner tested 0.6 and requested the welcome, About, guide and publication everywhere on 16 December 2026.",
+  "run": 49756292438,
+  "source": "4a0738840184a9c0c2eaa32350d030120a2c2bfd",
+  "workflow": ".github/workflows/smartgallery-candidate.yml",
+  "job": "verify",
+  "steps": [
+    "Check and sign gallery only",
+    "Exercise gallery on Android 15"
+  ],
+  "artifact_id": 16979515682,
+  "artifact_name": "Smart-Gallery-0.7-candidate",
+  "artifact_sha256": "e2a530f273022f3b7bd7cd1f829a8f6070b689cf9f958dc0c80fe2e594191111",
+  "apk_sha256": "ac41ffafae14bb17fb2fb3d03e20baa3b0364bf3959bc253e9c088daca53dad2",
+  "apk_bytes": 17342204,
+  "bundle": [
+    "Smart-Gallery-v0.7.apk",
+    "Smart-Gallery-v0.7.apk.sha256",
+    "permissions.txt"
+  ],
+  "refused_permissions": [
+    "android.permission.INTERNET",
+    "android.permission.MANAGE_EXTERNAL_STORAGE"
+  ],
+  "physical_device_test": false,
+  "package": "com.universalrp.smartgallery",
+  "version": "0.7",
+  "version_code": 7,
+  "tag": "smart-gallery-v0.7",
+  "apk_name": "Smart-Gallery-v0.7.apk",
+  "title": "Smart Gallery 0.7",
+  "notes": "releases/smart-gallery-v0.7.md",
+  "owner_authorized": true,
+  "candidate_run": 49756292438,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d"
+}
