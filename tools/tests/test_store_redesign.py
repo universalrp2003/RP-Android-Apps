@@ -49,7 +49,7 @@ class StoreRedesignContracts(unittest.TestCase):
         self.assertIn('versionName = "0.28"', build)
         self.assertIn('versionCode = 30', build)
         sister_apps = (ROOT/'shared/src/main/java/com/universalrp/updates/SisterApps.kt').read_text()
-        self.assertIn('tagPrefix = "tamilan-store", version = "0.28", publishedVersion = "0.27"', sister_apps)
+        self.assertIn('tagPrefix = "tamilan-store", version = "0.28", publishedVersion = "0.28"', sister_apps)
         site = (ROOT/'site/index.html').read_text()
         receipt = (ROOT/'docs/tamilan-store-0.9-upgrade.md').read_text()
         self.assertIn('0.9-rc1', receipt)  # Retain the earlier candidate's separate provenance.
