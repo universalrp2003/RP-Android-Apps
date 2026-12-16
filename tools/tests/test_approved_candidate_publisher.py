@@ -46,7 +46,8 @@ class ApprovedCandidatePublisherTests(unittest.TestCase):
     def test_the_file_manager_is_published_without_the_install_permission(self):
         pin = publisher.CANDIDATES['filemanager']
         approval = json.loads((ROOT / pin['authorization']).read_text())
-        self.assertIs(pin['physical_device_test'], True)
+        self.assertIs(pin['physical_device_test'], False)
+        self.assertTrue(approval['emulator_candidate_test'])
         self.assertEqual(approval['apk_sha256'], pin['apk_sha256'])
         self.assertEqual(approval['apk_bytes'], pin['apk_bytes'])
         self.assertEqual(approval['tag'], pin['tag'])
@@ -56,18 +57,13 @@ class ApprovedCandidatePublisherTests(unittest.TestCase):
         self.assertIn("for permission in pin.get('refused_permissions', ()):", script)
         # What the owner saw and what nobody saw stand next to each other.
         note = approval['physical_device_test_note']
-        # 0.8: the owner showed the ticked rows above the actions, the green line after the
-        # recycle bin and after a restore, and the Wi-Fi page. Nobody showed the video player on
-        # a phone, and the record says so.
-        self.assertIn('Moved to the recycle bin: 1 item', note)
-        self.assertIn('No Wi-Fi router? Other ways', note)
-        self.assertIn('the video player (no picture of it)', note)
-        self.assertIn('what Google Play Protect said at this installation', note)
-        self.assertEqual((pin['version'], pin['version_code'], pin['run']), ('0.8', 8, 49552119628))
+        self.assertEqual((pin['version'], pin['version_code'], pin['run']), ('0.9', 9, 49702555583))
+        self.assertEqual(approval['upgrade_from'], '0.8')
+        self.assertEqual((approval['unit_tests'], approval['android_tests']), (112, 26))
         self.assertIn('Not reported', note)
         self.assertIn('television', note)
         # A published version keeps its record and its notes.
-        for version in ('0.5', '0.7'):
+        for version in ('0.5', '0.7', '0.8'):
             self.assertTrue((ROOT / f'docs/smart-file-manager-v{version}-publication-authorization.json').is_file())
             self.assertTrue((ROOT / f'releases/smart-file-manager-v{version}.md').is_file())
         # The archive is taken apart by name: the file, its checksum line and two reports.
