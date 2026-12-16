@@ -1,4 +1,4 @@
-"""Stage pinned Apache-2.0 Tesseract browser resources; never check models into git."""
+"""Stage pinned Apache-2.0 Tesseract language resources; never check models into git."""
 import subprocess
 import hashlib, io, pathlib, tarfile, urllib.request, sys
 root = pathlib.Path(sys.argv[1]) / 'ocr'

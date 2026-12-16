@@ -18,6 +18,7 @@ internal fun defaultVoice(ta:Boolean)=if(ta) "ta_in_valluvar_medium" else "en_us
     var selected by remember { mutableStateOf(prefs.getString("voice$ta","system")) }
     var pending by remember { mutableStateOf("") };var message by remember {mutableStateOf("")}
     val scope=rememberCoroutineScope()
+    fun choose(id:String){stop();selected=id;prefs.edit().putString("voice$ta",id).apply()}
     var wifi by remember{mutableStateOf(true)}
     var job by remember{mutableStateOf<kotlinx.coroutines.Job?>(null)}
     var percent by remember{mutableIntStateOf(0)}
@@ -26,7 +27,6 @@ internal fun defaultVoice(ta:Boolean)=if(ta) "ta_in_valluvar_medium" else "en_us
         val target=consent
         AlertDialog({consent=""},title={Text(tr("Allow this download?","பதிவிறக்க அனுமதிக்கவா?"))},text={Text(tr("Connect to GitHub or Hugging Face for this pack only. Your IP is visible to the host. No images, text or audio sent. Internet permission stays declared.","இந்த மாதிரிக்கு மட்டும் இணைய இணைப்பு. படங்கள், உரை, ஒலி அனுப்பப்படாது. இணைய அனுமதி நீடிக்கும்."))},confirmButton={Button({consent="";percent=0;message="";job=scope.launch{try{fetchPack(ctx,target,wifi){percent=it};if(target!="commands")choose(target);message="✓ Ready"}catch(e:kotlinx.coroutines.CancellationException){message="Paused"}catch(_:Exception){message="Check Wi-Fi, storage or file integrity. Retry to resume."}finally{job=null}}}){Text(tr("Download once","ஒருமுறை பதிவிறக்கு"))}},dismissButton={TextButton({consent=""}){Text(tr("Cancel","ரத்து"))}})
     }
-    fun choose(id:String){stop();selected=id;prefs.edit().putString("voice$ta",id).apply()}
     val picker=rememberLauncherForActivityResult(OpenMultipleDocuments()){files->if(files.isNotEmpty()) scope.launch {
         message="Verifying…";val id=pending
         message=if(SherpaVoiceManager.install(ctx,id,files).isSuccess){choose(id);"Ready"}else "Wrong files or insufficient storage"

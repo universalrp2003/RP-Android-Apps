@@ -56,7 +56,7 @@ internal enum class Tool(val en:String,val ta:String,val symbol:String){
     AlertDialog(close,title={Text(if(lite) "Vision Lite" else "Vision Modular")},text={Column(Modifier.verticalScroll(rememberScrollState())){
         Text("${ctx.filesDir.usableSpace/1048576} MiB • "+tr("available","காலி இடம்"))
         val files=remember {java.util.zip.ZipFile(ctx.applicationInfo.sourceDir).use{z->z.entries().asSequence().filter{it.name.startsWith("assets/")&&it.size>500000}.associate{it.name to it.size}}}
-        files.forEach{(key,n)->Text("${key.substringAfterLast('/')} • ${n/1000000.0f} MB",Modifier.padding(vertical=6.dp))}
+        files.forEach{(key,n)->Text("${friendly(key)} • ${n/1000000}.${n/100000%10} MB",Modifier.padding(vertical=6.dp))}
         Text(tr("Mirage: scenes • EfficientDet: objects • MobileNet: examples • Tesseract: text. Bundled files stay in the APK.","காட்சி, பொருள், கற்றல் மற்றும் உரை மாதிரிகள் செயலியில் உள்ளன."))
         Text(tr("Optional downloads: Valluvar, Amy and Whisper. Processing stays local.","விருப்பப் பதிவிறக்கம்: வள்ளுவர், ஏமி, Whisper."))
         TextButton({scope.launch{report="…";report=withContext(Dispatchers.IO){runCatching{
@@ -86,4 +86,12 @@ internal fun guidance(b:Bitmap,ta:Boolean,steady:Boolean,document:Boolean):Strin
             else->""}}
         else->""
     }
+}
+private fun friendly(key:String)=when(key.substringAfterLast('/')){
+    "objects.tflite"->"EfficientDet • Objects"
+    "embedding.tflite"->"MobileNet • Teach AI"
+    "mirage.cact"->"Mirage • Scenes"
+    "tam.traineddata.gz.bin"->"தமிழ் OCR"
+    "eng.traineddata.gz.bin"->"English OCR"
+    else->key.substringAfterLast('/')
 }

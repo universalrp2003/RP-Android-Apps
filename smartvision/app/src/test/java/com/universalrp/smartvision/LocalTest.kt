@@ -17,4 +17,11 @@ class LocalTest {
     assertEquals(0.0,similarity(byteArrayOf(0,0),byteArrayOf(6,-2)),.001)
     assertEquals(0.0,similarity(byteArrayOf(2),byteArrayOf(6,-2)),.001)
  }
+ @Test fun bilingualSearch(){
+    assertTrue(target("Wastebasket","Trash box"))
+    assertTrue(target("black sandals","செருப்பு"))
+    assertTrue(target("குப்பைத்தொட்டி","dustbin"))
+    assertFalse(target("person","slippers"))
+    assertFalse(target("cabinet","trash box"))
+ }
 }

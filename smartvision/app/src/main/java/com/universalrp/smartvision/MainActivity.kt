@@ -143,7 +143,7 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
         var personal by remember {mutableStateOf("")}
         var timing by remember {mutableStateOf("")}
         var teach by remember {mutableStateOf(false)}
-        var eco by remember {mutableStateOf(prefs.getBoolean("eco",true)}
+        var eco by remember {mutableStateOf(prefs.getBoolean("eco",true))}
         var voices by remember { mutableStateOf(false) }
         var studio by remember { mutableStateOf(false) }
         var photos by remember { mutableStateOf<List<Pair<Uri,String>>?>(null) }
@@ -249,13 +249,13 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
                         delay(900);continue
                     }
                     if(tool in listOf(Tool.COLOR,Tool.MAGNIFY,Tool.READER)){frame=b;delay(350);continue}
-                    if(live && eco && idle>3 && idle%5!=0 && !scanCode && !page){delay(850);continue}
+                    if(live && tool!=Tool.FIND && eco && idle>3 && idle%5!=0 && !scanCode && !page){delay(850);continue}
                     if(scanCode){
                         val found=withContext(worker){barcode(b)}
                         if(found.isNotEmpty()){code=found;frame=b;scanCode=false;if(live){still=b;live=false};break}
                     }
                     if(tool==Tool.QR){frame=b;delay(450);continue}
-                    personal=if(tool==Tool.TEACH || tool==Tool.FIND || !live) withContext(worker){memory.match(b,query)} else ""
+                    personal=if(tool==Tool.TEACH || tool==Tool.FIND) withContext(worker){memory.match(b,query)} else ""
                     if(tool==Tool.TEACH){frame=b;delay(750);continue}
                     val raw=withContext(worker){
                         val first=if(mode==1) MirageJson.empty() else analyse(b)
@@ -332,7 +332,7 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
         Column(Modifier.safeDrawingPadding().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){
                 Text("RP Smart Vision AI",style=MaterialTheme.typography.titleLarge)
-                Text(if(ready) "அறிவுக் கண்  •  OFFLINE" else "Loading Mirage…",color=MaterialTheme.colorScheme.primary)
+                Text(if(ready) "அறிவுக் கண்  •  LOCAL AI" else "Loading Mirage…",color=MaterialTheme.colorScheme.primary)
             };TextButton(language){Text(if(ta) "English" else "தமிழ்")};TextButton({guide=true}){Text(tr("Guide","உதவி"))}}
             if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error)
             if(history){val saved=prefs.getString("notes","").orEmpty();AlertDialog({history=false},title={Text(tr("Local notes","குறிப்புகள்"))},text={Text(saved,Modifier.verticalScroll(rememberScrollState()))},confirmButton={TextButton({prefs.edit().putString("notes",(summary+"\n\n"+saved).take(20000)).apply();history=false}){Text(tr("Save current","சேமி"))}},dismissButton={TextButton({prefs.edit().remove("notes").apply();history=false}){Text(tr("Clear","நீக்கு"))}})}
@@ -348,13 +348,13 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
                         when(chosen){
                             Tool.PHOTO,Tool.CUT->open.launch(arrayOf("image/*"))
                             Tool.SETTINGS->expanded=true
-                            Tool.ASSIST->if(lite)voices=true else permission.launch(android.Manifest.permission.CAMERA)
+                            Tool.ASSIST->if(lite){tool=null;voices=true} else permission.launch(android.Manifest.permission.CAMERA)
                             else->permission.launch(android.Manifest.permission.CAMERA)
                         }
                     }
                 }
             } else {
-            Row(verticalAlignment=Alignment.CenterVertically){TextButton({home()}){Text(tr("← Home","← முகப்பு"))};tool?.let{Text(tr(it.en,it.ta),Modifier.weight(1f))};TextButton({expanded=!expanded}){Text(tr("More","மேலும்"))}}
+            Row(verticalAlignment=Alignment.CenterVertically){TextButton({home()}){Text(tr("← Home","← முகப்பு"))};tool?.let{Text(tr(it.en,it.ta),Modifier.weight(1f))};if(tool!=Tool.SETTINGS)TextButton({expanded=!expanded}){Text(tr("More","மேலும்"))}}
             if(tool!=Tool.SETTINGS){
             Box(Modifier.fillMaxWidth().weight(1f).clipToBounds().background(Color.Black,RoundedCornerShape(22.dp)),contentAlignment=Alignment.Center){
                 if(live) AndroidView({preview},Modifier.fillMaxSize())
