@@ -36,9 +36,10 @@ internal fun detectSheet(image: Bitmap): List<Offset> {
 internal fun scanPage(image:Bitmap)=Adjust(quad=detectSheet(image),contrast=1.5f,light=18f,saturation=0f).render(image)
 
 @androidx.annotation.RequiresApi(29)
-internal suspend fun MainActivity.photosPdf(order:List<Shot>, enhance:Boolean) {
+internal suspend fun MainActivity.photosPdf(order:List<Shot>, enhance:Boolean):android.net.Uri {
     require(order.size in 1..50)
-    PdfDocument().use { pdf ->
+    val pdf = PdfDocument()
+    try {
         order.forEachIndexed { index,s ->
             currentCoroutineContext().ensureActive()
             val raw=loadPhoto(s.uri,1600)
@@ -57,7 +58,8 @@ internal suspend fun MainActivity.photosPdf(order:List<Shot>, enhance:Boolean) {
             checkNotNull(contentResolver.openOutputStream(uri)).use {pdf.writeTo(it)}
             check(contentResolver.update(uri,ContentValues().apply {put("is_pending",0)},null,null)==1)
         } catch(e:Exception){contentResolver.delete(uri,null,null);throw e}
-    }
+        return uri
+    } finally { pdf.close() }
 }
 
 @androidx.annotation.RequiresApi(29)

@@ -61,6 +61,12 @@ class GalleryTest {
             val shot = resolver.library().first { it.name.startsWith("SmartGallery_") }
             val host = ui.activity
             kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+                val pdf = host.photosPdf(listOf(shot,shot), true)
+                try {
+                    val fd = checkNotNull(resolver.openFileDescriptor(pdf,"r"))
+                    val renderer = android.graphics.pdf.PdfRenderer(fd)
+                    try { Assert.assertEquals(2,renderer.pageCount) } finally { renderer.close() }
+                } finally { resolver.delete(pdf,null,null) }
                 val sheet = host.composePrint(listOf(shot),LayoutSpec(mode=1))
                 Assert.assertEquals(1200,sheet.width)
                 Assert.assertEquals(1800,sheet.height)
