@@ -47,7 +47,7 @@ private fun analyse(image:Bitmap):MirageJson.MirageResult {
 }
 class MainActivity:androidx.fragment.app.FragmentActivity(){
     private val local by lazy { Speech(applicationContext) }
-    private var mic:android.speech.SpeechRecognizer?=null
+    private var mic:Job?=null
     private var previous=""
     private fun stopSpeech(){local.stop();voice?.stop()}
     private var light by mutableStateOf(false)
@@ -84,7 +84,7 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
             }
         }
     }
-    override fun onStop(){stopSpeech();mic?.destroy();mic=null;locked=prefs.getBoolean("lock",false);super.onStop()}
+    override fun onStop(){stopSpeech();mic?.cancel();mic=null;locked=prefs.getBoolean("lock",false);super.onStop()}
     override fun onDestroy(){local.close();voice?.shutdown();super.onDestroy()}
     private fun say(text:String,ta:Boolean,rate:Float){
         stopSpeech();previous=text
@@ -99,7 +99,7 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
     }
     private fun photo(uri:Uri):Bitmap {
         fun input()=requireNotNull(contentResolver.openInputStream(uri))
-        val opts=BitmapFactory.Options().apply {inJustDecodeBounds=true}
+        val opts=BitmapFactory.Options().apply {inSampleSize=1;inJustDecodeBounds=true}
         input().use { BitmapFactory.decodeStream(it,null,opts) }
         while(maxOf(opts.outWidth,opts.outHeight)/opts.inSampleSize>2048) opts.inSampleSize*=2
         opts.inJustDecodeBounds=false
@@ -200,11 +200,11 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
         val colourName=frame?.let{colour(it.getPixel(it.width/2,it.height/2),ta)}.orEmpty()
         val saveText=rememberLauncherForActivityResult(CreateDocument("text/plain")){uri->if(uri!=null) runCatching{contentResolver.openOutputStream(uri)?.bufferedWriter()?.use{it.write(summary)}}}
         val command=rememberLauncherForActivityResult(RequestPermission()){ok->if(ok){
-            auto=false;stopSpeech();mic?.destroy();error="Listening… / கேட்கிறது"
-            mic=listen(this@MainActivity,ta){raw->
+            auto=false;stopSpeech();mic?.cancel();error="Listening… / கேட்கிறது"
+            mic=scope.launch { val raw=try{transcribe(this@MainActivity,ta){error="Processing…"}}catch(e:CancellationException){throw e}catch(_:Exception){""}
                 error="";val cmd=raw.lowercase().trim()
                 when {
-                    cmd.isBlank()->error="Offline recognition unavailable · Android 12+"
+                    cmd.isBlank()->error="Try again · மீண்டும் முயலவும்"
                     "stop" in cmd || "நிறுத்து" in cmd -> stopSpeech()
                     "repeat" in cmd || "மீண்டும்" in cmd -> say(previous,ta,rate)
                     "color" in cmd || "colour" in cmd || "நிறம்" in cmd -> say(colourName,ta,rate)

@@ -44,8 +44,8 @@ android {
         minSdk = 26
         ndk { abiFilters.add("arm64-v8a") }
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2"
+        versionCode = 3
+        versionName = "0.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
@@ -77,6 +77,8 @@ android {
 }
 
 dependencies {
+    implementation("org.tensorflow:tensorflow-lite-task-vision:0.4.4")
+    implementation("com.google.zxing:core:3.5.3")
     implementation(files(sherpaOnnxAar).builtBy(downloadSherpaOnnxAar))
     implementation("org.apache.commons:commons-compress:1.27.1")
     implementation("androidx.biometric:biometric:1.1.0")

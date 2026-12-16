@@ -38,3 +38,14 @@ for block in catalog.split('SherpaVoicePack(')[1:]:
         subprocess.run(['curl','-fsSL','--retry','3','--proto','=https','--proto-redir','=https',bases[base]+'/'+path,'-o',str(f)],check=True)
         if hashlib.sha256(f.read_bytes()).hexdigest()!=re.search(r'sha256 = "([a-f0-9]+)"',spec)[1]: raise ValueError(f)
 assert len(list(voices.iterdir()))==4
+
+def fetch(url, dest):
+    subprocess.run(['curl','-fsSL','--retry','2','--proto','=https','--proto-redir','=https',url,'-o',str(dest)],check=True)
+    print('::notice::'+dest.name+' '+hashlib.sha256(dest.read_bytes()).hexdigest(),flush=True)
+archive=root.parent.parent/'tiny.tar.bz2'
+fetch('https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-tiny.tar.bz2',archive)
+assert archive.stat().st_size==116204861
+with tarfile.open(archive,'r:bz2') as bundle:
+    for n in ['tiny-encoder.int8.onnx','tiny-decoder.int8.onnx','tiny-tokens.txt']:
+        (root.parent/n).write_bytes(bundle.extractfile('sherpa-onnx-whisper-tiny/'+n).read())
+fetch('https://storage.googleapis.com/download.tensorflow.org/models/tflite/task_library/object_detection/android/lite-model_efficientdet_lite0_detection_metadata_1.tflite',root.parent/'objects.tflite')

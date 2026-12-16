@@ -1,4 +1,4 @@
-name: RP Smart Vision AI 0.2 candidate (no publication)
+name: RP Smart Vision AI 0.3 candidate (no publication)
 on:
   push:
     branches: ["arena/**"]
@@ -39,26 +39,26 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" "cmake;3.22.1"
           gradle :smartvision:testDebugUnitTest :smartvision:assembleRelease :smartvision:lintDebug --no-daemon --max-workers=2 --continue 2>&1 | tee /tmp/gallery.log
           mkdir -p /tmp/gallery
-          cp smartvision/app/build/outputs/apk/release/*.apk /tmp/gallery/RP-Smart-Vision-AI-v0.2.apk
+          cp smartvision/app/build/outputs/apk/release/*.apk /tmp/gallery/RP-Smart-Vision-AI-v0.3.apk
           cd /tmp/gallery
           tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
-          "$tools/apksigner" verify --print-certs RP-Smart-Vision-AI-v0.2.apk | grep -i '7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d'
-          "$tools/aapt" dump permissions RP-Smart-Vision-AI-v0.2.apk > permissions.txt
+          "$tools/apksigner" verify --print-certs RP-Smart-Vision-AI-v0.3.apk | grep -i '7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d'
+          "$tools/aapt" dump permissions RP-Smart-Vision-AI-v0.3.apk > permissions.txt
           if grep -E 'android.permission.(INTERNET|MANAGE_EXTERNAL_STORAGE)' permissions.txt; then exit 1; fi
-          unzip -Z1 RP-Smart-Vision-AI-v0.2.apk > entries.txt
+          unzip -Z1 RP-Smart-Vision-AI-v0.3.apk > entries.txt
           grep -q "assets/voices/ta_IN-ValluvaNeural-medium.onnx$" entries.txt
           grep -q "assets/voices/vits-piper-en_US-lessac-medium.tar.bz2$" entries.txt
           grep -q "lib/arm64-v8a/libsherpa-onnx-jni.so" entries.txt
           rm entries.txt
-          sha256sum RP-Smart-Vision-AI-v0.2.apk > RP-Smart-Vision-AI-v0.2.apk.sha256
-          echo "::notice::$(cat RP-Smart-Vision-AI-v0.2.apk.sha256) $(stat -c %s RP-Smart-Vision-AI-v0.2.apk) bytes"
+          sha256sum RP-Smart-Vision-AI-v0.3.apk > RP-Smart-Vision-AI-v0.3.apk.sha256
+          echo "::notice::$(cat RP-Smart-Vision-AI-v0.3.apk.sha256) $(stat -c %s RP-Smart-Vision-AI-v0.3.apk) bytes"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: RP-Smart-Vision-AI-0.2-candidate
+          name: RP-Smart-Vision-AI-0.3-candidate
           path: /tmp/gallery/
           retention-days: 14
       - if: failure()
         run: |
-          grep -v '^> Task' /tmp/gallery.log | grep -Ei 'curl:|Traceback|ValueError|^e: |error:|: Error:|CMake Error|Could not|FAILED|^> |problem was found|does not exist|Execution failed' | head -45 | while read -r line; do echo "::error::$line"; done
+          grep -v '^> Task' /tmp/gallery.log | grep -Ei 'curl:|KeyError|Traceback|ValueError|^e: |error:|: Error:|CMake Error|Could not|FAILED|^> |problem was found|does not exist|Execution failed' | head -45 | while read -r line; do echo "::error::$line"; done
       - if: always()
         run: rm -f ci-keystore/release.p12

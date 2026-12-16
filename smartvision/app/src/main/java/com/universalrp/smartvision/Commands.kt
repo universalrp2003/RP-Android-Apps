@@ -1,26 +1,25 @@
 package com.universalrp.smartvision
 
 import android.content.Context
-import android.content.Intent
-import android.os.Bundle
-import android.speech.*
+import android.media.*
+import com.k2fsa.sherpa.onnx.*
+import kotlinx.coroutines.*
 
-internal fun listen(ctx:Context,ta:Boolean,done:(String)->Unit):SpeechRecognizer? {
-    if(android.os.Build.VERSION.SDK_INT<31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx)) { done("");return null }
-    return runCatching {
-        SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx).apply {
-            setRecognitionListener(object:RecognitionListener{
-                override fun onResults(results:Bundle?)=done(results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty())
-                override fun onError(error:Int)=done("")
-                override fun onReadyForSpeech(params:Bundle?){}
-                override fun onBeginningOfSpeech(){}
-                override fun onRmsChanged(rmsdB:Float){}
-                override fun onBufferReceived(buffer:ByteArray?){}
-                override fun onEndOfSpeech(){}
-                override fun onPartialResults(partialResults:Bundle?){}
-                override fun onEvent(eventType:Int,params:Bundle?){}
-            })
-            startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE,if(ta) "ta-IN" else "en-IN").putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM))
-        }
-    }.getOrElse {done("");null}
+/** Push-to-talk, no OS recognition service or audio files. */
+@android.annotation.SuppressLint("MissingPermission")
+internal suspend fun transcribe(ctx:Context,ta:Boolean,recorded:()->Unit):String {
+    val pcm=withContext(Dispatchers.IO){
+        val mic=AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,16000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT, maxOf(32000,AudioRecord.getMinBufferSize(16000,16,2)))
+        try {
+            val data=ShortArray(64000);mic.startRecording();var offset=0
+            while(offset<data.size){ ensureActive();val n=mic.read(data,offset,minOf(1600,data.size-offset));check(n>0);offset+=n }
+            FloatArray(data.size){data[it]/32768f}
+        } finally {mic.release()}
+    }
+    recorded()
+    return withContext(Dispatchers.Default){
+        val config=OfflineModelConfig(whisper=OfflineWhisperModelConfig(encoder="tiny-encoder.int8.onnx",decoder="tiny-decoder.int8.onnx",language=if(ta) "ta" else "en"),tokens="tiny-tokens.txt",modelType="whisper",numThreads=2)
+        val engine=OfflineRecognizer(ctx.assets,OfflineRecognizerConfig(modelConfig=config))
+        try {val stream=engine.createStream();try{stream.acceptWaveform(pcm,16000);engine.decode(stream);engine.getResult(stream).text.trim()}finally{stream.release()}}finally{engine.release()}
+    }
 }
