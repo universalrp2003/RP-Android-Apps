@@ -30,10 +30,12 @@ private const val REPO = "https://github.com/universalrp2003/RP-Android-Apps"
     } }) { Text(label) }
 }
 
-@Composable internal fun MainActivity.GuideLinks() {
+@Composable internal fun MainActivity.GuideLinks(welcome: Boolean = false) {
     var page by remember { mutableIntStateOf(-1) }
     val labels=listOf(tr("Guide & all features","வழிகாட்டி மற்றும் வசதிகள்"),tr("About Smart Gallery","செயலியைப் பற்றி"),tr("Our applications","எங்கள் செயலிகள்"))
-    Column { labels.forEachIndexed { i,label -> TextButton({page=i}) { Text(label) } } }
+    val features = tr("Complete Smart Gallery feature list", "ஸ்மார்ட் கேலரி முழு வசதிப் பட்டியல்")
+    if (welcome) TextButton({page=0}) { Text(features) }
+    else Column { labels.forEachIndexed { i,label -> TextButton({page=i}) { Text(label) } } }
     if(page>=0) AlertDialog({page=-1},title={Text(labels[page])},text={
         Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             when(page) {
@@ -47,7 +49,8 @@ private const val REPO = "https://github.com/universalrp2003/RP-Android-Apps"
                     }
                 }
                 1 -> {
-                    Text("RP Ideas · Smart Gallery 0.7 · Android 8+")
+                    Text("Rameshprathap R – RP Ideas\nSmart Gallery 0.8 · Android 8+")
+                    TextButton({page=0}) { Text(features) }
                     PrivacyStatement()
                     Text(tr("Only grant access to the media you want to browse. GPS, biometrics, picture-in-picture and wallpaper features depend on permission and device support. Scheduled bin cleanup runs locally.","விரும்பிய கோப்புகளுக்கு மட்டும் அனுமதி வழங்கவும். GPS, உயிர்முறை பூட்டு, சிறு சாளரம் மற்றும் பின்னணிக்கு சாதன ஆதரவு தேவை."))
                     Link(tr("Official website","அதிகாரப்பூர்வ தளம்"),SITE+"#app-smart-gallery")

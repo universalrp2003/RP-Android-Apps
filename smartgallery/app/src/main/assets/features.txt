@@ -1,4 +1,5 @@
 Start here|முதல் பயன்பாடு
+Pull down at the top of the grid to refresh newly saved photos and videos.|புதிய படங்கள், காணொளிகளைப் புதுப்பிக்க மேலிருந்து கீழே இழுக்கவும்.
 Choose all photos and videos or selected files. Change your choice under Settings → App permissions. To open pictures from Files, select Smart Gallery and choose Always if Android offers it. Settings also has default-viewer help.|படங்கள் மற்றும் காணொளிகள் அனைத்தையும் அல்லது சிலவற்றைத் தேர்ந்தெடுக்கவும். அமைப்புகளில் அனுமதியை மாற்றலாம். கோப்புகளில் படம் திறக்க Smart Gallery → எப்போதும் என்பதைத் தேர்ந்தெடுக்கவும்.
 Media, search and navigation|ஊடகம், தேடல்
 Browse Media, Albums, Favourites and Library. Today, Yesterday and dated groups include counts. Video badges show duration. Search by file name, album, format, personal tag or date (YYYY-MM). Use Calendar for year, month and day.|ஊடகம், ஆல்பம், விருப்பம், தொகுப்பு. நாள் வாரியாக எண்ணிக்கை மற்றும் காணொளி நேரம். பெயர், ஆல்பம், வகை, குறிச்சொல் அல்லது தேதி வழியாகத் தேடவும். நாட்காட்டியில் வருடம், மாதம், நாள் தேர்வு செய்யலாம்.

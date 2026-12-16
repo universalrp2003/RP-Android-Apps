@@ -162,7 +162,7 @@ fun ApkDialog(file: File, onClose: () -> Unit) {
     )
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun BrowseScreen() {
     val tab = ui.current
@@ -179,13 +179,27 @@ fun BrowseScreen() {
     var sorting by remember { mutableStateOf(false) }
     var apk by remember { mutableStateOf<File?>(null) }
 
-    LaunchedEffect(path, ui.generation, ui.showHidden, ui.sortKey, ui.sortDescending) {
+    var refreshing by remember(path) { mutableStateOf(false) }
+    androidx.compose.runtime.DisposableEffect(path, ui.resumes) {
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        val reload = Runnable { ui.generation++ }
+        val watcher = object : android.os.FileObserver(path, android.os.FileObserver.CREATE or android.os.FileObserver.DELETE or android.os.FileObserver.MOVED_TO or android.os.FileObserver.MOVED_FROM or android.os.FileObserver.CLOSE_WRITE) {
+            override fun onEvent(event: Int, name: String?) {
+                main.removeCallbacks(reload)
+                main.postDelayed(reload, 250)
+            }
+        }
+        watcher.startWatching()
+        onDispose { watcher.stopWatching(); main.removeCallbacks(reload) }
+    }
+    LaunchedEffect(path, ui.resumes, ui.generation, ui.showHidden, ui.sortKey, ui.sortDescending) {
         val hidden = ui.showHidden
         val key = ui.sortKey
         val descending = ui.sortDescending
         val result = withContext(Dispatchers.IO) {
             try { sortItems(Hub.local.list(path).filter { visibleInList(it.name, hidden) }, key, descending) } catch (e: IOException) { null }
         }
+        refreshing = false
         failed = result == null
         items = result ?: emptyList()
     }
@@ -244,7 +258,10 @@ fun BrowseScreen() {
         PathBar(path) { tab.go(it); ui.selected.clear() }
         HorizontalDivider()
         val list = items
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+            isRefreshing = refreshing, onRefresh = { refreshing = true; ui.generation++ },
+            modifier = Modifier.weight(1f).fillMaxWidth()
+        ) {
             when {
                 list == null -> Text(tr("படிக்கிறது…", "Reading…"), modifier = Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 failed -> Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -252,7 +269,7 @@ fun BrowseScreen() {
                         "This folder cannot be opened. It may have been deleted, the card may have been taken out, or Android hides it from apps."), modifier = Modifier.testTag("cannotOpen"))
                     File(path).parent?.let { parent -> Button(onClick = { tab.go(parent) }) { Text(tr("மேல் கோப்புறைக்குச் செல்", "Go to the folder above")) } }
                 }
-                list.isEmpty() -> Text(tr("இந்தக் கோப்புறை காலியாக உள்ளது", "This folder is empty"), modifier = Modifier.padding(24.dp).testTag("emptyFolder"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                list.isEmpty() -> Text(tr("இந்தக் கோப்புறை காலியாக உள்ளது", "This folder is empty"), modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).testTag("emptyFolder"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else -> {
                   KeepTickedInView(listState, list)
                   LazyColumn(state = listState, modifier = Modifier.fillMaxSize().testTag("fileList")

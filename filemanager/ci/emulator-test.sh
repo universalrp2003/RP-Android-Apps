@@ -15,9 +15,9 @@ adb shell appops set --uid "$PKG" MANAGE_EXTERNAL_STORAGE allow
 echo "STEP 3: run the tests on the emulator"
 gradle :filemanager:connectedDebugAndroidTest --no-daemon --stacktrace --max-workers=2
 
-echo "STEP 4: install the published 0.8, open it, and update it to the signed 0.9 without removing it"
+echo "STEP 4: install the published 0.9, open it, and update it to the signed 0.10 without removing it"
 adb uninstall "$PKG" || true
-adb install /tmp/filemanager-previous/Smart-File-Manager-v0.8.apk
+adb install /tmp/filemanager-previous/Smart-File-Manager-v0.9.apk
 adb shell appops set --uid "$PKG" MANAGE_EXTERNAL_STORAGE allow
 # A person answers Android's question about notifications at the first start; nobody is here to
 # answer it. Left open, the question stays on top of the app's task, and the start after the
@@ -29,16 +29,16 @@ adb shell pidof "$PKG"
 # Whole answers are read first and searched afterwards: a search that stops early would break the pipe.
 state() { adb shell dumpsys package "$PKG"; }
 owner() { adb shell cmd package list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p"; }
-old="$(state)"; grep -q "versionName=0.8" <<<"$old"
+old="$(state)"; grep -q "versionName=0.9" <<<"$old"
 before="$(owner)"
 adb shell am force-stop "$PKG"
 adb shell input keyevent KEYCODE_HOME
 sleep 2
-adb install -r /tmp/filemanager/Smart-File-Manager-v0.9.apk
-new="$(state)"; grep -q "versionName=0.9" <<<"$new"
+adb install -r /tmp/filemanager/Smart-File-Manager-v0.10.apk
+new="$(state)"; grep -q "versionName=0.10" <<<"$new"
 after="$(owner)"
 test -n "$before" && test "$before" = "$after"
-# All files access given to 0.8 is still there after the update.
+# All files access given to 0.9 is still there after the update.
 access="$(adb shell appops get "$PKG" MANAGE_EXTERNAL_STORAGE)"; grep -q "allow" <<<"$access"
 adb shell am start -W -S -n "$PKG/.MainActivity"
 sleep 5
