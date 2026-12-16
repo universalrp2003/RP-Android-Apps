@@ -21,8 +21,32 @@ class GalleryTest {
         ui.onNodeWithText("Library").performClick()
         ui.onNodeWithText("Videos").assertExists()
         ui.onNodeWithContentDescription("Settings").performClick()
+        ui.onNodeWithText("Always white").performScrollTo().performClick()
+        ui.onNodeWithText("Always dark").performScrollTo().performClick()
+        ui.onNodeWithText("தமிழ்").performScrollTo()
         ui.onNodeWithText("தமிழ்").performClick()
         ui.onNodeWithText("English").performClick()
+    }
+
+    @Test fun cropCaptionAndScan() {
+        val source = Bitmap.createBitmap(200, 160, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLUE) }
+        val edited = Adjust(cropX = .25f..0.75f, cropY = 0f..0.5f, caption = "Test", ink = Color.RED, font = .3f).render(source)
+        Assert.assertEquals(100, edited.width)
+        Assert.assertEquals(80, edited.height)
+        Assert.assertTrue((0 until 80).any { y -> (0 until 100).any { x -> Color.red(edited.getPixel(x,y)) > 100 } })
+        Assert.assertEquals(0.0, fingerprint(source).second, .001)
+        val resolver = ui.activity.contentResolver
+        val first = resolver.saveCopy(edited)
+        try {
+            val second = resolver.saveCopy(edited)
+            try {
+                val shots = resolver.library().filter { it.name.startsWith("SmartGallery_") }
+                kotlinx.coroutines.runBlocking {
+                    Assert.assertTrue(resolver.scan(shots,6).size >= 2)
+                    Assert.assertTrue(resolver.scan(shots,7).size >= 2)
+                }
+            } finally { resolver.delete(second, null, null) }
+        } finally { resolver.delete(first, null, null) }
     }
 
     @Test fun copyAndBrowse() {
@@ -43,6 +67,10 @@ class GalleryTest {
             ui.onNodeWithContentDescription("Edit").performClick()
             ui.onNodeWithText("Rotate").performClick()
             ui.onNodeWithText("Square crop").performClick()
+            ui.onNodeWithText("Text").performScrollTo().performClick()
+            ui.onNode(hasSetTextAction()).performTextInput("Hello")
+            ui.onNode(hasSetTextAction()).performTextReplacement("Edited")
+            ui.onNodeWithText("Edited").assertExists()
             ui.onNodeWithContentDescription("Cancel").performClick()
             ui.onNodeWithContentDescription("Back").performClick()
             ui.onNodeWithText("Favourites").performClick()

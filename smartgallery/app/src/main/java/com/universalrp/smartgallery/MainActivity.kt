@@ -102,12 +102,14 @@ internal val Tamil = compositionLocalOf { false }
     var query by rememberSaveable { mutableStateOf("") }
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     var revision by remember { mutableIntStateOf(0) }
-    var shots by remember { mutableStateOf<List<Shot>?>(null) }
+    val scanMode = if (category in 6..9) category else -1
+    var shots by remember(scanMode) { mutableStateOf<List<Shot>?>(null) }
     var failed by remember { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { revision++ }
-    LaunchedEffect(revision) {
+    LaunchedEffect(revision, scanMode) {
         failed = false
-        shots = try { withContext(Dispatchers.IO) { contentResolver.library() } }
+        shots = try { withContext(Dispatchers.IO) { val all = contentResolver.library(scanMode == 9)
+            if (scanMode in 6..8) contentResolver.scan(all, scanMode) else all } }
         catch (e: CancellationException) { throw e }
         catch (_: Exception) { failed = true; emptyList() }
     }
@@ -125,7 +127,9 @@ internal val Tamil = compositionLocalOf { false }
     val names = listOf(tr("Media", "ஊடகம்"), tr("Albums", "ஆல்பம்"), tr("Favourites", "விருப்பம்"), tr("Library", "தொகுப்பு"))
     val icons = listOf(Icons.Default.Home, Icons.Default.List, Icons.Default.Favorite, Icons.Default.Star)
     val groups = listOf(tr("Videos", "காணொளிகள்"), tr("On this day", "இதே நாளில்"), tr("Screenshots", "திரைப்பிடிப்புகள்"),
-        tr("Large files · 10 MB+", "பெரிய கோப்புகள் · 10 MB+"), tr("GIFs", "GIF படங்கள்"), tr("Edited copies", "திருத்திய நகல்கள்"))
+        tr("Large files · 10 MB+", "பெரிய கோப்புகள் · 10 MB+"), tr("GIFs", "GIF படங்கள்"), tr("Edited copies", "திருத்திய நகல்கள்"),
+        tr("Exact duplicates", "ஒரே கோப்புகள்"), tr("Similar photos", "ஒத்த படங்கள்"), tr("Possibly blurry", "மங்கலான படங்கள்"),
+        tr("Recycle bin", "குப்பைத் தொட்டி"), tr("Private vault", "தனிப்பட்ட பெட்டகம்"))
     val today = LocalDate.now()
     val items = remember(shots, tab, category, folder, query, favourites, today) {
         shots.orEmpty().filter { s ->
@@ -172,13 +176,13 @@ internal val Tamil = compositionLocalOf { false }
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 10.dp)) {
             if (current >= 0) {
                 val shot = items[current]
-                Viewer(items, current, shot.id in favourites, { opened = it }, {
+                Viewer(items, current, category == 9, shot.id in favourites, { opened = it }, {
                     favourites = if (shot.id in favourites) favourites - shot.id else favourites + shot.id
                     prefs.edit().putStringSet("stars", favourites).apply()
                     if (tab == 2) opened = null
                 }, {
                     if (Build.VERSION.SDK_INT >= 30) try {
-                        val request = MediaStore.createTrashRequest(contentResolver, listOf(shot.uri), true)
+                        val request = MediaStore.createTrashRequest(contentResolver, listOf(shot.uri), category != 9)
                         trash.launch(IntentSenderRequest.Builder(request).build())
                     } catch (_: Exception) { Toast.makeText(this@Browser, "Trash unavailable", Toast.LENGTH_SHORT).show() }
                 }, { revision++ })
@@ -189,7 +193,7 @@ internal val Tamil = compositionLocalOf { false }
                 Text(title, Modifier.weight(1f).padding(start = 6.dp), style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (!settings) {
-                    if (!library) IconButton({ search = !search; query = "" }) { Icon(Icons.Default.Search, tr("Search", "தேடு")) }
+                    if (!library && category != 10) IconButton({ search = !search; query = "" }) { Icon(Icons.Default.Search, tr("Search", "தேடு")) }
                     IconButton({ settings = true }) { Icon(Icons.Default.Settings, tr("Settings", "அமைப்புகள்")) }
                 }
             }
@@ -216,14 +220,15 @@ internal val Tamil = compositionLocalOf { false }
                 Text(tr("Allow all photos and videos", "படங்கள் மற்றும் காணொளிகளைத் தேர்ந்தெடு"))
             }
             when {
-                shots == null -> CircularProgressIndicator()
+                category == 10 -> Vault { revision++ }
+                shots == null -> Column { CircularProgressIndicator(); if (scanMode in 6..8) Text(tr("Scanning on device…", "தேடுகிறது…")) }
                 failed -> Button({ revision++ }) { Text(tr("Couldn’t load · Retry", "மீண்டும் முயலவும்")) }
                 library -> Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(tr("Organise and rediscover", "ஒழுங்குபடுத்து, மீண்டும் காண்"), Modifier.padding(8.dp), color = MaterialTheme.colorScheme.primary)
                     groups.forEachIndexed { i, label ->
-                        FilledTonalButton({ category = i }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+                        if (i != 9 || Build.VERSION.SDK_INT >= 30) FilledTonalButton({ category = i }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
                             Icon(listOf(Icons.Default.PlayArrow, Icons.Default.DateRange, Icons.Default.Phone,
-                                Icons.Default.Info, Icons.Default.Refresh, Icons.Default.Edit)[i], null)
+                                Icons.Default.Info, Icons.Default.Refresh, Icons.Default.Edit, Icons.Default.List, Icons.Default.Search, Icons.Default.Star, Icons.Default.Delete, Icons.Default.Lock)[i], null)
                             Text(label, Modifier.weight(1f).padding(14.dp), style = MaterialTheme.typography.titleMedium)
                             Icon(Icons.Default.KeyboardArrowRight, null)
                         }
@@ -247,7 +252,7 @@ internal val Tamil = compositionLocalOf { false }
 @Composable private fun Timeline(items: List<Shot>, albums: Boolean, category: Int, columns: Int,
     state: LazyGridState, today: LocalDate, enter: (String) -> Unit, view: (String) -> Unit) {
     val sections = remember(items, albums, category) { items.groupBy {
-        if (albums) it.folder else if (category == 3) "size" else it.date.toString()
+        if (albums) it.folder else if (category in 6..8) "scan" else if (category == 3) "size" else it.date.toString()
     } }
     val format = DateTimeFormatter.ofPattern("EEE, d MMM yyyy", Locale.forLanguageTag(tr("en", "ta")))
     LazyVerticalGrid(GridCells.Fixed(if (albums) 2 else columns), state = state,
@@ -262,6 +267,7 @@ internal val Tamil = compositionLocalOf { false }
             } else {
                 item(key, span = { GridItemSpan(maxLineSpan) }) {
                     val label = when {
+                        category in 6..8 -> tr("Review before deleting", "நீக்குவதற்கு முன் சரிபார்க்கவும்")
                         category == 3 -> tr("Largest first", "பெரியது முதலில்")
                         first.date == today -> tr("Today", "இன்று")
                         first.date == today.minusDays(1) -> tr("Yesterday", "நேற்று")

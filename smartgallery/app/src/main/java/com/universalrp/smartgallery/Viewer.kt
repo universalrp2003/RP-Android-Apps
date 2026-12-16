@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -39,12 +40,23 @@ import coil.request.ImageRequest
 import coil.size.Scale
 import kotlinx.coroutines.*
 
-@Composable internal fun ColumnScope.Viewer(items: List<Shot>, index: Int, starred: Boolean, open: (String?) -> Unit,
+@Composable internal fun ColumnScope.Viewer(items: List<Shot>, index: Int, restoring: Boolean, starred: Boolean, open: (String?) -> Unit,
     star: () -> Unit, trash: () -> Unit, refresh: () -> Unit) {
     val shot = items[index]
     val host = androidx.activity.compose.LocalActivity.current as MainActivity
     val strip = rememberLazyListState(index)
     LaunchedEffect(index) { strip.animateScrollToItem((index - 2).coerceAtLeast(0)) }
+    val scope = rememberCoroutineScope()
+    val prefs = remember { host.getSharedPreferences("gallery", 0) }
+    var playing by remember { mutableStateOf(false) }
+    LaunchedEffect(playing, shot) {
+        if (playing) {
+            delay(prefs.getInt("interval", 4) * 1000L)
+            val next = (1 until items.size).asSequence().map { items[(index + it) % items.size] }.firstOrNull { !it.video }
+            if (next == null) playing = false else open(next.id)
+        }
+    }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_PAUSE) { playing = false }
     key(shot) {
         var edit by remember { mutableStateOf(false) }
         var info by remember { mutableStateOf(false) }
@@ -72,7 +84,11 @@ import kotlinx.coroutines.*
             }
             if (info) AlertDialog({ info = false }, confirmButton = { TextButton({ info = false }) { Text("OK") } },
                 title = { Text(shot.name) }, text = { Text("${shot.album}\n${shot.type}\n${android.text.format.Formatter.formatFileSize(host, shot.bytes)}\n${shot.date}") })
-            Box(Modifier.fillMaxWidth().weight(1f), Alignment.Center) {
+            val opacity = remember { androidx.compose.animation.core.Animatable(if (playing && prefs.getBoolean("fade", true)) 0f else 1f) }
+            LaunchedEffect(bitmap, error) {
+                if (bitmap != null || error) opacity.animateTo(1f, androidx.compose.animation.core.tween(500))
+            }
+            Box(Modifier.fillMaxWidth().weight(1f).graphicsLayer { this.alpha = opacity.value }, Alignment.Center) {
                 when {
                     error -> Text(tr("Cannot display this file", "கோப்பைக் காட்ட முடியவில்லை"))
                     shot.video -> AndroidView(factory = { context -> VideoView(context).apply {
@@ -94,7 +110,8 @@ import kotlinx.coroutines.*
                         .clip(shape).clickable { open(entry.id) })
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+            if (restoring) Button(trash, Modifier.fillMaxWidth()) { Text(tr("Restore", "மீட்டெடு")) }
+            else Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                 IconButton({
                     val send = Intent(Intent.ACTION_SEND).setType(shot.type).putExtra(Intent.EXTRA_STREAM, shot.uri)
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -103,7 +120,12 @@ import kotlinx.coroutines.*
                 IconToggleButton(starred, { star() }) {
                     Icon(if (starred) Icons.Default.Favorite else Icons.Default.FavoriteBorder, tr("Favourite", "விருப்பம்"))
                 }
-                if (bitmap != null && Build.VERSION.SDK_INT >= 29) IconButton({ edit = true }) { Icon(Icons.Default.Edit, tr("Edit", "திருத்து")) }
+                if (bitmap != null && Build.VERSION.SDK_INT >= 29) IconButton({ playing = false; edit = true }) { Icon(Icons.Default.Edit, tr("Edit", "திருத்து")) }
+                bitmap?.let { image ->
+                    IconButton({ playing = !playing }) { Icon(if (playing) Icons.Default.Close else Icons.Default.PlayArrow, tr("Slideshow", "படத் தொடர்")) }
+                    IconButton({ playing = false; host.protect(image, scope) }) { Icon(Icons.Default.Lock, tr("Encrypt JPEG copy", "மறையாக்க நகல்")) }
+                    TextButton({ playing = false; scope.launch { host.cleanShare(image) } }) { Text(tr("Private share", "பாதுகாப்பாகப் பகிர்")) }
+                }
                 if (Build.VERSION.SDK_INT >= 30) IconButton(trash) { Icon(Icons.Default.Delete, tr("Move to trash", "குப்பைக்கு நகர்த்து")) }
             }
         }
@@ -342,4 +364,19 @@ private fun MainActivity.overwrite(shot: Shot, image: Bitmap) {
         if (!retain) backup.delete()
         encoded.delete()
     }
+}
+
+private suspend fun MainActivity.cleanShare(photo: Bitmap) {
+    val uri = withContext(Dispatchers.IO) {
+        runCatching {
+            val folder = File(cacheDir, "exports").apply { mkdirs() }
+            folder.listFiles()?.filter { it.lastModified() < System.currentTimeMillis() - 86400000L }?.forEach { it.delete() }
+            val file = File.createTempFile("Photo", ".jpg", folder)
+            file.outputStream().use { check(photo.compress(Bitmap.CompressFormat.JPEG, 95, it)) }
+            androidx.core.content.FileProvider.getUriForFile(this@cleanShare, "$packageName.exports", file)
+        }.getOrNull()
+    }
+    if (uri == null) Toast.makeText(this, "Cannot create metadata-free copy", Toast.LENGTH_SHORT).show()
+    else startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, uri)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "JPEG without location metadata"))
 }

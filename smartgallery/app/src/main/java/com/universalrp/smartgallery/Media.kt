@@ -13,7 +13,7 @@ internal data class Shot(val uri: Uri, val name: String, val folder: String, val
     val id get() = uri.toString()
 }
 
-internal fun ContentResolver.library(): List<Shot> = buildList {
+internal fun ContentResolver.library(trashed: Boolean = false): List<Shot> = buildList {
     val modern = Build.VERSION.SDK_INT >= 29
     val zone = ZoneId.systemDefault()
     for (video in listOf(false, true)) {
@@ -23,7 +23,12 @@ internal fun ContentResolver.library(): List<Shot> = buildList {
         if (modern) fields.add("volume_name")
         if (video) fields.add("duration")
         try {
-            query(base, fields.toTypedArray(), "_size > 0", null, "date_modified DESC")?.use { c ->
+            val cursor = if (trashed && Build.VERSION.SDK_INT >= 30) {
+                query(base, fields.toTypedArray(), android.os.Bundle().apply {
+                    putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_ONLY)
+                }, null)
+            } else query(base, fields.toTypedArray(), "_size > 0", null, "date_modified DESC")
+            cursor?.use { c ->
                 while (c.moveToNext()) {
                     val volume = if (modern) c.getString(8) ?: "external" else "external"
                     val collection = if (video) MediaStore.Video.Media.getContentUri(volume)

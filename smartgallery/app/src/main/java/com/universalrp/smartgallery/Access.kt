@@ -135,5 +135,13 @@ class OpenPhoto : ProtectedActivity() {
         Text(tr("Biometric app lock", "உயிர்முறைப் பூட்டு"), Modifier.weight(1f))
         Switch(lock, { enabled -> authenticate { if (it) { lock = enabled; prefs.edit().putBoolean("lock", enabled).apply() } } })
     }
+    var seconds by remember { mutableIntStateOf(prefs.getInt("interval", 4)) }
+    var fade by remember { mutableStateOf(prefs.getBoolean("fade", true)) }
+    Text(tr("Slideshow", "படத் தொடர்") + " · $seconds s")
+    Slider(seconds.toFloat(), { seconds = it.toInt(); prefs.edit().putInt("interval", seconds).apply() }, valueRange = 2f..10f, steps = 7)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(tr("Fade between photos", "மெதுவாக மாற்று"), Modifier.weight(1f))
+        Switch(fade, { fade = it; prefs.edit().putBoolean("fade", it).apply() })
+    }
     TextButton({ guide = true }) { Text(tr("Default gallery", "இயல்புநிலை கேலரி")) }
 }
