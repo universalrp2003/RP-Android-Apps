@@ -1,7 +1,7 @@
 {
   "_comment": "Machine-derived cryptographic posture inventory. Regenerate with python3 tools/crypto_posture_inventory.py --write; tools/tests/test_crypto_posture_inventory.py fails CI if this file and the source disagree. Facts come from the tree; only the classification tiers below are human judgements.",
   "schema": "rp-crypto-posture/1",
-  "derived_at_commit": "9debdf74",
+  "derived_at_commit": "26365d1",
   "purpose": "Action item 1 of the 2 Dec 2026 ONCD/NSA/CISA guidance, applied to this repository.",
   "context": "docs/investigations/2026-12-08-ai-news-screening.md",
   "read_this_first": [
@@ -21,7 +21,7 @@
   ],
   "facts": {
     "schema": "rp-crypto-posture/1",
-    "kotlin_files_scanned": 792,
+    "kotlin_files_scanned": 798,
     "module_count": 23,
     "min_sdk_values": {
       "26": [
@@ -227,9 +227,9 @@
       "feeds.feedburner.com": 1,
       "generativelanguage.googleapis.com": 1,
       "geocoding-api.open-meteo.com": 1,
-      "github.com": 37,
+      "github.com": 38,
       "html.duckduckgo.com": 1,
-      "huggingface.co": 1,
+      "huggingface.co": 2,
       "india.mongabay.com": 1,
       "indianexpress.com": 1,
       "integrate.api.nvidia.com": 1,
@@ -587,7 +587,7 @@
         "why": "Public-IP display / network tools: the requester's IP address is the answer."
       },
       "huggingface.co": {
-        "mentions": 1,
+        "mentions": 2,
         "why": "SMS Guard revision-pinned Tamil voice downloads with size and SHA-256 checks: IP, model path and request metadata, not speech text."
       },
       "ipapi.co": {
@@ -613,7 +613,7 @@
     },
     "integrity_protected_downloads": {
       "github.com": {
-        "mentions": 37,
+        "mentions": 38,
         "why": "Signed release APKs over HTTPS; digest + size + package/version + signer pin are re-checked before installer handoff, so a later decryption of the channel does not make a substituted file valid."
       },
       "universalrp2003.github.io": {

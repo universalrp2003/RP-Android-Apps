@@ -24,3 +24,17 @@ extract('tesseract.js-core','5.1.1','8c1c83c01ecbfcaeb62a5a2d1023ea98162cad082aa
 for code, digest in [('eng','c9bddf2e2f0a214ac7918f3f4a3caf45e09ce8674fe26662ae7787ac8927f7bb'),
                      ('tam','291a52aaaecebbb0a84b81889711996282b84bc4b79df6102610ab11dd11e53b')]:
     extract('@tesseract.js-data/' + code,'1.0.0',digest,[f'4.0.0_best_int/{code}.traineddata.gz'])
+# Stage only the two selected defaults. Never download from the device.
+import re, subprocess
+catalog = next((pathlib.Path(__file__).resolve().parents[1]/'app/src/main/java').rglob('SherpaVoiceCatalog.kt')).read_text()
+bases=dict(re.findall(r'private const val (\w+_BASE) =\s*"([^"]+)"', catalog))
+voices=root.parent/'voices'
+voices.mkdir(exist_ok=True)
+for block in catalog.split('SherpaVoicePack(')[1:]:
+    if not any(x in block for x in ('ta_in_valluvar_medium','en_us_lessac_medium')): continue
+    for spec in block.split('VerifiedVoiceFile(')[1:]:
+        base,path=re.search(r'url = "\$(\w+_BASE)/([^"\s]+)"',spec).groups()
+        f=voices/re.search(r'fileName = "([^"]+)"',spec)[1]
+        subprocess.run(['curl','-fsSL','--retry','3','--proto','=https','--proto-redir','=https',bases[base]+'/'+path,'-o',str(f)],check=True)
+        if hashlib.sha256(f.read_bytes()).hexdigest()!=re.search(r'sha256 = "([a-f0-9]+)"',spec)[1]: raise ValueError(f)
+assert len(list(voices.iterdir()))==4
