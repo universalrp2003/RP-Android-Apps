@@ -44,9 +44,9 @@ android {
         minSdk = 26
         ndk { abiFilters.add("arm64-v8a") }
         targetSdk = 36
-        versionCode = 6
+        versionCode = 7
         manifestPlaceholders["visionLabel"] = if(project.hasProperty("lite")) "RP Smart Vision Lite" else "RP Smart Vision AI"
-        versionName = "0.6"
+        versionName = "0.7"
         if (project.hasProperty("lite")) applicationIdSuffix = ".lite"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
