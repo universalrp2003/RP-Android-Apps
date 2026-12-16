@@ -120,12 +120,7 @@ import kotlinx.coroutines.*
                 if (playing && prefs.getBoolean("fade", true) && !active) 0f else 1f)
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = opacity }, Alignment.Center) {
                 when {
-                    entry.video && active && !error -> AndroidView(factory = { context -> VideoView(context).apply {
-                        setVideoURI(entry.uri)
-                        setMediaController(MediaController(context))
-                        setOnPreparedListener { seekTo(1) }
-                        setOnErrorListener { _, _, _ -> error = true; true }
-                    } }, onRelease = { it.stopPlayback() }, update = {})
+                    entry.video && active -> host.Movie(entry, refresh)
                     image != null -> ViewerBitmap(image, entry.name, if (active) "photo" else "neighbour",
                         if (active) zoom else 1f, { if (active) zoom = it }) { immersive = !immersive }
                     error -> Text(tr("Cannot display this file", "கோப்பைக் காட்ட முடியவில்லை"))

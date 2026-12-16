@@ -14,8 +14,8 @@ android {
         applicationId = "com.universalrp.smartgallery"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.4"
+        versionCode = 5
+        versionName = "0.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
@@ -60,6 +60,8 @@ dependencies {
     implementation("androidx.compose.material:material-icons-core:1.7.8")
     implementation("androidx.fragment:fragment-ktx:1.8.6")
     implementation("androidx.exifinterface:exifinterface:1.4.1")
+    implementation("androidx.media3:media3-transformer:1.5.1")
+    implementation("androidx.media3:media3-effect:1.5.1")
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("io.coil-kt:coil-video:2.7.0")
@@ -70,3 +72,13 @@ dependencies {
     androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
 }
+
+val offlineOcr = layout.buildDirectory.dir("generated/offlineOcr")
+val ocrAssets = tasks.register<Exec>("prepareLocalOcr") {
+    val script = file("../ci/ocr.py")
+    inputs.file(script)
+    outputs.dir(offlineOcr)
+    commandLine("python3", script.absolutePath, offlineOcr.get().asFile.absolutePath)
+}
+android.sourceSets.getByName("main").assets.srcDir(offlineOcr)
+tasks.named("preBuild").configure { dependsOn(ocrAssets) }
