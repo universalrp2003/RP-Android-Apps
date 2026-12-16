@@ -179,7 +179,7 @@ object SisterApps {
         ),
         SisterApp(
             id = "filemanager", name = "Smart File Manager", tamilName = "ஸ்மார்ட் கோப்பு மேலாளர்",
-            tagPrefix = "smart-file-manager", version = "0.8", publishedVersion = "0.8",
+            tagPrefix = "smart-file-manager", version = "0.9", publishedVersion = "0.9",
             packageName = "com.universalrp.smartfiles",
             aboutLabel = "ஸ்மார்ட் கோப்பு மேலாளர் / Smart File Manager — GitHub release",
         ),
