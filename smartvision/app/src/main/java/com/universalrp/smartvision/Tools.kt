@@ -54,7 +54,7 @@ private fun render(src:Bitmap,obj:OverlayView.Obj,mode:Int):Bitmap {
     val image by produceState<Bitmap?>(null,index,mode){value=null;if(choices.isNotEmpty()) value=withContext(Dispatchers.Default){render(src,choices[index],mode)}}
     val save=rememberLauncherForActivityResult(CreateDocument("image/png")){uri->val output=image;if(uri!=null && output!=null) scope.launch {
         val ok=withContext(Dispatchers.IO){runCatching{ctx.contentResolver.openOutputStream(uri)?.use{output.compress(Bitmap.CompressFormat.PNG,100,it)}==true}.getOrDefault(false)}
-        android.widget.Toast.makeText(ctx,if(ok) "PNG saved" else "Save failed",0).show()
+        android.widget.Toast.makeText(ctx,if(ok) "PNG saved" else "Save failed",android.widget.Toast.LENGTH_SHORT).show()
     }}
     AlertDialog(close,title={Text(tr("Object studio","படத் திருத்தம்"))},text={Column(Modifier.verticalScroll(rememberScrollState())){
         if(choices.isEmpty()) Text(tr("No usable mask. Try a closer photo.","பொருள் தெளிவாக இல்லை."))

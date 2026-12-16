@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -50,6 +51,9 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
     private var previous=""
     private fun stopSpeech(){local.stop();voice?.stop()}
     private var light by mutableStateOf(false)
+    private var black by mutableStateOf(false)
+    private var large by mutableStateOf(false)
+    private var accent by mutableIntStateOf(0)
     private var locked by mutableStateOf(false)
     private fun unlock(enable:Boolean=false){
         val prompt=androidx.biometric.BiometricPrompt(this,object:androidx.biometric.BiometricPrompt.AuthenticationCallback(){
@@ -57,7 +61,7 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
                 if(enable) prefs.edit().putBoolean("lock",true).apply()
                 locked=false
             }
-            override fun onAuthenticationError(code:Int,msg:CharSequence){Toast.makeText(this@MainActivity,msg,0).show()}
+            override fun onAuthenticationError(code:Int,msg:CharSequence){Toast.makeText(this@MainActivity,msg,android.widget.Toast.LENGTH_SHORT).show()}
         })
         prompt.authenticate(androidx.biometric.BiometricPrompt.PromptInfo.Builder().setTitle("RP Smart Vision AI").setNegativeButtonText("Cancel").build())
     }
@@ -67,11 +71,13 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
     override fun onCreate(savedInstanceState:android.os.Bundle?){
         super.onCreate(savedInstanceState)
         voice=TextToSpeech(this){ available=it==TextToSpeech.SUCCESS }
-        light=prefs.getBoolean("light",false);locked=prefs.getBoolean("lock",false)
+        black=prefs.getBoolean("black",false);large=prefs.getBoolean("large",false);accent=prefs.getInt("accent",0);light=prefs.getBoolean("light",false);locked=prefs.getBoolean("lock",false)
         setContent {
             var ta by remember { mutableStateOf(prefs.getBoolean("ta",false)) }
-            MaterialTheme(colorScheme=if(light) lightColorScheme(primary=Color(0xff006954)) else darkColorScheme(primary=Color(0xff68ecc2),onPrimary=Color(0xff003829),background=Color(0xff07171b),surface=Color(0xff10272c))){
-                CompositionLocalProvider(tamil provides ta){ Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){
+            val density=androidx.compose.ui.platform.LocalDensity.current
+            val tone=if(light) listOf(0xff006954,0xff004ca1,0xff863f00) else listOf(0xff68ecc2,0xff94caff,0xffffba74)
+            MaterialTheme(colorScheme=if(light) lightColorScheme(primary=Color(tone[accent])) else darkColorScheme(primary=Color(tone[accent]),onPrimary=Color(0xff003829),background=if(black) Color.Black else Color(0xff07171b),surface=Color(0xff10272c))){
+                CompositionLocalProvider(tamil provides ta, androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density,if(large) maxOf(1.25f,density.fontScale) else density.fontScale)){ Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){
                     if(locked) { LaunchedEffect(Unit){unlock()}; Box(contentAlignment=Alignment.Center){Button({unlock()}){Text("Unlock / திற")}} }
                     else Vision(ta){ ta=!ta; prefs.edit().putBoolean("ta",ta).apply() }
                 } }
@@ -170,7 +176,7 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
             if(!ready) return@LaunchedEffect
             var last=0L;var spoken="";var pending="";var stable=0
             do {
-                if(!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)){delay(500);continue}
+                while(!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) delay(500)
                 val b=if(live && camera!=null) preview.bitmap?.limit(960) else if(!live) still else null
                 if(b!=null) try{
                     val raw=withContext(worker){analyse(b)}
@@ -220,10 +226,10 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
                 Text(if(ready) "அறிவுக் கண்  •  OFFLINE" else "Loading Mirage…",color=MaterialTheme.colorScheme.primary)
             };TextButton(language){Text(if(ta) "English" else "தமிழ்")};TextButton({guide=true}){Text(tr("Guide","உதவி"))}}
             if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error)
-            Box(Modifier.fillMaxWidth().weight(1f).background(Color.Black,RoundedCornerShape(22.dp)),contentAlignment=Alignment.Center){
-                if(live) AndroidView({preview},Modifier.fillMaxSize().then(Modifier),update={it.clipBounds=android.graphics.Rect(0,0,it.width,it.height).takeIf{r->r.width()>0}})
+            Box(Modifier.fillMaxWidth().weight(1f).clipToBounds().background(Color.Black,RoundedCornerShape(22.dp)),contentAlignment=Alignment.Center){
+                if(live) AndroidView({preview},Modifier.fillMaxSize())
                 else if(image!=null) Image(image.asImageBitmap(),null,Modifier.fillMaxSize())
-                else Column(horizontalAlignment=Alignment.CenterHorizontally){Icon(androidx.compose.ui.res.painterResource(R.drawable.eye),null,Modifier.size(108.dp),tint=Color.Unspecified);Text(tr("Choose a camera or photo","கேமரா அல்லது படம் தேர்வு செய்யவும்"))}
+                else Column(horizontalAlignment=Alignment.CenterHorizontally){Icon(androidx.compose.ui.res.painterResource(R.drawable.eye),null,Modifier.size(108.dp),tint=Color.Unspecified);Text(tr("Choose a camera or photo","கேமரா அல்லது படம் தேர்வு செய்யவும்"),color=Color.White)}
                 frame?.let{b->AndroidView({OverlayView(it)},Modifier.fillMaxSize(),update={it.setResult(result.copy(objects=result.objects.filter{it.name.contains(query,true)||name(it.name,true).contains(query)}.map{it.copy(name=name(it.name,ta))}),b.width,b.height,masks,true)})}
             }
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -266,7 +272,11 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
                 TextButton({if(previous.isNotBlank()) say(previous,ta,rate)}){Text(tr("Repeat","மீண்டும்"))}
                 TextButton({saveText.launch("Vision.txt")}){Text(tr("Save TXT","சேமி"))}
                 TextButton({startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT,summary),null))}){Text(tr("Share","பகிர்"))}
+                TextButton({runCatching {startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,Uri.parse("https://universalrp2003.github.io/RP-Android-Apps/")))}}){Text(tr("Our apps ↗ browser","எங்கள் செயலிகள் ↗"))}
                 TextButton({light=!light;prefs.edit().putBoolean("light",light).apply()}){Text(tr("Light / dark","வெள்ளை / கருப்பு"))}
+                TextButton({black=!black;light=false;prefs.edit().putBoolean("light",false).putBoolean("black",black).apply()}){Text("AMOLED")}
+                TextButton({large=!large;prefs.edit().putBoolean("large",large).apply()}){Text(tr("Large text","பெரிய எழுத்து"))}
+                TextButton({accent=(accent+1)%3;prefs.edit().putInt("accent",accent).apply()}){Text(tr("Accent colour","வண்ணம்"))}
                 TextButton({if(prefs.getBoolean("lock",false)) prefs.edit().putBoolean("lock",false).apply() else unlock(true)}){Text(tr("Toggle biometric lock","உயிர்முறை பூட்டு மாற்று"))}
                 TextButton({history=true}){Text(tr("Saved descriptions","சேமித்த விவரங்கள்"))}
                 if(history){val saved=prefs.getString("notes","").orEmpty();AlertDialog({history=false},title={Text(tr("Local notes","குறிப்புகள்"))},text={Text(saved,Modifier.verticalScroll(rememberScrollState()))},confirmButton={TextButton({prefs.edit().putString("notes",(summary+"\n\n"+saved).take(20000)).apply();history=false}){Text(tr("Save current","சேமி"))}},dismissButton={TextButton({prefs.edit().remove("notes").apply();history=false}){Text(tr("Clear","நீக்கு"))}})}
