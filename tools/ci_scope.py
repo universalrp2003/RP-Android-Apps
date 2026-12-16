@@ -76,6 +76,7 @@ GUARDS: dict[str, tuple[str, ...]] = {
     "secret-message-mls-upstream-candidate.yml": ("secretmessage",),
     "dailycollection-candidate.yml": ("dailycollection",),
     "filemanager-candidate.yml": ("filemanager",),
+    "smartgallery-candidate.yml": ("smartgallery",),
     "animalvoice-candidate.yml": ("animalvoice",),
 }
 
@@ -95,7 +96,7 @@ RELEASES: dict[str, tuple[str, ...]] = {
 # and ignores a push that changes only the others.
 APP_FOLDERS = (
     "animalvoice", "appdisabler", "cleaner", "dailyvault", "equalizer", "expensetracker",
-    "filemanager", "kurippu", "launcher", "oorarivippu", "podcast", "radio", "secretmessage", "smsguard",
+    "filemanager", "smartgallery", "kurippu", "launcher", "oorarivippu", "podcast", "radio", "secretmessage", "smsguard",
     "tamilanstore", "tamilkeyboard", "tvguard", "vasanthi", "vocalremover", "voicenotes",
     "weeklymoney",
 )

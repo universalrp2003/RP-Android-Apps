@@ -43,6 +43,7 @@ of confusion when running commands.
 | `:animalvoice` | `animalvoice/app/` | `com.universalrp.animalvoice.experimental` | Animal Sounds |
 | `:kurippu` | `kurippu/app/` | `com.universalrp.kurippu` | Kurippu |
 | `:filemanager` | `filemanager/app/` | `com.universalrp.smartfiles` | Smart File Manager (candidate, not published) |
+| `:smartgallery` | `smartgallery/app/` | `com.universalrp.smartgallery` | Smart Gallery |
 | `:tamilkeyboard` | `tamilkeyboard/app/` | `com.universalrp.tamilkeyboard.experimental` | Tamilan Keyboard |
 | `:secretmessage` | `secretmessage/product/` | `com.rpideas.secretmessage.preview` | Secret Message (local preview only) |
 

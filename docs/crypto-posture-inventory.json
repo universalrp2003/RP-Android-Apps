@@ -1,7 +1,7 @@
 {
   "_comment": "Machine-derived cryptographic posture inventory. Regenerate with python3 tools/crypto_posture_inventory.py --write; tools/tests/test_crypto_posture_inventory.py fails CI if this file and the source disagree. Facts come from the tree; only the classification tiers below are human judgements.",
   "schema": "rp-crypto-posture/1",
-  "derived_at_commit": "3ea18497",
+  "derived_at_commit": "02cb1915",
   "purpose": "Action item 1 of the 2 Dec 2026 ONCD/NSA/CISA guidance, applied to this repository.",
   "context": "docs/investigations/2026-12-08-ai-news-screening.md",
   "read_this_first": [
@@ -17,12 +17,12 @@
     "The only MLS ciphersuite in the tree is X25519 + Ed25519 based, i.e. the 256-bit curve family that the December 2026 statements pointed at without naming.",
     "Long-lived data leaves the device on two paths: cloud HD voice text, and Secret Message / Phone to Phone sessions. Release downloads are already integrity-bound by digest and signer.",
     "Every HTTPS or WebSocket destination in production Kotlin is one of 98 distinct hosts, all classified in the tiers below; 13 of them are named in PRIVACY.md by hostname.",
-    "One exception to the TLS finding: 12 WebView references exist. WebView follows the Chromium stack, which has offered X25519MLKEM768 since Chrome 131, so a page opened in a WebView may already negotiate a hybrid key exchange while the app's own OkHttp and HttpURLConnection traffic does not. That asymmetry is why the inventory is derived rather than summarised."
+    "One exception to the TLS finding: 16 WebView references exist. WebView follows the Chromium stack, which has offered X25519MLKEM768 since Chrome 131, so a page opened in a WebView may already negotiate a hybrid key exchange while the app's own OkHttp and HttpURLConnection traffic does not. That asymmetry is why the inventory is derived rather than summarised."
   ],
   "facts": {
     "schema": "rp-crypto-posture/1",
-    "kotlin_files_scanned": 766,
-    "module_count": 21,
+    "kotlin_files_scanned": 787,
+    "module_count": 22,
     "min_sdk_values": {
       "26": [
         ":animalvoice",
@@ -38,6 +38,7 @@
         ":podcast",
         ":radio",
         ":secretmessage",
+        ":smartgallery",
         ":smsguard",
         ":tamilanstore",
         ":tamilkeyboard",
@@ -112,10 +113,11 @@
         ]
       },
       "WebView": {
-        "occurrences": 12,
+        "occurrences": 16,
         "files": [
           "cleaner/src/main/java/com/universalrp/cleansweep/ui/DisasterWebPolicy.kt",
           "cleaner/src/main/java/com/universalrp/cleansweep/ui/DisasterWebWindow.kt",
+          "smartgallery/app/src/main/java/com/universalrp/smartgallery/ReadText.kt",
           "smsguard/src/main/java/com/universalrp/smsguard/engine/LinkSecurityScanner.kt"
         ]
       }
@@ -223,7 +225,7 @@
       "feeds.feedburner.com": 1,
       "generativelanguage.googleapis.com": 1,
       "geocoding-api.open-meteo.com": 1,
-      "github.com": 36,
+      "github.com": 37,
       "html.duckduckgo.com": 1,
       "huggingface.co": 1,
       "india.mongabay.com": 1,
@@ -263,7 +265,7 @@
       "text.pollinations.ai": 1,
       "thumb.wikimedia.org": 20,
       "tile.openstreetmap.org": 1,
-      "universalrp2003.github.io": 35,
+      "universalrp2003.github.io": 36,
       "upload.wikimedia.org": 12,
       "weather.tomorrow.io": 2,
       "www.apache.org": 1,
@@ -609,11 +611,11 @@
     },
     "integrity_protected_downloads": {
       "github.com": {
-        "mentions": 36,
+        "mentions": 37,
         "why": "Signed release APKs over HTTPS; digest + size + package/version + signer pin are re-checked before installer handoff, so a later decryption of the channel does not make a substituted file valid."
       },
       "universalrp2003.github.io": {
-        "mentions": 35,
+        "mentions": 36,
         "why": "Update checks and the Store catalog over HTTPS; catalog entries are validated field by field and last-known-good is retained."
       }
     },
