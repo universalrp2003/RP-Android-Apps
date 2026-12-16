@@ -25,7 +25,7 @@ internal fun Context.recentPhotos():List<Pair<Uri,String>> {
 }
 internal fun colour(c:Int,ta:Boolean):String {
     val hsv=FloatArray(3);Color.colorToHSV(c,hsv)
-    val i=when { hsv[2]<.16->0;hsv[1]<.14->if(hsv[2]>.84)1 else 2;hsv[0]<15||hsv[0]>=345->3;hsv[0]<42->if(hsv[2]<.7)4 else 5;hsv[0]<70->6;hsv[0]<160->7;hsv[0]<195->8;hsv[0]<255->9;hsv[0]<295->10;else->11 }
+    val i=when { hsv[2]<.16->0;hsv[1]<.24->if(hsv[2]>.84)1 else 2;hsv[0]<15||hsv[0]>=345->3;hsv[0]<42->if(hsv[2]<.7)4 else 5;hsv[0]<70->6;hsv[0]<160->7;hsv[0]<195->8;hsv[0]<255->9;hsv[0]<295->10;else->11 }
     return (if(ta) "கருப்பு வெள்ளை சாம்பல் சிவப்பு பழுப்பு ஆரஞ்சு மஞ்சள் பச்சை வான்நீலம் நீலம் ஊதா இளஞ்சிவப்பு" else "Black White Grey Red Brown Orange Yellow Green Cyan Blue Purple Pink").split(' ')[i]
 }
 private fun render(src:Bitmap,obj:OverlayView.Obj,mode:Int):Bitmap {

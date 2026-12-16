@@ -38,8 +38,8 @@ internal class Memory(private val ctx:Context){
         val data=Base64.encodeToString(vector(b),Base64.NO_WRAP)
         ctx.getSharedPreferences("vision",0).edit().putString("vector:$data",label).apply()
     }
-    fun match(b:Bitmap):String {
-        val examples=ctx.getSharedPreferences("vision",0).all.filterKeys{it.startsWith("vector:")}
+    fun match(b:Bitmap,query:String=""):String {
+        val examples=ctx.getSharedPreferences("vision",0).all.filterKeys{it.startsWith("vector:")}.filterValues{target(it.toString(),query)}
         if(examples.isEmpty())return ""
         val v=vector(b)
         return examples.map{similarity(v,Base64.decode(it.key.substringAfter(':'),Base64.NO_WRAP)) to it.value.toString()}.maxByOrNull{it.first}?.takeIf{it.first>.84}?.second.orEmpty()

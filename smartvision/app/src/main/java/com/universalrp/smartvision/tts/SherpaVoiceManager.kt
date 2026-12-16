@@ -68,7 +68,7 @@ object SherpaVoiceManager {
 
     fun statusOf(packId: String): VoicePackStatus? = _statuses.value[packId]
 
-    suspend fun install(context: Context, packId: String, inputs: List<android.net.Uri> = emptyList()): Result<Unit> = withContext(Dispatchers.IO) {
+    suspend fun install(context: Context, packId: String, inputs: List<android.net.Uri> = emptyList(), verified:List<File> = emptyList()): Result<Unit> = withContext(Dispatchers.IO) {
         val appCtx = context.applicationContext
         val pack = SherpaVoiceCatalog.byId(packId)
             ?: return@withContext Result.failure(IllegalArgumentException("Unknown voice: $packId"))
@@ -82,7 +82,7 @@ object SherpaVoiceManager {
             tmpDir.mkdirs()
             var downloaded = 0L
             for (file in pack.downloads) {
-                downloaded = downloadFile(pack, file, tmpDir, downloaded, appCtx, inputs)
+                downloaded = downloadFile(pack, file, tmpDir, downloaded, appCtx, inputs, verified)
             }
             // Post-processing: generate tokens.txt for raw Piper model if needed.
             ensureTokensFile(pack, tmpDir)
@@ -129,10 +129,10 @@ object SherpaVoiceManager {
         pack: SherpaVoicePack,
         spec: VerifiedVoiceFile,
         targetDir: File,
-        alreadyDownloaded: Long, context: Context, inputs: List<android.net.Uri>,
+        alreadyDownloaded: Long, context: Context, inputs: List<android.net.Uri>, verified:List<File>,
     ): Long {
         val outFile = File(targetDir, spec.fileName)
-        val input = if (inputs.isEmpty() || (spec.fileName == "espeak-ng-data.zip" && !context.packageName.endsWith(".lite"))) context.assets.open("voices/" + spec.fileName)
+        val input = if (verified.isNotEmpty()) verified.single{it.name==spec.sha256+".part"}.inputStream()
         else requireNotNull(context.contentResolver.openInputStream(inputs.single { uri ->
             context.contentResolver.openAssetFileDescriptor(uri,"r")?.use { it.length == spec.bytes } == true
         }))

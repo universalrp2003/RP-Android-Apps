@@ -1,5 +1,7 @@
 package com.universalrp.smartvision
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
@@ -88,14 +90,14 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
     override fun onDestroy(){local.close();voice?.shutdown();super.onDestroy()}
     private fun say(text:String,ta:Boolean,rate:Float){
         stopSpeech();previous=text
-        val id=prefs.getString("voice$ta",if(packageName.endsWith(".lite")) "system" else defaultVoice(ta)) ?: defaultVoice(ta)
+        val id=prefs.getString("voice$ta","system")?.takeIf{it==defaultVoice(ta)&&com.universalrp.smartvision.tts.SherpaVoiceManager.isInstalled(this,it)}?:"system"
         if(id!="system"){local.speak(id,text,rate);return}
         val t=voice ?: return
         val v=if(available) t.voices?.filter { !it.isNetworkConnectionRequired && it.locale.language==(if(ta) "ta" else "en") && "notInstalled" !in it.features.orEmpty() }?.maxByOrNull { it.quality } else null
         if(v==null || t.setVoice(v)!=TextToSpeech.SUCCESS){
             Toast.makeText(this,if(ta) "சாதனத்தில் தமிழ் குரல் தேவை" else "Install an offline English voice in Android speech settings",Toast.LENGTH_LONG).show();return
         }
-        t.setSpeechRate(rate);t.speak(text.take(3900),TextToSpeech.QUEUE_FLUSH,null,"vision")
+        t.setPitch(prefs.getFloat("pitch",1f));t.setSpeechRate(rate);t.speak(text.take(3900),TextToSpeech.QUEUE_FLUSH,null,"vision")
     }
     private fun photo(uri:Uri):Bitmap {
         if(android.os.Build.VERSION.SDK_INT>=28) try {
@@ -117,7 +119,12 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
     }
     @Composable private fun Vision(ta:Boolean,language:()->Unit){
         val detector=remember { Detection(applicationContext) }
-        val lite=packageName.endsWith(".lite")
+        val lite=!whisper().exists()
+        var collection by remember{mutableStateOf(false)}
+        var pitch by remember{mutableFloatStateOf(prefs.getFloat("pitch",1f))}
+        var point by remember{mutableStateOf(androidx.compose.ui.geometry.Offset(.5f,.5f))}
+        var capturing by remember{mutableStateOf(false)}
+        val shot=remember{androidx.camera.core.ImageCapture.Builder().build()}
         val memory=remember{Memory(this)}
         var tool by remember{mutableStateOf<Tool?>(null)}
         var simple by remember{mutableStateOf(prefs.getBoolean("simple",false))}
@@ -136,13 +143,13 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
         var personal by remember {mutableStateOf("")}
         var timing by remember {mutableStateOf("")}
         var teach by remember {mutableStateOf(false)}
-        var eco by remember {mutableStateOf(true)}
+        var eco by remember {mutableStateOf(prefs.getBoolean("eco",true)}
         var voices by remember { mutableStateOf(false) }
         var studio by remember { mutableStateOf(false) }
         var photos by remember { mutableStateOf<List<Pair<Uri,String>>?>(null) }
         var threshold by remember { mutableFloatStateOf(prefs.getFloat("conf4",.50f)) }
         var zoom by remember { mutableFloatStateOf(0f) }
-        var interval by remember { mutableFloatStateOf(7f) }
+        var interval by remember { mutableFloatStateOf(prefs.getFloat("gap",7f)) }
         var concise by remember { mutableStateOf(true) }
         var history by remember { mutableStateOf(false) }
         var ready by remember { mutableStateOf(false) }
@@ -157,10 +164,10 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
         var query by remember { mutableStateOf("") }
         var auto by remember { mutableStateOf(false) }
         var slow by remember { mutableStateOf(true) }
-        var rate by remember { mutableFloatStateOf(1f) }
+        var rate by remember(ta) { mutableFloatStateOf(prefs.getFloat("speed$ta",1f)) }
         var masks by remember { mutableStateOf(false) }
         var ocr by remember { mutableStateOf(false) }
-        var guide by remember { mutableStateOf(!prefs.getBoolean("seen",false)) }
+        var guide by remember { mutableStateOf(!prefs.getBoolean("seen5",false)) }
         val preview=remember {PreviewView(this).apply { implementationMode=PreviewView.ImplementationMode.COMPATIBLE }}
         val scope=rememberCoroutineScope()
         val clip=LocalClipboardManager.current
@@ -188,17 +195,28 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
                 future.addListener({if(active) try{
                     val provider=future.get();bound=provider
                     val feed=Preview.Builder().build().also{it.setSurfaceProvider(preview.surfaceProvider)}
-                    camera=provider.bindToLifecycle(this@MainActivity,if(front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA,feed)
+                    camera=provider.bindToLifecycle(this@MainActivity,if(front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA,feed,shot)
                 }catch(_:Exception){error="Camera unavailable · கேமரா இல்லை"}},androidx.core.content.ContextCompat.getMainExecutor(this@MainActivity))
             }
             onDispose { active=false;bound?.unbindAll();camera=null;torch=false;stopSpeech() }
         }
+        fun readShot(b:Bitmap,resume:Boolean){
+            if(capturing)return
+            capturing=true
+            fun finish(source:Bitmap){scope.launch{
+                try{val processed=withContext(worker){preparePage(source,prefs)}
+                    if(tool==Tool.READER && capturing){still=processed;live=false;page=false;hint="";resumeReader=resume;ocr=true}
+                }finally{capturing=false}
+            }}
+            if(live && camera!=null)captureText(shot,androidx.core.content.ContextCompat.getMainExecutor(this)){finish(it?:b)} else finish(b)
+        }
         fun description(r:MirageJson.MirageResult):String {
-            val matches=r.objects.filter{it.name.contains(query.trim(),true)||name(it.name,true).contains(query.trim())}
+            val matches=r.objects.filter{target(it.name,query)||target(name(it.name,true),query)}
+            if(matches.isEmpty() && tool==Tool.FIND && personal.isNotBlank())return if(ta)"நடுவில் $personal இருக்கலாம்" else "Possible match in centre: $personal"
             val groups=matches.groupBy{it.name.lowercase()}
             val labels=groups.entries.take(5).joinToString(". "){(key,items)->
                 val positions=items.groupingBy{o->val x=(o.box[0]+o.box[2])/2
-                    when{x<333->if(ta)"இடது" else "left";x>667->if(ta)"வலது" else "right";else->if(ta)"நடுவில்" else "centre"}}.eachCount()
+                    when{x<333->if(ta)"இடப்பக்கத்தில் உள்ளது" else "left";x>667->if(ta)"வலப்பக்கத்தில் உள்ளது" else "right";else->if(ta)"நடுவில்" else "centre"}}.eachCount()
                 "${name(key,ta)} ${items.size}: "+positions.entries.joinToString { (pos,n)->if(items.size>1) "$pos $n" else pos }
             }
             if(tool==Tool.PEOPLE && matches.isEmpty()) return if(ta) "நபர் கண்டறியப்படவில்லை" else "No person detected"
@@ -218,24 +236,27 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
                     val fp=fingerprint(b)
                     idle=if(difference(fp,before)<1.4) idle+1 else 0;before=fp
                     if(live && start-started>600000){live=false;error="Camera paused • 10 min";break}
-                    if(live && page){
+                    if(live && page && tool==Tool.READER){
                         if(lastPage.isNotEmpty() && difference(fp,lastPage)<3.5){frame=b;hint=if(ta)"அடுத்த உரையைக் காட்டவும்" else "Show different text";delay(800);continue}
                         frame=b
                         val paper=detectSheet(b).first()!=androidx.compose.ui.geometry.Offset.Zero
                         val tip=guidance(b,ta,idle>=2,paper)
                         if(tip.isEmpty() && (paper || withContext(worker){analyse(b).texts.any{it.string.length>=3}})){
-                            lastPage=fp;resumeReader=true;hint="";still=scan(b);live=false;page=false;ocr=true;break
+                            lastPage=fp;readShot(b,true);break
                         }
                         hint=tip.ifBlank{if(ta)"உரையை அருகில் காட்டவும்" else "Bring text closer"}
                         if(hint!=spoken && start-last>3500){say(hint,ta,rate);spoken=hint;last=start}
                         delay(900);continue
                     }
+                    if(tool in listOf(Tool.COLOR,Tool.MAGNIFY,Tool.READER)){frame=b;delay(350);continue}
                     if(live && eco && idle>3 && idle%5!=0 && !scanCode && !page){delay(850);continue}
                     if(scanCode){
                         val found=withContext(worker){barcode(b)}
                         if(found.isNotEmpty()){code=found;frame=b;scanCode=false;if(live){still=b;live=false};break}
                     }
-                    personal=if(tool==Tool.TEACH || !live) withContext(worker){memory.match(b)} else ""
+                    if(tool==Tool.QR){frame=b;delay(450);continue}
+                    personal=if(tool==Tool.TEACH || tool==Tool.FIND || !live) withContext(worker){memory.match(b,query)} else ""
+                    if(tool==Tool.TEACH){frame=b;delay(750);continue}
                     val raw=withContext(worker){
                         val first=if(mode==1) MirageJson.empty() else analyse(b)
                         if(mode==0) first else first.copy(objects=combine(first.objects,detector.detect(b),mode==3))
@@ -248,7 +269,7 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
                         val edge=r.objects.any{it.box[0]<20 || it.box[2]>980 || it.box[1]<20}
                         hint=guidance(b,ta,!live||idle>0,false).ifBlank{if(edge) (if(ta) "சற்று பின்னால் செல்லவும்" else "Subject near edge • step back") else ""}
                     }
-                    val signature=r.objects.filter{it.name.contains(query,true)||name(it.name,true).contains(query)}.take(3).map{it.name+((it.box[0]+it.box[2])/667).toInt()}.sorted().joinToString()
+                    val signature=r.objects.filter{target(it.name,query)||target(name(it.name,true),query)}.take(3).map{it.name+((it.box[0]+it.box[2])/667).toInt()}.sorted().joinToString()
                     if(signature==pending) stable++ else {stable=1;pending=signature}
                     if(auto && stable>=2 && signature!=spoken && android.os.SystemClock.elapsedRealtime()-last>interval*1000 && !local.busy && voice?.isSpeaking!=true && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)){
                         if(query.isNotBlank() && signature.isNotBlank()) (getSystemService(VIBRATOR_SERVICE) as android.os.Vibrator).vibrate(android.os.VibrationEffect.createOneShot(100,120))
@@ -262,10 +283,28 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
             }while(live)
         }
         val summary=description(result)
-        if(code.isNotBlank()) AlertDialog({code=""},title={Text("QR / Barcode")},text={Text(code,Modifier.verticalScroll(rememberScrollState()))},confirmButton={TextButton({clip.setText(AnnotatedString(code));code=""}){Text(tr("Copy","நகல்"))}},dismissButton={TextButton({say(code,ta,rate)}){Text(tr("Speak","பேசு"))}})
+        if(code.isNotBlank()){
+            val key="product:"+java.security.MessageDigest.getInstance("SHA-256").digest(code.toByteArray()).joinToString(""){"%02x".format(it)}
+            var product by remember(code){mutableStateOf(prefs.getString(key,"").orEmpty())}
+            AlertDialog({code=""},title={Text("QR / Barcode")},text={Column(Modifier.verticalScroll(rememberScrollState())){
+                Text(code);OutlinedTextField(product,{product=it.take(100)},label={Text(tr("Product name","பொருள் பெயர்"))})
+                TextButton({say(product.ifBlank{code},ta,rate)}){Text(tr("Speak","பேசு"))}
+                TextButton({clip.setText(AnnotatedString(code))}){Text(tr("Copy","நகல்"))}
+            }},confirmButton={TextButton({prefs.edit().putString(key,product).apply();code=""}){Text(tr("Save","சேமி"))}},dismissButton={TextButton({prefs.edit().remove(key).apply();code=""}){Text(tr("Delete","நீக்கு"))}})
+        }
+        if(collection){
+            var revision by remember{mutableIntStateOf(0)}
+            val groups=remember(revision){prefs.all.filterKeys{it.startsWith("vector:")}.keys.groupBy{prefs.getString(it,"").orEmpty()}}
+            AlertDialog({collection=false},title={Text(tr("My objects","என் பொருட்கள்"))},text={Column(Modifier.verticalScroll(rememberScrollState())){
+                for((item,keys)in groups){Text("$item × ${keys.size}");Row{
+                    TextButton({collection=false;tool=Tool.FIND;query=item;permission.launch(android.Manifest.permission.CAMERA)}){Text(tr("Find","தேடு"))}
+                    TextButton({prefs.edit().also{e->keys.forEach{e.remove(it)}}.apply();revision++}){Text(tr("Delete","நீக்கு"))}
+                }}
+            }},confirmButton={TextButton({collection=false;tool=Tool.TEACH;permission.launch(android.Manifest.permission.CAMERA)}){Text(tr("Teach","கற்பி"))}})
+        }
         if(teach) AlertDialog({teach=false},title={Text(tr("Remember this view","இந்தக் காட்சியை நினைவில் வை"))},text={Column{Text(tr("Centre the item. Save several angles under the same name. Stores MobileNet features, not photos. Matches are estimates.","ஒரே பெயரில் பல கோணங்களைச் சேர்க்கவும். படம் சேமிக்கப்படாது."));OutlinedTextField(label,{label=it.take(60)})}},confirmButton={TextButton({still?.let{val item=label;scope.launch{try{withContext(worker){memory.save(it,item)};personal=item}catch(_:Exception){error="Could not store example"}}};teach=false},enabled=label.isNotBlank()){Text(tr("Save","சேமி"))}},dismissButton={TextButton({val edit=prefs.edit();prefs.all.keys.filter{it.startsWith("example:")||it.startsWith("vector:")}.forEach{edit.remove(it)};edit.apply();personal="";teach=false}){Text(tr("Forget all","அழி"))}})
         val image=still
-        val colourName=frame?.let{colour(it.getPixel(it.width/2,it.height/2),ta)}.orEmpty()
+        val rgbSample=frame?.let{sample(it,point.x,point.y)}?:0;val colourName=colour(rgbSample,ta)
         val saveText=rememberLauncherForActivityResult(CreateDocument("text/plain")){uri->if(uri!=null) runCatching{contentResolver.openOutputStream(uri)?.bufferedWriter()?.use{it.write(summary)}}}
         val command=rememberLauncherForActivityResult(RequestPermission()){ok->if(ok){
             auto=false;stopSpeech();mic?.cancel();error="Listening… / கேட்கிறது"
@@ -288,7 +327,7 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
         if(studio && image!=null) Studio(image,result.objects){studio=false}
         if(ocr && image!=null) ReadText(image,{text->say(text,text.any{it.code in 0xB80..0xBFF},rate)},{stopSpeech()},{local.busy||voice?.isSpeaking==true},tool==Tool.READER,pages){ocr=false;if(resumeReader){resumeReader=false;still=null;live=true;page=true}}
         if(models) Models({models=false;voices=true}){models=false}
-        fun home(){lastPage="";resumeReader=false;live=false;still=null;auto=false;page=false;scanCode=false;tool=null;query="";hint="";expanded=false;focus=false;error="";stopSpeech();mic?.cancel()}
+        fun home(){capturing=false;point=androidx.compose.ui.geometry.Offset(.5f,.5f);lastPage="";resumeReader=false;live=false;still=null;auto=false;page=false;scanCode=false;tool=null;query="";hint="";expanded=false;focus=false;error="";stopSpeech();mic?.cancel()}
         BackHandler(tool!=null){home()}
         Column(Modifier.safeDrawingPadding().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){
@@ -299,6 +338,7 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
             if(history){val saved=prefs.getString("notes","").orEmpty();AlertDialog({history=false},title={Text(tr("Local notes","குறிப்புகள்"))},text={Text(saved,Modifier.verticalScroll(rememberScrollState()))},confirmButton={TextButton({prefs.edit().putString("notes",(summary+"\n\n"+saved).take(20000)).apply();history=false}){Text(tr("Save current","சேமி"))}},dismissButton={TextButton({prefs.edit().remove("notes").apply();history=false}){Text(tr("Clear","நீக்கு"))}})}
             if(tool==null) Home(simple,{simple=!simple;prefs.edit().putBoolean("simple",simple).apply()}){chosen->
                 when(chosen){
+                    Tool.LIBRARY->collection=true
                     Tool.NOTES->history=true
                     Tool.VOICE->voices=true
                     Tool.MODELS->{stopSpeech();models=true}
@@ -308,6 +348,7 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
                         when(chosen){
                             Tool.PHOTO,Tool.CUT->open.launch(arrayOf("image/*"))
                             Tool.SETTINGS->expanded=true
+                            Tool.ASSIST->if(lite)voices=true else permission.launch(android.Manifest.permission.CAMERA)
                             else->permission.launch(android.Manifest.permission.CAMERA)
                         }
                     }
@@ -319,8 +360,12 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
                 if(live) AndroidView({preview},Modifier.fillMaxSize())
                 else if(image!=null) Image(image.asImageBitmap(),null,Modifier.fillMaxSize())
                 else Column(horizontalAlignment=Alignment.CenterHorizontally){Icon(androidx.compose.ui.res.painterResource(R.drawable.eye),null,Modifier.size(108.dp),tint=Color.Unspecified);Text(tr("Choose a camera or photo","கேமரா அல்லது படம் தேர்வு செய்யவும்"),color=Color.White)}
+                if(tool==Tool.COLOR)androidx.compose.foundation.Canvas(Modifier.fillMaxSize().pointerInput(Unit){detectTapGestures{point=androidx.compose.ui.geometry.Offset(it.x/size.width,it.y/size.height)}}){
+                    val pos=androidx.compose.ui.geometry.Offset(point.x*size.width,point.y*size.height)
+                    drawCircle(Color.Black,22f,pos);drawCircle(Color.White,18f,pos);drawCircle(Color(rgbSample),14f,pos)
+                }
                 if(focus) Box(Modifier.fillMaxSize(.5f).border(2.dp,Color.Yellow))
-                if(tool !in listOf(Tool.READER,Tool.COLOR,Tool.QR,Tool.CUT)) frame?.let{b->AndroidView({OverlayView(it)},Modifier.fillMaxSize(),update={it.setResult(result.copy(objects=result.objects.filter{it.name.contains(query,true)||name(it.name,true).contains(query)}.map{it.copy(name=name(it.name,ta))}),b.width,b.height,masks,false)})}
+                if(tool !in listOf(Tool.READER,Tool.COLOR,Tool.QR,Tool.CUT,Tool.MAGNIFY)) frame?.let{b->AndroidView({OverlayView(it)},Modifier.fillMaxSize(),update={it.setResult(result.copy(objects=result.objects.filter{target(it.name,query)||target(name(it.name,true),query)}.map{it.copy(name=name(it.name,ta))}),b.width,b.height,masks,false)})}
             }
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 Button({error="";if(live){still=frame;live=false;page=false}else{page=tool==Tool.READER;scanCode=tool==Tool.QR;still=null;permission.launch(android.Manifest.permission.CAMERA)}},Modifier.weight(1f)){Text(if(live) tr("Freeze","நிறுத்து") else tr("Live camera","கேமரா"))}
@@ -329,13 +374,15 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
             if(hint.isNotBlank()) Text(hint)
             Column(Modifier.weight(.56f).verticalScroll(rememberScrollState())){
                 when(tool){
-                    Tool.READER->Button({frame?.let{still=scan(it);live=false;page=false;ocr=true}},enabled=frame!=null){Text(tr("Read now","இப்போது படி"))}
+                    Tool.READER->{Button({frame?.let{readShot(it,false)}},enabled=frame!=null&&!capturing){Text(tr("Read now","இப்போது படி"))};ReaderOptions(prefs)}
+                    Tool.MAGNIFY->{Text(tr("Magnification","பெரிதாக்கு"));Slider(zoom,{zoom=it;camera?.cameraControl?.setLinearZoom(it)});Button({tool=Tool.READER;page=live}){Text(tr("Read","படி"))}}
                     Tool.TEACH->{Text("≈ $personal");Button({teach=true},enabled=still!=null){Text(tr("Freeze or open photo • Teach","நிறுத்தி கற்பி"))}}
                     Tool.CUT->Button({studio=true},enabled=image!=null){Text(tr("Edit cutout","படம் வெட்டு"))}
-                    Tool.COLOR->Button({say(colourName,ta,rate)}){Text(colourName)}
+                    Tool.COLOR->{Text(tr("Tap a colour","நிறத்தைத் தொடவும்"));Button({say(colourName,ta,rate)}){Text(colourName+" • #%06X".format(rgbSample and 0xffffff))}}
                     Tool.QR->Button({scanCode=true}){Text(tr("Scan code","குறியீடு தேடு"))}
-                    Tool.ASSIST->if(!lite)Button({command.launch(android.Manifest.permission.RECORD_AUDIO)}){Text(tr("Listen • 4 seconds","கேள் • 4 நொடிகள்"))}else Text(tr("Commands require Complete","முழு பதிப்பு தேவை"))
+                    Tool.ASSIST->if(!lite)Button({command.launch(android.Manifest.permission.RECORD_AUDIO)}){Text(tr("Listen • 4 seconds","கேள் • 4 நொடிகள்"))}else Text(tr("Download Whisper in Voices","Whisper பதிவிறக்கவும்"))
                     else->{
+                        if(tool==Tool.FIND && query.isNotBlank())TextButton({label=query;query="";tool=Tool.TEACH}){Text(tr("Teach this item","இதை கற்பி"))}
                         if(tool==Tool.FIND)OutlinedTextField(query,{query=it},label={Text(tr("Find object","பொருள் தேடு"))})
                         if(frame!=null)Text(summary)
                         Row{Button({say(summary,ta,rate)}){Text(tr("Speak","பேசு"))};if(live)TextButton({front=!front}){Text(tr("Flip","மாற்று"))};if(image!=null)TextButton({ocr=true}){Text(tr("Read text","உரை படி"))}}
@@ -344,6 +391,31 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
             }
             }
             if(expanded){
+            if(tool==Tool.SETTINGS){
+                Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
+                    Text(tr("Voice & downloads","குரல் மற்றும் பதிவிறக்கம்"),style=MaterialTheme.typography.titleLarge)
+                    TextButton({voices=true}){Text(tr("Voices and Whisper","குரல்கள் மற்றும் Whisper"))}
+                    TextButton({models=true}){Text(tr("Manage models","மாதிரிகள்"))}
+                    Text(tr("No automatic downloads. Internet permission is declared.","தானாக பதிவிறக்கம் இல்லை. இணைய அனுமதி உள்ளது."))
+                    Text(tr("Voice speed","குரல் வேகம்"));Slider(rate,{rate=it;prefs.edit().putFloat("speed$ta",it).apply()},valueRange=.5f..1.6f)
+                    Text(tr("Android pitch","குரல் சுருதி"));Slider(pitch,{pitch=it;prefs.edit().putFloat("pitch",it).apply()},valueRange=.6f..1.5f)
+                    Text(tr("Reading","வாசிப்பு"),style=MaterialTheme.typography.titleLarge);ReaderOptions(prefs)
+                    Text(tr("Camera","கேமரா"),style=MaterialTheme.typography.titleLarge)
+                    TextButton({mode=(mode+1)%4;prefs.edit().putInt("engine",mode).apply()}){Text(listOf("Mirage","EfficientDet","Dual","Agreement")[mode])}
+                    Text(tr("Confidence","நம்பிக்கை")+" ${(threshold*100).toInt()}%")
+                    Slider(threshold,{threshold=it;prefs.edit().putFloat("conf4",it).apply()},valueRange=.3f.. .95f)
+                    Text(tr("Announcement gap","இடைவெளி")+" ${interval.toInt()} s");Slider(interval,{interval=it;prefs.edit().putFloat("gap",it).apply()},valueRange=3f..30f)
+                    TextButton({eco=!eco;prefs.edit().putBoolean("eco",eco).apply()}){Text(tr("Power saving","மின்சேமிப்பு")+if(eco)" ✓" else "")}
+                    Text(tr("Appearance & privacy","தோற்றம் மற்றும் தனியுரிமை"),style=MaterialTheme.typography.titleLarge)
+                TextButton({light=!light;prefs.edit().putBoolean("light",light).apply()}){Text(tr("Light / dark","வெள்ளை / கருப்பு"))}
+                TextButton({black=!black;light=false;prefs.edit().putBoolean("light",false).putBoolean("black",black).apply()}){Text("AMOLED")}
+                TextButton({large=!large;prefs.edit().putBoolean("large",large).apply()}){Text(tr("Large text","பெரிய எழுத்து"))}
+                TextButton({accent=(accent+1)%3;prefs.edit().putInt("accent",accent).apply()}){Text(tr("Accent colour","வண்ணம்"))}
+                TextButton({if(prefs.getBoolean("lock",false)) prefs.edit().putBoolean("lock",false).apply() else unlock(true)}){Text(tr("Toggle biometric lock","உயிர்முறை பூட்டு மாற்று"))}
+                TextButton({history=true}){Text(tr("Saved descriptions","சேமித்த விவரங்கள்"))}
+
+                }
+            }else{
             Row(Modifier.horizontalScroll(rememberScrollState())){
                 TextButton({library.launch(when {android.os.Build.VERSION.SDK_INT>=34->arrayOf("android.permission.READ_MEDIA_IMAGES","android.permission.READ_MEDIA_VISUAL_USER_SELECTED");android.os.Build.VERSION.SDK_INT>=33->arrayOf("android.permission.READ_MEDIA_IMAGES");else->arrayOf("android.permission.READ_EXTERNAL_STORAGE")})}){Text(tr("Photos","படங்கள்"))}
                 TextButton({auto=false;voices=true}){Text(tr("Voices","குரல்கள்"))}
@@ -403,9 +475,10 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
             }
         }
         }}
-        if(guide) AlertDialog({},title={Text("RP Smart Vision AI • 0.4")},text={Column(Modifier.verticalScroll(rememberScrollState())){
-            Text("அறிவுக் கண் • Rameshprathap R\n\nFree, open source. No internet permission, ads, tracking or automatic history. Complete includes Valluvar and Lessac. Lite uses Android offline speech. Optional packs open in your browser. Photos and microphone are optional. Command records four seconds with bundled Whisper Tiny: find, repeat, read, colour, flashlight, change camera.\n\nSwipe tools sideways. Tap Mirage to cycle detectors. Focus keeps one central object. Scan page in live mode waits for stable bright paper. Freeze then Teach stores centre features. QR never opens links automatically. Tap Speak to test voice. Freeze or open a photo for Tamil and English OCR. Type an object name to filter spoken results. Tamil uses a small dictionary, not full translation. AI makes mistakes. Never rely on it for navigation or safety.\n\nஇணைய அனுமதி, விளம்பரம், கண்காணிப்பு இல்லை. முழு பதிப்பில் வள்ளுவர் குரல் உள்ளது. படம் திறந்து உரையைப் படிக்கலாம். முடிவுகளில் தவறுகள் இருக்கலாம். வழிகாட்டலுக்கு நம்ப வேண்டாம்.\n\nMirage • Cactus Compute • nuaimat/cactus-mirage-android • Tesseract (Apache 2.0)")
-        }},confirmButton={TextButton({guide=false;prefs.edit().putBoolean("seen",true).apply()}){Text("Start · தொடங்கு")}})
+        }
+        if(guide) AlertDialog({},title={Text("RP Smart Vision AI • 0.5")},text={Column(Modifier.verticalScroll(rememberScrollState())){
+            Text("அறிவுக் கண் • Rameshprathap R\n\nAI runs locally. Internet permission is used for optional downloads you approve in Voices. No camera uploads, advertising or tracking. Valluvar, Amy and Whisper are optional. Choose OCR language and layout in Settings. Use centre third for one newspaper column. Keep the page flat. Book pages are temporary; export TXT before leaving the app. Results can be wrong. Never rely on AI for safety.\n\nவிருப்பப் பதிவிறக்கத்திற்கு மட்டும் இணையம். படங்கள் அனுப்பப்படாது. அமைப்புகளில் மொழி தேர்வு செய்யவும். முடிவுகளில் தவறு இருக்கலாம்.\n\nMirage • Cactus Compute • nuaimat/cactus-mirage-android • Tesseract (Apache 2.0)")
+        }},confirmButton={TextButton({guide=false;prefs.edit().putBoolean("seen5",true).apply()}){Text("Start · தொடங்கு")}})
     }
 
 }

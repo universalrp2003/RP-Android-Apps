@@ -18,8 +18,9 @@ internal suspend fun transcribe(ctx:Context,ta:Boolean,recorded:()->Unit):String
     }
     recorded()
     return withContext(Dispatchers.Default){
-        val config=OfflineModelConfig(whisper=OfflineWhisperModelConfig(encoder="tiny-encoder.int8.onnx",decoder="tiny-decoder.int8.onnx",language=if(ta) "ta" else "en"),tokens="tiny-tokens.txt",modelType="whisper",numThreads=2)
-        val engine=OfflineRecognizer(ctx.assets,OfflineRecognizerConfig(modelConfig=config))
+        fun model(name:String)=java.io.File(ctx.whisper(),name).absolutePath
+        val config=OfflineModelConfig(whisper=OfflineWhisperModelConfig(encoder=model("tiny-encoder.int8.onnx"),decoder=model("tiny-decoder.int8.onnx"),language=if(ta) "ta" else "en"),tokens=model("tiny-tokens.txt"),modelType="whisper",numThreads=2)
+        val engine=OfflineRecognizer(null,OfflineRecognizerConfig(modelConfig=config))
         try {val stream=engine.createStream();try{stream.acceptWaveform(pcm,16000);engine.decode(stream);engine.getResult(stream).text.trim()}finally{stream.release()}}finally{engine.release()}
     }
 }

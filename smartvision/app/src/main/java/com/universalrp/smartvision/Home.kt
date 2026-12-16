@@ -21,7 +21,7 @@ internal enum class Tool(val en:String,val ta:String,val symbol:String){
     QR("QR & barcode","குறியீடு","▦"), CUT("AI cutout","படம் வெட்டு","✂"),
     TEACH("Teach AI","கற்பி","＋"), ASSIST("Voice assist","குரல் உதவி","◖"),
     VOICE("Voices","குரல்கள்","♫"), MODELS("Models","மாதிரிகள்","▤"),
-    NOTES("Saved notes","குறிப்புகள்","≡"), SETTINGS("Settings","அமைப்புகள்","⚙")
+    MAGNIFY("Magnifier","பெரிதாக்கி","⊕"), LIBRARY("My objects","என் பொருட்கள்","◇"), NOTES("Saved notes","குறிப்புகள்","≡"), SETTINGS("Settings","அமைப்புகள்","⚙")
 }
 @Composable internal fun Home(simple:Boolean,toggle:()->Unit,go:(Tool)->Unit){
     val colors=MaterialTheme.colorScheme
@@ -44,7 +44,7 @@ internal enum class Tool(val en:String,val ta:String,val symbol:String){
                 }
             }
         }
-        Text(tr("On device • No uploads • Estimates only","சாதனத்தில் மட்டும் • பதிவேற்றம் இல்லை"),color=colors.primary)
+        Text(tr("Local AI • Optional downloads","சாதனத்தில் மட்டும் • பதிவேற்றம் இல்லை"),color=colors.primary)
     }
 }
 @Composable internal fun Models(voices:()->Unit,close:()->Unit){
@@ -53,12 +53,12 @@ internal enum class Tool(val en:String,val ta:String,val symbol:String){
     var report by remember{mutableStateOf("")}
     val scope=rememberCoroutineScope()
     val lite=ctx.packageName.endsWith(".lite")
-    AlertDialog(close,title={Text(if(lite) "Vision Lite" else "Vision Complete")},text={Column(Modifier.verticalScroll(rememberScrollState())){
+    AlertDialog(close,title={Text(if(lite) "Vision Lite" else "Vision Modular")},text={Column(Modifier.verticalScroll(rememberScrollState())){
         Text("${ctx.filesDir.usableSpace/1048576} MiB • "+tr("available","காலி இடம்"))
         val files=remember {java.util.zip.ZipFile(ctx.applicationInfo.sourceDir).use{z->z.entries().asSequence().filter{it.name.startsWith("assets/")&&it.size>500000}.associate{it.name to it.size}}}
         files.forEach{(key,n)->Text("${key.substringAfterLast('/')} • ${n/1000000.0f} MB",Modifier.padding(vertical=6.dp))}
         Text(tr("Mirage: scenes • EfficientDet: objects • MobileNet: examples • Tesseract: text. Bundled files stay in the APK.","காட்சி, பொருள், கற்றல் மற்றும் உரை மாதிரிகள் செயலியில் உள்ளன."))
-        if(lite) Text(tr("Android offline speech or imported voices. Whisper commands require Complete.","குரல் கட்டளைக்கு முழு பதிப்பு தேவை."))
+        Text(tr("Optional downloads: Valluvar, Amy and Whisper. Processing stays local.","விருப்பப் பதிவிறக்கம்: வள்ளுவர், ஏமி, Whisper."))
         TextButton({scope.launch{report="…";report=withContext(Dispatchers.IO){runCatching{
             val lines=ctx.assets.open("checksums.txt").bufferedReader().use{it.readLines()}
             for(line in lines){val hash=java.security.MessageDigest.getInstance("SHA-256");ctx.assets.open(line.substringAfter(' ')).use{input->val buf=ByteArray(65536);while(true){val n=input.read(buf);if(n<0)break;hash.update(buf,0,n)}};check(hash.digest().joinToString(""){"%02x".format(it)}==line.substringBefore(' '))};"SHA-256 ✓ ${lines.size}"
