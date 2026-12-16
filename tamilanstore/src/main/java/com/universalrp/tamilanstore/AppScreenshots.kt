@@ -35,7 +35,7 @@ fun AppScreenshots(appId: String, tamil: Boolean) {
         if(tamil) "உரிமையாளர் அளித்த விசைப்பலகைத் திரைகள் · பெரிதாக்கத் தொடவும்" else "Owner-supplied keyboard screens · tap to enlarge"
     } else if(appId == "phonetophone") {
         if(tamil) "உரிமையாளர் அளித்த Phone to Phone 1.3.3 திரைகள் · பெரிதாக்கத் தொடவும்" else "Owner-supplied Phone to Phone 1.3.3 screens · tap to enlarge"
-    } else if(appId == "smsguard" || appId == "dailyvault" || appId == "weeklymoney" || appId == "filemanager") {
+    } else if(appId == "smsguard" || appId == "dailyvault" || appId == "weeklymoney" || appId == "filemanager" || appId == "smartgallery") {
         if(tamil) "உரிமையாளர் அளித்த திரைகள் · பெரிதாக்கத் தொடவும்" else "Owner-supplied app screens · tap to enlarge"
     } else {
         if(tamil) "முந்தைய செயலித் திரைகள் · பெரிதாக்கத் தொடவும்" else "Earlier app screens · tap to enlarge"

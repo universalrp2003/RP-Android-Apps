@@ -25,14 +25,15 @@ class CatalogTest {
         }
         assertTrue(TransferFailure.INSTALLED_SIGNER.message(false).contains("Do not uninstall"))
     }
-    @Test fun twentyOfficialEntriesIncludeSeparatePhoneToPhoneIdentity() {
+    @Test fun twentyOneOfficialEntriesIncludeSeparatePhoneToPhoneIdentity() {
         val apps = Catalog.parse(catalog())
-        assertEquals(20, apps.size)
+        assertEquals(21, apps.size)
+        assertEquals("com.universalrp.smartgallery", apps.single { it.id == "smartgallery" }.packageName)
         val files = apps.single { it.id == "filemanager" }
         assertEquals("com.universalrp.smartfiles", files.packageName)
-        assertEquals("0.5", files.version)
-        assertEquals(8_845_770L, files.size)
-        assertEquals("c3039848194d6c4358db01245f5b19abc931d1bf649cf9d6dd5b1c4d0c424aa6", files.sha256)
+        assertEquals("0.10", files.version)
+        assertEquals(18_415_119L, files.size)
+        assertEquals("ceee57b9f3f1df1e1c40bfe12bf7d2c5ab01ac61142b7bd5e0fe0138e484e2be", files.sha256)
         val daily = apps.single { it.id == "dailycollection" }
         assertEquals("com.universalrp.dailycollection.preview.notebook", daily.packageName)
         assertEquals("1.0", daily.version)
