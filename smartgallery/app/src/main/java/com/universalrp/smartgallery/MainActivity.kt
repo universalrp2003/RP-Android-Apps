@@ -116,7 +116,7 @@ internal val Tamil = compositionLocalOf { false }
     val restricted = permissions.take(2).any { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
     val access = rememberLauncherForActivityResult(RequestMultiplePermissions()) { revision++ }
     val trash = rememberLauncherForActivityResult(StartIntentSenderForResult()) {
-        if (it.resultCode == RESULT_OK) { opened = null; revision++ }
+        if (it.resultCode == android.app.Activity.RESULT_OK) { opened = null; revision++ }
     }
     val names = listOf(tr("Media", "ஊடகம்"), tr("Albums", "ஆல்பம்"), tr("Favourites", "விருப்பம்"), tr("Library", "தொகுப்பு"))
     val icons = listOf(Icons.Default.Home, Icons.Default.List, Icons.Default.Favorite, Icons.Default.Star)

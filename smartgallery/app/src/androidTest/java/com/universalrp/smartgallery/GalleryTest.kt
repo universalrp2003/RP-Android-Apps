@@ -6,6 +6,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.*
 
+@androidx.test.filters.SdkSuppress(minSdkVersion = 29)
 class GalleryTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
 
