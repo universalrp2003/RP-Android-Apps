@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Smart Gallery</string>
+    <style name="GalleryTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#101117</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+</resources>

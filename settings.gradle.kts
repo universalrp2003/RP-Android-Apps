@@ -58,3 +58,6 @@ project(":filemanager").projectDir = file("filemanager/app")
 // Offline-first Tamil and English keyboard experiment; no publication integration.
 include(":tamilkeyboard")
 project(":tamilkeyboard").projectDir = file("tamilkeyboard/app")
+
+include(":smartgallery")
+project(":smartgallery").projectDir = file("smartgallery/app")

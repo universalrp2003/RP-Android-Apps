@@ -30,6 +30,7 @@ on:
       - "dailyvault/**"
       - "expensetracker/**"
       - "filemanager/**"
+      - "smartgallery/**"
       - "kurippu/**"
       - "launcher/**"
       - "oorarivippu/**"

@@ -1,0 +1,75 @@
+name: Smart Gallery 0.1 candidate (no publication)
+on:
+  push:
+    branches: ["arena/**"]
+    paths: ["smartgallery/**", ".github/workflows/smartgallery-candidate.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: smartgallery-candidate-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    # One app per round (owner rule, 14 December 2026): when the commit message or the
+    # pull-request title names another app with [<app>-…-only] or [publish-<app>], this job is
+    # skipped. The rule is in tools/ci_scope.py; tools/tests/test_ci_scope.py pins this text.
+    if: >-
+      ${{ !(contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '-only]')
+      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-'))
+      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[smartgallery-')
+      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-smartgallery') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      RP_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (SHA-pinned)
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6 (SHA-pinned)
+        with: {problem-matcher: true, distribution: temurin, java-version: '17'}
+      - uses: ./.github/actions/prepare-release-signing
+        with:
+          keystore-base64: ${{ secrets.RP_RELEASE_KEYSTORE_BASE64 }}
+          keystore-password: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb  # v6 (SHA-pinned)
+        with: {gradle-version: '8.14.3'}
+      - name: Check and sign gallery only
+        run: |
+          set -o pipefail
+          gradle :smartgallery:testDebugUnitTest :smartgallery:assembleRelease :smartgallery:assembleDebugAndroidTest :smartgallery:lintDebug --no-daemon --continue 2>&1 | tee /tmp/gallery.log
+          mkdir -p /tmp/gallery
+          cp smartgallery/app/build/outputs/apk/release/*.apk /tmp/gallery/Smart-Gallery-v0.1.apk
+          cd /tmp/gallery
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs Smart-Gallery-v0.1.apk | grep -i '7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d'
+          "$tools/aapt" dump permissions Smart-Gallery-v0.1.apk > permissions.txt
+          if grep -E 'android.permission.(INTERNET|MANAGE_EXTERNAL_STORAGE)' permissions.txt; then exit 1; fi
+          sha256sum Smart-Gallery-v0.1.apk > Smart-Gallery-v0.1.apk.sha256
+          echo "::notice::$(cat Smart-Gallery-v0.1.apk.sha256) $(stat -c %s Smart-Gallery-v0.1.apk) bytes"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Smart-Gallery-0.1-test
+          path: /tmp/gallery/
+          retention-days: 14
+      - run: sudo chmod a+rw /dev/kvm
+      - name: Exercise gallery on Android 15
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        timeout-minutes: 25
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: gradle :smartgallery:connectedDebugAndroidTest --no-daemon --max-workers=2
+      - if: failure()
+        run: |
+          grep -E '^e: |: Error: | FAILED|^> (Could|Cannot|Failed)' /tmp/gallery.log | head -20 | while read -r line; do echo "::error::$line"; done
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          for p in Path('smartgallery/app/build').glob('**/TEST-*.xml'):
+              for f in ET.parse(p).iter('failure'):
+                  print('::error::'+str(f.text)[:1400].replace('\n','%0A'))
+          PY
+      - if: always()
+        run: rm -f ci-keystore/release.p12
