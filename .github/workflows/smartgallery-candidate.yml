@@ -63,7 +63,7 @@ jobs:
           script: gradle :smartgallery:connectedDebugAndroidTest --no-daemon --max-workers=2
       - if: failure()
         run: |
-          grep -Ei 'dexing|D8:|Exception:|Error:|Execution failed|^e: |: Error: | FAILED|^> (Could|Cannot|Failed)' /tmp/gallery.log | head -30 | cut -c1-600 | while read -r line; do echo "::error::$line"; done
+          grep -Ei 'Could not resolve|status code|dexing|D8:|Exception:|Error:|Execution failed|^e: |: Error:|^> (Could|Cannot|Failed)' /tmp/gallery.log | head -30 | cut -c1-600 | while read -r line; do echo "::error::$line"; done
           python3 - <<'PY'
           from pathlib import Path
           import xml.etree.ElementTree as ET

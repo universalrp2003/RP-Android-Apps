@@ -51,52 +51,52 @@ import kotlinx.coroutines.*
         }
         if (edit && bitmap != null) {
             Editor(bitmap!!, { edit = false }, refresh)
-            return@key
-        }
-        BackHandler(zoom > 1f) { zoom = 1f }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton({ open(null) }) { Icon(Icons.Default.ArrowBack, tr("Back", "பின்")) }
-            Column(Modifier.weight(1f)) {
-                Text("${shot.date}   ·   ${index + 1} / ${items.size}")
-                Text(shot.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
-            }
-            IconButton({ info = true }) { Icon(Icons.Default.Info, tr("Details", "விவரம்")) }
-        }
-        if (info) AlertDialog({ info = false }, confirmButton = { TextButton({ info = false }) { Text("OK") } },
-            title = { Text(shot.name) }, text = { Text("${shot.album}\n${shot.type}\n${android.text.format.Formatter.formatFileSize(host, shot.bytes)}\n${shot.date}") })
-        Box(Modifier.fillMaxWidth().weight(1f), Alignment.Center) {
-            when {
-                error -> Text(tr("Cannot display this file", "கோப்பைக் காட்ட முடியவில்லை"))
-                shot.video -> AndroidView(factory = { context -> VideoView(context).apply {
-                    setVideoURI(shot.uri)
-                    setMediaController(MediaController(context))
-                    setOnPreparedListener { seekTo(1) }
-                    setOnErrorListener { _, _, _ -> error = true; true }
-                } }, onRelease = { it.stopPlayback() }, update = {})
-                bitmap != null -> ViewerBitmap(bitmap!!, shot.name, "photo", zoom, { zoom = it }, false) { delta ->
-                    items.getOrNull(index + delta)?.let { open(it.id) }
+        } else {
+            BackHandler(zoom > 1f) { zoom = 1f }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton({ open(null) }) { Icon(Icons.Default.ArrowBack, tr("Back", "பின்")) }
+                Column(Modifier.weight(1f)) {
+                    Text("${shot.date}   ·   ${index + 1} / ${items.size}")
+                    Text(shot.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
                 }
-                else -> CircularProgressIndicator()
+                IconButton({ info = true }) { Icon(Icons.Default.Info, tr("Details", "விவரம்")) }
             }
-        }
-        LazyRow(state = strip, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            items(items, key = { it.id }) { entry ->
-                val shape = RoundedCornerShape(10.dp)
-                Cover(entry, Modifier.size(54.dp).then(if (entry == shot) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, shape) else Modifier)
-                    .clip(shape).clickable { open(entry.id) })
+            if (info) AlertDialog({ info = false }, confirmButton = { TextButton({ info = false }) { Text("OK") } },
+                title = { Text(shot.name) }, text = { Text("${shot.album}\n${shot.type}\n${android.text.format.Formatter.formatFileSize(host, shot.bytes)}\n${shot.date}") })
+            Box(Modifier.fillMaxWidth().weight(1f), Alignment.Center) {
+                when {
+                    error -> Text(tr("Cannot display this file", "கோப்பைக் காட்ட முடியவில்லை"))
+                    shot.video -> AndroidView(factory = { context -> VideoView(context).apply {
+                        setVideoURI(shot.uri)
+                        setMediaController(MediaController(context))
+                        setOnPreparedListener { seekTo(1) }
+                        setOnErrorListener { _, _, _ -> error = true; true }
+                    } }, onRelease = { it.stopPlayback() }, update = {})
+                    bitmap != null -> ViewerBitmap(bitmap!!, shot.name, "photo", zoom, { zoom = it }, false) { delta ->
+                        items.getOrNull(index + delta)?.let { open(it.id) }
+                    }
+                    else -> CircularProgressIndicator()
+                }
             }
-        }
-        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-            IconButton({
-                val send = Intent(Intent.ACTION_SEND).setType(shot.type).putExtra(Intent.EXTRA_STREAM, shot.uri)
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                host.startActivity(Intent.createChooser(send, null))
-            }) { Icon(Icons.Default.Share, tr("Share", "பகிர்")) }
-            IconToggleButton(starred, { star() }) {
-                Icon(if (starred) Icons.Default.Favorite else Icons.Default.FavoriteBorder, tr("Favourite", "விருப்பம்"))
+            LazyRow(state = strip, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                items(items, key = { it.id }) { entry ->
+                    val shape = RoundedCornerShape(10.dp)
+                    Cover(entry, Modifier.size(54.dp).then(if (entry == shot) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, shape) else Modifier)
+                        .clip(shape).clickable { open(entry.id) })
+                }
             }
-            if (bitmap != null && Build.VERSION.SDK_INT >= 29) IconButton({ edit = true }) { Icon(Icons.Default.Edit, tr("Edit", "திருத்து")) }
-            if (Build.VERSION.SDK_INT >= 30) IconButton(trash) { Icon(Icons.Default.Delete, tr("Move to trash", "குப்பைக்கு நகர்த்து")) }
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                IconButton({
+                    val send = Intent(Intent.ACTION_SEND).setType(shot.type).putExtra(Intent.EXTRA_STREAM, shot.uri)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    host.startActivity(Intent.createChooser(send, null))
+                }) { Icon(Icons.Default.Share, tr("Share", "பகிர்")) }
+                IconToggleButton(starred, { star() }) {
+                    Icon(if (starred) Icons.Default.Favorite else Icons.Default.FavoriteBorder, tr("Favourite", "விருப்பம்"))
+                }
+                if (bitmap != null && Build.VERSION.SDK_INT >= 29) IconButton({ edit = true }) { Icon(Icons.Default.Edit, tr("Edit", "திருத்து")) }
+                if (Build.VERSION.SDK_INT >= 30) IconButton(trash) { Icon(Icons.Default.Delete, tr("Move to trash", "குப்பைக்கு நகர்த்து")) }
+            }
         }
     }
 }
