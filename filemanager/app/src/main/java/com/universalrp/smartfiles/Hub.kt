@@ -171,9 +171,9 @@ object Hub {
             job.result = Archives.extract(job, archive, destDir, only, password).path
         }
 
-    fun compress(type: ArchiveType, sources: List<File>, dest: File): Job =
+    fun compress(type: ArchiveType, sources: List<File>, dest: File, password: CharArray? = null): Job =
         submit(JobKind.COMPRESS, sources.map { it.path }, dest.parent, emptyList()) { job ->
-            job.result = Archives.create(job, type, sources, dest).path
+            try { job.result = Archives.create(job, type, sources, dest, password).path } finally { password?.fill(0.toChar()) }
         }
 
     /** Once a day: removes what has been in the recycle bin longer than the chosen time. */

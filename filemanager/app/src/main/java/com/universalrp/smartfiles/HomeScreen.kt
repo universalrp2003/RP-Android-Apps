@@ -84,7 +84,6 @@ fun HomeScreen() {
     Column(Modifier.fillMaxSize()) {
         Bar(tr("ஸ்மார்ட் கோப்பு மேலாளர்", "Smart File Manager"), onBack = null) {
             BarIcon(R.drawable.ic_search, tr("தேடு", "Search"), "search") { ui.openSearch() }
-            BarIcon(R.drawable.ic_settings, tr("அமைப்புகள்", "Settings"), "settingsIcon") { ui.push(Screen.Settings) }
             Box {
                 BarIcon(R.drawable.ic_more, tr("மேலும்", "More"), "menu") { menu = true }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -96,7 +95,6 @@ fun HomeScreen() {
         }
         // The scroll place lives in the app's state: after a folder or a tool, Back shows the home page where it was.
         Column(Modifier.weight(1f).verticalScroll(ui.homeScroll).padding(horizontal = 16.dp)) {
-            Section(tr("சேமிப்பகம்", "Storage"))
             // A storage is a card in the app's own colour, so the first thing seen is how full the phone is.
             val card = if (ui.dark) colors.primaryContainer else colors.primary
             val onCard = if (ui.dark) colors.onPrimaryContainer else colors.onPrimary
@@ -135,28 +133,6 @@ fun HomeScreen() {
                 }
             }
 
-            if (ui.bookmarks.isNotEmpty()) {
-                Section(tr("புக்மார்க்குகள்", "Bookmarks"))
-                for (path in ui.bookmarks) {
-                    Row(
-                        Modifier.fillMaxWidth().returnFocus("home", "bookmark:$path").clickable {
-                            ui.lastOpened["home"] = "bookmark:$path"
-                            if (File(path).isDirectory) ui.openFolder(path) else ui.message = tr("இந்தக் கோப்புறை இப்போது இல்லை", "This folder is not there now")
-                        }.testTag("bookmark:" + File(path).name).heightIn(min = 52.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(painterResource(R.drawable.ic_star), contentDescription = null, tint = Color(0xFFE0A100), modifier = Modifier.size(26.dp))
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(File(path).name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        BarIcon(R.drawable.ic_close, tr("புக்மார்க்கை நீக்கு", "Remove bookmark"), "unbookmark") { ui.setBookmark(path, false) }
-                    }
-                }
-            }
-
-            Section(tr("வகைகளும் கருவிகளும்", "Categories and tools"))
             val cells = ArrayList<HomeCell>()
             for (kind in listOf(Category.IMAGE, Category.VIDEO, Category.AUDIO, Category.DOCUMENT, Category.ARCHIVE, Category.APK)) {
                 val total = totals?.get(kind)
@@ -198,7 +174,7 @@ private fun BadgeCell(modifier: Modifier, cell: HomeCell) {
     ) {
         Badge(cell.icon, cell.color, 56.dp)
         Spacer(Modifier.height(8.dp))
-        Text(cell.title, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(cell.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(cell.title, style = MaterialTheme.typography.let { if (isTamil) it.labelMedium else it.labelLarge }, textAlign = TextAlign.Center)
+        Text(cell.detail, style = MaterialTheme.typography.bodySmall.copy(letterSpacing = androidx.compose.ui.unit.TextUnit.Unspecified), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }

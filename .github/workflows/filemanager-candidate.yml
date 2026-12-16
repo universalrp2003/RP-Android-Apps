@@ -74,6 +74,9 @@ jobs:
               'android.permission.FOREGROUND_SERVICE_DATA_SYNC',
               'android.permission.POST_NOTIFICATIONS',
               'android.permission.WAKE_LOCK',
+              # BiometricPrompt and its Android 8 fingerprint fallback.
+              'android.permission.USE_BIOMETRIC',
+              'android.permission.USE_FINGERPRINT',
               # REQUEST_INSTALL_PACKAGES must not come back: 0.4 carried it and Google Play Protect
               # blocked that version on the owner's phone. See docs/smart-file-manager.md.
               # Added by AndroidX for receivers that only this app may reach; it grants nothing outside the app.

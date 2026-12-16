@@ -114,15 +114,13 @@ fun ArchiveScreen(file: File) {
         when {
             problem != null -> Column(Modifier.weight(1f).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(faultText(problem), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("archiveFault"))
-                if ((problem == Fault.ENCRYPTED || problem == Fault.WRONG_PASSWORD) && type == ArchiveType.SEVEN_Z) {
+                if ((problem == Fault.ENCRYPTED || problem == Fault.WRONG_PASSWORD) && type in listOf(ArchiveType.SEVEN_Z, ArchiveType.ZIP)) {
                     OutlinedTextField(
                         value = typed, onValueChange = { typed = it }, singleLine = true, label = { Text(tr("கடவுச்சொல்", "Password")) },
                         visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         modifier = Modifier.fillMaxWidth().testTag("archivePassword"),
                     )
                     Button(onClick = { password = typed }, enabled = typed.isNotEmpty(), modifier = Modifier.testTag("archiveUnlock")) { Text(tr("திற", "Open")) }
-                } else if (problem == Fault.ENCRYPTED) {
-                    Note(tr("கடவுச்சொல்லால் பூட்டிய ZIP கோப்புகளை இந்தப் பதிப்பு திறக்காது.", "This version does not open ZIP files that are locked with a password."))
                 }
             }
             all == null -> Text(tr("படிக்கிறது…", "Reading…"), modifier = Modifier.weight(1f).padding(24.dp))
@@ -146,10 +144,8 @@ fun ArchiveScreen(file: File) {
             }
         }
         if (all != null && problem == null) {
-            val locked = all.any { it.encrypted } && type == ArchiveType.ZIP
             Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (locked) Text(tr("இதில் கடவுச்சொல்லால் பூட்டிய கோப்புகள் உள்ளன; அவற்றை இந்தப் பதிப்பு பிரித்தெடுக்காது.", "Some files in it are locked with a password; this version does not extract those."), style = MaterialTheme.typography.bodySmall)
                     Text(tr("\"${Archives.stem(file.name)}\" என்ற புதிய கோப்புறையில், இந்தக் கோப்பின் அருகிலேயே வைக்கப்படும்.", "Goes into a new folder \"${Archives.stem(file.name)}\" next to this file."), style = MaterialTheme.typography.bodySmall)
                     Button(onClick = {
                         val parent = file.parentFile
@@ -337,6 +333,7 @@ fun SettingsScreen() {
     Column(Modifier.fillMaxSize()) {
         Bar(tr("அமைப்புகள்", "Settings"), onBack = { ui.pop() })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp)) {
+            (context as? LockedActivity)?.LockSetting()
             Text(tr("மொழி", "Language"), fontWeight = FontWeight.SemiBold)
             Wrap {
                 Pill("தமிழ்", isTamil, "langTamil") { if (!isTamil) AppLanguageState.toggle(context) }
@@ -436,6 +433,7 @@ fun AboutScreen() {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Apache Commons Compress, Commons IO, Commons Codec, Commons Lang\nCopyright The Apache Software Foundation. Apache License 2.0.\nThis product includes software developed at The Apache Software Foundation (https://www.apache.org/).")
+                Text("Zip4j and PdfBox-Android — Apache License 2.0. Bouncy Castle — MIT licence.")
                 Text("XZ for Java\nLasse Collin, Igor Pavlov and others. BSD Zero Clause License.")
                 Text("AndroidX, Jetpack Compose, Kotlin\nThe Android Open Source Project and JetBrains. Apache License 2.0.")
                 Text(tr("உரிமங்களின் முழு உரை ஒவ்வொரு நூலகத்தின் மூலக் களஞ்சியத்திலும் உள்ளது.", "The full text of each licence is in the source repository of its library."))

@@ -1,0 +1,93 @@
+package com.universalrp.smartfiles
+
+import android.os.Bundle
+import android.view.WindowManager.LayoutParams.FLAG_SECURE
+import android.widget.Toast
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
+import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
+import androidx.biometric.BiometricPrompt
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+
+/** Each entry point starts locked. Never persist an authenticated session. */
+abstract class LockedActivity : FragmentActivity() {
+    protected var locked by mutableStateOf(true)
+        private set
+    private var enabled by mutableStateOf(false)
+    private val methods = BIOMETRIC_WEAK or DEVICE_CREDENTIAL
+    private lateinit var prompt: BiometricPrompt
+    private var requestedSetting: Boolean? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enabled = Hub.store.biometricLock
+        locked = enabled
+        if (enabled) window.addFlags(FLAG_SECURE)
+        prompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this), object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) return
+                requestedSetting?.let {
+                    enabled = it
+                    Hub.store.biometricLock = it
+                    if (it) window.addFlags(FLAG_SECURE) else window.clearFlags(FLAG_SECURE)
+                }
+                requestedSetting = null
+                locked = false
+                if (this@LockedActivity is MainActivity) this@LockedActivity.consumePin()
+            }
+
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                requestedSetting = null
+                Toast.makeText(this@LockedActivity, errString, Toast.LENGTH_SHORT).show()
+            }
+        })
+    }
+
+    override fun onStart() {
+        super.onStart()
+        enabled = Hub.store.biometricLock
+        if (enabled) window.addFlags(FLAG_SECURE)
+        locked = enabled
+    }
+
+    override fun onStop() {
+        if (enabled) locked = true
+        super.onStop()
+    }
+
+    private fun authenticate(setting: Boolean? = null) {
+        if (BiometricManager.from(this).canAuthenticate(methods) != BiometricManager.BIOMETRIC_SUCCESS) {
+            Toast.makeText(this, tr("முதலில் திரைப் பூட்டை அமைக்கவும்", "Set up a screen lock in Android Settings first"), Toast.LENGTH_LONG).show()
+            return
+        }
+        requestedSetting = setting
+        prompt.authenticate(BiometricPrompt.PromptInfo.Builder()
+            .setTitle(tr("ஸ்மார்ட் கோப்பு மேலாளர்", "Smart File Manager"))
+            .setAllowedAuthenticators(methods).build())
+    }
+
+    @Composable
+    fun LockSetting() {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("கைரேகை அல்லது திரைப் பூட்டு", "Biometric or device lock"), Modifier.weight(1f))
+            Switch(checked = enabled, onCheckedChange = { authenticate(it) })
+        }
+    }
+
+    @Composable
+    protected fun Guard(content: @Composable () -> Unit) {
+        if (!locked) content() else {
+            Surface(Modifier.fillMaxSize()) {
+                Box(contentAlignment = Alignment.Center) {
+                    Button({ authenticate() }) { Text(tr("திறக்கவும்", "Unlock")) }
+                }
+            }
+        }
+    }
+}

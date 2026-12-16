@@ -2,7 +2,6 @@ package com.universalrp.smartfiles
 
 import android.content.Context
 import android.content.SharedPreferences
-import org.json.JSONArray
 
 enum class SortKey { NAME, DATE, SIZE, TYPE }
 
@@ -49,10 +48,7 @@ class Store(context: Context) {
         get() = prefs.getBoolean("notifAsked", false)
         set(v) = prefs.edit().putBoolean("notifAsked", v).apply()
 
-    var bookmarks: List<String>
-        get() = try {
-            val a = JSONArray(prefs.getString("bookmarks", "[]"))
-            (0 until a.length()).map { a.getString(it) }
-        } catch (e: Exception) { emptyList() }
-        set(v) = prefs.edit().putString("bookmarks", JSONArray(v).toString()).apply()
+    var biometricLock: Boolean
+        get() = prefs.getBoolean("biometricLock", false)
+        set(value) = prefs.edit().putBoolean("biometricLock", value).apply()
 }

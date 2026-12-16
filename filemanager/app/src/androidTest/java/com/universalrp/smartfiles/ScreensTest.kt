@@ -66,7 +66,6 @@ class ScreensTest {
             ui.showHidden = false
             ui.sortKey = SortKey.NAME
             ui.sortDescending = false
-            ui.bookmarks = emptyList()
             ui.theme = ThemeChoice.DAY_NIGHT
             Hub.store.theme = ThemeChoice.DAY_NIGHT
             // The app remembers where each page was; every test starts from the top.
@@ -321,7 +320,7 @@ class ScreensTest {
     @Test fun settingsHoldTheLanguageAndTheColours() {
         await("volume:primary")
         assertFalse("the language button has moved to Settings", exists("language"))
-        tap("settingsIcon")
+        tapScrolled("homeSettings")
         await("langTamil")
         tap("langEnglish")
         awaitThat { shows("Colours") }
@@ -344,7 +343,7 @@ class ScreensTest {
 
     @Test fun homeLanguageAboutGuideAndThePermissionPage() {
         await("volume:primary")
-        assertTrue(shows("சேமிப்பகம்"))
+        assertFalse(shows("சேமிப்பகம்"))
         tapScrolled("homeSettings")
         tap("langEnglish")
         awaitThat { shows("Language") }
@@ -578,34 +577,26 @@ class ScreensTest {
     }
 
     @Test fun theToolsStandInTheGridAndHomeStaysWhereItWas() {
-        // Enough bookmarks to make the home page longer than the screen.
-        val folders = (1..10).map { File(dir, "Folder $it").apply { mkdirs() } }
-        rule.runOnUiThread { for (folder in folders) ui.setBookmark(folder.path, true) }
-        try {
-            await("volume:primary")
-            assertTrue("the tools belong to the same block as the kinds of files", shows("வகைகளும் கருவிகளும்"))
-            for (tag in listOf("recent", "openBin", "openWifi", "openTasks", "homeSettings")) await(tag)
-            tapScrolled("openBin")
-            await("binKeeps")
-            back()
-            tapScrolled("openTasks")
-            awaitThat { ui.screen == Screen.Tasks }
-            back()
-            tapScrolled("homeSettings")
-            await("langTamil")
-            var before = 0
-            rule.runOnUiThread { before = ui.homeScroll.value }
-            assertTrue("the page had to be moved to reach Settings", before > 0)
-            back()
-            await("homeSettings")
-            rule.waitForIdle()
-            var after = -1
-            rule.runOnUiThread { after = ui.homeScroll.value }
-            assertEquals("home is where it was left", before, after)
-            node("homeSettings").assertIsDisplayed()
-        } finally {
-            rule.runOnUiThread { for (folder in folders) ui.setBookmark(folder.path, false) }
-        }
+        await("volume:primary")
+        assertFalse(shows("வகைகளும் கருவிகளும்"))
+        for (tag in listOf("recent", "openBin", "openWifi", "openTasks", "homeSettings")) await(tag)
+        tapScrolled("openBin")
+        await("binKeeps")
+        back()
+        tapScrolled("openTasks")
+        awaitThat { ui.screen == Screen.Tasks }
+        back()
+        tapScrolled("homeSettings")
+        await("langTamil")
+        var before = 0
+        rule.runOnUiThread { before = ui.homeScroll.value }
+        back()
+        await("homeSettings")
+        rule.waitForIdle()
+        var after = -1
+        rule.runOnUiThread { after = ui.homeScroll.value }
+        assertEquals("home is where it was left", before, after)
+        node("homeSettings").assertIsDisplayed()
     }
 
     @Test fun theCursorComesBackToWhatWasOpened() {

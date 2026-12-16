@@ -124,9 +124,28 @@ object Archives {
         val type = typeOf(file.name) ?: throw FaultException(Fault.UNSUPPORTED, file.name)
         try {
             when (type) {
-                ArchiveType.ZIP -> ZipFile.builder().setFile(file).get().use { zip ->
+                ArchiveType.ZIP -> if (password != null) {
+                    net.lingala.zip4j.ZipFile(file, password).use { zip ->
+                        // Check the password before showing entries or creating an extraction folder.
+                        zip.fileHeaders.firstOrNull { it.isEncrypted && !it.isDirectory }?.let { first ->
+                            zip.getInputStream(first).use { it.read() }
+                        }
+                        for (entry in zip.fileHeaders) {
+                            val raw = Raw(entry.fileName, entry.isDirectory, entry.uncompressedSize,
+                                entry.lastModifiedTimeEpoch, false, false, true)
+                            var stream: InputStream? = null
+                            try {
+                                visit(raw) { buffer ->
+                                    val input = stream ?: zip.getInputStream(entry).also { stream = it }
+                                    input.read(buffer)
+                                }
+                            } finally { stream?.close() }
+                        }
+                    }
+                } else ZipFile.builder().setFile(file).get().use { zip ->
                     for (e in zip.entries.toList()) {
                         val encrypted = e.generalPurposeBit.usesEncryption()
+                        if (encrypted) throw FaultException(Fault.ENCRYPTED, file.name)
                         val readable = !encrypted && zip.canReadEntryData(e)
                         val raw = Raw(e.name, e.isDirectory, e.size.coerceAtLeast(0), e.time.coerceAtLeast(0), encrypted, e.isUnixSymlink, readable)
                         var stream: InputStream? = null
@@ -276,7 +295,8 @@ object Archives {
     }
 
     /** Makes one archive from files and folders. Written under a hidden part name until complete. */
-    fun create(job: Job, type: ArchiveType, sources: List<File>, dest: File): File {
+    fun create(job: Job, type: ArchiveType, sources: List<File>, dest: File, password: CharArray? = null): File {
+        require(password == null || (type == ArchiveType.ZIP && password.isNotEmpty()))
         if (!type.canCreate) throw FaultException(Fault.UNSUPPORTED, dest.name)
         if (dest.exists()) throw FaultException(Fault.CANNOT_WRITE, dest.name)
         val all = ArrayList<Source>()
@@ -301,7 +321,24 @@ object Archives {
         }
         try {
             when (type) {
-                ArchiveType.ZIP -> ZipArchiveOutputStream(part).use { zip ->
+                ArchiveType.ZIP -> if (password != null) {
+                    net.lingala.zip4j.io.outputstream.ZipOutputStream(FileOutputStream(part), password).use { zip ->
+                        for (s in all) {
+                            job.checkpoint()
+                            val directory = s.entryName.endsWith('/')
+                            val params = net.lingala.zip4j.model.ZipParameters().apply {
+                                fileNameInZip = s.entryName
+                                lastModifiedFileTime = s.file.lastModified()
+                                isEncryptFiles = !directory
+                                encryptionMethod = net.lingala.zip4j.model.enums.EncryptionMethod.AES
+                                aesKeyStrength = net.lingala.zip4j.model.enums.AesKeyStrength.KEY_STRENGTH_256
+                            }
+                            zip.putNextEntry(params)
+                            if (!directory) pump(s) { b, n -> zip.write(b, 0, n) }
+                            zip.closeEntry()
+                        }
+                    }
+                } else ZipArchiveOutputStream(part).use { zip ->
                     zip.setUseZip64(Zip64Mode.AsNeeded)
                     for (s in all) {
                         val entry = ZipArchiveEntry(s.file, s.entryName)

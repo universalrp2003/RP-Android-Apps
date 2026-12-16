@@ -28,6 +28,22 @@ class ArchivesTest {
         return listOf(File(t.root, "in/docs"), File(t.root, "in/single.bin"))
     }
 
+    @Test fun protectedZipRequiresPasswordAndRestoresNestedFiles() {
+        val archive = File(t.root, "locked.zip")
+        val sources = sample()
+        val key = "test-password".toCharArray()
+        val made = runJob(JobKind.COMPRESS) { Archives.create(it, ArchiveType.ZIP, sources, archive, key) }
+        assertEquals(JobState.DONE, made.state)
+        assertEquals(Fault.ENCRYPTED, (runCatching { Archives.list(archive) }.exceptionOrNull() as FaultException).fault)
+        val dest = t.dir("restored")
+        val wrong = runJob(JobKind.EXTRACT) { Archives.extract(it, archive, dest, password = "wrong".toCharArray()) }
+        assertEquals(Fault.WRONG_PASSWORD, wrong.failure?.fault)
+        val restored = runJob(JobKind.EXTRACT) { Archives.extract(it, archive, dest, password = key) }
+        assertEquals(JobState.DONE, restored.state)
+        assertEquals("வணக்கம்", File(dest, "locked/docs/deep/$tamil").readText())
+        assertTrue(File(dest, "locked/docs/empty").isDirectory)
+    }
+
     @Test fun everyKindThatCanBeMadeComesBackTheSame() {
         val sources = sample()
         for (type in ArchiveType.values().filter { it.canCreate }) {

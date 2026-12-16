@@ -6,7 +6,6 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -66,7 +65,7 @@ import java.util.Calendar
  * nothing else. It gets no access to a folder, and it cannot write. The access can be kept by
  * that app, so a playlist still opens after the device was switched off and on.
  */
-class PickActivity : ComponentActivity() {
+class PickActivity : LockedActivity() {
     companion object {
         /** More files than this in one answer would not fit into what Android passes between apps. */
         const val MOST = 500
@@ -100,7 +99,7 @@ class PickActivity : ComponentActivity() {
             SmartTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     Box(Modifier.fillMaxSize().systemBarsPadding()) {
-                        PickScreen(many, kinds, onDone = { answer(it) }, onCancel = { setResult(RESULT_CANCELED); finish() })
+                        Guard { PickScreen(many, kinds, onDone = { answer(it) }, onCancel = { setResult(RESULT_CANCELED); finish() }) }
                     }
                 }
             }
@@ -200,9 +199,7 @@ private fun PickScreen(many: Boolean, kinds: List<String>, onDone: (List<File>) 
                             }.testTag("pickRow:" + file.name).heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            val category = Names.category(file.name)
-                            if (folder) Icon(painterResource(R.drawable.ic_folder), contentDescription = null, tint = FolderColor, modifier = Modifier.size(32.dp))
-                            else Icon(painterResource(categoryIcon(category)), contentDescription = null, tint = categoryColor(category), modifier = Modifier.size(28.dp))
+                            FileIcon(com.universalrp.smartfiles.core.Item(file.path, file.name, folder, file.length(), file.lastModified()))
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(file.name, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
