@@ -87,8 +87,6 @@ fun HomeScreen() {
             Box {
                 BarIcon(R.drawable.ic_more, tr("மேலும்", "More"), "menu") { menu = true }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text(tr("தனிப் பெட்டகம்", "Private vault")) }, onClick = { menu = false; ui.push(Screen.Vault) })
-                    for (volume in volumes) DropdownMenuItem(text = { Text(tr("சேமிப்பக ஆய்வு", "Storage analyser") + " · " + volumeName(volume)) }, onClick = { menu = false; ui.push(Screen.Analysis(volume.root)) })
                     DropdownMenuItem(text = { Text(tr("அமைப்புகள்", "Settings")) }, onClick = { menu = false; ui.push(Screen.Settings) }, modifier = Modifier.testTag("openSettings"))
                     DropdownMenuItem(text = { Text(tr("பயன்பாட்டு வழிகாட்டி", "How to use")) }, onClick = { menu = false; ui.push(Screen.Guide) }, modifier = Modifier.testTag("openGuide"))
                     DropdownMenuItem(text = { Text(tr("இந்தச் செயலி பற்றி", "About")) }, onClick = { menu = false; ui.push(Screen.About) }, modifier = Modifier.testTag("openAbout"))
@@ -145,17 +143,11 @@ fun HomeScreen() {
             }
             cells.add(HomeCell("downloads", R.drawable.ic_download, Color(0xFF1E88E5), tr("பதிவிறக்கங்கள்", "Downloads"), tr("கோப்புறை", "Folder")) { ui.openFolder(Media.downloads().path) })
             cells.add(HomeCell("recent", R.drawable.ic_recent, Color(0xFF546E7A), categoryName(null), tr("கடைசியாக மாறியவை", "Last changed")) { ui.push(Screen.Kind(null)) })
-            // The four tools stand in the same grid, right after "Recent": twelve cells, four full lines.
+            // Three file rows, one analysis row and one utilities row.
             ui.tick
             val active = Hub.engine.jobs.count { !it.finished }
             cells.add(HomeCell("openBin", R.drawable.ic_delete, Color(0xFF6D4C41), tr("மறுசுழற்சித் தொட்டி", "Recycle bin"),
                 if (binSize > 0) Names.size(binSize) else if (binSize == 0L) tr("காலி", "Empty") else "…") { ui.push(Screen.Bin) })
-            cells.add(HomeCell("openWifi", R.drawable.ic_wifi, Color(0xFF1E66D0), tr("வைஃபை பரிமாற்றம்", "Wi-Fi transfer"),
-                if (Hub.wifi != null) tr("இயக்கத்தில்", "On") else tr("அணைக்கப்பட்டுள்ளது", "Off")) { ui.push(Screen.Wifi) })
-            cells.add(HomeCell("openTasks", R.drawable.ic_tasks, Color(0xFFEF6C00), tr("பணிகள்", "Tasks"),
-                if (active > 0) tr("$active நடக்கிறது", "$active running") else tr("எதுவும் இல்லை", "None running")) { ui.push(Screen.Tasks) })
-            cells.add(HomeCell("homeSettings", R.drawable.ic_settings, Color(0xFF00796B), tr("அமைப்புகள்", "Settings"),
-                tr("மொழி, நிறம்", "Language, colours")) { ui.push(Screen.Settings) })
             val primary = volumes.firstOrNull { it.primary }?.root ?: android.os.Environment.getExternalStorageDirectory()
             cells.add(HomeCell("analyse", R.drawable.ic_analyse, Color(0xFF00695C), tr("சேமிப்பக ஆய்வு", "Storage analyser"),
                 tr("இடப் பயன்பாடு", "Space used")) { ui.push(Screen.Analysis(primary)) })
@@ -163,10 +155,29 @@ fun HomeScreen() {
                 tr("ஒரே உள்ளடக்கம்", "Identical files")) { ui.push(Screen.Analysis(primary, AnalysisMode.DUPLICATES)) })
             cells.add(HomeCell("topTen", R.drawable.ic_rank, Color(0xFFC44419), tr("முதல் 10", "Top 10"),
                 tr("அதிக இடம்", "Largest items")) { ui.push(Screen.Analysis(primary, AnalysisMode.TOP)) })
+            cells.add(HomeCell("homeVault", R.drawable.ic_vault, Color(0xFF3949AB), tr("தனிப் பெட்டகம்", "Private vault"),
+                tr("பாதுகாப்பான நகல்கள்", "Encrypted copies")) { ui.push(Screen.Vault) })
+            cells.add(HomeCell("openWifi", R.drawable.ic_wifi, Color(0xFF1E66D0), tr("வைஃபை பரிமாற்றம்", "Wi-Fi transfer"),
+                if (Hub.wifi != null) tr("இயக்கத்தில்", "On") else tr("அணைக்கப்பட்டுள்ளது", "Off")) { ui.push(Screen.Wifi) })
+            cells.add(HomeCell("openTasks", R.drawable.ic_tasks, Color(0xFFEF6C00), tr("பணிகள்", "Tasks"),
+                if (active > 0) tr("$active நடக்கிறது", "$active running") else tr("எதுவும் இல்லை", "None running")) { ui.push(Screen.Tasks) })
             for (row in cells.chunked(3)) {
                 Row(Modifier.fillMaxWidth()) {
                     for (cell in row) BadgeCell(Modifier.weight(1f), cell)
                     repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+            Tile(Modifier.fillMaxWidth().returnFocus("home", "homeSettings"), "homeSettings", {
+                ui.lastOpened["home"] = "homeSettings"
+                ui.push(Screen.Settings)
+            }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Badge(R.drawable.ic_settings, Color(0xFF00796B), 40.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(tr("அமைப்புகள்", "Settings"), style = MaterialTheme.typography.titleSmall)
+                        Text(tr("மொழி, நிறம், பாதுகாப்பு", "Language, colours and security"), style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
             Spacer(Modifier.height(24.dp))

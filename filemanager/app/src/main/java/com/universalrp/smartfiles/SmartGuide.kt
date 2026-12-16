@@ -18,8 +18,8 @@ object SmartGuide {
             ),
             topic(
                 "Home screen", "முகப்புத் திரை",
-                "The top shows each storage with a bar for how full it is; tap one to open it. Below are the kinds of files (images, videos, audio, documents, archives, app files) with their number and size, your Downloads folder, and the files changed most recently. The recycle bin, Wi-Fi transfer, the task list and Settings stand in the same block, right after \"Recent\". When you come back to the home screen it is where you left it.",
-                "மேலே ஒவ்வொரு சேமிப்பகமும், எவ்வளவு நிரம்பியுள்ளது என்ற பட்டையுடன் தெரியும்; தொட்டால் திறக்கும். அதன் கீழ் கோப்பு வகைகள் (படங்கள், வீடியோக்கள், ஒலி, ஆவணங்கள், சுருக்கக் கோப்புகள், செயலிக் கோப்புகள்) எண்ணிக்கை, அளவுடன் உள்ளன; பதிவிறக்கங்கள் கோப்புறையும், சமீபத்தில் மாறிய கோப்புகளும் உள்ளன. மறுசுழற்சித் தொட்டி, வைஃபை பரிமாற்றம், பணிப் பட்டியல், அமைப்புகள் ஆகியவை அதே தொகுதியில், \"சமீபத்தியவை\" என்பதற்கு அடுத்து உள்ளன. முகப்புத் திரைக்குத் திரும்பி வரும்போது, நீங்கள் விட்ட இடத்திலேயே அது இருக்கும்.",
+                "Tap a storage card to open it. Below the file categories are Downloads, Recent and Recycle bin. The next row has Storage analyser, Duplicate finder and Top 10. The last row has Private vault, Wi-Fi transfer and Tasks. Settings is below them.",
+                "சேமிப்பகத்தைத் தொட்டுத் திறக்கவும். கோப்பு வகைகளுக்குக் கீழே பதிவிறக்கங்கள், சமீபத்தியவை, மறுசுழற்சித் தொட்டி உள்ளன. அடுத்து சேமிப்பக ஆய்வு, நகல்கள், முதல் 10. கடைசி வரிசையில் தனிப் பெட்டகம், வைஃபை பரிமாற்றம், பணிகள் உள்ளன. கீழே அமைப்புகள் உள்ளன.",
             ),
             topic(
                 "Moving around in folders", "கோப்புறைகளில் நகர்தல்",
@@ -103,8 +103,8 @@ object SmartGuide {
             ),
             topic(
                 "Language, colours and updates", "மொழி, நிறம், புதுப்பிப்புகள்",
-                "The app opens in Tamil. Settings (the gear at the top of the home screen) switches between Tamil and English. Settings also chooses the colours: a white page by day that turns dark by itself from 7 in the evening to 6 in the morning, or the phone's own dark mode, or always white, or always dark. Once the app is published, it looks at most once a day on the official website for a newer version and, if there is one, offers to open the website in your browser. It never downloads or installs an update itself.",
-                "செயலி தமிழில் திறக்கும். அமைப்புகள் (முகப்புத் திரையின் மேலே உள்ள பற்சக்கரக் குறி) தமிழ், ஆங்கிலம் இடையே மாற்றும். நிறத்தையும் அமைப்புகளிலேயே தேர்வு செய்யலாம்: பகலில் வெள்ளைப் பின்னணி, மாலை 7 மணி முதல் காலை 6 மணி வரை தானாக இருண்ட பின்னணி; அல்லது போனின் சொந்த இருள் முறை; அல்லது எப்போதும் வெள்ளை; அல்லது எப்போதும் இருள். செயலி வெளியிடப்பட்ட பிறகு, நாளுக்கு அதிகபட்சம் ஒரு முறை அதிகாரப்பூர்வ இணையதளத்தில் புதிய பதிப்பு உள்ளதா என்று பார்க்கும்; இருந்தால், உங்கள் உலாவியில் இணையதளத்தைத் திறக்க முன்வரும். புதுப்பிப்பைத் தானாகப் பதிவிறக்காது, நிறுவாது.",
+                "Settings changes the language, colours and biometric lock. Built-in viewers are on by default. Turn them off to use installed apps for documents and media. Usage Access opens Android Settings; it is optional for including data and cache in Top 10 app sizes. Private vault keeps encrypted copies, not originals. Uninstalling removes vault copies.",
+                "அமைப்புகளில் மொழி, நிறம், கைரேகைப் பூட்டு ஆகியவற்றை மாற்றலாம். உள்ளமைந்த கோப்புப் பார்வையை அணைத்தால் ஆவணங்கள், படங்கள், ஒலி, வீடியோக்கள் மற்ற செயலிகளில் திறக்கும். முதல் 10 செயலிகளின் தரவு அளவைப் பார்க்க Android அமைப்புகளில் பயன்பாட்டு அணுகலை வழங்கலாம். தனிப் பெட்டக நகல்கள் செயலியை நீக்கினால் அழியும்.",
             ),
         ),
     )

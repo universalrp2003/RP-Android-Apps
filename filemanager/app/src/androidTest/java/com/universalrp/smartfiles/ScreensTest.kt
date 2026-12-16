@@ -359,6 +359,12 @@ class ScreensTest {
         await("langTamil")
         tap("langEnglish")
         awaitThat { shows("Colours") }
+        await("usageAccess")
+        assertTrue(Hub.store.builtInViewers)
+        tapScrolled("builtInViewers")
+        assertFalse(Hub.store.builtInViewers)
+        tapScrolled("builtInViewers")
+        assertTrue(Hub.store.builtInViewers)
         tapScrolled("theme:DARK")
         awaitThat { ui.dark }
         assertEquals(ThemeChoice.DARK, Hub.store.theme)
@@ -388,7 +394,7 @@ class ScreensTest {
         tap("menu")
         tap("openAbout")
         await("aboutVersion")
-        assertTrue(shows("Version 0.8"))
+        assertTrue(shows("Version 0.9"))
         await("aboutPermissions")
         // The links the owner kept for this app: the store, the website and the source.
         assertTrue(shows("Tamilan Store"))
@@ -619,7 +625,7 @@ class ScreensTest {
     @Test fun theToolsStandInTheGridAndHomeStaysWhereItWas() {
         await("volume:primary")
         assertFalse(shows("வகைகளும் கருவிகளும்"))
-        for (tag in listOf("recent", "openBin", "openWifi", "openTasks", "homeSettings", "analyse", "duplicates", "topTen")) await(tag)
+        for (tag in listOf("recent", "openBin", "openWifi", "openTasks", "homeSettings", "analyse", "duplicates", "topTen", "homeVault")) await(tag)
         tapScrolled("openBin")
         await("binKeeps")
         back()

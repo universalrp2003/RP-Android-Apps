@@ -28,7 +28,7 @@ import java.io.File
 private class AppSpace(val id: String, val name: String, val icon: android.graphics.Bitmap, val bytes: Long)
 
 @Suppress("DEPRECATION")
-private fun usageAllowed(context: Context): Boolean =
+internal fun usageAllowed(context: Context): Boolean =
     context.getSystemService(AppOpsManager::class.java)?.checkOpNoThrow(
         AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName) == AppOpsManager.MODE_ALLOWED
 

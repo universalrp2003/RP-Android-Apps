@@ -109,6 +109,7 @@ fun openItem(context: android.content.Context, item: Item, onApk: (File) -> Unit
     when {
         kind == Category.APK -> onApk(file)
         Archives.typeOf(item.name) != null -> ui.push(Screen.Archive(file))
+        !Hub.store.builtInViewers -> openOutside(context, file)
         ending in documentFormats -> ui.push(Screen.Document(file))
         TextFiles.isText(item.name) -> ui.push(Screen.Words(file))
         kind == Category.IMAGE && Thumbs.supports(ending) -> ui.push(Screen.Picture(file))

@@ -19,6 +19,10 @@ enum class ThemeChoice {
 class Store(context: Context) {
     private val prefs: SharedPreferences = context.applicationContext.getSharedPreferences("smartfiles", Context.MODE_PRIVATE)
 
+    var builtInViewers: Boolean
+        get() = prefs.getBoolean("builtInViewers", true)
+        set(value) = prefs.edit().putBoolean("builtInViewers", value).apply()
+
     var showHidden: Boolean
         get() = prefs.getBoolean("hidden", false)
         set(v) = prefs.edit().putBoolean("hidden", v).apply()

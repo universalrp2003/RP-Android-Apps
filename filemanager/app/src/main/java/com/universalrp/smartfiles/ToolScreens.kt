@@ -361,6 +361,31 @@ fun SettingsScreen() {
                 Hub.store.showHidden = it
             }
             Gap()
+            var builtIn by remember { mutableStateOf(Hub.store.builtInViewers) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text(tr("உள்ளமைந்த கோப்புப் பார்வை", "Built-in viewers"), Modifier.weight(1f))
+                androidx.compose.material3.Switch(builtIn, {
+                    Hub.store.builtInViewers = it
+                    builtIn = it
+                }, Modifier.testTag("builtInViewers"))
+            }
+            Note(tr("அணைத்தால் PDF, ஆவணங்கள், படங்கள், ஒலி, வீடியோ ஆகியவை மற்ற செயலிகளில் திறக்கும்.",
+                "Turn off to open PDFs, documents, text, images, audio and video in installed apps."))
+            val usage = remember(ui.resumes) { usageAllowed(context) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text(tr("பயன்பாட்டு அணுகல்", "Usage Access"), Modifier.weight(1f))
+                androidx.compose.material3.Switch(usage, {
+                    val action = android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS
+                    val direct = android.content.Intent(action, android.net.Uri.parse("package:${context.packageName}"))
+                    if (runCatching { context.startActivity(direct) }.isFailure &&
+                        runCatching { context.startActivity(android.content.Intent(action)) }.isFailure) {
+                        ui.failed(tr("அமைப்புகள் கிடைக்கவில்லை", "Settings unavailable"))
+                    }
+                }, Modifier.testTag("usageAccess"))
+            }
+            Note(tr("முதல் 10 செயலிகளின் தரவு அளவைப் பார்க்க Android அமைப்புகளில் அனுமதியை மாற்றவும்.",
+                "Change this in Android Settings to include app data and cache in Top 10. Optional."))
+            Gap()
             Text(tr("மறுசுழற்சித் தொட்டியில் வைத்திருக்கும் காலம்", "How long the recycle bin keeps things"), fontWeight = FontWeight.SemiBold)
             Wrap {
                 for (option in listOf(7, 15, 30, 0)) {
