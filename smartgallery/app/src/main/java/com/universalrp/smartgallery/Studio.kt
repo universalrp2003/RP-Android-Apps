@@ -39,14 +39,15 @@ import kotlin.math.*
     }) { Text(tr("Save", "சேமி")) } },dismissButton = { TextButton(close) { Text(tr("Cancel", "ரத்து")) } })
 }
 
-private suspend fun MainActivity.loadPhoto(uri: Uri, max: Int): Bitmap {
+internal suspend fun MainActivity.loadPhoto(uri: Uri, max: Int): Bitmap {
     val request = ImageRequest.Builder(this).data(uri).allowHardware(false).size(max,max).scale(Scale.FIT)
         .memoryCachePolicy(CachePolicy.DISABLED).build()
     return (loader.execute(request).drawable as BitmapDrawable).bitmap
 }
 
 internal data class LayoutSpec(val mode: Int = 0, val width: Int = 35, val height: Int = 45, val sheet: Boolean = true,
-    val columns: Int = 2, val watermark: String = "", val logo: Uri? = null, val opacity: Int = 180)
+    val columns: Int = 2, val watermark: String = "", val logo: Uri? = null, val opacity: Int = 180,
+    val amount:Int=40,val adaptive:Boolean=false,val frame:Int=Color.WHITE,val stamp:Int=0,val x:Float=.95f,val y:Float=.95f)
 
 private fun Canvas.cover(source: Bitmap, left: Int, top: Int, w: Int, h: Int) {
     val scale = max(w.toFloat()/source.width, h.toFloat()/source.height)
@@ -83,7 +84,8 @@ internal suspend fun MainActivity.composePrint(items: List<Shot>, spec: LayoutSp
         }
         return result
     }
-    val input = loadPhoto(items.first().uri,3072)
+    val input = loadPhoto(items.first().uri,if(spec.mode==6) 2048 else 3072)
+    if(spec.mode>=4) return decorate(input,spec)
     if (spec.mode != 3) return input
     val result = input.copy(Bitmap.Config.ARGB_8888,true)
     val logo = spec.logo?.let { loadPhoto(it, 512) }
@@ -131,16 +133,19 @@ private fun MainActivity.publishImage(bitmap: Bitmap, ext: String, quality: Int,
     val scope = rememberCoroutineScope()
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { spec = spec.copy(logo = it) }
     val layout = spec.copy(width = width.toIntOrNull() ?: 0,height = height.toIntOrNull() ?: 0)
-    val preview by produceState<Bitmap?>(null,layout,items) {
+    var pdf by remember { mutableStateOf(false) }
+    if (pdf) PdfDialog(items) { pdf=false }
+    val preview by key(layout,items) { produceState<Bitmap?>(null) {
         value = null
         delay(200)
         value = withContext(Dispatchers.IO) { runCatching { composePrint(items, layout) }.getOrNull() }
-    }
+    } }
     Dialog({ if (!busy) close() },properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.padding(16.dp).safeDrawingPadding().imePadding()) {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton(close,enabled = !busy) { Text(tr("Close","மூடு")) }
+                    if (items.size <= 50) TextButton({ pdf=true },enabled=!busy) {Text("PDF")}
                     Button({
                         val image = preview ?: return@Button
                         busy = true
@@ -164,12 +169,18 @@ private fun MainActivity.publishImage(bitmap: Bitmap, ext: String, quality: Int,
                 val photo = preview
                 if (photo != null) Image(photo.asImageBitmap(), null, Modifier.fillMaxWidth().weight(1f)) else Spacer(Modifier.weight(1f))
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                Column(Modifier.heightIn(max = 330.dp).verticalScroll(rememberScrollState())) {
+                Column(Modifier.heightIn(max = 330.dp)) {
                     Row(Modifier.horizontalScroll(rememberScrollState())) {
-                        listOf(tr("Convert","மாற்று"),tr("Passport","கடவுச்சீட்டு"),tr("Collage","படத்தொகுப்பு"),tr("Watermark","நீர்க்குறி")).forEachIndexed { i,title ->
-                            if ((i != 2 || items.size in 2..16) && (i != 1 || items.size == 1)) FilterChip(spec.mode == i,{ spec = spec.copy(mode=i) },{ Text(title) })
+                        listOf(tr("Convert","மாற்று"),tr("Passport","கடவுச்சீட்டு"),tr("Collage","படத்தொகுப்பு"),tr("Watermark","நீர்க்குறி"),
+                            tr("Scan","ஆவணம்"),tr("Resize","அளவு"),tr("Cutout","பின்னணி"),tr("Frame","சட்டம்"),tr("Signature","கையொப்பம்")).forEachIndexed { i,title ->
+                            if ((i != 2 || items.size in 2..16) && (i != 1 || items.size == 1)) FilterChip(spec.mode == i,{ spec = spec.copy(mode=i)
+                                if(i==6) ext="png"
+                                if(i==5) {width="1080";height="1080"}
+                                if(i==1) {width="35";height="45";ext="jpg"}
+                            },{ Text(title) })
                         }
                     }
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
                     when (spec.mode) {
                         1 -> {
                             Text(tr("10–100 mm · centre crop · 300 dpi · print at actual size", "10–100 மிமீ · 300 dpi"))
@@ -188,12 +199,36 @@ private fun MainActivity.publishImage(bitmap: Bitmap, ext: String, quality: Int,
                             }
                             Slider(spec.opacity.toFloat(),{ spec=spec.copy(opacity=it.toInt()) }, valueRange=40f..255f)
                         }
+                        4 -> Text(tr("Auto page edges + grayscale contrast. Check the preview. For manual edges, use Edit → Perspective.","பக்க விளிம்புகளைச் சரிபார்க்கவும்."))
+                        5 -> {
+                            Text(tr("Exact pixels · up to 16 MP · aspect ratio may change", "பிக்சல் அளவு · 16 MP வரை"))
+                            Row {
+                                OutlinedTextField(width,{ width=it.filter(Char::isDigit).take(4) },Modifier.weight(1f),label={ Text("W px") })
+                                OutlinedTextField(height,{ height=it.filter(Char::isDigit).take(4) },Modifier.weight(1f),label={ Text("H px") })
+                            }
+                        }
+                        6,7,8 -> {
+                            if(spec.mode==8) {
+                                SignPad { spec=spec.copy(stamp=spec.stamp+1) }
+                                Text(tr("Position X / Y", "இடம்"))
+                                Slider(spec.x,{spec=spec.copy(x=it)});Slider(spec.y,{spec=spec.copy(y=it)})
+                            } else {
+                                if(spec.mode==7) Row {
+                                    listOf(Color.WHITE,Color.BLACK,Color.RED,Color.BLUE,Color.GREEN).forEach { c->
+                                        Box(Modifier.size(42.dp).padding(3.dp).background(androidx.compose.ui.graphics.Color(c)).clickable {spec=spec.copy(frame=c)})
+                                    }
+                                } else Text(tr("Plain backgrounds work best. Save as PNG for transparency.","எளிய பின்னணிக்கு PNG பயன்படுத்தவும்."))
+                                FilterChip(spec.adaptive,{spec=spec.copy(adaptive=!spec.adaptive)},{Text(if(spec.mode==6) tr("Learn edge colours","விளிம்பு நிறங்கள்") else tr("Gold trim","தங்க விளிம்பு"))})
+                            }
+                            Text(tr("Strength / size", "அளவு"));Slider(spec.amount.toFloat(),{spec=spec.copy(amount=it.toInt())},valueRange=5f..100f)
+                        }
                         else -> Text(tr("${items.size} photos · up to 3072 px · copies omit original metadata", "${items.size} படங்கள் · 3072 px · அசல் விவரங்கள் இல்லாத நகல்"))
                     }
                     Row { listOf("jpg","png","webp").forEach { format -> FilterChip(ext==format,{ ext=format },{ Text(format.uppercase()) }) } }
                     if (ext != "png") { Text(tr("Quality", "தரம்")+" · $quality%"); Slider(quality.toFloat(),{quality=it.toInt()},valueRange=30f..100f) }
                     if (ext == "jpg" && spec.mode != 1) Row(Modifier.horizontalScroll(rememberScrollState())) {
                         for (n in listOf(0,100,200,500,1024,2048)) FilterChip(kb==n,{kb=n},{Text(if(n==0) "Auto" else "$n KB")})
+                    }
                     }
                 }
             }

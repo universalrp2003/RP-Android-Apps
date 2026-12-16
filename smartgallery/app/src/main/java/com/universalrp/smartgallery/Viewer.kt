@@ -168,8 +168,8 @@ import kotlinx.coroutines.*
             if (!shot.video && Build.VERSION.SDK_INT >= 29) IconButton({ playing = false; edit = true }, enabled = bitmap != null) { Icon(Icons.Default.Edit, tr("Edit", "திருத்து")) }
             if (!shot.video) {
                 IconButton({ playing = !playing }, enabled = bitmap != null) { Icon(if (playing) Icons.Default.Close else Icons.Default.PlayArrow, tr("Slideshow", "படத் தொடர்")) }
-                IconButton({ playing = false; bitmap?.let { host.protect(it, scope) } }, enabled = bitmap != null) { Icon(Icons.Default.Lock, tr("Encrypt JPEG copy", "மறையாக்க நகல்")) }
             }
+            IconButton({ playing=false;host.saveOriginal(shot,scope) }) { Icon(Icons.Default.Lock,tr("Encrypt original copy","அசல் நகல் பூட்டு")) }
             if (Build.VERSION.SDK_INT >= 30) IconButton({ playing = false; trash() }, enabled = !pager.isScrollInProgress) { Icon(Icons.Default.Delete, tr("Move to trash", "குப்பைக்கு நகர்த்து")) }
         }
     }

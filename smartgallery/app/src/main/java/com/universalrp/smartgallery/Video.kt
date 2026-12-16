@@ -1,11 +1,9 @@
 package com.universalrp.smartgallery
 
 import android.content.ContentValues
-import android.content.pm.ActivityInfo
 import android.app.PictureInPictureParams
 import android.media.AudioManager
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.gestures.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
@@ -42,6 +40,7 @@ import kotlin.coroutines.resumeWithException
     val advance by rememberUpdatedState(next)
     var loop by remember { mutableStateOf(prefs.getBoolean("loop",false)) }
     var auto by remember { mutableStateOf(prefs.getBoolean("continuous",false)) }
+    var elapsed by remember { mutableFloatStateOf(0f) }
     var completed by remember { mutableStateOf(false) }
     var hint by remember { mutableStateOf("") }
     LaunchedEffect(hint) { delay(1200); hint = "" }
@@ -61,8 +60,8 @@ import kotlin.coroutines.resumeWithException
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { foreground = false; video?.pause() }
     LaunchedEffect(player) {
         while (player != null) {
-            delay(1500)
-            video?.let { if (it.isPlaying) { completed=false; positions.edit().putInt(posKey,it.currentPosition).apply() } }
+            delay(1000)
+            video?.let { if (it.isPlaying) { elapsed=it.currentPosition.toFloat(); completed=false; positions.edit().putInt(posKey,it.currentPosition).apply() } }
         }
     }
     LaunchedEffect(player, foreground) {
@@ -115,6 +114,7 @@ import kotlin.coroutines.resumeWithException
             })
             if (hint.isNotEmpty()) Surface { Text(hint, Modifier.padding(10.dp)) }
         }
+        if (!pip && player != null) Slider(elapsed, { elapsed=it; video?.seekTo(it.toInt()) }, valueRange = 0f..(video?.duration ?: 1).coerceAtLeast(1).toFloat())
         if (!pip) Row(Modifier.horizontalScroll(rememberScrollState())) {
             TextButton(rotate) { Text(if (landscape) tr("Exit full screen","வெளியேறு") else tr("Landscape","கிடைமட்டம்")) }
             if (packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) TextButton({

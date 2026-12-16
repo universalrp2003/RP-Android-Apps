@@ -57,6 +57,8 @@ internal fun ContentResolver.organize(s: Shot, action: String, name: String) {
     var name by remember { mutableStateOf("") }
     var compare by remember { mutableStateOf(false) }
     var studio by remember { mutableStateOf(false) }
+    var pdf by remember { mutableStateOf(false) }
+    if (pdf && Build.VERSION.SDK_INT >= 29) PdfDialog(chosen) { pdf=false }
     var tags by remember { mutableStateOf(false) }
     if (studio) Studio(chosen) { studio = false; done() }
     if (tags) TagEditor(chosen) { tags = false; done() }
@@ -94,6 +96,7 @@ internal fun ContentResolver.organize(s: Shot, action: String, name: String) {
         if (!bin) {
             if (chosen.size == 2 && chosen.none { it.video }) OutlinedButton({ compare = true }) { Text(tr("Compare", "ஒப்பிடு")) }
             if (Build.VERSION.SDK_INT >= 29 && chosen.none { it.video }) OutlinedButton({ studio = true }) { Text(tr("Studio", "ஸ்டுடியோ")) }
+            if (Build.VERSION.SDK_INT >= 29 && chosen.size in 1..50 && chosen.none { it.video }) OutlinedButton({ pdf=true }) { Text("PDF") }
             OutlinedButton({ tags = true }) { Text(tr("Tags", "குறிச்சொற்கள்")) }
             if (Build.VERSION.SDK_INT >= 29) OutlinedButton({ action = "copy"; name = "" }) { Text(tr("Copy", "நகல்")) }
             if (Build.VERSION.SDK_INT >= 30 && chosen.size <= 2000) {

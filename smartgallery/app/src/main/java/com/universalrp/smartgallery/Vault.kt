@@ -22,7 +22,7 @@ import java.security.KeyStore
 import javax.crypto.*
 import javax.crypto.spec.GCMParameterSpec
 
-private fun vaultCipher(entry: File?): Cipher {
+internal fun vaultCipher(entry: File?): Cipher {
     val alias = "gallery-vault-v1"
     val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
     val key = store.getKey(alias, null) ?: run {
@@ -41,41 +41,24 @@ private fun vaultCipher(entry: File?): Cipher {
     }
 }
 
-private val MainActivity.safe get() = File(noBackupFilesDir, "vault").apply { mkdirs() }
+internal val MainActivity.safe get() = File(noBackupFilesDir, "vault").apply { mkdirs() }
 
-internal fun MainActivity.protect(photo: Bitmap, scope: CoroutineScope) {
-    fun notify(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
-    val cipher = runCatching { vaultCipher(null) }.getOrNull()
-    if (cipher == null) { notify("Set up strong biometrics first"); return }
-    authenticate(cipher) { ok ->
-        if (ok) scope.launch {
-            val saved = withContext(Dispatchers.IO) {
-                runCatching {
-                    val bytes = java.io.ByteArrayOutputStream().apply { check(photo.compress(Bitmap.CompressFormat.JPEG, 95, this)) }
-                    val encrypted = cipher.doFinal(bytes.toByteArray())
-                    check(cipher.iv.size == 12)
-                    val temp = File.createTempFile("photo", ".tmp", safe)
-                    temp.outputStream().use { it.write(cipher.iv); it.write(encrypted) }
-                    check(temp.renameTo(File(safe, "${System.currentTimeMillis()}.vault")))
-                }.isSuccess
-            }
-            notify(if (saved) "Encrypted JPEG copy saved. Original is still visible." else "Vault copy failed")
-        }
-    }
-}
 
 @Composable internal fun MainActivity.Vault(refresh: () -> Unit) {
     var revision by remember { mutableIntStateOf(0) }
-    val files = remember(revision) { safe.listFiles().orEmpty().filter { it.extension == "vault" }.sortedDescending() }
+    val files = remember(revision) { safe.listFiles().orEmpty().filter { it.extension in listOf("vault","original") }.sortedDescending() }
     val scope = rememberCoroutineScope()
     var photo by remember { mutableStateOf<Bitmap?>(null) }
     var active by remember { mutableStateOf<File?>(null) }
     var confirm by remember { mutableStateOf(false) }
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { photo = null }
     fun error() = Toast.makeText(this, "Vault operation failed", Toast.LENGTH_LONG).show()
+    var original by remember { mutableStateOf<OriginalSource?>(null) }
+    val unlocked=original
+    if(unlocked!=null) { OriginalViewer(unlocked,checkNotNull(active)) { original=null;revision++;refresh() };return }
     val image = photo
     if (image == null) {
-        Text(tr("Encrypted JPEG copies · strong biometric required. Uninstalling or resetting device security may destroy access. Originals stay in Media.",
+        Text(tr("Encrypted original files and legacy JPEG copies · strong biometric required. Uninstalling or resetting device security may destroy access. Originals stay in Media.",
             "மறையாக்கப்பட்ட JPEG நகல்கள். செயலியை நீக்கினால் நகல்கள் இழக்கப்படும். அசல் படங்கள் ஊடகத்தில் இருக்கும்."))
         LazyColumn {
             itemsIndexed(files) { i, file ->
@@ -83,6 +66,10 @@ internal fun MainActivity.protect(photo: Bitmap, scope: CoroutineScope) {
                     val cipher = runCatching { vaultCipher(file) }.getOrNull()
                     if (cipher == null) error() else authenticate(cipher) { ok ->
                         if (ok) scope.launch {
+                            if(file.extension=="original") {
+                                val src=runCatching { OriginalSource(file,cipher) }.getOrNull()
+                                if(src==null) error() else { active=file; original=src }; return@launch
+                            }
                             val decoded = withContext(Dispatchers.IO) {
                                 runCatching {
                                     val bytes = file.readBytes()
@@ -93,7 +80,7 @@ internal fun MainActivity.protect(photo: Bitmap, scope: CoroutineScope) {
                             if (decoded == null) error() else { active = file; photo = decoded }
                         }
                     }
-                }, Modifier.fillMaxWidth()) { Text(tr("Private photo", "தனிப்பட்ட படம்") + " ${files.size - i}") }
+                }, Modifier.fillMaxWidth()) { Text(tr("Private media", "தனிப்பட்ட கோப்பு") + " ${files.size - i}") }
             }
         }
     } else {
