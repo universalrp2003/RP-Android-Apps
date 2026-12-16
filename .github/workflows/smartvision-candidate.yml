@@ -54,6 +54,6 @@ jobs:
           retention-days: 14
       - if: failure()
         run: |
-          grep -Ei 'curl:|Traceback|ValueError|^e: |error:|: Error:|CMake Error|Could not|FAILED|^> ' /tmp/gallery.log | head -25 | while read -r line; do echo "::error::$line"; done
+          grep -v '^> Task' /tmp/gallery.log | grep -Ei 'curl:|Traceback|ValueError|^e: |error:|: Error:|CMake Error|Could not|FAILED|^> |problem was found|does not exist|Execution failed' | head -45 | while read -r line; do echo "::error::$line"; done
       - if: always()
         run: rm -f ci-keystore/release.p12

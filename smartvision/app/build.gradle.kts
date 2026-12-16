@@ -29,7 +29,7 @@ val downloadSherpaOnnxAar by tasks.registering {
     }
 }
 
-tasks.matching { it.name == "preBuild" }.configureEach {
+tasks.matching { it.name == "preBuild" || it.name.contains("AarMetadata") || it.name.contains("NavigationResources") }.configureEach {
     dependsOn(downloadSherpaOnnxAar)
 }
 
@@ -77,7 +77,7 @@ android {
 }
 
 dependencies {
-    implementation(files("libs/$sherpaOnnxAarName"))
+    implementation(files(sherpaOnnxAar).builtBy(downloadSherpaOnnxAar))
     implementation("org.apache.commons:commons-compress:1.27.1")
     implementation("androidx.biometric:biometric:1.1.0")
     for (part in listOf("camera2","lifecycle","view")) implementation("androidx.camera:camera-$part:1.4.1")
