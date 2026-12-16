@@ -36,7 +36,7 @@ object Opening {
     }
 
     /** What an app file says about itself. Read from the file; nothing is installed or run. */
-    class ApkInfo(val label: String, val version: String, val packageName: String)
+    class ApkInfo(val label: String, val version: String, val packageName: String, val installed: String?, val newer: Boolean)
 
     @Suppress("DEPRECATION")
     fun apkInfo(context: Context, file: File): ApkInfo? {
@@ -50,7 +50,11 @@ object Opening {
                 app.publicSourceDir = file.path
                 app.loadLabel(manager).toString()
             }
-            ApkInfo(label, info.versionName ?: "", info.packageName)
+            val installed = try { manager.getPackageInfo(info.packageName, 0) }
+                catch (_: android.content.pm.PackageManager.NameNotFoundException) { null }
+            val newer = installed != null && androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(info) >
+                androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(installed)
+            ApkInfo(label, info.versionName ?: "", info.packageName, installed?.versionName, newer)
         } catch (e: Exception) { null }
     }
 

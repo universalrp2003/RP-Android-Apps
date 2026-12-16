@@ -16,8 +16,8 @@ android {
         applicationId = "com.universalrp.smartfiles"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.8"
+        versionCode = 9
+        versionName = "0.9"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
@@ -48,6 +48,7 @@ android {
     packaging {
         // Several Apache libraries carry the same licence files; their notices are shown in About.
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/DEPENDENCIES", "/META-INF/LICENSE*", "/META-INF/NOTICE*")
+        resources.excludes += setOf("META-INF/versions/*/OSGI-INF/MANIFEST.MF", "META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA")
     }
     lint { textReport = true; xmlReport = true }
 }
@@ -68,6 +69,9 @@ dependencies {
     implementation("org.apache.commons:commons-lang3:3.18.0")
     implementation("commons-io:commons-io:2.18.0")
     implementation("commons-codec:commons-codec:1.17.2")
+    implementation("androidx.biometric:biometric:1.1.0")
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
+    implementation("net.lingala.zip4j:zip4j:2.11.5")
     implementation("org.tukaani:xz:1.10")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test:runner:1.6.2")

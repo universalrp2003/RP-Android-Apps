@@ -1,4 +1,4 @@
-name: Smart File Manager 0.8 candidate (no publication)
+name: Smart File Manager 0.9 candidate (no publication)
 on:
   push:
     branches: ["arena/**"]
@@ -52,10 +52,10 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/filemanager
-          cp filemanager/app/build/outputs/apk/release/*.apk /tmp/filemanager/Smart-File-Manager-v0.8.apk
+          cp filemanager/app/build/outputs/apk/release/*.apk /tmp/filemanager/Smart-File-Manager-v0.9.apk
           tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
-          "$tools/aapt" dump badging /tmp/filemanager/Smart-File-Manager-v0.8.apk > /tmp/filemanager/badging.txt
-          grep -q "package: name='com.universalrp.smartfiles' versionCode='8' versionName='0.8'" /tmp/filemanager/badging.txt
+          "$tools/aapt" dump badging /tmp/filemanager/Smart-File-Manager-v0.9.apk > /tmp/filemanager/badging.txt
+          grep -q "package: name='com.universalrp.smartfiles' versionCode='9' versionName='0.9'" /tmp/filemanager/badging.txt
           ! grep -q application-debuggable /tmp/filemanager/badging.txt
           # A television shows the app on its home screen and does not ask for a touch screen.
           grep -q "leanback-launchable-activity" /tmp/filemanager/badging.txt
@@ -74,6 +74,10 @@ jobs:
               'android.permission.FOREGROUND_SERVICE_DATA_SYNC',
               'android.permission.POST_NOTIFICATIONS',
               'android.permission.WAKE_LOCK',
+              # BiometricPrompt and its Android 8 fingerprint fallback.
+              'android.permission.PACKAGE_USAGE_STATS',
+              'android.permission.USE_BIOMETRIC',
+              'android.permission.USE_FINGERPRINT',
               # REQUEST_INSTALL_PACKAGES must not come back: 0.4 carried it and Google Play Protect
               # blocked that version on the owner's phone. See docs/smart-file-manager.md.
               # Added by AndroidX for receivers that only this app may reach; it grants nothing outside the app.
@@ -84,15 +88,22 @@ jobs:
           assert found == wanted, 'permissions differ: extra ' + str(sorted(found - wanted)) + ' missing ' + str(sorted(wanted - found))
           print('::notice title=Permissions::' + ', '.join(sorted(p.split('.')[-1] for p in found)))
           PY
-          "$tools/apksigner" verify --print-certs /tmp/filemanager/Smart-File-Manager-v0.8.apk > /tmp/filemanager/signer.txt
+          "$tools/apksigner" verify --print-certs /tmp/filemanager/Smart-File-Manager-v0.9.apk > /tmp/filemanager/signer.txt
           grep -qi 'certificate SHA-256 digest: 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d' /tmp/filemanager/signer.txt
-          (cd /tmp/filemanager && sha256sum Smart-File-Manager-v0.8.apk > Smart-File-Manager-v0.8.apk.sha256)
-          echo "::notice title=Candidate APK::$(cat /tmp/filemanager/Smart-File-Manager-v0.8.apk.sha256) $(stat -c %s /tmp/filemanager/Smart-File-Manager-v0.8.apk) bytes"
-      - name: Download and pin the published 0.7 for the update test
+          (cd /tmp/filemanager && sha256sum Smart-File-Manager-v0.9.apk > Smart-File-Manager-v0.9.apk.sha256)
+          echo "::notice title=Candidate APK::$(cat /tmp/filemanager/Smart-File-Manager-v0.9.apk.sha256) $(stat -c %s /tmp/filemanager/Smart-File-Manager-v0.9.apk) bytes"
+      - name: Save signed test APK before device checks (not a verified candidate)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
+        with:
+          name: Smart-File-Manager-test-apk
+          path: /tmp/filemanager/Smart-File-Manager-v0.9.apk
+          retention-days: 7
+          if-no-files-found: error
+      - name: Download and pin the published 0.8 for the update test
         run: |
           mkdir -p /tmp/filemanager-previous
-          curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-file-manager-v0.7/Smart-File-Manager-v0.7.apk' -o /tmp/filemanager-previous/Smart-File-Manager-v0.7.apk
-          echo 'c0f7e652c45ae14f95117ea03713b48a824260ac02d358d9ddeafca93f310650  /tmp/filemanager-previous/Smart-File-Manager-v0.7.apk' | sha256sum --check
+          curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-file-manager-v0.8/Smart-File-Manager-v0.8.apk' -o /tmp/filemanager-previous/Smart-File-Manager-v0.8.apk
+          echo 'abe42851a2eea3787edaf6814015d5127413ff5db5044077c10c5e992e812f79  /tmp/filemanager-previous/Smart-File-Manager-v0.8.apk' | sha256sum --check
       - run: sudo chmod a+rw /dev/kvm
       - name: Exercise files, the built-in viewers, the file chooser and Wi-Fi transfer on Android 15
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2 (SHA-pinned)
@@ -111,14 +122,14 @@ jobs:
           from pathlib import Path
           import xml.etree.ElementTree as ET
           roots = [ET.parse(p).getroot() for p in Path('filemanager/app/build/outputs/androidTest-results').rglob('*.xml')]
-          for name, count in (('EngineOnDeviceTest', 4), ('ScreensTest', 19), ('PickTest', 2)):
+          for name, count in (('EngineOnDeviceTest', 4), ('ScreensTest', 20), ('PickTest', 2)):
               cases = [c for root in roots for c in root.iter('testcase') if name in c.get('classname', '')]
               assert len(cases) == count and all(c.find('failure') is None and c.find('error') is None and c.find('skipped') is None for c in cases), name + ' missing or failed'
               print('::notice title=Emulator tests::' + name + ' passed ' + str(count) + ' tests')
           PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         with:
-          name: Smart-File-Manager-0.8-candidate
+          name: Smart-File-Manager-0.9-candidate
           path: /tmp/filemanager/
           retention-days: 30
           if-no-files-found: error

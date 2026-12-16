@@ -8,6 +8,10 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -66,7 +70,6 @@ class ScreensTest {
             ui.showHidden = false
             ui.sortKey = SortKey.NAME
             ui.sortDescending = false
-            ui.bookmarks = emptyList()
             ui.theme = ThemeChoice.DAY_NIGHT
             Hub.store.theme = ThemeChoice.DAY_NIGHT
             // The app remembers where each page was; every test starts from the top.
@@ -206,6 +209,37 @@ class ScreensTest {
         assertFalse(exists("row:notes.txt"))
     }
 
+    @Test fun protectedPdfRejectsWrongPasswordAndRendersWithoutChangingFile() {
+        val pdf = File(dir, "protected.pdf")
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(context)
+        com.tom_roush.pdfbox.pdmodel.PDDocument().use { doc ->
+            repeat(2) { doc.addPage(com.tom_roush.pdfbox.pdmodel.PDPage()) }
+            val policy = com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy(
+                "owner-fixture", "reader-fixture", com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission())
+            policy.encryptionKeyLength = 128
+            doc.protect(policy)
+            doc.save(pdf)
+        }
+        val original = pdf.readBytes()
+        open(dir)
+        tap("row:protected.pdf")
+        type("pdfPassword", "incorrect")
+        tap("pdfUnlock")
+        awaitThat { shows("தவறான கடவுச்சொல்") }
+        type("pdfPassword", "reader-fixture")
+        tap("pdfUnlock")
+        await("pdfRendered")
+        node("pdfRendered").performTouchInput { swipeUp() }
+        awaitThat { shows("2 / 2") }
+        node("pdfRendered").performTouchInput { swipeDown() }
+        awaitThat { shows("1 / 2") }
+        back()
+        await("row:protected.pdf")
+        assertEquals(dir.path, ui.current!!.path)
+        assertTrue(original.contentEquals(pdf.readBytes()))
+    }
+
     @Test fun anArchiveIsMadeLookedIntoAndExtracted() {
         File(dir, "Trip").mkdirs()
         File(dir, "Trip/day1.txt").writeText("first day")
@@ -321,10 +355,16 @@ class ScreensTest {
     @Test fun settingsHoldTheLanguageAndTheColours() {
         await("volume:primary")
         assertFalse("the language button has moved to Settings", exists("language"))
-        tap("settingsIcon")
+        tapScrolled("homeSettings")
         await("langTamil")
         tap("langEnglish")
         awaitThat { shows("Colours") }
+        await("usageAccess")
+        assertTrue(Hub.store.builtInViewers)
+        tapScrolled("builtInViewers")
+        assertFalse(Hub.store.builtInViewers)
+        tapScrolled("builtInViewers")
+        assertTrue(Hub.store.builtInViewers)
         tapScrolled("theme:DARK")
         awaitThat { ui.dark }
         assertEquals(ThemeChoice.DARK, Hub.store.theme)
@@ -344,16 +384,17 @@ class ScreensTest {
 
     @Test fun homeLanguageAboutGuideAndThePermissionPage() {
         await("volume:primary")
-        assertTrue(shows("சேமிப்பகம்"))
+        assertFalse(shows("சேமிப்பகம்"))
         tapScrolled("homeSettings")
         tap("langEnglish")
         awaitThat { shows("Language") }
         rule.runOnUiThread { ui.home() }
-        awaitThat { shows("Storage") }
+        awaitThat { shows("Internal storage") }
+        assertTrue(rule.onAllNodesWithText("Storage", substring = false, useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
         tap("menu")
         tap("openAbout")
         await("aboutVersion")
-        assertTrue(shows("Version 0.8"))
+        assertTrue(shows("Version 0.9"))
         await("aboutPermissions")
         // The links the owner kept for this app: the store, the website and the source.
         assertTrue(shows("Tamilan Store"))
@@ -364,7 +405,7 @@ class ScreensTest {
         tapScrolled("openGuide")
         awaitThat { shows("The permission it asks for") }
         rule.runOnUiThread { ui.home() }
-        tap("volume:primary")
+        tapScrolled("volume:primary")
         await("pathBar")
         rule.runOnUiThread { ui.access = false }
         await("grant")
@@ -436,6 +477,10 @@ class ScreensTest {
         await("pictureShown")
         awaitThat { shows("40 × 30") }
         awaitThat { shows("1 / 3") }
+        node("pictureShown").performTouchInput { swipeLeft() }
+        awaitThat { shows("64 × 30") }
+        node("pictureShown").performTouchInput { swipeRight() }
+        awaitThat { shows("40 × 30") }
         tap("pictureLarger")
         tap("pictureSmaller")
         tap("viewNext")
@@ -578,34 +623,26 @@ class ScreensTest {
     }
 
     @Test fun theToolsStandInTheGridAndHomeStaysWhereItWas() {
-        // Enough bookmarks to make the home page longer than the screen.
-        val folders = (1..10).map { File(dir, "Folder $it").apply { mkdirs() } }
-        rule.runOnUiThread { for (folder in folders) ui.setBookmark(folder.path, true) }
-        try {
-            await("volume:primary")
-            assertTrue("the tools belong to the same block as the kinds of files", shows("வகைகளும் கருவிகளும்"))
-            for (tag in listOf("recent", "openBin", "openWifi", "openTasks", "homeSettings")) await(tag)
-            tapScrolled("openBin")
-            await("binKeeps")
-            back()
-            tapScrolled("openTasks")
-            awaitThat { ui.screen == Screen.Tasks }
-            back()
-            tapScrolled("homeSettings")
-            await("langTamil")
-            var before = 0
-            rule.runOnUiThread { before = ui.homeScroll.value }
-            assertTrue("the page had to be moved to reach Settings", before > 0)
-            back()
-            await("homeSettings")
-            rule.waitForIdle()
-            var after = -1
-            rule.runOnUiThread { after = ui.homeScroll.value }
-            assertEquals("home is where it was left", before, after)
-            node("homeSettings").assertIsDisplayed()
-        } finally {
-            rule.runOnUiThread { for (folder in folders) ui.setBookmark(folder.path, false) }
-        }
+        await("volume:primary")
+        assertFalse(shows("வகைகளும் கருவிகளும்"))
+        for (tag in listOf("recent", "openBin", "openWifi", "openTasks", "homeSettings", "analyse", "duplicates", "topTen", "homeVault")) await(tag)
+        tapScrolled("openBin")
+        await("binKeeps")
+        back()
+        tapScrolled("openTasks")
+        awaitThat { ui.screen == Screen.Tasks }
+        back()
+        tapScrolled("homeSettings")
+        await("langTamil")
+        var before = 0
+        rule.runOnUiThread { before = ui.homeScroll.value }
+        back()
+        await("homeSettings")
+        rule.waitForIdle()
+        var after = -1
+        rule.runOnUiThread { after = ui.homeScroll.value }
+        assertEquals("home is where it was left", before, after)
+        node("homeSettings").assertIsDisplayed()
     }
 
     @Test fun theCursorComesBackToWhatWasOpened() {

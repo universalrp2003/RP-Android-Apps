@@ -85,6 +85,8 @@ enum class Tone { INFO, DONE, FAILED }
 
 sealed class Screen {
     object Home : Screen()
+    object Vault : Screen()
+    class Analysis(val root: File, val mode: AnalysisMode = AnalysisMode.LARGEST) : Screen()
     object Browse : Screen()
     /** One kind of file from the whole phone; null shows the recently changed files. */
     class Kind(val category: Category?) : Screen()
@@ -97,6 +99,7 @@ sealed class Screen {
     class Picture(val file: File) : Screen()
     class Sound(val file: File) : Screen()
     class Video(val file: File) : Screen()
+    class Document(val file: File) : Screen()
     class Words(val file: File) : Screen()
     object Settings : Screen()
     object About : Screen()
@@ -125,6 +128,7 @@ class AppState {
     var tab by mutableIntStateOf(0)
     val stack = mutableStateListOf<Screen>(Screen.Home)
     val selected = mutableStateMapOf<String, Item>()
+    var shortcutApk by mutableStateOf<File?>(null)
     var clip by mutableStateOf<Clip?>(null)
     /** Changes whenever a task moves on, so progress is drawn again. */
     var tick by mutableIntStateOf(0)
@@ -134,7 +138,6 @@ class AppState {
     var showHidden by mutableStateOf(false)
     var sortKey by mutableStateOf(SortKey.NAME)
     var sortDescending by mutableStateOf(false)
-    var bookmarks by mutableStateOf(listOf<String>())
     private val messageText = mutableStateOf<String?>(null)
     /** The line at the bottom of the screen. Set this way it is a plain word; [done] and [failed] give it their colour. */
     var message: String?
@@ -157,6 +160,9 @@ class AppState {
     /** False while the app is not on the screen; the audio player pauses then. */
     var shown by mutableStateOf(true)
     /** Where the home page is scrolled to. Kept here, so coming back from a folder shows the same place. */
+    // Keep row heights stable while the home screen refreshes after Back.
+    var lastTotals: Map<Category, Media.Total>? = null
+    var lastBinSize = -1L
     var homeScroll by mutableStateOf(ScrollState(0))
     /** Where each list that is not a folder (one kind of file, the recent files) is scrolled to. */
     val listPlaces = HashMap<String, Pair<Int, Int>>()
@@ -181,7 +187,6 @@ class AppState {
         showHidden = store.showHidden
         sortKey = store.sortKey
         sortDescending = store.sortDescending
-        bookmarks = store.bookmarks
         theme = store.theme
     }
 
@@ -196,6 +201,7 @@ class AppState {
     }
 
     fun home() {
+        shortcutApk = null
         selected.clear()
         while (stack.size > 1) stack.removeAt(stack.size - 1)
     }
@@ -243,10 +249,6 @@ class AppState {
         tone = Tone.FAILED
     }
 
-    fun setBookmark(path: String, on: Boolean) {
-        bookmarks = if (on) (bookmarks - path) + path else bookmarks - path
-        Hub.store.bookmarks = bookmarks
-    }
 }
 
 val ui = AppState()
@@ -434,7 +436,7 @@ fun Bar(title: String, onBack: (() -> Unit)?, actions: @Composable RowScope.() -
             } else {
                 Spacer(Modifier.width(12.dp))
             }
-            Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 4.dp))
+            Text(title, style = if (isTamil) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(horizontal = 4.dp))
             actions()
         }
     }
@@ -526,16 +528,30 @@ fun Wrap(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
 @Composable
 fun FileIcon(item: Item) {
     val category = if (item.isDir) Category.OTHER else Names.category(item.name)
-    val picture = !item.isDir && category == Category.IMAGE && Thumbs.supports(Names.extension(item.name))
-    val bitmap by produceState<Bitmap?>(if (picture) Thumbs.cached(item.ref, item.modified) else null, item.ref, item.modified) {
-        if (picture && value == null) value = withContext(Dispatchers.IO) { Thumbs.load(item.ref, item.modified, 160) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val extension = Names.extension(item.name)
+    val preview = !item.isDir && category in setOf(Category.APK, Category.AUDIO, Category.VIDEO, Category.IMAGE)
+    val bitmap = androidx.compose.runtime.key(item.ref, item.modified) {
+        produceState<Bitmap?>(if (preview) Thumbs.cached(item.ref, item.modified) else null) {
+            if (preview && value == null) value = withContext(Dispatchers.IO) { Thumbs.artwork(context, item) }
+        }
     }
     Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-        val shown = bitmap
+        val shown = bitmap.value
         if (shown != null) {
             Image(shown.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)))
         } else if (item.isDir) {
             Icon(painterResource(R.drawable.ic_folder), contentDescription = null, tint = FolderColor, modifier = Modifier.size(36.dp))
+        } else if (extension.isNotBlank() && category in setOf(Category.DOCUMENT, Category.ARCHIVE, Category.OTHER)) {
+            val color = when (extension) {
+                "pdf" -> Color(0xFFC62828)
+                "xls", "xlsx", "csv", "ods" -> Color(0xFF177245)
+                "ppt", "pptx", "odp" -> Color(0xFFC44419)
+                else -> badgeColor(category)
+            }
+            Box(Modifier.size(38.dp).background(color, RoundedCornerShape(7.dp)), contentAlignment = Alignment.Center) {
+                Text(extension.take(4).uppercase(), color = Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            }
         } else {
             Icon(painterResource(categoryIcon(category)), contentDescription = null, tint = categoryColor(category), modifier = Modifier.size(30.dp))
         }

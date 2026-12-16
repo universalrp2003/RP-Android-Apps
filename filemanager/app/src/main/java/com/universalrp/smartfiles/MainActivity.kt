@@ -10,7 +10,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -72,7 +71,7 @@ import com.universalrp.updates.GuideScreen
 import kotlinx.coroutines.delay
 import java.util.Calendar
 
-class MainActivity : ComponentActivity() {
+class MainActivity : LockedActivity() {
     /** Tasks whose end has been told to the person already. */
     private val told = HashSet<Long>()
 
@@ -144,7 +143,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val dark = ui.dark
             LaunchedEffect(dark) { colourBars(dark) }
-            SmartTheme { Root() }
+            SmartTheme { Guard { Root() } }
         }
     }
 
@@ -154,11 +153,17 @@ class MainActivity : ComponentActivity() {
         ui.shown = true
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+    }
+
     override fun onResume() {
         super.onResume()
         // The person may have come back from Android's permission page, or put in a memory card.
         ui.access = Device.hasAccess(this)
         Hub.refreshVolumes()
+        if (!locked) consumePin()
         if (ui.access) Hub.purgeBinIfDue()
         ui.resumes++
         ui.generation = Hub.generation
@@ -195,6 +200,8 @@ private fun Root() {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when (val screen = ui.screen) {
                         Screen.Home -> HomeScreen()
+                        Screen.Vault -> VaultScreen()
+                        is Screen.Analysis -> AnalysisScreen(screen.root, screen.mode)
                         Screen.Browse -> BrowseScreen()
                         is Screen.Kind -> KindScreen(screen.category)
                         Screen.Search -> SearchScreen()
@@ -207,6 +214,7 @@ private fun Root() {
                         is Screen.Picture -> PictureScreen(screen.file)
                         is Screen.Sound -> SoundScreen(screen.file)
                         is Screen.Video -> VideoScreen(screen.file)
+                        is Screen.Document -> DocumentScreen(screen.file)
                         is Screen.Words -> WordsScreen(screen.file)
                         Screen.Guide -> GuideScreen(SmartGuide.content, isTamil, onBack = { ui.pop() })
                     }
@@ -214,6 +222,7 @@ private fun Root() {
                 if (ui.screen != Screen.Tasks) TaskStrip()
                 MessageLine()
                 ConflictDialog()
+                ui.shortcutApk?.let { file -> ApkDialog(file) { ui.shortcutApk = null } }
                 DailyWebsiteUpdateNotice("filemanager", isTamil)
             }
         }

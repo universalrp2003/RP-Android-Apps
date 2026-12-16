@@ -2,7 +2,6 @@ package com.universalrp.smartfiles
 
 import android.content.Context
 import android.content.SharedPreferences
-import org.json.JSONArray
 
 enum class SortKey { NAME, DATE, SIZE, TYPE }
 
@@ -19,6 +18,10 @@ enum class ThemeChoice {
 /** The few settings the app keeps. Everything stays on the phone. */
 class Store(context: Context) {
     private val prefs: SharedPreferences = context.applicationContext.getSharedPreferences("smartfiles", Context.MODE_PRIVATE)
+
+    var builtInViewers: Boolean
+        get() = prefs.getBoolean("builtInViewers", true)
+        set(value) = prefs.edit().putBoolean("builtInViewers", value).apply()
 
     var showHidden: Boolean
         get() = prefs.getBoolean("hidden", false)
@@ -49,10 +52,11 @@ class Store(context: Context) {
         get() = prefs.getBoolean("notifAsked", false)
         set(v) = prefs.edit().putBoolean("notifAsked", v).apply()
 
-    var bookmarks: List<String>
-        get() = try {
-            val a = JSONArray(prefs.getString("bookmarks", "[]"))
-            (0 until a.length()).map { a.getString(it) }
-        } catch (e: Exception) { emptyList() }
-        set(v) = prefs.edit().putString("bookmarks", JSONArray(v).toString()).apply()
+    var lockSeconds: Int
+        get() = prefs.getInt("lockSeconds", 0)
+        set(value) = prefs.edit().putInt("lockSeconds", value).apply()
+
+    var biometricLock: Boolean
+        get() = prefs.getBoolean("biometricLock", false)
+        set(value) = prefs.edit().putBoolean("biometricLock", value).apply()
 }

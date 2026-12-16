@@ -1,5 +1,8 @@
 package com.universalrp.smartfiles
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -106,6 +109,8 @@ fun openItem(context: android.content.Context, item: Item, onApk: (File) -> Unit
     when {
         kind == Category.APK -> onApk(file)
         Archives.typeOf(item.name) != null -> ui.push(Screen.Archive(file))
+        !Hub.store.builtInViewers -> openOutside(context, file)
+        ending in documentFormats -> ui.push(Screen.Document(file))
         TextFiles.isText(item.name) -> ui.push(Screen.Words(file))
         kind == Category.IMAGE && Thumbs.supports(ending) -> ui.push(Screen.Picture(file))
         kind == Category.AUDIO && ending in playable -> ui.push(Screen.Sound(file))
@@ -129,10 +134,12 @@ fun ApkDialog(file: File, onClose: () -> Unit) {
     var none by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text(file.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        title = { Row(verticalAlignment = Alignment.CenterVertically) { FileIcon(Item(file.path, file.name, false, file.length(), file.lastModified())); Text(file.name, maxLines = 2, overflow = TextOverflow.Ellipsis) } },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                about?.let { Text(it.label + "\n" + tr("பதிப்பு ", "Version ") + it.version + "\n" + it.packageName, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("apkAbout")) }
+                about?.let { Text(it.label + "\n" + tr("பதிப்பு ", "Version ") + it.version + "\n" + it.packageName +
+                    (it.installed?.let { version -> "\n" + tr("நிறுவிய பதிப்பு: ", "Installed: ") + version } ?: "") +
+                    (if (it.newer) tr(" • புதிய பதிப்பு", " • Newer APK") else ""), fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("apkAbout")) }
                 Text(tr(
                     "இந்தச் செயலி, செயலிகளை நிறுவாது; ஆண்ட்ராய்டின் நிறுவியையும் இதனால் திறக்க முடியாது. \"வேறு செயலியில் திற\" என்பது, செயலிக் கோப்புகளை ஏற்கும் வேறொரு செயலியிடம் இந்தக் கோப்பைக் கொடுக்கும். அந்தச் செயலி அதை நிறுவ முன்வரலாம், அல்லது உள்ளே இருப்பதை மட்டும் காட்டலாம்; அது அந்தச் செயலியைப் பொறுத்தது. நிறுவ, போனின் சொந்தக் கோப்புச் செயலியில் இந்தக் கோப்பைத் திறக்கவும். நீங்கள் நம்பும் கோப்புகளை மட்டும் நிறுவவும்: தெரியாத இடத்திலிருந்து வந்த செயலிக் கோப்பு போனுக்குத் தீங்கு செய்யலாம்.",
                     "This app does not install apps and cannot open Android's installer. \"Open with another app\" hands this file to another app that takes app files. That app may offer to install it or may only show what is inside; that depends on the app. To install, open this file in the phone's own file app. Install only files you trust: an app file from an unknown place can harm the phone.",
@@ -224,11 +231,10 @@ fun BrowseScreen() {
                         menu = false
                         items?.forEach { ui.selected[it.ref] = it }
                     }, modifier = Modifier.testTag("menuSelectAll"))
-                    val marked = path in ui.bookmarks
-                    DropdownMenuItem(
-                        text = { Text(if (marked) tr("புக்மார்க்கை நீக்கு", "Remove bookmark") else tr("இந்தக் கோப்புறையைப் புக்மார்க் செய்", "Bookmark this folder")) },
-                        onClick = { menu = false; ui.setBookmark(path, !marked) }, modifier = Modifier.testTag("menuBookmark"),
-                    )
+                    DropdownMenuItem(modifier = Modifier.testTag("menuPin"), text = { Text(shortcutLabel()) }, onClick = {
+                        menu = false
+                        pinFile(context, File(path))
+                    })
                     DropdownMenuItem(text = { Text(tr("புதிய தாவல்", "New tab")) }, onClick = { menu = false; ui.openFolder(path, newTab = true) }, modifier = Modifier.testTag("menuNewTab"))
                     DropdownMenuItem(text = { Text(tr("பணிகள்", "Tasks")) }, onClick = { menu = false; ui.push(Screen.Tasks) }, modifier = Modifier.testTag("menuTasks"))
                 }
@@ -249,11 +255,33 @@ fun BrowseScreen() {
                 list.isEmpty() -> Text(tr("இந்தக் கோப்புறை காலியாக உள்ளது", "This folder is empty"), modifier = Modifier.padding(24.dp).testTag("emptyFolder"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else -> {
                   KeepTickedInView(listState, list)
-                  LazyColumn(state = listState, modifier = Modifier.fillMaxSize().testTag("fileList")) {
+                  LazyColumn(state = listState, modifier = Modifier.fillMaxSize().testTag("fileList")
+                      .pointerInput(list) {
+                          // Start sideways so ordinary vertical scrolling remains unchanged.
+                          var previous = -1
+                          var add = true
+                          fun paint(y: Float) {
+                              val index = listState.layoutInfo.visibleItemsInfo.firstOrNull {
+                                  y >= it.offset && y < it.offset + it.size
+                              }?.index ?: return
+                              if (index !in list.indices) return
+                              if (previous < 0) {
+                                  previous = index
+                                  add = list[index].ref !in ui.selected
+                              }
+                              for (i in minOf(previous, index)..maxOf(previous, index)) {
+                                  if ((list[i].ref in ui.selected) != add) ui.toggle(list[i])
+                              }
+                              previous = index
+                          }
+                          detectHorizontalDragGestures(onDragStart = { previous = -1; paint(it.y) }) { change, _ ->
+                              paint(change.position.y)
+                          }
+                      }) {
                     items(list, key = { it.ref }) { item ->
                         val selecting = ui.selected.isNotEmpty()
                         FileRow(
-                            item, if (item.isDir) dateText(item.modified) else itemSubtitle(item),
+                            item, if (item.isDir) folderSummary(item) else itemSubtitle(item),
                             selected = ui.selected.containsKey(item.ref), selecting = selecting,
                             onClick = {
                                 when {
@@ -410,7 +438,7 @@ fun NameDialog(title: String, initial: String, onClose: () -> Unit, done: () -> 
         onDismissRequest = { if (!busy) onClose() },
         title = { Text(title) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                 OutlinedTextField(value = text, onValueChange = { text = it; error = null }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("nameField"))
                 val shown = error ?: if (name.isNotEmpty() && !Names.isValid(name)) tr("இந்தப் பெயரைப் பயன்படுத்த முடியாது ( / \\ : * ? \" < > | கூடாது)", "This name cannot be used (no / \\ : * ? \" < > |)") else null
                 if (shown != null) Text(shown, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 6.dp).testTag("nameError"))
@@ -430,7 +458,7 @@ fun NameDialog(title: String, initial: String, onClose: () -> Unit, done: () -> 
     )
 }
 
-private enum class Ask { DELETE, RENAME, DETAILS, COMPRESS }
+private enum class Ask { DELETE, RENAME, DETAILS, COMPRESS, VAULT }
 
 private class Act(val tag: String, val icon: Int, val label: String, val danger: Boolean = false, val strong: Boolean = false, val onClick: () -> Unit)
 
@@ -490,14 +518,12 @@ fun SelectionBar(folder: String?) {
         })
     }
     acts.add(Act("actCompress", R.drawable.ic_archive, tr("சுருக்கு", "Compress")) { ask = Ask.COMPRESS })
+    if (single != null) acts.add(Act("actPin", R.drawable.ic_home, shortcutLabel()) {
+        pinFile(context, File(single.ref))
+        ui.selected.clear()
+    })
+    acts.add(Act("actVault", R.drawable.ic_archive, tr("பெட்டகம்", "Vault")) { ask = Ask.VAULT })
     acts.add(Act("actDetails", R.drawable.ic_info, tr("விவரங்கள்", "Details")) { ask = Ask.DETAILS })
-    if (single != null && single.isDir) {
-        val marked = single.ref in ui.bookmarks
-        acts.add(Act("actBookmark", R.drawable.ic_star, if (marked) tr("புக்மார்க் நீக்கு", "Unbookmark") else tr("புக்மார்க்", "Bookmark")) {
-            ui.setBookmark(single.ref, !marked); ui.selected.clear()
-            ui.done(if (marked) tr("புக்மார்க் நீக்கப்பட்டது: ${single.name}", "Bookmark removed: \"${single.name}\"") else tr("புக்மார்க் சேர்க்கப்பட்டது: ${single.name}", "Bookmark added: \"${single.name}\""))
-        })
-    }
     Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth().testTag("selectionBar")) {
         Column(Modifier.padding(bottom = 4.dp)) {
             Row(Modifier.padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -530,6 +556,7 @@ fun SelectionBar(folder: String?) {
                 null
             } catch (e: IOException) { tr("இந்தப் பெயர் ஏற்கனவே உள்ளது, அல்லது இங்கே எழுத முடியாது", "This name is taken, or nothing can be written here") }
         }
+        Ask.VAULT -> VaultCopy(chosen) { ask = null }
         Ask.DETAILS -> DetailsDialog(chosen) { ask = null }
         Ask.COMPRESS -> CompressDialog(chosen, folder ?: File(chosen.first().ref).parent ?: "/") { ask = null }
         null -> {}
@@ -638,6 +665,8 @@ private fun Detail(label: String, value: String) {
 @Composable
 private fun CompressDialog(items: List<Item>, folder: String, onClose: () -> Unit) {
     val kinds = listOf(ArchiveType.ZIP to "ZIP (.zip)", ArchiveType.SEVEN_Z to "7z (.7z)", ArchiveType.TAR_GZ to "TAR + GZIP (.tar.gz)", ArchiveType.TAR to "TAR (.tar)")
+    var password by remember { mutableStateOf("") }
+    var confirmation by remember { mutableStateOf("") }
     var type by remember { mutableStateOf(ArchiveType.ZIP) }
     val first = items.first()
     var text by remember { mutableStateOf(if (items.size == 1) (if (first.isDir) first.name else Names.split(first.name).first) else File(folder).name.ifEmpty { "Archive" }) }
@@ -647,7 +676,7 @@ private fun CompressDialog(items: List<Item>, folder: String, onClose: () -> Uni
         onDismissRequest = onClose,
         title = { Text(tr("சுருக்கக் கோப்பு உருவாக்கு", "Make an archive")) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                 OutlinedTextField(value = text, onValueChange = { text = it; error = null }, singleLine = true, label = { Text(tr("பெயர்", "Name")) }, modifier = Modifier.fillMaxWidth().testTag("archiveName"))
                 for ((kind, label) in kinds) {
                     Row(Modifier.fillMaxWidth().clickable { type = kind }.testTag("archiveType:" + kind.name), verticalAlignment = Alignment.CenterVertically) {
@@ -655,17 +684,25 @@ private fun CompressDialog(items: List<Item>, folder: String, onClose: () -> Uni
                         Text(label)
                     }
                 }
-                Text(tr("கடவுச்சொல் பூட்டு இந்தப் பதிப்பில் இல்லை.", "Password locking is not in this version."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (type == ArchiveType.ZIP) {
+                    PasswordField(password, tr("கடவுச்சொல் (விருப்பம்)", "Password (optional)")) { password = it }
+                    if (password.isNotEmpty()) {
+                        PasswordField(confirmation, tr("மீண்டும் உள்ளிடவும்", "Confirm password")) { confirmation = it }
+                        Text(tr("AES-256 ஆதரவு தேவை. பெயர்கள் தெரியும்.", "AES-256 ZIP • Requires an AES-compatible extractor. Names remain visible."))
+                    }
+                } else if (password.isNotEmpty()) {
+                    Text(tr("கடவுச்சொல்லுக்கு ZIP தேர்ந்தெடுக்கவும்", "Choose ZIP for password protection"))
+                }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("archiveError")) }
             }
         },
         confirmButton = {
-            TextButton(enabled = Names.isValid(name), onClick = {
+            TextButton(enabled = Names.isValid(name) && (password.isEmpty() || (type == ArchiveType.ZIP && password == confirmation)), onClick = {
                 val dest = File(folder, name + type.suffixes.first())
                 if (dest.exists()) {
                     error = tr("இந்தப் பெயரில் ஏற்கனவே ஒரு கோப்பு உள்ளது", "A file with this name is already there")
                 } else {
-                    Hub.compress(type, items.map { File(it.ref) }, dest)
+                    Hub.compress(type, items.map { File(it.ref) }, dest, password.takeIf { it.isNotEmpty() }?.toCharArray())
                     ui.selected.clear()
                     onClose()
                 }
@@ -673,4 +710,28 @@ private fun CompressDialog(items: List<Item>, folder: String, onClose: () -> Uni
         },
         dismissButton = { TextButton(onClick = onClose) { Text(tr("ரத்து", "Cancel")) } },
     )
+}
+
+@Composable
+internal fun PasswordField(value: String, label: String, modifier: Modifier = Modifier, change: (String) -> Unit) {
+    var visible by remember { mutableStateOf(false) }
+    OutlinedTextField(value, change, modifier = modifier, singleLine = true, label = { Text(label) },
+        trailingIcon = {
+            TextButton({ visible = !visible }) {
+                Text(if (visible) tr("மறை", "Hide") else tr("காட்டு", "Show"))
+            }
+        },
+        visualTransformation = if (visible) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password))
+}
+
+@Composable
+private fun folderSummary(item: Item): String {
+    val hidden = ui.showHidden
+    val count by produceState<Int?>(null, item.ref, hidden, ui.generation) {
+        value = withContext(Dispatchers.IO) {
+            File(item.ref).list()?.count { visibleInList(it, hidden) }
+        }
+    }
+    return (count?.let { tr("$it உருப்படிகள்", "$it items") + " · " } ?: "") + dateText(item.modified)
 }
