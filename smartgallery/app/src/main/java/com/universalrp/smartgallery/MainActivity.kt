@@ -121,8 +121,15 @@ internal val Tamil = compositionLocalOf { false }
     val restricted = permissions.take(2).any { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
     Onboarding(permissions, restricted) { revision++ }
     val access = rememberLauncherForActivityResult(RequestMultiplePermissions()) { revision++ }
+    var afterTrash by rememberSaveable { mutableStateOf<String?>(null) }
     val trash = rememberLauncherForActivityResult(StartIntentSenderForResult()) {
-        if (it.resultCode == android.app.Activity.RESULT_OK) { opened = null; revision++ }
+        if (it.resultCode == android.app.Activity.RESULT_OK) {
+            val removed = opened
+            opened = afterTrash
+            shots = shots?.filterNot { item -> item.id == removed }
+            revision++
+        }
+        afterTrash = null
     }
     val names = listOf(tr("Media", "ஊடகம்"), tr("Albums", "ஆல்பம்"), tr("Favourites", "விருப்பம்"), tr("Library", "தொகுப்பு"))
     val icons = listOf(Icons.Default.Home, Icons.Default.List, Icons.Default.Favorite, Icons.Default.Star)
@@ -183,6 +190,7 @@ internal val Tamil = compositionLocalOf { false }
                 }, {
                     if (Build.VERSION.SDK_INT >= 30) try {
                         val request = MediaStore.createTrashRequest(contentResolver, listOf(shot.uri), category != 9)
+                        afterTrash = items.neighbourAfterRemoval(current)?.id
                         trash.launch(IntentSenderRequest.Builder(request).build())
                     } catch (_: Exception) { Toast.makeText(this@Browser, "Trash unavailable", Toast.LENGTH_SHORT).show() }
                 }, { revision++ })
@@ -282,3 +290,7 @@ internal val Tamil = compositionLocalOf { false }
         }
     }
 }
+
+// Use the active album/search order, not the unfiltered MediaStore index.
+internal fun <T> List<T>.neighbourAfterRemoval(index: Int): T? =
+    getOrNull(index + 1) ?: getOrNull(index - 1)

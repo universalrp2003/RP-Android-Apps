@@ -69,6 +69,7 @@ class GalleryTest {
             }
             swipe(true, shots[1].name)
             swipe(false, shots[0].name)
+            ui.onNodeWithContentDescription("Move to trash").assertIsDisplayed().assertIsEnabled()
             ui.onNodeWithContentDescription("Set wallpaper").performClick()
             ui.onNodeWithText("Home screen").assertExists()
             ui.onNodeWithText("Lock screen").assertExists()

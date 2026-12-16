@@ -30,7 +30,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
-@Composable internal fun WallpaperMenu(image: Bitmap?, pause: () -> Unit) {
+@Composable internal fun WallpaperMenu(image: Bitmap?, pause: () -> Unit, share: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var visible by remember { mutableStateOf(false) }
@@ -40,6 +40,9 @@ import kotlin.math.roundToInt
     Box {
         IconButton({ pause(); visible = true }, enabled = !busy) { Icon(Icons.Default.MoreVert, tr("Set wallpaper", "பின்னணி அமை")) }
         DropdownMenu(visible, { visible = false }) {
+            DropdownMenuItem({ Text(tr("Private share", "பாதுகாப்பாகப் பகிர்")) }, enabled = image != null,
+                onClick = { visible = false; share() })
+            HorizontalDivider()
             Text(tr("Set as wallpaper", "பின்னணி அமை"), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.primary)
             val home = WallpaperManager.FLAG_SYSTEM
             val lock = WallpaperManager.FLAG_LOCK

@@ -86,7 +86,9 @@ import kotlinx.coroutines.*
                 Text(shot.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
             }
             IconButton({ playing = false; info = true }) { Icon(Icons.Default.Info, tr("Details", "விவரம்")) }
-            if (!shot.video && !restoring) WallpaperMenu(bitmap) { playing = false }
+            if (!shot.video && !restoring) WallpaperMenu(bitmap, { playing = false }, {
+                bitmap?.let { image -> scope.launch { host.cleanShare(image) } }
+            })
         }
         if (info) PhotoDetails(shot, index, items.size, { info = false }) { page -> scope.launch { pager.scrollToPage(page) } }
         HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f), beyondViewportPageCount = 1,
@@ -130,7 +132,7 @@ import kotlinx.coroutines.*
             }
         }
         if (restoring) Button(trash, Modifier.fillMaxWidth()) { Text(tr("Restore", "மீட்டெடு")) }
-        else Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+        else Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             IconButton({
                 val send = Intent(Intent.ACTION_SEND).setType(shot.type).putExtra(Intent.EXTRA_STREAM, shot.uri)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -140,12 +142,11 @@ import kotlinx.coroutines.*
                 Icon(if (starred) Icons.Default.Favorite else Icons.Default.FavoriteBorder, tr("Favourite", "விருப்பம்"))
             }
             if (!shot.video && Build.VERSION.SDK_INT >= 29) IconButton({ playing = false; edit = true }, enabled = bitmap != null) { Icon(Icons.Default.Edit, tr("Edit", "திருத்து")) }
-            bitmap?.let { image ->
-                IconButton({ playing = !playing }) { Icon(if (playing) Icons.Default.Close else Icons.Default.PlayArrow, tr("Slideshow", "படத் தொடர்")) }
-                IconButton({ playing = false; host.protect(image, scope) }) { Icon(Icons.Default.Lock, tr("Encrypt JPEG copy", "மறையாக்க நகல்")) }
-                TextButton({ playing = false; scope.launch { host.cleanShare(image) } }) { Text(tr("Private share", "பாதுகாப்பாகப் பகிர்")) }
+            if (!shot.video) {
+                IconButton({ playing = !playing }, enabled = bitmap != null) { Icon(if (playing) Icons.Default.Close else Icons.Default.PlayArrow, tr("Slideshow", "படத் தொடர்")) }
+                IconButton({ playing = false; bitmap?.let { host.protect(it, scope) } }, enabled = bitmap != null) { Icon(Icons.Default.Lock, tr("Encrypt JPEG copy", "மறையாக்க நகல்")) }
             }
-            if (Build.VERSION.SDK_INT >= 30) IconButton(trash) { Icon(Icons.Default.Delete, tr("Move to trash", "குப்பைக்கு நகர்த்து")) }
+            if (Build.VERSION.SDK_INT >= 30) IconButton({ playing = false; trash() }, enabled = !pager.isScrollInProgress) { Icon(Icons.Default.Delete, tr("Move to trash", "குப்பைக்கு நகர்த்து")) }
         }
     }
 }
