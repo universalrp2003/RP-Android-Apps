@@ -1,0 +1,41 @@
+{
+  "authorization": "Owner requested all 13 Gallery images in the Store and authorized publishing all.",
+  "run": 49771395048,
+  "source": "8271085ea1748a0ad0724e4f8dfe8127a01b0c93",
+  "workflow": ".github/workflows/store-027-candidate.yml",
+  "job": "Build and exercise signed Store 0.28 (candidate only)",
+  "steps": [
+    "Verify catalog, Store identity, localization and source contracts",
+    "Prepare private release signing identity",
+    "Test, lint and build Store 0.28 release APK",
+    "Verify APK package, version, signer and the catalog pins",
+    "Verify packaged galleries",
+    "Download and pin public Store 0.27 upgrade fixture",
+    "Enable Android 15 emulator",
+    "Exercise exact Store 0.28 update on Android 15",
+    "Upload Android 15 upgrade evidence",
+    "Recheck exact APK digest after emulator",
+    "Upload signed candidate only (no publication)"
+  ],
+  "artifact_id": 16986720595,
+  "artifact_name": "tamilan-store-0.28-signed-candidate",
+  "artifact_sha256": "4665fcf3ee9524b33630523f6264604e40f6f1d3a8d652e6da5a25afe01fba58",
+  "apk_sha256": "d6aab86f4b1ffa4f57455a685f1068392b50a9d102835df75ad048269eefee45",
+  "apk_bytes": 26074074,
+  "bundle": [
+    "Tamilan-Store-v0.28.apk",
+    "Tamilan-Store-v0.28.apk.sha256"
+  ],
+  "physical_device_test": false,
+  "package": "com.universalrp.tamilanstore",
+  "version": "0.28",
+  "version_code": 30,
+  "tag": "tamilan-store-v0.28",
+  "apk_name": "Tamilan-Store-v0.28.apk",
+  "title": "Tamilan Store 0.28",
+  "notes": "releases/tamilan-store-v0.28.md",
+  "candidate_run": 49771395048,
+  "owner_authorized": true,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "emulator_candidate_test": true
+}
