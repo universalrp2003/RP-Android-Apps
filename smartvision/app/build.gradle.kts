@@ -44,9 +44,9 @@ android {
         minSdk = 26
         ndk { abiFilters.add("arm64-v8a") }
         targetSdk = 36
-        versionCode = 4
+        versionCode = 5
         manifestPlaceholders["visionLabel"] = if(project.hasProperty("lite")) "RP Smart Vision Lite" else "RP Smart Vision AI"
-        versionName = "0.4"
+        versionName = "0.5"
         if (project.hasProperty("lite")) applicationIdSuffix = ".lite"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -79,6 +79,7 @@ android {
 }
 
 dependencies {
+    implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
     implementation("org.tensorflow:tensorflow-lite:2.14.0")
     implementation("org.tensorflow:tensorflow-lite-task-vision:0.4.4")
     implementation("com.google.zxing:core:3.5.3")

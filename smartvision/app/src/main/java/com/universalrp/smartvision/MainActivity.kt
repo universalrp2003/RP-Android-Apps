@@ -123,6 +123,7 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
         var simple by remember{mutableStateOf(prefs.getBoolean("simple",false))}
         var models by remember{mutableStateOf(false)}
         var hint by remember{mutableStateOf("")}
+        val pages=remember{mutableStateListOf<String>()}
         var lastPage by remember{mutableStateOf("")}
         var resumeReader by remember{mutableStateOf(false)}
         var expanded by remember{mutableStateOf(false)}
@@ -285,7 +286,7 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
         }}
         if(voices) Voices(ta,{say(if(ta) "வணக்கம். அறிவுக் கண்" else "Smart Vision is ready",ta,rate)},{stopSpeech()}){voices=false}
         if(studio && image!=null) Studio(image,result.objects){studio=false}
-        if(ocr && image!=null) ReadText(image,{text->say(text,text.any{it.code in 0xB80..0xBFF},rate)},{stopSpeech()},{local.busy||voice?.isSpeaking==true},tool==Tool.READER){ocr=false;if(resumeReader){resumeReader=false;still=null;live=true;page=true}}
+        if(ocr && image!=null) ReadText(image,{text->say(text,text.any{it.code in 0xB80..0xBFF},rate)},{stopSpeech()},{local.busy||voice?.isSpeaking==true},tool==Tool.READER,pages){ocr=false;if(resumeReader){resumeReader=false;still=null;live=true;page=true}}
         if(models) Models({models=false;voices=true}){models=false}
         fun home(){lastPage="";resumeReader=false;live=false;still=null;auto=false;page=false;scanCode=false;tool=null;query="";hint="";expanded=false;focus=false;error="";stopSpeech();mic?.cancel()}
         BackHandler(tool!=null){home()}

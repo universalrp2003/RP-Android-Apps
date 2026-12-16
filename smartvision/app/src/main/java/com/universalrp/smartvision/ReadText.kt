@@ -1,9 +1,8 @@
 package com.universalrp.smartvision
 
 import android.graphics.Bitmap
-import android.webkit.*
+import android.content.Context
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -11,78 +10,70 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import kotlinx.coroutines.delay
-import org.json.JSONArray
-import java.io.ByteArrayOutputStream
+import kotlinx.coroutines.*
+import java.io.File
+import java.util.zip.GZIPInputStream
+import com.googlecode.tesseract.android.TessBaseAPI
 
-@Suppress("SetJavaScriptEnabled")
-@Composable internal fun ReadText(photo: Bitmap, speak: (String)->Unit, stop:()->Unit, busy:()->Boolean, autoplay:Boolean=false, close: () -> Unit) {
-    var result by remember { mutableStateOf<String?>(null) }
-    var web by remember { mutableStateOf<WebView?>(null) }
-    val clipboard = LocalClipboardManager.current
-    LaunchedEffect(web) {
-        val engine = web ?: return@LaunchedEffect
-        repeat(180) {
-            delay(500)
-            if (result != null) return@LaunchedEffect
-            engine.evaluateJavascript("[window.result]") { json ->
-                runCatching { JSONArray(json).optString(0, "") }.getOrNull()?.takeIf { it.isNotBlank() && it != "null" }?.let { result = it }
-            }
+private val ocrLock=Any()
+private fun recognize(ctx:Context,b:Bitmap,lang:String,mode:Int)=synchronized(ocrLock){
+    val root=File(ctx.filesDir,"reader");val data=File(root,"tessdata");data.mkdirs()
+    for(code in lang.split('+')){
+        val target=File(data,"$code.traineddata")
+        if(!target.exists()){
+            val tmp=File(data,"$code.part")
+            GZIPInputStream(ctx.assets.open("ocr/$code.traineddata.gz.bin")).use{input->tmp.outputStream().use{input.copyTo(it)}}
+            check(tmp.renameTo(target))
         }
-        if (result == null) result = "OCR timed out"
     }
-    var index by remember {mutableIntStateOf(0)}
-    var reading by remember {mutableStateOf(false)}
-    val lines=remember(result){result.orEmpty().split(Regex("(?<=[.!?])\\s+|\\n+")).filter{it.isNotBlank()}}
-    LaunchedEffect(result){if(autoplay && !result.isNullOrBlank() && result!="OCR timed out") reading=true}
+    val api=TessBaseAPI()
+    try{
+        check(api.init(root.absolutePath,lang))
+        api.setPageSegMode(mode)
+        api.setImage(b)
+        val text=api.getUTF8Text().orEmpty().trim()
+        text to api.meanConfidence()
+    }finally{api.recycle()}
+}
+@Composable internal fun ReadText(photo:Bitmap,speak:(String)->Unit,stop:()->Unit,busy:()->Boolean,autoplay:Boolean=false,pages:MutableList<String>,close:()->Unit){
     val ctx=androidx.compose.ui.platform.LocalContext.current
-    val save=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/plain")){uri-> if(uri!=null) runCatching{ctx.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use{it.write(result.orEmpty())}} }
-    DisposableEffect(Unit){onDispose{stop()}}
-    LaunchedEffect(reading,index){
-        if(reading && index in lines.indices){
-            speak(lines[index]);delay(650)
-            while(busy())delay(250)
-            if(index<lines.lastIndex)index++ else reading=false
-        }
+    val prefs=ctx.getSharedPreferences("vision",0)
+    val clipboard=LocalClipboardManager.current
+    var book by remember{mutableStateOf(false)}
+    var result by remember{mutableStateOf<String?>(null)}
+    var confidence by remember{mutableIntStateOf(0)}
+    var index by remember{mutableIntStateOf(0)}
+    var reading by remember{mutableStateOf(false)}
+    val warning=tr("Unclear. Move closer or select one column.","உரை தெளிவில்லை. ஒரு பத்தியை மட்டும் காட்டவும்.")
+    val failed=tr("OCR failed. Try another image.","உரை படிக்க முடியவில்லை.")
+    LaunchedEffect(photo){
+        try{
+            val pair=withContext(Dispatchers.Default){recognize(ctx,photo,prefs.getString("ocrLang","tam")!!,prefs.getInt("layout",3))}
+            confidence=pair.second;result=pair.first
+            if(autoplay){if(confidence>=75 && pair.first.isNotBlank())reading=true else speak(warning)}
+        }catch(e:CancellationException){throw e}catch(_:Exception){result="";speak(failed)}catch(_:LinkageError){result="";speak(failed)}
     }
-    AlertDialog(close, title = { Text(tr("Copy text · தமிழ் / English", "உரையை நகலெடு")) }, text = {
-        Column(Modifier.verticalScroll(rememberScrollState())) {
-            if (result == null) {
-                LinearProgressIndicator()
-                AndroidView(factory = { context -> WebView(context).apply {
-                    settings.allowFileAccess = false
-                    settings.allowContentAccess = false
-                    settings.javaScriptEnabled = true
-                    webViewClient = object : WebViewClient() {
-                        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
-                        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
-                            val path = request.url.lastPathSegment.orEmpty()
-                            val allowed = setOf("worker.min.js", "tesseract.min.js", "tesseract-core-lstm.wasm.js", "eng.traineddata.gz.bin", "tam.traineddata.gz.bin")
-                            val bytes = when {
-                                request.url.host != "gallery.invalid" -> null
-                                path == "read.html" -> context.assets.open(path)
-                                path == "photo.jpg" -> ByteArrayOutputStream().apply { photo.compress(Bitmap.CompressFormat.JPEG,95,this) }.toByteArray().inputStream()
-                                path in allowed -> context.assets.open("ocr/$path")
-                                else -> null
-                            }
-                            val mime = when { path.endsWith("js") -> "application/javascript"; path.endsWith("html") -> "text/html"; else -> "application/octet-stream" }
-                            return WebResourceResponse(mime, null, bytes)
-                        }
-                    }
-                    loadUrl("https://gallery.invalid/read.html")
-                    web = this
-                } }, modifier = Modifier.size(1.dp), onRelease = { web = null; it.destroy() }, update = {})
-            } else {
-                Row(Modifier.horizontalScroll(rememberScrollState())){
-                    Button({if(reading) stop();reading=!reading}){Text(if(reading) "Pause / நிறுத்து" else "Read / படி")}
-                    TextButton({reading=false;stop();index=(index-1).coerceAtLeast(0)}){Text("←")}
-                    TextButton({reading=false;lines.getOrNull(index)?.let(speak)}){Text("Repeat / மீண்டும்")}
-                    TextButton({save.launch("Page.txt")}){Text("TXT")}
-                }
-                lines.forEachIndexed{i,line-> Text(line,Modifier.fillMaxWidth().clickable{stop();reading=false;index=i}.padding(5.dp),color=if(i==index)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)}
+    val text=if(book)pages.joinToString("\n\n") else result.orEmpty()
+    val lines=remember(text){text.split(Regex("(?<=[.!?])\\s+|\\n+")).filter{it.isNotBlank()}}
+    val save=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/plain")){uri->if(uri!=null)runCatching{ctx.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use{it.write(text)}}}
+    DisposableEffect(Unit){onDispose{stop()}}
+    LaunchedEffect(reading,index){if(reading && index in lines.indices){speak(lines[index]);delay(700);while(busy())delay(250);if(index<lines.lastIndex)index++ else reading=false}}
+    AlertDialog(close,title={Text(tr("Reader","உரை வாசிப்பு"))},text={Column{
+        if(result==null) LinearProgressIndicator() else {
+            if(confidence<75||text.isBlank())Text(warning,color=MaterialTheme.colorScheme.error)
+            Text("OCR • $confidence%")
+            Row(Modifier.horizontalScroll(rememberScrollState())){
+                Button({if(reading)stop();reading=!reading},enabled=lines.isNotEmpty()){Text(if(reading)tr("Pause","நிறுத்து") else tr("Read","படி"))}
+                TextButton({reading=false;stop();index=(index-1).coerceAtLeast(0)}){Text(tr("Previous","முந்தையது"))}
+                TextButton({reading=false;lines.getOrNull(index)?.let(speak)}){Text(tr("Repeat","மீண்டும்"))}
+                TextButton({save.launch("Pages.txt")}){Text("TXT")}
             }
+            Row(Modifier.horizontalScroll(rememberScrollState())){
+                TextButton({pages.add(text)},enabled=!book&&text.isNotBlank()&&pages.lastOrNull()!=text){Text(tr("Add page","சேர்"))}
+                TextButton({stop();reading=false;book=!book;index=0},enabled=pages.isNotEmpty()){Text(if(book)tr("Page","பக்கம்") else tr("Book","நூல்")+" ${pages.size}")}
+                TextButton({stop();reading=false;pages.removeAt(pages.lastIndex);index=0;if(pages.isEmpty())book=false},enabled=pages.isNotEmpty()){Text(tr("Undo","மீளமை"))}
+            }
+            Column(Modifier.weight(1f,false).verticalScroll(rememberScrollState())){lines.forEachIndexed{i,line->Text(line,Modifier.fillMaxWidth().clickable{stop();reading=false;index=i}.padding(6.dp),color=if(index==i)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)}}
         }
-    }, confirmButton = { TextButton({ clipboard.setText(AnnotatedString(result.orEmpty())); close() }, enabled = result != null) { Text(tr("Copy", "நகல்")) } },
-        dismissButton = { TextButton(close) { Text(tr("Close", "மூடு")) } })
+    }},confirmButton={TextButton({clipboard.setText(AnnotatedString(text))},enabled=text.isNotBlank()){Text(tr("Copy","நகல்"))}},dismissButton={TextButton(close){Text(tr("Close","மூடு"))}})
 }
