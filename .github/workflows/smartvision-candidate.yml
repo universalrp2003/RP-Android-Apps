@@ -49,6 +49,7 @@ jobs:
           grep -q "assets/voices/ta_IN-ValluvaNeural-medium.onnx$" entries.txt
           grep -q "assets/voices/vits-piper-en_US-lessac-medium.tar.bz2$" entries.txt
           grep -q "lib/arm64-v8a/libsherpa-onnx-jni.so" entries.txt
+          for asset in objects.tflite tiny-encoder.int8.onnx tiny-decoder.int8.onnx tiny-tokens.txt; do grep -Fxq "assets/$asset" entries.txt; done
           rm entries.txt
           sha256sum RP-Smart-Vision-AI-v0.3.apk > RP-Smart-Vision-AI-v0.3.apk.sha256
           echo "::notice::$(cat RP-Smart-Vision-AI-v0.3.apk.sha256) $(stat -c %s RP-Smart-Vision-AI-v0.3.apk) bytes"

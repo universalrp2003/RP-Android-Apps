@@ -41,7 +41,8 @@ assert len(list(voices.iterdir()))==4
 
 def fetch(url, dest):
     subprocess.run(['curl','-fsSL','--retry','2','--proto','=https','--proto-redir','=https',url,'-o',str(dest)],check=True)
-    print('::notice::'+dest.name+' '+hashlib.sha256(dest.read_bytes()).hexdigest(),flush=True)
+    pins={'objects.tflite':'2e04c53bfeac0ac2a30c057c7e2a777594ce39baaac35a92f74fb1e8c4fc4e0b', 'tiny.tar.bz2':'c46116994e539aa165266d96b325252728429c12535eb9d8b6a2b10f129e66b1'}
+    if hashlib.sha256(dest.read_bytes()).hexdigest()!=pins[dest.name]: raise ValueError(dest.name)
 archive=root.parent.parent/'tiny.tar.bz2'
 fetch('https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-tiny.tar.bz2',archive)
 assert archive.stat().st_size==116204861

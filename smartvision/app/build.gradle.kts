@@ -38,7 +38,7 @@ android {
     compileSdk = 36
     ndkVersion = "27.2.12479018"
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
-    androidResources { noCompress += "cact" }
+    androidResources { noCompress += listOf("cact","tflite","onnx") }
     defaultConfig {
         applicationId = "com.universalrp.smartvision"
         minSdk = 26
