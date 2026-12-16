@@ -2,6 +2,8 @@
 
 ## Current releases and updates
 
+- **Smart Gallery 0.7** — [Download APK](https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-gallery-v0.7/Smart-Gallery-v0.7.apk) · [Complete English and Tamil guide](releases/smart-gallery-v0.7.md) · [Source](smartgallery/)
+
 - **Smart File Manager 0.9** — Home vault, optional built-in viewers, storage analyser, duplicate finder, Top 10 and encrypted ZIPs. [Release](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.9) · [Notes and source](docs/smart-file-manager.md).
 - **Daily Collection 1.0** — a separate daily ledger; it does not replace Weekly Money or import its backups. [Release](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-collection-v1.0) · [Guide and source](tools/daily_candidate/README.md). **Not tested on a physical phone.**
 - **Live Guard 3.19** — distinguishes severe-weather forecasts from confirmed cyclone reports. [Release notes](releases/live-guard-v3.19.md). **Not tested on a physical phone.**
