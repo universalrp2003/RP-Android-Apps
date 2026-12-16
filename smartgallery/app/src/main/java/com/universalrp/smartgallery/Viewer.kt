@@ -2,6 +2,7 @@ package com.universalrp.smartgallery
 
 import android.content.*
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color as Swatch
@@ -77,13 +78,15 @@ import kotlinx.coroutines.*
     }
     var immersive by remember { mutableStateOf(false) }
     DisposableEffect(immersive) {
+        val previous = host.window.decorView.keepScreenOn
+        if (prefs.getBoolean("awake",false)) host.window.decorView.keepScreenOn = true
         val bars = androidx.core.view.WindowCompat.getInsetsController(host.window, host.window.decorView)
         val mask = androidx.core.view.WindowInsetsCompat.Type.systemBars()
         if (immersive) {
             bars.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             bars.hide(mask)
         }
-        onDispose { bars.show(mask) }
+        onDispose { bars.show(mask); host.window.decorView.keepScreenOn = previous }
     }
     BackHandler(immersive) { immersive = false }
     if (edit && bitmap != null) {
@@ -97,7 +100,7 @@ import kotlinx.coroutines.*
                 Text(shot.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
             }
             IconButton({ playing = false; info = true }) { Icon(Icons.Default.Info, tr("Details", "விவரம்")) }
-            if (!shot.video && !restoring) WallpaperMenu(bitmap, { playing = false }, {
+            if (!shot.video && !restoring) host.WallpaperMenu(shot, refresh, bitmap, { playing = false }, {
                 bitmap?.let { image -> scope.launch { host.cleanShare(image) } }
             })
         }
@@ -122,7 +125,7 @@ import kotlinx.coroutines.*
                 when {
                     entry.video && active -> host.Movie(entry, refresh)
                     image != null -> ViewerBitmap(image, entry.name, if (active) "photo" else "neighbour",
-                        if (active) zoom else 1f, { if (active) zoom = it }) { immersive = !immersive }
+                        if (active) zoom else 1f, { if (active) zoom = it }, prefs.getFloat("zoom",2.5f), { open(null) }) { immersive = !immersive }
                     error -> Text(tr("Cannot display this file", "கோப்பைக் காட்ட முடியவில்லை"))
                     else -> coil.compose.AsyncImage(remember(entry) {
                         ImageRequest.Builder(host).data(entry.uri).size(320).memoryCacheKey("${entry.id}:${entry.modified}").build()
@@ -162,7 +165,7 @@ internal data class Adjust(val turns: Int = 0, val flip: Boolean = false, val sq
     val light: Float = 0f, val saturation: Float = 1f, val contrast: Float = 1f, val warmth: Float = 0f,
     val tilt: Float = 0f, val cropX: ClosedFloatingPointRange<Float> = 0f..1f,
     val cropY: ClosedFloatingPointRange<Float> = 0f..1f, val caption: String = "", val ink: Int = Color.WHITE,
-    val position: Offset = Offset(.5f,.5f), val font: Float = .08f, val strokes: List<Stroke> = emptyList())
+    val position: Offset = Offset(.5f,.5f), val font: Float = .08f, val strokes: List<Stroke> = emptyList(), val quad: List<Offset> = corners)
 
 internal data class Stroke(val points: List<Offset>, val color: Int, val width: Float, val tool: Int, val strength: Float = .025f)
 
@@ -179,6 +182,11 @@ internal fun Adjust.render(source: Bitmap): Bitmap {
     }
     Canvas(target).apply {
         drawColor(Color.BLACK)
+        if (quad != corners) {
+            fun coords(ps: List<Offset>) = FloatArray(8) { if (it % 2 == 0) ps[it/2].x*width else ps[it/2].y*height }
+            val warp = Matrix()
+            if (warp.setPolyToPoly(coords(quad),0,coords(corners),0,4)) concat(warp)
+        }
         translate(width / 2f, height / 2f)
         rotate(90f * turns + tilt)
         if (flip) scale(-1f, 1f)
@@ -238,7 +246,9 @@ internal fun ContentResolver.saveCopy(bitmap: Bitmap, quality: Int = 95, targetK
 
 @Composable private fun ColumnScope.Editor(shot: Shot, source: Bitmap, close: () -> Unit, refresh: () -> Unit) {
     val context = LocalContext.current
-    var adjust by remember { mutableStateOf(Adjust()) }
+    val history = remember { History() }
+    var adjust by history
+    var before by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val saved = tr("Copy saved in Pictures/Smart Gallery", "நகல் சேமிக்கப்பட்டது")
@@ -248,10 +258,12 @@ internal fun ContentResolver.saveCopy(bitmap: Bitmap, quality: Int = 95, targetK
         Bitmap.createScaledBitmap(source, (source.width * scale).toInt().coerceAtLeast(1), (source.height * scale).toInt().coerceAtLeast(1), true)
     }
     var tool by remember { mutableIntStateOf(1) }
-    val previewSpec = if (tool == 1) adjust.copy(cropX = 0f..1f, cropY = 0f..1f, caption = "", strokes = emptyList()) else adjust
+    val previewSpec = if (tool == 10) adjust.copy(quad=corners,cropX=0f..1f,cropY=0f..1f,caption="",strokes=emptyList()) else if (tool == 1) adjust.copy(cropX = 0f..1f, cropY = 0f..1f, caption = "", strokes = emptyList()) else adjust
     val preview by produceState(small, previewSpec) {
         value = withContext(Dispatchers.Default) { previewSpec.render(small) }
     }
+    var keepDate by remember { mutableStateOf(false) }
+    var keepCamera by remember { mutableStateOf(false) }
     var full by remember { mutableStateOf(false) }
     var quality by remember { mutableIntStateOf(95) }
     var target by remember { mutableIntStateOf(0) }
@@ -263,6 +275,8 @@ internal fun ContentResolver.saveCopy(bitmap: Bitmap, quality: Int = 95, targetK
         if (Build.VERSION.SDK_INT < 29 || busy) return
         val spec = adjust
         val original = full
+        val preserveDate = keepDate
+        val preserveCamera = keepCamera
         val q = quality
         val kb = target
         busy = true
@@ -270,7 +284,7 @@ internal fun ContentResolver.saveCopy(bitmap: Bitmap, quality: Int = 95, targetK
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
                     val output = spec.render(if (original) host.original(shot, source) else source)
-                    if (replace) host.overwrite(shot, output) else context.contentResolver.saveCopy(output, q, kb)
+                    if (replace) host.overwrite(shot, output, preserveDate, preserveCamera) else context.contentResolver.saveCopy(output, q, kb)
                 }.isSuccess
             }
             busy = false
@@ -286,7 +300,7 @@ internal fun ContentResolver.saveCopy(bitmap: Bitmap, quality: Int = 95, targetK
         if (it.resultCode == android.app.Activity.RESULT_OK) save(true)
     }
     if (warning) AlertDialog({ warning = false }, title = { Text(tr("Replace original?", "அசலை மாற்றவா?")) },
-        text = { Text(tr("This permanently replaces the file with a flattened image at the selected resolution (standard: up to 3072 px). Metadata and transparency are lost. Save a copy first if needed.",
+        text = { Text(tr("This permanently replaces the file with a flattened image at the selected resolution (standard: up to 3072 px). GPS, unselected metadata and transparency are lost. Save a copy first if needed.",
             "அசல், மெட்டாடேட்டா மற்றும் வெளிப்படைத்தன்மை இழக்கப்படும். அதிகபட்சம் 3072 px. முதலில் நகல் சேமிக்கவும்.")) },
         confirmButton = { TextButton({
             warning = false
@@ -304,10 +318,20 @@ internal fun ContentResolver.saveCopy(bitmap: Bitmap, quality: Int = 95, targetK
         }
         Button({ save(false) }, enabled = !busy) { Text(tr("Save copy", "நகல் சேமி")) }
     }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        TextButton(history::undo,enabled = history.canUndo) { Text(tr("Undo edit","மீட்டெடு")) }
+        TextButton(history::redo,enabled = history.canRedo) { Text(tr("Redo","மீண்டும்")) }
+        Text(tr("Hold · Before","அசலைப் பார்க்க அழுத்தவும்"),Modifier.pointerInput(Unit) {
+            detectTapGestures(onPress = {
+                before = true; try { tryAwaitRelease() } finally { before = false }
+            })
+        }.padding(12.dp),color = MaterialTheme.colorScheme.primary)
+    }
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(6.dp), contentAlignment = Alignment.Center) {
-        val ratio = preview.width.toFloat() / preview.height
+        val shown = if (before) small else preview
+        val ratio = shown.width.toFloat() / shown.height
         val width = minOf(maxWidth, maxHeight * ratio)
-        Image(preview.asImageBitmap(), null, Modifier.size(width, width / ratio).pointerInput(tool) {
+        Image(shown.asImageBitmap(), null, Modifier.size(width, width / ratio).pointerInput(tool) {
             fun point(p: Offset) = Offset((p.x / size.width).coerceIn(0f,1f), (p.y / size.height).coerceIn(0f,1f))
             if (tool in 3..8) detectDragGestures(onDragStart = {
                 if (tool == 3) adjust = adjust.copy(position = point(it))
@@ -321,12 +345,13 @@ internal fun ContentResolver.saveCopy(bitmap: Bitmap, quality: Int = 95, targetK
                 }
             }
         })
-        if (tool == 1) CropFrame(Modifier.size(width, width / ratio), adjust) { adjust = it }
+        if (!before && tool == 10) Quad(Modifier.size(width,width/ratio),adjust.quad) { adjust=adjust.copy(quad=it) }
+        if (!before && tool == 1) CropFrame(Modifier.size(width, width / ratio), adjust) { adjust = it }
     }
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(tr("Transform", "மாற்றம்"), tr("Free crop", "விருப்ப வெட்டு"), tr("Adjust", "சீரமை"), tr("Text", "உரை"),
             tr("Draw", "வரை"), tr("Box", "பெட்டி"), tr("Redact", "மறை"), tr("Blur", "மங்கல்"),
-            tr("Pixelate", "பிக்சல்"), tr("Export", "ஏற்றுமதி")).forEachIndexed { i, label ->
+            tr("Pixelate", "பிக்சல்"), tr("Export", "ஏற்றுமதி"), tr("Perspective", "கோணம்")).forEachIndexed { i, label ->
             FilterChip(tool == i, { tool = i }, { Text(label) })
         }
     }
@@ -365,12 +390,23 @@ internal fun ContentResolver.saveCopy(bitmap: Bitmap, quality: Int = 95, targetK
                 Text(tr("Saturation", "வண்ணச் செறிவு")); Slider(adjust.saturation, { adjust = adjust.copy(saturation = it) }, valueRange = 0f..2f)
                 Text(tr("Warmth", "வெப்பம்")); Slider(adjust.warmth, { adjust = adjust.copy(warmth = it) }, valueRange = -90f..90f)
             }
+            10 -> {
+                Text(tr("Drag the four corners to the edges of your document.","ஆவணத்தின் நான்கு மூலைகளையும் தேர்ந்தெடுக்கவும்."))
+                Button({ tool=0 }) { Text(tr("Apply perspective","பயன்படுத்து")) }
+            }
             9 -> {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("Original resolution", "அசல் அளவு"), Modifier.weight(1f))
                     Switch(full, { full = it })
                 }
                 Text(tr("Standard: up to 3072 px. Copies are JPEG; transparency becomes black. Size targets can reduce resolution.", "சாதாரண அளவு 3072 px வரை. JPEG நகல்கள். சுருக்கம் அளவைக் குறைக்கலாம்."))
+                if (shot.type == "image/jpeg" && Build.VERSION.SDK_INT >= 30) {
+                    Text(tr("Replace: strip GPS and metadata. Optionally retain:","மாற்றுகையில் GPS நீக்கப்படும். தக்கவைக்க:"))
+                    Row {
+                        FilterChip(keepDate,{ keepDate=!keepDate },{ Text(tr("Date","தேதி")) })
+                        FilterChip(keepCamera,{ keepCamera=!keepCamera },{ Text(tr("Camera","கேமரா")) })
+                    }
+                }
                 Text(tr("Copy quality", "நகல் தரம்") + " · $quality%")
                 Slider(quality.toFloat(), { quality = it.toInt() }, valueRange = 30f..100f)
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
@@ -408,7 +444,7 @@ internal fun ContentResolver.saveCopy(bitmap: Bitmap, quality: Int = 95, targetK
     }
 }
 
-private fun MainActivity.overwrite(shot: Shot, image: Bitmap) {
+private fun MainActivity.overwrite(shot: Shot, image: Bitmap, date: Boolean, camera: Boolean) {
     val backup = File.createTempFile("original", ".bak", noBackupFilesDir)
     val encoded = File.createTempFile("edit", ".tmp", cacheDir)
     var retain = false
@@ -417,6 +453,15 @@ private fun MainActivity.overwrite(shot: Shot, image: Bitmap) {
         encoded.outputStream().use { check(image.compress(format, 95, it)) }
         checkNotNull(contentResolver.openInputStream(shot.uri)).use { input -> backup.outputStream().use { input.copyTo(it) } }
         check(backup.length() == shot.bytes && shot.bytes > 0)
+        if (shot.type == "image/jpeg" && (date || camera)) {
+            val src = androidx.exifinterface.media.ExifInterface(backup)
+            val dst = androidx.exifinterface.media.ExifInterface(encoded)
+            val names = mutableListOf<String>()
+            if (date) names.addAll(listOf("DateTimeOriginal","OffsetTimeOriginal","DateTimeDigitized"))
+            if (camera) names.addAll(listOf("Make","Model","FNumber","FocalLength","ExposureTime","PhotographicSensitivity","LensModel"))
+            for (name in names) src.getAttribute(name)?.let { dst.setAttribute(name,it) }
+            dst.saveAttributes()
+        }
         fun write(file: File) {
             checkNotNull(contentResolver.openOutputStream(shot.uri, "wt")).use { out -> file.inputStream().use { it.copyTo(out) } }
         }

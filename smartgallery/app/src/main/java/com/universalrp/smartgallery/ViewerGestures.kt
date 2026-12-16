@@ -18,8 +18,9 @@ import android.graphics.Bitmap
 
 /** Fit mode pages with one finger. A pinch or a pan never turns the page on release. */
 @Composable
-fun ViewerBitmap(bitmap: Bitmap, label: String, tag: String, zoom: Float, setZoom: (Float) -> Unit, toggle: () -> Unit) {
+fun ViewerBitmap(bitmap: Bitmap, label: String, tag: String, zoom: Float, setZoom: (Float) -> Unit, doubleZoom: Float, dismiss: () -> Unit, toggle: () -> Unit) {
     var pan by remember(label) { mutableStateOf(Offset.Zero) }
+    val close by rememberUpdatedState(dismiss)
     val tap by rememberUpdatedState(toggle)
     val scale by rememberUpdatedState(zoom)
     val change by rememberUpdatedState(setZoom)
@@ -31,7 +32,7 @@ fun ViewerBitmap(bitmap: Bitmap, label: String, tag: String, zoom: Float, setZoo
     }
     LaunchedEffect(zoom) { if (zoom == 1f) pan = Offset.Zero }
     Box(Modifier.fillMaxSize().clipToBounds().pointerInput(label) {
-        detectTapGestures(onTap = { tap() }, onDoubleTap = { pan = Offset.Zero; change(if (scale > 1f) 1f else 2.5f) })
+        detectTapGestures(onTap = { tap() }, onDoubleTap = { pan = Offset.Zero; change(if (scale > 1f) 1f else doubleZoom) })
     }.pointerInput(label) {
         awaitEachGesture {
             val start = awaitFirstDown(requireUnconsumed = false).position
@@ -51,6 +52,7 @@ fun ViewerBitmap(bitmap: Bitmap, label: String, tag: String, zoom: Float, setZoo
                     z = next
                     change(z)
                 }
+                if (paging && !finger.pressed && distance.y > 90.dp.toPx() && distance.y > kotlin.math.abs(distance.x)*1.6f && !finger.isConsumed) close()
                 if (!paging && (event.changes.size > 1 || distance.getDistance() > viewConfiguration.touchSlop)) {
                     event.changes.forEach { it.consume() }
                 }

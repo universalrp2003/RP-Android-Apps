@@ -11,6 +11,8 @@ def extract(name, version, digest, paths):
     with tarfile.open(fileobj=io.BytesIO(data)) as archive:
         for path in paths:
             target = path.split('/')[-1]
+            if target.endswith(".gz"):
+                target += ".bin"
             if 'LICENSE' in target:
                 target = leaf + '-' + target
             (root / target).write_bytes(archive.extractfile('package/' + path).read())

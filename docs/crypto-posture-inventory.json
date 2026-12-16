@@ -1,7 +1,7 @@
 {
   "_comment": "Machine-derived cryptographic posture inventory. Regenerate with python3 tools/crypto_posture_inventory.py --write; tools/tests/test_crypto_posture_inventory.py fails CI if this file and the source disagree. Facts come from the tree; only the classification tiers below are human judgements.",
   "schema": "rp-crypto-posture/1",
-  "derived_at_commit": "a81c889",
+  "derived_at_commit": "bc6f345",
   "purpose": "Action item 1 of the 2 Dec 2026 ONCD/NSA/CISA guidance, applied to this repository.",
   "context": "docs/investigations/2026-12-08-ai-news-screening.md",
   "read_this_first": [
@@ -17,11 +17,11 @@
     "The only MLS ciphersuite in the tree is X25519 + Ed25519 based, i.e. the 256-bit curve family that the December 2026 statements pointed at without naming.",
     "Long-lived data leaves the device on two paths: cloud HD voice text, and Secret Message / Phone to Phone sessions. Release downloads are already integrity-bound by digest and signer.",
     "Every HTTPS or WebSocket destination in production Kotlin is one of 98 distinct hosts, all classified in the tiers below; 13 of them are named in PRIVACY.md by hostname.",
-    "One exception to the TLS finding: 12 WebView references exist. WebView follows the Chromium stack, which has offered X25519MLKEM768 since Chrome 131, so a page opened in a WebView may already negotiate a hybrid key exchange while the app's own OkHttp and HttpURLConnection traffic does not. That asymmetry is why the inventory is derived rather than summarised."
+    "One exception to the TLS finding: 16 WebView references exist. WebView follows the Chromium stack, which has offered X25519MLKEM768 since Chrome 131, so a page opened in a WebView may already negotiate a hybrid key exchange while the app's own OkHttp and HttpURLConnection traffic does not. That asymmetry is why the inventory is derived rather than summarised."
   ],
   "facts": {
     "schema": "rp-crypto-posture/1",
-    "kotlin_files_scanned": 779,
+    "kotlin_files_scanned": 783,
     "module_count": 22,
     "min_sdk_values": {
       "26": [
@@ -113,10 +113,11 @@
         ]
       },
       "WebView": {
-        "occurrences": 12,
+        "occurrences": 16,
         "files": [
           "cleaner/src/main/java/com/universalrp/cleansweep/ui/DisasterWebPolicy.kt",
           "cleaner/src/main/java/com/universalrp/cleansweep/ui/DisasterWebWindow.kt",
+          "smartgallery/app/src/main/java/com/universalrp/smartgallery/ReadText.kt",
           "smsguard/src/main/java/com/universalrp/smsguard/engine/LinkSecurityScanner.kt"
         ]
       }

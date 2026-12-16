@@ -56,6 +56,10 @@ internal fun ContentResolver.organize(s: Shot, action: String, name: String) {
     var action by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
     var compare by remember { mutableStateOf(false) }
+    var studio by remember { mutableStateOf(false) }
+    var tags by remember { mutableStateOf(false) }
+    if (studio) Studio(chosen) { studio = false; done() }
+    if (tags) TagEditor(chosen) { tags = false; done() }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val failed = tr("Operation unavailable", "செயல்படுத்த இயலவில்லை")
@@ -85,6 +89,8 @@ internal fun ContentResolver.organize(s: Shot, action: String, name: String) {
         }) { Text(if (bin) tr("Restore", "மீட்டெடு") else tr("Trash", "குப்பை")) }
         if (!bin) {
             if (chosen.size == 2 && chosen.none { it.video }) OutlinedButton({ compare = true }) { Text(tr("Compare", "ஒப்பிடு")) }
+            if (Build.VERSION.SDK_INT >= 29 && chosen.none { it.video }) OutlinedButton({ studio = true }) { Text(tr("Studio", "ஸ்டுடியோ")) }
+            OutlinedButton({ tags = true }) { Text(tr("Tags", "குறிச்சொற்கள்")) }
             if (Build.VERSION.SDK_INT >= 29) OutlinedButton({ action = "copy"; name = "" }) { Text(tr("Copy", "நகல்")) }
             if (Build.VERSION.SDK_INT >= 30) {
                 OutlinedButton({ action = "move"; name = "" }) { Text(tr("Move", "நகர்த்து")) }

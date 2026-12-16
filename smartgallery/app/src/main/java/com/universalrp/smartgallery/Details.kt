@@ -30,10 +30,16 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
-@Composable internal fun WallpaperMenu(image: Bitmap?, pause: () -> Unit, share: () -> Unit) {
+@Composable internal fun MainActivity.WallpaperMenu(shot: Shot, refresh: () -> Unit, image: Bitmap?, pause: () -> Unit, share: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var visible by remember { mutableStateOf(false) }
+    var reading by remember { mutableStateOf(false) }
+    var studio by remember { mutableStateOf(false) }
+    var tags by remember { mutableStateOf(false) }
+    if (studio) Studio(listOf(shot)) { studio = false; refresh() }
+    if (tags) TagEditor(listOf(shot)) { tags = false; refresh() }
+    if (reading && image != null) ReadText(image) { reading = false }
     var busy by remember { mutableStateOf(false) }
     val success = tr("Wallpaper updated", "பின்னணி மாற்றப்பட்டது")
     val failure = tr("Could not change wallpaper on this device", "பின்னணியை மாற்ற இயலவில்லை")
@@ -42,6 +48,9 @@ import kotlin.math.roundToInt
         DropdownMenu(visible, { visible = false }) {
             DropdownMenuItem({ Text(tr("Private share", "பாதுகாப்பாகப் பகிர்")) }, enabled = image != null,
                 onClick = { visible = false; share() })
+            DropdownMenuItem({ Text(tr("Copy text (OCR)", "உரை நகல்")) }, enabled = image != null, onClick = { visible = false; reading = true })
+            if (Build.VERSION.SDK_INT >= 29) DropdownMenuItem({ Text(tr("Photo studio", "ஸ்டுடியோ")) }, onClick = { visible = false; studio = true })
+            DropdownMenuItem({ Text(tr("Tags", "குறிச்சொற்கள்")) }, onClick = { visible = false; tags = true })
             HorizontalDivider()
             Text(tr("Set as wallpaper", "பின்னணி அமை"), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.primary)
             val home = WallpaperManager.FLAG_SYSTEM

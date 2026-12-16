@@ -59,7 +59,7 @@ internal suspend fun ContentResolver.scan(shots: List<Shot>, category: Int): Lis
                 val key = runCatching { hash(s) }.getOrNull() ?: continue
                 sets.getOrPut(key) { mutableListOf() }.add(s)
             }
-            sets.values.filter { it.size > 1 }.forEach { result.addAll(it) }
+            sets.values.filter { it.size > 1 }.forEach { result.addAll(recommend(it)) }
         }
     } else {
         val clusters = mutableMapOf<Long, MutableList<Shot>>()
@@ -74,7 +74,15 @@ internal suspend fun ContentResolver.scan(shots: List<Shot>, category: Int): Lis
                 clusters.getOrPut(key) { mutableListOf() }.add(s)
             }
         }
-        clusters.values.filter { it.size > 1 }.forEach { result.addAll(it) }
+        clusters.values.filter { it.size > 1 }.forEach { result.addAll(recommend(it)) }
     }
     return result
+}
+
+private fun ContentResolver.recommend(group: List<Shot>): List<Shot> {
+    val ordered = group.sortedWith(compareByDescending<Shot> { it.pixels }.thenByDescending { it.bytes }.thenByDescending { it.modified })
+    val best = ordered.takeWhile { it.pixels == ordered.first().pixels }.maxBy { shot ->
+        if (shot.video) 0.0 else runCatching { sample(shot).second }.getOrDefault(0.0)
+    }
+    return listOf(best.copy(keep=true)) + ordered.filterNot { it == best }
 }

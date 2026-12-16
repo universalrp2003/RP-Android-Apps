@@ -52,6 +52,30 @@ class GalleryTest {
         }
     }
 
+    @Test fun offlineTextAndPrint() {
+        val image = Bitmap.createBitmap(1000,360,Bitmap.Config.ARGB_8888).apply { eraseColor(Color.WHITE) }
+        android.graphics.Canvas(image).drawText("SMART GALLERY",50f,200f,android.graphics.Paint(1).apply { color=Color.BLACK; textSize=88f })
+        val resolver = ui.activity.contentResolver
+        val uri = resolver.saveCopy(image)
+        try {
+            val shot = resolver.library().first { it.name.startsWith("SmartGallery_") }
+            val host = ui.activity
+            kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+                val sheet = host.composePrint(listOf(shot),LayoutSpec(mode=1))
+                Assert.assertEquals(1200,sheet.width)
+                Assert.assertEquals(1800,sheet.height)
+                Assert.assertEquals(2400,host.composePrint(listOf(shot,shot),LayoutSpec(mode=2)).width)
+            }
+            ui.activityRule.scenario.recreate()
+            ui.waitUntil(10000) { ui.onAllNodesWithContentDescription(shot.name).fetchSemanticsNodes().isNotEmpty() }
+            ui.onNodeWithContentDescription(shot.name).performClick()
+            ui.onNodeWithContentDescription("Set wallpaper").performClick()
+            ui.waitUntil(10000) { ui.onAllNodes(hasText("Copy text (OCR)") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+            ui.onNodeWithText("Copy text (OCR)").performClick()
+            ui.waitUntil(60000) { ui.onAllNodesWithText("SMART GALLERY",substring=true,ignoreCase=true).fetchSemanticsNodes().isNotEmpty() }
+        } finally { resolver.delete(uri,null,null) }
+    }
+
     @Test fun cropCaptionAndScan() {
         val source = Bitmap.createBitmap(200, 160, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLUE) }
         val edited = Adjust(cropX = .25f..0.75f, cropY = 0f..0.5f, caption = "Test", ink = Color.RED, font = .3f).render(source)
