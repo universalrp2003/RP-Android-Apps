@@ -372,7 +372,8 @@ class ScreensTest {
         tap("langEnglish")
         awaitThat { shows("Language") }
         rule.runOnUiThread { ui.home() }
-        awaitThat { shows("Storage") }
+        awaitThat { shows("Internal storage") }
+        assertFalse(shows("Storage"))
         tap("menu")
         tap("openAbout")
         await("aboutVersion")
@@ -387,7 +388,7 @@ class ScreensTest {
         tapScrolled("openGuide")
         awaitThat { shows("The permission it asks for") }
         rule.runOnUiThread { ui.home() }
-        tap("volume:primary")
+        tapScrolled("volume:primary")
         await("pathBar")
         rule.runOnUiThread { ui.access = false }
         await("grant")
