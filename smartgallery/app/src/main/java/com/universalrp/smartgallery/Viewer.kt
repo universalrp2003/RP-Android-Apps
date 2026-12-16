@@ -1,6 +1,15 @@
 package com.universalrp.smartgallery
 
 import android.content.*
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color as Swatch
+import android.graphics.Canvas
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.unit.Dp
+import java.io.File
 import android.graphics.*
 import android.graphics.drawable.BitmapDrawable
 import android.os.Build
@@ -44,13 +53,13 @@ import kotlinx.coroutines.*
         val bitmap by produceState<Bitmap?>(null, shot) {
             if (!shot.video) {
                 val request = ImageRequest.Builder(host).data(shot.uri).allowHardware(false)
-                    .size(3072, 3072).scale(Scale.FIT).build()
+                    .memoryCacheKey("full:${shot.id}:${shot.modified}").size(3072, 3072).scale(Scale.FIT).build()
                 value = (host.loader.execute(request).drawable as? BitmapDrawable)?.bitmap
                 error = value == null
             }
         }
         if (edit && bitmap != null) {
-            Editor(bitmap!!, { edit = false }, refresh)
+            Editor(shot, bitmap!!, { edit = false }, refresh)
         } else {
             BackHandler(zoom > 1f) { zoom = 1f }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -102,7 +111,12 @@ import kotlinx.coroutines.*
 }
 
 internal data class Adjust(val turns: Int = 0, val flip: Boolean = false, val square: Boolean = false,
-    val light: Float = 0f, val saturation: Float = 1f)
+    val light: Float = 0f, val saturation: Float = 1f, val contrast: Float = 1f, val warmth: Float = 0f,
+    val tilt: Float = 0f, val cropX: ClosedFloatingPointRange<Float> = 0f..1f,
+    val cropY: ClosedFloatingPointRange<Float> = 0f..1f, val caption: String = "", val ink: Int = Color.WHITE,
+    val position: Offset = Offset(.5f,.5f), val font: Float = .08f, val strokes: List<Stroke> = emptyList())
+
+internal data class Stroke(val points: List<Offset>, val color: Int, val width: Float, val tool: Int)
 
 internal fun Adjust.render(source: Bitmap): Bitmap {
     val side = minOf(source.width, source.height)
@@ -111,18 +125,47 @@ internal fun Adjust.render(source: Bitmap): Bitmap {
     val target = Bitmap.createBitmap(if (turns % 2 == 0) w else h, if (turns % 2 == 0) h else w, Bitmap.Config.ARGB_8888)
     val matrix = ColorMatrix().apply {
         setSaturation(saturation)
-        array[4] = light; array[9] = light; array[14] = light
+        for (i in 0..14) array[i] *= contrast
+        val bias = light + 128f * (1f - contrast)
+        array[4] = bias + warmth; array[9] = bias; array[14] = bias - warmth
     }
     Canvas(target).apply {
         drawColor(Color.BLACK)
         translate(width / 2f, height / 2f)
-        rotate(90f * turns)
+        rotate(90f * turns + tilt)
         if (flip) scale(-1f, 1f)
         drawBitmap(source, -source.width / 2f, -source.height / 2f, Paint(Paint.FILTER_BITMAP_FLAG).apply {
             colorFilter = ColorMatrixColorFilter(matrix)
         })
     }
-    return target
+    val left = (cropX.start * target.width).toInt().coerceAtMost(target.width - 1)
+    val top = (cropY.start * target.height).toInt().coerceAtMost(target.height - 1)
+    val result = Bitmap.createBitmap(target, left, top, ((cropX.endInclusive * target.width).toInt() - left).coerceAtLeast(1),
+        ((cropY.endInclusive * target.height).toInt() - top).coerceAtLeast(1))
+    Canvas(result).apply {
+        val unit = minOf(width, height).toFloat()
+        val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+        for (line in strokes) {
+            pen.color = line.color; pen.strokeWidth = line.width * unit
+            pen.style = Paint.Style.STROKE
+            val a = line.points.first(); val b = line.points.last()
+            when (line.tool) {
+                5 -> drawRect(minOf(a.x,b.x)*width, minOf(a.y,b.y)*height, maxOf(a.x,b.x)*width, maxOf(a.y,b.y)*height, pen)
+                6 -> {
+                    pen.style = Paint.Style.FILL; pen.color = Color.BLACK
+                    drawRect(minOf(a.x,b.x)*width, minOf(a.y,b.y)*height, maxOf(a.x,b.x)*width, maxOf(a.y,b.y)*height, pen)
+                }
+                else -> {
+                    val path = Path().apply { moveTo(a.x*width,a.y*height); line.points.forEach { lineTo(it.x*width,it.y*height) } }
+                    drawPath(path, pen)
+                }
+            }
+        }
+        pen.style = Paint.Style.FILL; pen.color = ink; pen.textSize = unit * font; pen.textAlign = Paint.Align.CENTER
+        pen.setShadowLayer(unit * .006f, 1f, 1f, Color.BLACK)
+        caption.lines().forEachIndexed { i, text -> drawText(text, position.x*width, position.y*height + i*pen.fontSpacing, pen) }
+    }
+    return result
 }
 
 @androidx.annotation.RequiresApi(29)
@@ -144,7 +187,7 @@ internal fun ContentResolver.saveCopy(bitmap: Bitmap): android.net.Uri {
     }
 }
 
-@Composable private fun ColumnScope.Editor(source: Bitmap, close: () -> Unit, refresh: () -> Unit) {
+@Composable private fun ColumnScope.Editor(shot: Shot, source: Bitmap, close: () -> Unit, refresh: () -> Unit) {
     val context = LocalContext.current
     var adjust by remember { mutableStateOf(Adjust()) }
     var busy by remember { mutableStateOf(false) }
@@ -159,34 +202,144 @@ internal fun ContentResolver.saveCopy(bitmap: Bitmap): android.net.Uri {
         val spec = adjust
         value = withContext(Dispatchers.Default) { spec.render(small) }
     }
+    var tool by remember { mutableIntStateOf(0) }
+    var brush by remember { mutableFloatStateOf(.015f) }
+    var warning by remember { mutableStateOf(false) }
+    val host = androidx.activity.compose.LocalActivity.current as MainActivity
+    fun save(replace: Boolean) {
+        if (Build.VERSION.SDK_INT < 29 || busy) return
+        val spec = adjust
+        busy = true
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    val output = spec.render(source)
+                    if (replace) host.overwrite(shot, output) else context.contentResolver.saveCopy(output)
+                }.isSuccess
+            }
+            busy = false
+            Toast.makeText(context, if (!ok) failure else if (replace) "Original updated" else saved, Toast.LENGTH_LONG).show()
+            if (ok) {
+                host.loader.memoryCache?.clear()
+                refresh(); close()
+            }
+        }
+    }
+    val permission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult()) {
+        if (it.resultCode == android.app.Activity.RESULT_OK) save(true)
+    }
+    if (warning) AlertDialog({ warning = false }, title = { Text(tr("Replace original?", "அசலை மாற்றவா?")) },
+        text = { Text(tr("This permanently replaces the file with a flattened image up to 3072 px. Metadata and transparency are lost. Save a copy first if needed.",
+            "அசல், மெட்டாடேட்டா மற்றும் வெளிப்படைத்தன்மை இழக்கப்படும். அதிகபட்சம் 3072 px. முதலில் நகல் சேமிக்கவும்.")) },
+        confirmButton = { TextButton({
+            warning = false
+            if (Build.VERSION.SDK_INT >= 30) runCatching {
+                val request = MediaStore.createWriteRequest(context.contentResolver, listOf(shot.uri))
+                permission.launch(androidx.activity.result.IntentSenderRequest.Builder(request).build())
+            }.onFailure { Toast.makeText(context, failure, Toast.LENGTH_LONG).show() }
+        }) { Text(tr("Replace", "மாற்று")) } }, dismissButton = { TextButton({ warning = false }) { Text(tr("Cancel", "ரத்து")) } })
     BackHandler { if (!busy) close() }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
         IconButton(close, enabled = !busy) { Icon(Icons.Default.Close, tr("Cancel", "ரத்து")) }
         TextButton({ adjust = Adjust() }) { Text(tr("Reset", "மீட்டமை")) }
-        Button({
-            if (Build.VERSION.SDK_INT >= 29) {
-                val spec = adjust
-                busy = true
-                scope.launch {
-                    val ok = withContext(Dispatchers.IO) { runCatching { context.contentResolver.saveCopy(spec.render(source)) }.isSuccess }
-                    busy = false
-                    Toast.makeText(context, if (ok) saved else failure, Toast.LENGTH_LONG).show()
-                    if (ok) { refresh(); close() }
+        if (Build.VERSION.SDK_INT >= 30 && shot.type in listOf("image/jpeg", "image/png")) {
+            TextButton({ warning = true }, enabled = !busy) { Text(tr("Replace", "மாற்று")) }
+        }
+        Button({ save(false) }, enabled = !busy) { Text(tr("Save copy", "நகல் சேமி")) }
+    }
+    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val ratio = preview.width.toFloat() / preview.height
+        val width = minOf(maxWidth, maxHeight * ratio)
+        Image(preview.asImageBitmap(), null, Modifier.size(width, width / ratio).pointerInput(tool) {
+            fun point(p: Offset) = Offset((p.x / size.width).coerceIn(0f,1f), (p.y / size.height).coerceIn(0f,1f))
+            if (tool >= 3) detectDragGestures(onDragStart = {
+                if (tool == 3) adjust = adjust.copy(position = point(it))
+                else adjust = adjust.copy(strokes = adjust.strokes + Stroke(listOf(point(it)), adjust.ink, brush, tool))
+            }) { change, _ ->
+                change.consume()
+                val p = point(change.position)
+                if (tool == 3) adjust = adjust.copy(position = p)
+                else adjust.strokes.lastOrNull()?.let { last ->
+                    adjust = adjust.copy(strokes = adjust.strokes.dropLast(1) + last.copy(points = last.points + p))
                 }
             }
-        }, enabled = !busy && Build.VERSION.SDK_INT >= 29) { Text(tr("Save copy", "நகல் சேமி")) }
+        })
     }
-    Image(preview.asImageBitmap(), null, Modifier.weight(1f).fillMaxWidth())
-    Column(Modifier.heightIn(max = 250.dp).verticalScroll(rememberScrollState())) {
-        Text(tr("JPEG · up to 3072 px · transparency becomes black", "JPEG · அதிகபட்சம் 3072 px · வெளிப்படை பகுதிகள் கருப்பாகும்"), style = MaterialTheme.typography.labelSmall)
-        Row(Modifier.horizontalScroll(rememberScrollState())) {
-            TextButton({ adjust = adjust.copy(turns = (adjust.turns + 1) % 4) }) { Text(tr("Rotate", "சுழற்று")) }
-            TextButton({ adjust = adjust.copy(flip = !adjust.flip) }) { Text(tr("Flip", "புரட்டு")) }
-            FilterChip(adjust.square, { adjust = adjust.copy(square = !adjust.square) }, { Text(tr("Square crop", "சதுரம்")) })
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf(tr("Transform", "மாற்றம்"), tr("Free crop", "விருப்ப வெட்டு"), tr("Adjust", "சீரமை"), tr("Text", "உரை"),
+            tr("Draw", "வரை"), tr("Box", "பெட்டி"), tr("Redact", "மறை")).forEachIndexed { i, label ->
+            FilterChip(tool == i, { tool = i }, { Text(label) })
         }
-        Text(tr("Brightness", "ஒளிர்வு"))
-        Slider(adjust.light, { adjust = adjust.copy(light = it) }, valueRange = -100f..100f)
-        Text(tr("Saturation", "வண்ணச் செறிவு"))
-        Slider(adjust.saturation, { adjust = adjust.copy(saturation = it) }, valueRange = 0f..2f)
+    }
+    Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
+        when (tool) {
+            0 -> {
+                Row(Modifier.horizontalScroll(rememberScrollState())) {
+                    TextButton({ adjust = adjust.copy(turns = (adjust.turns + 1) % 4) }) { Text(tr("Rotate", "சுழற்று")) }
+                    TextButton({ adjust = adjust.copy(flip = !adjust.flip) }) { Text(tr("Flip", "புரட்டு")) }
+                    FilterChip(adjust.square, { adjust = adjust.copy(square = !adjust.square) }, { Text(tr("Square crop", "சதுரம்")) })
+                }
+                Text(tr("Straighten", "சாய்வு")); Slider(adjust.tilt, { adjust = adjust.copy(tilt = it) }, valueRange = -45f..45f)
+                Text(tr("Copies: JPEG · up to 3072 px · transparent areas become black", "JPEG · அதிகபட்சம் 3072 px · வெளிப்படை பகுதிகள் கருப்பாகும்"))
+            }
+            1 -> {
+                Text(tr("Left / right", "இடது / வலது")); RangeSlider(adjust.cropX, { if (it.endInclusive - it.start >= .03f) adjust = adjust.copy(cropX = it) })
+                Text(tr("Top / bottom", "மேல் / கீழ்")); RangeSlider(adjust.cropY, { if (it.endInclusive - it.start >= .03f) adjust = adjust.copy(cropY = it) })
+            }
+            2 -> {
+                Row {
+                    TextButton({ adjust = adjust.copy(saturation = 0f) }) { Text(tr("Mono", "கருப்பு வெள்ளை")) }
+                    TextButton({ adjust = adjust.copy(saturation = 1.4f, contrast = 1.15f) }) { Text(tr("Vivid", "தெளிவு")) }
+                }
+                Text(tr("Brightness", "ஒளிர்வு")); Slider(adjust.light, { adjust = adjust.copy(light = it) }, valueRange = -100f..100f)
+                Text(tr("Contrast", "மாறுபாடு")); Slider(adjust.contrast, { adjust = adjust.copy(contrast = it) }, valueRange = 0f..2f)
+                Text(tr("Saturation", "வண்ணச் செறிவு")); Slider(adjust.saturation, { adjust = adjust.copy(saturation = it) }, valueRange = 0f..2f)
+                Text(tr("Warmth", "வெப்பம்")); Slider(adjust.warmth, { adjust = adjust.copy(warmth = it) }, valueRange = -90f..90f)
+            }
+            else -> {
+                if (tool == 3) OutlinedTextField(adjust.caption, { adjust = adjust.copy(caption = it.take(500)) },
+                    Modifier.fillMaxWidth(), label = { Text(tr("Text · drag on image to move", "உரை · படத்தில் இழுக்கவும்")) })
+                else Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("Drag on the photo", "படத்தில் இழுக்கவும்"))
+                    TextButton({ adjust = adjust.copy(strokes = adjust.strokes.dropLast(1)) }) { Text(tr("Undo", "திரும்பு")) }
+                }
+                if (tool != 6) {
+                    Row(Modifier.horizontalScroll(rememberScrollState())) {
+                        for (color in listOf(Color.WHITE, Color.BLACK, Color.RED, Color.YELLOW, Color.GREEN, Color.CYAN, Color.BLUE, Color.MAGENTA)) {
+                            Box(Modifier.size(42.dp).padding(4.dp).border(if (adjust.ink == color) 4.dp else 1.dp, Swatch.Gray,
+                                androidx.compose.foundation.shape.CircleShape).background(Swatch(color), androidx.compose.foundation.shape.CircleShape)
+                                .clickable { adjust = adjust.copy(ink = color) })
+                        }
+                    }
+                    if (tool == 3) Slider(adjust.font, { adjust = adjust.copy(font = it) }, valueRange = 0.02f..0.4f)
+                    else Slider(brush, { brush = it }, valueRange = 0.003f..0.15f)
+                }
+            }
+        }
+    }
+}
+
+private fun MainActivity.overwrite(shot: Shot, image: Bitmap) {
+    val backup = File.createTempFile("original", ".bak", noBackupFilesDir)
+    val encoded = File.createTempFile("edit", ".tmp", cacheDir)
+    var retain = false
+    try {
+        val format = if (shot.type == "image/png") Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG
+        encoded.outputStream().use { check(image.compress(format, 95, it)) }
+        checkNotNull(contentResolver.openInputStream(shot.uri)).use { input -> backup.outputStream().use { input.copyTo(it) } }
+        check(backup.length() == shot.bytes && shot.bytes > 0)
+        fun write(file: File) {
+            checkNotNull(contentResolver.openOutputStream(shot.uri, "wt")).use { out -> file.inputStream().use { it.copyTo(out) } }
+        }
+        try { write(encoded) } catch (e: Exception) {
+            retain = true
+            write(backup)
+            retain = false
+            throw e
+        }
+    } finally {
+        if (!retain) backup.delete()
+        encoded.delete()
     }
 }

@@ -9,6 +9,11 @@ import org.junit.*
 @androidx.test.filters.SdkSuppress(minSdkVersion = 29)
 class GalleryTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+    companion object {
+        @JvmStatic @org.junit.BeforeClass fun setup() {
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.getSharedPreferences("gallery", 0).edit().putBoolean("asked", true).apply()
+        }
+    }
 
     @Test fun navigate() {
         ui.onNodeWithText("Albums").performClick()

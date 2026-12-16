@@ -39,14 +39,14 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.*
 
-class MainActivity : FragmentActivity() {
+class MainActivity : ProtectedActivity() {
     internal val loader by lazy {
         ImageLoader.Builder(this).components { add(VideoFrameDecoder.Factory()) }.build()
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { Gallery() }
+        setContent { Guard { Gallery() } }
     }
     override fun onDestroy() {
         loader.shutdown()
@@ -75,19 +75,22 @@ internal val Tamil = compositionLocalOf { false }
     var tamil by remember { mutableStateOf(prefs.getBoolean("ta", Locale.getDefault().language == "ta")) }
     var black by remember { mutableStateOf(prefs.getBoolean("black", true)) }
     var cols by remember { mutableIntStateOf(prefs.getInt("columns", 3)) }
-    val colors = darkColorScheme(primary = Color(0xffb8bcff), secondaryContainer = Color(0xff38395f),
+    var mode by remember { mutableIntStateOf(prefs.getInt("mode", 3)) }
+    val dark = scheduledDark(mode)
+    SideEffect { androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark } }
+    val colors = if (!dark) lightColorScheme(primary = Color(0xff00796b), background = Color.White) else darkColorScheme(primary = Color(0xffb8bcff), secondaryContainer = Color(0xff38395f),
         onSecondaryContainer = Color(0xffe3e3ff), surfaceContainer = Color(0xff17171f),
         background = if (black) Color.Black else Color(0xff14141b))
     CompositionLocalProvider(Tamil provides tamil) {
         MaterialTheme(colorScheme = colors) {
-            Browser(cols, black, { cols = it; prefs.edit().putInt("columns", it).apply() },
+            Browser(mode, { mode = it; prefs.edit().putInt("mode", it).apply() }, cols, black, { cols = it; prefs.edit().putInt("columns", it).apply() },
                 { black = !black; prefs.edit().putBoolean("black", black).apply() },
                 { tamil = !tamil; prefs.edit().putBoolean("ta", tamil).apply() })
         }
     }
 }
 
-@Composable private fun MainActivity.Browser(columns: Int, black: Boolean, changeColumns: (Int) -> Unit,
+@Composable private fun MainActivity.Browser(mode: Int, choose: (Int) -> Unit, columns: Int, black: Boolean, changeColumns: (Int) -> Unit,
     changeBlack: () -> Unit, language: () -> Unit) {
     val prefs = remember { getSharedPreferences("gallery", 0) }
     var favourites by remember { mutableStateOf(prefs.getStringSet("stars", emptySet()).orEmpty().toSet()) }
@@ -114,6 +117,7 @@ internal val Tamil = compositionLocalOf { false }
         else -> arrayOf(READ_EXTERNAL_STORAGE)
     }
     val restricted = permissions.take(2).any { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+    Onboarding(permissions, restricted) { revision++ }
     val access = rememberLauncherForActivityResult(RequestMultiplePermissions()) { revision++ }
     val trash = rememberLauncherForActivityResult(StartIntentSenderForResult()) {
         if (it.resultCode == android.app.Activity.RESULT_OK) { opened = null; revision++ }
@@ -191,8 +195,9 @@ internal val Tamil = compositionLocalOf { false }
             }
             if (settings) {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text("Smart Gallery   /   0.1", color = MaterialTheme.colorScheme.primary)
+                    Text("Smart Gallery   /   0.2", color = MaterialTheme.colorScheme.primary)
                     OutlinedButton(language) { Text(tr("தமிழ்", "English")) }
+                    Preferences(mode, choose)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(tr("AMOLED black", "AMOLED கருப்பு"), Modifier.weight(1f))
                         Switch(black, { changeBlack() })
@@ -208,7 +213,7 @@ internal val Tamil = compositionLocalOf { false }
             if (search) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
                 placeholder = { Text(tr("Name, album, format or YYYY-MM", "பெயர், ஆல்பம், வகை அல்லது YYYY-MM")) })
             if (restricted) TextButton({ access.launch(permissions) }) {
-                Text(tr("Choose photos and videos", "படங்கள் மற்றும் காணொளிகளைத் தேர்ந்தெடு"))
+                Text(tr("Allow all photos and videos", "படங்கள் மற்றும் காணொளிகளைத் தேர்ந்தெடு"))
             }
             when {
                 shots == null -> CircularProgressIndicator()
