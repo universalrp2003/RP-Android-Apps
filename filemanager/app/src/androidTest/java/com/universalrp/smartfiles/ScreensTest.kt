@@ -384,7 +384,7 @@ class ScreensTest {
         awaitThat { shows("Language") }
         rule.runOnUiThread { ui.home() }
         awaitThat { shows("Internal storage") }
-        assertFalse(shows("Storage"))
+        assertTrue(rule.onAllNodesWithText("Storage", substring = false, useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
         tap("menu")
         tap("openAbout")
         await("aboutVersion")
