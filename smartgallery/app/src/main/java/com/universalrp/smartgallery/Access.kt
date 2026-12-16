@@ -9,6 +9,8 @@ import androidx.activity.result.contract.ActivityResultContracts.RequestMultiple
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -102,12 +104,17 @@ class OpenPhoto : ProtectedActivity() {
     val prefs = remember { getSharedPreferences("gallery", 0) }
     var guide by remember { mutableStateOf(false) }
     val access = rememberLauncherForActivityResult(RequestMultiplePermissions()) { refresh(); guide = true }
-    LaunchedEffect(Unit) {
-        if (!prefs.getBoolean("asked", false)) {
-            prefs.edit().putBoolean("asked", true).apply()
-            if (restricted) access.launch(permissions) else guide = true
+    var welcome by remember { mutableStateOf(!prefs.getBoolean("asked",false)) }
+    if (welcome) AlertDialog({}, title = { Text(tr("Welcome to Smart Gallery","ஸ்மார்ட் கேலரிக்கு வரவேற்கிறோம்")) }, text = {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            PrivacyStatement()
+            Spacer(Modifier.height(12.dp))
+            Text(tr("Next, choose which photos and videos to show. Find the full guide in Settings.","அடுத்து காட்ட வேண்டிய படங்கள் மற்றும் காணொளிகளைத் தேர்ந்தெடுக்கவும். அமைப்புகளில் வழிகாட்டி உள்ளது."))
         }
-    }
+    }, confirmButton = { TextButton({
+        prefs.edit().putBoolean("asked",true).apply(); welcome=false
+        if(restricted) access.launch(permissions) else guide=true
+    }) { Text(tr("Continue","தொடரவும்")) } })
     if (guide) DefaultViewer { guide = false }
 }
 
