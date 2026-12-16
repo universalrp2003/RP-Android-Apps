@@ -74,11 +74,13 @@ fun HomeScreen() {
     val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
     val volumes = remember(ui.resumes, ui.generation) { Hub.volumes }
-    val totals by produceState<Map<Category, Media.Total>?>(null, ui.generation, ui.resumes, ui.showHidden) {
+    val totals by produceState<Map<Category, Media.Total>?>(ui.lastTotals, ui.generation, ui.resumes, ui.showHidden) {
         value = withContext(Dispatchers.IO) { Media.totals(context, ui.showHidden) }
+        ui.lastTotals = value
     }
-    val binSize by produceState(-1L, ui.generation, ui.resumes) {
+    val binSize by produceState(ui.lastBinSize, ui.generation, ui.resumes) {
         value = withContext(Dispatchers.IO) { try { Hub.trash.totalSize() } catch (e: Exception) { -1L } }
+        ui.lastBinSize = value
     }
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize()) {
@@ -195,6 +197,6 @@ private fun BadgeCell(modifier: Modifier, cell: HomeCell) {
         Badge(cell.icon, cell.color, 56.dp)
         Spacer(Modifier.height(8.dp))
         Text(cell.title, style = MaterialTheme.typography.let { if (isTamil) it.labelMedium else it.labelLarge }, textAlign = TextAlign.Center)
-        Text(cell.detail, style = MaterialTheme.typography.bodySmall.copy(letterSpacing = androidx.compose.ui.unit.TextUnit.Unspecified), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Text(cell.detail, minLines = if (cell.tag.startsWith("kind:")) 2 else 1, style = MaterialTheme.typography.bodySmall.copy(letterSpacing = androidx.compose.ui.unit.TextUnit.Unspecified), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }

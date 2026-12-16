@@ -160,6 +160,9 @@ class AppState {
     /** False while the app is not on the screen; the audio player pauses then. */
     var shown by mutableStateOf(true)
     /** Where the home page is scrolled to. Kept here, so coming back from a folder shows the same place. */
+    // Keep row heights stable while the home screen refreshes after Back.
+    var lastTotals: Map<Category, Media.Total>? = null
+    var lastBinSize = -1L
     var homeScroll by mutableStateOf(ScrollState(0))
     /** Where each list that is not a folder (one kind of file, the recent files) is scrolled to. */
     val listPlaces = HashMap<String, Pair<Int, Int>>()
