@@ -87,6 +87,8 @@ fun HomeScreen() {
             Box {
                 BarIcon(R.drawable.ic_more, tr("மேலும்", "More"), "menu") { menu = true }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(text = { Text(tr("தனிப் பெட்டகம்", "Private vault")) }, onClick = { menu = false; ui.push(Screen.Vault) })
+                    for (volume in volumes) DropdownMenuItem(text = { Text(tr("சேமிப்பக ஆய்வு", "Storage analyser") + " · " + volumeName(volume)) }, onClick = { menu = false; ui.push(Screen.Analysis(volume.root)) })
                     DropdownMenuItem(text = { Text(tr("அமைப்புகள்", "Settings")) }, onClick = { menu = false; ui.push(Screen.Settings) }, modifier = Modifier.testTag("openSettings"))
                     DropdownMenuItem(text = { Text(tr("பயன்பாட்டு வழிகாட்டி", "How to use")) }, onClick = { menu = false; ui.push(Screen.Guide) }, modifier = Modifier.testTag("openGuide"))
                     DropdownMenuItem(text = { Text(tr("இந்தச் செயலி பற்றி", "About")) }, onClick = { menu = false; ui.push(Screen.About) }, modifier = Modifier.testTag("openAbout"))

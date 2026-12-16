@@ -99,7 +99,7 @@ object Hub {
 
     /** Tells Android's media index what changed, so the gallery and the categories follow. */
     fun rescan(paths: List<String>) {
-        val list = paths.filter { it.startsWith("/") && !it.contains("/" + Trash.BIN_NAME) }.distinct().take(300)
+        val list = paths.filter { it.startsWith("/") && !it.startsWith(app.noBackupFilesDir.path) && !it.contains("/" + Trash.BIN_NAME) }.distinct().take(300)
         if (list.isEmpty()) return
         try { MediaScannerConnection.scanFile(app, list.toTypedArray(), null, null) } catch (e: Exception) { }
     }
@@ -168,7 +168,7 @@ object Hub {
 
     fun extract(archive: File, destDir: File, only: Set<String>?, password: CharArray?): Job =
         submit(JobKind.EXTRACT, listOf(archive.path), destDir.path, emptyList()) { job ->
-            job.result = Archives.extract(job, archive, destDir, only, password).path
+            try { job.result = Archives.extract(job, archive, destDir, only, password).path } finally { password?.fill(0.toChar()) }
         }
 
     fun compress(type: ArchiveType, sources: List<File>, dest: File, password: CharArray? = null): Job =

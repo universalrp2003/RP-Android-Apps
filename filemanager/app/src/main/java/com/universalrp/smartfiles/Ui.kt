@@ -85,6 +85,8 @@ enum class Tone { INFO, DONE, FAILED }
 
 sealed class Screen {
     object Home : Screen()
+    object Vault : Screen()
+    class Analysis(val root: File) : Screen()
     object Browse : Screen()
     /** One kind of file from the whole phone; null shows the recently changed files. */
     class Kind(val category: Category?) : Screen()

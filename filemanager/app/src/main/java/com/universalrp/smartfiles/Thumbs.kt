@@ -40,7 +40,7 @@ object Thumbs {
                     app.publicSourceDir = path
                     app.loadIcon(pm).toBitmap(144, 144)
                 }
-                Names.category(item.name) == Category.VIDEO -> {
+                Names.category(item.name) == Category.VIDEO && android.os.Build.VERSION.SDK_INT >= 27 -> {
                     val reader = MediaMetadataRetriever()
                     try {
                         reader.setDataSource(path)

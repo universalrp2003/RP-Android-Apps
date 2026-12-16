@@ -205,6 +205,30 @@ class ScreensTest {
         assertFalse(exists("row:notes.txt"))
     }
 
+    @Test fun protectedPdfRejectsWrongPasswordAndRendersWithoutChangingFile() {
+        val pdf = File(dir, "protected.pdf")
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(context)
+        com.tom_roush.pdfbox.pdmodel.PDDocument().use { doc ->
+            doc.addPage(com.tom_roush.pdfbox.pdmodel.PDPage())
+            val policy = com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy(
+                "owner-fixture", "reader-fixture", com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission())
+            policy.encryptionKeyLength = 128
+            doc.protect(policy)
+            doc.save(pdf)
+        }
+        val original = pdf.readBytes()
+        open(dir)
+        tap("row:protected.pdf")
+        type("pdfPassword", "incorrect")
+        tap("pdfUnlock")
+        awaitThat { shows("தவறான கடவுச்சொல்") }
+        type("pdfPassword", "reader-fixture")
+        tap("pdfUnlock")
+        await("pdfRendered")
+        assertTrue(original.contentEquals(pdf.readBytes()))
+    }
+
     @Test fun anArchiveIsMadeLookedIntoAndExtracted() {
         File(dir, "Trip").mkdirs()
         File(dir, "Trip/day1.txt").writeText("first day")

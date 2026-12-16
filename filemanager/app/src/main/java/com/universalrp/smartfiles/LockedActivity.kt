@@ -22,6 +22,7 @@ abstract class LockedActivity : FragmentActivity() {
     private var enabled by mutableStateOf(false)
     private val methods = BIOMETRIC_WEAK or DEVICE_CREDENTIAL
     private lateinit var prompt: BiometricPrompt
+    private var leftAt: Long? = null
     private var requestedSetting: Boolean? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -53,11 +54,16 @@ abstract class LockedActivity : FragmentActivity() {
         super.onStart()
         enabled = Hub.store.biometricLock
         if (enabled) window.addFlags(FLAG_SECURE)
-        locked = enabled
+        val elapsed = leftAt?.let { android.os.SystemClock.elapsedRealtime() - it }
+        locked = enabled && (elapsed == null || elapsed >= Hub.store.lockSeconds * 1000L)
+        leftAt = null
     }
 
     override fun onStop() {
-        if (enabled) locked = true
+        if (enabled && !locked) {
+            leftAt = android.os.SystemClock.elapsedRealtime()
+            locked = true
+        }
         super.onStop()
     }
 
@@ -77,6 +83,18 @@ abstract class LockedActivity : FragmentActivity() {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(tr("கைரேகை அல்லது திரைப் பூட்டு", "Biometric or device lock"), Modifier.weight(1f))
             Switch(checked = enabled, onCheckedChange = { authenticate(it) })
+        }
+        if (enabled) {
+            var seconds by remember { mutableIntStateOf(Hub.store.lockSeconds) }
+            Text(tr("மீண்டும் பூட்டும் நேரம்", "Lock after leaving"))
+            Wrap {
+                for ((delay, label) in listOf(0 to tr("உடனே", "Immediately"), 30 to "30 s", 60 to "1 min", 300 to "5 min")) {
+                    Pill(label, seconds == delay, "delay:$delay") {
+                        Hub.store.lockSeconds = delay
+                        seconds = delay
+                    }
+                }
+            }
         }
     }
 

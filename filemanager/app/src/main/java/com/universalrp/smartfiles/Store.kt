@@ -48,6 +48,10 @@ class Store(context: Context) {
         get() = prefs.getBoolean("notifAsked", false)
         set(v) = prefs.edit().putBoolean("notifAsked", v).apply()
 
+    var lockSeconds: Int
+        get() = prefs.getInt("lockSeconds", 0)
+        set(value) = prefs.edit().putInt("lockSeconds", value).apply()
+
     var biometricLock: Boolean
         get() = prefs.getBoolean("biometricLock", false)
         set(value) = prefs.edit().putBoolean("biometricLock", value).apply()

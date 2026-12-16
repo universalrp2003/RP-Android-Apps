@@ -20,8 +20,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import com.tom_roush.pdfbox.text.PDFTextStripper
 import kotlinx.coroutines.withContext
 import org.xmlpull.v1.XmlPullParser
 import java.io.File
@@ -112,9 +116,39 @@ fun DocumentScreen(file: File) {
     val context = LocalContext.current
     var password by remember(file) { mutableStateOf("") }
     var entered by remember(file) { mutableStateOf("") }
-    var page by remember(file) { mutableIntStateOf(0) }
+    val isPdf = file.extension.equals("pdf", true)
+    val positions = remember { context.getSharedPreferences("pdf-pages", android.content.Context.MODE_PRIVATE) }
+    val positionKey = remember(file) { java.util.UUID.nameUUIDFromBytes("${file.path}:${file.lastModified()}:${file.length()}".toByteArray()).toString() }
+    var page by remember(file) { mutableIntStateOf(if (isPdf) positions.getInt(positionKey, 0) else 0) }
+    var search by remember(file) { mutableStateOf(false) }
+    var query by remember(file) { mutableStateOf("") }
+    var request by remember(file) { mutableStateOf("") }
+    var hits by remember(file) { mutableStateOf<List<Int>?>(null) }
+    LaunchedEffect(request) {
+        hits = null
+        if (request.isBlank()) return@LaunchedEffect
+        hits = withContext(Dispatchers.IO) {
+            try {
+                PDFBoxResourceLoader.init(context.applicationContext)
+                PDDocument.load(file, password).use { doc ->
+                    val reader = PDFTextStripper()
+                    (1..doc.numberOfPages).filter { number ->
+                        currentCoroutineContext().ensureActive()
+                        reader.startPage = number
+                        reader.endPage = number
+                        reader.getText(doc).contains(request, ignoreCase = true)
+                    }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { emptyList() }
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         Bar(file.name, { ui.pop() }) {
+            if (isPdf) BarIcon(R.drawable.ic_search, tr("PDF தேடு", "Search PDF"), "pdfSearch") {
+                search = !search
+                if (!search) request = ""
+            }
             BarIcon(R.drawable.ic_open_with, tr("வேறு செயலியில் திற", "Open with"), "documentOpen") {
                 openOutside(context, file, true)
             }
@@ -131,8 +165,8 @@ fun DocumentScreen(file: File) {
                 Column(Modifier.padding(20.dp)) {
                     Text(if (password.isEmpty()) tr("பூட்டப்பட்ட PDF", "Password-protected PDF")
                         else tr("தவறான கடவுச்சொல்", "Incorrect password. Try again."))
-                    PasswordField(entered, tr("PDF கடவுச்சொல்", "PDF password")) { entered = it }
-                    Button({ password = entered; entered = "" }, enabled = entered.isNotEmpty()) {
+                    PasswordField(entered, tr("PDF கடவுச்சொல்", "PDF password"), Modifier.testTag("pdfPassword")) { entered = it }
+                    Button({ password = entered; entered = "" }, enabled = entered.isNotEmpty(), modifier = Modifier.testTag("pdfUnlock")) {
                         Text(tr("திற", "Open"))
                     }
                 }
@@ -142,6 +176,25 @@ fun DocumentScreen(file: File) {
                     Button({ openOutside(context, file, true) }) { Text(tr("வேறு செயலியில் திற", "Open with")) }
                 }
             } else {
+                if (isPdf) LaunchedEffect(page) { positions.edit().putInt(positionKey, page).apply() }
+                if (search) {
+                    Row(Modifier.fillMaxWidth()) {
+                        OutlinedTextField(query, { query = it; request = "" }, Modifier.weight(1f), singleLine = true)
+                        TextButton({ request = query.trim() }) { Text(tr("தேடு", "Find")) }
+                    }
+                    if (request.isNotEmpty()) {
+                        val pages = hits
+                        when {
+                            pages == null -> LinearProgressIndicator()
+                            pages.isEmpty() -> Text(tr("உரை கிடைக்கவில்லை", "No matching text"))
+                            else -> Row(Modifier.horizontalScroll(rememberScrollState())) {
+                                pages.take(100).forEach { number ->
+                                    TextButton({ page = number - 1 }) { Text("$number") }
+                                }
+                            }
+                        }
+                    }
+                }
                 var zoom by remember { mutableFloatStateOf(1f) }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     TextButton({ page-- }, enabled = page > 0) { Text("‹") }
@@ -155,7 +208,7 @@ fun DocumentScreen(file: File) {
                     if (preview.bitmap != null) BoxWithConstraints(Modifier.fillMaxWidth()) {
                         val width = maxWidth * zoom
                         Row(Modifier.horizontalScroll(rememberScrollState())) {
-                            Image(preview.bitmap.asImageBitmap(), file.name, Modifier.width(width)
+                            Image(preview.bitmap.asImageBitmap(), file.name, Modifier.testTag("pdfRendered").width(width)
                                 .aspectRatio(preview.bitmap.width.toFloat() / preview.bitmap.height), contentScale = ContentScale.Fit)
                         }
                     }

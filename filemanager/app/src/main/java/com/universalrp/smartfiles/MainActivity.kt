@@ -200,6 +200,8 @@ private fun Root() {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when (val screen = ui.screen) {
                         Screen.Home -> HomeScreen()
+                        Screen.Vault -> VaultScreen()
+                        is Screen.Analysis -> AnalysisScreen(screen.root)
                         Screen.Browse -> BrowseScreen()
                         is Screen.Kind -> KindScreen(screen.category)
                         Screen.Search -> SearchScreen()

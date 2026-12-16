@@ -91,6 +91,13 @@ jobs:
           grep -qi 'certificate SHA-256 digest: 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d' /tmp/filemanager/signer.txt
           (cd /tmp/filemanager && sha256sum Smart-File-Manager-v0.8.apk > Smart-File-Manager-v0.8.apk.sha256)
           echo "::notice title=Candidate APK::$(cat /tmp/filemanager/Smart-File-Manager-v0.8.apk.sha256) $(stat -c %s /tmp/filemanager/Smart-File-Manager-v0.8.apk) bytes"
+      - name: Save signed test APK before device checks (not a verified candidate)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
+        with:
+          name: Smart-File-Manager-test-apk
+          path: /tmp/filemanager/Smart-File-Manager-v0.8.apk
+          retention-days: 7
+          if-no-files-found: error
       - name: Download and pin the published 0.7 for the update test
         run: |
           mkdir -p /tmp/filemanager-previous
@@ -114,7 +121,7 @@ jobs:
           from pathlib import Path
           import xml.etree.ElementTree as ET
           roots = [ET.parse(p).getroot() for p in Path('filemanager/app/build/outputs/androidTest-results').rglob('*.xml')]
-          for name, count in (('EngineOnDeviceTest', 4), ('ScreensTest', 19), ('PickTest', 2)):
+          for name, count in (('EngineOnDeviceTest', 4), ('ScreensTest', 20), ('PickTest', 2)):
               cases = [c for root in roots for c in root.iter('testcase') if name in c.get('classname', '')]
               assert len(cases) == count and all(c.find('failure') is None and c.find('error') is None and c.find('skipped') is None for c in cases), name + ' missing or failed'
               print('::notice title=Emulator tests::' + name + ' passed ' + str(count) + ' tests')

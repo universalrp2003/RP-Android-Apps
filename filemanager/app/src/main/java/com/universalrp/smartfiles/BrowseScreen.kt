@@ -1,6 +1,8 @@
 package com.universalrp.smartfiles
 
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -134,7 +136,9 @@ fun ApkDialog(file: File, onClose: () -> Unit) {
         title = { Row(verticalAlignment = Alignment.CenterVertically) { FileIcon(Item(file.path, file.name, false, file.length(), file.lastModified())); Text(file.name, maxLines = 2, overflow = TextOverflow.Ellipsis) } },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                about?.let { Text(it.label + "\n" + tr("பதிப்பு ", "Version ") + it.version + "\n" + it.packageName, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("apkAbout")) }
+                about?.let { Text(it.label + "\n" + tr("பதிப்பு ", "Version ") + it.version + "\n" + it.packageName +
+                    (it.installed?.let { version -> "\n" + tr("நிறுவிய பதிப்பு: ", "Installed: ") + version } ?: "") +
+                    (if (it.newer) tr(" • புதிய பதிப்பு", " • Newer APK") else ""), fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("apkAbout")) }
                 Text(tr(
                     "இந்தச் செயலி, செயலிகளை நிறுவாது; ஆண்ட்ராய்டின் நிறுவியையும் இதனால் திறக்க முடியாது. \"வேறு செயலியில் திற\" என்பது, செயலிக் கோப்புகளை ஏற்கும் வேறொரு செயலியிடம் இந்தக் கோப்பைக் கொடுக்கும். அந்தச் செயலி அதை நிறுவ முன்வரலாம், அல்லது உள்ளே இருப்பதை மட்டும் காட்டலாம்; அது அந்தச் செயலியைப் பொறுத்தது. நிறுவ, போனின் சொந்தக் கோப்புச் செயலியில் இந்தக் கோப்பைத் திறக்கவும். நீங்கள் நம்பும் கோப்புகளை மட்டும் நிறுவவும்: தெரியாத இடத்திலிருந்து வந்த செயலிக் கோப்பு போனுக்குத் தீங்கு செய்யலாம்.",
                     "This app does not install apps and cannot open Android's installer. \"Open with another app\" hands this file to another app that takes app files. That app may offer to install it or may only show what is inside; that depends on the app. To install, open this file in the phone's own file app. Install only files you trust: an app file from an unknown place can harm the phone.",
@@ -250,11 +254,33 @@ fun BrowseScreen() {
                 list.isEmpty() -> Text(tr("இந்தக் கோப்புறை காலியாக உள்ளது", "This folder is empty"), modifier = Modifier.padding(24.dp).testTag("emptyFolder"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else -> {
                   KeepTickedInView(listState, list)
-                  LazyColumn(state = listState, modifier = Modifier.fillMaxSize().testTag("fileList")) {
+                  LazyColumn(state = listState, modifier = Modifier.fillMaxSize().testTag("fileList")
+                      .pointerInput(list) {
+                          // Start sideways so ordinary vertical scrolling remains unchanged.
+                          var previous = -1
+                          var add = true
+                          fun paint(y: Float) {
+                              val index = listState.layoutInfo.visibleItemsInfo.firstOrNull {
+                                  y >= it.offset && y < it.offset + it.size
+                              }?.index ?: return
+                              if (index !in list.indices) return
+                              if (previous < 0) {
+                                  previous = index
+                                  add = list[index].ref !in ui.selected
+                              }
+                              for (i in minOf(previous, index)..maxOf(previous, index)) {
+                                  if ((list[i].ref in ui.selected) != add) ui.toggle(list[i])
+                              }
+                              previous = index
+                          }
+                          detectHorizontalDragGestures(onDragStart = { previous = -1; paint(it.y) }) { change, _ ->
+                              paint(change.position.y)
+                          }
+                      }) {
                     items(list, key = { it.ref }) { item ->
                         val selecting = ui.selected.isNotEmpty()
                         FileRow(
-                            item, if (item.isDir) dateText(item.modified) else itemSubtitle(item),
+                            item, if (item.isDir) folderSummary(item) else itemSubtitle(item),
                             selected = ui.selected.containsKey(item.ref), selecting = selecting,
                             onClick = {
                                 when {
@@ -431,7 +457,7 @@ fun NameDialog(title: String, initial: String, onClose: () -> Unit, done: () -> 
     )
 }
 
-private enum class Ask { DELETE, RENAME, DETAILS, COMPRESS }
+private enum class Ask { DELETE, RENAME, DETAILS, COMPRESS, VAULT }
 
 private class Act(val tag: String, val icon: Int, val label: String, val danger: Boolean = false, val strong: Boolean = false, val onClick: () -> Unit)
 
@@ -495,6 +521,7 @@ fun SelectionBar(folder: String?) {
         pinFile(context, File(single.ref))
         ui.selected.clear()
     })
+    acts.add(Act("actVault", R.drawable.ic_archive, tr("பெட்டகம்", "Vault")) { ask = Ask.VAULT })
     acts.add(Act("actDetails", R.drawable.ic_info, tr("விவரங்கள்", "Details")) { ask = Ask.DETAILS })
     Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth().testTag("selectionBar")) {
         Column(Modifier.padding(bottom = 4.dp)) {
@@ -528,6 +555,7 @@ fun SelectionBar(folder: String?) {
                 null
             } catch (e: IOException) { tr("இந்தப் பெயர் ஏற்கனவே உள்ளது, அல்லது இங்கே எழுத முடியாது", "This name is taken, or nothing can be written here") }
         }
+        Ask.VAULT -> VaultCopy(chosen) { ask = null }
         Ask.DETAILS -> DetailsDialog(chosen) { ask = null }
         Ask.COMPRESS -> CompressDialog(chosen, folder ?: File(chosen.first().ref).parent ?: "/") { ask = null }
         null -> {}
@@ -684,9 +712,9 @@ private fun CompressDialog(items: List<Item>, folder: String, onClose: () -> Uni
 }
 
 @Composable
-internal fun PasswordField(value: String, label: String, change: (String) -> Unit) {
+internal fun PasswordField(value: String, label: String, modifier: Modifier = Modifier, change: (String) -> Unit) {
     var visible by remember { mutableStateOf(false) }
-    OutlinedTextField(value, change, singleLine = true, label = { Text(label) },
+    OutlinedTextField(value, change, modifier = modifier, singleLine = true, label = { Text(label) },
         trailingIcon = {
             TextButton({ visible = !visible }) {
                 Text(if (visible) tr("மறை", "Hide") else tr("காட்டு", "Show"))
@@ -694,4 +722,15 @@ internal fun PasswordField(value: String, label: String, change: (String) -> Uni
         },
         visualTransformation = if (visible) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password))
+}
+
+@Composable
+private fun folderSummary(item: Item): String {
+    val hidden = ui.showHidden
+    val count by produceState<Int?>(null, item.ref, hidden, ui.generation) {
+        value = withContext(Dispatchers.IO) {
+            File(item.ref).list()?.count { visibleInList(it, hidden) }
+        }
+    }
+    return (count?.let { tr("$it உருப்படிகள்", "$it items") + " · " } ?: "") + dateText(item.modified)
 }
