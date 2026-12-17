@@ -44,6 +44,7 @@ of confusion when running commands.
 | `:kurippu` | `kurippu/app/` | `com.universalrp.kurippu` | Kurippu |
 | `:filemanager` | `filemanager/app/` | `com.universalrp.smartfiles` | Smart File Manager (candidate, not published) |
 | `:smartgallery` | `smartgallery/app/` | `com.universalrp.smartgallery` | Smart Gallery |
+| `:announcer` | `announcer/` | `com.universalrp.announcer` | RP Smart Announcer |
 | `:voiceengine` | `voiceengine/` | `com.universalrp.voiceengine` | RP Voice Engine |
 | `:tamilkeyboard` | `tamilkeyboard/app/` | `com.universalrp.tamilkeyboard.experimental` | Tamilan Keyboard |
 | `:secretmessage` | `secretmessage/product/` | `com.rpideas.secretmessage.preview` | Secret Message (local preview only) |

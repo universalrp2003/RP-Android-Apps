@@ -39,6 +39,7 @@ SHIPPING_MANIFESTS = (
     "kurippu/app/src/main/AndroidManifest.xml",
     "filemanager/app/src/main/AndroidManifest.xml",
     "smartgallery/app/src/main/AndroidManifest.xml",
+    "announcer/src/main/AndroidManifest.xml",
     "voiceengine/src/main/AndroidManifest.xml",
     "tamilkeyboard/app/src/main/AndroidManifest.xml",
     "secretmessage/product/src/main/AndroidManifest.xml",
