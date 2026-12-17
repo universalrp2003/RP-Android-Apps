@@ -90,7 +90,7 @@ class MainActivity:ComponentActivity(){
             if(i !in lines.indices)return
             index=i
             val raw=lines[i]
-            val expanded=if(preferred(true)!=null && useTamilNumbers(raw,false,settings.getBoolean("auto",true),settings.getBoolean("numbers",true)))spokenTamil(raw) else raw
+            val expanded=if(preferred(true)!=null && useTamilNumbers(raw,false,settings.getBoolean("auto",true),settings.getBoolean("numbers",true)))spokenTamil(raw,settings.getBoolean("casual",false)) else raw
             val line=if(expanded.length<4000)expanded else raw
             val pack=preferred(line.any{it.code in 0xb80..0xbff}|| (tamil && line.none{it in 'a'..'z'||it in 'A'..'Z'}))?:available().firstOrNull()
             if(pack==null)message="Install a voice first" else play(pack,line){read(i+1)}
@@ -106,7 +106,7 @@ class MainActivity:ComponentActivity(){
                     Text("குரல்",style=MaterialTheme.typography.headlineLarge,color=MaterialTheme.colorScheme.primary)
                     TextButton({tamil=!tamil;settings.edit().putBoolean("ui",tamil).apply()}){Text(if(tamil)"English" else "தமிழ்")}
                 }
-                Text("RP Voice Engine  •  0.5")
+                Text("RP Voice Engine  •  0.6")
                 TabRow(selectedTabIndex=screen){listOf(label("Voices","குரல்கள்"),label("Reader","வாசிப்பு"),label("Settings","அமைப்பு")).forEachIndexed{i,title->Tab(screen==i,{screen=i},text={Text(title)})}}
                 Row{TextButton({halt()}){Text(label("Stop","நிறுத்து"))};Text(message,Modifier.padding(10.dp))}
                 key(screen){Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(14.dp)){
@@ -157,12 +157,14 @@ class MainActivity:ComponentActivity(){
                                 TextButton({halt()}){Text(label("Pause","இடைநிறுத்து"))}
                                 TextButton({read(index-1)},enabled=index>0){Text("◀")}
                                 TextButton({read(index+1)},enabled=index<lines.lastIndex){Text("▶")}
+                            }
+                            Row{
                                 TextButton({open.launch(arrayOf("text/plain"))}){Text("TXT")}
                             }
                             var size by remember{mutableFloatStateOf(22f)}
                             Slider(size,{size=it},valueRange=16f..38f)
                             lines.getOrNull(index)?.let{Text("${index+1}/${lines.size} • $it",fontSize=size.sp,lineHeight=(size+9).sp,color=MaterialTheme.colorScheme.primary)}
-                            if(text.any{it.isDigit()})Text(spokenTamil(text),style=MaterialTheme.typography.bodyMedium)
+                            if(text.any{it.isDigit()})Text(spokenTamil(text,settings.getBoolean("casual",false)),style=MaterialTheme.typography.bodyMedium)
 
                         }
                         else->{
@@ -173,6 +175,8 @@ class MainActivity:ComponentActivity(){
                             Row(Modifier.horizontalScroll(rememberScrollState())){listOf("System","Light","Dark","AMOLED").forEachIndexed{i,title->TextButton({themeChoice=i;settings.edit().putInt("themeChoice",i).apply()},enabled=i!=themeChoice){Text(title)}}}
                             var numbers by remember{mutableStateOf(settings.getBoolean("numbers",true))}
                             Text(label("Speak numbers in Tamil","எண்களைத் தமிழில் வாசி"));Switch(numbers,{numbers=it;settings.edit().putBoolean("numbers",it).apply()})
+                            var casual by remember{mutableStateOf(settings.getBoolean("casual",false))}
+                            Text(label("Conversational Tamil time","பேச்சு வழக்கு நேரம்"));Switch(casual,{casual=it;settings.edit().putBoolean("casual",it).apply()})
                             for(ta in listOf(true,false)){
                                 var rate by remember{mutableFloatStateOf(settings.getFloat("rate$ta",1f))}
                                 Text((if(ta)"தமிழ்" else "English")+" • ${ (rate*100).toInt() }%")

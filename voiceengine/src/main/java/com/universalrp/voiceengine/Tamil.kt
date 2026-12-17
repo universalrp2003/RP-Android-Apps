@@ -22,19 +22,29 @@ fun number(n:Int):String {
 }
 private val numeric=Regex("""(?<![\p{L}\p{M}0-9])(?:(₹|ரூபாய்|ரூ\.)\s*)?([0-9]+(?:,[0-9]+)*)(?:\.([0-9]+))?(?:\s*(%|kg|km|V|ரூபாய்))?(?![\p{L}\p{M}0-9])""")
 private val months="ஜனவரி பிப்ரவரி மார்ச் ஏப்ரல் மே ஜூன் ஜூலை ஆகஸ்ட் செப்டம்பர் அக்டோபர் நவம்பர் டிசம்பர்".split(' ')
-fun spokenTamil(text:String):String {
+fun spokenTamil(text:String, casual:Boolean=false):String {
     val dated=Regex("""\b(\d{1,2})\s*[/⁄∕／-]\s*(\d{1,2})\s*[/⁄∕／-]\s*(\d{4})\b""").replace(text){m->
         val (day,month,year)=m.destructured
-        runCatching{val date=java.time.LocalDate.of(year.toInt(),month.toInt(),day.toInt());"${number(date.dayOfMonth)} ${months[date.monthValue-1]} ${number(date.year)}"}.getOrDefault(m.value)
+        runCatching{val date=java.time.LocalDate.of(year.toInt(),month.toInt(),day.toInt());"${number(date.dayOfMonth)} ${months[date.monthValue-1]} ${number(date.year).replace("இரண்டு ஆயிரத்து", "இரண்டாயிரத்து").replace("இருபத்து ஆறு","இருபத்தாறு")}"}.getOrDefault(m.value)
     }
     val timed=Regex("""(?i)(?<![\d:])([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?(?:\s*(AM|PM))?(?![\d:])""").replace(dated){m->
         val (h,min,sec,ap)=m.destructured
         if(ap.isNotEmpty() && h.toInt() !in 1..12)return@replace m.value
         val hour=if(ap.isEmpty())h.toInt() else h.toInt()%12+if(ap.equals("PM",true))12 else 0
         val period=when(hour){in 1..5->"அதிகாலை";in 6..11->"காலை";in 12..15->"மதியம்";in 16..18->"மாலை";0->"நள்ளிரவு";else->"இரவு"}
-        "$period ${number((hour+11)%12+1)} மணி"+
-            (if(min=="00")"" else " ${number(min.toInt())} நிமிடம்")+
-            (if(sec.isEmpty() || sec=="00")"" else " ${number(sec.toInt())} விநாடி")
+        val h12=(hour+11)%12+1
+        val base=if(h12==1)"ஒரு" else number(h12)
+        val pause=if(dated.take(m.range.first).trimEnd().lastOrNull()?.code?.let{it in 0xb80..0xbff}==true) ", " else ""
+        val prefix="$pause$period "
+        if(casual && (sec.isEmpty() || sec=="00")){
+            if(min=="30")return@replace prefix+"ஒன்றரை இரண்டரை மூன்றரை நாலரை ஐந்தரை ஆறரை ஏழரை எட்டரை ஒன்பதரை பத்தரை பதினொன்றரை பன்னிரண்டரை".split(' ')[h12-1]+" மணி"
+            if(min=="15" || min=="45"){
+                val stem="ஒன்றே இரண்டே மூன்றே நாலே ஐந்தே ஆறே ஏழே எட்டே ஒன்பதே பத்தே பதினொன்றே பன்னிரண்டே".split(' ')[h12-1]
+                return@replace prefix+stem+if(min=="15")" கால் மணி" else " முக்கால் மணி"
+            }
+        }
+        fun duration(value:String,unit:String)=when(value){"","00"->"";"01"->" ஒரு $unit";else->" ${number(value.toInt())} ${if(unit=="நிமிடம்")"நிமிடங்கள்" else "விநாடிகள்"}"}
+        "$prefix$base மணி"+duration(min,"நிமிடம்")+duration(sec,"விநாடி")
     }
     return numeric.replace(timed){m->
         val (prefix,raw,fraction,suffix)=m.destructured

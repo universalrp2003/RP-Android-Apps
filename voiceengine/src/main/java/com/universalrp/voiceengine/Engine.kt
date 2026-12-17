@@ -102,7 +102,7 @@ class Engine:TextToSpeechService(){
             val original=pronounce(request.charSequenceText.toString().take(4000),settings.getString("dictionary","").orEmpty())
             val auto=settings.getBoolean("auto",true)
             val tamilNumbers=useTamilNumbers(original,selected.ta,auto,settings.getBoolean("numbers",true)) && preferred(true)!=null
-            val text=if(tamilNumbers)spokenTamil(original) else original
+            val text=if(tamilNumbers)spokenTamil(original,settings.getBoolean("casual",false)) else original
             if(callback.start(22050,AudioFormat.ENCODING_PCM_16BIT,1)!=T.SUCCESS)return
             for((ta,chunk) in segments(text,selected.ta || tamilNumbers,auto)){
                 if(stopped)return
