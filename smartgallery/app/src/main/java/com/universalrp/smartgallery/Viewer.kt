@@ -165,7 +165,7 @@ import kotlinx.coroutines.*
             IconToggleButton(starred, { star() }) {
                 Icon(if (starred) Icons.Default.Favorite else Icons.Default.FavoriteBorder, tr("Favourite", "விருப்பம்"))
             }
-            if (!shot.video && Build.VERSION.SDK_INT >= 29) IconButton({ playing = false; edit = true }, enabled = bitmap != null) { Icon(Icons.Default.Edit, tr("Edit", "திருத்து")) }
+            if (!shot.video) IconButton({ playing = false; edit = true }, enabled = bitmap != null) { Icon(Icons.Default.Edit, tr("Edit", "திருத்து")) }
             if (!shot.video) {
                 IconButton({ playing = !playing }, enabled = bitmap != null) { Icon(if (playing) Icons.Default.Close else Icons.Default.PlayArrow, tr("Slideshow", "படத் தொடர்")) }
             }
@@ -239,8 +239,8 @@ internal fun Adjust.render(source: Bitmap): Bitmap {
     return result
 }
 
-@androidx.annotation.RequiresApi(29)
-internal fun ContentResolver.saveCopy(bitmap: Bitmap, quality: Int = 95, targetKB: Int = 0): android.net.Uri {
+internal fun ContentResolver.saveCopy(bitmap: Bitmap, quality: Int = 95, targetKB: Int = 0, folder: android.net.Uri?=null): android.net.Uri {
+    if(folder!=null)return newCopy(folder,"image/jpeg","jpg"){uri->checkNotNull(openOutputStream(uri)).use{bitmap.jpeg(it,quality,targetKB)}}
     val values = ContentValues().apply {
         put("_display_name", "SmartGallery_${System.currentTimeMillis()}.jpg")
         put("mime_type", "image/jpeg")
@@ -285,8 +285,10 @@ internal fun ContentResolver.saveCopy(bitmap: Bitmap, quality: Int = 95, targetK
     var brush by remember { mutableFloatStateOf(.015f) }
     var warning by remember { mutableStateOf(false) }
     val host = androidx.activity.compose.LocalActivity.current as MainActivity
+    val destination=outputFolder()
     fun save(replace: Boolean) {
-        if (Build.VERSION.SDK_INT < 29 || busy) return
+        if(busy)return
+        val folder=if(Build.VERSION.SDK_INT<29)destination()?:return else null
         val spec = adjust
         val original = full
         val preserveDate = keepDate
@@ -298,11 +300,11 @@ internal fun ContentResolver.saveCopy(bitmap: Bitmap, quality: Int = 95, targetK
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
                     val output = spec.render(if (original) host.original(shot, source) else source)
-                    if (replace) host.overwrite(shot, output, preserveDate, preserveCamera) else context.contentResolver.saveCopy(output, q, kb)
+                    if (replace) host.overwrite(shot, output, preserveDate, preserveCamera) else context.contentResolver.saveCopy(output, q, kb,folder)
                 }.isSuccess
             }
             busy = false
-            Toast.makeText(context, if (!ok && original) "Full-resolution export failed. Try standard size." else if (!ok) failure else if (replace) "Original updated" else saved, Toast.LENGTH_LONG).show()
+            Toast.makeText(context, if (!ok && original) "Full-resolution export failed. Try standard size." else if (!ok) failure else if (replace) "Original updated" else if(folder!=null) "Copy saved" else saved, Toast.LENGTH_LONG).show()
             if (ok) {
                 host.loader.memoryCache?.clear()
                 refresh(); close()
