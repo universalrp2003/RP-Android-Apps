@@ -1,6 +1,10 @@
 package com.universalrp.voiceengine
 
 import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.*
 import android.content.Intent
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
@@ -29,6 +33,12 @@ class Install(context:Context,params:WorkerParameters):CoroutineWorker(context,p
 class MainActivity:ComponentActivity(){
     private var tts:TextToSpeech?=null
     private var message by mutableStateOf("")
+    private var theme by mutableIntStateOf(0)
+    private var ticket=0
+    private var started=0L
+    private var latency by mutableLongStateOf(0L)
+    private var next:(()->Unit)?=null
+    private fun halt(){ticket++;next=null;tts?.stop();message=""}
     private var ready by mutableStateOf(false)
     override fun onCreate(state:Bundle?){
         super.onCreate(state);enableEdgeToEdge()
@@ -45,27 +55,44 @@ class MainActivity:ComponentActivity(){
         if(SherpaVoiceManager.activeDownloadId.value==null)SherpaVoiceManager.refresh(this)
         tts=TextToSpeech(this,{result->ready=result==TextToSpeech.SUCCESS},packageName)
         tts?.setOnUtteranceProgressListener(object:UtteranceProgressListener(){
-            override fun onStart(id:String){runOnUiThread{message="Speaking • பேசுகிறது"}}
-            override fun onDone(id:String){runOnUiThread{message=""}}
+            override fun onStart(id:String){runOnUiThread{if(id!=ticket.toString())return@runOnUiThread;latency=android.os.SystemClock.elapsedRealtime()-started;message="Speaking • பேசுகிறது"}}
+            override fun onDone(id:String){runOnUiThread{if(id==ticket.toString()){message="";val f=next;next=null;f?.invoke()}}}
             override fun onError(id:String){runOnUiThread{message="Speech failed • Check voice files"}}
         })
-        setContent{MaterialTheme(colorScheme=darkColorScheme(primary=Color(0xFFFFC65C),background=Color(0xFF111317),surface=Color(0xFF191D24))){Screen()}}
+        theme=settings.getInt("theme",0)
+        setContent{MaterialTheme(colorScheme=if(theme==1 || (theme==0 && !isSystemInDarkTheme()))lightColorScheme(primary=Color(0xFF765000)) else darkColorScheme(primary=Color(0xFFFFC65C),background=if(theme==3)Color.Black else Color(0xFF111317),surface=Color(0xFF191D24))){Screen()}}
     }
     override fun onDestroy(){tts?.stop();tts?.shutdown();super.onDestroy()}
-    private fun play(pack:SherpaVoicePack,text:String){
+    private fun play(pack:SherpaVoicePack,text:String,done:(()->Unit)?=null){
+        halt();next=done;started=android.os.SystemClock.elapsedRealtime()
         val client=tts?:return
         val v=client.voices?.find{it.name==pack.id}
         if(!ready||v==null||client.setVoice(v)!=TextToSpeech.SUCCESS){message="Voice unavailable • Reopen after installing";return}
         message="Preparing • தயாராகிறது"
-        if(client.speak(text,TextToSpeech.QUEUE_FLUSH,null,pack.id)==TextToSpeech.ERROR)message="Unable to play"
+        if(client.speak(text,TextToSpeech.QUEUE_FLUSH,null,ticket.toString())==TextToSpeech.ERROR)message="Unable to play"
     }
     @Composable private fun Screen(){
         val states by SherpaVoiceManager.statuses.collectAsState()
         val active by SherpaVoiceManager.activeDownloadId.collectAsState()
-        var screen by remember{mutableStateOf(0)}
+        val shared=remember{if(intent.action==Intent.ACTION_SEND)intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.take(4000) else null}
+        var screen by remember{mutableStateOf(if(shared==null)0 else 1)}
         var tamil by remember{mutableStateOf(settings.getBoolean("ui",false))}
         fun label(en:String,ta:String)=if(tamil)ta else en
-        var text by remember{mutableStateOf(demo(tamil))}
+        var text by remember{mutableStateOf(shared?:demo(tamil))}
+        val scope=rememberCoroutineScope()
+        val open=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)scope.launch{
+            val loaded=withContext(Dispatchers.IO){runCatching{contentResolver.openInputStream(uri)?.bufferedReader()?.use{reader->buildString{while(length<4000){val c=reader.read();if(c<0)break;append(c.toChar())}}}}.getOrNull()}
+            if(loaded!=null){halt();text=loaded}else message="Cannot open text"
+        }}
+        var index by remember(text){mutableIntStateOf(0)}
+        val lines=remember(text){text.split(Regex("(?<=[.!?])\\s+|\\n+")).filter{it.isNotBlank()}}
+        fun read(i:Int){
+            if(i !in lines.indices)return
+            index=i
+            val line=lines[i]
+            val pack=preferred(line.any{it.code in 0xb80..0xbff}|| (tamil && line.none{it in 'a'..'z'||it in 'A'..'Z'}))?:available().firstOrNull()
+            if(pack==null)message="Install a voice first" else play(pack,line){read(i+1)}
+        }
         var auto by remember{mutableStateOf(settings.getBoolean("auto",true))}
         var dict by remember{mutableStateOf(settings.getString("dictionary","").orEmpty())}
         var pending by remember{mutableStateOf<SherpaVoicePack?>(null)}
@@ -77,9 +104,9 @@ class MainActivity:ComponentActivity(){
                     Text("குரல்",style=MaterialTheme.typography.headlineLarge,color=MaterialTheme.colorScheme.primary)
                     TextButton({tamil=!tamil;settings.edit().putBoolean("ui",tamil).apply()}){Text(if(tamil)"English" else "தமிழ்")}
                 }
-                Text("RP Voice Engine  •  0.2")
+                Text("RP Voice Engine  •  0.3")
                 TabRow(selectedTabIndex=screen){listOf(label("Voices","குரல்கள்"),label("Reader","வாசிப்பு"),label("Settings","அமைப்பு")).forEachIndexed{i,title->Tab(screen==i,{screen=i},text={Text(title)})}}
-                Row{TextButton({tts?.stop();message=""}){Text(label("Stop","நிறுத்து"))};Text(message,Modifier.padding(10.dp))}
+                Row{TextButton({halt()}){Text(label("Stop","நிறுத்து"))};Text(message,Modifier.padding(10.dp))}
                 key(screen){Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(14.dp)){
                     when(screen){
                         0->{
@@ -122,16 +149,35 @@ class MainActivity:ComponentActivity(){
                             }}
                         }
                         1->{
-                            OutlinedTextField(text,{text=it.take(4000)},Modifier.fillMaxWidth(),minLines=5,label={Text(label("Type or paste","உரையை உள்ளிடவும்"))})
-                            Button({val p=preferred(text.any{it.code in 0xb80..0xbff})?:available().firstOrNull();if(p==null)message="Install a voice first" else play(p,text)},enabled=text.isNotBlank()){Text(label("Read aloud","வாசி"))}
+                            OutlinedTextField(text,{halt();text=it.take(4000)},Modifier.fillMaxWidth(),minLines=5,label={Text(label("Type or paste","உரையை உள்ளிடவும்"))})
+                            Row(Modifier.horizontalScroll(rememberScrollState())){
+                                Button({read(index)},enabled=lines.isNotEmpty()){Text(label("Read / resume","வாசி"))}
+                                TextButton({halt()}){Text(label("Pause","இடைநிறுத்து"))}
+                                TextButton({read(index-1)},enabled=index>0){Text("◀")}
+                                TextButton({read(index+1)},enabled=index<lines.lastIndex){Text("▶")}
+                                TextButton({open.launch(arrayOf("text/plain"))}){Text("TXT")}
+                            }
+                            var size by remember{mutableFloatStateOf(22f)}
+                            Slider(size,{size=it},valueRange=16f..38f)
+                            lines.getOrNull(index)?.let{Text("${index+1}/${lines.size} • $it",fontSize=size.sp,lineHeight=(size+9).sp,color=MaterialTheme.colorScheme.primary)}
+                            if(text.any{it.isDigit()})Text(spokenTamil(text),style=MaterialTheme.typography.bodyMedium)
+
                         }
                         else->{
                             Button({runCatching{startActivity(Intent("com.android.settings.TTS_SETTINGS"))}.onFailure{message="Search Android settings for Text-to-speech"}}){Text(label("Android TTS settings","Android குரல் அமைப்பு"))}
                             Text(label("Automatic Tamil / English switching","தமிழ் / ஆங்கிலம் தானியங்கி மாற்றம்"));Switch(auto,{auto=it;settings.edit().putBoolean("auto",it).apply()})
+                            Text("${if(ready) "● Ready" else "Connecting"} • ${if(tts?.defaultEngine==packageName) "Android default" else "Not default"} • $latency ms")
+                            Text("${states.values.sumOf{it.installedBytes}/1000000} MB • "+label("Installed voices","நிறுவிய குரல்கள்"))
+                            Row(Modifier.horizontalScroll(rememberScrollState())){listOf("System","Light","Dark","AMOLED").forEachIndexed{i,title->TextButton({theme=i;settings.edit().putInt("theme",i).apply()},enabled=i!=theme){Text(title)}}}
+                            var numbers by remember{mutableStateOf(settings.getBoolean("numbers",true))}
+                            Text(label("Speak numbers in Tamil","எண்களைத் தமிழில் வாசி"));Switch(numbers,{numbers=it;settings.edit().putBoolean("numbers",it).apply()})
                             for(ta in listOf(true,false)){
                                 var rate by remember{mutableFloatStateOf(settings.getFloat("rate$ta",1f))}
                                 Text((if(ta)"தமிழ்" else "English")+" • ${ (rate*100).toInt() }%")
                                 Slider(rate,{rate=it;settings.edit().putFloat("rate$ta",rate).apply()},valueRange=.6f..1.6f,steps=19)
+                                var pitch by remember{mutableFloatStateOf(settings.getFloat("pitch$ta",1f))}
+                                Text(label("Pitch","சுருதி")+" ${(pitch*100).toInt()}%")
+                                Slider(pitch,{pitch=it;settings.edit().putFloat("pitch$ta",it).apply()},valueRange=.7f..1.4f,steps=13)
                             }
                             Text(label("Pronunciation • one word per line, e.g. Tapo=டாப்போ","உச்சரிப்பு • வரிக்கு ஒரு சொல், உதாரணம் Tapo=டாப்போ"))
                             OutlinedTextField(dict,{dict=it.take(2000);settings.edit().putString("dictionary",dict).apply()},minLines=3)

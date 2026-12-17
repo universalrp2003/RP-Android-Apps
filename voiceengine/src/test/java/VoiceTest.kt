@@ -2,6 +2,7 @@ package com.universalrp.voiceengine
 import org.junit.Assert.*
 import org.junit.Test
 class VoiceTest {
+ @Test fun currency(){assertEquals("ஒரு கோடியே தொண்ணூற்று ஏழு லட்சத்து அறுபத்து நான்கு ஆயிரத்து அறுநூற்று ஐம்பத்து நான்கு ரூபாய்",spokenTamil("ரூபாய் 19764654"));assertEquals(spokenTamil("₹1,97,64,654"),spokenTamil("ரூபாய் 19764654"));assertEquals("ஐந்து ரூபாய் ஐம்பது காசுகள்",spokenTamil("₹5.50"));assertEquals("மாலை நான்கு மணி முப்பது நிமிடம்",spokenTamil("4:30 PM"))}
  @Test fun catalog(){assertEquals(setOf("ta_in_valluvar_medium","en_us_amy_low","en_us_lessac_medium","en_us_libritts_r_medium"),packs.map{it.id}.toSet());assertEquals(2,packs.count{it.recommended});assertTrue(packs.all{it.downloads.all{d->d.sha256.length==64}})}
  @Test fun bilingual(){assertEquals(listOf(true,false,true),segments("வணக்கம் Amy தமிழ்",false,true).map{it.first});assertEquals("டாப்போ Tapology",pronounce("Tapo Tapology","Tapo=டாப்போ"))}
  @Test fun format(){assertArrayEquals(byteArrayOf(-1,127,0,0),pcm(floatArrayOf(1f,0f),22050,1f))}

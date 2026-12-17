@@ -99,8 +99,8 @@ class Engine:TextToSpeechService(){
         try{
             val selected=available().find{it.id==request.voiceName}?:preferred(tamilCode(request.language)?:current?:false)
             if(selected==null){callback.error(T.ERROR_NOT_INSTALLED_YET);return}
-            val text=pronounce(request.charSequenceText.toString().take(4000),settings.getString("dictionary","").orEmpty())
-            val pitch=variablePitch(request.pitch/100f)
+            val original=pronounce(request.charSequenceText.toString().take(4000),settings.getString("dictionary","").orEmpty())
+            val text=if(selected.ta && settings.getBoolean("numbers",true))spokenTamil(original) else original
             if(callback.start(22050,AudioFormat.ENCODING_PCM_16BIT,1)!=T.SUCCESS)return
             for((ta,chunk) in segments(text,selected.ta,settings.getBoolean("auto",true))){
                 if(stopped)return
@@ -110,6 +110,7 @@ class Engine:TextToSpeechService(){
                     models.remove(pack.ta)?.second?.release()
                     SherpaOnnxTtsEngine.create(this,pack).also{models[pack.ta]=pack.id to it}
                 }
+                val pitch=variablePitch(request.pitch*settings.getFloat("pitch${pack.ta}",1f)/100f)
                 val rate=(settings.getFloat("rate${pack.ta}",1f)*request.speechRate/100f/pitch).coerceIn(.5f,2f)
                 val speaker=settings.getInt(pack.id,0)
                 val key="${pack.id}:$speaker:$rate:$pitch"

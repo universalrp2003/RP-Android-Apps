@@ -1,0 +1,48 @@
+package com.universalrp.voiceengine
+
+private val small="பூஜ்ஜியம் ஒன்று இரண்டு மூன்று நான்கு ஐந்து ஆறு ஏழு எட்டு ஒன்பது பத்து பதினொன்று பன்னிரண்டு பதின்மூன்று பதினான்கு பதினைந்து பதினாறு பதினேழு பதினெட்டு பத்தொன்பது".split(' ')
+private val tens="x x இருபது முப்பது நாற்பது ஐம்பது அறுபது எழுபது எண்பது தொண்ணூறு".split(' ')
+private val hundreds="x நூறு இருநூறு முந்நூறு நானூறு ஐந்நூறு அறுநூறு எழுநூறு எண்ணூறு தொள்ளாயிரம்".split(' ')
+fun number(n:Int):String {
+    require(n>=0)
+    if(n<20)return small[n]
+    if(n<100){
+        val t=tens[n/10]
+        return if(n%10==0)t else t.dropLast(2)+(if(n>=90)"ற்று " else "த்து ")+small[n%10]
+    }
+    if(n<1000){
+        val h=hundreds[n/100]
+        return if(n%100==0)h else h.dropLast(2)+(if(n>=900)"த்து " else "ற்று ")+number(n%100)
+    }
+    val unit=when{n>=10000000->10000000;n>=100000->100000;else->1000}
+    val tail=n%unit
+    val prefix=if(n/unit==1)"ஒரு" else number(n/unit)
+    val name=when(unit){10000000->if(tail==0)"கோடி" else "கோடியே";100000->if(tail==0)"லட்சம்" else "லட்சத்து";else->if(tail==0)"ஆயிரம்" else "ஆயிரத்து"}
+    return "$prefix $name"+if(tail==0)"" else " "+number(tail)
+}
+private val numeric=Regex("""(?<![\p{L}\p{M}0-9])(?:(₹|ரூபாய்|ரூ\.)\s*)?([0-9]+(?:,[0-9]+)*)(?:\.([0-9]+))?(?:\s*(%|kg|km|V|ரூபாய்))?(?![\p{L}\p{M}0-9])""")
+private val months="ஜனவரி பிப்ரவரி மார்ச் ஏப்ரல் மே ஜூன் ஜூலை ஆகஸ்ட் செப்டம்பர் அக்டோபர் நவம்பர் டிசம்பர்".split(' ')
+fun spokenTamil(text:String):String {
+    val dated=Regex("""\b(\d{1,2})/(\d{1,2})/(\d{4})\b""").replace(text){m->
+        val (day,month,year)=m.destructured
+        runCatching{val date=java.time.LocalDate.of(year.toInt(),month.toInt(),day.toInt());"${number(date.dayOfMonth)} ${months[date.monthValue-1]} ${number(date.year)}"}.getOrDefault(m.value)
+    }
+    val timed=Regex("""(?i)\b(1[0-2]|0?[1-9]):([0-5]\d)\s*(AM|PM)\b""").replace(dated){m->
+        val (h,min,ap)=m.destructured
+        val hour=h.toInt()%12+if(ap.equals("PM",true))12 else 0
+        val period=when(hour){in 5..11->"காலை";in 12..15->"மதியம்";in 16..18->"மாலை";else->"இரவு"}
+        "$period ${number(h.toInt())} மணி"+if(min=="00")"" else " ${number(min.toInt())} நிமிடம்"
+    }
+    return numeric.replace(timed){m->
+        val (prefix,raw,fraction,suffix)=m.destructured
+        if(',' in raw && !raw.matches(Regex("""\d{1,3}(?:,\d{2})*,\d{3}|\d{1,3}(?:,\d{3})+""")))return@replace m.value
+        val digits=raw.replace(",","")
+        fun spell(s:String)=s.map{small[it-'0']}.joinToString(" ")
+        val money=prefix.isNotEmpty()||suffix=="ரூபாய்"
+        val value=if(digits.length>9 || (digits.startsWith('0') && digits.length>1) || timed.take(m.range.first).takeLast(12).trimEnd().endsWith("OTP",true))spell(digits) else number(digits.toInt())
+        if(money && fraction.length<=2){
+            val coins=fraction.padEnd(2,'0').toInt()
+            value+" ரூபாய்"+if(coins==0)"" else " ${number(coins)} காசுகள்"
+        }else value+(if(fraction.isBlank())"" else " புள்ளி "+spell(fraction))+when(suffix){"%"->" சதவீதம்";"kg"->" கிலோ";"km"->" கிலோமீட்டர்";"V"->" வோல்ட்";else->if(money)" ரூபாய்" else ""}
+    }
+}
