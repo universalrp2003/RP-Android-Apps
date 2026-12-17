@@ -52,7 +52,7 @@ internal fun ContentResolver.organize(s: Shot, action: String, name: String) {
     } catch (e: Exception) { delete(dest, null, null); throw e }
 }
 
-@Composable internal fun MainActivity.SelectionBar(chosen: List<Shot>, albums: List<Shot>, bin: Boolean, done: () -> Unit) {
+@Composable internal fun MainActivity.SelectionBar(chosen: List<Shot>, albums: List<Shot>, bin: Boolean, selectAll: () -> Unit, invert: () -> Unit, clear: () -> Unit, done: () -> Unit) {
     var action by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
     var compare by remember { mutableStateOf(false) }
@@ -85,14 +85,17 @@ internal fun ContentResolver.organize(s: Shot, action: String, name: String) {
     if (compare && chosen.size == 2) Compare(chosen) { compare = false }
     if (busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); return }
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Button(done) { Text("×  ${chosen.size}") }
-        if (!bin && chosen.size == 1) TextButton({
-            val item=chosen.single(); getSharedPreferences("covers",0).edit().putString(item.folder,item.id).apply(); done()
-        }) { Text(tr("Set album cover","அட்டைப்படம்")) }
+        Button(clear) { Text("×  ${chosen.size}") }
         if (chosen.size > 2000) Text(tr("Use batches of 2000 for Android permissions","2000 வரை தேர்வு செய்யவும்"))
         if (Build.VERSION.SDK_INT >= 30 && chosen.size <= 2000) OutlinedButton({
             runCatching { trash.launch(IntentSenderRequest.Builder(MediaStore.createTrashRequest(contentResolver, chosen.map { it.uri }, !bin)).build()) }.onFailure { error() }
         }) { Text(if (bin) tr("Restore", "மீட்டெடு") else tr("Trash", "குப்பை")) }
+        TextButton(selectAll) { Text(tr("Select all","அனைத்தும்")) }
+        TextButton(clear) { Text(tr("Deselect all","நீக்கு")) }
+        TextButton(invert) { Text(tr("Invert","எதிர்மாற்று")) }
+        if (!bin && chosen.size == 1) TextButton({
+            val item=chosen.single(); getSharedPreferences("covers",0).edit().putString(item.folder,item.id).apply(); done()
+        }) { Text(tr("Set album cover","அட்டைப்படம்")) }
         if (!bin) {
             if (chosen.size == 2 && chosen.none { it.video }) OutlinedButton({ compare = true }) { Text(tr("Compare", "ஒப்பிடு")) }
             if (Build.VERSION.SDK_INT >= 29 && chosen.none { it.video }) OutlinedButton({ studio = true }) { Text(tr("Studio", "ஸ்டுடியோ")) }

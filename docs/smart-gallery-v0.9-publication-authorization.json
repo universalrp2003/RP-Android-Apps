@@ -1,0 +1,39 @@
+{
+  "authorization": "Owner: fix both and relese everywhere",
+  "run": 49996551331,
+  "source": "989ac837a51963c98c47f66bef814b90891d6c67",
+  "workflow": ".github/workflows/smartgallery-candidate.yml",
+  "job": "verify",
+  "steps": [
+    "Check and sign gallery only",
+    "Exercise gallery on Android 15"
+  ],
+  "artifact_id": 17090050477,
+  "artifact_name": "Smart-Gallery-0.9-candidate",
+  "artifact_sha256": "9f0fd5c98edc860c014df1e3c385a93f8252bc75ed88089cca04c3bd12e64c21",
+  "apk_sha256": "47a87b645d39b86a2de8cecf0f4550968a518224c08e51d0471fbb0be33ecaf4",
+  "apk_bytes": 17342272,
+  "bundle": [
+    "Smart-Gallery-v0.9.apk",
+    "Smart-Gallery-v0.9.apk.sha256",
+    "permissions.txt"
+  ],
+  "refused_permissions": [
+    "android.permission.INTERNET",
+    "android.permission.MANAGE_EXTERNAL_STORAGE"
+  ],
+  "physical_device_test": false,
+  "package": "com.universalrp.smartgallery",
+  "version": "0.9",
+  "version_code": 9,
+  "tag": "smart-gallery-v0.9",
+  "apk_name": "Smart-Gallery-v0.9.apk",
+  "title": "Smart Gallery 0.9",
+  "notes": "releases/smart-gallery-v0.9.md",
+  "device_summary": "Android 15 emulator suite passed. No physical-device test of these exact bytes.",
+  "candidate_run": 49996551331,
+  "owner_authorized": true,
+  "physical_device_test_note": "",
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "emulator_candidate_test": true
+}
