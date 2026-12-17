@@ -2,7 +2,7 @@
 
 ## Current releases and updates
 
-- **Smart Gallery 0.8** — [Download APK](https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-gallery-v0.8/Smart-Gallery-v0.8.apk) · [Complete English and Tamil guide](releases/smart-gallery-v0.7.md) · [Source](smartgallery/)
+- **Smart Gallery 0.9** — [Download APK](https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-gallery-v0.9/Smart-Gallery-v0.9.apk) · [Complete English and Tamil guide](releases/smart-gallery-v0.7.md) · [Source](smartgallery/)
 
 - **Smart File Manager 0.10** — Home vault, optional built-in viewers, storage analyser, duplicate finder, Top 10 and encrypted ZIPs. [Release](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.10) · [Notes and source](docs/smart-file-manager.md).
 - **Daily Collection 1.0** — a separate daily ledger; it does not replace Weekly Money or import its backups. [Release](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-collection-v1.0) · [Guide and source](tools/daily_candidate/README.md). **Not tested on a physical phone.**
