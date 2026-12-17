@@ -23,7 +23,7 @@ fun number(n:Int):String {
 private val numeric=Regex("""(?<![\p{L}\p{M}0-9])(?:(₹|ரூபாய்|ரூ\.)\s*)?([0-9]+(?:,[0-9]+)*)(?:\.([0-9]+))?(?:\s*(%|kg|km|V|ரூபாய்))?(?![\p{L}\p{M}0-9])""")
 private val months="ஜனவரி பிப்ரவரி மார்ச் ஏப்ரல் மே ஜூன் ஜூலை ஆகஸ்ட் செப்டம்பர் அக்டோபர் நவம்பர் டிசம்பர்".split(' ')
 fun spokenTamil(text:String):String {
-    val dated=Regex("""\b(\d{1,2})/(\d{1,2})/(\d{4})\b""").replace(text){m->
+    val dated=Regex("""\b(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b""").replace(text){m->
         val (day,month,year)=m.destructured
         runCatching{val date=java.time.LocalDate.of(year.toInt(),month.toInt(),day.toInt());"${number(date.dayOfMonth)} ${months[date.monthValue-1]} ${number(date.year)}"}.getOrDefault(m.value)
     }
@@ -45,4 +45,10 @@ fun spokenTamil(text:String):String {
             value+" ரூபாய்"+if(coins==0)"" else " ${number(coins)} காசுகள்"
         }else value+(if(fraction.isBlank())"" else " புள்ளி "+spell(fraction))+when(suffix){"%"->" சதவீதம்";"kg"->" கிலோ";"km"->" கிலோமீட்டர்";"V"->" வோல்ட்";else->if(money)" ரூபாய்" else ""}
     }
+}
+
+fun useTamilNumbers(text:String, tamilVoice:Boolean, auto:Boolean, enabled:Boolean):Boolean {
+    if(!enabled || text.none { it.isDigit() }) return false
+    val numericOnly=text.replace(Regex("""(?i)\b(?:am|pm|kg|km|v)\b"""),"").none { it.isLetter() }
+    return numericOnly || tamilVoice || (auto && text.any { it.code in 0xb80..0xbff })
 }

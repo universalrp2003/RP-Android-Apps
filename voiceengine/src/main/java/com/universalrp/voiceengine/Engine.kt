@@ -100,9 +100,11 @@ class Engine:TextToSpeechService(){
             val selected=available().find{it.id==request.voiceName}?:preferred(tamilCode(request.language)?:current?:false)
             if(selected==null){callback.error(T.ERROR_NOT_INSTALLED_YET);return}
             val original=pronounce(request.charSequenceText.toString().take(4000),settings.getString("dictionary","").orEmpty())
-            val text=if(selected.ta && settings.getBoolean("numbers",true))spokenTamil(original) else original
+            val auto=settings.getBoolean("auto",true)
+            val tamilNumbers=useTamilNumbers(original,selected.ta,auto,settings.getBoolean("numbers",true)) && preferred(true)!=null
+            val text=if(tamilNumbers)spokenTamil(original) else original
             if(callback.start(22050,AudioFormat.ENCODING_PCM_16BIT,1)!=T.SUCCESS)return
-            for((ta,chunk) in segments(text,selected.ta,settings.getBoolean("auto",true))){
+            for((ta,chunk) in segments(text,selected.ta || tamilNumbers,auto)){
                 if(stopped)return
                 val pack=if(ta==selected.ta)selected else preferred(ta)?:selected
                 val old=models[pack.ta]
