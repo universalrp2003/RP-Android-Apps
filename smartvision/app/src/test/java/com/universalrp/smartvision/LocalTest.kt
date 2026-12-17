@@ -32,4 +32,14 @@ class LocalTest {
     assertTrue(reliableReading("Air is everywhere",95))
     assertEquals("இது என்ன",heardOnce("இது என்ன? இது என்ன?"))
  }
+ @Test fun repeatedCaption(){
+    assertEquals("A calculator, a notebook, a pen",cleanAnswer("A calculator, a notebook, a pen, a calculator, a calculator"))
+ }
+ @Test fun documentQuality(){
+    assertFalse(Reading("A page with mistakes",90,listOf(98,99,99,30)).automatic)
+    assertTrue(Reading("A clean page",94,listOf(95,96,91)).automatic)
+    assertFalse(Reading("Lost",95,listOf(95)).betterThan(Reading("A complete longer sentence",80,listOf(80))))
+    assertEquals(100,gutter(IntArray(200){if(it in 95..104)0 else 20}))
+    assertNull(gutter(IntArray(200){10}))
+ }
 }

@@ -32,7 +32,7 @@ private fun recognize(ctx:Context,b:Bitmap,lang:String,mode:Int)=synchronized(oc
         api.setPageSegMode(mode)
         api.setImage(b)
         val text=api.getUTF8Text().orEmpty().trim()
-        text to api.meanConfidence()
+        Reading(text,api.meanConfidence(),api.wordConfidences()?.toList().orEmpty())
     }finally{api.recycle()}
 }
 @Composable internal fun ReadText(photo:Bitmap,speak:(String)->Unit,stop:()->Unit,busy:()->Boolean,autoplay:Boolean=false,pages:MutableList<String>,selectedArea:Boolean,close:()->Unit){
@@ -41,6 +41,8 @@ private fun recognize(ctx:Context,b:Bitmap,lang:String,mode:Int)=synchronized(oc
     val clipboard=LocalClipboardManager.current
     var book by remember{mutableStateOf(false)}
     var result by remember{mutableStateOf<String?>(null)}
+    var weak by remember{mutableIntStateOf(0)}
+    var trusted by remember{mutableStateOf(false)}
     var confidence by remember{mutableIntStateOf(0)}
     var index by remember{mutableIntStateOf(0)}
     var reading by remember{mutableStateOf(false)}
@@ -48,22 +50,30 @@ private fun recognize(ctx:Context,b:Bitmap,lang:String,mode:Int)=synchronized(oc
     val failed=tr("OCR failed. Try another image.","உரை படிக்க முடியவில்லை.")
     var language by remember{mutableStateOf(prefs.getString("ocrLang","tam")!!)}
     LaunchedEffect(photo,language){
-        result=null;stop();index=0;reading=false;book=false
+        result=null;trusted=false;weak=0;confidence=0;stop();index=0;reading=false;book=false
         try{
             val pair=withContext(Dispatchers.Default){
                 val input=if(selectedArea)photo else preparePage(photo,prefs)
                 val edge=maxOf(input.width,input.height)
                 val b=if(selectedArea && edge in 160..1400)Bitmap.createScaledBitmap(input,input.width*2,input.height*2,true) else input
                 val layout=if(selectedArea)6 else prefs.getInt("layout",3)
-                val initial=recognize(ctx,b,language,layout)
-                if(language=="tam+eng" && !reliableReading(initial.first,initial.second)){
-                    val dominant=if(initial.first.count{it.code in 0xb80..0xbff}>initial.first.count{it.lowercaseChar() in 'a'..'z'})"tam" else "eng"
-                    val retry=recognize(ctx,b,dominant,if(layout==6 && !selectedArea)3 else layout)
-                    if(retry.second>initial.second && retry.first.length>=initial.first.length/2)retry else initial
-                }else initial
+                val page=if(layout==11)b else deskew(b)
+                val initial=recognize(ctx,page,language,layout)
+                if(initial.automatic)initial else {
+                    ensureActive()
+                    val dominant=if(language!="tam+eng")language else if(initial.text.count{it.code in 0xb80..0xbff}>initial.text.count{it.lowercaseChar() in 'a'..'z'})"tam" else "eng"
+                    val enhanced=normalizePage(page)
+                    val split=if(layout==3)columns(enhanced) else emptyList()
+                    val retry=if(split.isEmpty())recognize(ctx,enhanced,dominant,if(layout==6 && !selectedArea)3 else layout) else {
+                        val parts=split.map{ensureActive();recognize(ctx,it,dominant,6)}
+                        val scores=parts.flatMap{it.scores}
+                        Reading(parts.joinToString("\n\n"){it.text},if(scores.isEmpty())0 else scores.average().toInt(),scores)
+                    }
+                    if(retry.betterThan(initial))retry else initial
+                }
             }
-            confidence=pair.second;result=pair.first
-            if(autoplay){if(reliableReading(pair.first,confidence))reading=true else speak(warning)}
+            confidence=pair.mean;weak=pair.uncertain;trusted=pair.automatic;result=pair.text
+            if(autoplay){if(trusted)reading=true else speak(warning)}
         }catch(e:CancellationException){throw e}catch(_:Exception){result="";speak(failed)}catch(_:LinkageError){result="";speak(failed)}
     }
     val text=if(book)pages.joinToString("\n\n") else result.orEmpty()
@@ -73,8 +83,8 @@ private fun recognize(ctx:Context,b:Bitmap,lang:String,mode:Int)=synchronized(oc
     LaunchedEffect(reading,index){if(reading && index in lines.indices){speak(lines[index]);delay(700);while(busy())delay(250);if(index<lines.lastIndex)index++ else reading=false}}
     AlertDialog(close,title={Text(tr("Reader","உரை வாசிப்பு"))},text={Column{
         if(result==null) LinearProgressIndicator() else {
-            if(!reliableReading(text,confidence))Text(warning,color=MaterialTheme.colorScheme.error)
-            Text("OCR • $confidence%")
+            if(!trusted && !book)Text(warning,color=MaterialTheme.colorScheme.error)
+            if(!book)Text("OCR • $confidence% • $weak "+tr("uncertain words","தெளிவற்ற சொற்கள்"))
             Row{for(lang in listOf("tam","eng","tam+eng"))TextButton({language=lang},enabled=lang!=language){Text(when(lang){"tam"->"தமிழ்";"eng"->"English";else->tr("Mixed","இரண்டும்")})}}
             Row(Modifier.horizontalScroll(rememberScrollState())){
                 Button({if(reading)stop();reading=!reading},enabled=lines.isNotEmpty()){Text(if(reading)tr("Pause","நிறுத்து") else tr("Read","படி"))}

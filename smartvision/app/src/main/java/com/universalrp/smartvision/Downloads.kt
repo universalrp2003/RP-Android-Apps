@@ -129,7 +129,7 @@ private fun start(c:Context,id:String,wifi:Boolean){
             Text("$state • $pct% • ${if(ready)total/1000000 else partial/1000000}/${total/1000000} MB")
             Row(Modifier.horizontalScroll(rememberScrollState())){
                 when{
-                    active!=null->TextButton({wm.cancelUniqueWork("pack-$id")},enabled=pct<100){Text(tr("Pause","நிறுத்து"))}
+                    active!=null->TextButton({wm.cancelUniqueWork("pack-$id")},enabled=active.progress.getInt("pct",0)<100){Text(tr("Pause","நிறுத்து"))}
                     ready->TextButton({confirm=remove},enabled=!clearing){Text(remove)}
                     else->{Button({confirm="start"},enabled=!clearing){Text(if(partial>0)tr("Resume","தொடர்") else download)};if(partial>0)TextButton({confirm=clear},enabled=!clearing){Text(clear)}}
                 }

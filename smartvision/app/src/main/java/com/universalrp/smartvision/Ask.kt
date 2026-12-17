@@ -31,7 +31,7 @@ internal object AskEngine {
 }
 
 internal fun packReady(ctx:Context)=askFiles.all{File(ctx.askDir(),it.fileName).length()==it.bytes}
-@Composable internal fun AskPanel(frame:Bitmap?,still:Bitmap?,freeze:(Bitmap)->Unit,fast:String,speak:(String,Boolean)->Unit,ta:Boolean){
+@Composable internal fun AskPanel(frame:Bitmap?,still:Bitmap?,freeze:(Bitmap)->Unit,fast:String,speak:(String,Boolean)->Unit,ta:Boolean,onBusy:(Boolean)->Unit){
     val ctx=LocalContext.current
     var packs by remember{mutableStateOf(false)}
     var busy by remember{mutableStateOf(false)}
@@ -45,16 +45,16 @@ internal fun packReady(ctx:Context)=askFiles.all{File(ctx.askDir(),it.fileName).
     LaunchedEffect(request,still){
         val task=request?:return@LaunchedEffect
         if(task.first!==still)return@LaunchedEffect
-        busy=true;answer="";timing=""
+        busy=true;onBusy(true);answer="";timing=""
         try{
             val info=android.app.ActivityManager.MemoryInfo();ctx.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(info)
             val hot=android.os.Build.VERSION.SDK_INT>=29 && ctx.getSystemService(android.os.PowerManager::class.java).currentThermalStatus>=android.os.PowerManager.THERMAL_STATUS_MODERATE
             val charge=ctx.getSystemService(android.os.BatteryManager::class.java).getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
             if(info.lowMemory||info.availMem<1200000000L||hot||charge in 1..15){answer=blocked;return@LaunchedEffect}
             val raw=withContext(Dispatchers.Default){AskEngine.ask(ctx,task.first,task.second)}
-            timing=raw.substringBefore('\n');answer=cleanAnswer(raw.substringAfter('\n')).ifEmpty{failure}
+            timing=raw.substringBefore('\n');recordTime(ctx,timing);answer=cleanAnswer(raw.substringAfter('\n')).ifEmpty{failure}
         }catch(e:CancellationException){throw e}catch(_:Exception){answer=failure}catch(_:LinkageError){answer=failure}
-        finally{busy=false;request=null}
+        finally{onBusy(false);busy=false;request=null}
     }
     fun ask(q:String){
         if(!packReady(ctx)){packs=true;return}
@@ -70,14 +70,35 @@ internal fun packReady(ctx:Context)=askFiles.all{File(ctx.askDir(),it.fileName).
     Row(Modifier.horizontalScroll(rememberScrollState())){
         Button({ask("Describe the scene in one short sentence. Do not guess hidden contents.")},enabled=!busy && frame!=null){Text(tr("Describe","விவரி"))}
         TextButton({ask("What is the object at the centre of the image?")},enabled=!busy && frame!=null){Text(tr("What is this?","இது என்ன?"))}
-        TextButton({packs=true},enabled=!busy){Text("Downloads ↓")}
+        TextButton({packs=true},enabled=!busy){Text(tr("Downloads ↓","பதிவிறக்கம் ↓"))}
     }
     Text(tr("Experimental English answers • verify before relying on them.","சோதனை ஆங்கிலப் பதில்கள் • சரிபார்க்கவும்."))
     OutlinedTextField(question,{question=it.filter{c->c.code in 32..126&&c!='<'&&c!='>'}.take(140)},label={Text(tr("Question in English","ஆங்கிலத்தில் கேள்வி"))})
     Button({ask(question.trim())},enabled=!busy&&frame!=null&&question.isNotBlank()){Text(tr("Ask","கேள்"))}
-    if(frame!=null){Text("Fast Vision • $fast");TextButton({speak(fast,ta)}){Text(tr("Speak fast result","விரைவு பதில்"))}}
+    if(frame!=null && !busy && answer.isBlank()){Text("Fast Vision • $fast");TextButton({speak(fast,ta)}){Text(tr("Speak fast result","விரைவு பதில்"))}}
 }
 internal fun cleanAnswer(raw:String):String {
     val seen=mutableSetOf<String>()
     return raw.split(',').map{it.trim()}.filter{it.isNotBlank() && seen.add(it.lowercase().trimEnd('.'))}.joinToString(", ").trimEnd(',')
+}
+
+private fun recordTime(ctx:Context,time:String){
+    val prefs=ctx.getSharedPreferences("vision",0)
+    val recent=prefs.getString("bench","").orEmpty().lines().filter{it.isNotBlank()}.takeLast(9)
+    val sample="$time/${android.os.Debug.getPss()/1024}"
+    prefs.edit().putString("bench",(recent+sample).joinToString("\n")).apply()
+}
+@Composable internal fun Performance(){
+    val ctx=LocalContext.current
+    val prefs=ctx.getSharedPreferences("vision",0)
+    var history by remember{mutableStateOf(prefs.getString("bench","").orEmpty())}
+    val samples=history.lines().map{line->line.split('/').mapNotNull{it.toLongOrNull()}}.filter{it.size==3}
+    Text(tr("Ask Camera • last 10 runs","கேமரா • கடைசி 10 சோதனைகள்"),style=MaterialTheme.typography.titleMedium)
+    Text(tr("Only timing and memory are stored on this phone. No images or questions.","நேரமும் நினைவக அளவும் மட்டும் சேமிக்கப்படும்."))
+    if(samples.isNotEmpty()){
+        Text(tr("Mean answer time","சராசரி பதில் நேரம்")+" • ${samples.map{it[1]}.average().toLong()} ms")
+        Text(tr("Load / answer / app memory","ஏற்றம் / பதில் / நினைவகம்"))
+        for(row in samples.asReversed())Text("${row[0]} ms / ${row[1]} ms / ${row[2]} MiB")
+        TextButton({history="";prefs.edit().remove("bench").apply()}){Text(tr("Clear measurements","அளவுகளை அழி"))}
+    }
 }
