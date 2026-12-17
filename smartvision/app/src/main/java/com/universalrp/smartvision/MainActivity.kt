@@ -131,6 +131,7 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
         val memory=remember{Memory(this)}
         var tool by remember{mutableStateOf<Tool?>(null)}
         var simple by remember{mutableStateOf(prefs.getBoolean("simple",false))}
+        var downloads by remember{mutableStateOf(false)}
         var models by remember{mutableStateOf(false)}
         var hint by remember{mutableStateOf("")}
         val pages=remember{mutableStateListOf<String>()}
@@ -338,6 +339,7 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
         if(studio && image!=null) Studio(image,result.objects){studio=false}
         region?.let{src->Region(src,{region=null}){crop->region=null;still=crop;selectedArea=true;ocr=true}}
         if(ocr && image!=null) ReadText(image,{text->say(text,text.any{it.code in 0xB80..0xBFF},rate)},{stopSpeech()},{local.busy||voice?.isSpeaking==true},tool==Tool.READER,pages,selectedArea){ocr=false;selectedArea=false;if(resumeReader){resumeReader=false;still=null;live=true;page=true}}
+        if(downloads)Downloads{downloads=false}
         if(models) Models({models=false;voices=true}){models=false}
         fun home(){heard="";region=null;selectedArea=false;capturing=false;point=androidx.compose.ui.geometry.Offset(.5f,.5f);lastPage="";resumeReader=false;live=false;still=null;auto=false;page=false;scanCode=false;tool=null;query="";hint="";expanded=false;focus=false;error="";stopSpeech();mic?.cancel()}
         BackHandler(tool!=null){home()}
@@ -353,6 +355,7 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
                     Tool.LIBRARY->collection=true
                     Tool.NOTES->history=true
                     Tool.VOICE->voices=true
+                    Tool.DOWNLOADS->{stopSpeech();downloads=true}
                     Tool.MODELS->{stopSpeech();models=true}
                     else->{
                         tool=chosen;mode=when(chosen){Tool.PEOPLE->1;Tool.CUT->0;else->prefs.getInt("engine",2)}
@@ -360,7 +363,7 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
                         when(chosen){
                             Tool.PHOTO,Tool.CUT->open.launch(arrayOf("image/*"))
                             Tool.SETTINGS->expanded=true
-                            Tool.ASSIST->if(lite){tool=null;voices=true} else permission.launch(android.Manifest.permission.CAMERA)
+                            Tool.ASSIST->if(lite){tool=null;downloads=true} else permission.launch(android.Manifest.permission.CAMERA)
                             else->permission.launch(android.Manifest.permission.CAMERA)
                         }
                     }
@@ -377,7 +380,7 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
                     drawCircle(Color.Black,22f,pos);drawCircle(Color.White,18f,pos);drawCircle(Color(rgbSample),14f,pos)
                 }
                 if(focus) Box(Modifier.fillMaxSize(.5f).border(2.dp,Color.Yellow))
-                if(tool !in listOf(Tool.READER,Tool.COLOR,Tool.QR,Tool.CUT,Tool.MAGNIFY)) frame?.let{b->AndroidView({OverlayView(it)},Modifier.fillMaxSize(),update={it.setResult(result.copy(objects=result.objects.filter{target(it.name,query)||target(name(it.name,true),query)||possibleBin(it.name,query)}.map{it.copy(name=name(it.name,ta))}),b.width,b.height,masks,false)})}
+                if(tool !in listOf(Tool.READER,Tool.COLOR,Tool.QR,Tool.CUT,Tool.MAGNIFY,Tool.ASK)) frame?.let{b->AndroidView({OverlayView(it)},Modifier.fillMaxSize(),update={it.setResult(result.copy(objects=result.objects.filter{target(it.name,query)||target(name(it.name,true),query)||possibleBin(it.name,query)}.map{it.copy(name=name(it.name,ta))}),b.width,b.height,masks,false)})}
             }
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 Button({error="";if(live){still=frame;live=false;page=false}else{page=false;scanCode=tool==Tool.QR;still=null;permission.launch(android.Manifest.permission.CAMERA)}},Modifier.weight(1f)){Text(if(live) tr("Freeze","நிறுத்து") else tr("Live camera","கேமரா"))}
@@ -419,7 +422,8 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
             if(tool==Tool.SETTINGS){
                 Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
                     Text(tr("Voice & downloads","குரல் மற்றும் பதிவிறக்கம்"),style=MaterialTheme.typography.titleLarge)
-                    TextButton({voices=true}){Text(tr("Voices and Whisper","குரல்கள் மற்றும் Whisper"))}
+                    TextButton({voices=true}){Text(tr("Voices","குரல்கள்"))}
+                    TextButton({downloads=true}){Text(tr("Downloads","பதிவிறக்கம்"))}
                     TextButton({models=true}){Text(tr("Manage models","மாதிரிகள்"))}
                     Text(tr("No automatic downloads. Internet permission is declared.","தானாக பதிவிறக்கம் இல்லை. இணைய அனுமதி உள்ளது."))
                     Text(tr("Voice speed","குரல் வேகம்"));Slider(rate,{rate=it;prefs.edit().putFloat("speed$ta",it).apply()},valueRange=.5f..1.6f)
@@ -501,8 +505,8 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
         }
         }}
         }
-        if(guide) AlertDialog({},title={Text("RP Smart Vision AI • 0.7")},text={Column(Modifier.verticalScroll(rememberScrollState())){
-            Text("அறிவுக் கண் • Rameshprathap R\n\nAI runs locally. Internet permission is used for optional downloads you approve in Voices. No camera uploads, advertising or tracking. Valluvar, Amy, Whisper and SmolVLM are optional. Ask Camera freezes one frame for local English answers. Results may be invented. Choose OCR language and layout in Settings. Use centre third for one newspaper column. Keep the page flat. Book pages are temporary; export TXT before leaving the app. Results can be wrong. Never rely on AI for safety.\n\nவிருப்பப் பதிவிறக்கத்திற்கு மட்டும் இணையம். படங்கள் அனுப்பப்படாது. அமைப்புகளில் மொழி தேர்வு செய்யவும். முடிவுகளில் தவறு இருக்கலாம்.\n\nMirage • Cactus Compute • nuaimat/cactus-mirage-android • Tesseract (Apache 2.0)")
+        if(guide) AlertDialog({},title={Text("RP Smart Vision AI • 0.8")},text={Column(Modifier.verticalScroll(rememberScrollState())){
+            Text("அறிவுக் கண் • Rameshprathap R\n\nAI runs locally. Internet permission is used for optional downloads you start in Downloads; they can continue in the background. No camera uploads, advertising or tracking. Valluvar, Amy, Whisper and SmolVLM are optional. Ask Camera freezes one frame for local English answers. Results may be invented. Choose OCR language and layout in Settings. Use centre third for one newspaper column. Keep the page flat. Book pages are temporary; export TXT before leaving the app. Results can be wrong. Never rely on AI for safety.\n\nவிருப்பப் பதிவிறக்கத்திற்கு மட்டும் இணையம். படங்கள் அனுப்பப்படாது. அமைப்புகளில் மொழி தேர்வு செய்யவும். முடிவுகளில் தவறு இருக்கலாம்.\n\nMirage • Cactus Compute • nuaimat/cactus-mirage-android • Tesseract (Apache 2.0)")
         }},confirmButton={TextButton({guide=false;prefs.edit().putBoolean("seen5",true).apply()}){Text("Start · தொடங்கு")}})
     }
 

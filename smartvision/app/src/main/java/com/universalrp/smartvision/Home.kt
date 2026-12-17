@@ -20,7 +20,7 @@ internal enum class Tool(val en:String,val ta:String,val symbol:String){
     FIND("Find object","பொருள் தேடு","⌕"), COLOR("Colours","நிறங்கள்","◉"),
     QR("QR & barcode","குறியீடு","▦"), CUT("AI cutout","படம் வெட்டு","✂"),
     TEACH("Teach AI","கற்பி","＋"), ASSIST("Voice assist","குரல் உதவி","◖"),
-    VOICE("Voices","குரல்கள்","♫"), MODELS("Models","மாதிரிகள்","▤"),
+    VOICE("Voices","குரல்கள்","♫"), DOWNLOADS("Downloads","பதிவிறக்கம்","↓"), MODELS("Models","மாதிரிகள்","▤"),
     MAGNIFY("Magnifier","பெரிதாக்கி","⊕"), LIBRARY("My objects","என் பொருட்கள்","◇"), NOTES("Saved notes","குறிப்புகள்","≡"), SETTINGS("Settings","அமைப்புகள்","⚙")
 }
 @Composable internal fun Home(simple:Boolean,toggle:()->Unit,go:(Tool)->Unit){
@@ -31,7 +31,7 @@ internal enum class Tool(val en:String,val ta:String,val symbol:String){
             Text(tr("Choose a tool","கருவியைத் தேர்வு செய்க"),Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
             TextButton(toggle){Text(if(simple) tr("All tools","அனைத்தும்") else tr("Simple","எளிமை"))}
         }
-        val tools=if(simple) listOf(Tool.ASK,Tool.CAMERA,Tool.READER,Tool.PEOPLE,Tool.FIND,Tool.PHOTO,Tool.VOICE) else Tool.entries.toList()
+        val tools=if(simple) listOf(Tool.ASK,Tool.CAMERA,Tool.READER,Tool.PEOPLE,Tool.FIND,Tool.PHOTO,Tool.DOWNLOADS,Tool.VOICE) else Tool.entries.toList()
         tools.chunked(if(simple)1 else 2).forEach { pair->
             Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){
                 for(tool in pair){
@@ -53,10 +53,10 @@ internal enum class Tool(val en:String,val ta:String,val symbol:String){
     var report by remember{mutableStateOf("")}
     val scope=rememberCoroutineScope()
     var advanced by remember{mutableStateOf(false)}
-    if(advanced){VisionPack{advanced=false};return}
-    val lite=ctx.packageName.endsWith(".lite")
-    AlertDialog(close,title={Text(if(lite) "Vision Lite" else "Vision Modular")},text={Column(Modifier.verticalScroll(rememberScrollState())){
-        TextButton({advanced=true}){Text("SmolVLM 500M • 546 MB "+if(packReady(ctx))"✓" else "↓")}
+    if(advanced){Downloads{advanced=false};return}
+
+    AlertDialog(close,title={Text(tr("Built-in models","உள்ளமைந்த மாதிரிகள்"))},text={Column(Modifier.verticalScroll(rememberScrollState())){
+        TextButton({advanced=true}){Text("Downloads "+if(packReady(ctx))"✓" else "↓")}
         Text("${ctx.filesDir.usableSpace/1048576} MiB • "+tr("available","காலி இடம்"))
         val files=remember {java.util.zip.ZipFile(ctx.applicationInfo.sourceDir).use{z->z.entries().asSequence().filter{it.name.startsWith("assets/")&&it.size>500000}.associate{it.name to it.size}}}
         files.forEach{(key,n)->Text("${friendly(key)} • ${n/1000000}.${n/100000%10} MB",Modifier.padding(vertical=6.dp))}
@@ -67,9 +67,6 @@ internal enum class Tool(val en:String,val ta:String,val symbol:String){
             for(line in lines){val hash=java.security.MessageDigest.getInstance("SHA-256");ctx.assets.open(line.substringAfter(' ')).use{input->val buf=ByteArray(65536);while(true){val n=input.read(buf);if(n<0)break;hash.update(buf,0,n)}};check(hash.digest().joinToString(""){"%02x".format(it)}==line.substringBefore(' '))};"SHA-256 ✓ ${lines.size}"
         }.getOrDefault("Verification failed")}}}){Text(tr("Verify models","சரிபார்"))};Text(report)
         TextButton(voices){Text(tr("Select or import voices","குரல் சேர்க்க"))}
-        key(tick){SherpaVoiceCatalog.voices.filter{SherpaVoiceManager.isInstalled(ctx,it.id)}.forEach{pack->
-            TextButton({SherpaVoiceManager.delete(ctx,pack.id);prefs.edit().remove("voice${pack.language==VoiceLanguage.TAMIL}").apply();tick++}){Text(tr("Remove unpacked: ","நீக்கு: ")+pack.titleEn)}
-        }}
     }},confirmButton={TextButton(close){Text(tr("Close","மூடு"))}})
 }
 internal fun guidance(b:Bitmap,ta:Boolean,steady:Boolean,document:Boolean):String {

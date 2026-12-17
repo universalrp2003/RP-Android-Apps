@@ -43,12 +43,17 @@ Java_com_universalrp_smartvision_AskEngine_run(JNIEnv *env,jobject,jstring direc
         if(mtmd_helper_eval_chunks(vision.get(),ctx.get(),chunks.get(),0,0,256,true,&pos))return nullptr;
         std::unique_ptr<llama_sampler,decltype(&llama_sampler_free)> sampler(llama_sampler_init_greedy(),llama_sampler_free);
         auto vocab=llama_model_get_vocab(model.get());std::string answer;
-        for(int i=0;i<64&&pos+i<2047;i++){
+        for(int i=0;i<40&&pos+i<2047;i++){
             auto token=llama_sampler_sample(sampler.get(),ctx.get(),-1);
             if(llama_vocab_is_eog(vocab,token))break;
             char piece[512];int n=llama_token_to_piece(vocab,token,piece,sizeof(piece),0,true);
             if(n<=0)break;
             answer.append(piece,n);
+            if(answer.size()>12 && answer.back()=='.')break;
+            for(size_t len=3;len<=40 && 3*len<=answer.size();++len){
+                size_t end=answer.size();
+                if(!answer.compare(end-len,len,answer,end-2*len,len) && !answer.compare(end-len,len,answer,end-3*len,len)){answer.resize(end-2*len);i=40;break;}
+            }
             if(answer.find("<end_of_utterance>")!=std::string::npos)break;
             if(llama_decode(ctx.get(),llama_batch_get_one(&token,1)))break;
         }

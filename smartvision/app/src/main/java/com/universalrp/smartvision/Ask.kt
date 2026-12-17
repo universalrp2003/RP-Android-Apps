@@ -31,32 +31,6 @@ internal object AskEngine {
 }
 
 internal fun packReady(ctx:Context)=askFiles.all{File(ctx.askDir(),it.fileName).length()==it.bytes}
-@Composable internal fun VisionPack(close:()->Unit){
-    val ctx=LocalContext.current;val scope=rememberCoroutineScope()
-    var ready by remember{mutableStateOf(packReady(ctx))}
-    var wifi by remember{mutableStateOf(true)}
-    var job by remember{mutableStateOf<Job?>(null)}
-    var status by remember{mutableStateOf("")}
-    var confirm by remember{mutableStateOf(false)}
-    val failed=tr("Check connection and storage. Retry to resume.","இணைப்பையும் இடத்தையும் சரிபார்த்து மீண்டும் முயலவும்.")
-    AlertDialog(close,title={Text("SmolVLM 500M • Q8")},text={Column(Modifier.verticalScroll(rememberScrollState())){
-        Text(tr("Experimental • 546 MB. Keep 2.2 GB free to install. Downloads two verified files from Hugging Face. The host sees your IP, not your images or questions. Keep this window open.","சோதனை • 546 MB. 2.2 GB காலி இடம் தேவை. Hugging Face தளத்தில் இருந்து இரண்டு கோப்புகள் பெறப்படும். படங்களும் கேள்விகளும் அனுப்பப்படாது. சாளரத்தை மூட வேண்டாம்."))
-        Text(tr("English answers only. May be slow or inaccurate. Fast Vision works without it.","பதில் ஆங்கிலத்தில் மட்டும். தாமதம் அல்லது தவறு இருக்கலாம். வேகக் காட்சிக்கு இது தேவையில்லை."))
-        if(!ready){
-            Row{Checkbox(wifi,{wifi=it},enabled=job==null);Text("Wi-Fi only")}
-            if(job==null)Button({job=scope.launch{
-                try{status="0%";fetchPack(ctx,"ask",wifi){status=if(it==100)"SHA-256…" else "$it%"};ready=packReady(ctx);status="SHA-256 ✓"}
-                catch(e:CancellationException){status="Paused";throw e}catch(_:Exception){status=failed}finally{job=null}
-            }}){Text(tr("Download / resume","பதிவிறக்கு"))}
-            else TextButton({job?.cancel()}){Text(tr("Pause","நிறுத்து"))}
-        }else{
-            Text("✓ SmolVLM 500M")
-            TextButton({if(confirm){scope.launch{withContext(Dispatchers.IO){ctx.askDir().deleteRecursively()};ready=packReady(ctx);status=""}}else confirm=true}){Text(if(confirm)tr("Confirm removal","நீக்க உறுதி செய்") else tr("Remove pack","நீக்கு"))}
-        }
-        Text(status)
-    }},confirmButton={TextButton(close){Text(tr("Close","மூடு"))}})
-}
-
 @Composable internal fun AskPanel(frame:Bitmap?,still:Bitmap?,freeze:(Bitmap)->Unit,fast:String,speak:(String,Boolean)->Unit,ta:Boolean){
     val ctx=LocalContext.current
     var packs by remember{mutableStateOf(false)}
@@ -67,7 +41,7 @@ internal fun packReady(ctx:Context)=askFiles.all{File(ctx.askDir(),it.fileName).
     var request by remember{mutableStateOf<Pair<Bitmap,String>?>(null)}
     val failure=tr("No answer. Try Fast Vision.","பதில் இல்லை. வேகக் காட்சியைப் பயன்படுத்தவும்.")
     val blocked=tr("Low memory, hot device or low battery. Try later.","நினைவகம், வெப்பம் அல்லது மின்கல அளவைச் சரிபார்க்கவும்.")
-    if(packs)VisionPack{packs=false}
+    if(packs)Downloads{packs=false}
     LaunchedEffect(request,still){
         val task=request?:return@LaunchedEffect
         if(task.first!==still)return@LaunchedEffect
@@ -78,7 +52,7 @@ internal fun packReady(ctx:Context)=askFiles.all{File(ctx.askDir(),it.fileName).
             val charge=ctx.getSystemService(android.os.BatteryManager::class.java).getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
             if(info.lowMemory||info.availMem<1200000000L||hot||charge in 1..15){answer=blocked;return@LaunchedEffect}
             val raw=withContext(Dispatchers.Default){AskEngine.ask(ctx,task.first,task.second)}
-            timing=raw.substringBefore('\n');answer=raw.substringAfter('\n').trim().ifEmpty{failure}
+            timing=raw.substringBefore('\n');answer=cleanAnswer(raw.substringAfter('\n')).ifEmpty{failure}
         }catch(e:CancellationException){throw e}catch(_:Exception){answer=failure}catch(_:LinkageError){answer=failure}
         finally{busy=false;request=null}
     }
@@ -94,12 +68,16 @@ internal fun packReady(ctx:Context)=askFiles.all{File(ctx.askDir(),it.fileName).
         TextButton({speak(answer,answer.any{it.code in 0xb80..0xbff})}){Text(tr("Speak answer","பதில் சொல்"))}
     }
     Row(Modifier.horizontalScroll(rememberScrollState())){
-        Button({ask("Describe the main visible objects and their positions in one short sentence.")},enabled=!busy && frame!=null){Text(tr("Describe","விவரி"))}
+        Button({ask("Describe the scene in one short sentence. Do not guess hidden contents.")},enabled=!busy && frame!=null){Text(tr("Describe","விவரி"))}
         TextButton({ask("What is the object at the centre of the image?")},enabled=!busy && frame!=null){Text(tr("What is this?","இது என்ன?"))}
-        TextButton({packs=true},enabled=!busy){Text("SmolVLM ↓")}
+        TextButton({packs=true},enabled=!busy){Text("Downloads ↓")}
     }
     Text(tr("Experimental English answers • verify before relying on them.","சோதனை ஆங்கிலப் பதில்கள் • சரிபார்க்கவும்."))
     OutlinedTextField(question,{question=it.filter{c->c.code in 32..126&&c!='<'&&c!='>'}.take(140)},label={Text(tr("Question in English","ஆங்கிலத்தில் கேள்வி"))})
     Button({ask(question.trim())},enabled=!busy&&frame!=null&&question.isNotBlank()){Text(tr("Ask","கேள்"))}
     if(frame!=null){Text("Fast Vision • $fast");TextButton({speak(fast,ta)}){Text(tr("Speak fast result","விரைவு பதில்"))}}
+}
+internal fun cleanAnswer(raw:String):String {
+    val seen=mutableSetOf<String>()
+    return raw.split(',').map{it.trim()}.filter{it.isNotBlank() && seen.add(it.lowercase().trimEnd('.'))}.joinToString(", ").trimEnd(',')
 }

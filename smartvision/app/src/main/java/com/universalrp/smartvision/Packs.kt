@@ -11,22 +11,22 @@ import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
 
 internal val whisperPack=VerifiedVoiceFile("tiny.tar.bz2","https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-tiny.tar.bz2",116204861,"c46116994e539aa165266d96b325252728429c12535eb9d8b6a2b10f129e66b1")
 internal fun Context.whisper()=File(filesDir,"commands-v1")
-private val transfer=kotlinx.coroutines.sync.Mutex()
+internal val transfer=kotlinx.coroutines.sync.Mutex()
 internal suspend fun fetchPack(ctx:Context,id:String,wifi:Boolean,progress:(Int)->Unit)=withContext(Dispatchers.IO){
-    check(transfer.tryLock())
+    transfer.lock()
     try{
-        val specs=if(id=="ask")askFiles else if(id=="commands")listOf(whisperPack) else requireNotNull(SherpaVoiceCatalog.byId(id)).downloads
-        val total=specs.sumOf{it.bytes};check(ctx.filesDir.usableSpace>total*4)
-        val files=specs.map{File(ctx.cacheDir,it.sha256+".part")}
+        val specs=packSpecs(id)
+        val total=specs.sumOf{it.bytes};check(ctx.filesDir.usableSpace>total*4){"storage"}
+        val files=specs.map{File(ctx.noBackupFilesDir,it.sha256+".part")}
         var done=0L
         fun checkNetwork(){
-            if(wifi){val cm=ctx.getSystemService(android.net.ConnectivityManager::class.java);check(cm.getNetworkCapabilities(cm.activeNetwork)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)==true)}
+            if(wifi){val cm=ctx.getSystemService(android.net.ConnectivityManager::class.java);check(cm.getNetworkCapabilities(cm.activeNetwork)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)==true){"wifi"}}
         }
         for((spec,f) in specs.zip(files)){
             checkNetwork();ensureActive()
             var url=URL(spec.url);var redirects=0
             while(f.length()<spec.bytes){
-                check(url.protocol=="https" && redirects++<10)
+                checkNetwork();ensureActive();check(url.protocol=="https" && redirects++<10)
                 val conn=url.openConnection() as HttpsURLConnection
                 try{
                     conn.instanceFollowRedirects=false;conn.connectTimeout=15000;conn.readTimeout=20000
