@@ -2,6 +2,7 @@ package com.universalrp.announcer
 import org.junit.Assert.*
 import org.junit.Test
 class RulesTest {
+ @Test fun screens(){assertNull(screenMode(4,true,false,true,true,false));assertEquals(4,screenMode(4,false,true,true,true,true));assertNull(screenMode(4,false,true,true,false,false));assertEquals(0,screenMode(4,false,true,true,false,true));assertEquals(4,screenMode(4,true,false,false,false,false));assertNull(screenMode(4,true,true,false,true,false))}
  @Test fun smartFull(){assertTrue(sendingStatus("Sending…"));assertTrue(sendingStatus("Sending file to Sam"));assertFalse(sendingStatus("Sending you groceries"));assertTrue(announcement("Chat","Sam","One. Two.\nThree.",4).endsWith("Three."));assertEquals("B",replacement("one=A\ntwo=B","Two"))}
  @Test fun updates(){assertTrue(photoUpdate("📷 Sent 3 photos"));assertTrue(sendingStatus("Sending message…"));assertFalse(sendingStatus("Sending love"));assertEquals("Voice message",smartMedia("🎤 Sent a voice message (0:02)",false));assertTrue(cameraKeys(3).intersect(cameraKeys(2).toSet()).isEmpty())}
  @Test fun profiles(){assertEquals("குரல் செய்தி",smartMedia("Voice message (0:02)",true));assertEquals("3 photos",smartMedia("Sent 3 photos",false));assertTrue(quiet(2,22,6));assertFalse(quiet(6,22,6))}

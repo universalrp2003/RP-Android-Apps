@@ -55,10 +55,16 @@ class Listener:NotificationListenerService(){
     private val changes=android.content.SharedPreferences.OnSharedPreferenceChangeListener{_,_->reset()}
     private fun reset(){handler.removeCallbacksAndMessages(null);pending.clear();photos.clear();gate=Gate();voice?.stop()}
     override fun onListenerConnected(){connected.value=true;state.value="Connected";voice?.close();voice=Speaker(this);prefs.registerOnSharedPreferenceChangeListener(changes)}
-    override fun onListenerDisconnected(){closeListener();state.value="Disconnected • reopen to retry"}
+    override fun onListenerDisconnected(){closeListener();state.value="Disconnected • reopen to retry"
+        runCatching{NotificationListenerService.requestRebind(android.content.ComponentName(this,Listener::class.java))}}
     private fun closeListener(){connected.value=false;prefs.unregisterOnSharedPreferenceChangeListener(changes);reset();voice?.close();voice=null}
     override fun onDestroy(){closeListener();super.onDestroy()}
+    private fun interactive()=getSystemService(PowerManager::class.java).isInteractive
+    private fun effective(pkg:String)=screenMode(prefs.getInt("mode:$pkg",0),interactive(),
+        getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked,
+        prefs.getBoolean("offOnly",true),prefs.getBoolean("normalOff:$pkg",false),prefs.getBoolean("locked:$pkg",false))
     private fun enabled():Boolean {
+        if(prefs.getBoolean("offOnly",true) && interactive()){state.value="Skipped • screen on";return false}
         val hour=java.time.LocalTime.now().hour
         return prefs.getBoolean("on",false) && System.currentTimeMillis()>=prefs.getLong("mute",0) && !(prefs.getBoolean("night",false) && quiet(hour,prefs.getInt("start",22),prefs.getInt("end",6)))
     }
@@ -70,11 +76,7 @@ class Listener:NotificationListenerService(){
         if(getSystemService(android.app.NotificationManager::class.java).currentInterruptionFilter!=android.app.NotificationManager.INTERRUPTION_FILTER_ALL)return
         if(pkg!=TAPO){
             if(n.flags and Notification.FLAG_ONGOING_EVENT!=0)return
-            var mode=prefs.getInt("mode:$pkg",0)
-            val locked=getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked
-            if(locked && mode!=0){
-                if(prefs.getBoolean("locked:$pkg",false))mode=0 else {state.value="Skipped • locked";return}
-            }
+            val mode=effective(pkg)?:run{state.value="Skipped • screen or lock settings";return}
             val title=n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
             val body=(n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?:n.extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
             val app=prefs.getString("label:$pkg",pkg)?:pkg
@@ -104,7 +106,7 @@ class Listener:NotificationListenerService(){
                 photos.remove(key)?.let{handler.removeCallbacks(it)}
                 val task=Runnable{
                     photos.remove(key)
-                    if(enabled() && !getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked &&
+                    if(enabled() && effective(pkg)==mode &&
                         getSystemService(android.app.NotificationManager::class.java).currentInterruptionFilter==android.app.NotificationManager.INTERRUPTION_FILTER_ALL)deliver()
                 }
                 photos[key]=task
@@ -123,5 +125,25 @@ class Listener:NotificationListenerService(){
         if(event==Event.LINE){
             if(slot !in pending){pending[slot]=Runnable{pending.remove(slot);announce.run()};handler.postDelayed(pending.getValue(slot),2500)}
         }else announce.run()
+    }
+}
+
+class UpdateReceiver:android.content.BroadcastReceiver(){
+    override fun onReceive(context:Context,intent:android.content.Intent){
+        if(intent.action!=android.content.Intent.ACTION_MY_PACKAGE_REPLACED)return
+        val result=goAsync()
+        val app=context.applicationContext
+        val handler=Handler(Looper.getMainLooper())
+        val component=android.content.ComponentName(app,Listener::class.java)
+        fun retry(){
+            if(connected.value)return
+            runCatching{
+                if(Build.VERSION.SDK_INT>=27 && !app.getSystemService(android.app.NotificationManager::class.java).isNotificationListenerAccessGranted(component))return
+                NotificationListenerService.requestRebind(component)
+            }
+        }
+        retry()
+        handler.postDelayed({retry()},1800)
+        handler.postDelayed({try{retry()}finally{result.finish()}},5200)
     }
 }

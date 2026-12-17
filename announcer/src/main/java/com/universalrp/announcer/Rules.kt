@@ -92,3 +92,9 @@ fun replacement(lines:String,source:String,exact:Boolean=false):String? {
     }
     return null
 }
+
+fun screenMode(mode:Int,interactive:Boolean,locked:Boolean,offOnly:Boolean,normalOff:Boolean,nameOnly:Boolean):Int? {
+    if(interactive && offOnly)return null
+    if(!locked || mode==0 || (!interactive && normalOff))return mode
+    return if(nameOnly)0 else null
+}

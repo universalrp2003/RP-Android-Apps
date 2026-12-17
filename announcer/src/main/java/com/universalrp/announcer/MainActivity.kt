@@ -28,7 +28,12 @@ class MainActivity:ComponentActivity(){
             .onSuccess{state.value="Reconnect requested • Android controls connection"}
             .onFailure{state.value="Check notification access in Settings"}
     }
-    override fun onResume(){super.onResume();reconnect()}
+    private val retry=android.os.Handler(android.os.Looper.getMainLooper())
+    override fun onResume(){
+        super.onResume();reconnect()
+        for(delay in listOf(3000L,12000L,30000L))retry.postDelayed({if(!connected.value && granted)reconnect()},delay)
+    }
+    override fun onPause(){retry.removeCallbacksAndMessages(null);super.onPause()}
     private lateinit var speaker:Speaker
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState);enableEdgeToEdge();speaker=Speaker(this)
@@ -56,7 +61,7 @@ class MainActivity:ComponentActivity(){
         var vol by remember{mutableFloatStateOf(prefs.getFloat("volume",1f))}
         Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){Column(Modifier.safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
             Text("அறிவிப்பான்",style=MaterialTheme.typography.headlineMedium,color=MaterialTheme.colorScheme.primary)
-            Text("RP Smart Announcer • 0.6")
+            Text("RP Smart Announcer • 0.7")
             Row{TextButton({ta=!ta;prefs.edit().putBoolean("ta",ta).apply()}){Text(tr("தமிழ்","English"))};Text(if(online)"● Listener connected" else "○ Listener disconnected",Modifier.padding(10.dp))}
             if(!online){
                 if(granted)OutlinedButton({reconnect()}){Text(tr("Access granted • Retry connection","அணுகல் உள்ளது • மீண்டும் இணை"))}
@@ -69,6 +74,8 @@ class MainActivity:ComponentActivity(){
             Text(tr("Android grants broad notification access. Only enabled apps are processed. Speech goes to Android TTS and can be overheard. Sensitive filters are imperfect. Keep private apps off. Optional local spoken history in Review. Keep Tapo alerts enabled.","Android அனைத்து அறிவிப்புகளுக்கும் அணுகல் தரும். தேர்ந்தெடுத்த செயலிகள் மட்டும் Android குரல் மூலம் வாசிக்கப்படும். தனிப்பட்ட தகவல்களை மற்றவர்கள் கேட்கலாம். ரகசிய செயலிகளைத் தேர்ந்தெடுக்க வேண்டாம். வாசித்த பதிவுகள் விருப்பத்தேர்வு."))
             OutlinedButton({runCatching{startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}.onFailure{state.value="Open Notification access in Settings"}}){Text(tr("Notification access","அறிவிப்பு அணுகல்"))}
             toggle("on",tr("Speak selected apps","தேர்ந்தெடுத்த அறிவிப்புகளை வாசி"))
+            toggle("offOnly",tr("Only when screen is off • includes Tapo","திரை அணையும்போது மட்டும் • Tapo உட்பட"),true)
+            Text(tr("For locked messages: Apps → Configure → Normal reading with screen off. Quiet hours still apply.","பூட்டிய திரையில் வாசிக்க: செயலிகள் → அமைப்புகள். அமைதி நேரம் பொருந்தும்."))
             toggle("speech",tr("Tamil voice (off: English)","தமிழ் குரல் (இல்லையெனில் ஆங்கிலம்)"),true)
             toggle("night",tr("Quiet hours","அமைதி நேரம்"))
             listOf("start" to 22,"end" to 6).forEach{(k,default)->
@@ -105,7 +112,9 @@ class MainActivity:ComponentActivity(){
                         var mode by remember{mutableIntStateOf(prefs.getInt("mode:$pkg",0))}
                         Row(Modifier.horizontalScroll(rememberScrollState())){listOf("App","Title","Smart","Full","Smart Full").forEachIndexed{i,title->FilterChip(mode==i,{mode=i;prefs.edit().putInt("mode:$pkg",i).apply()},{Text(title)})}}
                         if(mode>0){
-                            toggle("locked:$pkg","When locked, say app name only (off: skip)")
+                            Text(tr("Private messages may be heard by others, even while locked.","பூட்டிய நிலையிலும் பிறர் தனிப்பட்ட செய்திகளைக் கேட்கலாம்."))
+                            toggle("normalOff:$pkg",tr("Normal reading with screen off, even locked","திரை அணைந்தால் பூட்டியிருந்தாலும் வழக்கம்போல் வாசி"))
+                            toggle("locked:$pkg",tr("Other locked situations: app name only (off: skip)","மற்ற பூட்டு நிலைகளில் செயலி பெயர் மட்டும்"))
                             if(pkg in listOf("com.whatsapp","com.whatsapp.w4b","org.telegram.messenger"))toggle("groups:$pkg","Skip recognised group chats (Android 9+)")
                             input("sender:$pkg","Exact sender title")
                             input("alias:$pkg","Pronounce sender as")
