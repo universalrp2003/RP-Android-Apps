@@ -1,0 +1,38 @@
+{
+  "authorization": "docs/rp-smart-announcer-v0.8-publication-authorization.json",
+  "run": 50095434747,
+  "source": "40f9a0e597f4495fcf180ea7ca7e0453129c9d11",
+  "workflow": ".github/workflows/announcer-candidate.yml",
+  "job": "verify",
+  "steps": [
+    "Check and sign announcer only"
+  ],
+  "artifact_id": 17136995706,
+  "artifact_name": "RP-Smart-Announcer-0.8",
+  "artifact_sha256": "c1c45451cc5637f759bef2c1e940015dea7c6866f3fcbaecc1d17fb9a8a9c3b3",
+  "apk_sha256": "c00b7c3dce2273a5bfb0df25b2812f9f27e0e3564094b29611329720e3bd4c0f",
+  "apk_bytes": 7286371,
+  "bundle": [
+    "RP-Smart-Announcer-v0.8.apk",
+    "RP-Smart-Announcer-v0.8.apk.sha256",
+    "permissions.txt"
+  ],
+  "refused_permissions": [
+    "android.permission.MANAGE_EXTERNAL_STORAGE",
+    "android.permission.INTERNET"
+  ],
+  "physical_device_test": false,
+  "package": "com.universalrp.announcer",
+  "version": "0.8",
+  "version_code": 8,
+  "tag": "rp-smart-announcer-v0.8",
+  "apk_name": "RP-Smart-Announcer-v0.8.apk",
+  "title": "RP Smart Announcer 0.8",
+  "notes": "releases/rp-smart-announcer-v0.8.md",
+  "device_summary": "Unit tests, lint and signed assembly passed. Screen-off and update recovery not yet physically verified.",
+  "candidate_run": 50095434747,
+  "candidate_job": 154452896158,
+  "owner_authorized": true,
+  "physical_device_test_note": "",
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d"
+}

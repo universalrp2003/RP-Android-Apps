@@ -1,4 +1,4 @@
-# RP Smart Announcer 0.7
+# RP Smart Announcer 0.8
 
 Android 8+. Optional broad notification access is required for announcements. Select trusted apps only. Screen-off only by default. To allow private content aloud while locked, explicitly enable normal reading under Apps → Configure for each trusted app. Android redactions, quiet hours and privacy filters still apply. Speech is sent to your Android TTS engine. Optional local Review may contain private text. No internet permission. Reconnection depends on Android; keep original camera alerts enabled.
 
@@ -6,9 +6,7 @@ Unit tests, lint and signed assembly passed. Screen-off and update recovery not 
 
 Stop if Play Protect warns. Uninstalling may erase data; back up first. Do not uninstall matching signed versions to update.
 
-SHA-256: `0dd7fdfa940737ccde5b20f9feb1a664634e6484ddf74817aa71e6bede032885`
-
-Physical compatibility varies.
+SHA-256: `c00b7c3dce2273a5bfb0df25b2812f9f27e0e3564094b29611329720e3bd4c0f`
 
 ## தமிழ்
 
