@@ -257,9 +257,16 @@ internal val Tamil = compositionLocalOf { false }
     DisposableEffect(state,home) {
         onDispose { if (home && prefs.getBoolean("resume",true) && state.layoutInfo.totalItemsCount > 0) prefs.edit().putInt("scroll",state.firstVisibleItemIndex).apply() }
     }
-    Scaffold(snackbarHost = { SnackbarHost(snack) }, bottomBar = {
+    Scaffold(snackbarHost = { SnackbarHost(snack, Modifier.padding(bottom = if (current >= 0) 80.dp else 0.dp)) }, bottomBar = {
         if (!settings && current < 0) NavigationBar {
-            names.forEachIndexed { i, label -> NavigationBarItem(tab == i, {
+            // Keep the grid origin and viewport stable for the entire long-press gesture.
+            if (selected.isNotEmpty()) {
+                SelectionBar(items.filter { it.id in selected }, shots.orEmpty(), category == 9,
+                    selectAll = { selected = items.map { it.id }.toSet() },
+                    invert = { selected = items.map { it.id }.toSet() - selected },
+                    clear = { selected = emptySet() }
+                ) { selected = emptySet(); revision++ }
+            } else names.forEachIndexed { i, label -> NavigationBarItem(tab == i, {
                 tab = i; folder = null; category = -1; query = ""; search = false
             }, { Icon(icons[i], null) }, label = { Text(label, maxLines = 1) }) }
         }
@@ -297,7 +304,7 @@ internal val Tamil = compositionLocalOf { false }
             }
             if (settings) {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text("Smart Gallery   /   0.8", color = MaterialTheme.colorScheme.primary)
+                    Text("Smart Gallery   /   0.9", color = MaterialTheme.colorScheme.primary)
                     OutlinedButton(language) { Text(tr("தமிழ்", "English")) }
                     GuideLinks()
                     Preferences(mode, choose)
@@ -330,15 +337,7 @@ internal val Tamil = compositionLocalOf { false }
                 }
             }
             }
-            if(selected.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState())) {
-                TextButton({ selected=items.map { it.id }.toSet() }) { Text(tr("Select all","அனைத்தும்")) }
-                TextButton({ selected=emptySet() }) { Text(tr("Deselect all","நீக்கு")) }
-                TextButton({ selected=items.map { it.id }.toSet()-selected }) { Text(tr("Invert","எதிர்மாற்று")) }
-            }
-            if (selected.isNotEmpty()) SelectionBar(items.filter { it.id in selected }, shots.orEmpty(), category == 9) {
-                selected = emptySet(); revision++
-            }
-            if (category == 9 && selected.isEmpty()) BinPanel(shots.orEmpty()) { revision++ }
+            if (category == 9) BinPanel(shots.orEmpty()) { revision++ }
             if (search) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
                 placeholder = { Text(tr("Name, album, format or YYYY-MM", "பெயர், ஆல்பம், வகை அல்லது YYYY-MM")) })
             if (restricted) TextButton({ access.launch(permissions) }) {

@@ -10,7 +10,6 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        maven("https://jitpack.io") { content { includeGroup("cz.adaptech.tesseract4android") } }
     }
 }
 rootProject.name = "RP-Ideas"
@@ -62,5 +61,3 @@ project(":tamilkeyboard").projectDir = file("tamilkeyboard/app")
 
 include(":smartgallery")
 project(":smartgallery").projectDir = file("smartgallery/app")
-include(":smartvision")
-project(":smartvision").projectDir = file("smartvision/app")
