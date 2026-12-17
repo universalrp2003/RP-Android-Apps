@@ -33,7 +33,7 @@ class Install(context:Context,params:WorkerParameters):CoroutineWorker(context,p
 class MainActivity:ComponentActivity(){
     private var tts:TextToSpeech?=null
     private var message by mutableStateOf("")
-    private var theme by mutableIntStateOf(0)
+    private var themeChoice by mutableIntStateOf(0)
     private var ticket=0
     private var started=0L
     private var latency by mutableLongStateOf(0L)
@@ -59,8 +59,8 @@ class MainActivity:ComponentActivity(){
             override fun onDone(id:String){runOnUiThread{if(id==ticket.toString()){message="";val f=next;next=null;f?.invoke()}}}
             override fun onError(id:String){runOnUiThread{message="Speech failed • Check voice files"}}
         })
-        theme=settings.getInt("theme",0)
-        setContent{MaterialTheme(colorScheme=if(theme==1 || (theme==0 && !isSystemInDarkTheme()))lightColorScheme(primary=Color(0xFF765000)) else darkColorScheme(primary=Color(0xFFFFC65C),background=if(theme==3)Color.Black else Color(0xFF111317),surface=Color(0xFF191D24))){Screen()}}
+        themeChoice=settings.getInt("themeChoice",0)
+        setContent{MaterialTheme(colorScheme=if(themeChoice==1 || (themeChoice==0 && !isSystemInDarkTheme()))lightColorScheme(primary=Color(0xFF765000)) else darkColorScheme(primary=Color(0xFFFFC65C),background=if(themeChoice==3)Color.Black else Color(0xFF111317),surface=Color(0xFF191D24))){Screen()}}
     }
     override fun onDestroy(){tts?.stop();tts?.shutdown();super.onDestroy()}
     private fun play(pack:SherpaVoicePack,text:String,done:(()->Unit)?=null){
@@ -168,7 +168,7 @@ class MainActivity:ComponentActivity(){
                             Text(label("Automatic Tamil / English switching","தமிழ் / ஆங்கிலம் தானியங்கி மாற்றம்"));Switch(auto,{auto=it;settings.edit().putBoolean("auto",it).apply()})
                             Text("${if(ready) "● Ready" else "Connecting"} • ${if(tts?.defaultEngine==packageName) "Android default" else "Not default"} • $latency ms")
                             Text("${states.values.sumOf{it.installedBytes}/1000000} MB • "+label("Installed voices","நிறுவிய குரல்கள்"))
-                            Row(Modifier.horizontalScroll(rememberScrollState())){listOf("System","Light","Dark","AMOLED").forEachIndexed{i,title->TextButton({theme=i;settings.edit().putInt("theme",i).apply()},enabled=i!=theme){Text(title)}}}
+                            Row(Modifier.horizontalScroll(rememberScrollState())){listOf("System","Light","Dark","AMOLED").forEachIndexed{i,title->TextButton({themeChoice=i;settings.edit().putInt("themeChoice",i).apply()},enabled=i!=themeChoice){Text(title)}}}
                             var numbers by remember{mutableStateOf(settings.getBoolean("numbers",true))}
                             Text(label("Speak numbers in Tamil","எண்களைத் தமிழில் வாசி"));Switch(numbers,{numbers=it;settings.edit().putBoolean("numbers",it).apply()})
                             for(ta in listOf(true,false)){
