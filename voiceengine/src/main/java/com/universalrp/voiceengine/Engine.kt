@@ -1,0 +1,125 @@
+package com.universalrp.voiceengine
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.media.AudioFormat
+import android.os.Bundle
+import android.speech.tts.*
+import android.speech.tts.TextToSpeech as T
+import java.util.Locale
+import kotlin.math.roundToInt
+
+val packs = SherpaVoiceCatalog.voices
+val Context.settings get() = getSharedPreferences("speech", Context.MODE_PRIVATE)
+val SherpaVoicePack.ta get() = language == VoiceLanguage.TAMIL
+fun Context.available() = packs.filter { SherpaVoiceManager.isInstalled(this,it.id) }
+fun Context.preferred(tamil:Boolean): SherpaVoicePack? {
+    val choices = available().filter { it.ta == tamil }
+    return choices.firstOrNull { it.id == settings.getString("voice$tamil",null) }
+        ?: choices.firstOrNull { it.recommended } ?: choices.firstOrNull()
+}
+fun demo(ta:Boolean) = if(ta) "வணக்கம். உங்கள் வீட்டின் வாசலில் ஒருவர் இருக்கிறார்." else "Hello! Someone is at the front door."
+fun tamilCode(code:String?) = when(code?.lowercase()?.substringBefore('-')){
+    "tam","ta" -> true
+    "eng","en" -> false
+    else -> null
+}
+fun localeCodes(ta:Boolean) = if(ta) arrayOf("tam","IND","") else arrayOf("eng","USA","")
+
+class DataCheck:Activity(){
+    override fun onCreate(state:Bundle?){
+        super.onCreate(state)
+        val result=Intent()
+        if(intent.action==T.Engine.ACTION_GET_SAMPLE_TEXT){
+            val ta=tamilCode(intent.getStringExtra("language")) ?: (preferred(true)!=null)
+            setResult(if(preferred(ta)!=null) T.LANG_AVAILABLE else T.LANG_MISSING_DATA,result.putExtra("sampleText",demo(ta)))
+        }else{
+            val (yes,no)=listOf(true,false).partition{preferred(it)!=null}
+            fun codes(items:List<Boolean>)=ArrayList(items.map{localeCodes(it).take(2).joinToString("-")})
+            result.putStringArrayListExtra(T.Engine.EXTRA_AVAILABLE_VOICES,codes(yes))
+            result.putStringArrayListExtra(T.Engine.EXTRA_UNAVAILABLE_VOICES,codes(no))
+            setResult(if(yes.isEmpty())T.Engine.CHECK_VOICE_DATA_FAIL else T.Engine.CHECK_VOICE_DATA_PASS,result)
+        }
+        finish()
+    }
+}
+
+// Each utterance uses one output format even when neighbouring voices have different native rates.
+fun pcm(samples:FloatArray,hz:Int,pitch:Float):ByteArray {
+    val step=hz*variablePitch(pitch)/22050.0
+    val bytes=ByteArray(2*(samples.size/step).toInt())
+    for(i in 0 until bytes.size/2){
+        val pos=i*step;val k=pos.toInt();val next=minOf(k+1,samples.lastIndex)
+        val value=((samples[k]+(samples[next]-samples[k])*(pos-k)).coerceIn(-1.0,1.0)*32767).roundToInt()
+        bytes[2*i]=value.toByte();bytes[2*i+1]=(value shr 8).toByte()
+    }
+    return bytes
+}
+private fun variablePitch(pitch:Float)=pitch.coerceIn(.7f,1.4f)
+
+fun segments(input:String,initial:Boolean,auto:Boolean):List<Pair<Boolean,String>> {
+    val list=mutableListOf<Pair<Boolean,String>>()
+    var lang=initial;val part=StringBuilder()
+    fun emit(){if(part.isNotBlank())list.add(lang to part.toString().trim());part.clear()}
+    for(c in input){
+        val next=when { !auto->lang; c.code in 0xb80..0xbff->true; c in 'a'..'z'||c in 'A'..'Z'->false;else->lang }
+        if(lang!=next || part.length>=220 || (part.length>=120 && c.isWhitespace()))emit()
+        lang=next;part.append(c)
+        if(c in "!?\n" || (c=='.' && part.length>30))emit()
+    }
+    emit();return list
+}
+fun pronounce(input:String,rules:String):String {
+    val map=rules.lineSequence().take(50).filter{'=' in it}.associate{it.substringBefore('=').trim().lowercase() to it.substringAfter('=').trim().take(80)}
+    return Regex("[\\p{L}\\p{M}\\p{N}]+").replace(input){map[it.value.lowercase()]?:it.value}.take(8000)
+}
+
+class Engine:TextToSpeechService(){
+    @Volatile private var stopped=false
+    @Volatile private var current:Boolean?=null
+    private val models=mutableMapOf<Boolean,Pair<String,SherpaOnnxTtsEngine>>()
+    override fun onGetLanguage()=localeCodes(current ?: (preferred(true)!=null))
+    override fun onIsLanguageAvailable(lang:String?,country:String?,variant:String?):Int {
+        val ta=tamilCode(lang)?:return T.LANG_NOT_SUPPORTED
+        if(preferred(ta)==null)return T.LANG_MISSING_DATA
+        return if(country==localeCodes(ta)[1])T.LANG_COUNTRY_AVAILABLE else T.LANG_AVAILABLE
+    }
+    override fun onLoadLanguage(lang:String?,country:String?,variant:String?)=onIsLanguageAvailable(lang,country,variant).also{if(it>=0)current=tamilCode(lang)}
+    override fun onGetVoices()=available().map { Voice(it.id,Locale.forLanguageTag(if(it.ta)"ta-IN" else "en-US"),Voice.QUALITY_NORMAL,Voice.LATENCY_NORMAL,false,emptySet()) }.toMutableList()
+    override fun onGetDefaultVoiceNameFor(lang:String?,country:String?,variant:String?)=tamilCode(lang)?.let{preferred(it)?.id}
+    override fun onIsValidVoiceName(voiceName:String?)=if(available().any{it.id==voiceName})T.SUCCESS else T.ERROR
+    override fun onLoadVoice(voiceName:String?)=onIsValidVoiceName(voiceName)
+    override fun onStop(){stopped=true}
+    @Synchronized override fun onDestroy(){models.values.forEach{it.second.release()};models.clear();super.onDestroy()}
+    @Synchronized override fun onSynthesizeText(request:SynthesisRequest,callback:SynthesisCallback){
+        stopped=false
+        try{
+            val selected=available().find{it.id==request.voiceName}?:preferred(tamilCode(request.language)?:current?:false)
+            if(selected==null){callback.error(T.ERROR_NOT_INSTALLED_YET);return}
+            val text=pronounce(request.charSequenceText.toString().take(4000),settings.getString("dictionary","").orEmpty())
+            val pitch=variablePitch(request.pitch/100f)
+            if(callback.start(22050,AudioFormat.ENCODING_PCM_16BIT,1)!=T.SUCCESS)return
+            for((ta,chunk) in segments(text,selected.ta,settings.getBoolean("auto",true))){
+                if(stopped)return
+                val pack=if(ta==selected.ta)selected else preferred(ta)?:selected
+                val old=models[pack.ta]
+                val engine=if(old?.first==pack.id)old.second else {
+                    models.remove(pack.ta)?.second?.release()
+                    SherpaOnnxTtsEngine.create(this,pack).also{models[pack.ta]=pack.id to it}
+                }
+                val rate=(settings.getFloat("rate${pack.ta}",1f)*request.speechRate/100f/pitch).coerceIn(.5f,2f)
+                val speaker=settings.getInt(pack.id,0)
+                val bytes=pcm(engine.render(chunk,rate,speaker),engine.sampleRate(),pitch)
+                var offset=0
+                while(offset<bytes.size && !stopped){
+                    val n=minOf(callback.maxBufferSize,bytes.size-offset)
+                    if(n<=0||callback.audioAvailable(bytes,offset,n)!=T.SUCCESS)return
+                    offset+=n
+                }
+            }
+            if(!stopped)callback.done()
+        }catch(_:Exception){if(!stopped)callback.error(T.ERROR_SYNTHESIS)}
+        catch(_:LinkageError){if(!stopped)callback.error(T.ERROR_SYNTHESIS)}
+    }
+}
