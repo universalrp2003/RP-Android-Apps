@@ -32,6 +32,16 @@ class MainActivity:ComponentActivity(){
     private var ready by mutableStateOf(false)
     override fun onCreate(state:Bundle?){
         super.onCreate(state);enableEdgeToEdge()
+        val retired = "en_kokoro_int8_v0_19"
+        settings.edit().apply {
+            remove(retired)
+            if (settings.getString("voicefalse", null) == retired) remove("voicefalse")
+        }.apply()
+        kotlin.concurrent.thread(name = "retired-pack-cleanup") {
+            SherpaVoiceManager.voiceRoot(applicationContext).listFiles()?.filter {
+                it.name == retired || it.name.startsWith(".tmp-$retired-")
+            }?.forEach { it.deleteRecursively() }
+        }
         if(SherpaVoiceManager.activeDownloadId.value==null)SherpaVoiceManager.refresh(this)
         tts=TextToSpeech(this,{result->ready=result==TextToSpeech.SUCCESS},packageName)
         tts?.setOnUtteranceProgressListener(object:UtteranceProgressListener(){
@@ -67,7 +77,7 @@ class MainActivity:ComponentActivity(){
                     Text("குரல்",style=MaterialTheme.typography.headlineLarge,color=MaterialTheme.colorScheme.primary)
                     TextButton({tamil=!tamil;settings.edit().putBoolean("ui",tamil).apply()}){Text(if(tamil)"English" else "தமிழ்")}
                 }
-                Text("RP Voice Engine  •  0.1")
+                Text("RP Voice Engine  •  0.2")
                 TabRow(selectedTabIndex=screen){listOf(label("Voices","குரல்கள்"),label("Reader","வாசிப்பு"),label("Settings","அமைப்பு")).forEachIndexed{i,title->Tab(screen==i,{screen=i},text={Text(title)})}}
                 Row{TextButton({tts?.stop();message=""}){Text(label("Stop","நிறுத்து"))};Text(message,Modifier.padding(10.dp))}
                 key(screen){Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(14.dp)){
@@ -85,7 +95,7 @@ class MainActivity:ComponentActivity(){
                                     Text(if(tamil)p.descriptionTa else p.descriptionEn)
                                     Text(p.licenseLabel,style=MaterialTheme.typography.bodySmall)
                                     if(installed){
-                                        if(p.id.contains("kokoro")||p.id.contains("libritts")){
+                                        if(p.id.contains("libritts")){
                                             var sid by remember{mutableIntStateOf(settings.getInt(p.id,0))}
                                             Text(label("Speaker","பேச்சாளர்")+" ${sid+1}")
                                             Slider(sid.toFloat(),{sid=it.toInt();settings.edit().putInt(p.id,sid).apply()},valueRange=0f..9f,steps=8)
@@ -125,7 +135,7 @@ class MainActivity:ComponentActivity(){
                             }
                             Text(label("Pronunciation • one word per line, e.g. Tapo=டாப்போ","உச்சரிப்பு • வரிக்கு ஒரு சொல், உதாரணம் Tapo=டாப்போ"))
                             OutlinedTextField(dict,{dict=it.take(2000);settings.edit().putString("dictionary",dict).apply()},minLines=3)
-                            Text("Rameshprathap R – RP Ideas\nSherpa-ONNX • Piper • Kokoro")
+                            Text("Rameshprathap R – RP Ideas\nSherpa-ONNX • Piper")
                             packs.forEach{Text(it.titleEn+"\n"+it.licenseNote,style=MaterialTheme.typography.bodySmall)}
                         }
                     }

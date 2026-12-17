@@ -3,7 +3,7 @@ package com.universalrp.voiceengine
 /**
  * Curated Tamil + English downloadable offline voices for RP Voice Engine.
  *
- * Sources are official sherpa-onnx GitHub release assets (Piper/Kokoro packages) and
+ * Sources are official sherpa-onnx GitHub release assets (Piper packages) and
  * the Apache-2.0 Tamil Valluvar Piper voice (HuggingFace). Model licenses vary; the
  * license label is shown to the user before download.
  */
@@ -31,7 +31,6 @@ object SherpaVoiceCatalog {
             approxSizeMb = 74,
             licenseLabel = "Apache-2.0",
             licenseNote = "Model: Jeyaram-K/piper-tamil-voices (Apache-2.0). May struggle with heavy Tamil/English mixing.",
-            modelType = SherpaModelType.VITS_PIPER,
             downloads = listOf(
                 VerifiedVoiceFile(
                     url = "$TAMIL_BASE/ta_IN-ValluvarNeural-medium/ta_IN-ValluvarNeural-medium.onnx?download=true",
@@ -72,7 +71,6 @@ object SherpaVoiceCatalog {
             approxSizeMb = 25,
             licenseLabel = "Piper voice license",
             licenseNote = "Piper voice from rhasspy/piper-voices; verify voice license before commercial redistribution.",
-            modelType = SherpaModelType.VITS_PIPER,
             downloads = listOf(
                 VerifiedVoiceFile(
                     url = "$TTS_MODELS_BASE/vits-piper-en_US-amy-low.tar.bz2",
@@ -98,7 +96,6 @@ object SherpaVoiceCatalog {
             approxSizeMb = 61,
             licenseLabel = "Piper voice license",
             licenseNote = "Piper voice from rhasspy/piper-voices; verify voice license before commercial redistribution.",
-            modelType = SherpaModelType.VITS_PIPER,
             downloads = listOf(
                 VerifiedVoiceFile(
                     url = "$TTS_MODELS_BASE/vits-piper-en_US-lessac-medium.tar.bz2",
@@ -125,7 +122,6 @@ object SherpaVoiceCatalog {
             approxSizeMb = 75,
             licenseLabel = "Dataset CC-BY 4.0 (check model terms)",
             licenseNote = "LibriTTS-R dataset is CC-BY 4.0. Verify the packaged model's redistribution terms before shipping.",
-            modelType = SherpaModelType.VITS_PIPER,
             downloads = listOf(
                 VerifiedVoiceFile(
                     url = "$TTS_MODELS_BASE/vits-piper-en_US-libritts_r-medium.tar.bz2",
@@ -137,35 +133,6 @@ object SherpaVoiceCatalog {
             modelPath = "vits-piper-en_US-libritts_r-medium/en_US-libritts_r-medium.onnx",
             tokensPath = "vits-piper-en_US-libritts_r-medium/tokens.txt",
             dataDirPath = "vits-piper-en_US-libritts_r-medium/espeak-ng-data",
-        ),
-        SherpaVoicePack(
-            id = "en_kokoro_int8_v0_19",
-            language = VoiceLanguage.ENGLISH,
-            titleEn = "English - Kokoro INT8",
-            titleTa = "ஆங்கிலம் - Kokoro INT8",
-            descriptionEn = "Higher-quality English voice (heavier). Best quality option, needs a stronger phone.",
-            descriptionTa = "உயர்தர ஆங்கில குரல் (அதிக அளவு). சிறந்த தரம், நல்ல போன் தேவை.",
-            genderLabelEn = "Multi-voice",
-            genderLabelTa = "பல குரல்கள்",
-            qualityLabel = "High (INT8)",
-            approxSizeMb = 90,
-            licenseLabel = "Apache-2.0",
-            licenseNote = "Kokoro model license is Apache-2.0 (see model card). Larger and slower than Piper.",
-            modelType = SherpaModelType.KOKORO,
-            downloads = listOf(
-                VerifiedVoiceFile(
-                    url = "$TTS_MODELS_BASE/kokoro-int8-en-v0_19.tar.bz2",
-                    fileName = "kokoro-int8-en-v0_19.tar.bz2",
-                    sha256 = "c9f0dd393615805b0bab050c340834d5e684e732aec91c0e860cd30e982c08bd",
-                    bytes = 103248205L,
-                ),
-            ),
-            modelPath = "kokoro-int8-en-v0_19/model.int8.onnx",
-            tokensPath = "kokoro-int8-en-v0_19/tokens.txt",
-            dataDirPath = "kokoro-int8-en-v0_19/espeak-ng-data",
-            voicesPath = "kokoro-int8-en-v0_19/voices.bin",
-            speakerId = 0,
-            kokoroLang = "en-us",
         ),
     )
 

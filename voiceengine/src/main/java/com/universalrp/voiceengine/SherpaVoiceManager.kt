@@ -50,8 +50,7 @@ object SherpaVoiceManager {
         val pack = SherpaVoiceCatalog.byId(packId) ?: return false
         return resolveModelFile(context, pack) != null &&
             resolveTokensFile(context, pack) != null &&
-            resolveDataDir(context, pack) != null &&
-            (pack.modelType != SherpaModelType.KOKORO || resolveVoicesFile(context, pack) != null)
+            resolveDataDir(context, pack) != null
     }
 
     fun installedBytes(context: Context, packId: String): Long {
@@ -201,7 +200,6 @@ object SherpaVoiceManager {
      * appending is safe even if the model already has some metadata.
      */
     fun ensureOnnxMetadata(pack: SherpaVoicePack, dir: File) {
-        if (pack.modelType != SherpaModelType.VITS_PIPER) return
         // Only patch raw Piper models that we downloaded as separate onnx+json (HF-style).
         // Pre-packaged sherpa-onnx tts-models archives already contain proper metadata.
         if (pack.configJsonPath.isBlank()) return
@@ -435,9 +433,6 @@ object SherpaVoiceManager {
 
     fun resolveDataDir(context: Context, pack: SherpaVoicePack): File? =
         resolveDir(context, pack, pack.dataDirPath)
-
-    fun resolveVoicesFile(context: Context, pack: SherpaVoicePack): File? =
-        if (pack.voicesPath.isBlank()) null else resolveFile(context, pack, pack.voicesPath)
 
     private fun resolveFile(context: Context, pack: SherpaVoicePack, relative: String): File? {
         val dir = voiceDir(context, pack.id)

@@ -3,7 +3,6 @@ package com.universalrp.voiceengine
 import android.content.Context
 import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
-import com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
 import java.io.File
@@ -18,12 +17,10 @@ class SherpaOnnxTtsEngine(
     private val modelFile: File,
     private val tokensFile: File,
     private val dataDir: File,
-    private val voicesFile: File?,
 ) {
     private val tts: OfflineTts
     init {
-        val modelCfg = when (pack.modelType) {
-            SherpaModelType.VITS_PIPER -> OfflineTtsModelConfig(
+        val modelCfg = OfflineTtsModelConfig(
                 vits = OfflineTtsVitsModelConfig(
                     model = modelFile.absolutePath,
                     lexicon = "",
@@ -34,21 +31,6 @@ class SherpaOnnxTtsEngine(
                 debug = false,
                 provider = "cpu",
             )
-
-            SherpaModelType.KOKORO -> OfflineTtsModelConfig(
-                kokoro = OfflineTtsKokoroModelConfig(
-                    model = modelFile.absolutePath,
-                    voices = voicesFile?.absolutePath ?: "",
-                    tokens = tokensFile.absolutePath,
-                    dataDir = dataDir.absolutePath,
-                    lexicon = "",
-                    lang = pack.kokoroLang,
-                ),
-                numThreads = 4,
-                debug = false,
-                provider = "cpu",
-            )
-        }
 
         val config = OfflineTtsConfig(
             model = modelCfg,
@@ -76,11 +58,7 @@ class SherpaOnnxTtsEngine(
                 ?: throw IllegalStateException("tokens.txt missing for ${pack.titleEn}")
             val dataDir = SherpaVoiceManager.resolveDataDir(appCtx, pack)
                 ?: throw IllegalStateException("espeak-ng-data missing for ${pack.titleEn}")
-            val voices = if (pack.modelType == SherpaModelType.KOKORO) {
-                SherpaVoiceManager.resolveVoicesFile(appCtx, pack)
-                    ?: throw IllegalStateException("voices.bin missing for ${pack.titleEn}")
-            } else null
-            return SherpaOnnxTtsEngine(pack, model, tokens, dataDir, voices)
+            return SherpaOnnxTtsEngine(pack, model, tokens, dataDir)
         }
     }
 }
