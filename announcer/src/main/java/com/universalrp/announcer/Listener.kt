@@ -70,9 +70,11 @@ class Listener:NotificationListenerService(){
         if(getSystemService(android.app.NotificationManager::class.java).currentInterruptionFilter!=android.app.NotificationManager.INTERRUPTION_FILTER_ALL)return
         if(pkg!=TAPO){
             if(n.flags and Notification.FLAG_ONGOING_EVENT!=0)return
-            val mode=prefs.getInt("mode:$pkg",0)
+            var mode=prefs.getInt("mode:$pkg",0)
             val locked=getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked
-            if(locked && mode!=0){state.value="Skipped • locked";return}
+            if(locked && mode!=0){
+                if(prefs.getBoolean("locked:$pkg",false))mode=0 else {state.value="Skipped • locked";return}
+            }
             val title=n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
             val body=(n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?:n.extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
             val app=prefs.getString("label:$pkg",pkg)?:pkg
@@ -81,11 +83,15 @@ class Listener:NotificationListenerService(){
             val last=style?.messages?.lastOrNull()
             val source=last?.text?.toString()?:body
             val whatsapp=pkg=="com.whatsapp" || pkg=="com.whatsapp.w4b"
-            if(whatsapp && last==null && (sendingStatus(title) || ((title.isBlank() || title==app) && sendingStatus(body))))return
+            if(whatsapp && (sendingStatus(title) || ((title.isBlank() || title==app) && sendingStatus(source)))){
+                state.value="Skipped • outgoing transfer";return
+            }
             val ta=prefs.getBoolean("speech",true)
-            val sender=if(title.equals(prefs.getString("sender:$pkg",""),true))prefs.getString("alias:$pkg","").orEmpty().ifBlank{title} else title
-            val content=if(mode==2) smartMedia(source,ta)?:source else source
-            val msg=if(sensitive.containsMatchIn("$title $source"))app else announcement(app,sender,content,mode,prefs.getString("word:$pkg","").orEmpty(),prefs.getString("phrase:$pkg","").orEmpty())
+            val aliases=prefs.getString("names:$pkg","").orEmpty()
+            val sender=replacement(aliases,title,true)?:if(title.equals(prefs.getString("sender:$pkg",""),true))prefs.getString("alias:$pkg","").orEmpty().ifBlank{title} else title
+            val content=if(mode==2 || mode==4)smartMedia(source,ta)?:source else source
+            val taught=replacement(prefs.getString("rules:$pkg","").orEmpty(),"$title $source")
+            val msg=if(mode==0 || sensitive.containsMatchIn("$title $source"))app else if(mode>=2 && taught!=null)taught else announcement(app,sender,content,mode,prefs.getString("word:$pkg","").orEmpty(),prefs.getString("phrase:$pkg","").orEmpty())
             val now=SystemClock.elapsedRealtime()
             val hash=31*msg.hashCode()+(last?.timestamp?.hashCode()?:0)
             if(recent[pkg]?.let{it.first==hash && now-it.second<15000}==true){state.value="Duplicate skipped";return}

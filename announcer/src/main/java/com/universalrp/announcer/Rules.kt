@@ -8,6 +8,10 @@ enum class Event(val en:String,val ta:String,val pattern:String){
     MOTION("Motion detected","அசைவு தெரிகிறது","motion"),
     PET("Pet detected","செல்லப்பிராணி தென்படுகிறது","pet"),
     AREA("Area intrusion detected","கண்காணிப்புப் பகுதியில் நுழைவு பதிவானது","(?:an )?area intrusion(?: event)?"),
+    BABY("Baby crying","குழந்தை அழும் சத்தம்","baby crying"),
+    GLASS("Glass break","கண்ணாடி உடையும் சத்தம்","glass break(?:ing)?"),
+    DOG("Dog barking","நாய் குரைக்கும் சத்தம்","dog bark(?:s|ing)?"),
+    CAT("Cat meowing","பூனை கத்தும் சத்தம்","cat meow(?:s|ing)?"),
     TAMPER("Camera tampering alert","கேமரா தொடர்பான எச்சரிக்கை","camera tampering")
 }
 fun classify(pkg:String,fields:List<String>):Event? {
@@ -41,6 +45,7 @@ fun announcement(app:String,title:String,body:String,mode:Int,keyword:String="",
     if(keyword.isNotBlank() && phrase.isNotBlank() && raw.contains(keyword,true))return phrase
     val heading=listOf(app,title).filter{it.isNotBlank()}.distinct().joinToString(". ")
     if(mode==1 || body.isBlank() || title==body)return heading
+    if(mode==4)return "$heading. "+body.replace(Regex("""(?i)(https?://|www\.)\S+"""),"").trim()
     if(mode==3)return "$heading. $body"
     val short=body.replace(Regex("""(?i)(https?://|www\.)\S+"""),"").trim()
         .split(Regex("""(?<=[.!?])\s+|\n"""),limit=2).first().take(120)
@@ -53,6 +58,9 @@ fun smartMedia(body:String,ta:Boolean):String? {
         return it.groupValues[1]+if(ta)" படங்கள்" else " photos"
     }
     val kind=when {
+        Regex("""(?i)https?://(?:www\.)?(?:flipkart.com|fkrt.it)/""").containsMatchIn(text)->"Flipkart link" to "ஃபிளிப்கார்ட் இணைப்பு"
+        Regex("""(?i)https?://(?:www\.)?(?:maps.app.goo.gl/|google.com/maps/)""").containsMatchIn(text)->"Map link" to "இருப்பிட இணைப்பு"
+        Regex("""(?i)https?://drive.google.com/""").containsMatchIn(text)->"Drive link" to "கோப்பு இணைப்பு"
         text.matches(Regex("(?i)(?:sent a )?voice message( \\(\\d+:\\d+\\))?"))->"Voice message" to "குரல் செய்தி"
         text.equals("Photo",true)->"Photo" to "படம்"
         text.equals("Video",true)->"Video" to "காணொளி"
@@ -73,5 +81,14 @@ fun cameraKeys(index:Int)=buildList {
         for(ta in listOf(true,false))add("custom$index$event$ta")
     }
 }
-fun sendingStatus(text:String)=Regex("""(?i)sending (?:messages?|\d+ files?(?: to .+)?)[.…]*""").matches(text.trim())
+fun sendingStatus(text:String)=Regex("""(?i)sending(?: (?:messages?|(?:\d+ )?files?)(?: to .+)?)?[.…]*""").matches(text.trim())
 fun photoUpdate(text:String)=Regex("""(?i)(?:📷\s*)?sent \d{1,3} photos?""").matches(text.trim())
+fun replacement(lines:String,source:String,exact:Boolean=false):String? {
+    for(line in lines.lineSequence().take(50)){
+        val key=line.substringBefore('=').trim()
+        val value=line.substringAfter('=',"").trim()
+        if(key.isBlank() || value.isBlank())continue
+        if(if(exact)source.equals(key,true) else source.contains(key,true))return value.take(160)
+    }
+    return null
+}

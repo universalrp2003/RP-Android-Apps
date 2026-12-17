@@ -2,6 +2,7 @@ package com.universalrp.announcer
 import org.junit.Assert.*
 import org.junit.Test
 class RulesTest {
+ @Test fun smartFull(){assertTrue(sendingStatus("Sending…"));assertTrue(sendingStatus("Sending file to Sam"));assertFalse(sendingStatus("Sending you groceries"));assertTrue(announcement("Chat","Sam","One. Two.\nThree.",4).endsWith("Three."));assertEquals("B",replacement("one=A\ntwo=B","Two"))}
  @Test fun updates(){assertTrue(photoUpdate("📷 Sent 3 photos"));assertTrue(sendingStatus("Sending message…"));assertFalse(sendingStatus("Sending love"));assertEquals("Voice message",smartMedia("🎤 Sent a voice message (0:02)",false));assertTrue(cameraKeys(3).intersect(cameraKeys(2).toSet()).isEmpty())}
  @Test fun profiles(){assertEquals("குரல் செய்தி",smartMedia("Voice message (0:02)",true));assertEquals("3 photos",smartMedia("Sent 3 photos",false));assertTrue(quiet(2,22,6));assertFalse(quiet(6,22,6))}
  @Test fun quoted(){val f=listOf("Person Detected","“வீடு”: Person was detected at 17:08:35.");assertEquals("வீடு",discovered(f));assertEquals(0,matchCamera(listOf("வீடு"),f));assertEquals("Mail",announcement("Mail","OTP","123456",3));assertEquals("Chat. Sam. Hello!",announcement("Chat","Sam","Hello! Next.",2))}

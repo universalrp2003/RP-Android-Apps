@@ -15,11 +15,16 @@ object Review {
         return List(data.length()){data.getJSONObject(it)}
     }
     @Synchronized fun write(c:Context,items:List<JSONObject>){
-        store(c).edit().putString("items",JSONArray(items.take(30)).toString()).apply()
+        store(c).edit().putString("items",JSONArray(items.take(c.prefs.getInt("limit",30))).toString()).apply()
         revision.value++
     }
     @Synchronized fun complete(c:Context,row:JSONObject){
         if(c.prefs.getBoolean("review",false) && row.getLong("epoch")==store(c).getLong("epoch",0))write(c,listOf(row)+rows(c))
+    }
+    @Synchronized fun mark(c:Context,id:String,value:String){
+        val items=rows(c)
+        items.find{it.getString("id")==id}?.put("feedback",value)
+        write(c,items)
     }
     @Synchronized fun clear(c:Context){
         store(c).edit().putLong("epoch",store(c).getLong("epoch",0)+1).apply()
@@ -34,10 +39,10 @@ class Completion(val context:Context):UtteranceProgressListener(){
             .put("time",System.currentTimeMillis()).put("epoch",Review.store(context).getLong("epoch",0))
     }
     fun clear()=pending.clear()
-    override fun onStart(id:String){}
-    override fun onStop(id:String,interrupted:Boolean){pending.remove(id)}
-    override fun onError(id:String){pending.remove(id)}
-    override fun onDone(id:String){pending.remove(id)?.let{Review.complete(context,it)}}
+    override fun onStart(id:String){state.value="Speaking"}
+    override fun onStop(id:String,interrupted:Boolean){state.value="Stopped";pending.remove(id)}
+    override fun onError(id:String){state.value="Speech failed";pending.remove(id)}
+    override fun onDone(id:String){state.value="Completed";pending.remove(id)?.let{Review.complete(context,it)}}
 }
 
 class AnnounceTile:android.service.quicksettings.TileService(){
