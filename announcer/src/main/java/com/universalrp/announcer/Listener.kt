@@ -75,7 +75,7 @@ class Listener:NotificationListenerService(){
             val title=n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
             val body=(n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?:n.extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
             val app=prefs.getString("label:$pkg",pkg)?:pkg
-            val style=runCatching{Notification.MessagingStyle.extractMessagingStyleFromNotification(n)}.getOrNull()
+            val style=runCatching{androidx.core.app.NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n)}.getOrNull()
             if(android.os.Build.VERSION.SDK_INT>=28 && style?.isGroupConversation==true && prefs.getBoolean("groups:$pkg",false))return
             val last=style?.messages?.lastOrNull()
             val source=last?.text?.toString()?:body

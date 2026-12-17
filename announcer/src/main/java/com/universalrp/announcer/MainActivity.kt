@@ -12,6 +12,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.unit.dp
 
 class MainActivity:ComponentActivity(){
@@ -35,6 +37,7 @@ class MainActivity:ComponentActivity(){
     override fun onDestroy(){speaker.close();super.onDestroy()}
     @Composable private fun toggle(key:String,title:String,initial:Boolean=false){
         var checked by remember(key){mutableStateOf(prefs.getBoolean(key,initial))}
+        DisposableEffect(key){val listener=android.content.SharedPreferences.OnSharedPreferenceChangeListener{p,k->if(k==key)checked=p.getBoolean(key,initial)};prefs.registerOnSharedPreferenceChangeListener(listener);onDispose{prefs.unregisterOnSharedPreferenceChangeListener(listener)}}
         Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
             Text(title,Modifier.weight(1f));Switch(checked,{checked=it;prefs.edit().putBoolean(key,it).apply()})
         }
@@ -91,7 +94,7 @@ class MainActivity:ComponentActivity(){
                 TextButton({val edit=prefs.edit();prefs.all.keys.filter{it.startsWith("allow:")}.forEach{edit.remove(it)};edit.apply();revision++}){Text("Disable all including Tapo")}
                 apps.sortedByDescending{prefs.getBoolean("allow:${it.first}",false)}.filter{it.second.contains(query,true)||it.first.contains(query,true)}.forEach{(pkg,label)->key(pkg,revision){
                     var allowed by remember{mutableStateOf(prefs.getBoolean("allow:$pkg",false))}
-                    Row{Column(Modifier.weight(1f)){Text(label);Text(pkg,style=MaterialTheme.typography.bodySmall)};Switch(allowed,{allowed=it;prefs.edit().putString("label:$pkg",label).putBoolean("allow:$pkg",it).apply()})}
+                    Row{val icon by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null,pkg){value=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){runCatching{packageManager.getApplicationIcon(pkg).toBitmap(84,84).asImageBitmap()}.getOrNull()}};icon?.let{Image(it,null,Modifier.size(38.dp).padding(4.dp))};Column(Modifier.weight(1f)){Text(label);Text(pkg,style=MaterialTheme.typography.bodySmall)};Switch(allowed,{allowed=it;prefs.edit().putString("label:$pkg",label).putBoolean("allow:$pkg",it).apply()})}
                     if(allowed){
                         var mode by remember{mutableIntStateOf(prefs.getInt("mode:$pkg",0))}
                         Row(Modifier.horizontalScroll(rememberScrollState())){listOf("App","Title","Smart","Full").forEachIndexed{i,title->FilterChip(mode==i,{mode=i;prefs.edit().putInt("mode:$pkg",i).apply()},{Text(title)})}}
