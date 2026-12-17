@@ -1066,6 +1066,15 @@ def verify_module_versions_match_sister_apps() -> int:
         pkg = re.search(r'namespace = "([^"]+)"', body)
         if not ver or not pkg:
             continue
+        # Standalone releases do not use the shared SisterApps directory.
+        standalone = {"voiceengine": "rp-voice-engine"}
+        if gradle.parent.name in standalone:
+            slug = standalone[gradle.parent.name]
+            pin = json.loads((ROOT / f"docs/{slug}-v{ver.group(1)}-publication-pins.json").read_text())
+            if (pkg.group(1), ver.group(1)) != (pin["package"], pin["version"]) or pkg.group(1) != "com.universalrp." + gradle.parent.name:
+                raise ValueError(f"{slug} identity differs from publication pins")
+            checked += 1
+            continue
         if gradle.parent.name in ("expensetracker", "podcast"):
             # Archived apps: delisted from the README, website and Store listings, and removed
             # from SisterApps on purpose. Their gradle stays only so past tags still build.
