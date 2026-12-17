@@ -79,6 +79,8 @@ class Engine:TextToSpeechService(){
     @Volatile private var stopped=false
     @Volatile private var current:Boolean?=null
     private val models=mutableMapOf<Boolean,Pair<String,SherpaOnnxTtsEngine>>()
+    // Only the two public preview phrases are eligible, never arbitrary client text.
+    private val previews=mutableMapOf<Boolean,Pair<String,ByteArray>>()
     override fun onGetLanguage()=localeCodes(current ?: (preferred(true)!=null))
     override fun onIsLanguageAvailable(lang:String?,country:String?,variant:String?):Int {
         val ta=tamilCode(lang)?:return T.LANG_NOT_SUPPORTED
@@ -110,7 +112,10 @@ class Engine:TextToSpeechService(){
                 }
                 val rate=(settings.getFloat("rate${pack.ta}",1f)*request.speechRate/100f/pitch).coerceIn(.5f,2f)
                 val speaker=settings.getInt(pack.id,0)
-                val bytes=pcm(engine.render(chunk,rate,speaker),engine.sampleRate(),pitch)
+                val key="${pack.id}:$speaker:$rate:$pitch"
+                val cacheable=chunk==demo(pack.ta)
+                val bytes=previews[pack.ta]?.takeIf{cacheable && it.first==key}?.second
+                    ?:pcm(engine.render(chunk,rate,speaker),engine.sampleRate(),pitch).also{if(cacheable)previews[pack.ta]=key to it}
                 var offset=0
                 while(offset<bytes.size && !stopped){
                     val n=minOf(callback.maxBufferSize,bytes.size-offset)

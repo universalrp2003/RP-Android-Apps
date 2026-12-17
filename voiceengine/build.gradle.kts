@@ -1,3 +1,4 @@
+import java.security.MessageDigest
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -22,7 +23,7 @@ val downloadSherpaOnnxAar by tasks.registering {
         ant.withGroovyBuilder {
             "get"("src" to url, "dest" to dest, "usetimestamp" to true)
         }
-        check(java.security.MessageDigest.getInstance("SHA-256").digest(dest.readBytes()).joinToString(""){"%02x".format(it)} == "67aa920e08c6fb6d784009ae8c58f8a151c59041bdf77fd90bbbe56eb9522975")
+        check(MessageDigest.getInstance("SHA-256").digest(dest.readBytes()).joinToString(""){"%02x".format(it)} == "67aa920e08c6fb6d784009ae8c58f8a151c59041bdf77fd90bbbe56eb9522975")
         if (!dest.exists() || dest.length() <= 1_000_000L) {
             throw GradleException("Failed to download sherpa-onnx AAR from $url")
         }

@@ -20,6 +20,8 @@ import androidx.work.*
 class Install(context:Context,params:WorkerParameters):CoroutineWorker(context,params){
     override suspend fun doWork():Result {
         val id=inputData.getString("id")?:return Result.failure()
+        if(SherpaVoiceManager.isInstalled(applicationContext,id))return Result.success()
+        if(SherpaVoiceManager.statuses.value.isEmpty())SherpaVoiceManager.refresh(applicationContext)
         return if(SherpaVoiceManager.install(applicationContext,id).isSuccess)Result.success() else Result.failure()
     }
 }
@@ -31,7 +33,7 @@ class MainActivity:ComponentActivity(){
     override fun onCreate(state:Bundle?){
         super.onCreate(state);enableEdgeToEdge()
         if(SherpaVoiceManager.activeDownloadId.value==null)SherpaVoiceManager.refresh(this)
-        tts=TextToSpeech(this,{result->ready=result==TextToSpeech.SUCCESS && tts?.defaultEngine!=null},packageName)
+        tts=TextToSpeech(this,{result->ready=result==TextToSpeech.SUCCESS},packageName)
         tts?.setOnUtteranceProgressListener(object:UtteranceProgressListener(){
             override fun onStart(id:String){runOnUiThread{message="Speaking • பேசுகிறது"}}
             override fun onDone(id:String){runOnUiThread{message=""}}
