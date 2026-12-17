@@ -23,15 +23,18 @@ fun number(n:Int):String {
 private val numeric=Regex("""(?<![\p{L}\p{M}0-9])(?:(₹|ரூபாய்|ரூ\.)\s*)?([0-9]+(?:,[0-9]+)*)(?:\.([0-9]+))?(?:\s*(%|kg|km|V|ரூபாய்))?(?![\p{L}\p{M}0-9])""")
 private val months="ஜனவரி பிப்ரவரி மார்ச் ஏப்ரல் மே ஜூன் ஜூலை ஆகஸ்ட் செப்டம்பர் அக்டோபர் நவம்பர் டிசம்பர்".split(' ')
 fun spokenTamil(text:String):String {
-    val dated=Regex("""\b(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b""").replace(text){m->
+    val dated=Regex("""\b(\d{1,2})\s*[/⁄∕／-]\s*(\d{1,2})\s*[/⁄∕／-]\s*(\d{4})\b""").replace(text){m->
         val (day,month,year)=m.destructured
         runCatching{val date=java.time.LocalDate.of(year.toInt(),month.toInt(),day.toInt());"${number(date.dayOfMonth)} ${months[date.monthValue-1]} ${number(date.year)}"}.getOrDefault(m.value)
     }
-    val timed=Regex("""(?i)\b(1[0-2]|0?[1-9]):([0-5]\d)\s*(AM|PM)\b""").replace(dated){m->
-        val (h,min,ap)=m.destructured
-        val hour=h.toInt()%12+if(ap.equals("PM",true))12 else 0
-        val period=when(hour){in 5..11->"காலை";in 12..15->"மதியம்";in 16..18->"மாலை";else->"இரவு"}
-        "$period ${number(h.toInt())} மணி"+if(min=="00")"" else " ${number(min.toInt())} நிமிடம்"
+    val timed=Regex("""(?i)(?<![\d:])([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?(?:\s*(AM|PM))?(?![\d:])""").replace(dated){m->
+        val (h,min,sec,ap)=m.destructured
+        if(ap.isNotEmpty() && h.toInt() !in 1..12)return@replace m.value
+        val hour=if(ap.isEmpty())h.toInt() else h.toInt()%12+if(ap.equals("PM",true))12 else 0
+        val period=when(hour){in 1..5->"அதிகாலை";in 6..11->"காலை";in 12..15->"மதியம்";in 16..18->"மாலை";0->"நள்ளிரவு";else->"இரவு"}
+        "$period ${number((hour+11)%12+1)} மணி"+
+            (if(min=="00")"" else " ${number(min.toInt())} நிமிடம்")+
+            (if(sec.isEmpty() || sec=="00")"" else " ${number(sec.toInt())} விநாடி")
     }
     return numeric.replace(timed){m->
         val (prefix,raw,fraction,suffix)=m.destructured

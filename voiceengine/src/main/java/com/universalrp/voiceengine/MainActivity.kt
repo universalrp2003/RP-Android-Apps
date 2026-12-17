@@ -89,7 +89,9 @@ class MainActivity:ComponentActivity(){
         fun read(i:Int){
             if(i !in lines.indices)return
             index=i
-            val line=lines[i]
+            val raw=lines[i]
+            val expanded=if(preferred(true)!=null && useTamilNumbers(raw,false,settings.getBoolean("auto",true),settings.getBoolean("numbers",true)))spokenTamil(raw) else raw
+            val line=if(expanded.length<4000)expanded else raw
             val pack=preferred(line.any{it.code in 0xb80..0xbff}|| (tamil && line.none{it in 'a'..'z'||it in 'A'..'Z'}))?:available().firstOrNull()
             if(pack==null)message="Install a voice first" else play(pack,line){read(i+1)}
         }
@@ -104,7 +106,7 @@ class MainActivity:ComponentActivity(){
                     Text("குரல்",style=MaterialTheme.typography.headlineLarge,color=MaterialTheme.colorScheme.primary)
                     TextButton({tamil=!tamil;settings.edit().putBoolean("ui",tamil).apply()}){Text(if(tamil)"English" else "தமிழ்")}
                 }
-                Text("RP Voice Engine  •  0.3")
+                Text("RP Voice Engine  •  0.5")
                 TabRow(selectedTabIndex=screen){listOf(label("Voices","குரல்கள்"),label("Reader","வாசிப்பு"),label("Settings","அமைப்பு")).forEachIndexed{i,title->Tab(screen==i,{screen=i},text={Text(title)})}}
                 Row{TextButton({halt()}){Text(label("Stop","நிறுத்து"))};Text(message,Modifier.padding(10.dp))}
                 key(screen){Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(14.dp)){
