@@ -78,6 +78,7 @@ fun cameraKeys(index:Int)=buildList {
     for(prefix in listOf("name","alias","enabled","delay"))add("$prefix$index")
     for(event in Event.entries){
         add("$index$event")
+        add("nightPass$index$event")
         for(ta in listOf(true,false))add("custom$index$event$ta")
     }
 }
@@ -97,4 +98,24 @@ fun screenMode(mode:Int,interactive:Boolean,locked:Boolean,offOnly:Boolean,norma
     if(interactive && offOnly)return null
     if(!locked || mode==0 || (!interactive && normalOff))return mode
     return if(nameOnly)0 else null
+}
+
+fun profileAllows(profile:Int,interactive:Boolean,wired:Boolean,bluetooth:Boolean)=when(profile){
+    0 -> !interactive
+    1 -> true
+    2 -> wired
+    3 -> bluetooth
+    4 -> interactive
+    else -> false
+}
+fun naturalMedia(sender:String,media:String):String {
+    val action=when {
+        media.endsWith("படங்கள்")->media.removeSuffix("படங்கள்")+"படங்களை அனுப்பியுள்ளார்"
+        media.endsWith("இணைப்பு")->media.removeSuffix("இணைப்பு")+"இணைப்பை அனுப்பியுள்ளார்"
+        media=="குரல் செய்தி"->"குரல் செய்தியை அனுப்பியுள்ளார்"
+        media=="படம்"->"படத்தை அனுப்பியுள்ளார்"
+        media=="காணொளி"->"காணொளியை அனுப்பியுள்ளார்"
+        else->media
+    }
+    return "$sender $action".trim()
 }

@@ -51,6 +51,26 @@ class MainActivity:ComponentActivity(){
         var value by remember(key){mutableStateOf(prefs.getString(key,"").orEmpty())}
         OutlinedTextField(value,{value=it.take(120);prefs.edit().putString(key,value.trim()).apply()},Modifier.fillMaxWidth(),label={Text(title)},singleLine=true)
     }
+    @Composable private fun choices(key:String,title:String,options:List<String>,initial:Int){
+        var selected by remember(key){mutableIntStateOf(prefs.getInt(key,initial))}
+        Text(title)
+        Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            options.forEachIndexed{i,label->FilterChip(selected==i,{
+                selected=i;prefs.edit().putInt(key,i).apply()
+            },{Text(label)})}
+        }
+    }
+    @Composable private fun routing(pkg:String=""){
+        val tamil=prefs.getBoolean("ta",true)
+        val options=if(tamil)listOf("திரை அணைந்தால்","எப்போதும்","கம்பி ஹெட்போன்","Bluetooth","திரை இயங்கினால்","முகப்பு அமைப்பு") else listOf("Screen off","Always","Wired headset","Bluetooth audio","Screen on","Use Home")
+        if(pkg.isEmpty()){
+            choices("profile",if(tamil)"எப்போது வாசிக்க வேண்டும்" else "When to announce",options.dropLast(1),if(prefs.getBoolean("offOnly",true))0 else 1)
+            Text(if(tamil)"ஒலி சாதன இணைப்பை மட்டும் சரிபார்க்கும். ஒலி வழியை Android தீர்மானிக்கும்." else "Audio profiles check connection only. Android chooses the output; speaker playback is possible.")
+        }else{
+            choices("profile:$pkg",if(tamil)"நேரம்" else "When to announce",options,5)
+            choices("priority:$pkg",if(tamil)"முன்னுரிமை" else "Priority • urgent interrupts lower priority",if(tamil)listOf("குறைவு","வழக்கம்","உயர்","அவசரம்") else listOf("Low","Normal","High","Urgent"),if(pkg==TAPO)2 else 1)
+        }
+    }
     @Composable private fun Dashboard(){
         var ta by remember{mutableStateOf(prefs.getBoolean("ta",true))}
         fun tr(en:String,tm:String)=if(ta)tm else en
@@ -61,7 +81,7 @@ class MainActivity:ComponentActivity(){
         var vol by remember{mutableFloatStateOf(prefs.getFloat("volume",1f))}
         Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){Column(Modifier.safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
             Text("அறிவிப்பான்",style=MaterialTheme.typography.headlineMedium,color=MaterialTheme.colorScheme.primary)
-            Text("RP Smart Announcer • 0.8")
+            Text("RP Smart Announcer • 0.9")
             Row{TextButton({ta=!ta;prefs.edit().putBoolean("ta",ta).apply()}){Text(tr("தமிழ்","English"))};Text(if(online)"● Listener connected" else "○ Listener disconnected",Modifier.padding(10.dp))}
             if(!online){
                 if(granted)OutlinedButton({reconnect()}){Text(tr("Access granted • Retry connection","அணுகல் உள்ளது • மீண்டும் இணை"))}
@@ -74,7 +94,8 @@ class MainActivity:ComponentActivity(){
             Text(tr("Android grants broad notification access. Only enabled apps are processed. Speech goes to Android TTS and can be overheard. Sensitive filters are imperfect. Keep private apps off. Optional local spoken history in Review. Keep Tapo alerts enabled.","Android அனைத்து அறிவிப்புகளுக்கும் அணுகல் தரும். தேர்ந்தெடுத்த செயலிகள் மட்டும் Android குரல் மூலம் வாசிக்கப்படும். தனிப்பட்ட தகவல்களை மற்றவர்கள் கேட்கலாம். ரகசிய செயலிகளைத் தேர்ந்தெடுக்க வேண்டாம். வாசித்த பதிவுகள் விருப்பத்தேர்வு."))
             OutlinedButton({runCatching{startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}.onFailure{state.value="Open Notification access in Settings"}}){Text(tr("Notification access","அறிவிப்பு அணுகல்"))}
             toggle("on",tr("Speak selected apps","தேர்ந்தெடுத்த அறிவிப்புகளை வாசி"))
-            toggle("offOnly",tr("Only when screen is off • includes Tapo","திரை அணையும்போது மட்டும் • Tapo உட்பட"),true)
+            routing()
+            choices("stopWhen",tr("During speech","வாசிக்கும்போது"),listOf(tr("Continue","தொடர்"),tr("Stop on wake","திரை ஒளிர்ந்தால் நிறுத்து"),tr("Stop on unlock","பூட்டைத் திறந்தால் நிறுத்து")),0)
             Text(tr("For locked messages: Apps → Configure → Normal reading with screen off. Quiet hours still apply.","பூட்டிய திரையில் வாசிக்க: செயலிகள் → அமைப்புகள். அமைதி நேரம் பொருந்தும்."))
             toggle("speech",tr("Tamil voice (off: English)","தமிழ் குரல் (இல்லையெனில் ஆங்கிலம்)"),true)
             toggle("night",tr("Quiet hours","அமைதி நேரம்"))
@@ -109,6 +130,8 @@ class MainActivity:ComponentActivity(){
                     if(allowed && editing)androidx.compose.ui.window.Dialog(onDismissRequest={editing=false}){
                         Surface(shape=MaterialTheme.shapes.large){Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                         Text(label,style=MaterialTheme.typography.titleLarge)
+                        routing(pkg)
+                        toggle("hide:$pkg",tr("Omit app name with sender","செயலி பெயரைத் தவிர்"))
                         var mode by remember{mutableIntStateOf(prefs.getInt("mode:$pkg",0))}
                         Row(Modifier.horizontalScroll(rememberScrollState())){listOf("App","Title","Smart","Full","Smart Full").forEachIndexed{i,title->FilterChip(mode==i,{mode=i;prefs.edit().putInt("mode:$pkg",i).apply()},{Text(title)})}}
                         if(mode>0){
@@ -130,6 +153,13 @@ class MainActivity:ComponentActivity(){
                     HorizontalDivider()
                 }}
             }else if(page==3){
+                toggle("diagnostics",tr("Session diagnostics • no message text","நிகழ்வு விவரங்கள் • செய்தி உரையின்றி"))
+                val log by diagnostics.collectAsState()
+                if(log.isNotEmpty()){
+                    var show by remember{mutableStateOf(false)}
+                    Row{TextButton({show=!show}){Text("Diagnostics (${log.size})")};TextButton({diagnostics.value=emptyList()}){Text(tr("Clear","அழி"))}}
+                    if(show)log.forEach{Text(it,style=MaterialTheme.typography.bodySmall)}
+                }
                 val revision by Review.revision.collectAsState()
                 var enabled by remember{mutableStateOf(prefs.getBoolean("review",false))}
                 Text(tr("Save completed announcements on this phone. May include private text. Turning off deletes history, not saved rules.","வாசித்த கடைசி அறிவிப்புகள் இந்தச் சாதனத்தில் சேமிக்கப்படும். தனிப்பட்ட தகவல்கள் இருக்கலாம். அணைத்தால் பதிவுகள் அழியும்; விதிகள் அழியாது."))
@@ -173,6 +203,7 @@ class MainActivity:ComponentActivity(){
                 }
             }else{
             toggle("allow:$TAPO",tr("Enable Tapo","Tapo அறிவிப்புகள்"))
+            routing(TAPO)
             var count by remember{mutableIntStateOf(prefs.getInt("count",3))}
             val candidate by found.collectAsState()
             var deleting by remember{mutableStateOf(false)}
@@ -212,6 +243,7 @@ class MainActivity:ComponentActivity(){
                 Slider(delay.toFloat(),{delay=it.toInt();prefs.edit().putInt("delay$slot",delay).apply()},valueRange=5f..180f,steps=34)
                 Event.entries.forEach{e->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){
                     toggle("$slot$e",tr(e.en,e.ta),e==Event.PERSON)
+                    toggle("nightPass$slot$e",tr("Allow during quiet hours","அமைதி நேரத்திலும் அனுமதி"))
                     var edit by remember{mutableStateOf(false)}
                     Row{TextButton({state.value=speaker.say(slot,e)}){Text(tr("Test","சோதனை"))};TextButton({edit=!edit}){Text(tr("Custom phrase","மாற்று வாக்கியம்"))}}
                     if(edit){input("custom$slot${e}true","தமிழ் வாக்கியம்");input("custom$slot${e}false","English phrase")}

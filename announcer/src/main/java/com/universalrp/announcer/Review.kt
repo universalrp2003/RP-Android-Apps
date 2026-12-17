@@ -31,7 +31,7 @@ object Review {
         write(c,emptyList())
     }
 }
-class Completion(val context:Context):UtteranceProgressListener(){
+class Completion(val context:Context,val finish:(String,String)->Unit):UtteranceProgressListener(){
     private val pending=java.util.concurrent.ConcurrentHashMap<String,JSONObject>()
     fun register(id:String,app:String,text:String,ta:Boolean){
         if(app.isEmpty() || !context.prefs.getBoolean("review",false) || pending.size>=50)return
@@ -40,9 +40,9 @@ class Completion(val context:Context):UtteranceProgressListener(){
     }
     fun clear()=pending.clear()
     override fun onStart(id:String){state.value="Speaking"}
-    override fun onStop(id:String,interrupted:Boolean){state.value="Stopped";pending.remove(id)}
-    override fun onError(id:String){state.value="Speech failed";pending.remove(id)}
-    override fun onDone(id:String){state.value="Completed";pending.remove(id)?.let{Review.complete(context,it)}}
+    override fun onStop(id:String,interrupted:Boolean){finish(id,"Stopped");pending.remove(id)}
+    override fun onError(id:String){finish(id,"Speech failed");pending.remove(id)}
+    override fun onDone(id:String){finish(id,"Completed");pending.remove(id)?.let{Review.complete(context,it)}}
 }
 
 class AnnounceTile:android.service.quicksettings.TileService(){

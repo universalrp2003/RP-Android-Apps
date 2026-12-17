@@ -13,17 +13,22 @@ val Context.prefs get()=getSharedPreferences("rules",Context.MODE_PRIVATE)
 val state=MutableStateFlow("—")
 val found=MutableStateFlow("")
 val connected=MutableStateFlow(false)
-class Speaker(private val ctx:Context){
+class Speaker(private val ctx:Context,private val result:((String)->Unit)?=null){
     private var ready=false
     private val tts=TextToSpeech(ctx){ready=it==TextToSpeech.SUCCESS}
-    private val completion=Completion(ctx.applicationContext)
+    private var current=""
+    private val main=Handler(Looper.getMainLooper())
+    private val completion=Completion(ctx.applicationContext){id,status->main.post{
+        if(current==id){current="";result?.invoke(status)?:run{state.value=status}}
+    }}
     init{tts.setOnUtteranceProgressListener(completion)}
     fun say(slot:Int,event:Event,automatic:Boolean=false):String {
         val p=ctx.prefs
         val ta=p.getBoolean("speech",true)
         val name=p.getString("alias$slot","").orEmpty().ifBlank{p.getString("name$slot","").orEmpty()}
         val msg=p.getString("custom$slot$event$ta","").orEmpty().ifBlank{if(ta)event.ta else event.en}
-        return speak("$name. $msg",ta,if(automatic)TAPO else "")
+        val text=if(ta && event==Event.PERSON && msg==event.ta && name=="வீடு")"வீட்டில் ஒருவர் தென்படுகிறார்" else "$name. $msg"
+        return speak(text,ta,if(automatic)TAPO else "")
     }
     fun speak(text:String,ta:Boolean,app:String=""):String {
         if(!ready)return "TTS starting • retry"
@@ -38,45 +43,68 @@ class Speaker(private val ctx:Context){
         if(tts.setVoice(voice)<0)return "Voice unavailable"
         val params=Bundle().apply{putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME,p.getFloat("volume",1f))}
         val id=java.util.UUID.randomUUID().toString()
+        current=id
         completion.register(id,app,text,ta)
         if(tts.speak(text,TextToSpeech.QUEUE_ADD,params,id)==TextToSpeech.SUCCESS)return "Queued for speech"
         completion.onError(id);return "TTS error"
     }
-    fun stop(){completion.clear();tts.stop()}
+    fun stop(){current="";completion.clear();tts.stop()}
     fun close(){stop();tts.shutdown()}
 }
 class Listener:NotificationListenerService(){
     private var voice:Speaker?=null
+    private val delivery=Delivery(this){voice?.stop()}
+    private val screen=object:android.content.BroadcastReceiver(){
+        override fun onReceive(context:Context,intent:android.content.Intent){
+            val option=prefs.getInt("stopWhen",0)
+            if((option==1 && intent.action==android.content.Intent.ACTION_SCREEN_ON) || (option==2 && intent.action==android.content.Intent.ACTION_USER_PRESENT))delivery.interrupt("Stopped by screen change")
+        }
+    }
+    private val audio=object:android.media.AudioDeviceCallback(){
+        override fun onAudioDevicesRemoved(removed:Array<out android.media.AudioDeviceInfo>){delivery.unplug()}
+    }
+    override fun onCreate(){
+        super.onCreate()
+        androidx.core.content.ContextCompat.registerReceiver(this,screen,android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_ON).apply{addAction(android.content.Intent.ACTION_USER_PRESENT)},androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        getSystemService(AudioManager::class.java).registerAudioDeviceCallback(audio,handler)
+    }
     private val recent=mutableMapOf<String,Pair<Int,Long>>()
     private var gate=Gate()
     private val photos=mutableMapOf<String,Runnable>()
     private val handler=Handler(Looper.getMainLooper())
     private val pending=mutableMapOf<Int,Runnable>()
     private val changes=android.content.SharedPreferences.OnSharedPreferenceChangeListener{_,_->reset()}
-    private fun reset(){handler.removeCallbacksAndMessages(null);pending.clear();photos.clear();gate=Gate();voice?.stop()}
-    override fun onListenerConnected(){connected.value=true;state.value="Connected";voice?.close();voice=Speaker(this);prefs.registerOnSharedPreferenceChangeListener(changes)}
+    private fun reset(){delivery.clear();if(!prefs.getBoolean("diagnostics",false))diagnostics.value=emptyList();handler.removeCallbacksAndMessages(null);pending.clear();photos.clear();gate=Gate();voice?.stop()}
+    override fun onListenerConnected(){connected.value=true;state.value="Connected";voice?.close();delivery.clear();voice=Speaker(this){delivery.finished(it)};prefs.registerOnSharedPreferenceChangeListener(changes)}
     override fun onListenerDisconnected(){closeListener();state.value="Disconnected • reopen to retry"
         runCatching{NotificationListenerService.requestRebind(android.content.ComponentName(this,Listener::class.java))}}
     private fun closeListener(){connected.value=false;prefs.unregisterOnSharedPreferenceChangeListener(changes);reset();voice?.close();voice=null}
-    override fun onDestroy(){closeListener();super.onDestroy()}
+    override fun onDestroy(){unregisterReceiver(screen);getSystemService(AudioManager::class.java).unregisterAudioDeviceCallback(audio);closeListener();super.onDestroy()}
     private fun interactive()=getSystemService(PowerManager::class.java).isInteractive
     private fun effective(pkg:String)=screenMode(prefs.getInt("mode:$pkg",0),interactive(),
         getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked,
-        prefs.getBoolean("offOnly",true),prefs.getBoolean("normalOff:$pkg",false),prefs.getBoolean("locked:$pkg",false))
-    private fun enabled():Boolean {
-        if(prefs.getBoolean("offOnly",true) && interactive()){state.value="Skipped • screen on";return false}
+        false,prefs.getBoolean("normalOff:$pkg",false),prefs.getBoolean("locked:$pkg",false))
+    private fun enabled(pkg:String,nightPass:Boolean=false):Boolean {
+        if(!prefs.getBoolean("on",false)||!prefs.getBoolean("allow:$pkg",false))return false
         val hour=java.time.LocalTime.now().hour
-        return prefs.getBoolean("on",false) && System.currentTimeMillis()>=prefs.getLong("mute",0) && !(prefs.getBoolean("night",false) && quiet(hour,prefs.getInt("start",22),prefs.getInt("end",6)))
+        val reason=when {
+            !matchesProfile(pkg)->"Screen or audio profile"
+            System.currentTimeMillis()<prefs.getLong("mute",0)->"Muted"
+            !nightPass && prefs.getBoolean("night",false) && quiet(hour,prefs.getInt("start",22),prefs.getInt("end",6))->"Quiet hours"
+            getSystemService(android.app.NotificationManager::class.java).currentInterruptionFilter!=android.app.NotificationManager.INTERRUPTION_FILTER_ALL->"Do not disturb"
+            else->return true
+        }
+        report(pkg,"Skipped • $reason");return false
     }
     override fun onNotificationPosted(sbn:StatusBarNotification){
         val pkg=sbn.packageName
-        if(!prefs.getBoolean("allow:$pkg",false) || !enabled() || System.currentTimeMillis()-sbn.postTime>60000)return
+        if(!enabled(pkg,pkg==TAPO) || System.currentTimeMillis()-sbn.postTime>60000)return
         val n=sbn.notification
         if(n.flags and Notification.FLAG_GROUP_SUMMARY!=0)return
         if(getSystemService(android.app.NotificationManager::class.java).currentInterruptionFilter!=android.app.NotificationManager.INTERRUPTION_FILTER_ALL)return
         if(pkg!=TAPO){
             if(n.flags and Notification.FLAG_ONGOING_EVENT!=0)return
-            val mode=effective(pkg)?:run{state.value="Skipped • screen or lock settings";return}
+            val mode=effective(pkg)?:run{report(pkg,"Skipped • locked");return}
             val title=n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
             val body=(n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?:n.extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
             val app=prefs.getString("label:$pkg",pkg)?:pkg
@@ -86,27 +114,40 @@ class Listener:NotificationListenerService(){
             val source=last?.text?.toString()?:body
             val whatsapp=pkg=="com.whatsapp" || pkg=="com.whatsapp.w4b"
             if(whatsapp && (sendingStatus(title) || ((title.isBlank() || title==app) && sendingStatus(source)))){
-                state.value="Skipped • outgoing transfer";return
+                report(pkg,"Skipped • outgoing transfer");return
             }
             val ta=prefs.getBoolean("speech",true)
             val aliases=prefs.getString("names:$pkg","").orEmpty()
             val sender=replacement(aliases,title,true)?:if(title.equals(prefs.getString("sender:$pkg",""),true))prefs.getString("alias:$pkg","").orEmpty().ifBlank{title} else title
-            val content=if(mode==2 || mode==4)smartMedia(source,ta)?:source else source
+            val media=if(mode==2 || mode==4)smartMedia(source,ta) else null
+            val content=media?:source
             val taught=replacement(prefs.getString("rules:$pkg","").orEmpty(),"$title $source")
-            val msg=if(mode==0 || sensitive.containsMatchIn("$title $source"))app else if(mode>=2 && taught!=null)taught else announcement(app,sender,content,mode,prefs.getString("word:$pkg","").orEmpty(),prefs.getString("phrase:$pkg","").orEmpty())
+            val heading=if(prefs.getBoolean("hide:$pkg",false) && sender.isNotBlank())"" else app
+            val keyword=prefs.getString("word:$pkg","").orEmpty()
+            val phrase=prefs.getString("phrase:$pkg","").orEmpty()
+            val msg=when {
+                mode==0 || sensitive.containsMatchIn("$title $source $sender")->app
+                mode>=2 && taught!=null->taught
+                mode>=2 && keyword.isNotBlank() && phrase.isNotBlank() && "$sender $content".contains(keyword,true)->phrase
+                ta && media!=null->listOf(heading,naturalMedia(sender,media)).filter{it.isNotBlank()}.joinToString(". ")
+                else->announcement(heading,sender,content,mode)
+            }
             val now=SystemClock.elapsedRealtime()
             val hash=31*msg.hashCode()+(last?.timestamp?.hashCode()?:0)
-            if(recent[pkg]?.let{it.first==hash && now-it.second<15000}==true){state.value="Duplicate skipped";return}
+            if(recent[pkg]?.let{it.first==hash && now-it.second<15000}==true){report(pkg,"Duplicate skipped");return}
             fun deliver(){
-                state.value=voice?.speak(msg.take(3900),ta,pkg)?:"Disconnected"
-                if(state.value=="Queued for speech")recent[pkg]=hash to SystemClock.elapsedRealtime()
+                recent[pkg]=hash to SystemClock.elapsedRealtime()
+                val priority=if(n.category=="missed_call")2 else prefs.getInt("priority:$pkg",1)
+                delivery.add(Job(pkg,priority){
+                    if(!enabled(pkg)||effective(pkg)!=mode)"Skipped • settings changed" else voice?.speak(msg.take(3900),ta,pkg)?:"Disconnected"
+                })
             }
             if(whatsapp && mode>=2 && photoUpdate(source)){
                 val key=sbn.key+":"+title.hashCode()
                 photos.remove(key)?.let{handler.removeCallbacks(it)}
                 val task=Runnable{
                     photos.remove(key)
-                    if(enabled() && effective(pkg)==mode &&
+                    if(enabled(pkg) && effective(pkg)==mode &&
                         getSystemService(android.app.NotificationManager::class.java).currentInterruptionFilter==android.app.NotificationManager.INTERRUPTION_FILTER_ALL)deliver()
                 }
                 photos[key]=task
@@ -118,9 +159,15 @@ class Listener:NotificationListenerService(){
         val event=classify(sbn.packageName,fields)?:run{state.value="Tapo • unrecognised event";return}
         val slot=matchCamera(List(prefs.getInt("count",3)){prefs.getString("name$it","").orEmpty()},fields)?:run{found.value=discovered(fields).orEmpty();state.value="${event.en} • check camera name";return}
         if(!prefs.getBoolean("enabled$slot",true)||!prefs.getBoolean("$slot$event",event==Event.PERSON))return
+        val pass=prefs.getBoolean("nightPass$slot$event",false)
+        if(!enabled(pkg,pass))return
         if(event==Event.PERSON)pending.remove(slot)?.let{handler.removeCallbacks(it)}
         val announce=Runnable{
-            if(enabled() && gate.allow(slot,event,SystemClock.elapsedRealtime(),prefs.getInt("delay$slot",30)))state.value=voice?.say(slot,event,true)?:"Disconnected"
+            if(enabled(pkg,pass) && gate.allow(slot,event,SystemClock.elapsedRealtime(),prefs.getInt("delay$slot",30))){
+                delivery.add(Job(pkg,prefs.getInt("priority:$pkg",2)){
+                    if(!enabled(pkg,pass))"Skipped • settings changed" else voice?.say(slot,event,true)?:"Disconnected"
+                })
+            }else report(pkg,"Skipped • camera cooldown or settings")
         }
         if(event==Event.LINE){
             if(slot !in pending){pending[slot]=Runnable{pending.remove(slot);announce.run()};handler.postDelayed(pending.getValue(slot),2500)}
