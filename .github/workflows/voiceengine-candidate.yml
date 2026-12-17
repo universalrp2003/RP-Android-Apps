@@ -1,0 +1,62 @@
+name: RP Voice Engine 0.7 candidate (no publication)
+on:
+  push:
+    branches: ["arena/**"]
+    paths: ["voiceengine/**", ".github/workflows/voiceengine-candidate.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: voiceengine-candidate-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    # One app per round (owner rule, 14 December 2026): when the commit message or the
+    # pull-request title names another app with [<app>-…-only] or [publish-<app>], this job is
+    # skipped. The rule is in tools/ci_scope.py; tools/tests/test_ci_scope.py pins this text.
+    if: >-
+      ${{ !(contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '-only]')
+      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-'))
+      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[voiceengine-')
+      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-voiceengine') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      RP_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (SHA-pinned)
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6 (SHA-pinned)
+        with: {problem-matcher: true, distribution: temurin, java-version: '17'}
+      - uses: ./.github/actions/prepare-release-signing
+        with:
+          keystore-base64: ${{ secrets.RP_RELEASE_KEYSTORE_BASE64 }}
+          keystore-password: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb  # v6 (SHA-pinned)
+        with: {gradle-version: '8.14.3'}
+      - name: Check and sign voice engine only
+        run: |
+          set -o pipefail
+          gradle :voiceengine:testDebugUnitTest :voiceengine:assembleRelease :voiceengine:lintDebug --no-daemon --max-workers=2 --continue 2>&1 | tee /tmp/gallery.log
+          mkdir -p /tmp/gallery
+          cp voiceengine/build/outputs/apk/release/*.apk /tmp/gallery/RP-Voice-Engine-v0.7.apk
+          cd /tmp/gallery
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs RP-Voice-Engine-v0.7.apk | grep -i '7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d'
+          "$tools/aapt" dump permissions RP-Voice-Engine-v0.7.apk > permissions.txt
+          if grep -E 'android.permission.MANAGE_EXTERNAL_STORAGE' permissions.txt; then exit 1; fi
+          unzip -Z1 RP-Voice-Engine-v0.7.apk > entries.txt
+          grep -q android.permission.INTERNET permissions.txt
+          if grep -E "assets/(voices/|tiny-)" entries.txt; then exit 1; fi
+          rm entries.txt
+          sha256sum RP-Voice-Engine-v0.7.apk > RP-Voice-Engine-v0.7.apk.sha256
+          echo "::notice::$(cat RP-Voice-Engine-v0.7.apk.sha256) $(stat -c %s RP-Voice-Engine-v0.7.apk) bytes"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: RP-Voice-Engine-0.7
+          path: /tmp/gallery/
+          retention-days: 14
+      - if: failure()
+        run: |
+          grep -v '^> Task' /tmp/gallery.log | grep -Ei 'curl:|KeyError|Traceback|ValueError|^e: |error:|: Error:|CMake Error|Could not|FAILED|^> |problem was found|does not exist|Execution failed' | head -45 | while read -r line; do echo "::error::$line"; done
+      - if: always()
+        run: rm -f ci-keystore/release.p12

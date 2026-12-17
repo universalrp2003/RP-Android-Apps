@@ -31,6 +31,7 @@ on:
       - "expensetracker/**"
       - "filemanager/**"
       - "smartgallery/**"
+      - "voiceengine/**"
       - "kurippu/**"
       - "launcher/**"
       - "oorarivippu/**"
