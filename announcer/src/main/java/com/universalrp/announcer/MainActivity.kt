@@ -17,6 +17,28 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.unit.dp
 
 class MainActivity:ComponentActivity(){
+    private var unlocked by mutableStateOf(false)
+    override fun onStop(){unlocked=false;super.onStop()}
+    private fun authenticate(){
+        if(android.os.Build.VERSION.SDK_INT>=28)runCatching{
+            android.hardware.biometrics.BiometricPrompt.Builder(this).setTitle("Unlock Review").setNegativeButton("Cancel",mainExecutor){_,_->}.build()
+                .authenticate(android.os.CancellationSignal(),mainExecutor,object:android.hardware.biometrics.BiometricPrompt.AuthenticationCallback(){
+                    override fun onAuthenticationSucceeded(result:android.hardware.biometrics.BiometricPrompt.AuthenticationResult){unlocked=true}
+                })
+        }
+    }
+    private val backup=registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")){uri->
+        if(uri!=null)state.value=runCatching{checkNotNull(contentResolver.openOutputStream(uri,"wt")).bufferedWriter().use{it.write(exportRules())};"Settings exported"}.getOrDefault("Export failed")
+    }
+    private val restore=registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()){uri->
+        if(uri!=null)runCatching{
+            val bytes=checkNotNull(contentResolver.openInputStream(uri)).use{input->
+                val data=java.io.ByteArrayOutputStream();val buf=ByteArray(8192)
+                while(true){val n=input.read(buf);if(n<0)break;require(data.size()+n<=2000000);data.write(buf,0,n)};data.toByteArray()
+            }
+            restoreRules(bytes.decodeToString());state.value="Restored • review settings before turning speech on";recreate()
+        }.onFailure{state.value="Invalid or unreadable backup"}
+    }
     private var granted by mutableStateOf(false)
     private val listenerComponent get()=android.content.ComponentName(this,Listener::class.java)
     private fun reconnect(){
@@ -36,7 +58,7 @@ class MainActivity:ComponentActivity(){
     override fun onPause(){retry.removeCallbacksAndMessages(null);super.onPause()}
     private lateinit var speaker:Speaker
     override fun onCreate(savedInstanceState:Bundle?){
-        super.onCreate(savedInstanceState);enableEdgeToEdge();speaker=Speaker(this)
+        super.onCreate(savedInstanceState);enableEdgeToEdge();ensureRecovery();if(android.os.Build.VERSION.SDK_INT>=33)setRecentsScreenshotEnabled(false);speaker=Speaker(this)
         setContent{MaterialTheme(colorScheme=darkColorScheme(primary=Color(0xff74efcc),background=Color(0xff0c171a))){Dashboard()}}
     }
     override fun onDestroy(){speaker.close();super.onDestroy()}
@@ -81,7 +103,7 @@ class MainActivity:ComponentActivity(){
         var vol by remember{mutableFloatStateOf(prefs.getFloat("volume",1f))}
         Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){Column(Modifier.safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
             Text("அறிவிப்பான்",style=MaterialTheme.typography.headlineMedium,color=MaterialTheme.colorScheme.primary)
-            Text("RP Smart Announcer • 0.9")
+            Text("RP Smart Announcer • 0.10")
             Row{TextButton({ta=!ta;prefs.edit().putBoolean("ta",ta).apply()}){Text(tr("தமிழ்","English"))};Text(if(online)"● Listener connected" else "○ Listener disconnected",Modifier.padding(10.dp))}
             if(!online){
                 if(granted)OutlinedButton({reconnect()}){Text(tr("Access granted • Retry connection","அணுகல் உள்ளது • மீண்டும் இணை"))}
@@ -94,7 +116,15 @@ class MainActivity:ComponentActivity(){
             Text(tr("Android grants broad notification access. Only enabled apps are processed. Speech goes to Android TTS and can be overheard. Sensitive filters are imperfect. Keep private apps off. Optional local spoken history in Review. Keep Tapo alerts enabled.","Android அனைத்து அறிவிப்புகளுக்கும் அணுகல் தரும். தேர்ந்தெடுத்த செயலிகள் மட்டும் Android குரல் மூலம் வாசிக்கப்படும். தனிப்பட்ட தகவல்களை மற்றவர்கள் கேட்கலாம். ரகசிய செயலிகளைத் தேர்ந்தெடுக்க வேண்டாம். வாசித்த பதிவுகள் விருப்பத்தேர்வு."))
             OutlinedButton({runCatching{startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}.onFailure{state.value="Open Notification access in Settings"}}){Text(tr("Notification access","அறிவிப்பு அணுகல்"))}
             toggle("on",tr("Speak selected apps","தேர்ந்தெடுத்த அறிவிப்புகளை வாசி"))
+            if(granted && !online)Text("If retry fails, open Notification access and switch Announcer off and on. On HyperOS allow background autostart and unrestricted battery use.")
             routing()
+            toggle("summary","Quiet hours count with next eligible non-camera alert")
+            if(android.os.Build.VERSION.SDK_INT>=33){
+                toggle("privateRoute","Require Android headset media route • includes previews")
+                Text("Checks before playback. Bluetooth speakers can appear as headsets. Android can reroute speech.")
+            }
+            Text("Settings only • plaintext includes names and phrases. Restore replaces rules and pauses speech. Use trusted files only.")
+            Row{TextButton({backup.launch("Announcer.json")}){Text("Export")};TextButton({restore.launch(arrayOf("application/json","text/plain"))}){Text("Restore")}}
             choices("stopWhen",tr("During speech","வாசிக்கும்போது"),listOf(tr("Continue","தொடர்"),tr("Stop on wake","திரை ஒளிர்ந்தால் நிறுத்து"),tr("Stop on unlock","பூட்டைத் திறந்தால் நிறுத்து")),0)
             Text(tr("For locked messages: Apps → Configure → Normal reading with screen off. Quiet hours still apply.","பூட்டிய திரையில் வாசிக்க: செயலிகள் → அமைப்புகள். அமைதி நேரம் பொருந்தும்."))
             toggle("speech",tr("Tamil voice (off: English)","தமிழ் குரல் (இல்லையெனில் ஆங்கிலம்)"),true)
@@ -134,7 +164,10 @@ class MainActivity:ComponentActivity(){
                         toggle("hide:$pkg",tr("Omit app name with sender","செயலி பெயரைத் தவிர்"))
                         var mode by remember{mutableIntStateOf(prefs.getInt("mode:$pkg",0))}
                         Row(Modifier.horizontalScroll(rememberScrollState())){listOf("App","Title","Smart","Full","Smart Full").forEachIndexed{i,title->FilterChip(mode==i,{mode=i;prefs.edit().putInt("mode:$pkg",i).apply()},{Text(title)})}}
+                        input("pronounce:$pkg","Tamil app name • வாட்ஸ்அப் / ஜிமெயில் / அமேசான்")
                         if(mode>0){
+                            toggle("family:$pkg","Family • unknown: app only, unknown groups: silent")
+                            Text("Exact notification title or group. Full uses app mode; urgent raises priority. Choose Full above for full messages.")
                             Text(tr("Private messages may be heard by others, even while locked.","பூட்டிய நிலையிலும் பிறர் தனிப்பட்ட செய்திகளைக் கேட்கலாம்."))
                             toggle("normalOff:$pkg",tr("Normal reading with screen off, even locked","திரை அணைந்தால் பூட்டியிருந்தாலும் வழக்கம்போல் வாசி"))
                             toggle("locked:$pkg",tr("Other locked situations: app name only (off: skip)","மற்ற பூட்டு நிலைகளில் செயலி பெயர் மட்டும்"))
@@ -142,7 +175,7 @@ class MainActivity:ComponentActivity(){
                             input("sender:$pkg","Exact sender title")
                             input("alias:$pkg","Pronounce sender as")
                             input("word:$pkg","Optional keyword");input("phrase:$pkg","Speak instead when matched")
-                            for((key,hint) in listOf("names:$pkg" to "Sender = alias", "rules:$pkg" to "Keyword = phrase")){
+                            for((key,hint) in listOf("people:$pkg" to "Mom=urgent / Dad=full / Family=short / Work=silent", "names:$pkg" to "Sender = alias", "rules:$pkg" to "Keyword = phrase")){
                                 var lines by remember(key){mutableStateOf(prefs.getString(key,"").orEmpty())}
                                 OutlinedTextField(lines,{lines=it.take(8000);prefs.edit().putString(key,lines).apply()},label={Text("$hint • one per line")},minLines=2)
                             }
@@ -152,7 +185,12 @@ class MainActivity:ComponentActivity(){
                     }
                     HorizontalDivider()
                 }}
+            }else if(page==3 && prefs.getBoolean("bio",false) && !unlocked){
+                Button({authenticate()}){Text("Unlock Review")}
+                TextButton({Review.clear(this@MainActivity);prefs.edit().putBoolean("bio",false).apply();recreate()}){Text("Erase all history and remove lock")}
             }else if(page==3){
+                if(android.os.Build.VERSION.SDK_INT>=28)toggle("bio","Require biometrics on return • enroll first")
+                choices("expiry","Expire spoken history",listOf("Count only","1 day","7 days","30 days"),0)
                 toggle("diagnostics",tr("Session diagnostics • no message text","நிகழ்வு விவரங்கள் • செய்தி உரையின்றி"))
                 val log by diagnostics.collectAsState()
                 if(log.isNotEmpty()){

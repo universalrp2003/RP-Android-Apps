@@ -35,7 +35,7 @@ internal class Delivery(val ctx:Context,val stop:()->Unit){
         active=null;handler.removeCallbacks(timeout);stop();ctx.report(job.pkg,reason);pump()
     }
     fun clear(){queue.clear();active=null;handler.removeCallbacks(timeout)}
-    fun unplug(){active?.let{if(!ctx.matchesProfile(it.pkg))interrupt("Audio disconnected")}}
+    fun unplug(){active?.let{if(ctx.prefs.getBoolean("privateRoute",false)||!ctx.matchesProfile(it.pkg))interrupt("Audio disconnected")}}
     fun add(job:Job){
         queue.add(job);queue.sortByDescending{it.priority}
         if(queue.size>20)ctx.report(queue.removeAt(queue.lastIndex).pkg,"Queue full")
@@ -55,4 +55,13 @@ internal class Delivery(val ctx:Context,val stop:()->Unit){
             active=null;ctx.report(job.pkg,result)
         }
     }
+}
+
+internal val speechAudio=AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+internal fun AudioManager.privateRoute():Boolean {
+    if(Build.VERSION.SDK_INT<33)return false
+    return runCatching {
+        val routes=getAudioDevicesForAttributes(speechAudio)
+        routes.isNotEmpty() && routes.all{it.type in setOf(AudioDeviceInfo.TYPE_WIRED_HEADSET,AudioDeviceInfo.TYPE_WIRED_HEADPHONES,AudioDeviceInfo.TYPE_USB_HEADSET,AudioDeviceInfo.TYPE_BLE_HEADSET,AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)}
+    }.getOrDefault(false)
 }

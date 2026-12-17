@@ -35,6 +35,7 @@ class Speaker(private val ctx:Context,private val result:((String)->Unit)?=null)
         val manager=ctx.getSystemService(AudioManager::class.java)
         if(manager.mode!=AudioManager.MODE_NORMAL)return "Audio busy"
         val p=ctx.prefs
+        if(p.getBoolean("privateRoute",false) && (!manager.privateRoute() || tts.setAudioAttributes(speechAudio)<0))return "No confirmed headset route"
         val language=if(ta)"ta" else "en"
         if(tts.setLanguage(if(ta)Locale.forLanguageTag("ta-IN") else Locale.US)<0)return "Language unavailable"
         val voice=tts.voices?.firstOrNull{it.locale.language==language && !it.isNetworkConnectionRequired && it==tts.voice}
@@ -79,7 +80,7 @@ class Listener:NotificationListenerService(){
     override fun onListenerDisconnected(){closeListener();state.value="Disconnected • reopen to retry"
         runCatching{NotificationListenerService.requestRebind(android.content.ComponentName(this,Listener::class.java))}}
     private fun closeListener(){connected.value=false;prefs.unregisterOnSharedPreferenceChangeListener(changes);reset();voice?.close();voice=null}
-    override fun onDestroy(){unregisterReceiver(screen);getSystemService(AudioManager::class.java).unregisterAudioDeviceCallback(audio);closeListener();super.onDestroy()}
+    override fun onDestroy(){val lost=connected.value;unregisterReceiver(screen);getSystemService(AudioManager::class.java).unregisterAudioDeviceCallback(audio);closeListener();if(lost)runCatching{NotificationListenerService.requestRebind(android.content.ComponentName(this,Listener::class.java))};super.onDestroy()}
     private fun interactive()=getSystemService(PowerManager::class.java).isInteractive
     private fun effective(pkg:String)=screenMode(prefs.getInt("mode:$pkg",0),interactive(),
         getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked,
@@ -98,27 +99,49 @@ class Listener:NotificationListenerService(){
     }
     override fun onNotificationPosted(sbn:StatusBarNotification){
         val pkg=sbn.packageName
-        if(!enabled(pkg,pkg==TAPO) || System.currentTimeMillis()-sbn.postTime>60000)return
+        if(!prefs.getBoolean("allow:$pkg",false)||!prefs.getBoolean("on",false)||System.currentTimeMillis()-sbn.postTime>60000)return
         val n=sbn.notification
         if(n.flags and Notification.FLAG_GROUP_SUMMARY!=0)return
         if(getSystemService(android.app.NotificationManager::class.java).currentInterruptionFilter!=android.app.NotificationManager.INTERRUPTION_FILTER_ALL)return
+        if(pkg!=TAPO && n.flags and Notification.FLAG_ONGOING_EVENT!=0)return
+        val counts=getSharedPreferences("nightCount",0)
+        val night=prefs.getBoolean("night",false) && prefs.getBoolean("summary",false)
+        if(night && pkg!=TAPO && quiet(java.time.LocalTime.now().hour,prefs.getInt("start",22),prefs.getInt("end",6))){
+            val now=System.currentTimeMillis()
+            val total=if(now-counts.getLong("last",0)<86400000L)counts.getInt("n",0) else 0
+            counts.edit().putInt("n",total+1).putLong("last",now).apply();return
+        }
+        if(!enabled(pkg,pkg==TAPO))return
         if(pkg!=TAPO){
             if(n.flags and Notification.FLAG_ONGOING_EVENT!=0)return
-            val mode=effective(pkg)?:run{report(pkg,"Skipped • locked");return}
+            val base=effective(pkg)?:run{report(pkg,"Skipped • locked");return}
             val title=n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
             val body=(n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?:n.extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
-            val app=prefs.getString("label:$pkg",pkg)?:pkg
+            val label=prefs.getString("label:$pkg",pkg)?:pkg
             val style=runCatching{androidx.core.app.NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n)}.getOrNull()
             if(android.os.Build.VERSION.SDK_INT>=28 && style?.isGroupConversation==true && prefs.getBoolean("groups:$pkg",false))return
             val last=style?.messages?.lastOrNull()
             val source=last?.text?.toString()?:body
             val whatsapp=pkg=="com.whatsapp" || pkg=="com.whatsapp.w4b"
-            if(whatsapp && (sendingStatus(title) || ((title.isBlank() || title==app) && sendingStatus(source)))){
+            if(whatsapp && (sendingStatus(title) || ((title.isBlank() || title==label) && sendingStatus(source)))){
                 report(pkg,"Skipped • outgoing transfer");return
             }
             val ta=prefs.getBoolean("speech",true)
+            val app=if(ta)prefs.getString("pronounce:$pkg","").orEmpty().ifBlank{label} else label
+            val group=style?.isGroupConversation==true
+            val identity=if(group)style?.conversationTitle?.toString().orEmpty().ifBlank{title} else title
+            val family=prefs.getBoolean("family:$pkg",false)
+            val policy=if(family)replacement(prefs.getString("people:$pkg","").orEmpty(),identity,true)?.lowercase() else null
+            if(policy=="silent" || (family && group && policy==null))return
+            val mode=when{
+                !family || base==0->base
+                policy=="full" || policy=="urgent"->base
+                policy=="short"->minOf(base,2)
+                policy=="title"->1
+                else->0
+            }
             val aliases=prefs.getString("names:$pkg","").orEmpty()
-            val sender=replacement(aliases,title,true)?:if(title.equals(prefs.getString("sender:$pkg",""),true))prefs.getString("alias:$pkg","").orEmpty().ifBlank{title} else title
+            val sender=if(family && group)last?.person?.name?.toString()?:title else replacement(aliases,title,true)?:if(title.equals(prefs.getString("sender:$pkg",""),true))prefs.getString("alias:$pkg","").orEmpty().ifBlank{title} else title
             val media=if(mode==2 || mode==4)smartMedia(source,ta) else null
             val content=media?:source
             val taught=replacement(prefs.getString("rules:$pkg","").orEmpty(),"$title $source")
@@ -137,9 +160,13 @@ class Listener:NotificationListenerService(){
             if(recent[pkg]?.let{it.first==hash && now-it.second<15000}==true){report(pkg,"Duplicate skipped");return}
             fun deliver(){
                 recent[pkg]=hash to SystemClock.elapsedRealtime()
-                val priority=if(n.category=="missed_call")2 else prefs.getInt("priority:$pkg",1)
+                val total=counts.getInt("n",0)
+                val summary=if(night && total>0 && System.currentTimeMillis()-counts.getLong("last",0)<86400000L){
+                    if(ta)"அமைதி நேரத்தில் $total அறிவிப்புகள். " else "$total quiet hours notifications. "
+                }else ""
+                val priority=if(policy=="urgent")3 else if(n.category=="missed_call")2 else prefs.getInt("priority:$pkg",1)
                 delivery.add(Job(pkg,priority){
-                    if(!enabled(pkg)||effective(pkg)!=mode)"Skipped • settings changed" else voice?.speak(msg.take(3900),ta,pkg)?:"Disconnected"
+                    if(!enabled(pkg)||effective(pkg)!=base)"Skipped • settings changed" else voice?.speak((summary+msg).take(3900),ta,pkg)?.also{if(it=="Queued for speech" && total>0)counts.edit().clear().apply()}?:"Disconnected"
                 })
             }
             if(whatsapp && mode>=2 && photoUpdate(source)){
@@ -147,7 +174,7 @@ class Listener:NotificationListenerService(){
                 photos.remove(key)?.let{handler.removeCallbacks(it)}
                 val task=Runnable{
                     photos.remove(key)
-                    if(enabled(pkg) && effective(pkg)==mode &&
+                    if(enabled(pkg) && effective(pkg)==base &&
                         getSystemService(android.app.NotificationManager::class.java).currentInterruptionFilter==android.app.NotificationManager.INTERRUPTION_FILTER_ALL)deliver()
                 }
                 photos[key]=task
@@ -178,6 +205,7 @@ class Listener:NotificationListenerService(){
 class UpdateReceiver:android.content.BroadcastReceiver(){
     override fun onReceive(context:Context,intent:android.content.Intent){
         if(intent.action!=android.content.Intent.ACTION_MY_PACKAGE_REPLACED)return
+        context.ensureRecovery()
         val result=goAsync()
         val app=context.applicationContext
         val handler=Handler(Looper.getMainLooper())

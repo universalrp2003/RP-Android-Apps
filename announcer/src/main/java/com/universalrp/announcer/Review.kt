@@ -10,9 +10,12 @@ import org.json.JSONObject
 object Review {
     val revision=MutableStateFlow(0)
     fun store(c:Context)=c.getSharedPreferences("spoken",Context.MODE_PRIVATE)
-    fun rows(c:Context):List<JSONObject>{
+    @Synchronized fun rows(c:Context):List<JSONObject>{
         val data=JSONArray(store(c).getString("items","[]"))
-        return List(data.length()){data.getJSONObject(it)}
+        val days=listOf(0,1,7,30).getOrElse(c.prefs.getInt("expiry",0)){0}
+        val rows=List(data.length()){data.getJSONObject(it)}.filter{days==0 || System.currentTimeMillis()-it.optLong("time")<days*86400000L}
+        if(rows.size<data.length())write(c,rows)
+        return rows
     }
     @Synchronized fun write(c:Context,items:List<JSONObject>){
         store(c).edit().putString("items",JSONArray(items.take(c.prefs.getInt("limit",30))).toString()).apply()
