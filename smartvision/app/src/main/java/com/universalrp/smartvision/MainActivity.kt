@@ -393,7 +393,13 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
             if(hint.isNotBlank()) Text(hint)
             Column(Modifier.weight(if(tool==Tool.ASK)1.25f else .56f).verticalScroll(rememberScrollState())){
                 when(tool){
-                    Tool.ASK->AskPanel(frame,still,{still=it;live=false},summary,{text,tamilVoice->say(text,tamilVoice,rate)},ta){askBusy=it}
+                    Tool.ASK->{
+                        var chatting by remember { mutableStateOf(false) }
+                        if(live && camera!=null) LiveChat(this@MainActivity,ta,summary,{preview.bitmap?.limit(960)},
+                            {s,t->say(s,t,rate)},{local.busy||voice?.isSpeaking==true},{stopSpeech()},
+                            {chatting=it;if(it)auto=false},{askBusy=it})
+                        if(!chatting) AskPanel(frame,still,{still=it;live=false},summary,{text,tamilVoice->say(text,tamilVoice,rate)},ta){askBusy=it}
+                    }
                     Tool.READER->{
                         Row(Modifier.horizontalScroll(rememberScrollState())){
                         Button({frame?.let{readShot(it,false,true)}},enabled=frame!=null&&!capturing){Text(tr("Select area","பகுதி தேர்வு"))}

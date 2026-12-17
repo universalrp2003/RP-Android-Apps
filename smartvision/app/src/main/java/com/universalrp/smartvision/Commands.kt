@@ -21,9 +21,11 @@ internal suspend fun transcribe(ctx:Context,ta:Boolean,recorded:()->Unit):String
                 offset+=n
                 if(voiced>=3200 && quiet>=11200)break
             }
+            if(voiced<3200)return@withContext FloatArray(0)
             FloatArray(offset){data[it]/32768f}
         } finally {mic.release()}
     }
+    if(pcm.isEmpty())return ""
     recorded()
     return withContext(Dispatchers.Default){
         fun model(name:String)=java.io.File(ctx.whisper(),name).absolutePath
