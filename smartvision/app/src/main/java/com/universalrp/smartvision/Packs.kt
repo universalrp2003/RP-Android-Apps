@@ -32,6 +32,7 @@ internal suspend fun fetchPack(ctx:Context,id:String,wifi:Boolean,progress:(Int)
                     conn.instanceFollowRedirects=false;conn.connectTimeout=15000;conn.readTimeout=20000
                     val offset=f.length();if(offset>0)conn.setRequestProperty("Range","bytes=$offset-")
                     val status=conn.responseCode
+                    if(status==429 || status>=500)throw java.io.IOException("temporary server error")
                     if(status in listOf(301,302,303,307,308)){url=URL(url,conn.getHeaderField("Location"));continue}
                     check(status==200 || status==206)
                     if(status==206)check(conn.getHeaderField("Content-Range")?.startsWith("bytes $offset-")==true)
@@ -42,7 +43,7 @@ internal suspend fun fetchPack(ctx:Context,id:String,wifi:Boolean,progress:(Int)
                             check(f.length()+n<=spec.bytes);out.write(buf,0,n);progress(((done+f.length())*100/total).toInt())
                         }
                     }}
-                    check(f.length()==spec.bytes)
+                    if(f.length()!=spec.bytes)throw java.io.EOFException()
                 }finally{conn.disconnect()}
             }
             try{f.inputStream().use{spec.copyVerified(it,object:java.io.OutputStream(){override fun write(b:Int){};override fun write(b:ByteArray,off:Int,len:Int){} }){}}}catch(e:Exception){f.delete();throw e}

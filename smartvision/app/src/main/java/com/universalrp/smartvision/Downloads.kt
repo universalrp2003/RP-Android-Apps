@@ -93,12 +93,15 @@ private fun start(c:Context,id:String,wifi:Boolean){
     var clearing by remember{mutableStateOf(false)}
     val ready=remember(work,tick){installed(c,id)}
     val partial=remember(work,tick){parts(c,id).sumOf{it.length()}}
+    val remaining=total*4
+    val space=c.filesDir.usableSpace>remaining
     val pct=if(ready)100 else ((100*partial)/total).toInt().coerceIn(0,100)
     val state=when{
+        !ready && active==null && !space->tr("Free ${remaining/1000000} MB before installation","${remaining/1000000} MB காலி இடம் தேவை")
         clearing->tr("Clearing…","நீக்குகிறது…")
         ready->tr("Installed","நிறுவப்பட்டது")
         active?.progress?.getInt("pct",0)==100->tr("Verifying and installing…","சரிபார்த்து நிறுவுகிறது…")
-        active!=null && active.state==WorkInfo.State.RUNNING && active.progress.keyValueMap.isNotEmpty()->tr("Downloading","பதிவிறக்குகிறது")
+        active!=null && active.state==WorkInfo.State.RUNNING && active.progress.getInt("pct",-1)>=0->tr("Downloading","பதிவிறக்குகிறது")
         active!=null->tr("Queued • waiting for network or another pack","வரிசையில் • இணையத்துக்காக காத்திருக்கிறது")
         work.firstOrNull()?.state==WorkInfo.State.FAILED && tick==0->tr("Failed • check storage and network","தோல்வி • இடம், இணையம் சரிபார்க்கவும்")
         partial>0->tr("Paused","நிறுத்தப்பட்டது")
@@ -131,7 +134,7 @@ private fun start(c:Context,id:String,wifi:Boolean){
                 when{
                     active!=null->TextButton({wm.cancelUniqueWork("pack-$id")},enabled=active.progress.getInt("pct",0)<100){Text(tr("Pause","நிறுத்து"))}
                     ready->TextButton({confirm=remove},enabled=!clearing){Text(remove)}
-                    else->{Button({confirm="start"},enabled=!clearing){Text(if(partial>0)tr("Resume","தொடர்") else download)};if(partial>0)TextButton({confirm=clear},enabled=!clearing){Text(clear)}}
+                    else->{Button({confirm="start"},enabled=!clearing && space){Text(if(partial>0)tr("Resume","தொடர்") else download)};if(partial>0)TextButton({confirm=clear},enabled=!clearing){Text(clear)}}
                 }
             }
         }

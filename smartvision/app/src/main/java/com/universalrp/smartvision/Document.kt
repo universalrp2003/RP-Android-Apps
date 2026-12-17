@@ -55,7 +55,7 @@ internal fun gutter(ink:IntArray):Int?{
     var count=0;var width=0;var mid=0
     for(i in w/4 until w*3/4){
         count=if(ink[i]<threshold)count+1 else 0
-        if(count>width){width=count;mid=i-count/2}
+        if(count>width){width=count;mid=i-(count-1)/2}
     }
     return mid.takeIf{width in w/50..w/7 && ink.take(it).average()>threshold*3 && ink.drop(it).average()>threshold*3}
 }
