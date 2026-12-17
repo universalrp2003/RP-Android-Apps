@@ -44,9 +44,9 @@ android {
         minSdk = 26
         ndk { abiFilters.add("arm64-v8a") }
         targetSdk = 36
-        versionCode = 10
+        versionCode = 11
         manifestPlaceholders["visionLabel"] = "RP Smart Vision AI"
-        versionName = "0.10"
+        versionName = "0.11"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {

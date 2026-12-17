@@ -10,6 +10,8 @@ import kotlinx.coroutines.*
 internal suspend fun transcribe(ctx:Context,ta:Boolean,recorded:()->Unit):String {
     val pcm=withContext(Dispatchers.IO){
         val mic=AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,16000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT, maxOf(32000,AudioRecord.getMinBufferSize(16000,16,2)))
+        val effects=listOfNotNull(runCatching{android.media.audiofx.NoiseSuppressor.create(mic.audioSessionId)}.getOrNull(),runCatching{android.media.audiofx.AcousticEchoCanceler.create(mic.audioSessionId)}.getOrNull())
+        effects.forEach{runCatching{it.enabled=true}}
         try {
             val data=ShortArray(64000);mic.startRecording();var offset=0
             var voiced=0;var quiet=0
@@ -19,11 +21,11 @@ internal suspend fun transcribe(ctx:Context,ta:Boolean,recorded:()->Unit):String
                 for(i in offset until offset+n)energy+=kotlin.math.abs(data[i].toInt())
                 if(energy/n>260){voiced+=n;quiet=0}else quiet+=n
                 offset+=n
-                if(voiced>=3200 && quiet>=11200)break
+                if(voiced>=3200 && quiet>=9600)break
             }
             if(voiced<3200)return@withContext FloatArray(0)
             FloatArray(offset){data[it]/32768f}
-        } finally {mic.release()}
+        } finally {effects.forEach{runCatching{it.release()}};mic.release()}
     }
     if(pcm.isEmpty())return ""
     recorded()

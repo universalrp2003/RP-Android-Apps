@@ -35,7 +35,7 @@ private val model by lazy { CactusEngine() }
 private val tamil = compositionLocalOf { false }
 @Composable fun tr(en:String, ta:String) = if(tamil.current) ta else en
 private val words = "basket:கூடை,plastic basket:பிளாஸ்டிக் கூடை,desk:மேசை,monitor:திரை,glasses:கண்ணாடி,shoe:காலணி,slipper:செருப்பு,sandal:செருப்பு,framed picture:சட்டமிட்ட படம்,picture frame:படச்சட்டம்,trophy:கோப்பை,toy:பொம்மை,document:ஆவணம்,photo:புகைப்படம்,traffic light:போக்குவரத்து விளக்கு,dining table:உணவு மேசை,potted plant:தொட்டிச் செடி,vase:பூச்சாடி,keyboard:விசைப்பலகை,mouse:சுட்டி,remote:தொலை இயக்கி,bench:இருக்கை,handbag:கைப்பை,suitcase:பயணப்பெட்டி,train station:ரயில் நிலையம்,elephant:யானை,horse:குதிரை,sheep:செம்மறியாடு,orange:ஆரஞ்சு,carrot:கேரட்,spoon:கரண்டி,refrigerator:குளிர்சாதனப் பெட்டி,sink:தொட்டி,wooden cabinet:மர அலமாரி,wooden floor:மரத்தரை,tiled floor:ஓட்டுத் தரை,carpet:தரைவிரிப்பு,leg:கால்,foot:பாதம்,hand:கை,face:முகம்,cellphone:கைபேசி,backpack:முதுகுப்பை,umbrella:குடை,banana:வாழைப்பழம்,apple:ஆப்பிள்,bowl:கிண்ணம்,truck:சரக்கு வண்டி,motorcycle:இருசக்கர வாகனம்,light fixture:விளக்கு,light:விளக்கு,air conditioner:குளிர்சாதனம்,fan:மின்விசிறி,sofa:சோபா,couch:சோபா,paper:காகிதம்,fabric:துணி,floral pattern:மலர் வடிவம்,blanket:போர்வை,rug:விரிப்பு,plant:செடி,floor:தரை,painting:ஓவியம்,blinds:திரைச்சீலை,curtain:திரைச்சீலை,wardrobe:அலமாரி,cabinet:அலமாரி,pillow:தலையணை,mirror:கண்ணாடி,television:தொலைக்காட்சி,tv:தொலைக்காட்சி,remote control:தொலை இயக்கி,clothes:ஆடைகள்,shelf:தட்டு,mattress:மெத்தை,ceiling:மேற்கூரை,dog:நாய்,cat:பூனை,cow:மாடு,bird:பறவை,car:கார்,person:மனிதர்,man:ஆண்,woman:பெண்,child:குழந்தை,chair:நாற்காலி,table:மேசை,bottle:பாட்டில்,water bottle:தண்ணீர் பாட்டில்,book:புத்தகம்,phone:கைபேசி,cell phone:கைபேசி,mobile phone:கைபேசி,tree:மரம்,flower:பூ,door:கதவு,window:சாளரம்,cup:கோப்பை,bag:பை,bed:படுக்கை,computer:கணினி,laptop:மடிக்கணினி,bus:பேருந்து,bicycle:மிதிவண்டி,train:ரயில்,road:சாலை,house:வீடு,wall:சுவர்,screen:திரை,sky:வானம்,clock:கடிகாரம்".split(',').associate { it.substringBefore(':') to it.substringAfter(':') }
-private fun name(s:String,ta:Boolean)=if(ta) words[s.lowercase()] ?: s else s
+internal fun name(s:String,ta:Boolean)=if(ta) words[s.lowercase()] ?: s else s
 private fun Bitmap.limit(edge:Int):Bitmap {
     val k=minOf(1f,edge.toFloat()/maxOf(width,height))
     return Bitmap.createScaledBitmap(this,(width*k).toInt().coerceAtLeast(1),(height*k).toInt().coerceAtLeast(1),true)
@@ -395,7 +395,7 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
                 when(tool){
                     Tool.ASK->{
                         var chatting by remember { mutableStateOf(false) }
-                        if(live && camera!=null) LiveChat(this@MainActivity,ta,summary,{preview.bitmap?.limit(960)},
+                        if(live && camera!=null) LiveChat(this@MainActivity,ta,{b->withContext(worker){combine(analyse(b).objects,detector.detect(b),false)}},{preview.bitmap?.limit(960)},
                             {s,t->say(s,t,rate)},{local.busy||voice?.isSpeaking==true},{stopSpeech()},
                             {chatting=it;if(it)auto=false},{askBusy=it})
                         if(!chatting) AskPanel(frame,still,{still=it;live=false},summary,{text,tamilVoice->say(text,tamilVoice,rate)},ta){askBusy=it}

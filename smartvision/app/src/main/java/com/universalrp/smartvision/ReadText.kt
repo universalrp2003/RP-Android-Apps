@@ -17,7 +17,7 @@ import java.util.zip.GZIPInputStream
 import com.googlecode.tesseract.android.TessBaseAPI
 
 private val ocrLock=Any()
-private fun recognize(ctx:Context,b:Bitmap,lang:String,mode:Int)=synchronized(ocrLock){
+internal fun recognize(ctx:Context,b:Bitmap,lang:String,mode:Int)=synchronized(ocrLock){
     val root=File(ctx.filesDir,"reader");val data=File(root,"tessdata");data.mkdirs()
     for(code in lang.split('+')){
         val target=File(data,"$code.traineddata")
