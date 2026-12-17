@@ -15,6 +15,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 class MainActivity:ComponentActivity(){
+    private var granted by mutableStateOf(false)
+    private val listenerComponent get()=android.content.ComponentName(this,Listener::class.java)
+    private fun reconnect(){
+        granted=if(android.os.Build.VERSION.SDK_INT>=27)
+            getSystemService(android.app.NotificationManager::class.java).isNotificationListenerAccessGranted(listenerComponent)
+        else Settings.Secure.getString(contentResolver,"enabled_notification_listeners").orEmpty().split(':').contains(listenerComponent.flattenToString())
+        if(!granted || connected.value)return
+        runCatching{android.service.notification.NotificationListenerService.requestRebind(listenerComponent)}
+            .onSuccess{state.value="Reconnect requested • Android controls connection"}
+            .onFailure{state.value="Check notification access in Settings"}
+    }
+    override fun onResume(){super.onResume();reconnect()}
     private lateinit var speaker:Speaker
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState);enableEdgeToEdge();speaker=Speaker(this)
@@ -41,8 +53,12 @@ class MainActivity:ComponentActivity(){
         var vol by remember{mutableFloatStateOf(prefs.getFloat("volume",1f))}
         Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){Column(Modifier.safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
             Text("அறிவிப்பான்",style=MaterialTheme.typography.headlineMedium,color=MaterialTheme.colorScheme.primary)
-            Text("RP Smart Announcer • 0.2")
+            Text("RP Smart Announcer • 0.3")
             Row{TextButton({ta=!ta;prefs.edit().putBoolean("ta",ta).apply()}){Text(tr("தமிழ்","English"))};Text(if(online)"● Listener connected" else "○ Listener disconnected",Modifier.padding(10.dp))}
+            if(!online){
+                if(granted)OutlinedButton({reconnect()}){Text(tr("Access granted • Retry connection","அணுகல் உள்ளது • மீண்டும் இணை"))}
+                else Text(tr("Access not granted • see Home → Notification access","அணுகல் இல்லை • முகப்பு → அறிவிப்பு அணுகல்"))
+            }
             var page by remember{mutableIntStateOf(0)}
             TabRow(page){listOf(tr("Home","முகப்பு"),tr("Apps","செயலிகள்"),"Tapo").forEachIndexed{i,t->Tab(page==i,{page=i},text={Text(t)})}}
             Text(status,color=MaterialTheme.colorScheme.primary)

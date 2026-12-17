@@ -48,8 +48,8 @@ class Listener:NotificationListenerService(){
     private val pending=mutableMapOf<Int,Runnable>()
     private val changes=android.content.SharedPreferences.OnSharedPreferenceChangeListener{_,_->reset()}
     private fun reset(){handler.removeCallbacksAndMessages(null);pending.clear();voice?.stop()}
-    override fun onListenerConnected(){connected.value=true;voice?.close();voice=Speaker(this);prefs.registerOnSharedPreferenceChangeListener(changes)}
-    override fun onListenerDisconnected(){closeListener()}
+    override fun onListenerConnected(){connected.value=true;state.value="Connected";voice?.close();voice=Speaker(this);prefs.registerOnSharedPreferenceChangeListener(changes)}
+    override fun onListenerDisconnected(){closeListener();state.value="Disconnected • reopen to retry"}
     private fun closeListener(){connected.value=false;prefs.unregisterOnSharedPreferenceChangeListener(changes);reset();voice?.close();voice=null}
     override fun onDestroy(){closeListener();super.onDestroy()}
     private fun enabled():Boolean {
