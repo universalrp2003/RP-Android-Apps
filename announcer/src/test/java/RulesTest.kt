@@ -2,6 +2,7 @@ package com.universalrp.announcer
 import org.junit.Assert.*
 import org.junit.Test
 class RulesTest {
+ @Test fun quoted(){val f=listOf("Person Detected","“வீடு”: Person was detected at 17:08:35.");assertEquals("வீடு",discovered(f));assertEquals(0,matchCamera(listOf("வீடு"),f));assertEquals("Mail",announcement("Mail","OTP","123456",3));assertEquals("Chat. Sam. Hello!",announcement("Chat","Sam","Hello! Next.",2))}
  @Test fun notifications(){
     val fields=listOf("வாசல் | வீடு","Person was detected at 14:20:23.")
     assertEquals(0,matchCamera(listOf("வாசல்","Road"),fields))

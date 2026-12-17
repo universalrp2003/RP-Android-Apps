@@ -15,7 +15,7 @@ fun classify(pkg:String,fields:List<String>):Event? {
     return Event.entries.singleOrNull{e->fields.any{Regex("(?:^|[:|\\n]\\s*)${e.pattern} (?:was |has been )?detected\\b",RegexOption.IGNORE_CASE).containsMatchIn(it.trim())}}
 }
 fun matchCamera(names:List<String>,fields:List<String>):Int? = names.indices.singleOrNull{i->
-    names[i].isNotBlank() && fields.any{line->line.split('|',':','\n').any{it.trim().equals(names[i].trim(),true)}}
+    names[i].isNotBlank() && fields.any{line->line.split('|',':','\n').any{cameraKey(it).equals(cameraKey(names[i]),true)}}
 }
 class Gate {
     private val last=mutableMapOf<Pair<Int,Event>,Long>()
@@ -26,4 +26,23 @@ class Gate {
         last[camera to event]=now
         return true
     }
+}
+
+fun cameraKey(s:String)=java.text.Normalizer.normalize(s,java.text.Normalizer.Form.NFC)
+    .replace(Regex("""\p{Cf}"""),"").replace(Regex("""[\s\p{Z}]+""")," ").trim(' ','"','“','”')
+fun discovered(fields:List<String>)=fields.mapNotNull {
+    Regex("""^["“]([^"”]{1,120})["”]\s*:""").find(it.trim())?.groupValues?.get(1)?.let(::cameraKey)
+}.distinct().singleOrNull()
+
+private val sensitive=Regex("""(?i)otp|passcode|password|one.time|verification|security code|\bpin\b|cvv|account|balance|card number|கடவுச்சொல்|குறியீடு|(?:\p{Nd}[\s.\-]*){4}""")
+fun announcement(app:String,title:String,body:String,mode:Int,keyword:String="",phrase:String=""):String {
+    val raw="$title $body"
+    if(mode==0 || sensitive.containsMatchIn(raw)) return app
+    if(keyword.isNotBlank() && phrase.isNotBlank() && raw.contains(keyword,true))return phrase
+    val heading=listOf(app,title).filter{it.isNotBlank()}.distinct().joinToString(". ")
+    if(mode==1 || body.isBlank() || title==body)return heading
+    if(mode==3)return "$heading. $body"
+    val short=body.replace(Regex("""(?i)(https?://|www\.)\S+"""),"").trim()
+        .split(Regex("""(?<=[.!?])\s+|\n"""),limit=2).first().take(120)
+    return "${heading.take(80)}. $short"
 }
