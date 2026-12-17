@@ -51,7 +51,9 @@ private fun recognize(ctx:Context,b:Bitmap,lang:String,mode:Int)=synchronized(oc
         result=null;stop();index=0;reading=false;book=false
         try{
             val pair=withContext(Dispatchers.Default){
-                val b=if(selectedArea)photo else preparePage(photo,prefs)
+                val input=if(selectedArea)photo else preparePage(photo,prefs)
+                val edge=maxOf(input.width,input.height)
+                val b=if(selectedArea && edge in 160..1400)Bitmap.createScaledBitmap(input,input.width*2,input.height*2,true) else input
                 val layout=if(selectedArea)6 else prefs.getInt("layout",3)
                 val initial=recognize(ctx,b,language,layout)
                 if(language=="tam+eng" && !reliableReading(initial.first,initial.second)){

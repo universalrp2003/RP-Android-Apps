@@ -10,6 +10,13 @@ concurrency:
   group: smartvision-candidate-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - run: bash smartvision/ci/smoke.sh 2> >(tee /tmp/ask-errors >&2) || { tail -12 /tmp/ask-errors | while read -r line; do echo "::error::$line"; done; exit 1; }
   verify:
     # One app per round (owner rule, 14 December 2026): when the commit message or the
     # pull-request title names another app with [<app>-…-only] or [publish-<app>], this job is
@@ -40,7 +47,6 @@ jobs:
       - name: Check and sign vision only
         run: |
           set -o pipefail
-          curl -fsSL https://huggingface.co/api/models/ggml-org/SmolVLM-500M-Instruct-GGUF/revision/72e986006ef53e37cdd3f6d4241c90b0f01df376 | jq -er '"::notice::"+.id' || echo "::notice::check model source"
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" "cmake;3.22.1"
           flags=()
           if [[ '${{ matrix.edition }}' == Lite ]]; then flags+=(-Plite); fi

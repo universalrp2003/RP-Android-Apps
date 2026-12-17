@@ -15,7 +15,7 @@ import com.universalrp.smartvision.tts.*
 import kotlinx.coroutines.*
 
 internal enum class Tool(val en:String,val ta:String,val symbol:String){
-    CAMERA("Live camera","கேமரா","◎"), PHOTO("Open photo","படம் திற","▧"),
+    ASK("Ask Camera","கேமராவிடம் கேள்","?"), CAMERA("Live camera","கேமரா","◎"), PHOTO("Open photo","படம் திற","▧"),
     READER("Read text","உரை படி","Aa"), PEOPLE("People","மக்கள்","♙"),
     FIND("Find object","பொருள் தேடு","⌕"), COLOR("Colours","நிறங்கள்","◉"),
     QR("QR & barcode","குறியீடு","▦"), CUT("AI cutout","படம் வெட்டு","✂"),
@@ -31,7 +31,7 @@ internal enum class Tool(val en:String,val ta:String,val symbol:String){
             Text(tr("Choose a tool","கருவியைத் தேர்வு செய்க"),Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
             TextButton(toggle){Text(if(simple) tr("All tools","அனைத்தும்") else tr("Simple","எளிமை"))}
         }
-        val tools=if(simple) listOf(Tool.CAMERA,Tool.READER,Tool.PEOPLE,Tool.FIND,Tool.PHOTO,Tool.VOICE) else Tool.entries.toList()
+        val tools=if(simple) listOf(Tool.ASK,Tool.CAMERA,Tool.READER,Tool.PEOPLE,Tool.FIND,Tool.PHOTO,Tool.VOICE) else Tool.entries.toList()
         tools.chunked(if(simple)1 else 2).forEach { pair->
             Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){
                 for(tool in pair){
@@ -52,8 +52,11 @@ internal enum class Tool(val en:String,val ta:String,val symbol:String){
     var tick by remember{mutableIntStateOf(0)}
     var report by remember{mutableStateOf("")}
     val scope=rememberCoroutineScope()
+    var advanced by remember{mutableStateOf(false)}
+    if(advanced){VisionPack{advanced=false};return}
     val lite=ctx.packageName.endsWith(".lite")
     AlertDialog(close,title={Text(if(lite) "Vision Lite" else "Vision Modular")},text={Column(Modifier.verticalScroll(rememberScrollState())){
+        TextButton({advanced=true}){Text("SmolVLM 500M • 546 MB "+if(packReady(ctx))"✓" else "↓")}
         Text("${ctx.filesDir.usableSpace/1048576} MiB • "+tr("available","காலி இடம்"))
         val files=remember {java.util.zip.ZipFile(ctx.applicationInfo.sourceDir).use{z->z.entries().asSequence().filter{it.name.startsWith("assets/")&&it.size>500000}.associate{it.name to it.size}}}
         files.forEach{(key,n)->Text("${friendly(key)} • ${n/1000000}.${n/100000%10} MB",Modifier.padding(vertical=6.dp))}

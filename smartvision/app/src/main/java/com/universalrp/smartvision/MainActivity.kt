@@ -384,8 +384,9 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
                 OutlinedButton({open.launch(arrayOf("image/*"))},Modifier.weight(1f)){Text(tr("Open image","படம் திற"))}
             }
             if(hint.isNotBlank()) Text(hint)
-            Column(Modifier.weight(.56f).verticalScroll(rememberScrollState())){
+            Column(Modifier.weight(if(tool==Tool.ASK)1.25f else .56f).verticalScroll(rememberScrollState())){
                 when(tool){
+                    Tool.ASK->AskPanel(frame,still,{still=it;live=false},summary,{text,tamilVoice->say(text,tamilVoice,rate)},ta)
                     Tool.READER->{
                         Row(Modifier.horizontalScroll(rememberScrollState())){
                         Button({frame?.let{readShot(it,false,true)}},enabled=frame!=null&&!capturing){Text(tr("Select area","பகுதி தேர்வு"))}
@@ -500,8 +501,8 @@ class MainActivity:androidx.fragment.app.FragmentActivity(){
         }
         }}
         }
-        if(guide) AlertDialog({},title={Text("RP Smart Vision AI • 0.6")},text={Column(Modifier.verticalScroll(rememberScrollState())){
-            Text("அறிவுக் கண் • Rameshprathap R\n\nAI runs locally. Internet permission is used for optional downloads you approve in Voices. No camera uploads, advertising or tracking. Valluvar, Amy and Whisper are optional. Choose OCR language and layout in Settings. Use centre third for one newspaper column. Keep the page flat. Book pages are temporary; export TXT before leaving the app. Results can be wrong. Never rely on AI for safety.\n\nவிருப்பப் பதிவிறக்கத்திற்கு மட்டும் இணையம். படங்கள் அனுப்பப்படாது. அமைப்புகளில் மொழி தேர்வு செய்யவும். முடிவுகளில் தவறு இருக்கலாம்.\n\nMirage • Cactus Compute • nuaimat/cactus-mirage-android • Tesseract (Apache 2.0)")
+        if(guide) AlertDialog({},title={Text("RP Smart Vision AI • 0.7")},text={Column(Modifier.verticalScroll(rememberScrollState())){
+            Text("அறிவுக் கண் • Rameshprathap R\n\nAI runs locally. Internet permission is used for optional downloads you approve in Voices. No camera uploads, advertising or tracking. Valluvar, Amy, Whisper and SmolVLM are optional. Ask Camera freezes one frame for local English answers. Results may be invented. Choose OCR language and layout in Settings. Use centre third for one newspaper column. Keep the page flat. Book pages are temporary; export TXT before leaving the app. Results can be wrong. Never rely on AI for safety.\n\nவிருப்பப் பதிவிறக்கத்திற்கு மட்டும் இணையம். படங்கள் அனுப்பப்படாது. அமைப்புகளில் மொழி தேர்வு செய்யவும். முடிவுகளில் தவறு இருக்கலாம்.\n\nMirage • Cactus Compute • nuaimat/cactus-mirage-android • Tesseract (Apache 2.0)")
         }},confirmButton={TextButton({guide=false;prefs.edit().putBoolean("seen5",true).apply()}){Text("Start · தொடங்கு")}})
     }
 
