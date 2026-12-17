@@ -12,7 +12,7 @@ data class VerifiedVoiceFile(
     val sha256: String,
 ) {
     init {
-        require(bytes in 1L..256_000_000L && url.startsWith("https://"))
+        require(bytes in 1L..500_000_000L && url.startsWith("https://"))
         require(sha256.matches(Regex("[0-9a-f]{64}")))
     }
 

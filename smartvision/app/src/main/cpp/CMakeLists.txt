@@ -31,3 +31,18 @@ target_link_libraries(cactusbridge
     android
     ${BUILTIN_RT}
     ${CPP_STATIC})
+
+enable_language(CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(LL ${CMAKE_CURRENT_SOURCE_DIR}/../../../build/engine/llama)
+foreach(flag BUILD_SHARED_LIBS LLAMA_BUILD_COMMON LLAMA_BUILD_TOOLS LLAMA_BUILD_EXAMPLES LLAMA_BUILD_TESTS LLAMA_BUILD_SERVER GGML_NATIVE GGML_OPENMP GGML_LLAMAFILE GGML_CPU_KLEIDIAI GGML_BACKEND_DL)
+    set(${flag} OFF CACHE BOOL "" FORCE)
+endforeach()
+set(GGML_CPU_ARM_ARCH armv8-a CACHE STRING "" FORCE)
+add_subdirectory(${LL} llama-build EXCLUDE_FROM_ALL)
+set(M ${LL}/tools/mtmd)
+add_library(askvision SHARED ask.cpp ${M}/mtmd.cpp ${M}/mtmd-audio.cpp ${M}/clip.cpp ${M}/mtmd-helper.cpp)
+target_include_directories(askvision PRIVATE ${M} ${LL} ${LL}/vendor)
+target_link_libraries(askvision PRIVATE llama ggml android log)
+target_link_options(askvision PRIVATE -Wl,--exclude-libs,ALL -Wl,-z,max-page-size=16384)

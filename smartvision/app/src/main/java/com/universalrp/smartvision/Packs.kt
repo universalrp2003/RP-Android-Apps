@@ -15,7 +15,7 @@ private val transfer=kotlinx.coroutines.sync.Mutex()
 internal suspend fun fetchPack(ctx:Context,id:String,wifi:Boolean,progress:(Int)->Unit)=withContext(Dispatchers.IO){
     check(transfer.tryLock())
     try{
-        val specs=if(id=="commands")listOf(whisperPack) else requireNotNull(SherpaVoiceCatalog.byId(id)).downloads
+        val specs=if(id=="ask")askFiles else if(id=="commands")listOf(whisperPack) else requireNotNull(SherpaVoiceCatalog.byId(id)).downloads
         val total=specs.sumOf{it.bytes};check(ctx.filesDir.usableSpace>total*4)
         val files=specs.map{File(ctx.cacheDir,it.sha256+".part")}
         var done=0L
@@ -49,7 +49,11 @@ internal suspend fun fetchPack(ctx:Context,id:String,wifi:Boolean,progress:(Int)
             done+=spec.bytes
         }
         ensureActive()
-        if(id=="commands"){
+        if(id=="ask"){
+            val tmp=File(ctx.filesDir,".ask-install");tmp.deleteRecursively();check(tmp.mkdirs())
+            specs.zip(files).forEach{(spec,file)->file.copyTo(File(tmp,spec.fileName))}
+            check(tmp.renameTo(ctx.askDir()))
+        }else if(id=="commands"){
             val dir=File(ctx.filesDir,".commands");dir.deleteRecursively();check(dir.mkdirs())
             val names=mutableSetOf("tiny-encoder.int8.onnx","tiny-decoder.int8.onnx","tiny-tokens.txt")
             TarArchiveInputStream(BZip2CompressorInputStream(files.single().inputStream().buffered())).use{tar->

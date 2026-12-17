@@ -40,7 +40,7 @@ jobs:
       - name: Check and sign vision only
         run: |
           set -o pipefail
-          for org in ggml-org HuggingFaceTB; do curl -fsSL "https://huggingface.co/api/models/$org/SmolVLM-500M-Instruct-GGUF?blobs=true" | jq -r '"::notice::"+.sha, (.siblings[]|select(.lfs!=null)|"::notice::"+.rfilename+" "+(.size|tostring)+" "+.lfs.sha256)' || true; done
+          curl -fsSL https://huggingface.co/api/models/ggml-org/SmolVLM-500M-Instruct-GGUF/revision/72e986006ef53e37cdd3f6d4241c90b0f01df376 | jq -er '"::notice::"+.id' || echo "::notice::check model source"
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" "cmake;3.22.1"
           flags=()
           if [[ '${{ matrix.edition }}' == Lite ]]; then flags+=(-Plite); fi
@@ -53,6 +53,7 @@ jobs:
           "$tools/aapt" dump permissions RP-Smart-Vision-AI-v0.7-${{ matrix.edition }}.apk > permissions.txt
           if grep -E 'android.permission.MANAGE_EXTERNAL_STORAGE' permissions.txt; then exit 1; fi
           unzip -Z1 RP-Smart-Vision-AI-v0.7-${{ matrix.edition }}.apk > entries.txt
+          grep -q lib/arm64-v8a/libaskvision.so entries.txt
           grep -q 'assets/embedding.tflite' entries.txt
           grep -q android.permission.INTERNET permissions.txt
           grep -q assets/objects.tflite entries.txt
