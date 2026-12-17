@@ -48,11 +48,12 @@ class Speaker(private val ctx:Context){
 class Listener:NotificationListenerService(){
     private var voice:Speaker?=null
     private val recent=mutableMapOf<String,Pair<Int,Long>>()
-    private val gate=Gate()
+    private var gate=Gate()
+    private val photos=mutableMapOf<String,Runnable>()
     private val handler=Handler(Looper.getMainLooper())
     private val pending=mutableMapOf<Int,Runnable>()
     private val changes=android.content.SharedPreferences.OnSharedPreferenceChangeListener{_,_->reset()}
-    private fun reset(){handler.removeCallbacksAndMessages(null);pending.clear();voice?.stop()}
+    private fun reset(){handler.removeCallbacksAndMessages(null);pending.clear();photos.clear();gate=Gate();voice?.stop()}
     override fun onListenerConnected(){connected.value=true;state.value="Connected";voice?.close();voice=Speaker(this);prefs.registerOnSharedPreferenceChangeListener(changes)}
     override fun onListenerDisconnected(){closeListener();state.value="Disconnected • reopen to retry"}
     private fun closeListener(){connected.value=false;prefs.unregisterOnSharedPreferenceChangeListener(changes);reset();voice?.close();voice=null}
@@ -79,6 +80,8 @@ class Listener:NotificationListenerService(){
             if(android.os.Build.VERSION.SDK_INT>=28 && style?.isGroupConversation==true && prefs.getBoolean("groups:$pkg",false))return
             val last=style?.messages?.lastOrNull()
             val source=last?.text?.toString()?:body
+            val whatsapp=pkg=="com.whatsapp" || pkg=="com.whatsapp.w4b"
+            if(whatsapp && last==null && (sendingStatus(title) || ((title.isBlank() || title==app) && sendingStatus(body))))return
             val ta=prefs.getBoolean("speech",true)
             val sender=if(title.equals(prefs.getString("sender:$pkg",""),true))prefs.getString("alias:$pkg","").orEmpty().ifBlank{title} else title
             val content=if(mode==2) smartMedia(source,ta)?:source else source
@@ -86,8 +89,21 @@ class Listener:NotificationListenerService(){
             val now=SystemClock.elapsedRealtime()
             val hash=31*msg.hashCode()+(last?.timestamp?.hashCode()?:0)
             if(recent[pkg]?.let{it.first==hash && now-it.second<15000}==true){state.value="Duplicate skipped";return}
-            state.value=voice?.speak(msg.take(3900),ta,pkg)?:"Disconnected"
-            if(state.value=="Queued for speech")recent[pkg]=hash to now
+            fun deliver(){
+                state.value=voice?.speak(msg.take(3900),ta,pkg)?:"Disconnected"
+                if(state.value=="Queued for speech")recent[pkg]=hash to SystemClock.elapsedRealtime()
+            }
+            if(whatsapp && mode>=2 && photoUpdate(source)){
+                val key=sbn.key+":"+title.hashCode()
+                photos.remove(key)?.let{handler.removeCallbacks(it)}
+                val task=Runnable{
+                    photos.remove(key)
+                    if(enabled() && !getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked &&
+                        getSystemService(android.app.NotificationManager::class.java).currentInterruptionFilter==android.app.NotificationManager.INTERRUPTION_FILTER_ALL)deliver()
+                }
+                photos[key]=task
+                handler.postDelayed(task,2200)
+            }else deliver()
             return
         }
         val fields=listOf(Notification.EXTRA_TITLE,Notification.EXTRA_TEXT,Notification.EXTRA_BIG_TEXT,Notification.EXTRA_SUB_TEXT).mapNotNull{n.extras.getCharSequence(it)?.take(500)?.toString()}

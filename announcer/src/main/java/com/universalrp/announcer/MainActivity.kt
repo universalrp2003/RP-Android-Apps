@@ -56,7 +56,7 @@ class MainActivity:ComponentActivity(){
         var vol by remember{mutableFloatStateOf(prefs.getFloat("volume",1f))}
         Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){Column(Modifier.safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
             Text("அறிவிப்பான்",style=MaterialTheme.typography.headlineMedium,color=MaterialTheme.colorScheme.primary)
-            Text("RP Smart Announcer • 0.4")
+            Text("RP Smart Announcer • 0.5")
             Row{TextButton({ta=!ta;prefs.edit().putBoolean("ta",ta).apply()}){Text(tr("தமிழ்","English"))};Text(if(online)"● Listener connected" else "○ Listener disconnected",Modifier.padding(10.dp))}
             if(!online){
                 if(granted)OutlinedButton({reconnect()}){Text(tr("Access granted • Retry connection","அணுகல் உள்ளது • மீண்டும் இணை"))}
@@ -119,7 +119,7 @@ class MainActivity:ComponentActivity(){
                         val spoken=item.getString("text")
                         val tamil=item.getBoolean("ta")
                         Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){
-                            Text("${prefs.getString("label:$pkg",pkg)} • ${java.text.SimpleDateFormat("dd MMM, h:mm a",java.util.Locale.US).format(java.util.Date(item.getLong("time")))}")
+                            Text("${if(pkg==TAPO)"Tapo" else prefs.getString("label:$pkg",pkg)} • ${java.text.SimpleDateFormat("dd MMM, h:mm a",java.util.Locale.US).format(java.util.Date(item.getLong("time")))}")
                             Text(spoken,color=MaterialTheme.colorScheme.primary)
                             Row{
                                 TextButton({state.value=speaker.speak(spoken,tamil)}){Text("Replay")}
@@ -144,9 +144,35 @@ class MainActivity:ComponentActivity(){
             toggle("allow:$TAPO",tr("Enable Tapo","Tapo அறிவிப்புகள்"))
             var count by remember{mutableIntStateOf(prefs.getInt("count",3))}
             val candidate by found.collectAsState()
-            TextButton({slot=count;count++;prefs.edit().putInt("count",count).putString("name$slot",candidate).apply();found.value=""}){Text("+ Camera $candidate")}
-            ScrollableTabRow(slot){repeat(count){i->Tab(slot==i,{slot=i},text={Text(tr("Camera","கேமரா")+" ${i+1}")})}}
-            key(slot){
+            var deleting by remember{mutableStateOf(false)}
+            TextButton({
+                val next=count
+                prefs.edit().putInt("count",next+1).putString("name$next",candidate).apply()
+                count=next+1; slot=next; found.value=""
+            }){Text("+ Camera $candidate")}
+            Row(Modifier.horizontalScroll(rememberScrollState())){
+                repeat(count){i->FilterChip(slot==i,{slot=i},{Text(tr("Camera","கேமரா")+" ${i+1}")})}
+            }
+            if(count>0)key(slot,count){
+                TextButton({deleting=true}){Text(tr("Delete camera","கேமராவை நீக்கு")+" ${slot+1}")}
+                if(deleting)AlertDialog(onDismissRequest={deleting=false},title={Text(tr("Remove from Announcer only?","அறிவிப்பானிலிருந்து மட்டும் நீக்கவா?")+" ${slot+1}")},
+                    dismissButton={TextButton({deleting=false}){Text(tr("Cancel","ரத்து"))}},
+                    confirmButton={TextButton({
+                        val saved=prefs.all
+                        val edit=prefs.edit()
+                        for(i in slot until count){
+                            cameraKeys(i).zip(cameraKeys(i+1)).forEach{(target,source)->
+                                when(val v=if(i+1<count)saved[source] else null){
+                                    is String->edit.putString(target,v)
+                                    is Int->edit.putInt(target,v)
+                                    is Boolean->edit.putBoolean(target,v)
+                                    else->edit.remove(target)
+                                }
+                            }
+                        }
+                        edit.putInt("count",count-1).apply()
+                        deleting=false;slot=0;count--
+                    }){Text(tr("Delete","நீக்கு"))}})
                 input("name$slot",tr("Exact Tapo camera name","Tapo கேமரா பெயர்"))
                 input("alias$slot",tr("Spoken name (optional)","வாசிக்கும் பெயர் (விருப்பம்)"))
                 toggle("enabled$slot",tr("Monitor this camera","இந்த கேமரா அறிவிப்புகள்"),true)

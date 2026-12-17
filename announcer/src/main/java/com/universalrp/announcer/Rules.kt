@@ -53,7 +53,7 @@ fun smartMedia(body:String,ta:Boolean):String? {
         return it.groupValues[1]+if(ta)" படங்கள்" else " photos"
     }
     val kind=when {
-        text.matches(Regex("(?i)voice message( \\(\\d+:\\d+\\))?"))->"Voice message" to "குரல் செய்தி"
+        text.matches(Regex("(?i)(?:sent a )?voice message( \\(\\d+:\\d+\\))?"))->"Voice message" to "குரல் செய்தி"
         text.equals("Photo",true)->"Photo" to "படம்"
         text.equals("Video",true)->"Video" to "காணொளி"
         text.equals("Sticker",true)->"Sticker" to "ஸ்டிக்கர்"
@@ -65,3 +65,13 @@ fun smartMedia(body:String,ta:Boolean):String? {
     return if(ta)kind.second else kind.first
 }
 fun quiet(hour:Int,start:Int,end:Int)=if(start>end)hour>=start||hour<end else hour in start until end
+
+fun cameraKeys(index:Int)=buildList {
+    for(prefix in listOf("name","alias","enabled","delay"))add("$prefix$index")
+    for(event in Event.entries){
+        add("$index$event")
+        for(ta in listOf(true,false))add("custom$index$event$ta")
+    }
+}
+fun sendingStatus(text:String)=Regex("""(?i)sending (?:messages?|\d+ files?(?: to .+)?)[.…]*""").matches(text.trim())
+fun photoUpdate(text:String)=Regex("""(?i)(?:📷\s*)?sent \d{1,3} photos?""").matches(text.trim())
