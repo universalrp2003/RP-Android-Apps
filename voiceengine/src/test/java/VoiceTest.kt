@@ -2,6 +2,7 @@ package com.universalrp.voiceengine
 import org.junit.Assert.*
 import org.junit.Test
 class VoiceTest {
+ @Test fun englishTime(){assertEquals("9 oh 5 PM",englishClock("21:05"));assertEquals("12 AM",englishClock("00:00"))}
  @Test fun casualTime(){assertEquals("காலை ஆறரை மணி",spokenTamil("06:30",true));assertEquals("மாலை ஐந்தே முக்கால் மணி",spokenTamil("17:45",true))}
  @Test fun clock(){assertEquals("அதிகாலை நான்கு மணி",spokenTamil("04:00"));assertEquals(spokenTamil("6:23 PM"),spokenTamil("18:23"));assertEquals("நள்ளிரவு பன்னிரண்டு மணி",spokenTamil("00:00"));assertTrue(spokenTamil("17 / 12 / 2026").contains("டிசம்பர்"))}
     @Test fun numericEnglishRequest(){ for(s in listOf("₹1,00,00,000","17/12/2026","17-12-2026")){assertTrue(useTamilNumbers(s,false,false,true));assertFalse(spokenTamil(s).any{it.isDigit()})} }

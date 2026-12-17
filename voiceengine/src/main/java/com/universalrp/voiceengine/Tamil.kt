@@ -65,3 +65,13 @@ fun useTamilNumbers(text:String, tamilVoice:Boolean, auto:Boolean, enabled:Boole
     val numericOnly=text.replace(Regex("""(?i)\b(?:am|pm|kg|km|v)\b"""),"").none { it.isLetter() }
     return numericOnly || tamilVoice || (auto && text.any { it.code in 0xb80..0xbff })
 }
+
+fun englishClock(text:String)=Regex("""(?i)(?<![\d:])([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?(?:\s*(AM|PM))?(?![\d:])""").replace(text){m->
+    val (h,min,sec,ap)=m.destructured
+    val hour=h.toInt()
+    if(ap.isNotEmpty() && hour !in 1..12)return@replace m.value
+    val minutes=when{min=="00"->"";min.startsWith('0')->" oh ${min.last()}";else->" $min"}
+    val seconds=if(sec==""||sec=="00")"" else " and ${sec.toInt()} seconds"
+    val period=ap.ifBlank{if(hour<12)"AM" else "PM"}
+    "${(hour+11)%12+1}$minutes$seconds $period"
+}
