@@ -53,21 +53,26 @@ class MainActivity:ComponentActivity(){
         var vol by remember{mutableFloatStateOf(prefs.getFloat("volume",1f))}
         Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){Column(Modifier.safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
             Text("அறிவிப்பான்",style=MaterialTheme.typography.headlineMedium,color=MaterialTheme.colorScheme.primary)
-            Text("RP Smart Announcer • 0.3")
+            Text("RP Smart Announcer • 0.4")
             Row{TextButton({ta=!ta;prefs.edit().putBoolean("ta",ta).apply()}){Text(tr("தமிழ்","English"))};Text(if(online)"● Listener connected" else "○ Listener disconnected",Modifier.padding(10.dp))}
             if(!online){
                 if(granted)OutlinedButton({reconnect()}){Text(tr("Access granted • Retry connection","அணுகல் உள்ளது • மீண்டும் இணை"))}
                 else Text(tr("Access not granted • see Home → Notification access","அணுகல் இல்லை • முகப்பு → அறிவிப்பு அணுகல்"))
             }
             var page by remember{mutableIntStateOf(0)}
-            TabRow(page){listOf(tr("Home","முகப்பு"),tr("Apps","செயலிகள்"),"Tapo").forEachIndexed{i,t->Tab(page==i,{page=i},text={Text(t)})}}
+            TabRow(page){listOf(tr("Home","முகப்பு"),tr("Apps","செயலிகள்"),"Tapo",tr("Review","பதிவு")).forEachIndexed{i,t->Tab(page==i,{page=i},text={Text(t)})}}
             Text(status,color=MaterialTheme.colorScheme.primary)
             if(page==0){
-            Text(tr("Android grants broad notification access. Only enabled apps are processed. Speech goes to Android TTS and can be overheard. Sensitive filters are imperfect. Keep private apps off. No message history. Keep Tapo alerts enabled.","Android அனைத்து அறிவிப்புகளுக்கும் அணுகல் தரும். தேர்ந்தெடுத்த செயலிகள் மட்டும் Android குரல் மூலம் வாசிக்கப்படும். தனிப்பட்ட தகவல்களை மற்றவர்கள் கேட்கலாம். ரகசிய செயலிகளைத் தேர்ந்தெடுக்க வேண்டாம். செய்திகள் சேமிக்கப்படாது."))
+            Text(tr("Android grants broad notification access. Only enabled apps are processed. Speech goes to Android TTS and can be overheard. Sensitive filters are imperfect. Keep private apps off. Optional local spoken history in Review. Keep Tapo alerts enabled.","Android அனைத்து அறிவிப்புகளுக்கும் அணுகல் தரும். தேர்ந்தெடுத்த செயலிகள் மட்டும் Android குரல் மூலம் வாசிக்கப்படும். தனிப்பட்ட தகவல்களை மற்றவர்கள் கேட்கலாம். ரகசிய செயலிகளைத் தேர்ந்தெடுக்க வேண்டாம். வாசித்த பதிவுகள் விருப்பத்தேர்வு."))
             OutlinedButton({runCatching{startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}.onFailure{state.value="Open Notification access in Settings"}}){Text(tr("Notification access","அறிவிப்பு அணுகல்"))}
             toggle("on",tr("Speak selected apps","தேர்ந்தெடுத்த அறிவிப்புகளை வாசி"))
             toggle("speech",tr("Tamil voice (off: English)","தமிழ் குரல் (இல்லையெனில் ஆங்கிலம்)"),true)
-            toggle("night",tr("Quiet hours • 10 pm – 6 am","அமைதி • இரவு 10 – காலை 6"))
+            toggle("night",tr("Quiet hours","அமைதி நேரம்"))
+            listOf("start" to 22,"end" to 6).forEach{(k,default)->
+                var hour by remember{mutableIntStateOf(prefs.getInt(k,default))}
+                Text("$k • ${(hour+11)%12+1} ${if(hour<12)"AM" else "PM"}")
+                Slider(hour.toFloat(),{hour=it.toInt();prefs.edit().putInt(k,hour).apply()},valueRange=0f..23f,steps=22)
+            }
             Row{Button({speaker.stop();mute=if(mute>System.currentTimeMillis())0L else System.currentTimeMillis()+900000;prefs.edit().putLong("mute",mute).apply()}){Text(if(mute>System.currentTimeMillis())tr("Resume","தொடர்") else tr("Mute 15 min","15 நிமிடம் நிறுத்து"))};TextButton({speaker.stop();prefs.edit().putLong("stop",System.nanoTime()).apply()}){Text(tr("Stop","நிறுத்து"))}}
             Text("${tr("Volume","ஒலி")} • ${(vol*100).toInt()}%")
             Slider(vol,{vol=it;prefs.edit().putFloat("volume",it).apply()})
@@ -84,16 +89,54 @@ class MainActivity:ComponentActivity(){
                 Text("Tapo → camera tab • Smart reads a short excerpt, not a translation. Content modes skip locked notifications. Full reads title and available body, subject to filters and length limits.")
                 OutlinedTextField(query,{query=it},label={Text(tr("Search apps","தேடு"))})
                 TextButton({val edit=prefs.edit();prefs.all.keys.filter{it.startsWith("allow:")}.forEach{edit.remove(it)};edit.apply();revision++}){Text("Disable all including Tapo")}
-                apps.filter{it.second.contains(query,true)||it.first.contains(query,true)}.forEach{(pkg,label)->key(pkg,revision){
+                apps.sortedByDescending{prefs.getBoolean("allow:${it.first}",false)}.filter{it.second.contains(query,true)||it.first.contains(query,true)}.forEach{(pkg,label)->key(pkg,revision){
                     var allowed by remember{mutableStateOf(prefs.getBoolean("allow:$pkg",false))}
                     Row{Column(Modifier.weight(1f)){Text(label);Text(pkg,style=MaterialTheme.typography.bodySmall)};Switch(allowed,{allowed=it;prefs.edit().putString("label:$pkg",label).putBoolean("allow:$pkg",it).apply()})}
                     if(allowed){
                         var mode by remember{mutableIntStateOf(prefs.getInt("mode:$pkg",0))}
                         Row(Modifier.horizontalScroll(rememberScrollState())){listOf("App","Title","Smart","Full").forEachIndexed{i,title->FilterChip(mode==i,{mode=i;prefs.edit().putInt("mode:$pkg",i).apply()},{Text(title)})}}
-                        if(mode>0){input("word:$pkg","Optional keyword");input("phrase:$pkg","Speak instead when matched")}
+                        if(mode>0){
+                            toggle("groups:$pkg","Skip recognised group chats (Android 9+)")
+                            input("sender:$pkg","Exact sender title")
+                            input("alias:$pkg","Pronounce sender as")
+                            input("word:$pkg","Optional keyword");input("phrase:$pkg","Speak instead when matched")}
                     }
                     HorizontalDivider()
                 }}
+            }else if(page==3){
+                val revision by Review.revision.collectAsState()
+                var enabled by remember{mutableStateOf(prefs.getBoolean("review",false))}
+                Text(tr("Save the last 30 completed announcements on this phone. May include private text. Turning off deletes history, not saved rules.","வாசித்த கடைசி 30 அறிவிப்புகள் இந்தச் சாதனத்தில் சேமிக்கப்படும். தனிப்பட்ட தகவல்கள் இருக்கலாம். அணைத்தால் பதிவுகள் அழியும்; விதிகள் அழியாது."))
+                Switch(enabled,{enabled=it;prefs.edit().putBoolean("review",it).apply();if(!it)Review.clear(this@MainActivity)})
+                val rows=remember(revision){Review.rows(this@MainActivity)}
+                if(enabled){
+                    TextButton({Review.clear(this@MainActivity)}){Text("Clear all • ${rows.size}/30")}
+                    rows.forEach{item->key(item.getString("id")){
+                        val pkg=item.getString("app")
+                        val spoken=item.getString("text")
+                        val tamil=item.getBoolean("ta")
+                        Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){
+                            Text("${prefs.getString("label:$pkg",pkg)} • ${java.text.SimpleDateFormat("dd MMM, h:mm a",java.util.Locale.US).format(java.util.Date(item.getLong("time")))}")
+                            Text(spoken,color=MaterialTheme.colorScheme.primary)
+                            Row{
+                                TextButton({state.value=speaker.speak(spoken,tamil)}){Text("Replay")}
+                                TextButton({Review.write(this@MainActivity,Review.rows(this@MainActivity).filterNot{it.getString("id")==item.getString("id")})}){Text("Delete")}
+                            }
+                            if(pkg!=TAPO){
+                                var teach by remember{mutableStateOf(false)}
+                                TextButton({teach=!teach}){Text("Teach • keyword rule")}
+                                if(teach){
+                                    var word by remember{mutableStateOf("")};var phrase by remember{mutableStateOf("")}
+                                    Text("Replaces this app’s one keyword rule. Matches title or processed body in content modes. No model training.")
+                                    OutlinedTextField(word,{word=it.take(120)},label={Text("Keyword")})
+                                    OutlinedTextField(phrase,{phrase=it.take(120)},label={Text("Preferred announcement")})
+                                    TextButton({state.value=speaker.speak(phrase,tamil)},enabled=phrase.isNotBlank()){Text("Preview correction")}
+                                    Button({prefs.edit().putString("word:$pkg",word.trim()).putString("phrase:$pkg",phrase.trim()).apply();teach=false;state.value="Rule saved"},enabled=word.isNotBlank() && phrase.isNotBlank()){Text("Save rule")}
+                                }
+                            }else Text("Edit custom phrases in Tapo")
+                        }}
+                    }}
+                }
             }else{
             toggle("allow:$TAPO",tr("Enable Tapo","Tapo அறிவிப்புகள்"))
             var count by remember{mutableIntStateOf(prefs.getInt("count",3))}

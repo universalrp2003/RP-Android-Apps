@@ -34,7 +34,7 @@ fun discovered(fields:List<String>)=fields.mapNotNull {
     Regex("""^["“]([^"”]{1,120})["”]\s*:""").find(it.trim())?.groupValues?.get(1)?.let(::cameraKey)
 }.distinct().singleOrNull()
 
-private val sensitive=Regex("""(?i)otp|passcode|password|one.time|verification|security code|\bpin\b|cvv|account|balance|card number|கடவுச்சொல்|குறியீடு|(?:\p{Nd}[\s.\-]*){4}""")
+val sensitive=Regex("""(?i)otp|passcode|password|one.time|verification|security code|\bpin\b|cvv|account|balance|card number|கடவுச்சொல்|குறியீடு|(?:\p{Nd}[\s.\-]*){4}""")
 fun announcement(app:String,title:String,body:String,mode:Int,keyword:String="",phrase:String=""):String {
     val raw="$title $body"
     if(mode==0 || sensitive.containsMatchIn(raw)) return app
@@ -46,3 +46,22 @@ fun announcement(app:String,title:String,body:String,mode:Int,keyword:String="",
         .split(Regex("""(?<=[.!?])\s+|\n"""),limit=2).first().take(120)
     return "${heading.take(80)}. $short"
 }
+
+fun smartMedia(body:String,ta:Boolean):String? {
+    val text=body.trim().replace(Regex("^[^a-zA-Z0-9\\p{L}]+"),"")
+    Regex("(?i)(?:sent )?(\\d{1,3}) photos?").matchEntire(text)?.let{
+        return it.groupValues[1]+if(ta)" படங்கள்" else " photos"
+    }
+    val kind=when {
+        text.matches(Regex("(?i)voice message( \\(\\d+:\\d+\\))?"))->"Voice message" to "குரல் செய்தி"
+        text.equals("Photo",true)->"Photo" to "படம்"
+        text.equals("Video",true)->"Video" to "காணொளி"
+        text.equals("Sticker",true)->"Sticker" to "ஸ்டிக்கர்"
+        text.contains(Regex("(?i)https?://(?:www\\.)?(?:amzn\\.in|amazon\\.in|amazon\\.com)/"))->"Amazon link" to "அமேசான் இணைப்பு"
+        text.contains(Regex("(?i)https?://(?:www\\.)?(?:youtu\\.be|youtube\\.com)/"))->"YouTube link" to "யூடியூப் இணைப்பு"
+        text.matches(Regex("https?://\\S+"))->"Link" to "இணைய இணைப்பு"
+        else->return null
+    }
+    return if(ta)kind.second else kind.first
+}
+fun quiet(hour:Int,start:Int,end:Int)=if(start>end)hour>=start||hour<end else hour in start until end

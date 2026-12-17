@@ -16,14 +16,16 @@ val connected=MutableStateFlow(false)
 class Speaker(private val ctx:Context){
     private var ready=false
     private val tts=TextToSpeech(ctx){ready=it==TextToSpeech.SUCCESS}
-    fun say(slot:Int,event:Event):String {
+    private val completion=Completion(ctx.applicationContext)
+    init{tts.setOnUtteranceProgressListener(completion)}
+    fun say(slot:Int,event:Event,automatic:Boolean=false):String {
         val p=ctx.prefs
         val ta=p.getBoolean("speech",true)
         val name=p.getString("alias$slot","").orEmpty().ifBlank{p.getString("name$slot","").orEmpty()}
         val msg=p.getString("custom$slot$event$ta","").orEmpty().ifBlank{if(ta)event.ta else event.en}
-        return speak("$name. $msg",ta)
+        return speak("$name. $msg",ta,if(automatic)TAPO else "")
     }
-    fun speak(text:String,ta:Boolean):String {
+    fun speak(text:String,ta:Boolean,app:String=""):String {
         if(!ready)return "TTS starting • retry"
         val manager=ctx.getSystemService(AudioManager::class.java)
         if(manager.mode!=AudioManager.MODE_NORMAL)return "Audio busy"
@@ -35,9 +37,12 @@ class Speaker(private val ctx:Context){
             ?:return "Install an offline $language voice"
         if(tts.setVoice(voice)<0)return "Voice unavailable"
         val params=Bundle().apply{putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME,p.getFloat("volume",1f))}
-        return if(tts.speak(text,TextToSpeech.QUEUE_ADD,params,"announcement")==TextToSpeech.SUCCESS)"Queued for speech" else "TTS error"
+        val id=java.util.UUID.randomUUID().toString()
+        completion.register(id,app,text,ta)
+        if(tts.speak(text,TextToSpeech.QUEUE_ADD,params,id)==TextToSpeech.SUCCESS)return "Queued for speech"
+        completion.onError(id);return "TTS error"
     }
-    fun stop(){tts.stop()}
+    fun stop(){completion.clear();tts.stop()}
     fun close(){stop();tts.shutdown()}
 }
 class Listener:NotificationListenerService(){
@@ -54,7 +59,7 @@ class Listener:NotificationListenerService(){
     override fun onDestroy(){closeListener();super.onDestroy()}
     private fun enabled():Boolean {
         val hour=java.time.LocalTime.now().hour
-        return prefs.getBoolean("on",false) && System.currentTimeMillis()>=prefs.getLong("mute",0) && !(prefs.getBoolean("night",false) && (hour>=22||hour<6))
+        return prefs.getBoolean("on",false) && System.currentTimeMillis()>=prefs.getLong("mute",0) && !(prefs.getBoolean("night",false) && quiet(hour,prefs.getInt("start",22),prefs.getInt("end",6)))
     }
     override fun onNotificationPosted(sbn:StatusBarNotification){
         val pkg=sbn.packageName
@@ -70,11 +75,18 @@ class Listener:NotificationListenerService(){
             val title=n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
             val body=(n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?:n.extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
             val app=prefs.getString("label:$pkg",pkg)?:pkg
-            val msg=announcement(app,title,body,mode,prefs.getString("word:$pkg","").orEmpty(),prefs.getString("phrase:$pkg","").orEmpty())
+            val style=runCatching{Notification.MessagingStyle.extractMessagingStyleFromNotification(n)}.getOrNull()
+            if(android.os.Build.VERSION.SDK_INT>=28 && style?.isGroupConversation==true && prefs.getBoolean("groups:$pkg",false))return
+            val last=style?.messages?.lastOrNull()
+            val source=last?.text?.toString()?:body
+            val ta=prefs.getBoolean("speech",true)
+            val sender=if(title.equals(prefs.getString("sender:$pkg",""),true))prefs.getString("alias:$pkg","").orEmpty().ifBlank{title} else title
+            val content=if(mode==2) smartMedia(source,ta)?:source else source
+            val msg=if(sensitive.containsMatchIn("$title $source"))app else announcement(app,sender,content,mode,prefs.getString("word:$pkg","").orEmpty(),prefs.getString("phrase:$pkg","").orEmpty())
             val now=SystemClock.elapsedRealtime()
-            val hash=msg.hashCode()
+            val hash=31*msg.hashCode()+(last?.timestamp?.hashCode()?:0)
             if(recent[pkg]?.let{it.first==hash && now-it.second<15000}==true){state.value="Duplicate skipped";return}
-            state.value=voice?.speak(msg.take(3900),prefs.getBoolean("speech",true))?:"Disconnected"
+            state.value=voice?.speak(msg.take(3900),ta,pkg)?:"Disconnected"
             if(state.value=="Queued for speech")recent[pkg]=hash to now
             return
         }
@@ -84,7 +96,7 @@ class Listener:NotificationListenerService(){
         if(!prefs.getBoolean("enabled$slot",true)||!prefs.getBoolean("$slot$event",event==Event.PERSON))return
         if(event==Event.PERSON)pending.remove(slot)?.let{handler.removeCallbacks(it)}
         val announce=Runnable{
-            if(enabled() && gate.allow(slot,event,SystemClock.elapsedRealtime(),prefs.getInt("delay$slot",30)))state.value=voice?.say(slot,event)?:"Disconnected"
+            if(enabled() && gate.allow(slot,event,SystemClock.elapsedRealtime(),prefs.getInt("delay$slot",30)))state.value=voice?.say(slot,event,true)?:"Disconnected"
         }
         if(event==Event.LINE){
             if(slot !in pending){pending[slot]=Runnable{pending.remove(slot);announce.run()};handler.postDelayed(pending.getValue(slot),2500)}
