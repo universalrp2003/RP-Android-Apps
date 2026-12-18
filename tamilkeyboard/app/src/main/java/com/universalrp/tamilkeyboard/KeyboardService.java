@@ -65,9 +65,124 @@ public final class KeyboardService extends InputMethodService {
     private HorizontalScrollView suggestionScroll;
     private DrawPadView drawPad;
     private final CompactCalculator calculator = new CompactCalculator();
+        // standalone begin
+    private final Dictation voice=new Dictation();
+    private void dictate() {
+        if(restricted || suggestionsRestricted || suggestionRow==null)return;
+        cancelWordSpace();finishTamilComposition();resetCorrection();
+        InputConnection target=getCurrentInputConnection();
+        if(target==null)return;
+        toolbarControls.setVisibility(View.GONE);
+        suggestionRow.removeAllViews();
+        chip("Cancel",()->{voice.cancel();render();});
+        chip("Stop",voice::stop);
+        TextView status=new TextView(this);status.setTextColor(textColor);suggestionRow.addView(status);
+        voice.start(this,tamil,status::setText,result->{
+            if(target!=getCurrentInputConnection() || restricted || suggestionsRestricted || suggestionRow==null)return;
+            suggestionRow.removeAllViews();
+            chip("Cancel",this::render);
+            chip("Insert: "+result,()->{if(target==getCurrentInputConnection() && !restricted && !suggestionsRestricted)type(result);});
+        });
+    }
+    private String undoBefore, undoAfter, keep;
+    private void resetCorrection() { undoBefore = undoAfter = keep = null; }
+    private boolean replaceEnding(InputConnection ic, String old, String value) {
+        if (restricted || suggestionsRestricted || selectionStart < 0 || selectionStart != selectionEnd) return false;
+        CharSequence after = ic.getTextAfterCursor(1,0), selected = ic.getSelectedText(0);
+        CharSequence now = ic.getTextBeforeCursor(128,0);
+        if (after == null || after.length()!=0 || selected!=null && selected.length()!=0 || !old.contentEquals(now==null?"":now)) return false;
+        int start = old.lastIndexOf(' ', old.length()-2)+1;
+        ic.beginBatchEdit();
+        try {
+            if (!ic.setComposingRegion(selectionStart-old.length()+start,selectionStart)) return false;
+            return ic.commitText(value,1);
+        } finally { ic.endBatchEdit(); }
+    }
+    private boolean spaceFix(InputConnection ic) {
+        int mode=KeyboardPreferences.get(this).getInt("correction",0);
+        if (mode==0 || restricted || suggestionsRestricted || symbols) return false;
+        CharSequence text=ic.getTextBeforeCursor(128,0);
+        if (text==null || text.length()!=selectionStart) return false;
+        String before=text.toString(), word=before.substring(before.lastIndexOf(' ')+1);
+        if (before.equals(keep) || !word.equals(SuggestionEngine.normalized(word)) || saved().contains(word)) return false;
+        String fix=SmartWords.correct(word,mode==2);
+        if (fix==null || !replaceEnding(ic,before,fix+" ")) return false;
+        undoBefore=before;
+        undoAfter=before.substring(0,before.length()-word.length())+fix+" ";
+        return true;
+    }
+    private java.util.Set<String> saved() {
+        return KeyboardPreferences.get(this).getStringSet("saved",java.util.Collections.emptySet());
+    }
+    private void chip(String label,Runnable action) {
+        Button b=button(label,action);
+        suggestionRow.addView(b,new LinearLayout.LayoutParams(Math.max(dp(72),(int)b.getPaint().measureText(label)+dp(26)),dp(toolbarHeight-2)));
+    }
+    private void offer(String old,String value) {
+        if (value!=null && !old.equals(value)) chip(value,()->apply(new SuggestionEngine.Suggestion(value,old,value)));
+    }
+    private void smartBar(String text) {
+        String word=SuggestionEngine.lastWord(text), key=SuggestionEngine.normalized(word);
+        String token=text.substring(text.lastIndexOf(' ')+1);
+        boolean ta=!key.isEmpty() && key.charAt(0)>='஀' && key.charAt(0)<='௿';
+        toolbarControls.setVisibility(word.isEmpty()?View.VISIBLE:View.GONE);
+        suggestionScroll.scrollTo(0,0);
+        if (token.startsWith(";")) offer(token,SmartWords.shortcut(token));
+        if (token.matches("[1-9][0-9]{0,8}")) {
+            offer(token,"₹"+SmartWords.indian(token));
+            offer(token,SmartWords.number(Integer.parseInt(token),false)+" rupees");
+            offer(token,SmartWords.number(Integer.parseInt(token),true)+" ரூபாய்");
+        }
+        if (word.isEmpty()) {
+            if (text.endsWith(" ")) {
+                for(SuggestionEngine.Suggestion s:engine.suggest(text,tamil)) chip(s.label,()->apply(s));
+                String next=SmartWords.next(text);
+                if(next!=null) for(String n:next.split("\\|")) chip(n,()->{
+                    InputConnection ic=getCurrentInputConnection();
+                    if(ic!=null && !suggestionsRestricted && selectionStart==selectionEnd && text.equals(String.valueOf(ic.getTextBeforeCursor(128,0))))type(n);
+                });
+            }
+            if(!restricted && android.os.Build.VERSION.SDK_INT>=31) chip(tamil?"🎙 தமிழ்":"🎙 EN",this::dictate);
+            quickHeightControls();
+            return;
+        }
+        if (key.length()>32) return;
+        for(java.util.Map.Entry<String,String> e:SmartWords.STYLE.entrySet()) {
+            if(text.equals(e.getKey()) || text.endsWith(" "+e.getKey())) offer(e.getKey(),e.getValue());
+        }
+        java.util.Set<String> offers=new java.util.LinkedHashSet<>();
+        boolean protectedWord=saved().contains(key);
+        if(!protectedWord) offers.add(SmartWords.correct(word,true));
+        if (!ta && KeyboardPreferences.get(this).getBoolean("tanglish",false)) {
+            offers.add(SmartWords.roman(key));
+            if(key.equals("palli")) offers.add("பல்லி");
+        }
+        for(String personal:saved()) if(personal.startsWith(key) && offers.size()<5) offers.add(personal);
+        String emoji=SmartWords.EMOJI.get(key);
+        if(emoji!=null) java.util.Collections.addAll(offers,emoji.split(" "));
+        for(SuggestionEngine.Suggestion s:engine.suggest(text,ta)) offers.add(s.replacement);
+        WordIndex.offer(offers,key,ta,engine);
+        if(!protectedWord && (!engine.isCompleteWord(key,ta) && !WordIndex.known(key,ta) || SmartWords.FIX.containsKey(key))) {
+            chip("Keep",()->{keep=text; suggestionRow.removeAllViews();hint("Kept ✓");});
+            chip("+ Save",()->{
+                if(suggestionsRestricted || restricted)return;
+                java.util.Set<String> words=new java.util.HashSet<>(saved());
+                if(words.size()<1000) {
+                    words.add(key);KeyboardPreferences.get(this).edit().putStringSet("saved",words).apply();updateSuggestions();
+                } else hint("Dictionary full");
+            });
+        }
+        int count=0;
+        for(String candidate:offers) {offer(word,candidate);if(++count==10)break;}
+    }
+
+        // standalone end
     private int dp(int n) { return (int)(getResources().getDisplayMetrics().density * n + .5f); }
     @Override public void onCreate() {
         super.onCreate();
+        // standalone begin
+        WordIndex.start(this);
+        // standalone end
         engine = new SuggestionEngine(load("en.txt"), load("ta.txt"));
     }
     private List<String> load(String name) {
@@ -96,7 +211,13 @@ public final class KeyboardService extends InputMethodService {
         closeDrawingPad();
         shifted = capsLock = autoShift = manualShiftOverride = false; lastShiftTap = 0;
         restricted = restricted(info);
+        // standalone begin
+        voice.cancel();resetCorrection();
+        // standalone end
         suggestionsRestricted = restricted(info, KeyboardPreferences.get(this).getBoolean("more_suggestions", false));
+        // standalone begin
+        if (KeyboardPreferences.get(this).getBoolean("private_mode",false)) restricted=suggestionsRestricted=true;
+        // standalone end
         int cls = info == null ? 0 : info.inputType & InputType.TYPE_MASK_CLASS;
         numericField = cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE || cls == InputType.TYPE_CLASS_DATETIME;
         symbols = numericField; symbolPage = 0;
@@ -177,12 +298,18 @@ public final class KeyboardService extends InputMethodService {
         stopBackspace(false); cancelWordSpace();
         calculator.clear(); calculatorOpen = false; closeDrawingPad();
         super.onFinishInputView(finishingInput);
+        // standalone begin
+        voice.cancel();
+        // standalone end
     }
     @Override public void onDestroy() {
         cancelWordSpace(); stopBackspace(false);
         // The only picture this keyboard ever wrote is removed with the service.
         DrawPadFiles.clear(this);
         super.onDestroy();
+        // standalone begin
+        voice.cancel();
+        // standalone end
     }
     @Override public void onFinishInput() {
         stopBackspace(false); cancelWordSpace();
@@ -191,6 +318,9 @@ public final class KeyboardService extends InputMethodService {
         selectionStart = selectionEnd = -1;
         if (suggestionRow != null) suggestionRow.removeAllViews();
         super.onFinishInput();
+        // standalone begin
+        voice.cancel();resetCorrection();
+        // standalone end
     }
     @Override public void onUpdateSelection(int oldStart, int oldEnd, int newStart, int newEnd, int candidatesStart, int candidatesEnd) {
         super.onUpdateSelection(oldStart, oldEnd, newStart, newEnd, candidatesStart, candidatesEnd);
@@ -235,7 +365,23 @@ public final class KeyboardService extends InputMethodService {
             states.addState(new int[]{android.R.attr.state_pressed}, pressed);
             states.addState(new int[]{}, normal); b.setBackground(states);
         } else b.setBackgroundTintList(ColorStateList.valueOf(keyColor));
+        // standalone begin
+        b.setSoundEffectsEnabled(false);
+        b.setOnClickListener(v -> {
+            SharedPreferences prefs=KeyboardPreferences.get(this);
+            int h=prefs.getInt("feedback",0);
+            if(h>0) v.performHapticFeedback(h==1?android.view.HapticFeedbackConstants.KEYBOARD_TAP:android.view.HapticFeedbackConstants.LONG_PRESS);
+            int volume=prefs.getInt("click",0);
+            if(volume>0) getSystemService(android.media.AudioManager.class).playSoundEffect(android.media.AudioManager.FX_KEY_CLICK,volume/3f);
+            if(!restricted && label.length()<=3 && prefs.getBoolean("key_preview",false)) {
+                v.animate().scaleX(1.15f).scaleY(1.15f).setDuration(50).withEndAction(()->v.animate().scaleX(1).scaleY(1).setDuration(60));
+            }
+            action.run();
+        });return b;
+        // standalone end
+        /* embedded begin
         b.setOnClickListener(v -> action.run()); return b;
+        embedded end */
     }
     private Button add(LinearLayout row, String label, float weight, Runnable action) {
         Button b = button(label, action);
@@ -356,6 +502,9 @@ public final class KeyboardService extends InputMethodService {
         for (String key : keys) add(r, key, 1, () -> type(key));
     }
     private void render() {
+        // standalone begin
+        voice.cancel();
+        // standalone end
         if (root == null) return;
         root.removeAllViews();
         if (settingsOpen) { renderSettings(); return; }
@@ -907,6 +1056,13 @@ public final class KeyboardService extends InputMethodService {
         render(); scheduleWordSpace();
     }
     private void backspace() {
+        // standalone begin
+        InputConnection active=getCurrentInputConnection();
+        if(undoAfter!=null && active!=null && selectionStart==undoAfter.length() && replaceEnding(active,undoAfter,undoBefore.substring(undoBefore.lastIndexOf(' ')+1))) {
+            keep=undoBefore; undoAfter=undoBefore=null;cancelWordSpace();render();return;
+        }
+        voice.cancel();resetCorrection();
+        // standalone end
         cancelWordSpace();
         lastShiftTap = 0; manualShiftOverride = false; shifted = false;
         InputConnection ic = getCurrentInputConnection();
@@ -940,6 +1096,11 @@ public final class KeyboardService extends InputMethodService {
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
         boolean addSpace = false;
+        // standalone begin
+        undoBefore=undoAfter=null;
+        if (" ".equals(s) && spaceFix(ic)) { refreshAutoShift();render();return; }
+        keep=null;
+        // standalone end
         if (autoSpaceEnabled && !restricted && selectionStart >= 0 && selectionStart == selectionEnd
                 && (".".equals(s) || "!".equals(s) || "?".equals(s))) {
             CharSequence selected = ic.getSelectedText(0);
@@ -1008,6 +1169,10 @@ public final class KeyboardService extends InputMethodService {
         }
         CharSequence context = ic.getTextBeforeCursor(128, 0);
         if (context == null) { toolbarControls.setVisibility(View.VISIBLE); hint("Suggestions unavailable"); return; }
+        // standalone begin
+        smartBar(context.toString());
+        // standalone end
+        /* embedded begin
         if (SuggestionEngine.lastWord(context.toString()).isEmpty()) {
             toolbarControls.setVisibility(View.VISIBLE); quickHeightControls(); return;
         }
@@ -1023,6 +1188,7 @@ public final class KeyboardService extends InputMethodService {
             int width = Math.max(dp(100), (int)Math.ceil(b.getPaint().measureText(s.label)) + dp(24));
             suggestionRow.addView(b, new LinearLayout.LayoutParams(width, dp(toolbarHeight - 2)));
         }
+        embedded end */
     }
     private void quickHeightControls() {
         Button less = button("−", () -> changeHeight(-KeyboardPreferences.HEIGHT_STEP));

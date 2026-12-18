@@ -14,3 +14,9 @@ for name in ('en', 'ta'):
         else:
             assert all('\u0b80' <= c <= '\u0bff' for c in word), word
     print(f'{name}: {len(words)} unique, NFC, single-script entries; content remains uncurated')
+    extra = (root / f'{name}-extra.txt').read_text(encoding='utf-8').splitlines()
+    assert extra == sorted(set(extra)) and not set(extra).intersection(words)
+    assert len(extra)+len(words) == (200000 if name == 'en' else 64524)
+    for w in extra:
+        assert w and unicodedata.normalize('NFC', w) == w
+        assert all(('a' <= c <= 'z' if name == 'en' else '\u0b80' <= c <= '\u0bff') for c in w)
