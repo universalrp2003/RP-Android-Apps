@@ -1007,7 +1007,9 @@ def verify_readme_app_table() -> int:
         raise ValueError("README must list the System App Disabler among the regular apps.")
     if not any("Tamilan Keyboard" in n for n in names) or not any("Kurippu" in n for n in names):
         raise ValueError("README must include the published Keyboard and Kurippu entries.")
-    expected = len(RELEASE_TAG_PREFIX) + 9
+    expected = len(RELEASE_TAG_PREFIX) + 10
+    if not any("Smart Gallery" in n for n in names):
+        raise ValueError("README must include Smart Gallery.")
     if len(names) != expected:
         raise ValueError(
             "README.md release table has %d rows but %d apps have published releases. A missing row "
