@@ -717,7 +717,7 @@ def verify_about_links() -> None:
     if shared_links:
         expected_sister_tags = (
             'tagPrefix = "sms-guard"', 'version = "1.1.26"',
-            'tagPrefix = "live-guard"', 'publishedVersion = "3.19"',
+            'tagPrefix = "live-guard"', 'publishedVersion = "3.21"',
             'tagPrefix = "ramesh-radio"', 'version = "1.33"',
             'tagPrefix = "pulseeq"', 'version = "1.14"', 'publishedVersion = "1.14"',
             'tagPrefix = "rp-vocal-remover-studio"', 'version = "0.1.16"',

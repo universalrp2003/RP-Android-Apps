@@ -1,10 +1,16 @@
 # Live Guard (CleanSweep)
 
-Current public APK: **3.19 / code 124**, package `com.universalrp.cleansweep`, Android 8.0/API 26+.
+Current public APK: **3.21 / code 126**, package `com.universalrp.cleansweep`, Android 8.0/API 26+.
 
-[Download CleanSweep-v3.19.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.19/CleanSweep-v3.19.apk) · [release notes](../releases/live-guard-v3.19.md) · [guide and screenshots](https://universalrp2003.github.io/RP-Android-Apps/live-guard-guide.html) · [verification](../docs/live-guard-3.19-publication-receipt.json).
+[Download CleanSweep-v3.21.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.21/CleanSweep-v3.21.apk) · [release notes](../releases/live-guard-v3.21.md) · [guide and screenshots](https://universalrp2003.github.io/RP-Android-Apps/live-guard-guide.html) · [verification](../docs/live-guard-3.21-publication-receipt.json).
 
-## This update — 3.19
+## This update — 3.21
+
+Voice → Morning & evening briefings: configure the first news after sunrise, preview tomorrow and enable the evening summary. Grant Usage Access for separate Wi-Fi and mobile totals since midnight, in decimal MB. The evening check is hourly, not an exact alarm. Announcement history is optional and can contain private text. Keep exports private. No physical phone test reported.
+
+குரல் → காலை மற்றும் மாலை அறிக்கைகள் பகுதியில் நாளைய முன்னோட்டத்தைக் கேட்கலாம். வைஃபை மற்றும் மொபைல் பயன்பாட்டை அறிய பயன்பாட்டு அணுகல் தேவை. ஏற்றுமதியில் தனிப்பட்ட தகவல்கள் இருக்கலாம்.
+
+## Earlier update — 3.19
 
 The widget displays reported storm movement and wind when available. Extreme rain and gusts alone are not reported as a confirmed cyclone. Follow official IMD warnings for safety decisions. This build has not been tested on a physical phone.
 

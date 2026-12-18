@@ -57,7 +57,7 @@ jobs:
               ("weekly-money-v1.7", "Weekly-Money-v1.7.apk", 7499595, "0dac276f391fb4099fe13ac45d67adfade6fe245b644d634a87a6b6af1cbc81a"),
               # Retention rule: the current APK of every app. Historical releases are
               # byte-checked at GitHub instead of duplicated in the Pages artifact.
-              ("live-guard-v3.19", "CleanSweep-v3.19.apk", 14871143, "8ceeadd1162385d9fbc949711cf2e33208abf039f963975db7639759e849cce9"),
+              ("live-guard-v3.21", "CleanSweep-v3.21.apk", 14922211, "2306e3124927739f53877b5f29d8301285c160acbc3736c61e662f6484fab8cf"),
               ("tamilan-store-v0.30", "Tamilan-Store-v0.30.apk", 27053397, "87d54f484001cf6b2bacc1b57e489038ec1494054101394b74a585907834e9de"),
               ("voice-notes-v1.3.4", "Voice-Notes-v1.3.4.apk", 13135195, "1aa2ea8eb1037098881ce4a0a4329b6164f77a77e0ab31112610fa2d03f8094a"),
               ("phone-to-phone-v1.3.6", "Phone-to-Phone-v1.3.6.apk", 113115827, "0d11015010cb84e9f71798dd1664ffe4caa70164e16f882744bf0b76162fff0b"),
@@ -106,7 +106,7 @@ jobs:
           test -s site/apks/Tamilan-Keyboard-v1.11.apk
           test -s site/apks/Kurippu-v1.4.apk
           test -s site/apks/Daily-Collection-v1.0.apk
-          test -s site/apks/CleanSweep-v3.19.apk
+          test -s site/apks/CleanSweep-v3.21.apk
           test -s site/apks/Android-TV-Guard-v1.5.11.apk
           test -s site/apks/RP-Voice-Engine-v0.8.apk
           test -s site/apks/RP-Smart-Announcer-v0.13.apk

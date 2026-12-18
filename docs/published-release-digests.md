@@ -843,3 +843,7 @@ SMS Guard 1.1.18 / code 24 (`SMS-Guard-v1.1.18.apk`) was published by [run 45380
 - `CleanSweep-v3.19.apk` · 14871143 bytes · SHA-256 `8ceeadd1162385d9fbc949711cf2e33208abf039f963975db7639759e849cce9` · [verification](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/48953764115)
 
 - `Tamilan-Store-v0.26.apk` · 24151940 bytes · SHA-256 `73c685b22ad05cc8184be458801f064de3da3a7212c58922df31fdfcc2df9d19` · [verification](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/48954635072)
+
+## Live Guard 3.21 · 18 December 2026
+
+`CleanSweep-v3.21.apk` · 14,922,211 bytes · SHA-256 `2306e3124927739f53877b5f29d8301285c160acbc3736c61e662f6484fab8cf` · [verified publication](live-guard-3.21-publication-receipt.json)
