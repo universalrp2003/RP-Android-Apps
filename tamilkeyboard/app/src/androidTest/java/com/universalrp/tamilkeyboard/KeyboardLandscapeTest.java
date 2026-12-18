@@ -44,7 +44,7 @@ public class KeyboardLandscapeTest {
             assertTrue("Landscape + should visibly increase key height", resized > originalKeyHeight);
             assertTrue(prefs.getInt("landscape_height_dp", 0) > 0);
             settings = device.findObject(By.desc("Keyboard settings")); settings.click(); Thread.sleep(300);
-            assertNotNull("Settings work in landscape", device.wait(Until.findObject(By.text("Keyboard settings")), 5000));
+            assertNotNull("Settings work in landscape", device.wait(Until.findObject(By.text("All settings ↗")), 5000));
             int savedHeight = prefs.getInt("landscape_height_dp", 0);
             device.findObject(By.desc("Decrease landscape height in settings")).click(); Thread.sleep(300);
             assertEquals("Settings minus changes the landscape height", savedHeight - 2, prefs.getInt("landscape_height_dp", 0));

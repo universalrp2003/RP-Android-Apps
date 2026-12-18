@@ -33,6 +33,10 @@ public final class SetupActivity extends Activity {
         title.setTextSize(20);
         title.setText("தமிழன் விசைப்பலகை · Tamilan Keyboard");
         layout.addView(title);
+        if(getIntent().getBooleanExtra("full_settings",false)) {
+            Button done=new Button(this);done.setText("Done • முடிந்தது");
+            done.setOnClickListener(v->finish());layout.addView(done);
+        }
         layout.setFocusableInTouchMode(true);
         Button enable = new Button(this); enable.setId(R.id.setup_enable); enable.setText("1 · Enable keyboard");
         enable.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))); layout.addView(enable);
@@ -46,8 +50,32 @@ public final class SetupActivity extends Activity {
         addToggle(layout, "Auto-capitalise English sentence starts", "auto_caps");
         addToggle(layout, "Auto-space after . ! ? at the end of text", "auto_space_punctuation");
         TextView settingsNote = new TextView(this); settingsNote.setText("Changes apply when the keyboard is next opened. Auto-spacing skips numbers and common address-like text; it may not suit every situation. Both typing options are off by default. Bigger letters shrink to fit."); layout.addView(settingsNote);
+        addChoice(layout,"Spelling / எழுத்துப்பிழை", "correction",new String[]{"Suggestions only", "Smart on Space", "Extended on Space"},0);
+        addToggle(layout,"Tanglish on English keys • vanakkam → வணக்கம்", "tanglish");
+        addToggle(layout,"Private mode • disable context & suggestions", "private_mode");
+        addChoice(layout,"Key vibration • follows system settings", "feedback",new String[]{"Off","Tap","Long press effect"},0);
+        addChoice(layout,"Key click", "click",new String[]{"Off","Low","Medium","Full"},0);
+        addToggle(layout,"Animate taps", "key_preview");
+        addToggle(layout,"More suggestions • include autocomplete fields", "more_suggestions");
+        addToggle(layout,"Space after pausing on a complete word", "auto_space_word_pause");
+        addChoice(layout,"Word space delay", "word_space_delay_index",new String[]{"0.5 s","1 s","1.8 s","3 s"},1);
+        Button manage=new Button(this);manage.setText("Saved words / சேமித்த சொற்கள்");
+        manage.setOnClickListener(v->{
+            android.widget.EditText edit=new android.widget.EditText(this);
+            edit.setHint("One word per line • empty to clear");
+            edit.setText(android.text.TextUtils.join("\n",new java.util.TreeSet<>(KeyboardPreferences.get(this).getStringSet("saved",java.util.Collections.emptySet()))));
+            new AlertDialog.Builder(this).setTitle("Edit protected words • up to 1000").setView(edit).setNegativeButton("Cancel",null).setPositiveButton("Save",(dialog,which)->{
+                java.util.Set<String> words=new java.util.HashSet<>();
+                for(String line:edit.getText().toString().split("\n")) {
+                    String w=SuggestionEngine.normalized(line.trim());if(w.isEmpty())continue;
+                    if(w.length()>32 || !w.codePoints().allMatch(SuggestionEngine::isWord) || words.size()>=1000){android.widget.Toast.makeText(this,"Invalid word or too many words. Nothing changed.",android.widget.Toast.LENGTH_LONG).show();return;}
+                    words.add(w);
+                }
+                KeyboardPreferences.get(this).edit().putStringSet("saved",words).apply();
+            }).show();
+        });layout.addView(manage);
         TextView privacy = new TextView(this);
-        privacy.setText("Offline suggestions are inserted only when tapped. No internet permission or typing-history storage. Suggestions can be inaccurate; see About & guide for privacy and limitations.");
+        privacy.setText("Space corrections are optional. Immediately press Backspace to undo. + Save stores only chosen words locally. Try ;gm, ;van, ;date, ;time or 123456. No internet permission or typing-history storage. Suggestions can be inaccurate; see About & guide for privacy and limitations.");
         layout.addView(privacy);
         Button guide = new Button(this); guide.setId(R.id.setup_guide); guide.setText("About & guide / அறிமுகம் மற்றும் வழிகாட்டி");
         guide.setOnClickListener(v -> openAbout());
