@@ -25,3 +25,21 @@ class RulesTest {
     val gate=Gate();assertTrue(gate.allow(1,Event.PERSON,0,30));assertFalse(gate.allow(1,Event.LINE,1000,30));assertTrue(gate.allow(2,Event.LINE,1000,30))
  }
 }
+class AssistTest {
+ @Test fun signals(){
+    assertEquals("Gate",cameraPhrase("A | @PERSON | Gate","A","Human shape detected"))
+    assertNull(cameraPhrase("A | @PERSON | Gate","A","No person detected"))
+    assertNull(cameraPhrase("A | @PERSON | Gate","B","Person detected"))
+    assertEquals(Signal.OFFLINE,signal("Device disconnected"))
+    assertEquals(Signal.ONLINE,signal("Camera back online"))
+    assertEquals(Signal.STORAGE,signal("SD card error"))
+    assertFalse(safeField("title|bad"))
+ }
+ @Test fun scenes(){
+    assertFalse(sceneAllows(6,true,true,3,true,true))
+    assertFalse(sceneAllows(4,true,false,3,false,true))
+    assertTrue(sceneAllows(4,true,true,1,false,false))
+    assertFalse(sceneAllows(5,true,true,3,true,false))
+ }
+ @Test fun group(){val b=Burst(); b.add(1,"Hi"); b.add(1,"Hi"); b.add(2,"Photo");assertEquals("Meena. 1 message. 1 photo",b.summary("Meena",false))}
+}

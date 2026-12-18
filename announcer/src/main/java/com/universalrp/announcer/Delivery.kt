@@ -43,6 +43,13 @@ internal class Delivery(val ctx:Context,val stop:()->Unit){
     }
     fun finished(result:String){
         val job=active?:return
+        if(result=="Completed") {
+            val stats=ctx.getSharedPreferences("daily",0)
+            val day=java.time.LocalDate.now().toString()
+            val count=if(stats.getString("day",null)==day)stats.getInt("total",0) else 0
+            stats.edit().putString("day",day).putInt("total",count+1).apply()
+            ctx.refreshMonitor()
+        }
         handler.removeCallbacks(timeout);active=null;ctx.report(job.pkg,result);pump()
     }
     private fun pump(){

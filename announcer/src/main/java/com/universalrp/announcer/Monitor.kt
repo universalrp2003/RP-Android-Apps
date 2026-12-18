@@ -16,7 +16,7 @@ private const val PERMISSION = android.Manifest.permission.POST_NOTIFICATIONS
 
 class MonitorApp : Application() {
     private val changes = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key in listOf("on", "panel", "ta", "mute")) refreshMonitor()
+        if (key?.substringBefore(":") in listOf("on", "panel", "ta", "mute", "scene", "allow", "cameraOnly", "night", "start", "end", "count") || key?.startsWith("name")==true || key?.startsWith("enabled")==true) refreshMonitor()
     }
     override fun onCreate() {
         super.onCreate()
@@ -28,7 +28,11 @@ class MonitorApp : Application() {
 class MonitorAction : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (!context.prefs.getBoolean("panel", false)) return
+        if(context.getSystemService(KeyguardManager::class.java).isDeviceLocked && intent.action !in listOf("stop","mute"))return
         when (intent.action) {
+            "mute" -> context.prefs.edit().putLong("mute", System.currentTimeMillis()+900000).apply()
+            "resume" -> context.prefs.edit().putLong("mute",0).apply()
+            "scene" -> context.prefs.edit().putInt("scene",(context.prefs.getInt("scene",0)+1)%scenes.size).apply()
             "stop" -> context.prefs.edit().putBoolean("on", false).apply()
             "start" -> context.prefs.edit().putBoolean("on", true).apply()
         }
@@ -57,9 +61,27 @@ fun Context.refreshMonitor() {
     val label = if (running) text("Stop", "நிறுத்து") else text("Start", "தொடங்கு")
     val button = Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, R.drawable.bell), label, toggle)
     if (Build.VERSION.SDK_INT >= 31) button.setAuthenticationRequired(true)
+    val muted = prefs.getLong("mute",0)>System.currentTimeMillis()
+    val scene=(if(prefs.getBoolean("ta",true)) tamilScenes else scenes)[prefs.getInt("scene",0)]
+    val enabled=prefs.all.filter{it.key.startsWith("allow:") && it.value==true}.keys.map{it.removePrefix("allow:")}
+    val cameras=enabled.count{it!=TAPO && isCamera(it)} + if(TAPO in enabled) (0 until prefs.getInt("count",3)).count{prefs.getBoolean("enabled$it",true) && !prefs.getString("name$it","").isNullOrBlank()} else 0
+    val stats=getSharedPreferences("daily",0)
+    val total=if(stats.getString("day",null)==java.time.LocalDate.now().toString())stats.getInt("total",0) else 0
+    val night=if(prefs.getBoolean("night",false)) "${prefs.getInt("start",22)}:00–${prefs.getInt("end",6)}:00" else "—"
+    val details="$status • $scene\n${text("Apps","செயலிகள்")} ${enabled.size} • ${text("Camera sources","கேமரா ஆதாரங்கள்")} $cameras • ${text("Today","இன்று")} $total\n${text("Quiet","அமைதி")} $night"
+    fun extra(id:String,name:String):Notification.Action {
+        val pending=PendingIntent.getBroadcast(this,ID,Intent(this,MonitorAction::class.java).setAction(id),PendingIntent.FLAG_IMMUTABLE)
+        val item=Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this,R.drawable.bell),name,pending)
+        if(Build.VERSION.SDK_INT>=31)item.setAuthenticationRequired(true)
+        return item.build()
+    }
     val notification = Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.bell)
         .setContentTitle("RP Smart Announcer").setContentText(status).setContentIntent(open)
-        .setOngoing(true).setShowWhen(false).setOnlyAlertOnce(true).addAction(button.build()).build()
+        .setStyle(Notification.BigTextStyle().bigText(details))
+        .addAction(button.build())
+        .addAction(if(muted)extra("resume",text("Resume","தொடர்")) else extra("mute",text("Mute 15 min","15 நிமிடம்")))
+        .addAction(extra("scene",text("Next profile","அடுத்த நிலை")))
+        .setOngoing(true).setShowWhen(false).setOnlyAlertOnce(true).build()
     manager.notify(ID, notification)
 }
 

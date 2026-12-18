@@ -16,10 +16,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
 @Composable
-fun GuideButton(tamil: Boolean, chapter: Int = 0) {
+fun GuideButton(tamil: Boolean, chapter: Int = 0, setup:Boolean=false) {
     var open by remember { mutableStateOf(false) }
     val assets = LocalContext.current.assets
-    val label = if (tamil) "பயனர் வழிகாட்டி" else "User guide"
+    val label = if(setup) (if(tamil) "அமைப்பு வழிகாட்டி" else "Setup guide") else if (tamil) "பயனர் வழிகாட்டி" else "User guide"
     TextButton({ open = true }) { Text(if (chapter == 0) label else "? $label · $chapter") }
     if (!open) return
     Dialog({ open = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
