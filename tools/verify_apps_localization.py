@@ -819,7 +819,7 @@ def verify_about_links() -> None:
     site_index = (ROOT / "site/index.html").read_text(encoding="utf-8")
     site_app_ids = set(re.findall(r'<h2 id="(app-[a-z0-9-]+)"', site_index))
     site_app_ids.discard("app-tamilan-store")
-    if len(secret_app_ids) != 17 or site_app_ids - secret_app_ids != {"app-phone-to-phone", "app-daily-collection", "app-smart-file-manager", "app-announcer", "app-smart-gallery"} or secret_app_ids - site_app_ids:
+    if len(secret_app_ids) != 17 or site_app_ids - secret_app_ids != {"app-phone-to-phone", "app-daily-collection", "app-smart-file-manager", "app-voiceengine", "app-announcer", "app-smart-gallery"} or secret_app_ids - site_app_ids:
         raise ValueError("Secret Message links its then-current 17-app directory; Phone to Phone, Daily Collection, Smart File Manager, Announcer and Gallery were published later.")
     for required in (
         "https://universalrp2003.github.io/RP-Android-Apps/#regular-apps-title",
@@ -1007,7 +1007,7 @@ def verify_readme_app_table() -> int:
         raise ValueError("README must list the System App Disabler among the regular apps.")
     if not any("Tamilan Keyboard" in n for n in names) or not any("Kurippu" in n for n in names):
         raise ValueError("README must include the published Keyboard and Kurippu entries.")
-    expected = len(RELEASE_TAG_PREFIX) + 11
+    expected = len(RELEASE_TAG_PREFIX) + 12
     if not any("Smart Gallery" in n for n in names):
         raise ValueError("README must include Smart Gallery.")
     if len(names) != expected:
@@ -1260,7 +1260,7 @@ def verify_site_versions_match_downloads() -> int:
     # Use its release identities plus the separately listed optional Store for website parity.
     sister_source = (ROOT / "shared" / "src" / "main" / "java" / "com" / "universalrp" / "updates" / "SisterApps.kt").read_text(encoding="utf-8")
     sister_count = len(re.findall(r'^\s+SisterApp\(', sister_source, re.M))
-    catalog_apps = json.loads((ROOT / "site/catalog-v11.json").read_text(encoding="utf-8"))["apps"]
+    catalog_apps = json.loads((ROOT / "site/catalog-v12.json").read_text(encoding="utf-8"))["apps"]
     expected_apps = len(catalog_apps) + 1
     if len(rows) != expected_apps:
         raise ValueError(
@@ -1299,7 +1299,7 @@ def verify_site_versions_match_downloads() -> int:
     if expected_tags - {store_tag} - catalog_tags or store_tag in catalog_tags:
         raise ValueError("Current catalog and sister-app releases disagree.")
     website_only_tags = catalog_tags - (expected_tags - {store_tag})
-    if website_only_tags != {"phone-to-phone-v1.3.6", "kurippu-v1.4", "tamilan-keyboard-v1.11", "smart-gallery-v0.10", "rp-smart-announcer-v0.10"}:
+    if website_only_tags != {"phone-to-phone-v1.3.6", "kurippu-v1.4", "tamilan-keyboard-v1.11", "smart-gallery-v0.10", "rp-smart-announcer-v0.10", "rp-voice-engine-v0.7"}:
         raise ValueError("Unexpected standalone releases outside the shared directory.")
     expected_tags = catalog_tags | {store_tag}
 

@@ -56,7 +56,7 @@ class LiveReleaseVerificationTests(unittest.TestCase):
     def test_generated_live_catalogs_are_compared_to_build_artifact(self):
         with tempfile.TemporaryDirectory() as directory:
             expected_dir = Path(directory)
-            for suffix in ('', '-v2', '-v3', '-v4', '-v5', '-v6', '-v7', '-v8', '-v9', '-v10', '-v11'):
+            for suffix in ('', '-v2', '-v3', '-v4', '-v5', '-v6', '-v7', '-v8', '-v9', '-v10', '-v11', '-v12'):
                 name = f'catalog{suffix}.json'
                 contents = json.loads((live.ROOT / 'site' / name).read_text())
                 if suffix == '-v11':
