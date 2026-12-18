@@ -10,6 +10,7 @@ apk = Path(sys.argv[1])
 root = Path('tamilanstore/src/main/assets/screenshots')
 source = json.loads((root / 'index.json').read_text())
 expected = {
+    "voiceengine": [f"voiceengine-{i:02}.jpg" for i in range(1,6)],
     "announcer": [f"announcer-{i:02}.jpg" for i in range(1,9)],
     "smartgallery": [f"smartgallery-{i:02}.jpg" for i in range(1,14)],
     'tamilkeyboard': ['tamilkeyboard-owner-1.0-tamil.png', 'tamilkeyboard-owner-1.0-english.png', 'tamilkeyboard-owner-1.0-emoji.png', 'tamilkeyboard-owner-1.0-calculator.png', 'tamilkeyboard-owner-1.0-settings.png', 'tamilkeyboard-owner-1.0-landscape.png'],

@@ -5,7 +5,7 @@ import java.net.URL
 
 /** HTTPS transport + pinned package identities; APK signer/hash verification remains separate. */
 object LiveCatalog {
-    const val URL = Catalog.WEBSITE + "catalog-v11.json"
+    const val URL = Catalog.WEBSITE + "catalog-v12.json"
     fun validate(text: String, baseline: List<StoreApp>): List<StoreApp> {
         val next = Catalog.parseLive(text)
         // A live feed can lag this build: the website is regenerated from public releases on its own

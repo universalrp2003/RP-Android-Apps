@@ -4,6 +4,7 @@
 
 ## Current releases and updates
 
+- **[RP Voice Engine 0.7 · குரல்](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-voice-engine-v0.7/RP-Voice-Engine-v0.7.apk)** — [Guide and screenshots](docs/apps-about.md) · [Source](voiceengine/) · [Release notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-voice-engine-v0.7)
 - **[RP Smart Announcer 0.10 · அறிவிப்பான்](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-smart-announcer-v0.10/RP-Smart-Announcer-v0.10.apk)** — [Guide and screenshots](docs/apps-about.md) · [Source](announcer/) · [Release notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-smart-announcer-v0.10)
 
 - **Smart Gallery 0.10** — [Download APK](https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-gallery-v0.10/Smart-Gallery-v0.10.apk) · [Complete English and Tamil guide](releases/smart-gallery-v0.7.md) · [Source](smartgallery/)
@@ -18,7 +19,7 @@
 
 ## About this repository
 
-The official [repository](https://github.com/universalrp2003/RP-Android-Apps) and [download hub](https://universalrp2003.github.io/RP-Android-Apps/) list **22 regular, non-Store Android apps** and the separate, optional Tamilan Store in Tamil and English. The apps include Daily Collection, Weekly Money, DailyVault, SMS Guard, Live Guard, Tamilan Keyboard, and more; Secret Message is separately published and has **not** received an independent security review. The release table below lists current versions, minimum Android versions, and signed APKs. Device-dependent behavior and testing limits are documented per app.
+The official [repository](https://github.com/universalrp2003/RP-Android-Apps) and [download hub](https://universalrp2003.github.io/RP-Android-Apps/) list **23 regular, non-Store Android apps** and the separate, optional Tamilan Store in Tamil and English. The apps include Daily Collection, Weekly Money, DailyVault, SMS Guard, Live Guard, Tamilan Keyboard, and more; Secret Message is separately published and has **not** received an independent security review. The release table below lists current versions, minimum Android versions, and signed APKs. Device-dependent behavior and testing limits are documented per app.
 
 Developed by **Rameshprathap R (`@universalrp2003`)** with shared project contributions, including software assistance from **Arena.ai Agent Mode**.
 
@@ -26,9 +27,9 @@ Developed by **Rameshprathap R (`@universalrp2003`)** with shared project contri
 
 A Tamil-first, single-owner offline weekly collection notebook. [Version 1.7](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/weekly-money-v1.7) updates in place with the same package and signer. Keep the master password and external encrypted backups safe; both are needed to restore on a fresh installation. [Guide](site/weekly-money-guide.html) · [Verification](weeklymoney/BUILD-STATUS.md).
 
-## Current app releases — 22 regular apps + optional Tamilan Store
+## Current app releases — 23 regular apps + optional Tamilan Store
 
-DailyVault is a regular app, not the optional Store. The table below lists all 22 public non-Store apps, including Kurippu and Tamilan Keyboard. The optional Store is listed separately. Older release notes are retained as history, not current-version announcements.
+DailyVault is a regular app, not the optional Store. The table below lists all 23 public non-Store apps, including Kurippu and Tamilan Keyboard. The optional Store is listed separately. Older release notes are retained as history, not current-version announcements.
 
 - **[Tamilan Store 0.29 / code 31 — current stable APK](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.29/Tamilan-Store-v0.29.apk)** (`1e0b4002…`, 26687286 B) · [release notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.29) · [website / updates](https://universalrp2003.github.io/RP-Android-Apps/#st-tamilanstore).
 - **[தமிழன் விசைப்பலகை · Tamilan Keyboard 1.11](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.11)** — offline Tamil/English typing; no keyboard internet permission or typing-history storage. Suggestions are uncurated and may be wrong.
@@ -46,6 +47,7 @@ DailyVault is a regular app, not the optional Store. The table below lists all 2
 | [**தமிழன் விசைப்பலகை · Tamilan Keyboard**](tamilkeyboard/README.md) · 8.0+ (API 26) | [1.11 / code 21](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.11) | [`Tamilan-Keyboard-v1.11.apk`](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.11/Tamilan-Keyboard-v1.11.apk) |
 | [**குறிப்பு · Kurippu Note**](kurippu/README.md) · 8.0+ (API 26) | [1.4 / code 11](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/kurippu-v1.4) | [`Kurippu-v1.4.apk`](https://github.com/universalrp2003/RP-Android-Apps/releases/download/kurippu-v1.4/Kurippu-v1.4.apk) |
 | [**Animal Sounds (விலங்கு ஒலிகள்)**](animalvoice/README.md) · 8.0+ (API 26) | [0.23 / code 23](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/animal-sounds-v0.23) | [`Animal-Sounds-v0.23.apk`](https://github.com/universalrp2003/RP-Android-Apps/releases/download/animal-sounds-v0.23/Animal-Sounds-v0.23.apk) |
+| [**குரல் · RP Voice Engine**](voiceengine/) · 8.0+ (API 26) ARM64 | [0.7 / code 7](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-voice-engine-v0.7) | [`RP-Voice-Engine-v0.7.apk`](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-voice-engine-v0.7/RP-Voice-Engine-v0.7.apk) |
 | [**அறிவிப்பான் · RP Smart Announcer**](announcer/) · 8.0+ (API 26) | [0.10 / code 10](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-smart-announcer-v0.10) | [`RP-Smart-Announcer-v0.10.apk`](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-smart-announcer-v0.10/RP-Smart-Announcer-v0.10.apk) |
 | [**ஸ்மார்ட் கேலரி · Smart Gallery**](smartgallery/) · 8.0+ (API 26) | [0.10 / code 10](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-gallery-v0.10) | [`Smart-Gallery-v0.10.apk`](https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-gallery-v0.10/Smart-Gallery-v0.10.apk) |
 | [**ஸ்மார்ட் கோப்பு மேலாளர் · Smart File Manager**](docs/smart-file-manager.md) · 8.0+ (API 26) | [0.10 / code 10](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.10) | [`Smart-File-Manager-v0.10.apk`](https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-file-manager-v0.10/Smart-File-Manager-v0.10.apk) |

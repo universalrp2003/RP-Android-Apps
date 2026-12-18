@@ -1,0 +1,41 @@
+{
+  "authorization": "Owner requested Tamilan Store publication following Voice Engine release.",
+  "run": 50217110187,
+  "source": "efef9109d87ade274bc5f0dbefa6f3168d9ce394",
+  "workflow": ".github/workflows/store-027-candidate.yml",
+  "job": "Build and exercise signed Store 0.30 (candidate only)",
+  "steps": [
+    "Verify catalog, Store identity, localization and source contracts",
+    "Prepare private release signing identity",
+    "Test, lint and build Store 0.30 release APK",
+    "Verify APK package, version, signer and the catalog pins",
+    "Verify packaged galleries",
+    "Download and pin public Store 0.29 upgrade fixture",
+    "Enable Android 15 emulator",
+    "Exercise exact Store 0.30 update on Android 15",
+    "Upload Android 15 upgrade evidence",
+    "Recheck exact APK digest after emulator",
+    "Upload signed candidate only (no publication)"
+  ],
+  "artifact_id": 17191726881,
+  "artifact_name": "tamilan-store-0.30-signed-candidate",
+  "artifact_sha256": "593a53392eee3104d007ffc9d372c0d027efe3e2af90491f1f9cceda47637cba",
+  "apk_sha256": "87d54f484001cf6b2bacc1b57e489038ec1494054101394b74a585907834e9de",
+  "apk_bytes": 27053397,
+  "bundle": [
+    "Tamilan-Store-v0.30.apk",
+    "Tamilan-Store-v0.30.apk.sha256"
+  ],
+  "physical_device_test": false,
+  "package": "com.universalrp.tamilanstore",
+  "version": "0.30",
+  "version_code": 32,
+  "tag": "tamilan-store-v0.30",
+  "apk_name": "Tamilan-Store-v0.30.apk",
+  "title": "Tamilan Store 0.30",
+  "notes": "releases/tamilan-store-v0.30.md",
+  "candidate_run": 50217110187,
+  "owner_authorized": true,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "emulator_candidate_test": true
+}

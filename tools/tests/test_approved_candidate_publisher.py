@@ -12,7 +12,7 @@ spec.loader.exec_module(publisher)
 
 class ApprovedCandidatePublisherTests(unittest.TestCase):
     def test_only_the_owner_authorized_immutable_candidates_are_selectable(self):
-        self.assertEqual(set(publisher.CANDIDATES), {'appdisabler', 'tamilanstore029', 'tamilanstore028', 'announcer010', 'voiceengine07', 'smartgallery010', 'smartgallery09', 'smartgallery08', 'filemanager010', 'tvguard', 'filemanager', 'animalvoice', 'smartgallery'})
+        self.assertEqual(set(publisher.CANDIDATES), {'appdisabler', 'tamilanstore030', 'tamilanstore029', 'tamilanstore028', 'announcer010', 'voiceengine07', 'smartgallery010', 'smartgallery09', 'smartgallery08', 'filemanager010', 'tvguard', 'filemanager', 'animalvoice', 'smartgallery'})
         workflow = (ROOT / '.github/workflows/publish-approved-tv-candidates.yml').read_text()
         for app in publisher.CANDIDATES:
             self.assertIn(f'          - {app}\n', workflow)

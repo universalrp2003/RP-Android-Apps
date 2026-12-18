@@ -30,7 +30,7 @@ class SiteMirrorBudgetTest(unittest.TestCase):
         self.assertNotIn('continue-on-error:', deploy)
 
     def test_current_store_catalog_and_site_pin_the_same_downloads(self):
-        catalog = json.loads((ROOT / 'site/catalog-v11.json').read_text())
+        catalog = json.loads((ROOT / 'site/catalog-v12.json').read_text())
         for app in catalog['apps']:
             with self.subTest(app=app['id']):
                 asset = app['url'].rsplit('/', 1)[1]
@@ -45,7 +45,7 @@ class SiteMirrorBudgetTest(unittest.TestCase):
         self.assertEqual(len(MIRROR), len({tag for tag, _, _, _ in MIRROR}), 'duplicate mirrored tag')
         self.assertEqual(len(MIRROR), len({asset for _, asset, _, _ in MIRROR}), 'duplicate mirrored asset')
         current = set(re.findall(r'data-release-tag="([^"]+)"', SITE))
-        self.assertEqual(len(current), 23, 'the site no longer names one release per app')
+        self.assertEqual(len(current), 24, 'the site no longer names one release per app')
         self.assertGreaterEqual(len(VERIFIED_ASSETS), 10, 'the live verifier pins fewer assets than expected')
         mirrored_tags = {tag for tag, _, _, _ in MIRROR}
         for tag, asset, size, digest in MIRROR:

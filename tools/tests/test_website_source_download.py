@@ -50,7 +50,7 @@ class SourceDownloadTest(unittest.TestCase):
             'daily-collection': 'tools/daily_candidate', 'weekly-money': 'weeklymoney', 'sms-guard': 'smsguard', 'vasanthi-ai': 'vasanthi',
             'animal-sounds': 'animalvoice', 'elderly-launcher': 'launcher', 'oor-arivippu': 'oorarivippu',
             'voice-notes': 'voicenotes', 'daily-vault': 'dailyvault', 'rp-vocal-remover-studio': 'vocalremover',
-            'announcer': 'announcer', 'smart-gallery': 'smartgallery',
+            'voiceengine': 'voiceengine', 'announcer': 'announcer', 'smart-gallery': 'smartgallery',
             'pulseeq': 'equalizer', 'smart-file-manager': 'filemanager',
             'secret-message': 'secretmessage', 'phone-to-phone': 'secretmessage/phone-to-phone', 'tamilan-store': 'tamilanstore',
         }
@@ -86,8 +86,8 @@ class SourceDownloadTest(unittest.TestCase):
             self.assertIsNotNone(source, app_id)
             card_sources[app_id] = source.group(1)
         rows = re.findall(r'<tr>\s*<td class="lname"><a href="#(app-[^"]+)">.*?</a> <a class="table-source" href="https://github\.com/universalrp2003/RP-Android-Apps/tree/main/([^"]+)"', html, re.S)
-        self.assertEqual(len(rows), 23)
-        self.assertEqual(len({app_id for app_id, _ in rows}), 23)
+        self.assertEqual(len(rows), 24)
+        self.assertEqual(len({app_id for app_id, _ in rows}), 24)
         for app_id, path in rows:
             self.assertEqual(path, card_sources[app_id])
 
