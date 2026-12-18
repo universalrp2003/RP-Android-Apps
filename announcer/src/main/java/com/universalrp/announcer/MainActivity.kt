@@ -61,6 +61,20 @@ class MainActivity:ComponentActivity(){
         super.onCreate(savedInstanceState);enableEdgeToEdge();ensureRecovery();if(android.os.Build.VERSION.SDK_INT>=33)setRecentsScreenshotEnabled(false);speaker=Speaker(this)
         setContent{MaterialTheme(colorScheme=darkColorScheme(primary=Color(0xff74efcc),background=Color(0xff0c171a))){Dashboard()}}
     }
+    @Composable private fun About(tamil:Boolean){
+        fun text(en:String,ta:String)=if(tamil)ta else en
+        Text("RP Smart Announcer • 0.11",style=MaterialTheme.typography.titleLarge)
+        Text(text("Created by","உருவாக்கியவர்")+" • Rameshprathap R – RP Ideas")
+        Text(text("Grant notification access, choose apps in Apps and start announcements. Set screen rules, quiet hours, family reading modes and Tapo camera aliases. Stop clears pending speech but does not revoke Android access. Review is optional. Sensitive filters can miss private text.","அறிவிப்பு அணுகலை வழங்கி, செயலிகளைத் தேர்ந்து வாசிப்பைத் தொடங்கவும். திரை, அமைதி நேரம், குடும்பம் மற்றும் கேமரா விதிகளை அமைக்கலாம். நிறுத்தினாலும் Android அனுமதி நீங்காது. தனிப்பட்ட தகவல்கள் வாசிக்கப்படலாம்."))
+        Text("GPL-3.0 • Android 8+")
+        val repo="https://github.com/universalrp2003/RP-Android-Apps"
+        listOf(text("Our applications","எங்கள் செயலிகள்") to "https://universalrp2003.github.io/RP-Android-Apps/",
+            text("Setup guide","அமைப்பு வழிகாட்டி") to "$repo/blob/main/docs/apps-about.md",
+            text("Source code","மூல நிரல்") to "$repo/tree/main/announcer",
+            text("Report an issue","பிழையைத் தெரிவிக்க") to "$repo/issues").forEach{ (title,url)->
+            OutlinedButton({runCatching{startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(url)))}.onFailure{android.widget.Toast.makeText(this@MainActivity,url,android.widget.Toast.LENGTH_LONG).show()}}){Text(title)}
+        }
+    }
     override fun onDestroy(){speaker.close();super.onDestroy()}
     @Composable private fun toggle(key:String,title:String,initial:Boolean=false){
         var checked by remember(key){mutableStateOf(prefs.getBoolean(key,initial))}
@@ -103,18 +117,19 @@ class MainActivity:ComponentActivity(){
         var vol by remember{mutableFloatStateOf(prefs.getFloat("volume",1f))}
         Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){Column(Modifier.safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
             Text("அறிவிப்பான்",style=MaterialTheme.typography.headlineMedium,color=MaterialTheme.colorScheme.primary)
-            Text("RP Smart Announcer • 0.10")
+            Text("RP Smart Announcer • 0.11")
             Row{TextButton({ta=!ta;prefs.edit().putBoolean("ta",ta).apply()}){Text(tr("தமிழ்","English"))};Text(if(online)"● Listener connected" else "○ Listener disconnected",Modifier.padding(10.dp))}
             if(!online){
                 if(granted)OutlinedButton({reconnect()}){Text(tr("Access granted • Retry connection","அணுகல் உள்ளது • மீண்டும் இணை"))}
                 else Text(tr("Access not granted • see Home → Notification access","அணுகல் இல்லை • முகப்பு → அறிவிப்பு அணுகல்"))
             }
             var page by remember{mutableIntStateOf(0)}
-            TabRow(page){listOf(tr("Home","முகப்பு"),tr("Apps","செயலிகள்"),"Tapo",tr("Review","பதிவு")).forEachIndexed{i,t->Tab(page==i,{page=i},text={Text(t)})}}
+            ScrollableTabRow(page,edgePadding=0.dp){listOf(tr("Home","முகப்பு"),tr("Apps","செயலிகள்"),"Tapo",tr("Review","பதிவு"),tr("About","பற்றி")).forEachIndexed{i,t->Tab(page==i,{page=i},text={Text(t)})}}
             if(page==0)Text(status,color=MaterialTheme.colorScheme.primary)
             if(page==0){
             Text(tr("Android grants broad notification access. Only enabled apps are processed. Speech goes to Android TTS and can be overheard. Sensitive filters are imperfect. Keep private apps off. Optional local spoken history in Review. Keep Tapo alerts enabled.","Android அனைத்து அறிவிப்புகளுக்கும் அணுகல் தரும். தேர்ந்தெடுத்த செயலிகள் மட்டும் Android குரல் மூலம் வாசிக்கப்படும். தனிப்பட்ட தகவல்களை மற்றவர்கள் கேட்கலாம். ரகசிய செயலிகளைத் தேர்ந்தெடுக்க வேண்டாம். வாசித்த பதிவுகள் விருப்பத்தேர்வு."))
             OutlinedButton({runCatching{startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}.onFailure{state.value="Open Notification access in Settings"}}){Text(tr("Notification access","அறிவிப்பு அணுகல்"))}
+            MonitorControls(ta)
             toggle("on",tr("Speak selected apps","தேர்ந்தெடுத்த அறிவிப்புகளை வாசி"))
             if(granted && !online)Text("If retry fails, open Notification access and switch Announcer off and on. On HyperOS allow background autostart and unrestricted battery use.")
             routing()
@@ -137,7 +152,7 @@ class MainActivity:ComponentActivity(){
             Row{Button({speaker.stop();mute=if(mute>System.currentTimeMillis())0L else System.currentTimeMillis()+900000;prefs.edit().putLong("mute",mute).apply()}){Text(if(mute>System.currentTimeMillis())tr("Resume","தொடர்") else tr("Mute 15 min","15 நிமிடம் நிறுத்து"))};TextButton({speaker.stop();prefs.edit().putLong("stop",System.nanoTime()).apply()}){Text(tr("Stop","நிறுத்து"))}}
             Text("${tr("Volume","ஒலி")} • ${(vol*100).toInt()}%")
             Slider(vol,{vol=it;prefs.edit().putFloat("volume",it).apply()})
-            }else if(page==1){
+            }else if(page==4){About(ta)}else if(page==1){
                 var query by remember{mutableStateOf("")}
                 var revision by remember{mutableIntStateOf(0)}
                 val apps by produceState(initialValue=emptyList<Pair<String,String>>()){
