@@ -54,9 +54,9 @@ class MainActivity : Activity() {
         label("பேச்சை எழுத்தாக்கு • Whisper Tiny",16)
         language=RadioGroup(this).apply {
             orientation=RadioGroup.HORIZONTAL
-            listOf("தமிழ்","English","Auto").forEachIndexed { i,name ->
-                addView(RadioButton(this@MainActivity).apply { id=100+i;text=name;minHeight=dp(48);setTextColor(navy) },LinearLayout.LayoutParams(0,-2,1f))
-            }; check(100);body.addView(this)
+            listOf("தமிழ்","English","Auto").forEach { name ->
+                addView(RadioButton(this@MainActivity).apply { id=View.generateViewId();text=name;minHeight=dp(48);setTextColor(navy) },LinearLayout.LayoutParams(0,-2,1f))
+            }; check(getChildAt(0).id);body.addView(this)
         }
         status=label("Ready • Speak for up to 20 seconds, then tap Stop.",17)
         level=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply { body.addView(this,-1,dp(18)) }
@@ -98,7 +98,7 @@ class MainActivity : Activity() {
 
     private fun record(){
         val id=++session
-        val lang=listOf("ta","en","")[language.checkedRadioButtonId-100]
+        val lang=listOf("ta","en","")[language.indexOfChild(language.findViewById<View>(language.checkedRadioButtonId))]
         busy=true;stop=false;cancel.visibility=View.VISIBLE;action.text="Stop & transcribe • நிறுத்து"
         for(i in 0 until language.childCount)language.getChildAt(i).isEnabled=false
         status.text="Opening microphone…"

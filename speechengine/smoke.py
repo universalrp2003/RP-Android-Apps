@@ -1,0 +1,12 @@
+"""Decode synthetic audio on CI; not a phone performance or accuracy test."""
+import subprocess, wave, numpy as np, sherpa_onnx
+base = 'speechengine/src/main/assets/whisper/tiny-'
+for lang, voice, phrase in [('en','en','Hello, how are you today?'),('ta','ta','வணக்கம் நீங்கள் எப்படி இருக்கிறீர்கள்'),('','en','Good morning everyone')]:
+    subprocess.run(['espeak-ng','-v',voice,'-w','/tmp/check.wav',phrase],check=True)
+    with wave.open('/tmp/check.wav','rb') as w:
+        audio=np.frombuffer(w.readframes(w.getnframes()),dtype='<i2').astype('float32')/32768
+        rate=w.getframerate()
+    model=sherpa_onnx.OfflineRecognizer.from_whisper(encoder=base+'encoder.int8.onnx', decoder=base+'decoder.int8.onnx',tokens=base+'tokens.txt',language=lang,task='transcribe',num_threads=3)
+    stream=model.create_stream();stream.accept_waveform(rate,audio);model.decode_stream(stream)
+    print('::notice::Synthetic '+(lang or 'auto')+' → '+stream.result.text)
+    assert stream.result.text.strip()
