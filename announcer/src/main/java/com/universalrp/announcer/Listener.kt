@@ -76,10 +76,10 @@ class Listener:NotificationListenerService(){
     private val pending=mutableMapOf<Int,Runnable>()
     private val changes=android.content.SharedPreferences.OnSharedPreferenceChangeListener{_,_->reset()}
     private fun reset(){delivery.clear();if(!prefs.getBoolean("diagnostics",false))diagnostics.value=emptyList();handler.removeCallbacksAndMessages(null);pending.clear();photos.clear();gate=Gate();voice?.stop()}
-    override fun onListenerConnected(){connected.value=true;state.value="Connected";voice?.close();delivery.clear();voice=Speaker(this){delivery.finished(it)};prefs.registerOnSharedPreferenceChangeListener(changes)}
+    override fun onListenerConnected(){connected.value=true;refreshMonitor();state.value="Connected";voice?.close();delivery.clear();voice=Speaker(this){delivery.finished(it)};prefs.registerOnSharedPreferenceChangeListener(changes)}
     override fun onListenerDisconnected(){closeListener();state.value="Disconnected • reopen to retry"
         runCatching{NotificationListenerService.requestRebind(android.content.ComponentName(this,Listener::class.java))}}
-    private fun closeListener(){connected.value=false;prefs.unregisterOnSharedPreferenceChangeListener(changes);reset();voice?.close();voice=null}
+    private fun closeListener(){connected.value=false;refreshMonitor();prefs.unregisterOnSharedPreferenceChangeListener(changes);reset();voice?.close();voice=null}
     override fun onDestroy(){val lost=connected.value;unregisterReceiver(screen);getSystemService(AudioManager::class.java).unregisterAudioDeviceCallback(audio);closeListener();if(lost)runCatching{NotificationListenerService.requestRebind(android.content.ComponentName(this,Listener::class.java))};super.onDestroy()}
     private fun interactive()=getSystemService(PowerManager::class.java).isInteractive
     private fun effective(pkg:String)=screenMode(prefs.getInt("mode:$pkg",0),interactive(),
