@@ -18,7 +18,7 @@
 
 ## About this repository
 
-The official [repository](https://github.com/universalrp2003/RP-Android-Apps) and [download hub](https://universalrp2003.github.io/RP-Android-Apps/) list **20 regular, non-Store Android apps** and the separate, optional Tamilan Store in Tamil and English. The apps include Daily Collection, Weekly Money, DailyVault, SMS Guard, Live Guard, Tamilan Keyboard, and more; Secret Message is separately published and has **not** received an independent security review. The release table below lists current versions, minimum Android versions, and signed APKs. Device-dependent behavior and testing limits are documented per app.
+The official [repository](https://github.com/universalrp2003/RP-Android-Apps) and [download hub](https://universalrp2003.github.io/RP-Android-Apps/) list **22 regular, non-Store Android apps** and the separate, optional Tamilan Store in Tamil and English. The apps include Daily Collection, Weekly Money, DailyVault, SMS Guard, Live Guard, Tamilan Keyboard, and more; Secret Message is separately published and has **not** received an independent security review. The release table below lists current versions, minimum Android versions, and signed APKs. Device-dependent behavior and testing limits are documented per app.
 
 Developed by **Rameshprathap R (`@universalrp2003`)** with shared project contributions, including software assistance from **Arena.ai Agent Mode**.
 
@@ -26,9 +26,9 @@ Developed by **Rameshprathap R (`@universalrp2003`)** with shared project contri
 
 A Tamil-first, single-owner offline weekly collection notebook. [Version 1.7](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/weekly-money-v1.7) updates in place with the same package and signer. Keep the master password and external encrypted backups safe; both are needed to restore on a fresh installation. [Guide](site/weekly-money-guide.html) · [Verification](weeklymoney/BUILD-STATUS.md).
 
-## Current app releases — 20 regular apps + optional Tamilan Store
+## Current app releases — 22 regular apps + optional Tamilan Store
 
-DailyVault is a regular app, not the optional Store. The table below lists all 20 public non-Store apps, including Kurippu and Tamilan Keyboard. The optional Store is listed separately. Older release notes are retained as history, not current-version announcements.
+DailyVault is a regular app, not the optional Store. The table below lists all 22 public non-Store apps, including Kurippu and Tamilan Keyboard. The optional Store is listed separately. Older release notes are retained as history, not current-version announcements.
 
 - **[Tamilan Store 0.29 / code 31 — current stable APK](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-store-v0.29/Tamilan-Store-v0.29.apk)** (`1e0b4002…`, 26687286 B) · [release notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.29) · [website / updates](https://universalrp2003.github.io/RP-Android-Apps/#st-tamilanstore).
 - **[தமிழன் விசைப்பலகை · Tamilan Keyboard 1.11](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.11)** — offline Tamil/English typing; no keyboard internet permission or typing-history storage. Suggestions are uncurated and may be wrong.

@@ -9,10 +9,10 @@
   var currentLanguage = 'both';
   var groups = {
     'sms-guard': 'security', 'live-guard': 'security', 'secret-message': 'security', 'phone-to-phone': 'security',
-    'ramesh-radio': 'media', 'pulseeq': 'media', 'rp-vocal-remover-studio': 'media', 'tamil-podcast': 'media',
-    'kurippu': 'productivity', 'daily-collection': 'productivity', 'weekly-money': 'productivity', 'daily-vault': 'productivity', 'expense-tracker': 'productivity', 'voice-notes': 'productivity',
+    'ramesh-radio': 'media', 'pulseeq': 'media', 'rp-vocal-remover-studio': 'media',
+    'kurippu': 'productivity', 'daily-collection': 'productivity', 'weekly-money': 'productivity', 'daily-vault': 'productivity', 'voice-notes': 'productivity',
     'animal-sounds': 'utility', 'oor-arivippu': 'utility', 'elderly-launcher': 'utility', 'vasanthi-ai': 'utility', 'tamilan-store': 'utility',
-    'tv-guard': 'utility', 'smart-file-manager': 'utility',
+    'tv-guard': 'utility', 'smart-file-manager': 'utility', 'announcer': 'utility', 'smart-gallery': 'media',
     'system-app-disabler': 'utility', 'tamilan-keyboard': 'utility'
   };
   var cards = Array.from(document.querySelectorAll('article.card')).map(function (card) {
