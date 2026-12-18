@@ -238,6 +238,22 @@ internal object TamilDayPreamble {
      * bulletin after sunrise is both accurate and simpler. Where the Sun neither rises nor sets (polar day)
      * there is no boundary to wait for, so the day counts as started.
      */
+    fun firstNewsAt(place: PanchangaPlace, date: LocalDate): Long {
+        val six = place.dayStartUtcMillis(date) + 6 * 3600000L
+        return maxOf(six, Panchangam.sunriseUtcMillis(place, date) ?: six)
+    }
+
+    // Use words for the Tamil solar day at the speech boundary, retaining numeric preview dates.
+    private val dayWords = ("ஒன்று இரண்டு மூன்று நான்கு ஐந்து ஆறு ஏழு எட்டு ஒன்பது பத்து " +
+        "பதினொன்று பன்னிரண்டு பதின்மூன்று பதினான்கு பதினைந்து பதினாறு பதினேழு பதினெட்டு பத்தொன்பது இருபது " +
+        "இருபத்தொன்று இருபத்திரண்டு இருபத்துமூன்று இருபத்துநான்கு இருபத்தைந்து இருபத்தாறு இருபத்தேழு இருபத்தெட்டு இருபத்தொன்பது முப்பது முப்பத்தொன்று முப்பத்திரண்டு").split(' ')
+
+    fun forTamilSpeech(place: PanchangaPlace, date: LocalDate, text: String): String {
+        val (month, day) = solarDate(place,date) ?: return text
+        val word = dayWords.getOrNull(day-1) ?: return text
+        return text.replace("$month $day,", "$month $word,")
+    }
+
     fun dayHasTurned(place: PanchangaPlace, atUtcMillis: Long): Boolean {
         val civil = place.localDateOf(atUtcMillis)
         val rise = Panchangam.sunriseUtcMillis(place, civil) ?: return true

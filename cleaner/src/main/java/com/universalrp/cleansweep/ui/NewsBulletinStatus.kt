@@ -21,6 +21,7 @@ import com.universalrp.cleansweep.ui.theme.TextSecondary
 /** Session-local selection evidence, explicitly not a claim that the audio played. */
 @Composable
 fun NewsBulletinStatus() {
+    VoiceJournal()
     NewsScheduleStatus()
     val report by NewsBulletinPipeline.report.collectAsState()
     Text(tr("News AI uses public headlines with your configured provider. Tamil is preferred; checked English-to-Tamil specialist translations may take up to 60 seconds. Failed checks leave a category empty."),
@@ -64,6 +65,7 @@ private fun NewsScheduleStatus() {
     Text(tr("Automatic news timing"), style = MaterialTheme.typography.labelMedium)
     if (status.nextCheck > 0) Text(tr("Next news check") + ": " + time(status.nextCheck), style = MaterialTheme.typography.bodySmall)
     val result = when (status.result) {
+        "sunrise" -> if (Lang.isTamil) "சூரிய உதயத்திற்காகக் காத்திருக்கிறது" else "Waiting for local sunrise"
         "completed" -> tr("Full bulletin completed")
         "screen_on" -> tr("Waiting for screen off")
         "call" -> tr("Waiting for call to end")

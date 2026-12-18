@@ -1100,12 +1100,17 @@ object Announcer {
                         .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
                         .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
                         .build()
+                    val journalId = java.util.UUID.randomUUID().toString()
+                    val journalKind = request.event.name + (if (request.manual) " • Manual" else " • Auto") + " • " + request.language.name
+                    var loggedStart = false
                     val played = com.universalrp.voice.SharedNeuralVoiceEngine.playMp3FileBlocking(
                         file = mp3,
                         volumeScalar = voiceVolume(context),
                         audioAttributes = attrs,
                         onStarted = {
                             // Runs on the playback worker immediately after MediaPlayer starts.
+                            loggedStart = DayJournal.enabled(context)
+                            if (loggedStart) DayJournal.append(context, journalId, journalKind, request.text, "started")
                             // A failed preparation or failed start never consumes a voice.
                             if (request.event == Event.NEWS_HEADLINES && request.partIndex == 0 && request.overrideStudioProfile == null) {
                                 val mode = request.newsRotationMode
@@ -1138,6 +1143,7 @@ object Announcer {
                         },
                         maxDurationMs = if (request.event == Event.ANSWER || request.event == Event.NEWS_HEADLINES) 150_000L else 45_000L,
                     )
+                    if (loggedStart) DayJournal.append(context, journalId, journalKind, request.text, if (played) "done" else "stopped")
                     if (played) {
                         // Persist completed story boundaries before queuing the next clip. Never on start,
                         // preparation, timeout, or an interrupted clip; these remain unread.

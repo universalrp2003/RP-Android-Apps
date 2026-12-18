@@ -248,8 +248,10 @@ object NewsHeadlinesVoiceWatcher {
     suspend fun maybeAutoAnnounceInBackground(context: Context): Boolean {
         val app = context.applicationContext
         fun blocked(reason: String): Boolean { NewsAutoSchedule.result(app, reason); return false }
-        automaticBlockReason(app)?.let { return blocked(it) }
         val now = System.currentTimeMillis()
+        val place = TamilDayPreamble.placeFor(app)
+        if (now < TamilDayPreamble.firstNewsAt(place, place.localDateOf(now))) return blocked("sunrise")
+        automaticBlockReason(app)?.let { return blocked(it) }
         if (dueAt(app, now) > now) return blocked("interval")
         if (!com.universalrp.voice.SharedNeuralVoiceEngine.hasInternet(app)) return blocked("offline")
         NewsAutoSchedule.result(app, "fetching")
@@ -382,7 +384,9 @@ object NewsHeadlinesVoiceWatcher {
         val preamble = today?.let {
             runCatching { TamilDayPreamble.pendingOpeningNow(context, nowMs, tamil) }.getOrNull()
         }
-        val dayText = preamble?.let { (if (tamil) it.second else it.first).trim() }.orEmpty()
+        val dayText = preamble?.let {
+            (if (tamil) TamilDayPreamble.forTamilSpeech(TamilDayPreamble.placeFor(context), requireNotNull(today), it.second) else it.first).trim()
+        }.orEmpty()
         val lead = runCatching { WeatherAlertStore.readSafetyLeadSpeech(context) }.getOrNull()
         val leadText = lead?.let { (if (tamil) it.second else it.first).trim() }.orEmpty()
         // The date is handed back only when its line is in the text, so the caller can spend it on
