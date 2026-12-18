@@ -72,7 +72,7 @@ class MainActivity:ComponentActivity(){
             text("Setup guide","அமைப்பு வழிகாட்டி") to "$repo/blob/main/docs/apps-about.md",
             text("Source code","மூல நிரல்") to "$repo/tree/main/announcer",
             text("Report an issue","பிழையைத் தெரிவிக்க") to "$repo/issues").forEach{ (title,url)->
-            OutlinedButton({runCatching{startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(url)))}.onFailure{android.widget.Toast.makeText(this@MainActivity,url,1).show()}}){Text(title)}
+            OutlinedButton({runCatching{startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(url)))}.onFailure{android.widget.Toast.makeText(this@MainActivity,url,android.widget.Toast.LENGTH_LONG).show()}}){Text(title)}
         }
     }
     override fun onDestroy(){speaker.close();super.onDestroy()}

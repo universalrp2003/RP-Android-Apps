@@ -43,7 +43,7 @@ fun Context.refreshMonitor() {
         return
     }
     manager.createNotificationChannel(NotificationChannel(CHANNEL, "Announcement controls", NotificationManager.IMPORTANCE_LOW))
-    if (!manager.areNotificationsEnabled() || (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(PERMISSION) != 0)) return
+    if (!manager.areNotificationsEnabled() || (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(PERMISSION) != android.content.pm.PackageManager.PERMISSION_GRANTED)) return
     val running = prefs.getBoolean("on", false)
     fun text(en:String, ta:String) = if (prefs.getBoolean("ta", true)) ta else en
     val action = Intent(this, MonitorAction::class.java).setAction(if (running) "stop" else "start")
@@ -72,7 +72,7 @@ fun Context.refreshMonitor() {
         ctx.refreshMonitor()
     }
     OutlinedButton({
-        if (!panel && Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(PERMISSION) != 0) request.launch(PERMISSION)
+        if (!panel && Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(PERMISSION) != android.content.pm.PackageManager.PERMISSION_GRANTED) request.launch(PERMISSION)
         else {
             panel = !panel
             ctx.prefs.edit().putBoolean("panel", panel).apply()
