@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-16",
+  "updated": "2026-12-18",
   "apps": [
     {
       "id": "smsguard",
@@ -227,11 +227,22 @@
       "name": "Smart Gallery",
       "tamilName": "ஸ்மார்ட் கேலரி",
       "packageName": "com.universalrp.smartgallery",
-      "version": "0.8",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-gallery-v0.8/Smart-Gallery-v0.8.apk",
+      "version": "0.10",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-gallery-v0.10/Smart-Gallery-v0.10.apk",
       "size": 17342272,
-      "sha256": "60dbad853372c57b1764a14b8460da5ad3d49fdf8e42041cb99a3ec17243f53c",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-gallery-v0.8"
+      "sha256": "38b8de1fa0971165ba1f249b37194e2e6974f7bd32824fb7c9cb1b3982e6e934",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-gallery-v0.10"
+    },
+    {
+      "id": "announcer",
+      "name": "RP Smart Announcer",
+      "tamilName": "அறிவிப்பான்",
+      "packageName": "com.universalrp.announcer",
+      "version": "0.10",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-smart-announcer-v0.10/RP-Smart-Announcer-v0.10.apk",
+      "size": 7302871,
+      "sha256": "c74b9c844f3af2a448ff9e32477f4299b887173f010c9459728d1e3312e6b7d3",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-smart-announcer-v0.10"
     }
   ]
 }

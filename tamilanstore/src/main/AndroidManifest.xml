@@ -20,6 +20,7 @@
         <package android:name="com.universalrp.appdisabler" />
         <package android:name="com.universalrp.dailycollection.preview.notebook" />
         <package android:name="com.universalrp.smartfiles" />
+        <package android:name="com.universalrp.announcer" />
         <package android:name="com.universalrp.smartgallery" />
         <package android:name="com.universalrp.weeklymoney.preview.notebook" />
         <package android:name="com.universalrp.animalvoice.experimental" />

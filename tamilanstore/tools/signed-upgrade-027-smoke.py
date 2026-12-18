@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the exact Store 0.28 candidate over public 0.27 on a disposable CI emulator."""
+"""Exercise the exact Store 0.29 candidate over public 0.28 on a disposable CI emulator."""
 import hashlib
 import zipfile
 import importlib.util
@@ -16,7 +16,7 @@ h = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(h)
 
 PKG = 'com.universalrp.tamilanstore'
-OLD_SHA = '086e51536aa060106c641c04c120338c5d0a55a1b6ace050121b2f9e27075b2a'
+OLD_SHA = 'd6aab86f4b1ffa4f57455a685f1068392b50a9d102835df75ad048269eefee45'
 out = Path('store-027-upgrade-results')
 out.mkdir(exist_ok=True)
 
@@ -54,14 +54,14 @@ def main():
         h.time.sleep(0.2)
     assert h.prefs().get('tamil') == 'false' and h.prefs().get('store_motion_v1') == 'false'
     old = h.package_state()
-    assert (old['name'], old['code']) == ('0.27', 29)
+    assert (old['name'], old['code']) == ('0.28', 30)
     marker = f'/data/user/0/{PKG}/files/synthetic-upgrade-marker'
     h.adb('shell', f'mkdir -p /data/user/0/{PKG}/files; printf synthetic-ci-only > {marker}')
     marker_hash = h.adb('shell', 'sha256sum', marker).split()[0]
     h.adb('shell', 'am', 'force-stop', PKG)
     h.adb('install', '-r', str(candidate))
     new = h.package_state()
-    assert (new['name'], new['code']) == ('0.28', 30)
+    assert (new['name'], new['code']) == ('0.29', 31)
     assert new['uid'] == old['uid']
     assert h.adb('shell', 'sha256sum', marker).split()[0] == marker_hash
     assert h.prefs().get('tamil') == 'false' and h.prefs().get('store_motion_v1') == 'false'
@@ -70,7 +70,7 @@ def main():
     h.wait_text('Enable scrolling text')
     # The old eight-swipe probe could skip a card or stop before the end of the
     # longer catalog. Inspect overlapping viewports, including the final one.
-    missing = {'Daily Collection', 'Smart File Manager', 'Smart Gallery'}
+    missing = {'Daily Collection', 'Smart File Manager', 'Smart Gallery', 'RP Smart Announcer'}
     for _ in range(32):
         text, nodes = h.ui()
         if h.dismiss_launcher_anr(nodes):
@@ -86,13 +86,13 @@ def main():
         time.sleep(0.6)
     assert not missing, f'Missing native catalog entries: {sorted(missing)}'
     assert hashlib.sha256(candidate.read_bytes()).hexdigest() == before_digest
-    result = dict(from_version='0.27', to_version='0.28', version_code=30,
+    result = dict(from_version='0.28', to_version='0.29', version_code=31,
                   package=PKG, same_uid=True, private_file_preserved=True,
                   language_preserved=True, motion_preference_preserved=True,
                   daily_collection_listed=True, smart_file_manager_listed=True, physical_phone_tested=False,
                   play_protect_tested=False, apk_sha256=before_digest)
     (out / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
-    print('::notice title=Store0.28 candidate upgrade::' + json.dumps(result))
+    print('::notice title=Store0.29 candidate upgrade::' + json.dumps(result))
 
 
 if __name__ == '__main__':
