@@ -25,8 +25,6 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 
 public final class SetupActivity extends Activity {
-    private final Dictation testVoice=new Dictation();
-    @Override protected void onPause(){testVoice.cancel();super.onPause();}
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         LinearLayout layout = new LinearLayout(this); layout.setOrientation(LinearLayout.VERTICAL);
@@ -35,6 +33,10 @@ public final class SetupActivity extends Activity {
         title.setTextSize(20);
         title.setText("தமிழன் விசைப்பலகை · Tamilan Keyboard");
         layout.addView(title);
+        if(getIntent().getBooleanExtra("full_settings",false)) {
+            Button done=new Button(this);done.setText("Done • முடிந்தது");
+            done.setOnClickListener(v->finish());layout.addView(done);
+        }
         layout.setFocusableInTouchMode(true);
         Button enable = new Button(this); enable.setId(R.id.setup_enable); enable.setText("1 · Enable keyboard");
         enable.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))); layout.addView(enable);
@@ -54,24 +56,9 @@ public final class SetupActivity extends Activity {
         addChoice(layout,"Key vibration • follows system settings", "feedback",new String[]{"Off","Tap","Long press effect"},0);
         addChoice(layout,"Key click", "click",new String[]{"Off","Low","Medium","Full"},0);
         addToggle(layout,"Animate taps", "key_preview");
-        if(Build.VERSION.SDK_INT>=31) {
-            Button mic=new Button(this);mic.setText("Enable on-device voice • mic permission");
-            mic.setOnClickListener(v->{
-                if(android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(this))requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},112);
-                else new AlertDialog.Builder(this).setMessage("No on-device recognition service. Cloud recognition is not used.").setPositiveButton("OK",null).show();
-            });layout.addView(mic);
-            TextView result=new TextView(this);
-            result.setText("Test offline speech here. Wait for Listening before speaking. Error 10 on first tap? Restart phone and test once.");
-            layout.addView(result);
-            for(boolean ta:new boolean[]{true,false}){
-                Button test=new Button(this);test.setText(ta?"Test தமிழ் • ta-IN":"Test English • en-IN");
-                test.setOnClickListener(v->{
-                    if(!testVoice.running())testVoice.start(this,ta,result::setText,text->result.setText("✓ "+text));
-                });layout.addView(test);
-            }
-            Button cancel=new Button(this);cancel.setText("Cancel voice test");
-            cancel.setOnClickListener(v->{testVoice.cancel();result.setText("Stopped");});layout.addView(cancel);
-        }
+        addToggle(layout,"More suggestions • include autocomplete fields", "more_suggestions");
+        addToggle(layout,"Space after pausing on a complete word", "auto_space_word_pause");
+        addChoice(layout,"Word space delay", "word_space_delay_index",new String[]{"0.5 s","1 s","1.8 s","3 s"},1);
         Button manage=new Button(this);manage.setText("Saved words / சேமித்த சொற்கள்");
         manage.setOnClickListener(v->{
             android.widget.EditText edit=new android.widget.EditText(this);

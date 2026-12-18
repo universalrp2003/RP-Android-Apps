@@ -66,31 +66,6 @@ public final class KeyboardService extends InputMethodService {
     private DrawPadView drawPad;
     private final CompactCalculator calculator = new CompactCalculator();
         // standalone begin
-    private final Dictation voice=new Dictation();
-    private void dictate() {
-        if(voice.running() || restricted || suggestionsRestricted || suggestionRow==null)return;
-        cancelWordSpace();finishTamilComposition();resetCorrection();
-        InputConnection target=getCurrentInputConnection();
-        if(target==null)return;
-        toolbarControls.setVisibility(View.GONE);
-        suggestionRow.removeAllViews();
-        chip("Cancel",()->{voice.cancel();render();});
-        chip("Stop",voice::stop);
-        View stop=suggestionRow.getChildAt(1);
-        TextView status=new TextView(this);status.setTextColor(textColor);suggestionRow.addView(status);
-        voice.start(this,tamil,message->{
-            status.setText(message);
-            if(!voice.running()) {
-                stop.setVisibility(View.GONE);
-                chip("Retry",this::dictate);
-            }
-        },result->{
-            if(target!=getCurrentInputConnection() || restricted || suggestionsRestricted || suggestionRow==null)return;
-            suggestionRow.removeAllViews();
-            chip("Cancel",this::render);
-            chip("Insert: "+result,()->{if(target==getCurrentInputConnection() && !restricted && !suggestionsRestricted)type(result);});
-        });
-    }
     private String undoBefore, undoAfter, keep;
     private void resetCorrection() { undoBefore = undoAfter = keep = null; }
     private boolean replaceEnding(InputConnection ic, String old, String value) {
@@ -149,7 +124,6 @@ public final class KeyboardService extends InputMethodService {
                     if(ic!=null && !suggestionsRestricted && selectionStart==selectionEnd && text.equals(String.valueOf(ic.getTextBeforeCursor(128,0))))type(n);
                 });
             }
-            if(!restricted && android.os.Build.VERSION.SDK_INT>=31) chip(tamil?"🎙 தமிழ்":"🎙 EN",this::dictate);
             quickHeightControls();
             return;
         }
@@ -219,7 +193,7 @@ public final class KeyboardService extends InputMethodService {
         shifted = capsLock = autoShift = manualShiftOverride = false; lastShiftTap = 0;
         restricted = restricted(info);
         // standalone begin
-        voice.cancel();resetCorrection();
+        resetCorrection();
         // standalone end
         suggestionsRestricted = restricted(info, KeyboardPreferences.get(this).getBoolean("more_suggestions", false));
         // standalone begin
@@ -305,18 +279,12 @@ public final class KeyboardService extends InputMethodService {
         stopBackspace(false); cancelWordSpace();
         calculator.clear(); calculatorOpen = false; closeDrawingPad();
         super.onFinishInputView(finishingInput);
-        // standalone begin
-        voice.cancel();
-        // standalone end
     }
     @Override public void onDestroy() {
         cancelWordSpace(); stopBackspace(false);
         // The only picture this keyboard ever wrote is removed with the service.
         DrawPadFiles.clear(this);
         super.onDestroy();
-        // standalone begin
-        voice.cancel();
-        // standalone end
     }
     @Override public void onFinishInput() {
         stopBackspace(false); cancelWordSpace();
@@ -326,7 +294,7 @@ public final class KeyboardService extends InputMethodService {
         if (suggestionRow != null) suggestionRow.removeAllViews();
         super.onFinishInput();
         // standalone begin
-        voice.cancel();resetCorrection();
+        resetCorrection();
         // standalone end
     }
     @Override public void onUpdateSelection(int oldStart, int oldEnd, int newStart, int newEnd, int candidatesStart, int candidatesEnd) {
@@ -509,9 +477,6 @@ public final class KeyboardService extends InputMethodService {
         for (String key : keys) add(r, key, 1, () -> type(key));
     }
     private void render() {
-        // standalone begin
-        voice.cancel();
-        // standalone end
         if (root == null) return;
         root.removeAllViews();
         if (settingsOpen) { renderSettings(); return; }
@@ -808,7 +773,17 @@ public final class KeyboardService extends InputMethodService {
     private void renderSettings() {
         suggestionRow = null;
         LinearLayout header = row();
+        // standalone begin
+        add(header, "All settings ↗", 3, () -> {
+            settingsOpen = false;
+            startActivity(new Intent(this, SetupActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
+                .putExtra("full_settings", true));
+        });
+        // standalone end
+        /* embedded begin
         add(header, "Keyboard settings", 3, () -> {});
+        embedded end */
         Button about = add(header, "ⓘ", 1, () -> {
             Intent intent = new Intent(this, AboutActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(intent);
@@ -1068,7 +1043,7 @@ public final class KeyboardService extends InputMethodService {
         if(undoAfter!=null && active!=null && selectionStart==undoAfter.length() && replaceEnding(active,undoAfter,undoBefore.substring(undoBefore.lastIndexOf(' ')+1))) {
             keep=undoBefore; undoAfter=undoBefore=null;cancelWordSpace();render();return;
         }
-        voice.cancel();resetCorrection();
+        resetCorrection();
         // standalone end
         cancelWordSpace();
         lastShiftTap = 0; manualShiftOverride = false; shifted = false;
