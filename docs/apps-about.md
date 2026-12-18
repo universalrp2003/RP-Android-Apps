@@ -34,3 +34,9 @@ Grant notification access only if you accept Android’s broad permission. Enabl
 <a href="images/announcer/06.jpg"><img src="images/announcer/06.jpg" width="155" alt="Camera priority"></a>
 <a href="images/announcer/07.jpg"><img src="images/announcer/07.jpg" width="155" alt="Camera events"></a>
 <a href="images/announcer/08.jpg"><img src="images/announcer/08.jpg" width="155" alt="Review privacy"></a>
+
+### Announcer 0.10 · Verification
+
+[Original signed build](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/50107686195) · [Publication record](rp-smart-announcer-v0.10-publication-authorization.json)
+
+The Announcer module, candidate workflow, root build script and Gradle settings in the integration match the original source commit `ae3f2bb7fa116a4854117eedbce0a696c2a52f11`. The release uses the original artifact, not the later CI build.
