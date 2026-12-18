@@ -71,7 +71,7 @@ jobs:
               ("rp-vocal-remover-studio-v0.1.16", "RP-Vocal-Remover-Studio-v0.1.16.apk", 65163821, "6d0b04cd63f18bcb82bd2512d71c0985737268752007d96ccc4327558d38489e"),
               ("tvguard-v1.5.11", "Android-TV-Guard-v1.5.11.apk", 11950971, "b4eae3764081c892c3b57c87a84f4a7fb46a81ccc006c5846a140cb126b72672"),
               ("rp-voice-engine-v0.8", "RP-Voice-Engine-v0.8.apk", 34379314, "0a85fbee17621a7e4b935f38d452ddc06aaa4d743882329323ef907a1552dfe2"),
-              ("rp-smart-announcer-v0.11", "RP-Smart-Announcer-v0.11.apk", 7302951, "200ab78185c40d7b43afc2efadacf64d29ff151733875acd655212255e7011a9"),
+              ("rp-smart-announcer-v0.13", "RP-Smart-Announcer-v0.13.apk", 7984873, "1b1caa216706687641772d6b7d2dec30875d33273519ef5df0b39b2ea16b316d"),
               ("smart-gallery-v0.10", "Smart-Gallery-v0.10.apk", 17342272, "38b8de1fa0971165ba1f249b37194e2e6974f7bd32824fb7c9cb1b3982e6e934"),
               ("smart-file-manager-v0.10", "Smart-File-Manager-v0.10.apk", 18415119, "ceee57b9f3f1df1e1c40bfe12bf7d2c5ab01ac61142b7bd5e0fe0138e484e2be"),
               ("system-app-disabler-v0.5.5", "System-App-Disabler-v0.5.5.apk", 11701525, "bb5c75c2d3258346b0d7352537ebd73fc8e1b133fc22f7f59101ae3d90fad7a0"),
@@ -109,7 +109,7 @@ jobs:
           test -s site/apks/CleanSweep-v3.19.apk
           test -s site/apks/Android-TV-Guard-v1.5.11.apk
           test -s site/apks/RP-Voice-Engine-v0.8.apk
-          test -s site/apks/RP-Smart-Announcer-v0.11.apk
+          test -s site/apks/RP-Smart-Announcer-v0.13.apk
           test -s site/apks/Smart-Gallery-v0.10.apk
           test -s site/apks/Smart-File-Manager-v0.10.apk
           test -s site/apks/System-App-Disabler-v0.5.5.apk
