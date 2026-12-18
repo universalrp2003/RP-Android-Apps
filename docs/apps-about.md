@@ -14,8 +14,23 @@ Download a Tamil voice such as Valluvar and an English voice such as Lessac. Cho
 
 வள்ளுவர் தமிழ் குரலையும் ஆங்கிலக் குரலையும் பதிவிறக்கவும். Android உரை வாசிப்பு அமைப்பில் RP Voice Engine-ஐத் தேர்ந்தெடுக்கவும். Reader-இல் இரு மொழிகளையும் சோதிக்கலாம். பதிவிறக்கத்துக்குப் பிறகு இணையமின்றி வாசிக்கலாம்.
 
+<a href="images/voiceengine/01.jpg"><img src="images/voiceengine/01.jpg" width="155" alt="Offline voices"></a>
+<a href="images/voiceengine/02.jpg"><img src="images/voiceengine/02.jpg" width="155" alt="Reader"></a>
+<a href="images/voiceengine/03.jpg"><img src="images/voiceengine/03.jpg" width="155" alt="Android TTS"></a>
+<a href="images/voiceengine/04.jpg"><img src="images/voiceengine/04.jpg" width="155" alt="Speech controls"></a>
+<a href="images/voiceengine/05.jpg"><img src="images/voiceengine/05.jpg" width="155" alt="Credits and licences"></a>
+
 ## RP Smart Announcer · அறிவிப்பான்
 
 Grant notification access only if you accept Android’s broad permission. Enable individual apps and choose when to speak. Start with app names only. Leave banking and sensitive apps off. Headphones do not guarantee privacy. Review history is optional; exported settings can contain names and phrases. Keep original camera alerts enabled.
 
 அறிவிப்பு அணுகல் அனுமதியின் வரம்பை அறிந்து வழங்கவும். தேவையான செயலிகளை மட்டும் இயக்கவும். முதலில் செயலிப் பெயரை மட்டும் வாசிக்கத் தேர்ந்தெடுக்கவும். வங்கி அறிவிப்புகளைத் தவிர்க்கவும். ஏற்றுமதி செய்த அமைப்புகளில் பெயர்களும் சொற்றொடர்களும் இருக்கலாம். கேமராவின் அசல் அறிவிப்புகளை நிறுத்த வேண்டாம்.
+
+<a href="images/announcer/01.jpg"><img src="images/announcer/01.jpg" width="155" alt="Home"></a>
+<a href="images/announcer/02.jpg"><img src="images/announcer/02.jpg" width="155" alt="Quiet hours"></a>
+<a href="images/announcer/03.jpg"><img src="images/announcer/03.jpg" width="155" alt="App selection"></a>
+<a href="images/announcer/04.jpg"><img src="images/announcer/04.jpg" width="155" alt="Reading modes"></a>
+<a href="images/announcer/05.jpg"><img src="images/announcer/05.jpg" width="155" alt="Family rules"></a>
+<a href="images/announcer/06.jpg"><img src="images/announcer/06.jpg" width="155" alt="Camera priority"></a>
+<a href="images/announcer/07.jpg"><img src="images/announcer/07.jpg" width="155" alt="Camera events"></a>
+<a href="images/announcer/08.jpg"><img src="images/announcer/08.jpg" width="155" alt="Review privacy"></a>
