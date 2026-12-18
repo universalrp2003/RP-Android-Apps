@@ -103,7 +103,7 @@ jobs:
           test -f site/google07eb97f28234915c.html
           test -f site/sitemap.xml
           test -f site/robots.txt
-          test -s site/apks/Tamilan-Keyboard-v1.11.apk
+          test -s site/apks/Tamilan-Keyboard-v1.14.apk
           test -s site/apks/Kurippu-v1.4.apk
           test -s site/apks/Daily-Collection-v1.0.apk
           test -s site/apks/CleanSweep-v3.21.apk
