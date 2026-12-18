@@ -62,6 +62,20 @@ class MainActivity:ComponentActivity(){
         themeChoice=settings.getInt("themeChoice",0)
         setContent{MaterialTheme(colorScheme=if(themeChoice==1 || (themeChoice==0 && !isSystemInDarkTheme()))lightColorScheme(primary=Color(0xFF765000)) else darkColorScheme(primary=Color(0xFFFFC65C),background=if(themeChoice==3)Color.Black else Color(0xFF111317),surface=Color(0xFF191D24))){Screen()}}
     }
+    @Composable private fun About(tamil:Boolean){
+        fun text(en:String,ta:String)=if(tamil)ta else en
+        Text("RP Voice Engine • 0.8",style=MaterialTheme.typography.titleLarge)
+        Text(text("Created by","உருவாக்கியவர்")+" • Rameshprathap R – RP Ideas")
+        Text(text("Download Valluvar for Tamil or Amy, Lessac or LibriTTS-R for English. Select this engine in Android text-to-speech settings. Read shared text or TXT files offline. Adjust speed, pitch and pronunciation. Voice packs have separate licences; see Settings.","தமிழுக்கு வள்ளுவர் அல்லது ஆங்கிலத்திற்குத் தேவையான குரலைப் பதிவிறக்கவும். Android உரை வாசிப்பு அமைப்பில் இந்த இயந்திரத்தைத் தேர்ந்தெடுக்கவும். பகிர்ந்த உரை மற்றும் TXT கோப்புகளை இணையமின்றி வாசிக்கலாம். வேகம், சுருதி, உச்சரிப்பை மாற்றலாம்."))
+        Text("GPL-3.0 • Android 8+ • ARM64")
+        val repo="https://github.com/universalrp2003/RP-Android-Apps"
+        listOf(text("Our applications","எங்கள் செயலிகள்") to "https://universalrp2003.github.io/RP-Android-Apps/",
+            text("Setup guide","அமைப்பு வழிகாட்டி") to "$repo/blob/main/docs/apps-about.md",
+            text("Source code","மூல நிரல்") to "$repo/tree/main/voiceengine",
+            text("Report an issue","பிழையைத் தெரிவிக்க") to "$repo/issues").forEach{ (title,url)->
+            OutlinedButton({runCatching{startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(url)))}.onFailure{android.widget.Toast.makeText(this@MainActivity,url,1).show()}}){Text(title)}
+        }
+    }
     override fun onDestroy(){tts?.stop();tts?.shutdown();super.onDestroy()}
     private fun play(pack:SherpaVoicePack,text:String,done:(()->Unit)?=null){
         halt();next=done;started=android.os.SystemClock.elapsedRealtime()
@@ -111,11 +125,12 @@ class MainActivity:ComponentActivity(){
                     Text("குரல்",style=MaterialTheme.typography.headlineLarge,color=MaterialTheme.colorScheme.primary)
                     TextButton({tamil=!tamil;settings.edit().putBoolean("ui",tamil).apply()}){Text(if(tamil)"English" else "தமிழ்")}
                 }
-                Text("RP Voice Engine  •  0.7")
-                TabRow(selectedTabIndex=screen){listOf(label("Voices","குரல்கள்"),label("Reader","வாசிப்பு"),label("Settings","அமைப்பு")).forEachIndexed{i,title->Tab(screen==i,{screen=i},text={Text(title)})}}
+                Text("RP Voice Engine  •  0.8")
+                TabRow(selectedTabIndex=screen){listOf(label("Voices","குரல்கள்"),label("Reader","வாசிப்பு"),label("Settings","அமைப்பு"),label("About","பற்றி")).forEachIndexed{i,title->Tab(screen==i,{screen=i},text={Text(title)})}}
                 Row{TextButton({halt()}){Text(label("Stop","நிறுத்து"))};Text(message,Modifier.padding(10.dp))}
                 key(screen){Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(14.dp)){
                     when(screen){
+                        3->About(tamil)
                         0->{
                             Text(label("Download once, speak offline. Only selected packs use the internet. Install one per language, then select RP Voice Engine in Android settings.","தேவையான குரலை ஒருமுறை பதிவிறக்கவும். பிறகு இணையமின்றிப் பயன்படுத்தலாம். Android அமைப்பில் RP Voice Engine ஐத் தேர்ந்தெடுக்கவும்."))
                             packs.sortedByDescending{it.recommended}.forEach{p->key(p.id){
