@@ -1,5 +1,6 @@
 """First attachment of approved files to the specific empty draft left by HTTP 500."""
 import hashlib
+import http.client
 import os
 from pathlib import Path
 import subprocess
@@ -48,10 +49,23 @@ def finish():
             return
         # Upload once to the numerical draft ID. No overwrite, retry or tag creation.
         for name, data in files.items():
-            subprocess.run(['gh', 'api', '-X', 'POST', '--silent', '--input', '-',
-                            '-H', 'Content-Type: application/octet-stream',
-                            f'https://uploads.github.com/repos/{REPO}/releases/{DRAFT}/assets?name={name}'],
-                           input=data, check=True)
+            # Stdin streams use chunked transfer, rejected by the upload host.
+            # A fixed host, no redirects and no automatic retries for this POST.
+            conn = http.client.HTTPSConnection('uploads.github.com', timeout=120)
+            try:
+                conn.request('POST', f'/repos/{REPO}/releases/{DRAFT}/assets?name={name}',
+                             body=data, headers={
+                                 'Authorization': 'Bearer ' + os.environ['GH_TOKEN'],
+                                 'Content-Type': 'application/octet-stream',
+                                 'Content-Length': str(len(data)),
+                                 'User-Agent': 'RP-Voice-Engine-Release',
+                             })
+                response = conn.getresponse()
+                if response.status != 201:
+                    raise ValueError(f'Attachment rejected: HTTP {response.status}')
+                response.read()
+            finally:
+                conn.close()
         inspect(pin, files)
         subprocess.run(['gh', 'api', '--silent', '-X', 'PATCH', f'repos/{REPO}/releases/{DRAFT}',
                         '-F', 'draft=false', '-f', 'make_latest=true'], check=True)
