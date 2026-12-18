@@ -51,6 +51,12 @@ def generate(snapshot, releases):
 
 def write_catalogs(result, directory):
     directory = Path(directory)
+    announcer = [a for a in result['apps'] if a['id'] == 'announcer']
+    if announcer:
+        if len(announcer) != 1 or announcer[0]['packageName'] != 'com.universalrp.announcer' or len(result['apps']) != 22:
+            raise ValueError('Invalid Store 0.29 catalog')
+        directory.joinpath('catalog-v11.json').write_text(json.dumps(result, ensure_ascii=False, indent=2)+'\n')
+        result = dict(result, apps=[a for a in result['apps'] if a['id'] != 'announcer'])
     gallery = [a for a in result["apps"] if a["id"] == "smartgallery"]
     if gallery:
         if len(gallery) != 1 or gallery[0]["packageName"] != "com.universalrp.smartgallery" or len(result["apps"]) != 21:

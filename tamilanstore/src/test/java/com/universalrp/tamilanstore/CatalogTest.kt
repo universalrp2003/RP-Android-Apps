@@ -25,9 +25,9 @@ class CatalogTest {
         }
         assertTrue(TransferFailure.INSTALLED_SIGNER.message(false).contains("Do not uninstall"))
     }
-    @Test fun twentyOneOfficialEntriesIncludeSeparatePhoneToPhoneIdentity() {
+    @Test fun twentyTwoOfficialEntriesIncludeSeparatePhoneToPhoneIdentity() {
         val apps = Catalog.parse(catalog())
-        assertEquals(21, apps.size)
+        assertEquals(22, apps.size)
         assertEquals("com.universalrp.smartgallery", apps.single { it.id == "smartgallery" }.packageName)
         val files = apps.single { it.id == "filemanager" }
         assertEquals("com.universalrp.smartfiles", files.packageName)
