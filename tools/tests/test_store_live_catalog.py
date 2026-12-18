@@ -332,7 +332,10 @@ class GalleryCatalogTest(unittest.TestCase):
         self.assertEqual(live["apps"][-1]["version"], "0.10")
         self.assertEqual(live["apps"][-1]["sha256"], "38b8de1fa0971165ba1f249b37194e2e6974f7bd32824fb7c9cb1b3982e6e934")
         with tempfile.TemporaryDirectory() as directory:
-            module.write_catalogs(current, directory)
+            self.assertEqual([a["version"] for a in current["apps"][-2:]], ["0.10", "0.7"])
+            latest = json.loads((ROOT/"site/catalog-v12.json").read_text())
+            self.assertEqual([a["version"] for a in latest["apps"][-2:]], ["0.11", "0.8"])
+            module.write_catalogs(latest, directory)
             for v in (9, 10, 11, 12):
                 name = f'catalog-v{v}.json'
                 self.assertEqual(json.loads((Path(directory)/name).read_text())["apps"], json.loads((ROOT/'site'/name).read_text())["apps"])

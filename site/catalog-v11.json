@@ -238,11 +238,11 @@
       "name": "RP Smart Announcer",
       "tamilName": "அறிவிப்பான்",
       "packageName": "com.universalrp.announcer",
-      "version": "0.10",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-smart-announcer-v0.10/RP-Smart-Announcer-v0.10.apk",
-      "size": 7302871,
-      "sha256": "c74b9c844f3af2a448ff9e32477f4299b887173f010c9459728d1e3312e6b7d3",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-smart-announcer-v0.10"
+      "version": "0.11",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-smart-announcer-v0.11/RP-Smart-Announcer-v0.11.apk",
+      "size": 7302951,
+      "sha256": "200ab78185c40d7b43afc2efadacf64d29ff151733875acd655212255e7011a9",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-smart-announcer-v0.11"
     }
   ]
 }
