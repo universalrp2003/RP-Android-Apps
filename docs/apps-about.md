@@ -40,3 +40,19 @@ Grant notification access only if you accept Android’s broad permission. Enabl
 [Original signed build](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/50107686195) · [Publication record](rp-smart-announcer-v0.10-publication-authorization.json)
 
 The Announcer module, candidate workflow, root build script and Gradle settings in the integration match the original source commit `ae3f2bb7fa116a4854117eedbce0a696c2a52f11`. The release uses the original artifact, not the later CI build.
+
+### Smart Announcer 0.11 · அறிவிப்பான்
+
+Home → Show ongoing Start / Stop notification. Allow notifications on Android 13+. Separately grant Notification access and enable the apps to read. Stop clears pending speech but keeps your choices. Start respects mute and quiet hours. Android can dismiss the notification or disconnect the listener. Hide and show again to restore the controls. About includes developer, source, support and our applications.
+
+முகப்பில் தொடங்கு / நிறுத்து அறிவிப்பைக் காட்டவும். அறிவிப்பு அணுகலை வழங்கி வாசிக்க வேண்டிய செயலிகளைத் தேர்ந்தெடுக்கவும். நிறுத்தினாலும் தேர்வுகள் அழியாது. உருவாக்கியவர் விவரங்களைப் பற்றி பகுதியில் காணலாம்.
+
+[Signed release](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-smart-announcer-v0.11) · [Verification](rp-smart-announcer-0.11-publication-receipt.json)
+
+### Voice Engine 0.8 · குரல்
+
+Open About beside Settings for voice setup, creator, source, our apps and support. Existing voice packs are separate from the APK. Screenshots above show earlier versions of both applications.
+
+அமைப்புக்கு அருகிலுள்ள பற்றி பகுதியில் குரல் அமைப்பு வழிகாட்டி, உருவாக்கியவர் மற்றும் எங்கள் செயலிகளைக் காணலாம். படங்கள் முந்தைய பதிப்புகளிலிருந்து எடுக்கப்பட்டவை.
+
+[Signed release](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-voice-engine-v0.8) · [Verification](rp-voice-engine-0.8-publication-receipt.json)

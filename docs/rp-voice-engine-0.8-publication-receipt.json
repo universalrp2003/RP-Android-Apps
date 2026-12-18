@@ -1,0 +1,38 @@
+{
+  "apk_bytes": 34379314,
+  "apk_name": "RP-Voice-Engine-v0.8.apk",
+  "apk_sha256": "0a85fbee17621a7e4b935f38d452ddc06aaa4d743882329323ef907a1552dfe2",
+  "artifact_id": 17195561265,
+  "artifact_name": "RP-Voice-Engine-0.8",
+  "artifact_sha256": "df5429db787acab3c746bc3f08c86884597eef93d55a8fcda21b81416e0ce103",
+  "authorization": "docs/rp-voice-engine-v0.8-publication-authorization.json",
+  "bundle": [
+    "RP-Voice-Engine-v0.8.apk",
+    "RP-Voice-Engine-v0.8.apk.sha256",
+    "permissions.txt"
+  ],
+  "device_summary": "Not tested on physical hardware.",
+  "job": "verify",
+  "notes": "releases/rp-voice-engine-v0.8.md",
+  "package": "com.universalrp.voiceengine",
+  "physical_device_test": false,
+  "refused_permissions": [
+    "android.permission.MANAGE_EXTERNAL_STORAGE"
+  ],
+  "run": 50226076236,
+  "source": "33667ca0349d67b314f61330331f8a4e7ef44a26",
+  "steps": [
+    "Check and sign voice engine only"
+  ],
+  "tag": "rp-voice-engine-v0.8",
+  "title": "RP Voice Engine 0.8",
+  "version": "0.8",
+  "version_code": 8,
+  "workflow": ".github/workflows/voiceengine-candidate.yml",
+  "bytes": 34379314,
+  "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-voice-engine-v0.8/RP-Voice-Engine-v0.8.apk",
+  "release_id": 487404893,
+  "asset_id": 899390802,
+  "published_at": "2026-12-18T04:46:00Z",
+  "publisher_run": 50227041202
+}
