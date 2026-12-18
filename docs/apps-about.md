@@ -56,3 +56,11 @@ Open About beside Settings for voice setup, creator, source, our apps and suppor
 அமைப்புக்கு அருகிலுள்ள பற்றி பகுதியில் குரல் அமைப்பு வழிகாட்டி, உருவாக்கியவர் மற்றும் எங்கள் செயலிகளைக் காணலாம். படங்கள் முந்தைய பதிப்புகளிலிருந்து எடுக்கப்பட்டவை.
 
 [Signed release](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-voice-engine-v0.8) · [Verification](rp-voice-engine-0.8-publication-receipt.json)
+
+### RP Smart Announcer 0.13 · அறிவிப்பான்
+
+Home → User guide opens the 13-chapter bilingual manual offline. About → Setup guide opens chapter one directly. Use Check everything for diagnostics. Expand the notification to mute or change profiles. Apps → WhatsApp → Configure enables four-second grouping. For other cameras, enable the vendor app in Apps, search under Cameras → Other apps, turn on camera mode and explicitly learn one notification. Confirm the title and phrase. Keep the original camera alerts on. Screenshots above show earlier versions.
+
+முகப்பு → பயனர் வழிகாட்டியில் 13 பகுதிகளை இணையமின்றிப் படிக்கலாம். பற்றி → அமைப்பு வழிகாட்டி முதல் பகுதியைத் திறக்கும். அறிவிப்பை விரித்து சுயவிவரத்தை மாற்றலாம். WhatsApp அமைப்பில் நான்கு வினாடித் தொகுப்பை இயக்கலாம். பிற கேமரா செயலிகளைத் தேர்ந்தெடுத்து அறிவிப்பைக் கற்று வாசகத்தை உறுதிப்படுத்தவும். அசல் கேமரா அறிவிப்புகளை அணைக்க வேண்டாம்.
+
+[Release](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-smart-announcer-v0.13) · [Verification](rp-smart-announcer-0.13-publication-receipt.json)
