@@ -1,0 +1,23 @@
+name: Inspect Voice Engine upload incident
+on: workflow_dispatch
+permissions:
+  actions: read
+  contents: read
+jobs:
+  inspect:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Report only sanitized failure categories
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/jobs/154872631455/logs" > "$RUNNER_TEMP/log"
+          python3 - "$RUNNER_TEMP/log" <<'PY'
+          import re,sys
+          text=open(sys.argv[1]).read()
+          for term in ['Verified empty draft','HTTP 400','HTTP 401','HTTP 403','HTTP 404','HTTP 422','HTTP 500','HTTP 502','Bad credentials','Resource not accessible','uploads.github.com','CalledProcessError','ValueError','RuntimeError','HTTP 413','gh auth login','EOF','timeout','Content-Length','Unknown host','BrokenPipeError']:
+              if term in text: print('::notice::'+term)
+          for line in re.findall(r'finish_voice_draft.py", line (\d+)',text): print('::notice::line '+line)
+          PY
