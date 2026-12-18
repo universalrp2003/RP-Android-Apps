@@ -1,0 +1,45 @@
+{
+  "authorization": "docs/rp-voice-engine-v0.7-publication-authorization.json",
+  "run": 50084463755,
+  "source": "80bef1726ff3962c2322cdb16a51d5df5469ca4d",
+  "workflow": ".github/workflows/voiceengine-candidate.yml",
+  "job": "verify",
+  "steps": [
+    "Check and sign voice engine only"
+  ],
+  "artifact_id": 17128814369,
+  "artifact_name": "RP-Voice-Engine-0.7",
+  "artifact_sha256": "e3a4391fde93efe9a36bd432a3ec5709cd72d65643a97fb0e20cbc646a03c34e",
+  "apk_sha256": "10564db20d76af9ce66e6ac823634657db7b330b3c3f7bd0e43b149de7a70ee5",
+  "apk_bytes": 34379314,
+  "bundle": [
+    "RP-Voice-Engine-v0.7.apk",
+    "RP-Voice-Engine-v0.7.apk.sha256",
+    "permissions.txt"
+  ],
+  "refused_permissions": [
+    "android.permission.MANAGE_EXTERNAL_STORAGE"
+  ],
+  "physical_device_test": true,
+  "package": "com.universalrp.voiceengine",
+  "version": "0.7",
+  "version_code": 7,
+  "tag": "rp-voice-engine-v0.7",
+  "apk_name": "RP-Voice-Engine-v0.7.apk",
+  "title": "RP Voice Engine 0.7",
+  "notes": "releases/rp-voice-engine-v0.7.md",
+  "device_summary": "Owner Redmi screenshots show v0.7 as default TTS, Tamil time preview and Reader. This is not an audio quality certification.",
+  "candidate_run": 50084463755,
+  "candidate_job": 154413627097,
+  "owner_authorized": true,
+  "physical_device_test_note": "Owner Redmi screenshots show v0.7 as default TTS, Tamil time preview and Reader. This is not an audio quality certification.",
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "release_id": 486637246,
+  "asset_id": 899136375,
+  "published_at": "2026-12-18T03:25:09Z",
+  "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-voice-engine-v0.7/RP-Voice-Engine-v0.7.apk",
+  "bytes": 34379314,
+  "publisher_run": 50216938364,
+  "physical_device_hash_matched": false,
+  "rebuilt": false
+}

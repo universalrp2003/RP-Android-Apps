@@ -51,6 +51,12 @@ def generate(snapshot, releases):
 
 def write_catalogs(result, directory):
     directory = Path(directory)
+    voiceengine = [a for a in result['apps'] if a['id'] == 'voiceengine']
+    if voiceengine:
+        if len(voiceengine) != 1 or voiceengine[0]['packageName'] != 'com.universalrp.voiceengine' or len(result['apps']) != 23:
+            raise ValueError('Invalid Store 0.30 catalog')
+        directory.joinpath('catalog-v12.json').write_text(json.dumps(result, ensure_ascii=False, indent=2)+'\n')
+        result = dict(result, apps=[a for a in result['apps'] if a['id'] != 'voiceengine'])
     announcer = [a for a in result['apps'] if a['id'] == 'announcer']
     if announcer:
         if len(announcer) != 1 or announcer[0]['packageName'] != 'com.universalrp.announcer' or len(result['apps']) != 22:

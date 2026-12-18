@@ -9,8 +9,8 @@ STORE = ROOT / 'tamilanstore'
 class TamilanStorePreviewTest(unittest.TestCase):
     def test_catalog_has_nineteen_unique_official_pinned_releases(self):
         apps = json.loads((STORE / 'src/main/assets/catalog.json').read_text())['apps']
-        self.assertEqual(len(apps), 22)
-        self.assertEqual(len({a['packageName'] for a in apps}), 22)
+        self.assertEqual(len(apps), 23)
+        self.assertEqual(len({a['packageName'] for a in apps}), 23)
         self.assertIn('phonetophone', {a['id'] for a in apps})
         for app in apps:
             self.assertRegex(app['sha256'], r'^[a-f0-9]{64}$')
@@ -135,7 +135,7 @@ class StoreGalleryAndSelfUpdateTest(unittest.TestCase):
                          {'smsguard':6,'liveguard':13,'radio':8,'oorarivippu':5,'pulseeq':4,
                           'vocalremover':5,'launcher':3,
                           'vasanthi':5,'voicenotes':3,'secretmessage':5,'dailyvault':7,
-                          'appdisabler':4,'animalvoice':6,'kurippu':2,'tamilkeyboard':6,'tvguard':3,'weeklymoney':3,'phonetophone':11,'filemanager':6,'smartgallery':13,'announcer':8})
+                          'appdisabler':4,'animalvoice':6,'kurippu':2,'tamilkeyboard':6,'tvguard':3,'weeklymoney':3,'phonetophone':11,'filemanager':6,'smartgallery':13,'announcer':8,'voiceengine':5})
         for app,files in index.items():
             self.assertGreaterEqual(len(files),2 if app == "kurippu" else 3)
             for name in files:

@@ -243,6 +243,17 @@
       "size": 7302871,
       "sha256": "c74b9c844f3af2a448ff9e32477f4299b887173f010c9459728d1e3312e6b7d3",
       "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-smart-announcer-v0.10"
+    },
+    {
+      "id": "voiceengine",
+      "name": "RP Voice Engine",
+      "tamilName": "குரல்",
+      "packageName": "com.universalrp.voiceengine",
+      "version": "0.7",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-voice-engine-v0.7/RP-Voice-Engine-v0.7.apk",
+      "size": 34379314,
+      "sha256": "10564db20d76af9ce66e6ac823634657db7b330b3c3f7bd0e43b149de7a70ee5",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-voice-engine-v0.7"
     }
   ]
 }

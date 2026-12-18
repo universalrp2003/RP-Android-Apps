@@ -207,7 +207,7 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         for key in ('id', 'name', 'tamilName', 'packageName'):
             self.assertEqual(bundled_radio[key], live_radio[key])
         source=(ROOT/'tamilanstore/src/main/java/com/universalrp/tamilanstore/LiveCatalog.kt').read_text()
-        self.assertIn('const val URL = Catalog.WEBSITE + "catalog-v11.json"',source)
+        self.assertIn('const val URL = Catalog.WEBSITE + "catalog-v12.json"',source)
         self.assertIn('Catalog.WEBSITE + "catalog-v6.json"', source)
         self.assertIn('Catalog.WEBSITE + "catalog-v5.json"', source)
 
@@ -302,7 +302,7 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         self.assertEqual((app['packageName'], app['version'], app['size'], app['sha256']),
                          ('com.rpideas.phonetophone', '1.3.3', 78563783, '75f00a88ff8a9a100f3b6a3e5b3b7826ff7cebfc92cdbe3c3fdea255cf839e87'))
         source = (ROOT/'tamilanstore/src/main/java/com/universalrp/tamilanstore/LiveCatalog.kt').read_text()
-        self.assertIn('const val URL = Catalog.WEBSITE + "catalog-v11.json"', source)
+        self.assertIn('const val URL = Catalog.WEBSITE + "catalog-v12.json"', source)
         self.assertIn('Catalog.WEBSITE + "catalog-v6.json"', source)
         self.assertIn('Catalog.WEBSITE + "catalog-v5.json"', source)
 
@@ -328,11 +328,11 @@ class GalleryCatalogTest(unittest.TestCase):
         import tempfile
         current = json.loads((ROOT/'tamilanstore/src/main/assets/catalog.json').read_text())
         live = json.loads((ROOT/"site/catalog-v10.json").read_text())
-        self.assertEqual(current["apps"][:-1], live["apps"])
+        self.assertEqual(current["apps"][:-2], live["apps"])
         self.assertEqual(live["apps"][-1]["version"], "0.10")
         self.assertEqual(live["apps"][-1]["sha256"], "38b8de1fa0971165ba1f249b37194e2e6974f7bd32824fb7c9cb1b3982e6e934")
         with tempfile.TemporaryDirectory() as directory:
             module.write_catalogs(current, directory)
-            for v in (9, 10, 11):
+            for v in (9, 10, 11, 12):
                 name = f'catalog-v{v}.json'
                 self.assertEqual(json.loads((Path(directory)/name).read_text())["apps"], json.loads((ROOT/'site'/name).read_text())["apps"])
