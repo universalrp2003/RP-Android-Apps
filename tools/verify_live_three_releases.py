@@ -115,6 +115,10 @@ def main():
     checks.append(('Tamilan-Store-v0.16.apk', json.loads((ROOT/'docs/tamilan-store-0.16-publication-receipt.json').read_text())))
     # 0.22 is the mirrored current build; 0.20 stays byte-checked from its immutable GitHub release.
     current_names.add('Daily-Collection-v1.0.apk')
+    current_names.add('RP-Smart-Announcer-v0.10.apk')
+    checks.append(('RP-Smart-Announcer-v0.10.apk', {'bytes': 7302871, 'apk_sha256': 'c74b9c844f3af2a448ff9e32477f4299b887173f010c9459728d1e3312e6b7d3', 'url': 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-smart-announcer-v0.10/RP-Smart-Announcer-v0.10.apk'}))
+    current_names.add('Smart-Gallery-v0.10.apk')
+    checks.append(('Smart-Gallery-v0.10.apk', {'bytes': 17342272, 'apk_sha256': '38b8de1fa0971165ba1f249b37194e2e6974f7bd32824fb7c9cb1b3982e6e934', 'url': 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-gallery-v0.10/Smart-Gallery-v0.10.apk'}))
     current_names.add('Smart-File-Manager-v0.10.apk')
     checks.append(('Smart-File-Manager-v0.10.apk', {'bytes': 18415119, 'apk_sha256': 'ceee57b9f3f1df1e1c40bfe12bf7d2c5ab01ac61142b7bd5e0fe0138e484e2be', 'url': 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-file-manager-v0.10/Smart-File-Manager-v0.10.apk'}))
     checks.append(('Daily-Collection-v1.0.apk', json.loads((ROOT/'docs/daily-collection-1.0-publication-receipt.json').read_text())))

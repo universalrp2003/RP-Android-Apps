@@ -17,9 +17,9 @@ class RegularVaultGroupingTest(unittest.TestCase):
         self.assertIn('$RELEASE_BASE/tamilan-store-v0.27', source)
         self.assertIn('$RELEASE_BASE/daily-vault-v0.5', source)
         site = (ROOT/'site/index.html').read_text()
-        regular = re.search(r'aria-label="20 regular Android applications">(.*?)</section>', site, re.S)[1]
+        regular = re.search(r'aria-label="22 regular Android applications">(.*?)</section>', site, re.S)[1]
         optional = re.search(r'aria-label="Optional Tamilan Store">(.*?)</section>', site, re.S)[1]
-        self.assertEqual(len(re.findall(r'<article class="card"[^>]*>', regular)), 20)
+        self.assertEqual(len(re.findall(r'<article class="card"[^>]*>', regular)), 22)
         self.assertIn('id="app-phone-to-phone"', regular)
         self.assertIn('id="app-tv-guard"', regular)
         self.assertIn('id="app-system-app-disabler"', regular)

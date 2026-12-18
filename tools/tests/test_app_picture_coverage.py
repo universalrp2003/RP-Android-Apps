@@ -20,7 +20,7 @@ APP_CARDS = {
     'dailyvault': 'daily-vault', 'tvguard': 'tv-guard', 'appdisabler': 'system-app-disabler',
     'dailycollection': 'daily-collection', 'weeklymoney': 'weekly-money', 'animalvoice': 'animal-sounds', 'kurippu': 'kurippu',
     'tamilkeyboard': 'tamilan-keyboard', 'phonetophone': 'phone-to-phone',
-    'filemanager': 'smart-file-manager',
+    'filemanager': 'smart-file-manager', 'announcer': 'announcer', 'smartgallery': 'smart-gallery',
 }
 # Daily Collection has its own launcher icon, not owner screenshots.
 PENDING = {'dailycollection'}
@@ -51,7 +51,7 @@ class PictureCoverage(unittest.TestCase):
         bundled = json.loads((ROOT / 'tamilanstore/src/main/assets/catalog.json').read_text())
         ids = {a['id'] for a in catalog['apps']}
         self.assertEqual(ids, {a['id'] for a in bundled['apps']})
-        self.assertEqual(ids, set(APP_CARDS) | {'smartgallery', 'announcer'})
+        self.assertEqual(ids, set(APP_CARDS))
         cards = Cards()
         cards.feed((SITE / 'index.html').read_text())
         self.assertEqual(set(cards.cards), set(APP_CARDS.values()) | {'tamilan-store'})
