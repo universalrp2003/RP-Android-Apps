@@ -1,7 +1,7 @@
 """Decode synthetic audio on CI; not a phone performance or accuracy test."""
 import subprocess, wave, numpy as np, sherpa_onnx
-base = 'speechengine/src/main/assets/whisper/tiny-'
-for lang, voice, phrase in [('en','en','Hello, how are you today?'),('ta','ta','வணக்கம் நீங்கள் எப்படி இருக்கிறீர்கள்'),('','en','Good morning everyone')]:
+for lang, voice, phrase in [('en','en','Hello, how are you today?'),('ta','ta','வணக்கம் நீங்கள் எப்படி இருக்கிறீர்கள்'),('','en','Good morning everyone'),('ta','ta','நாளைக்கு மார்னிங் ஆபீஸ் போக வேண்டும்')]:
+    base = 'speechengine/src/main/assets/whisper/' + ('tiny-' if lang=='en' else 'base-')
     subprocess.run(['espeak-ng','-v',voice,'-w','/tmp/check.wav',phrase],check=True)
     with wave.open('/tmp/check.wav','rb') as w:
         audio=np.frombuffer(w.readframes(w.getnframes()),dtype='<i2').astype('float32')/32768

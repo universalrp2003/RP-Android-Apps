@@ -22,6 +22,7 @@ class MainActivity : Activity() {
     @Volatile private var session = 0
     @Volatile private var stop = false
     private lateinit var status: TextView
+    private lateinit var original: TextView
     private lateinit var stats: TextView
     private lateinit var action: Button
     private lateinit var cancel: Button
@@ -49,15 +50,16 @@ class MainActivity : Activity() {
             text=value; isAllCaps=false;setTextColor(Color.WHITE);backgroundTintList=android.content.res.ColorStateList.valueOf(teal)
             minHeight=dp(54);setOnClickListener { click() };body.addView(this)
         }
-        label("RP IDEAS    /    OFFLINE   •   0.1",13).setTextColor(teal)
+        label("RP IDEAS    /    OFFLINE   •   0.2",13).setTextColor(teal)
         label("Speech Recognition",28)
-        label("பேச்சை எழுத்தாக்கு • Whisper Tiny",16)
+        label("தமிழ் + Mix: Base   •   English: Tiny",16)
         language=RadioGroup(this).apply {
             orientation=RadioGroup.HORIZONTAL
-            listOf("தமிழ்","English","Auto").forEach { name ->
+            listOf("தமிழ்","English","Mix","Auto").forEach { name ->
                 addView(RadioButton(this@MainActivity).apply { id=View.generateViewId();text=name;minHeight=dp(48);setTextColor(navy) },LinearLayout.LayoutParams(0,-2,1f))
             }; check(getChildAt(0).id);body.addView(this)
         }
+        label("Mix • Speak mainly Tamil. Common English loanwords appear in Latin script. Auto picks one language.",14)
         status=label("Ready • Speak for up to 20 seconds, then tap Stop.",17)
         level=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply { body.addView(this,-1,dp(18)) }
         action=button("Start recording • தொடங்கு") {
@@ -69,6 +71,7 @@ class MainActivity : Activity() {
         cancel=button("Cancel • ரத்து") { reset("Cancelled • audio discarded") }
         cancel.visibility=View.GONE
         stats=label("16 kHz • Local processing • No recording history",14)
+        original=label("",14).apply { visibility=View.GONE; setTextIsSelectable(true) }
         transcript=EditText(this).apply {
             hint="Your transcript • உரை";minLines=4;gravity=Gravity.TOP;setTextColor(navy);isSaveEnabled=false
             importantForAutofill=View.IMPORTANT_FOR_AUTOFILL_NO;body.addView(this)
@@ -76,11 +79,11 @@ class MainActivity : Activity() {
         button("Copy text • நகலெடு") {
             if(transcript.text.isNotBlank())getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Transcript",transcript.text.toString()))
         }
-        button("Clear text • அழி") { transcript.text.clear() }
-        label("No internet access. Audio stays in memory. Auto detects one language per clip. Check names and numbers before using the text.",14)
+        button("Clear text • அழி") { transcript.text.clear();original.text="";original.visibility=View.GONE }
+        label("No internet access. Audio stays in memory. Mix is experimental, not a bilingual translator. Check names and numbers before using the text.",14)
         button("About & licences") {
             val notices=listOf("whisper","sherpa","onnx").joinToString("\n\n") { name -> name+"\n"+assets.open("$name.txt").bufferedReader().use { it.readText() } }
-            AlertDialog.Builder(this).setTitle("RP Speech Recognition Engine").setMessage("Rameshprathap R • RP Ideas\nOpenAI Whisper Tiny via k2-fsa sherpa-onnx and ONNX Runtime. Experimental offline transcription.\n\n$notices").setPositiveButton("Close",null).show()
+            AlertDialog.Builder(this).setTitle("RP Speech Recognition Engine").setMessage("Rameshprathap R • RP Ideas\nOpenAI Whisper Tiny and Base via k2-fsa sherpa-onnx and ONNX Runtime. Experimental offline transcription.\n\n$notices").setPositiveButton("Close",null).show()
         }
         setContentView(page)
     }
@@ -98,7 +101,9 @@ class MainActivity : Activity() {
 
     private fun record(){
         val id=++session
-        val lang=listOf("ta","en","")[language.indexOfChild(language.findViewById<View>(language.checkedRadioButtonId))]
+        val mode=listOf("ta","en","mix","")[language.indexOfChild(language.findViewById<View>(language.checkedRadioButtonId))]
+        val lang=if(mode=="mix") "ta" else mode
+        val size=if(lang=="en") "tiny" else "base"
         busy=true;stop=false;cancel.visibility=View.VISIBLE;action.text="Stop & transcribe • நிறுத்து"
         for(i in 0 until language.childCount)language.getChildAt(i).isEnabled=false
         status.text="Opening microphone…"
@@ -115,8 +120,8 @@ class MainActivity : Activity() {
                 if(engine==null || loaded!=lang){
                     engine?.release();engine=null
                     val model=OfflineModelConfig(whisper=OfflineWhisperModelConfig(
-                        encoder="whisper/tiny-encoder.int8.onnx",decoder="whisper/tiny-decoder.int8.onnx",language=lang),
-                        tokens="whisper/tiny-tokens.txt",modelType="whisper",numThreads=3)
+                        encoder="whisper/$size-encoder.int8.onnx",decoder="whisper/$size-decoder.int8.onnx",language=lang),
+                        tokens="whisper/$size-tokens.txt",modelType="whisper",numThreads=3)
                     engine=OfflineRecognizer(assets,OfflineRecognizerConfig(modelConfig=model));loaded=lang
                 }
                 if(session!=id)return@execute
@@ -128,12 +133,15 @@ class MainActivity : Activity() {
                 } finally { stream.release() }
                 val elapsed=SystemClock.elapsedRealtime()-ready
                 ui {
-                    val text=result.text.trim()
+                    val raw=result.text.trim()
+                    val text=if(mode=="mix") MixedText.format(raw) else raw
+                    original.text=if(raw!=text) "Before Mix formatting: $raw" else ""
+                    original.visibility=if(raw!=text) View.VISIBLE else View.GONE
                     if(text.isNotBlank()) {
                         if(transcript.text.isNotBlank())transcript.append("\n")
                         transcript.append(text)
                     }
-                    stats.text="Audio ${audio.size/16} ms • Load ${ready-start} ms • Decode $elapsed ms • ${result.lang}"
+                    stats.text="$size • Audio ${audio.size/16} ms • Load ${ready-start} ms • Decode $elapsed ms • ${result.lang}"
                     reset(if(text.isBlank())"No words detected" else "Done • review and edit below")
                 }
             } catch(e:Exception){ui { reset(e.message ?: "Could not record or decode") }}
