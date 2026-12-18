@@ -119,6 +119,15 @@ data class DataUsageReport(
 }
 
 object UsageStats {
+    /** Device totals only. Never substitute zero for unavailable counters. */
+    @Suppress("DEPRECATION")
+    internal fun briefTotals(context: Context): Pair<Long?, Long?> {
+        if (!hasUsageAccess(context)) return null to null
+        val manager = context.getSystemService(NetworkStatsManager::class.java) ?: return null to null
+        val start = startOfToday(); val end = System.currentTimeMillis()
+        return queryDevice(manager, ConnectivityManager.TYPE_WIFI, start, end) to
+            queryDevice(manager, ConnectivityManager.TYPE_MOBILE, start, end)
+    }
 
     /** Midnight today, local time. */
     private fun startOfToday(): Long {

@@ -83,6 +83,10 @@ class HealthWatchWorker(
             }
             if (!forced) warnings(ctx)
             daily(ctx, forced)
+            if (!forced) {
+                com.universalrp.cleansweep.voice.Briefings.sample(ctx)
+                com.universalrp.cleansweep.voice.Briefings.maybeEvening(ctx)
+            }
         } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (e: Exception) {
             // Never let a bad read kill the schedule: try again next hour.
             return Result.retry()

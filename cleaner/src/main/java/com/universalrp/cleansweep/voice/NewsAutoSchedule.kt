@@ -1,5 +1,6 @@
 package com.universalrp.cleansweep.voice
 
+import com.universalrp.cleansweep.data.TamilDayPreamble
 import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -64,7 +65,11 @@ object NewsAutoSchedule {
     }
     fun playbackProgress(c: Context) = publish(c)
 
-    private fun arm(c: Context, at: Long) {
+    private fun arm(c: Context, requested: Long) {
+        val place = TamilDayPreamble.placeFor(c)
+        val date = place.localDateOf(requested)
+        val morning = if (requested >= place.dayStartUtcMillis(date) + 22 * 3600000L) date.plusDays(1) else date
+        val at = maxOf(requested, TamilDayPreamble.firstNewsAt(place, morning))
         prefs(c).edit().putLong(NEXT, at).apply()
         val alarms = c.getSystemService(AlarmManager::class.java)
         try {

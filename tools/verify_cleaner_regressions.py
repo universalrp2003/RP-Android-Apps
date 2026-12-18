@@ -11,7 +11,7 @@ EXPECTED = {
     "com.universalrp.cleansweep.weather.RainForecastDetailsTest": 4,
     "com.universalrp.cleansweep.data.ServingSignalPolicyTest": 18,
     "com.universalrp.cleansweep.notify.PillSignalPolicyTest": 16,
-    "com.universalrp.cleansweep.data.TamilDayPreambleTest": 8,
+    "com.universalrp.cleansweep.data.TamilDayPreambleTest": 9,
     # 11 Dec 2026: the Tamil calendar line stopped being a typed-in table. These eight cases are the
     # computed almanac itself - month starts, lunar days and the fortnight boundary, each asserted
     # against a printed almanac or a published eclipse time rather than against the code.
@@ -45,6 +45,7 @@ EXPECTED = {
     "com.universalrp.cleansweep.weather.LiveGuard283ForecastTest": 7,
     "com.universalrp.cleansweep.voice.NewsPlaybackPlanTest": 8,
     "com.universalrp.cleansweep.voice.NewsTimingPolicyTest": 14,
+    "com.universalrp.cleansweep.voice.BriefingsTest": 2,
     "com.universalrp.cleansweep.voice.NewsAutoScheduleTest": 19,
     "com.universalrp.cleansweep.data.NewsTranslationPolicyTest": 24,
     "com.universalrp.cleansweep.voice.NewsTranslatorTest": 8,

@@ -247,9 +247,11 @@ object NewsHeadlinesVoiceWatcher {
      */
     suspend fun maybeAutoAnnounceInBackground(context: Context): Boolean {
         val app = context.applicationContext
-        fun blocked(reason: String): Boolean { NewsAutoSchedule.result(app, reason); return false }
-        automaticBlockReason(app)?.let { return blocked(it) }
+        fun blocked(reason: String): Boolean { if (reason!="interval") DayJournal.skipped(app,"NEWS_HEADLINES",reason); NewsAutoSchedule.result(app, reason); return false }
         val now = System.currentTimeMillis()
+        val place = TamilDayPreamble.placeFor(app)
+        if (now < TamilDayPreamble.firstNewsAt(place, place.localDateOf(now))) return blocked("sunrise")
+        automaticBlockReason(app)?.let { return blocked(it) }
         if (dueAt(app, now) > now) return blocked("interval")
         if (!com.universalrp.voice.SharedNeuralVoiceEngine.hasInternet(app)) return blocked("offline")
         NewsAutoSchedule.result(app, "fetching")
@@ -321,6 +323,7 @@ object NewsHeadlinesVoiceWatcher {
             val spoken = Announcer.speakNewsBulletinAndWait(
                 context = app, text = plan.joinToString(" ") { it.text }, language = lang, manual = manual,
                 newsParts = plan.map { it.text },
+                originals = plan.map { it.original },
                 preferenceFingerprint = fingerprint,
                 stillRelevant = draft?.let { { updates.relevant(app, it) } },
                 onStarted = { recordAudibleActivity(app) },
@@ -382,12 +385,15 @@ object NewsHeadlinesVoiceWatcher {
         val preamble = today?.let {
             runCatching { TamilDayPreamble.pendingOpeningNow(context, nowMs, tamil) }.getOrNull()
         }
-        val dayText = preamble?.let { (if (tamil) it.second else it.first).trim() }.orEmpty()
+        val dayText = preamble?.let {
+            (if (tamil) TamilDayPreamble.forTamilSpeech(TamilDayPreamble.placeFor(context), requireNotNull(today), it.second) else it.first).trim()
+        }.orEmpty()
         val lead = runCatching { WeatherAlertStore.readSafetyLeadSpeech(context) }.getOrNull()
         val leadText = lead?.let { (if (tamil) it.second else it.first).trim() }.orEmpty()
         // The date is handed back only when its line is in the text, so the caller can spend it on
         // success and leave tomorrow's first bulletin untouched if this one never got spoken.
-        return listOf(leadText, dayText).filter { it.isNotBlank() }.joinToString(" ").trim() to
+        val opening = if (dayText.isBlank()) "" else Briefings.morning(context, tamil, dayText)
+        return listOf(leadText, opening).filter { it.isNotBlank() }.joinToString(" ").trim() to
             today.takeIf { dayText.isNotBlank() }
     }
 }

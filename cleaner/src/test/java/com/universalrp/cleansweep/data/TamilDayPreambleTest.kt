@@ -20,6 +20,22 @@ private val CHENNAI = PanchangaPlace(13.0827, 80.2707, 330)
  * purpose: an expired table meant a stale calendar line forever, silently.
  */
 class TamilDayPreambleTest {
+    @Test fun trichyMargazhiAndFirstNews() {
+        val trichy = PanchangaPlace(10.7905,78.7047,330)
+        for (place in listOf(trichy, CHENNAI)) {
+            for (day in 16..18) {
+                val date = LocalDate.of(2026,12,day)
+                assertEquals("மார்கழி" to day-15,TamilDayPreamble.solarDate(place,date))
+                val rise = requireNotNull(Panchangam.sunriseUtcMillis(place,date))
+                assertEquals(rise,TamilDayPreamble.firstNewsAt(place,date))
+                assertFalse(TamilDayPreamble.dayHasTurned(place,rise-1))
+                assertTrue(TamilDayPreamble.dayHasTurned(place,rise))
+                val speech = TamilDayPreamble.forTamilSpeech(place,date,TamilDayPreamble.speak(place,date,true).second)
+                assertTrue(speech,speech.contains("மார்கழி " + listOf("ஒன்று","இரண்டு","மூன்று")[day-16]))
+            }
+        }
+    }
+
 
     @Test
     fun karthigaiTwentyFourOnTenDecember2026() {

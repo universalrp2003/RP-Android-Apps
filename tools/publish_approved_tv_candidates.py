@@ -128,6 +128,28 @@ CANDIDATES = {
          'device_summary': 'Owner reported successful physical testing of the supplied '
                            'updates and authorized publication. No independent device '
                            'matrix.'},
+    'liveguard321': {'apk_bytes': 14922211,
+ 'apk_name': 'CleanSweep-v3.21.apk',
+ 'apk_sha256': '2306e3124927739f53877b5f29d8301285c160acbc3736c61e662f6484fab8cf',
+ 'artifact_id': 17206539779,
+ 'artifact_name': 'cleansweep-apk',
+ 'artifact_sha256': '553f299edd3655f37cb4ca075d53a5c507ce44dcd1e0f5bc7d05d58f4850145c',
+ 'authorization': 'docs/live-guard-v3.21-publication-authorization.json',
+ 'job': 'build',
+ 'notes': 'releases/live-guard-v3.21.md',
+ 'package': 'com.universalrp.cleansweep',
+ 'physical_device_test': False,
+ 'run': 50252964490,
+ 'source': '83497c8ed223acc3c57f78b96c09c84b6e873b08',
+ 'steps': ['Build the APKs',
+           'Verify required CleanSweep regression suites',
+           'Verify built APKs',
+           'Upload CleanSweep APK'],
+ 'tag': 'live-guard-v3.21',
+ 'title': 'Live Guard 3.21',
+ 'version': '3.21',
+ 'version_code': 126,
+ 'workflow': '.github/workflows/build-apk.yml'},
     'announcer013': {'apk_bytes': 7984873,
  'apk_name': 'RP-Smart-Announcer-v0.13.apk',
  'apk_sha256': '1b1caa216706687641772d6b7d2dec30875d33273519ef5df0b39b2ea16b316d',
@@ -610,6 +632,14 @@ def verify_candidate(app: str, repo: str, work: Path) -> tuple[dict, Path, str]:
             if len(apks) != 1 or len(members) != 1:
                 raise ValueError('Disabler artifact must contain exactly the pinned release APK')
             apk_bytes = archive.read(apks[0])
+        elif app == 'liveguard321':
+            release = 'release/' + pin['apk_name']
+            debug = 'debug/CleanSweep-v3.21-debug.apk'
+            if sorted(members) != sorted([release, debug, release + '.sha256', debug + '.sha256']):
+                raise ValueError('Unexpected Live Guard artifact layout')
+            apk_bytes = archive.read(release)
+            if archive.read(release + '.sha256').decode().split() != [pin['apk_sha256'], 'cleaner/build/outputs/apk/' + release]:
+                raise ValueError('Unexpected release digest record')
         elif 'bundle' in pin:
             if set(by_name) != set(pin['bundle']) or len(members) != len(pin['bundle']):
                 raise ValueError('Candidate artifact contents differ from the pinned bundle')
@@ -680,6 +710,19 @@ def verify_candidate(app: str, repo: str, work: Path) -> tuple[dict, Path, str]:
         raise ValueError('APK signature does not match the pinned fresh-install signer')
     if apk_sha != hashlib.sha256(apk_path.read_bytes()).hexdigest():
         raise ValueError('Staged APK bytes changed during verification')
+    if app == 'liveguard321':
+        prior = json.loads((ROOT / 'docs/live-guard-3.19-publication-receipt.json').read_text())
+        run(['gh', 'release', 'download', prior['tag'], '--repo', repo, '--dir', str(work), '--pattern', 'CleanSweep-v3.19.apk'])
+        previous = work / 'CleanSweep-v3.19.apk'
+        if hashlib.sha256(previous.read_bytes()).hexdigest() != prior['apk_sha256']:
+            raise ValueError('Prior Live Guard APK digest mismatch')
+        for name, apk in [('previous', previous), ('candidate', apk_path)]:
+            with (work / name).open('wb') as out:
+                run([str(tools / 'aapt2'), 'dump', 'badging', str(apk)], stdout=out)
+        result = subprocess.check_output(['python3', str(ROOT / 'tools/verify_release_permission_delta.py'),
+            '--previous-badging', str(work / 'previous'), '--candidate-badging', str(work / 'candidate')], text=True)
+        if 'EVIDENCE-REQUIRED: no' not in result.splitlines():
+            raise ValueError('Permission change needs device evidence')
     return pin, apk_path, apk_sha
 
 

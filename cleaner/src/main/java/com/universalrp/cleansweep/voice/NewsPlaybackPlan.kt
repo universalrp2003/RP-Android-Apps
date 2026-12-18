@@ -5,7 +5,7 @@ import com.universalrp.cleansweep.data.NewsSpeechSanitizer
 
 /** A clip never straddles two stories, so completion can be attributed without guessing. */
 object NewsPlaybackPlan {
-    data class Part(val text: String, val completedHeadline: Int? = null)
+    data class Part(val text: String, val completedHeadline: Int? = null, val original:String="")
 
     fun build(headlines: List<NewsHeadline>, tamil: Boolean, lead: String = ""): List<Part> = buildList {
         headlines.forEachIndexed { index, item ->
@@ -21,7 +21,7 @@ object NewsPlaybackPlan {
                 (if(tamil) "நகைச்சுவை; உண்மைச் செய்தியல்ல. " else "Humour, not factual news. ") else ""
             val clips = NewsSpeechSanitizer.splitForHd("$intro$humour$story.")
             clips.forEachIndexed { clip, text ->
-                add(Part(text, index.takeIf { clip == clips.lastIndex }))
+                add(Part(text, index.takeIf { clip == clips.lastIndex }, item.title))
             }
         }
     }
