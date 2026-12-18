@@ -6,8 +6,8 @@ android {
         applicationId = "com.universalrp.tamilkeyboard.experimental"
         minSdk = 26
         targetSdk = 36
-        versionCode = 22
-        versionName = "1.12"
+        versionCode = 23
+        versionName = "1.13"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // CI uses the owner-managed signer so experimental updates can be installed

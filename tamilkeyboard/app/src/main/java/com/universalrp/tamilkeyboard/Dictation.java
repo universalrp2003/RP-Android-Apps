@@ -10,14 +10,29 @@ import java.util.function.Consumer;
 
 /** Each explicit tap owns one local utterance. Discard late callbacks after focus changes. */
 final class Dictation {
+    // Setup and IME share the main thread and the same Android service quota.
+    private static long nextStart;
+    private static Dictation owner;
     private SpeechRecognizer active;
-    void cancel() {
-        SpeechRecognizer old=active; active=null;
-        if(old!=null){old.cancel();old.destroy();}
+    private boolean stopping;
+    boolean running(){return active!=null;}
+    private void release(boolean abort){
+        SpeechRecognizer old=active;
+        if(old==null)return;
+        active=null;
+        owner=null;
+        stopping=false;
+        nextStart=android.os.SystemClock.elapsedRealtime()+1500;
+        try { if(abort)old.cancel(); } finally { old.destroy(); }
     }
-    void stop(){if(active!=null)active.stopListening();}
+    void cancel() {
+        release(true);
+    }
+    void stop(){if(active!=null && !stopping){stopping=true;active.stopListening();}}
     void start(Context c,boolean tamil,Consumer<String> status, Consumer<String> preview) {
-        cancel();
+        if(owner!=null){status.accept("Voice already active • stop first");return;}
+        long wait=nextStart-android.os.SystemClock.elapsedRealtime();
+        if(wait>0){status.accept("Wait "+((wait+999)/1000)+" s • tap mic again");return;}
         if(Build.VERSION.SDK_INT<31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(c)) {
             status.accept("No on-device recognizer");return;
         }
@@ -26,7 +41,7 @@ final class Dictation {
         }
         try {
             SpeechRecognizer session=SpeechRecognizer.createOnDeviceSpeechRecognizer(c);
-            active=session;
+            active=session;owner=this;
             session.setRecognitionListener(new RecognitionListener(){
                 public void onReadyForSpeech(Bundle b){if(active==session)status.accept("Listening…");}
                 public void onBeginningOfSpeech(){}
@@ -37,12 +52,19 @@ final class Dictation {
                 public void onEvent(int e,Bundle b){}
                 public void onError(int e){
                     if(active!=session)return;
-                    cancel();status.accept(e==12||e==13?"Offline language unavailable":"Voice stopped • retry ("+e+")");
+                    release(false);
+                    if(e==SpeechRecognizer.ERROR_TOO_MANY_REQUESTS){
+                        nextStart=android.os.SystemClock.elapsedRealtime()+30000;
+                        status.accept("Android limit (10) • wait 30 s");
+                    } else if(e==12||e==13)status.accept("Offline language unavailable");
+                    else if(e==9)status.accept("Check microphone access");
+                    else if(e==8)status.accept("Recognizer busy • try later");
+                    else status.accept("Voice stopped ("+e+")");
                 }
                 public void onResults(Bundle b){
                     if(active!=session)return;
                     ArrayList<String> list=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                    cancel();
+                    release(false);
                     if(list==null||list.isEmpty())status.accept("No speech • retry");
                     else preview.accept(list.get(0).replace(" full stop", ".").replace(" comma", ",").replace(" new line", "\n").replace(" முற்றுப்புள்ளி", ".").replace(" புதிய வரி", "\n"));
                 }

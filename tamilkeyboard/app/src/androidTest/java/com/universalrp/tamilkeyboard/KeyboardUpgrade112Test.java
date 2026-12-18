@@ -8,7 +8,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-/** The published 1.11 app is installed first, then the 1.12 candidate over it with the same key. */
+/** The published 1.11 app is installed first, then the 1.13 candidate over it with the same key. */
 @RunWith(AndroidJUnit4.class)
 public class KeyboardUpgrade112Test {
     private Context context() { return InstrumentationRegistry.getInstrumentation().getTargetContext(); }
@@ -25,8 +25,8 @@ public class KeyboardUpgrade112Test {
 
     @Test public void verify112Settings() throws Exception {
         Context c = context();
-        assertEquals("1.12", c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName);
-        assertEquals(22, c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode);
+        assertEquals("1.13", c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName);
+        assertEquals(23, c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode);
         var p = c.getSharedPreferences("keyboard_appearance", 0);
         assertEquals(2, p.getInt("theme", -1));
         assertEquals(56, p.getInt("height_dp", -1));

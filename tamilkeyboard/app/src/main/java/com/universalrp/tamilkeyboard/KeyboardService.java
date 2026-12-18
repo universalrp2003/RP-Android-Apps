@@ -68,7 +68,7 @@ public final class KeyboardService extends InputMethodService {
         // standalone begin
     private final Dictation voice=new Dictation();
     private void dictate() {
-        if(restricted || suggestionsRestricted || suggestionRow==null)return;
+        if(voice.running() || restricted || suggestionsRestricted || suggestionRow==null)return;
         cancelWordSpace();finishTamilComposition();resetCorrection();
         InputConnection target=getCurrentInputConnection();
         if(target==null)return;
@@ -76,8 +76,15 @@ public final class KeyboardService extends InputMethodService {
         suggestionRow.removeAllViews();
         chip("Cancel",()->{voice.cancel();render();});
         chip("Stop",voice::stop);
+        View stop=suggestionRow.getChildAt(1);
         TextView status=new TextView(this);status.setTextColor(textColor);suggestionRow.addView(status);
-        voice.start(this,tamil,status::setText,result->{
+        voice.start(this,tamil,message->{
+            status.setText(message);
+            if(!voice.running()) {
+                stop.setVisibility(View.GONE);
+                chip("Retry",this::dictate);
+            }
+        },result->{
             if(target!=getCurrentInputConnection() || restricted || suggestionsRestricted || suggestionRow==null)return;
             suggestionRow.removeAllViews();
             chip("Cancel",this::render);

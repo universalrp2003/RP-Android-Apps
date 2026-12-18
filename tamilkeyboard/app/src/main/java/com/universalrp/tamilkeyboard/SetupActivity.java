@@ -25,6 +25,8 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 
 public final class SetupActivity extends Activity {
+    private final Dictation testVoice=new Dictation();
+    @Override protected void onPause(){testVoice.cancel();super.onPause();}
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         LinearLayout layout = new LinearLayout(this); layout.setOrientation(LinearLayout.VERTICAL);
@@ -58,6 +60,17 @@ public final class SetupActivity extends Activity {
                 if(android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(this))requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},112);
                 else new AlertDialog.Builder(this).setMessage("No on-device recognition service. Cloud recognition is not used.").setPositiveButton("OK",null).show();
             });layout.addView(mic);
+            TextView result=new TextView(this);
+            result.setText("Test offline speech here. Wait for Listening before speaking. Error 10 on first tap? Restart phone and test once.");
+            layout.addView(result);
+            for(boolean ta:new boolean[]{true,false}){
+                Button test=new Button(this);test.setText(ta?"Test தமிழ் • ta-IN":"Test English • en-IN");
+                test.setOnClickListener(v->{
+                    if(!testVoice.running())testVoice.start(this,ta,result::setText,text->result.setText("✓ "+text));
+                });layout.addView(test);
+            }
+            Button cancel=new Button(this);cancel.setText("Cancel voice test");
+            cancel.setOnClickListener(v->{testVoice.cancel();result.setText("Stopped");});layout.addView(cancel);
         }
         Button manage=new Button(this);manage.setText("Saved words / சேமித்த சொற்கள்");
         manage.setOnClickListener(v->{
