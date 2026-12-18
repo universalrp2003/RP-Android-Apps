@@ -1,0 +1,37 @@
+{
+  "apk_bytes": 7302951,
+  "apk_name": "RP-Smart-Announcer-v0.11.apk",
+  "apk_sha256": "200ab78185c40d7b43afc2efadacf64d29ff151733875acd655212255e7011a9",
+  "artifact_id": 17195995633,
+  "artifact_name": "RP-Smart-Announcer-0.11",
+  "artifact_sha256": "24c7cfbf4230f204d0d70e19c0974d09b1fc756a2174b43ab3712778761e10d6",
+  "authorization": "Owner requested About and notification fixes and publication everywhere.",
+  "bundle": [
+    "RP-Smart-Announcer-v0.11.apk",
+    "RP-Smart-Announcer-v0.11.apk.sha256",
+    "permissions.txt"
+  ],
+  "device_summary": "Not tested on physical hardware.",
+  "job": "verify",
+  "notes": "releases/rp-smart-announcer-v0.11.md",
+  "package": "com.universalrp.announcer",
+  "physical_device_test": false,
+  "refused_permissions": [
+    "android.permission.MANAGE_EXTERNAL_STORAGE",
+    "android.permission.INTERNET"
+  ],
+  "run": 50226079161,
+  "source": "4243fea165d57dd9e05edc69a396b848b6795810",
+  "steps": [
+    "Check and sign announcer only"
+  ],
+  "tag": "rp-smart-announcer-v0.11",
+  "title": "RP Smart Announcer 0.11",
+  "version": "0.11",
+  "version_code": 11,
+  "workflow": ".github/workflows/announcer-candidate.yml",
+  "candidate_run": 50226079161,
+  "candidate_job": 154904794090,
+  "owner_authorized": true,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d"
+}
