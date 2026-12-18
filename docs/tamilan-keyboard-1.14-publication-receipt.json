@@ -1,0 +1,50 @@
+{
+  "apk_bytes": 930482,
+  "apk_name": "Tamilan-Keyboard-v1.14.apk",
+  "apk_sha256": "22b2b23d43290bf718b0b33268431b178b3a9c378cbe397b17fe1574ad93afd3",
+  "artifact_id": 17222488282,
+  "artifact_name": "Tamilan-Keyboard-1.14-offline-signed-candidate",
+  "artifact_sha256": "e5ae6d6c947f0653d5109ca4c421f2ecee21a6dc52b515df5ab34613e44f9d32",
+  "bundle": [
+    "Tamilan-Keyboard-v1.14.apk",
+    "Tamilan-Keyboard-v1.14.apk.sha256",
+    "verification.json"
+  ],
+  "authorization": "Owner requested publication without voice and with all settings accessible from keyboard.",
+  "job": "build",
+  "notes": "releases/tamilan-keyboard-v1.14.md",
+  "package": "com.universalrp.tamilkeyboard.experimental",
+  "physical_device_test": false,
+  "run": 50286948993,
+  "source": "c8777acea6debd09dc31f4f4814e82d3708a9f7f",
+  "steps": [
+    "Test and build keyboard",
+    "Verify signed candidate, 1.14 identity and unchanged permissions",
+    "Android 8.1 signed upgrade and 75% draw-pad checks",
+    "Android 15 signed upgrade, 75% draw pad and orientation checks",
+    "Verify tested artifact"
+  ],
+  "tag": "tamilan-keyboard-v1.14",
+  "title": "Tamilan Keyboard 1.14",
+  "version": "1.14",
+  "version_code": 24,
+  "workflow": ".github/workflows/tamil-keyboard-112-smart-candidate.yml",
+  "owner_authorized": true,
+  "candidate_run": 50286948993,
+  "candidate_job": 155112465651,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "run_id": 50286948993,
+  "publish_run_id": 50290809241,
+  "bytes": 930482,
+  "asset_id": 900898660,
+  "release_id": 487828626,
+  "published_at": "2026-12-18T12:00:39Z",
+  "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.14/Tamilan-Keyboard-v1.14.apk",
+  "release_url": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.14",
+  "rebuilt": false,
+  "physical_phone_tested": false,
+  "emulator_tested": [
+    "Android 8.1",
+    "Android 15"
+  ]
+}

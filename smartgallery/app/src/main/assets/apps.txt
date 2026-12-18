@@ -14,7 +14,7 @@ System App Disabler|சிஸ்டம் செயலி முடக்கி|
 Weekly Money|வார வசூல்|https://github.com/universalrp2003/RP-Android-Apps/releases/tag/weekly-money-v1.7
 Animal Sounds|விலங்கு ஒலிகள்|https://github.com/universalrp2003/RP-Android-Apps/releases/tag/animal-sounds-v0.23
 Kurippu · Note|குறிப்பு|https://github.com/universalrp2003/RP-Android-Apps/releases/tag/kurippu-v1.4
-Tamilan Keyboard|தமிழன் விசைப்பலகை|https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.11
+Tamilan Keyboard|தமிழன் விசைப்பலகை|https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.14
 Phone to Phone|தொலைபேசி முதல் தொலைபேசி வரை|https://github.com/universalrp2003/RP-Android-Apps/releases/tag/phone-to-phone-v1.3.6
 Daily Collection|தின வசூல்|https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-collection-v1.0
 Smart File Manager|ஸ்மார்ட் கோப்பு மேலாளர்|https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.9
