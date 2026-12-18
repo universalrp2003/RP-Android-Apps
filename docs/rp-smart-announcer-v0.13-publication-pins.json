@@ -1,0 +1,33 @@
+{
+  "apk_bytes": 7984873,
+  "apk_name": "RP-Smart-Announcer-v0.13.apk",
+  "apk_sha256": "1b1caa216706687641772d6b7d2dec30875d33273519ef5df0b39b2ea16b316d",
+  "artifact_id": 17201964225,
+  "artifact_name": "RP-Smart-Announcer-0.13",
+  "artifact_sha256": "a1e2daf48b6fda69b0da028fb117a751430ed336d5593751ecdf2183ce5f9ff5",
+  "authorization": "docs/rp-smart-announcer-v0.13-publication-authorization.json",
+  "bundle": [
+    "RP-Smart-Announcer-v0.13.apk",
+    "RP-Smart-Announcer-v0.13.apk.sha256",
+    "permissions.txt"
+  ],
+  "device_summary": "Owner screenshots show version 0.13 with connected listener, dashboard and settings. Not all events verified; installed hash not independently measured.",
+  "job": "verify",
+  "notes": "releases/rp-smart-announcer-v0.13.md",
+  "package": "com.universalrp.announcer",
+  "physical_device_test": true,
+  "refused_permissions": [
+    "android.permission.MANAGE_EXTERNAL_STORAGE",
+    "android.permission.INTERNET"
+  ],
+  "run": 50242414705,
+  "source": "5a4baad3f470fc42817d3e97017a4665d3fffa65",
+  "steps": [
+    "Check and sign announcer only"
+  ],
+  "tag": "rp-smart-announcer-v0.13",
+  "title": "RP Smart Announcer 0.13",
+  "version": "0.13",
+  "version_code": 13,
+  "workflow": ".github/workflows/announcer-candidate.yml"
+}

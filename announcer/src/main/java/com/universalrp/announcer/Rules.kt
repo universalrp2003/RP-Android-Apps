@@ -119,3 +119,54 @@ fun naturalMedia(sender:String,media:String):String {
     }
     return "$sender $action".trim()
 }
+
+// Literal pairs, not regex or substrings: Gate 1 must not match Gate 10.
+fun cameraPhrase(rules: String, title: String, message: String): String? {
+    if (title.isBlank() || message.isBlank()) return null
+    for (line in rules.lineSequence()) {
+        val parts = line.split('|').map { it.trim() }
+        if (parts.size != 3 || parts.any { it.isEmpty() }) continue
+        if (parts[0].equals(title.trim(), true) && (parts[1].equals(message.trim(), true) || (parts[1].startsWith("@") && signal(message)?.name == parts[1].drop(1)))) {
+            return parts[2].take(160)
+        }
+    }
+    return null
+}
+
+enum class Signal(val en:String,val ta:String,val pattern:String) {
+    PERSON("Person detected","ஒருவர் தென்படுகிறார்","(?:person|human|human shape) detected|someone is approaching"),
+    MOTION("Motion detected","அசைவு தெரிகிறது","(?:motion|movement) detected"),
+    VEHICLE("Vehicle detected","வாகனம் தெரிகிறது","vehicle detected"),
+    OFFLINE("Camera offline","கேமரா இணைப்பு துண்டிக்கப்பட்டது","(?:camera |device )?(?:is )?(?:offline|disconnected)"),
+    ONLINE("Camera back online","கேமரா மீண்டும் இணைந்தது","(?:camera |device )?(?:is )?(?:back )?online"),
+    STORAGE("Memory card error","நினைவக அட்டை பிழை","(?:memory|sd) card error"),
+    FULL("Storage full","சேமிப்பிடம் நிரம்பியது","storage (?:is )?full"),
+    POWER("Low battery","மின்கலம் குறைவு","low battery|battery (?:is )?low"),
+    RECORD("Recording failed","பதிவு தோல்வி","recording (?:failed|failure)"),
+    TAMPER("Camera tampering","கேமராவில் தலையீடு","camera tampering(?: detected)?")
+}
+private val signals = Signal.entries.associateWith { Regex("(?:${it.pattern})[.!]?(?: at [0-9: ]+(?:am|pm)?)?", RegexOption.IGNORE_CASE) }
+fun signal(body:String) = signals.entries.firstOrNull { it.value.matches(body.trim()) }?.key
+fun safeField(value:String) = value.isNotBlank() && value.length<=160 && value.none { it in "|\r\n" }
+fun sceneAllows(scene:Int,member:Boolean,camera:Boolean,priority:Int,family:Boolean,headset:Boolean) = when(scene) {
+    0 -> true
+    1 -> member || camera || family
+    2 -> member || priority>=2
+    3 -> member || priority==3
+    4 -> camera && member
+    5 -> headset
+    else -> false
+}
+internal class Burst {
+    private val seen = mutableSetOf<Pair<Long,Int>>()
+    var photos = 0
+    val count get() = seen.size
+    fun add(time:Long, text:String) {
+        if (count<100 && seen.add(time to text.hashCode()) && text.trim().removePrefix("📷").trim().equals("Photo",true)) photos++
+    }
+    fun summary(heading:String,ta:Boolean):String {
+        val messages=count-photos
+        return listOf(heading, if(messages==0) "" else if(ta) "$messages செய்திகள்" else if(messages==1) "1 message" else "$messages messages",
+            if(photos==0) "" else if(ta) "$photos படங்கள்" else if(photos==1) "1 photo" else "$photos photos").filter { it.isNotBlank() }.joinToString(". ")
+    }
+}

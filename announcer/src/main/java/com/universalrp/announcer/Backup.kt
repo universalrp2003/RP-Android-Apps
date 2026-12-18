@@ -4,9 +4,9 @@ import android.content.Context
 import org.json.JSONObject
 
 private fun setting(key:String)=when {
-    key.matches(Regex("(label|sender|alias|names|word|phrase|rules|people|pronounce):.+|(name|alias)[0-9]+|custom[0-9]+[A-Z_]+(true|false)"))->"text"
+    key.matches(Regex("(cameraRules|label|sender|alias|names|word|phrase|rules|people|pronounce):.+|(name|alias)[0-9]+|custom[0-9]+[A-Z_]+(true|false)"))->"text"
     key.matches(Regex("(profile|mode|priority):.+|profile|start|end|stopWhen|count|delay[0-9]+"))->"number"
-    key.matches(Regex("(allow|normalOff|locked|groups|hide|family):.+|speech|night|summary|privateRoute|offOnly|enabled[0-9]+|(nightPass)?[0-9]+[A-Z_]+"))->"switch"
+    key.matches(Regex("(scene[1-4]|bundle|cameraOnly|cameraLocked|allow|normalOff|locked|groups|hide|family):.+|tapoHealth|speech|night|summary|privateRoute|offOnly|enabled[0-9]+|(nightPass)?[0-9]+[A-Z_]+"))->"switch"
     else->null
 }
 fun Context.exportRules()=JSONObject().put("announcer",1).put("rules",JSONObject(prefs.all.filterKeys{setting(it)!=null})).toString()

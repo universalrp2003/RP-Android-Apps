@@ -49,6 +49,11 @@ class Speaker(private val ctx:Context,private val result:((String)->Unit)?=null)
         if(tts.speak(text,TextToSpeech.QUEUE_ADD,params,id)==TextToSpeech.SUCCESS)return "Queued for speech"
         completion.onError(id);return "TTS error"
     }
+    fun voiceStatus():String {
+        if (!ready) return "TTS not ready / தயாரில்லை"
+        val languages = tts.voices.orEmpty().filterNot { it.isNetworkConnectionRequired }.map { it.locale.language }
+        return listOf("ta", "en").joinToString(" • ") { "$it: " + if(it in languages) "✓" else "—" }
+    }
     fun stop(){current="";completion.clear();tts.stop()}
     fun close(){stop();tts.shutdown()}
 }
@@ -71,11 +76,12 @@ class Listener:NotificationListenerService(){
     }
     private val recent=mutableMapOf<String,Pair<Int,Long>>()
     private var gate=Gate()
+    private val bursts=mutableMapOf<Pair<String,String>,Burst>()
     private val photos=mutableMapOf<String,Runnable>()
     private val handler=Handler(Looper.getMainLooper())
     private val pending=mutableMapOf<Int,Runnable>()
     private val changes=android.content.SharedPreferences.OnSharedPreferenceChangeListener{_,_->reset()}
-    private fun reset(){delivery.clear();if(!prefs.getBoolean("diagnostics",false))diagnostics.value=emptyList();handler.removeCallbacksAndMessages(null);pending.clear();photos.clear();gate=Gate();voice?.stop()}
+    private fun reset(){delivery.clear();if(!prefs.getBoolean("diagnostics",false))diagnostics.value=emptyList();handler.removeCallbacksAndMessages(null);pending.clear();photos.clear();bursts.clear();gate=Gate();voice?.stop()}
     override fun onListenerConnected(){connected.value=true;refreshMonitor();state.value="Connected";voice?.close();delivery.clear();voice=Speaker(this){delivery.finished(it)};prefs.registerOnSharedPreferenceChangeListener(changes)}
     override fun onListenerDisconnected(){closeListener();state.value="Disconnected • reopen to retry"
         runCatching{NotificationListenerService.requestRebind(android.content.ComponentName(this,Listener::class.java))}}
@@ -89,6 +95,7 @@ class Listener:NotificationListenerService(){
         if(!prefs.getBoolean("on",false)||!prefs.getBoolean("allow:$pkg",false))return false
         val hour=java.time.LocalTime.now().hour
         val reason=when {
+            !sceneOK(pkg)->"Profile"
             !matchesProfile(pkg)->"Screen or audio profile"
             System.currentTimeMillis()<prefs.getLong("mute",0)->"Muted"
             !nightPass && prefs.getBoolean("night",false) && quiet(hour,prefs.getInt("start",22),prefs.getInt("end",6))->"Quiet hours"
@@ -102,8 +109,37 @@ class Listener:NotificationListenerService(){
         if(!prefs.getBoolean("allow:$pkg",false)||!prefs.getBoolean("on",false)||System.currentTimeMillis()-sbn.postTime>60000)return
         val n=sbn.notification
         if(n.flags and Notification.FLAG_GROUP_SUMMARY!=0)return
+        if (pkg==Learn.target && isCamera(pkg) && pkg!=TAPO && n.flags and Notification.FLAG_ONGOING_EVENT==0) {
+            Learn.capture(n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty(),
+                n.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty())
+            return
+        }
+        if(!sceneOK(pkg))return
         if(getSystemService(android.app.NotificationManager::class.java).currentInterruptionFilter!=android.app.NotificationManager.INTERRUPTION_FILTER_ALL)return
         if(pkg!=TAPO && n.flags and Notification.FLAG_ONGOING_EVENT!=0)return
+        if(pkg != TAPO && prefs.getBoolean("cameraOnly:$pkg", false)) {
+            if (!enabled(pkg)) return
+            val title = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+            val body = n.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+            val rules = prefs.getString("cameraRules:$pkg", "").orEmpty()
+            val phrase = cameraPhrase(rules, title, body) ?: run {
+                report(pkg, "No exact camera rule")
+                return
+            }
+            fun safeToSpeak() = !getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked ||
+                (!interactive() && prefs.getBoolean("cameraLocked:$pkg", false))
+            if (!safeToSpeak()) { report(pkg, "Skipped • camera locked"); return }
+            val now = SystemClock.elapsedRealtime()
+            val hash = phrase.hashCode()
+            if (recent[pkg]?.let { it.first == hash && now - it.second < 15000 } == true) return
+            recent[pkg] = hash to now
+            delivery.add(Job(pkg, prefs.getInt("priority:$pkg", 1)) {
+                if (!enabled(pkg) || !safeToSpeak() || !prefs.getBoolean("cameraOnly:$pkg", false) ||
+                    rules != prefs.getString("cameraRules:$pkg", "")) "Skipped • settings changed"
+                else voice?.speak(phrase, prefs.getBoolean("speech", true), pkg) ?: "Disconnected"
+            })
+            return
+        }
         val counts=getSharedPreferences("nightCount",0)
         val night=prefs.getBoolean("night",false) && prefs.getBoolean("summary",false)
         if(night && pkg!=TAPO && quiet(java.time.LocalTime.now().hour,prefs.getInt("start",22),prefs.getInt("end",6))){
@@ -158,7 +194,7 @@ class Listener:NotificationListenerService(){
             val now=SystemClock.elapsedRealtime()
             val hash=31*msg.hashCode()+(last?.timestamp?.hashCode()?:0)
             if(recent[pkg]?.let{it.first==hash && now-it.second<15000}==true){report(pkg,"Duplicate skipped");return}
-            fun deliver(){
+            fun deliver(output:String=msg){
                 recent[pkg]=hash to SystemClock.elapsedRealtime()
                 val total=counts.getInt("n",0)
                 val summary=if(night && total>0 && System.currentTimeMillis()-counts.getLong("last",0)<86400000L){
@@ -166,10 +202,23 @@ class Listener:NotificationListenerService(){
                 }else ""
                 val priority=if(policy=="urgent")3 else if(n.category=="missed_call")2 else prefs.getInt("priority:$pkg",1)
                 delivery.add(Job(pkg,priority){
-                    if(!enabled(pkg)||effective(pkg)!=base)"Skipped • settings changed" else voice?.speak((summary+msg).take(3900),ta,pkg)?.also{if(it=="Queued for speech" && total>0)counts.edit().clear().apply()}?:"Disconnected"
+                    if(!enabled(pkg)||effective(pkg)!=base)"Skipped • settings changed" else voice?.speak((summary+output).take(3900),ta,pkg)?.also{if(it=="Queued for speech" && total>0)counts.edit().clear().apply()}?:"Disconnected"
                 })
             }
-            if(whatsapp && mode>=2 && photoUpdate(source)){
+            if(whatsapp && mode>=2 && prefs.getBoolean("bundle:$pkg",false) && policy!="urgent" &&
+                taught==null && keyword.isBlank() && title.isNotBlank() && sender.isNotBlank() && msg!=app && !group){
+                val key=pkg to title
+                val existing=bursts[key]
+                if(existing!=null){existing.add(last?.timestamp?:sbn.postTime,source);return}
+                if(bursts.size>=24)return
+                val burst=Burst()
+                burst.add(last?.timestamp?:sbn.postTime,source)
+                bursts[key]=burst
+                handler.postDelayed({
+                    bursts.remove(key)
+                    if(enabled(pkg) && effective(pkg)==base) deliver(if(burst.count==1)msg else burst.summary(listOf(heading,sender).filter{it.isNotBlank()}.joinToString(". "),ta))
+                },4000)
+            }else if(whatsapp && mode>=2 && photoUpdate(source)){
                 val key=sbn.key+":"+title.hashCode()
                 photos.remove(key)?.let{handler.removeCallbacks(it)}
                 val task=Runnable{
@@ -183,7 +232,22 @@ class Listener:NotificationListenerService(){
             return
         }
         val fields=listOf(Notification.EXTRA_TITLE,Notification.EXTRA_TEXT,Notification.EXTRA_BIG_TEXT,Notification.EXTRA_SUB_TEXT).mapNotNull{n.extras.getCharSequence(it)?.take(500)?.toString()}
-        val event=classify(sbn.packageName,fields)?:run{state.value="Tapo • unrecognised event";return}
+        val event=classify(sbn.packageName,fields)
+        if(event==null){
+            if(prefs.getBoolean("tapoHealth",false) && enabled(pkg)){
+                val kind=fields.mapNotNull {signal(it)}.distinct().singleOrNull()
+                val index=matchCamera(List(prefs.getInt("count",3)){prefs.getString("name$it","").orEmpty()},fields)
+                if(kind!=null && kind.ordinal>=Signal.OFFLINE.ordinal && index!=null && prefs.getBoolean("enabled$index",true)){
+                    val ta=prefs.getBoolean("speech",true)
+                    val name=prefs.getString("alias$index","").orEmpty().ifBlank{prefs.getString("name$index","").orEmpty()}
+                    val line="$name. ${if(ta)kind.ta else kind.en}"
+                    delivery.add(Job(pkg,prefs.getInt("priority:$pkg",2)){
+                        if(enabled(pkg)) voice?.speak(line,ta,pkg)?:"Disconnected" else "Skipped"
+                    });return
+                }
+            }
+            state.value="Tapo • unrecognised event";return
+        }
         val slot=matchCamera(List(prefs.getInt("count",3)){prefs.getString("name$it","").orEmpty()},fields)?:run{found.value=discovered(fields).orEmpty();state.value="${event.en} • check camera name";return}
         if(!prefs.getBoolean("enabled$slot",true)||!prefs.getBoolean("$slot$event",event==Event.PERSON))return
         val pass=prefs.getBoolean("nightPass$slot$event",false)
