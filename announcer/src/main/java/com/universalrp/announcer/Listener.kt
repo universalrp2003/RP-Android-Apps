@@ -104,6 +104,29 @@ class Listener:NotificationListenerService(){
         if(n.flags and Notification.FLAG_GROUP_SUMMARY!=0)return
         if(getSystemService(android.app.NotificationManager::class.java).currentInterruptionFilter!=android.app.NotificationManager.INTERRUPTION_FILTER_ALL)return
         if(pkg!=TAPO && n.flags and Notification.FLAG_ONGOING_EVENT!=0)return
+        if(pkg != TAPO && prefs.getBoolean("cameraOnly:$pkg", false)) {
+            if (!enabled(pkg)) return
+            val title = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+            val body = n.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+            val rules = prefs.getString("cameraRules:$pkg", "").orEmpty()
+            val phrase = cameraPhrase(rules, title, body) ?: run {
+                report(pkg, "No exact camera rule")
+                return
+            }
+            fun safeToSpeak() = !getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked ||
+                (!interactive() && prefs.getBoolean("cameraLocked:$pkg", false))
+            if (!safeToSpeak()) { report(pkg, "Skipped • camera locked"); return }
+            val now = SystemClock.elapsedRealtime()
+            val hash = phrase.hashCode()
+            if (recent[pkg]?.let { it.first == hash && now - it.second < 15000 } == true) return
+            recent[pkg] = hash to now
+            delivery.add(Job(pkg, prefs.getInt("priority:$pkg", 1)) {
+                if (!enabled(pkg) || !safeToSpeak() || !prefs.getBoolean("cameraOnly:$pkg", false) ||
+                    rules != prefs.getString("cameraRules:$pkg", "")) "Skipped • settings changed"
+                else voice?.speak(phrase, prefs.getBoolean("speech", true), pkg) ?: "Disconnected"
+            })
+            return
+        }
         val counts=getSharedPreferences("nightCount",0)
         val night=prefs.getBoolean("night",false) && prefs.getBoolean("summary",false)
         if(night && pkg!=TAPO && quiet(java.time.LocalTime.now().hour,prefs.getInt("start",22),prefs.getInt("end",6))){

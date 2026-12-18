@@ -63,7 +63,7 @@ class MainActivity:ComponentActivity(){
     }
     @Composable private fun About(tamil:Boolean){
         fun text(en:String,ta:String)=if(tamil)ta else en
-        Text("RP Smart Announcer • 0.11",style=MaterialTheme.typography.titleLarge)
+        Text("RP Smart Announcer • 0.12",style=MaterialTheme.typography.titleLarge)
         Text(text("Created by","உருவாக்கியவர்")+" • Rameshprathap R – RP Ideas")
         Text(text("Grant notification access, choose apps in Apps and start announcements. Set screen rules, quiet hours, family reading modes and Tapo camera aliases. Stop clears pending speech but does not revoke Android access. Review is optional. Sensitive filters can miss private text.","அறிவிப்பு அணுகலை வழங்கி, செயலிகளைத் தேர்ந்து வாசிப்பைத் தொடங்கவும். திரை, அமைதி நேரம், குடும்பம் மற்றும் கேமரா விதிகளை அமைக்கலாம். நிறுத்தினாலும் Android அனுமதி நீங்காது. தனிப்பட்ட தகவல்கள் வாசிக்கப்படலாம்."))
         Text("GPL-3.0 • Android 8+")
@@ -117,21 +117,24 @@ class MainActivity:ComponentActivity(){
         var vol by remember{mutableFloatStateOf(prefs.getFloat("volume",1f))}
         Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){Column(Modifier.safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
             Text("அறிவிப்பான்",style=MaterialTheme.typography.headlineMedium,color=MaterialTheme.colorScheme.primary)
-            Text("RP Smart Announcer • 0.11")
+            Text("RP Smart Announcer • 0.12")
             Row{TextButton({ta=!ta;prefs.edit().putBoolean("ta",ta).apply()}){Text(tr("தமிழ்","English"))};Text(if(online)"● Listener connected" else "○ Listener disconnected",Modifier.padding(10.dp))}
             if(!online){
                 if(granted)OutlinedButton({reconnect()}){Text(tr("Access granted • Retry connection","அணுகல் உள்ளது • மீண்டும் இணை"))}
                 else Text(tr("Access not granted • see Home → Notification access","அணுகல் இல்லை • முகப்பு → அறிவிப்பு அணுகல்"))
             }
             var page by remember{mutableIntStateOf(0)}
-            ScrollableTabRow(page,edgePadding=0.dp){listOf(tr("Home","முகப்பு"),tr("Apps","செயலிகள்"),"Tapo",tr("Review","பதிவு"),tr("About","பற்றி")).forEachIndexed{i,t->Tab(page==i,{page=i},text={Text(t)})}}
+            ScrollableTabRow(page,edgePadding=0.dp){listOf(tr("Home","முகப்பு"),tr("Apps","செயலிகள்"),tr("Cameras","கேமராக்கள்"),tr("Review","பதிவு"),tr("About","பற்றி")).forEachIndexed{i,t->Tab(page==i,{page=i},text={Text(t)})}}
+            if(page==0 || page==4) GuideButton(ta)
             if(page==0)Text(status,color=MaterialTheme.colorScheme.primary)
             if(page==0){
             Text(tr("Android grants broad notification access. Only enabled apps are processed. Speech goes to Android TTS and can be overheard. Sensitive filters are imperfect. Keep private apps off. Optional local spoken history in Review. Keep Tapo alerts enabled.","Android அனைத்து அறிவிப்புகளுக்கும் அணுகல் தரும். தேர்ந்தெடுத்த செயலிகள் மட்டும் Android குரல் மூலம் வாசிக்கப்படும். தனிப்பட்ட தகவல்களை மற்றவர்கள் கேட்கலாம். ரகசிய செயலிகளைத் தேர்ந்தெடுக்க வேண்டாம். வாசித்த பதிவுகள் விருப்பத்தேர்வு."))
             OutlinedButton({runCatching{startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}.onFailure{state.value="Open Notification access in Settings"}}){Text(tr("Notification access","அறிவிப்பு அணுகல்"))}
             MonitorControls(ta)
+            GuideButton(ta,4)
             toggle("on",tr("Speak selected apps","தேர்ந்தெடுத்த அறிவிப்புகளை வாசி"))
             if(granted && !online)Text("If retry fails, open Notification access and switch Announcer off and on. On HyperOS allow background autostart and unrestricted battery use.")
+            GuideButton(ta,3)
             routing()
             toggle("summary","Quiet hours count with next eligible non-camera alert")
             if(android.os.Build.VERSION.SDK_INT>=33){
@@ -143,6 +146,7 @@ class MainActivity:ComponentActivity(){
             choices("stopWhen",tr("During speech","வாசிக்கும்போது"),listOf(tr("Continue","தொடர்"),tr("Stop on wake","திரை ஒளிர்ந்தால் நிறுத்து"),tr("Stop on unlock","பூட்டைத் திறந்தால் நிறுத்து")),0)
             Text(tr("For locked messages: Apps → Configure → Normal reading with screen off. Quiet hours still apply.","பூட்டிய திரையில் வாசிக்க: செயலிகள் → அமைப்புகள். அமைதி நேரம் பொருந்தும்."))
             toggle("speech",tr("Tamil voice (off: English)","தமிழ் குரல் (இல்லையெனில் ஆங்கிலம்)"),true)
+            GuideButton(ta,5)
             toggle("night",tr("Quiet hours","அமைதி நேரம்"))
             listOf("start" to 22,"end" to 6).forEach{(k,default)->
                 var hour by remember{mutableIntStateOf(prefs.getInt(k,default))}
@@ -171,16 +175,19 @@ class MainActivity:ComponentActivity(){
                     var allowed by remember{mutableStateOf(prefs.getBoolean("allow:$pkg",false))}
                     Row{val icon by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null,pkg){value=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){runCatching{packageManager.getApplicationIcon(pkg).toBitmap(84,84).asImageBitmap()}.getOrNull()}};icon?.let{Image(it,null,Modifier.size(38.dp).padding(4.dp))};Column(Modifier.weight(1f)){Text(label);Text(pkg,style=MaterialTheme.typography.bodySmall)};Switch(allowed,{allowed=it;prefs.edit().putString("label:$pkg",label).putBoolean("allow:$pkg",it).apply()})}
                     var editing by remember{mutableStateOf(false)}
+                    if(allowed && prefs.getBoolean("cameraOnly:$pkg",false)) Text(tr("Camera rules active • only timing and priority apply here","கேமரா விதிகள் இயங்குகின்றன • நேரமும் முன்னுரிமையும் மட்டும் இங்கு பொருந்தும்"))
                     if(allowed)TextButton({editing=true}){Text(tr("Configure","அமைப்புகள்"))}
                     if(allowed && editing)androidx.compose.ui.window.Dialog(onDismissRequest={editing=false}){
                         Surface(shape=MaterialTheme.shapes.large){Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                         Text(label,style=MaterialTheme.typography.titleLarge)
+                        GuideButton(ta,2)
                         routing(pkg)
                         toggle("hide:$pkg",tr("Omit app name with sender","செயலி பெயரைத் தவிர்"))
                         var mode by remember{mutableIntStateOf(prefs.getInt("mode:$pkg",0))}
                         Row(Modifier.horizontalScroll(rememberScrollState())){listOf("App","Title","Smart","Full","Smart Full").forEachIndexed{i,title->FilterChip(mode==i,{mode=i;prefs.edit().putInt("mode:$pkg",i).apply()},{Text(title)})}}
                         input("pronounce:$pkg","Tamil app name • வாட்ஸ்அப் / ஜிமெயில் / அமேசான்")
                         if(mode>0){
+                            GuideButton(ta,7)
                             toggle("family:$pkg","Family • unknown: app only, unknown groups: silent")
                             Text("Exact notification title or group. Full uses app mode; urgent raises priority. Choose Full above for full messages.")
                             Text(tr("Private messages may be heard by others, even while locked.","பூட்டிய நிலையிலும் பிறர் தனிப்பட்ட செய்திகளைக் கேட்கலாம்."))
@@ -204,6 +211,7 @@ class MainActivity:ComponentActivity(){
                 Button({authenticate()}){Text("Unlock Review")}
                 TextButton({Review.clear(this@MainActivity);prefs.edit().putBoolean("bio",false).apply();recreate()}){Text("Erase all history and remove lock")}
             }else if(page==3){
+                GuideButton(ta,10)
                 if(android.os.Build.VERSION.SDK_INT>=28)toggle("bio","Require biometrics on return • enroll first")
                 choices("expiry","Expire spoken history",listOf("Count only","1 day","7 days","30 days"),0)
                 toggle("diagnostics",tr("Session diagnostics • no message text","நிகழ்வு விவரங்கள் • செய்தி உரையின்றி"))
@@ -239,7 +247,7 @@ class MainActivity:ComponentActivity(){
                                 TextButton({Review.write(this@MainActivity,Review.rows(this@MainActivity).filterNot{it.getString("id")==item.getString("id")})}){Text("Delete")}
                             }
                             Row{listOf("Correct","Incorrect").forEach{result->FilterChip(item.optString("feedback")==result,{Review.mark(this@MainActivity,item.getString("id"),result)},{Text(result)})}}
-                            if(pkg!=TAPO){
+                            if(pkg!=TAPO && !prefs.getBoolean("cameraOnly:$pkg",false)){
                                 var teach by remember{mutableStateOf(false)}
                                 TextButton({teach=!teach}){Text("Teach • keyword rule")}
                                 if(teach){
@@ -250,11 +258,18 @@ class MainActivity:ComponentActivity(){
                                     TextButton({state.value=speaker.speak(phrase,tamil)},enabled=phrase.isNotBlank()){Text("Preview correction")}
                                     Button({val old=prefs.getString("rules:$pkg","").orEmpty();prefs.edit().putString("rules:$pkg","${word.trim()}=${phrase.trim()}\n$old".trimEnd()).apply();teach=false;state.value="Rule saved"},enabled=word.isNotBlank() && phrase.isNotBlank() && '=' !in word && '\n' !in word && '\n' !in phrase){Text("Save rule")}
                                 }
-                            }else Text("Edit custom phrases in Tapo")
+                            }else Text("Edit custom phrases in Cameras")
                         }}
                     }}
                 }
             }else{
+            var other by remember { mutableStateOf(false) }
+            Row {
+                FilterChip(!other, { other=false }, { Text("Tapo") })
+                FilterChip(other, { other=true }, { Text(tr("Other apps","மற்ற செயலிகள்")) })
+            }
+            if (other) OtherCameras(ta) else {
+            GuideButton(ta,8)
             toggle("allow:$TAPO",tr("Enable Tapo","Tapo அறிவிப்புகள்"))
             routing(TAPO)
             var count by remember{mutableIntStateOf(prefs.getInt("count",3))}
@@ -294,6 +309,7 @@ class MainActivity:ComponentActivity(){
                 var delay by remember{mutableIntStateOf(prefs.getInt("delay$slot",30))}
                 Text(tr("Repeat delay","இடைவெளி")+" • $delay s")
                 Slider(delay.toFloat(),{delay=it.toInt();prefs.edit().putInt("delay$slot",delay).apply()},valueRange=5f..180f,steps=34)
+                GuideButton(ta,9)
                 Event.entries.forEach{e->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){
                     toggle("$slot$e",tr(e.en,e.ta),e==Event.PERSON)
                     toggle("nightPass$slot$e",tr("Allow during quiet hours","அமைதி நேரத்திலும் அனுமதி"))
@@ -303,7 +319,46 @@ class MainActivity:ComponentActivity(){
                 }}}
             }
             }
+            }
             Text("Rameshprathap R – RP Ideas")
         }}
+    }
+
+    @Composable private fun OtherCameras(ta: Boolean) {
+        fun tr(en:String, tamil:String) = if (ta) tamil else en
+        GuideButton(ta,12)
+        Text(tr("Enable your camera app in Apps first. Select it below.", "முதலில் செயலிகள் பகுதியில் கேமரா செயலியை இயக்கி இங்கே தேர்ந்தெடுக்கவும்."))
+        var selected by remember { mutableStateOf("") }
+        prefs.all.filter { it.key.startsWith("allow:") && it.value == true }.keys.sorted().forEach { key ->
+            val pkg = key.removePrefix("allow:")
+            if (pkg != TAPO) FilterChip(selected == pkg, { selected = pkg }, {
+                Text("${prefs.getString("label:$pkg", pkg)} • $pkg")
+            })
+        }
+        if (selected.isEmpty()) return
+        key(selected) {
+            val pkg = selected
+            val ruleKey = "cameraRules:$pkg"
+            var rules by remember { mutableStateOf(prefs.getString(ruleKey, "").orEmpty()) }
+            var title by remember { mutableStateOf("") }
+            var body by remember { mutableStateOf("") }
+            Text(tr("One exact rule per line: title | message | spoken phrase. First match wins.","வரிக்கு ஒரு விதி: தலைப்பு | செய்தி | வாசகம். முதல் பொருத்தம் மட்டும்."))
+            Text(tr("Gate | Person detected | Someone at the gate", "Gate | Person detected | வாசலில் ஒருவர்"))
+            OutlinedTextField(rules, {
+                rules = it.take(8000)
+                prefs.edit().putString(ruleKey, rules).apply()
+            }, Modifier.fillMaxWidth(), minLines=3, label={Text(tr("Camera rules", "கேமரா விதிகள்"))})
+            Text(tr("When enabled, replaces ordinary reading and family rules. Unmatched alerts are silent. Keep original alerts on.", "இயக்கினால் வழக்கமான வாசிப்பு, குடும்ப விதிகளுக்குப் பதில் இவை பொருந்தும். பொருந்தாதவை வாசிக்கப்படாது. அசல் அறிவிப்புகளை இயக்கி வைக்கவும்."))
+            toggle("cameraOnly:$pkg",tr("Use fixed phrases only", "நிலையான வாசகங்கள் மட்டும்"))
+            toggle("cameraLocked:$pkg",tr("Speak while locked with screen off", "பூட்டித் திரை அணைந்தாலும் வாசி"))
+            routing(pkg)
+            OutlinedTextField(title,{title=it},label={Text(tr("Test title", "சோதனைத் தலைப்பு"))})
+            OutlinedTextField(body,{body=it},label={Text(tr("Test message", "சோதனைச் செய்தி"))})
+            val result = cameraPhrase(rules,title,body)
+            Text(result ?: tr("No exact match", "பொருத்தம் இல்லை"))
+            Button({ result?.let { state.value=speaker.speak(it,prefs.getBoolean("speech",true)) } }, enabled=result!=null) {
+                Text(tr("Preview phrase", "மாதிரி வாசிப்பு"))
+            }
+        }
     }
 }

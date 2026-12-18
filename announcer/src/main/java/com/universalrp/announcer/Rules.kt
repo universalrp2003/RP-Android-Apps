@@ -119,3 +119,16 @@ fun naturalMedia(sender:String,media:String):String {
     }
     return "$sender $action".trim()
 }
+
+// Literal pairs, not regex or substrings: Gate 1 must not match Gate 10.
+fun cameraPhrase(rules: String, title: String, message: String): String? {
+    if (title.isBlank() || message.isBlank()) return null
+    for (line in rules.lineSequence()) {
+        val parts = line.split('|').map { it.trim() }
+        if (parts.size != 3 || parts.any { it.isEmpty() }) continue
+        if (parts[0].equals(title.trim(), true) && parts[1].equals(message.trim(), true)) {
+            return parts[2].take(160)
+        }
+    }
+    return null
+}
