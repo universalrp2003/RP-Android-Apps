@@ -7,6 +7,10 @@ for lang, voice, phrase in [('en','en','Hello, how are you today?'),('ta','ta','
         audio=np.frombuffer(w.readframes(w.getnframes()),dtype='<i2').astype('float32')/32768
         rate=w.getframerate()
     model=sherpa_onnx.OfflineRecognizer.from_whisper(encoder=base+'encoder.int8.onnx', decoder=base+'decoder.int8.onnx',tokens=base+'tokens.txt',language=lang,task='transcribe',num_threads=3)
-    stream=model.create_stream();stream.accept_waveform(rate,audio);model.decode_stream(stream)
-    print('::notice::Synthetic '+(lang or 'auto')+' → '+stream.result.text)
-    assert stream.result.text.strip()
+    for limit in ([6,24] if lang=='ta' else [6]):
+        stream=model.create_stream()
+        stream.set_option('max_tokens_per_second',str(limit))
+        stream.accept_waveform(rate,audio)
+        model.decode_stream(stream)
+        print(f'::notice::Synthetic {lang or "auto"} {limit}/s → {stream.result.text}')
+        assert stream.result.text.strip()

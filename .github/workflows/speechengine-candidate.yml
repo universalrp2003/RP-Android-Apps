@@ -1,4 +1,4 @@
-name: RP Speech Recognition Engine 0.2 candidate (no publication)
+name: RP Speech Recognition Engine 0.3 candidate (no publication)
 on:
   push:
     branches: ["arena/**"]
@@ -30,28 +30,28 @@ jobs:
           set -o pipefail
           bash speechengine/model.sh
           sudo apt-get update -qq && sudo apt-get install -y espeak-ng
-          python3 -m pip install sherpa-onnx==1.12.40 numpy
+          python3 -m pip install sherpa-onnx==2.0.4 numpy
           python3 speechengine/smoke.py
           gradle :speechengine:testDebugUnitTest :speechengine:assembleRelease :speechengine:lintDebug --no-daemon --max-workers=2 --continue 2>&1 | tee /tmp/gallery.log
           mkdir -p /tmp/gallery
-          cp speechengine/build/outputs/apk/release/*.apk /tmp/gallery/RP-Speech-Recognition-Engine-v0.2.apk
+          cp speechengine/build/outputs/apk/release/*.apk /tmp/gallery/RP-Speech-Recognition-Engine-v0.3.apk
           cd /tmp/gallery
           tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
-          "$tools/apksigner" verify --print-certs RP-Speech-Recognition-Engine-v0.2.apk | grep -i '7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d'
-          "$tools/aapt" dump permissions RP-Speech-Recognition-Engine-v0.2.apk > permissions.txt
+          "$tools/apksigner" verify --print-certs RP-Speech-Recognition-Engine-v0.3.apk | grep -i '7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d'
+          "$tools/aapt" dump permissions RP-Speech-Recognition-Engine-v0.3.apk > permissions.txt
           if grep -E 'android.permission.MANAGE_EXTERNAL_STORAGE' permissions.txt; then exit 1; fi
-          unzip -Z1 RP-Speech-Recognition-Engine-v0.2.apk > entries.txt
+          unzip -Z1 RP-Speech-Recognition-Engine-v0.3.apk > entries.txt
           grep -q android.permission.RECORD_AUDIO permissions.txt
           ! grep -q android.permission.INTERNET permissions.txt
           grep -q assets/whisper/tiny-decoder.int8.onnx entries.txt
           grep -q assets/whisper/base-decoder.int8.onnx entries.txt
           if grep -E "assets/(voices/|tiny-)" entries.txt; then exit 1; fi
           rm entries.txt
-          sha256sum RP-Speech-Recognition-Engine-v0.2.apk > RP-Speech-Recognition-Engine-v0.2.apk.sha256
-          echo "::notice::$(cat RP-Speech-Recognition-Engine-v0.2.apk.sha256) $(stat -c %s RP-Speech-Recognition-Engine-v0.2.apk) bytes"
+          sha256sum RP-Speech-Recognition-Engine-v0.3.apk > RP-Speech-Recognition-Engine-v0.3.apk.sha256
+          echo "::notice::$(cat RP-Speech-Recognition-Engine-v0.3.apk.sha256) $(stat -c %s RP-Speech-Recognition-Engine-v0.3.apk) bytes"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: RP-Speech-Recognition-Engine-0.2
+          name: RP-Speech-Recognition-Engine-0.3
           path: /tmp/gallery/
           retention-days: 14
       - if: failure()

@@ -7,7 +7,7 @@ plugins {
 val stableKeystore = rootProject.file("ci-keystore/release.p12")
 val releaseStorePassword = System.getenv("RP_RELEASE_KEYSTORE_PASSWORD")
 
-val sherpaOnnxVersion = "1.12.23"
+val sherpaOnnxVersion = "2.0.4"
 val sherpaOnnxAarName = "sherpa-onnx-$sherpaOnnxVersion.aar"
 val sherpaOnnxAar = layout.projectDirectory.file("libs/$sherpaOnnxAarName")
 
@@ -22,7 +22,7 @@ val downloadSherpaOnnxAar by tasks.registering {
         ant.withGroovyBuilder {
             "get"("src" to url, "dest" to dest, "usetimestamp" to true)
         }
-        check(MessageDigest.getInstance("SHA-256").digest(dest.readBytes()).joinToString(""){"%02x".format(it)} == "67aa920e08c6fb6d784009ae8c58f8a151c59041bdf77fd90bbbe56eb9522975")
+        check(MessageDigest.getInstance("SHA-256").digest(dest.readBytes()).joinToString(""){"%02x".format(it)} == "1a0408dd0b315e20c2f7a340476c56e5581e923f44e0dc38e9f7750640905efc")
         if (!dest.exists() || dest.length() <= 1_000_000L) {
             throw GradleException("Failed to download sherpa-onnx AAR from $url")
         }
@@ -41,8 +41,8 @@ android {
         minSdk = 26
         ndk { abiFilters.add("arm64-v8a") }
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2"
+        versionCode = 3
+        versionName = "0.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
