@@ -1,8 +1,10 @@
 # RP-Android-Apps (RP Ideas) — Official Open-Source Tamil & English Android Apps
 
+[About the apps · செயலிகள் பற்றி](docs/apps-about.md) · [Latest public release](https://github.com/universalrp2003/RP-Android-Apps/releases/latest) · [All releases](https://github.com/universalrp2003/RP-Android-Apps/releases)
+
 ## Current releases and updates
 
-- **Smart Gallery 0.9** — [Download APK](https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-gallery-v0.9/Smart-Gallery-v0.9.apk) · [Complete English and Tamil guide](releases/smart-gallery-v0.7.md) · [Source](smartgallery/)
+- **Smart Gallery 0.10** — [Download APK](https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-gallery-v0.10/Smart-Gallery-v0.10.apk) · [Complete English and Tamil guide](releases/smart-gallery-v0.7.md) · [Source](smartgallery/)
 
 - **Smart File Manager 0.10** — Home vault, optional built-in viewers, storage analyser, duplicate finder, Top 10 and encrypted ZIPs. [Release](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.10) · [Notes and source](docs/smart-file-manager.md).
 - **Daily Collection 1.0** — a separate daily ledger; it does not replace Weekly Money or import its backups. [Release](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-collection-v1.0) · [Guide and source](tools/daily_candidate/README.md). **Not tested on a physical phone.**
@@ -42,6 +44,7 @@ DailyVault is a regular app, not the optional Store. The table below lists all 2
 | [**தமிழன் விசைப்பலகை · Tamilan Keyboard**](tamilkeyboard/README.md) · 8.0+ (API 26) | [1.11 / code 21](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.11) | [`Tamilan-Keyboard-v1.11.apk`](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.11/Tamilan-Keyboard-v1.11.apk) |
 | [**குறிப்பு · Kurippu Note**](kurippu/README.md) · 8.0+ (API 26) | [1.4 / code 11](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/kurippu-v1.4) | [`Kurippu-v1.4.apk`](https://github.com/universalrp2003/RP-Android-Apps/releases/download/kurippu-v1.4/Kurippu-v1.4.apk) |
 | [**Animal Sounds (விலங்கு ஒலிகள்)**](animalvoice/README.md) · 8.0+ (API 26) | [0.23 / code 23](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/animal-sounds-v0.23) | [`Animal-Sounds-v0.23.apk`](https://github.com/universalrp2003/RP-Android-Apps/releases/download/animal-sounds-v0.23/Animal-Sounds-v0.23.apk) |
+| [**ஸ்மார்ட் கேலரி · Smart Gallery**](smartgallery/) · 8.0+ (API 26) | [0.10 / code 10](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-gallery-v0.10) | [`Smart-Gallery-v0.10.apk`](https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-gallery-v0.10/Smart-Gallery-v0.10.apk) |
 | [**ஸ்மார்ட் கோப்பு மேலாளர் · Smart File Manager**](docs/smart-file-manager.md) · 8.0+ (API 26) | [0.10 / code 10](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.10) | [`Smart-File-Manager-v0.10.apk`](https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-file-manager-v0.10/Smart-File-Manager-v0.10.apk) |
 | [**தின வசூல் · Daily Collection**](tools/daily_candidate/README.md) · 8.0+ (API 26) | [1.0 / code 1](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/daily-collection-v1.0) | [`Daily-Collection-v1.0.apk`](https://github.com/universalrp2003/RP-Android-Apps/releases/download/daily-collection-v1.0/Daily-Collection-v1.0.apk) |
 | [**வார வசூல் · Weekly Money**](weeklymoney/README.md) · 8.0+ (API 26) | [1.7 / code 19](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/weekly-money-v1.7) | [`Weekly-Money-v1.7.apk`](https://github.com/universalrp2003/RP-Android-Apps/releases/download/weekly-money-v1.7/Weekly-Money-v1.7.apk) |
