@@ -2,7 +2,7 @@
 
 Update in place with the same signing key. Open Home → User guide for 13 offline chapters or About → Setup guide for first setup. Check everything reports listener, voice, permission and audio status. Select profiles, expand the notification for controls, or enable four-second WhatsApp grouping in Configure.
 
-Cameras → Other apps: choose an enabled camera app, enable camera mode and explicitly learn one alert within 60 seconds. Confirm the title and phrase before saving. Supported English status alerts depend on vendor notifications; keep original alerts enabled. Not direct camera monitoring. Notification access is broad; speech can be overheard. Keep sensitive apps off. Owner screenshots show 0.13 on device, not verification of all alert types.
+Cameras → Other apps: choose an enabled camera app, enable camera mode and explicitly learn one alert within 60 seconds. Confirm the title and phrase before saving. Supported English status alerts depend on vendor notifications; keep original alerts enabled. Not direct camera monitoring. Notification access is broad; speech can be overheard. Keep sensitive apps off. Owner screenshots show 0.13 on a physical device, not verification of all alert types.
 
 ## தமிழ்
 
