@@ -2,7 +2,7 @@
 
 - Automatic news waits until local sunrise and the end of quiet hours. Android, media use, screen state and fresh news availability can delay playback. The first eligible bulletin includes calendar, moon phase and solar times. Tamil solar day numbers are spoken as words.
 - Voice → News → Announcement history: optionally keep playback text on this device for the last 24 hours. Includes private alerts and answers. Clear or disable to erase. This is not an audio recording.
-- Update without uninstalling or clearing data. This candidate has not been installed on a physical phone.
+- Update without uninstalling or clearing data. These bytes were not installed on a phone.
 
 ## தமிழ்
 
