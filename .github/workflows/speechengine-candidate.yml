@@ -30,7 +30,7 @@ jobs:
           set -o pipefail
           bash speechengine/model.sh
           sudo apt-get update -qq && sudo apt-get install -y espeak-ng
-          python3 -m pip install sherpa-onnx==1.12.23 numpy
+          python3 -m pip install sherpa-onnx==1.12.40 numpy
           python3 speechengine/smoke.py
           gradle :speechengine:testDebugUnitTest :speechengine:assembleRelease :speechengine:lintDebug --no-daemon --max-workers=2 --continue 2>&1 | tee /tmp/gallery.log
           mkdir -p /tmp/gallery
