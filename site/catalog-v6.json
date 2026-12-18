@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-15",
+  "updated": "2026-12-18",
   "apps": [
     {
       "id": "smsguard",
@@ -18,11 +18,11 @@
       "name": "Live Guard",
       "tamilName": "கைபேசி காவலன்",
       "packageName": "com.universalrp.cleansweep",
-      "version": "3.19",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.19/CleanSweep-v3.19.apk",
-      "size": 14871143,
-      "sha256": "8ceeadd1162385d9fbc949711cf2e33208abf039f963975db7639759e849cce9",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/live-guard-v3.19"
+      "version": "3.21",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.21/CleanSweep-v3.21.apk",
+      "size": 14922211,
+      "sha256": "2306e3124927739f53877b5f29d8301285c160acbc3736c61e662f6484fab8cf",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/live-guard-v3.21"
     },
     {
       "id": "radio",

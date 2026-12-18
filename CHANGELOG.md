@@ -2,6 +2,11 @@
 
 This file indexes all published **RP Ideas** Android applications at [`universalrp2003.github.io/RP-Android-Apps/`](https://universalrp2003.github.io/RP-Android-Apps/): actively maintained utilities including **SMS Guard / குறுஞ்செய்தி காவலன்**, **Live Guard / CleanSweep**, **Ramesh Radio / தமிழன் வானொலி**, **PulseEQ**, **RP Vocal Remover Studio**, **Oor Arivippu / ஊர் அறிவிப்பு**, plus **Vasanthi AI**, **Elderly Launcher**, **DailyVault**, and the separately published **Secret Message / இரகசிய செய்தி** (not independently security-reviewed) and **Android TV Guard / டிவி காவலன்** for Android TV. App-specific details, installation notes and verified APK digests are linked below. Historical GitHub Releases, tags and assets remain available even when no longer represented in the active source tree.
 
+## Published — Live Guard 3.21 / code 126 (18 December 2026)
+
+- [Release notes](releases/live-guard-v3.21.md) · [APK](https://github.com/universalrp2003/RP-Android-Apps/releases/download/live-guard-v3.21/CleanSweep-v3.21.apk) · [Verification](docs/live-guard-3.21-publication-receipt.json). 14,922,211 bytes, SHA-256 `2306e3124927739f53877b5f29d8301285c160acbc3736c61e662f6484fab8cf`. These bytes were not installed on a phone.
+- Sunrise news, optional daily summaries with separate mobile and Wi-Fi totals, tomorrow preview and 1/3/7-day speech review.
+
 ## Published — Smart File Manager 0.9 / code 9 (16 December 2026)
 
 - [Smart File Manager 0.9](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-file-manager-v0.9): [`Smart-File-Manager-v0.9.apk`](https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-file-manager-v0.9/Smart-File-Manager-v0.9.apk), 18,415,119 bytes; SHA-256 `88325122011d26458163838d2a6f0ef9715c07f1e9fdcd0992dd997f75adf5bc`. Published 2026-12-16T02:47:59Z (release 484187194, asset 888317391, publication run 49704549285). Exact candidate from run 49702555583, source `e4b6e1cea52a9389cc205349c52cabc8940f4c32`.

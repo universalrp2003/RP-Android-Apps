@@ -65,7 +65,7 @@ class LauncherPublicationTests(unittest.TestCase):
         apps = {a['id']: a for a in feed['apps']}
         self.assertEqual((apps['launcher']['version'], apps['launcher']['sha256']), ('1.8', '6f633cd543dee244a0a231efe9a8ac71ec6c891ae258867c6307f0e938f3f46c'))
         for name, version, digest in (
-            ('liveguard', '3.19', '8ceeadd1162385d9fbc949711cf2e33208abf039f963975db7639759e849cce9'),
+            ('liveguard', '3.21', '2306e3124927739f53877b5f29d8301285c160acbc3736c61e662f6484fab8cf'),
             ('voicenotes', '1.3.4', '1aa2ea8eb1037098881ce4a0a4329b6164f77a77e0ab31112610fa2d03f8094a')):
             self.assertEqual((apps[name]['version'], apps[name]['sha256']), (version, digest))
         pages = (ROOT/'.github/workflows/pages.yml').read_text()

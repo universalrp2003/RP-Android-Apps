@@ -328,7 +328,13 @@ class GalleryCatalogTest(unittest.TestCase):
         import tempfile
         current = json.loads((ROOT/'tamilanstore/src/main/assets/catalog.json').read_text())
         live = json.loads((ROOT/"site/catalog-v10.json").read_text())
-        self.assertEqual(current["apps"][:-2], live["apps"])
+        expected = current["apps"][:-2]
+        guard = next(app for app in expected if app["id"] == "liveguard")
+        self.assertEqual(guard["version"], "3.19")  # immutable Store 0.30 fallback
+        receipt = json.loads((ROOT/"docs/live-guard-3.21-publication-receipt.json").read_text())
+        guard.update(version=receipt["version"], size=receipt["bytes"], url=receipt["url"],
+                     sha256=receipt["apk_sha256"], releaseUrl=guard["releaseUrl"].replace("v3.19", "v3.21"))
+        self.assertEqual(expected, live["apps"])
         self.assertEqual(live["apps"][-1]["version"], "0.10")
         self.assertEqual(live["apps"][-1]["sha256"], "38b8de1fa0971165ba1f249b37194e2e6974f7bd32824fb7c9cb1b3982e6e934")
         with tempfile.TemporaryDirectory() as directory:
