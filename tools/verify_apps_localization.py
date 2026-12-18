@@ -277,7 +277,7 @@ STORE_CANDIDATE_VERSION = "0.29"
 def _version_tuple(text):
     """'3.14' -> (3, 14); a trailing letter is ignored so '1.2b' cannot crash the compare."""
     return tuple(int(part) for part in re.findall(r"\d+", text)[:2]) or (0,)
-STORE_PUBLISHED_VERSION = "0.28"
+STORE_PUBLISHED_VERSION = "0.29"
 
 
 def module_version(module: str) -> str:
@@ -1007,7 +1007,7 @@ def verify_readme_app_table() -> int:
         raise ValueError("README must list the System App Disabler among the regular apps.")
     if not any("Tamilan Keyboard" in n for n in names) or not any("Kurippu" in n for n in names):
         raise ValueError("README must include the published Keyboard and Kurippu entries.")
-    expected = len(RELEASE_TAG_PREFIX) + 10
+    expected = len(RELEASE_TAG_PREFIX) + 11
     if not any("Smart Gallery" in n for n in names):
         raise ValueError("README must include Smart Gallery.")
     if len(names) != expected:
