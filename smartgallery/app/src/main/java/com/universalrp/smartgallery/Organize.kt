@@ -98,7 +98,7 @@ internal fun ContentResolver.organize(s: Shot, action: String, name: String) {
         }) { Text(tr("Set album cover","அட்டைப்படம்")) }
         if (!bin) {
             if (chosen.size == 2 && chosen.none { it.video }) OutlinedButton({ compare = true }) { Text(tr("Compare", "ஒப்பிடு")) }
-            if (Build.VERSION.SDK_INT >= 29 && chosen.none { it.video }) OutlinedButton({ studio = true }) { Text(tr("Studio", "ஸ்டுடியோ")) }
+            if (chosen.none { it.video }) OutlinedButton({ studio = true }) { Text(tr("Studio", "ஸ்டுடியோ")) }
             if (Build.VERSION.SDK_INT >= 29 && chosen.size in 1..50 && chosen.none { it.video }) OutlinedButton({ pdf=true }) { Text("PDF") }
             OutlinedButton({ tags = true }) { Text(tr("Tags", "குறிச்சொற்கள்")) }
             if (Build.VERSION.SDK_INT >= 29) OutlinedButton({ action = "copy"; name = "" }) { Text(tr("Copy", "நகல்")) }

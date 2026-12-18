@@ -49,7 +49,7 @@ import kotlin.math.roundToInt
             DropdownMenuItem({ Text(tr("Private share", "பாதுகாப்பாகப் பகிர்")) }, enabled = image != null,
                 onClick = { visible = false; share() })
             DropdownMenuItem({ Text(tr("Copy text (OCR)", "உரை நகல்")) }, enabled = image != null, onClick = { visible = false; reading = true })
-            if (Build.VERSION.SDK_INT >= 29) DropdownMenuItem({ Text(tr("Photo studio", "ஸ்டுடியோ")) }, onClick = { visible = false; studio = true })
+            DropdownMenuItem({ Text(tr("Photo studio", "ஸ்டுடியோ")) }, onClick = { visible = false; studio = true })
             DropdownMenuItem({ Text(tr("Tags", "குறிச்சொற்கள்")) }, onClick = { visible = false; tags = true })
             HorizontalDivider()
             Text(tr("Set as wallpaper", "பின்னணி அமை"), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.primary)

@@ -161,6 +161,7 @@ class GalleryTest {
             ui.onNodeWithContentDescription(shot.name).performClick()
             ui.waitUntil(10000) { ui.onAllNodesWithTag("photo").fetchSemanticsNodes().isNotEmpty() }
             ui.onNodeWithContentDescription("Favourite").performClick()
+            ui.waitUntil(20000) { ui.onAllNodes(hasContentDescription("Edit") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
             ui.onNodeWithContentDescription("Edit").performClick()
             ui.waitUntil(10000) { ui.onNodeWithTag("cropFrame").isDisplayed() }
             ui.onNodeWithTag("cropFrame").assertIsDisplayed()

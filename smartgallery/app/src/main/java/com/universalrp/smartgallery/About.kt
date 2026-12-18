@@ -49,7 +49,7 @@ private const val REPO = "https://github.com/universalrp2003/RP-Android-Apps"
                     }
                 }
                 1 -> {
-                    Text("Rameshprathap R – RP Ideas\nSmart Gallery 0.9 · Android 8+")
+                    Text("Rameshprathap R – RP Ideas\nSmart Gallery 0.10 · Android 8+")
                     TextButton({page=0}) { Text(features) }
                     PrivacyStatement()
                     Text(tr("Only grant access to the media you want to browse. GPS, biometrics, picture-in-picture and wallpaper features depend on permission and device support. Scheduled bin cleanup runs locally.","விரும்பிய கோப்புகளுக்கு மட்டும் அனுமதி வழங்கவும். GPS, உயிர்முறை பூட்டு, சிறு சாளரம் மற்றும் பின்னணிக்கு சாதன ஆதரவு தேவை."))

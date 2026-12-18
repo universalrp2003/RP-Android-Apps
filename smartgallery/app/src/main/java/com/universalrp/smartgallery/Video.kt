@@ -120,7 +120,7 @@ import kotlin.coroutines.resumeWithException
             if (packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) TextButton({
                 runCatching { enterPictureInPictureMode(PictureInPictureParams.Builder().build()) }
             }) { Text("PiP") }
-            if (Build.VERSION.SDK_INT >= 29) TextButton({
+            TextButton({
                 position = video?.currentPosition ?: 0
                 video?.pause(); tools = true
             }, enabled = player != null) { Text(tr("Video tools", "காணொளிக் கருவிகள்")) }
@@ -141,20 +141,21 @@ import kotlin.coroutines.resumeWithException
             }, { Text("$rate×") })
         }
     }
-    if (tools && Build.VERSION.SDK_INT >= 29) MovieTools(shot, position, video?.duration ?: 0, refresh) {
+    if (tools) MovieTools(shot, position, video?.duration ?: 0, refresh) {
         tools = false
         if (foreground) video?.start()
     }
 }
 
-@androidx.annotation.RequiresApi(29)
 @Composable private fun MainActivity.MovieTools(shot: Shot, position: Int, duration: Int, refresh: () -> Unit, close: () -> Unit) {
     var trim by remember { mutableStateOf(0f..duration.coerceAtLeast(1).toFloat()) }
     var mute by remember { mutableStateOf(false) }
     var height by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val destination=outputFolder()
     fun save(frame: Boolean, audio: Boolean = false) {
+        val folder=if(Build.VERSION.SDK_INT<29)destination()?:return else null
         busy = true
         scope.launch {
             val result = runCatching {
@@ -162,9 +163,9 @@ import kotlin.coroutines.resumeWithException
                     val reader = MediaMetadataRetriever()
                     try {
                         reader.setDataSource(this@MovieTools, shot.uri)
-                        contentResolver.saveCopy(checkNotNull(reader.getFrameAtTime(position * 1000L, MediaMetadataRetriever.OPTION_CLOSEST)))
+                        contentResolver.saveCopy(checkNotNull(reader.getFrameAtTime(position * 1000L, MediaMetadataRetriever.OPTION_CLOSEST)),folder=folder)
                     } finally { reader.release() }
-                } else exportMovie(shot,trim,mute,height,audio)
+                } else exportMovie(shot,trim,mute,height,audio,folder)
             }
             busy = false
             Toast.makeText(this@MovieTools, if (result.isSuccess) "Copy saved" else "Could not export on this device", Toast.LENGTH_LONG).show()
@@ -188,9 +189,8 @@ import kotlin.coroutines.resumeWithException
         dismissButton = { TextButton(close, enabled = !busy) { Text(tr("Close", "மூடு")) } })
 }
 
-@androidx.annotation.RequiresApi(29)
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-internal suspend fun MainActivity.exportMovie(shot: Shot, range: ClosedFloatingPointRange<Float>, mute: Boolean, height: Int, audio: Boolean = false) {
+internal suspend fun MainActivity.exportMovie(shot: Shot, range: ClosedFloatingPointRange<Float>, mute: Boolean, height: Int, audio: Boolean = false, folder:android.net.Uri?=null) {
     val output = File(cacheDir, "movie-${System.nanoTime()}.mp4")
     try {
         withContext(Dispatchers.Main.immediate) {
@@ -217,6 +217,12 @@ internal suspend fun MainActivity.exportMovie(shot: Shot, range: ClosedFloatingP
         }
         withContext(Dispatchers.IO) {
             check(output.length() > 0)
+            if(folder!=null){
+                contentResolver.newCopy(folder,if(audio)"audio/mp4" else "video/mp4",if(audio)"m4a" else "mp4"){uri->
+                    checkNotNull(contentResolver.openOutputStream(uri)).use{out->output.inputStream().use{it.copyTo(out)}}
+                }
+                return@withContext
+            }
             val uri = checkNotNull(contentResolver.insert(if(audio) MediaStore.Audio.Media.EXTERNAL_CONTENT_URI else MediaStore.Video.Media.EXTERNAL_CONTENT_URI, ContentValues().apply {
                 put("_display_name", "SmartGallery_${System.currentTimeMillis()}." + if(audio) "m4a" else "mp4")
                 put("mime_type", if(audio) "audio/mp4" else "video/mp4"); put("relative_path", if(audio) "Music/Smart Gallery" else "Movies/Smart Gallery"); put("is_pending",1)
