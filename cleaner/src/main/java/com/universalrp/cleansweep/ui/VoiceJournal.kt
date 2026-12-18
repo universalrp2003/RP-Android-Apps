@@ -19,8 +19,7 @@ import java.time.*
 @Composable internal fun VoiceJournal() {
     val ctx=LocalContext.current.applicationContext
     val ta=Lang.isTamil
-    fun t(en:String,tm:String)=if(ta)tm else en
-    val title=t("Announcement history • 24 hours","வாசிப்பு வரலாறு • 24 மணி நேரம்")
+    val title=tr("Announcement history • 24 hours")
     var open by remember { mutableStateOf(false) }
     OutlinedButton({open=true}) { Text(title) }
     if(!open)return
@@ -37,32 +36,32 @@ import java.time.*
                     val place=TamilDayPreamble.placeFor(ctx)
                     val date=place.localDateOf(System.currentTimeMillis())
                     val line=TamilDayPreamble.speak(place,date,ta)
-                    "$date • "+(if(WeatherAlertStore.savedPlace(ctx)==null) t("Chennai fallback","சென்னை இயல்புநிலை") else t("Saved weather location","சேமித்த வானிலை இடம்"))+"\n"+(if(ta)line.second else line.first)
+                    "$date • "+(if(WeatherAlertStore.savedPlace(ctx)==null) tr("Chennai fallback") else tr("Saved weather location"))+"\n"+(if(ta)line.second else line.first)
                 }
                 delay(60000)
             }
         }
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding().imePadding().padding(16.dp)) {
-                Row { Text(title,Modifier.weight(1f));TextButton({open=false}){Text(t("Close","மூடு"))} }
-                OutlinedTextField(query,{query=it},Modifier.fillMaxWidth(),singleLine=true,label={Text(t("Search speech or event","உரை அல்லது நிகழ்வைத் தேடு"))})
+                Row { Text(title,Modifier.weight(1f));TextButton({open=false}){Text(tr("Close"))} }
+                OutlinedTextField(query,{query=it},Modifier.fillMaxWidth(),singleLine=true,label={Text(tr("Search speech or event"))})
                 LazyColumn(verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     item {
-                        Text(t("Calendar preview • not playback","நாட்காட்டி முன்னோட்டம் • வாசிப்புப் பதிவு அல்ல"),style=MaterialTheme.typography.titleMedium)
+                        Text(tr("Calendar preview • not playback"),style=MaterialTheme.typography.titleMedium)
                         Text(preview)
-                        Text(t("Automatic news waits for sunrise and quiet hours to end.","சூரிய உதயம் மற்றும் அமைதி நேர முடிவுக்குப் பிறகே தானியங்கி செய்திகள்."))
+                        Text(tr("Automatic news waits for sunrise and quiet hours to end."))
                     }
                     item {
-                        Text(t("Save Live Guard speech text on this phone, including private alerts and answers. No audio. Old entries removed on use. Turning off erases the log.","தனிப்பட்ட அறிவிப்புகள், பதில்கள் உட்பட வாசித்த உரை மட்டும் இக்கைபேசியில் சேமிக்கப்படும். ஒலிப்பதிவு இல்லை. பயன்படுத்தும்போது பழையவை நீங்கும். அணைத்தால் பதிவு அழியும்."))
+                        Text(tr("Save Live Guard speech text on this phone, including private alerts and answers. No audio. Old entries removed on use. Turning off erases the log."))
                         Row {
                             Switch(enabled,{ enabled=it;DayJournal.configure(ctx,it);if(!it)rows=emptyList() })
-                            TextButton({DayJournal.clear(ctx);rows=emptyList()}){Text(t("Clear all","அனைத்தையும் அழி"))}
+                            TextButton({DayJournal.clear(ctx);rows=emptyList()}){Text(tr("Clear all"))}
                         }
-                        if(rows.isEmpty())Text(t("No playback logged yet","இன்னும் பதிவுகள் இல்லை"))
+                        if(rows.isEmpty())Text(tr("No playback logged yet"))
                     }
                     items(rows.filter{ it.text.contains(query,true)||it.kind.contains(query,true) }) { row ->
                         val time=Instant.ofEpochMilli(row.time).atZone(ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("dd MMM h:mm:ss a"))
-                        val status=when(row.status){"done"->t("Completed","முடிந்தது");"stopped"->t("Interrupted","தடைப்பட்டது");else->t("Started • completion unknown","தொடங்கியது • முடிவு தெரியவில்லை")}
+                        val status=when(row.status){"done"->tr("Completed");"stopped"->tr("Interrupted");else->tr("Started • completion unknown")}
                         Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) {
                             Text("$time • $status",style=MaterialTheme.typography.labelLarge)
                             Text(row.kind,style=MaterialTheme.typography.labelSmall)

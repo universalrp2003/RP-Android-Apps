@@ -65,7 +65,7 @@ private fun NewsScheduleStatus() {
     Text(tr("Automatic news timing"), style = MaterialTheme.typography.labelMedium)
     if (status.nextCheck > 0) Text(tr("Next news check") + ": " + time(status.nextCheck), style = MaterialTheme.typography.bodySmall)
     val result = when (status.result) {
-        "sunrise" -> if (Lang.isTamil) "சூரிய உதயத்திற்காகக் காத்திருக்கிறது" else "Waiting for local sunrise"
+        "sunrise" -> tr("Waiting for local sunrise")
         "completed" -> tr("Full bulletin completed")
         "screen_on" -> tr("Waiting for screen off")
         "call" -> tr("Waiting for call to end")
