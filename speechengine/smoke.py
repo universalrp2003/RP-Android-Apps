@@ -14,3 +14,11 @@ for lang, voice, phrase in [('en','en','Hello, how are you today?'),('ta','ta','
         model.decode_stream(stream)
         print(f'::notice::Synthetic {lang or "auto"} {limit}/s → {stream.result.text}')
         assert stream.result.text.strip()
+    if lang == 'ta':
+        prefix='speechengine/src/main/assets/indic/indicconformer-ta-'
+        tamil=sherpa_onnx.OfflineRecognizer.from_nemo_ctc(model=prefix+'int8-matmul.onnx',tokens=prefix+'tokens.txt',num_threads=3)
+        sample=tamil.create_stream()
+        sample.accept_waveform(rate,audio)
+        tamil.decode_stream(sample)
+        print('::notice::Indic Tamil → '+sample.result.text)
+        assert any('\u0b80'<=c<='\u0bff' for c in sample.result.text)
