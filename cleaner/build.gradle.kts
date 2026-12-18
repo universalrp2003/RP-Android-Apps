@@ -22,8 +22,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         targetSdk = 36
         // Severe forecast wording and verified bulletin movement.
-        versionCode = 125
-        versionName = "3.20"
+        versionCode = 126
+        versionName = "3.21"
     }
 
     signingConfigs {

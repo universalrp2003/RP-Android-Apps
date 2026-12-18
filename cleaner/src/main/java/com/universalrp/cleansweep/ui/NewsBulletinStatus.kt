@@ -21,6 +21,7 @@ import com.universalrp.cleansweep.ui.theme.TextSecondary
 /** Session-local selection evidence, explicitly not a claim that the audio played. */
 @Composable
 fun NewsBulletinStatus() {
+    BriefingWindow()
     VoiceJournal()
     NewsScheduleStatus()
     val report by NewsBulletinPipeline.report.collectAsState()

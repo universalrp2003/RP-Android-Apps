@@ -45,6 +45,7 @@ EXPECTED = {
     "com.universalrp.cleansweep.weather.LiveGuard283ForecastTest": 7,
     "com.universalrp.cleansweep.voice.NewsPlaybackPlanTest": 8,
     "com.universalrp.cleansweep.voice.NewsTimingPolicyTest": 14,
+    "com.universalrp.cleansweep.voice.BriefingsTest": 2,
     "com.universalrp.cleansweep.voice.NewsAutoScheduleTest": 19,
     "com.universalrp.cleansweep.data.NewsTranslationPolicyTest": 24,
     "com.universalrp.cleansweep.voice.NewsTranslatorTest": 8,

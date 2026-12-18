@@ -238,6 +238,7 @@ object Announcer {
         val newsDayScope: String? = null,
         val newsPreferenceFingerprint: String? = null,
         val stillRelevant: (() -> Boolean)? = null,
+        val originals: List<String> = emptyList(),
         val newsParts: List<String> = emptyList(),
         val onPartCompleted: ((Int) -> Unit)? = null) {
         val id = java.util.UUID.randomUUID().toString()
@@ -252,6 +253,7 @@ object Announcer {
         @Volatile var partIndex = 0
         // 2.77 — news is fully prepared before playback. These are local HD MP3 files, not
         // promises that a later network request will succeed between headlines.
+        val prepTimes = mutableListOf<Long>()
         @Volatile var preparedNewsParts: List<java.io.File> = emptyList()
         @Volatile var worker: java.util.concurrent.Future<*>? = null
         // 2.71 — how many times the HD-only path has tried and failed to produce a clip. There is
@@ -768,6 +770,7 @@ object Announcer {
         onStarted: (() -> Unit)? = null,
         timeoutMs: Long = NewsVoicePreparationPolicy.BULLETIN_TIMEOUT_MS,
         manual: Boolean = false,
+        originals: List<String> = emptyList(),
         newsParts: List<String> = emptyList(),
         onPartCompleted: ((Int) -> Unit)? = null,
         preferenceFingerprint: String? = null,
@@ -790,6 +793,7 @@ object Announcer {
             exclusive = manual,
             newsDayScope = currentNewsDayScope(),
             newsPreferenceFingerprint = preferenceFingerprint,
+            originals = originals,
             newsParts = newsParts,
             onPartCompleted = onPartCompleted,
             stillRelevant = stillRelevant,
@@ -1062,6 +1066,7 @@ object Announcer {
                     return@submit // Validation/flapping is not a failed HD-provider attempt.
                 }
                 val online = com.universalrp.voice.SharedNeuralVoiceEngine.hasInternet(context)
+                val preparingAt=android.os.SystemClock.elapsedRealtime()
                 val mp3 = when {
                     cached != null -> cached
                     request.event == Event.NEWS_HEADLINES && request.preparedNewsParts.isNotEmpty() ->
@@ -1103,14 +1108,18 @@ object Announcer {
                     val journalId = java.util.UUID.randomUUID().toString()
                     val journalKind = request.event.name + (if (request.manual) " • Manual" else " • Auto") + " • " + request.language.name
                     var loggedStart = false
+                    var playedAt=0L
+                    val original=request.originals.getOrNull(request.partIndex) ?: (if(useTamil) request.tamil else request.english).orEmpty()
+                    val preparation=request.prepTimes.getOrNull(request.partIndex) ?: (android.os.SystemClock.elapsedRealtime()-preparingAt)
                     val played = com.universalrp.voice.SharedNeuralVoiceEngine.playMp3FileBlocking(
                         file = mp3,
                         volumeScalar = voiceVolume(context),
                         audioAttributes = attrs,
                         onStarted = {
                             // Runs on the playback worker immediately after MediaPlayer starts.
+                            playedAt=android.os.SystemClock.elapsedRealtime()
                             loggedStart = DayJournal.enabled(context)
-                            if (loggedStart) DayJournal.append(context, journalId, journalKind, request.text, "started")
+                            if (loggedStart) DayJournal.append(context, journalId, journalKind, request.text, "started",original,profile.id,preparation)
                             // A failed preparation or failed start never consumes a voice.
                             if (request.event == Event.NEWS_HEADLINES && request.partIndex == 0 && request.overrideStudioProfile == null) {
                                 val mode = request.newsRotationMode
@@ -1143,7 +1152,7 @@ object Announcer {
                         },
                         maxDurationMs = if (request.event == Event.ANSWER || request.event == Event.NEWS_HEADLINES) 150_000L else 45_000L,
                     )
-                    if (loggedStart) DayJournal.append(context, journalId, journalKind, request.text, if (played) "done" else "stopped")
+                    if (loggedStart) DayJournal.append(context, journalId, journalKind, "", if (played) "done" else "stopped",duration=android.os.SystemClock.elapsedRealtime()-playedAt)
                     if (played) {
                         // Persist completed story boundaries before queuing the next clip. Never on start,
                         // preparation, timeout, or an interrupted clip; these remain unread.
@@ -1238,7 +1247,9 @@ object Announcer {
     ): Boolean {
         val engine = com.universalrp.voice.SharedNeuralVoiceEngine
         val files = ArrayList<java.io.File>(request.parts.size)
+        request.prepTimes.clear()
         for (part in request.parts) {
+            val beforePart=android.os.SystemClock.elapsedRealtime()
             var file: java.io.File? = null
             var attempts = 0
             while (file == null) {
@@ -1275,6 +1286,7 @@ object Announcer {
                     }
                 }
             }
+            request.prepTimes.add(android.os.SystemClock.elapsedRealtime()-beforePart)
             files.add(file)
         }
         if (!NewsVoicePreparationPolicy.allPartsPrepared(files.size, request.parts.size)) return false
@@ -1369,6 +1381,8 @@ object Announcer {
             ?.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) }.getOrNull()
         val snapshot = VoiceDeliveryStatus(stage, request.event.name, System.currentTimeMillis(), tamilVoice,
             volume, request.network, request.language.id)
+        if(!request.started && stage.name !in setOf("QUEUED","PLAYING","INITIALIZING","ENGINE_FINISHED","NOT_REQUESTED"))
+            DayJournal.skipped(context,request.event.name,stage.name)
         runtimeState.value = snapshot
         if (!request.manual) {
             automaticState.value = snapshot
