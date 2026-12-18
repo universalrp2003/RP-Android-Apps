@@ -1,0 +1,34 @@
+name: Verify and finish empty Voice Engine 0.7 draft
+on:
+  workflow_dispatch:
+    inputs:
+      attach:
+        description: First upload and publication of the verified files to draft 486637246
+        type: boolean
+        required: true
+        default: false
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: publish-approved-tv-candidate-voiceengine07
+  cancel-in-progress: false
+jobs:
+  recovery:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '17'
+          problem-matcher: true
+      - name: Verify original artifact and inspect pinned draft
+        env:
+          GH_TOKEN: ${{ secrets.RP_ANDROID_APPS_RELEASE_TOKEN || github.token }}
+          ATTACH: ${{ inputs.attach }}
+        run: python3 tools/finish_voice_draft.py
