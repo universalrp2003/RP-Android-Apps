@@ -104,8 +104,15 @@ internal suspend fun MainActivity.composePrint(items: List<Shot>, spec: LayoutSp
     return result
 }
 
-@androidx.annotation.RequiresApi(29)
-private fun MainActivity.publishImage(bitmap: Bitmap, ext: String, quality: Int, kb: Int, print: Boolean) {
+private fun MainActivity.publishImage(bitmap: Bitmap, ext: String, quality: Int, kb: Int, print: Boolean, folder:android.net.Uri?) {
+    if(folder!=null){
+        contentResolver.newCopy(folder,if(ext=="jpg")"image/jpeg" else "image/$ext",ext){uri->
+            checkNotNull(contentResolver.openOutputStream(uri)).use{out->
+                if(ext=="jpg")bitmap.jpeg(out,quality,kb) else check(bitmap.compress(if(ext=="png")Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.WEBP,quality,out))
+            }
+        }
+        return
+    }
     val uri = checkNotNull(contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,ContentValues().apply {
         put("_display_name","SmartGallery_${System.nanoTime()}.$ext"); put("mime_type",if (ext=="jpg") "image/jpeg" else "image/$ext")
         put("is_pending",1); put("relative_path","Pictures/Smart Gallery")
@@ -125,7 +132,7 @@ private fun MainActivity.publishImage(bitmap: Bitmap, ext: String, quality: Int,
 }
 
 @Composable internal fun MainActivity.Studio(items: List<Shot>, close: ()->Unit) {
-    if (items.isEmpty() || Build.VERSION.SDK_INT < 29) return
+    if (items.isEmpty()) return
     var spec by remember { mutableStateOf(LayoutSpec()) }
     var width by remember { mutableStateOf("35") }; var height by remember { mutableStateOf("45") }
     var ext by remember { mutableStateOf("jpg") }; var quality by remember { mutableIntStateOf(92) }; var kb by remember { mutableIntStateOf(0) }
@@ -134,7 +141,8 @@ private fun MainActivity.publishImage(bitmap: Bitmap, ext: String, quality: Int,
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { spec = spec.copy(logo = it) }
     val layout = spec.copy(width = width.toIntOrNull() ?: 0,height = height.toIntOrNull() ?: 0)
     var pdf by remember { mutableStateOf(false) }
-    if (pdf) PdfDialog(items) { pdf=false }
+    val destination=outputFolder()
+    if (pdf && Build.VERSION.SDK_INT>=29) PdfDialog(items) { pdf=false }
     val preview by key(layout,items) { produceState<Bitmap?>(null) {
         value = null
         delay(200)
@@ -145,9 +153,10 @@ private fun MainActivity.publishImage(bitmap: Bitmap, ext: String, quality: Int,
             Column(Modifier.padding(16.dp).safeDrawingPadding().imePadding()) {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton(close,enabled = !busy) { Text(tr("Close","மூடு")) }
-                    if (items.size <= 50) TextButton({ pdf=true },enabled=!busy) {Text("PDF")}
+                    if (Build.VERSION.SDK_INT>=29 && items.size <= 50) TextButton({ pdf=true },enabled=!busy) {Text("PDF")}
                     Button({
                         val image = preview ?: return@Button
+                        val folder=if(Build.VERSION.SDK_INT<29)destination()?:return@Button else null
                         busy = true
                         val format = ext; val q = quality; val budget = kb
                         scope.launch {
@@ -157,7 +166,7 @@ private fun MainActivity.publishImage(bitmap: Bitmap, ext: String, quality: Int,
                                     ensureActive()
                                     runCatching {
                                         val bitmap = if (i == 0) image else composePrint(listOf(items[i]),layout)
-                                        publishImage(bitmap,format,q,if (layout.mode == 1) 0 else budget,layout.mode == 1)
+                                        publishImage(bitmap,format,q,if (layout.mode == 1) 0 else budget,layout.mode == 1,folder)
                                     }.isSuccess
                                 }
                             }

@@ -304,7 +304,7 @@ internal val Tamil = compositionLocalOf { false }
             }
             if (settings) {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text("Smart Gallery   /   0.9", color = MaterialTheme.colorScheme.primary)
+                    Text("Smart Gallery   /   0.10", color = MaterialTheme.colorScheme.primary)
                     OutlinedButton(language) { Text(tr("தமிழ்", "English")) }
                     GuideLinks()
                     Preferences(mode, choose)
