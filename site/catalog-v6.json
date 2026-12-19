@@ -183,11 +183,11 @@
       "name": "Tamilan Keyboard",
       "tamilName": "தமிழன் விசைப்பலகை",
       "packageName": "com.universalrp.tamilkeyboard.experimental",
-      "version": "1.18",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.18/Tamilan-Keyboard-v1.18.apk",
-      "size": 935370,
-      "sha256": "f02c147b5f8bc2e98a915f3f48c21a3a7e30b18f7f7ee841f0331067cc7c2a94",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.18"
+      "version": "1.19",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.19/Tamilan-Keyboard-v1.19.apk",
+      "size": 940418,
+      "sha256": "7b2cd6c5c008d332bd26433396abebcab428b946af46d5a24b242f967cf68d09",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.19"
     }
   ]
 }
