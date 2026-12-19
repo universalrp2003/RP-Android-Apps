@@ -1,0 +1,37 @@
+{
+  "apk_bytes": 940418,
+  "apk_name": "Tamilan-Keyboard-v1.19.apk",
+  "apk_sha256": "7b2cd6c5c008d332bd26433396abebcab428b946af46d5a24b242f967cf68d09",
+  "artifact_id": 17309067645,
+  "artifact_name": "Tamilan-Keyboard-1.19-offline-signed-candidate",
+  "artifact_sha256": "7899b74e49c198cac916d1ea6b50f2de4c453f35945f9e2994de93cb8e7441da",
+  "authorization": "Owner approved publishing 1.19 everywhere after phone test.",
+  "bundle": [
+    "Tamilan-Keyboard-v1.19.apk",
+    "Tamilan-Keyboard-v1.19.apk.sha256",
+    "verification.json"
+  ],
+  "job": "build",
+  "notes": "releases/tamilan-keyboard-v1.19.md",
+  "package": "com.universalrp.tamilkeyboard.experimental",
+  "physical_device_test": true,
+  "run": 50485172122,
+  "source": "be135d3310f93b239da8caffcb8babd051a1164b",
+  "steps": [
+    "Test and build keyboard",
+    "Verify signed candidate, 1.19 identity and unchanged permissions",
+    "Android 8.1 signed upgrade and 75% draw-pad checks",
+    "Android 15 signed upgrade, 75% draw pad and orientation checks",
+    "Verify tested artifact"
+  ],
+  "tag": "tamilan-keyboard-v1.19",
+  "title": "Tamilan Keyboard 1.19",
+  "version": "1.19",
+  "version_code": 29,
+  "workflow": ".github/workflows/tamil-keyboard-112-smart-candidate.yml",
+  "candidate_run": 50485172122,
+  "owner_authorized": true,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "device_summary": "Owner demonstrated expanded drawing, colours, shapes and WhatsApp sharing on Redmi 13 5G; installed bytes not independently hashed.",
+  "physical_device_test_note": "Owner demonstrated expanded drawing, colours, shapes and WhatsApp sharing on Redmi 13 5G; installed bytes not independently hashed."
+}
