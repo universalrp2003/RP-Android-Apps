@@ -1180,6 +1180,40 @@ public final class KeyboardService extends InputMethodService {
         suggestionRow.addView(less, new LinearLayout.LayoutParams(dp(34), dp(toolbarHeight - 2)));
         TextView label = new TextView(this); label.setText(landscape ? "Height " + keyHeight : "Height"); label.setTextColor(textColor); label.setGravity(Gravity.CENTER);
         suggestionRow.addView(label, new LinearLayout.LayoutParams(0, dp(toolbarHeight - 2), 1));
+        // standalone begin
+        EditorInfo editor = getCurrentInputEditorInfo();
+        if (!restricted(editor)) {
+            String target = editor.packageName;
+            if (DictationActivity.available(target)) {
+                suggestionRow.addView(button("Insert", () -> {
+                    EditorInfo current = getCurrentInputEditorInfo();
+                    InputConnection input = getCurrentInputConnection();
+                    if (restricted(current) || input == null || !current.packageName.equals(target)) return;
+                    String words = DictationActivity.take(target);
+                    if (words != null) input.commitText(words, 1);
+                    render();
+                }), new LinearLayout.LayoutParams(dp(70), dp(toolbarHeight - 2)));
+            }
+            android.widget.ImageButton mic = new android.widget.ImageButton(this);
+            mic.setImageResource(R.drawable.dictation);
+            mic.setColorFilter(textColor);
+            mic.setContentDescription(tamil ? "தமிழில் பேசுங்கள்" : "Dictate in English");
+            android.graphics.drawable.GradientDrawable circle = new android.graphics.drawable.GradientDrawable();
+            circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            circle.setColor((textColor & 0xffffff) | 0x20000000);
+            mic.setBackground(circle);
+            mic.setPadding(0,0,0,0);
+            mic.setOnClickListener(v -> {
+                if (restricted(getCurrentInputEditorInfo())) return;
+                finishTamilComposition();
+                startActivity(new android.content.Intent(this, DictationActivity.class)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    .putExtra("language", tamil ? "ta" : "en").putExtra("editor", target));
+            });
+            int diameter = dp(Math.min(36, toolbarHeight - 2));
+            suggestionRow.addView(mic, new LinearLayout.LayoutParams(diameter, diameter));
+        }
+        // standalone end
         suggestionRow.addView(more, new LinearLayout.LayoutParams(dp(34), dp(toolbarHeight - 2)));
     }
     private void hint(String text) {
