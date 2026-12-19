@@ -1,0 +1,31 @@
+{
+  "apk_bytes": 266283574,
+  "apk_name": "RP-Speech-Recognition-Engine-v0.9.apk",
+  "apk_sha256": "8d74c92d13cc092c1151e92fb4e21ffacb1954a055923657044d88ef7f38cc9f",
+  "artifact_id": 17305845864,
+  "artifact_name": "RP-Speech-Recognition-Engine-0.9",
+  "artifact_sha256": "29c7d111fdd6e526909bb289d5b626a286d561a0be64be9928473f6a8fb44ed4",
+  "authorization": "Owner approved publication of all maintenance releases.",
+  "bundle": [
+    "RP-Speech-Recognition-Engine-v0.9.apk",
+    "RP-Speech-Recognition-Engine-v0.9.apk.sha256",
+    "permissions.txt"
+  ],
+  "job": "verify",
+  "notes": "releases/rp-speech-recognition-engine-v0.9.md",
+  "package": "com.universalrp.speechengine",
+  "physical_device_test": false,
+  "run": 50477168981,
+  "source": "aeca3187b0591797e9e5a62d5a745e9a2b0daa08",
+  "steps": [
+    "Check and sign speech recognition engine only"
+  ],
+  "tag": "rp-speech-recognition-engine-v0.9",
+  "title": "RP Speech Recognition Engine 0.9",
+  "version": "0.9",
+  "version_code": 9,
+  "workflow": ".github/workflows/speechengine-candidate.yml",
+  "candidate_run": 50477168981,
+  "owner_authorized": true,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d"
+}
