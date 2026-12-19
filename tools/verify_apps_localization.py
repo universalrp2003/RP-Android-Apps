@@ -277,7 +277,7 @@ STORE_CANDIDATE_VERSION = "0.32"
 def _version_tuple(text):
     """'3.14' -> (3, 14); a trailing letter is ignored so '1.2b' cannot crash the compare."""
     return tuple(int(part) for part in re.findall(r"\d+", text)[:2]) or (0,)
-STORE_PUBLISHED_VERSION = "0.31"
+STORE_PUBLISHED_VERSION = "0.32"
 
 
 def module_version(module: str) -> str:
@@ -1072,12 +1072,6 @@ def verify_module_versions_match_sister_apps() -> int:
         standalone = {"speechengine": "rp-speech-recognition-engine", "voiceengine": "rp-voice-engine", "announcer": "rp-smart-announcer"}
         if gradle.parent.name in standalone:
             slug = standalone[gradle.parent.name]
-            # Candidate builds do not create publication pins until owner approval.
-            if slug == "rp-speech-recognition-engine" and ver.group(1) == "0.9":
-                if pkg.group(1) != "com.universalrp.speechengine" or 'versionCode = 9' not in body:
-                    raise ValueError("Speech candidate identity changed")
-                checked += 1
-                continue
             pin = json.loads((ROOT / f"docs/{slug}-v{ver.group(1)}-publication-pins.json").read_text())
             if (pkg.group(1), ver.group(1)) != (pin["package"], pin["version"]) or pkg.group(1) != "com.universalrp." + gradle.parent.name:
                 raise ValueError(f"{slug} identity differs from publication pins")
@@ -1305,7 +1299,7 @@ def verify_site_versions_match_downloads() -> int:
     if expected_tags - {store_tag} - catalog_tags or store_tag in catalog_tags:
         raise ValueError("Current catalog and sister-app releases disagree.")
     website_only_tags = catalog_tags - (expected_tags - {store_tag})
-    if website_only_tags != {"rp-speech-recognition-engine-v0.7", "phone-to-phone-v1.3.6", "kurippu-v1.4", "tamilan-keyboard-v1.17", "smart-gallery-v0.10", "rp-smart-announcer-v0.13", "rp-voice-engine-v0.8"}:
+    if website_only_tags != {"rp-speech-recognition-engine-v0.9", "phone-to-phone-v1.3.6", "kurippu-v1.4", "tamilan-keyboard-v1.18", "smart-gallery-v0.10", "rp-smart-announcer-v0.13", "rp-voice-engine-v0.8"}:
         raise ValueError("Unexpected standalone releases outside the shared directory.")
     expected_tags = catalog_tags | {store_tag}
 

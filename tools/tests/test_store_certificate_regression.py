@@ -48,7 +48,7 @@ class StoreCertificateRegression(unittest.TestCase):
         keyboard_new = json.loads((ROOT/'docs/tamilan-keyboard-1.1-publication-receipt.json').read_text())
         for key in ('id', 'name', 'tamilName', 'packageName'):
             self.assertEqual(old['tamilkeyboard'][key], live['tamilkeyboard'][key])
-        for entry, receipt in ((old['tamilkeyboard'], keyboard_new), (live['tamilkeyboard'], json.loads((ROOT/'docs/tamilan-keyboard-1.17-publication-receipt.json').read_text()))):
+        for entry, receipt in ((old['tamilkeyboard'], keyboard_new), (live['tamilkeyboard'], json.loads((ROOT/'docs/tamilan-keyboard-1.18-publication-receipt.json').read_text()))):
             for key, field in [('version','version'), ('sha256','apk_sha256'), ('size','bytes'), ('url','url')]:
                 self.assertEqual(entry[key], receipt[field])
         self.assertEqual((keyboard_old['version'], keyboard_new['version']), ('0.6', '1.1'))
@@ -91,7 +91,7 @@ class StoreCertificateRegression(unittest.TestCase):
         old = json.loads((ROOT/'docs/tamilan-store-0.19-publication-receipt.json').read_text())
         text = (ROOT/'shared/src/main/java/com/universalrp/updates/SisterApps.kt').read_text()
         # 0.22 is published now, so the shared directory must not still advertise 0.20.
-        self.assertIn('tagPrefix = "tamilan-store", version = "0.32", publishedVersion = "0.31"', text)
+        self.assertIn('tagPrefix = "tamilan-store", version = "0.32", publishedVersion = "0.32"', text)
         self.assertNotIn('publishedVersion = "0.20"', text)
         site = (ROOT/'site/index.html').read_text()
         mirrors = (ROOT/'.github/workflows/pages.yml').read_text()
@@ -104,9 +104,9 @@ class StoreCertificateRegression(unittest.TestCase):
         self.assertEqual((old['release_id'],old['asset_id']), (462237177,807858382))
         self.assertEqual(old['apk_sha256'], '90f6d1a914e5e8180da4f8b4aad93cc65d6db5d0b3ccd35d68cccca046336100')
         dates = json.loads((ROOT/'site/release-dates.json').read_text())
-        self.assertEqual(dates['releases']['tamilan-store-v0.31'], '2026-12-19T08:35:17Z')
-        self.assertIn('("tamilan-store-v0.31", "Tamilan-Store-v0.31.apk", 27692013, "'
-                      '05798cedd6c77ddf88b33e7b6b294ae140fb0d5d0ef29afce7aacfa023daa80e")', mirrors)
+        self.assertEqual(dates['releases']['tamilan-store-v0.32'], '2026-12-19T10:57:44Z')
+        self.assertIn('("tamilan-store-v0.32", "Tamilan-Store-v0.32.apk", 27708397, "'
+                      '2a76098b8a3b6377bc2a7d9eb4e0047037c12bf3a6c329ed4158fad16fd4d850")', mirrors)
 
     def test_previous_store18_receipt_is_preserved(self):
         receipt = json.loads((ROOT/'docs/tamilan-store-0.18-publication-receipt.json').read_text())

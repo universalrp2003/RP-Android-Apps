@@ -125,8 +125,8 @@ def main():
     checks.append(('Smart-File-Manager-v0.10.apk', {'bytes': 18415119, 'apk_sha256': 'ceee57b9f3f1df1e1c40bfe12bf7d2c5ab01ac61142b7bd5e0fe0138e484e2be', 'url': 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-file-manager-v0.10/Smart-File-Manager-v0.10.apk'}))
     checks.append(('Daily-Collection-v1.0.apk', json.loads((ROOT/'docs/daily-collection-1.0-publication-receipt.json').read_text())))
     checks.append(('CleanSweep-v3.21.apk', json.loads((ROOT/'docs/live-guard-3.21-publication-receipt.json').read_text())))
-    current_names.add('Tamilan-Store-v0.31.apk')
-    checks.append(('Tamilan-Store-v0.31.apk', json.loads((ROOT/'docs/tamilan-store-0.31-publication-receipt.json').read_text())))
+    current_names.add('Tamilan-Store-v0.32.apk')
+    checks.append(('Tamilan-Store-v0.32.apk', json.loads((ROOT/'docs/tamilan-store-0.32-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Store-v0.28.apk', json.loads((ROOT/'docs/tamilan-store-0.28-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Store-v0.26.apk', json.loads((ROOT/'docs/tamilan-store-0.26-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Store-v0.25.apk', json.loads((ROOT/'docs/tamilan-store-0.25-publication-receipt.json').read_text())))
@@ -135,10 +135,10 @@ def main():
     checks.append(('Tamilan-Store-v0.22.apk', json.loads((ROOT/'docs/tamilan-store-0.22-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Store-v0.20.apk', json.loads((ROOT/'docs/tamilan-store-0.20-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Store-v0.19.apk', json.loads((ROOT/'docs/tamilan-store-0.19-publication-receipt.json').read_text())))
-    current_names.discard('RP-Speech-Recognition-Engine-v0.7.apk')
-    checks.append(('RP-Speech-Recognition-Engine-v0.7.apk', json.loads((ROOT/'docs/rp-speech-recognition-engine-v0.7-publication-receipt.json').read_text())))
-    current_names.add('Tamilan-Keyboard-v1.17.apk')
-    checks.append(('Tamilan-Keyboard-v1.17.apk', json.loads((ROOT/'docs/tamilan-keyboard-1.17-publication-receipt.json').read_text())))
+    current_names.discard('RP-Speech-Recognition-Engine-v0.9.apk')
+    checks.append(('RP-Speech-Recognition-Engine-v0.9.apk', json.loads((ROOT/'docs/rp-speech-recognition-engine-v0.9-publication-receipt.json').read_text())))
+    current_names.add('Tamilan-Keyboard-v1.18.apk')
+    checks.append(('Tamilan-Keyboard-v1.18.apk', json.loads((ROOT/'docs/tamilan-keyboard-1.18-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Keyboard-v1.11.apk', json.loads((ROOT/'docs/tamilan-keyboard-1.11-publication-receipt.json').read_text())))
     # 1.10 remains immutable history; it is verified at GitHub, not duplicated on Pages.
     checks.append(('Tamilan-Keyboard-v1.10.apk', json.loads((ROOT/'docs/tamilan-keyboard-1.10-publication-receipt.json').read_text())))
@@ -181,7 +181,7 @@ def main():
     for name, pin in checks:
         # 120 MB keeps every post-deploy download bounded while admitting Phone to Phone 1.3.6
         # (113.1 MB) and Animal Sounds (52.8 MB); the pinned size and SHA-256 remain the hard checks.
-        assert 0 < pin['bytes'] < (270_000_000 if name == 'RP-Speech-Recognition-Engine-v0.7.apk' else 120_000_000)
+        assert 0 < pin['bytes'] < (270_000_000 if name == 'RP-Speech-Recognition-Engine-v0.9.apk' else 120_000_000)
         if name not in current_names:
             # Retain immutable historical releases, but not duplicate Pages mirrors.
             historical_tags = {'Elderly-Launcher-v1.7.apk': 'elderly-launcher-v1.7', 'SMS-Guard-v1.1.19.apk': 'sms-guard-v1.1.19', 'SMS-Guard-v1.1.18.apk': 'sms-guard-v1.1.18', 'SMS-Guard-v1.1.17.apk': 'sms-guard-v1.1.17', 'SMS-Guard-v1.1.16.apk': 'sms-guard-v1.1.16', 'CleanSweep-v2.82.apk': 'live-guard-v2.82', 'CleanSweep-v3.05.apk': 'live-guard-v3.05', 'CleanSweep-v3.14.apk': 'live-guard-v3.14', 'CleanSweep-v3.15.apk': 'live-guard-v3.15', 'CleanSweep-v3.16.apk': 'live-guard-v3.16', 'CleanSweep-v3.17.apk': 'live-guard-v3.17', 'Kurippu-v1.3.apk': 'kurippu-v1.3'}

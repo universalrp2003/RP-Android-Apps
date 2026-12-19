@@ -116,3 +116,11 @@ Changes to this policy will be published in this file with its date updated. Que
 
 Official website: <https://universalrp2003.github.io/RP-Android-Apps/>
 Source code and issue tracker: <https://github.com/universalrp2003/RP-Android-Apps> (legacy mirror: <https://github.com/universalrp2003/InternetRadio>)
+
+## Offline dictation · குரல் தட்டச்சு
+
+RP Speech Recognition Engine requests microphone access. Tamilan Keyboard itself does not request microphone or Internet permission. Tapping its microphone asks the matching signed engine to recognise a short recording locally. Stop inserts the result into the active editor; Cancel discards it. The receiving app controls what happens to text once inserted. The keyboard disables dictation in private mode and restricted fields. The Get app link opens the website only when tapped.
+
+The engine has no Internet permission. Standalone Lab retains the latest clip in memory for replay until cleared or the activity pauses. Teach saves spelling rules locally until removed. The inline cache reuses model weights, not a recording history. Copying a transcript places it on the system clipboard.
+
+ஒலிவாங்கி அனுமதி குரல் செயலிக்கு மட்டுமே தேவை. குரல் இந்தச் சாதனத்திலேயே உரையாக மாற்றப்படும். விசைப்பலகை மூலம் உள்ளிட்ட உரையைப் பயன்படுத்துவது அந்தந்தச் செயலியின் பொறுப்பு. தனியுரிமை முறையில் குரல் தட்டச்சு முடக்கப்படும்.

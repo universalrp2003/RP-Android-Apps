@@ -334,6 +334,9 @@ class GalleryCatalogTest(unittest.TestCase):
         receipt = json.loads((ROOT/"docs/live-guard-3.21-publication-receipt.json").read_text())
         guard.update(version=receipt["version"], size=receipt["bytes"], url=receipt["url"],
                      sha256=receipt["apk_sha256"], releaseUrl=guard["releaseUrl"].replace("v3.19", "v3.21"))
+        keyboard = next(a for a in expected if a["id"] == "tamilkeyboard")
+        pin = json.loads((ROOT/"docs/tamilan-keyboard-1.18-publication-receipt.json").read_text())
+        keyboard.update(version=pin["version"], size=pin["bytes"], url=pin["url"], sha256=pin["apk_sha256"], releaseUrl=pin["release_url"])
         self.assertEqual(expected, live["apps"])
         self.assertEqual(live["apps"][-1]["version"], "0.10")
         self.assertEqual(live["apps"][-1]["sha256"], "38b8de1fa0971165ba1f249b37194e2e6974f7bd32824fb7c9cb1b3982e6e934")
