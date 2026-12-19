@@ -2,7 +2,7 @@ name: RP Speech Recognition Engine 0.7 candidate (no publication)
 on:
   push:
     branches: ["arena/**"]
-    paths: ["speechengine/**", ".github/workflows/speechengine-candidate.yml"]
+    paths: ["speechengine/**"]
   workflow_dispatch:
 permissions:
   contents: read

@@ -33,6 +33,7 @@ on:
       - "smartgallery/**"
       - "announcer/**"
       - "voiceengine/**"
+      - "speechengine/**"
       - "kurippu/**"
       - "launcher/**"
       - "oorarivippu/**"
