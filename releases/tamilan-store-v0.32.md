@@ -1,6 +1,6 @@
 # Tamilan Store 0.32
 
-Checks free space for the download and verification copy. Clears abandoned transfer files older than seven days. Upgrade from 0.29 checked on Android 15 emulator. Update without uninstalling. No independently verified physical test of these exact bytes.
+Checks free space for the download and verification copy. Clears abandoned transfer files older than seven days. Upgrade from 0.29 checked on Android 15 emulator. Update without uninstalling or clearing data. Uninstalling may erase local data. No independently verified physical test of these exact bytes.
 
 ## தமிழ்
 

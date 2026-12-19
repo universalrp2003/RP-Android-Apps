@@ -1,0 +1,19 @@
+name: Monthly public download health
+on:
+  schedule:
+    - cron: '47 4 1 * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          persist-credentials: false
+      - run: python3 tools/monthly_release_health.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: python3 tools/update_website_release_dates.py && python3 -m unittest tools.tests.test_website_mirror_budget
