@@ -60,7 +60,8 @@ class MainActivity : Activity() {
         }.joinToString("\n\n")
     }
     private lateinit var suggestion:Button
-    private lateinit var indic:CheckBox
+    private lateinit var formatting:CheckBox
+    private lateinit var punctuation:CheckBox
     private val dictionary by lazy { getSharedPreferences("corrections",MODE_PRIVATE) }
     private fun offer(){
         val before=transcript.text.toString()
@@ -96,7 +97,7 @@ class MainActivity : Activity() {
             text=value; isAllCaps=false;setTextColor(Color.WHITE);backgroundTintList=android.content.res.ColorStateList.valueOf(teal)
             minHeight=dp(54);setOnClickListener { click() };body.addView(this)
         }
-        label("RP IDEAS    /    OFFLINE   •   0.4",13).setTextColor(teal)
+        label("RP IDEAS    /    OFFLINE   •   0.5",13).setTextColor(teal)
         label("Speech Recognition",28)
         val nav=LinearLayout(this);root.addView(nav)
         val sections=List(4){ index -> LinearLayout(this).apply {
@@ -117,23 +118,28 @@ class MainActivity : Activity() {
         val modelLabel=label("",14)
         language=RadioGroup(this).apply {
             orientation=RadioGroup.HORIZONTAL
-            listOf("தமிழ்","English","Mix","Auto").forEach { name ->
+            listOf("தமிழ்","English").forEach { name ->
                 addView(RadioButton(this@MainActivity).apply { id=View.generateViewId();text=name;minHeight=dp(48);setTextColor(navy) },LinearLayout.LayoutParams(0,-2,1f))
-            }; check(getChildAt(0).id);body.addView(this)
+            }
+            val prefs=getPreferences(MODE_PRIVATE)
+            check(getChildAt(if(prefs.getBoolean("english",false)) 1 else 0).id)
+            setOnCheckedChangeListener { _,checked -> prefs.edit().putBoolean("english",checked==getChildAt(1).id).apply() }
+            body.addView(this)
         }
-        label("Mix • Speak mainly Tamil. Common English loanwords appear in Latin script. Auto picks one language.",14)
+        modelLabel.text="தமிழ் • IndicConformer   /   English • Whisper Tiny"
         status=label("Ready • Speak for up to 20 seconds, then tap Stop.",17)
         level=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply { body.addView(this,-1,dp(18)) }
         body=sections[3]
         label("Settings • அமைப்புகள்",21)
-        indic=CheckBox(this).apply {
-            text="Use IndicConformer for Tamil & Mix (off: Whisper Base)"
-            isChecked=getPreferences(MODE_PRIVATE).getBoolean("indic",true)
-            fun showModel(v:Boolean){modelLabel.text="Tamil • ${if(v) "IndicConformer" else "Whisper Base"}   /   English • Tiny"}
-            showModel(isChecked)
-            setOnCheckedChangeListener { _,v->showModel(v);getPreferences(MODE_PRIVATE).edit().putBoolean("indic",v).apply() }
+        fun option(key:String,title:String,default:Boolean)=CheckBox(this).apply {
+            val prefs=getPreferences(MODE_PRIVATE)
+            text=title
+            isChecked=prefs.getBoolean(key,default)
+            setOnCheckedChangeListener { _,value -> prefs.edit().putBoolean(key,value).apply() }
             body.addView(this)
         }
+        formatting=option("latin","Write familiar Tamil loanwords in English",false)
+        punctuation=option("period","Add a full stop after each Tamil clip",true)
         silence=CheckBox(this).apply {
             text="Stop after 1.5 s quiet • optional";body.addView(this)
         }
@@ -163,7 +169,7 @@ class MainActivity : Activity() {
             if(transcript.text.isNotBlank())getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Transcript",transcript.text.toString()))
         }
         button("Clear text • அழி") { transcript.text.clear();original.text="";original.visibility=View.GONE }
-        label("No internet access. Audio stays in memory. Mix is experimental, not a bilingual translator. Check names and numbers before using the text.",14)
+        label("No internet access. Audio stays in memory. Check names and numbers before using the text.",14)
         body=sections[1]
         label("Recognition lab • ஒப்பீடு",21)
         label("Last clip only, in memory until you leave. Select language in Speak to retry. Compare results without changing your transcript.",14)
@@ -171,10 +177,6 @@ class MainActivity : Activity() {
         button("Stop playback") {player?.release();player=null}
         button("Delete audio and results") { if(!busy)clearClip() }
         button("Retry last clip • current mode") { if(!busy)clip?.let {record(it)} }
-        button("Compare • IndicConformer Tamil") { if(!busy)clip?.let {record(it,overrideModel="indic")} }
-        button("Compare • Whisper Base") { if(!busy)clip?.let {record(it,overrideModel="base")} }
-        button("Compare • original 6 tokens/sec") { if(!busy)clip?.let {record(it,6,"base")} }
-        button("Compare • Tiny model") { if(!busy)clip?.let {record(it,overrideModel="tiny")} }
         expected=EditText(this).apply {
             hint="What did you say? • optional";isSaveEnabled=false
             filters=arrayOf(android.text.InputFilter.LengthFilter(500));body.addView(this)
@@ -205,10 +207,14 @@ class MainActivity : Activity() {
         }
         body.addView(rules);refresh()
         body=sections[3]
-        label("Tamil CTC has no automatic punctuation. Switch off to compare Whisper. No recording is saved.",14)
+        button("Guide • வழிகாட்டி") {
+            AlertDialog.Builder(this).setTitle("Offline dictation • குரல் தட்டச்சு").setMessage(
+                "Choose தமிழ் or English in Speak. Tap Start, allow microphone access, speak for up to 20 seconds and tap Stop. Edit before copying. Each clip adds a line.\n\nUse Lab to replay or retry before leaving the app. Teach stores spelling suggestions on this device. English formatting replaces known words only.\n\nமொழியைத் தேர்ந்தெடுத்து தொடங்கு என்பதை அழுத்தவும். ஒலிவாங்கி அனுமதி கொடுத்துப் பேசவும். 20 வினாடிக்குள் நிறுத்தவும். நகலெடுக்கும் முன் உரையைச் சரிபார்க்கவும். இணையம் தேவையில்லை.")
+                .setPositiveButton("OK",null).show()
+        }
         button("About & licences") {
             val notices=listOf("indic","whisper","sherpa","onnx").joinToString("\n\n") { name -> name+"\n"+assets.open("$name.txt").bufferedReader().use { it.readText() } }
-            AlertDialog.Builder(this).setTitle("RP Speech Recognition Engine").setMessage("Rameshprathap R • RP Ideas\nAI4Bharat IndicConformer Tamil • Transly CTC int8 conversion. OpenAI Whisper Tiny and Base via k2-fsa sherpa-onnx and ONNX Runtime. Experimental offline transcription.\n\n$notices").setPositiveButton("Close",null).show()
+            AlertDialog.Builder(this).setTitle("RP Speech Recognition Engine").setMessage("Rameshprathap R • RP Ideas • v0.5\nAI4Bharat IndicConformer Tamil • Transly CTC int8 conversion. OpenAI Whisper Tiny via k2-fsa sherpa-onnx and ONNX Runtime. Experimental offline transcription.\n\n$notices").setPositiveButton("Close",null).show()
         }
         setContentView(page)
     }
@@ -224,13 +230,15 @@ class MainActivity : Activity() {
     override fun onPause(){ if(busy)reset("Stopped • audio discarded");clearClip();super.onPause() }
     override fun onDestroy(){worker.execute { engine?.release();engine=null };worker.shutdown();super.onDestroy()}
 
-    private fun record(replay:FloatArray?=null, overrideLimit:Int?=null, overrideModel:String?=null){
+    private fun record(replay:FloatArray?=null, overrideLimit:Int?=null){
         if(replay==null)clearClip() else {player?.release();player=null}
         val autoStop=silence.isChecked
         val id=++session
-        val mode=listOf("ta","en","mix","")[language.indexOfChild(language.findViewById<View>(language.checkedRadioButtonId))]
-        val lang=if(mode=="mix" || overrideModel=="indic") "ta" else mode
-        val size=overrideModel ?: if(lang=="ta" && indic.isChecked) "indic" else if(lang=="en") "tiny" else "base"
+        val mode=listOf("ta","en")[language.indexOfChild(language.findViewById<View>(language.checkedRadioButtonId))]
+        val lang=mode
+        val useLatin=lang=="ta" && formatting.isChecked
+        val addPeriod=lang=="ta" && punctuation.isChecked
+        val size=if(lang=="ta") "indic" else "tiny"
         val limit=overrideLimit ?: if(lang=="ta") 16 else 6
         val key="$size:$lang"
         busy=true;stop=false;cancel.visibility=View.VISIBLE;action.text="Stop & transcribe • நிறுத்து"
@@ -271,14 +279,15 @@ class MainActivity : Activity() {
                 val elapsed=SystemClock.elapsedRealtime()-ready
                 ui {
                     val raw=result.text.trim()
-                    val text=if(mode=="mix") MixedText.format(raw) else raw
+                    val words=if(useLatin) MixedText.format(raw) else raw
+                    val text=if(addPeriod && words.isNotBlank() && words.last() !in ".!?…") "$words." else words
                     val loop=Review.suspicious(raw)
-                    original.text=if(loop) "Repetition detected • withheld. See Lab for raw text." else if(raw!=text) "Before Mix formatting: $raw" else ""
+                    original.text=if(loop) "Repetition detected • withheld. See Lab for raw text." else if(raw!=text) "Before formatting: $raw" else ""
                     original.visibility=if(loop || raw!=text) View.VISIBLE else View.GONE
                     clip=audio
                     val tag=if(size=="indic") "Tamil CTC" else "$limit/s"
-                    runs["${mode.ifEmpty { "Auto" }} • $size • $tag"]=raw to elapsed
-                    if(raw!=text)runs["Mix formatted • $size • $tag"]=text to elapsed
+                    runs["$mode • $size • $tag"]=raw to elapsed
+                    if(raw!=text)runs["Formatted • $size • $tag"]=text to elapsed
                     report()
                     if(replay==null && !loop && text.isNotBlank()) {
                         if(transcript.text.isNotBlank())transcript.append("\n")

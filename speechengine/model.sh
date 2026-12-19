@@ -16,7 +16,7 @@ fetch() {
         "sherpa-onnx-whisper-$model/$model-tokens.txt"
 }
 fetch tiny 116204861 c46116994e539aa165266d96b325252728429c12535eb9d8b6a2b10f129e66b1
-fetch base 207557382 911b2083efd7c0dca2ac3b358b75222660dc09fb716d64fbfc417ba6c99ff3de
+rm -f src/main/assets/whisper/base-*
 # AI4Bharat Tamil CTC, Transly int8 conversion. No model downloads at runtime.
 for item in int8-matmul.onnx tokens.txt; do
     file=indicconformer-ta-$item
