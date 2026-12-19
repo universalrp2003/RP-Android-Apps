@@ -45,10 +45,7 @@ jobs:
     # always works. Every other push is skipped and no runner starts. The rule is in
     # tools/ci_scope.py (RELEASES); tools/tests/test_ci_scope.py pins this text.
     if: >-
-      ${{ (github.event_name == 'workflow_dispatch' && !inputs.promote_candidate)
-      || (github.event_name == 'push'
-      && (contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[smsguard-')
-      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-smsguard'))) }}
+      ${{ (github.event_name != 'workflow_dispatch' || !inputs.promote_candidate) && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[smsguard-') || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-smsguard')))) }}
     name: Test, sign, verify, and publish SMS Guard
     runs-on: ubuntu-latest
     env:
@@ -191,7 +188,8 @@ jobs:
             -f homepage="https://universalrp2003.github.io/RP-Android-Apps/" >/dev/null 2>&1 || true
 
   promote:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.promote_candidate }}
+    if: >-
+      ${{ (github.event_name == 'workflow_dispatch' && inputs.promote_candidate) && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[smsguard-') || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-smsguard')))) }}
     name: Verify exact SMS Guard candidate
     runs-on: ubuntu-24.04
     timeout-minutes: 20

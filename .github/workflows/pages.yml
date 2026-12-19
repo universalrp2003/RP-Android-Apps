@@ -61,7 +61,7 @@ jobs:
               ("tamilan-store-v0.32", "Tamilan-Store-v0.32.apk", 27708397, "2a76098b8a3b6377bc2a7d9eb4e0047037c12bf3a6c329ed4158fad16fd4d850"),
               ("voice-notes-v1.3.4", "Voice-Notes-v1.3.4.apk", 13135195, "1aa2ea8eb1037098881ce4a0a4329b6164f77a77e0ab31112610fa2d03f8094a"),
               ("phone-to-phone-v1.3.6", "Phone-to-Phone-v1.3.6.apk", 113115827, "0d11015010cb84e9f71798dd1664ffe4caa70164e16f882744bf0b76162fff0b"),
-              ("sms-guard-v1.1.26", "SMS-Guard-v1.1.26.apk", 56731287, "e5fc5b8ffe8d088d22fab5da0e99735abe4485f938fa7bfc3541899a42c98708"),
+              ("sms-guard-v1.1.27", "SMS-Guard-v1.1.27.apk", 12788209, "07b61e346f2cd220c7aec69cf0e9f3fd260d306a0a54e4b9d177e8b937cd36ac"),
               ("vasanthi-ai-v1.1.6", "Vasanthi-AI-v1.1.6.apk", 45794346, "5b59ba8dbe7cf2624ac3e50000547350dd6b6af846f38a39010e2ba5feadc829"),
               ("oor-arivippu-v1.1.26", "Oor-Arivippu-v1.1.26.apk", 12941104, "96ff45915749f5f1a851ff246ee9ddcd0b83886b3d1017e6ab5f22661d17d22c"),
               ("daily-vault-v0.5", "DailyVault-v0.5.apk", 11712552, "8842606659442a1e2b8c7d28fd2affac56bb40c0bc679acf86785f3167903d55"),
@@ -118,7 +118,7 @@ jobs:
           test -s site/apks/Tamilan-Store-v0.32.apk
           test -s site/apks/Voice-Notes-v1.3.4.apk
           test -s site/apks/Phone-to-Phone-v1.3.6.apk
-          test -s site/apks/SMS-Guard-v1.1.26.apk
+          test -s site/apks/SMS-Guard-v1.1.27.apk
           test -s site/apks/Vasanthi-AI-v1.1.6.apk
           test -s site/apks/Oor-Arivippu-v1.1.26.apk
           test -s site/apks/DailyVault-v0.5.apk

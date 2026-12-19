@@ -855,3 +855,5 @@ SMS Guard 1.1.18 / code 24 (`SMS-Guard-v1.1.18.apk`) was published by [run 45380
 ## Live Guard 3.21 · 18 December 2026
 
 `CleanSweep-v3.21.apk` · 14,922,211 bytes · SHA-256 `2306e3124927739f53877b5f29d8301285c160acbc3736c61e662f6484fab8cf` · [verified publication](live-guard-3.21-publication-receipt.json)
+
+SMS Guard 1.1.27 / code 33 was published from the exact candidate artifact without rebuilding ([promotion run 50498284732](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/50498284732)). GitHub reports 12,788,209 bytes and SHA-256 `07b61e346f2cd220c7aec69cf0e9f3fd260d306a0a54e4b9d177e8b937cd36ac`. The owner reports the offered candidate works; the installed APK hash was not independently measured.

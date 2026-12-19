@@ -23,7 +23,7 @@ class StoreCertificateRegression(unittest.TestCase):
         self.assertNotIn('phonetophone', live)
         for app in old:
             # These advance on the live feed while the shipped fallback stays frozen.
-            if app not in ('radio', 'tamilkeyboard', 'tvguard', 'appdisabler', 'secretmessage', 'phonetophone', 'dailycollection', 'filemanager', 'liveguard', 'animalvoice'):
+            if app not in ('radio', 'tamilkeyboard', 'tvguard', 'appdisabler', 'secretmessage', 'phonetophone', 'dailycollection', 'filemanager', 'liveguard', 'animalvoice', 'smsguard'):
                 self.assertEqual(old[app], live[app], app)
         # Animal Sounds 0.23 was published after Store 0.27 shipped: the bundled fallback keeps the
         # 0.22 entry, the live feed names the receipt's exact bytes.

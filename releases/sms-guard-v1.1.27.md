@@ -4,7 +4,7 @@
 
 SMS Guard now uses the Android text-to-speech engine instead of its built-in downloadable voice engine. Choose an offline Tamil and English voice in the Android speech settings. RP Voice Engine is available separately on supported ARM64 devices. Existing downloaded SMS Guard voice files are kept unless you choose to delete them. SMS Guard selects voices that report no network requirement; the speech engine is a separate app and controls its own privacy behavior. Test the selected voices after setup.
 
-Updates signed by the same key install without uninstalling or clearing data. If an older installation uses a different signing key, Android cannot update it in place; uninstalling may erase local data, so back up anything needed before considering migration. The owner reports the candidate works on a phone. The installed APK hash was not independently measured.
+Updates signed by the same key install without uninstalling or clearing data. If an older installation uses a different signing key, Android cannot update it in place; uninstalling may erase local data, so back up anything needed before considering migration. The owner reports the candidate was installed on a phone and works. The installed APK hash was not independently measured.
 
 ## தமிழ்
 
