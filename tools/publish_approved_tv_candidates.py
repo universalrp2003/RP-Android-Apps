@@ -28,7 +28,7 @@ CANDIDATES = {
  'artifact_id': 17297544237,
  'artifact_name': 'RP-Speech-Recognition-Engine-0.7',
  'artifact_sha256': '4a2799d29f4136d2511a352d877b10dd0a7005d84df38311b53d20721227d76b',
- 'authorization': 'docs/rp-speech-recognition-engine-0.7-authorization.json',
+ 'authorization': 'docs/rp-speech-recognition-engine-v0.7-publication-pins.json',
  'bundle': ['RP-Speech-Recognition-Engine-v0.7.apk',
             'RP-Speech-Recognition-Engine-v0.7.apk.sha256',
             'permissions.txt'],
