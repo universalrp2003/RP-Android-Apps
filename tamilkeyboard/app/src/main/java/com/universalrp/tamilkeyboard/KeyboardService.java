@@ -517,6 +517,16 @@ public final class KeyboardService extends InputMethodService {
         suggestionScroll = new HorizontalScrollView(this); suggestionScroll.setHorizontalScrollBarEnabled(false); suggestionScroll.setFillViewport(true);
         suggestionScroll.addView(suggestionRow, new android.widget.FrameLayout.LayoutParams(-2, -1));
         toolbar.addView(suggestionScroll, new LinearLayout.LayoutParams(0, dp(toolbarHeight), 1));
+        // standalone begin
+        EditorInfo field = getCurrentInputEditorInfo();
+        if (numericField && field != null) {
+            int kind = field.inputType & InputType.TYPE_MASK_CLASS;
+            if (kind == InputType.TYPE_CLASS_NUMBER || kind == InputType.TYPE_CLASS_PHONE) {
+                renderNumberPad(field.inputType, kind == InputType.TYPE_CLASS_PHONE);
+                return;
+            }
+        }
+        // standalone end
         // ?123 shows ABC only while the symbol pages are open, so the symbols key is not called
         // "ABC" on the normal letter layout. It moved to the bottom row's first position when the
         // draw-pad key took the old language place.
@@ -572,6 +582,37 @@ public final class KeyboardService extends InputMethodService {
         enterKey.setContentDescription("Enter");
         updateSuggestions();
     }
+        // standalone begin
+    private void renderNumberPad(int type, boolean phone) {
+        boolean decimal = !phone && (type & InputType.TYPE_NUMBER_FLAG_DECIMAL) != 0;
+        boolean signed = !phone && (type & InputType.TYPE_NUMBER_FLAG_SIGNED) != 0;
+        for (int line = 0; line < 4; line++) {
+            LinearLayout keys = row();
+            if (line < 3) {
+                for (int column = 1; column <= 3; column++) {
+                    String digit = Integer.toString(3 * line + column);
+                    add(keys, digit, 1, () -> type(digit));
+                }
+            } else {
+                addBackspace(keys, 1);
+                add(keys, "0", 1, () -> type("0"));
+                add(keys, "↵", 1, this::enter).setContentDescription("Enter");
+            }
+            if (phone || decimal || signed) {
+                String extra = phone ? new String[]{"+", "*", "#", ","}[line]
+                    : line == 1 && signed ? "-" : line == 2 && decimal ? "." : "";
+                Button key = add(keys, extra, .75f, () -> type(extra));
+                if (extra.isEmpty()) key.setVisibility(View.INVISIBLE);
+            }
+            for (int i = 0; i < keys.getChildCount(); i++) {
+                Button key = (Button) keys.getChildAt(i);
+                key.getLayoutParams().height = dp(landscape ? keyHeight + 2 : Math.max(56, keyHeight + 10));
+                key.setTextSize(landscape ? Math.min(20, keyHeight * .55f) : 26);
+            }
+        }
+        updateSuggestions();
+    }
+        // standalone end
     private void changeHeight(int amount) {
         SharedPreferences prefs = KeyboardPreferences.get(this);
         if (landscape) {
