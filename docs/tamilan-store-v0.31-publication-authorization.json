@@ -1,0 +1,40 @@
+{
+  "authorization": "Owner requested publication everywhere, including the Store listing of the new offline speech app.",
+  "run": 50465094784,
+  "source": "c3d22604e601919c50248ad28d79848d1829cd0b",
+  "workflow": ".github/workflows/store-027-candidate.yml",
+  "job": "Build and exercise signed Store 0.31 (candidate only)",
+  "steps": [
+    "Verify catalog, Store identity, localization and source contracts",
+    "Prepare private release signing identity",
+    "Test, lint and build Store 0.31 release APK",
+    "Verify APK package, version, signer and the catalog pins",
+    "Verify packaged galleries",
+    "Download and pin public Store 0.29 upgrade fixture",
+    "Enable Android 15 emulator",
+    "Exercise exact Store 0.31 update on Android 15",
+    "Upload Android 15 upgrade evidence",
+    "Recheck exact APK digest after emulator",
+    "Upload signed candidate only (no publication)"
+  ],
+  "artifact_id": 17300139883,
+  "artifact_name": "tamilan-store-0.31-signed-candidate",
+  "artifact_sha256": "daf26a554d34371b258bd03cfe28a80d5fdb1ed14c0b6dd38d5743e3a4c48424",
+  "apk_sha256": "05798cedd6c77ddf88b33e7b6b294ae140fb0d5d0ef29afce7aacfa023daa80e",
+  "apk_bytes": 27692013,
+  "bundle": [
+    "Tamilan-Store-v0.31.apk",
+    "Tamilan-Store-v0.31.apk.sha256"
+  ],
+  "physical_device_test": false,
+  "package": "com.universalrp.tamilanstore",
+  "version": "0.31",
+  "version_code": 33,
+  "tag": "tamilan-store-v0.31",
+  "apk_name": "Tamilan-Store-v0.31.apk",
+  "title": "Tamilan Store 0.31",
+  "notes": "releases/tamilan-store-v0.31.md",
+  "owner_authorized": true,
+  "candidate_run": 50465094784,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d"
+}

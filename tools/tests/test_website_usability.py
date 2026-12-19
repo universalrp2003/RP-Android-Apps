@@ -22,14 +22,14 @@ class WebsiteUsabilityTest(unittest.TestCase):
         cls.css = (ROOT / 'site/site-controls.css').read_text()
 
     def test_every_release_has_a_matching_real_timestamp(self):
-        self.assertEqual(dates.check(self.source, self.evidence), 24)
+        self.assertEqual(dates.check(self.source, self.evidence), 25)
         for value in self.evidence['releases'].values():
             self.assertIsNotNone(datetime.fromisoformat(value.replace('Z', '+00:00')).tzinfo)
 
     def test_every_card_states_its_own_release_date(self):
         dates_on_cards = [(m.group(1), m.group(2)) for m in re.finditer(
             r'<time class="card-date" datetime="([^"]+)" data-release-tag="([^"]+)">', self.source)]
-        self.assertEqual(len(dates_on_cards), 24)
+        self.assertEqual(len(dates_on_cards), 25)
         for value, tag in dates_on_cards:
             self.assertEqual(self.evidence['releases'][tag], value)
         # and the visible label is a readable date, not a raw timestamp
@@ -98,7 +98,7 @@ class WebsiteUsabilityTest(unittest.TestCase):
             anchors.add(anchor)
             self.assertIn(f'href="#{anchor}"', self.source)
             self.assertRegex(card, r'data-apk="[^"]+"[^>]*aria-label="Download APK · [^"]+"')
-        self.assertEqual(len(anchors), 24)
+        self.assertEqual(len(anchors), 25)
 
     def test_card_order_is_newest_release_first(self):
         """The page promises the newest release first, so a stale order must fail the gate."""
@@ -108,12 +108,12 @@ class WebsiteUsabilityTest(unittest.TestCase):
         sys.path.insert(0, str(_P(__file__).resolve().parents[1]))
         import verify_apps_localization as localization
         regular = re.search(
-            r'aria-label="23 regular Android applications">(.*?)</section>', site, re.S
+            r'aria-label="24 regular Android applications">(.*?)</section>', site, re.S
         )[1]
         ids = re.findall(r'<h2 id="(app-[^"]+)"', regular)
-        self.assertEqual(len(ids), 23)
+        self.assertEqual(len(ids), 24)
         localization.verify_newest_first(site, ids)
-        self.assertEqual(ids[:12], ['app-tamilan-keyboard', 'app-live-guard', 'app-announcer', 'app-voiceengine', 'app-smart-gallery', 'app-smart-file-manager', 'app-animal-sounds', 'app-tv-guard', 'app-pulseeq', 'app-sms-guard', 'app-daily-collection', 'app-kurippu'])
+        self.assertEqual(ids[:13], ['app-speechengine', 'app-tamilan-keyboard', 'app-live-guard', 'app-announcer', 'app-voiceengine', 'app-smart-gallery', 'app-smart-file-manager', 'app-animal-sounds', 'app-tv-guard', 'app-pulseeq', 'app-sms-guard', 'app-daily-collection', 'app-kurippu'])
 
         # Moving the oldest card to the front must be rejected.
         oldest_heading = f'<h2 id="{ids[-1]}"'
@@ -125,12 +125,12 @@ class WebsiteUsabilityTest(unittest.TestCase):
         first = shuffled.index('        <!-- Phone to Phone: distinct published application -->')
         # The two cards published today sit above Phone to Phone, so a card inserted at the very
         # top of the grid is what this asserts against.
-        grid_start = shuffled.index('aria-label="23 regular Android applications">')
+        grid_start = shuffled.index('aria-label="24 regular Android applications">')
         top_of_grid = re.search(r'<article class="card"[^>]*>', shuffled[grid_start:]).start() + grid_start
         shuffled = shuffled[:top_of_grid] + block + '\n\n' + shuffled[top_of_grid:]
         shuffled_ids = re.findall(
             r'<h2 id="(app-[^"]+)"',
-            re.search(r'aria-label="23 regular Android applications">(.*?)</section>', shuffled, re.S)[1],
+            re.search(r'aria-label="24 regular Android applications">(.*?)</section>', shuffled, re.S)[1],
         )
         self.assertEqual(shuffled_ids[0], ids[-1])
         with self.assertRaises(ValueError):
@@ -141,12 +141,12 @@ class WebsiteUsabilityTest(unittest.TestCase):
         end = pristine.index('</article>', middle) + len('</article>')
         block = pristine[middle:end]
         reordered = pristine[:middle] + pristine[end:]
-        grid_start = reordered.index('aria-label="23 regular Android applications">')
+        grid_start = reordered.index('aria-label="24 regular Android applications">')
         top = re.search(r'<article class="card"[^>]*>', reordered[grid_start:]).start() + grid_start
         reordered = reordered[:top] + block + '\n\n' + reordered[top:]
         ids2 = re.findall(
             r'<h2 id="(app-[^"]+)"',
-            re.search(r'aria-label="23 regular Android applications">(.*?)</section>', reordered, re.S)[1],
+            re.search(r'aria-label="24 regular Android applications">(.*?)</section>', reordered, re.S)[1],
         )
         self.assertEqual(ids2[0], 'app-ramesh-radio')
         with self.assertRaises(ValueError):
@@ -166,8 +166,8 @@ class WebsiteUsabilityTest(unittest.TestCase):
         self.assertLess(self.source.index('</style>'), self.source.index('href="site-controls.css'))
 
     def test_current_release_disclosures_are_not_hidden_as_technical_history(self):
-        self.assertEqual(self.source.count('class="release-brief"'), 24)
-        self.assertEqual(self.source.count('class="testing-status"'), 23)
+        self.assertEqual(self.source.count('class="release-brief"'), 25)
+        self.assertEqual(self.source.count('class="testing-status"'), 24)
         self.assertEqual(self.source.count('class="keyboard-features"'), 1)
         self.assertIn('Earlier feature history', self.source)
         self.assertIn('this exact APK was not phone-tested before publication', self.source)
@@ -274,15 +274,15 @@ class WebsiteUsabilityTest(unittest.TestCase):
                 self.assertEqual(shown.group(1), self.ANDROID_VERSION_OF_API[min_sdk], (card_slug, badge))
 
     def test_social_preview_is_local_small_and_1200_by_630(self):
-        image = (ROOT / 'site/images/social-preview-v23.png').read_bytes()
+        image = (ROOT / 'site/images/social-preview-v24.png').read_bytes()
         self.assertEqual(image[:8], b'\x89PNG\r\n\x1a\n')
         self.assertEqual(struct.unpack('>II', image[16:24]), (1200, 630))
         self.assertLess(len(image), 200_000)
-        self.assertIn('RP-Android-Apps/images/social-preview-v23.png', self.source)
-        self.assertIn(b'24 free Android apps; 23 regular + 1 optional app', image)
-        self.assertEqual(self.source.count('RP-Android-Apps/images/social-preview-v23.png'), 2)
-        self.assertEqual(len(re.findall(r'<article class="card"', self.source)), 24)
-        self.assertIn('aria-label="23 regular Android applications"', self.source)
+        self.assertIn('RP-Android-Apps/images/social-preview-v24.png', self.source)
+        self.assertIn(b'25 free Android apps; 24 regular + 1 optional app', image)
+        self.assertEqual(self.source.count('RP-Android-Apps/images/social-preview-v24.png'), 2)
+        self.assertEqual(len(re.findall(r'<article class="card"', self.source)), 25)
+        self.assertIn('aria-label="24 regular Android applications"', self.source)
 
 
 if __name__ == '__main__':

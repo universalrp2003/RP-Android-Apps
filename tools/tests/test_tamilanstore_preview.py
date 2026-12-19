@@ -9,8 +9,8 @@ STORE = ROOT / 'tamilanstore'
 class TamilanStorePreviewTest(unittest.TestCase):
     def test_catalog_has_nineteen_unique_official_pinned_releases(self):
         apps = json.loads((STORE / 'src/main/assets/catalog.json').read_text())['apps']
-        self.assertEqual(len(apps), 23)
-        self.assertEqual(len({a['packageName'] for a in apps}), 23)
+        self.assertEqual(len(apps), 24)
+        self.assertEqual(len({a['packageName'] for a in apps}), 24)
         self.assertIn('phonetophone', {a['id'] for a in apps})
         for app in apps:
             self.assertRegex(app['sha256'], r'^[a-f0-9]{64}$')
@@ -135,7 +135,7 @@ class StoreGalleryAndSelfUpdateTest(unittest.TestCase):
                          {'smsguard':6,'liveguard':13,'radio':8,'oorarivippu':5,'pulseeq':4,
                           'vocalremover':5,'launcher':3,
                           'vasanthi':5,'voicenotes':3,'secretmessage':5,'dailyvault':7,
-                          'appdisabler':4,'animalvoice':6,'kurippu':2,'tamilkeyboard':6,'tvguard':3,'weeklymoney':3,'phonetophone':11,'filemanager':6,'smartgallery':13,'announcer':8,'voiceengine':5})
+                          'appdisabler':4,'animalvoice':6,'kurippu':2,'tamilkeyboard':6,'tvguard':3,'weeklymoney':3,'phonetophone':11,'filemanager':6,'smartgallery':13,'announcer':8,'voiceengine':5,'speechengine':4})
         for app,files in index.items():
             self.assertGreaterEqual(len(files),2 if app == "kurippu" else 3)
             for name in files:
@@ -154,9 +154,9 @@ class StoreGalleryAndSelfUpdateTest(unittest.TestCase):
                              (ROOT/f'site/images/tamilan-keyboard/owner-1.0-{name}.png').read_bytes())
         catalog=json.loads((STORE/'src/main/assets/catalog.json').read_text())
         app=next(app for app in catalog['apps'] if app['id']=='tamilkeyboard')
-        self.assertEqual(app['sha256'], '22b2b23d43290bf718b0b33268431b178b3a9c378cbe397b17fe1574ad93afd3')
-        self.assertEqual(app['size'], 930482)
-        self.assertEqual(app['version'], '1.14')
+        self.assertEqual(app['sha256'], '56814665691fb6ef8c1477b22383f401a7d42a9e1f5fbaef883c6a46e7714368')
+        self.assertEqual(app['size'], 934786)
+        self.assertEqual(app['version'], '1.17')
         self.assertEqual(app['packageName'], 'com.universalrp.tamilkeyboard.experimental')
         gallery=(STORE/'src/main/java/com/universalrp/tamilanstore/AppScreenshots.kt').read_text()
         self.assertIn('Owner-supplied keyboard screens', gallery)
