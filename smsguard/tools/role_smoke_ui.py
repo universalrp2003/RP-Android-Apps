@@ -29,7 +29,7 @@ def notices(version):
 
 
 # Retain exact historical notices for cached catalogs during an in-place upgrade.
-NOTICES = tuple(labels for version in dict.fromkeys(('1.1.17', '1.1.18', '1.1.20', '1.1.25', published_version()))
+NOTICES = tuple(labels for version in dict.fromkeys(('1.1.17', '1.1.18', '1.1.20', '1.1.25', '1.1.26', published_version()))
                 for labels in notices(version))
 
 

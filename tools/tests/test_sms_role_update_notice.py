@@ -18,6 +18,8 @@ class SmsRoleUpdateNoticeTest(unittest.TestCase):
         nodes = [ET.Element('node', text=t, package=ui.PACKAGE, enabled='true') for t in labels]
         self.assertIs(ui.known_update_later(nodes), nodes[5])
         self.assertIsNone(ui.known_update_later(nodes + [nodes[5]]))
+        for notice in ui.notices("1.1.26"):
+            self.assertIn(notice, ui.NOTICES)  # observed stale 1.1.26 feed after 1.1.27 publication
         for notice in ui.notices(ui.published_version()):
             self.assertIn(notice, ui.NOTICES)
 

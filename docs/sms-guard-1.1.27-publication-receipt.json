@@ -1,0 +1,15 @@
+{
+  "tag": "sms-guard-v1.1.27",
+  "release_id": 489149983,
+  "asset_id": 906283413,
+  "published_at": "2026-12-19T14:22:07Z",
+  "asset": "SMS-Guard-v1.1.27.apk",
+  "bytes": 12788209,
+  "sha256": "07b61e346f2cd220c7aec69cf0e9f3fd260d306a0a54e4b9d177e8b937cd36ac",
+  "promotion_run_id": 50498284732,
+  "candidate_artifact_id": 17313541114,
+  "source_sha": "69ba3b39796e182c0ad1e7257aeadb5caf5a0c41",
+  "rebuilt": false,
+  "prior_public_assets_unchanged": true,
+  "verification": "API digest and published download checked by promotion workflow"
+}

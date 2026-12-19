@@ -1,0 +1,20 @@
+{
+  "app": "SMS Guard",
+  "version": "1.1.27",
+  "version_code": 33,
+  "source_sha": "69ba3b39796e182c0ad1e7257aeadb5caf5a0c41",
+  "candidate_run_id": 50495779496,
+  "candidate_job_id": 155808117820,
+  "artifact_id": 17313541114,
+  "archive_sha256": "a1f77153f81f6ecb3ed6128563367eabf59ed207af79515176bb6d42f2eb9727",
+  "asset": "SMS-Guard-v1.1.27.apk",
+  "bytes": 12788209,
+  "sha256": "07b61e346f2cd220c7aec69cf0e9f3fd260d306a0a54e4b9d177e8b937cd36ac",
+  "signer_sha256": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "previous_asset_sha256": "e5fc5b8ffe8d088d22fab5da0e99735abe4485f938fa7bfc3541899a42c98708",
+  "permission_delta": "No permissions added, verified against the pinned 1.1.26 APK by preflight run 50498172341.",
+  "candidate_validation": "Candidate workflow passed unit tests, lint, signing and Android emulator SMS role/upgrade/receive checks; audible sound was not tested on emulator.",
+  "owner_report": "Owner reports the offered candidate works and approved publication on 2026-12-19; installed file hash not independently measured.",
+  "preflight_run_id": 50498172341,
+  "rebuilt_for_promotion": false
+}

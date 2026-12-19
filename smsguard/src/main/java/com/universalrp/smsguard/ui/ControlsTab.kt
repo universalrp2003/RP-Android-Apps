@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -32,6 +33,8 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,11 +50,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.universalrp.smsguard.data.GuardPrefs
 import com.universalrp.smsguard.service.SleepScheduleManager
-import com.universalrp.smsguard.tts.DownloadState
-import com.universalrp.smsguard.tts.SherpaVoiceCatalog
-import com.universalrp.smsguard.tts.TtsEngineMode
-import com.universalrp.smsguard.tts.VoiceLanguage
-import com.universalrp.smsguard.tts.VoicePackStatus
 import com.universalrp.updates.AppUpdates
 import com.universalrp.updates.SisterApps
 import java.time.LocalDate
@@ -69,6 +67,21 @@ fun ControlsTab(
     onSwitchBackDefaultSms: () -> Unit,
 ) {
     val context = LocalContext.current
+    val speechSettings = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        vm.refreshSystemVoiceEngine()
+    }
+    val availableVoices by vm.voicesFlow.collectAsState()
+    val activeVoiceStatus by vm.activeVoiceStatusFlow.collectAsState()
+    var confirmDelete by remember { mutableStateOf(false) }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(if (prefs.tamil) "பழைய குரல்களை நீக்கவா?" else "Delete old voices?") },
+            text = { Text(if (prefs.tamil) "SMS Guard-ன் பழைய குரல் கோப்புகள் மட்டும் நீக்கப்படும். RP Voice Engine கோப்புகளும் SMS செய்திகளும் நீக்கப்படாது." else "Only SMS Guard's old voice files will be deleted. RP Voice Engine files and SMS messages will not be deleted.") },
+            confirmButton = { TextButton(onClick = { confirmDelete = false; vm.deleteLegacyVoices() }) { Text(if (prefs.tamil) "நீக்கு" else "Delete") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(if (prefs.tamil) "வேண்டாம்" else "Cancel") } },
+        )
+    }
 
     fun openTwelveHourPicker(initialMinutes: Int, onPicked: (Int) -> Unit) {
         val norm = ((initialMinutes % 1440) + 1440) % 1440
@@ -441,10 +454,6 @@ fun ControlsTab(
 
         // 2. Dedicated Self Volume Slider + Voice Studio
         item {
-            val sherpaStatuses by vm.sherpaVoiceStatuses.collectAsState()
-            val activeDownloadId by vm.sherpaActiveDownloadId.collectAsState()
-            val selectedEngine = TtsEngineMode.fromId(prefs.ttsEngineMode)
-
             SectionCard(palette = palette) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -487,126 +496,48 @@ fun ControlsTab(
                     color = palette.textPrimary,
                 )
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = selectedEngine == TtsEngineMode.SYSTEM,
-                        onClick = { vm.setTtsEngineMode(TtsEngineMode.SYSTEM.id) },
-                        label = {
-                            Text(
-                                if (prefs.tamil) "சிஸ்டம் குரல் (இயல்பு)" else "System TTS (default)",
-                                fontSize = 12.sp,
-                            )
-                        },
-                    )
-                    FilterChip(
-                        selected = selectedEngine == TtsEngineMode.SHERPA_ONNX,
-                        onClick = { vm.setTtsEngineMode(TtsEngineMode.SHERPA_ONNX.id) },
-                        label = {
-                            Text(
-                                if (prefs.tamil) "பதிவிறக்கிய குரல்" else "Downloaded voice",
-                                fontSize = 12.sp,
-                            )
-                        },
-                    )
-                }
-
                 Text(
-                    text = if (prefs.tamil) {
-                        "குரல் அறிவிப்பு உங்கள் போனிலேயே உருவாகும். குரல் வாசிப்பிற்கு SMS உரை அனுப்பப்படாது. இணையம் இயக்கப்பட்டிருந்தால் முதல் நிறுவலில் வள்ளுவர், ஏமி குரல்கள் ஒருமுறை தானாகப் பதிவிறங்கலாம். GitHub, Hugging Face சேவைகளுக்கு மாதிரியின் பெயரும் இணைப்பு விவரங்களும் செல்லும்."
-                    } else {
-                        "Voice announcements are generated on this phone. SMS text is not sent for speech. Fresh installs with Internet on may download Valluvar and Amy once. GitHub and Hugging Face receive model requests and connection details."
-                    },
-                    fontSize = 11.5.sp,
-                    lineHeight = 16.sp,
-                    color = palette.textMuted,
+                    if (prefs.tamil) "SMS Guard இப்போது Android குரல் இயந்திரத்தைப் பயன்படுத்துகிறது. பழைய பதிவிறக்கக் குரல்கள் பயன்படுத்தப்படாது; அவை நீக்கப்படவில்லை."
+                    else "SMS Guard now uses the Android speech engine. Previous downloaded voices are no longer used; their files have not been deleted.",
+                    color = palette.textMuted, fontSize = 12.sp,
                 )
-
-                if (selectedEngine == TtsEngineMode.SHERPA_ONNX) {
-                    Text(
-                        text = if (prefs.tamil) "தமிழ் / English பதிவிறக்க குரல்கள்" else "Tamil / English downloadable voices",
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.5.sp,
-                        color = palette.accent,
-                    )
-                    Text(
-                        text = if (prefs.tamil) {
-                            "தமிழ் மற்றும் English குரலை தனித்தனியாக தேர்ந்தெடுக்கலாம். செய்தியின் மொழிக்கு ஏற்ப குரல் தானாக மாறும்."
-                        } else {
-                            "Select a Tamil voice and an English voice separately. The voice will auto-switch based on the message language."
-                        },
-                        fontSize = 11.5.sp,
-                        lineHeight = 16.sp,
-                        color = palette.textMuted,
-                    )
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = if (prefs.tamil) "மொழிக்கு ஏற்ப தானாக மாறு" else "Auto switch by language",
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp,
-                                color = palette.textPrimary,
-                            )
-                            Text(
-                                text = if (prefs.tamil) {
-                                    "தமிழ் செய்திக்கு தமிழ் குரல், English செய்திக்கு English குரல்."
-                                } else {
-                                    "Use Tamil voice for Tamil messages and English voice for English messages."
-                                },
-                                fontSize = 11.sp,
-                                lineHeight = 15.sp,
-                                color = palette.textMuted,
-                            )
-                        }
-                        Switch(
-                            checked = prefs.sherpaAutoSwitchLanguage,
-                            onCheckedChange = { vm.setSherpaAutoSwitchLanguage(it) },
-                        )
-                    }
-
-                    VoiceLanguage.entries.forEach { lang ->
-                        val packs = SherpaVoiceCatalog.forLanguage(lang)
-                        if (packs.isEmpty()) return@forEach
-                        val selectedForLang = if (lang == VoiceLanguage.TAMIL) {
-                            prefs.sherpaTamilVoiceId
-                        } else {
-                            prefs.sherpaEnglishVoiceId
-                        }
-                        Text(
-                            text = if (lang == VoiceLanguage.TAMIL) {
-                                if (prefs.tamil) "தமிழ் குரல்கள்" else "Tamil voices"
-                            } else {
-                                if (prefs.tamil) "ஆங்கில குரல்கள்" else "English voices"
-                            },
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
-                            color = palette.textPrimary,
-                        )
-                        packs.forEach { pack ->
-                            val status = sherpaStatuses[pack.id] ?: VoicePackStatus(pack)
-                            DownloadableVoiceRow(
-                                pack = pack,
-                                status = status,
-                                selected = selectedForLang == pack.id,
-                                tamilUi = prefs.tamil,
-                                palette = palette,
-                                busy = activeDownloadId != null,
-                                downloadingThis = activeDownloadId == pack.id,
-                                onSelect = { vm.setSherpaVoice(pack.id) },
-                                onDownload = { vm.installSherpaVoice(pack) },
-                                onDelete = { vm.deleteSherpaVoice(pack.id) },
-                            )
-                        }
-                    }
+                Text(
+                    if (prefs.tamil) "RP Voice Engine-ஐ நிறுவி தமிழ், ஆங்கில குரல்களைப் பதிவிறக்குங்கள். Android உரை-ஒலி அமைப்பில் அதைத் தேர்ந்தெடுக்கவும். இது ARM64 சாதனங்களுக்கு மட்டும்."
+                    else "Install RP Voice Engine and download Tamil and English voices. Select it in Android text-to-speech settings. RP Voice Engine supports ARM64 devices only.",
+                    color = palette.textMuted, fontSize = 12.sp,
+                )
+                Text(
+                    if (prefs.tamil) "SMS Guard இணையம் தேவையில்லை எனக் குறிக்கப்பட்ட குரல்களை மட்டும் தேர்வு செய்யும். பிற குரல் இயந்திரங்களின் தனியுரிமை அவற்றின் செயல்பாட்டைப் பொறுத்தது."
+                    else "SMS Guard selects only voices reported as offline. Other speech engines control their own privacy behavior.",
+                    color = palette.textMuted, fontSize = 12.sp,
+                )
+                OutlinedButton(onClick = {
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SisterApps.OFFICIAL_WEBSITE_URL + "#app-voiceengine"))) }
+                }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (prefs.tamil) "சிறந்த குரலுக்கு RP Voice Engine" else "Want a better voice? Get RP Voice Engine")
                 }
-
+                OutlinedButton(onClick = {
+                    runCatching { speechSettings.launch(Intent("com.android.settings.TTS_SETTINGS")) }
+                        .onFailure { android.widget.Toast.makeText(context, if (prefs.tamil) "குரல் அமைப்புகள் கிடைக்கவில்லை" else "Speech settings unavailable", android.widget.Toast.LENGTH_SHORT).show() }
+                }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (prefs.tamil) "Android குரல் அமைப்புகள்" else "Android speech settings")
+                }
+                listOf("ta" to (if (prefs.tamil) "தமிழ்" else "Tamil"), "en" to "English").forEach { (language, label) ->
+                    val available = availableVoices.any { !it.requiresNetwork && it.localeTag.substringBefore('-').equals(language, true) }
+                    Text("$label: " + if (available) (if (prefs.tamil) "உள்ளூர் குரல் கிடைக்கிறது" else "offline voice reported") else (if (prefs.tamil) "உள்ளூர் குரல் உறுதி செய்யப்படவில்லை" else "offline voice not confirmed"), color = palette.textMuted, fontSize = 12.sp)
+                }
+                if (activeVoiceStatus.isNotBlank()) Text(activeVoiceStatus, color = palette.textMuted, fontSize = 12.sp)
+                OutlinedButton(onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (prefs.tamil) "பழைய குரல் கோப்புகளை நீக்கு" else "Delete old voice files")
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
-                        onClick = { vm.testVoiceSample() },
+                        onClick = { vm.testVoiceSample(true) },
                         colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = palette.onAccent),
                     ) {
-                        Text("🔊 ${ui.testVoiceBtn}", fontWeight = FontWeight.Bold)
+                        Text("🔊 தமிழ்", fontWeight = FontWeight.Bold)
                     }
+                    Button(onClick = { vm.testVoiceSample(false) }) { Text("🔊 English") }
                     if (isSpeaking) {
                         OutlinedButton(onClick = { vm.stopVoiceNow() }) {
                             Text("⏹ ${ui.stopVoiceBtn}")
@@ -732,153 +663,6 @@ private fun ToggleRowItem(
             Text(subtitle, fontSize = 11.5.sp, color = palette.textMuted, lineHeight = 16.sp)
         }
         Switch(checked = checked, onCheckedChange = onCheckedChange)
-    }
-}
-
-@Composable
-private fun DownloadableVoiceRow(
-    pack: com.universalrp.smsguard.tts.SherpaVoicePack,
-    status: VoicePackStatus,
-    selected: Boolean,
-    tamilUi: Boolean,
-    palette: GuardPalette,
-    busy: Boolean,
-    downloadingThis: Boolean,
-    onSelect: () -> Unit,
-    onDownload: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    val installed = status.state == DownloadState.INSTALLED
-    val failed = status.state == DownloadState.FAILED
-    val downloading = status.state == DownloadState.DOWNLOADING || downloadingThis
-    val borderColor = when {
-        selected && installed -> palette.accent
-        installed -> palette.safeGreen.copy(alpha = 0.7f)
-        else -> palette.textMuted.copy(alpha = 0.28f)
-    }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(palette.card.copy(alpha = 0.55f))
-            .border(1.dp, borderColor, RoundedCornerShape(12.dp))
-            .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = if (tamilUi) pack.titleTa else pack.titleEn,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 13.5.sp,
-                    color = palette.textPrimary,
-                )
-                Text(
-                    text = buildString {
-                        append(if (tamilUi) pack.genderLabelTa else pack.genderLabelEn)
-                        append(" · ")
-                        append(pack.qualityLabel)
-                        append(" · ~")
-                        append(pack.approxSizeMb)
-                        append(" MB")
-                    },
-                    fontSize = 11.sp,
-                    color = palette.textMuted,
-                )
-                Text(
-                    text = if (tamilUi) pack.descriptionTa else pack.descriptionEn,
-                    fontSize = 11.5.sp,
-                    lineHeight = 15.sp,
-                    color = palette.textMuted,
-                )
-                Text(
-                    text = if (tamilUi) "உரிமம்: ${pack.licenseLabel}" else "License: ${pack.licenseLabel}",
-                    fontSize = 10.5.sp,
-                    color = palette.textMuted,
-                )
-            }
-        }
-
-        if (downloading) {
-            val total = status.totalBytes
-            if (total > 0L) {
-                LinearProgressIndicator(
-                    progress = { (status.bytesDownloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text(
-                    text = "${status.bytesDownloaded / (1024 * 1024)} / ${total / (1024 * 1024)} MB",
-                    fontSize = 10.5.sp,
-                    color = palette.textMuted,
-                )
-            } else {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                Text(
-                    text = if (tamilUi) "பதிவிறக்குகிறது..." else "Downloading...",
-                    fontSize = 10.5.sp,
-                    color = palette.textMuted,
-                )
-            }
-        }
-
-        if (failed && !status.errorMessage.isNullOrBlank()) {
-            Text(
-                text = status.errorMessage ?: "",
-                fontSize = 10.5.sp,
-                color = palette.dangerRed,
-            )
-        }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            when {
-                installed && selected -> {
-                    OutlinedButton(onClick = {}, enabled = false) {
-                        Text(if (tamilUi) "தேர்ந்தெடுக்கப்பட்டது ✓" else "Selected ✓", fontSize = 12.sp)
-                    }
-                }
-                installed -> {
-                    Button(
-                        onClick = onSelect,
-                        colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = palette.onAccent),
-                    ) {
-                        Text(if (tamilUi) "தேர்வு செய்" else "Select", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-                else -> {
-                    Button(
-                        onClick = onDownload,
-                        enabled = !busy,
-                        colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = palette.onAccent),
-                    ) {
-                        Text(
-                            if (downloading) (if (tamilUi) "பதிவிறக்குகிறது..." else "Downloading...")
-                            else (if (tamilUi) "பதிவிறக்கு" else "Download"),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                }
-            }
-
-            if (installed) {
-                TextButton(onClick = onDelete, enabled = !downloading) {
-                    Text(if (tamilUi) "நீக்கு" else "Delete", color = palette.dangerRed, fontSize = 12.sp)
-                }
-            }
-        }
-
-        if (pack.recommended) {
-            Text(
-                text = if (tamilUi) "பரிந்துரை" else "Recommended",
-                fontSize = 10.5.sp,
-                color = palette.safeGreen,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
     }
 }
 

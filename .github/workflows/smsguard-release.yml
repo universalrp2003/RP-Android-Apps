@@ -17,7 +17,14 @@ on:
         default: false
         type: boolean
 
+      promote_candidate:
+        description: "Promote pinned SMS Guard 1.1.27 candidate without rebuilding"
+        required: false
+        default: false
+        type: boolean
+
 permissions:
+  actions: read
   contents: write
 
 # A run whose job is skipped (another app's round, or no marker) gets a group of its own.
@@ -38,10 +45,7 @@ jobs:
     # always works. Every other push is skipped and no runner starts. The rule is in
     # tools/ci_scope.py (RELEASES); tools/tests/test_ci_scope.py pins this text.
     if: >-
-      ${{ github.event_name == 'workflow_dispatch'
-      || (github.event_name == 'push'
-      && (contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[smsguard-')
-      || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-smsguard'))) }}
+      ${{ (github.event_name != 'workflow_dispatch' || !inputs.promote_candidate) && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[smsguard-') || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-smsguard')))) }}
     name: Test, sign, verify, and publish SMS Guard
     runs-on: ubuntu-latest
     env:
@@ -182,3 +186,114 @@ jobs:
           gh api -X PATCH repos/universalrp2003/RP-Android-Apps \
             -f description="RP-Android-Apps by Rameshprathap R (@universalrp2003) — Official Tamil & English open-source Android apps: SMS Guard (குறுஞ்செய்தி காவலன்), Live Guard, Ramesh Radio, Oor Arivippu (ஊர் அறிவிப்பு), PulseEQ, RP Vocal Remover Studio & Secret Message." \
             -f homepage="https://universalrp2003.github.io/RP-Android-Apps/" >/dev/null 2>&1 || true
+
+  promote:
+    if: >-
+      ${{ (github.event_name == 'workflow_dispatch' && inputs.promote_candidate) && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[smsguard-') || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-smsguard')))) }}
+    name: Verify exact SMS Guard candidate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ secrets.RP_ANDROID_APPS_RELEASE_TOKEN || github.token }}
+      GH_REPO: ${{ github.repository }}
+      SOURCE: 69ba3b39796e182c0ad1e7257aeadb5caf5a0c41
+      ARCHIVE_SHA: a1f77153f81f6ecb3ed6128563367eabf59ed207af79515176bb6d42f2eb9727
+      APK_SHA: 07b61e346f2cd220c7aec69cf0e9f3fd260d306a0a54e4b9d177e8b937cd36ac
+      SIGNER: 7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d
+      PUBLISH: ${{ inputs.publish }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify source, approval and immutable provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/verify_release_signing_policy.py --fresh-install
+          git merge-base --is-ancestor "$SOURCE" HEAD
+          gh api "repos/$GH_REPO/actions/runs/50495779496" > "$RUNNER_TEMP/run.json"
+          gh api "repos/$GH_REPO/actions/jobs/155808117820" > "$RUNNER_TEMP/job.json"
+          gh api "repos/$GH_REPO/actions/artifacts/17313541114" > "$RUNNER_TEMP/artifact.json"
+          python3 - <<'PY'
+          import json, os, subprocess
+          from pathlib import Path
+          temp = Path(os.environ['RUNNER_TEMP'])
+          run, job, artifact = [json.loads((temp / f'{name}.json').read_text()) for name in ('run', 'job', 'artifact')]
+          source = os.environ['SOURCE']
+          assert (run['head_sha'],run['status'],run['conclusion'],run['path']) == (source,'completed','success','.github/workflows/smsguard-test-apk.yml')
+          assert run['head_branch'] == 'arena/3b8556f4-rp-android-apps'
+          assert job['run_id'] == run['id'] and job['conclusion'] == 'success'
+          for name in ('Run SMS Guard unit tests, release lint & assemble signed APK', 'Verify package, ROLE_SMS manifest, RP Ideas signer & SHA-256', 'Exercise exact signed APK default-SMS consent, chooser, cancellation and receive path', 'Verify emulator exercised unchanged selected APK'):
+              assert any(s['name'] == name and s['conclusion'] == 'success' for s in job['steps']), name
+          assert artifact['id'] == 17313541114 and artifact['name'] == 'SMS-Guard-signed-candidate' and not artifact['expired']
+          assert artifact['workflow_run']['id'] == run['id'] and artifact['workflow_run']['head_sha'] == source
+          assert artifact['digest'] == 'sha256:' + os.environ['ARCHIVE_SHA']
+          assert 'Owner approval: 19 December 2026' in Path('docs/sms-guard-voice-engine-migration-plan.md').read_text()
+          changed = subprocess.check_output(['git','diff','--name-only',source,'HEAD'],text=True).splitlines()
+          forbidden = [p for p in changed if p.startswith(('smsguard/src/','shared/src/','gradle/')) or p in ('smsguard/build.gradle.kts','build.gradle.kts','settings.gradle.kts','gradle.properties','gradlew')]
+          assert not forbidden, f'Compiled inputs changed since candidate: {forbidden}'
+          PY
+          gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.tag_name == "sms-guard-v1.1.27")' > "$RUNNER_TEMP/existing-release"
+          gh api "repos/$GH_REPO/git/matching-refs/tags/sms-guard-v1.1.27" --jq '.[] | select(.ref == "refs/tags/sms-guard-v1.1.27")' > "$RUNNER_TEMP/existing-tag"
+          test ! -s "$RUNNER_TEMP/existing-release"
+          test ! -s "$RUNNER_TEMP/existing-tag"
+      - name: Verify pinned archive and APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/actions/artifacts/17313541114/zip" > "$RUNNER_TEMP/candidate.zip"
+          echo "$ARCHIVE_SHA  $RUNNER_TEMP/candidate.zip" | sha256sum --check
+          python3 - <<'PY'
+          import os, zipfile
+          from pathlib import Path
+          root=Path(os.environ['RUNNER_TEMP'])
+          with zipfile.ZipFile(root/'candidate.zip') as z:
+              assert z.namelist() == ['SMS-Guard-v1.1.27.apk']
+              assert z.getinfo(z.namelist()[0]).file_size == 12788209
+              (root/'candidate.apk').write_bytes(z.read(z.namelist()[0]))
+          PY
+          echo "$APK_SHA  $RUNNER_TEMP/candidate.apk" | sha256sum --check
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$tools/aapt" dump badging "$RUNNER_TEMP/candidate.apk" > "$RUNNER_TEMP/current.txt"
+          grep -Fq "package: name='com.universalrp.smsguard' versionCode='33' versionName='1.1.27'" "$RUNNER_TEMP/current.txt"
+          grep -Fq "sdkVersion:'26'" "$RUNNER_TEMP/current.txt"
+          ! grep -q application-debuggable "$RUNNER_TEMP/current.txt"
+          "$tools/apksigner" verify --print-certs "$RUNNER_TEMP/candidate.apk" > "$RUNNER_TEMP/cert.txt"
+          signer="$(sed -n 's/.*certificate SHA-256 digest:[[:space:]]*//p' "$RUNNER_TEMP/cert.txt" | tr -d ' :\r' | tr A-F a-f | sort -u)"
+          test "$signer" = "$SIGNER"
+          mkdir "$RUNNER_TEMP/prior"
+          gh release download sms-guard-v1.1.26 --pattern SMS-Guard-v1.1.26.apk --dir "$RUNNER_TEMP/prior"
+          echo "e5fc5b8ffe8d088d22fab5da0e99735abe4485f938fa7bfc3541899a42c98708  $RUNNER_TEMP/prior/SMS-Guard-v1.1.26.apk" | sha256sum --check
+          "$tools/apksigner" verify --print-certs "$RUNNER_TEMP/prior/SMS-Guard-v1.1.26.apk" > "$RUNNER_TEMP/prior-cert.txt"
+          prior_signer="$(sed -n 's/.*certificate SHA-256 digest:[[:space:]]*//p' "$RUNNER_TEMP/prior-cert.txt" | tr -d ' :\r' | tr A-F a-f | sort -u)"
+          test "$prior_signer" = "$SIGNER"
+          "$tools/aapt" dump badging "$RUNNER_TEMP/prior/SMS-Guard-v1.1.26.apk" > "$RUNNER_TEMP/prior.txt"
+          python3 tools/verify_release_permission_delta.py --candidate-badging "$RUNNER_TEMP/current.txt" --previous-badging "$RUNNER_TEMP/prior.txt" | tee "$RUNNER_TEMP/delta"
+          grep -Fxq 'EVIDENCE-REQUIRED: no' "$RUNNER_TEMP/delta"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          from tools.verify_release_permission_delta import parse_badging
+          root=Path(os.environ['RUNNER_TEMP'])
+          new=parse_badging((root/'current.txt').read_text())
+          old=parse_badging((root/'prior.txt').read_text())
+          assert new and old and not (new-old), f'Permissions added: {new-old}'
+          PY
+          echo '::notice title=Candidate::Exact APK, source, signer and no-new-permission comparison passed.'
+      - name: Publish the verified file without rebuilding
+        if: ${{ inputs.publish }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp "$RUNNER_TEMP/candidate.apk" "$RUNNER_TEMP/SMS-Guard-v1.1.27.apk"
+          gh release create sms-guard-v1.1.27 "$RUNNER_TEMP/SMS-Guard-v1.1.27.apk" --draft --latest=false --target "$SOURCE" --title 'SMS Guard (குறுஞ்செய்தி காவலன்) v1.1.27' --notes-file releases/sms-guard-v1.1.27.md
+          mkdir "$RUNNER_TEMP/draft"
+          gh release download sms-guard-v1.1.27 --pattern SMS-Guard-v1.1.27.apk --dir "$RUNNER_TEMP/draft"
+          echo "$APK_SHA  $RUNNER_TEMP/draft/SMS-Guard-v1.1.27.apk" | sha256sum --check
+          gh release edit sms-guard-v1.1.27 --draft=false --latest=false
+          gh api "repos/$GH_REPO/releases/tags/sms-guard-v1.1.27" --jq '.assets[] | select(.name == "SMS-Guard-v1.1.27.apk") | [.size, .digest] | @tsv' > "$RUNNER_TEMP/public-metadata"
+          grep -Fxq "$(printf '12788209\tsha256:%s' "$APK_SHA")" "$RUNNER_TEMP/public-metadata"
+          mkdir "$RUNNER_TEMP/public"
+          gh release download sms-guard-v1.1.27 --pattern SMS-Guard-v1.1.27.apk --dir "$RUNNER_TEMP/public"
+          echo "$APK_SHA  $RUNNER_TEMP/public/SMS-Guard-v1.1.27.apk" | sha256sum --check

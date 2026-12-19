@@ -39,7 +39,16 @@ class AnnouncementKeepAliveContracts(unittest.TestCase):
         cls.manifest = ET.parse(ROOT / "smsguard/src/main/AndroidManifest.xml").getroot()
         cls.announcer = strip_comments((BASE / "service/SmsVoiceAnnouncer.kt").read_text(encoding="utf-8"))
         cls.service = strip_comments((BASE / "service/SmsAnnouncementService.kt").read_text(encoding="utf-8"))
-        cls.engine = strip_comments((BASE / "tts/SherpaOnnxTtsEngine.kt").read_text(encoding="utf-8"))
+
+    def test_system_voice_timeout_is_not_reported_as_spoken(self):
+        system = self.announcer.split("private fun speakViaSystemTtsBlocking(", 1)[1].split(
+            "private fun interruptActivePlayback(", 1
+        )[0]
+        self.assertIn("var completed = false", system)
+        self.assertIn("if (latch.await(150L, TimeUnit.MILLISECONDS))", system)
+        self.assertIn("completed = true", system)
+        self.assertRegex(system, r"status != TextToSpeech\.SUCCESS \|\| failed \|\| !completed\s*->\s*AnnouncementOutcome\.FAILED")
+        self.assertIn("playbackEpoch.get() != epoch -> stoppedOutcome()", system)
 
     # --- 1. the announcement is kept alive ------------------------------------------------
 
@@ -76,7 +85,9 @@ class AnnouncementKeepAliveContracts(unittest.TestCase):
         self.assertIn("AnnouncementKeepAlive.extend(appCtx)", body)
 
         # Both public entry points go through enqueue; neither talks to the worker directly.
-        self.assertEqual(1, self.announcer.count("speechWorker.execute"))
+        self.assertEqual(2, self.announcer.count("speechWorker.execute"))
+        refresh = self.announcer.split("fun refreshSystemEngine(", 1)[1].split("private fun speechAudioAttributes", 1)[0]
+        self.assertNotIn(".speak(", refresh)
         for entry in ("fun speak(", "fun speakSequenceOneByOne("):
             public = self.announcer.split(entry, 1)[1].split("\n    }\n", 1)[0]
             self.assertIn("enqueue(", public)
@@ -132,26 +143,12 @@ class AnnouncementKeepAliveContracts(unittest.TestCase):
 
     # --- 3. stop really stops, and playback cannot hang the queue ---------------------------
 
-    def test_stop_during_voice_preparation_prevents_playback(self):
-        speak = self.engine.split("fun speak(", 1)[1].split("private fun playPcm(", 1)[0]
-        generate = speak.index("tts.generate(")
-        self.assertIn("if (isCancelled()) return true", speak[generate:])
-        self.assertLess(speak.index("if (isCancelled()) return true", generate), speak.index("playPcm("))
-        self.assertIn("isCancelled = { playbackEpoch.get() != epoch }", self.announcer)
-
-    def test_playback_wait_is_bounded(self):
-        play = self.engine.split("private fun playPcm(", 1)[1].split("fun stop()", 1)[0]
-        self.assertIn("PlaybackWaitPolicy.maxWaitMillis(written, sampleRate)", play)
-        self.assertRegex(play, r"while \([^\n]*System\.nanoTime\(\) < deadlineNs\)")
-        self.assertIn("!isCancelled()", play)
-
-    def test_voice_model_is_not_loaded_while_holding_the_stop_lock(self):
-        create = self.announcer.split("private fun getOrCreateSherpaEngine(", 1)
-        self.assertNotIn("@Synchronized", create[0].rsplit("\n\n", 1)[1])
-        body = create[1].split("\n    }\n", 1)[0]
-        before, after = body.split("SherpaOnnxTtsEngine.create(", 1)
-        self.assertEqual(before.count("{"), before.count("}") + 2,
-                         "create() runs inside runCatching only, not inside synchronized")
+    def test_system_speech_respects_stop_and_has_bounded_wait(self):
+        system = self.announcer.split("private fun speakViaSystemTtsBlocking(", 1)[1].split("private fun interruptActivePlayback(", 1)[0]
+        self.assertIn("playbackEpoch.get() != epoch", system)
+        self.assertIn("while (waited < 90_000L && playbackEpoch.get() == epoch)", system)
+        self.assertIn("if (engine.voice?.isNetworkConnectionRequired != false) return AnnouncementOutcome.NO_VOICE", system)
+        self.assertIn("runCatching { tts?.stop() }", self.announcer)
 
     # --- every outcome is recorded, without the message --------------------------------------
 

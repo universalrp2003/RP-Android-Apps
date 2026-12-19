@@ -740,17 +740,8 @@ object AppGuides {
             topic(
                 "தமிழ் | ENG Switch, Full Govt/Ration/Exam Readout & Instant Voice Stop",
                 "தமிழ் | ENG பொத்தான், அரசு/ரேஷன்/தேர்வு முழு வாசிப்பு & உடனடி நிறுத்து பொத்தான்",
-                "Tap தமிழ் | ENG at the top to switch both UI and voice language together with automatic daily rotating " +
-                    "Male ↔ Female Studio HD voices online and offline system voice fallback. Government, Ration Shop " +
-                    "(TNEPDS), School Exam Results (TNSEDU), utility and normal non-OTP messages read completely by default " +
-                    "(while OTPs stay 100% silent). Turning ON your phone screen stops ongoing speech immediately, a compact " +
-                    "'⏹ Stop' button appears on every window whenever voice is playing, and all message/history threads " +
-                    "always display the newest messages at the very top.",
-                "மேலே உள்ள தமிழ் | ENG பொத்தான் செயலி மொழியையும் குரல் மொழியையும் ஒருசேர மாற்றும். தமிழ்நாடு ரேஷன் கடை " +
-                    "(TNEPDS), பள்ளிக் கல்வித் தேர்வு முடிவுகள் (TNSEDU), மின்சாரம், எரிவாயு உள்ளிட்ட அரசு மற்றும் சாதாரண " +
-                    "செய்திகள் இயல்பாகவே முழுமையாக வாசிக்கப்படும் (OTP எப்போதும் இரகசியமாக மௌனமாக இருக்கும்). குரல் " +
-                    "ஒலிக்கும்போது போன் திரையை இயக்கினால் (Screen ON) உடனே குரல் நின்றுவிடும்; மேலும் எல்லாத் திரைகளிலும் " +
-                    "சிறிய '⏹ நிறுத்து' பொத்தான் தோன்றும். எல்லா உரையாடல்களிலும் புதிய செய்திகள் எப்போதும் மேலேயே தெரியும்.",
+                "SMS Guard uses the selected Android speech engine and voices reported as offline. In Controls, open Android speech settings to choose an engine; RP Voice Engine is optional on ARM64. Download the desired Tamil and English voices in that engine and test each with the sample buttons. If no compatible offline voice is available, SMS Guard cannot speak. The speech engine receives announcement text and its own privacy behavior applies. Old SMS Guard voice files stay until you choose to delete them. The Stop button ends ongoing speech; the screen wake that a new message causes has a short grace period.",
+                "SMS Guard தேர்ந்தெடுத்த Android குரல் இயந்திரத்தையும் இணையம் தேவையில்லை என்று கூறும் குரல்களையும் பயன்படுத்தும். Controls பகுதியில் Android குரல் அமைப்பைத் திறந்து இயந்திரத்தைத் தேர்ந்தெடுக்கவும்; ARM64 சாதனங்களில் RP Voice Engine விருப்பமானது. அதில் தமிழ், ஆங்கிலக் குரல்களைப் பதிவிறக்கி ஒவ்வொன்றையும் சோதனைப் பொத்தானில் கேளுங்கள். பொருத்தமான இணையமில்லா குரல் இல்லாவிட்டால் அறிவிப்பு ஒலிக்காது. அறிவிப்பு உரை குரல் இயந்திரத்துக்குச் செல்லும்; அதன் தனியுரிமை விதிகள் பொருந்தும். பழைய குரல் கோப்புகள் நீங்களே நீக்கும்வரை இருக்கும். நிறுத்து பொத்தான் குரலை நிறுத்தும்; புதிய செய்தியால் திரை எழும்போது சிறிது அவகாசம் உண்டு.",
             ),
             topic(
                 "Optional Free Google Safe Browsing API Key Guide",

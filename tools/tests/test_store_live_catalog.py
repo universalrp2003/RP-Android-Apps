@@ -191,7 +191,7 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         self.assertEqual((next(a for a in bundled if a['id'] == 'animalvoice')['version'], sounds['version']), ('0.22', '0.23'))
         self.assertEqual((sounds['size'], sounds['sha256']),
                          (52813729, 'a253d85db35e4844ae1be5725f3c1237f279d372d9619dadfde4c3f3f16c86e6'))
-        dynamic_ids = ('radio', 'tvguard', 'appdisabler', 'secretmessage', 'liveguard', 'animalvoice')
+        dynamic_ids = ('radio', 'tvguard', 'appdisabler', 'secretmessage', 'liveguard', 'animalvoice', 'smsguard')
         self.assertEqual([a for a in bundled if a['id'] not in ('kurippu', 'tamilkeyboard', 'phonetophone', 'dailycollection', 'filemanager', *dynamic_ids)],
                          [a for a in current['apps'] if a['id'] not in dynamic_ids])
         bundled_secret = next(a for a in bundled if a['id'] == 'secretmessage')
@@ -337,6 +337,12 @@ class GalleryCatalogTest(unittest.TestCase):
         keyboard = next(a for a in expected if a["id"] == "tamilkeyboard")
         pin = json.loads((ROOT/"docs/tamilan-keyboard-1.19-publication-receipt.json").read_text())
         keyboard.update(version=pin["version"], size=pin["bytes"], url=pin["url"], sha256=pin["apk_sha256"], releaseUrl=pin["release_url"])
+        sms = next(a for a in expected if a["id"] == "smsguard")
+        receipt = json.loads((ROOT/"docs/sms-guard-1.1.27-publication-receipt.json").read_text())
+        self.assertEqual(sms["version"], "1.1.26")  # shipped Store fallback remains immutable
+        sms.update(version="1.1.27", size=receipt["bytes"], sha256=receipt["sha256"],
+                   url=sms["url"].replace("1.1.26", "1.1.27"),
+                   releaseUrl=sms["releaseUrl"].replace("1.1.26", "1.1.27"))
         self.assertEqual(expected, live["apps"])
         self.assertEqual(live["apps"][-1]["version"], "0.10")
         self.assertEqual(live["apps"][-1]["sha256"], "38b8de1fa0971165ba1f249b37194e2e6974f7bd32824fb7c9cb1b3982e6e934")

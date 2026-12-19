@@ -29,10 +29,6 @@ import com.universalrp.smsguard.service.BillReminderScheduler
 import com.universalrp.smsguard.service.NetworkReconnectMonitor
 import com.universalrp.smsguard.service.SleepScheduleManager
 import com.universalrp.smsguard.service.SmsVoiceAnnouncer
-import com.universalrp.smsguard.tts.SherpaVoiceCatalog
-import com.universalrp.smsguard.tts.SherpaVoiceManager
-import com.universalrp.smsguard.tts.SherpaVoicePack
-import com.universalrp.smsguard.tts.VoicePackStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,8 +51,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val speakingFlow: StateFlow<Boolean> = SmsVoiceAnnouncer.isSpeaking
     val voicesFlow = SmsVoiceAnnouncer.availableVoices
     val activeVoiceStatusFlow = SmsVoiceAnnouncer.activeVoiceStatus
-    val sherpaVoiceStatuses: StateFlow<Map<String, VoicePackStatus>> = SherpaVoiceManager.statuses
-    val sherpaActiveDownloadId: StateFlow<String?> = SherpaVoiceManager.activeDownloadId
 
     private val _currentTab = MutableStateFlow(MainTab.MESSAGES)
     val currentTab: StateFlow<MainTab> = _currentTab.asStateFlow()
@@ -132,10 +126,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val ctx = getApplication<Application>()
         GuardSettingsStore.ensureLoaded(ctx)
         SmsVoiceAnnouncer.ensureInitialized(ctx)
-        SherpaVoiceManager.refresh(ctx)
         refreshAll()
         refreshBills()
-        maybeAutoDownloadRecommendedVoices()
 
         viewModelScope.launch {
             SmsEvents.pulse.collect { pulse ->
@@ -1020,153 +1012,45 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         GuardSettingsStore.updatePreferredVoiceName(ctx, voiceName)
     }
 
-    fun setTtsEngineMode(mode: Int) {
-        val ctx = getApplication<Application>()
-        GuardSettingsStore.updateTtsEngineMode(ctx, mode)
-        if (mode == 0) {
-            SmsVoiceAnnouncer.releaseSherpaEngine()
-        }
-    }
-
-    fun setSherpaVoice(voiceId: String) {
-        val ctx = getApplication<Application>()
-        val pack = SherpaVoiceCatalog.byId(voiceId)
-        if (pack != null) {
-            GuardSettingsStore.updateSherpaVoiceForLanguage(ctx, pack.language.tag, voiceId)
-        } else {
-            GuardSettingsStore.updateSherpaVoiceId(ctx, voiceId)
-        }
-        GuardSettingsStore.updateTtsEngineMode(ctx, 1)
-        SmsVoiceAnnouncer.releaseSherpaEngine()
-    }
-
-    fun setSherpaAutoSwitchLanguage(enabled: Boolean) {
-        GuardSettingsStore.updateSherpaAutoSwitchLanguage(getApplication(), enabled)
-    }
-
-    fun refreshSherpaVoiceStatuses() {
-        SherpaVoiceManager.refresh(getApplication())
-    }
-
-    fun maybeAutoDownloadRecommendedVoices() {
-        val ctx = getApplication<Application>()
-        val prefs = prefsFlow.value
-        if (prefs.sherpaAutoDownloadDone) return
-        if (!prefs.internetEnabled) return
-
-        val hasAnyInstalled = SherpaVoiceCatalog.voices.any { SherpaVoiceManager.isInstalled(ctx, it.id) }
-        val hasAnySelected = prefs.sherpaTamilVoiceId.isNotBlank() || prefs.sherpaEnglishVoiceId.isNotBlank()
-        if (hasAnyInstalled || hasAnySelected) {
-            GuardSettingsStore.markSherpaAutoDownloadDone(ctx)
-            return
-        }
-
-        // Mark done before starting so we don't retry on every launch.
-        GuardSettingsStore.markSherpaAutoDownloadDone(ctx)
-
-        viewModelScope.launch(Dispatchers.IO) {
-            val recommended = listOf("ta_in_valluvar_medium", "en_us_amy_low")
-            for (id in recommended) {
-                val pack = SherpaVoiceCatalog.byId(id) ?: continue
-                if (SherpaVoiceManager.isInstalled(ctx, pack.id)) {
-                    GuardSettingsStore.updateSherpaVoiceForLanguage(ctx, pack.language.tag, pack.id)
-                    GuardSettingsStore.updateTtsEngineMode(ctx, 1)
-                    continue
-                }
-                val result = SherpaVoiceManager.install(ctx, pack.id)
-                if (result.isSuccess) {
-                    GuardSettingsStore.updateSherpaVoiceForLanguage(ctx, pack.language.tag, pack.id)
-                    GuardSettingsStore.updateTtsEngineMode(ctx, 1)
-                    SmsVoiceAnnouncer.releaseSherpaEngine()
-                    withContext(Dispatchers.Main) {
-                        _statusBanner.value = if (prefsFlow.value.tamil) {
-                            "${pack.titleTa} தயார் ✓"
-                        } else {
-                            "${pack.titleEn} ready ✓"
-                        }
-                    }
-                }
-                SherpaVoiceManager.refresh(ctx)
-            }
-            val refreshed = GuardSettingsStore.ensureLoaded(ctx)
-            if (refreshed.sherpaTamilVoiceId.isNotBlank() || refreshed.sherpaEnglishVoiceId.isNotBlank()) {
-                GuardSettingsStore.updateTtsEngineMode(ctx, 1)
-            }
-        }
-    }
-
-    fun installSherpaVoice(pack: SherpaVoicePack) {
-        val ctx = getApplication<Application>()
-        viewModelScope.launch(Dispatchers.IO) {
-            val result = SherpaVoiceManager.install(ctx, pack.id)
-            if (result.isSuccess) {
-                GuardSettingsStore.updateSherpaVoiceForLanguage(ctx, pack.language.tag, pack.id)
-                GuardSettingsStore.updateTtsEngineMode(ctx, 1)
-                SmsVoiceAnnouncer.releaseSherpaEngine()
-                withContext(Dispatchers.Main) {
-                    _statusBanner.value = if (prefsFlow.value.tamil) {
-                        "${pack.titleTa} நிறுவப்பட்டது ✓"
-                    } else {
-                        "${pack.titleEn} installed ✓"
-                    }
-                }
-            } else {
-                withContext(Dispatchers.Main) {
-                    _statusBanner.value = if (prefsFlow.value.tamil) {
-                        "பதிவிறக்கம் தோல்வி: ${result.exceptionOrNull()?.message.orEmpty()}"
-                    } else {
-                        "Download failed: ${result.exceptionOrNull()?.message.orEmpty()}"
-                    }
-                }
-            }
-            SherpaVoiceManager.refresh(ctx)
-        }
-    }
-
-    fun deleteSherpaVoice(packId: String) {
-        val ctx = getApplication<Application>()
-        viewModelScope.launch(Dispatchers.IO) {
-            SherpaVoiceManager.delete(ctx, packId)
-            val prefs = prefsFlow.value
-            val wasTamil = prefs.sherpaTamilVoiceId == packId
-            val wasEnglish = prefs.sherpaEnglishVoiceId == packId
-            val wasPrimary = prefs.sherpaVoiceId == packId
-            if (wasTamil) {
-                GuardSettingsStore.updateSherpaVoiceForLanguage(ctx, "ta", "")
-            }
-            if (wasEnglish) {
-                GuardSettingsStore.updateSherpaVoiceForLanguage(ctx, "en", "")
-            }
-            if (wasPrimary || wasTamil || wasEnglish) {
-                val refreshed = GuardSettingsStore.ensureLoaded(ctx)
-                val fallback = when {
-                    refreshed.sherpaTamilVoiceId.isNotBlank() -> refreshed.sherpaTamilVoiceId
-                    refreshed.sherpaEnglishVoiceId.isNotBlank() -> refreshed.sherpaEnglishVoiceId
-                    else -> ""
-                }
-                GuardSettingsStore.updateSherpaVoiceId(ctx, fallback)
-                if (fallback.isBlank()) {
-                    GuardSettingsStore.updateTtsEngineMode(ctx, 0)
-                }
-                SmsVoiceAnnouncer.releaseSherpaEngine()
-            }
-            SherpaVoiceManager.refresh(ctx)
-        }
-    }
-
     fun setPalette(index: Int) {
         GuardSettingsStore.updatePalette(getApplication(), index)
     }
 
-    fun testVoiceSample() {
+    fun refreshSystemVoiceEngine() {
+        SmsVoiceAnnouncer.refreshSystemEngine(getApplication())
+    }
+
+    fun deleteLegacyVoices() {
         val ctx = getApplication<Application>()
-        val prefs = prefsFlow.value
-        val sample = if (prefs.tamil) {
-            "குறுஞ்செய்தி காவலன் தயாராக உள்ளது. தற்போதைய ஒலி அளவு ${prefs.voiceVolumePercent} சதவீதம். போலி இணைப்புகள் மற்றும் போலி பணச் செய்திகளிலிருந்து உங்களைப் பாதுகாக்கிறேன்."
-        } else {
-            "SMS Guard is ready at ${prefs.voiceVolumePercent} percent volume, protecting you from fake links and fake payment messages."
+        viewModelScope.launch(Dispatchers.IO) {
+            val root = java.io.File(ctx.filesDir, "tts_voices").toPath()
+            val ok = runCatching {
+                if (java.nio.file.Files.exists(root, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+                    java.nio.file.Files.walkFileTree(root, object : java.nio.file.SimpleFileVisitor<java.nio.file.Path>() {
+                        override fun visitFile(file: java.nio.file.Path, attrs: java.nio.file.attribute.BasicFileAttributes): java.nio.file.FileVisitResult {
+                            java.nio.file.Files.delete(file)
+                            return java.nio.file.FileVisitResult.CONTINUE
+                        }
+                        override fun postVisitDirectory(dir: java.nio.file.Path, exc: java.io.IOException?): java.nio.file.FileVisitResult {
+                            if (exc != null) throw exc
+                            java.nio.file.Files.delete(dir)
+                            return java.nio.file.FileVisitResult.CONTINUE
+                        }
+                    })
+                }
+            }.isSuccess
+            _statusBanner.value = if (prefsFlow.value.tamil) {
+                if (ok) "பழைய குரல் கோப்புகள் நீக்கப்பட்டன" else "பழைய குரல் கோப்புகளை நீக்க முடியவில்லை"
+            } else {
+                if (ok) "Old voice files deleted" else "Could not delete old voice files"
+            }
         }
-        SmsVoiceAnnouncer.speak(ctx, sample, flushExisting = true)
+    }
+
+    fun testVoiceSample(tamil: Boolean) {
+        val sample = if (tamil) "வணக்கம். இது குறுஞ்செய்தி காவலன் குரல் சோதனை."
+            else "Hello. This is an SMS Guard voice test."
+        SmsVoiceAnnouncer.speak(getApplication(), sample, flushExisting = true, sampleTamil = tamil)
     }
 
     fun stopVoiceNow() {
