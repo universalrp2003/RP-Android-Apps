@@ -79,6 +79,7 @@ GUARDS: dict[str, tuple[str, ...]] = {
     "smartgallery-candidate.yml": ("smartgallery",),
     "announcer-candidate.yml": ("announcer",),
     "voiceengine-candidate.yml": ("voiceengine",),
+    "voiceengine-audition.yml": ("voiceengine",),
     "animalvoice-candidate.yml": ("animalvoice",),
 }
 
