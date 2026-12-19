@@ -29,6 +29,7 @@ enum class DownloadState {
 data class SherpaVoicePack(
     val id: String,
     val language: VoiceLanguage,
+    val localeTag: String = if (language == VoiceLanguage.TAMIL) "ta-IN" else "en-US",
     val titleEn: String,
     val titleTa: String,
     val descriptionEn: String,

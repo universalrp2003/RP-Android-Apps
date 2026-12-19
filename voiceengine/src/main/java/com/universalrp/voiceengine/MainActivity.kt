@@ -64,9 +64,9 @@ class MainActivity:ComponentActivity(){
     }
     @Composable private fun About(tamil:Boolean){
         fun text(en:String,ta:String)=if(tamil)ta else en
-        Text("RP Voice Engine • 0.8",style=MaterialTheme.typography.titleLarge)
+        Text("RP Voice Engine • 0.9 (test)",style=MaterialTheme.typography.titleLarge)
         Text(text("Created by","உருவாக்கியவர்")+" • Rameshprathap R – RP Ideas")
-        Text(text("Download Valluvar for Tamil or Amy, Lessac or LibriTTS-R for English. Select this engine in Android text-to-speech settings. Read shared text or TXT files offline. Adjust speed, pitch and pronunciation. Voice packs have separate licences; see Settings.","தமிழுக்கு வள்ளுவர் அல்லது ஆங்கிலத்திற்குத் தேவையான குரலைப் பதிவிறக்கவும். Android உரை வாசிப்பு அமைப்பில் இந்த இயந்திரத்தைத் தேர்ந்தெடுக்கவும். பகிர்ந்த உரை மற்றும் TXT கோப்புகளை இணையமின்றி வாசிக்கலாம். வேகம், சுருதி, உச்சரிப்பை மாற்றலாம்."))
+        Text(text("Download a Tamil or English voice from the Voices tab. SPICOR is a research-only candidate pending license review. Select this engine in Android text-to-speech settings. Read shared text or TXT files offline. Adjust speed, pitch and pronunciation. Voice packs have separate licences; see Settings.","குரல்கள் பகுதியில் தமிழ் அல்லது ஆங்கிலக் குரலைப் பதிவிறக்கவும். SPICOR சோதனைக்காக மட்டும்; உரிம நிபந்தனைகள் ஆய்வில் உள்ளன. Android குரல் அமைப்பில் இந்த இயந்திரத்தைத் தேர்ந்தெடுக்கவும். பகிர்ந்த உரை மற்றும் TXT கோப்புகளை இணையமின்றி வாசிக்கலாம்."))
         Text("GPL-3.0 • Android 8+ • ARM64")
         val repo="https://github.com/universalrp2003/RP-Android-Apps"
         listOf(text("Our applications","எங்கள் செயலிகள்") to "https://universalrp2003.github.io/RP-Android-Apps/",
@@ -125,7 +125,7 @@ class MainActivity:ComponentActivity(){
                     Text("குரல்",style=MaterialTheme.typography.headlineLarge,color=MaterialTheme.colorScheme.primary)
                     TextButton({tamil=!tamil;settings.edit().putBoolean("ui",tamil).apply()}){Text(if(tamil)"English" else "தமிழ்")}
                 }
-                Text("RP Voice Engine  •  0.8")
+                Text("RP Voice Engine  •  0.9 (test)")
                 TabRow(selectedTabIndex=screen){listOf(label("Voices","குரல்கள்"),label("Reader","வாசிப்பு"),label("Settings","அமைப்பு"),label("About","பற்றி")).forEachIndexed{i,title->Tab(screen==i,{screen=i},text={Text(title)})}}
                 Row{TextButton({halt()}){Text(label("Stop","நிறுத்து"))};Text(message,Modifier.padding(10.dp))}
                 key(screen){Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(14.dp)){

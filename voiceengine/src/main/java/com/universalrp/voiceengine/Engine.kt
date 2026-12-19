@@ -26,6 +26,10 @@ fun tamilCode(code:String?) = when(code?.lowercase()?.substringBefore('-')){
     else -> null
 }
 fun localeCodes(ta:Boolean) = if(ta) arrayOf("tam","IND","") else arrayOf("eng","USA","")
+fun packLocaleCodes(pack:SherpaVoicePack):Array<String> {
+    val locale = Locale.forLanguageTag(pack.localeTag)
+    return arrayOf(locale.isO3Language, locale.isO3Country, "")
+}
 
 class DataCheck:Activity(){
     override fun onCreate(state:Bundle?){
@@ -35,10 +39,11 @@ class DataCheck:Activity(){
             val ta=tamilCode(intent.getStringExtra("language")) ?: (preferred(true)!=null)
             setResult(if(preferred(ta)!=null) T.LANG_AVAILABLE else T.LANG_MISSING_DATA,result.putExtra("sampleText",demo(ta)))
         }else{
-            val (yes,no)=listOf(true,false).partition{preferred(it)!=null}
-            fun codes(items:List<Boolean>)=ArrayList(items.map{localeCodes(it).take(2).joinToString("-")})
-            result.putStringArrayListExtra(T.Engine.EXTRA_AVAILABLE_VOICES,codes(yes))
-            result.putStringArrayListExtra(T.Engine.EXTRA_UNAVAILABLE_VOICES,codes(no))
+            val installed = available()
+            val yes = ArrayList(installed.map{packLocaleCodes(it).take(2).joinToString("-")}.distinct())
+            val no = ArrayList(listOf(true,false).filter { preferred(it)==null }.map { localeCodes(it).take(2).joinToString("-") })
+            result.putStringArrayListExtra(T.Engine.EXTRA_AVAILABLE_VOICES,yes)
+            result.putStringArrayListExtra(T.Engine.EXTRA_UNAVAILABLE_VOICES,no)
             setResult(if(yes.isEmpty())T.Engine.CHECK_VOICE_DATA_FAIL else T.Engine.CHECK_VOICE_DATA_PASS,result)
         }
         finish()
@@ -81,14 +86,22 @@ class Engine:TextToSpeechService(){
     private val models=mutableMapOf<Boolean,Pair<String,SherpaOnnxTtsEngine>>()
     // Only the two public preview phrases are eligible, never arbitrary client text.
     private val previews=mutableMapOf<Boolean,Pair<String,ByteArray>>()
-    override fun onGetLanguage()=localeCodes(current ?: (preferred(true)!=null))
+    override fun onGetLanguage():Array<String> {
+        val ta=current ?: (preferred(true)!=null)
+        return preferred(ta)?.let(::packLocaleCodes) ?: localeCodes(ta)
+    }
     override fun onIsLanguageAvailable(lang:String?,country:String?,variant:String?):Int {
         val ta=tamilCode(lang)?:return T.LANG_NOT_SUPPORTED
         if(preferred(ta)==null)return T.LANG_MISSING_DATA
-        return if(country==localeCodes(ta)[1])T.LANG_COUNTRY_AVAILABLE else T.LANG_AVAILABLE
+        val requested = country.orEmpty()
+        val matches = available().filter { it.ta == ta }.any {
+            val locale = Locale.forLanguageTag(it.localeTag)
+            requested.equals(locale.country, true) || requested.equals(locale.isO3Country, true)
+        }
+        return if(matches)T.LANG_COUNTRY_AVAILABLE else T.LANG_AVAILABLE
     }
     override fun onLoadLanguage(lang:String?,country:String?,variant:String?)=onIsLanguageAvailable(lang,country,variant).also{if(it>=0)current=tamilCode(lang)}
-    override fun onGetVoices()=available().map { Voice(it.id,Locale.forLanguageTag(if(it.ta)"ta-IN" else "en-US"),Voice.QUALITY_NORMAL,Voice.LATENCY_NORMAL,false,emptySet()) }.toMutableList()
+    override fun onGetVoices()=available().map { Voice(it.id,Locale.forLanguageTag(it.localeTag),Voice.QUALITY_NORMAL,Voice.LATENCY_NORMAL,false,emptySet()) }.toMutableList()
     override fun onGetDefaultVoiceNameFor(lang:String?,country:String?,variant:String?)=tamilCode(lang)?.let{preferred(it)?.id}
     override fun onIsValidVoiceName(voiceName:String?)=if(available().any{it.id==voiceName})T.SUCCESS else T.ERROR
     override fun onLoadVoice(voiceName:String?)=onIsValidVoiceName(voiceName)

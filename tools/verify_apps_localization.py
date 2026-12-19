@@ -1072,9 +1072,20 @@ def verify_module_versions_match_sister_apps() -> int:
         standalone = {"speechengine": "rp-speech-recognition-engine", "voiceengine": "rp-voice-engine", "announcer": "rp-smart-announcer"}
         if gradle.parent.name in standalone:
             slug = standalone[gradle.parent.name]
-            pin = json.loads((ROOT / f"docs/{slug}-v{ver.group(1)}-publication-pins.json").read_text())
-            if (pkg.group(1), ver.group(1)) != (pin["package"], pin["version"]) or pkg.group(1) != "com.universalrp." + gradle.parent.name:
-                raise ValueError(f"{slug} identity differs from publication pins")
+            # A candidate can be newer than the public APK. Resolve public identity through
+            # the live catalog, never by inventing publication pins for an unreleased version.
+            feed = json.loads((ROOT / "site/catalog-v13.json").read_text())
+            entries = [a for a in feed["apps"] if a["id"] == gradle.parent.name]
+            if len(entries) != 1:
+                raise ValueError(f"{slug} needs exactly one public catalog entry")
+            published = entries[0]["version"]
+            pin = json.loads((ROOT / f"docs/{slug}-v{published}-publication-pins.json").read_text())
+            def version_tuple(value):
+                if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)*", value):
+                    raise ValueError(f"Invalid version: {value}")
+                return tuple(int(part) for part in value.split("."))
+            if (pkg.group(1), published) != (pin["package"], pin["version"]) or pkg.group(1) != "com.universalrp." + gradle.parent.name or version_tuple(ver.group(1)) < version_tuple(published):
+                raise ValueError(f"{slug} identity or version differs from publication pins")
             checked += 1
             continue
         if gradle.parent.name in ("expensetracker", "podcast"):
