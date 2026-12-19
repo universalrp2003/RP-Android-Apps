@@ -13,7 +13,7 @@ Owner direction: remove SMS Guard's built-in downloadable speech engine, offer R
 
 ## Implementation and remaining verification
 
-The source now routes speech through Android TTS, removes the bundled Sherpa implementation and automatic downloads, offers the official RP Voice Engine link and system settings, and has separate synthetic Tamil and English tests. Older voice files stay until an explicit confirmation. An offline voice advertised by the selected engine is required; this is not proof of the engine provider’s privacy behavior. The Android build, installation and real-phone checks remain outstanding.
+The source now routes speech through Android TTS, removes the bundled Sherpa implementation and automatic downloads, offers the official RP Voice Engine link and system settings, and has separate synthetic Tamil and English tests. Older voice files stay until an explicit confirmation. An offline voice advertised by the selected engine is required; this is not proof of the engine provider’s privacy behavior. Android CI and emulator checks passed as recorded below. Real-phone checks remain outstanding.
 
 ## Verification and follow-up
 
@@ -25,3 +25,9 @@ The source now routes speech through Android TTS, removes the bundled Sherpa imp
 6. Build and test the scoped SMS Guard candidate only. Record source, exact artifact, signer, permissions and verification limitations. Do not publish without explicit owner approval.
 
 This document is not evidence of an Android build, device test or publication.
+
+## Candidate verification
+
+Source commit `69ba3b39796e182c0ad1e7257aeadb5caf5a0c41`: [SMS Guard Test APK run 50495779496](https://github.com/universalrp2003/RP-Android-Apps/actions/runs/50495779496) passed signed release unit tests, lint, package/role/signer verification and Android emulator upgrade from public 1.1.16 with synthetic SMS and screen-wake coverage. Candidate artifact `SMS-Guard-signed-candidate` (id 17313541114): `SMS-Guard-v1.1.27.apk`, 12,788,209 bytes, SHA-256 `07b61e346f2cd220c7aec69cf0e9f3fd260d306a0a54e4b9d177e8b937cd36ac`. The workflow reported system speech completion with screen off, but explicitly did not test audible sound. The owner has not yet tested this candidate; neither RP Voice Engine integration nor Tamil/English audible output on a phone is verified. Preserve these exact candidate bytes for testing.
+
+Repository checks run 50495779497: source contracts passed, obsolete upstream voice checksum job failed because this candidate removed its catalog. The stale job and downloader check are removed in this follow-up; no security check for a remaining SMS Guard voice download was removed.
