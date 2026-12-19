@@ -1,4 +1,4 @@
-# RP Speech Recognition Engine 0.6
+# RP Speech Recognition Engine 0.7
 
 Standalone ARM64 Android 8+ offline dictation. Run `bash speechengine/model.sh` before `gradle :speechengine:testDebugUnitTest :speechengine:assembleDebug`. SHA-256-pinned assets are bundled; the app requests microphone but no network permission.
 

@@ -100,7 +100,7 @@ class MainActivity : Activity() {
             text=value; isAllCaps=false;setTextColor(Color.WHITE);backgroundTintList=android.content.res.ColorStateList.valueOf(teal)
             minHeight=dp(54);setOnClickListener { click() };body.addView(this)
         }
-        label("RP IDEAS    /    OFFLINE   •   0.6",13).setTextColor(teal)
+        label("RP IDEAS    /    OFFLINE   •   0.7",13).setTextColor(teal)
         label("Speech Recognition",28)
         val nav=LinearLayout(this);root.addView(nav)
         val sections=List(4){ index -> LinearLayout(this).apply {
@@ -224,7 +224,7 @@ class MainActivity : Activity() {
         }
         button("About & licences") {
             val notices=listOf("indic","whisper","sherpa","onnx").joinToString("\n\n") { name -> name+"\n"+assets.open("$name.txt").bufferedReader().use { it.readText() } }
-            AlertDialog.Builder(this).setTitle("RP Speech Recognition Engine").setMessage("Rameshprathap R • RP Ideas • v0.6\nAI4Bharat IndicConformer Tamil • Transly CTC int8 conversion. OpenAI Whisper Tiny via k2-fsa sherpa-onnx and ONNX Runtime. Experimental offline transcription.\n\n$notices").setPositiveButton("Close",null).show()
+            AlertDialog.Builder(this).setTitle("RP Speech Recognition Engine").setMessage("Rameshprathap R • RP Ideas • v0.7\nAI4Bharat IndicConformer Tamil • Transly CTC int8 conversion. OpenAI Whisper Tiny via k2-fsa sherpa-onnx and ONNX Runtime. Experimental offline transcription.\n\n$notices").setPositiveButton("Close",null).show()
         }
         setContentView(page)
         if(fromKeyboard && state==null) status.text="Tamilan Keyboard • Tap Start, review the text, then return it to the keyboard."
