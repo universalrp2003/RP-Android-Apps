@@ -139,7 +139,7 @@ public class KeyboardDrawPadTest {
         String before = fieldText();
         device.click(topPencil.centerX(), topPencil.centerY());
         Thread.sleep(400);
-        assertNotNull("The pad must open", device.wait(Until.findObject(By.text("✎ Draw")), 5000));
+        assertNotNull("The pad must open", device.wait(Until.findObject(By.desc("Drawing tools")), 5000));
         UiObject2 padView = device.wait(Until.findObject(By.desc("Drawing pad. Draw with your finger; "
                 + "the drawing is not recognised as text.")), 5000);
         assertNotNull("The drawing surface must be on screen", padView);
@@ -256,7 +256,8 @@ public class KeyboardDrawPadTest {
         assertTrue("Send writes exactly one picture for the app: " + handoff, handoff.isFile());
         Bitmap picture = android.graphics.BitmapFactory.decodeFile(handoff.getAbsolutePath());
         assertNotNull("The handed-off file must be a readable picture", picture);
-        assertEquals("The drawing keeps the pad's square shape", picture.getWidth(), picture.getHeight());
+        assertEquals("Preserve the paper aspect ratio", (double)surface.width()/surface.height(),
+                (double)picture.getWidth()/picture.getHeight(), .01);
         assertTrue("A doodle is small enough to paste", picture.getWidth() <= 1400 && picture.getHeight() <= 1400);
         picture.recycle();
         // Read the clipboard on the main thread: a ClipboardManager obtained from an
@@ -386,6 +387,19 @@ public class KeyboardDrawPadTest {
             view.onTouchEvent(MotionEvent.obtain(now, now + 20, MotionEvent.ACTION_MOVE, size * .8f, size * .6f, 0));
             view.onTouchEvent(MotionEvent.obtain(now, now + 30, MotionEvent.ACTION_UP, size * .8f, size * .6f, 0));
             assertEquals(1, view.strokeCount());
+            view.color = Color.RED;
+            view.tool = DrawPadView.Tool.RECTANGLE;
+            view.setStrokeWidthPx(10f);
+            view.onTouchEvent(MotionEvent.obtain(now, now+31, MotionEvent.ACTION_DOWN, size*.05f, size*.05f, 0));
+            view.onTouchEvent(MotionEvent.obtain(now, now+32, MotionEvent.ACTION_UP, size*.95f, size*.95f, 0));
+            view.undo();
+            view.redo();
+            Bitmap large = view.render(size*2, size*2);
+            assertEquals("Right edge must scale to PNG width", Color.RED, large.getPixel(Math.round(size*1.9f), size));
+            assertEquals("Bottom edge must scale to PNG height", Color.RED, large.getPixel(size, Math.round(size*1.9f)));
+            assertEquals("Previous pen keeps its ink", Color.BLACK, large.getPixel(Math.round(size*.4f), size));
+            large.recycle();
+            view.undo();
             pad[0] = view;
             Bitmap exported = view.render(size, size);
             assertNotNull("A drawn pad must export a picture", exported);

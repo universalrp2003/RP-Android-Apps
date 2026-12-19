@@ -26,7 +26,15 @@ import java.util.List;
  */
 final class DrawPadView extends View {
 
+    enum Tool { PEN, ERASER, LINE, RECTANGLE, OVAL, ARROW, TRIANGLE, SQUARE, CIRCLE }
+    Tool tool = Tool.PEN;
+    int color = Color.BLACK;
+    private final List<Stroke> undone = new ArrayList<>();
+
     static final class Stroke {
+        Tool tool;
+        int color;
+        float width;
         final List<float[]> points = new ArrayList<>();
         float[] toXy(int width, int height) {
             float[] xy = new float[points.size() * 2];
@@ -46,7 +54,7 @@ final class DrawPadView extends View {
     /** Absolute width in px, so a stroke keeps its weight on any pad size at any height setting. */
     private float strokeWidthPx;
     /**
-     * The pad's own canvas is always white with black ink, whatever theme the keys use, so a
+     * The paper stays white regardless of keyboard theme, so a
      * copied or saved drawing is readable everywhere. A dark-theme keyboard would otherwise export
      * black ink on a dark square and the picture would look blank.
      */
@@ -77,46 +85,121 @@ final class DrawPadView extends View {
 
     void undo() {
         if (strokes.isEmpty()) return;
-        strokes.remove(strokes.size() - 1);
+        undone.add(strokes.remove(strokes.size() - 1));
+        invalidate();
+        if (listener != null) listener.onStrokesChanged();
+    }
+
+    void redo() {
+        if (undone.isEmpty()) return;
+        strokes.add(undone.remove(undone.size() - 1));
         invalidate();
         if (listener != null) listener.onStrokesChanged();
     }
 
     void clear() {
+        undone.clear();
         strokes.clear();
         current = null;
         invalidate();
         if (listener != null) listener.onStrokesChanged();
     }
 
-    @Override protected void onDraw(Canvas canvas) {
-        super.onDraw(canvas);
-        ink.setColor(INK);
-        ink.setStrokeWidth(strokeWidth(strokeWidthPx));
-        canvas.drawColor(PAPER);
-        for (Stroke stroke : strokes) drawStroke(canvas, stroke, false);
-        if (current != null) drawStroke(canvas, current, true);
+    // Rebase only when adding ink, not on every layout: repeated expand/restore
+    // cycles must never shrink the drawing. Both history stacks share one frame.
+    private int frameW, frameH;
+
+    private float fit() {
+        return Math.min((float)getWidth() / frameW, (float)getHeight() / frameH);
     }
 
-    private void drawStroke(Canvas canvas, Stroke stroke, boolean open) {
+    private void beginFrame() {
+        int w = getWidth(), h = getHeight();
+        if (frameW == w && frameH == h) return;
+        if (!strokes.isEmpty()) {
+            float scale = fit();
+            for (Stroke stroke : strokes) {
+                for (float[] point : stroke.points) {
+                    point[0] = .5f + (point[0] - .5f) * frameW * scale / w;
+                    point[1] = .5f + (point[1] - .5f) * frameH * scale / h;
+                }
+                stroke.width *= scale;
+            }
+        }
+        frameW = w;
+        frameH = h;
+    }
+
+    private void paintMarks(Canvas canvas) {
+        if (strokes.isEmpty()) return;
+        float scale = fit();
+        canvas.save();
+        canvas.translate((getWidth()-frameW*scale)/2f, (getHeight()-frameH*scale)/2f);
+        canvas.scale(scale, scale);
+        for (Stroke stroke : strokes) drawStroke(canvas, stroke);
+        canvas.restore();
+    }
+
+    @Override protected void onDraw(Canvas canvas) {
+        canvas.drawColor(PAPER);
+        paintMarks(canvas);
+    }
+
+    private void drawStroke(Canvas canvas, Stroke stroke) {
         if (stroke.points.isEmpty()) return;
-        float[] xy = stroke.toXy(getWidth(), getHeight());
-        if (xy.length == 2) {
-            // A tap is a dot, not an invisible stroke.
-            canvas.drawCircle(xy[0], xy[1], ink.getStrokeWidth() / 2f, dotPaint());
+        ink.setColor(stroke.color);
+        ink.setStrokeWidth(stroke.width);
+        float[] xy = stroke.toXy(frameW, frameH);
+        int last = xy.length - 2;
+        float x = xy[0], y = xy[1], endX = xy[last], endY = xy[last + 1];
+        if (last == 0 || (last == 2 && x == endX && y == endY)) {
+            canvas.drawCircle(x, y, stroke.width / 2f, dotPaint());
             return;
         }
+        if (stroke.tool == Tool.SQUARE || stroke.tool == Tool.CIRCLE) {
+            float side = Math.min(Math.abs(endX - x), Math.abs(endY - y));
+            endX = x + Math.copySign(side, endX - x);
+            endY = y + Math.copySign(side, endY - y);
+        }
+        float l = Math.min(x, endX), r = Math.max(x, endX);
+        float t = Math.min(y, endY), b = Math.max(y, endY);
         Path path = new Path();
-        path.moveTo(xy[0], xy[1]);
-        for (int i = 2; i < xy.length; i += 2) path.lineTo(xy[i], xy[i + 1]);
-        // A live stroke with a single point so far still needs to show something.
-        if (open) path.lineTo(xy[xy.length - 2] + 0.01f, xy[xy.length - 1]);
+        path.moveTo(x, y);
+        switch (stroke.tool) {
+            case RECTANGLE: case SQUARE:
+                canvas.drawRect(l, t, r, b, ink);
+                return;
+            case OVAL: case CIRCLE:
+                canvas.drawOval(l, t, r, b, ink);
+                return;
+            case TRIANGLE:
+                path.moveTo((l + r) / 2, t);
+                path.lineTo(r, b); path.lineTo(l, b); path.close();
+                break;
+            case LINE: case ARROW:
+                path.lineTo(endX, endY);
+                if (stroke.tool == Tool.ARROW) {
+                    double angle = Math.atan2(endY - y, endX - x);
+                    double len = Math.min(Math.hypot(endX - x, endY - y) * .4, stroke.width * 4 + 18);
+                    for (int sign : new int[]{-1, 1}) {
+                        path.moveTo(endX, endY);
+                        path.lineTo(endX - (float)(len * Math.cos(angle + sign * .55)),
+                                endY - (float)(len * Math.sin(angle + sign * .55)));
+                    }
+                }
+                break;
+            default:
+                for (int i = 2; i < last; i += 2) {
+                    path.quadTo(xy[i], xy[i+1], (xy[i]+xy[i+2])/2, (xy[i+1]+xy[i+3])/2);
+                }
+                path.lineTo(endX, endY);
+        }
         canvas.drawPath(path, ink);
     }
 
     private final Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
     private Paint dotPaint() {
-        dot.setColor(INK);
+        dot.setColor(ink.getColor());
         dot.setStyle(Paint.Style.FILL);
         return dot;
     }
@@ -132,7 +215,12 @@ final class DrawPadView extends View {
     @Override public boolean onTouchEvent(MotionEvent event) {
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                undone.clear();
+                beginFrame();
                 current = new Stroke();
+                current.tool = tool;
+                current.color = tool == Tool.ERASER ? PAPER : color;
+                current.width = strokeWidth(strokeWidthPx);
                 strokes.add(current);
                 addPoint(event);
                 invalidate();
@@ -155,6 +243,8 @@ final class DrawPadView extends View {
         if (getWidth() <= 0 || getHeight() <= 0) return;
         float x = Math.max(0f, Math.min(1f, event.getX() / getWidth()));
         float y = Math.max(0f, Math.min(1f, event.getY() / getHeight()));
+        if (current.tool != Tool.PEN && current.tool != Tool.ERASER && current.points.size() == 2)
+            current.points.remove(1);
         current.points.add(new float[]{x, y});
     }
 
@@ -171,15 +261,12 @@ final class DrawPadView extends View {
      * transparent background as black and the person's drawing would disappear into it.
      */
     Bitmap render(int width, int height) {
-        if (strokes.isEmpty() || width <= 0 || height <= 0) return null;
+        if (getWidth() <= 0 || getHeight() <= 0 || strokes.isEmpty() || width <= 0 || height <= 0) return null;
         Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
         canvas.drawColor(PAPER);
-        float savedWidth = strokeWidthPx;
-        ink.setColor(INK);
-        ink.setStrokeWidth(strokeWidth(savedWidth * width / Math.max(1f, getWidth())));
-        for (Stroke stroke : strokes) drawStroke(canvas, stroke, false);
-        ink.setStrokeWidth(strokeWidth(savedWidth));
+        canvas.scale((float) width / getWidth(), (float) height / getHeight());
+        paintMarks(canvas);
         return bitmap;
     }
 }

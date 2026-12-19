@@ -100,7 +100,7 @@ class KeyboardLayoutTest(unittest.TestCase):
         # The two keyboard keys come before the title, at the very left of the pad's header.
         back = pad.index('Button backToKeys = button("⌨"')
         globe = pad.index('switchKeyboard = button(KeyLayoutPolicy.IME_PICKER_LABEL')
-        title = pad.index('title.setText("✎ Draw")')
+        title = pad.index('palette.setContentDescription("Drawing tools")')
         self.assertLess(back, globe)
         self.assertLess(globe, title, "the keys move ahead of the title to the left edge")
         self.assertIn('Drawing copied — paste it in ', self.source)
