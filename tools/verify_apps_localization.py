@@ -1073,8 +1073,8 @@ def verify_module_versions_match_sister_apps() -> int:
         if gradle.parent.name in standalone:
             slug = standalone[gradle.parent.name]
             # Candidate builds do not create publication pins until owner approval.
-            if slug == "rp-speech-recognition-engine" and ver.group(1) == "0.8":
-                if pkg.group(1) != "com.universalrp.speechengine" or 'versionCode = 8' not in body:
+            if slug == "rp-speech-recognition-engine" and ver.group(1) == "0.9":
+                if pkg.group(1) != "com.universalrp.speechengine" or 'versionCode = 9' not in body:
                     raise ValueError("Speech candidate identity changed")
                 checked += 1
                 continue
