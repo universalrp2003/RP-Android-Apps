@@ -88,10 +88,10 @@ class FreshInstallMigrationTest(unittest.TestCase):
             'podcast': ('1.6', '8', 'tamil-podcast-v1.6'),
             'launcher': ('1.8', '9', 'elderly-launcher-v1.8'),
             'dailyvault': ('0.5', '5', 'daily-vault-v0.5'),
-            'tamilanstore': ('0.31', '33', 'tamilan-store-v0.31'),
+            'tamilanstore': ('0.32', '34', 'tamilan-store-v0.31'),
         }
         sister_apps = (ROOT / 'shared/src/main/java/com/universalrp/updates/SisterApps.kt').read_text()
-        self.assertRegex(sister_apps, r'tagPrefix = "tamilan-store", version = "0\.31", publishedVersion = "0\.31"')
+        self.assertRegex(sister_apps, r'tagPrefix = "tamilan-store", version = "0\.32", publishedVersion = "0\.31"')
         seen_codes = {}
         for module, (expected_version, expected_code, slug) in modules.items():
             gradle = (ROOT / module / 'build.gradle.kts').read_text()

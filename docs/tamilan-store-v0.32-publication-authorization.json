@@ -1,0 +1,40 @@
+{
+  "apk_bytes": 27708397,
+  "apk_name": "Tamilan-Store-v0.32.apk",
+  "apk_sha256": "2a76098b8a3b6377bc2a7d9eb4e0047037c12bf3a6c329ed4158fad16fd4d850",
+  "artifact_id": 17304500057,
+  "artifact_name": "tamilan-store-0.32-signed-candidate",
+  "artifact_sha256": "dc5bb60a83a4524f0e6147694e7eb315bd34499923dfcbe8a94c25bf8e4098b0",
+  "authorization": "Owner approved publication of all maintenance releases.",
+  "bundle": [
+    "Tamilan-Store-v0.32.apk",
+    "Tamilan-Store-v0.32.apk.sha256"
+  ],
+  "job": "Build and exercise signed Store 0.32 (candidate only)",
+  "notes": "releases/tamilan-store-v0.32.md",
+  "package": "com.universalrp.tamilanstore",
+  "physical_device_test": false,
+  "run": 50472950206,
+  "source": "68dfc53dc32846eff5c30718e2c718316b7ea589",
+  "steps": [
+    "Verify catalog, Store identity, localization and source contracts",
+    "Prepare private release signing identity",
+    "Test, lint and build Store 0.32 release APK",
+    "Verify APK package, version, signer and the catalog pins",
+    "Verify packaged galleries",
+    "Download and pin public Store 0.29 upgrade fixture",
+    "Enable Android 15 emulator",
+    "Exercise exact Store 0.32 update on Android 15",
+    "Upload Android 15 upgrade evidence",
+    "Recheck exact APK digest after emulator",
+    "Upload signed candidate only (no publication)"
+  ],
+  "tag": "tamilan-store-v0.32",
+  "title": "Tamilan Store 0.32",
+  "version": "0.32",
+  "version_code": 34,
+  "workflow": ".github/workflows/store-027-candidate.yml",
+  "candidate_run": 50472950206,
+  "owner_authorized": true,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d"
+}

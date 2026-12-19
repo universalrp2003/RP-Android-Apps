@@ -100,7 +100,7 @@ class MainActivity : Activity() {
             text=value; isAllCaps=false;setTextColor(Color.WHITE);backgroundTintList=android.content.res.ColorStateList.valueOf(teal)
             minHeight=dp(54);setOnClickListener { click() };body.addView(this)
         }
-        label("RP IDEAS    /    OFFLINE   •   0.7",13).setTextColor(teal)
+        label("RP IDEAS    /    OFFLINE   •   0.9",13).setTextColor(teal)
         label("Speech Recognition",28)
         val nav=LinearLayout(this);root.addView(nav)
         val sections=List(4){ index -> LinearLayout(this).apply {
@@ -143,9 +143,8 @@ class MainActivity : Activity() {
         }
         formatting=option("latin","Write familiar Tamil loanwords in English",false)
         punctuation=option("period","Add a full stop after each Tamil clip",true)
-        silence=CheckBox(this).apply {
-            text="Stop after 1.5 s quiet • optional";body.addView(this)
-        }
+        silence=option("silence","Stop after 1.5 s of quiet • app and keyboard",true)
+        label("Off: tap Stop manually. Each recording still ends after 20 seconds.\nஅணைத்தால் நிறுத்து என்பதைத் தொடவும். அதிகபட்சம் 20 வினாடிகள்.",14)
         body=sections[0]
         action=button("Start recording • தொடங்கு") {
             if(busy) { stop=true;action.isEnabled=false;status.text="Finishing…" }
@@ -224,7 +223,7 @@ class MainActivity : Activity() {
         }
         button("About & licences") {
             val notices=listOf("indic","whisper","sherpa","onnx").joinToString("\n\n") { name -> name+"\n"+assets.open("$name.txt").bufferedReader().use { it.readText() } }
-            AlertDialog.Builder(this).setTitle("RP Speech Recognition Engine").setMessage("Rameshprathap R • RP Ideas • v0.7\nAI4Bharat IndicConformer Tamil • Transly CTC int8 conversion. OpenAI Whisper Tiny via k2-fsa sherpa-onnx and ONNX Runtime. Experimental offline transcription.\n\n$notices").setPositiveButton("Close",null).show()
+            AlertDialog.Builder(this).setTitle("RP Speech Recognition Engine").setMessage("Rameshprathap R • RP Ideas • v0.9\nAI4Bharat IndicConformer Tamil • Transly CTC int8 conversion. OpenAI Whisper Tiny via k2-fsa sherpa-onnx and ONNX Runtime. Experimental offline transcription.\n\n$notices").setPositiveButton("Close",null).show()
         }
         setContentView(page)
         if(fromKeyboard && state==null) status.text="Tamilan Keyboard • Tap Start, review the text, then return it to the keyboard."
@@ -263,7 +262,7 @@ class MainActivity : Activity() {
         worker.execute {
             try {
                 if(session!=id)return@execute
-                val audio=replay ?: capture(id,autoStop) { seconds,peak -> ui { level.progress=peak;status.text="Listening • $seconds / 20 s" } }
+                val audio=replay ?: captureClip(autoStop, { session == id }, { stop }) { seconds,peak -> ui { level.progress=peak;status.text="Listening • $seconds / 20 s" } }
                 if(session!=id)return@execute
                 require(audio.size>=8000){"Speak for at least half a second"}
                 require(audio.any { abs(it)>0.002f }){"No microphone signal • check Android microphone access"}
@@ -316,32 +315,4 @@ class MainActivity : Activity() {
         }
     }
 
-    @android.annotation.SuppressLint("MissingPermission")
-    private fun capture(id:Int, autoStop:Boolean, update:(Int,Int)->Unit):FloatArray {
-        val mono=AudioFormat.CHANNEL_IN_MONO
-        val pcm=AudioFormat.ENCODING_PCM_16BIT
-        val min=AudioRecord.getMinBufferSize(16000,mono,pcm)
-        check(min>0){"16 kHz microphone unavailable"}
-        val recorder=AudioRecord(MediaRecorder.AudioSource.MIC,16000,mono,pcm,maxOf(min,8192))
-        try {
-            check(recorder.state==AudioRecord.STATE_INITIALIZED){"Microphone not ready"}
-            recorder.startRecording()
-            check(recorder.recordingState==AudioRecord.RECORDSTATE_RECORDING){"Microphone busy"}
-            val samples=FloatArray(20*16000);val buf=ShortArray(1600);var n=0
-            var lastVoice=-1
-            var end=samples.size
-            while(id==session && n<end){
-                // A manual stop retains up to 300 ms of final consonants. Cancel bypasses it.
-                if(stop)end=minOf(end,n+4800)
-                val count=recorder.read(buf,0,minOf(buf.size,samples.size-n))
-                check(count>0){"Microphone interrupted"}
-                var peak=0
-                for(i in 0 until count){samples[n++]=buf[i]/32768f;peak=maxOf(peak,abs(buf[i].toInt()))}
-                if(peak>600)lastVoice=n
-                if(autoStop && lastVoice>=0 && n-lastVoice>=24000) break
-                update(n/16000,(peak/100).coerceAtMost(100))
-            }
-            return samples.copyOf(n)
-        } finally { recorder.release() }
-    }
 }

@@ -1250,7 +1250,12 @@ public final class KeyboardService extends InputMethodService {
                 if (getPackageManager().checkSignatures(getPackageName(), pkg) == android.content.pm.PackageManager.SIGNATURE_MATCH)
                     bound = bindService(new android.content.Intent().setClassName(pkg, pkg + ".InlineService"), this, flags);
             } catch (SecurityException ignored) { }
-            if (!bound) { fail("Install RP Speech Recognition Engine 0.7 or newer"); return; }
+            if (!bound) {
+                status = "RP Speech 0.7+";
+                handler.postDelayed(() -> { if (voice == this) { close(); updateSuggestions(); } }, 10000);
+                updateSuggestions();
+                return;
+            }
             handler.postDelayed(timeout, 45000);
             updateSuggestions();
         }
@@ -1258,6 +1263,10 @@ public final class KeyboardService extends InputMethodService {
             if (voice != this) return;
             voice = null;
             handler.removeCallbacks(timeout);
+            if (remote != null) {
+                try { remote.send(android.os.Message.obtain(null, 3)); }
+                catch (android.os.RemoteException ignored) { /* Already disconnected. */ }
+            }
             if (bound) unbindService(this);
         }
         void fail(String message) {
@@ -1276,7 +1285,7 @@ public final class KeyboardService extends InputMethodService {
                 if (msg.what == 4) { decoding = true; status = text; updateSuggestions(); }
                 else if (msg.what == 5) {
                     close();
-                    if (input != null && input == getCurrentInputConnection() && isInputViewShown()
+                    if (!restricted && input != null && input == getCurrentInputConnection() && isInputViewShown()
                             && !restricted(getCurrentInputEditorInfo()) && cursor == selectionStart && cursor == selectionEnd) {
                         CharSequence before = input.getTextBeforeCursor(1, 0);
                         boolean space = before != null && before.length() > 0 && !Character.isWhitespace(before.charAt(0));
@@ -1289,14 +1298,33 @@ public final class KeyboardService extends InputMethodService {
             try { remote.send(request); status = ta ? "பேசுங்கள்…" : "Listening…"; updateSuggestions(); }
             catch (android.os.RemoteException e) { fail("Cannot start voice typing"); }
         }
+        void control(String label, Runnable action) {
+            Button key = button(label, action);
+            key.setTextSize(15);
+            key.setSingleLine(true);
+            key.setPadding(dp(10), 0, dp(10), 0);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, dp(toolbarHeight - 2));
+            params.setMarginStart(dp(10));
+            suggestionRow.addView(key, params);
+        }
         void controls() {
             toolbarControls.setVisibility(View.GONE);
             hint(status);
-            if (!decoding && remote != null) suggestionRow.addView(button("Stop", () -> {
+            if (!bound) control("Get app", () -> {
+                close(); updateSuggestions();
+                try {
+                    startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse("https://universalrp2003.github.io/RP-Android-Apps/#app-speechengine"))
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+                } catch (android.content.ActivityNotFoundException | SecurityException ignored) {
+                    android.widget.Toast.makeText(KeyboardService.this, "Open Tamilan Store to install RP Speech Recognition Engine", android.widget.Toast.LENGTH_LONG).show();
+                }
+            });
+            if (!decoding && remote != null) control(ta ? "நிறுத்து" : "Stop", () -> {
                 try { remote.send(android.os.Message.obtain(null, 2)); decoding = true; status = "Finishing…"; updateSuggestions(); }
                 catch (android.os.RemoteException e) { fail("Voice service disconnected"); }
-            }));
-            suggestionRow.addView(button("Cancel", () -> { close(); updateSuggestions(); }));
+            });
+            control(ta ? "ரத்து" : "Cancel", () -> { close(); updateSuggestions(); });
         }
     }
         // standalone end
@@ -1310,7 +1338,7 @@ public final class KeyboardService extends InputMethodService {
         suggestionRow.addView(label, new LinearLayout.LayoutParams(0, dp(toolbarHeight - 2), 1));
         // standalone begin
         EditorInfo editor = getCurrentInputEditorInfo();
-        if (!restricted(editor)) {
+        if (!restricted && !restricted(editor)) {
             android.widget.ImageButton mic = new android.widget.ImageButton(this);
             mic.setImageResource(R.drawable.dictation);
             mic.setColorFilter(textColor);

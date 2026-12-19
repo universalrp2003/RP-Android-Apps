@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the exact Store 0.31 candidate over public 0.29 on a disposable CI emulator."""
+"""Exercise the exact Store 0.32 candidate over public 0.29 on a disposable CI emulator."""
 import hashlib
 import zipfile
 import importlib.util
@@ -61,7 +61,7 @@ def main():
     h.adb('shell', 'am', 'force-stop', PKG)
     h.adb('install', '-r', str(candidate))
     new = h.package_state()
-    assert (new['name'], new['code']) == ('0.31', 33)
+    assert (new['name'], new['code']) == ('0.32', 34)
     assert new['uid'] == old['uid']
     assert h.adb('shell', 'sha256sum', marker).split()[0] == marker_hash
     assert h.prefs().get('tamil') == 'false' and h.prefs().get('store_motion_v1') == 'false'
@@ -86,13 +86,13 @@ def main():
         time.sleep(0.6)
     assert not missing, f'Missing native catalog entries: {sorted(missing)}'
     assert hashlib.sha256(candidate.read_bytes()).hexdigest() == before_digest
-    result = dict(from_version='0.29', to_version='0.31', version_code=33,
+    result = dict(from_version='0.29', to_version='0.32', version_code=34,
                   package=PKG, same_uid=True, private_file_preserved=True,
                   language_preserved=True, motion_preference_preserved=True,
                   daily_collection_listed=True, smart_file_manager_listed=True, physical_phone_tested=False,
                   play_protect_tested=False, apk_sha256=before_digest)
     (out / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
-    print('::notice title=Store0.31 candidate upgrade::' + json.dumps(result))
+    print('::notice title=Store0.32 candidate upgrade::' + json.dumps(result))
 
 
 if __name__ == '__main__':

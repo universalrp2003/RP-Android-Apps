@@ -13,7 +13,9 @@ on:
           - filemanager010
           - smartgallery08
           - keyboard114
+          - keyboard118
           - keyboard117
+          - speechengine09
           - speechengine07
           - liveguard321
           - announcer013
@@ -24,6 +26,7 @@ on:
           - smartgallery010
           - smartgallery09
           - filemanager
+          - tamilanstore032
           - tamilanstore031
           - tamilanstore030
           - tamilanstore029

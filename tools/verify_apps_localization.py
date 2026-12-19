@@ -271,7 +271,7 @@ RELEASE_TAG_PREFIX = {
 # The Store version in the source tree. While a candidate waits for publication it is one step
 # ahead of STORE_PUBLISHED_VERSION (the release the website and the shared directory's
 # publishedVersion point at); after publication both carry the same number.
-STORE_CANDIDATE_VERSION = "0.31"
+STORE_CANDIDATE_VERSION = "0.32"
 
 
 def _version_tuple(text):
@@ -1072,6 +1072,12 @@ def verify_module_versions_match_sister_apps() -> int:
         standalone = {"speechengine": "rp-speech-recognition-engine", "voiceengine": "rp-voice-engine", "announcer": "rp-smart-announcer"}
         if gradle.parent.name in standalone:
             slug = standalone[gradle.parent.name]
+            # Candidate builds do not create publication pins until owner approval.
+            if slug == "rp-speech-recognition-engine" and ver.group(1) == "0.9":
+                if pkg.group(1) != "com.universalrp.speechengine" or 'versionCode = 9' not in body:
+                    raise ValueError("Speech candidate identity changed")
+                checked += 1
+                continue
             pin = json.loads((ROOT / f"docs/{slug}-v{ver.group(1)}-publication-pins.json").read_text())
             if (pkg.group(1), ver.group(1)) != (pin["package"], pin["version"]) or pkg.group(1) != "com.universalrp." + gradle.parent.name:
                 raise ValueError(f"{slug} identity differs from publication pins")

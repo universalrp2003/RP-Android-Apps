@@ -1,4 +1,6 @@
-# RP Speech Recognition Engine 0.7
+# RP Speech Recognition Engine 0.9 candidate
+
+Setup remembers the quiet-stop option for both standalone and inline dictation. Enabled by default, it ends a phrase after 1.5 seconds of quiet following speech. With it disabled, tap Stop or wait for the 20-second cap. Audio is discarded if Android reports a non-normal audio mode during capture.
 
 Standalone ARM64 Android 8+ offline dictation. Run `bash speechengine/model.sh` before `gradle :speechengine:testDebugUnitTest :speechengine:assembleDebug`. SHA-256-pinned assets are bundled; the app requests microphone but no network permission.
 
