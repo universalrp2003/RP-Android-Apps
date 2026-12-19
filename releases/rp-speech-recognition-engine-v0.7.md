@@ -1,0 +1,7 @@
+# RP Speech Recognition Engine 0.7
+
+Offline Tamil and English dictation for ARM64 Android 8+. Open Speak and allow microphone access once. In Tamilan Keyboard choose a language, tap the mic and pause or tap Stop. Check names and numbers. Tested on one physical Redmi with keyboard 1.16.
+
+## தமிழ்
+
+இணையமின்றி தமிழ் மற்றும் ஆங்கிலத்தில் பேசித் தட்டச்சு செய்யலாம். ஒலிவாங்கி அனுமதி கொடுக்கவும். எல்லா சாதனங்களிலும் சோதிக்கப்படவில்லை.

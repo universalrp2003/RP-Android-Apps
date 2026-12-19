@@ -1,0 +1,33 @@
+{
+  "apk_bytes": 266283574,
+  "apk_name": "RP-Speech-Recognition-Engine-v0.7.apk",
+  "apk_sha256": "30e00ca5ff1ea998523444e7b4dd45d1d88e6fd6a57b132001e7818adb8a7503",
+  "artifact_id": 17297544237,
+  "artifact_name": "RP-Speech-Recognition-Engine-0.7",
+  "artifact_sha256": "4a2799d29f4136d2511a352d877b10dd0a7005d84df38311b53d20721227d76b",
+  "authorization": "Owner approved publication after testing inline dictation and requested automatic numeric layout.",
+  "bundle": [
+    "RP-Speech-Recognition-Engine-v0.7.apk",
+    "RP-Speech-Recognition-Engine-v0.7.apk.sha256",
+    "permissions.txt"
+  ],
+  "job": "verify",
+  "notes": "releases/rp-speech-recognition-engine-v0.7.md",
+  "package": "com.universalrp.speechengine",
+  "physical_device_test": true,
+  "run": 50459183864,
+  "source": "0e779e43beb122d27e3b7a88ee9aafe37d92b565",
+  "steps": [
+    "Check and sign speech recognition engine only"
+  ],
+  "tag": "rp-speech-recognition-engine-v0.7",
+  "title": "RP Speech Recognition Engine 0.7",
+  "version": "0.7",
+  "version_code": 7,
+  "workflow": ".github/workflows/speechengine-candidate.yml",
+  "device_summary": "Owner confirmed Tamil and English inline dictation on Redmi with keyboard 1.16.",
+  "owner_authorized": true,
+  "candidate_run": 50459183864,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "physical_device_test_note": "Owner confirmed Tamil and English inline dictation on Redmi 13 5G in WhatsApp with keyboard 1.16."
+}

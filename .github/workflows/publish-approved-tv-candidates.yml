@@ -13,6 +13,8 @@ on:
           - filemanager010
           - smartgallery08
           - keyboard114
+          - keyboard117
+          - speechengine07
           - liveguard321
           - announcer013
           - announcer011
