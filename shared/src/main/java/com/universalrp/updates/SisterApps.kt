@@ -44,7 +44,7 @@ object SisterApps {
             name = "SMS Guard (குறுஞ்செய்தி காவலன்)",
             tamilName = "குறுஞ்செய்தி காவலன்",
             tagPrefix = "sms-guard",
-            version = "1.1.26",
+            version = "1.1.27",
             publishedVersion = "1.1.26",
             packageName = "com.universalrp.smsguard",
             aboutLabel = "SMS Guard (குறுஞ்செய்தி காவலன்) — GitHub release",

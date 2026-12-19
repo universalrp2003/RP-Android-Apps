@@ -81,7 +81,7 @@ class FreshInstallMigrationTest(unittest.TestCase):
             'vocalremover': ('0.1.16', '17', 'rp-vocal-remover-studio-v0.1.16'),
             'oorarivippu': ('1.1.26', '31', 'oor-arivippu-v1.1.26'),
             # 1.1.26 is published (a received SMS is read aloud, and on time).
-            'smsguard': ('1.1.26', '32', 'sms-guard-v1.1.26'),
+            'smsguard': ('1.1.27', '33', 'sms-guard-v1.1.27'),
             'voicenotes': ('1.3.4', '8', 'voice-notes-v1.3.4'),
             'expensetracker': ('1.2', '3', 'expense-tracker-v1.2'),
             'vasanthi': ('1.1.6', '9', 'vasanthi-ai-v1.1.6'),
