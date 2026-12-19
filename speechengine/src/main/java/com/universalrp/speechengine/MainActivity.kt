@@ -82,6 +82,9 @@ class MainActivity : Activity() {
 
     override fun onCreate(state:Bundle?) {
         super.onCreate(state)
+        val keyboard="com.universalrp.tamilkeyboard.experimental"
+        val fromKeyboard=callingPackage==keyboard && packageManager.checkSignatures(packageName,keyboard)==android.content.pm.PackageManager.SIGNATURE_MATCH
+        val english=if(fromKeyboard) intent.getStringExtra("language")=="en" else getPreferences(MODE_PRIVATE).getBoolean("english",false)
         val page = ScrollView(this).apply { setBackgroundColor(Color.rgb(241,247,248)) }
         if(Build.VERSION.SDK_INT >= 35) page.setOnApplyWindowInsetsListener { v,w ->
             val i=w.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime() or WindowInsets.Type.displayCutout())
@@ -97,7 +100,7 @@ class MainActivity : Activity() {
             text=value; isAllCaps=false;setTextColor(Color.WHITE);backgroundTintList=android.content.res.ColorStateList.valueOf(teal)
             minHeight=dp(54);setOnClickListener { click() };body.addView(this)
         }
-        label("RP IDEAS    /    OFFLINE   •   0.5",13).setTextColor(teal)
+        label("RP IDEAS    /    OFFLINE   •   0.6",13).setTextColor(teal)
         label("Speech Recognition",28)
         val nav=LinearLayout(this);root.addView(nav)
         val sections=List(4){ index -> LinearLayout(this).apply {
@@ -122,8 +125,8 @@ class MainActivity : Activity() {
                 addView(RadioButton(this@MainActivity).apply { id=View.generateViewId();text=name;minHeight=dp(48);setTextColor(navy) },LinearLayout.LayoutParams(0,-2,1f))
             }
             val prefs=getPreferences(MODE_PRIVATE)
-            check(getChildAt(if(prefs.getBoolean("english",false)) 1 else 0).id)
-            setOnCheckedChangeListener { _,checked -> prefs.edit().putBoolean("english",checked==getChildAt(1).id).apply() }
+            check(getChildAt(if(english) 1 else 0).id)
+            if(!fromKeyboard) setOnCheckedChangeListener { _,checked -> prefs.edit().putBoolean("english",checked==getChildAt(1).id).apply() }
             body.addView(this)
         }
         modelLabel.text="தமிழ் • IndicConformer   /   English • Whisper Tiny"
@@ -157,6 +160,13 @@ class MainActivity : Activity() {
         transcript=EditText(this).apply {
             hint="Your transcript • உரை";minLines=4;gravity=Gravity.TOP;setTextColor(navy);isSaveEnabled=false
             importantForAutofill=View.IMPORTANT_FOR_AUTOFILL_NO;body.addView(this)
+        }
+        if(fromKeyboard) button("Return to keyboard • விசைப்பலகைக்கு அனுப்பு") {
+            val result=transcript.text.toString().trim()
+            if(!busy && result.length in 1..5000) {
+                setResult(RESULT_OK,android.content.Intent().putExtra("text",result))
+                finish()
+            } else status.text="Finish recording and review 1–5000 characters first."
         }
         suggestion=button("Review corrections") { offer() }
         suggestion.visibility=View.GONE
@@ -214,9 +224,10 @@ class MainActivity : Activity() {
         }
         button("About & licences") {
             val notices=listOf("indic","whisper","sherpa","onnx").joinToString("\n\n") { name -> name+"\n"+assets.open("$name.txt").bufferedReader().use { it.readText() } }
-            AlertDialog.Builder(this).setTitle("RP Speech Recognition Engine").setMessage("Rameshprathap R • RP Ideas • v0.5\nAI4Bharat IndicConformer Tamil • Transly CTC int8 conversion. OpenAI Whisper Tiny via k2-fsa sherpa-onnx and ONNX Runtime. Experimental offline transcription.\n\n$notices").setPositiveButton("Close",null).show()
+            AlertDialog.Builder(this).setTitle("RP Speech Recognition Engine").setMessage("Rameshprathap R • RP Ideas • v0.6\nAI4Bharat IndicConformer Tamil • Transly CTC int8 conversion. OpenAI Whisper Tiny via k2-fsa sherpa-onnx and ONNX Runtime. Experimental offline transcription.\n\n$notices").setPositiveButton("Close",null).show()
         }
         setContentView(page)
+        if(fromKeyboard && state==null) status.text="Tamilan Keyboard • Tap Start, review the text, then return it to the keyboard."
     }
     override fun onRequestPermissionsResult(requestCode:Int, permissions:Array<out String>, grantResults:IntArray) {
         super.onRequestPermissionsResult(requestCode,permissions,grantResults)

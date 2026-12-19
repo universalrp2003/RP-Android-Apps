@@ -1,4 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries><package android:name="com.universalrp.tamilkeyboard.experimental" /></queries>
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.microphone" android:required="true" />
     <application android:allowBackup="false" android:label="RP Speech Recognition Engine" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:icon="@drawable/mic">
