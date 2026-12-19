@@ -59,6 +59,7 @@ def main() -> int:
                 if (actual_size, actual_hash) != (expected_size, expected_hash):
                     raise ValueError('Model bytes or SHA-256 differ from the pinned source')
                 result['config_bytes'], result['config_sha256'] = download(base + '.json', config, 100_000)
+                print(f"::notice title=Voice configuration::{title} bytes={result['config_bytes']} sha256={result['config_sha256']}", flush=True)
                 data = json.loads(config.read_text(encoding='utf-8'))
                 result['config_espeak_voice'] = data.get('espeak', {}).get('voice')
                 wav = out / (title + '.wav')
