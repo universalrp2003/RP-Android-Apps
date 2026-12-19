@@ -10,10 +10,29 @@ import kotlin.math.abs
 
 /** One foreground keyboard binding owns one recording. No audio crosses processes. */
 class InlineService : android.app.Service() {
-    private val worker=Executors.newSingleThreadExecutor()
+    // The IME unbinds after every phrase. Keep only model weights across bindings;
+    // the serialized worker owns all native access including expiry and release.
+    private companion object {
+        val worker = Executors.newSingleThreadScheduledExecutor()
+        var engine: OfflineRecognizer? = null
+        var language: String? = null
+        var expiry: java.util.concurrent.ScheduledFuture<*>? = null
+
+        fun releaseModel() {
+            expiry?.cancel(false)
+            expiry = null
+            engine?.release()
+            engine = null
+            language = null
+        }
+
+        fun scheduleExpiry() {
+            expiry?.cancel(false)
+            expiry = worker.schedule({ releaseModel() }, 120, java.util.concurrent.TimeUnit.SECONDS)
+        }
+    }
     @Volatile private var session=0
     @Volatile private var stop=false
-    private var engine:OfflineRecognizer?=null
     private val endpoint=Messenger(object:Handler(Looper.getMainLooper()) {
         override fun handleMessage(msg:Message) {
             val keyboard="com.universalrp.tamilkeyboard.experimental"
@@ -28,7 +47,12 @@ class InlineService : android.app.Service() {
     })
     override fun onBind(intent:Intent)=endpoint.binder
     override fun onUnbind(intent:Intent):Boolean { session++;return false }
-    override fun onDestroy(){session++;worker.execute {engine?.release()};worker.shutdown();super.onDestroy()}
+    override fun onDestroy(){session++;super.onDestroy()}
+
+    override fun onTrimMemory(level:Int) {
+        super.onTrimMemory(level)
+        worker.execute { releaseModel() }
+    }
 
     private fun start(client:Messenger,lang:String) {
         val id=++session
@@ -41,6 +65,7 @@ class InlineService : android.app.Service() {
                 try {client.send(m)} catch(_:RemoteException){stop=true}
             }
             try {
+                if(id!=session)return@execute
                 if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
                     send(6,"Allow microphone in RP Speech Recognition Engine settings");return@execute
                 }
@@ -49,14 +74,18 @@ class InlineService : android.app.Service() {
                 if(audio.size<8000 || audio.none {abs(it)>0.002f}){send(6,"No speech detected");return@execute}
                 send(4,"Transcribing…")
                 val size=if(lang=="ta") "indic" else "tiny"
-                engine?.release();engine=null
+                if(engine == null || language != lang) {
+                    releaseModel()
                     val model=if(size=="indic") OfflineModelConfig(
                         nemo=OfflineNemoEncDecCtcModelConfig(model="indic/indicconformer-ta-int8-matmul.onnx"),
                         tokens="indic/indicconformer-ta-tokens.txt",numThreads=3
                     ) else OfflineModelConfig(whisper=OfflineWhisperModelConfig(
                         encoder="whisper/$size-encoder.int8.onnx",decoder="whisper/$size-decoder.int8.onnx",language=lang),
                         tokens="whisper/$size-tokens.txt",modelType="whisper",numThreads=3)
-                    engine=OfflineRecognizer(assets,OfflineRecognizerConfig(modelConfig=model))
+                    engine=OfflineRecognizer(applicationContext.assets,OfflineRecognizerConfig(modelConfig=model))
+                    language = lang
+                }
+                scheduleExpiry()
                 if(id!=session)return@execute
                 val recognizer=checkNotNull(engine)
                 val stream=recognizer.createStream()
@@ -69,7 +98,7 @@ class InlineService : android.app.Service() {
                 val prefs=getSharedPreferences("MainActivity",MODE_PRIVATE)
                 val words=if(lang=="ta" && prefs.getBoolean("latin",false)) MixedText.format(raw) else raw
                 send(5,if(lang=="ta" && prefs.getBoolean("period",true) && words.last() !in ".!?…") "$words." else words)
-            } catch(_:Exception){send(6,"Voice typing unavailable. Check microphone access.")}
+            } catch(_:Exception){releaseModel();send(6,"Voice typing unavailable. Check microphone access.")}
         }
     }
     @android.annotation.SuppressLint("MissingPermission")
