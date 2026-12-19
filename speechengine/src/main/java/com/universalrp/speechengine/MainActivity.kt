@@ -106,15 +106,15 @@ class MainActivity : Activity() {
             nav.addView(Button(this).apply {
                 text=name;isAllCaps=false;setPadding(0,0,0,0);setTextColor(navy)
                 setOnClickListener {
-                    if(busy && index!=0){android.widget.Toast.makeText(this@MainActivity,"Finish recording or cancel first",0).show();return@setOnClickListener}
+                    if(busy && index!=0){android.widget.Toast.makeText(this@MainActivity,"Finish recording or cancel first",Toast.LENGTH_SHORT).show();return@setOnClickListener}
                     sections.forEachIndexed { i,v->v.visibility=if(i==index)View.VISIBLE else View.GONE }
                     page.scrollTo(0,0)
-                    if(index==0)offer()
+                    if(index==0 && transcript.length()<=5000)offer()
                 }
             },LinearLayout.LayoutParams(0,dp(50),1f))
         }
         body=sections[0]
-        label("Tamil • IndicConformer   /   English • Tiny",14)
+        val modelLabel=label("",14)
         language=RadioGroup(this).apply {
             orientation=RadioGroup.HORIZONTAL
             listOf("தமிழ்","English","Mix","Auto").forEach { name ->
@@ -129,7 +129,9 @@ class MainActivity : Activity() {
         indic=CheckBox(this).apply {
             text="Use IndicConformer for Tamil & Mix (off: Whisper Base)"
             isChecked=getPreferences(MODE_PRIVATE).getBoolean("indic",true)
-            setOnCheckedChangeListener { _,v->getPreferences(MODE_PRIVATE).edit().putBoolean("indic",v).apply() }
+            fun showModel(v:Boolean){modelLabel.text="Tamil • ${if(v) "IndicConformer" else "Whisper Base"}   /   English • Tiny"}
+            showModel(isChecked)
+            setOnCheckedChangeListener { _,v->showModel(v);getPreferences(MODE_PRIVATE).edit().putBoolean("indic",v).apply() }
             body.addView(this)
         }
         silence=CheckBox(this).apply {
@@ -227,13 +229,16 @@ class MainActivity : Activity() {
         val autoStop=silence.isChecked
         val id=++session
         val mode=listOf("ta","en","mix","")[language.indexOfChild(language.findViewById<View>(language.checkedRadioButtonId))]
-        val lang=if(mode=="mix") "ta" else mode
+        val lang=if(mode=="mix" || overrideModel=="indic") "ta" else mode
         val size=overrideModel ?: if(lang=="ta" && indic.isChecked) "indic" else if(lang=="en") "tiny" else "base"
         val limit=overrideLimit ?: if(lang=="ta") 16 else 6
         val key="$size:$lang"
         busy=true;stop=false;cancel.visibility=View.VISIBLE;action.text="Stop & transcribe • நிறுத்து"
         for(i in 0 until language.childCount)language.getChildAt(i).isEnabled=false
-        if(replay!=null) action.isEnabled=false
+        if(replay!=null) {
+            action.isEnabled=false
+            lab.text="Comparing • $size…";lab.announceForAccessibility(lab.text)
+        }
         status.text=if(replay==null) "Opening microphone…" else "Comparing the same recording…"
         fun ui(block:()->Unit)=runOnUiThread { if(session==id)block() }
         worker.execute {
@@ -284,7 +289,10 @@ class MainActivity : Activity() {
                     stats.text="$signal • $size • Audio ${audio.size/16} ms • Load ${ready-start} ms • Decode $elapsed ms • ${result.lang}"
                     reset(if(loop) "Repeated output • retry in Lab" else if(replay!=null) "Compared • see Lab" else if(text.isBlank())"No words detected" else "Done • review and edit below")
                 }
-            } catch(e:Exception){ui { reset(e.message ?: "Could not record or decode") }}
+            } catch(e:Exception){ui {
+                reset(e.message ?: "Could not record or decode")
+                if(replay!=null){report();lab.append("\nComparison failed • see Speak")}
+            }}
         }
     }
 
