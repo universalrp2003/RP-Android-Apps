@@ -21,5 +21,5 @@ if __name__ == '__main__':
     path = ROOT / 'site/index.html'
     apps = json.loads((ROOT / 'site/catalog-v13.json').read_text())['apps']
     path.write_text(render(path.read_text(), len(apps)))
-    readme = ROOT / "README.md"
-    readme.write_text(render(readme.read_text(), len(apps)))
+    from render_readme import render_readme
+    (ROOT / "README.md").write_text(render_readme())
