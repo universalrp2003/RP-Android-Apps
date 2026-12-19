@@ -1,6 +1,6 @@
 I own universalrp2003/RP-Android-Apps. Help me continue this project without depending on any particular AI service.
 
-FIRST do a read-only handover review. Read docs/continuity/START-HERE.md, TECHNICAL-HANDOVER.md, PRIVATE-BACKUP-CHECKLIST.md, release-inventory.json, AGENTS.md and the relevant newest verification/publication receipts. Inspect git status and use only the branch assigned by your current environment. Historical Arena branch names and old "pending" notes are not current instructions. Recheck public release metadata before treating a dated snapshot as current.
+FIRST do a read-only handover review. Read docs/continuity/SESSION-376.md, docs/continuity/START-HERE.md, TECHNICAL-HANDOVER.md, PRIVATE-BACKUP-CHECKLIST.md, release-inventory.json, AGENTS.md and the relevant newest verification/publication receipts. Inspect git status and use only the branch assigned by your current environment. Historical Arena branch names and old "pending" notes are not current instructions. Recheck public release metadata before treating a dated snapshot as current.
 
 Explain what is published, what remains deferred and what evidence/account access is missing. Do not build, publish, deploy, change dependencies, install an agent, enable paid resources, migrate a backend or change signing keys just for this review. Do not rerun completed pinned publication workflows or overwrite public tags/assets. A future task needs its own scope and authorization.
 

@@ -1,5 +1,7 @@
 # Your apps can continue without one particular AI service
 
+**Continuing development?** Read the [post-1.19 session handover](SESSION-376.md) first. The recovery inventory below is historical.
+
 Prepared 4 November 2026. This is a recovery and handover guide, not a new app release.
 
 ## What is already safe—and what still needs your action
