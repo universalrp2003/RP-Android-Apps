@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the exact signed 1.15 candidate on a disposable GitHub Actions emulator.
+"""Verify the exact signed 1.16 candidate on a disposable GitHub Actions emulator.
 
 The published 1.11 APK is the upgrade baseline. Along with the existing typing and drawing
 regressions, this checks the owner's 8 December 2026 request: the open draw-pad panel occupies
@@ -38,7 +38,7 @@ assert os.environ.get('GITHUB_ACTIONS') == 'true'
 assert run('adb', 'shell', 'getprop', 'ro.kernel.qemu').strip() == '1'
 pkg = 'com.universalrp.tamilkeyboard.experimental'
 old = Path('/tmp/Tamilan-Keyboard-v1.11.apk')
-new = Path(os.environ['RUNNER_TEMP']) / 'keyboard-candidate/Tamilan-Keyboard-v1.15.apk'
+new = Path(os.environ['RUNNER_TEMP']) / 'keyboard-candidate/Tamilan-Keyboard-v1.16.apk'
 test, = Path('tamilkeyboard/app/build/outputs/apk/androidTest/debug').glob('*.apk')
 assert old.is_file(), 'the published 1.11 baseline was not downloaded'
 assert hashlib.sha256(old.read_bytes()).hexdigest() == 'eda826c15f9730e16abfdd4a64e74fae9ff515bf545df9567a0972a07f8a8b58'
@@ -76,4 +76,4 @@ paths = run('adb', 'shell', 'pm', 'path', pkg).splitlines()
 assert len(paths) == 1 and paths[0].startswith('package:')
 installed_hash = run('adb', 'shell', 'sha256sum', paths[0][len('package:'):]).split()[0]
 assert installed_hash == new_hash == hashlib.sha256(new.read_bytes()).hexdigest()
-print('Signed 1.11 -> 1.15 upgrade, 75% draw pad, hand-off and installed candidate hash passed:', new_hash)
+print('Signed 1.11 -> 1.16 upgrade, 75% draw pad, hand-off and installed candidate hash passed:', new_hash)

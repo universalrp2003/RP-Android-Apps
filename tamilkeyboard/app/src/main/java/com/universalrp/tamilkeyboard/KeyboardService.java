@@ -186,6 +186,9 @@ public final class KeyboardService extends InputMethodService {
             || (!allowMoreSuggestions && variation == InputType.TYPE_TEXT_VARIATION_FILTER);
     }
     @Override public void onStartInput(EditorInfo info, boolean restarting) {
+        // standalone begin
+        cancelVoice();
+        // standalone end
         super.onStartInput(info, restarting);
         stopBackspace(false); cancelWordSpace();
         composingTamilBase = null; restoreAfterDelete = false; settingsOpen = false; calculatorOpen = false; calculator.clear();
@@ -276,17 +279,26 @@ public final class KeyboardService extends InputMethodService {
         return real.x - usable.x > dp(12) && real.y - usable.y < dp(8);
     }
     @Override public void onFinishInputView(boolean finishingInput) {
+        // standalone begin
+        cancelVoice();
+        // standalone end
         stopBackspace(false); cancelWordSpace();
         calculator.clear(); calculatorOpen = false; closeDrawingPad();
         super.onFinishInputView(finishingInput);
     }
     @Override public void onDestroy() {
+        // standalone begin
+        cancelVoice();
+        // standalone end
         cancelWordSpace(); stopBackspace(false);
         // The only picture this keyboard ever wrote is removed with the service.
         DrawPadFiles.clear(this);
         super.onDestroy();
     }
     @Override public void onFinishInput() {
+        // standalone begin
+        cancelVoice();
+        // standalone end
         stopBackspace(false); cancelWordSpace();
         composingTamilBase = null; restoreAfterDelete = false; settingsOpen = false; calculatorOpen = false; calculator.clear();
         closeDrawingPad();
@@ -1145,6 +1157,9 @@ public final class KeyboardService extends InputMethodService {
     private void updateSuggestions() {
         if (suggestionRow == null || settingsOpen || calculatorOpen) return;
         suggestionRow.removeAllViews();
+        // standalone begin
+        if (voice != null) { voice.controls(); return; }
+        // standalone end
         InputConnection ic = getCurrentInputConnection();
         if (suggestionsRestricted || ic == null || selectionStart < 0 || selectionStart != selectionEnd) {
             toolbarControls.setVisibility(View.VISIBLE); hint("Suggestions off for this field"); return;
@@ -1172,6 +1187,78 @@ public final class KeyboardService extends InputMethodService {
         }
         embedded end */
     }
+        // standalone begin
+    private Voice voice;
+    private void cancelVoice() { if (voice != null) voice.close(); }
+    private final class Voice implements android.content.ServiceConnection {
+        final InputConnection input = getCurrentInputConnection();
+        final int cursor = selectionStart;
+        final boolean ta = tamil;
+        final android.os.Handler handler = new android.os.Handler(getMainLooper());
+        final Runnable timeout = () -> fail("Voice typing timed out");
+        android.os.Messenger remote;
+        boolean bound, decoding;
+        String status = "Starting…";
+
+        void start() {
+            String pkg = "com.universalrp.speechengine";
+            voice = this;
+            try {
+                int flags = BIND_AUTO_CREATE;
+                if (android.os.Build.VERSION.SDK_INT >= 30) flags |= BIND_INCLUDE_CAPABILITIES;
+                if (getPackageManager().checkSignatures(getPackageName(), pkg) == android.content.pm.PackageManager.SIGNATURE_MATCH)
+                    bound = bindService(new android.content.Intent().setClassName(pkg, pkg + ".InlineService"), this, flags);
+            } catch (SecurityException ignored) { }
+            if (!bound) { fail("Install RP Speech Recognition Engine 0.7 or newer"); return; }
+            handler.postDelayed(timeout, 45000);
+            updateSuggestions();
+        }
+        void close() {
+            if (voice != this) return;
+            voice = null;
+            handler.removeCallbacks(timeout);
+            if (bound) unbindService(this);
+        }
+        void fail(String message) {
+            if (voice != this) return;
+            close(); updateSuggestions();
+            android.widget.Toast.makeText(KeyboardService.this, message, android.widget.Toast.LENGTH_LONG).show();
+        }
+        public void onServiceDisconnected(android.content.ComponentName name) { fail("Voice service disconnected"); }
+        public void onServiceConnected(android.content.ComponentName name, android.os.IBinder binder) {
+            if (voice != this) return;
+            remote = new android.os.Messenger(binder);
+            android.os.Message request = android.os.Message.obtain(null, 1, ta ? 1 : 0, 0);
+            request.replyTo = new android.os.Messenger(new android.os.Handler(getMainLooper(), msg -> {
+                if (voice != this) return true;
+                String text = msg.getData().getString("text", "");
+                if (msg.what == 4) { decoding = true; status = text; updateSuggestions(); }
+                else if (msg.what == 5) {
+                    close();
+                    if (input != null && input == getCurrentInputConnection() && isInputViewShown()
+                            && !restricted(getCurrentInputEditorInfo()) && cursor == selectionStart && cursor == selectionEnd) {
+                        CharSequence before = input.getTextBeforeCursor(1, 0);
+                        boolean space = before != null && before.length() > 0 && !Character.isWhitespace(before.charAt(0));
+                        input.commitText((space ? " " : "") + text, 1);
+                    }
+                    updateSuggestions();
+                } else fail(text);
+                return true;
+            }));
+            try { remote.send(request); status = ta ? "பேசுங்கள்…" : "Listening…"; updateSuggestions(); }
+            catch (android.os.RemoteException e) { fail("Cannot start voice typing"); }
+        }
+        void controls() {
+            toolbarControls.setVisibility(View.GONE);
+            hint(status);
+            if (!decoding && remote != null) suggestionRow.addView(button("Stop", () -> {
+                try { remote.send(android.os.Message.obtain(null, 2)); decoding = true; status = "Finishing…"; updateSuggestions(); }
+                catch (android.os.RemoteException e) { fail("Voice service disconnected"); }
+            }));
+            suggestionRow.addView(button("Cancel", () -> { close(); updateSuggestions(); }));
+        }
+    }
+        // standalone end
     private void quickHeightControls() {
         Button less = button("−", () -> changeHeight(-KeyboardPreferences.HEIGHT_STEP));
         less.setContentDescription("Decrease keyboard height");
@@ -1183,17 +1270,6 @@ public final class KeyboardService extends InputMethodService {
         // standalone begin
         EditorInfo editor = getCurrentInputEditorInfo();
         if (!restricted(editor)) {
-            String target = editor.packageName;
-            if (DictationActivity.available(target)) {
-                suggestionRow.addView(button("Insert", () -> {
-                    EditorInfo current = getCurrentInputEditorInfo();
-                    InputConnection input = getCurrentInputConnection();
-                    if (restricted(current) || input == null || !current.packageName.equals(target)) return;
-                    String words = DictationActivity.take(target);
-                    if (words != null) input.commitText(words, 1);
-                    render();
-                }), new LinearLayout.LayoutParams(dp(70), dp(toolbarHeight - 2)));
-            }
             android.widget.ImageButton mic = new android.widget.ImageButton(this);
             mic.setImageResource(R.drawable.dictation);
             mic.setColorFilter(textColor);
@@ -1206,9 +1282,8 @@ public final class KeyboardService extends InputMethodService {
             mic.setOnClickListener(v -> {
                 if (restricted(getCurrentInputEditorInfo())) return;
                 finishTamilComposition();
-                startActivity(new android.content.Intent(this, DictationActivity.class)
-                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                    .putExtra("language", tamil ? "ta" : "en").putExtra("editor", target));
+                cancelWordSpace();
+                if (voice == null) new Voice().start();
             });
             int diameter = dp(Math.min(36, toolbarHeight - 2));
             suggestionRow.addView(mic, new LinearLayout.LayoutParams(diameter, diameter));
