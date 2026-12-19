@@ -48,7 +48,7 @@ class StoreCertificateRegression(unittest.TestCase):
         keyboard_new = json.loads((ROOT/'docs/tamilan-keyboard-1.1-publication-receipt.json').read_text())
         for key in ('id', 'name', 'tamilName', 'packageName'):
             self.assertEqual(old['tamilkeyboard'][key], live['tamilkeyboard'][key])
-        for entry, receipt in ((old['tamilkeyboard'], keyboard_new), (live['tamilkeyboard'], json.loads((ROOT/'docs/tamilan-keyboard-1.14-publication-receipt.json').read_text()))):
+        for entry, receipt in ((old['tamilkeyboard'], keyboard_new), (live['tamilkeyboard'], json.loads((ROOT/'docs/tamilan-keyboard-1.17-publication-receipt.json').read_text()))):
             for key, field in [('version','version'), ('sha256','apk_sha256'), ('size','bytes'), ('url','url')]:
                 self.assertEqual(entry[key], receipt[field])
         self.assertEqual((keyboard_old['version'], keyboard_new['version']), ('0.6', '1.1'))
@@ -91,7 +91,7 @@ class StoreCertificateRegression(unittest.TestCase):
         old = json.loads((ROOT/'docs/tamilan-store-0.19-publication-receipt.json').read_text())
         text = (ROOT/'shared/src/main/java/com/universalrp/updates/SisterApps.kt').read_text()
         # 0.22 is published now, so the shared directory must not still advertise 0.20.
-        self.assertIn('tagPrefix = "tamilan-store", version = "0.30", publishedVersion = "0.30"', text)
+        self.assertIn('tagPrefix = "tamilan-store", version = "0.31", publishedVersion = "0.30"', text)
         self.assertNotIn('publishedVersion = "0.20"', text)
         site = (ROOT/'site/index.html').read_text()
         mirrors = (ROOT/'.github/workflows/pages.yml').read_text()

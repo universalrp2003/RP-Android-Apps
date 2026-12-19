@@ -1,6 +1,10 @@
-## Tamilan Keyboard 1.14
+## RP Speech Recognition Engine 0.7
 
-- [Tamilan-Keyboard-v1.14.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.14/Tamilan-Keyboard-v1.14.apk): 930,482 bytes; SHA-256 `22b2b23d43290bf718b0b33268431b178b3a9c378cbe397b17fe1574ad93afd3`; version 1.14, code 24; signer `7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d`. [Receipt](tamilan-keyboard-1.14-publication-receipt.json)
+- [RP-Speech-Recognition-Engine-v0.7.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-speech-recognition-engine-v0.7/RP-Speech-Recognition-Engine-v0.7.apk): 266,283,574 bytes; SHA-256 `30e00ca5ff1ea998523444e7b4dd45d1d88e6fd6a57b132001e7818adb8a7503`; code 7. [Receipt](rp-speech-recognition-engine-v0.7-publication-receipt.json)
+
+## Tamilan Keyboard 1.17
+
+- [Tamilan-Keyboard-v1.17.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.17/Tamilan-Keyboard-v1.17.apk): 934,786 bytes; SHA-256 `56814665691fb6ef8c1477b22383f401a7d42a9e1f5fbaef883c6a46e7714368`; version 1.17, code 27; signer `7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d`. [Receipt](tamilan-keyboard-1.17-publication-receipt.json)
 
 ## Phone to Phone 1.3.6 — persistent TURN and observed connection evidence
 

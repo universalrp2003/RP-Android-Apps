@@ -207,7 +207,7 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         for key in ('id', 'name', 'tamilName', 'packageName'):
             self.assertEqual(bundled_radio[key], live_radio[key])
         source=(ROOT/'tamilanstore/src/main/java/com/universalrp/tamilanstore/LiveCatalog.kt').read_text()
-        self.assertIn('const val URL = Catalog.WEBSITE + "catalog-v12.json"',source)
+        self.assertIn('const val URL = Catalog.WEBSITE + "catalog-v13.json"',source)
         self.assertIn('Catalog.WEBSITE + "catalog-v6.json"', source)
         self.assertIn('Catalog.WEBSITE + "catalog-v5.json"', source)
 
@@ -302,7 +302,7 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         self.assertEqual((app['packageName'], app['version'], app['size'], app['sha256']),
                          ('com.rpideas.phonetophone', '1.3.3', 78563783, '75f00a88ff8a9a100f3b6a3e5b3b7826ff7cebfc92cdbe3c3fdea255cf839e87'))
         source = (ROOT/'tamilanstore/src/main/java/com/universalrp/tamilanstore/LiveCatalog.kt').read_text()
-        self.assertIn('const val URL = Catalog.WEBSITE + "catalog-v12.json"', source)
+        self.assertIn('const val URL = Catalog.WEBSITE + "catalog-v13.json"', source)
         self.assertIn('Catalog.WEBSITE + "catalog-v6.json"', source)
         self.assertIn('Catalog.WEBSITE + "catalog-v5.json"', source)
 
@@ -328,7 +328,7 @@ class GalleryCatalogTest(unittest.TestCase):
         import tempfile
         current = json.loads((ROOT/'tamilanstore/src/main/assets/catalog.json').read_text())
         live = json.loads((ROOT/"site/catalog-v10.json").read_text())
-        expected = current["apps"][:-2]
+        expected = current["apps"][:-3]
         guard = next(app for app in expected if app["id"] == "liveguard")
         self.assertEqual(guard["version"], "3.19")  # immutable Store 0.30 fallback
         receipt = json.loads((ROOT/"docs/live-guard-3.21-publication-receipt.json").read_text())
@@ -338,10 +338,10 @@ class GalleryCatalogTest(unittest.TestCase):
         self.assertEqual(live["apps"][-1]["version"], "0.10")
         self.assertEqual(live["apps"][-1]["sha256"], "38b8de1fa0971165ba1f249b37194e2e6974f7bd32824fb7c9cb1b3982e6e934")
         with tempfile.TemporaryDirectory() as directory:
-            self.assertEqual([a["version"] for a in current["apps"][-2:]], ["0.10", "0.7"])
-            latest = json.loads((ROOT/"site/catalog-v12.json").read_text())
-            self.assertEqual([a["version"] for a in latest["apps"][-2:]], ["0.13", "0.8"])
+            self.assertEqual([a["version"] for a in current["apps"][-3:-1]], ["0.10", "0.7"])
+            latest = json.loads((ROOT/"site/catalog-v13.json").read_text())
+            self.assertEqual([a["version"] for a in latest["apps"][-3:-1]], ["0.13", "0.8"])
             module.write_catalogs(latest, directory)
-            for v in (9, 10, 11, 12):
+            for v in (9, 10, 11, 12, 13):
                 name = f'catalog-v{v}.json'
                 self.assertEqual(json.loads((Path(directory)/name).read_text())["apps"], json.loads((ROOT/'site'/name).read_text())["apps"])

@@ -10,6 +10,7 @@ apk = Path(sys.argv[1])
 root = Path('tamilanstore/src/main/assets/screenshots')
 source = json.loads((root / 'index.json').read_text())
 expected = {
+    "speechengine": [f"speechengine-{i:02}.jpg" for i in range(1,5)],
     "voiceengine": [f"voiceengine-{i:02}.jpg" for i in range(1,6)],
     "announcer": [f"announcer-{i:02}.jpg" for i in range(1,9)],
     "smartgallery": [f"smartgallery-{i:02}.jpg" for i in range(1,14)],
