@@ -31,7 +31,6 @@ internal class ManagedApkDownload(private val context: Context) {
     }.getOrNull()
 
     fun begin(app: StoreApp, catalog: List<StoreApp>): Saved {
-        cancel()
         require(app in catalog)
         val entries = JSONArray()
         catalog.forEach { a -> entries.put(JSONObject().put("id", a.id).put("name", a.name)
@@ -39,6 +38,24 @@ internal class ManagedApkDownload(private val context: Context) {
             .put("url", a.url).put("size", a.size).put("sha256", a.sha256).put("releaseUrl", a.releaseUrl)) }
         val snapshot = JSONObject().put("schema", 1).put("apps", entries).toString()
         require(Catalog.parse(snapshot).contains(app))
+        val destination = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+            ?: throw TransferVerificationException(TransferFailure.STORAGE)
+        val active = prefs.getString("file", null)
+        val cutoff = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
+        destination.listFiles()?.forEach { file ->
+            if (file.name != active && file.isFile && file.lastModified() in 1 until cutoff &&
+                file.name.endsWith(".transfer") && runCatching {
+                    UUID.fromString(file.name.removeSuffix(".transfer")).toString() + ".transfer" == file.name
+                }.getOrDefault(false)) file.delete()
+        }
+        // DownloadManager's transfer and the verified private copy coexist until verification.
+        val privateDir = context.filesDir
+        val storage = checkNotNull(context.getSystemService(android.os.storage.StorageManager::class.java))
+        val sameVolume = runCatching { storage.getUuidForPath(destination) == storage.getUuidForPath(privateDir) }.getOrDefault(true)
+        val reserve = 16L * 1024 * 1024
+        val required = app.size * (if (sameVolume) 2 else 1) + reserve
+        verifyGate(destination.usableSpace >= required && privateDir.usableSpace >= required, TransferFailure.STORAGE)
+        cancel()
         val name = UUID.randomUUID().toString() + ".transfer"
         val request = DownloadManager.Request(Uri.parse(app.url))
             .setTitle(app.name)

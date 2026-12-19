@@ -271,7 +271,7 @@ RELEASE_TAG_PREFIX = {
 # The Store version in the source tree. While a candidate waits for publication it is one step
 # ahead of STORE_PUBLISHED_VERSION (the release the website and the shared directory's
 # publishedVersion point at); after publication both carry the same number.
-STORE_CANDIDATE_VERSION = "0.31"
+STORE_CANDIDATE_VERSION = "0.32"
 
 
 def _version_tuple(text):

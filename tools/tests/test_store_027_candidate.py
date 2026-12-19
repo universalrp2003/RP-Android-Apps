@@ -1,4 +1,4 @@
-"""Static consistency checks for the unpublished Store 0.31 candidate gate.
+"""Static consistency checks for the unpublished Store 0.32 candidate gate.
 
 They do not replace the signed APK, upgrade emulator or owner phone tests.
 """
@@ -15,13 +15,13 @@ class Store027CandidateTest(unittest.TestCase):
         build = (ROOT / 'tamilanstore/build.gradle.kts').read_text()
         catalog = json.loads((ROOT / 'tamilanstore/src/main/assets/catalog.json').read_text())
         phone = next(a for a in catalog['apps'] if a['id'] == 'phonetophone')
-        self.assertIn('versionCode = 33', build)
-        self.assertIn('versionName = "0.31"', build)
-        self.assertIn("versionCode='33' versionName='0.31'", workflow)
+        self.assertIn('versionCode = 34', build)
+        self.assertIn('versionName = "0.32"', build)
+        self.assertIn("versionCode='34' versionName='0.32'", workflow)
         for value in (phone['packageName'], phone['version'], str(phone['size']), phone['sha256']):
             self.assertIn(value, workflow)
         self.assertIn('signed-upgrade-027-smoke.py', workflow)
-        self.assertIn('tamilan-store-0.31-signed-candidate', workflow)
+        self.assertIn('tamilan-store-0.32-signed-candidate', workflow)
         self.assertIn('contents: read', workflow)
         self.assertNotIn('gh release', workflow)
 
@@ -34,7 +34,7 @@ class Store027CandidateTest(unittest.TestCase):
     def test_upgrade_fixture_keeps_the_public_previous_version_and_checks_candidate(self):
         script = (ROOT / 'tamilanstore/tools/signed-upgrade-027-smoke.py').read_text()
         self.assertIn("('0.29', 31)", script)
-        self.assertIn("('0.31', 33)", script)
+        self.assertIn("('0.32', 34)", script)
         self.assertIn("h.adb('install', '-r', str(candidate))", script)
         self.assertIn('private_file_preserved=True', script)
         self.assertIn('physical_phone_tested=False', script)
