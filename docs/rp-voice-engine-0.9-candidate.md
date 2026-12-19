@@ -15,7 +15,7 @@ The owner auditioned the three synthetic samples in run 50501993910 and said “
 
 ## License review and publication hold — 19 December 2026
 
-The owner said “It is good you verify licence and etc and build and publish everywhere.” This authorizes publication of RP Voice Engine only, but makes license verification part of the request; it does not resolve unclear third-party rights. **Do not publish the existing 0.9 APK with SPICOR until the exact model's rights and obligations have been verified.** The owner liked all three voices, but did not give an independently measured installed-APK hash or detailed verification of each phone scenario.
+The owner requested license verification, build, and publication everywhere. This authorizes publication of RP Voice Engine only, but makes license verification part of the request; it does not resolve unclear third-party rights. **Do not publish the existing 0.9 APK with SPICOR until the exact model's rights and obligations have been verified.** The owner liked all three voices, but did not give an independently measured installed-APK hash or detailed verification of each phone scenario.
 
 | Item | Evidence and open issue |
 | --- | --- |
