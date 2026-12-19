@@ -239,7 +239,7 @@ class WorkflowWasteTest(unittest.TestCase):
                     missing.append(f"{workflow.name}:{index + 1}")
         self.assertEqual(missing, [])
 
-    def test_the_only_schedules_are_the_three_known_ones(self):
+    def test_the_only_schedules_are_the_four_known_ones(self):
         """A schedule runs for ever without anyone asking. A new one needs a reason written here."""
         scheduled = {name: [entry["cron"] for entry in triggers["schedule"]]
                      for name, _, triggers in self.documents() if "schedule" in triggers}
@@ -247,6 +247,7 @@ class WorkflowWasteTest(unittest.TestCase):
             "cleanup-artifacts.yml": ["17 */6 * * *"],   # deletes superseded artifact packages, about 1 minute
             "live-voice-check.yml": ["17 3 * * 0"],      # weekly probe of the voice service
             "refresh-stations.yml": ["17 3 1 * *"],      # monthly Radio station list
+            "monthly-release-health.yml": ["47 4 1 * *"], # owner-approved read-only APK metadata and mirror checks; no builds
         }, scheduled)
 
 
