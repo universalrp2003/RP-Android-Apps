@@ -246,6 +246,10 @@ final class DrawPadActions {
     static String explicit(Context context, Bitmap bitmap, String action, android.view.inputmethod.InputConnection connection,
                            android.view.inputmethod.EditorInfo editor) {
         if (bitmap == null) return "Nothing drawn yet";
+        if ("Copy".equals(action)) {
+            Uri uri = DrawPadFiles.writePng(context, bitmap);
+            return uri != null && copyToClipboard(context, uri) ? "Drawing copied" : "Could not copy drawing";
+        }
         if ("Share the drawing".equals(action)) {
             Uri uri = DrawPadFiles.writePng(context, bitmap);
             if (uri == null) return "Could not prepare the drawing";

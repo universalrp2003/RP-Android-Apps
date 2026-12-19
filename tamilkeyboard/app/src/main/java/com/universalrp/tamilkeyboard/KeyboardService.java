@@ -622,20 +622,120 @@ public final class KeyboardService extends InputMethodService {
         loadAppearance(); render();
     }
     /**
-     * The drawing pad, full width, with its controls inside a three-quarter-screen panel.
-     *
-     * <p>6 December 2026, the owner's correction: "the draw pad not need save copy done button, just
-     * need send button, just draw and send to chat". So there is no Done, no Copy and no Save on
-     * screen — only <b>Send</b>, which hands the picture to the app the person is typing in (see
-     * {@link DrawPadActions}), and it is ignored while the pad is still blank. Undo and Clear stay,
-     * because a drawing needs them, and they are the two the owner left unticked. A long press on
-     * the pad opens the explicit routes (share sheet, save to Pictures) for the rare app that
-     * accepts neither rich input nor the clipboard.
-     *
-     * <p>The pad is a plain doodle surface: nothing is recognised as text, so it works in any
-     * language and cannot silently turn a drawing into the wrong word. The keyboard still has no
-     * internet permission, so nothing can be uploaded from here.
+     * The drawing pad, full width. Tool pages replace the header instead of resizing the paper.
      */
+    private int drawPage, tip = 3;
+    private boolean expandedPad;
+    private long clearDeadline;
+
+    private void drawPage(int page) {
+        drawPage = page;
+        drawNotice = null;
+        render();
+    }
+
+    private void padKey(LinearLayout bar, String name, Runnable action) {
+        Button key = button(name, action);
+        bar.addView(key, new LinearLayout.LayoutParams(0, -1, 1));
+    }
+
+    private void drawTools(LinearLayout bar) {
+        padKey(bar, "‹", () -> drawPage(drawPage == 1 ? 0 : 1));
+        if (drawPage == 1) {
+            padKey(bar, tamil ? "நிறம்" : "Color", () -> drawPage(2));
+            padKey(bar, tamil ? "அளவு" : "Tip", () -> drawPage(3));
+            padKey(bar, tamil ? "வடிவம்" : "Shape", () -> drawPage(4));
+            padKey(bar, drawPad.tool == DrawPadView.Tool.ERASER ? "Pen" : "Erase", () -> {
+                drawPad.tool = drawPad.tool == DrawPadView.Tool.ERASER ? DrawPadView.Tool.PEN : DrawPadView.Tool.ERASER;
+                drawPage(0);
+            });
+            padKey(bar, "Redo", () -> drawPad.redo());
+            padKey(bar, "More", () -> drawPage(5));
+        } else if (drawPage == 2) {
+            int[] colors = {0xff101010,0xffdc2638,0xff2061ed,0xff139846,0xffffca14,0xffff7212,0xff9136be,0xff904322};
+            String[] names = {"Black", "Red", "Blue", "Green", "Yellow", "Orange", "Purple", "Brown"};
+            for (int i = 0; i < colors.length; i++) {
+                int color = colors[i];
+                Button swatch = button("●", () -> selectInk(color));
+                swatch.setTextColor(color);
+                swatch.setBackgroundColor(0xffeeeeee);
+                swatch.setContentDescription(names[i]);
+                bar.addView(swatch, new LinearLayout.LayoutParams(0, -1, 1));
+            }
+            padKey(bar, "+", () -> drawPage(6));
+        } else if (drawPage == 3) {
+            android.widget.SeekBar slider = new android.widget.SeekBar(this);
+            slider.setContentDescription("Tip size");
+            slider.setMax(23);
+            slider.setProgress(tip - 1);
+            bar.addView(slider, new LinearLayout.LayoutParams(0, -1, 4));
+            View preview = new View(this) {
+                @Override protected void onDraw(android.graphics.Canvas canvas) {
+                    android.graphics.Paint paint = new android.graphics.Paint(1);
+                    paint.setColor(drawPad == null ? 0xff000000 : drawPad.color);
+                    canvas.drawCircle(getWidth()/2f, getHeight()/2f, dp(tip)/2f, paint);
+                }
+            };
+            preview.setBackgroundColor(0xffffffff);
+            bar.addView(preview, new LinearLayout.LayoutParams(dp(36), -1));
+            padKey(bar, "✓", () -> drawPage(0));
+            slider.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+                public void onProgressChanged(android.widget.SeekBar v, int value, boolean user) {
+                    tip = value + 1;
+                    drawPad.setStrokeWidthPx(dp(tip));
+                    preview.invalidate();
+                }
+                public void onStartTrackingTouch(android.widget.SeekBar v) {}
+                public void onStopTrackingTouch(android.widget.SeekBar v) {}
+            });
+        } else if (drawPage == 4) {
+            String[] icons = {"✎", "⌫", "╱", "▭", "⬭", "➜", "△", "□", "○"};
+            for (DrawPadView.Tool tool : DrawPadView.Tool.values()) {
+                padKey(bar, icons[tool.ordinal()], () -> { drawPad.tool = tool; drawPage(0); });
+                bar.getChildAt(bar.getChildCount()-1).setContentDescription(tool.name());
+            }
+        } else if (drawPage == 5) {
+            for (String action : new String[]{"Save", "Copy", "Share"}) {
+                padKey(bar, action, () -> {
+                    drawPage = 0;
+                    drawNotice = DrawPadActions.explicit(this, padBitmap(),
+                            action.equals("Save") ? "Save the drawing to Pictures" : action.equals("Copy") ? "Copy" : "Share the drawing",
+                            getCurrentInputConnection(), getCurrentInputEditorInfo());
+                    render();
+                });
+            }
+        } else {
+            // Three channel sliders work inside the IME window without opening an activity.
+            Button sample = button("✓", () -> {});
+            sample.setBackgroundColor(drawPad.color);
+            int[] rgb = {drawPad.color};
+            for (int shift : new int[]{16, 8, 0}) {
+                android.widget.SeekBar channel = new android.widget.SeekBar(this);
+                channel.setMax(255);
+                channel.setProgress((rgb[0] >> shift) & 255);
+                channel.setContentDescription(shift == 16 ? "Red" : shift == 8 ? "Green" : "Blue");
+                channel.setProgressTintList(ColorStateList.valueOf(0xff000000 | (255 << shift)));
+                channel.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+                    public void onProgressChanged(android.widget.SeekBar v, int value, boolean user) {
+                        rgb[0] = (rgb[0] & ~(255 << shift)) | (value << shift);
+                        sample.setBackgroundColor(rgb[0]);
+                    }
+                    public void onStartTrackingTouch(android.widget.SeekBar v) {}
+                    public void onStopTrackingTouch(android.widget.SeekBar v) {}
+                });
+                bar.addView(channel, new LinearLayout.LayoutParams(0, -1, 2));
+            }
+            sample.setOnClickListener(v -> selectInk(rgb[0]));
+            bar.addView(sample, new LinearLayout.LayoutParams(0, -1, 1));
+        }
+    }
+
+    private void selectInk(int color) {
+        drawPad.color = color;
+        if (drawPad.tool == DrawPadView.Tool.ERASER) drawPad.tool = DrawPadView.Tool.PEN;
+        drawPage(0);
+    }
+
     private void renderDrawPad() {
         suggestionRow = null;
         toolbarControls = null;
@@ -652,12 +752,12 @@ public final class KeyboardService extends InputMethodService {
         Button switchKeyboard = button(KeyLayoutPolicy.IME_PICKER_LABEL, this::chooseKeyboard);
         switchKeyboard.setContentDescription("Switch keyboard");
         header.addView(switchKeyboard, new LinearLayout.LayoutParams(dp(38), dp(toolbarHeight - 2)));
-        TextView title = new TextView(this);
-        title.setText("✎ Draw");
-        title.setTextColor(textColor);
-        title.setGravity(Gravity.CENTER_VERTICAL);
-        title.setTextSize(landscape ? 13 : 15);
-        header.addView(title, new LinearLayout.LayoutParams(0, -1, 2));
+        Button palette = button(tamil ? "கருவி" : "Tools", () -> drawPage(1));
+        palette.setContentDescription("Drawing tools");
+        header.addView(palette, new LinearLayout.LayoutParams(dp(58), -1));
+        Button expand = button(expandedPad ? "−" : "⛶", () -> { expandedPad = !expandedPad; render(); });
+        expand.setContentDescription(expandedPad ? "Restore drawing size" : "Expand drawing area");
+        header.addView(expand, new LinearLayout.LayoutParams(dp(40), -1));
         // The status line is the only place a result is reported, so it gets its own width and is
         // allowed two lines: "Drawing copied — paste it in WhatsApp to send it" must be readable.
         TextView notice = new TextView(this);
@@ -670,19 +770,31 @@ public final class KeyboardService extends InputMethodService {
 
         if (drawPad == null) {
             drawPad = new DrawPadView(this);
-            drawPad.setStrokeWidthPx(dp(3));
+            drawPad.setStrokeWidthPx(dp(tip));
         } else if (drawPad.getParent() instanceof android.view.ViewGroup) {
             // Reused so a status line ("Drawing copied…") cannot erase what was drawn.
             ((android.view.ViewGroup) drawPad.getParent()).removeView(drawPad);
         }
         drawPad.setContentDescription("Drawing pad. Draw with your finger; the drawing is not recognised as text.");
-        drawPad.setOnLongClickListener(view -> { showDrawPadMenu(); return true; });
+        if (drawPage != 0) {
+            header.removeAllViews();
+            drawTools(header);
+        } else if (drawNotice == null) {
+            notice.setText(drawPad.tool.name() + " · " + tip + " dp");
+            android.graphics.drawable.GradientDrawable dot = new android.graphics.drawable.GradientDrawable();
+            dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            dot.setColor(drawPad.color);
+            dot.setStroke(dp(1), textColor);
+            dot.setBounds(0, 0, dp(16), dp(16));
+            notice.setCompoundDrawables(dot, null, null, null);
+        }
         // 8 December 2026: "drawing size is very small ... show at 75% screen size". The whole pad
         // panel (header + paper + tools + IME insets) now owns three quarters of the screen. The
         // paper takes what is left after the controls, so Undo/Clear/Send/Paste never get pushed
         // off-screen. This is deliberately independent of the saved letter-key height.
         int panelHeight = KeyboardSizing.drawPadPanelHeight(
                 getResources().getDisplayMetrics().heightPixels);
+        if (expandedPad) panelHeight = Math.round(getResources().getDisplayMetrics().heightPixels * .94f);
         int chromeHeight = dp(3 + bottomPaddingDp) + dp(toolbarHeight)
                 + dp(3 + 1) + dp(keyHeight) + 2 * dp(1);
         int padHeight = KeyboardSizing.drawPadHeight(panelHeight, chromeHeight);
@@ -702,8 +814,16 @@ public final class KeyboardService extends InputMethodService {
         // open, so they are named for screen readers as well as drawn.
         tools.addView(undo, new LinearLayout.LayoutParams(0, -1, 1f));
         Button clear = button("Clear", () -> {
-            if (drawPad != null) drawPad.clear();
-            drawNotice = null;
+            long now = android.os.SystemClock.elapsedRealtime();
+            if (drawPad != null && !drawPad.isEmpty() && now > clearDeadline) {
+                clearDeadline = now + 3000;
+                drawPage = 0;
+                drawNotice = tamil ? "மீண்டும் Clear அழுத்தவும்" : "Tap Clear again to erase";
+            } else {
+                drawPad.clear();
+                clearDeadline = 0;
+                drawNotice = null;
+            }
             render();
         });
         clear.setContentDescription("Clear the drawing");
@@ -735,6 +855,7 @@ public final class KeyboardService extends InputMethodService {
         }
         DrawPadActions.Result result = DrawPadActions.paste(
                 this, padBitmap(), getCurrentInputConnection(), getCurrentInputEditorInfo());
+        drawPage = 0;
         drawNotice = result.delivered ? null : result.line;
         if (result.delivered) closeDrawingPad();
         render();
@@ -766,37 +887,18 @@ public final class KeyboardService extends InputMethodService {
         // A delivered drawing closes the pad and shows the keys again; anything else stays open with
         // the reason and the drawing intact. "Copied — paste it in WhatsApp" is deliberately one of
         // those: the picture is safe, the pad is still there, and the person is one paste away.
+        drawPage = 0;
         drawNotice = result.delivered ? null : result.line;
         if (result.delivered) closeDrawingPad();
         render();
     }
 
-    /** The explicit routes, on a long press: share sheet, or save a copy to Pictures. */
-    private void showDrawPadMenu() {
-        // A long press on blank paper has nothing to offer: the pad swallows the gesture and the
-        // stroke stays where the person drew it.
-        if (drawPad == null || drawPad.isEmpty()) return;
-        final android.app.AlertDialog[] holder = new android.app.AlertDialog[1];
-        holder[0] = new android.app.AlertDialog.Builder(this)
-                .setTitle("Drawing")
-                .setItems(DrawPadActions.alternates().toArray(new String[0]), (dialog, which) -> {
-                    String action = DrawPadActions.alternates().get(which);
-                    String line = DrawPadActions.explicit(this, padBitmap(), action,
-                            getCurrentInputConnection(), getCurrentInputEditorInfo());
-                    if ("Save the drawing to Pictures".equals(action)) {
-                        drawNotice = line;
-                        render();
-                    }
-                })
-                .create();
-        holder[0].show();
-    }
-
     private Bitmap padBitmap() {
         if (drawPad == null) return null;
-        // A doodle, not a photo: a fixed, readable size keeps the shared file small and the
-        // drawing sharp, whatever the pad's on-screen pixels happen to be.
-        return drawPad.render(dp(640), dp(640));
+        int w = drawPad.getWidth(), h = drawPad.getHeight();
+        if (w <= 0 || h <= 0) return null;
+        float scale = 1400f / Math.max(w, h);
+        return drawPad.render(Math.round(w * scale), Math.round(h * scale));
     }
 
     private void openDrawingPad() {
@@ -805,6 +907,9 @@ public final class KeyboardService extends InputMethodService {
         lastShiftTap = 0;
         finishTamilComposition();
         drawNotice = null;
+        drawPage = 0;
+        expandedPad = false;
+        clearDeadline = 0;
         drawingOpen = true;
         render();
     }
