@@ -41,6 +41,7 @@ SHIPPING_MANIFESTS = (
     "smartgallery/app/src/main/AndroidManifest.xml",
     "announcer/src/main/AndroidManifest.xml",
     "voiceengine/src/main/AndroidManifest.xml",
+    "speechengine/src/main/AndroidManifest.xml",
     "tamilkeyboard/app/src/main/AndroidManifest.xml",
     "secretmessage/product/src/main/AndroidManifest.xml",
 )

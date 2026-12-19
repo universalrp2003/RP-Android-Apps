@@ -98,7 +98,7 @@ RELEASES: dict[str, tuple[str, ...]] = {
 # and ignores a push that changes only the others.
 APP_FOLDERS = (
     "animalvoice", "appdisabler", "cleaner", "dailyvault", "equalizer", "expensetracker",
-    "filemanager", "smartgallery", "announcer", "voiceengine", "kurippu", "launcher", "oorarivippu", "podcast", "radio", "secretmessage", "smsguard",
+    "filemanager", "smartgallery", "announcer", "speechengine", "voiceengine", "kurippu", "launcher", "oorarivippu", "podcast", "radio", "secretmessage", "smsguard",
     "tamilanstore", "tamilkeyboard", "tvguard", "vasanthi", "vocalremover", "voicenotes",
     "weeklymoney",
 )

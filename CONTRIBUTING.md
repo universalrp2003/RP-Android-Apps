@@ -46,6 +46,7 @@ of confusion when running commands.
 | `:smartgallery` | `smartgallery/app/` | `com.universalrp.smartgallery` | Smart Gallery |
 | `:announcer` | `announcer/` | `com.universalrp.announcer` | RP Smart Announcer |
 | `:voiceengine` | `voiceengine/` | `com.universalrp.voiceengine` | RP Voice Engine |
+| `:speechengine` | `speechengine/` | `com.universalrp.speechengine` | RP Speech Recognition Engine |
 | `:tamilkeyboard` | `tamilkeyboard/app/` | `com.universalrp.tamilkeyboard.experimental` | Tamilan Keyboard |
 | `:secretmessage` | `secretmessage/product/` | `com.rpideas.secretmessage.preview` | Secret Message (local preview only) |
 

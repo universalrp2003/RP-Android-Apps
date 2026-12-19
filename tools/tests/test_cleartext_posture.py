@@ -25,6 +25,7 @@ DELIBERATELY_PERMISSIVE = {":radio"}
 # These apps send nothing private over plaintext today, but they do not say so, so on API 26/27
 # the platform would permit it. Shrinking this set is always allowed; growing it is a decision.
 UNDECLARED = {
+    ":speechengine",  # Offline only, no INTERNET permission.
     ":cleaner",          # Live Guard — see the custom-AI-endpoint bug in the investigation doc
     ":equalizer",
     ":oorarivippu",

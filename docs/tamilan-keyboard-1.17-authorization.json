@@ -1,0 +1,36 @@
+{
+  "apk_bytes": 934786,
+  "apk_name": "Tamilan-Keyboard-v1.17.apk",
+  "apk_sha256": "56814665691fb6ef8c1477b22383f401a7d42a9e1f5fbaef883c6a46e7714368",
+  "artifact_id": 17298829867,
+  "artifact_name": "Tamilan-Keyboard-1.17-offline-signed-candidate",
+  "artifact_sha256": "478e2aa1e30a50bb19ca58e5899136a01e97d6bd6ee409db60c7ed8caa483ad5",
+  "authorization": "Owner approved publication after testing inline dictation and requested automatic numeric layout.",
+  "bundle": [
+    "Tamilan-Keyboard-v1.17.apk",
+    "Tamilan-Keyboard-v1.17.apk.sha256",
+    "verification.json"
+  ],
+  "job": "build",
+  "notes": "releases/tamilan-keyboard-v1.17.md",
+  "package": "com.universalrp.tamilkeyboard.experimental",
+  "physical_device_test": false,
+  "run": 50462038101,
+  "source": "c25681d9a2d1372ae721b9ccb9736884fc839dde",
+  "steps": [
+    "Test and build keyboard",
+    "Verify signed candidate, 1.17 identity and unchanged permissions",
+    "Android 8.1 signed upgrade and 75% draw-pad checks",
+    "Android 15 signed upgrade, 75% draw pad and orientation checks",
+    "Verify tested artifact"
+  ],
+  "tag": "tamilan-keyboard-v1.17",
+  "title": "Tamilan Keyboard 1.17",
+  "version": "1.17",
+  "version_code": 27,
+  "workflow": ".github/workflows/tamil-keyboard-112-smart-candidate.yml",
+  "owner_authorized": true,
+  "candidate_run": 50462038101,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "physical_device_test_note": "Not tested on physical hardware for these exact bytes."
+}

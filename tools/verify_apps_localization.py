@@ -1069,7 +1069,7 @@ def verify_module_versions_match_sister_apps() -> int:
         if not ver or not pkg:
             continue
         # Standalone releases do not use the shared SisterApps directory.
-        standalone = {"voiceengine": "rp-voice-engine", "announcer": "rp-smart-announcer"}
+        standalone = {"speechengine": "rp-speech-recognition-engine", "voiceengine": "rp-voice-engine", "announcer": "rp-smart-announcer"}
         if gradle.parent.name in standalone:
             slug = standalone[gradle.parent.name]
             pin = json.loads((ROOT / f"docs/{slug}-v{ver.group(1)}-publication-pins.json").read_text())

@@ -1,0 +1,7 @@
+# RP Speech Recognition Engine 0.7
+
+Standalone ARM64 Android 8+ offline dictation. Run `bash speechengine/model.sh` before `gradle :speechengine:testDebugUnitTest :speechengine:assembleDebug`. SHA-256-pinned assets are bundled; the app requests microphone but no network permission.
+
+Tamil uses AI4Bharat IndicConformer, a non-streaming, unpunctuated CTC model. The [Transly indic-v1 conversion](https://github.com/saeedtechshop/transly-speech-packs/releases/tag/indic-v1) retains the Tamil CTC head and dynamically quantizes MatMul weights (MIT; see assets/indic.txt). English uses Whisper Tiny. Setup offers Tamil sentence endings and optional English spelling. Whisper weights from k2-fsa (OpenAI MIT), sherpa-onnx (Apache 2.0), ONNX Runtime (MIT). English spelling only formats known loanwords; it cannot reliably recognise code switching.
+
+Speak records up to 20 seconds. Lab reuses one in-memory clip and compares raw model results, not edited text. Select language in Speak first. Score ignores case and punctuation; character errors count Unicode code points excluding spaces. Suspicious repetitions are held in Lab for review, not automatically appended. The guard does not interrupt native inference. Leaving the activity clears audio; native work may finish in the background with results discarded. Teach persists only explicit spelling rules, not model training. Review changes before applying. A same-signed Tamilan Keyboard can request a language and receive reviewed text via an explicit activity result. No service or cloud fallback.
