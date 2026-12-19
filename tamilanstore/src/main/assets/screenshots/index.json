@@ -173,5 +173,11 @@
     "voiceengine-03.jpg",
     "voiceengine-04.jpg",
     "voiceengine-05.jpg"
+  ],
+  "speechengine": [
+    "speechengine-01.jpg",
+    "speechengine-02.jpg",
+    "speechengine-03.jpg",
+    "speechengine-04.jpg"
   ]
 }

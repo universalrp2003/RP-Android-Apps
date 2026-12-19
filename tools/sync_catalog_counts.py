@@ -19,7 +19,7 @@ def render(html, count):
 
 if __name__ == '__main__':
     path = ROOT / 'site/index.html'
-    apps = json.loads((ROOT / 'site/catalog-v12.json').read_text())['apps']
+    apps = json.loads((ROOT / 'site/catalog-v13.json').read_text())['apps']
     path.write_text(render(path.read_text(), len(apps)))
     readme = ROOT / "README.md"
     readme.write_text(render(readme.read_text(), len(apps)))

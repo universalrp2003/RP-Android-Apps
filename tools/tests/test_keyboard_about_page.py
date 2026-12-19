@@ -15,7 +15,7 @@ class KeyboardAboutTest(unittest.TestCase):
         website = set(re.findall(r'<h2 id="app-([a-z-]+)"', site))
         self.assertEqual(len(slugs), len(set(slugs)))
         # This immutable Keyboard release predates Phone to Phone, Daily Collection, Smart File Manager, Gallery and Announcer.
-        self.assertEqual(website - set(slugs) - {'tamilan-keyboard'}, {'phone-to-phone', 'daily-collection', 'smart-file-manager', 'smart-gallery', 'announcer', 'voiceengine'})
+        self.assertEqual(website - set(slugs) - {'tamilan-keyboard'}, {'phone-to-phone', 'daily-collection', 'smart-file-manager', 'smart-gallery', 'announcer', 'voiceengine', 'speechengine'})
         self.assertIn('tamilan-keyboard', website)
         self.assertIn('https://universalrp2003.github.io/RP-Android-Apps/', source)
         self.assertIn('https://github.com/universalrp2003/RP-Android-Apps', source)
@@ -25,7 +25,7 @@ class KeyboardAboutTest(unittest.TestCase):
         self.assertIn('தமிழன் செயலி அங்காடி', source)
         self.assertIn('cannot automatically check or verify', source)
         self.assertIn('WEBSITE + "#app-tamilan-keyboard"', source)
-        self.assertIn('Latest public version: v1.14', site)
+        self.assertIn('Latest public version: v1.17', site)
         # 1.6 fixes the heading the immutable 1.5 APK shipped as 1.4; the About page must now name
         # the version the module actually declares, not a typed older number.
         gradle = (ROOT / 'tamilkeyboard/app/build.gradle.kts').read_text()

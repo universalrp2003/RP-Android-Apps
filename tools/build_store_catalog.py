@@ -34,7 +34,7 @@ def generate(snapshot, releases):
             for asset in release.get('assets', []):
                 digest = asset.get('digest', '') or ''
                 expected = f'https://github.com/{REPO}/releases/download/{release["tag_name"]}/{prefix}-v{version}.apk'
-                if asset.get('name') == f'{prefix}-v{version}.apk' and asset.get('browser_download_url') == expected and re.fullmatch(r'sha256:[a-f0-9]{64}', digest) and 0 < asset['size'] <= 200_000_000:
+                if asset.get('name') == f'{prefix}-v{version}.apk' and asset.get('browser_download_url') == expected and re.fullmatch(r'sha256:[a-f0-9]{64}', digest) and 0 < asset['size'] <= (270_000_000 if app['id'] == 'speechengine' else 200_000_000):
                     parts = tuple(map(int, version.split('.')))
                     matches.append((parts + (0,) * (4-len(parts)), version, release, asset))
         if not matches:
@@ -51,6 +51,12 @@ def generate(snapshot, releases):
 
 def write_catalogs(result, directory):
     directory = Path(directory)
+    speech = [a for a in result['apps'] if a['id'] == 'speechengine']
+    if speech:
+        if len(speech) != 1 or speech[0]['packageName'] != 'com.universalrp.speechengine' or len(result['apps']) != 24:
+            raise ValueError('Unexpected speech engine catalog identity')
+        directory.joinpath('catalog-v13.json').write_text(json.dumps(result, ensure_ascii=False, indent=2)+'\n')
+        result = dict(result, apps=[a for a in result['apps'] if a['id'] != 'speechengine'])
     voiceengine = [a for a in result['apps'] if a['id'] == 'voiceengine']
     if voiceengine:
         if len(voiceengine) != 1 or voiceengine[0]['packageName'] != 'com.universalrp.voiceengine' or len(result['apps']) != 23:

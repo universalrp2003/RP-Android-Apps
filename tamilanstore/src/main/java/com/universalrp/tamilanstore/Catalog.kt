@@ -18,7 +18,7 @@ object Catalog {
      * Store 0.27 adds Smart File Manager to the 19 identities of Store 0.26.
      * Earlier Store versions retain their frozen snapshots and endpoints.
      */
-    const val EXPECTED_APPS = 23
+    const val EXPECTED_APPS = 24
     /**
      * Display-only minimum Android API per app id, mirroring each module's Gradle minSdk (every
      * suite module is 26 except Phone to Phone and Vocal Remover, both 29). The card shows it so
@@ -75,7 +75,7 @@ object Catalog {
                 require(uri.scheme == "https" && uri.host == "github.com" && uri.port == -1 && uri.rawUserInfo == null && uri.rawQuery == null && uri.fragment == null)
                 require(uri.path.startsWith("/universalrp2003/RP-Android-Apps/releases/download/") && uri.path.endsWith(".apk"))
                 require(it.sha256.matches(Regex("[a-f0-9]{64}")))
-                require(it.size in 1..200_000_000L)
+                require(it.size in 1..(if (it.id == "speechengine") 270_000_000L else 200_000_000L))
                 require(it.packageName.matches(Regex("[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+")))
                 require(it.id.matches(Regex("[a-z][a-z0-9]*")))
                 require(it.version.matches(Regex("[0-9]+(?:\\.[0-9]+){1,3}")))

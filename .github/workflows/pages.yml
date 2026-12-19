@@ -51,7 +51,7 @@ jobs:
 
           RELEASES = [
               ("daily-collection-v1.0", "Daily-Collection-v1.0.apk", 7499563, "a3a8cdf1d8f7a4d3d7e1997198d0a21582813d7f1426de6fcb50db4853564bd3"),
-              ("tamilan-keyboard-v1.14", "Tamilan-Keyboard-v1.14.apk", 930482, "22b2b23d43290bf718b0b33268431b178b3a9c378cbe397b17fe1574ad93afd3"),
+              ("tamilan-keyboard-v1.17", "Tamilan-Keyboard-v1.17.apk", 934786, "56814665691fb6ef8c1477b22383f401a7d42a9e1f5fbaef883c6a46e7714368"),
               ("kurippu-v1.4", "Kurippu-v1.4.apk", 7302471, "f2a9665f80ca9fbdd8c42a25c80d4e8d9cc7c1f45276f8f0076b558b7b5d69ec"),
               ("animal-sounds-v0.23", "Animal-Sounds-v0.23.apk", 52813729, "a253d85db35e4844ae1be5725f3c1237f279d372d9619dadfde4c3f3f16c86e6"),
               ("weekly-money-v1.7", "Weekly-Money-v1.7.apk", 7499595, "0dac276f391fb4099fe13ac45d67adfade6fe245b644d634a87a6b6af1cbc81a"),
@@ -70,6 +70,7 @@ jobs:
               ("pulseeq-v1.14", "PulseEQ-v1.14.apk", 12231329, "720ccf9254b704b7f92054d8b2160ef645d1aef0d405501aae9e7838211b808b"),
               ("rp-vocal-remover-studio-v0.1.16", "RP-Vocal-Remover-Studio-v0.1.16.apk", 65163821, "6d0b04cd63f18bcb82bd2512d71c0985737268752007d96ccc4327558d38489e"),
               ("tvguard-v1.5.11", "Android-TV-Guard-v1.5.11.apk", 11950971, "b4eae3764081c892c3b57c87a84f4a7fb46a81ccc006c5846a140cb126b72672"),
+              ("rp-speech-recognition-engine-v0.7", "RP-Speech-Recognition-Engine-v0.7.apk", 266283574, "30e00ca5ff1ea998523444e7b4dd45d1d88e6fd6a57b132001e7818adb8a7503"),
               ("rp-voice-engine-v0.8", "RP-Voice-Engine-v0.8.apk", 34379314, "0a85fbee17621a7e4b935f38d452ddc06aaa4d743882329323ef907a1552dfe2"),
               ("rp-smart-announcer-v0.13", "RP-Smart-Announcer-v0.13.apk", 7984873, "1b1caa216706687641772d6b7d2dec30875d33273519ef5df0b39b2ea16b316d"),
               ("smart-gallery-v0.10", "Smart-Gallery-v0.10.apk", 17342272, "38b8de1fa0971165ba1f249b37194e2e6974f7bd32824fb7c9cb1b3982e6e934"),
@@ -103,11 +104,12 @@ jobs:
           test -f site/google07eb97f28234915c.html
           test -f site/sitemap.xml
           test -f site/robots.txt
-          test -s site/apks/Tamilan-Keyboard-v1.14.apk
+          test -s site/apks/Tamilan-Keyboard-v1.17.apk
           test -s site/apks/Kurippu-v1.4.apk
           test -s site/apks/Daily-Collection-v1.0.apk
           test -s site/apks/CleanSweep-v3.21.apk
           test -s site/apks/Android-TV-Guard-v1.5.11.apk
+          test -s site/apks/RP-Speech-Recognition-Engine-v0.7.apk
           test -s site/apks/RP-Voice-Engine-v0.8.apk
           test -s site/apks/RP-Smart-Announcer-v0.13.apk
           test -s site/apks/Smart-Gallery-v0.10.apk

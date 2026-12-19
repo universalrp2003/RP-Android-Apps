@@ -183,11 +183,11 @@
       "name": "Tamilan Keyboard",
       "tamilName": "தமிழன் விசைப்பலகை",
       "packageName": "com.universalrp.tamilkeyboard.experimental",
-      "version": "1.14",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.14/Tamilan-Keyboard-v1.14.apk",
-      "size": 930482,
-      "sha256": "22b2b23d43290bf718b0b33268431b178b3a9c378cbe397b17fe1574ad93afd3",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.14"
+      "version": "1.17",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.17/Tamilan-Keyboard-v1.17.apk",
+      "size": 934786,
+      "sha256": "56814665691fb6ef8c1477b22383f401a7d42a9e1f5fbaef883c6a46e7714368",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.17"
     },
     {
       "id": "phonetophone",
@@ -254,6 +254,17 @@
       "size": 34379314,
       "sha256": "10564db20d76af9ce66e6ac823634657db7b330b3c3f7bd0e43b149de7a70ee5",
       "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-voice-engine-v0.7"
+    },
+    {
+      "id": "speechengine",
+      "name": "RP Speech Recognition Engine",
+      "tamilName": "குரல் தட்டச்சு",
+      "packageName": "com.universalrp.speechengine",
+      "version": "0.7",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-speech-recognition-engine-v0.7/RP-Speech-Recognition-Engine-v0.7.apk",
+      "size": 266283574,
+      "sha256": "30e00ca5ff1ea998523444e7b4dd45d1d88e6fd6a57b132001e7818adb8a7503",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-speech-recognition-engine-v0.7"
     }
   ]
 }

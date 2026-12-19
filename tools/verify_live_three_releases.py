@@ -44,8 +44,8 @@ def validate_apk(data, size, digest):
 
 def check_metadata():
     expected_catalog_dir = Path(os.environ.get('EXPECTED_CATALOG_DIR', ROOT / 'site'))
-    catalog_names = {f'catalog{suffix}.json' for suffix in ('', '-v2', '-v3', '-v4', '-v5', '-v6', '-v7', '-v8', '-v9', '-v10', '-v11', '-v12')}
-    for name in ('index.html', 'wifi.html', 'oor-arivippu-guide.html', 'tv-guard-guide.html', 'tamilan-keyboard-guide.html', 'release-dates.json', 'catalog.json', 'catalog-v2.json', 'catalog-v3.json', 'catalog-v4.json', 'catalog-v5.json', 'catalog-v6.json', 'catalog-v7.json', 'catalog-v8.json', 'catalog-v9.json', 'catalog-v10.json', 'catalog-v11.json', 'catalog-v12.json', 'phone-to-phone-guide.html', 'weekly-money-guide.html', 'live-guard-guide.html', 'animal-sounds-guide.html', 'images/social-preview-v23.png', 'images/tamilan-keyboard/tamil.png', 'images/tamilan-keyboard/english.png', 'images/tamilan-keyboard/symbols.png', 'images/tamilan-keyboard/settings.png', 'images/tamilan-keyboard/picker.png'):
+    catalog_names = {f'catalog{suffix}.json' for suffix in ('', '-v2', '-v3', '-v4', '-v5', '-v6', '-v7', '-v8', '-v9', '-v10', '-v11', '-v12', '-v13')}
+    for name in ('index.html', 'wifi.html', 'oor-arivippu-guide.html', 'tv-guard-guide.html', 'tamilan-keyboard-guide.html', 'release-dates.json', 'catalog.json', 'catalog-v2.json', 'catalog-v3.json', 'catalog-v4.json', 'catalog-v5.json', 'catalog-v6.json', 'catalog-v7.json', 'catalog-v8.json', 'catalog-v9.json', 'catalog-v10.json', 'catalog-v11.json', 'catalog-v12.json', 'catalog-v13.json', 'phone-to-phone-guide.html', 'weekly-money-guide.html', 'live-guard-guide.html', 'animal-sounds-guide.html', 'images/social-preview-v23.png', 'images/tamilan-keyboard/tamil.png', 'images/tamilan-keyboard/english.png', 'images/tamilan-keyboard/symbols.png', 'images/tamilan-keyboard/settings.png', 'images/tamilan-keyboard/picker.png'):
         data = get_bounded(name, 2_000_000)
         # Catalogs are deliberately regenerated from canonical public release metadata during
         # the build. Compare Pages to that exact generated artifact, not the older checked-in
@@ -135,8 +135,10 @@ def main():
     checks.append(('Tamilan-Store-v0.22.apk', json.loads((ROOT/'docs/tamilan-store-0.22-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Store-v0.20.apk', json.loads((ROOT/'docs/tamilan-store-0.20-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Store-v0.19.apk', json.loads((ROOT/'docs/tamilan-store-0.19-publication-receipt.json').read_text())))
-    current_names.add('Tamilan-Keyboard-v1.14.apk')
-    checks.append(('Tamilan-Keyboard-v1.14.apk', json.loads((ROOT/'docs/tamilan-keyboard-1.14-publication-receipt.json').read_text())))
+    current_names.add('RP-Speech-Recognition-Engine-v0.7.apk')
+    checks.append(('RP-Speech-Recognition-Engine-v0.7.apk', json.loads((ROOT/'docs/rp-speech-recognition-engine-v0.7-publication-receipt.json').read_text())))
+    current_names.add('Tamilan-Keyboard-v1.17.apk')
+    checks.append(('Tamilan-Keyboard-v1.17.apk', json.loads((ROOT/'docs/tamilan-keyboard-1.17-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Keyboard-v1.11.apk', json.loads((ROOT/'docs/tamilan-keyboard-1.11-publication-receipt.json').read_text())))
     # 1.10 remains immutable history; it is verified at GitHub, not duplicated on Pages.
     checks.append(('Tamilan-Keyboard-v1.10.apk', json.loads((ROOT/'docs/tamilan-keyboard-1.10-publication-receipt.json').read_text())))
@@ -179,7 +181,7 @@ def main():
     for name, pin in checks:
         # 120 MB keeps every post-deploy download bounded while admitting Phone to Phone 1.3.6
         # (113.1 MB) and Animal Sounds (52.8 MB); the pinned size and SHA-256 remain the hard checks.
-        assert 0 < pin['bytes'] < 120_000_000
+        assert 0 < pin['bytes'] < (270_000_000 if name == 'RP-Speech-Recognition-Engine-v0.7.apk' else 120_000_000)
         if name not in current_names:
             # Retain immutable historical releases, but not duplicate Pages mirrors.
             historical_tags = {'Elderly-Launcher-v1.7.apk': 'elderly-launcher-v1.7', 'SMS-Guard-v1.1.19.apk': 'sms-guard-v1.1.19', 'SMS-Guard-v1.1.18.apk': 'sms-guard-v1.1.18', 'SMS-Guard-v1.1.17.apk': 'sms-guard-v1.1.17', 'SMS-Guard-v1.1.16.apk': 'sms-guard-v1.1.16', 'CleanSweep-v2.82.apk': 'live-guard-v2.82', 'CleanSweep-v3.05.apk': 'live-guard-v3.05', 'CleanSweep-v3.14.apk': 'live-guard-v3.14', 'CleanSweep-v3.15.apk': 'live-guard-v3.15', 'CleanSweep-v3.16.apk': 'live-guard-v3.16', 'CleanSweep-v3.17.apk': 'live-guard-v3.17', 'Kurippu-v1.3.apk': 'kurippu-v1.3'}
