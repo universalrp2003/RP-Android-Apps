@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 168">
+<rect width="880" height="168" rx="26" fill="#102039"/>
+<text x="38" y="106" font-family="sans-serif" font-size="64" font-weight="bold" fill="#68edcf">RP <tspan fill="white">IDEAS</tspan></text>
+<g transform="translate(380 44) scale(1.6666666666666667)">
+<path d="M0,0h48v48H0z" fill="#10344B"/>
+<path d="M18,13a6,6 0,0 1,12 0v10a6,6 0,0 1,-12 0zM10,21h3a11,11 0,0 0,22 0h3a14,14 0,0 1,-12 14v6h-4v-6a14,14 0,0 1,-12 -14" fill="#62EAC8"/>
+</g>
+<g transform="translate(476 44) scale(0.7407407407407407)">
+<path d="M54,2a52,52 0,1 0,0 104a52,52 0,1 0,0 -104" fill="#171C2B"/>
+<path d="M24,49v10M36,38v32M48,23v62M60,35v38M72,43v22M84,50v8" stroke="#FFCA62" stroke-width="7" stroke-linecap="round"/>
+</g>
+<g transform="translate(572 44) scale(0.7407407407407407)">
+<path d="M54,2a52,52 0,1 0,0 104a52,52 0,1 0,0 -104" fill="#10262A"/>
+<path d="M25,70Q33,62 33,49Q33,25 54,25Q75,25 75,49Q75,62 83,70ZM46,76a8,8 0,0 0,16 0" fill="#74EFCC"/>
+</g>
+<g transform="translate(668 44) scale(0.7407407407407407)">
+<path d="M28,3H80Q105,3 105,28V80Q105,105 80,105H28Q3,105 3,80V28Q3,3 28,3Z" fill="#262348"/>
+<path d="M71,22a10,10 0,1 1,-0.1,0Z" fill="#FFE094"/>
+<path d="M16,68L37,35Q41,29 45,35L78,85H28Q16,85 16,68Z" fill="#ACA5FF"/>
+<path d="M31,85L63,50Q68,45 73,50L92,70Q92,85 77,85Z" fill="#6CE3D1"/>
+</g>
+<g transform="translate(764 44) scale(1.6666666666666667)">
+<path d="M0,0h48v48h-48z" fill="#102A35"/>
+<path d="M8,10h32v8h-32zM11,21h26v19h-26z" fill="#38D9BC"/>
+<path d="M20,27h8v13h-8z" fill="#102A35"/>
+</g>
+</svg>

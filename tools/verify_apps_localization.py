@@ -989,8 +989,8 @@ def verify_readme_app_table() -> int:
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     names = []
     for row in readme.splitlines():
-        if row.startswith("| [**"):
-            names.append(row.split("](")[0].replace("| [**", "").replace("**", "").strip())
+        if row.startswith("### "):
+            names.append(row[4:].strip())
     duplicates = sorted({n for n in names if names.count(n) > 1})
     if duplicates:
         raise ValueError(
