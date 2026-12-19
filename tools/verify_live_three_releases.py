@@ -135,7 +135,7 @@ def main():
     checks.append(('Tamilan-Store-v0.22.apk', json.loads((ROOT/'docs/tamilan-store-0.22-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Store-v0.20.apk', json.loads((ROOT/'docs/tamilan-store-0.20-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Store-v0.19.apk', json.loads((ROOT/'docs/tamilan-store-0.19-publication-receipt.json').read_text())))
-    current_names.add('RP-Speech-Recognition-Engine-v0.7.apk')
+    current_names.discard('RP-Speech-Recognition-Engine-v0.7.apk')
     checks.append(('RP-Speech-Recognition-Engine-v0.7.apk', json.loads((ROOT/'docs/rp-speech-recognition-engine-v0.7-publication-receipt.json').read_text())))
     current_names.add('Tamilan-Keyboard-v1.17.apk')
     checks.append(('Tamilan-Keyboard-v1.17.apk', json.loads((ROOT/'docs/tamilan-keyboard-1.17-publication-receipt.json').read_text())))
@@ -190,7 +190,7 @@ def main():
             with urllib.request.urlopen(url, timeout=60) as response:
                 data = response.read(pin['bytes'] + 1)
             validate_apk(data, pin['bytes'], pin['apk_sha256'])
-            print(f'PASS: immutable historical GitHub APK {name}', flush=True)
+            print(f'PASS: immutable GitHub APK {name}', flush=True)
             continue
         validate_apk(get_bounded('apks/' + name, pin['bytes']), pin['bytes'], pin['apk_sha256'])
         print(f'PASS: live APK {name}: {pin["bytes"]}B SHA256 {pin["apk_sha256"]}', flush=True)

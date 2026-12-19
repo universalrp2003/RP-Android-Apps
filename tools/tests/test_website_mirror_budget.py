@@ -36,7 +36,9 @@ class SiteMirrorBudgetTest(unittest.TestCase):
                 asset = app['url'].rsplit('/', 1)[1]
                 tag = app['releaseUrl'].rsplit('/', 1)[1]
                 self.assertEqual(SITE.count(f'data-name="{asset}" data-sha="{app["sha256"]}"'), 2)
-                if app['id'] != 'secretmessage':
+                if app['id'] in {'secretmessage', 'speechengine'}:
+                    self.assertEqual(SITE.count(f'data-apk="{app["url"]}"'), 2)
+                else:
                     self.assertIn((tag, asset, str(app['size']), app['sha256']), MIRROR)
         self.assertNotIn('tamilanstore', {app['id'] for app in catalog['apps']})
 
@@ -53,8 +55,8 @@ class SiteMirrorBudgetTest(unittest.TestCase):
             self.assertRegex(digest, r'^[0-9a-f]{64}$', tag)
             self.assertTrue(tag in current or asset in VERIFIED_ASSETS,
                             f'{tag} is neither the current release of an app nor a byte-checked historical pin')
-        # Secret Message is deliberately direct-to-GitHub; every other current app keeps its APK mirror.
-        direct_github = {'secret-message-v1.2.0'}
+        # Secret Message and Speech Recognition are deliberately direct-to-GitHub; every other current app keeps its APK mirror.
+        direct_github = {'secret-message-v1.2.0', 'rp-speech-recognition-engine-v0.7'}
         self.assertEqual(current - direct_github, mirrored_tags)
         self.assertIn('releases/download/secret-message-v1.2.0/Secret-Message-v1.2.0.apk', SITE)
         self.assertIn("current_names.discard('Secret-Message-v1.2.0.apk')", VERIFIER)
