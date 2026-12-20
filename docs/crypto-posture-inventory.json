@@ -1,7 +1,7 @@
 {
   "_comment": "Machine-derived cryptographic posture inventory. Regenerate with python3 tools/crypto_posture_inventory.py --write; tools/tests/test_crypto_posture_inventory.py fails CI if this file and the source disagree. Facts come from the tree; only the classification tiers below are human judgements.",
   "schema": "rp-crypto-posture/1",
-  "derived_at_commit": "5a1b26f6",
+  "derived_at_commit": "5fa8309",
   "purpose": "Action item 1 of the 2 Dec 2026 ONCD/NSA/CISA guidance, applied to this repository.",
   "context": "docs/investigations/2026-12-08-ai-news-screening.md",
   "read_this_first": [
@@ -232,7 +232,7 @@
       "geocoding-api.open-meteo.com": 1,
       "github.com": 39,
       "html.duckduckgo.com": 1,
-      "huggingface.co": 5,
+      "huggingface.co": 4,
       "india.mongabay.com": 1,
       "indianexpress.com": 1,
       "integrate.api.nvidia.com": 1,
@@ -590,7 +590,7 @@
         "why": "Public-IP display / network tools: the requester's IP address is the answer."
       },
       "huggingface.co": {
-        "mentions": 5,
+        "mentions": 4,
         "why": "SMS Guard revision-pinned Tamil voice downloads with size and SHA-256 checks: IP, model path and request metadata, not speech text."
       },
       "ipapi.co": {

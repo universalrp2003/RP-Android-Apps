@@ -104,16 +104,6 @@ object SherpaVoiceCatalog {
             license = "CC BY 4.0", note = "Rasa male model by tinisoft, trained on AI4Bharat Rasa (CC BY 4.0); credit the authors and dataset. https://huggingface.co/tinisoft/piper-ta_IN-rasa_male-medium",
             locale = "ta-IN",
         ),
-        researchPiper(
-            id = "en_in_spicor_research", language = VoiceLanguage.ENGLISH,
-            titleEn = "Indian English - SPICOR (research)", titleTa = "இந்திய ஆங்கிலம் - SPICOR (சோதனை)",
-            genderEn = "Female", genderTa = "பெண்", repo = "navgurukul-ai-labs/text-to-speech-en-IN-piper",
-            revision = "a4ff93ef95684b5dafc3800b99fb78a6b4c30235", stem = "en_IN-dataset=spicor-english-base=ljspeech-epochs=1089",
-            modelBytes = 63516050L, modelHash = "e19debae94b70ecc9d22603820373c4dc9bfceb4de8675e1138d2072fca11494",
-            configBytes = 4858L, configHash = "108c16883ad72e74f8c1894dd75b045fc955d4c3b338e4a501737cf6c85ce99e",
-            license = "AGPL-3.0 • research only", note = "NavGurukul lists AGPL-3.0; the underlying SPICOR dataset and base-model redistribution terms remain unverified. Research candidate only; do not publish this pack without review. https://huggingface.co/navgurukul-ai-labs/text-to-speech-en-IN-piper",
-            locale = "en-IN",
-        ),
         SherpaVoicePack(
             id = "en_us_amy_low",
             language = VoiceLanguage.ENGLISH,
