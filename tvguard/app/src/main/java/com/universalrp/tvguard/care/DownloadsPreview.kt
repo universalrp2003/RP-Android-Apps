@@ -36,7 +36,7 @@ object DownloadsPreview {
         return DownloadResult(result.sortedByDescending { it.bytes }.take(50), truncated)
     }
 
-    /** Only after confirmation. Recheck direct parent and identity; unlink never follows a final symlink. */
+    /** Only after confirmation. Recheck direct parent and identity; deleting a link never follows its target. */
     fun delete(directory: File, file: DownloadFile): Boolean = try {
         val root = directory.canonicalFile
         val target = File(file.path)
@@ -45,7 +45,7 @@ object DownloadsPreview {
             val stat = Os.lstat(target.path)
             if (!OsConstants.S_ISREG(stat.st_mode) || stat.st_dev != file.device || stat.st_ino != file.inode ||
                 stat.st_size != file.bytes || stat.st_mtime != file.modified) false
-            else { Os.unlink(target.path); true }
+            else { Files.delete(target.toPath()); true }
         }
     } catch (_: Exception) { false }
 }
