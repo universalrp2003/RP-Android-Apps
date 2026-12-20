@@ -316,4 +316,27 @@
     <string name="care_white">வெள்ளை</string>
     <string name="care_cyan">நீலம்</string>
     <string name="care_status_colours">நிலை நிறங்கள்</string>
+    <string name="home_bt_title">புளூடூத் சாதனங்கள்</string>
+    <string name="home_bt_refresh">புதுப்பி</string>
+    <string name="home_bt_scan">தேடு</string>
+    <string name="home_bt_scanning_button">தேடுகிறது…</string>
+    <string name="home_bt_settings">அமைப்புகள்</string>
+    <string name="home_restart">மறுதொடக்கம்</string>
+    <string name="home_power_off">மின்நிறுத்தம்</string>
+    <string name="home_restart_confirm">டிவியை மறுதொடக்கம் செய்யவா?</string>
+    <string name="home_off_confirm">டிவியை நிறுத்தவா?</string>
+    <string name="home_power_explain">ரூட் அல்லது அனுமதிக்கப்பட்ட Shizuku மூலம் கோரப்படும். Android மறுக்கலாம். முதலில் வேலையைச் சேமிக்கவும்.</string>
+    <string name="home_confirm">உறுதிசெய்</string>
+    <string name="home_power_unavailable">செயல் கிடைக்கவில்லை. ரூட் அல்லது அனுமதிக்கப்பட்ட Shizuku தேவைப்படலாம்; டிவி ரிமோட்டைப் பயன்படுத்தவும்.</string>
+    <string name="home_bt_initial">புளூடூத் அனுமதிக்கு புதுப்பி என்பதைத் தேர்ந்தெடுக்கவும். தேடுதல் விருப்பமானது; தானாக இணைக்காது.</string>
+    <string name="home_bt_permission">அருகிலுள்ள சாதன அனுமதி தேவை. Android செயலி அமைப்புகளில் அனுமதி வழங்கலாம்.</string>
+    <string name="home_bt_unsupported">இந்த சாதனத்தில் புளூடூத் இல்லை.</string>
+    <string name="home_bt_off">புளூடூத் அணைக்கப்பட்டுள்ளது அல்லது கிடைக்கவில்லை. அமைப்புகளைத் திறக்கவும்.</string>
+    <string name="home_bt_partial">Android வழங்கும் இணைந்த ஒலி சாதனங்கள், இணைக்கப்பட்டவை மற்றும் தேடல் முடிவுகள் காட்டப்படும். மற்ற நிலைகள் தெரியாமல் இருக்கலாம்.</string>
+    <string name="home_bt_scanning">அருகிலுள்ள சாதனங்களைத் தேடுகிறது…</string>
+    <string name="home_bt_scan_failed">தேடலைத் தொடங்க முடியவில்லை. புளூடூத், அனுமதி மற்றும் அமைப்புகளைச் சரிபார்க்கவும்.</string>
+    <string name="home_bt_unnamed">பெயரில்லா சாதனம்</string>
+    <string name="home_bt_connected_audio">ஒலி இணைக்கப்பட்டது</string>
+    <string name="home_bt_paired_unknown">இணைக்கப்பட்டது · நிலை தெரியவில்லை</string>
+    <string name="home_bt_found_unknown">கண்டறியப்பட்டது · நிலை தெரியவில்லை</string>
 </resources>

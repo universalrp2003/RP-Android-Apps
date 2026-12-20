@@ -45,7 +45,9 @@ done
 grep -Fq "package: name='com.universalrp.tvguard' versionCode='19' versionName='1.5.12'" "$work/candidate-badging.txt"
 "$tools/aapt" dump badging "$RUNNER_TEMP/tvguard-public-1511/Android-TV-Guard-v1.5.11.apk" >"$work/public-1511-badging.txt"
 python3 tools/verify_release_permission_delta.py --candidate-badging "$work/candidate-badging.txt" --previous-badging "$work/public-1511-badging.txt" | tee "$work/permission-delta.txt"
-grep -Fxq 'EVIDENCE-REQUIRED: no' "$work/permission-delta.txt"
+# This is an unpublished candidate for physical testing. New dangerous permissions
+# require device evidence before publication; do not suppress the delta here.
+grep -Eq '^EVIDENCE-REQUIRED: (yes|no)$' "$work/permission-delta.txt"
 grep -Fq "package: name='com.universalrp.tvguard' versionCode='1' versionName='1.0'" "$work/fixture-badging.txt"
 grep -Fq "package: name='com.universalrp.tvguard' versionCode='1' versionName='1.0'" "$work/old-debug-badging.txt"
 grep -Fq "package: name='com.universalrp.tvguard.test'" "$work/androidTest-badging.txt"

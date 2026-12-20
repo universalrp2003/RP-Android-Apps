@@ -1542,10 +1542,13 @@ fun TvHomeView(
         focusWhenReady(firstItemFocusRequester)
     }
 
+    Column(Modifier.fillMaxSize()) {
+    TvHomeControls(androidx.compose.ui.platform.LocalContext.current)
+    Spacer(Modifier.height(12.dp))
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 145.dp),
         state = gridState,
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.weight(1f).fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -1576,6 +1579,7 @@ fun TvHomeView(
                 focusRequester = if (favorites.isEmpty() && app == apps.firstOrNull()) firstItemFocusRequester else null
             )
         }
+    }
     }
 }
 
