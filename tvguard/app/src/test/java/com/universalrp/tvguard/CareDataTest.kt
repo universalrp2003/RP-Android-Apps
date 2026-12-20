@@ -8,8 +8,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33])
 class CareDataTest {
     @Test fun unitsAndUnknownAreHonest() {
         assertEquals("1.00 GB / 0.93 GiB", CareData.size(1_000_000_000))
