@@ -22,6 +22,23 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 SIGNER = '7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d'
 CANDIDATES = {
+    'radio134': {
+        'apk_bytes': 15248932,
+        'apk_name': 'Ramesh-Radio-v1.34.apk',
+        'apk_sha256': '1080eda0fe507e9147a24a01c119e1af21882175a853c836dc810b42bad8d774',
+        'artifact_id': 17359808747,
+        'artifact_name': 'Ramesh-Radio-1.34-signed-candidate',
+        'artifact_sha256': 'b236c19a0dda873b23e28bfd6ace885575439bbcc7a4904bce97d65d71acd7e1',
+        'authorization': 'docs/ramesh-radio-v1.34-publication-authorization.json',
+        'device_summary': 'Owner reported version 1.34 works on one phone; installed APK bytes were not independently hash-matched.',
+        'job': 'verify', 'notes': 'releases/ramesh-radio-v1.34.md',
+        'package': 'com.universalrp.tamilnadufm', 'physical_device_test': True,
+        'run': 50612027293, 'source': '7c44e5bcea01ff9de47fbd569c3506da3d9024bf',
+        'steps': ['Source, localization and regressions', 'Both JVM variants, release lint and signed APK',
+                  'Verify immutable phone-test artifact'],
+        'tag': 'ramesh-radio-v1.34', 'title': 'Ramesh Radio 1.34',
+        'version': '1.34', 'version_code': 34, 'workflow': '.github/workflows/radio-candidate.yml',
+    },
     'tamilanstore032': {'apk_bytes': 27708397,
  'apk_name': 'Tamilan-Store-v0.32.apk',
  'apk_sha256': '2a76098b8a3b6377bc2a7d9eb4e0047037c12bf3a6c329ed4158fad16fd4d850',
@@ -840,7 +857,11 @@ def verify_candidate(app: str, repo: str, work: Path) -> tuple[dict, Path, str]:
     with zipfile.ZipFile(archive_path) as archive:
         members = [name for name in archive.namelist() if not name.endswith('/')]
         by_name = {Path(name).name: name for name in members}
-        if app == 'appdisabler':
+        if app == 'radio134':
+            if members != [pin['apk_name']]:
+                raise ValueError('Radio artifact must contain exactly the pinned release APK')
+            apk_bytes = archive.read(members[0])
+        elif app == 'appdisabler':
             apks = [name for name in members if name.lower().endswith('.apk')]
             if len(apks) != 1 or len(members) != 1:
                 raise ValueError('Disabler artifact must contain exactly the pinned release APK')
