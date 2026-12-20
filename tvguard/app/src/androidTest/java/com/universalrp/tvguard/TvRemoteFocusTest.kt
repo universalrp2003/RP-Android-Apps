@@ -521,6 +521,18 @@ class TvRemoteFocusTest {
     }
 
     @Test
+    fun homeControlsOfferBluetoothAndSafePowerConfirmation() {
+        awaitFocus("home-first-app")
+        compose.onNodeWithTag("home-bt-refresh").assertExists()
+        compose.onNodeWithTag("home-bt-scan").assertExists()
+        compose.onNodeWithTag("home-restart").performClick()
+        compose.onNodeWithTag("home-power-cancel").assertExists().performClick()
+        compose.onNodeWithTag("home-power-off").performClick()
+        compose.onNodeWithTag("home-power-cancel").assertExists().performClick()
+        // No Bluetooth scan, shell, restart, shutdown or pairing is invoked by this test.
+    }
+
+    @Test
     fun networkAndAboutHeadersLeadIntoTheirOwnContent() {
         enableFeature(TvFeature.NETWORK_TOOLS)
         compose.onNodeWithTag("tools-network").performClick()

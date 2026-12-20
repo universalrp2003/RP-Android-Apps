@@ -158,6 +158,7 @@ jobs:
           all_cases = [c for root in roots for c in root.iter('testcase')]
           cases = [c for c in all_cases if c.get('classname', '').endswith('TvRemoteFocusTest')]
           expected = {
+              'homeControlsOfferBluetoothAndSafePowerConfirmation',
               'appOptionsDirectionsStayInDialogAndHomeResetsEvenWhileAlreadyHome',
               'expertSwitchesNavigateWithDpadAndRevokeAndRestoreHub',
               'downFromDebloaterHeaderEntersItsControlsAndHomeReturnsToFirstApp',

@@ -60,6 +60,7 @@ adb shell am instrument -w -r \
   tr -d '\r' | tee "$work/tv-focus.log"
 python3 tvguard/tools/verify_instrumentation.py "$work/tv-focus.log" \
   --class-name com.universalrp.tvguard.TvRemoteFocusTest \
+  --test homeControlsOfferBluetoothAndSafePowerConfirmation \
   --test appOptionsDirectionsStayInDialogAndHomeResetsEvenWhileAlreadyHome \
   --test expertSwitchesNavigateWithDpadAndRevokeAndRestoreHub \
   --test downFromDebloaterHeaderEntersItsControlsAndHomeReturnsToFirstApp \

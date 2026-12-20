@@ -164,8 +164,8 @@ internal fun TvHomeControls(context: Context) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Default.Bluetooth, contentDescription = null, tint = Color(0xFF38BDF8), modifier = Modifier.size(22.dp))
             Text(stringResource(R.string.home_bt_title), color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
-            TvFocusButton(stringResource(R.string.home_bt_refresh), { requestOrRefresh() })
-            TvFocusButton(stringResource(if (discovering) R.string.home_bt_scanning_button else R.string.home_bt_scan), { scan() })
+            TvFocusButton(stringResource(R.string.home_bt_refresh), { requestOrRefresh() }, modifier = Modifier.testTag("home-bt-refresh"))
+            TvFocusButton(stringResource(if (discovering) R.string.home_bt_scanning_button else R.string.home_bt_scan), { scan() }, modifier = Modifier.testTag("home-bt-scan"))
             TvFocusButton(stringResource(R.string.home_bt_settings), {
                 try { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 catch (_: Exception) { Toast.makeText(app, R.string.care_settings_unavailable, Toast.LENGTH_SHORT).show() }
