@@ -17,6 +17,32 @@ object SherpaVoiceCatalog {
     private const val TAMIL_BASE =
         "https://huggingface.co/Jeyaram-K/piper-tamil-voices/resolve/693e350f3d9de5ef4053a37629cf32a35cbaca37"
 
+    private fun researchPiper(
+        id: String, language: VoiceLanguage, titleEn: String, titleTa: String,
+        genderEn: String, genderTa: String, repo: String, revision: String, stem: String,
+        modelBytes: Long, modelHash: String, configBytes: Long, configHash: String,
+        license: String, note: String, locale: String,
+    ): SherpaVoicePack {
+        val base = "https://huggingface.co/$repo/resolve/$revision/$stem.onnx"
+        return SherpaVoicePack(
+            id = id, language = language, localeTag = locale,
+            titleEn = titleEn, titleTa = titleTa,
+            descriptionEn = "Optional offline voice. Download once, then select and preview.",
+            descriptionTa = "இணையமின்றி பயன்படுத்தக்கூடிய விருப்பக் குரல். பதிவிறக்கிய பின் தேர்ந்தெடுத்துச் சோதிக்கவும்.",
+            genderLabelEn = genderEn, genderLabelTa = genderTa,
+            qualityLabel = "Medium", approxSizeMb = 73,
+            licenseLabel = license, licenseNote = note,
+            downloads = listOf(
+                VerifiedVoiceFile(url = base, fileName = "$stem.onnx", sha256 = modelHash, bytes = modelBytes),
+                VerifiedVoiceFile(url = "$base.json", fileName = "$stem.onnx.json", sha256 = configHash, bytes = configBytes),
+                VerifiedVoiceFile(url = "$TTS_MODELS_BASE/espeak-ng-data.zip", fileName = "espeak-ng-data.zip",
+                    sha256 = "bc4525eafe31b4e3f5e43aea495f3169e97dd2544f1bbfe95514ce8a61baee39", bytes = 9037020L),
+            ),
+            modelPath = "$stem.onnx", tokensPath = "tokens.txt", dataDirPath = "espeak-ng-data",
+            configJsonPath = "$stem.onnx.json",
+        )
+    }
+
     val voices: List<SherpaVoicePack> = listOf(
         SherpaVoicePack(
             id = "ta_in_valluvar_medium",
@@ -57,6 +83,26 @@ object SherpaVoiceCatalog {
             dataDirPath = "espeak-ng-data",
             configJsonPath = "ta_IN-ValluvaNeural-medium.onnx.json",
             recommended = true,
+        ),
+        researchPiper(
+            id = "ta_in_rasa_female", language = VoiceLanguage.TAMIL,
+            titleEn = "Tamil - Rasa Female", titleTa = "தமிழ் - ரஸா பெண் குரல்",
+            genderEn = "Female", genderTa = "பெண்", repo = "tinisoft/piper-ta_IN-rasa_female-medium",
+            revision = "89e15edafc8b31e66ddf25f2adbe3bd3f20a9496", stem = "ta_IN-rasa_female-medium",
+            modelBytes = 63511037L, modelHash = "1befd7c4034429cecf3143d5eab4810b29833420aedb951bef4092779d074d59",
+            configBytes = 7091L, configHash = "e49a5f947bfe64bc232d9f900a163b3b771b812780fd8efe0d411a3d8f4b4ee2",
+            license = "CC BY 4.0", note = "Rasa female model by tinisoft, trained on AI4Bharat Rasa (CC BY 4.0); credit the authors and dataset. https://huggingface.co/tinisoft/piper-ta_IN-rasa_female-medium",
+            locale = "ta-IN",
+        ),
+        researchPiper(
+            id = "ta_in_rasa_male", language = VoiceLanguage.TAMIL,
+            titleEn = "Tamil - Rasa Male", titleTa = "தமிழ் - ரஸா ஆண் குரல்",
+            genderEn = "Male", genderTa = "ஆண்", repo = "tinisoft/piper-ta_IN-rasa_male-medium",
+            revision = "0b041f8e882b1e6f41f427169be25bcb0e94f352", stem = "ta_IN-rasa_male-medium",
+            modelBytes = 63511037L, modelHash = "0df057808d684ce59e3fd1cb02d6bfd5ef860d14a9e3c515c65ca5c61062ce39",
+            configBytes = 7089L, configHash = "b4e9c2b637d80f4a6de1be6ffd6c7ae1bc97a1420698e2bf9df7fedc352488d1",
+            license = "CC BY 4.0", note = "Rasa male model by tinisoft, trained on AI4Bharat Rasa (CC BY 4.0); credit the authors and dataset. https://huggingface.co/tinisoft/piper-ta_IN-rasa_male-medium",
+            locale = "ta-IN",
         ),
         SherpaVoicePack(
             id = "en_us_amy_low",
