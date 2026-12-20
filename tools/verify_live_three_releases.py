@@ -125,6 +125,7 @@ def main():
     checks.append(('Smart-File-Manager-v0.10.apk', {'bytes': 18415119, 'apk_sha256': 'ceee57b9f3f1df1e1c40bfe12bf7d2c5ab01ac61142b7bd5e0fe0138e484e2be', 'url': 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-file-manager-v0.10/Smart-File-Manager-v0.10.apk'}))
     checks.append(('Daily-Collection-v1.0.apk', json.loads((ROOT/'docs/daily-collection-1.0-publication-receipt.json').read_text())))
     checks.append(('CleanSweep-v3.21.apk', json.loads((ROOT/'docs/live-guard-3.21-publication-receipt.json').read_text())))
+    checks.append(('Ramesh-Radio-v1.34.apk', json.loads((ROOT/'docs/ramesh-radio-v1.34-publication-receipt.json').read_text())))
     current_names.add('Tamilan-Store-v0.32.apk')
     checks.append(('Tamilan-Store-v0.32.apk', json.loads((ROOT/'docs/tamilan-store-0.32-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Store-v0.28.apk', json.loads((ROOT/'docs/tamilan-store-0.28-publication-receipt.json').read_text())))
