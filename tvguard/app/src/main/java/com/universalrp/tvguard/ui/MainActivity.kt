@@ -1817,11 +1817,9 @@ fun TvToolsView(
                 }
                 TvActionCard(stringResource(R.string.shizuku_title), stringResource(R.string.shizuku_subtitle),
                     Icons.Default.Info, Color(0xFF38BDF8), onOpenShizuku, Modifier.weight(1f).testTag("tools-shizuku"))
+                TvActionCard(stringResource(R.string.care_title), stringResource(R.string.care_card_subtitle),
+                    Icons.Default.Storage, Color(0xFF38BDF8), onOpenCare, Modifier.weight(1f).testTag("tools-care"))
             }
-        }
-        item {
-            TvActionCard(stringResource(R.string.care_title), stringResource(R.string.care_card_subtitle),
-                Icons.Default.Storage, Color(0xFF38BDF8), onOpenCare, Modifier.fillMaxWidth().testTag("tools-care"))
         }
         // Essential launcher settings remain available in lightweight mode.
         item {
