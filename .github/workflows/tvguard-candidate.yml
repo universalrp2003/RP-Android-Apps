@@ -377,6 +377,7 @@ jobs:
               if path.name == 'incompatible-install.log': continue  # This failure is expected in the synthetic check.
               lines = path.read_text(errors='replace').splitlines()
               selected = [line for line in lines if re.search(r'(^e: |Error:|error:|FAILURE:|Exception|AssertionError|Instrumentation verification failed|INSTALL_FAILED)', line)]
+              selected += [line for line in lines if re.search(r'TvRemoteFocusTest\.kt:\d+', line)]
               if selected:
                   text = path.name + ': ' + '\n'.join(selected[-12:])
                   print('::error title=TV signed candidate::' + text[-3500:].replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))
