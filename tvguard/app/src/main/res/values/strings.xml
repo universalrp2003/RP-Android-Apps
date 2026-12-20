@@ -304,4 +304,16 @@ Visible process rows: %7$s</string>
     <string name="care_delete_failed">The provider could not delete this file; nothing else was deleted.</string>
     <string name="care_delete_unavailable">Delete unavailable</string>
     <string name="care_app_info">App info</string>
+    <string name="care_overlay_title">Overlay appearance</string>
+    <string name="care_overlay_hint">Labels can be clipped on small screens. Move the overlay from the Tools position controls.</string>
+    <string name="care_labels_on">Labels: on</string>
+    <string name="care_labels_off">Labels: off</string>
+    <string name="care_size">Size: %1$s</string>
+    <string name="care_colour">Colour: %1$s</string>
+    <string name="care_small">small</string>
+    <string name="care_medium">medium</string>
+    <string name="care_large">large</string>
+    <string name="care_white">white</string>
+    <string name="care_cyan">cyan</string>
+    <string name="care_status_colours">status</string>
 </resources>

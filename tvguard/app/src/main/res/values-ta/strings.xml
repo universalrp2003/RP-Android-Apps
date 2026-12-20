@@ -304,4 +304,16 @@
     <string name="care_delete_failed">கோப்பு வழங்குநரால் நீக்க முடியவில்லை; வேறு எதுவும் நீக்கப்படவில்லை.</string>
     <string name="care_delete_unavailable">நீக்க இயலாது</string>
     <string name="care_app_info">செயலி தகவல்</string>
+    <string name="care_overlay_title">மேலடுக்கு தோற்றம்</string>
+    <string name="care_overlay_hint">சிறிய திரையில் பெயர்கள் வெட்டப்படலாம். கருவிகள் இடக் கட்டுப்பாடுகளால் நகர்த்தவும்.</string>
+    <string name="care_labels_on">பெயர்கள்: இயக்கு</string>
+    <string name="care_labels_off">பெயர்கள்: முடக்கு</string>
+    <string name="care_size">அளவு: %1$s</string>
+    <string name="care_colour">நிறம்: %1$s</string>
+    <string name="care_small">சிறிய</string>
+    <string name="care_medium">நடுத்தர</string>
+    <string name="care_large">பெரிய</string>
+    <string name="care_white">வெள்ளை</string>
+    <string name="care_cyan">நீலம்</string>
+    <string name="care_status_colours">நிலை நிறங்கள்</string>
 </resources>

@@ -24,6 +24,8 @@ import com.universalrp.tvguard.care.CareData
 import com.universalrp.tvguard.care.CareSnapshot
 import com.universalrp.tvguard.care.CleanupFile
 import com.universalrp.tvguard.care.CleanupPreview
+import com.universalrp.tvguard.overlay.OverlayAppearance
+import com.universalrp.tvguard.overlay.StatusOverlayService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -34,6 +36,10 @@ fun TvCareView(context: Context, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val back = remember { FocusRequester() }
     var refresh by remember { mutableIntStateOf(0) }
+    val appearance = remember { OverlayAppearance(context) }
+    var labels by remember { mutableStateOf(appearance.labels) }
+    var overlaySize by remember { mutableIntStateOf(appearance.size) }
+    var colour by remember { mutableIntStateOf(appearance.colour) }
     var snapshot by remember { mutableStateOf<CareSnapshot?>(null) }
     var reportVisible by remember { mutableStateOf(false) }
     var files by remember { mutableStateOf<List<CleanupFile>>(emptyList()) }
@@ -112,6 +118,21 @@ fun TvCareView(context: Context, onBack: () -> Unit) {
             }
             if (reportVisible) item { Text(CareData.report(s, version), color = Color.LightGray, fontSize = 14.sp) }
         } else item { Text(stringResource(R.string.care_loading), color = Color.LightGray) }
+        item { Text(stringResource(R.string.care_overlay_title), color = Color.White, fontSize = 20.sp) }
+        item { Text(stringResource(R.string.care_overlay_hint), color = Color.LightGray, fontSize = 14.sp) }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                TvFocusButton(stringResource(if (labels) R.string.care_labels_on else R.string.care_labels_off), {
+                    labels = !labels; appearance.labels = labels; StatusOverlayService.restart(context)
+                })
+                TvFocusButton(stringResource(R.string.care_size, stringResource(when (overlaySize) { 0 -> R.string.care_small; 2 -> R.string.care_large; else -> R.string.care_medium })), {
+                    overlaySize = (overlaySize + 1) % 3; appearance.size = overlaySize; StatusOverlayService.restart(context)
+                })
+                TvFocusButton(stringResource(R.string.care_colour, stringResource(when (colour) { 1 -> R.string.care_white; 2 -> R.string.care_cyan; else -> R.string.care_status_colours })), {
+                    colour = (colour + 1) % 3; appearance.colour = colour; StatusOverlayService.restart(context)
+                })
+            }
+        }
         item { Text(stringResource(R.string.care_cleanup_title), color = Color.White, fontSize = 20.sp) }
         item { Text(stringResource(R.string.care_cleanup_explain), color = Color.LightGray, fontSize = 14.sp) }
         item { TvFocusButton(stringResource(R.string.care_choose_folder), { try { chooseFolder.launch(null) } catch (_: Exception) { message = R.string.care_settings_unavailable } }) }

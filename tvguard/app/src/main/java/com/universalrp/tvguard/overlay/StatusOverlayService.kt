@@ -274,13 +274,18 @@ class StatusOverlayService : Service() {
 
     private fun update(key: String, metric: OverlayMetric) {
         val view = rows[key] ?: return
-        view.text = metric.value
+        val appearance = OverlayAppearance(this)
+        view.text = (if (appearance.labels) "${key.uppercase()} " else "") + metric.value
         view.setTextColor(
-            when (metric.band) {
+            when (appearance.colour) {
+                1 -> Color.WHITE
+                2 -> Color.CYAN
+                else -> when (metric.band) {
                 Band.GOOD -> Color.rgb(0, 230, 118)
                 Band.WARN -> Color.rgb(255, 214, 0)
                 Band.BAD -> Color.rgb(255, 82, 82)
                 Band.UNAVAILABLE -> Color.rgb(148, 163, 184)
+                }
             }
         )
     }
@@ -291,8 +296,9 @@ class StatusOverlayService : Service() {
      */
     private fun updateUsage(snapshot: DataUsageSnapshot) {
         val view = rows[OVERLAY_USAGE] ?: return
-        view.text = DataUsageFormat.pair(if (snapshot.available) snapshot.today else null)
-        view.setTextColor(if (snapshot.available) Color.WHITE else Color.rgb(148, 163, 184))
+        val appearance = OverlayAppearance(this)
+        view.text = (if (appearance.labels) "DATA " else "") + DataUsageFormat.pair(if (snapshot.available) snapshot.today else null)
+        view.setTextColor(if (appearance.colour == 2) Color.CYAN else if (snapshot.available || appearance.colour == 1) Color.WHITE else Color.rgb(148, 163, 184))
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -467,7 +473,8 @@ internal fun cellWeight(key: String): Float = when (key) {
 internal fun buildPill(context: Context): Pair<LinearLayout, Int> {
     val density = context.resources.displayMetrics.density
     fun px(dp: Int) = (dp * density).toInt()
-    val rowHeight = px(30)
+    val appearance = OverlayAppearance(context)
+    val rowHeight = px(if (appearance.size == 2) 38 else 30)
     val container = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
@@ -481,7 +488,7 @@ internal fun buildPill(context: Context): Pair<LinearLayout, Int> {
     visibleKeys.forEach { key ->
         val label = TextView(context).apply {
             setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, when (appearance.size) { 0 -> 12f; 2 -> 18f; else -> 15f })
             text = "…"
             maxLines = 1
             isSingleLine = true
