@@ -227,7 +227,8 @@ enum class ToolsSubView {
     EXPERT,
     SECURITY,
     SHIZUKU,
-    DATA_USAGE
+    DATA_USAGE,
+    CARE
 }
 
 /** Lazy items and Dialog windows can attach after the first composition. */
@@ -723,6 +724,7 @@ fun TvGuardMainScreen(activity: MainActivity) {
                                     onOpenSecurity = { toolsSubView = ToolsSubView.SECURITY },
                                     onOpenShizuku = { toolsSubView = ToolsSubView.SHIZUKU },
                                     onOpenDataUsage = { toolsSubView = ToolsSubView.DATA_USAGE },
+                                    onOpenCare = { toolsSubView = ToolsSubView.CARE },
                                     onSetDefaultLauncher = { promptSetDefaultLauncher(context) },
                                     // Ask before opening a system screen, and explain why.
                                     // One tap goes straight to the system page: the extra
@@ -921,6 +923,10 @@ fun TvGuardMainScreen(activity: MainActivity) {
 
                             ToolsSubView.DATA_USAGE -> {
                                 TvDataUsageView(onBack = { toolsSubView = ToolsSubView.OVERVIEW })
+                            }
+
+                            ToolsSubView.CARE -> {
+                                TvCareView(context, onBack = { toolsSubView = ToolsSubView.OVERVIEW })
                             }
 
                             ToolsSubView.SECURITY -> {
@@ -1761,6 +1767,7 @@ fun TvToolsView(
     onOpenSecurity: () -> Unit,
     onOpenShizuku: () -> Unit,
     onOpenDataUsage: () -> Unit,
+    onOpenCare: () -> Unit,
     onSetDefaultLauncher: () -> Unit,
     onGrantStorage: () -> Unit,
     overlayPlacement: OverlayPlacement,
@@ -1811,6 +1818,10 @@ fun TvToolsView(
                 TvActionCard(stringResource(R.string.shizuku_title), stringResource(R.string.shizuku_subtitle),
                     Icons.Default.Info, Color(0xFF38BDF8), onOpenShizuku, Modifier.weight(1f).testTag("tools-shizuku"))
             }
+        }
+        item {
+            TvActionCard(stringResource(R.string.care_title), stringResource(R.string.care_card_subtitle),
+                Icons.Default.Storage, Color(0xFF38BDF8), onOpenCare, Modifier.fillMaxWidth().testTag("tools-care"))
         }
         // Essential launcher settings remain available in lightweight mode.
         item {
@@ -1953,7 +1964,13 @@ fun TvToolsView(
                     items(runningApps) { app ->
                         TvRunningAppCard(
                             app = app,
-                            onCloseApp = { onCloseApp(app.packageName) }
+                            onCloseApp = { onCloseApp(app.packageName) },
+                            onAppInfo = {
+                                try {
+                                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        Uri.parse("package:${app.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                } catch (_: Exception) { Toast.makeText(context, R.string.care_settings_unavailable, Toast.LENGTH_SHORT).show() }
+                            }
                         )
                     }
                 }
@@ -2135,7 +2152,8 @@ fun TvToolsView(
 @Composable
 fun TvRunningAppCard(
     app: RunningAppInfo,
-    onCloseApp: () -> Unit
+    onCloseApp: () -> Unit,
+    onAppInfo: () -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocusedBySource by interactionSource.collectIsFocusedAsState()
@@ -2211,9 +2229,9 @@ fun TvRunningAppCard(
                 )
 
                 TvFocusButton(
-                    text = stringResource(R.string.btn_close),
-                    onClick = onCloseApp,
-                    color = Color(0xFFFF5252)
+                    text = stringResource(R.string.care_app_info),
+                    onClick = onAppInfo,
+                    color = Color(0xFF38BDF8)
                 )
             }
         }
