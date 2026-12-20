@@ -48,10 +48,10 @@ android {
         // pad, restart and power off, and controls that only a POST from the hub's own page can use.
         // Code 18 (1.5.11): the hub page fits a phone whose browser is in "Desktop site" mode, the
         // power buttons draw their own icons, and the Shizuku texts say the remote uses it too.
-        versionCode = if (upgradeFixture) 1 else 18
+        versionCode = if (upgradeFixture) 1 else 19
         // The upgrade fixture deliberately impersonates the older 1.0 / code 1 install so a
         // same-signer in-place upgrade can be exercised; only the real candidate moves on.
-        versionName = if (upgradeFixture) "1.0" else "1.5.11"
+        versionName = if (upgradeFixture) "1.0" else "1.5.12"
         vectorDrawables.useSupportLibrary = true
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }

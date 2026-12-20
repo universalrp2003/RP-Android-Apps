@@ -17,12 +17,13 @@ check_signer() {
   for digest in "${digests[@]}"; do test "$digest" = "$want"; done
 }
 
-candidate="$work/Android-TV-Guard-1.5.11-signed-candidate.apk"
+candidate="$work/Android-TV-Guard-1.5.12-signed-candidate.apk"
 fixture="$work/synthetic-older-same-key.apk"
 test_apk="$work/tvguard-release-androidTest.apk"
 for path in "$old" "$candidate" "$fixture" "$test_apk"; do test -s "$path"; done
 check_signer "$RUNNER_TEMP/tvguard-public-baseline/Android-TV-Guard-v1.5.3.apk" public-baseline "$expected"
 check_signer "$RUNNER_TEMP/tvguard-public-1510/Android-TV-Guard-v1.5.10.apk" public-1510 "$expected"
+check_signer "$RUNNER_TEMP/tvguard-public-1511/Android-TV-Guard-v1.5.11.apk" public-1511 "$expected"
 check_signer "$candidate" candidate "$expected"
 check_signer "$fixture" fixture "$expected"
 check_signer "$test_apk" androidTest "$expected"
@@ -41,7 +42,10 @@ for label in candidate fixture androidTest old-debug; do
   esac
   "$tools/aapt" dump badging "$path" >"$work/$label-badging.txt"
 done
-grep -Fq "package: name='com.universalrp.tvguard' versionCode='18' versionName='1.5.11'" "$work/candidate-badging.txt"
+grep -Fq "package: name='com.universalrp.tvguard' versionCode='19' versionName='1.5.12'" "$work/candidate-badging.txt"
+"$tools/aapt" dump badging "$RUNNER_TEMP/tvguard-public-1511/Android-TV-Guard-v1.5.11.apk" >"$work/public-1511-badging.txt"
+python3 tools/verify_release_permission_delta.py --candidate-badging "$work/candidate-badging.txt" --previous-badging "$work/public-1511-badging.txt" | tee "$work/permission-delta.txt"
+grep -Fxq 'EVIDENCE-REQUIRED: no' "$work/permission-delta.txt"
 grep -Fq "package: name='com.universalrp.tvguard' versionCode='1' versionName='1.0'" "$work/fixture-badging.txt"
 grep -Fq "package: name='com.universalrp.tvguard' versionCode='1' versionName='1.0'" "$work/old-debug-badging.txt"
 grep -Fq "package: name='com.universalrp.tvguard.test'" "$work/androidTest-badging.txt"
@@ -54,5 +58,5 @@ if grep -Fq 'application-debuggable' "$work/candidate-badging.txt"; then
   echo 'Refusing to offer a debuggable release candidate.' >&2
   exit 1
 fi
-(cd "$work" && sha256sum Android-TV-Guard-1.5.11-signed-candidate.apk >Android-TV-Guard-1.5.11-signed-candidate.sha256)
+(cd "$work" && sha256sum Android-TV-Guard-1.5.12-signed-candidate.apk >Android-TV-Guard-1.5.12-signed-candidate.sha256)
 echo "PASS: candidate and tests use the pinned signer; package and versions are correct; candidate is non-debuggable."

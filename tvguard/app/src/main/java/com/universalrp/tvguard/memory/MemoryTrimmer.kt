@@ -12,6 +12,8 @@ data class TrimResult(
     val droppedKernelCaches: Boolean
 )
 
+internal fun availableMemoryChangeMb(beforeMb: Long, afterMb: Long): Long = afterMb - beforeMb
+
 object MemoryTrimmer {
 
     fun trim(context: Context): TrimResult {
@@ -56,7 +58,8 @@ object MemoryTrimmer {
         val infoAfter = ActivityManager.MemoryInfo()
         am.getMemoryInfo(infoAfter)
         val afterAvailMb = infoAfter.availMem / (1024 * 1024)
-        val freed = (afterAvailMb - beforeAvailMb).coerceAtLeast(0)
+        // This is a snapshot difference, not proof the boost freed memory. It may be negative.
+        val freed = availableMemoryChangeMb(beforeAvailMb, afterAvailMb)
 
         return TrimResult(
             memoryBeforeMb = beforeAvailMb,

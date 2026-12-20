@@ -13,7 +13,7 @@
     <string name="tools_tile_desc">Launcher, optional features, and system settings</string>
 
     <string name="ram_boost_title">RAM Boost</string>
-    <string name="ram_boost_subtitle">Trim background processes</string>
+    <string name="ram_boost_subtitle">Memory check and cleanup attempt</string>
     <string name="screenshot_title">Take Screenshot</string>
     <string name="screenshot_subtitle">Capture TV screen to Downloads</string>
     <string name="share_quick_title">Wi-Fi File Hub</string>
@@ -99,7 +99,7 @@
     <string name="storage_estimated_remainder">Rough remainder (not verified free)</string>
     <string name="storage_gib_value">%1$s GiB</string>
     <string name="evidence_unavailable">Unavailable</string>
-    <string name="storage_evidence_explanation">GB uses decimal units; GiB uses powers of 1024. A 16 GB chip is about 14.9 GiB before partitions. The rough remainder subtracts reported data use and listed filesystem capacities from the candidate disk size. Other partitions, reserved blocks, shared mounts, a different disk or altered reports can make it wrong. It is not a measurement of writable free space; an independent, non-destructive device check is needed.</string>
+    <string name="storage_evidence_explanation">GB uses decimal units; GiB uses powers of 1024. Some file managers label GiB as GB. Android internal available can include reclaimable cache, so Settings may show a different free figure. A 16 GB chip is about 14.9 GiB before partitions. The rough remainder subtracts reported data use and listed filesystem capacities from the candidate disk size. Other partitions, reserved blocks, shared mounts, a different disk or altered reports can make it wrong. It is not a measurement of writable free space; an independent, non-destructive device check is needed.</string>
     <string name="os_evidence_title">3. Android version evidence</string>
     <string name="os_reported_release">Reported Android release</string>
     <string name="os_framework_marker">Framework class probe</string>
@@ -150,7 +150,7 @@
     <string name="feature_network_tools">Network diagnostics</string>
     <string name="feature_network_tools_desc">Probe internet and common router addresses when the diagnostics screen opens or is retested.</string>
     <string name="feature_ram_boost">RAM boost</string>
-    <string name="feature_ram_boost_desc">Allow an on-demand attempt to stop background apps and, if root is available, drop kernel caches. Results vary.</string>
+    <string name="feature_ram_boost_desc">Attempt background cleanup and, if root is available, drop kernel caches. Android 14 and later normally prevent apps from stopping other apps this way. A change in available RAM does not prove memory was freed by this action.</string>
     <string name="feature_running_apps">Running apps list</string>
     <string name="feature_running_apps_desc">Scan processes while the Tools overview is open. Android may restrict which processes are visible.</string>
     <string name="optional_share_title">Screenshots and file hub</string>
