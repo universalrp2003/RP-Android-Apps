@@ -1,3 +1,8 @@
+## Ramesh Radio 1.34
+
+- [Ramesh-Radio-v1.34.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/ramesh-radio-v1.34/Ramesh-Radio-v1.34.apk): 15,248,932 bytes; SHA-256 `1080eda0fe507e9147a24a01c119e1af21882175a853c836dc810b42bad8d774`; code 34. [Receipt](ramesh-radio-v1.34-publication-receipt.json)
+- Published without rebuilding from signed candidate run 50612027293 by promotion run 50615007856. The owner reported version 1.34 works on one phone; installed bytes were not independently hash-matched.
+
 ## RP Speech Recognition Engine 0.9
 
 - [RP-Speech-Recognition-Engine-v0.9.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-speech-recognition-engine-v0.9/RP-Speech-Recognition-Engine-v0.9.apk): 266,283,574 bytes; SHA-256 `8d74c92d13cc092c1151e92fb4e21ffacb1954a055923657044d88ef7f38cc9f`; code 9. [Receipt](rp-speech-recognition-engine-v0.9-publication-receipt.json)

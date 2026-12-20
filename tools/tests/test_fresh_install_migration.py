@@ -27,7 +27,7 @@ class FreshInstallMigrationTest(unittest.TestCase):
             ('elderly-launcher-v1.8', 'Elderly-Launcher-v1.8.apk', '1.8', 11538139, '6f633cd543dee244a0a231efe9a8ac71ec6c891ae258867c6307f0e938f3f46c'),
             ('voice-notes-v1.3.4', 'Voice-Notes-v1.3.4.apk', '1.3.4', 13135195, '1aa2ea8eb1037098881ce4a0a4329b6164f77a77e0ab31112610fa2d03f8094a'),
             ('live-guard-v3.21', 'CleanSweep-v3.21.apk', '3.21', 14922211, '2306e3124927739f53877b5f29d8301285c160acbc3736c61e662f6484fab8cf'),
-            ('ramesh-radio-v1.33', 'Ramesh-Radio-v1.33.apk', '1.33', 15231296, '2be7401b03f054fd985a39d791713c09fa56b207dcbd6747b0a604148c574290'),
+            ('ramesh-radio-v1.34', 'Ramesh-Radio-v1.34.apk', '1.34', 15248932, '1080eda0fe507e9147a24a01c119e1af21882175a853c836dc810b42bad8d774'),
             ('pulseeq-v1.14', 'PulseEQ-v1.14.apk', '1.14', 12231329, '720ccf9254b704b7f92054d8b2160ef645d1aef0d405501aae9e7838211b808b'),
             ('rp-vocal-remover-studio-v0.1.16', 'RP-Vocal-Remover-Studio-v0.1.16.apk', '0.1.16', 65163821, '6d0b04cd63f18bcb82bd2512d71c0985737268752007d96ccc4327558d38489e'),
         )
