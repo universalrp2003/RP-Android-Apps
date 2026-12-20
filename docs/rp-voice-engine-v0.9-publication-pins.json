@@ -1,0 +1,33 @@
+{
+  "apk_bytes": 34379314,
+  "apk_name": "RP-Voice-Engine-v0.9.apk",
+  "apk_sha256": "d43683659c7e7891e36cabacf33586a8827e64c92feab75f8d18f76a8850a14d",
+  "artifact_id": 17351243621,
+  "artifact_name": "RP-Voice-Engine-0.9",
+  "artifact_sha256": "0fe25db15d0964a67a029e5193fe3e03b8fafaab55cf1985ffd31f1c04339ab9",
+  "authorization": "docs/rp-voice-engine-v0.9-publication-authorization.json",
+  "bundle": [
+    "RP-Voice-Engine-v0.9.apk",
+    "RP-Voice-Engine-v0.9.apk.sha256",
+    "permissions.txt",
+    "badging.txt"
+  ],
+  "device_summary": "Owner reported the SPICOR-free candidate works on one phone; installed APK digest was not independently measured.",
+  "job": "verify",
+  "notes": "releases/rp-voice-engine-v0.9.md",
+  "package": "com.universalrp.voiceengine",
+  "physical_device_test": false,
+  "refused_permissions": [
+    "android.permission.MANAGE_EXTERNAL_STORAGE"
+  ],
+  "run": 50590502604,
+  "source": "9df7a19f78eda888570a4f4478fa641f44f4dad9",
+  "steps": [
+    "Check and sign voice engine only"
+  ],
+  "tag": "rp-voice-engine-v0.9",
+  "title": "RP Voice Engine 0.9",
+  "version": "0.9",
+  "version_code": 9,
+  "workflow": ".github/workflows/voiceengine-candidate.yml"
+}
