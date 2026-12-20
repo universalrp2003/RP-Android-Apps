@@ -94,7 +94,7 @@ object DirectoryClient {
                 if (station.url.startsWith("http://") || station.url.startsWith("https://")) {
                     stations.add(
                         station.copy(
-                            category = categoryFor(station, Category.TAMIL),
+                            category = categoryFor(station, Category.OTHER),
                             verified = item.optInt("lastcheckok", 1) == 1,
                         )
                     )

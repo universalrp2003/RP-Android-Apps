@@ -69,30 +69,30 @@ jobs:
           tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
           apk=radio/build/outputs/apk/release/radio-release.apk
           "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/radio-badging.txt"
-          grep -Fq "package: name='com.universalrp.tamilnadufm' versionCode='33' versionName='1.33'" "$RUNNER_TEMP/radio-badging.txt"
+          grep -Fq "package: name='com.universalrp.tamilnadufm' versionCode='34' versionName='1.34'" "$RUNNER_TEMP/radio-badging.txt"
           ! grep -q application-debuggable "$RUNNER_TEMP/radio-badging.txt"
           "$tools/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/radio-signature.txt"
           grep -Fq '7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d' "$RUNNER_TEMP/radio-signature.txt"
           mkdir "$RUNNER_TEMP/previous-radio"
-          gh release download ramesh-radio-v1.32 --pattern Ramesh-Radio-v1.32.apk --dir "$RUNNER_TEMP/previous-radio"
-          echo '3f0973d1fa56c322171d4e34908624f41e68688d1f81cc1dde972faf23c70033  '"$RUNNER_TEMP/previous-radio/Ramesh-Radio-v1.32.apk" | sha256sum --check
-          "$tools/apksigner" verify --print-certs "$RUNNER_TEMP/previous-radio/Ramesh-Radio-v1.32.apk" > "$RUNNER_TEMP/previous-signer.txt"
+          gh release download ramesh-radio-v1.33 --pattern Ramesh-Radio-v1.33.apk --dir "$RUNNER_TEMP/previous-radio"
+          echo '2be7401b03f054fd985a39d791713c09fa56b207dcbd6747b0a604148c574290  '"$RUNNER_TEMP/previous-radio/Ramesh-Radio-v1.33.apk" | sha256sum --check
+          "$tools/apksigner" verify --print-certs "$RUNNER_TEMP/previous-radio/Ramesh-Radio-v1.33.apk" > "$RUNNER_TEMP/previous-signer.txt"
           grep -Fq '7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d' "$RUNNER_TEMP/previous-signer.txt"
-          "$tools/aapt" dump badging "$RUNNER_TEMP/previous-radio/Ramesh-Radio-v1.32.apk" > "$RUNNER_TEMP/previous-badging.txt"
+          "$tools/aapt" dump badging "$RUNNER_TEMP/previous-radio/Ramesh-Radio-v1.33.apk" > "$RUNNER_TEMP/previous-badging.txt"
           python3 tools/verify_release_permission_delta.py --candidate-badging "$RUNNER_TEMP/radio-badging.txt" --previous-badging "$RUNNER_TEMP/previous-badging.txt" | tee "$RUNNER_TEMP/permission-delta.txt"
           grep -Fxq 'EVIDENCE-REQUIRED: no' "$RUNNER_TEMP/permission-delta.txt"
-          cp "$apk" "$RUNNER_TEMP/Ramesh-Radio-v1.33.apk"
+          cp "$apk" "$RUNNER_TEMP/Ramesh-Radio-v1.34.apk"
           python3 - <<'PY'
           import base64,hashlib,json,os,pathlib,subprocess
-          p=pathlib.Path(os.environ['RUNNER_TEMP'])/'Ramesh-Radio-v1.33.apk';data=p.read_bytes()
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])/'Ramesh-Radio-v1.34.apk';data=p.read_bytes()
           payload=json.dumps({'encoding':'base64','content':base64.b64encode(data).decode()})
           r=subprocess.run(['gh','api','--method','POST','repos/'+os.environ['GITHUB_REPOSITORY']+'/git/blobs','--input','-'],input=payload,text=True,capture_output=True,check=True)
           print('::notice title=Radio candidate receipt::bytes='+str(len(data))+' sha256='+hashlib.sha256(data).hexdigest()+' blob='+json.loads(r.stdout)['sha'])
           PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         with:
-          name: Ramesh-Radio-1.33-signed-candidate
-          path: ${{ runner.temp }}/Ramesh-Radio-v1.33.apk
+          name: Ramesh-Radio-1.34-signed-candidate
+          path: ${{ runner.temp }}/Ramesh-Radio-v1.34.apk
           retention-days: 30
       - name: Bounded real failures
         if: failure()

@@ -1,0 +1,20 @@
+{
+  "owner_authorized": true,
+  "tag": "ramesh-radio-v1.34",
+  "version": "1.34",
+  "version_code": 34,
+  "source": "7c44e5bcea01ff9de47fbd569c3506da3d9024bf",
+  "candidate_run": 50612027293,
+  "artifact_id": 17359808747,
+  "artifact_name": "Ramesh-Radio-1.34-signed-candidate",
+  "artifact_sha256": "b236c19a0dda873b23e28bfd6ace885575439bbcc7a4904bce97d65d71acd7e1",
+  "apk_name": "Ramesh-Radio-v1.34.apk",
+  "apk_bytes": 15248932,
+  "apk_sha256": "1080eda0fe507e9147a24a01c119e1af21882175a853c836dc810b42bad8d774",
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "physical_device_test": true,
+  "physical_device_test_note": "Owner supplied screenshots showing version 1.34 and station, music and equalizer screens and said all is fine. Exact installed APK bytes were not independently hash-matched, and Play Protect clearance was not reported.",
+  "authorization": "Owner said all fine and authorized publishing everywhere.",
+  "installed_phone_hash_matched": false,
+  "play_protect_clearance_verified": false
+}

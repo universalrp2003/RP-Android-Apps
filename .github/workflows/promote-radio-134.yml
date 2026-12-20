@@ -1,0 +1,59 @@
+name: Promote Ramesh Radio 1.34 exact candidate
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Publish the verified pinned Radio candidate (off means verification only)
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: publish-radio-134
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ secrets.RP_ANDROID_APPS_RELEASE_TOKEN || github.token }}
+      GH_REPO: ${{ github.repository }}
+      PUBLISH_RELEASE: ${{ inputs.publish_release }}
+    steps:
+      - name: Checkout publication source and immutable receipts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (SHA-pinned)
+        with:
+          fetch-depth: 0
+
+      - name: Set up Java for Android APK inspection tools
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6 (SHA-pinned)
+        with:
+          distribution: temurin
+          java-version: '17'
+          problem-matcher: true
+
+      - name: Ensure Android APK inspection tools are available
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if ! find "$sdk_root/build-tools" -mindepth 2 -maxdepth 2 -type f -name apksigner -print -quit 2>/dev/null | grep -q .; then
+            sdkmanager="$(find "$sdk_root/cmdline-tools" -type f -name sdkmanager -print -quit)"
+            test -x "$sdkmanager"
+            yes | "$sdkmanager" --sdk_root="$sdk_root" --install "build-tools;36.0.0"
+          fi
+
+      - name: Verify candidate provenance, APK identity, and publish the exact APK
+        run: |
+          args=()
+          if [[ "$PUBLISH_RELEASE" == "true" ]]; then
+            args+=(--publish)
+          fi
+          python3 tools/publish_radio_134.py "${args[@]}"

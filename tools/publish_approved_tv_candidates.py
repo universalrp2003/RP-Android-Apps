@@ -841,7 +841,11 @@ def verify_candidate(app: str, repo: str, work: Path) -> tuple[dict, Path, str]:
     with zipfile.ZipFile(archive_path) as archive:
         members = [name for name in archive.namelist() if not name.endswith('/')]
         by_name = {Path(name).name: name for name in members}
-        if app == 'appdisabler':
+        if app == 'radio134':
+            if members != [pin['apk_name']]:
+                raise ValueError('Radio artifact must contain exactly the pinned release APK')
+            apk_bytes = archive.read(members[0])
+        elif app == 'appdisabler':
             apks = [name for name in members if name.lower().endswith('.apk')]
             if len(apks) != 1 or len(members) != 1:
                 raise ValueError('Disabler artifact must contain exactly the pinned release APK')

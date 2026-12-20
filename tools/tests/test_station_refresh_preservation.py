@@ -524,10 +524,27 @@ class RefreshWorkflowGuardTest(unittest.TestCase):
         import tempfile
         import textwrap
         with tempfile.TemporaryDirectory() as tmp:
-            script = pathlib.Path(tmp) / "guard.py"
+            # Use a committed fixture: an intentional catalogue edit in the working tree
+            # must not be mistaken for a monthly refresh that changed committed rows.
+            fixture = pathlib.Path(tmp)
+            seed = fixture / "radio/src/main/assets/stations_seed.json"
+            seed.parent.mkdir(parents=True)
+            seed.write_bytes((ROOT / "radio/src/main/assets/stations_seed.json").read_bytes())
+            subprocess.run(["git", "init", "-q"], cwd=fixture, check=True)
+            subprocess.run(["git", "add", str(seed.relative_to(fixture))], cwd=fixture, check=True)
+            subprocess.run(["git", "-c", "user.name=Radio test", "-c", "user.email=radio@example.invalid",
+                            "commit", "-qm", "seed fixture"], cwd=fixture, check=True)
+            script = fixture / "guard.py"
             script.write_text(textwrap.dedent(self.guard_body()), encoding="utf-8")
             result = subprocess.run([sys.executable, str(script)],
-                                    cwd=str(ROOT), capture_output=True, text=True)
+                                    cwd=fixture, capture_output=True, text=True)
+            altered = json.loads(seed.read_text(encoding="utf-8"))
+            altered["stations"][0]["name"] += " changed"
+            seed.write_text(json.dumps(altered), encoding="utf-8")
+            rejected = subprocess.run([sys.executable, str(script)],
+                                      cwd=fixture, capture_output=True, text=True)
+            self.assertNotEqual(0, rejected.returncode)
+            self.assertIn("A refresh may only add stations.", rejected.stdout)
         self.assertEqual(0, result.returncode,
                          f"the refresh guard fails on the shipped seed:\n{result.stderr[-2000:]}")
         self.assertIn("Baseline for comparison:", result.stdout)
