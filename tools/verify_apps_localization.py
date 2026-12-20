@@ -1310,7 +1310,7 @@ def verify_site_versions_match_downloads() -> int:
     if expected_tags - {store_tag} - catalog_tags or store_tag in catalog_tags:
         raise ValueError("Current catalog and sister-app releases disagree.")
     website_only_tags = catalog_tags - (expected_tags - {store_tag})
-    if website_only_tags != {"rp-speech-recognition-engine-v0.9", "phone-to-phone-v1.3.6", "kurippu-v1.4", "tamilan-keyboard-v1.19", "smart-gallery-v0.10", "rp-smart-announcer-v0.13", "rp-voice-engine-v0.8"}:
+    if website_only_tags != {"rp-speech-recognition-engine-v0.9", "phone-to-phone-v1.3.6", "kurippu-v1.4", "tamilan-keyboard-v1.19", "smart-gallery-v0.10", "rp-smart-announcer-v0.13", "rp-voice-engine-v0.9"}:
         raise ValueError("Unexpected standalone releases outside the shared directory.")
     expected_tags = catalog_tags | {store_tag}
 

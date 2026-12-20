@@ -1,0 +1,18 @@
+{
+  "tag": "rp-voice-engine-v0.9",
+  "version": "0.9",
+  "source": "9df7a19f78eda888570a4f4478fa641f44f4dad9",
+  "candidate_run": 50590502604,
+  "candidate_artifact": 17351243621,
+  "preflight_run": 50593846731,
+  "publication_run": 50593896240,
+  "published_at": "2026-12-20T06:59:04Z",
+  "apk_name": "RP-Voice-Engine-v0.9.apk",
+  "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-voice-engine-v0.9/RP-Voice-Engine-v0.9.apk",
+  "bytes": 34379314,
+  "sha256": "d43683659c7e7891e36cabacf33586a8827e64c92feab75f8d18f76a8850a14d",
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "rebuilt": false,
+  "phone_test": "Owner reported the SPICOR-free version works; the installed APK digest was not independently checked.",
+  "voice_licenses": "Rasa states CC BY 4.0; retained English model licensing and lineage remain unresolved. See release notes."
+}

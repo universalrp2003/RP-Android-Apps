@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-19",
+  "updated": "2026-12-20",
   "apps": [
     {
       "id": "smsguard",
@@ -249,11 +249,11 @@
       "name": "RP Voice Engine",
       "tamilName": "குரல்",
       "packageName": "com.universalrp.voiceengine",
-      "version": "0.8",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-voice-engine-v0.8/RP-Voice-Engine-v0.8.apk",
+      "version": "0.9",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-voice-engine-v0.9/RP-Voice-Engine-v0.9.apk",
       "size": 34379314,
-      "sha256": "0a85fbee17621a7e4b935f38d452ddc06aaa4d743882329323ef907a1552dfe2",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-voice-engine-v0.8"
+      "sha256": "d43683659c7e7891e36cabacf33586a8827e64c92feab75f8d18f76a8850a14d",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-voice-engine-v0.9"
     },
     {
       "id": "speechengine",

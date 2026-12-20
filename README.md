@@ -19,9 +19,9 @@ Browse and update all 24 regular apps in one place. Prefer a single APK? Choose 
 
 ## Latest updates · புதிய பதிப்புகள்
 
+- [RP Voice Engine 0.9](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-voice-engine-v0.9) · 2026-12-20
 - [SMS Guard 1.1.27](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/sms-guard-v1.1.27) · 2026-12-19
 - [Tamilan Keyboard 1.19](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.19) · 2026-12-19
-- [Tamilan Store 0.32](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-store-v0.32) · 2026-12-19
 
 ## Download an app · செயலியைத் தேர்ந்தெடுக்கவும்
 
@@ -46,8 +46,8 @@ Turn speech into text offline. Choose Tamil or English and allow microphone acce
 
 Read text aloud offline. This is the text-to-speech engine, not the dictation app.<br>எழுத்துகளைக் குரலில் கேட்கலாம்.
 
-**[Download APK · 0.8](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-voice-engine-v0.8/RP-Voice-Engine-v0.8.apk)** · 34.4 MB · Android 8.0+ · ARM64<br>
-[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-voiceengine) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-voice-engine-v0.8) · [Source](voiceengine/)
+**[Download APK · 0.9](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-voice-engine-v0.9/RP-Voice-Engine-v0.9.apk)** · 34.4 MB · Android 8.0+ · ARM64<br>
+[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-voiceengine) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-voice-engine-v0.9) · [Source](voiceengine/)
 
 ### RP Smart Announcer (அறிவிப்பான்)
 
