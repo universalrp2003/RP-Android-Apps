@@ -117,6 +117,8 @@ object Category {
     const val WORLD_NEWS = "world_news"
     const val INDIA_NEWS = "india_news"
     const val ENGLISH = "english"
+    /** A station without evidence for one of the more specific groups. */
+    const val OTHER = "other"
     const val CUSTOM = "custom"
 
     /** UI-only filter: every news bucket at once. */
@@ -140,6 +142,8 @@ object Category {
     }
 
     fun is80s90s(station: RadioStation): Boolean {
+        // Foreign FM frequencies such as 92.9 are not evidence of Tamil oldies.
+        if (station.category == OTHER && !station.language.contains("tamil", ignoreCase = true)) return false
         val text = (station.name + " " + station.tags).lowercase()
         return text.contains("80") || text.contains("90") || text.contains("classic") ||
             text.contains("old hits") || text.contains("gold") || text.contains("evergreen") ||
@@ -203,6 +207,7 @@ object Category {
         WORLD_NEWS -> "World news"
         INDIA_NEWS -> "Indian news"
         ENGLISH -> "English"
+        OTHER -> "Other stations"
         else -> id.replaceFirstChar { it.uppercase() }
     } else when (id) {
         ALL -> "அனைத்தும்"
@@ -222,6 +227,7 @@ object Category {
         WORLD_NEWS -> "உலகச் செய்திகள்"
         INDIA_NEWS -> "இந்திய செய்திகள்"
         ENGLISH -> "ஆங்கிலம்"
+        OTHER -> "பிற வானொலிகள்"
         else -> id.replaceFirstChar { it.uppercase() }
     }
 }
