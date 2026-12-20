@@ -279,8 +279,8 @@ Visible process rows: %7$s</string>
     <string name="care_refresh">Refresh</string>
     <string name="care_developer_settings">Developer settings</string>
     <string name="care_storage_settings">Storage settings</string>
-    <string name="care_ram">Available RAM / total: %1$s / %2$s</string>
-    <string name="care_data">Data filesystem free / total: %1$s / %2$s</string>
+    <string name="care_ram">RAM — available: %1$s · total: %2$s</string>
+    <string name="care_data">Data filesystem — available: %1$s · total: %2$s</string>
     <string name="care_allocatable">Android StorageStats internal free: %1$s</string>
     <string name="care_thermal_network">Temperature: %1$s · Network: %2$s</string>
     <string name="care_debug_values">Developer: %1$s · USB debugging: %2$s · Wireless debugging: %3$s · Shizuku: %4$s</string>
@@ -339,4 +339,15 @@ Visible process rows: %7$s</string>
     <string name="home_bt_connected_audio">Connected audio</string>
     <string name="home_bt_paired_unknown">Paired · status unknown</string>
     <string name="home_bt_found_unknown">Found · status unknown</string>
+    <string name="care_stats_comparison">Android StorageStats internal — free: %1$s · total: %2$s</string>
+    <string name="care_shared_comparison">Shared-storage filesystem — available: %1$s · total: %2$s</string>
+    <string name="care_compare_note">These are separate Android reports, possibly with different accounting or mounts. Do not add them together; a mismatch does not prove physical capacity.</string>
+    <string name="care_download_explain">If the folder picker is missing, review direct files in Downloads instead. No subfolders or symlinks are scanned. Nothing is deleted until you confirm one file.</string>
+    <string name="care_download_review">Review Downloads</string>
+    <string name="care_download_access">Allow file access in Android settings</string>
+    <string name="care_download_permission_needed">Downloads access is not enabled. Open file access settings, allow access, then return and choose Review Downloads again.</string>
+    <string name="care_download_failed">Cannot read Downloads on this TV. Check file access and whether the folder exists.</string>
+    <string name="care_download_empty">No accessible direct files found in Downloads.</string>
+    <string name="care_download_changed">File changed, became inaccessible, or could not be deleted. Refresh and review it again.</string>
+    <string name="care_download_list">Downloads — direct files only</string>
 </resources>

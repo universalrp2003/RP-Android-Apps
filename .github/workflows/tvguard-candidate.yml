@@ -349,9 +349,9 @@ jobs:
               'signerSha256': EXPECTED_SIGNER, 'apkSha256': sha, 'apkBytes': apk.stat().st_size,
               'sourceCommit': os.environ['GITHUB_SHA'], 'workflowRun': os.environ['GITHUB_RUN_ID'],
               'exactCandidateInstalledAndTested': True, 'published': False,
-              'tests': ['release unit tests and lint', 'API 34 Android TV focus tests',
+              'tests': ['release unit tests and lint', 'API 34 Android TV focus tests and synthetic Downloads safety tests',
                         'different-signer replacement rejected without deleting old data',
-                        'synthetic code 1, public 1.5.3, public 1.5.10 and public 1.5.11 same-signer updates preserve selected launcher data and a private file'],
+                        'same-version reinstall, synthetic code 1, public 1.5.3, public 1.5.10 and public 1.5.11 same-signer updates preserve selected launcher data and a private file'],
               'limitations': 'Disposable emulator only; physical TV, remote, voice, root and screenshot behavior are not verified.'
           }
           (work / 'verification.json').write_text(json.dumps(receipt, indent=2) + '\n')

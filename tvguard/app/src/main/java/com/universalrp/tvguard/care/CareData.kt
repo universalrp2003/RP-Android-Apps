@@ -22,6 +22,7 @@ data class CareSnapshot(
     val dataAvailable: Long?, val dataTotal: Long?, val allocatable: Long?,
     val temperature: String?, val network: String,
     val developer: Boolean?, val usb: Boolean?, val wireless: Boolean?, val shizuku: Boolean,
+    val statsTotal: Long? = null, val sharedAvailable: Long? = null, val sharedTotal: Long? = null,
 )
 
 object CareData {
@@ -31,6 +32,8 @@ object CareData {
         val ramOk = try { if (am == null) false else { am.getMemoryInfo(mem); mem.totalMem > 0 && mem.availMem in 0..mem.totalMem } } catch (_: Exception) { false }
         val data = try { StatFs(Environment.getDataDirectory().path) } catch (_: Exception) { null }
         val storage = StorageTruth.internalAvailable(context)
+        @Suppress("DEPRECATION")
+        val shared = try { StatFs(Environment.getExternalStorageDirectory().path) } catch (_: Exception) { null }
         fun flag(key: String): Boolean? = try {
             when (Settings.Global.getInt(context.contentResolver, key)) { 1 -> true; 0 -> false; else -> null }
         } catch (_: Exception) { null }
@@ -52,6 +55,7 @@ object CareData {
             flag(Settings.Global.DEVELOPMENT_SETTINGS_ENABLED), flag(Settings.Global.ADB_ENABLED),
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) flag("adb_wifi_enabled") else null,
             try { ShizukuDiagnostics.ready() } catch (_: Exception) { false },
+            storage?.totalBytes, shared?.availableBytes, shared?.totalBytes,
         )
     }
 
@@ -63,9 +67,12 @@ object CareData {
     /** Explicit allowlist. No serial, device IDs, addresses, package names or file paths. */
     fun report(s: CareSnapshot, appVersion: String): String = listOf(
         "Android TV Guard support report", "App version: $appVersion",
-        "Android: ${s.android}, API ${s.sdk}", "RAM available / total: ${size(s.ramAvailable)} / ${size(s.ramTotal)}",
-        "Data filesystem available / total: ${size(s.dataAvailable)} / ${size(s.dataTotal)}",
-        "Android StorageStats internal free: ${size(s.allocatable)}", "Temperature: ${s.temperature ?: "Unavailable"}",
+        "Android: ${s.android}, API ${s.sdk}", "RAM available: ${size(s.ramAvailable)}; total: ${size(s.ramTotal)}",
+        "Data filesystem available: ${size(s.dataAvailable)}; total: ${size(s.dataTotal)}",
+        "Android StorageStats internal free: ${size(s.allocatable)}; total: ${size(s.statsTotal)}",
+        "Shared-storage filesystem available: ${size(s.sharedAvailable)}; total: ${size(s.sharedTotal)}",
+        "Different Android APIs can use different accounting; a mismatch does not prove capacity.",
+        "Temperature: ${s.temperature ?: "Unavailable"}",
         "Network: ${s.network}", "Developer options: ${flag(s.developer)}", "USB debugging: ${flag(s.usb)}",
         "Wireless debugging: ${flag(s.wireless)}", "Shizuku ready: ${if (s.shizuku) "Yes" else "No / unavailable"}",
         "These are OS reports, not physical-capacity verification. Network addresses and identifiers are excluded."

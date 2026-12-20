@@ -3,6 +3,8 @@ package com.universalrp.tvguard.ui
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -24,6 +26,8 @@ import com.universalrp.tvguard.care.CareData
 import com.universalrp.tvguard.care.CareSnapshot
 import com.universalrp.tvguard.care.CleanupFile
 import com.universalrp.tvguard.care.CleanupPreview
+import com.universalrp.tvguard.care.DownloadsPreview
+import com.universalrp.tvguard.care.DownloadFile
 import com.universalrp.tvguard.overlay.OverlayAppearance
 import com.universalrp.tvguard.overlay.StatusOverlayService
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +47,12 @@ fun TvCareView(context: Context, onBack: () -> Unit) {
     var snapshot by remember { mutableStateOf<CareSnapshot?>(null) }
     var reportVisible by remember { mutableStateOf(false) }
     var files by remember { mutableStateOf<List<CleanupFile>>(emptyList()) }
+    var downloads by remember { mutableStateOf<List<DownloadFile>>(emptyList()) }
+    var pendingDownload by remember { mutableStateOf<DownloadFile?>(null) }
+    var showingDownloads by remember { mutableStateOf(false) }
+    var scanGeneration by remember { mutableIntStateOf(0) }
+    @Suppress("DEPRECATION")
+    val downloadsDir = remember { Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS) }
     var truncated by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf<CleanupFile?>(null) }
     var message by remember { mutableStateOf<Int?>(null) }
@@ -50,11 +60,34 @@ fun TvCareView(context: Context, onBack: () -> Unit) {
     LaunchedEffect(Unit) { focusWhenReady(back) }
     LaunchedEffect(refresh) { snapshot = withContext(Dispatchers.IO) { CareData.snapshot(context) } }
     fun scan(uri: Uri) {
+        val generation = ++scanGeneration
         scope.launch {
             try {
                 val result = withContext(Dispatchers.IO) { CleanupPreview.list(context, uri) }
+                if (generation != scanGeneration) return@launch
+                downloads = emptyList(); showingDownloads = false
                 files = result.files; truncated = result.truncated; message = null
-            } catch (_: Exception) { files = emptyList(); truncated = false; message = R.string.care_scan_failed }
+            } catch (_: Exception) { if (generation == scanGeneration) { files = emptyList(); downloads = emptyList(); truncated = false; message = R.string.care_scan_failed } }
+        }
+    }
+    fun scanDownloads() {
+        val generation = ++scanGeneration
+        if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()) {
+            message = R.string.care_download_permission_needed
+            return
+        }
+        scope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) { DownloadsPreview.list(downloadsDir) }
+                if (generation != scanGeneration) return@launch
+                files = emptyList(); downloads = result.files; showingDownloads = true
+                truncated = result.truncated
+                message = if (result.files.isEmpty()) R.string.care_download_empty else null
+            } catch (_: Exception) {
+                if (generation != scanGeneration) return@launch
+                files = emptyList(); downloads = emptyList(); showingDownloads = true
+                truncated = false; message = R.string.care_download_failed
+            }
         }
     }
     val chooseFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -73,6 +106,23 @@ fun TvCareView(context: Context, onBack: () -> Unit) {
     fun openSettings(action: String) {
         try { context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         catch (_: Exception) { message = R.string.care_settings_unavailable }
+    }
+    val chosenDownload = pendingDownload
+    if (chosenDownload != null) {
+        AlertDialog(
+            onDismissRequest = { pendingDownload = null },
+            title = { Text(stringResource(R.string.care_confirm_title)) },
+            text = { Text(stringResource(R.string.care_confirm_text, chosenDownload.name, CareData.size(chosenDownload.bytes))) },
+            confirmButton = { TvFocusButton(stringResource(R.string.care_delete), {
+                pendingDownload = null
+                scope.launch {
+                    val ok = withContext(Dispatchers.IO) { DownloadsPreview.delete(downloadsDir, chosenDownload) }
+                    message = if (ok) R.string.care_deleted else R.string.care_download_changed
+                    if (ok) downloads = downloads.filterNot { it.path == chosenDownload.path }
+                }
+            }) },
+            dismissButton = { TvFocusButton(stringResource(R.string.care_cancel), { pendingDownload = null }) }
+        )
     }
     val chosen = pending
     if (chosen != null) {
@@ -106,7 +156,9 @@ fun TvCareView(context: Context, onBack: () -> Unit) {
         if (s != null) {
             item { Text(stringResource(R.string.care_ram, CareData.size(s.ramAvailable), CareData.size(s.ramTotal)), color = Color.White, fontSize = 16.sp) }
             item { Text(stringResource(R.string.care_data, CareData.size(s.dataAvailable), CareData.size(s.dataTotal)), color = Color.White, fontSize = 16.sp) }
-            item { Text(stringResource(R.string.care_allocatable, CareData.size(s.allocatable)), color = Color.White, fontSize = 16.sp) }
+            item { Text(stringResource(R.string.care_stats_comparison, CareData.size(s.allocatable), CareData.size(s.statsTotal)), color = Color.White, fontSize = 16.sp) }
+            item { Text(stringResource(R.string.care_shared_comparison, CareData.size(s.sharedAvailable), CareData.size(s.sharedTotal)), color = Color.White, fontSize = 16.sp) }
+            item { Text(stringResource(R.string.care_compare_note), color = Color.LightGray, fontSize = 14.sp) }
             item { Text(stringResource(R.string.care_thermal_network, s.temperature ?: "—", s.network), color = Color.White, fontSize = 16.sp) }
             item { Text(stringResource(R.string.care_debug_values, CareData.flag(s.developer), CareData.flag(s.usb), CareData.flag(s.wireless), if (s.shizuku) "Ready" else "Not ready / unknown"), color = Color.White, fontSize = 16.sp) }
             item { Text(stringResource(R.string.care_debug_limit), color = Color.LightGray, fontSize = 14.sp) }
@@ -136,8 +188,27 @@ fun TvCareView(context: Context, onBack: () -> Unit) {
         item { Text(stringResource(R.string.care_cleanup_title), color = Color.White, fontSize = 20.sp) }
         item { Text(stringResource(R.string.care_cleanup_explain), color = Color.LightGray, fontSize = 14.sp) }
         item { TvFocusButton(stringResource(R.string.care_choose_folder), { try { chooseFolder.launch(null) } catch (_: Exception) { message = R.string.care_settings_unavailable } }) }
+        item { Text(stringResource(R.string.care_download_explain), color = Color.LightGray, fontSize = 14.sp) }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                TvFocusButton(stringResource(R.string.care_download_review), { scanDownloads() })
+                if (Build.VERSION.SDK_INT >= 30) {
+                    TvFocusButton(stringResource(R.string.care_download_access), {
+                        try { context.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}"))) }
+                        catch (_: Exception) { message = R.string.care_settings_unavailable }
+                    })
+                }
+            }
+        }
+        if (showingDownloads) item { Text(stringResource(R.string.care_download_list), color = Color.White, fontSize = 16.sp) }
         if (truncated) item { Text(stringResource(R.string.care_scan_truncated), color = Color.Yellow) }
         message?.let { id -> item { Text(stringResource(id), color = Color.Yellow) } }
+        items(downloads, key = { it.path }) { file ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("${file.name} · ${CareData.size(file.bytes)}", color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                TvFocusButton(stringResource(R.string.care_delete), { pendingDownload = file })
+            }
+        }
         items(files, key = { it.uri.toString() }) { file ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("${file.name} · ${CareData.size(file.bytes)}", color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
