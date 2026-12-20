@@ -93,4 +93,8 @@ class ShizukuDiagnosticsPreferences(context: Context) {
     var enabled: Boolean
         get() = prefs.getBoolean("enabled", false)
         set(value) { prefs.edit().putBoolean("enabled", value).apply() }
+    /** Independent pill visibility; leaving diagnostics enabled does not force the count on screen. */
+    var overlayProcesses: Boolean
+        get() = prefs.getBoolean("overlay_processes", true)
+        set(value) { prefs.edit().putBoolean("overlay_processes", value).apply() }
 }

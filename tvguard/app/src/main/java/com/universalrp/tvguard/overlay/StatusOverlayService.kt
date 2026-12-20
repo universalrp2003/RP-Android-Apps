@@ -15,6 +15,9 @@ import android.os.IBinder
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.TypedValue
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.view.Gravity
 import android.view.WindowManager
 import android.widget.LinearLayout
@@ -24,6 +27,7 @@ import com.universalrp.tvguard.R
 import com.universalrp.tvguard.diagnostics.ShizukuDiagnostics
 import com.universalrp.tvguard.diagnostics.ShizukuDiagnosticsPreferences
 import com.universalrp.tvguard.network.DataUsageFormat
+import com.universalrp.tvguard.network.DataBytes
 import com.universalrp.tvguard.network.DataUsageSnapshot
 import com.universalrp.tvguard.network.DataUsageTracker
 import com.universalrp.tvguard.security.SecurityAuditPreferences
@@ -193,7 +197,8 @@ class StatusOverlayService : Service() {
                     break
                 }
                 val now = SystemClock.elapsedRealtime()
-                val wantProcessCell = ShizukuDiagnosticsPreferences(this@StatusOverlayService).enabled && ShizukuDiagnostics.ready()
+                val processPrefs = ShizukuDiagnosticsPreferences(this@StatusOverlayService)
+                val wantProcessCell = processPrefs.enabled && processPrefs.overlayProcesses && ShizukuDiagnostics.ready()
                 if (rows.containsKey(OVERLAY_PROCESSES) != wantProcessCell) {
                     lastProcesses = 0L
                     removeOverlay()
@@ -210,7 +215,7 @@ class StatusOverlayService : Service() {
                     if (wantProcessCell && (lastProcesses == 0L || now - lastProcesses >= PROCESS_INTERVAL_MS)) {
                         lastProcesses = now
                         val count = withContext(Dispatchers.IO) { ShizukuDiagnostics.read(this@StatusOverlayService).matchedPackages }
-                        val stillReady = ShizukuDiagnosticsPreferences(this@StatusOverlayService).enabled && ShizukuDiagnostics.ready()
+                        val stillReady = processPrefs.enabled && processPrefs.overlayProcesses && ShizukuDiagnostics.ready()
                         update(OVERLAY_PROCESSES, if (count == null || !stillReady) OverlayMetric("Apps", "--", Band.UNAVAILABLE, false)
                             else OverlayMetric("Apps", getString(R.string.shizuku_pill_count, count), Band.GOOD, true))
                     }
@@ -291,13 +296,13 @@ class StatusOverlayService : Service() {
     }
 
     /**
-     * Today's download and upload. It is an amount, not a judgement, so it is drawn in plain
-     * white instead of the green, amber and red used by the other readings.
+     * Today's download and upload. Green and orange distinguish directions, not health bands.
+     * Explicit monochrome appearance choices still override these colours.
      */
     private fun updateUsage(snapshot: DataUsageSnapshot) {
         val view = rows[OVERLAY_USAGE] ?: return
         val appearance = OverlayAppearance(this)
-        view.text = (if (appearance.labels) "DATA " else "") + DataUsageFormat.pair(if (snapshot.available) snapshot.today else null)
+        view.text = styledUsage(if (snapshot.available) snapshot.today else null, appearance.labels, appearance.colour)
         view.setTextColor(if (appearance.colour == 2) Color.CYAN else if (snapshot.available || appearance.colour == 1) Color.WHITE else Color.rgb(148, 163, 184))
     }
 
@@ -432,6 +437,20 @@ class StatusOverlayService : Service() {
     }
 }
 
+/** Colour the directions separately in status-colour mode, without changing the text or counts. */
+internal fun styledUsage(bytes: DataBytes?, labels: Boolean, colour: Int): CharSequence {
+    val prefix = if (labels) "DATA " else ""
+    val text = prefix + DataUsageFormat.pair(bytes)
+    if (bytes == null || colour != 0) return text
+    val down = "${DataUsageFormat.amount(bytes.down)} ↓"
+    val up = "${DataUsageFormat.amount(bytes.up)} ↑"
+    return SpannableString(text).apply {
+        setSpan(ForegroundColorSpan(Color.rgb(0, 230, 118)), prefix.length, prefix.length + down.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        val start = prefix.length + down.length + 1
+        setSpan(ForegroundColorSpan(Color.rgb(255, 183, 77)), start, start + up.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+}
+
 /** Today's download and upload, directly to the right of internet quality. */
 internal const val OVERLAY_USAGE = "usage"
 
@@ -484,7 +503,8 @@ internal fun buildPill(context: Context): Pair<LinearLayout, Int> {
     val showShield = SecurityAuditPreferences(context).overlayShield &&
         TvFeaturePreferences(context).load().enabled(TvFeature.SECURITY_AUDIT)
     val keys = if (showShield) OVERLAY_METRICS + OVERLAY_SHIELD else OVERLAY_METRICS
-    val visibleKeys = if (ShizukuDiagnosticsPreferences(context).enabled && ShizukuDiagnostics.ready()) keys + OVERLAY_PROCESSES else keys
+    val processPrefs = ShizukuDiagnosticsPreferences(context)
+    val visibleKeys = if (processPrefs.enabled && processPrefs.overlayProcesses && ShizukuDiagnostics.ready()) keys + OVERLAY_PROCESSES else keys
     visibleKeys.forEach { key ->
         val label = TextView(context).apply {
             setTextColor(Color.WHITE)

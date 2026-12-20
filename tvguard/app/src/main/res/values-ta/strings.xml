@@ -305,7 +305,7 @@
     <string name="care_delete_unavailable">நீக்க இயலாது</string>
     <string name="care_app_info">செயலி தகவல்</string>
     <string name="care_overlay_title">மேலடுக்கு தோற்றம்</string>
-    <string name="care_overlay_hint">சிறிய திரையில் பெயர்கள் வெட்டப்படலாம். கருவிகள் இடக் கட்டுப்பாடுகளால் நகர்த்தவும்.</string>
+    <string name="care_overlay_hint">சிறிய திரையில் பெயர்கள் வெட்டப்படலாம். கருவிகள் இடக் கட்டுப்பாடுகளால் நகர்த்தவும். நிலை நிறங்களில் பதிவிறக்கம் பச்சை, பதிவேற்றம் ஆரஞ்சு; வெள்ளை மற்றும் நீலத்தில் ஒரே நிறம்.</string>
     <string name="care_labels_on">பெயர்கள்: இயக்கு</string>
     <string name="care_labels_off">பெயர்கள்: முடக்கு</string>
     <string name="care_size">அளவு: %1$s</string>
@@ -350,4 +350,6 @@
     <string name="care_download_empty">பதிவிறக்கங்களில் அணுகக்கூடிய நேரடி கோப்புகள் இல்லை.</string>
     <string name="care_download_changed">கோப்பு மாறிவிட்டது, அணுக முடியவில்லை அல்லது நீக்க முடியவில்லை. புதுப்பித்து மீண்டும் பாருங்கள்.</string>
     <string name="care_download_list">பதிவிறக்கங்கள் — நேரடி கோப்புகள் மட்டும்</string>
+    <string name="shizuku_pill_on">மேலடுக்கு செயலி எண்ணிக்கை: இயக்கு</string>
+    <string name="shizuku_pill_off">மேலடுக்கு செயலி எண்ணிக்கை: முடக்கு</string>
 </resources>

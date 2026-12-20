@@ -127,6 +127,13 @@ object TvAppCatalog {
         )
     }
 
+    /** Resolve only visible tiles on demand; no application icon list is retained in memory. */
+    fun loadIcon(context: Context, packageName: String): Drawable? = try {
+        val pm = context.packageManager
+        val intent = pm.getLeanbackLaunchIntentForPackage(packageName) ?: pm.getLaunchIntentForPackage(packageName)
+        intent?.resolveActivityInfo(pm, 0)?.loadIcon(pm) ?: pm.getApplicationIcon(packageName)
+    } catch (_: Exception) { null }
+
     /** Returns false if the package no longer exposes a launchable activity. */
     fun launchApp(context: Context, packageName: String): Boolean {
         val pm = context.packageManager

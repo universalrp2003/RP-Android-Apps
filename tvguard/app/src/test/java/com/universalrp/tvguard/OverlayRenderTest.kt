@@ -70,6 +70,30 @@ class OverlayRenderTest {
     }
 
     @Test
+    fun downloadAndUploadUseDifferentColoursWithoutChangingAmounts() {
+        val data = com.universalrp.tvguard.network.DataBytes(4_520_000_000L, 59_000_000L)
+        val result = com.universalrp.tvguard.overlay.styledUsage(data, true, 0) as android.text.Spanned
+        assertEquals("DATA 4.52 GB ↓ 59 MB ↑", result.toString())
+        val spans = result.getSpans(0, result.length, android.text.style.ForegroundColorSpan::class.java)
+        assertEquals(2, spans.size)
+        assertEquals(android.graphics.Color.rgb(0, 230, 118), spans[0].foregroundColor)
+        assertEquals(android.graphics.Color.rgb(255, 183, 77), spans[1].foregroundColor)
+        assertEquals("4.52 GB ↓", result.subSequence(result.getSpanStart(spans[0]), result.getSpanEnd(spans[0])).toString())
+        assertEquals("59 MB ↑", result.subSequence(result.getSpanStart(spans[1]), result.getSpanEnd(spans[1])).toString())
+        assertTrue(com.universalrp.tvguard.overlay.styledUsage(data, false, 1) !is android.text.Spanned)
+        assertTrue(com.universalrp.tvguard.overlay.styledUsage(null, false, 0) !is android.text.Spanned)
+    }
+
+    @Test
+    fun largeBitmapIconIsScaledWithinMemoryBound() {
+        val input = android.graphics.Bitmap.createBitmap(512, 256, android.graphics.Bitmap.Config.ARGB_8888)
+        val drawable = android.graphics.drawable.BitmapDrawable(ApplicationProvider.getApplicationContext<android.content.Context>().resources, input)
+        val result = com.universalrp.tvguard.ui.drawableToBitmap(drawable)!!
+        assertEquals(128, result.width)
+        assertEquals(64, result.height)
+    }
+
+    @Test
     fun storageValueHasNoLabel() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         assertEquals("3.03 GB", context.getString(R.string.overlay_internal_available, "3.03 GB"))

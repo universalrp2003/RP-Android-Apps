@@ -555,8 +555,10 @@ class TvRemoteFocusTest {
     fun shizukuDiagnosticsSwitchWorksWithoutServiceUsingRemote() {
         val prefs = ShizukuDiagnosticsPreferences(compose.activity)
         val wasEnabled = prefs.enabled
+        val wasPillVisible = prefs.overlayProcesses
         try {
             prefs.enabled = false
+            prefs.overlayProcesses = true
             compose.onNodeWithTag("tab-tools").performClick()
             compose.onNodeWithTag("tools-shizuku").performClick()
             awaitFocus("shizuku-back")
@@ -565,10 +567,14 @@ class TvRemoteFocusTest {
             compose.waitUntil(timeoutMillis = 5_000) { prefs.enabled }
             toggleFocused("shizuku-toggle")
             compose.waitUntil(timeoutMillis = 5_000) { !prefs.enabled }
+            compose.onNodeWithTag("shizuku-pill-toggle").performClick()
+            compose.waitUntil(timeoutMillis = 5_000) { !prefs.overlayProcesses }
+            compose.onNodeWithTag("shizuku-pill-toggle").performClick()
+            compose.waitUntil(timeoutMillis = 5_000) { prefs.overlayProcesses }
             compose.onNodeWithTag("shizuku-back").performClick()
             compose.waitUntil(timeoutMillis = 5_000) {
                 compose.onAllNodes(hasTestTag("tools-shizuku")).fetchSemanticsNodes().isNotEmpty()
             }
-        } finally { prefs.enabled = wasEnabled }
+        } finally { prefs.enabled = wasEnabled; prefs.overlayProcesses = wasPillVisible }
     }
 }

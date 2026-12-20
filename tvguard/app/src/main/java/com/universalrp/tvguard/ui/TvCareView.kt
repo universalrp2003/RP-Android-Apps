@@ -28,6 +28,7 @@ import com.universalrp.tvguard.care.CleanupFile
 import com.universalrp.tvguard.care.CleanupPreview
 import com.universalrp.tvguard.care.DownloadsPreview
 import com.universalrp.tvguard.care.DownloadFile
+import com.universalrp.tvguard.diagnostics.ShizukuDiagnosticsPreferences
 import com.universalrp.tvguard.overlay.OverlayAppearance
 import com.universalrp.tvguard.overlay.StatusOverlayService
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +45,8 @@ fun TvCareView(context: Context, onBack: () -> Unit) {
     var labels by remember { mutableStateOf(appearance.labels) }
     var overlaySize by remember { mutableIntStateOf(appearance.size) }
     var colour by remember { mutableIntStateOf(appearance.colour) }
+    val processPrefs = remember { ShizukuDiagnosticsPreferences(context) }
+    var showProcesses by remember { mutableStateOf(processPrefs.overlayProcesses) }
     var snapshot by remember { mutableStateOf<CareSnapshot?>(null) }
     var reportVisible by remember { mutableStateOf(false) }
     var files by remember { mutableStateOf<List<CleanupFile>>(emptyList()) }
@@ -184,6 +187,11 @@ fun TvCareView(context: Context, onBack: () -> Unit) {
                     colour = (colour + 1) % 3; appearance.colour = colour; StatusOverlayService.restart(context)
                 })
             }
+        }
+        item {
+            TvFocusButton(stringResource(if (showProcesses) R.string.shizuku_pill_on else R.string.shizuku_pill_off), {
+                showProcesses = !showProcesses; processPrefs.overlayProcesses = showProcesses; StatusOverlayService.restart(context)
+            })
         }
         item { Text(stringResource(R.string.care_cleanup_title), color = Color.White, fontSize = 20.sp) }
         item { Text(stringResource(R.string.care_cleanup_explain), color = Color.LightGray, fontSize = 14.sp) }

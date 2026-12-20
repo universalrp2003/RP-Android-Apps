@@ -27,6 +27,17 @@ class CareDataTest {
         assertTrue(report.contains("not physical-capacity verification"))
         assertTrue(report.contains("Android: 14, API 34"))
     }
+    @Test fun processPillChoiceIsIndependentOfDiagnostics() {
+        val context = RuntimeEnvironment.getApplication()
+        val prefs = com.universalrp.tvguard.diagnostics.ShizukuDiagnosticsPreferences(context)
+        prefs.enabled = true; prefs.overlayProcesses = false
+        val again = com.universalrp.tvguard.diagnostics.ShizukuDiagnosticsPreferences(context)
+        assertTrue(again.enabled); assertFalse(again.overlayProcesses)
+        again.enabled = false
+        assertFalse(again.overlayProcesses)
+        again.overlayProcesses = true
+    }
+
     @Test fun appearanceDefaultsAndPersistence() {
         val context = RuntimeEnvironment.getApplication()
         context.getSharedPreferences("overlay_appearance", 0).edit().clear().commit()

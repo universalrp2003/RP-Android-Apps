@@ -305,7 +305,7 @@ Visible process rows: %7$s</string>
     <string name="care_delete_unavailable">Delete unavailable</string>
     <string name="care_app_info">App info</string>
     <string name="care_overlay_title">Overlay appearance</string>
-    <string name="care_overlay_hint">Labels can be clipped on small screens. Move the overlay from the Tools position controls.</string>
+    <string name="care_overlay_hint">Labels can be clipped on small screens. Move the overlay from the Tools position controls. Status colours show download green and upload orange; white and cyan use one colour.</string>
     <string name="care_labels_on">Labels: on</string>
     <string name="care_labels_off">Labels: off</string>
     <string name="care_size">Size: %1$s</string>
@@ -350,4 +350,6 @@ Visible process rows: %7$s</string>
     <string name="care_download_empty">No accessible direct files found in Downloads.</string>
     <string name="care_download_changed">File changed, became inaccessible, or could not be deleted. Refresh and review it again.</string>
     <string name="care_download_list">Downloads — direct files only</string>
+    <string name="shizuku_pill_on">Pill process count: on</string>
+    <string name="shizuku_pill_off">Pill process count: off</string>
 </resources>

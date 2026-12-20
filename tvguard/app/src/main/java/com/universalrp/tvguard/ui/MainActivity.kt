@@ -123,13 +123,8 @@ import com.universalrp.tvguard.capture.ScreenCaptureManager
 import com.universalrp.tvguard.debloat.AppDebloatItem
 import com.universalrp.tvguard.debloat.BloatSafetyLevel
 import com.universalrp.tvguard.debloat.DebloatEngine
-import com.universalrp.tvguard.hardware.CpuUsage
 import com.universalrp.tvguard.hardware.FullHardwareReport
 import com.universalrp.tvguard.hardware.HardwareAuditor
-import com.universalrp.tvguard.hardware.RamEvidence
-import com.universalrp.tvguard.hardware.ThermalReading
-import com.universalrp.tvguard.hardware.ThermalReader
-import com.universalrp.tvguard.hardware.StorageEvidence
 import com.universalrp.tvguard.launcher.LaunchableApp
 import com.universalrp.tvguard.launcher.TvAppCatalog
 import com.universalrp.tvguard.memory.MemoryTrimmer
@@ -286,11 +281,6 @@ fun TvGuardMainScreen(activity: MainActivity) {
     var overlayPlacement by remember { mutableStateOf(OverlayPosition.load(context)) }
 
     var hardwareReport by remember { mutableStateOf<FullHardwareReport?>(null) }
-    var ramPill by remember { mutableStateOf<RamEvidence?>(null) }
-    var storagePill by remember { mutableStateOf<StorageEvidence?>(null) }
-    var tempPill by remember { mutableStateOf<ThermalReading?>(null) }
-    var cpuUsage by remember { mutableStateOf<Int?>(null) }
-    val cpuCores = remember { Runtime.getRuntime().availableProcessors().coerceAtLeast(1) }
     var networkStatus by remember { mutableStateOf<NetworkStatus?>(null) }
     var installedApps by remember { mutableStateOf<List<LaunchableApp>>(emptyList()) }
     var allAppsIncludingHidden by remember { mutableStateOf<List<LaunchableApp>>(emptyList()) }
@@ -353,7 +343,6 @@ fun TvGuardMainScreen(activity: MainActivity) {
             runningActionJob?.cancel()
             runningApps = emptyList()
         }
-        if (!settings.enabled(TvFeature.STATUS_OVERLAY)) tempPill = null
         // Data use is counted by the pill, so its screen goes when the pill does.
         if (!settings.enabled(TvFeature.STATUS_OVERLAY) && toolsSubView == ToolsSubView.DATA_USAGE) {
             toolsSubView = ToolsSubView.OVERVIEW
@@ -433,10 +422,6 @@ fun TvGuardMainScreen(activity: MainActivity) {
                     }
                 }
                 Lifecycle.Event.ON_STOP -> {
-                    cpuUsage = null
-                    ramPill = null
-                    storagePill = null
-                    tempPill = null
                     networkStatus = null
                     debloatItems = emptyList()
                     debloaterHasRoot = false
@@ -455,7 +440,7 @@ fun TvGuardMainScreen(activity: MainActivity) {
     // recomposer is paused and has not processed a screen-state change yet.
     LaunchedEffect(lifecycleOwner, catalogRefreshVersion) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            val all = runInterruptible(Dispatchers.IO) { TvAppCatalog.loadApps(context, includeHidden = true) }
+            val all = runInterruptible(Dispatchers.IO) { TvAppCatalog.loadApps(context, includeHidden = true, withIcons = false) }
             allAppsIncludingHidden = all
             installedApps = all.filterNot { it.isHidden }
         }
@@ -508,60 +493,15 @@ fun TvGuardMainScreen(activity: MainActivity) {
         }
     }
 
-    // One switch for every reading; the per-reading switches are gone.
-    val pillEnabled = featureSettings.enabled(TvFeature.STATUS_OVERLAY)
-    val cpuEnabled = pillEnabled
-    LaunchedEffect(lifecycleOwner, cpuEnabled) {
-        cpuUsage = null
-        if (cpuEnabled) lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            var previous = withContext(Dispatchers.IO) { HardwareAuditor.readCpuTimes() }
-            while (true) {
-                delay(2500L)
-                val current = withContext(Dispatchers.IO) { HardwareAuditor.readCpuTimes() }
-                cpuUsage = CpuUsage.percentage(previous, current)
-                previous = current
-            }
-        }
-    }
-    val ramEnabled = pillEnabled
-    LaunchedEffect(lifecycleOwner, ramEnabled) {
-        ramPill = null
-        if (ramEnabled) lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                ramPill = sampleOrNull { HardwareAuditor.auditRam(context) }
-                delay(10_000L)
-            }
-        }
-    }
-    val storageEnabled = pillEnabled
-    LaunchedEffect(lifecycleOwner, storageEnabled) {
-        storagePill = null
-        if (storageEnabled) lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                storagePill = sampleOrNull { HardwareAuditor.auditStorage(context) }
-                delay(30_000L)
-            }
-        }
-    }
-    val tempEnabled = pillEnabled
-    LaunchedEffect(lifecycleOwner, tempEnabled) {
-        tempPill = null
-        if (tempEnabled) lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                // A TV SoC exposes temperature only on some vendors; null is reported as
-                // unavailable rather than being replaced by a guess.
-                tempPill = sampleOrNull { ThermalReader.read() }
-                delay(20_000L)
-            }
-        }
-    }
-    val networkPillEnabled = pillEnabled
+    // The overlay service owns its own samplers. The separate Network screen probes only while
+    // visible; previously the launcher duplicated CPU, RAM, storage and temperature work even
+    // though the in-app readings were no longer displayed.
     val networkVisible = featureSettings.enabled(TvFeature.NETWORK_TOOLS) &&
         currentTab == TvNavTab.TOOLS && toolsSubView == ToolsSubView.NETWORK
-    LaunchedEffect(lifecycleOwner, networkPillEnabled, networkVisible, networkRefreshVersion) {
+    LaunchedEffect(lifecycleOwner, networkVisible, networkRefreshVersion) {
         networkStatus = null
-        if (networkPillEnabled || networkVisible) lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            do {
+        if (networkVisible) lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
                 networkStatus = try {
                     NetworkQualityMonitor.probe(context)
                 } catch (cancelled: CancellationException) {
@@ -569,8 +509,8 @@ fun TvGuardMainScreen(activity: MainActivity) {
                 } catch (_: Exception) {
                     null
                 }
-                if (networkPillEnabled) delay(60_000L)
-            } while (networkPillEnabled)
+                delay(60_000L)
+            }
         }
     }
 
@@ -1128,7 +1068,7 @@ fun AppOptionsDialog(
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                        AppIcon(drawable = app.icon, modifier = Modifier.size(46.dp))
+                        AppIcon(drawable = app.icon, packageName = app.packageName, modifier = Modifier.size(46.dp))
                         Spacer(Modifier.width(12.dp))
                         Column {
                             Text(app.appName, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1274,7 +1214,7 @@ fun TvHiddenAppsView(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                    AppIcon(drawable = app.icon, modifier = Modifier.size(34.dp))
+                    AppIcon(drawable = app.icon, packageName = app.packageName, modifier = Modifier.size(34.dp))
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text(text = app.appName, color = Color.White, fontSize = 14.sp)
@@ -1677,6 +1617,7 @@ fun TvAppCard(
             // Big, clean, beautiful App Icon: 56.dp
             AppIcon(
                 drawable = app.icon,
+                packageName = app.packageName,
                 modifier = Modifier.size(56.dp)
             )
 
@@ -1698,25 +1639,22 @@ fun TvAppCard(
 @Composable
 fun AppIcon(
     drawable: Drawable?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    packageName: String? = null
 ) {
-    if (drawable == null) {
-        Icon(
-            imageVector = Icons.Default.Tv,
-            contentDescription = null,
-            tint = Color(0xFF00E5FF),
-            modifier = modifier
-        )
-        return
+    val context = LocalContext.current
+    var bitmap by remember(drawable, packageName) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(drawable, packageName) {
+        bitmap = withContext(Dispatchers.IO) {
+            val icon = drawable ?: packageName?.let { TvAppCatalog.loadIcon(context, it) }
+            icon?.let { drawableToBitmap(it) }
+        }
     }
 
-    val bitmap = remember(drawable) {
-        drawableToBitmap(drawable)
-    }
-
-    if (bitmap != null) {
+    val displayBitmap = bitmap
+    if (displayBitmap != null) {
         Image(
-            bitmap = bitmap.asImageBitmap(),
+            bitmap = displayBitmap.asImageBitmap(),
             contentDescription = null,
             modifier = modifier,
             contentScale = ContentScale.Fit
@@ -1734,13 +1672,18 @@ fun AppIcon(
 fun drawableToBitmap(drawable: Drawable): Bitmap? {
     return try {
         if (drawable is BitmapDrawable && drawable.bitmap != null) {
-            return drawable.bitmap
+            val source = drawable.bitmap
+            val maxSide = maxOf(source.width, source.height)
+            if (maxSide <= 128) return source
+            val scale = 128f / maxSide
+            return Bitmap.createScaledBitmap(source, (source.width * scale).toInt().coerceAtLeast(1),
+                (source.height * scale).toInt().coerceAtLeast(1), true)
         }
         val width = if (drawable.intrinsicWidth > 0) drawable.intrinsicWidth else 96
         val height = if (drawable.intrinsicHeight > 0) drawable.intrinsicHeight else 96
         val bmp = Bitmap.createBitmap(
-            width.coerceIn(32, 256),
-            height.coerceIn(32, 256),
+            width.coerceIn(32, 128),
+            height.coerceIn(32, 128),
             Bitmap.Config.ARGB_8888
         )
         val canvas = Canvas(bmp)
