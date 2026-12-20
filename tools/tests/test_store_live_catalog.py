@@ -203,7 +203,7 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
                          (78457786, '076e15bb9968a84b89829f20cb94cfaaa3d691a24c9ae6c4f72bbffbcc440ada'))
         bundled_radio = next(a for a in bundled if a['id'] == 'radio')
         live_radio = next(a for a in current['apps'] if a['id'] == 'radio')
-        self.assertEqual((bundled_radio['version'], live_radio['version']), ('1.31', '1.33'))
+        self.assertEqual((bundled_radio['version'], live_radio['version']), ('1.31', '1.34'))
         for key in ('id', 'name', 'tamilName', 'packageName'):
             self.assertEqual(bundled_radio[key], live_radio[key])
         source=(ROOT/'tamilanstore/src/main/java/com/universalrp/tamilanstore/LiveCatalog.kt').read_text()
@@ -343,6 +343,10 @@ class GalleryCatalogTest(unittest.TestCase):
         sms.update(version="1.1.27", size=receipt["bytes"], sha256=receipt["sha256"],
                    url=sms["url"].replace("1.1.26", "1.1.27"),
                    releaseUrl=sms["releaseUrl"].replace("1.1.26", "1.1.27"))
+        radio = next(a for a in expected if a["id"] == "radio")
+        receipt = json.loads((ROOT/"docs/ramesh-radio-v1.34-publication-receipt.json").read_text())
+        radio.update(version=receipt["version"], size=receipt["bytes"], sha256=receipt["sha256"],
+                     url=receipt["url"], releaseUrl=receipt["release_url"])
         self.assertEqual(expected, live["apps"])
         self.assertEqual(live["apps"][-1]["version"], "0.10")
         self.assertEqual(live["apps"][-1]["sha256"], "38b8de1fa0971165ba1f249b37194e2e6974f7bd32824fb7c9cb1b3982e6e934")
