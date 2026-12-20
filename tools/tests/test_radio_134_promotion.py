@@ -10,6 +10,10 @@ module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
 class RadioPromotionTest(unittest.TestCase):
+    def test_live_pages_verifies_exact_release_bytes(self):
+        source = (ROOT / 'tools/verify_live_three_releases.py').read_text()
+        self.assertIn("checks.append(('Ramesh-Radio-v1.34.apk', json.loads((ROOT/'docs/ramesh-radio-v1.34-publication-receipt.json').read_text())))", source)
+
     def test_exact_candidate_and_safe_dispatch(self):
         import json
         pin = module.PIN
