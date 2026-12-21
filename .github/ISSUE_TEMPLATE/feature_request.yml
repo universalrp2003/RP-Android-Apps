@@ -1,0 +1,31 @@
+name: Feature request
+description: Suggest an improvement for an existing app.
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: input
+    id: app
+    attributes:
+      label: Which app?
+      placeholder: "e.g. Elderly Launcher"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+      description: "Describe the situation (Tamil or English is fine), not only the solution."
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Your idea
+      description: "What should the app do differently? Mention Tamil and English wording if you already have it in mind."
+    validations:
+      required: true
+  - type: textarea
+    id: alternative
+    attributes:
+      label: Workaround you use now
+      render: text
