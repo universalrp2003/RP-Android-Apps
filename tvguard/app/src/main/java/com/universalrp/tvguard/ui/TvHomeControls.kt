@@ -47,12 +47,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private data class HomeBluetoothDevice(val id: String, val name: String, val connectedAudio: Boolean, val paired: Boolean)
+private data class HomeBluetoothDevice(val id: String, val name: String, val connectedAudio: Boolean, val connectedLink: Boolean, val paired: Boolean)
 
 /** Explicit, ephemeral discovery: no device addresses leave memory or enter the report. */
 @SuppressLint("MissingPermission")
 @Composable
-internal fun TvHomeControls(context: Context) {
+internal fun TvHomeControls(context: Context, onRecent: () -> Unit) {
     val app = remember { context.applicationContext }
     val adapter = remember { (app.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter }
     val scope = rememberCoroutineScope()
@@ -62,6 +62,9 @@ internal fun TvHomeControls(context: Context) {
     var discovering by remember { mutableStateOf(false) }
     val seen = remember { mutableMapOf<String, BluetoothDevice>() }
     val audio = remember { mutableSetOf<String>() }
+    // ACL events indicate a connection observed while this screen is active; they are not
+    // a complete initial inventory, particularly for a remote already connected at startup.
+    val connectedLinks = remember { mutableSetOf<String>() }
     val profiles = remember { mutableMapOf<Int, BluetoothProfile>() }
     var active by remember { mutableStateOf(true) }
     val required = remember {
@@ -74,9 +77,9 @@ internal fun TvHomeControls(context: Context) {
         val paired = try { adapter?.bondedDevices.orEmpty() } catch (_: SecurityException) { emptySet() }
         val all = (paired + seen.values).distinctBy { it.address }
         devices = all.mapNotNull { device ->
-            try { HomeBluetoothDevice(device.address, device.name?.takeIf { it.isNotBlank() } ?: app.getString(R.string.home_bt_unnamed), device.address in audio, device.bondState == BluetoothDevice.BOND_BONDED) }
+            try { HomeBluetoothDevice(device.address, device.name?.takeIf { it.isNotBlank() } ?: app.getString(R.string.home_bt_unnamed), device.address in audio, device.address in connectedLinks, device.bondState == BluetoothDevice.BOND_BONDED) }
             catch (_: SecurityException) { null }
-        }.sortedWith(compareByDescending<HomeBluetoothDevice> { it.connectedAudio }.thenByDescending { it.paired }.thenBy { it.name.lowercase() }).take(30)
+        }.sortedWith(compareByDescending<HomeBluetoothDevice> { it.connectedAudio || it.connectedLink }.thenByDescending { it.paired }.thenBy { it.name.lowercase() }).take(30)
     }
     val listener = remember {
         object : BluetoothProfile.ServiceListener {
@@ -96,7 +99,7 @@ internal fun TvHomeControls(context: Context) {
         if (!allowed()) { notice = R.string.home_bt_permission; return }
         try {
             if (adapter == null) { notice = R.string.home_bt_unsupported; return }
-            if (!adapter.isEnabled) { seen.clear(); audio.clear(); devices = emptyList(); notice = R.string.home_bt_off; return }
+            if (!adapter.isEnabled) { seen.clear(); audio.clear(); connectedLinks.clear(); devices = emptyList(); notice = R.string.home_bt_off; return }
             adapter.bondedDevices.forEach { seen[it.address] = it }
             audio.clear()
             profiles.values.flatMap { it.connectedDevices }.forEach { audio.add(it.address); seen[it.address] = it }
@@ -127,6 +130,16 @@ internal fun TvHomeControls(context: Context) {
                         @Suppress("DEPRECATION") val device = intent.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE)
                         try { if (device != null && allowed() && seen.size < 100) { seen[device.address] = device; update() } } catch (_: SecurityException) { }
                     }
+                    BluetoothDevice.ACTION_ACL_CONNECTED, BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
+                        @Suppress("DEPRECATION") val device = intent.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE)
+                        try {
+                            if (device != null && allowed()) {
+                                if (intent.action == BluetoothDevice.ACTION_ACL_CONNECTED) { connectedLinks.add(device.address); seen[device.address] = device }
+                                else connectedLinks.remove(device.address)
+                                refresh()
+                            }
+                        } catch (_: SecurityException) { notice = R.string.home_bt_permission }
+                    }
                     BluetoothAdapter.ACTION_DISCOVERY_FINISHED -> { discovering = false; notice = R.string.home_bt_partial; update() }
                     BluetoothAdapter.ACTION_STATE_CHANGED, BluetoothDevice.ACTION_BOND_STATE_CHANGED,
                     BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED, BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED -> refresh()
@@ -135,6 +148,7 @@ internal fun TvHomeControls(context: Context) {
         }
         val filter = IntentFilter().apply {
             addAction(BluetoothDevice.ACTION_FOUND); addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
+            addAction(BluetoothDevice.ACTION_ACL_CONNECTED); addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
             addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED); addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
             addAction(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED); addAction(BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED)
         }
@@ -164,11 +178,18 @@ internal fun TvHomeControls(context: Context) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Default.Bluetooth, contentDescription = null, tint = Color(0xFF38BDF8), modifier = Modifier.size(22.dp))
             Text(stringResource(R.string.home_bt_title), color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            TvFocusButton(stringResource(R.string.recent_button), onRecent, modifier = Modifier.testTag("home-recents"))
             TvFocusButton(stringResource(R.string.home_bt_refresh), { requestOrRefresh() }, modifier = Modifier.testTag("home-bt-refresh"))
             TvFocusButton(stringResource(if (discovering) R.string.home_bt_scanning_button else R.string.home_bt_scan), { scan() }, modifier = Modifier.testTag("home-bt-scan"))
             TvFocusButton(stringResource(R.string.home_bt_settings), {
-                try { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                catch (_: Exception) { Toast.makeText(app, R.string.care_settings_unavailable, Toast.LENGTH_SHORT).show() }
+                val opened = try { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }
+                    catch (_: Exception) { false }
+                if (!opened) {
+                    try {
+                        context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        Toast.makeText(app, R.string.home_bt_open_general, Toast.LENGTH_LONG).show()
+                    } catch (_: Exception) { Toast.makeText(app, R.string.care_settings_unavailable, Toast.LENGTH_LONG).show() }
+                }
             })
             Icon(Icons.Default.Refresh, contentDescription = null, tint = Color(0xFF38BDF8), modifier = Modifier.size(20.dp))
             TvFocusButton(stringResource(R.string.home_restart), { pendingPower = "restart" }, modifier = Modifier.testTag("home-restart"))
@@ -181,9 +202,9 @@ internal fun TvHomeControls(context: Context) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(devices, key = { it.id }) { device ->
                     Row(Modifier.background(Color(0xFF1E3045), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Bluetooth, contentDescription = null, tint = if (device.connectedAudio) Color(0xFF6EE7B7) else Color.LightGray, modifier = Modifier.size(15.dp))
-                        Text(" ${device.name} · " + stringResource(if (device.connectedAudio) R.string.home_bt_connected_audio else if (device.paired) R.string.home_bt_paired_unknown else R.string.home_bt_found_unknown),
-                            color = if (device.connectedAudio) Color(0xFF6EE7B7) else Color.LightGray, fontSize = 12.sp)
+                        Icon(Icons.Default.Bluetooth, contentDescription = null, tint = if (device.connectedAudio || device.connectedLink) Color(0xFF6EE7B7) else Color.LightGray, modifier = Modifier.size(15.dp))
+                        Text(" ${device.name} · " + stringResource(if (device.connectedAudio) R.string.home_bt_connected_audio else if (device.connectedLink) R.string.home_bt_connected_link else if (device.paired) R.string.home_bt_paired_unknown else R.string.home_bt_found_unknown),
+                            color = if (device.connectedAudio || device.connectedLink) Color(0xFF6EE7B7) else Color.LightGray, fontSize = 12.sp)
                     }
                 }
             }

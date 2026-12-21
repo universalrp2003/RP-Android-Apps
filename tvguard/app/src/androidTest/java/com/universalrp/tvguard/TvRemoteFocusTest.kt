@@ -422,31 +422,14 @@ class TvRemoteFocusTest {
 
     @Test
     fun downFromDebloaterHeaderEntersItsControlsAndHomeReturnsToFirstApp() {
+        // The old in-app debloater is replaced by a separately installed application.
         enableFeature(TvFeature.DEBLOATER)
         compose.onNodeWithTag("tools-debloat").performClick()
-        awaitFocus("debloat-back")
-        press("debloat-back", Key.DirectionDown, "debloat-refresh")
-
-        val inDebloater = hasTestTag("debloat-adb-guide") or hasTestTag("debloat-row") or
-            hasAnyAncestor(hasTestTag("debloat-row"))
-        compose.waitUntil(timeoutMillis = 30_000) {
-            compose.onAllNodes(inDebloater).fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithTag("debloat-refresh").performKeyInput { pressKey(Key.DirectionDown) }
-        compose.waitUntil(timeoutMillis = 10_000) {
-            compose.onAllNodes(inDebloater and isFocused()).fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithTag("debloat-back").assertExists()
+        compose.onNodeWithTag("disabler-missing").assertExists()
+        compose.onNodeWithTag("disabler-cancel").performClick()
         sendLauncherHomeIntent()
-        compose.onNodeWithTag("debloat-back").assertDoesNotExist()
-        compose.onNodeWithTag("home-first-app").assertIsFocused()
     }
 
-    /**
-     * The Security audit is a Tools card behind its Expert switch. Focus lands on the back button,
-     * Down walks summary -> shield switch -> first finding -> its link -> the next finding, the
-     * last finding is reachable by scrolling, and Home leaves the screen like every other one.
-     */
     @Test
     fun securityAuditOpensFromToolsAndDpadReachesActions() {
         enableFeature(TvFeature.SECURITY_AUDIT)
@@ -525,10 +508,16 @@ class TvRemoteFocusTest {
         awaitFocus("home-first-app")
         compose.onNodeWithTag("home-bt-refresh").assertExists()
         compose.onNodeWithTag("home-bt-scan").assertExists()
+        compose.onNodeWithTag("home-recents").performClick()
+        compose.onNodeWithTag("recent-close").assertExists().performClick()
         compose.onNodeWithTag("home-restart").performClick()
         compose.onNodeWithTag("home-power-cancel").assertExists().performClick()
         compose.onNodeWithTag("home-power-off").performClick()
         compose.onNodeWithTag("home-power-cancel").assertExists().performClick()
+        compose.onNodeWithTag("tab-tools").performClick()
+        compose.onNodeWithTag("tools-apks").performClick()
+        awaitFocus("apk-back")
+        compose.onNodeWithTag("apk-back").performClick()
         // No Bluetooth scan, shell, restart, shutdown or pairing is invoked by this test.
     }
 

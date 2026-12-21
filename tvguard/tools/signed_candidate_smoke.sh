@@ -76,6 +76,7 @@ adb shell am instrument -w -r -e class com.universalrp.tvguard.DownloadsPreviewT
 python3 tvguard/tools/verify_instrumentation.py "$work/downloads-preview.log" \
   --class-name com.universalrp.tvguard.DownloadsPreviewTest \
   --test listsOnlyDirectRegularFilesAndRequiresExplicitDeletion \
+  --test apkScanIsBoundedToRealAccessibleFiles \
   --test rejectsChangedOrReplacedFileAndPathsOutsideFolder
 
 # Check the platform internal storage API against the running exact candidate.

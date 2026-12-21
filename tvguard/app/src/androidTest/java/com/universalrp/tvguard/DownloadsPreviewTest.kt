@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import android.content.Context
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.universalrp.tvguard.care.DownloadsPreview
+import com.universalrp.tvguard.ui.ApkScanner
 import java.io.File
 import org.junit.After
 import org.junit.Assert.*
@@ -35,6 +36,21 @@ class DownloadsPreviewTest {
         assertTrue(keep.exists()); assertTrue(target.exists())
         assertTrue(DownloadsPreview.delete(folder, result.files.single()))
         assertFalse(keep.exists()); assertTrue(target.exists()); assertTrue(nested.exists())
+    }
+
+    @Test fun apkScanIsBoundedToRealAccessibleFiles() {
+        val nested = File(folder, "nested").apply { mkdirs() }
+        val apk = File(nested, "test.APK").apply { writeText("synthetic") }
+        File(nested, "other.txt").writeText("not an APK")
+        val outside = File(base, "outside.apk").apply { writeText("outside") }
+        Os.symlink(outside.path, File(folder, "link.apk").path)
+        File(folder, "Android/data").mkdirs()
+        val scan = ApkScanner.scan(folder)
+        assertEquals(listOf(apk.canonicalPath), scan.files.map { it.canonicalPath })
+        assertTrue(scan.incomplete)
+        assertTrue(ApkScanner.validFile(folder, apk))
+        assertFalse(ApkScanner.validFile(folder, outside))
+        assertFalse(ApkScanner.validFile(folder, File(folder, "link.apk")))
     }
 
     @Test fun rejectsChangedOrReplacedFileAndPathsOutsideFolder() {

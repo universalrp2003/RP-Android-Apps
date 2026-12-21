@@ -21,7 +21,7 @@
   ],
   "facts": {
     "schema": "rp-crypto-posture/1",
-    "kotlin_files_scanned": 816,
+    "kotlin_files_scanned": 818,
     "module_count": 25,
     "min_sdk_values": {
       "26": [
