@@ -6,9 +6,6 @@ plugins {
 }
 
 android {
-    sourceSets.getByName("main").java.srcDir(
-        rootProject.file("shared/src/main/java/com/universalrp/updates"),
-    )
     namespace = "com.universalrp.launcher"
     testBuildType = "release"
 
@@ -44,6 +41,7 @@ dependencies {
     // Versions live in gradle/libs.versions.toml (pilot module; see test_version_catalog.py).
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 
+    implementation(project(":shared"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)

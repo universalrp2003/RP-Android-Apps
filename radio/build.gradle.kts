@@ -8,7 +8,6 @@ plugins {
 // Same stable CI keystore as the other modules, so every APK keeps one signature.
 
 android {
-    sourceSets.getByName("main").java.srcDir(rootProject.file("shared/src/main/java"))
     namespace = "com.universalrp.tamilnadufm"
 
     defaultConfig {
@@ -25,6 +24,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":shared"))
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
     testImplementation(libs.junit)

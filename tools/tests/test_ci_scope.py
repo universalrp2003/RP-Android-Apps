@@ -176,7 +176,12 @@ class WorkflowGuardTest(unittest.TestCase):
                          "a module was added or removed: update APP_FOLDERS in tools/ci_scope.py")
         ignored = load("build-apk.yml")[True]["push"]["paths-ignore"]
         for folder in ci_scope.APP_FOLDERS:
-            self.assertEqual(f"{folder}/**" in ignored, folder not in ci_scope.BUILD_APK_FOLDERS, folder)
+            self.assertEqual(
+                f"{folder}/**" in ignored,
+                folder not in ci_scope.BUILD_APK_FOLDERS
+                and folder not in ci_scope.SHARED_LIBRARY_FOLDERS,
+                folder,
+            )
         self.assertEqual(tuple(sorted(select_build_apps.APPS)), ci_scope.BUILD_APK_FOLDERS)
         self.assertNotIn("shared/**", ignored)
         # The PulseEQ publish commits edit only AGENTS.md, docs/ and releases/: one must stay a trigger.

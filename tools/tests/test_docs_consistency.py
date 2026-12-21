@@ -64,6 +64,9 @@ class ModuleMapTest(unittest.TestCase):
         for name, build_file in sorted(self.modules.items()):
             with self.subTest(module=name):
                 self.assertTrue(build_file.is_file(), f"{name} -> {build_file} does not exist")
+                build_text = build_file.read_text(encoding="utf-8")
+                if "android.library" in build_text:
+                    continue  # library module (:shared): no applicationId by design
                 ids = installed_application_ids(build_file)
                 self.assertTrue(ids, f"{name} has no applicationId")
                 documented = [i for i in ids if i in self.contributing]

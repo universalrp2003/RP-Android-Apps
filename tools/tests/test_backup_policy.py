@@ -86,6 +86,9 @@ class BackupPolicyTest(unittest.TestCase):
             for p in ROOT.glob("*/src/main/AndroidManifest.xml")
         }
         found |= {str(p.relative_to(ROOT)) for p in ROOT.glob("*/*/src/main/AndroidManifest.xml")}
+        # :shared is a library, not an installable APK: its (empty) manifest
+        # merges into consuming apps, whose own manifests carry allowBackup.
+        found.discard("shared/src/main/AndroidManifest.xml")
         missing = sorted(found - set(SHIPPING_MANIFESTS))
         self.assertEqual(missing, [], f"add these manifests to SHIPPING_MANIFESTS: {missing}")
 

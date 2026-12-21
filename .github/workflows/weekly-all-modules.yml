@@ -114,6 +114,7 @@ jobs:
             :voiceengine:testDebugUnitTest :voiceengine:assembleDebug \
             :announcer:testDebugUnitTest :announcer:assembleDebug \
             :speechengine:testDebugUnitTest :speechengine:assembleDebug \
+            :shared:testDebugUnitTest :shared:assembleDebug \
             --continue --no-daemon --stacktrace 2>&1 | tee weekly-build.log
 
       # Annotations, not just the step summary: raw job logs cannot be fetched
