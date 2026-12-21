@@ -65,12 +65,14 @@ Requirements: JDK 17, Android SDK (compileSdk 36), NDK 27 for the apps that pack
 Gradle is provided by the committed wrapper (Gradle 8.14.3).
 
 Dependency and plugin versions live in `gradle/libs.versions.toml`. The root plugins,
-`:launcher`, and the four Build APK modules (`:cleaner`, `:radio`, `:equalizer`,
-`:vocalremover`) are migrated to catalog accessors (`libs.…`), guarded by
-`tools/tests/test_version_catalog.py`; the other modules still declare literal versions and
+`:launcher`, the four Build APK modules (`:cleaner`, `:radio`, `:equalizer`, `:vocalremover`)
+and `:secretmessage`, `:oorarivippu`, `:smsguard`, `:voicenotes`, `:expensetracker`,
+`:vasanthi`, `:podcast` are migrated to catalog accessors (`libs.…`), guarded by
+`tools/tests/test_version_catalog.py`; the remaining modules still declare literal versions and
 migrate in batches, each batch verified by the weekly all-modules workflow. In a migrated file,
-never reintroduce a literal version (the one pinned exception is vocalremover's JNA `@aar`
-notation, allowlisted in that test).
+never reintroduce a literal version: the exact exceptions (vocalremover's JNA `@aar`, smsguard
+WorkManager 2.10.1, expensetracker/vasanthi activity-compose 1.9.3, secretmessage fragment-ktx
+1.6.2) are allowlisted in that test as version-alignment debt to settle in dedicated upgrades.
 
 ```sh
 # One app, the way CI does it

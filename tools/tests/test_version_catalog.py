@@ -3,16 +3,20 @@
 Versions used to be copied as literals into every module's build file, so a bump
 meant editing ~25 files and drifting was invisible until a build broke. The
 catalog in gradle/libs.versions.toml is the single source for migrated files:
-root plugins, :launcher, and the four Build APK modules (:cleaner, :radio,
-:equalizer, :vocalremover). Other modules migrate in later batches, each
-verified by the weekly all-modules workflow. These tests pin the discipline
-in both directions:
+root plugins, :launcher, the four Build APK modules (:cleaner, :radio,
+:equalizer, :vocalremover), and :secretmessage, :oorarivippu, :smsguard,
+:voicenotes, :expensetracker, :vasanthi, :podcast. The remaining modules
+migrate in later batches, each verified by the weekly all-modules workflow.
+These tests pin the discipline in both directions:
 
 * every `libs.*` accessor referenced by a migrated file exists in the catalog;
 * every catalog entry is actually used by a migrated file (no dead entries);
-* migrated files contain no literal dependency coordinates — with exactly one
-  pinned exception, vocalremover's JNA `@aar` notation, which has no proven
-  catalog equivalent yet;
+* migrated files contain no literal dependency coordinates — except the exact
+  allowlist below: JNA's `@aar` notation (no proven catalog equivalent yet) and
+  three version-alignment debts (smsguard WorkManager 2.10.1 vs catalog 2.10.0;
+  expensetracker/vasanthi activity-compose 1.9.3 vs catalog 1.10.1;
+  secretmessage fragment-ktx 1.6.2 vs catalog 1.8.6) to be aligned in
+  dedicated upgrade PRs, never silently inside a migration batch;
 * catalog libraries reference [versions] instead of inline version strings,
   except the pinned BOM-managed set whose version comes from the Compose BOM.
 
@@ -34,11 +38,24 @@ MIGRATED_MODULES = {
     "radio": ROOT / "radio/build.gradle.kts",
     "equalizer": ROOT / "equalizer/build.gradle.kts",
     "vocalremover": ROOT / "vocalremover/build.gradle.kts",
+    "secretmessage": ROOT / "secretmessage/product/build.gradle.kts",
+    "oorarivippu": ROOT / "oorarivippu/build.gradle.kts",
+    "smsguard": ROOT / "smsguard/build.gradle.kts",
+    "voicenotes": ROOT / "voicenotes/build.gradle.kts",
+    "expensetracker": ROOT / "expensetracker/build.gradle.kts",
+    "vasanthi": ROOT / "vasanthi/build.gradle.kts",
+    "podcast": ROOT / "podcast/build.gradle.kts",
 }
 
-# The one literal coordinate allowed in a migrated file, pinned exactly so it
-# cannot quietly grow: JNA keeps its "@aar" artifact-forcing notation.
-ALLOWLISTED_LITERALS = {"net.java.dev.jna:jna:5.14.0@aar"}
+# The exact literal coordinates allowed in migrated files, pinned so the set
+# cannot quietly grow. Each is alignment debt with a named owner decision
+# pending (see module docstring), not a permanent pattern to copy.
+ALLOWLISTED_LITERALS = {
+    "net.java.dev.jna:jna:5.14.0@aar",
+    "androidx.work:work-runtime-ktx:2.10.1",
+    "androidx.activity:activity-compose:1.9.3",
+    "androidx.fragment:fragment-ktx:1.6.2",
+}
 
 ACCESSOR = re.compile(r"libs\.((?:[a-z][a-z0-9]*\.)*[a-z][a-z0-9]*)")
 LITERAL_COORDINATE = re.compile(r'"([a-z][\w.-]*:[\w.-]+(?::[0-9][^"\s]*)?)"')
@@ -90,7 +107,9 @@ class VersionCatalogTest(unittest.TestCase):
         # Compose BOM-managed libraries intentionally carry no version: the
         # platform(libs.androidx.compose.bom) line supplies it. Any other
         # versionless entry is a mistake this test exists to catch.
-        bom_managed = {"androidx-compose-ui", "androidx-compose-material3",
+        bom_managed = {"androidx-compose-foundation", "androidx-compose-runtime",
+                       "androidx-compose-ui", "androidx-compose-ui-graphics",
+                       "androidx-compose-material3",
                        "androidx-compose-material-icons-extended",
                        "androidx-compose-ui-tooling", "androidx-compose-ui-tooling-preview"}
         for section in ("libraries", "plugins"):

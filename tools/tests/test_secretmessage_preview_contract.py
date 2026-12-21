@@ -144,7 +144,13 @@ class SecretMessagePreviewContractTest(unittest.TestCase):
         self.assertIn("BIOMETRIC_WEAK or DEVICE_CREDENTIAL", policy)
         self.assertIn("BIOMETRIC_STRONG or DEVICE_CREDENTIAL", policy)
         build = read(MODULE / "build.gradle.kts")
-        self.assertIn('"androidx.biometric:biometric:1.1.0"', build)
+        # Biometric 1.1.0 is pinned in the version catalog; the build file
+        # references it by accessor and must not carry the literal coordinate.
+        self.assertIn("libs.androidx.biometric", build)
+        self.assertNotIn("androidx.biometric:biometric:", build)
+        catalog = read(ROOT / "gradle/libs.versions.toml")
+        self.assertIn('androidx-biometric = { group = "androidx.biometric", name = "biometric", version.ref = "androidx-biometric" }', catalog)
+        self.assertIn('androidx-biometric = "1.1.0"', catalog)
 
     def test_whisperpad_product_modules_are_present(self):
         expected = {
