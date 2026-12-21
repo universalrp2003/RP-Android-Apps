@@ -3,8 +3,6 @@ import org.gradle.api.JavaVersion
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.configure
-import org.gradle.kotlin.dsl.create
-import org.gradle.kotlin.dsl.getByName
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension
 
@@ -50,8 +48,8 @@ class RpAndroidApplicationConventionPlugin : Plugin<Project> {
                 targetSdk = 36
             }
             compileOptions {
-                sourceCompatibility = JavaVersionCompat.VERSION_17
-                targetCompatibility = JavaVersionCompat.VERSION_17
+                sourceCompatibility = JavaVersion.VERSION_17
+                targetCompatibility = JavaVersion.VERSION_17
             }
             lint {
                 textReport = true
@@ -59,24 +57,27 @@ class RpAndroidApplicationConventionPlugin : Plugin<Project> {
             }
             signingConfigs {
                 if (signerAvailable) {
-                    create("owner") {
-                        storeFile = keystore
-                        storePassword = password
-                        keyAlias = "cleansweep"
-                        keyPassword = password
-                        storeType = "PKCS12"
+                    // Explicit parameter: create's Action lambda has no
+                    // receiver in compiled plugin code.
+                    create("owner") { sc ->
+                        sc.storeFile = keystore
+                        sc.storePassword = password
+                        sc.keyAlias = "cleansweep"
+                        sc.keyPassword = password
+                        sc.storeType = "PKCS12"
                     }
                 }
             }
+            val ownerSigningConfig = signingConfigs.findByName("owner")
+            val debugSigningConfig = signingConfigs.getByName("debug")
             buildTypes {
-                getByName("debug") {
-                    signingConfig = signingConfigs.findByName("owner")
-                        ?: signingConfigs.getByName("debug")
+                named("debug") { bt ->
+                    bt.signingConfig = ownerSigningConfig ?: debugSigningConfig
                 }
-                getByName("release") {
-                    signingConfig = signingConfigs.findByName("owner")
-                    isMinifyEnabled = false
-                    isDebuggable = false
+                named("release") { bt ->
+                    bt.signingConfig = ownerSigningConfig
+                    bt.isMinifyEnabled = false
+                    bt.isDebuggable = false
                 }
             }
         }
