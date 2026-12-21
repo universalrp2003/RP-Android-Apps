@@ -54,7 +54,8 @@ private data class HomeBluetoothDevice(val id: String, val name: String, val con
 @Composable
 internal fun TvHomeControls(context: Context, onRecent: () -> Unit) {
     val app = remember { context.applicationContext }
-    val adapter = remember { (app.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter }
+    val manager = remember { app.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager }
+    val adapter = remember { manager?.adapter }
     val scope = rememberCoroutineScope()
     var devices by remember { mutableStateOf<List<HomeBluetoothDevice>>(emptyList()) }
     var notice by remember { mutableIntStateOf(R.string.home_bt_initial) }
@@ -65,6 +66,7 @@ internal fun TvHomeControls(context: Context, onRecent: () -> Unit) {
     // ACL events indicate a connection observed while this screen is active; they are not
     // a complete initial inventory, particularly for a remote already connected at startup.
     val connectedLinks = remember { mutableSetOf<String>() }
+    val connectedGatt = remember { mutableSetOf<String>() }
     val profiles = remember { mutableMapOf<Int, BluetoothProfile>() }
     var active by remember { mutableStateOf(true) }
     val required = remember {
@@ -77,7 +79,7 @@ internal fun TvHomeControls(context: Context, onRecent: () -> Unit) {
         val paired = try { adapter?.bondedDevices.orEmpty() } catch (_: SecurityException) { emptySet() }
         val all = (paired + seen.values).distinctBy { it.address }
         devices = all.mapNotNull { device ->
-            try { HomeBluetoothDevice(device.address, device.name?.takeIf { it.isNotBlank() } ?: app.getString(R.string.home_bt_unnamed), device.address in audio, device.address in connectedLinks, device.bondState == BluetoothDevice.BOND_BONDED) }
+            try { HomeBluetoothDevice(device.address, device.name?.takeIf { it.isNotBlank() } ?: app.getString(R.string.home_bt_unnamed), device.address in audio, device.address in connectedLinks || device.address in connectedGatt, device.bondState == BluetoothDevice.BOND_BONDED) }
             catch (_: SecurityException) { null }
         }.sortedWith(compareByDescending<HomeBluetoothDevice> { it.connectedAudio || it.connectedLink }.thenByDescending { it.paired }.thenBy { it.name.lowercase() }).take(30)
     }
@@ -99,8 +101,15 @@ internal fun TvHomeControls(context: Context, onRecent: () -> Unit) {
         if (!allowed()) { notice = R.string.home_bt_permission; return }
         try {
             if (adapter == null) { notice = R.string.home_bt_unsupported; return }
-            if (!adapter.isEnabled) { seen.clear(); audio.clear(); connectedLinks.clear(); devices = emptyList(); notice = R.string.home_bt_off; return }
+            if (!adapter.isEnabled) { seen.clear(); audio.clear(); connectedLinks.clear(); connectedGatt.clear(); devices = emptyList(); notice = R.string.home_bt_off; return }
             adapter.bondedDevices.forEach { seen[it.address] = it }
+            // Public GATT/GATT_SERVER status can identify some already-connected BLE remotes.
+            // Classic HID and vendor-specific profiles may still be unreported.
+            connectedGatt.clear()
+            listOf(BluetoothProfile.GATT, BluetoothProfile.GATT_SERVER).forEach { profile ->
+                try { manager?.getConnectedDevices(profile)?.forEach { connectedGatt.add(it.address); seen[it.address] = it } }
+                catch (_: Exception) { /* Unsupported profiles are unknown, not disconnected. */ }
+            }
             audio.clear()
             profiles.values.flatMap { it.connectedDevices }.forEach { audio.add(it.address); seen[it.address] = it }
             listOf(BluetoothProfile.A2DP, BluetoothProfile.HEADSET).forEach { profile ->
