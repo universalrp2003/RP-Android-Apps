@@ -55,6 +55,9 @@ MIN_SDK = re.compile(r"minSdk\s*=\s*(\d+)")
 CONVENTION_PLUGIN_SOURCE = (
     ROOT / "build-logic/src/main/kotlin/RpAndroidApplicationConventionPlugin.kt"
 )
+LIBRARY_PLUGIN_SOURCE = (
+    ROOT / "build-logic/src/main/kotlin/RpAndroidLibraryConventionPlugin.kt"
+)
 OKHTTP = re.compile(r"com\.squareup\.okhttp3:okhttp:([0-9][^\"'\s]*)")
 CONSCRYPT = re.compile(r"org\.conscrypt:[A-Za-z0-9_.-]+:([0-9][^\"'\s]*)")
 
@@ -554,14 +557,16 @@ def derive() -> dict:
         match = MIN_SDK.search(text)
         if match:
             value = match.group(1)
-        elif "libs.plugins.rp.application" in text:
-            # Migrated to the build-logic convention plugin: the minSdk
-            # default lives in the plugin source, fail closed if absent.
-            if not CONVENTION_PLUGIN_SOURCE.exists():
+        elif "libs.plugins.rp.application" in text or "libs.plugins.rp.library" in text:
+            # Migrated to a build-logic convention plugin: the minSdk
+            # default lives in the matching plugin source, fail closed if absent.
+            source = (LIBRARY_PLUGIN_SOURCE if "libs.plugins.rp.library" in text
+                      else CONVENTION_PLUGIN_SOURCE)
+            if not source.exists():
                 raise SystemExit(
                     f"FAIL CLOSED: module {name} uses the convention plugin but its "
-                    f"source is missing at {CONVENTION_PLUGIN_SOURCE}")
-            plugin_match = MIN_SDK.search(CONVENTION_PLUGIN_SOURCE.read_text(encoding="utf-8"))
+                    f"source is missing at {source}")
+            plugin_match = MIN_SDK.search(source.read_text(encoding="utf-8"))
             if not plugin_match:
                 raise SystemExit("FAIL CLOSED: convention plugin declares no minSdk default")
             value = plugin_match.group(1)

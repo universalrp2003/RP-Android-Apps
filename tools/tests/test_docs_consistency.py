@@ -65,7 +65,7 @@ class ModuleMapTest(unittest.TestCase):
             with self.subTest(module=name):
                 self.assertTrue(build_file.is_file(), f"{name} -> {build_file} does not exist")
                 build_text = build_file.read_text(encoding="utf-8")
-                if "android.library" in build_text:
+                if "android.library" in build_text or "libs.plugins.rp.library" in build_text:
                     continue  # library module (:shared): no applicationId by design
                 ids = installed_application_ids(build_file)
                 self.assertTrue(ids, f"{name} has no applicationId")

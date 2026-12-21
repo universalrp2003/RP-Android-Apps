@@ -72,7 +72,7 @@ class SharedModuleTest(unittest.TestCase):
 
     def test_shared_is_a_catalog_driven_library(self):
         text = SHARED_BUILD.read_text(encoding="utf-8")
-        self.assertIn("libs.plugins.android.library", text)
+        self.assertIn("libs.plugins.rp.library", text)
         self.assertIn('namespace = "com.universalrp.shared"', text)
 
     def test_consumers_depend_without_injection(self):

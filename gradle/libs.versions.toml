@@ -137,3 +137,4 @@ kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "ko
 # Versionless: provided by the included build in build-logic/ (see
 # tools/tests/test_convention_plugin.py for the migration guard).
 rp-application = { id = "rp.android.application" }
+rp-library = { id = "rp.android.library" }

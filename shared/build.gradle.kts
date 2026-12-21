@@ -1,5 +1,6 @@
 plugins {
-    alias(libs.plugins.android.library)
+    // Shared SDK/lint conventions live in build-logic (rp.android.library).
+    alias(libs.plugins.rp.library)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 }
@@ -13,21 +14,9 @@ plugins {
 // package at build time are unaffected.
 android {
     namespace = "com.universalrp.shared"
-    compileSdk = 36
-
-    defaultConfig {
-        minSdk = 26
-    }
 
     buildFeatures {
         compose = true
-    }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-    kotlinOptions {
-        jvmTarget = "17"
     }
 }
 

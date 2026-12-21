@@ -28,5 +28,9 @@ gradlePlugin {
             id = "rp.android.application"
             implementationClass = "RpAndroidApplicationConventionPlugin"
         }
+        create("rpAndroidLibrary") {
+            id = "rp.android.library"
+            implementationClass = "RpAndroidLibraryConventionPlugin"
+        }
     }
 }
