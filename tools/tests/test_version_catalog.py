@@ -1,17 +1,22 @@
-"""Source contracts for the version catalog pilot (root plugins + :launcher).
+"""Source contracts for the version catalog (root plugins + migrated modules).
 
 Versions used to be copied as literals into every module's build file, so a bump
 meant editing ~25 files and drifting was invisible until a build broke. The
-catalog in gradle/libs.versions.toml is the single source for migrated files.
-These tests pin the pilot's discipline in both directions:
+catalog in gradle/libs.versions.toml is the single source for migrated files:
+root plugins, :launcher, and the four Build APK modules (:cleaner, :radio,
+:equalizer, :vocalremover). Other modules migrate in later batches, each
+verified by the weekly all-modules workflow. These tests pin the discipline
+in both directions:
 
 * every `libs.*` accessor referenced by a migrated file exists in the catalog;
 * every catalog entry is actually used by a migrated file (no dead entries);
-* migrated files contain no literal dependency coordinates or plugin versions;
-* catalog libraries reference [versions] instead of inline version strings.
+* migrated files contain no literal dependency coordinates — with exactly one
+  pinned exception, vocalremover's JNA `@aar` notation, which has no proven
+  catalog equivalent yet;
+* catalog libraries reference [versions] instead of inline version strings,
+  except the pinned BOM-managed set whose version comes from the Compose BOM.
 
-Other modules migrate in later batches, each verified by the weekly
-all-modules workflow; widening this test is part of widening the pilot.
+Widening MIGRATED_MODULES is part of widening a migration batch.
 """
 
 import pathlib
@@ -22,29 +27,59 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CATALOG = ROOT / "gradle/libs.versions.toml"
 ROOT_BUILD = ROOT / "build.gradle.kts"
-PILOT_BUILD = ROOT / "launcher/build.gradle.kts"
+
+MIGRATED_MODULES = {
+    "launcher": ROOT / "launcher/build.gradle.kts",
+    "cleaner": ROOT / "cleaner/build.gradle.kts",
+    "radio": ROOT / "radio/build.gradle.kts",
+    "equalizer": ROOT / "equalizer/build.gradle.kts",
+    "vocalremover": ROOT / "vocalremover/build.gradle.kts",
+}
+
+# The one literal coordinate allowed in a migrated file, pinned exactly so it
+# cannot quietly grow: JNA keeps its "@aar" artifact-forcing notation.
+ALLOWLISTED_LITERALS = {"net.java.dev.jna:jna:5.14.0@aar"}
 
 ACCESSOR = re.compile(r"libs\.((?:[a-z][a-z0-9]*\.)*[a-z][a-z0-9]*)")
+LITERAL_COORDINATE = re.compile(r'"([a-z][\w.-]*:[\w.-]+(?::[0-9][^"\s]*)?)"')
+DEPENDENCY_LINE = re.compile(
+    r"\b(implementation|testImplementation|androidTestImplementation|debugImplementation|"
+    r"releaseImplementation|coreLibraryDesugaring|api|compileOnly|runtimeOnly|kapt|ksp)\b")
 
 
 def catalog():
     return tomllib.loads(CATALOG.read_text(encoding="utf-8"))
 
 
+def code_only(build_path):
+    """Build file text with Kotlin line comments stripped.
+
+    Prevents prose like "gradle/libs.versions.toml" in a comment from being
+    mistaken for a catalog accessor, and commented-out coordinates from
+    counting as literals.
+    """
+    return "\n".join(line.split("//", 1)[0]
+                     for line in build_path.read_text(encoding="utf-8").splitlines())
+
+
 def referenced(build_path):
     """(library aliases, plugin aliases) referenced as libs.* in a build file."""
     libraries, plugins = set(), set()
-    # Strip Kotlin line comments first, so prose like "gradle/libs.versions.toml"
-    # in a comment is not mistaken for a catalog accessor.
-    code = "\n".join(line.split("//", 1)[0]
-                     for line in build_path.read_text(encoding="utf-8").splitlines())
-    for dotted in ACCESSOR.findall(code):
+    for dotted in ACCESSOR.findall(code_only(build_path)):
         alias = dotted.replace(".", "-")
         if alias.startswith("plugins-"):
             plugins.add(alias[len("plugins-"):])
         else:
             libraries.add(alias)
     return libraries, plugins
+
+
+def literal_coordinates(build_path):
+    found = set()
+    for line in code_only(build_path).splitlines():
+        if DEPENDENCY_LINE.search(line):
+            found.update(LITERAL_COORDINATE.findall(line))
+    return found
 
 
 class VersionCatalogTest(unittest.TestCase):
@@ -78,19 +113,26 @@ class VersionCatalogTest(unittest.TestCase):
         root_text = ROOT_BUILD.read_text(encoding="utf-8")
         self.assertNotIn('version "', root_text, "root plugin versions must live in the catalog")
 
-    def test_pilot_module_accessors_match_the_catalog_exactly(self):
+    def test_migrated_accessors_match_the_catalog_exactly(self):
         data = catalog()
-        libraries, _ = referenced(PILOT_BUILD)
-        self.assertEqual(set(data.get("libraries", {})), libraries,
-                         ":launcher accessors and catalog [libraries] drifted apart")
+        used = set()
+        for module, build in MIGRATED_MODULES.items():
+            with self.subTest(module=module):
+                libraries, _ = referenced(build)
+                for alias in libraries:
+                    self.assertIn(alias, data.get("libraries", {}),
+                                  f"{module} references libs alias {alias!r} missing from the catalog")
+                used |= libraries
+        self.assertEqual(set(data.get("libraries", {})), used,
+                         "catalog [libraries] drifted from what migrated modules reference")
 
-    def test_pilot_module_has_no_literal_dependency_coordinates(self):
-        text = PILOT_BUILD.read_text(encoding="utf-8")
-        for alias, entry in catalog().get("libraries", {}).items():
-            coordinate = f"{entry['group']}:{entry['name']}"
-            with self.subTest(alias=alias):
-                self.assertIsNone(re.search(re.escape(coordinate) + r'[:"]', text),
-                                  f"{coordinate} must be referenced via libs.* in :launcher")
+    def test_migrated_modules_have_no_literal_coordinates_except_the_allowlist(self):
+        found = set()
+        for module, build in MIGRATED_MODULES.items():
+            with self.subTest(module=module):
+                found |= literal_coordinates(build)
+        self.assertEqual(ALLOWLISTED_LITERALS, found,
+                         "literal dependency coordinates in migrated modules drifted from the allowlist")
 
 
 if __name__ == "__main__":

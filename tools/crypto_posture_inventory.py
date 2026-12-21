@@ -22,6 +22,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import tomllib
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 INVENTORY = ROOT / "docs" / "crypto-posture-inventory.json"
@@ -53,6 +54,30 @@ PROJECT_DIR = re.compile(r'project\("(:[A-Za-z0-9_-]+)"\)\.projectDir = file\("(
 MIN_SDK = re.compile(r"minSdk\s*=\s*(\d+)")
 OKHTTP = re.compile(r"com\.squareup\.okhttp3:okhttp:([0-9][^\"'\s]*)")
 CONSCRYPT = re.compile(r"org\.conscrypt:[A-Za-z0-9_.-]+:([0-9][^\"'\s]*)")
+
+
+def catalog_library_versions() -> dict[str, str]:
+    """Resolved {coordinate: version} for libraries in gradle/libs.versions.toml.
+
+    Migrated modules reference libraries as `libs.*` accessors, so a literal scan
+    of their build files no longer sees any version. Versionless (BOM-managed)
+    entries are omitted; callers that require a version fail closed on absence.
+    """
+    path = ROOT / "gradle" / "libs.versions.toml"
+    if not path.exists():
+        return {}
+    parsed = tomllib.loads(path.read_text(encoding="utf-8"))
+    versions = parsed.get("versions", {})
+    resolved: dict[str, str] = {}
+    libraries = parsed.get("libraries", {})
+    for entry in libraries.values():
+        group, name = entry.get("group"), entry.get("name")
+        version = entry.get("version")
+        if isinstance(version, dict) and isinstance(version.get("ref"), str):
+            version = versions.get(version["ref"])
+        if group and name and isinstance(version, str):
+            resolved[f"{group}:{name}"] = version
+    return resolved
 
 # Keywords that would mean the app itself chooses TLS parameters. Each one being absent is a
 # recorded fact in the document, so the day one appears the document must be updated on purpose.
@@ -528,12 +553,29 @@ def derive() -> dict:
 
     pins: dict[str, list[str]] = {}
     conscrypt_pins: dict[str, list[str]] = {}
+    catalog_pins = catalog_library_versions()
     for name, directory in sorted(modules.items()):
         build = ROOT / directory / "build.gradle.kts"
         text = build.read_text(encoding="utf-8")
-        for version in sorted(set(OKHTTP.findall(text))):
+        okhttp_versions = set(OKHTTP.findall(text))
+        if re.search(r"\blibs\.okhttp\b", text):
+            version = catalog_pins.get("com.squareup.okhttp3:okhttp")
+            if not version:
+                raise SystemExit(
+                    "FAIL CLOSED: a module references libs.okhttp but the version catalog "
+                    "does not resolve com.squareup.okhttp3:okhttp to a version")
+            okhttp_versions.add(version)
+        for version in sorted(okhttp_versions):
             pins.setdefault(version, []).append(name)
-        for version in sorted(set(CONSCRYPT.findall(text))):
+        conscrypt_versions = set(CONSCRYPT.findall(text))
+        if re.search(r"\blibs\.(org\.)?conscrypt\b", text):
+            version = catalog_pins.get("org.conscrypt:conscrypt")
+            if not version:
+                raise SystemExit(
+                    "FAIL CLOSED: a module references a conscrypt catalog accessor but the "
+                    "version catalog does not resolve org.conscrypt:conscrypt to a version")
+            conscrypt_versions.add(version)
+        for version in sorted(conscrypt_versions):
             conscrypt_pins.setdefault(version, []).append(name)
 
     stacks = {key: list(count_pattern(files, pattern)) for key, pattern in HTTP_STACKS.items()}
