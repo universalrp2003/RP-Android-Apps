@@ -77,6 +77,7 @@ python3 tvguard/tools/verify_instrumentation.py "$work/downloads-preview.log" \
   --class-name com.universalrp.tvguard.DownloadsPreviewTest \
   --test listsOnlyDirectRegularFilesAndRequiresExplicitDeletion \
   --test apkScanIsBoundedToRealAccessibleFiles \
+  --test recentHistoryUsesOnlyKnownUnexpiredLauncherRecords \
   --test rejectsChangedOrReplacedFileAndPathsOutsideFolder
 
 # Check the platform internal storage API against the running exact candidate.
