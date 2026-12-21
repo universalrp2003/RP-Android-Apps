@@ -377,12 +377,12 @@ Visible process rows: %7$s</string>
     <string name="recent_empty">No recent launchable apps reported in the past seven days.</string>
     <string name="recent_partial">History is limited; recent apps may be missing.</string>
     <string name="recent_launch_failed">Could not open this app.</string>
-    <string name="disabler_missing_title">System App Disabler is not installed</string>
-    <string name="disabler_missing_explain">This is a separate app. TV Guard does not start it in the background. Open the official download page if you want to install it.</string>
+    <string name="disabler_missing_title">System App Disabler is unavailable</string>
+    <string name="disabler_missing_explain">The separate app may be missing, disabled, or unable to open. TV Guard does not start it in the background. Open the official download page if needed.</string>
     <string name="disabler_download">Open download page</string>
     <string name="tools_monitor_group">Diagnostics &amp; files</string>
     <string name="tools_apps_group">Apps, sharing &amp; security</string>
     <string name="tools_maintenance_group">Maintenance &amp; devices</string>
     <string name="disabler_version">Installed: %1$s · opens separately</string>
-    <string name="disabler_not_installed">Not installed · open download page</string>
+    <string name="disabler_not_installed">Not installed or status unavailable</string>
 </resources>
