@@ -1,25 +1,20 @@
 plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.kotlin.plugin.compose")
+    alias(libs.plugins.rp.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
 }
 
 // Match the established RP Ideas release signer so verified updates can be installed.
-val stableKeystore = rootProject.file("ci-keystore/release.p12")
-val releaseStorePassword = System.getenv("RP_RELEASE_KEYSTORE_PASSWORD")
 
 android {
     sourceSets.getByName("main").java.srcDir(rootProject.file("shared/src/main/java"))
     namespace = "com.oorarivippu.voiceannouncer"
-    compileSdk = 36
 
     testBuildType = "release"
 
     defaultConfig {
         applicationId = "com.oorarivippu.voiceannouncer"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        minSdk = 26
-        targetSdk = 36
         versionCode = 31
         versionName = "1.1.26"
         // Configured only after the separate family service passes its real HTTPS checks.
@@ -29,39 +24,13 @@ android {
         vectorDrawables.useSupportLibrary = true
     }
 
-    signingConfigs {
-        if (stableKeystore.exists() && !releaseStorePassword.isNullOrBlank()) {
-            create("stable") {
-                storeFile = stableKeystore
-                storePassword = releaseStorePassword
-                keyAlias = "cleansweep"
-                keyPassword = releaseStorePassword
-                storeType = "PKCS12"
-            }
-        }
-    }
-
     buildTypes {
-        release {
-            isMinifyEnabled = false
-            if (stableKeystore.exists() && !releaseStorePassword.isNullOrBlank()) signingConfig = signingConfigs.getByName("stable")
-        }
+        debug { signingConfig = signingConfigs.getByName("debug") }
     }
 
     buildFeatures {
         compose = true
         buildConfig = true
-    }
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    kotlin {
-        compilerOptions {
-            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
-        }
     }
 
     packaging {
@@ -70,8 +39,6 @@ android {
 
     lint {
         // Emit text + XML lint reports for CI diagnostics.
-        textReport = true
-        xmlReport = true
     }
 }
 

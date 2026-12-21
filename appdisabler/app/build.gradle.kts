@@ -1,13 +1,11 @@
 plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.kotlin.plugin.compose")
+    alias(libs.plugins.rp.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
 }
 
-val stableKeystore = rootProject.file("ci-keystore/release.p12")
-val releaseStorePassword = System.getenv("RP_RELEASE_KEYSTORE_PASSWORD")
 val requireStableSigner = providers.gradleProperty("appdisablerRequireStableSigner").orNull == "true"
-if (requireStableSigner && (!stableKeystore.exists() || releaseStorePassword.isNullOrBlank())) {
+if (requireStableSigner && android.signingConfigs.findByName("owner") == null) {
     throw GradleException("The stable System App Disabler signer is required for this candidate")
 }
 
@@ -16,48 +14,25 @@ android {
     // sourceSets.getByName("main").java.srcDir(rootProject.file("shared/src/main/java"))
 
     namespace = "com.universalrp.appdisabler"
-    compileSdk = 36
     testBuildType = providers.gradleProperty("appdisablerTestBuildType").orNull ?: "debug"
 
     defaultConfig {
         applicationId = "com.universalrp.appdisabler"
-        minSdk = 26
-        targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = 11
         versionName = "0.5.5"
         vectorDrawables.useSupportLibrary = true
     }
 
-    signingConfigs {
-        if (stableKeystore.exists() && !releaseStorePassword.isNullOrBlank()) {
-            create("stable") {
-                storeFile = stableKeystore
-                storePassword = releaseStorePassword
-                keyAlias = "cleansweep"
-                keyPassword = releaseStorePassword
-                storeType = "PKCS12"
-            }
-        }
-    }
-
     buildTypes {
         release {
-            isMinifyEnabled = false
-            if (stableKeystore.exists() && !releaseStorePassword.isNullOrBlank()) signingConfig = signingConfigs.getByName("stable")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-        }
-        debug {
-            if (stableKeystore.exists() && !releaseStorePassword.isNullOrBlank()) signingConfig = signingConfigs.getByName("stable")
         }
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
         isCoreLibraryDesugaringEnabled = true
     }
-    kotlinOptions { jvmTarget = "17" }
 
     buildFeatures {
         compose = true
@@ -69,8 +44,6 @@ android {
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
 
     lint {
-        textReport = true
-        xmlReport = true
         disable += listOf("QueryAllPackagesPermission")
     }
 }

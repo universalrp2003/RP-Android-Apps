@@ -5,6 +5,7 @@ pluginManagement {
         gradlePluginPortal()
     }
     // Shared convention plugin (rp.android.application): see build-logic/.
+    // All modules except :secretmessage (local preview) apply it.
     includeBuild("build-logic")
 }
 dependencyResolutionManagement {

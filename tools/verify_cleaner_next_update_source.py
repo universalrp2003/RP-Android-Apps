@@ -79,7 +79,17 @@ def main():
             all(not path.exists() for path in removed_rating_paths),
             'Arena model-rating card, policy, data and tests must remain removed')
     gradle = (ROOT/'cleaner/build.gradle.kts').read_text()
-    for rule in ('minSdk = 26', 'targetSdk = 36', 'versionCode = 126', 'versionName = "3.21"'):
+    # SDK levels normally live in the module; convention-plugin modules carry
+    # no literals, so resolve the defaults from build-logic instead (still
+    # fail-closed: neither source declaring the expected level is a failure).
+    plugin_source = (ROOT/'build-logic/src/main/kotlin/'
+                     'RpAndroidApplicationConventionPlugin.kt').read_text(encoding='utf-8')
+    for key, value in (('minSdk', '26'), ('targetSdk', '36')):
+        require(re.search(rf'{key} = {value}\b', gradle) or (
+            'libs.plugins.rp.application' in gradle
+            and re.search(rf'{key} = {value}\b', plugin_source)),
+            f'Release candidate version/API differs: {key} = {value}')
+    for rule in ('versionCode = 126', 'versionName = "3.21"'):
         require(rule in gradle, 'Release candidate version/API differs: ' + rule)
     for removed in ('com.google.mlkit:translate', 'com.google.mlkit:language-id'):
         require(removed not in gradle, 'Removed reader dependency is still declared: ' + removed)
