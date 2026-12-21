@@ -64,18 +64,15 @@ there affects every app that includes it.
 Requirements: JDK 17, Android SDK (compileSdk 36), NDK 27 for the apps that package native code.
 Gradle is provided by the committed wrapper (Gradle 8.14.3).
 
-Dependency and plugin versions live in `gradle/libs.versions.toml`. The root plugins,
-`:launcher`, the four Build APK modules (`:cleaner`, `:radio`, `:equalizer`, `:vocalremover`),
-`:secretmessage`, `:oorarivippu`, `:smsguard`, `:voicenotes`, `:expensetracker`, `:vasanthi`,
-`:podcast`, `:tamilanstore`, `:dailyvault`, `:tvguard`, `:appdisabler`, `:weeklymoney` and
-`:animalvoice` are migrated to catalog accessors (`libs.…`), guarded by
-`tools/tests/test_version_catalog.py`; the remaining modules still declare literal versions and
-migrate in a final batch, each batch verified by the weekly all-modules workflow. In a migrated
-file, never reintroduce a literal version: the exact exceptions (vocalremover's JNA `@aar`,
-smsguard/tamilanstore WorkManager 2.10.1, expensetracker/vasanthi activity-compose 1.9.3,
-secretmessage fragment-ktx 1.6.2, tvguard/appdisabler Robolectric 4.13, animalvoice TensorFlow
-Lite 2.14.0) are allowlisted in that test as version-alignment debt to settle in dedicated
-upgrades.
+Dependency and plugin versions live in `gradle/libs.versions.toml`. All 25 app modules
+(including the root plugins) are migrated to catalog accessors (`libs.…`), guarded by
+`tools/tests/test_version_catalog.py` and verified by the weekly all-modules workflow. In a
+migrated file, never reintroduce a literal version: the exact exceptions (vocalremover's JNA
+`@aar`, smsguard/tamilanstore/voiceengine WorkManager 2.10.1, expensetracker/vasanthi
+activity-compose 1.9.3, secretmessage fragment-ktx 1.6.2, tvguard/appdisabler Robolectric 4.13,
+animalvoice TensorFlow Lite 2.14.0) are allowlisted in that test as version-alignment debt to
+settle in dedicated upgrades. SmartGallery's media3-transformer/media3-effect stay on 1.5.1 via
+their own catalog version key while the other media3 artifacts pin 1.11.0.
 
 ```sh
 # One app, the way CI does it

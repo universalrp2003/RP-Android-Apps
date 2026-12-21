@@ -1,7 +1,7 @@
 import java.security.MessageDigest
 plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
 }
 
 val stableKeystore = rootProject.file("ci-keystore/release.p12")
@@ -73,6 +73,6 @@ android {
 }
 
 dependencies {
-    testImplementation("junit:junit:4.13.2")
+    testImplementation(libs.junit)
     implementation(files(sherpaOnnxAar).builtBy(downloadSherpaOnnxAar))
 }

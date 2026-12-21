@@ -54,6 +54,13 @@ MIGRATED_MODULES = {
     "appdisabler": ROOT / "appdisabler/app/build.gradle.kts",
     "weeklymoney": ROOT / "weeklymoney/app/build.gradle.kts",
     "animalvoice": ROOT / "animalvoice/app/build.gradle.kts",
+    "kurippu": ROOT / "kurippu/app/build.gradle.kts",
+    "filemanager": ROOT / "filemanager/app/build.gradle.kts",
+    "tamilkeyboard": ROOT / "tamilkeyboard/app/build.gradle.kts",
+    "smartgallery": ROOT / "smartgallery/app/build.gradle.kts",
+    "voiceengine": ROOT / "voiceengine/build.gradle.kts",
+    "announcer": ROOT / "announcer/build.gradle.kts",
+    "speechengine": ROOT / "speechengine/build.gradle.kts",
 }
 
 # The exact literal coordinates allowed in migrated files, pinned so the set
