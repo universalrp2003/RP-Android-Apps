@@ -74,6 +74,14 @@ animalvoice TensorFlow Lite 2.14.0) are allowlisted in that test as version-alig
 settle in dedicated upgrades. SmartGallery's media3-transformer/media3-effect stay on 1.5.1 via
 their own catalog version key while the other media3 artifacts pin 1.11.0.
 
+The shared Android conventions (compileSdk/minSdk/targetSdk, Java 17, Kotlin JVM 17, lint
+reports, and the owner signing identity from `ci-keystore/release.p12`) live in the
+`rp.android.application` convention plugin in `build-logic/`. Migrated modules apply
+`alias(libs.plugins.rp.application)` and keep only what differs; their own `android {}`
+settings run after the plugin and win. `tools/tests/test_convention_plugin.py` guards the
+migration and keeps the build-logic AGP/Kotlin versions equal to the root catalog (bump both
+files together).
+
 ```sh
 # One app, the way CI does it
 ./gradlew :radio:testDebugUnitTest :radio:assembleDebug
