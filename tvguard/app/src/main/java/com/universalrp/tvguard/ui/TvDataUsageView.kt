@@ -93,8 +93,10 @@ fun TvDataUsageView(onBack: () -> Unit) {
     val note = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusWhenReady(back) }
 
+    val scrollState = rememberScrollState()
+    PageScrollFrame(Modifier.fillMaxSize().testTag("data-usage-screen"), scrollState) { child ->
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("data-usage-screen"),
+        modifier = child.verticalScroll(scrollState),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row {
@@ -144,6 +146,7 @@ fun TvDataUsageView(onBack: () -> Unit) {
         ) {
             Text(stringResource(R.string.data_usage_note), color = Color(0xFFCBD5E1), fontSize = 13.sp)
         }
+    }
     }
 }
 

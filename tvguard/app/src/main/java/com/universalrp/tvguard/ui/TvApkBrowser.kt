@@ -7,9 +7,11 @@ import android.os.Build
 import android.os.Environment
 import android.provider.Settings
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -24,7 +26,6 @@ import com.universalrp.tvguard.R
 import android.text.format.Formatter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.LinkOption
@@ -86,8 +87,6 @@ internal fun TvApkBrowser(context: Context, onBack: () -> Unit) {
     var rows by remember { mutableStateOf<List<File>>(emptyList()) }
     var incomplete by remember { mutableStateOf(false) }
     var status by remember { mutableIntStateOf(R.string.apk_scan_initial) }
-    var chosen by remember { mutableStateOf<File?>(null) }
-    var detail by remember { mutableStateOf("") }
     var scanJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     LaunchedEffect(Unit) { focusWhenReady(back) }
     fun refresh() {
@@ -103,18 +102,6 @@ internal fun TvApkBrowser(context: Context, onBack: () -> Unit) {
             catch (_: Exception) { rows = emptyList(); incomplete = true; status = R.string.apk_scan_error }
         }
     }
-    val selected = chosen
-    if (selected != null) AlertDialog(
-        onDismissRequest = { chosen = null },
-        title = { Text(selected.name) },
-        text = { Text(detail + "\n\n" + stringResource(R.string.apk_install_warning)) },
-        confirmButton = { TvFocusButton(stringResource(R.string.apk_open_installer), {
-            chosen = null
-            if (ApkScanner.validFile(root, selected)) installLocalApk(context, selected)
-            else android.widget.Toast.makeText(context, R.string.apk_scan_error, android.widget.Toast.LENGTH_LONG).show()
-        }) },
-        dismissButton = { TvFocusButton(stringResource(R.string.care_cancel), { chosen = null }) }
-    )
     LazyColumn(Modifier.fillMaxSize().testTag("apk-list"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { TvFocusButton(stringResource(R.string.back_to_tools), onBack, modifier = Modifier.focusRequester(back).testTag("apk-back")) }
         item { Text(stringResource(R.string.apk_title), color = Color.White, fontSize = 24.sp) }
@@ -131,20 +118,20 @@ internal fun TvApkBrowser(context: Context, onBack: () -> Unit) {
         item { Text(stringResource(status), color = Color.LightGray, fontSize = 14.sp) }
         if (incomplete) item { Text(stringResource(R.string.apk_partial), color = Color.Yellow, fontSize = 14.sp) }
         items(rows, key = { it.path }) { file ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("${file.relativeTo(root).path} · ${Formatter.formatShortFileSize(context, file.length())}", color = Color.White, modifier = Modifier.weight(1f), fontSize = 14.sp)
-                TvFocusButton(stringResource(R.string.apk_review), {
-                    scope.launch {
-                        val text = withContext(Dispatchers.IO) {
-                            if (!ApkScanner.validFile(root, file)) null else try {
-                                val info = context.packageManager.getPackageArchiveInfo(file.path, 0)
-                                if (info == null) null else "${info.packageName}\n${info.versionName ?: "—"}"
-                            } catch (_: Exception) { null }
-                        }
-                        detail = text ?: context.getString(R.string.apk_details_unknown)
-                        chosen = file
-                    }
-                })
+            Row(Modifier.fillMaxWidth().background(Color(0xFF111827), RoundedCornerShape(12.dp))
+                .border(1.dp, Color(0xFF334155), RoundedCornerShape(12.dp)).padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(file.name, color = Color.White, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(Formatter.formatShortFileSize(context, file.length()), color = Color.LightGray, fontSize = 12.sp)
+                    // Identical names remain distinguishable without cluttering every row.
+                    if (rows.count { it.name.equals(file.name, ignoreCase = true) } > 1)
+                        Text(file.parentFile?.relativeTo(root)?.path.orEmpty().ifEmpty { "/" }, color = Color.LightGray, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                TvFocusButton(stringResource(R.string.apk_install), {
+                    if (ApkScanner.validFile(root, file)) installLocalApk(context, file)
+                    else android.widget.Toast.makeText(context, R.string.apk_scan_error, android.widget.Toast.LENGTH_LONG).show()
+                }, modifier = Modifier.testTag("apk-install"))
             }
         }
     }

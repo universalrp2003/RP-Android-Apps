@@ -354,6 +354,10 @@
     <string name="shizuku_pill_off">மேலடுக்கு செயலி எண்ணிக்கை: முடக்கு</string>
     <string name="home_bt_connected_link">புளூடூத் இணைப்பு உள்ளது</string>
     <string name="home_bt_open_general">Bluetooth பக்கம் கிடைக்கவில்லை; பொது அமைப்புகளில் Remotes and accessories என்பதைத் தேர்ந்தெடுக்கவும்.</string>
+    <string name="page_scroll_title">பக்கத்தை நகர்த்தும் பொத்தான்கள்</string>
+    <string name="page_scroll_desc">நீண்ட TV Guard திரைகளின் வலதுபுறத்தில் மேலே/கீழே பொத்தான்களைக் காட்டு.</string>
+    <string name="page_up">மேலே நகர்த்து</string>
+    <string name="page_down">கீழே நகர்த்து</string>
     <string name="apk_title">APK கோப்புகள்</string>
     <string name="apk_subtitle">APK கோப்புகளைத் தேடி பார்க்கவும்</string>
     <string name="apk_explain">புதுப்பி தேர்ந்தெடுத்தால் முதன்மை பகிரப்பட்ட சேமிப்பு மட்டும் தேடப்படும். மற்ற சேமிப்புகளும் தடை செய்யப்பட்ட கோப்புறைகளும் விடுபடலாம். தானாக நிறுவப்படாது.</string>
@@ -361,10 +365,11 @@
     <string name="apk_scan_permission">Android அமைப்பில் கோப்பு அணுகலை அனுமதித்து மீண்டும் புதுப்பிக்கவும்.</string>
     <string name="apk_scanning">தேடுகிறது…</string>
     <string name="apk_scan_empty">அணுகக்கூடிய APK இல்லை.</string>
-    <string name="apk_scan_done">விவரங்களுக்கு பார் என்பதைத் தேர்வுசெய்க.</string>
+    <string name="apk_scan_done">நம்பகமான APK மட்டும் நிறுவவும். Android உறுதிப்படுத்தல் கேட்கும்.</string>
     <string name="apk_scan_error">கோப்பைத் தேடவோ திறக்கவோ முடியவில்லை.</string>
     <string name="apk_partial">அணுகல் தடை அல்லது தேடல் வரம்பால் முடிவுகள் முழுமையற்றதாக இருக்கலாம்.</string>
     <string name="apk_refresh">APK பட்டியலைப் புதுப்பி</string>
+    <string name="apk_install">நிறுவு</string>
     <string name="apk_review">பார்…</string>
     <string name="apk_details_unknown">செயலி விவரங்கள் இல்லை. Android கோப்பைச் சரிபார்க்கும்.</string>
     <string name="apk_install_warning">நம்பகமான APK மட்டும் நிறுவவும். Android நிறுவி உறுதிப்படுத்தல் கேட்கும்.</string>

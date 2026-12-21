@@ -44,7 +44,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -265,6 +264,8 @@ fun TvGuardMainScreen(activity: MainActivity) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val featurePreferences = remember { TvFeaturePreferences(context) }
     var featureSettings by remember { mutableStateOf(featurePreferences.load()) }
+    val pagePrefs = remember { context.getSharedPreferences("tvguard_accessibility", Context.MODE_PRIVATE) }
+    var pageButtons by remember { mutableStateOf(pagePrefs.getBoolean("page_buttons", false)) }
 
     // Records the default HOME app once per launch so the Security audit can tell when the
     // launcher was swapped between launches. One package name, written whether or not the audit
@@ -550,6 +551,7 @@ fun TvGuardMainScreen(activity: MainActivity) {
 
     val report = hardwareReport
 
+    androidx.compose.runtime.CompositionLocalProvider(LocalPageButtons provides pageButtons) {
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = Color(0xFF070B14)
@@ -779,7 +781,9 @@ fun TvGuardMainScreen(activity: MainActivity) {
                                 TvExpertView(
                                     settings = featureSettings,
                                     onChange = { updateFeatures(it) },
-                                    onBack = { toolsSubView = ToolsSubView.OVERVIEW }
+                                    onBack = { toolsSubView = ToolsSubView.OVERVIEW },
+                                    pageButtons = pageButtons,
+                                    onPageButtonsChange = { pageButtons = it; pagePrefs.edit().putBoolean("page_buttons", it).apply() }
                                 )
                             }
 
@@ -897,8 +901,7 @@ fun TvGuardMainScreen(activity: MainActivity) {
     }
 
     // Voice Assistant Overlay Dialog
-
-
+    }
 }
 
 // --- SUB-COMPONENTS & SCREENS ---
@@ -1430,10 +1433,11 @@ fun TvHomeView(
     Column(Modifier.fillMaxSize()) {
     TvHomeControls(androidx.compose.ui.platform.LocalContext.current, onOpenRecents)
     Spacer(Modifier.height(12.dp))
+    PageScrollFrame(Modifier.weight(1f).fillMaxWidth(), gridState) { gridModifier ->
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 145.dp),
         state = gridState,
-        modifier = Modifier.weight(1f).fillMaxWidth(),
+        modifier = gridModifier,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -1464,6 +1468,7 @@ fun TvHomeView(
                 focusRequester = if (favorites.isEmpty() && app == apps.firstOrNull()) firstItemFocusRequester else null
             )
         }
+    }
     }
     }
 }

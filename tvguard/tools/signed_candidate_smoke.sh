@@ -66,6 +66,7 @@ python3 tvguard/tools/verify_instrumentation.py "$work/tv-focus.log" \
   --test downFromDebloaterHeaderEntersItsControlsAndHomeReturnsToFirstApp \
   --test networkAndAboutHeadersLeadIntoTheirOwnContent \
   --test appendedExpertSwitchesAreReachableScrolledAndOffByDefault \
+  --test optionalPageButtonsScrollAndRememberChoice \
   --test securityAuditOpensFromToolsAndDpadReachesActions \
   --test shizukuDiagnosticsSwitchWorksWithoutServiceUsingRemote \
   --test dataUsageOpensFromToolsAndDpadReachesBothTotals

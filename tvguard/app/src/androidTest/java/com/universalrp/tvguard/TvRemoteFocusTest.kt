@@ -3,6 +3,7 @@ package com.universalrp.tvguard
 import android.content.Intent
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -198,6 +199,31 @@ class TvRemoteFocusTest {
         TvFeature.FILE_HUB,
         TvFeature.WEB_REMOTE,
     )
+
+    @Test
+    fun optionalPageButtonsScrollAndRememberChoice() {
+        val prefs = compose.activity.getSharedPreferences("tvguard_accessibility", android.content.Context.MODE_PRIVATE)
+        val before = prefs.getBoolean("page_buttons", false)
+        try {
+            openExpert()
+            toggleFocused("expert-master")
+            compose.onNodeWithTag("page-buttons-switch").assertIsOff().performClick().assertIsOn()
+            val list = compose.onNodeWithTag("expert-list")
+            val start = list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+            compose.onNodeWithTag("page-down").performClick()
+            compose.waitUntil(timeoutMillis = 10_000) {
+                list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value() > start
+            }
+            compose.onNodeWithTag("page-up").performClick()
+            compose.waitUntil(timeoutMillis = 10_000) {
+                list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value() <= start
+            }
+            org.junit.Assert.assertTrue(prefs.getBoolean("page_buttons", false))
+            compose.onNodeWithTag("page-buttons-switch").performClick().assertIsOff()
+        } finally {
+            prefs.edit().putBoolean("page_buttons", before).commit()
+        }
+    }
 
     /**
      * The last rows in the Expert list are reachable, scrollable and off by default. The five

@@ -354,6 +354,10 @@ Visible process rows: %7$s</string>
     <string name="shizuku_pill_off">Pill process count: off</string>
     <string name="home_bt_connected_link">Connected Bluetooth link</string>
     <string name="home_bt_open_general">Bluetooth page unavailable; choose Remotes and accessories in general settings.</string>
+    <string name="page_scroll_title">Page scroll buttons</string>
+    <string name="page_scroll_desc">Show up and down buttons on the right of scrollable TV Guard screens.</string>
+    <string name="page_up">Page up</string>
+    <string name="page_down">Page down</string>
     <string name="apk_title">APK files</string>
     <string name="apk_subtitle">Find and review APKs</string>
     <string name="apk_explain">Scan primary shared storage only, when you choose Refresh. Other volumes and restricted folders may not be visible. No APK is installed automatically.</string>
@@ -361,10 +365,11 @@ Visible process rows: %7$s</string>
     <string name="apk_scan_permission">Allow file access in Android settings, then return and refresh.</string>
     <string name="apk_scanning">Scanning…</string>
     <string name="apk_scan_empty">No accessible APKs found.</string>
-    <string name="apk_scan_done">Select Review to see details.</string>
+    <string name="apk_scan_done">Install only APKs you trust. Android will ask for confirmation.</string>
     <string name="apk_scan_error">Unable to scan or open this file.</string>
     <string name="apk_partial">Results may be incomplete: a folder was restricted or a scan limit was reached.</string>
     <string name="apk_refresh">Refresh APK list</string>
+    <string name="apk_install">Install</string>
     <string name="apk_review">Review…</string>
     <string name="apk_details_unknown">Package details unavailable. Android will check the file.</string>
     <string name="apk_install_warning">Only install APKs you trust. Android will show its installer and ask for confirmation.</string>
