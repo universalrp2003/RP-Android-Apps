@@ -1679,6 +1679,10 @@ fun TvToolsView(
     // Text only, never a big card, so nothing pulls the eye away from the readings.
     val placementDown = remember { FocusRequester() }
     val glanceDown = remember { FocusRequester() }
+    val disablerVersion = remember(context) {
+        try { context.packageManager.getPackageInfo("com.universalrp.appdisabler", 0).versionName }
+        catch (_: Exception) { null }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -1763,6 +1767,8 @@ fun TvToolsView(
                 }
             }
             Spacer(Modifier.height(10.dp))
+            Text(stringResource(R.string.tools_apps_group), color = Color(0xFF94A3B8), fontSize = 12.sp)
+            Spacer(Modifier.height(6.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TvActionCard(
                     stringResource(R.string.hidden_apps_title),
@@ -1782,6 +1788,8 @@ fun TvToolsView(
             }
             if (listOf(TvFeature.RAM_BOOST, TvFeature.SCREENSHOT, TvFeature.DEBLOATER, TvFeature.NETWORK_TOOLS).any { settings.enabled(it) }) {
                 Spacer(Modifier.height(10.dp))
+                Text(stringResource(R.string.tools_maintenance_group), color = Color(0xFF94A3B8), fontSize = 12.sp)
+                Spacer(Modifier.height(6.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (settings.enabled(TvFeature.RAM_BOOST))
                         TvActionCard(stringResource(R.string.ram_boost_title), stringResource(R.string.ram_boost_subtitle),
@@ -1792,7 +1800,8 @@ fun TvToolsView(
                             Icons.Default.CameraAlt, Color(0xFF00E5FF), onTakeScreenshot, Modifier.weight(1f).testTag("tools-screenshot"))
                     else Spacer(Modifier.weight(1f))
                     if (settings.enabled(TvFeature.DEBLOATER))
-                        TvActionCard(stringResource(R.string.debloat_title), stringResource(R.string.debloat_subtitle),
+                        TvActionCard(stringResource(R.string.debloat_title),
+                            if (disablerVersion != null) stringResource(R.string.disabler_version, disablerVersion) else stringResource(R.string.disabler_not_installed),
                             Icons.Default.CleaningServices, Color(0xFFFFD600), onOpenDebloat, Modifier.weight(1f).testTag("tools-debloat"))
                     else Spacer(Modifier.weight(1f))
                     if (settings.enabled(TvFeature.NETWORK_TOOLS))

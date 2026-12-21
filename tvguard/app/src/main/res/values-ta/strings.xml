@@ -381,4 +381,8 @@
     <string name="disabler_missing_explain">இது தனி செயலி. TV Guard பின்னணியில் இதை இயக்காது. நிறுவ அதிகாரப்பூர்வ பதிவிறக்கப் பக்கத்தைத் திறக்கவும்.</string>
     <string name="disabler_download">பதிவிறக்கப் பக்கத்தைத் திற</string>
     <string name="tools_monitor_group">கண்டறிதல் &amp; கோப்புகள்</string>
+    <string name="tools_apps_group">செயலிகள், பகிர்வு &amp; பாதுகாப்பு</string>
+    <string name="tools_maintenance_group">பராமரிப்பு &amp; சாதனங்கள்</string>
+    <string name="disabler_version">நிறுவப்பட்டது: %1$s · தனியாகத் திறக்கும்</string>
+    <string name="disabler_not_installed">நிறுவப்படவில்லை · பதிவிறக்கப் பக்கத்தைத் திற</string>
 </resources>

@@ -381,4 +381,8 @@ Visible process rows: %7$s</string>
     <string name="disabler_missing_explain">This is a separate app. TV Guard does not start it in the background. Open the official download page if you want to install it.</string>
     <string name="disabler_download">Open download page</string>
     <string name="tools_monitor_group">Diagnostics &amp; files</string>
+    <string name="tools_apps_group">Apps, sharing &amp; security</string>
+    <string name="tools_maintenance_group">Maintenance &amp; devices</string>
+    <string name="disabler_version">Installed: %1$s · opens separately</string>
+    <string name="disabler_not_installed">Not installed · open download page</string>
 </resources>
