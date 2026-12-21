@@ -1,32 +1,15 @@
-plugins { alias(libs.plugins.android.application) }
+plugins { alias(libs.plugins.rp.application) } // Shared conventions: build-logic/
 android {
     namespace = "com.universalrp.tamilkeyboard"
-    compileSdk = 36
     defaultConfig {
         applicationId = "com.universalrp.tamilkeyboard.experimental"
-        minSdk = 26
-        targetSdk = 36
         versionCode = 29
         versionName = "1.19"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
-    // CI uses the owner-managed signer so experimental updates can be installed
-    // over one another. Local builds fall back to the standard debug key.
-    signingConfigs {
-        val password = System.getenv("RP_RELEASE_KEYSTORE_PASSWORD")
-        val key = rootProject.file("ci-keystore/release.p12")
-        if (key.exists() && !password.isNullOrBlank()) create("ownerPreview") {
-            storeFile = key; storePassword = password; keyAlias = "cleansweep"; keyPassword = password; storeType = "PKCS12"
-        }
-    }
-    buildTypes {
-        getByName("debug") { signingConfig = signingConfigs.findByName("ownerPreview") ?: signingConfigs.getByName("debug") }
-        getByName("release") { signingConfig = signingConfigs.findByName("ownerPreview") }
-    }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
+    // CI uses the owner-managed signer (convention plugin) so experimental
+    // updates can be installed over one another; local builds fall back to
+    // the standard debug key.
 }
 dependencies {
     testImplementation(libs.junit)

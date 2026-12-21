@@ -234,6 +234,20 @@ class WebsiteUsabilityTest(unittest.TestCase):
                 self.assertEqual(len(hits), 1, (entry['name'], hits))
                 card_slug = hits[0]
             facts.append((entry['packageName'], card_slug, entry['name']))
+        def sdk_value(text, key, path):
+            match = re.search(rf'{key}\s*=\s*(\d+)', text)
+            if match:
+                return int(match.group(1))
+            if 'libs.plugins.rp.application' in text:
+                # Convention-plugin modules carry no SDK literals; the
+                # defaults live in build-logic (see test_convention_plugin.py).
+                plugin = (ROOT / 'build-logic/src/main/kotlin/'
+                          'RpAndroidApplicationConventionPlugin.kt').read_text(encoding='utf-8')
+                match = re.search(rf'{key}\s*=\s*(\d+)', plugin)
+                if match:
+                    return int(match.group(1))
+            self.fail(f'no {key} literal and no convention-plugin default in {path}')
+
         resolved = []
         for pattern in ('*/build.gradle.kts', '*/*/build.gradle.kts', '*/*/*/build.gradle.kts'):
             for path in sorted(ROOT.glob(pattern)):
@@ -241,8 +255,8 @@ class WebsiteUsabilityTest(unittest.TestCase):
                 for app_id in re.findall(r'applicationId\s*=\s*"([^"]+)"', text):
                     for package, card_slug, name in facts:
                         if package == app_id or package.startswith(app_id + '.'):
-                            resolved.append((card_slug, name, int(re.search(r'minSdk\s*=\s*(\d+)', text).group(1)),
-                                             int(re.search(r'targetSdk\s*=\s*(\d+)', text).group(1)), str(path.relative_to(ROOT))))
+                            resolved.append((card_slug, name, sdk_value(text, 'minSdk', path),
+                                             sdk_value(text, 'targetSdk', path), str(path.relative_to(ROOT))))
         return resolved
 
     def test_install_help_sdk_claims_match_the_shipping_gradle_files(self):

@@ -52,6 +52,9 @@ ICE_HOST = re.compile(r"(?:stuns?|turns?):(?:/{0,2})([A-Za-z0-9._-]+)")
 INCLUDE = re.compile(r'include\("(:[A-Za-z0-9_-]+)"\)')
 PROJECT_DIR = re.compile(r'project\("(:[A-Za-z0-9_-]+)"\)\.projectDir = file\("([^"]+)"\)')
 MIN_SDK = re.compile(r"minSdk\s*=\s*(\d+)")
+CONVENTION_PLUGIN_SOURCE = (
+    ROOT / "build-logic/src/main/kotlin/RpAndroidApplicationConventionPlugin.kt"
+)
 OKHTTP = re.compile(r"com\.squareup\.okhttp3:okhttp:([0-9][^\"'\s]*)")
 CONSCRYPT = re.compile(r"org\.conscrypt:[A-Za-z0-9_.-]+:([0-9][^\"'\s]*)")
 
@@ -431,12 +434,13 @@ def production_sources() -> list[pathlib.Path]:
 
     Test sources are excluded from endpoint derivation on purpose: a test fixture host is not a
     promise to a user. Generated and archived trees are excluded, and `shared/` counts because every
-    app compiles it.
+    app compiles it. The build-logic included build is tooling, not shipped app code, so it is
+    excluded too.
     """
     out: list[pathlib.Path] = []
     for path in sorted(ROOT.rglob("*.kt")):
         rel = path.relative_to(ROOT).as_posix()
-        if "/build/" in f"/{rel}" or rel.startswith("docs/"):
+        if "/build/" in f"/{rel}" or rel.startswith("docs/") or rel.startswith("build-logic/"):
             continue
         if "/src/test/" in f"/{rel}" or "/src/androidTest/" in f"/{rel}" or "/androidTest/" in f"/{rel}":
             continue
@@ -546,10 +550,24 @@ def derive() -> dict:
         build = ROOT / directory / "build.gradle.kts"
         if not build.exists():
             raise SystemExit(f"FAIL CLOSED: module {name} has no build.gradle.kts at {directory}")
-        match = MIN_SDK.search(build.read_text(encoding="utf-8"))
-        if not match:
+        text = build.read_text(encoding="utf-8")
+        match = MIN_SDK.search(text)
+        if match:
+            value = match.group(1)
+        elif "libs.plugins.rp.application" in text:
+            # Migrated to the build-logic convention plugin: the minSdk
+            # default lives in the plugin source, fail closed if absent.
+            if not CONVENTION_PLUGIN_SOURCE.exists():
+                raise SystemExit(
+                    f"FAIL CLOSED: module {name} uses the convention plugin but its "
+                    f"source is missing at {CONVENTION_PLUGIN_SOURCE}")
+            plugin_match = MIN_SDK.search(CONVENTION_PLUGIN_SOURCE.read_text(encoding="utf-8"))
+            if not plugin_match:
+                raise SystemExit("FAIL CLOSED: convention plugin declares no minSdk default")
+            value = plugin_match.group(1)
+        else:
             raise SystemExit(f"FAIL CLOSED: module {name} declares no minSdk")
-        min_sdk.setdefault(match.group(1), []).append(name)
+        min_sdk.setdefault(value, []).append(name)
 
     pins: dict[str, list[str]] = {}
     conscrypt_pins: dict[str, list[str]] = {}

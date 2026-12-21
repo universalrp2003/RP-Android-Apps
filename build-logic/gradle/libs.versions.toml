@@ -1,0 +1,15 @@
+# Build-logic versions. An included build cannot see the root catalog, so the
+# AGP and Kotlin versions are repeated here and pinned equal to
+# gradle/libs.versions.toml by tools/tests/test_convention_plugin.py — bump
+# both files together.
+
+[versions]
+agp = "8.13.0"
+kotlin = "2.2.21"
+
+[libraries]
+android-gradle-plugin = { module = "com.android.tools.build:gradle", version.ref = "agp" }
+kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }

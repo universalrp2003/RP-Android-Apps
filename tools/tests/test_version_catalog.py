@@ -131,13 +131,18 @@ class VersionCatalogTest(unittest.TestCase):
                        "androidx-compose-material3",
                        "androidx-compose-material-icons-extended",
                        "androidx-compose-ui-tooling", "androidx-compose-ui-tooling-preview"}
+        # rp-application is provided by the included build in build-logic/;
+        # it must stay versionless here (its AGP/Kotlin versions are pinned
+        # equal to this catalog by test_convention_plugin.py).
+        versionless_plugins = {"rp-application"}
         for section in ("libraries", "plugins"):
             for alias, entry in data.get(section, {}).items():
                 with self.subTest(section=section, alias=alias):
                     # TOML parses `version.ref = "x"` as a nested {version: {ref: x}} table.
                     version = entry.get("version")
                     if version is None:
-                        self.assertIn(alias, bom_managed,
+                        allowed = bom_managed | (versionless_plugins if section == "plugins" else set())
+                        self.assertIn(alias, allowed,
                                       f"{alias} is versionless but not BOM-managed")
                         continue
                     ref = version.get("ref") if isinstance(version, dict) else None
