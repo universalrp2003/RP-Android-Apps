@@ -666,6 +666,11 @@ jobs:
               expected_code=$(sed -nE 's/^[[:space:]]*versionCode = ([0-9]+).*/\1/p' "$module/build.gradle.kts" | head -1)
               expected_name=$(grep -m1 'versionName' "$module/build.gradle.kts" | sed -E 's/.*"([^"]+)".*/\1/')
               source_min_sdk=$(sed -nE 's/^[[:space:]]*minSdk = ([0-9]+).*/\1/p' "$module/build.gradle.kts" | head -1)
+              if [ -z "$source_min_sdk" ] && grep -Fq 'libs.plugins.rp.application' "$module/build.gradle.kts"; then
+                # Convention-plugin modules carry no minSdk literal; the
+                # default lives in build-logic (fail-closed if absent there too).
+                source_min_sdk=$(sed -nE 's/^[[:space:]]*minSdk = ([0-9]+).*/\1/p' build-logic/src/main/kotlin/RpAndroidApplicationConventionPlugin.kt | head -1)
+              fi
               if [ "$source_min_sdk" != "$required_min_sdk" ]; then
                 echo "FAIL: $app_label source minSdk=$source_min_sdk; expected $required_min_sdk"; exit 1
               fi
