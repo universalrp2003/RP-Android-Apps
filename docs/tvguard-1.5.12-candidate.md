@@ -1,6 +1,6 @@
 # Android TV Guard 1.5.12 candidate
 
-Status: **unpublished; this exact candidate has not been tested on the owner's physical TV**.
+Status: **unpublished; the owner reports the linked candidate works on their physical TV**.
 The published version remains 1.5.11. The owner's screenshots showed an earlier candidate,
 not the exact APK identified below. The latest photos show Bluetooth link/audio states,
 settings falling back to general settings, an empty Recent list, accessible APK results, and the
@@ -34,10 +34,10 @@ separate Disabler screen. A filename alone does not identify the installed APK b
 - The independent process pill switch and download/upload colours are retained. Icon loading is
   limited to visible tiles and duplicate launcher-side overlay samplers were removed. No
   before/after physical-memory measurement has been made.
-- **Publication gate:** Bluetooth adds dangerous runtime permissions; physical-device installation
-  evidence for this exact APK is required before publishing. The owner authorized publication of
-  the earlier scope, but has not tested this exact new candidate. Promote identical tested bytes;
-  do not rebuild under the same test evidence.
+- **Owner report:** after receiving the link to this candidate and being asked to install it and
+  test the APK list and page buttons, the owner replied “Its working fine you can publish
+  everywhere”. The installed device hash was not independently measured. Bluetooth adds dangerous
+  permissions; promote identical CI-tested bytes and do not rebuild under this test evidence.
 - No disk-filling test, automatic cleanup, factory reset, firmware modification or publication was
   performed. Storage values remain platform reports, not proof of physical capacity.
 
