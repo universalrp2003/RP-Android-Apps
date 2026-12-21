@@ -1,0 +1,131 @@
+name: Weekly all-modules build check
+
+# Safety net, not a release path: compile and unit-test every Gradle module from
+# settings.gradle.kts once a week, including the labs that no candidate workflow
+# builds. build-apk.yml covers four apps per round; monthly-release-health.yml
+# checks published downloads without building anything. A break in a module that
+# no round touched is therefore found here within a week instead of at its next
+# release. Deliberately boring limits, pinned by tools/tests/test_weekly_all_modules.py:
+#   * scheduled or manually dispatched only; it never runs on a code push
+#   * read-only: no secrets, no signing preparation, no artifact uploads
+#   * one Gradle invocation for all modules, so dependencies download once
+# The module list is guarded against settings.gradle.kts by the test above:
+# adding a module to settings without adding it here fails the source contracts.
+
+on:
+  schedule:
+    - cron: '47 19 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-all-modules-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Test and assemble all modules (no signing, no uploads)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (SHA-pinned)
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6 (SHA-pinned)
+        with:
+          distribution: temurin
+          java-version: "17"
+          problem-matcher: true
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb  # v6 (SHA-pinned)
+        with:
+          gradle-version: "8.14.3"
+
+      # Same NDK install as build-apk.yml: vocalremover packages the sherpa-onnx
+      # native runtime and needs libc++_shared.so from NDK 27. The hosted Ubuntu
+      # image already carries the SDK command-line tools, so sdkmanager is used
+      # directly (the Node-based setup action failed before compilation once).
+      - name: Install Android NDK for native runtime packaging
+        shell: bash
+        run: |
+          set -eu
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          sdkmanager="$(command -v sdkmanager || true)"
+          if [ -z "$sdkmanager" ]; then
+            for candidate in \
+              "$sdk_root/cmdline-tools/latest/bin/sdkmanager" \
+              "$sdk_root/tools/bin/sdkmanager"; do
+              if [ -x "$candidate" ]; then
+                sdkmanager="$candidate"
+                break
+              fi
+            done
+          fi
+          if [ -z "$sdkmanager" ]; then
+            sdkmanager="$(find "$sdk_root/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)"
+          fi
+          if [ -z "$sdkmanager" ] || [ ! -x "$sdkmanager" ]; then
+            echo "::error::Android sdkmanager was not found under $sdk_root"
+            exit 1
+          fi
+          echo "Using $sdkmanager (SDK root: $sdk_root)"
+          license_answers="$(mktemp)"
+          trap 'rm -f "$license_answers"' EXIT
+          for _ in {1..100}; do printf 'y\n' >> "$license_answers"; done
+          "$sdkmanager" --sdk_root="$sdk_root" --licenses < "$license_answers" >/dev/null
+          "$sdkmanager" --sdk_root="$sdk_root" --install "ndk;27.2.12479018"
+
+      # Every module in settings.gradle.kts, in the same order. --continue keeps
+      # later modules building after a failure, so one red module cannot hide
+      # the state of the other 24; the job still exits non-zero if any failed.
+      # No signing secret is present, so release signer configs stay inactive
+      # and assembleDebug uses the standard debug key, exactly like a local build.
+      - name: Unit-test and assemble every module
+        id: compile
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle \
+            :cleaner:testDebugUnitTest :cleaner:assembleDebug \
+            :equalizer:testDebugUnitTest :equalizer:assembleDebug \
+            :radio:testDebugUnitTest :radio:assembleDebug \
+            :vocalremover:testDebugUnitTest :vocalremover:assembleDebug \
+            :secretmessage:testDebugUnitTest :secretmessage:assembleDebug \
+            :oorarivippu:testDebugUnitTest :oorarivippu:assembleDebug \
+            :smsguard:testDebugUnitTest :smsguard:assembleDebug \
+            :voicenotes:testDebugUnitTest :voicenotes:assembleDebug \
+            :expensetracker:testDebugUnitTest :expensetracker:assembleDebug \
+            :vasanthi:testDebugUnitTest :vasanthi:assembleDebug \
+            :podcast:testDebugUnitTest :podcast:assembleDebug \
+            :launcher:testDebugUnitTest :launcher:assembleDebug \
+            :tamilanstore:testDebugUnitTest :tamilanstore:assembleDebug \
+            :dailyvault:testDebugUnitTest :dailyvault:assembleDebug \
+            :tvguard:testDebugUnitTest :tvguard:assembleDebug \
+            :appdisabler:testDebugUnitTest :appdisabler:assembleDebug \
+            :weeklymoney:testDebugUnitTest :weeklymoney:assembleDebug \
+            :animalvoice:testDebugUnitTest :animalvoice:assembleDebug \
+            :kurippu:testDebugUnitTest :kurippu:assembleDebug \
+            :filemanager:testDebugUnitTest :filemanager:assembleDebug \
+            :tamilkeyboard:testDebugUnitTest :tamilkeyboard:assembleDebug \
+            :smartgallery:testDebugUnitTest :smartgallery:assembleDebug \
+            :voiceengine:testDebugUnitTest :voiceengine:assembleDebug \
+            :announcer:testDebugUnitTest :announcer:assembleDebug \
+            :speechengine:testDebugUnitTest :speechengine:assembleDebug \
+            --continue --no-daemon --stacktrace 2>&1 | tee weekly-build.log
+
+      - name: Summarise failures for the run page
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Weekly all-modules build check"
+            echo 'Every module in settings.gradle.kts ran its debug unit tests and assembleDebug in one Gradle invocation. No signing secret was used and no APK was uploaded.'
+            if [ "${{ steps.compile.outcome }}" != "success" ] && [ -f weekly-build.log ]; then
+              echo '```'
+              grep -E '(FAILED|FAILURE:|What went wrong|^> Task .*FAILED)' -A 3 weekly-build.log | head -n 200 || true
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
