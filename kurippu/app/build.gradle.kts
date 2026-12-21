@@ -14,6 +14,16 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true; buildConfig = true }
+    // R8 pilot: shrink the release build. The convention plugin defaults
+    // minify off; this module block runs after it and wins. Rules stay in
+    // proguard-rules.pro (narrow by design, see test_minify_pilot.py).
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
 }
 dependencies {
     implementation(libs.androidx.activity.compose)
