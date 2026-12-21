@@ -6,6 +6,8 @@ import android.content.Context
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.universalrp.tvguard.care.DownloadsPreview
 import com.universalrp.tvguard.ui.ApkScanner
+import com.universalrp.tvguard.ui.recentApps
+import com.universalrp.tvguard.launcher.LaunchableApp
 import java.io.File
 import org.junit.After
 import org.junit.Assert.*
@@ -51,6 +53,26 @@ class DownloadsPreviewTest {
         assertTrue(ApkScanner.validFile(folder, apk))
         assertFalse(ApkScanner.validFile(folder, outside))
         assertFalse(ApkScanner.validFile(folder, File(folder, "link.apk")))
+    }
+
+    @Test fun recentHistoryUsesOnlyKnownUnexpiredLauncherRecords() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = context.getSharedPreferences("launcher_recent_history", Context.MODE_PRIVATE)
+        val original = prefs.all.toMap()
+        try {
+            val now = System.currentTimeMillis()
+            prefs.edit().clear().putLong("test.recent.first", now - 1000)
+                .putLong("test.recent.second", now - 500)
+                .putLong("test.recent.old", now - 8L * 24 * 60 * 60 * 1000)
+                .putLong("test.recent.unknown", now).commit()
+            val apps = listOf("test.recent.first", "test.recent.second", "test.recent.old")
+                .map { LaunchableApp(it, it, null, false) }
+            assertEquals(listOf("test.recent.second", "test.recent.first"), recentApps(context, apps).first.map { it.packageName })
+        } finally {
+            val edit = prefs.edit().clear()
+            original.forEach { (key, value) -> if (value is Long) edit.putLong(key, value) }
+            edit.commit()
+        }
     }
 
     @Test fun rejectsChangedOrReplacedFileAndPathsOutsideFolder() {

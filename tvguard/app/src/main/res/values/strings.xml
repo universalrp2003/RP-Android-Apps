@@ -353,7 +353,7 @@ Visible process rows: %7$s</string>
     <string name="shizuku_pill_on">Pill process count: on</string>
     <string name="shizuku_pill_off">Pill process count: off</string>
     <string name="home_bt_connected_link">Connected Bluetooth link</string>
-    <string name="home_bt_open_general">Bluetooth page unavailable; open Bluetooth from the general settings.</string>
+    <string name="home_bt_open_general">Bluetooth page unavailable; choose Remotes and accessories in general settings.</string>
     <string name="apk_title">APK files</string>
     <string name="apk_subtitle">Find and review APKs</string>
     <string name="apk_explain">Scan primary shared storage only, when you choose Refresh. Other volumes and restricted folders may not be visible. No APK is installed automatically.</string>
@@ -371,10 +371,10 @@ Visible process rows: %7$s</string>
     <string name="apk_open_installer">Open installer</string>
     <string name="recent_button">Recent</string>
     <string name="recent_title">Recently opened apps</string>
-    <string name="recent_explain">This is usage history, not Android’s live task list. Opening an app may return to its existing task.</string>
+    <string name="recent_explain">Shows Android usage history when available and apps opened from TV Guard after this update. Not a live task list.</string>
     <string name="recent_usage_settings">Usage access settings</string>
-    <string name="recent_permission">Allow usage access for TV Guard in Android settings, then return and refresh.</string>
-    <string name="recent_empty">No recent launchable apps reported in the past seven days.</string>
+    <string name="recent_permission">Allow usage access for TV Guard for more history, then return and refresh. TV Guard launches can still appear.</string>
+    <string name="recent_empty">No recent launchable apps found. Open an app from TV Guard, return here, and refresh.</string>
     <string name="recent_partial">History is limited; recent apps may be missing.</string>
     <string name="recent_launch_failed">Could not open this app.</string>
     <string name="disabler_missing_title">System App Disabler is unavailable</string>

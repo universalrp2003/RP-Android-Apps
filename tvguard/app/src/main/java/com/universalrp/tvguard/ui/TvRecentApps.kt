@@ -35,21 +35,48 @@ private fun hasUsageAccess(context: Context): Boolean = try {
 } catch (_: Exception) { false }
 
 /** Activity history only; never presented as live tasks or processes. */
-private fun recentApps(context: Context, apps: List<LaunchableApp>): Pair<List<LaunchableApp>, Boolean> {
-    val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return emptyList<LaunchableApp>() to false
+internal fun recentApps(context: Context, apps: List<LaunchableApp>): Pair<List<LaunchableApp>, Boolean> {
     val now = System.currentTimeMillis()
-    val events = usm.queryEvents(now - 7L * 24 * 60 * 60 * 1000, now) ?: return emptyList<LaunchableApp>() to false
+    val cutoff = now - 7L * 24 * 60 * 60 * 1000
     val known = apps.associateBy { it.packageName }
     val last = mutableMapOf<String, Long>()
-    val event = UsageEvents.Event()
-    var count = 0
-    while (count < 50_000 && events.hasNextEvent()) {
-        if (Thread.currentThread().isInterrupted) throw InterruptedException()
-        events.getNextEvent(event); count++
-        val pkg = event.packageName
-        if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED && pkg in known) last[pkg] = event.timeStamp
+    // Local records cover only successful launches initiated by TV Guard.
+    context.getSharedPreferences("launcher_recent_history", Context.MODE_PRIVATE).all.forEach { (pkg, value) ->
+        if (pkg in known && value is Long && value in cutoff..now) last[pkg] = value
     }
-    return last.entries.sortedByDescending { it.value }.take(30).mapNotNull { known[it.key] } to events.hasNextEvent()
+    var partial = false
+    if (hasUsageAccess(context)) {
+        val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+        if (usm != null) {
+            // Some TV firmware reports aggregate usage but no activity events.
+            try {
+                usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, cutoff, now)?.forEach { stat ->
+                    if (stat.packageName in known && stat.lastTimeUsed in cutoff..now)
+                        last[stat.packageName] = maxOf(last[stat.packageName] ?: 0L, stat.lastTimeUsed)
+                }
+                // Query newest day first: a full event buffer must not hide recent activity.
+                var dayEnd = now
+                var count = 0
+                while (dayEnd > cutoff && count < 50_000) {
+                    val dayStart = maxOf(cutoff, dayEnd - 24L * 60 * 60 * 1000)
+                    val events = usm.queryEvents(dayStart, dayEnd)
+                    val event = UsageEvents.Event()
+                    while (events != null && count < 50_000 && events.hasNextEvent()) {
+                        if (Thread.currentThread().isInterrupted) throw InterruptedException()
+                        events.getNextEvent(event); count++
+                        val pkg = event.packageName
+                        if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED && pkg in known)
+                            last[pkg] = maxOf(last[pkg] ?: 0L, event.timeStamp)
+                    }
+                    if (events != null && events.hasNextEvent()) partial = true
+                    dayEnd = dayStart
+                }
+                if (dayEnd > cutoff) partial = true
+            } catch (interrupted: InterruptedException) { throw interrupted }
+            catch (_: Exception) { partial = true }
+        } else partial = true
+    }
+    return last.entries.sortedByDescending { it.value }.take(30).mapNotNull { known[it.key] } to partial
 }
 
 @Composable
@@ -63,7 +90,7 @@ internal fun TvRecentApps(context: Context, apps: List<LaunchableApp>, onOpen: (
     LaunchedEffect(refresh, apps) {
         hasAccess = hasUsageAccess(context)
         results = emptyList(); partial = false
-        if (hasAccess) try {
+        try {
             val result = runInterruptible(Dispatchers.IO) { recentApps(context, apps) }
             results = result.first; partial = result.second
         } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
@@ -83,7 +110,7 @@ internal fun TvRecentApps(context: Context, apps: List<LaunchableApp>, onOpen: (
                 }
             }
             if (!hasAccess) item { Text(stringResource(R.string.recent_permission), color = Color.Yellow) }
-            else if (results.isEmpty()) item { Text(stringResource(R.string.recent_empty), color = Color.LightGray) }
+            if (results.isEmpty()) item { Text(stringResource(R.string.recent_empty), color = Color.LightGray) }
             if (partial) item { Text(stringResource(R.string.recent_partial), color = Color.Yellow) }
             items(results, key = { it.packageName }) { app ->
                 TvFocusButton(app.appName, { onDismiss(); onOpen(app.packageName) }, modifier = Modifier.fillMaxWidth())

@@ -142,6 +142,16 @@ object TvAppCatalog {
             ?: return false
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
+        // Record only launches initiated here, not an asserted list of live tasks.
+        try {
+        val prefs = context.getSharedPreferences("launcher_recent_history", Context.MODE_PRIVATE)
+        val cutoff = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
+        val entries = prefs.all.mapNotNull { (key, value) -> (value as? Long)?.takeIf { it >= cutoff }?.let { key to it } }
+            .sortedByDescending { it.second }.take(29)
+        val edit = prefs.edit().clear()
+        entries.filterNot { it.first == packageName }.forEach { edit.putLong(it.first, it.second) }
+        edit.putLong(packageName, System.currentTimeMillis()).apply()
+        } catch (_: Exception) { /* A history failure must not undo a successful launch. */ }
         return true
     }
 

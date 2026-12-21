@@ -353,7 +353,7 @@
     <string name="shizuku_pill_on">மேலடுக்கு செயலி எண்ணிக்கை: இயக்கு</string>
     <string name="shizuku_pill_off">மேலடுக்கு செயலி எண்ணிக்கை: முடக்கு</string>
     <string name="home_bt_connected_link">புளூடூத் இணைப்பு உள்ளது</string>
-    <string name="home_bt_open_general">புளூடூத் பக்கம் இல்லை; பொது அமைப்புகளில் புளூடூத்தைத் திறக்கவும்.</string>
+    <string name="home_bt_open_general">Bluetooth பக்கம் கிடைக்கவில்லை; பொது அமைப்புகளில் Remotes and accessories என்பதைத் தேர்ந்தெடுக்கவும்.</string>
     <string name="apk_title">APK கோப்புகள்</string>
     <string name="apk_subtitle">APK கோப்புகளைத் தேடி பார்க்கவும்</string>
     <string name="apk_explain">புதுப்பி தேர்ந்தெடுத்தால் முதன்மை பகிரப்பட்ட சேமிப்பு மட்டும் தேடப்படும். மற்ற சேமிப்புகளும் தடை செய்யப்பட்ட கோப்புறைகளும் விடுபடலாம். தானாக நிறுவப்படாது.</string>
@@ -371,10 +371,10 @@
     <string name="apk_open_installer">நிறுவியைத் திற</string>
     <string name="recent_button">சமீபம்</string>
     <string name="recent_title">சமீபத்தில் திறந்த செயலிகள்</string>
-    <string name="recent_explain">இது பயன்பாட்டு வரலாறு; Android இயங்கும் பணிகள் பட்டியல் அல்ல. செயலியைத் திறந்தால் பழைய பணிக்குத் திரும்பலாம்.</string>
+    <string name="recent_explain">கிடைக்கும் Android பயன்பாட்டு வரலாறும், இந்தப் புதுப்பிப்புக்குப் பிறகு TV Guard வழியாகத் திறந்த செயலிகளும் காட்டப்படும். இது இயங்கும் செயலிகளின் பட்டியல் அல்ல.</string>
     <string name="recent_usage_settings">பயன்பாட்டு அணுகல் அமைப்புகள்</string>
-    <string name="recent_permission">Android அமைப்பில் TV Guard பயன்பாட்டு அணுகலை அனுமதித்து புதுப்பிக்கவும்.</string>
-    <string name="recent_empty">கடந்த ஏழு நாட்களில் திறக்கக்கூடிய சமீப செயலிகள் இல்லை.</string>
+    <string name="recent_permission">கூடுதல் வரலாற்றுக்கு Android அமைப்புகளில் TV Guard பயன்பாட்டு அணுகலை அனுமதித்து மீண்டும் புதுப்பிக்கவும். TV Guard வழியாகத் திறந்த செயலிகள் அனுமதியின்றியும் தோன்றலாம்.</string>
+    <string name="recent_empty">சமீபத்திய செயலிகள் இல்லை. TV Guard வழியாக ஒரு செயலியைத் திறந்து, திரும்பி வந்து புதுப்பிக்கவும்.</string>
     <string name="recent_partial">வரலாறு வரையறுக்கப்பட்டது; சில செயலிகள் விடுபடலாம்.</string>
     <string name="recent_launch_failed">இந்த செயலியைத் திறக்க முடியவில்லை.</string>
     <string name="disabler_missing_title">System App Disabler கிடைக்கவில்லை</string>

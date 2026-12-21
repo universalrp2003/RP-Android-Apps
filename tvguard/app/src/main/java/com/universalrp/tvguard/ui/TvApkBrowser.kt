@@ -21,7 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.universalrp.tvguard.R
-import com.universalrp.tvguard.care.CareData
+import android.text.format.Formatter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -132,7 +132,7 @@ internal fun TvApkBrowser(context: Context, onBack: () -> Unit) {
         if (incomplete) item { Text(stringResource(R.string.apk_partial), color = Color.Yellow, fontSize = 14.sp) }
         items(rows, key = { it.path }) { file ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("${file.relativeTo(root).path} · ${CareData.size(file.length())}", color = Color.White, modifier = Modifier.weight(1f), fontSize = 14.sp)
+                Text("${file.relativeTo(root).path} · ${Formatter.formatShortFileSize(context, file.length())}", color = Color.White, modifier = Modifier.weight(1f), fontSize = 14.sp)
                 TvFocusButton(stringResource(R.string.apk_review), {
                     scope.launch {
                         val text = withContext(Dispatchers.IO) {
