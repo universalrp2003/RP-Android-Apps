@@ -18,7 +18,7 @@ GROUPS = {
     'Security & privacy · பாதுகாப்பும் தனியுரிமையும்': {
         'smsguard': 'Hear incoming messages in Tamil or English and check suspicious SMS.<br>குறுஞ்செய்திகளைக் கேட்கவும் சந்தேகமான செய்திகளைச் சரிபார்க்கவும்.',
         'liveguard': 'Track mobile and Wi-Fi usage and hear daily briefings.<br>இணையப் பயன்பாட்டைக் கண்காணிக்கலாம்.',
-        'tvguard': 'Remove unwanted apps from an Android TV box.<br>டிவி பெட்டியில் தேவையற்ற செயலிகளை நீக்கலாம்.',
+        'tvguard': 'Remote-friendly TV launcher and file hub; System App Disabler is a separate optional app.<br>ரிமோட்டால் இயக்கக்கூடிய டிவி முகப்பும் கோப்பு மையமும்; செயலி முடக்கி தனியான விருப்பச் செயலி.',
         'appdisabler': 'Disable selected system apps with Shizuku. Disabling essential services can break your device.<br>முக்கிய அமைப்புச் செயலிகளை முடக்கினால் சாதனம் செயலிழக்கலாம்.',
         'secretmessage': 'Exchange private messages. No independent security review: do not rely on it for personal safety.<br>சுயாதீனப் பாதுகாப்பு ஆய்வு செய்யப்படவில்லை. பாதுகாப்புக்கு இதை நம்ப வேண்டாம்.',
         'phonetophone': 'Connect two phones directly for communication.<br>இரு கைபேசிகளை இணைத்துத் தொடர்புகொள்ளலாம்.',

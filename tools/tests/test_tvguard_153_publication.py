@@ -27,6 +27,9 @@ class TvGuard153PublicationTest(unittest.TestCase):
         self.assertEqual((current['version'], current['size'], current['sha256']),
                          ('1.5.12', 12086119, '929b475573c822133803a2a6258f619f0231e0c76dce05061fe86ca50b15658b'))
         self.assertIn(current['sha256'], page)
+        self.assertNotIn('including an unpublished candidate', guide)
+        readme = (ROOT / 'README.md').read_text()
+        self.assertIn('System App Disabler is a separate optional app.', readme)
         # The owner reported one-TV success; the installed hash was not independently checked.
         self.assertIn('The owner reported that the linked candidate works on one TV.', page)
         self.assertIn('The installed device hash was not independently checked.', page)

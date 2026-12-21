@@ -98,7 +98,7 @@ Track mobile and Wi-Fi usage and hear daily briefings.<br>இணையப் ப
 
 ### Android TV Guard (டிவி காவலன்)
 
-Remove unwanted apps from an Android TV box.<br>டிவி பெட்டியில் தேவையற்ற செயலிகளை நீக்கலாம்.
+Remote-friendly TV launcher and file hub; System App Disabler is a separate optional app.<br>ரிமோட்டால் இயக்கக்கூடிய டிவி முகப்பும் கோப்பு மையமும்; செயலி முடக்கி தனியான விருப்பச் செயலி.
 
 **[Download APK · 1.5.12](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tvguard-v1.5.12/Android-TV-Guard-v1.5.12.apk)** · 12.1 MB · Android TV 8.0+<br>
 [Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-tv-guard) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tvguard-v1.5.12) · [Source](tvguard/) · [Guide](https://universalrp2003.github.io/RP-Android-Apps/tv-guard-guide.html)
