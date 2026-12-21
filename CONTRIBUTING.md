@@ -64,11 +64,13 @@ there affects every app that includes it.
 Requirements: JDK 17, Android SDK (compileSdk 36), NDK 27 for the apps that package native code.
 Gradle is provided by the committed wrapper (Gradle 8.14.3).
 
-Dependency and plugin versions live in `gradle/libs.versions.toml`. The root plugins and
-`:launcher` are migrated to catalog accessors (`libs.…`), guarded by
+Dependency and plugin versions live in `gradle/libs.versions.toml`. The root plugins,
+`:launcher`, and the four Build APK modules (`:cleaner`, `:radio`, `:equalizer`,
+`:vocalremover`) are migrated to catalog accessors (`libs.…`), guarded by
 `tools/tests/test_version_catalog.py`; the other modules still declare literal versions and
 migrate in batches, each batch verified by the weekly all-modules workflow. In a migrated file,
-never reintroduce a literal version.
+never reintroduce a literal version (the one pinned exception is vocalremover's JNA `@aar`
+notation, allowlisted in that test).
 
 ```sh
 # One app, the way CI does it
