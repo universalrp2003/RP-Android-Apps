@@ -44,7 +44,10 @@ class OorAboutGuideTest {
 
     @Test fun aboutShowsNamesOnlyForAllOtherApps() {
         val names = oorAboutAppNames()
-        assertEquals(16, names.size)
+        // Derived, not a magic number: when a sister app joins SisterApps.all the
+        // About list must grow with it (the same pattern LiveGuardAboutPolicyTest
+        // uses). A hardcoded count went stale at 16 while the list reached 17.
+        assertEquals(SisterApps.all.size - 1, names.size)
         assertEquals(names.size, names.toSet().size)
         assertFalse(names.any { it.contains("release", ignoreCase = true) || it.contains("github", ignoreCase = true) || it.contains("http") })
         assertFalse(names.any { it == "Oor Arivippu" })
