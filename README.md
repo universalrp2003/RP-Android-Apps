@@ -19,9 +19,9 @@ Browse and update all 24 regular apps in one place. Prefer a single APK? Choose 
 
 ## Latest updates · புதிய பதிப்புகள்
 
+- [Android TV Guard 1.5.12](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tvguard-v1.5.12) · 2026-12-21
 - [Ramesh Radio 1.34](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/ramesh-radio-v1.34) · 2026-12-20
 - [RP Voice Engine 0.9](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-voice-engine-v0.9) · 2026-12-20
-- [SMS Guard 1.1.27](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/sms-guard-v1.1.27) · 2026-12-19
 
 ## Download an app · செயலியைத் தேர்ந்தெடுக்கவும்
 
