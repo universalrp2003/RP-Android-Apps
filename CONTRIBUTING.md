@@ -80,7 +80,9 @@ reports, and the owner signing identity from `ci-keystore/release.p12`) live in 
 `alias(libs.plugins.rp.application)` and keep only what differs; their own `android {}`
 settings run after the plugin and win. `tools/tests/test_convention_plugin.py` guards the
 migration and keeps the build-logic AGP/Kotlin versions equal to the root catalog (bump both
-files together).
+files together). Release minification (R8) is opt-in per module on top of the plugin default
+(off): currently `:kurippu` (pilot) and `:voicenotes`, each with a narrow `proguard-rules.pro`;
+`tools/tests/test_minify_pilot.py` pins the exact set so the rollout stays deliberate.
 
 ```sh
 # One app, the way CI does it
