@@ -106,16 +106,33 @@ class SigningBoundaryTest(unittest.TestCase):
         for name, build_file in modules().items():
             if not build_file.is_file():
                 continue
-            blocks = build_type_blocks(build_file.read_text(encoding="utf-8"))
-            if blocks:
+            text = build_file.read_text(encoding="utf-8")
+            blocks = build_type_blocks(text)
+            if blocks and "libs.plugins.rp.application" not in text:
                 self.assertIn("release", blocks, f"{name}: parsed buildTypes without a release entry")
+            elif blocks:
+                # Convention-plugin modules may keep only their idiosyncratic
+                # sub-blocks (e.g. a debug-only isolation block); the plugin
+                # provides the rest.
+                self.assertLessEqual(set(blocks), {"debug", "release"},
+                                     f"{name}: unexpected build type parsed")
 
     def test_debug_and_release_use_the_same_signer_when_debug_is_signed(self):
-        """A module must not give debug and release different signers unnoticed."""
+        """A module must not give debug and release different signers unnoticed.
+
+        Convention-plugin modules are exempt: the pairing lives in
+        build-logic (both build types wired to the owner signer, debug
+        falling back to the generated debug key), guarded by
+        test_convention_plugin.py. A module-level debug reset to the
+        debug key is the documented isolation exception.
+        """
         for name, build_file in sorted(modules().items()):
             if not build_file.is_file():
                 continue
-            blocks = build_type_blocks(build_file.read_text(encoding="utf-8"))
+            text = build_file.read_text(encoding="utf-8")
+            if "libs.plugins.rp.application" in text:
+                continue
+            blocks = build_type_blocks(text)
             debug, release = blocks.get("debug"), blocks.get("release")
             if debug is None:
                 continue
@@ -137,8 +154,11 @@ class SigningBoundaryTest(unittest.TestCase):
         blocks = build_type_blocks(text)
         self.assertIn('applicationId = "com.universalrp.voicenotes"', text)
         self.assertIn('applicationIdSuffix = ".debug"', blocks["debug"])
-        self.assertNotIn("signingConfig", blocks["debug"])
-        self.assertIn('signingConfig = signingConfigs.getByName("stable")', blocks["release"])
+        # Debug stays on the generated debug key; release signing is owned
+        # by the convention plugin (no module-level signingConfig).
+        self.assertIn('signingConfig = signingConfigs.getByName("debug")', blocks["debug"])
+        self.assertIn("libs.plugins.rp.application", text)
+        self.assertNotIn("signingConfig", blocks["release"])
 
         debug_label = ROOT / "voicenotes/src/debug/res/values/strings.xml"
         self.assertIn("Voice Notes (debug)", debug_label.read_text(encoding="utf-8"))
@@ -153,8 +173,11 @@ class SigningBoundaryTest(unittest.TestCase):
         blocks = build_type_blocks(text)
         self.assertIn('applicationId = "com.universalrp.pulseeq"', text)
         self.assertIn('applicationIdSuffix = ".debug"', blocks["debug"])
-        self.assertNotIn("signingConfig", blocks["debug"])
-        self.assertIn('signingConfig = signingConfigs.getByName("stable")', blocks["release"])
+        # Debug stays on the generated debug key; release signing is owned
+        # by the convention plugin (no module-level signingConfig).
+        self.assertIn('signingConfig = signingConfigs.getByName("debug")', blocks["debug"])
+        self.assertIn("libs.plugins.rp.application", text)
+        self.assertNotIn("signingConfig", blocks.get("release", ""))
 
         debug_label = ROOT / "equalizer/src/debug/res/values/strings.xml"
         self.assertIn("PulseEQ (debug)", debug_label.read_text(encoding="utf-8"))

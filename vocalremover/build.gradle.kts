@@ -16,9 +16,9 @@ import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.TaskAction
 
 plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.kotlin.plugin.compose")
+    alias(libs.plugins.rp.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
 }
 
 /**
@@ -288,20 +288,15 @@ val sherpaRuntime = tasks.register<DownloadSherpaRuntime>("downloadSherpaRuntime
     runtimeDirectory.set(layout.buildDirectory.dir("generated/sherpa-jni"))
 }
 
-val stableKeystore = rootProject.file("ci-keystore/release.p12")
-val releaseStorePassword = System.getenv("RP_RELEASE_KEYSTORE_PASSWORD")
-
 android {
     sourceSets.getByName("main").java.srcDir(rootProject.file("shared/src/main/java"))
     namespace = "com.universalrp.vocalremover"
-    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.universalrp.vocalremover"
         // API 29 is the current supported floor: scoped MediaStore output and Android thermal
         // status are used directly. Lower Android versions are not claimed as verified.
         minSdk = 29
-        targetSdk = 36
         versionCode = 17
         versionName = "0.1.16"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
@@ -309,40 +304,11 @@ android {
 
     sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("generated/sherpa-jni"))
 
-    signingConfigs {
-        if (stableKeystore.exists() && !releaseStorePassword.isNullOrBlank()) {
-            create("stable") {
-                storeFile = stableKeystore
-                storePassword = releaseStorePassword
-                keyAlias = "cleansweep"
-                keyPassword = releaseStorePassword
-                storeType = "PKCS12"
-            }
-        }
-    }
-
-    buildTypes {
-        release {
-            isMinifyEnabled = false
-            if (stableKeystore.exists() && !releaseStorePassword.isNullOrBlank()) signingConfig = signingConfigs.getByName("stable")
-        }
-        debug {
-            if (stableKeystore.exists() && !releaseStorePassword.isNullOrBlank()) signingConfig = signingConfigs.getByName("stable")
-        }
-    }
-
     packaging {
         jniLibs { useLegacyPackaging = true }
     }
 
     buildFeatures { compose = true }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-    kotlin {
-        compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
-    }
 }
 
 dependencies {

@@ -29,9 +29,13 @@ class TamilanStorePreviewTest(unittest.TestCase):
 
     def test_preview_build_does_not_use_legacy_release_signing_config(self):
         build = (STORE / 'build.gradle.kts').read_text()
-        self.assertNotRegex(build, r'debug\s*\{[^}]*signingConfig\s*=')
+        # Debug/preview explicitly stays on Android's generated debug key;
+        # release signing is owned by the convention plugin, not a legacy
+        # per-module "stable" signing config.
+        self.assertRegex(build, r'debug\s*\{[^}]*signingConfig\s*=\s*signingConfigs\.getByName\("debug"\)')
         self.assertIn('release {', build)
-        self.assertIn('if (stableKeystore.exists() && !releaseStorePassword.isNullOrBlank()) signingConfig = signingConfigs.getByName("stable")', build)
+        self.assertIn('libs.plugins.rp.application', build)
+        self.assertNotIn('"stable"', build)
 
     def test_permissions_and_provider_are_scoped(self):
         root = ET.parse(STORE / 'src/main/AndroidManifest.xml').getroot()

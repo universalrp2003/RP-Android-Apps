@@ -4,41 +4,24 @@
 // that Live Guard 2.71 proved. Notes stay in private app storage; selected text is sent only when
 // the owner explicitly requests HD neural playback. No account is required.
 plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.kotlin.plugin.compose")
+    alias(libs.plugins.rp.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
 }
 
 // Same stable CI keystore as the other modules, so every APK keeps one signature.
-val stableKeystore = rootProject.file("ci-keystore/release.p12")
-val releaseStorePassword = System.getenv("RP_RELEASE_KEYSTORE_PASSWORD")
 
 android {
     // The shared neural-voice engine, curated voices and the bilingual UI strings live here.
     sourceSets.getByName("main").java.srcDir(rootProject.file("shared/src/main/java"))
     namespace = "com.universalrp.voicenotes"
-    compileSdk = 36
     testBuildType = "release"
 
     defaultConfig {
         applicationId = "com.universalrp.voicenotes"
-        minSdk = 26
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        targetSdk = 36
         versionCode = 8
         versionName = "1.3.4"
-    }
-
-    signingConfigs {
-        if (stableKeystore.exists() && !releaseStorePassword.isNullOrBlank()) {
-            create("stable") {
-                storeFile = stableKeystore
-                storePassword = releaseStorePassword
-                keyAlias = "cleansweep"
-                keyPassword = releaseStorePassword
-                storeType = "PKCS12"
-            }
-        }
     }
 
     buildTypes {
@@ -46,12 +29,12 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            if (stableKeystore.exists() && !releaseStorePassword.isNullOrBlank()) signingConfig = signingConfigs.getByName("stable")
         }
         debug {
             // Keep owner/CI debug builds installable beside the release without sharing its ID or signer.
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
@@ -59,16 +42,6 @@ android {
         compose = true
     }
 
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    kotlin {
-        compilerOptions {
-            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
-        }
-    }
 }
 
 dependencies {

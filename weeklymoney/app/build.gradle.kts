@@ -1,16 +1,13 @@
 plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.kotlin.plugin.compose")
+    alias(libs.plugins.rp.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
 }
 val sampleBuild = providers.gradleProperty("weeklymoneySample").orNull == "true"
 android {
     namespace = "com.universalrp.weeklymoney"
-    compileSdk = 36
     defaultConfig {
         applicationId = "com.universalrp.weeklymoney.preview"
-        minSdk = 26
-        targetSdk = 36
         versionCode = 19
         versionName = "1.7"
         // Android also uses this label in system biometric UI. Keep version/status in About.
@@ -21,31 +18,15 @@ android {
     sourceSets.getByName("main").java.srcDir("../core/src/main/kotlin")
     sourceSets.getByName("test").java.srcDir("../core/src/test/kotlin")
     sourceSets.getByName("androidTest").assets.srcDir("../samples")
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-    kotlinOptions { jvmTarget = "17" }
     testOptions.unitTests.all { it.systemProperty("weeklymoney.samples", rootProject.file("weeklymoney/samples").absolutePath) }
     buildFeatures { compose = true; buildConfig = true }
-    signingConfigs {
-        val password = System.getenv("RP_RELEASE_KEYSTORE_PASSWORD")
-        val key = rootProject.file("ci-keystore/release.p12")
-        if (key.exists() && !password.isNullOrBlank()) create("ownerPreview") {
-            storeFile = key; storePassword = password; keyAlias = "cleansweep"; keyPassword = password; storeType = "PKCS12"
-        }
-    }
     buildTypes {
-        // Both build types keep the established notebook update identity and persistent signer.
+        // Both build types keep the established notebook update identity; signing comes from the convention plugin.
         debug {
             applicationIdSuffix = if (sampleBuild) ".sample" else ".notebook"
-            signingConfig = signingConfigs.findByName("ownerPreview") ?: signingConfigs.getByName("debug")
         }
         release {
             applicationIdSuffix = if (sampleBuild) ".sample" else ".notebook"
-            signingConfig = signingConfigs.findByName("ownerPreview")
-            isMinifyEnabled = false
-            isDebuggable = false
         }
     }
 }

@@ -1,51 +1,24 @@
 // CleanSweep - junk & cache cleaner app module.
 plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.kotlin.plugin.compose")
+    alias(libs.plugins.rp.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
 }
 
 // CI generates this keystore once and commits it, so every build is signed with
 // the SAME key -> new APKs install as updates over older ones.
-val stableKeystore = rootProject.file("ci-keystore/release.p12")
-val releaseStorePassword = System.getenv("RP_RELEASE_KEYSTORE_PASSWORD")
 
 android {
     sourceSets.getByName("main").java.srcDir(rootProject.file("shared/src/main/java"))
     namespace = "com.universalrp.cleansweep"
-    compileSdk = 36
     testBuildType = "release"
 
     defaultConfig {
         applicationId = "com.universalrp.cleansweep"
-        minSdk = 26
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        targetSdk = 36
         // Severe forecast wording and verified bulletin movement.
         versionCode = 126
         versionName = "3.21"
-    }
-
-    signingConfigs {
-        if (stableKeystore.exists() && !releaseStorePassword.isNullOrBlank()) {
-            create("stable") {
-                storeFile = stableKeystore
-                storePassword = releaseStorePassword
-                keyAlias = "cleansweep"
-                keyPassword = releaseStorePassword
-                storeType = "PKCS12"
-            }
-        }
-    }
-
-    buildTypes {
-        release {
-            isMinifyEnabled = false
-            if (stableKeystore.exists() && !releaseStorePassword.isNullOrBlank()) signingConfig = signingConfigs.getByName("stable")
-        }
-        debug {
-            if (stableKeystore.exists() && !releaseStorePassword.isNullOrBlank()) signingConfig = signingConfigs.getByName("stable")
-        }
     }
 
     // Keep every supported ABI. Compress/extract JNI libraries instead of putting
@@ -61,16 +34,6 @@ android {
         buildConfig = true
     }
 
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    kotlin {
-        compilerOptions {
-            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
-        }
-    }
 }
 
 // ---------------------------------------------------------------------------

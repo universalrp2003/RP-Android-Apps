@@ -1,18 +1,16 @@
 plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.kotlin.plugin.compose")
+    alias(libs.plugins.rp.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
 }
 
-val stableKeystore = rootProject.file("ci-keystore/release.p12")
-val releaseStorePassword = System.getenv("RP_RELEASE_KEYSTORE_PASSWORD")
 // Only CI's disposable-emulator upgrade fixture uses the older code. Never ship it.
 val upgradeFixture = providers.gradleProperty("tvguardSignedUpgradeFixture").orNull == "true"
 val requireStableSigner = providers.gradleProperty("tvguardRequireStableSigner").orNull == "true"
 if (upgradeFixture && !requireStableSigner) {
     throw GradleException("The disposable upgrade fixture requires the stable signer")
 }
-if (requireStableSigner && (!stableKeystore.exists() || releaseStorePassword.isNullOrBlank())) {
+if (requireStableSigner && android.signingConfigs.findByName("owner") == null) {
     throw GradleException("The stable TV Guard signing identity is required for this candidate")
 }
 
@@ -22,7 +20,6 @@ android {
         rootProject.file("shared/src/main/java/com/universalrp/updates"),
     )
     namespace = "com.universalrp.tvguard"
-    compileSdk = 36
     // Keep the release-test default; allow a disposable emulator to use a debug app.
     testBuildType = (project.findProperty("tvguardTestBuildType") as? String) ?: "release"
 
@@ -33,8 +30,6 @@ android {
 
     defaultConfig {
         applicationId = "com.universalrp.tvguard"
-        minSdk = 26
-        targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // The signed 1.0 test candidate is code 2; later public updates must increase this
         // code and use the same signing identity. Code 5 is the redesign: the pill is one short
@@ -56,35 +51,15 @@ android {
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
-    signingConfigs {
-        if (stableKeystore.exists() && !releaseStorePassword.isNullOrBlank()) {
-            create("stable") {
-                storeFile = stableKeystore
-                storePassword = releaseStorePassword
-                keyAlias = "cleansweep"
-                keyPassword = releaseStorePassword
-                storeType = "PKCS12"
-            }
-        }
-    }
-
     buildTypes {
-        debug {
-            if (stableKeystore.exists() && !releaseStorePassword.isNullOrBlank()) signingConfig = signingConfigs.getByName("stable")
-        }
         release {
-            isMinifyEnabled = false
-            if (stableKeystore.exists() && !releaseStorePassword.isNullOrBlank()) signingConfig = signingConfigs.getByName("stable")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
         isCoreLibraryDesugaringEnabled = true
     }
-    kotlinOptions { jvmTarget = "17" }
 
     buildFeatures { compose = true }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
@@ -92,8 +67,6 @@ android {
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
 
     lint {
-        textReport = true
-        xmlReport = true
         disable += listOf("QueryAllPackagesPermission", "ScopedStorage")
     }
 }

@@ -20,7 +20,7 @@ These tests pin the migration in both directions:
   together — see build-logic/gradle/libs.versions.toml).
 
 :secretmessage is the local preview module: it has no signing integration by
-design and migrates last (or stays explicit), never silently.
+design and stays explicit (EXCLUDED_MODULES), never silently migrated.
 """
 
 import pathlib
@@ -62,9 +62,21 @@ MODULES = {
     "speechengine": ROOT / "speechengine/build.gradle.kts",
 }
 
-# Modules migrated to the convention plugin. Widen this set per batch; the
-# weekly all-modules workflow verifies each batch from main.
-CONVENTION_MODULES = {"launcher", "kurippu", "tamilkeyboard"}
+# Modules migrated to the convention plugin: every app module except
+# :secretmessage, the local preview module, which stays explicit (it has no
+# signing integration by design; see EXCLUDED_MODULES).
+CONVENTION_MODULES = {
+    "launcher", "cleaner", "radio", "equalizer", "vocalremover", "oorarivippu",
+    "smsguard", "voicenotes", "expensetracker", "vasanthi", "podcast",
+    "tamilanstore", "dailyvault", "tvguard", "appdisabler", "weeklymoney",
+    "animalvoice", "kurippu", "filemanager", "tamilkeyboard", "smartgallery",
+    "voiceengine", "announcer", "speechengine",
+}
+
+# Deliberately not migrated: the local UI preview keeps its own android {}
+# block and debug-key signing; applying the plugin would owner-sign its
+# preview builds when the CI secret is present.
+EXCLUDED_MODULES = {"secretmessage"}
 
 PLUGIN_ACCESSOR = "libs.plugins.rp.application"
 SIGNING_BOILERPLATE = (
@@ -118,6 +130,21 @@ class ConventionPluginTest(unittest.TestCase):
                         text,
                         "signing boilerplate moved to build-logic; do not re-add it",
                     )
+
+    def test_module_sets_partition_all_modules(self):
+        self.assertEqual(CONVENTION_MODULES | EXCLUDED_MODULES, set(MODULES))
+        self.assertFalse(CONVENTION_MODULES & EXCLUDED_MODULES)
+
+    def test_plugin_wires_both_build_types_to_the_owner_signer(self):
+        # The debug/release signer pairing for migrated modules lives in the
+        # plugin (debug falls back to the generated debug key).
+        source = (
+            BUILD_LOGIC / "src/main/kotlin/RpAndroidApplicationConventionPlugin.kt"
+        ).read_text(encoding="utf-8")
+        self.assertIn('named("debug")', source)
+        self.assertIn('named("release")', source)
+        self.assertIn("ownerSigningConfig ?: debugSigningConfig", source)
+        self.assertIn("bt.signingConfig = ownerSigningConfig", source)
 
     def test_other_modules_do_not_apply_plugin_yet(self):
         for name, path in sorted(MODULES.items()):
