@@ -1,7 +1,7 @@
 # Android TV Guard 1.5.12 candidate
 
-Status: **unpublished; the owner reports the linked candidate works on their physical TV**.
-The published version remains 1.5.11. The owner's screenshots showed an earlier candidate,
+Status: **published** from this candidate without rebuilding; the owner reports it works on their physical TV.
+The published version is 1.5.12. The owner's screenshots showed an earlier candidate,
 not the exact APK identified below. The latest photos show Bluetooth link/audio states,
 settings falling back to general settings, an empty Recent list, accessible APK results, and the
 separate Disabler screen. A filename alone does not identify the installed APK bytes.
@@ -39,7 +39,7 @@ separate Disabler screen. A filename alone does not identify the installed APK b
   everywhere”. The installed device hash was not independently measured. Bluetooth adds dangerous
   permissions; promote identical CI-tested bytes and do not rebuild under this test evidence.
 - No disk-filling test, automatic cleanup, factory reset, firmware modification or publication was
-  performed. Storage values remain platform reports, not proof of physical capacity.
+  performed before release. Storage values remain platform reports, not proof of physical capacity.
 
 Use the signed candidate for an update test, not the debug artifact. If Android reports an
 incompatible signature, stop rather than uninstalling: uninstalling can erase local settings.

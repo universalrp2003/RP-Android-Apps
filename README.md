@@ -100,8 +100,8 @@ Track mobile and Wi-Fi usage and hear daily briefings.<br>இணையப் ப
 
 Remove unwanted apps from an Android TV box.<br>டிவி பெட்டியில் தேவையற்ற செயலிகளை நீக்கலாம்.
 
-**[Download APK · 1.5.11](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tvguard-v1.5.11/Android-TV-Guard-v1.5.11.apk)** · 12.0 MB · Android TV 8.0+<br>
-[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-tv-guard) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tvguard-v1.5.11) · [Source](tvguard/) · [Guide](https://universalrp2003.github.io/RP-Android-Apps/tv-guard-guide.html)
+**[Download APK · 1.5.12](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tvguard-v1.5.12/Android-TV-Guard-v1.5.12.apk)** · 12.1 MB · Android TV 8.0+<br>
+[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-tv-guard) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tvguard-v1.5.12) · [Source](tvguard/) · [Guide](https://universalrp2003.github.io/RP-Android-Apps/tv-guard-guide.html)
 
 ### System App Disabler (சிஸ்டம் செயலி முடக்கி)
 
