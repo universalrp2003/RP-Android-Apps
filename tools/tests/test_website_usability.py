@@ -75,8 +75,8 @@ class WebsiteUsabilityTest(unittest.TestCase):
     def test_a_card_naming_an_unknown_release_is_rejected(self):
         """A card's own date cannot be invented: it must come from a pinned release."""
         stale = self.source.replace(
-            '<time class="card-date" datetime="2026-12-15T01:07:17Z" data-release-tag="tvguard-v1.5.11">',
-            '<time class="card-date" datetime="2026-12-15T01:07:17Z" data-release-tag="not-a-release">',
+            '<time class="card-date" datetime="2026-12-21T04:53:49Z" data-release-tag="tvguard-v1.5.12">',
+            '<time class="card-date" datetime="2026-12-21T04:53:49Z" data-release-tag="not-a-release">',
             1,
         )
         self.assertNotEqual(stale, self.source)
@@ -113,7 +113,7 @@ class WebsiteUsabilityTest(unittest.TestCase):
         ids = re.findall(r'<h2 id="(app-[^"]+)"', regular)
         self.assertEqual(len(ids), 24)
         localization.verify_newest_first(site, ids)
-        self.assertEqual(ids[:14], ['app-ramesh-radio', 'app-voiceengine', 'app-sms-guard', 'app-tamilan-keyboard', 'app-speechengine', 'app-live-guard', 'app-announcer', 'app-smart-gallery', 'app-smart-file-manager', 'app-animal-sounds', 'app-tv-guard', 'app-pulseeq', 'app-daily-collection', 'app-kurippu'])
+        self.assertEqual(ids[:14], ['app-tv-guard', 'app-ramesh-radio', 'app-voiceengine', 'app-sms-guard', 'app-tamilan-keyboard', 'app-speechengine', 'app-live-guard', 'app-announcer', 'app-smart-gallery', 'app-smart-file-manager', 'app-animal-sounds', 'app-pulseeq', 'app-daily-collection', 'app-kurippu'])
 
         # Moving the oldest card to the front must be rejected.
         oldest_heading = f'<h2 id="{ids[-1]}"'

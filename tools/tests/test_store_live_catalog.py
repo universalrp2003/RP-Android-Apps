@@ -149,7 +149,7 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
         live = json.loads((ROOT/'site/catalog-v13.json').read_text())
         newest = max(dates[app['releaseUrl'].split('/')[-1]][:10] for app in live['apps'])
         self.assertEqual(max(snapshot['updated'], newest), served_current['updated'])
-        self.assertEqual(served_legacy,dict(served_current,apps=[a for a in served_current['apps'] if a['id'] not in ('dailyvault','tvguard','appdisabler')]))
+        self.assertEqual(served_legacy,dict(served_current,updated=served_legacy['updated'],apps=[a for a in served_current['apps'] if a['id'] not in ('dailyvault','tvguard','appdisabler')]))
         self.assertEqual({a['id'] for a in snapshot['apps'] if a['id'] not in ('weeklymoney','animalvoice','kurippu','tamilkeyboard','phonetophone','dailycollection','filemanager')},{a['id'] for a in served_current['apps']})
         bundled={a['id']:a for a in snapshot['apps']}
         for app in served_current['apps']:
@@ -347,6 +347,10 @@ class GalleryCatalogTest(unittest.TestCase):
         receipt = json.loads((ROOT/"docs/ramesh-radio-v1.34-publication-receipt.json").read_text())
         radio.update(version=receipt["version"], size=receipt["bytes"], sha256=receipt["sha256"],
                      url=receipt["url"], releaseUrl=receipt["release_url"])
+        tv = next(a for a in expected if a["id"] == "tvguard")
+        receipt = json.loads((ROOT/"docs/tvguard-v1.5.12-publication-receipt.json").read_text())
+        tv.update(version=receipt["version"], size=receipt["bytes"], sha256=receipt["apk_sha256"],
+                  url=receipt["url"], releaseUrl=receipt["release_url"])
         self.assertEqual(expected, live["apps"])
         self.assertEqual(live["apps"][-1]["version"], "0.10")
         self.assertEqual(live["apps"][-1]["sha256"], "38b8de1fa0971165ba1f249b37194e2e6974f7bd32824fb7c9cb1b3982e6e934")
