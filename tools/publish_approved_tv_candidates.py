@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Publish one owner-authorized, immutable signed candidate after provenance rechecks.
 
-This is a manual-only publisher for exactly the App Disabler 0.5.5, TV Guard 1.5.11,
+This is a manual-only publisher for exactly the App Disabler 0.5.5, TV Guard 1.5.12,
 Smart File Manager 0.9 or Animal Sounds 0.23 candidate pinned below. It never builds or retags APKs; each dispatch
 publishes one app.
 """
@@ -258,32 +258,31 @@ CANDIDATES = {
         'notes': 'releases/system-app-disabler-v0.5.5.md',
     },
     'tvguard': {
-        'authorization': 'docs/tvguard-v1.5.11-publication-authorization.json',
-        'run': 49325010316,
-        'source': 'dd3044830848fe71675333fbc390168d2f0a0883',
+        'authorization': 'docs/tvguard-v1.5.12-publication-authorization.json',
+        'run': 50725340912,
+        'source': '890d41070c66e5a28d3b616ebda8752c92673e3f',
         'workflow': '.github/workflows/tvguard-candidate.yml',
         'job': 'Verify a stable-signed TV candidate and update continuity',
         'steps': ('Verify release unit tests and exact APK identities',
                   'Exact signed APK, mismatch, same-key upgrade and TV navigation',
                   'Record the exact verified candidate', 'Offer only the exact tested candidate'),
-        'artifact_id': 16775416221,
-        'artifact_name': 'tvguard-1.5.11-stable-signed-tested-candidate',
-        'artifact_sha256': '8060fa9d5eee7f6febb4c81e9935483c13d20e571c797bd673a1ce25eac9aed1',
+        'artifact_id': 17407041014,
+        'artifact_name': 'tvguard-1.5.12-stable-signed-tested-candidate',
+        'artifact_sha256': 'fd26a1ffb1a3ab6cf1c3d08bbabdc480e4ad6219d63cb334e642992617c5ba6b',
         # The digest the candidate run reported for the APK inside the archive. The length is
         # taken from the receipt in the archive and checked against the bytes.
-        'apk_sha256': 'b4eae3764081c892c3b57c87a84f4a7fb46a81ccc006c5846a140cb126b72672',
+        'apk_sha256': '929b475573c822133803a2a6258f619f0231e0c76dce05061fe86ca50b15658b',
         'apk_bytes': None,
-        'candidate_file': 'Android-TV-Guard-1.5.11-signed-candidate',
-        # The owner installed this candidate on a TV, opened its hub page on a phone and reported
-        # the result; see the authorization file.
+        'candidate_file': 'Android-TV-Guard-1.5.12-signed-candidate',
+        # The owner reported this candidate working on their TV; installed hash not measured.
         'physical_device_test': True,
         'package': 'com.universalrp.tvguard',
-        'version': '1.5.11',
-        'version_code': 18,
-        'tag': 'tvguard-v1.5.11',
-        'apk_name': 'Android-TV-Guard-v1.5.11.apk',
-        'title': 'Android TV Guard 1.5.11',
-        'notes': 'releases/tvguard-v1.5.11.md',
+        'version': '1.5.12',
+        'version_code': 19,
+        'tag': 'tvguard-v1.5.12',
+        'apk_name': 'Android-TV-Guard-v1.5.12.apk',
+        'title': 'Android TV Guard 1.5.12',
+        'notes': 'releases/tvguard-v1.5.12.md',
     },
     'smartgallery': {'authorization': 'docs/smart-gallery-v0.7-publication-authorization.json',
         'run': 49756292438,

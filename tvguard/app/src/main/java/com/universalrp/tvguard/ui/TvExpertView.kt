@@ -12,7 +12,22 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyColumn as ComposeLazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropUp
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.layout.onSizeChanged
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,18 +57,28 @@ import com.universalrp.tvguard.settings.TvFeatureSettings
 
 /** The master switch pauses extras without modifying favorites or saved selections. */
 @Composable
-fun TvExpertView(settings: TvFeatureSettings, onChange: (TvFeatureSettings) -> Unit, onBack: () -> Unit) {
+fun TvExpertView(settings: TvFeatureSettings, onChange: (TvFeatureSettings) -> Unit, onBack: () -> Unit,
+    pageButtons: Boolean, onPageButtonsChange: (Boolean) -> Unit) {
     val back = remember { FocusRequester() }
     val master = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusWhenReady(back) }
 
     Column(Modifier.fillMaxSize().focusGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        TvFocusButton(
-            stringResource(R.string.back_to_tools), onClick = onBack,
-            modifier = Modifier.focusRequester(back).testTag("expert-back").focusProperties { down = master }
-        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            TvFocusButton(
+                stringResource(R.string.back_to_tools), onClick = onBack,
+                modifier = Modifier.focusRequester(back).testTag("expert-back").focusProperties { down = master }
+            )
+            TvFeatureSwitch(
+                title = stringResource(R.string.page_scroll_title),
+                description = stringResource(R.string.page_scroll_desc),
+                checked = pageButtons, onCheckedChange = onPageButtonsChange,
+                modifier = Modifier.weight(1f).testTag("page-buttons-switch")
+            )
+        }
         LazyColumn(
-            modifier = Modifier.weight(1f).fillMaxWidth().testTag("expert-list"),
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            listTag = "expert-list",
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item {
@@ -172,4 +197,32 @@ private fun featureDescription(feature: TvFeature): Int = when (feature) {
     TvFeature.RUNNING_APPS -> R.string.feature_running_apps_desc
     TvFeature.STATUS_OVERLAY -> R.string.feature_status_overlay_desc
     TvFeature.SECURITY_AUDIT -> R.string.feature_security_audit_desc
+}
+
+/** These controls scroll TV Guard's own content only; Android system screens are separate apps. */
+internal val LocalPageButtons = staticCompositionLocalOf { false }
+
+@Composable
+internal fun PageScrollFrame(modifier: Modifier, state: ScrollableState, content: @Composable (Modifier) -> Unit) {
+    val enabled = LocalPageButtons.current
+    val scope = rememberCoroutineScope()
+    var height by remember { mutableIntStateOf(0) }
+    Box(modifier.onSizeChanged { height = it.height }) {
+        content(Modifier.fillMaxSize().then(if (enabled) Modifier.padding(end = 48.dp) else Modifier))
+        if (enabled) Column(Modifier.align(Alignment.CenterEnd), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            TvFocusIconButton(Icons.Default.ArrowDropUp, { scope.launch { state.animateScrollBy(-height * 0.8f) } },
+                stringResource(R.string.page_up), Modifier.testTag("page-up"))
+            TvFocusIconButton(Icons.Default.ArrowDropDown, { scope.launch { state.animateScrollBy(height * 0.8f) } },
+                stringResource(R.string.page_down), Modifier.testTag("page-down"))
+        }
+    }
+}
+
+@Composable
+internal fun LazyColumn(modifier: Modifier = Modifier, verticalArrangement: Arrangement.Vertical = Arrangement.Top,
+    listTag: String? = null, content: LazyListScope.() -> Unit) {
+    val state = rememberLazyListState()
+    PageScrollFrame(modifier, state) { child ->
+        ComposeLazyColumn(modifier = if (listTag == null) child else child.testTag(listTag), state = state, verticalArrangement = verticalArrangement, content = content)
+    }
 }

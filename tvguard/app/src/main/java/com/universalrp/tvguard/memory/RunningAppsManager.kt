@@ -163,7 +163,9 @@ object RunningAppsManager {
         // Method 2: Standard killBackgroundProcesses
         return try {
             val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-            am?.killBackgroundProcesses(packageName)
+            if (am == null) return false
+            am.killBackgroundProcesses(packageName)
+            // Android does not confirm a process stopped; this only reports a request was sent.
             true
         } catch (_: Throwable) {
             false

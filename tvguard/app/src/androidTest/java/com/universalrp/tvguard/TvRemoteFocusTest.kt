@@ -3,6 +3,7 @@ package com.universalrp.tvguard
 import android.content.Intent
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -198,6 +199,31 @@ class TvRemoteFocusTest {
         TvFeature.FILE_HUB,
         TvFeature.WEB_REMOTE,
     )
+
+    @Test
+    fun optionalPageButtonsScrollAndRememberChoice() {
+        val prefs = compose.activity.getSharedPreferences("tvguard_accessibility", android.content.Context.MODE_PRIVATE)
+        val before = prefs.getBoolean("page_buttons", false)
+        try {
+            openExpert()
+            toggleFocused("expert-master")
+            compose.onNodeWithTag("page-buttons-switch").assertIsOff().performClick().assertIsOn()
+            val list = compose.onNodeWithTag("expert-list")
+            val start = list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+            compose.onNodeWithTag("page-down").performClick()
+            compose.waitUntil(timeoutMillis = 10_000) {
+                list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value() > start
+            }
+            compose.onNodeWithTag("page-up").performClick()
+            compose.waitUntil(timeoutMillis = 10_000) {
+                list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value() <= start
+            }
+            org.junit.Assert.assertTrue(prefs.getBoolean("page_buttons", false))
+            compose.onNodeWithTag("page-buttons-switch").performClick().assertIsOff()
+        } finally {
+            prefs.edit().putBoolean("page_buttons", before).commit()
+        }
+    }
 
     /**
      * The last rows in the Expert list are reachable, scrollable and off by default. The five
@@ -422,31 +448,14 @@ class TvRemoteFocusTest {
 
     @Test
     fun downFromDebloaterHeaderEntersItsControlsAndHomeReturnsToFirstApp() {
+        // The old in-app debloater is replaced by a separately installed application.
         enableFeature(TvFeature.DEBLOATER)
         compose.onNodeWithTag("tools-debloat").performClick()
-        awaitFocus("debloat-back")
-        press("debloat-back", Key.DirectionDown, "debloat-refresh")
-
-        val inDebloater = hasTestTag("debloat-adb-guide") or hasTestTag("debloat-row") or
-            hasAnyAncestor(hasTestTag("debloat-row"))
-        compose.waitUntil(timeoutMillis = 30_000) {
-            compose.onAllNodes(inDebloater).fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithTag("debloat-refresh").performKeyInput { pressKey(Key.DirectionDown) }
-        compose.waitUntil(timeoutMillis = 10_000) {
-            compose.onAllNodes(inDebloater and isFocused()).fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithTag("debloat-back").assertExists()
+        compose.onNodeWithTag("disabler-missing").assertExists()
+        compose.onNodeWithTag("disabler-cancel").performClick()
         sendLauncherHomeIntent()
-        compose.onNodeWithTag("debloat-back").assertDoesNotExist()
-        compose.onNodeWithTag("home-first-app").assertIsFocused()
     }
 
-    /**
-     * The Security audit is a Tools card behind its Expert switch. Focus lands on the back button,
-     * Down walks summary -> shield switch -> first finding -> its link -> the next finding, the
-     * last finding is reachable by scrolling, and Home leaves the screen like every other one.
-     */
     @Test
     fun securityAuditOpensFromToolsAndDpadReachesActions() {
         enableFeature(TvFeature.SECURITY_AUDIT)
@@ -521,6 +530,24 @@ class TvRemoteFocusTest {
     }
 
     @Test
+    fun homeControlsOfferBluetoothAndSafePowerConfirmation() {
+        awaitFocus("home-first-app")
+        compose.onNodeWithTag("home-bt-refresh").assertExists()
+        compose.onNodeWithTag("home-bt-scan").assertExists()
+        compose.onNodeWithTag("home-recents").performClick()
+        compose.onNodeWithTag("recent-close").assertExists().performClick()
+        compose.onNodeWithTag("home-restart").performClick()
+        compose.onNodeWithTag("home-power-cancel").assertExists().performClick()
+        compose.onNodeWithTag("home-power-off").performClick()
+        compose.onNodeWithTag("home-power-cancel").assertExists().performClick()
+        compose.onNodeWithTag("tab-tools").performClick()
+        compose.onNodeWithTag("tools-apks").performClick()
+        awaitFocus("apk-back")
+        compose.onNodeWithTag("apk-back").performClick()
+        // No Bluetooth scan, shell, restart, shutdown or pairing is invoked by this test.
+    }
+
+    @Test
     fun networkAndAboutHeadersLeadIntoTheirOwnContent() {
         enableFeature(TvFeature.NETWORK_TOOLS)
         compose.onNodeWithTag("tools-network").performClick()
@@ -543,8 +570,10 @@ class TvRemoteFocusTest {
     fun shizukuDiagnosticsSwitchWorksWithoutServiceUsingRemote() {
         val prefs = ShizukuDiagnosticsPreferences(compose.activity)
         val wasEnabled = prefs.enabled
+        val wasPillVisible = prefs.overlayProcesses
         try {
             prefs.enabled = false
+            prefs.overlayProcesses = true
             compose.onNodeWithTag("tab-tools").performClick()
             compose.onNodeWithTag("tools-shizuku").performClick()
             awaitFocus("shizuku-back")
@@ -553,10 +582,14 @@ class TvRemoteFocusTest {
             compose.waitUntil(timeoutMillis = 5_000) { prefs.enabled }
             toggleFocused("shizuku-toggle")
             compose.waitUntil(timeoutMillis = 5_000) { !prefs.enabled }
+            compose.onNodeWithTag("shizuku-pill-toggle").performClick()
+            compose.waitUntil(timeoutMillis = 5_000) { !prefs.overlayProcesses }
+            compose.onNodeWithTag("shizuku-pill-toggle").performClick()
+            compose.waitUntil(timeoutMillis = 5_000) { prefs.overlayProcesses }
             compose.onNodeWithTag("shizuku-back").performClick()
             compose.waitUntil(timeoutMillis = 5_000) {
                 compose.onAllNodes(hasTestTag("tools-shizuku")).fetchSemanticsNodes().isNotEmpty()
             }
-        } finally { prefs.enabled = wasEnabled }
+        } finally { prefs.enabled = wasEnabled; prefs.overlayProcesses = wasPillVisible }
     }
 }

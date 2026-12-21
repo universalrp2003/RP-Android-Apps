@@ -721,7 +721,7 @@ object LocalWebTransferServer {
             append("function triggerBoost() {")
             append("  const res = document.getElementById('actionResult'); res.innerText = 'Trimming TV memory...'; res.style.color = '#00E5FF';")
             append("  fetch('/api/boost', { method: 'POST' }).then(r => r.json()).then(d => {")
-            append("    if(d.success) { res.innerText = '✅ RAM Boosted! Freed ' + d.freedMb + ' MB'; res.style.color = '#00E676'; }")
+            append("    if(d.success) { res.innerText = 'Memory check: available RAM changed by ' + d.freedMb + ' MB (other activity can affect this)'; res.style.color = '#00E676'; }")
             append("    else { res.innerText = '❌ Failed to boost RAM'; res.style.color = '#FF5252'; }")
             append("  }).catch(e => { res.innerText = '❌ Error: ' + e; res.style.color = '#FF5252'; });")
             append("}")

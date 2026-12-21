@@ -44,7 +44,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -123,13 +122,8 @@ import com.universalrp.tvguard.capture.ScreenCaptureManager
 import com.universalrp.tvguard.debloat.AppDebloatItem
 import com.universalrp.tvguard.debloat.BloatSafetyLevel
 import com.universalrp.tvguard.debloat.DebloatEngine
-import com.universalrp.tvguard.hardware.CpuUsage
 import com.universalrp.tvguard.hardware.FullHardwareReport
 import com.universalrp.tvguard.hardware.HardwareAuditor
-import com.universalrp.tvguard.hardware.RamEvidence
-import com.universalrp.tvguard.hardware.ThermalReading
-import com.universalrp.tvguard.hardware.ThermalReader
-import com.universalrp.tvguard.hardware.StorageEvidence
 import com.universalrp.tvguard.launcher.LaunchableApp
 import com.universalrp.tvguard.launcher.TvAppCatalog
 import com.universalrp.tvguard.memory.MemoryTrimmer
@@ -220,14 +214,15 @@ enum class TvNavTab(val titleRes: Int, val icon: ImageVector) {
 
 enum class ToolsSubView {
     OVERVIEW,
-    DEBLOAT,
     NETWORK,
     HIDDEN_APPS,
     ABOUT,
     EXPERT,
     SECURITY,
     SHIZUKU,
-    DATA_USAGE
+    DATA_USAGE,
+    CARE,
+    APK_BROWSER
 }
 
 /** Lazy items and Dialog windows can attach after the first composition. */
@@ -269,6 +264,8 @@ fun TvGuardMainScreen(activity: MainActivity) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val featurePreferences = remember { TvFeaturePreferences(context) }
     var featureSettings by remember { mutableStateOf(featurePreferences.load()) }
+    val pagePrefs = remember { context.getSharedPreferences("tvguard_accessibility", Context.MODE_PRIVATE) }
+    var pageButtons by remember { mutableStateOf(pagePrefs.getBoolean("page_buttons", false)) }
 
     // Records the default HOME app once per launch so the Security audit can tell when the
     // launcher was swapped between launches. One package name, written whether or not the audit
@@ -278,6 +275,8 @@ fun TvGuardMainScreen(activity: MainActivity) {
     var currentTab by remember { mutableStateOf(TvNavTab.HOME) }
     var toolsSubView by remember { mutableStateOf(ToolsSubView.OVERVIEW) }
     var selectedAppForOptions by remember { mutableStateOf<LaunchableApp?>(null) }
+    var showRecents by remember { mutableStateOf(false) }
+    var showDisablerMissing by remember { mutableStateOf(false) }
     var homeFocusRequestCounter by remember { mutableStateOf(0) }
 
     // Overlay + AI are both optional and off by default.
@@ -285,16 +284,9 @@ fun TvGuardMainScreen(activity: MainActivity) {
     var overlayPlacement by remember { mutableStateOf(OverlayPosition.load(context)) }
 
     var hardwareReport by remember { mutableStateOf<FullHardwareReport?>(null) }
-    var ramPill by remember { mutableStateOf<RamEvidence?>(null) }
-    var storagePill by remember { mutableStateOf<StorageEvidence?>(null) }
-    var tempPill by remember { mutableStateOf<ThermalReading?>(null) }
-    var cpuUsage by remember { mutableStateOf<Int?>(null) }
-    val cpuCores = remember { Runtime.getRuntime().availableProcessors().coerceAtLeast(1) }
     var networkStatus by remember { mutableStateOf<NetworkStatus?>(null) }
     var installedApps by remember { mutableStateOf<List<LaunchableApp>>(emptyList()) }
     var allAppsIncludingHidden by remember { mutableStateOf<List<LaunchableApp>>(emptyList()) }
-    var debloatItems by remember { mutableStateOf<List<AppDebloatItem>>(emptyList()) }
-    var debloaterHasRoot by remember { mutableStateOf(false) }
     var runningApps by remember { mutableStateOf<List<RunningAppInfo>>(emptyList()) }
     var downloadedFiles by remember { mutableStateOf<List<File>>(emptyList()) }
 
@@ -302,14 +294,11 @@ fun TvGuardMainScreen(activity: MainActivity) {
     var auditRefreshVersion by remember { mutableIntStateOf(0) }
     var runningRefreshVersion by remember { mutableIntStateOf(0) }
     var networkRefreshVersion by remember { mutableIntStateOf(0) }
-    var debloatRefreshVersion by remember { mutableIntStateOf(0) }
     var filesRefreshVersion by remember { mutableIntStateOf(0) }
     var screenshotJob by remember { mutableStateOf<Job?>(null) }
     var maintenanceJob by remember { mutableStateOf<Job?>(null) }
-    var debloatActionJob by remember { mutableStateOf<Job?>(null) }
     var runningActionJob by remember { mutableStateOf<Job?>(null) }
     var toastMessage by remember { mutableStateOf<String?>(null) }
-    var showAdbGuide by remember { mutableStateOf(false) }
     var isServerRunning by remember { mutableStateOf(LocalWebTransferServer.isRunning) }
 
     fun syncHub(settings: TvFeatureSettings) {
@@ -341,18 +330,10 @@ fun TvGuardMainScreen(activity: MainActivity) {
         if (!settings.enabled(TvFeature.STATUS_OVERLAY)) overlayPermissionNeeded = false
         if (!settings.enabled(TvFeature.SCREENSHOT)) screenshotJob?.cancel()
         if (!settings.enabled(TvFeature.RAM_BOOST)) maintenanceJob?.cancel()
-        if (!settings.enabled(TvFeature.DEBLOATER)) {
-            debloatActionJob?.cancel()
-            debloatItems = emptyList()
-            debloaterHasRoot = false
-            showAdbGuide = false
-            if (toolsSubView == ToolsSubView.DEBLOAT) toolsSubView = ToolsSubView.OVERVIEW
-        }
         if (!settings.enabled(TvFeature.RUNNING_APPS)) {
             runningActionJob?.cancel()
             runningApps = emptyList()
         }
-        if (!settings.enabled(TvFeature.STATUS_OVERLAY)) tempPill = null
         // Data use is counted by the pill, so its screen goes when the pill does.
         if (!settings.enabled(TvFeature.STATUS_OVERLAY) && toolsSubView == ToolsSubView.DATA_USAGE) {
             toolsSubView = ToolsSubView.OVERVIEW
@@ -432,13 +413,7 @@ fun TvGuardMainScreen(activity: MainActivity) {
                     }
                 }
                 Lifecycle.Event.ON_STOP -> {
-                    cpuUsage = null
-                    ramPill = null
-                    storagePill = null
-                    tempPill = null
                     networkStatus = null
-                    debloatItems = emptyList()
-                    debloaterHasRoot = false
                     runningApps = emptyList()
                     downloadedFiles = emptyList()
                 }
@@ -454,7 +429,7 @@ fun TvGuardMainScreen(activity: MainActivity) {
     // recomposer is paused and has not processed a screen-state change yet.
     LaunchedEffect(lifecycleOwner, catalogRefreshVersion) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            val all = runInterruptible(Dispatchers.IO) { TvAppCatalog.loadApps(context, includeHidden = true) }
+            val all = runInterruptible(Dispatchers.IO) { TvAppCatalog.loadApps(context, includeHidden = true, withIcons = false) }
             allAppsIncludingHidden = all
             installedApps = all.filterNot { it.isHidden }
         }
@@ -474,22 +449,6 @@ fun TvGuardMainScreen(activity: MainActivity) {
         }
     }
 
-    val debloatVisible = featureSettings.enabled(TvFeature.DEBLOATER) &&
-        currentTab == TvNavTab.TOOLS && toolsSubView == ToolsSubView.DEBLOAT
-    LaunchedEffect(lifecycleOwner, debloatVisible, debloatRefreshVersion) {
-        if (!debloatVisible) debloatItems = emptyList()
-        else lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            debloatItems = runInterruptible(Dispatchers.IO) { DebloatEngine.scanInstalledApps(context) }
-        }
-    }
-    // Debloater can confirm root without turning on the full hardware audit.
-    // Reuse the audit result when it is enabled to avoid duplicate root prompts.
-    LaunchedEffect(lifecycleOwner, debloatVisible, auditEnabled, debloatRefreshVersion) {
-        debloaterHasRoot = false
-        if (debloatVisible && !auditEnabled) lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            debloaterHasRoot = sampleOrNull { HardwareAuditor.auditRoot().canExecuteRoot } == true
-        }
-    }
     val runningVisible = featureSettings.enabled(TvFeature.RUNNING_APPS) &&
         currentTab == TvNavTab.TOOLS && toolsSubView == ToolsSubView.OVERVIEW
     LaunchedEffect(lifecycleOwner, runningVisible, runningRefreshVersion) {
@@ -507,60 +466,15 @@ fun TvGuardMainScreen(activity: MainActivity) {
         }
     }
 
-    // One switch for every reading; the per-reading switches are gone.
-    val pillEnabled = featureSettings.enabled(TvFeature.STATUS_OVERLAY)
-    val cpuEnabled = pillEnabled
-    LaunchedEffect(lifecycleOwner, cpuEnabled) {
-        cpuUsage = null
-        if (cpuEnabled) lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            var previous = withContext(Dispatchers.IO) { HardwareAuditor.readCpuTimes() }
-            while (true) {
-                delay(2500L)
-                val current = withContext(Dispatchers.IO) { HardwareAuditor.readCpuTimes() }
-                cpuUsage = CpuUsage.percentage(previous, current)
-                previous = current
-            }
-        }
-    }
-    val ramEnabled = pillEnabled
-    LaunchedEffect(lifecycleOwner, ramEnabled) {
-        ramPill = null
-        if (ramEnabled) lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                ramPill = sampleOrNull { HardwareAuditor.auditRam(context) }
-                delay(10_000L)
-            }
-        }
-    }
-    val storageEnabled = pillEnabled
-    LaunchedEffect(lifecycleOwner, storageEnabled) {
-        storagePill = null
-        if (storageEnabled) lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                storagePill = sampleOrNull { HardwareAuditor.auditStorage(context) }
-                delay(30_000L)
-            }
-        }
-    }
-    val tempEnabled = pillEnabled
-    LaunchedEffect(lifecycleOwner, tempEnabled) {
-        tempPill = null
-        if (tempEnabled) lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                // A TV SoC exposes temperature only on some vendors; null is reported as
-                // unavailable rather than being replaced by a guess.
-                tempPill = sampleOrNull { ThermalReader.read() }
-                delay(20_000L)
-            }
-        }
-    }
-    val networkPillEnabled = pillEnabled
+    // The overlay service owns its own samplers. The separate Network screen probes only while
+    // visible; previously the launcher duplicated CPU, RAM, storage and temperature work even
+    // though the in-app readings were no longer displayed.
     val networkVisible = featureSettings.enabled(TvFeature.NETWORK_TOOLS) &&
         currentTab == TvNavTab.TOOLS && toolsSubView == ToolsSubView.NETWORK
-    LaunchedEffect(lifecycleOwner, networkPillEnabled, networkVisible, networkRefreshVersion) {
+    LaunchedEffect(lifecycleOwner, networkVisible, networkRefreshVersion) {
         networkStatus = null
-        if (networkPillEnabled || networkVisible) lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            do {
+        if (networkVisible) lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
                 networkStatus = try {
                     NetworkQualityMonitor.probe(context)
                 } catch (cancelled: CancellationException) {
@@ -568,21 +482,19 @@ fun TvGuardMainScreen(activity: MainActivity) {
                 } catch (_: Exception) {
                     null
                 }
-                if (networkPillEnabled) delay(60_000L)
-            } while (networkPillEnabled)
+                delay(60_000L)
+            }
         }
     }
 
     // BackHandler for TV Remote Back button
     BackHandler(
         enabled = selectedAppForOptions != null ||
-                  showAdbGuide ||
                   (currentTab == TvNavTab.TOOLS && toolsSubView != ToolsSubView.OVERVIEW) ||
                   currentTab != TvNavTab.HOME
     ) {
         when {
             selectedAppForOptions != null -> selectedAppForOptions = null
-            showAdbGuide -> showAdbGuide = false
             currentTab == TvNavTab.TOOLS && toolsSubView != ToolsSubView.OVERVIEW -> {
                 toolsSubView = ToolsSubView.OVERVIEW
             }
@@ -596,7 +508,8 @@ fun TvGuardMainScreen(activity: MainActivity) {
     // while an in-app Dialog owns window focus.
     LaunchedEffect(activity.homeRequestId) {
         selectedAppForOptions = null
-        showAdbGuide = false
+        showRecents = false
+        showDisablerMissing = false
         toolsSubView = ToolsSubView.OVERVIEW
         currentTab = TvNavTab.HOME
         homeFocusRequestCounter++
@@ -638,6 +551,7 @@ fun TvGuardMainScreen(activity: MainActivity) {
 
     val report = hardwareReport
 
+    androidx.compose.runtime.CompositionLocalProvider(LocalPageButtons provides pageButtons) {
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = Color(0xFF070B14)
@@ -678,6 +592,7 @@ fun TvGuardMainScreen(activity: MainActivity) {
                         TvHomeView(
                             apps = installedApps,
                             homeFocusTrigger = homeFocusRequestCounter,
+                            onOpenRecents = { showRecents = true },
                             onLaunchApp = { pkg ->
                                 TvAppCatalog.launchApp(context, pkg)
                             },
@@ -716,13 +631,22 @@ fun TvGuardMainScreen(activity: MainActivity) {
                                     },
                                     onTakeScreenshot = { takeScreenshot(false) },
                                     onOpenShare = { currentTab = TvNavTab.SHARE },
-                                    onOpenDebloat = { toolsSubView = ToolsSubView.DEBLOAT },
+                                    onOpenDebloat = {
+                                        try {
+                                            val pm = context.packageManager
+                                            val launch = pm.getLeanbackLaunchIntentForPackage("com.universalrp.appdisabler")
+                                                ?: pm.getLaunchIntentForPackage("com.universalrp.appdisabler")
+                                            if (launch == null) showDisablerMissing = true else context.startActivity(launch)
+                                        } catch (_: Exception) { showDisablerMissing = true }
+                                    },
+                                    onOpenApks = { toolsSubView = ToolsSubView.APK_BROWSER },
                                     onOpenNetwork = { toolsSubView = ToolsSubView.NETWORK },
                                     onOpenHiddenApps = { toolsSubView = ToolsSubView.HIDDEN_APPS },
                                     onOpenAbout = { toolsSubView = ToolsSubView.ABOUT },
                                     onOpenSecurity = { toolsSubView = ToolsSubView.SECURITY },
                                     onOpenShizuku = { toolsSubView = ToolsSubView.SHIZUKU },
                                     onOpenDataUsage = { toolsSubView = ToolsSubView.DATA_USAGE },
+                                    onOpenCare = { toolsSubView = ToolsSubView.CARE },
                                     onSetDefaultLauncher = { promptSetDefaultLauncher(context) },
                                     // Ask before opening a system screen, and explain why.
                                     // One tap goes straight to the system page: the extra
@@ -765,60 +689,6 @@ fun TvGuardMainScreen(activity: MainActivity) {
                                     needsStorageAccess = !hasAllFilesAccess(),
                                     context = context
                                 )
-                            }
-
-                            ToolsSubView.DEBLOAT -> {
-                                val backFocusRequester = remember { FocusRequester() }
-                                val firstControlFocusRequester = remember { FocusRequester() }
-                                LaunchedEffect(Unit) {
-                                    focusWhenReady(backFocusRequester)
-                                }
-                                Column(modifier = Modifier.fillMaxSize().focusGroup()) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(bottom = 12.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        TvFocusButton(
-                                            text = stringResource(R.string.back_to_tools),
-                                            onClick = { toolsSubView = ToolsSubView.OVERVIEW },
-                                            color = Color(0xFF00E5FF),
-                                            modifier = Modifier.focusRequester(backFocusRequester).testTag("debloat-back")
-                                                .focusProperties { down = firstControlFocusRequester }
-                                        )
-                                        Text(
-                                            text = stringResource(R.string.debloater_screen_title),
-                                            color = Color(0xFF94A3B8),
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-
-                                    TvDebloatView(
-                                        items = debloatItems,
-                                        isRooted = if (auditEnabled) report?.root?.canExecuteRoot == true else debloaterHasRoot,
-                                        onRootUninstall = { pkg ->
-                                            if (featureSettings.enabled(TvFeature.DEBLOATER)) {
-                                                debloatActionJob?.cancel()
-                                                debloatActionJob = scope.launch {
-                                                    val res = runInterruptible(Dispatchers.IO) { DebloatEngine.removeWithRoot(pkg) }
-                                                    toastMessage = res.getOrNull() ?: res.exceptionOrNull()?.message ?: "Uninstall failed"
-                                                    debloatRefreshVersion++
-                                                    refreshCatalog()
-                                                }
-                                            }
-                                        },
-                                        onIntentUninstall = { pkg ->
-                                            DebloatEngine.launchUninstallIntent(context, pkg)
-                                        },
-                                        onShowAdbGuide = { showAdbGuide = true },
-                                        onRefresh = { debloatRefreshVersion++ },
-                                        backFocusRequester = backFocusRequester,
-                                        firstControlFocusRequester = firstControlFocusRequester
-                                    )
-                                }
                             }
 
                             ToolsSubView.NETWORK -> {
@@ -911,7 +781,9 @@ fun TvGuardMainScreen(activity: MainActivity) {
                                 TvExpertView(
                                     settings = featureSettings,
                                     onChange = { updateFeatures(it) },
-                                    onBack = { toolsSubView = ToolsSubView.OVERVIEW }
+                                    onBack = { toolsSubView = ToolsSubView.OVERVIEW },
+                                    pageButtons = pageButtons,
+                                    onPageButtonsChange = { pageButtons = it; pagePrefs.edit().putBoolean("page_buttons", it).apply() }
                                 )
                             }
 
@@ -921,6 +793,14 @@ fun TvGuardMainScreen(activity: MainActivity) {
 
                             ToolsSubView.DATA_USAGE -> {
                                 TvDataUsageView(onBack = { toolsSubView = ToolsSubView.OVERVIEW })
+                            }
+
+                            ToolsSubView.APK_BROWSER -> {
+                                TvApkBrowser(context, onBack = { toolsSubView = ToolsSubView.OVERVIEW })
+                            }
+
+                            ToolsSubView.CARE -> {
+                                TvCareView(context, onBack = { toolsSubView = ToolsSubView.OVERVIEW })
                             }
 
                             ToolsSubView.SECURITY -> {
@@ -1000,14 +880,27 @@ fun TvGuardMainScreen(activity: MainActivity) {
         )
     }
 
-    // Voice Assistant Overlay Dialog
-
-    if (showAdbGuide) {
-        AdbGuideDialog(
-            items = debloatItems.filter { it.safetyLevel == BloatSafetyLevel.SAFE_TO_REMOVE },
-            onRemoteKey = activity::handleRemoteKey,
-            onDismiss = { showAdbGuide = false }
+    if (showRecents) {
+        TvRecentApps(context, installedApps, onOpen = { pkg ->
+            try { if (!TvAppCatalog.launchApp(context, pkg)) toastMessage = context.getString(R.string.recent_launch_failed) }
+            catch (_: Exception) { toastMessage = context.getString(R.string.recent_launch_failed) }
+        }, onDismiss = { showRecents = false })
+    }
+    if (showDisablerMissing) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showDisablerMissing = false },
+            title = { Text(stringResource(R.string.disabler_missing_title), modifier = Modifier.testTag("disabler-missing")) },
+            text = { Text(stringResource(R.string.disabler_missing_explain)) },
+            confirmButton = { TvFocusButton(stringResource(R.string.disabler_download), {
+                showDisablerMissing = false
+                try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/universalrp2003/RP-Android-Apps/releases/tag/system-app-disabler-v0.5.5"))) }
+                catch (_: Exception) { toastMessage = context.getString(R.string.care_settings_unavailable) }
+            }) },
+            dismissButton = { TvFocusButton(stringResource(R.string.care_cancel), { showDisablerMissing = false }, modifier = Modifier.testTag("disabler-cancel")) }
         )
+    }
+
+    // Voice Assistant Overlay Dialog
     }
 }
 
@@ -1122,7 +1015,7 @@ fun AppOptionsDialog(
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                        AppIcon(drawable = app.icon, modifier = Modifier.size(46.dp))
+                        AppIcon(drawable = app.icon, packageName = app.packageName, modifier = Modifier.size(46.dp))
                         Spacer(Modifier.width(12.dp))
                         Column {
                             Text(app.appName, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1268,7 +1161,7 @@ fun TvHiddenAppsView(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                    AppIcon(drawable = app.icon, modifier = Modifier.size(34.dp))
+                    AppIcon(drawable = app.icon, packageName = app.packageName, modifier = Modifier.size(34.dp))
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text(text = app.appName, color = Color.White, fontSize = 14.sp)
@@ -1518,6 +1411,7 @@ fun TvTabButton(
 fun TvHomeView(
     apps: List<LaunchableApp>,
     homeFocusTrigger: Int = 0,
+    onOpenRecents: () -> Unit,
     onLaunchApp: (String) -> Unit,
     onToggleFavorite: (String) -> Unit,
     onShowAppOptions: (LaunchableApp) -> Unit
@@ -1536,10 +1430,14 @@ fun TvHomeView(
         focusWhenReady(firstItemFocusRequester)
     }
 
+    Column(Modifier.fillMaxSize()) {
+    TvHomeControls(androidx.compose.ui.platform.LocalContext.current, onOpenRecents)
+    Spacer(Modifier.height(12.dp))
+    PageScrollFrame(Modifier.weight(1f).fillMaxWidth(), gridState) { gridModifier ->
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 145.dp),
         state = gridState,
-        modifier = Modifier.fillMaxSize(),
+        modifier = gridModifier,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -1570,6 +1468,8 @@ fun TvHomeView(
                 focusRequester = if (favorites.isEmpty() && app == apps.firstOrNull()) firstItemFocusRequester else null
             )
         }
+    }
+    }
     }
 }
 
@@ -1667,6 +1567,7 @@ fun TvAppCard(
             // Big, clean, beautiful App Icon: 56.dp
             AppIcon(
                 drawable = app.icon,
+                packageName = app.packageName,
                 modifier = Modifier.size(56.dp)
             )
 
@@ -1688,25 +1589,22 @@ fun TvAppCard(
 @Composable
 fun AppIcon(
     drawable: Drawable?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    packageName: String? = null
 ) {
-    if (drawable == null) {
-        Icon(
-            imageVector = Icons.Default.Tv,
-            contentDescription = null,
-            tint = Color(0xFF00E5FF),
-            modifier = modifier
-        )
-        return
+    val context = LocalContext.current
+    var bitmap by remember(drawable, packageName) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(drawable, packageName) {
+        bitmap = withContext(Dispatchers.IO) {
+            val icon = drawable ?: packageName?.let { TvAppCatalog.loadIcon(context, it) }
+            icon?.let { drawableToBitmap(it) }
+        }
     }
 
-    val bitmap = remember(drawable) {
-        drawableToBitmap(drawable)
-    }
-
-    if (bitmap != null) {
+    val displayBitmap = bitmap
+    if (displayBitmap != null) {
         Image(
-            bitmap = bitmap.asImageBitmap(),
+            bitmap = displayBitmap.asImageBitmap(),
             contentDescription = null,
             modifier = modifier,
             contentScale = ContentScale.Fit
@@ -1724,13 +1622,18 @@ fun AppIcon(
 fun drawableToBitmap(drawable: Drawable): Bitmap? {
     return try {
         if (drawable is BitmapDrawable && drawable.bitmap != null) {
-            return drawable.bitmap
+            val source = drawable.bitmap
+            val maxSide = maxOf(source.width, source.height)
+            if (maxSide <= 128) return source
+            val scale = 128f / maxSide
+            return Bitmap.createScaledBitmap(source, (source.width * scale).toInt().coerceAtLeast(1),
+                (source.height * scale).toInt().coerceAtLeast(1), true)
         }
         val width = if (drawable.intrinsicWidth > 0) drawable.intrinsicWidth else 96
         val height = if (drawable.intrinsicHeight > 0) drawable.intrinsicHeight else 96
         val bmp = Bitmap.createBitmap(
-            width.coerceIn(32, 256),
-            height.coerceIn(32, 256),
+            width.coerceIn(32, 128),
+            height.coerceIn(32, 128),
             Bitmap.Config.ARGB_8888
         )
         val canvas = Canvas(bmp)
@@ -1755,12 +1658,14 @@ fun TvToolsView(
     onTakeScreenshot: () -> Unit,
     onOpenShare: () -> Unit,
     onOpenDebloat: () -> Unit,
+    onOpenApks: () -> Unit,
     onOpenNetwork: () -> Unit,
     onOpenHiddenApps: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenSecurity: () -> Unit,
     onOpenShizuku: () -> Unit,
     onOpenDataUsage: () -> Unit,
+    onOpenCare: () -> Unit,
     onSetDefaultLauncher: () -> Unit,
     onGrantStorage: () -> Unit,
     overlayPlacement: OverlayPlacement,
@@ -1779,6 +1684,10 @@ fun TvToolsView(
     // Text only, never a big card, so nothing pulls the eye away from the readings.
     val placementDown = remember { FocusRequester() }
     val glanceDown = remember { FocusRequester() }
+    val disablerVersion = remember(context) {
+        try { context.packageManager.getPackageInfo("com.universalrp.appdisabler", 0).versionName }
+        catch (_: Exception) { null }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -1788,7 +1697,7 @@ fun TvToolsView(
         // plain text, not a button, so it never competes with the readings.
         item {
             Text(
-                text = stringResource(R.string.tab_home),
+                text = stringResource(R.string.tools_monitor_group),
                 color = Color(0xFF64748B),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
@@ -1810,6 +1719,10 @@ fun TvToolsView(
                 }
                 TvActionCard(stringResource(R.string.shizuku_title), stringResource(R.string.shizuku_subtitle),
                     Icons.Default.Info, Color(0xFF38BDF8), onOpenShizuku, Modifier.weight(1f).testTag("tools-shizuku"))
+                TvActionCard(stringResource(R.string.care_title), stringResource(R.string.care_card_subtitle),
+                    Icons.Default.Storage, Color(0xFF38BDF8), onOpenCare, Modifier.weight(1f).testTag("tools-care"))
+                TvActionCard(stringResource(R.string.apk_title), stringResource(R.string.apk_subtitle),
+                    Icons.Default.Folder, Color(0xFFFB923C), onOpenApks, Modifier.weight(1f).testTag("tools-apks"))
             }
         }
         // Essential launcher settings remain available in lightweight mode.
@@ -1888,7 +1801,8 @@ fun TvToolsView(
                             Icons.Default.CameraAlt, Color(0xFF00E5FF), onTakeScreenshot, Modifier.weight(1f).testTag("tools-screenshot"))
                     else Spacer(Modifier.weight(1f))
                     if (settings.enabled(TvFeature.DEBLOATER))
-                        TvActionCard(stringResource(R.string.debloat_title), stringResource(R.string.debloat_subtitle),
+                        TvActionCard(stringResource(R.string.debloat_title),
+                            if (disablerVersion != null) stringResource(R.string.disabler_version, disablerVersion) else stringResource(R.string.disabler_not_installed),
                             Icons.Default.CleaningServices, Color(0xFFFFD600), onOpenDebloat, Modifier.weight(1f).testTag("tools-debloat"))
                     else Spacer(Modifier.weight(1f))
                     if (settings.enabled(TvFeature.NETWORK_TOOLS))
@@ -1953,7 +1867,13 @@ fun TvToolsView(
                     items(runningApps) { app ->
                         TvRunningAppCard(
                             app = app,
-                            onCloseApp = { onCloseApp(app.packageName) }
+                            onCloseApp = { onCloseApp(app.packageName) },
+                            onAppInfo = {
+                                try {
+                                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        Uri.parse("package:${app.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                } catch (_: Exception) { Toast.makeText(context, R.string.care_settings_unavailable, Toast.LENGTH_SHORT).show() }
+                            }
                         )
                     }
                 }
@@ -2135,7 +2055,8 @@ fun TvToolsView(
 @Composable
 fun TvRunningAppCard(
     app: RunningAppInfo,
-    onCloseApp: () -> Unit
+    onCloseApp: () -> Unit,
+    onAppInfo: () -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocusedBySource by interactionSource.collectIsFocusedAsState()
@@ -2211,9 +2132,9 @@ fun TvRunningAppCard(
                 )
 
                 TvFocusButton(
-                    text = stringResource(R.string.btn_close),
-                    onClick = onCloseApp,
-                    color = Color(0xFFFF5252)
+                    text = stringResource(R.string.care_app_info),
+                    onClick = onAppInfo,
+                    color = Color(0xFF38BDF8)
                 )
             }
         }

@@ -127,6 +127,13 @@ object TvAppCatalog {
         )
     }
 
+    /** Resolve only visible tiles on demand; no application icon list is retained in memory. */
+    fun loadIcon(context: Context, packageName: String): Drawable? = try {
+        val pm = context.packageManager
+        val intent = pm.getLeanbackLaunchIntentForPackage(packageName) ?: pm.getLaunchIntentForPackage(packageName)
+        intent?.resolveActivityInfo(pm, 0)?.loadIcon(pm) ?: pm.getApplicationIcon(packageName)
+    } catch (_: Exception) { null }
+
     /** Returns false if the package no longer exposes a launchable activity. */
     fun launchApp(context: Context, packageName: String): Boolean {
         val pm = context.packageManager
@@ -135,6 +142,16 @@ object TvAppCatalog {
             ?: return false
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
+        // Record only launches initiated here, not an asserted list of live tasks.
+        try {
+        val prefs = context.getSharedPreferences("launcher_recent_history", Context.MODE_PRIVATE)
+        val cutoff = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
+        val entries = prefs.all.mapNotNull { (key, value) -> (value as? Long)?.takeIf { it >= cutoff }?.let { key to it } }
+            .sortedByDescending { it.second }.take(29)
+        val edit = prefs.edit().clear()
+        entries.filterNot { it.first == packageName }.forEach { edit.putLong(it.first, it.second) }
+        edit.putLong(packageName, System.currentTimeMillis()).apply()
+        } catch (_: Exception) { /* A history failure must not undo a successful launch. */ }
         return true
     }
 

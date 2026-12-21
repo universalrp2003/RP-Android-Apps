@@ -5,7 +5,6 @@ import android.content.pm.PackageManager
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -32,6 +31,7 @@ import java.util.Locale
 fun TvShizukuDiagnosticsView(context: Context, onBack: () -> Unit) {
     val prefs = remember { ShizukuDiagnosticsPreferences(context) }
     var enabled by remember { mutableStateOf(prefs.enabled) }
+    var showProcesses by remember { mutableStateOf(prefs.overlayProcesses) }
     var connected by remember { mutableStateOf(false) }
     var snapshot by remember { mutableStateOf<ShizukuDiagnostics.Snapshot?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
@@ -76,6 +76,13 @@ fun TvShizukuDiagnosticsView(context: Context, onBack: () -> Unit) {
                 }, modifier = Modifier.testTag("shizuku-allow"))
                 if (enabled) TvFocusButton(text = stringResource(R.string.shizuku_refresh), onClick = { refresh++ })
             }
+        }
+        item {
+            TvFocusButton(stringResource(if (showProcesses) R.string.shizuku_pill_on else R.string.shizuku_pill_off), {
+                showProcesses = !showProcesses
+                prefs.overlayProcesses = showProcesses
+                StatusOverlayService.restart(context)
+            }, modifier = Modifier.testTag("shizuku-pill-toggle"))
         }
         item { Text(stringResource(if (!enabled) R.string.shizuku_disabled else if (connected) R.string.shizuku_ready else R.string.shizuku_not_ready), color = Color.White, fontSize = 16.sp) }
         if (notice) item { Text(stringResource(R.string.shizuku_no_app), color = Color.Yellow) }

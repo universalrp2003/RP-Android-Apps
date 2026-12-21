@@ -1,0 +1,18 @@
+{
+  "owner_authorized": true,
+  "authorization": "After being asked to install and test the linked candidate, the owner wrote: \"Its working fine you can publish everywhere\".",
+  "tag": "tvguard-v1.5.12",
+  "version": "1.5.12",
+  "version_code": 19,
+  "source": "890d41070c66e5a28d3b616ebda8752c92673e3f",
+  "candidate_run": 50725340912,
+  "artifact_id": 17407041014,
+  "artifact_name": "tvguard-1.5.12-stable-signed-tested-candidate",
+  "artifact_sha256": "fd26a1ffb1a3ab6cf1c3d08bbabdc480e4ad6219d63cb334e642992617c5ba6b",
+  "apk_sha256": "929b475573c822133803a2a6258f619f0231e0c76dce05061fe86ca50b15658b",
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "physical_device_test": true,
+  "physical_device_test_note": "Following the link to candidate run 50725340912 and the request to update without uninstalling and try the APK list and optional page buttons, the owner replied \"Its working fine you can publish everywhere\". This is an owner-reported test on one TV; the installed APK hash was not independently measured, and no individual result beyond that general report was stated. Prior screenshots show an earlier candidate; their filename does not prove the installed bytes. Bluetooth, permission prompts, installation flows and other models remain subject to device-specific behavior. Not reported either way: the installed hash and detailed individual feature results. The installed file hash was not checked on the TV.",
+  "installed_device_hash_matched": false,
+  "emulator_candidate_test": true
+}
