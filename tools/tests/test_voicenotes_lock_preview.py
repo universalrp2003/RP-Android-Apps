@@ -16,11 +16,12 @@ class VoiceNotesLockPreviewTest(unittest.TestCase):
         self.assertIn('Our apps / Website', ui)
 
     def test_fragment_dependency_and_preview_only(self):
-        # dailyvault still declares the literal pin; voicenotes migrated to the
-        # version catalog, which pins the same exact version by accessor.
-        self.assertIn('androidx.fragment:fragment-ktx:1.8.6', (ROOT/'dailyvault'/'build.gradle.kts').read_text())
-        self.assertIn('libs.androidx.fragment.ktx', (ROOT/'voicenotes'/'build.gradle.kts').read_text())
-        self.assertNotIn('androidx.fragment:fragment-ktx:', (ROOT/'voicenotes'/'build.gradle.kts').read_text())
+        # Both modules migrated to the version catalog, which pins the same
+        # exact version by accessor (dailyvault migrated in batch 4).
+        for module in ['dailyvault','voicenotes']:
+            build = (ROOT/module/'build.gradle.kts').read_text()
+            self.assertIn('libs.androidx.fragment.ktx', build)
+            self.assertNotIn('androidx.fragment:fragment-ktx:', build)
         catalog = (ROOT/'gradle/libs.versions.toml').read_text()
         self.assertIn('androidx-fragment-ktx = { group = "androidx.fragment", name = "fragment-ktx", version.ref = "androidx-fragment-ktx" }', catalog)
         self.assertIn('androidx-fragment-ktx = "1.8.6"', catalog)
