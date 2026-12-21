@@ -1767,8 +1767,6 @@ fun TvToolsView(
                 }
             }
             Spacer(Modifier.height(10.dp))
-            Text(stringResource(R.string.tools_apps_group), color = Color(0xFF94A3B8), fontSize = 12.sp)
-            Spacer(Modifier.height(6.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TvActionCard(
                     stringResource(R.string.hidden_apps_title),
@@ -1788,8 +1786,6 @@ fun TvToolsView(
             }
             if (listOf(TvFeature.RAM_BOOST, TvFeature.SCREENSHOT, TvFeature.DEBLOATER, TvFeature.NETWORK_TOOLS).any { settings.enabled(it) }) {
                 Spacer(Modifier.height(10.dp))
-                Text(stringResource(R.string.tools_maintenance_group), color = Color(0xFF94A3B8), fontSize = 12.sp)
-                Spacer(Modifier.height(6.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (settings.enabled(TvFeature.RAM_BOOST))
                         TvActionCard(stringResource(R.string.ram_boost_title), stringResource(R.string.ram_boost_subtitle),
