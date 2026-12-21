@@ -3,16 +3,17 @@
 # Migrated so far: root plugins, :launcher, the four Build APK modules
 # (:cleaner, :radio, :equalizer, :vocalremover), :secretmessage, :oorarivippu,
 # :smsguard, :voicenotes, :expensetracker, :vasanthi, :podcast, :tamilanstore,
-# :dailyvault, :tvguard, :appdisabler, :weeklymoney, :animalvoice. The
-# remaining modules still declare literal versions and migrate in a final
-# batch; the weekly all-modules workflow verifies each batch. When you bump a
+# :dailyvault, :tvguard, :appdisabler, :weeklymoney, :animalvoice, :kurippu,
+# :filemanager, :tamilkeyboard, :smartgallery, :voiceengine, :announcer,
+# :speechengine — all 25 app modules. The weekly all-modules workflow
+# verifies every batch. When you bump a
 # version here, bump it once — never reintroduce a literal version in a
 # migrated file. tools/tests/test_version_catalog.py guards migrated files.
 #
 # Pinned literal exceptions (exact set enforced by that test):
 #   * vocalremover JNA "net.java.dev.jna:jna:5.14.0@aar" — @aar forcing has no
 #     proven catalog equivalent yet.
-#   * smsguard/tamilanstore "androidx.work:work-runtime-ktx:2.10.1" — catalog
+#   * smsguard/tamilanstore/voiceengine "androidx.work:work-runtime-ktx:2.10.1" — catalog
 #     pins 2.10.0 (cleaner); align deliberately.
 #   * expensetracker/vasanthi "androidx.activity:activity-compose:1.9.3" —
 #     catalog pins 1.10.1 (everywhere else); align deliberately.
@@ -22,6 +23,9 @@
 #     4.14.1 (cleaner); align deliberately.
 #   * animalvoice "org.tensorflow:tensorflow-lite:2.14.0" — catalog pins
 #     2.16.1 (vasanthi, whose pin is constrained by Maven availability).
+#   * smartgallery media3-transformer/media3-effect stay on 1.5.1 via their
+#     own catalog version key while the other media3 artifacts pin 1.11.0;
+#     align deliberately.
 
 [versions]
 agp = "8.13.0"
@@ -53,6 +57,17 @@ robolectric = "4.14.1"
 shizuku = "13.1.5"
 tensorflow-lite = "2.16.1"
 tensorflow-lite-task-audio = "0.4.4"
+androidx-compose-material-icons = "1.7.8"
+androidx-exifinterface = "1.4.1"
+androidx-media3-transformer = "1.5.1"
+coil = "2.7.0"
+commons-codec = "1.17.2"
+commons-compress = "1.27.1"
+commons-io = "2.18.0"
+commons-lang3 = "3.18.0"
+pdfbox-android = "2.0.27.0"
+xz = "1.10"
+zip4j = "2.11.5"
 
 [libraries]
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "androidx-activity-compose" }
@@ -99,6 +114,19 @@ shizuku-api = { group = "dev.rikka.shizuku", name = "api", version.ref = "shizuk
 shizuku-provider = { group = "dev.rikka.shizuku", name = "provider", version.ref = "shizuku" }
 tensorflow-lite = { group = "org.tensorflow", name = "tensorflow-lite", version.ref = "tensorflow-lite" }
 tensorflow-lite-task-audio = { group = "org.tensorflow", name = "tensorflow-lite-task-audio", version.ref = "tensorflow-lite-task-audio" }
+androidx-compose-material-icons-core = { group = "androidx.compose.material", name = "material-icons-core", version.ref = "androidx-compose-material-icons" }
+androidx-exifinterface = { group = "androidx.exifinterface", name = "exifinterface", version.ref = "androidx-exifinterface" }
+androidx-media3-effect = { group = "androidx.media3", name = "media3-effect", version.ref = "androidx-media3-transformer" }
+androidx-media3-transformer = { group = "androidx.media3", name = "media3-transformer", version.ref = "androidx-media3-transformer" }
+coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coil" }
+coil-video = { group = "io.coil-kt", name = "coil-video", version.ref = "coil" }
+commons-codec = { group = "commons-codec", name = "commons-codec", version.ref = "commons-codec" }
+commons-compress = { group = "org.apache.commons", name = "commons-compress", version.ref = "commons-compress" }
+commons-io = { group = "commons-io", name = "commons-io", version.ref = "commons-io" }
+commons-lang3 = { group = "org.apache.commons", name = "commons-lang3", version.ref = "commons-lang3" }
+pdfbox-android = { group = "com.tom-roush", name = "pdfbox-android", version.ref = "pdfbox-android" }
+xz = { group = "org.tukaani", name = "xz", version.ref = "xz" }
+zip4j = { group = "net.lingala.zip4j", name = "zip4j", version.ref = "zip4j" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
