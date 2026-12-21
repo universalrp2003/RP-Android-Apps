@@ -1,8 +1,10 @@
 # Contributing to RP-Android-Apps
 
-This repository holds 20 independent Android apps that share one Gradle root. Read this before
-changing anything: most build and release behaviour is guarded by scripts and tests, and a
-"small" edit can change what a public APK contains.
+This repository holds 25 Gradle app modules that share one Gradle root: the 24 regular apps in
+`site/catalog-v13.json` plus Tamilan Store (`:secretmessage` is the local preview module; the
+published Secret Message and Phone-to-Phone builds live under `secretmessage/` outside this root).
+Read this before changing anything: most build and release behaviour is guarded by scripts and
+tests, and a "small" edit can change what a public APK contains.
 
 ## Ground rules
 
