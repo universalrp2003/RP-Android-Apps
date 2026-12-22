@@ -26,5 +26,7 @@
 # The gate therefore also accepts the owning class's row in mapping.txt -
 # the class shipping at all is the same "compiled into the shipped bytes"
 # proof, adapted to a minified release; if R8 shrunk a policy class away
-# entirely, the gate fails again. The retired-class absence checks stay
-# plain greps and pass either way.
+# entirely, the gate fails again. (The gate's FAIL line prints mapping
+# diagnostics - path, hit counts - so a future failure is debuggable from
+# CI annotations alone.) The retired-class absence checks stay plain
+# greps and pass either way.
