@@ -13,7 +13,6 @@ plugins {
 
 android {
     // The shared neural-voice engine, curated voices and the bilingual UI strings live here.
-    sourceSets.getByName("main").java.srcDir(rootProject.file("shared/src/main/java"))
     namespace = "com.universalrp.voicenotes"
     testBuildType = "release"
 
@@ -45,6 +44,8 @@ android {
 }
 
 dependencies {
+    implementation(project(":shared"))
+    implementation(project(":shared-voice"))
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.junit)

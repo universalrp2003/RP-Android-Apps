@@ -289,7 +289,6 @@ val sherpaRuntime = tasks.register<DownloadSherpaRuntime>("downloadSherpaRuntime
 }
 
 android {
-    sourceSets.getByName("main").java.srcDir(rootProject.file("shared/src/main/java"))
     namespace = "com.universalrp.vocalremover"
 
     defaultConfig {
@@ -312,6 +311,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":shared"))
     // JNA calls the pinned sherpa-onnx source-separation C API packaged for Android.
     implementation("net.java.dev.jna:jna:5.14.0@aar")
 

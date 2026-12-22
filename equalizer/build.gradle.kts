@@ -8,7 +8,6 @@ plugins {
 // Release APKs use the stable CI keystore so upgrades keep the published signature.
 
 android {
-    sourceSets.getByName("main").java.srcDir(rootProject.file("shared/src/main/java"))
     namespace = "com.universalrp.pulseeq"
 
     defaultConfig {
@@ -33,6 +32,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":shared"))
     testImplementation(libs.junit)
     testImplementation(libs.okhttp)
     implementation(libs.okhttp)

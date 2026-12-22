@@ -1,7 +1,7 @@
 {
   "_comment": "Machine-derived cryptographic posture inventory. Regenerate with python3 tools/crypto_posture_inventory.py --write; tools/tests/test_crypto_posture_inventory.py fails CI if this file and the source disagree. Facts come from the tree; only the classification tiers below are human judgements.",
   "schema": "rp-crypto-posture/1",
-  "derived_at_commit": "d6de4aec",
+  "derived_at_commit": "e78c17d",
   "purpose": "Action item 1 of the 2 Dec 2026 ONCD/NSA/CISA guidance, applied to this repository.",
   "context": "docs/investigations/2026-12-08-ai-news-screening.md",
   "read_this_first": [
@@ -22,7 +22,7 @@
   "facts": {
     "schema": "rp-crypto-posture/1",
     "kotlin_files_scanned": 818,
-    "module_count": 26,
+    "module_count": 27,
     "min_sdk_values": {
       "26": [
         ":animalvoice",
@@ -40,6 +40,7 @@
         ":radio",
         ":secretmessage",
         ":shared",
+        ":shared-voice",
         ":smartgallery",
         ":smsguard",
         ":speechengine",
@@ -62,7 +63,7 @@
         ":oorarivippu",
         ":podcast",
         ":radio",
-        ":shared",
+        ":shared-voice",
         ":smsguard",
         ":vocalremover",
         ":voiceengine",
@@ -75,7 +76,7 @@
       ":oorarivippu",
       ":podcast",
       ":radio",
-      ":shared",
+      ":shared-voice",
       ":smsguard",
       ":vocalremover",
       ":voiceengine",
@@ -116,7 +117,7 @@
           "secretmessage/wifi-test/app/src/main/java/com/rpideas/secretmessage/wifitest/NetworkOwners.kt",
           "secretmessage/wifi-test/app/src/main/java/com/rpideas/secretmessage/wifitest/PublicDns.kt",
           "secretmessage/wifi-test/app/src/main/java/com/rpideas/secretmessage/wifitest/RelayLink.kt",
-          "shared/src/main/java/com/universalrp/voice/SharedNeuralVoiceEngine.kt",
+          "shared-voice/src/main/java/com/universalrp/voice/SharedNeuralVoiceEngine.kt",
           "voiceengine/src/main/java/com/universalrp/voiceengine/SherpaVoiceManager.kt"
         ]
       },

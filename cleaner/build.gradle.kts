@@ -9,7 +9,6 @@ plugins {
 // the SAME key -> new APKs install as updates over older ones.
 
 android {
-    sourceSets.getByName("main").java.srcDir(rootProject.file("shared/src/main/java"))
     namespace = "com.universalrp.cleansweep"
     testBuildType = "release"
 
@@ -77,6 +76,8 @@ tasks.register<Test>("testLiveStudioVoice") {
 }
 
 dependencies {
+    implementation(project(":shared"))
+    implementation(project(":shared-voice"))
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.junit)

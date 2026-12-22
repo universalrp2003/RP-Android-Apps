@@ -39,6 +39,7 @@ UNDECLARED = {
     ":tvguard",
     ":secretmessage",    # product/ — the published build comes from wifi-test/, which has no manifest
     ":shared",           # library module: empty manifest merges nothing; apps declare their own
+    ":shared-voice",     # library module: empty manifest merges nothing; apps declare their own
 }
 
 

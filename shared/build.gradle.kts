@@ -5,8 +5,8 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// The shared RP Ideas sources (updates UI, weather, voice engine, SMS Guard
-// engine) as a real Android library module. Apps depend on project(":shared")
+// The shared RP Ideas sources (updates UI, weather, SMS Guard engine) as a
+// real Android library module. The voice engine lives in :shared-voice. Apps depend on project(":shared")
 // instead of injecting these sources through sourceSets; see
 // tools/tests/test_shared_module.py for the migration guard. The sources
 // themselves did not move — shared/src/main/java is the standard library
@@ -22,7 +22,6 @@ android {
 
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
-    implementation(libs.okhttp)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.compose.animation)

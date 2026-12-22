@@ -7,7 +7,6 @@ plugins {
 // Match the established RP Ideas release signer so verified updates install seamlessly.
 
 android {
-    sourceSets.getByName("main").java.srcDir(rootProject.file("shared/src/main/java"))
     namespace = "com.universalrp.smsguard"
 
     defaultConfig {
@@ -33,6 +32,8 @@ android {
 }
 
 dependencies {
+    implementation(project(":shared"))
+    implementation(project(":shared-voice"))
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
     testImplementation(libs.okhttp)

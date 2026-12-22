@@ -16,9 +16,6 @@ if (requireStableSigner && android.signingConfigs.findByName("owner") == null) {
 
 android {
     // Reuse the suite's single official links and sister-app directory.
-    sourceSets.getByName("main").java.srcDir(
-        rootProject.file("shared/src/main/java/com/universalrp/updates"),
-    )
     namespace = "com.universalrp.tvguard"
     // Keep the release-test default; allow a disposable emulator to use a debug app.
     testBuildType = (project.findProperty("tvguardTestBuildType") as? String) ?: "release"
@@ -72,6 +69,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":shared"))
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 
     implementation(libs.androidx.core.ktx)

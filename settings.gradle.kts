@@ -68,5 +68,7 @@ include(":voiceengine")
 include(":announcer")
 include(":speechengine")
 
-// Shared sources (updates/weather/voice/SMS Guard engine) as a library module.
+// Shared sources (updates/weather/SMS Guard engine) as a library module;
+// the voice engine is split into its own library (OkHttp stays with speakers).
 include(":shared")
+include(":shared-voice")
