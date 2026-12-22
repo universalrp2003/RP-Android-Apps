@@ -19,3 +19,9 @@
 
 -keep class com.tom_roush.pdfbox.** { *; }
 -keep class org.apache.pdfbox.** { *; }
+
+# PDFBox's JPXFilter optionally uses Gemalto's JPEG2000 decoder, which
+# is not bundled (the unminified APK has the same gap; only PDFs with
+# JPEG2000 images would exercise it). Silence R8's missing-class error
+# for the optional dependency - the pdfbox-android documented rule.
+-dontwarn com.gemalto.jp2.**
