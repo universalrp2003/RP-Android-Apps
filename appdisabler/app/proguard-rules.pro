@@ -69,3 +69,11 @@
 # coroutines classes the test dex expects the target to
 # provide under real names. Full keep, as above.
 -keep class kotlinx.coroutines.** { *; }
+
+# Same family again, proven 2026-12-22 (candidate run
+# 51097022390): TvFocusTest then died resolving
+# Landroidx/compose/ui/platform/InfiniteAnimationPolicy; - the
+# class is unused by app code, so R8 shrank it from the
+# candidate while compose test code expects the target to
+# provide it. Full keep for the platform package, as above.
+-keep class androidx.compose.ui.platform.** { *; }
