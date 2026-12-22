@@ -163,7 +163,8 @@ jobs:
                   # upgrade run 51119199495 died there with detail cut).
                   for i, l in enumerate(lines):
                       if 'What went wrong' in l:
-                          for extra in lines[i:i+18]:
+                          issues = [x for x in lines[i:i+30] if re.match(r'\s*\d+\.\s', x) or 'issues were found' in x or 'issues was found' in x]
+                          for extra in (issues or lines[i+1:i+6]):
                               print('::error title=Disabler build failure detail::' + extra[:1800].replace('%', '%25'))
                           break
               instr = [l for l in lines if 'INSTRUMENTATION' in l]
