@@ -70,10 +70,15 @@
 # provide under real names. Full keep, as above.
 -keep class kotlinx.coroutines.** { *; }
 
-# Same family again, proven 2026-12-22 (candidate run
-# 51097022390): TvFocusTest then died resolving
-# Landroidx/compose/ui/platform/InfiniteAnimationPolicy; - the
-# class is unused by app code, so R8 shrank it from the
-# candidate while compose test code expects the target to
-# provide it. Full keep for the platform package, as above.
--keep class androidx.compose.ui.platform.** { *; }
+# Same family again, proven in stages on 2026-12-22:
+# TvFocusTest died resolving
+# androidx.compose.ui.platform.InfiniteAnimationPolicy
+# (run 51097022390 - unused by app code, so R8 shrank it from
+# the candidate while compose test code expects the target to
+# provide it), then androidx.compose.runtime
+# MonotonicFrameClock$DefaultImpls (run 51099559496). One full
+# keep for androidx.compose.** ends the per-class tail; the
+# compose AAR consumer rules already keep most public API, so
+# the incremental retention is internal classes and members
+# only test code references.
+-keep class androidx.compose.** { *; }
