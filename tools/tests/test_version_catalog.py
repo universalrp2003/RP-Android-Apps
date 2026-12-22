@@ -13,10 +13,7 @@ These tests pin the discipline in both directions:
 * every `libs.*` accessor referenced by a migrated file exists in the catalog;
 * every catalog entry is actually used by a migrated file (no dead entries);
 * migrated files contain no literal dependency coordinates — except the exact
-  allowlist below: JNA's `@aar` notation (no proven catalog equivalent yet) and
-  version-alignment debt (secretmessage fragment-ktx 1.6.2 vs catalog 1.8.6)
-  to be aligned in a dedicated upgrade PR, never silently
-  inside a migration batch;
+  allowlist below: JNA's `@aar` notation (no proven catalog equivalent yet).
 * catalog libraries reference [versions] instead of inline version strings,
   except the pinned BOM-managed set whose version comes from the Compose BOM.
 
@@ -66,7 +63,6 @@ MIGRATED_MODULES = {
 # pending (see module docstring), not a permanent pattern to copy.
 ALLOWLISTED_LITERALS = {
     "net.java.dev.jna:jna:5.14.0@aar",
-    "androidx.fragment:fragment-ktx:1.6.2",
 }
 
 ACCESSOR = re.compile(r"libs\.((?:[a-z][a-z0-9]*\.)*[a-z][a-z0-9]*)")

@@ -67,9 +67,8 @@ Gradle is provided by the committed wrapper (Gradle 8.14.3).
 Dependency and plugin versions live in `gradle/libs.versions.toml`. All 25 app modules
 (including the root plugins) are migrated to catalog accessors (`libs.…`), guarded by
 `tools/tests/test_version_catalog.py` and verified by the weekly all-modules workflow. In a
-migrated file, never reintroduce a literal version: the exact exceptions (vocalremover's JNA
-`@aar`, secretmessage fragment-ktx 1.6.2) are allowlisted in that test as version-alignment debt to
-settle in dedicated upgrades. SmartGallery's media3-transformer/media3-effect stay on 1.5.1 via
+migrated file, never reintroduce a literal version: the exact exception (vocalremover's JNA
+`@aar`) is allowlisted in that test (no proven catalog equivalent yet). SmartGallery's media3-transformer/media3-effect stay on 1.5.1 via
 their own catalog version key while the other media3 artifacts pin 1.11.0.
 
 The shared Android conventions (compileSdk/minSdk/targetSdk, Java 17, Kotlin JVM 17, lint
