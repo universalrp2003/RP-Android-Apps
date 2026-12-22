@@ -39,6 +39,18 @@ android {
         versionName = "0.9"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+
+    // Signing comes from the convention plugin. Release minification is
+    // enabled deliberately for this module (pinned by
+    // tools/tests/test_minify_pilot.py); the sherpa-onnx keep in
+    // proguard-rules.pro protects the JNI boundary - see it.
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
 }
 
 dependencies {
