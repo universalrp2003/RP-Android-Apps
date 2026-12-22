@@ -13,6 +13,17 @@ android {
         versionName = "0.23"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    // Signing comes from the convention plugin. Release minification is
+    // enabled deliberately for this module (pinned by
+    // tools/tests/test_minify_pilot.py); the TensorFlow Lite keeps in
+    // proguard-rules.pro protect the JNI boundary - see it.
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
     buildFeatures { compose = true }
     androidResources { noCompress += "tflite" }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
