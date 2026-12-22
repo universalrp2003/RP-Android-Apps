@@ -126,22 +126,21 @@ jobs:
           # Hang locus FIRST, capped at ten emits total: the runner stops
           # turning stdout into annotations after roughly the first ten
           # workflow commands per step (runs 51059135583/51061386153), so
-          # the verify-probe tail and a one-line phase summary must come
-          # before everything below. On run 51061386153 the seed probe
-          # passed and tv-focus.log never appeared, which puts the stop
-          # inside the post-upgrade verify probe.
+          # the phase line counts and smoke tail must come before
+          # everything below. smoke.log carries every probe's output
+          # (each probe tees to stdout as well as its phase log), and on
+          # run 51065122831 upgrade-verify.log stayed at zero lines -
+          # the post-upgrade instrument session never started.
           def tail_lines(name, n):
               p = work / name
               if not p.exists(): return []
               return [l.strip() for l in p.read_text(errors='replace').splitlines() if l.strip()][-n:]
-          for line in tail_lines('upgrade-verify.log', 4):
-              emit(f"upgrade-verify tail: {line}")
           counts = {n: len(tail_lines(n, 1000000)) for n in ('upgrade-seed.log', 'upgrade-verify.log', 'tv-focus.log', 'smoke.log')}
           emit(f"phase line counts: {counts}")
+          for line in tail_lines('smoke.log', 6):
+              emit(f"smoke tail: {line}")
           for line in tail_lines('tv-focus.log', 3):
               emit(f"tv-focus tail: {line}")
-          for line in tail_lines('smoke.log', 2):
-              emit(f"smoke tail: {line}")
           for path in (work / 'build.log', work / 'smoke.log'):
               if not path.exists(): continue
               lines = path.read_text(errors='replace').splitlines()

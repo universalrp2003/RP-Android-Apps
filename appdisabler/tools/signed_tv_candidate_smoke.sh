@@ -18,23 +18,30 @@ uid_before="$(adb shell cmd package list packages -U "$pkg" | tr -d '\r' | sed -
 test -n "$uid_before"
 probe() {
   local phase="$1"
-  # A finished am instrument session can leave its test process alive;
-  # the next session then waits on the stale binding instead of
-  # starting (run 51061386153: the seed probe passed, then the
-  # post-upgrade verify probe produced no output for its full 240s
-  # cap). Clear both processes before every probe; force-stop does
-  # not clear app data, so the synthetic upgrade state survives.
   adb shell am force-stop "$pkg" || true
   adb shell am force-stop com.universalrp.appdisabler.test || true
+  echo "probe $phase start app-pid=$(adb shell pidof "$pkg" 2>/dev/null || echo none) test-pid=$(adb shell pidof com.universalrp.appdisabler.test 2>/dev/null || echo none)"
   # timeout: a wedged instrumentation session must fail at the verify
   # step below with its partial log, not hang the whole TV step. The
   # verify script is the sole arbiter, so tolerate the timeout kill.
   timeout 240 adb shell am instrument -w -r -e class com.universalrp.appdisabler.SignedUpdateTest \
     -e disablerUpgradePhase "$phase" "$runner" | tr -d '\r' | tee "$work/upgrade-$phase.log" || true
+  echo "probe $phase done app-pid=$(adb shell pidof "$pkg" 2>/dev/null || echo none) test-pid=$(adb shell pidof com.universalrp.appdisabler.test 2>/dev/null || echo none)"
   python3 tvguard/tools/verify_instrumentation.py "$work/upgrade-$phase.log" \
     --class-name com.universalrp.appdisabler.SignedUpdateTest --test preserveSyntheticStateAcrossUpdate
 }
 probe seed
+# Run 51065122831: after this in-place upgrade the next am instrument
+# never starts a session at all (upgrade-verify.log stayed at zero
+# lines for its full cap, even with force-stop inside probe). The
+# seed session leaves its test process bound to the old app build, so
+# clear both processes BEFORE replacing the app, not just before the
+# next probe. Force-stop preserves data (synthetic state survives)
+# and the pidof echo after the upgrade probe below shows what the
+# verify session left behind.
+adb shell am force-stop "$pkg" || true
+adb shell am force-stop com.universalrp.appdisabler.test || true
+echo "pre-upgrade app-pid=$(adb shell pidof "$pkg" 2>/dev/null || echo none) test-pid=$(adb shell pidof com.universalrp.appdisabler.test 2>/dev/null || echo none)"
 adb install -r "$candidate"
 uid_after="$(adb shell cmd package list packages -U "$pkg" | tr -d '\r' | sed -n "s/^package:$pkg uid://p")"
 test "$uid_before" = "$uid_after"
