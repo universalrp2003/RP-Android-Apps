@@ -45,6 +45,10 @@ object NewsHeadlinesVoiceWatcher {
 
     private val checkpointScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
     private val manualReads = java.util.concurrent.atomic.AtomicInteger(0)
+    /** Wall-clock seam: production reads the real clock; tests pin a fixed instant
+     *  so scheduling assertions do not depend on the hour the suite runs at. */
+    @Volatile
+    internal var clockMs: () -> Long = System::currentTimeMillis
     internal suspend fun <T> withManualRead(block: suspend () -> T): T {
         manualReads.incrementAndGet()
         return try { block() } finally { manualReads.decrementAndGet() }
@@ -106,16 +110,16 @@ object NewsHeadlinesVoiceWatcher {
 
     fun lastSuccessful(context: Context): Long = prefs(context).getLong(KEY_LAST_AUTO_SPOKEN_MS, 0L)
 
-    fun dueAt(context: Context, now: Long = System.currentTimeMillis()): Long =
+    fun dueAt(context: Context, now: Long = clockMs()): Long =
         NewsTimingPolicy.dueAt(activityAnchor(context, now), intervalMinutes(context), now)
 
     internal fun lastAudible(context: Context): Long = prefs(context).getLong(KEY_LAST_AUDIBLE_MS, 0L)
 
-    internal fun activityAnchor(context: Context, now: Long = System.currentTimeMillis()): Long =
+    internal fun activityAnchor(context: Context, now: Long = clockMs()): Long =
         NewsTimingPolicy.activityAnchor(lastSuccessful(context), prefs(context).getLong(KEY_LAST_AUDIBLE_MS, 0L), now)
 
     /** Actual audio activity, NOT success or headline consumption. Durable across process death. */
-    internal fun recordAudibleActivity(context: Context, nowMs: Long = System.currentTimeMillis()) {
+    internal fun recordAudibleActivity(context: Context, nowMs: Long = clockMs()) {
         // Announcer's onStarted callback runs on main. Never commit or wait for the
         // story-history monitor there. A late start checkpoint must not roll time back.
         if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
@@ -147,7 +151,7 @@ object NewsHeadlinesVoiceWatcher {
         zone.id + "|" + Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
 
     // Read-only snapshot: UI status must never wait behind a durable story-history commit.
-    fun announcedKeysToday(context: Context, tamil: Boolean, nowMs: Long = System.currentTimeMillis()): Set<String> {
+    fun announcedKeysToday(context: Context, tamil: Boolean, nowMs: Long = clockMs()): Set<String> {
         val p = prefs(context)
         val dayKey = if (tamil) KEY_SPOKEN_DAY_TA else KEY_SPOKEN_DAY_EN
         val setKey = if (tamil) KEY_SPOKEN_KEYS_TA else KEY_SPOKEN_KEYS_EN
@@ -158,7 +162,7 @@ object NewsHeadlinesVoiceWatcher {
 
     // Old deduplication keys cannot be converted reliably into a story count. Keep them
     // intact and count newly completed stories separately from the update onward.
-    internal fun completedStoriesToday(context: Context, tamil: Boolean, nowMs: Long = System.currentTimeMillis()): Int {
+    internal fun completedStoriesToday(context: Context, tamil: Boolean, nowMs: Long = clockMs()): Int {
         val p = prefs(context)
         val suffix = if (tamil) "ta" else "en"
         if (p.getString("news_story_count_day_$suffix", null) != dayScope(nowMs, ZoneId.systemDefault())) return 0
@@ -166,7 +170,7 @@ object NewsHeadlinesVoiceWatcher {
     }
 
     @Synchronized
-    internal fun markHeadlinesAnnounced(context: Context, headlines: List<NewsHeadline>, tamil: Boolean, nowMs: Long = System.currentTimeMillis(), completeBulletin: Boolean = true) {
+    internal fun markHeadlinesAnnounced(context: Context, headlines: List<NewsHeadline>, tamil: Boolean, nowMs: Long = clockMs(), completeBulletin: Boolean = true) {
         if (headlines.isEmpty()) return
         val p = prefs(context)
         val dayKey = if (tamil) KEY_SPOKEN_DAY_TA else KEY_SPOKEN_DAY_EN
@@ -237,7 +241,7 @@ object NewsHeadlinesVoiceWatcher {
         if (manualReads.get() > 0) return "manual_busy"
         if (app.getSystemService(PowerManager::class.java)?.isInteractive == true) return "screen_on"
         if (checkMedia && app.getSystemService(AudioManager::class.java)?.isMusicActive == true) return "media"
-        val localHour = Instant.now().atZone(ZoneId.systemDefault()).hour
+        val localHour = Instant.ofEpochMilli(clockMs()).atZone(ZoneId.systemDefault()).hour
         if (NewsSpeechSanitizer.isNightNewsQuietHour(localHour) || Announcer.inQuietHours(app) || Announcer.inSilentPlace(app)) return "quiet"
         return null
     }
@@ -248,7 +252,7 @@ object NewsHeadlinesVoiceWatcher {
     suspend fun maybeAutoAnnounceInBackground(context: Context): Boolean {
         val app = context.applicationContext
         fun blocked(reason: String): Boolean { if (reason!="interval") DayJournal.skipped(app,"NEWS_HEADLINES",reason); NewsAutoSchedule.result(app, reason); return false }
-        val now = System.currentTimeMillis()
+        val now = clockMs()
         val place = TamilDayPreamble.placeFor(app)
         if (now < TamilDayPreamble.firstNewsAt(place, place.localDateOf(now))) return blocked("sunrise")
         automaticBlockReason(app)?.let { return blocked(it) }
