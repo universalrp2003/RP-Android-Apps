@@ -36,13 +36,19 @@
 # kotlin.jvm.internal.Intrinsics to w4.j while the androidTest mapping
 # has no Intrinsics row, and the signed-TV instrumentation died with
 # "Failed resolution of: Lw4/j;" since #420 enabled minification.
-# Keeping stdlib class and member names (unused members still
-# shrink normally) makes the applied mapping the identity for
-# kotlin.**, so test references resolve in the test APK and in
-# the public 0.5.1 app alike. Class-only keepnames was tried
-# first and still renamed methods (run 51041303971 died with
-# NoSuchMethodError Intrinsics.e), hence the member spec.
--keepnames class kotlin.** { *; }
+# A full -keep (not -keepnames) is required on both axes:
+# keepnames stops renaming but unused members still shrink
+# app-side, and applymapping strips these trees from the test
+# dex entirely, so every stdlib/tracing member that test or
+# runner code references must exist, under its real name, in
+# this dex. Proven in stages on 2026-12-22: class-only
+# keepnames still renamed methods (run 51041303971 died with
+# NoSuchMethodError Intrinsics.e); class+member keepnames then
+# still shrunk test-only members (run 51090552193 died with
+# NoSuchMethodError FilesKt.readText$default, used only by
+# SignedUpdateTest). The retained stdlib size is the accepted
+# cost of correctness for the release-androidTest build type.
+-keep class kotlin.** { *; }
 
 # Same divergence family, proven 2026-12-22 (candidate run
 # 51087976984): AndroidJUnitRunner.onCreate resolves
@@ -52,7 +58,5 @@
 # with NoClassDefFoundError (Failed resolution of
 # Landroidx/tracing/Trace;) before producing any output; the seed
 # phase passed only because the public 0.5.1 app ships real
-# names. Keep tracing class and member names so the applied
-# mapping stays the identity for it, exactly as for kotlin.**
-# above.
--keepnames class androidx.tracing.** { *; }
+# names. Full keep, exactly as for kotlin.** above.
+-keep class androidx.tracing.** { *; }
