@@ -15,7 +15,9 @@ surveyed: no reflection/JNI/serialization surface in app or :shared) and
 :radio (Media3/OkHttp consumer rules cover playback; candidate runs both JVM
 variants + lintRelease + assembleRelease) and :equalizer (framework audiofx
 APIs only, no JNI; Build APK assembles its release on the PR) and :dailyvault
-(framework crypto only; its preview workflow now assembles the release too). This guard pins the exact set so enabling
+(framework crypto only; its preview workflow now assembles the release too) and
+:filemanager (direct-use Commons Compress/zip4j/XZ; PDFBox kept per upstream
+reflection guidance - see its proguard-rules.pro). This guard pins the exact set so enabling
 minify anywhere else is a deliberate, reviewed widening — and so the pilot
 cannot quietly switch itself off.
 """
@@ -55,7 +57,7 @@ MODULES = {
 
 # The exact set of modules allowed to enable release minification. Widen
 # deliberately, one app at a time, with a proven proguard-rules.pro.
-MINIFY_ENABLED_MODULES = {"kurippu", "voicenotes", "launcher", "announcer", "podcast", "tamilanstore", "expensetracker", "radio", "equalizer", "dailyvault"}
+MINIFY_ENABLED_MODULES = {"kurippu", "voicenotes", "launcher", "announcer", "podcast", "tamilanstore", "expensetracker", "radio", "equalizer", "dailyvault", "filemanager"}
 
 
 class MinifyPilotTest(unittest.TestCase):
