@@ -29,6 +29,10 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // androidTest R8 does not inherit the app rules above; its one
+            // proven build-time need is the error-prone annotation reference
+            // - see test-proguard-rules.pro.
+            testProguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "test-proguard-rules.pro")
         }
     }
 
@@ -78,10 +82,6 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
-    // Its CanIgnoreReturnValue annotation is referenced by androidx.test;
-    // bundling the real jar keeps minifyReleaseAndroidTestWithR8's
-    // classpath complete without any -dontwarn. See proguard-rules.pro.
-    androidTestImplementation(libs.errorprone.annotations)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
     testImplementation(libs.junit)

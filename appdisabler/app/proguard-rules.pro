@@ -24,6 +24,5 @@
 }
 
 # The error-prone @CanIgnoreReturnValue reference comes only from
-# androidx.test on the androidTest classpath; it is satisfied there
-# by a real androidTestImplementation of error_prone_annotations
-# (catalog), so no rule is needed here or in test rules.
+# androidx.test on the androidTest classpath; its -dontwarn lives
+# in test-proguard-rules.pro (testProguardFiles), not here.
