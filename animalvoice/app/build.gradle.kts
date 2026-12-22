@@ -6,7 +6,6 @@ plugins {
 
 android {
     // The shared About/Guide/update screens every RP Ideas app renders (same source tree as the other apps).
-    sourceSets.getByName("main").java.srcDir(rootProject.file("shared/src/main/java/com/universalrp/updates"))
     namespace = "com.universalrp.animalvoice"
     defaultConfig {
         applicationId = "com.universalrp.animalvoice.experimental"
@@ -20,6 +19,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":shared"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)

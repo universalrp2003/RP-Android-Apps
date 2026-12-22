@@ -83,10 +83,12 @@ migration and keeps the build-logic AGP/Kotlin versions equal to the root catalo
 files together). Release minification (R8) is opt-in per module on top of the plugin default
 (off): currently `:kurippu` (pilot) and `:voicenotes`, each with a narrow `proguard-rules.pro`;
 `tools/tests/test_minify_pilot.py` pins the exact set so the rollout stays deliberate. The
-shared sources under `shared/` are likewise a real library module (`:shared`, the 26th Gradle
-module but not a 26th app): consumers depend on `project(":shared")` instead of injecting the
-sources through `sourceSets`, guarded by `tools/tests/test_shared_module.py` (`:expensetracker`
-keeps deliberate source subsets).
+shared sources under `shared/` are likewise real library modules (`:shared`, plus
+`:shared-voice` for the voice package, which `:shared` builds on — weather announcements speak
+through the neural voice engine — and which carries the OkHttp dependency; neither is an extra
+app): consumers depend on `project(":shared")` instead of injecting the sources through
+`sourceSets`, guarded by `tools/tests/test_shared_module.py` (`:expensetracker` keeps deliberate
+source subsets).
 
 ```sh
 # One app, the way CI does it

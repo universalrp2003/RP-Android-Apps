@@ -11,8 +11,9 @@ These tests pin the migration in both directions:
 
 * every module in LIBRARY_CONSUMERS uses project(":shared") and carries no
   shared/ sourceSets injection;
-* no other root module depends on :shared yet (widen LIBRARY_CONSUMERS per
-  batch; the weekly all-modules workflow verifies each batch);
+* the voice package lives in :shared-voice, which :shared builds on
+  (weather announcements speak through the neural engine): VOICE_CONSUMERS
+  also depend on it directly, nobody else does;
 * :expensetracker stays on explicit sourceSets subsets by design (it keeps
   weather/voice out of its source set — see its build file comment);
 * the non-root Secret Message builds (secretmessage/wifi-test,
@@ -55,20 +56,33 @@ MODULES = {
     "speechengine": ROOT / "speechengine/build.gradle.kts",
 }
 
-# Root modules migrated from sourceSets injection to project(":shared").
-LIBRARY_CONSUMERS = {"launcher", "radio"}
+# Root modules migrated from sourceSets injection to project(":shared"):
+# the pilot pair plus the full-tree and updates-only includers. Apps that
+# never included the shared sources are not consumers and must not depend.
+LIBRARY_CONSUMERS = {
+    "launcher", "radio",
+    "cleaner", "equalizer", "oorarivippu", "smsguard", "vocalremover", "voicenotes",
+    "animalvoice", "dailyvault", "filemanager", "podcast", "tvguard", "vasanthi",
+}
+
+# Apps that actually use the voice package (com.universalrp.voice) and so
+# depend on :shared-voice as well.
+VOICE_CONSUMERS = {"cleaner", "oorarivippu", "smsguard", "voicenotes"}
 
 # Deliberate sourceSets subsets (documented in the module build file).
 SUBSET_EXCEPTIONS = {"expensetracker"}
 
 DEPENDENCY = 'project(":shared")'
+VOICE_DEPENDENCY = 'project(":shared-voice")'
 INJECTION = "shared/src/main/java"
 
 
 class SharedModuleTest(unittest.TestCase):
     def test_settings_include_shared_library(self):
         self.assertTrue(SHARED_BUILD.is_file(), ":shared build file missing")
-        self.assertIn('include(":shared")', SETTINGS.read_text(encoding="utf-8"))
+        settings = SETTINGS.read_text(encoding="utf-8")
+        self.assertIn('include(":shared")', settings)
+        self.assertIn('include(":shared-voice")', settings)
 
     def test_shared_is_a_catalog_driven_library(self):
         text = SHARED_BUILD.read_text(encoding="utf-8")
@@ -87,12 +101,60 @@ class SharedModuleTest(unittest.TestCase):
             if name in LIBRARY_CONSUMERS:
                 continue
             with self.subTest(module=name):
+                text = path.read_text(encoding="utf-8")
                 self.assertNotIn(
                     DEPENDENCY,
-                    path.read_text(encoding="utf-8"),
+                    text,
                     "module depends on :shared but is not in LIBRARY_CONSUMERS; "
                     "widen the set deliberately",
                 )
+                self.assertNotIn(VOICE_DEPENDENCY, text)
+
+    def test_voice_consumers_depend_on_shared_voice(self):
+        for name in sorted(VOICE_CONSUMERS):
+            with self.subTest(module=name):
+                self.assertIn(VOICE_DEPENDENCY, MODULES[name].read_text(encoding="utf-8"))
+        for name in sorted(LIBRARY_CONSUMERS - VOICE_CONSUMERS):
+            with self.subTest(module=name):
+                self.assertNotIn(VOICE_DEPENDENCY, MODULES[name].read_text(encoding="utf-8"))
+
+    def test_shared_builds_on_shared_voice_one_way(self):
+        # The weather announcement runtime speaks through the neural voice
+        # engine, so :shared depends on :shared-voice (implementation: no
+        # voice type appears in :shared public signatures). The edge must
+        # stay one-way: nothing in :shared-voice may reference :shared
+        # packages. CI's :shared:compileDebugKotlin is the real compile
+        # proof; this pins the declared shape.
+        self.assertIn(
+            'implementation(project(":shared-voice"))',
+            SHARED_BUILD.read_text(encoding="utf-8"),
+        )
+        voice_root = ROOT / "shared-voice/src/main/java"
+        for path in sorted(voice_root.rglob("*.kt")):
+            text = path.read_text(encoding="utf-8")
+            for forbidden in ("com.universalrp.weather", "com.universalrp.updates"):
+                self.assertNotIn(
+                    forbidden,
+                    text,
+                    f"{path.relative_to(ROOT)} references :shared package "
+                    f"{forbidden}; the shared -> shared-voice edge must stay one-way",
+                )
+
+    def test_voice_package_lives_in_shared_voice_only(self):
+        self.assertFalse(
+            (ROOT / "shared/src/main/java/com/universalrp/voice").exists(),
+            "voice sources belong to :shared-voice now",
+        )
+        moved = ROOT / "shared-voice/src/main/java/com/universalrp/voice"
+        self.assertEqual(
+            sorted(p.name for p in moved.glob("*.kt")),
+            ["NeuralBudgetPolicy.kt", "NeuralRetryPolicy.kt",
+             "NeuralVoiceFailover.kt", "SharedNeuralVoiceEngine.kt"],
+        )
+        build = (ROOT / "shared-voice/build.gradle.kts").read_text(encoding="utf-8")
+        self.assertIn("libs.plugins.rp.library", build)
+        self.assertIn("libs.okhttp", build)
+        self.assertNotIn("libs.okhttp", SHARED_BUILD.read_text(encoding="utf-8"))
 
     def test_subset_exception_keeps_explicit_srcdirs(self):
         for name in sorted(SUBSET_EXCEPTIONS):

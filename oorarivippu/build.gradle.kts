@@ -7,7 +7,6 @@ plugins {
 // Match the established RP Ideas release signer so verified updates can be installed.
 
 android {
-    sourceSets.getByName("main").java.srcDir(rootProject.file("shared/src/main/java"))
     namespace = "com.oorarivippu.voiceannouncer"
 
     testBuildType = "release"
@@ -43,6 +42,8 @@ android {
 }
 
 dependencies {
+    implementation(project(":shared"))
+    implementation(project(":shared-voice"))
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.junit)

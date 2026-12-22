@@ -15,9 +15,6 @@ android {
     // is text, not speech: its user is deaf from birth, so there is nothing to hear and no reason
     // to drag a neural voice engine and a web socket into the APK. The speech recognition in this
     // app goes the other way - audio in, Tamil text out - through the platform SpeechRecognizer.
-    sourceSets.getByName("main").java.srcDir(
-        rootProject.file("shared/src/main/java/com/universalrp/updates"),
-    )
     namespace = "com.universalrp.vasanthi"
 
     defaultConfig {
@@ -58,6 +55,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":shared"))
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 
     implementation(libs.androidx.core.ktx)

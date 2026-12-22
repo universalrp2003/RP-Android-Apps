@@ -6,7 +6,6 @@ plugins {
 
 android {
     // The shared language switch, guide screen and daily update notice every RP Ideas app renders.
-    sourceSets.getByName("main").java.srcDir(rootProject.file("shared/src/main/java/com/universalrp/updates"))
     namespace = "com.universalrp.smartfiles"
     defaultConfig {
         applicationId = "com.universalrp.smartfiles"
@@ -23,6 +22,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":shared"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)

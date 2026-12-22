@@ -5,9 +5,6 @@ plugins {
 }
 
 android {
-    sourceSets.getByName("main").java.srcDir(
-        rootProject.file("shared/src/main/java/com/universalrp/updates"),
-    )
     namespace = "com.universalrp.podcast"
 
     defaultConfig {
@@ -36,6 +33,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":shared"))
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 
     implementation(libs.androidx.core.ktx)

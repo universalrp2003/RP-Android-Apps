@@ -6,6 +6,7 @@ on:
     paths:
       - "smsguard/**"
       - "shared/src/main/java/**"
+      - "shared-voice/**"
       - "tools/verify_apps_localization.py"
       - "tools/build_fdroid_repo.py"
       - "tools/report_failing_tests.py"

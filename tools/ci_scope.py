@@ -101,14 +101,14 @@ APP_FOLDERS = (
     "animalvoice", "appdisabler", "cleaner", "dailyvault", "equalizer", "expensetracker",
     "filemanager", "smartgallery", "announcer", "speechengine", "voiceengine", "kurippu", "launcher", "oorarivippu", "podcast", "radio", "secretmessage", "smsguard",
     "tamilanstore", "tamilkeyboard", "tvguard", "vasanthi", "vocalremover", "voicenotes",
-    "weeklymoney", "shared",
+    "weeklymoney", "shared", "shared-voice",
 )
 BUILD_APK_FOLDERS = ("cleaner", "equalizer", "radio", "vocalremover")
 
 # Library modules (not apps): every app folder they serve must still trigger
 # candidate builds, so their folders stay OUT of build-apk paths-ignore even
 # though build-apk never builds them directly.
-SHARED_LIBRARY_FOLDERS = ("shared",)
+SHARED_LIBRARY_FOLDERS = ("shared", "shared-voice")
 
 # Workflows another app's round may start and that are left alone, with the reason.
 ALWAYS_ON = {

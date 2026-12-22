@@ -6,6 +6,7 @@ on:
       - "cleaner/**"
       - "voicenotes/**"
       - "shared/**"
+      - "shared-voice/**"
       - "tools/inspect_battery_voice_candidate.py"
       - "tools/battery_voice_update_smoke.py"
       - ".github/workflows/battery-voice-candidates.yml"

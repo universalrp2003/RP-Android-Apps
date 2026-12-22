@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[2]
 class HdVoicePolicyTest(unittest.TestCase):
     def test_both_engines_use_one_shared_policy_without_recursive_same_voice_retry(self):
         # SMS Guard dropped its cloud engine; the shared engine still serves cleaner/oor/voicenotes.
-        for relative in ['shared/src/main/java/com/universalrp/voice/SharedNeuralVoiceEngine.kt']:
+        for relative in ['shared-voice/src/main/java/com/universalrp/voice/SharedNeuralVoiceEngine.kt']:
             source = (ROOT / relative).read_text()
             self.assertIn('NeuralVoiceFailover.synthesize(', source)
             self.assertEqual(2, source.count('streamWebSocketOnce('), relative)
@@ -62,8 +62,8 @@ class HdVoicePolicyTest(unittest.TestCase):
     def test_one_deadline_is_shared_55_30_15_so_a_slow_first_voice_is_not_abandoned(self):
         # Issue #49: equal thirds (1,400 ms each) were shorter than the service's own
         # time-to-first-audio, so healthy attempts were thrown away and the caller saw null.
-        failover = (ROOT/'shared/src/main/java/com/universalrp/voice/NeuralVoiceFailover.kt').read_text()
-        policy = (ROOT/'shared/src/main/java/com/universalrp/voice/NeuralBudgetPolicy.kt').read_text()
+        failover = (ROOT/'shared-voice/src/main/java/com/universalrp/voice/NeuralVoiceFailover.kt').read_text()
+        policy = (ROOT/'shared-voice/src/main/java/com/universalrp/voice/NeuralBudgetPolicy.kt').read_text()
         self.assertIn('NeuralBudgetPolicy.share(', failover)
         self.assertNotIn('remaining / (voices.size - index)', failover)
         for weight in ('intArrayOf(55, 30, 15)', 'intArrayOf(65, 35)', 'intArrayOf(100)'):

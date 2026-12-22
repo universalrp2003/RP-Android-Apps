@@ -168,7 +168,7 @@ class WorkflowGuardTest(unittest.TestCase):
         import re
         settings = (ROOT / "settings.gradle.kts").read_text(encoding="utf-8")
         folders = {}
-        for module in re.findall(r'^include\(":([a-z]+)"\)', settings, re.M):
+        for module in re.findall(r'^include\(":([a-z0-9-]+)"\)', settings, re.M):
             folders[module] = module
         for module, directory in re.findall(r'^project\(":([a-z]+)"\)\.projectDir = file\("([^"]+)"\)', settings, re.M):
             folders[module] = directory.split("/")[0]

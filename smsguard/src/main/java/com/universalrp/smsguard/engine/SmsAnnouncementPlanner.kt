@@ -144,6 +144,14 @@ object SmsAnnouncementPlanner {
                     } else {
                         "$instNameEn. $amountSpoken toll deducted."
                     }
+                    // Unreachable (the RULE 7 guard already excludes a null
+                    // direction) but required: as a library module boundary,
+                    // :shared no longer lets this when smart-cast to exhaustive.
+                    else -> if (settings.tamil) {
+                        "$instNameTa. $amountSpoken சுங்கக் கட்டணப் பரிவர்த்தனை."
+                    } else {
+                        "$instNameEn. $amountSpoken toll transaction."
+                    }
                 }
             }
 
@@ -157,6 +165,12 @@ object SmsAnnouncementPlanner {
                     "$instNameTa. $amountSpoken செலவானது."
                 } else {
                     "$instNameEn. $amountSpoken debited."
+                }
+                // Unreachable; see the FASTag branch above.
+                else -> if (settings.tamil) {
+                    "$instNameTa. $amountSpoken பரிவர்த்தனை."
+                } else {
+                    "$instNameEn. $amountSpoken transaction."
                 }
             }
         }
