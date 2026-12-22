@@ -21,7 +21,9 @@ reflection guidance - see its proguard-rules.pro) and :weeklymoney (standalone
 Compose; candidate assembles release + lintRelease) and :appdisabler
 (Shizuku newProcess kept by name - reflective shell path; see its rules) and
 :tvguard (same Shizuku keep; other reflection targets framework classes only;
-candidate runs signed-upgrade fixture + release androidTest assembly). This guard pins the exact set so enabling
+candidate runs signed-upgrade fixture + release androidTest assembly) and
+:smsguard (WorkManager/OkHttp consumer rules; test-APK workflow assembles
+the signed release). This guard pins the exact set so enabling
 minify anywhere else is a deliberate, reviewed widening — and so the pilot
 cannot quietly switch itself off.
 """
@@ -61,7 +63,7 @@ MODULES = {
 
 # The exact set of modules allowed to enable release minification. Widen
 # deliberately, one app at a time, with a proven proguard-rules.pro.
-MINIFY_ENABLED_MODULES = {"kurippu", "voicenotes", "launcher", "announcer", "podcast", "tamilanstore", "expensetracker", "radio", "equalizer", "dailyvault", "filemanager", "weeklymoney", "appdisabler", "tvguard"}
+MINIFY_ENABLED_MODULES = {"kurippu", "voicenotes", "launcher", "announcer", "podcast", "tamilanstore", "expensetracker", "radio", "equalizer", "dailyvault", "filemanager", "weeklymoney", "appdisabler", "tvguard", "smsguard"}
 
 
 class MinifyPilotTest(unittest.TestCase):
