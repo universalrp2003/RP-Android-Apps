@@ -8,6 +8,7 @@ on:
     paths:
       - "oorarivippu/**"
       - "shared/src/main/java/**"
+      - "shared-voice/**"
       - "tools/verify_apps_localization.py"
       - ".github/workflows/oorarivippu-release.yml"
       - "settings.gradle.kts"

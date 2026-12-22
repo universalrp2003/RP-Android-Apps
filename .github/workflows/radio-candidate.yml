@@ -8,6 +8,7 @@ on:
     paths:
       - "radio/**"
       - "shared/**"
+      - "shared-voice/**"
       - "tools/verify_apps_localization.py"
       - "tools/verify_release_permission_delta.py"
       - "releases/ramesh-radio-*.md"

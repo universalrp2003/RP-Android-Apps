@@ -5,6 +5,7 @@ on:
     paths:
       - "voicenotes/**"
       - "shared/**"
+      - "shared-voice/**"
       - ".github/workflows/voicenotes-preview.yml"
   workflow_dispatch:
 permissions:
@@ -38,6 +39,13 @@ jobs:
         run: python3 -m unittest tools.tests.test_release_signing_boundaries tools.tests.test_voice_notes_contract -v
       - name: Test and compile preview
         run: gradle :voicenotes:testDebugUnitTest :voicenotes:lintDebug :voicenotes:assembleDebug --no-daemon --stacktrace
+      - name: Surface preview failures in annotations
+        if: failure()
+        run: |
+          python3 tools/report_failing_tests.py 2>/dev/null | head -12 | while IFS= read -r line; do echo "::error title=Failing tests::$line"; done
+          if [ -f voicenotes/build/reports/lint-results-debug.txt ]; then
+            grep -E ': Error:' voicenotes/build/reports/lint-results-debug.txt | head -10 | while IFS= read -r line; do echo "::error title=Lint::$line"; done
+          fi
       - name: Verify the debug APK cannot replace the release app
         shell: bash
         run: |
