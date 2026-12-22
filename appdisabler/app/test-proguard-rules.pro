@@ -15,7 +15,8 @@
 # w4.j and AGP applies that mapping to this androidTest R8 run,
 # rewriting test-code stdlib references to a name that exists in
 # neither APK. The fix lives app-side (-keepnames class kotlin.**
-# in proguard-rules.pro), not here; this file keeps its one proven
+# with members, in proguard-rules.pro), not here; this file keeps
+# its one proven
 # build-time rule above. Tracked in docs/next-update-backlog.md.
 #
 # The app's own release never references the class (its candidate

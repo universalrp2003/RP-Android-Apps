@@ -36,7 +36,10 @@
 # kotlin.jvm.internal.Intrinsics to w4.j while the androidTest mapping
 # has no Intrinsics row, and the signed-TV instrumentation died with
 # "Failed resolution of: Lw4/j;" since #420 enabled minification.
-# Keeping stdlib names (members still shrink normally) makes the
-# applied mapping the identity for kotlin.**, so test references
-# resolve in the test APK and in the public 0.5.1 app alike.
--keepnames class kotlin.**
+# Keeping stdlib class and member names (unused members still
+# shrink normally) makes the applied mapping the identity for
+# kotlin.**, so test references resolve in the test APK and in
+# the public 0.5.1 app alike. Class-only keepnames was tried
+# first and still renamed methods (run 51041303971 died with
+# NoSuchMethodError Intrinsics.e), hence the member spec.
+-keepnames class kotlin.** { *; }
