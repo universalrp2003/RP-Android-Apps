@@ -14,8 +14,7 @@ These tests pin the discipline in both directions:
 * every catalog entry is actually used by a migrated file (no dead entries);
 * migrated files contain no literal dependency coordinates — except the exact
   allowlist below: JNA's `@aar` notation (no proven catalog equivalent yet) and
-  version-alignment debts (expensetracker/vasanthi activity-compose 1.9.3 vs catalog 1.10.1;
-  secretmessage fragment-ktx 1.6.2 vs catalog 1.8.6; animalvoice TensorFlow Lite 2.14.0 vs
+  version-alignment debts (secretmessage fragment-ktx 1.6.2 vs catalog 1.8.6; animalvoice TensorFlow Lite 2.14.0 vs
   catalog 2.16.1) to be aligned in dedicated upgrade PRs, never silently
   inside a migration batch;
 * catalog libraries reference [versions] instead of inline version strings,
@@ -67,7 +66,6 @@ MIGRATED_MODULES = {
 # pending (see module docstring), not a permanent pattern to copy.
 ALLOWLISTED_LITERALS = {
     "net.java.dev.jna:jna:5.14.0@aar",
-    "androidx.activity:activity-compose:1.9.3",
     "androidx.fragment:fragment-ktx:1.6.2",
     "org.tensorflow:tensorflow-lite:2.14.0",
 }
