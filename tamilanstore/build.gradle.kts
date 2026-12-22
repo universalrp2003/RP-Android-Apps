@@ -20,6 +20,8 @@ android {
         // Keep preview/debug APKs on Android's generated debug key; never distribute them as release-signed builds.
         debug { signingConfig = signingConfigs.getByName("debug") }
         release {
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
