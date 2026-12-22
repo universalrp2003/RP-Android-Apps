@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!--
+      NotificationPermission is ignored for Animal Voice, deliberately.
+
+      The shared weather runtime compiled into this app via :shared calls
+      NotificationManager.notify, and lint attributes that usage to this
+      app. This app never posts a notification (no weather code is called
+      and POST_NOTIFICATIONS is never requested), so declaring the
+      permission would only widen the shipped permission set - which
+      animalvoice-candidate.yml pins exactly (RECORD_AUDIO, INTERNET,
+      ACCESS_NETWORK_STATE and AndroidX's dynamic-receiver permission).
+      Same pattern as dailyvault/lint.xml. Sibling apps that do post
+      weather alerts declare the permission instead.
+
+      Revisit if weather alerts are ever wired into this app: remove this
+      issue block, declare android.permission.POST_NOTIFICATIONS, and add
+      it to the candidate gate's expected set.
+    -->
+    <issue id="NotificationPermission" severity="ignore" />
+</lint>
