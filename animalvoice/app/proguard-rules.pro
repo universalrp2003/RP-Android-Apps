@@ -32,3 +32,12 @@
 # release APK. animalvoice-candidate.yml assembles the release.
 
 -keep class org.tensorflow.lite.** { *; }
+
+# TFLite support's AutoValue-generated builders (e.g. TensorAudioFormat)
+# reference the @AutoValue.Builder annotation type from the
+# auto-value-annotations jar, which is compile-time-only and not bundled.
+# R8 reports com.google.auto.value.AutoValue$Builder as missing; annotation
+# types are not resolved at class-load time, so this changes no runtime
+# behavior (same situation as the JP2 decoder rule in
+# filemanager/app/proguard-rules.pro).
+-dontwarn com.google.auto.value.**
