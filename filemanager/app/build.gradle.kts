@@ -14,6 +14,18 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true }
+
+    // Signing comes from the convention plugin. Release minification is
+    // enabled deliberately for this module (pinned by
+    // tools/tests/test_minify_pilot.py); rules stay narrow - see
+    // proguard-rules.pro.
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
     packaging {
         // Several Apache libraries carry the same licence files; their notices are shown in About.
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/DEPENDENCIES", "/META-INF/LICENSE*", "/META-INF/NOTICE*")
