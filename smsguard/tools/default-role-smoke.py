@@ -58,24 +58,32 @@ def wait(predicate, label, timeout=40):
         ns = nodes()
         if predicate(ns): return ns
         time.sleep(1)
-    # Evidence embedded in the assertion itself: the surface step tails
-    # the last 25 log lines, which pushed separately printed diagnostics
-    # out of view on AGP 9.1 runs 51141707351/51146846445. Never mask the
-    # real assertion if a probe fails.
-    evidence = ''
+    # Bounded evidence lines for the run page: the workflow surface step
+    # emits 'evidence:' lines first (GitHub caps ~10 annotations per
+    # step, which crowded out diagnostics on AGP 9.1 runs
+    # 51141707351/51146846445/51149919695). Never mask the real assertion.
     try:
         pid = adb('shell', 'pidof ' + PKG + ' || echo none').strip()
-        top = [l.strip()[:200] for l in adb('shell', 'dumpsys', 'activity', 'activities').splitlines() if 'topResumedActivity' in l]
+        print('evidence: pid=' + pid, flush=True)
+    except Exception:
+        pass
+    try:
+        top = [l.strip()[:160] for l in adb('shell', 'dumpsys', 'activity', 'activities').splitlines() if 'topResumedActivity' in l]
+        for l in top[:2]:
+            print('evidence: activity ' + l, flush=True)
+    except Exception:
+        pass
+    try:
         log = adb('shell', 'logcat', '-d', '-t', '3000')
         needles = ('FATAL EXCEPTION', 'Unable to start activity',
                    'ClassNotFoundException', 'NoClassDefFoundError', 'does not exist',
                    'Force finishing', 'Displayed com.universalrp.smsguard')
-        hits = [l.split(': ', 1)[-1][:160] for l in log.splitlines() if any(n in l for n in needles)]
-        evidence = (' || pid=' + pid + ' || ' + '; '.join(top[:1])
-                    + ' || logcat: ' + ' ; '.join(hits[-3:]))
+        hits = [l.split(': ', 1)[-1][:200] for l in log.splitlines() if any(n in l for n in needles)]
+        for l in hits[-3:]:
+            print('evidence: logcat ' + l, flush=True)
     except Exception:
         pass
-    raise AssertionError('Timed out: ' + label + '; visible labels=' + repr([n.get('text', '') for n in ns]) + evidence)
+    raise AssertionError('Timed out: ' + label + '; visible labels=' + repr([n.get('text', '') for n in ns]))
 
 def has(ns, text):
     return any(text in n.get('text', '') for n in ns)

@@ -205,7 +205,12 @@ jobs:
         shell: bash
         run: |
           if [ -f smsguard-role-results/smoke.log ]; then
-            tail -25 smsguard-role-results/smoke.log | while IFS= read -r line; do
+            # Evidence lines FIRST, then the log tail: GitHub converts only
+            # ~10 annotations per step, and diagnostics printed mid-log were
+            # crowded out on AGP 9.1 runs 51141707351/51149919695.
+            { grep '^evidence:' smsguard-role-results/smoke.log || true
+              tail -4 smsguard-role-results/smoke.log
+            } | while IFS= read -r line; do
               echo "::error title=SMS emulator::$line"
             done
           else
