@@ -58,26 +58,24 @@ def wait(predicate, label, timeout=40):
         ns = nodes()
         if predicate(ns): return ns
         time.sleep(1)
-    # Bounded crash/activity evidence for the run page (the surface step
-    # tails the last 25 log lines); never mask the real assertion.
+    # Evidence embedded in the assertion itself: the surface step tails
+    # the last 25 log lines, which pushed separately printed diagnostics
+    # out of view on AGP 9.1 runs 51141707351/51146846445. Never mask the
+    # real assertion if a probe fails.
+    evidence = ''
     try:
-        stack = [l.strip() for l in adb('shell', 'dumpsys', 'activity', 'activities').splitlines() if PKG in l]
-        for l in stack[:8]:
-            print('act:', l[:300], flush=True)
-        print('pidof:', ' | '.join(adb('shell', 'pidof', PKG).split())[:120], flush=True)
-    except Exception:
-        pass
-    try:
+        pid = adb('shell', 'pidof ' + PKG + ' || echo none').strip()
+        top = [l.strip()[:200] for l in adb('shell', 'dumpsys', 'activity', 'activities').splitlines() if 'topResumedActivity' in l]
         log = adb('shell', 'logcat', '-d', '-t', '3000')
         needles = ('FATAL EXCEPTION', 'Unable to start activity',
                    'ClassNotFoundException', 'NoClassDefFoundError', 'does not exist',
                    'Force finishing', 'Displayed com.universalrp.smsguard')
-        hits = [l for l in log.splitlines() if any(n in l for n in needles)]
-        for l in hits[-10:]:
-            print('logcat:', l[:300], flush=True)
+        hits = [l.split(': ', 1)[-1][:160] for l in log.splitlines() if any(n in l for n in needles)]
+        evidence = (' || pid=' + pid + ' || ' + '; '.join(top[:1])
+                    + ' || logcat: ' + ' ; '.join(hits[-3:]))
     except Exception:
         pass
-    raise AssertionError('Timed out: ' + label + '; visible labels=' + repr([n.get('text', '') for n in ns]))
+    raise AssertionError('Timed out: ' + label + '; visible labels=' + repr([n.get('text', '') for n in ns]) + evidence)
 
 def has(ns, text):
     return any(text in n.get('text', '') for n in ns)
