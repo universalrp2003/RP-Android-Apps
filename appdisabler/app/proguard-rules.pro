@@ -95,3 +95,12 @@
 -keep class androidx.collection.** { *; }
 -keep class androidx.lifecycle.** { *; }
 -keep class androidx.savedstate.** { *; }
+
+# Same family, proven 2026-12-22 (candidate run 51104668254):
+# TvFocusTest then died resolving
+# com.google.common.util.concurrent.ListenableFuture, the
+# Guava interface the concurrent-futures bridge exposes to
+# compose-test code. androidx.concurrent rides along as its
+# direct companion tree.
+-keep class com.google.common.util.concurrent.** { *; }
+-keep class androidx.concurrent.** { *; }
