@@ -5,8 +5,9 @@ isMinifyEnabled=false; a module's own buildTypes block overrides it).
 Rolling R8 out app-by-app — with a proven rules file per app — beats a
 repo-wide flip that breaks reflection/JNI-heavy apps silently.
 
-Currently enabled: :kurippu (pilot; comments-only rules, narrow by design)
-and :voicenotes (pre-existing). This guard pins the exact set so enabling
+Currently enabled: :kurippu (pilot; comments-only rules, narrow by design),
+:voicenotes (pre-existing) and :launcher (widened after the :shared rollout;
+surveyed: no reflection/JNI/serialization surface in app or :shared). This guard pins the exact set so enabling
 minify anywhere else is a deliberate, reviewed widening — and so the pilot
 cannot quietly switch itself off.
 """
@@ -46,7 +47,7 @@ MODULES = {
 
 # The exact set of modules allowed to enable release minification. Widen
 # deliberately, one app at a time, with a proven proguard-rules.pro.
-MINIFY_ENABLED_MODULES = {"kurippu", "voicenotes"}
+MINIFY_ENABLED_MODULES = {"kurippu", "voicenotes", "launcher"}
 
 
 class MinifyPilotTest(unittest.TestCase):
