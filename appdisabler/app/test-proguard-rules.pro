@@ -9,17 +9,14 @@
 # error_prone_annotations jar was tried and rejected: it drags in
 # its own missing references (javax.lang.model.element.Modifier).
 #
-# Known remaining issue (pre-existing since #420 enabled release
-# minification; NOT caused by these rules): the signed-TV
-# candidate's instrumentation run dies resolving an obfuscated
-# class name (NoClassDefFoundError: Lw4/j;). Three variations were
-# tried 2026-12-22 - keeping androidx.test/ui-test trees,
-# -dontshrink, and the bundled-jar approach - and the failure was
-# byte-identical every time, which points at the app-side R8
-# output/mapping rather than anything in this file. Needs
-# mapping-level diagnosis (which class w4.j is, and why the
-# reference dangles) as separate work; do not add speculative
-# keeps here. Tracked in docs/next-update-backlog.md.
+# Known issue update (diagnosed 2026-12-22, candidate run
+# 51039217316): the signed-TV instrumentation died resolving Lw4/j;
+# because the APP mapping renames kotlin.jvm.internal.Intrinsics to
+# w4.j and AGP applies that mapping to this androidTest R8 run,
+# rewriting test-code stdlib references to a name that exists in
+# neither APK. The fix lives app-side (-keepnames class kotlin.**
+# in proguard-rules.pro), not here; this file keeps its one proven
+# build-time rule above. Tracked in docs/next-update-backlog.md.
 #
 # The app's own release never references the class (its candidate
 # built clean since #420), so the rule lives here, not in

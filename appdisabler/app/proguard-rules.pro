@@ -26,3 +26,17 @@
 # The error-prone @CanIgnoreReturnValue reference comes only from
 # androidx.test on the androidTest classpath; its -dontwarn lives
 # in test-proguard-rules.pro (testProguardFiles), not here.
+#
+# The release androidTest inherits THIS mapping: AGP applies the app
+# mapping (-applymapping) to the androidTest R8 run, so any class the
+# app obfuscates is also renamed in test-code references. Kotlin
+# stdlib classes ship under their real names in both APKs, so renaming
+# them app-side makes test references dangle. Proven 2026-12-22
+# (candidate run 51039217316): the app mapping renames
+# kotlin.jvm.internal.Intrinsics to w4.j while the androidTest mapping
+# has no Intrinsics row, and the signed-TV instrumentation died with
+# "Failed resolution of: Lw4/j;" since #420 enabled minification.
+# Keeping stdlib names (members still shrink normally) makes the
+# applied mapping the identity for kotlin.**, so test references
+# resolve in the test APK and in the public 0.5.1 app alike.
+-keepnames class kotlin.**
