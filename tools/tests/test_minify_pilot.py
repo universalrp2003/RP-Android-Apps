@@ -26,7 +26,8 @@ candidate runs signed-upgrade fixture + release androidTest assembly) and
 the signed release) and :oorarivippu (Play-services-location consumer rules;
 release workflow runs via its [oorarivippu- token) and :vasanthi (direct-API
 TFLite YAMNet + ML Kit Translate, both shipping consumer rules; release
-workflow runs via its [vasanthi- token). This guard pins the exact set so enabling
+workflow runs via its [vasanthi- token) and :cleaner (framework-only
+reflection; testBuildType=release verifies minified unit tests). This guard pins the exact set so enabling
 minify anywhere else is a deliberate, reviewed widening — and so the pilot
 cannot quietly switch itself off.
 """
@@ -66,7 +67,7 @@ MODULES = {
 
 # The exact set of modules allowed to enable release minification. Widen
 # deliberately, one app at a time, with a proven proguard-rules.pro.
-MINIFY_ENABLED_MODULES = {"kurippu", "voicenotes", "launcher", "announcer", "podcast", "tamilanstore", "expensetracker", "radio", "equalizer", "dailyvault", "filemanager", "weeklymoney", "appdisabler", "tvguard", "smsguard", "oorarivippu", "vasanthi"}
+MINIFY_ENABLED_MODULES = {"kurippu", "voicenotes", "launcher", "announcer", "podcast", "tamilanstore", "expensetracker", "radio", "equalizer", "dailyvault", "filemanager", "weeklymoney", "appdisabler", "tvguard", "smsguard", "oorarivippu", "vasanthi", "cleaner"}
 
 
 class MinifyPilotTest(unittest.TestCase):
