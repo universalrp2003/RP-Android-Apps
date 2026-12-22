@@ -81,7 +81,7 @@ reports, and the owner signing identity from `ci-keystore/release.p12`) live in 
 settings run after the plugin and win. `tools/tests/test_convention_plugin.py` guards the
 migration and keeps the build-logic AGP/Kotlin versions equal to the root catalog (bump both
 files together). Release minification (R8) is opt-in per module on top of the plugin default
-(off): currently `:kurippu` (pilot), `:voicenotes`, `:launcher`, `:announcer`, `:podcast`, `:tamilanstore`, `:expensetracker`, `:radio`, `:equalizer`, `:dailyvault`, `:filemanager`, `:weeklymoney`, `:appdisabler`, `:tvguard`, `:smsguard`, `:oorarivippu` and `:vasanthi`, each with a narrow `proguard-rules.pro`;
+(off): currently `:kurippu` (pilot), `:voicenotes`, `:launcher`, `:announcer`, `:podcast`, `:tamilanstore`, `:expensetracker`, `:radio`, `:equalizer`, `:dailyvault`, `:filemanager`, `:weeklymoney`, `:appdisabler`, `:tvguard`, `:smsguard`, `:oorarivippu`, `:vasanthi` and `:cleaner`, each with a narrow `proguard-rules.pro`;
 `tools/tests/test_minify_pilot.py` pins the exact set so the rollout stays deliberate. The
 shared sources under `shared/` are likewise real library modules (`:shared`, plus
 `:shared-voice` for the voice package, which `:shared` builds on — weather announcements speak
