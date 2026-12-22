@@ -27,6 +27,9 @@ android {
         }
         release {
             applicationIdSuffix = if (sampleBuild) ".sample" else ".notebook"
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 }
