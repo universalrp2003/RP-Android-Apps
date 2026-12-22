@@ -27,6 +27,12 @@ probe() {
   timeout 240 adb shell am instrument -w -r -e class com.universalrp.appdisabler.SignedUpdateTest \
     -e disablerUpgradePhase "$phase" "$runner" | tr -d '\r' | tee "$work/upgrade-$phase.log" || true
   echo "probe $phase done app-pid=$(adb shell pidof "$pkg" 2>/dev/null || echo none) test-pid=$(adb shell pidof com.universalrp.appdisabler.test 2>/dev/null || echo none)"
+  if [ ! -s "$work/upgrade-$phase.log" ]; then
+    # Session never started (runs 51065122831/51067510877): capture the
+    # crash/startup signatures from logcat before the verify fails.
+    echo "probe $phase produced no output; logcat signatures:"
+    adb logcat -d -t 250 2>/dev/null | grep -i -E "appdisabler|fatal|AndroidRuntime|has died|Start proc" | tail -n 8 | awk '{print "logcat: "$0}' || true
+  fi
   python3 tvguard/tools/verify_instrumentation.py "$work/upgrade-$phase.log" \
     --class-name com.universalrp.appdisabler.SignedUpdateTest --test preserveSyntheticStateAcrossUpdate
 }
@@ -49,6 +55,16 @@ test "$uid_before" = "$uid_after"
 # SIGPIPE adb/tr under pipefail even though the version is correct (exit status 141).
 adb shell dumpsys package "$pkg" | tr -d '\r' > "$work/package-after-upgrade.txt"
 grep -Fq 'versionName=0.5.5' "$work/package-after-upgrade.txt"
+# Does the candidate start outside instrumentation at all? On runs
+# 51065122831/51067510877 the verify session never started while an
+# app process appeared during the wait, so exercise a plain launcher
+# start first (this also absorbs any first-start dexopt cost), then
+# clear processes again for the probe.
+timeout 60 adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 2>/dev/null | tr -d '\r' | awk '{print "launch: "$0}' || true
+sleep 3
+echo "launch-check app-pid=$(adb shell pidof "$pkg" 2>/dev/null || echo none)"
+adb shell am force-stop "$pkg" || true
+adb shell am force-stop com.universalrp.appdisabler.test || true
 probe verify
 adb shell am force-stop "$pkg" || true
 adb shell am force-stop com.universalrp.appdisabler.test || true

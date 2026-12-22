@@ -137,10 +137,10 @@ jobs:
               return [l.strip() for l in p.read_text(errors='replace').splitlines() if l.strip()][-n:]
           counts = {n: len(tail_lines(n, 1000000)) for n in ('upgrade-seed.log', 'upgrade-verify.log', 'tv-focus.log', 'smoke.log')}
           emit(f"phase line counts: {counts}")
-          for line in tail_lines('smoke.log', 6):
+          for line in [l for l in tail_lines('smoke.log', 1000000) if l.startswith('logcat:')][-4:]:
+              emit(line)
+          for line in tail_lines('smoke.log', 5):
               emit(f"smoke tail: {line}")
-          for line in tail_lines('tv-focus.log', 3):
-              emit(f"tv-focus tail: {line}")
           for path in (work / 'build.log', work / 'smoke.log'):
               if not path.exists(): continue
               lines = path.read_text(errors='replace').splitlines()
