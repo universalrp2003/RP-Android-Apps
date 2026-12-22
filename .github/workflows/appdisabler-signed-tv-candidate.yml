@@ -80,6 +80,7 @@ jobs:
       - run: sudo chmod a+rw /dev/kvm
       - name: Upgrade public 0.5.1 and test exact signed bytes on disposable TV
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2 (SHA-pinned)
+        timeout-minutes: 25
         with:
           api-level: 34
           target: android-tv
@@ -114,24 +115,125 @@ jobs:
           retention-days: 30
           if-no-files-found: error
       - name: Surface failures
-        if: failure()
+        if: ${{ failure() || cancelled() }}
         run: |
           python3 - <<'PY'
           import os, re
           from pathlib import Path
           work = Path(os.environ['RUNNER_TEMP'], 'disabler-signed')
+          def emit(text):
+              print('::error title=Disabler mapping lookup::' + text[:1800].replace('%', '%25'))
+          # Hang locus FIRST, capped at ten emits total: the runner stops
+          # turning stdout into annotations after roughly the first ten
+          # workflow commands per step (runs 51059135583/51061386153), so
+          # the phase line counts and smoke tail must come before
+          # everything below. smoke.log carries every probe's output
+          # (each probe tees to stdout as well as its phase log), and on
+          # run 51065122831 upgrade-verify.log stayed at zero lines -
+          # the post-upgrade instrument session never started.
+          def tail_lines(name, n):
+              p = work / name
+              if not p.exists(): return []
+              return [l.strip() for l in p.read_text(errors='replace').splitlines() if l.strip()][-n:]
+          counts = {n: len(tail_lines(n, 1000000)) for n in ('upgrade-seed.log', 'upgrade-verify.log', 'tv-focus.log', 'smoke.log')}
+          emit(f"phase line counts: {counts}")
+          smoke_all = tail_lines('smoke.log', 1000000)
+          for line in [l for l in smoke_all if l.startswith('fatal:')][:4]:
+              emit(line)
+          pin = [l for l in smoke_all if l.startswith('procinfo:')]
+          key = [l for l in pin if any(k in l for k in ('instrumentation', 'thread=', 'className='))]
+          shown = set()
+          for line in (key[:2] + pin[:1]):
+              if line not in shown:
+                  shown.add(line)
+                  emit(line)
+          for line in [l for l in smoke_all if l.startswith('ps:')][-1:]:
+              emit(line)
+          for line in [l for l in smoke_all if l.startswith('logcat:')][-1:]:
+              emit(line)
           for path in (work / 'build.log', work / 'smoke.log'):
               if not path.exists(): continue
               lines = path.read_text(errors='replace').splitlines()
               selected = [l for l in lines if re.search(r'(^e: |error:|FAILURE:|What went wrong|Execution failed|Instrumentation verification failed)', l, re.I)]
-              for line in selected[-30:]:
+              for line in selected[-15:]:
                   print('::error title=Disabler signed verification::' + line[:1800].replace('%', '%25'))
+              instr = [l for l in lines if 'INSTRUMENTATION' in l]
+              for line in instr[-10:]:
+                  print('::error title=Disabler signed verification::' + line[:1800].replace('%', '%25'))
+          # Mapping-level diagnosis for unresolved-class/member
+          # failures: the instrumentation step dies with e.g. 'Failed
+          # resolution of: Lw4/j;' or 'NoSuchMethodError: ... in class
+          # Lkotlin/jvm/internal/Intrinsics;'. Resolve the name against
+          # both R8 mappings (app release and androidTest release) and
+          # surface the class/member rows as annotations, since failure
+          # artifacts are not fetchable from every environment.
+          # See docs/next-update-backlog.md.
+          missing = []
+          named = []
+          for path in sorted(work.glob('*.log')):
+              text = path.read_text(errors='replace')
+              for m in re.finditer(r'Failed resolution of: L([\w/$]+);', text):
+                  name = m.group(1).replace('/', '.')
+                  if name not in missing:
+                      missing.append(name)
+              for m in re.finditer(r"NoSuch(Method|Field)Error:[^\n]*?in class L([\w/$]+);", text):
+                  cls = m.group(2).replace('/', '.')
+                  mm = re.search(r"(?:method|field)\s+([\w$<>]+)[(:\s]", m.group(0))
+                  meth = mm.group(1) if mm else ''
+                  if (cls, meth) not in named:
+                      named.append((cls, meth))
+          maps = {}
+          for mp in sorted(Path('appdisabler/app/build/outputs/mapping').rglob('mapping.txt')):
+              orig2obf, obf2orig, blocks = {}, {}, {}
+              cur = None
+              for line in mp.read_text(errors='replace').splitlines():
+                  if line[:1].isspace():
+                      if cur is not None:
+                          blocks.setdefault(cur, []).append(line.strip())
+                      continue
+                  cur = None
+                  if ' -> ' not in line or not line.rstrip().endswith(':'):
+                      continue
+                  orig, obf = line.rstrip()[:-1].split(' -> ', 1)
+                  orig2obf[orig] = obf
+                  obf2orig[obf] = orig
+                  cur = orig
+                  blocks.setdefault(orig, [])
+              maps[str(mp)] = (orig2obf, obf2orig, blocks)
+          def emit(text):
+              print('::error title=Disabler mapping lookup::' + text[:1800].replace('%', '%25'))
+          def show(cls, meth):
+              for f, (o2b, b2o, blocks) in maps.items():
+                  orig = b2o.get(cls, cls if cls in o2b else None)
+                  if orig is None:
+                      emit(f"{f}: {cls} ABSENT (no class row)")
+                      continue
+                  emit(f"{f}: {orig} -> {o2b[orig]}:")
+                  rows = blocks.get(orig, [])
+                  if meth:
+                      pat = re.compile(r'(->\s*' + re.escape(meth) + r'(\s|:|$)|[\s:(-]' + re.escape(meth) + r'\()')
+                      hits = [r for r in rows if pat.search(r)]
+                      for r in (hits or rows[:5])[:30]:
+                          emit(f"{f}: {orig} member: {r}")
+                  else:
+                      for r in rows[:30]:
+                          emit(f"{f}: {orig} member: {r}")
+          if missing or named:
+              emit(f"unresolved={missing} named={named} mappingFiles={sorted(maps)}")
+              for name in missing:
+                  originals = {b2o[name] for (o2b, b2o, bl) in maps.values() if name in b2o}
+                  for orig in sorted(originals or {name}):
+                      show(orig, '')
+              for cls, meth in named:
+                  show(cls, meth)
           PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
-        if: failure()
+        if: ${{ failure() || cancelled() }}
         with:
           name: appdisabler-signed-failure
-          path: ${{ runner.temp }}/disabler-signed/*.log
+          path: |
+            ${{ runner.temp }}/disabler-signed/*.log
+            appdisabler/app/build/outputs/mapping/**/*.txt
           if-no-files-found: warn
           retention-days: 14
       - name: Remove signing material
