@@ -60,3 +60,12 @@
 # phase passed only because the public 0.5.1 app ships real
 # names. Full keep, exactly as for kotlin.** above.
 -keep class androidx.tracing.** { *; }
+
+# Same family again, proven 2026-12-22 (candidate run
+# 51093200691 attempt 2): with kotlin/tracing kept, both
+# SignedUpdateTest probes pass and TvFocusTest starts, then
+# dies with NoClassDefFoundError (Failed resolution of
+# Lkotlinx/coroutines/JobKt;) - compose test code references
+# coroutines classes the test dex expects the target to
+# provide under real names. Full keep, as above.
+-keep class kotlinx.coroutines.** { *; }

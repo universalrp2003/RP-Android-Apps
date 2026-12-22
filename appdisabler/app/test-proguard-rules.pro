@@ -14,9 +14,10 @@
 # because the APP mapping renames kotlin.jvm.internal.Intrinsics to
 # w4.j and AGP applies that mapping to this androidTest R8 run,
 # rewriting test-code stdlib references to a name that exists in
-# neither APK. The fix lives app-side (full -keep for kotlin.**
-# and androidx.tracing.** in proguard-rules.pro - keepnames
-# alone still let test-only members shrink), not here; this
+# neither APK. The fix lives app-side (full -keep for kotlin.**,
+# androidx.tracing.** and kotlinx.coroutines.** in
+# proguard-rules.pro - keepnames alone still let test-only
+# members shrink), not here; this
 # file keeps
 # its one proven
 # build-time rule above. Tracked in docs/next-update-backlog.md.
