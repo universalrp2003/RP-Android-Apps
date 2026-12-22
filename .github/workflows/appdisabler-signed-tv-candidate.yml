@@ -80,6 +80,7 @@ jobs:
       - run: sudo chmod a+rw /dev/kvm
       - name: Upgrade public 0.5.1 and test exact signed bytes on disposable TV
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2 (SHA-pinned)
+        timeout-minutes: 25
         with:
           api-level: 34
           target: android-tv
@@ -114,7 +115,7 @@ jobs:
           retention-days: 30
           if-no-files-found: error
       - name: Surface failures
-        if: failure()
+        if: ${{ failure() || cancelled() }}
         run: |
           python3 - <<'PY'
           import os, re
@@ -125,6 +126,9 @@ jobs:
               lines = path.read_text(errors='replace').splitlines()
               selected = [l for l in lines if re.search(r'(^e: |error:|FAILURE:|What went wrong|Execution failed|Instrumentation verification failed)', l, re.I)]
               for line in selected[-30:]:
+                  print('::error title=Disabler signed verification::' + line[:1800].replace('%', '%25'))
+              instr = [l for l in lines if 'INSTRUMENTATION' in l]
+              for line in instr[-15:]:
                   print('::error title=Disabler signed verification::' + line[:1800].replace('%', '%25'))
           # Mapping-level diagnosis for unresolved-class/member
           # failures: the instrumentation step dies with e.g. 'Failed
@@ -194,7 +198,7 @@ jobs:
                   show(cls, meth)
           PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
-        if: failure()
+        if: ${{ failure() || cancelled() }}
         with:
           name: appdisabler-signed-failure
           path: ${{ runner.temp }}/disabler-signed/*.log
