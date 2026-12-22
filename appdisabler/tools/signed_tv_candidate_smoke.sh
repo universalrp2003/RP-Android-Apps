@@ -24,15 +24,29 @@ probe() {
   # timeout: a wedged instrumentation session must fail at the verify
   # step below with its partial log, not hang the whole TV step. The
   # verify script is the sole arbiter, so tolerate the timeout kill.
+  # Runs 51065122831/51067510877/51069914129: the post-upgrade session
+  # produces zero output for the full cap while an app process exists.
+  # So if the phase log is still empty after ~45s, SIGQUIT-dump both
+  # processes' stacks while wedged - the main-thread frames name the
+  # exact blocking point - plus recent logcat signatures.
   timeout 240 adb shell am instrument -w -r -e class com.universalrp.appdisabler.SignedUpdateTest \
-    -e disablerUpgradePhase "$phase" "$runner" | tr -d '\r' | tee "$work/upgrade-$phase.log" || true
-  echo "probe $phase done app-pid=$(adb shell pidof "$pkg" 2>/dev/null || echo none) test-pid=$(adb shell pidof com.universalrp.appdisabler.test 2>/dev/null || echo none)"
+    -e disablerUpgradePhase "$phase" "$runner" | tr -d '\r' | tee "$work/upgrade-$phase.log" &
+  probe_bg=$!
+  for _ in 1 2 3 4 5 6 7 8 9; do
+    kill -0 "$probe_bg" 2>/dev/null || break
+    [ -s "$work/upgrade-$phase.log" ] && break
+    sleep 5
+  done
   if [ ! -s "$work/upgrade-$phase.log" ]; then
-    # Session never started (runs 51065122831/51067510877): capture the
-    # crash/startup signatures from logcat before the verify fails.
-    echo "probe $phase produced no output; logcat signatures:"
-    adb logcat -d -t 250 2>/dev/null | grep -i -E "appdisabler|fatal|AndroidRuntime|has died|Start proc" | tail -n 8 | awk '{print "logcat: "$0}' || true
+    echo "probe $phase silent; thread dumps:"
+    for p in $(adb shell pidof com.universalrp.appdisabler.test 2>/dev/null); do adb shell kill -3 "$p" || true; done
+    for p in $(adb shell pidof "$pkg" 2>/dev/null); do adb shell kill -3 "$p" || true; done
+    sleep 5
+    adb logcat -d -t 400 2>/dev/null | grep -A30 "DALVIK THREADS" | head -n 40 | awk '{print "threaddump: "$0}' || true
+    adb logcat -d -t 400 2>/dev/null | grep -i -E "appdisabler|fatal|AndroidRuntime|has died|Start proc" | tail -n 8 | awk '{print "logcat: "$0}' || true
   fi
+  wait "$probe_bg" || true
+  echo "probe $phase done app-pid=$(adb shell pidof "$pkg" 2>/dev/null || echo none) test-pid=$(adb shell pidof com.universalrp.appdisabler.test 2>/dev/null || echo none)"
   python3 tvguard/tools/verify_instrumentation.py "$work/upgrade-$phase.log" \
     --class-name com.universalrp.appdisabler.SignedUpdateTest --test preserveSyntheticStateAcrossUpdate
 }

@@ -137,9 +137,17 @@ jobs:
               return [l.strip() for l in p.read_text(errors='replace').splitlines() if l.strip()][-n:]
           counts = {n: len(tail_lines(n, 1000000)) for n in ('upgrade-seed.log', 'upgrade-verify.log', 'tv-focus.log', 'smoke.log')}
           emit(f"phase line counts: {counts}")
-          for line in [l for l in tail_lines('smoke.log', 1000000) if l.startswith('logcat:')][-4:]:
+          smoke_all = tail_lines('smoke.log', 1000000)
+          dumps = [l for l in smoke_all if l.startswith('threaddump:')]
+          if dumps:
+              for line in dumps[:5]:
+                  emit(line)
+          else:
+              for line in [l for l in smoke_all if l.startswith('logcat:')][-4:]:
+                  emit(line)
+          for line in [l for l in smoke_all if l.startswith(('launch:', 'launch-check'))][-2:]:
               emit(line)
-          for line in tail_lines('smoke.log', 5):
+          for line in smoke_all[-2:]:
               emit(f"smoke tail: {line}")
           for path in (work / 'build.log', work / 'smoke.log'):
               if not path.exists(): continue
