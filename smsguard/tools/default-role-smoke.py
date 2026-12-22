@@ -25,6 +25,23 @@ def launch():
     # (AGP 9.1 candidate runs timed out on the post-update wait with only
     # the launcher on screen - runs 51131977629/51138723448).
     print('am start:', ' | '.join(out.split())[:300], flush=True)
+    # Startup-death evidence while logcat is fresh: by wait() timeout the
+    # crash lines have rotated out of the buffer (run 51152978925 showed
+    # pid=none with zero captured crash lines). Print only on death/crash.
+    time.sleep(2)
+    try:
+        pid = adb('shell', 'pidof ' + PKG + ' || echo none').strip()
+        log = adb('shell', 'logcat', '-d', '-t', '1200')
+        needles = ('FATAL EXCEPTION', 'Unable to start activity',
+                   'ClassNotFoundException', 'NoClassDefFoundError', 'does not exist',
+                   'Force finishing')
+        hits = [l.split(': ', 1)[-1][:200] for l in log.splitlines() if any(n in l for n in needles)]
+        if pid == 'none' or hits:
+            print('evidence: startup pid=' + pid, flush=True)
+            for l in hits[-3:]:
+                print('evidence: startup ' + l, flush=True)
+    except Exception:
+        pass
 
 def raw_nodes():
     adb('shell', 'uiautomator', 'dump', '/sdcard/smsguard-role.xml')
@@ -69,18 +86,8 @@ def wait(predicate, label, timeout=40):
         pass
     try:
         top = [l.strip()[:160] for l in adb('shell', 'dumpsys', 'activity', 'activities').splitlines() if 'topResumedActivity' in l]
-        for l in top[:2]:
+        for l in top[:1]:
             print('evidence: activity ' + l, flush=True)
-    except Exception:
-        pass
-    try:
-        log = adb('shell', 'logcat', '-d', '-t', '3000')
-        needles = ('FATAL EXCEPTION', 'Unable to start activity',
-                   'ClassNotFoundException', 'NoClassDefFoundError', 'does not exist',
-                   'Force finishing', 'Displayed com.universalrp.smsguard')
-        hits = [l.split(': ', 1)[-1][:200] for l in log.splitlines() if any(n in l for n in needles)]
-        for l in hits[-3:]:
-            print('evidence: logcat ' + l, flush=True)
     except Exception:
         pass
     raise AssertionError('Timed out: ' + label + '; visible labels=' + repr([n.get('text', '') for n in ns]))
