@@ -41,7 +41,7 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.material3)
     implementation(libs.tensorflow.lite.task.audio)
-    implementation("org.tensorflow:tensorflow-lite:2.14.0")
+    implementation(libs.tensorflow.lite)
     // No tensorflow-lite-select-tf-ops: only the retired BirdNET-Lite V2.4 model needed the Flex ops, and it
     // added ~400 MB of uncompressed native libraries for four ABIs. YAMNet and BirdNET+ V3 run on plain LiteRT.
     testImplementation(libs.junit)

@@ -15,8 +15,6 @@
 #     proven catalog equivalent yet.
 #   * secretmessage product "androidx.fragment:fragment-ktx:1.6.2" — catalog
 #     pins 1.8.6 (voicenotes/dailyvault); this is the preview module only.
-#   * animalvoice "org.tensorflow:tensorflow-lite:2.14.0" — catalog pins
-#     2.16.1 (vasanthi, whose pin is constrained by Maven availability).
 #   * smartgallery media3-transformer/media3-effect stay on 1.5.1 via their
 #     own catalog version key while the other media3 artifacts pin 1.11.0;
 #     align deliberately.
