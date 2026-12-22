@@ -29,7 +29,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          gradle :dailyvault:testDebugUnitTest :dailyvault:lintDebug :dailyvault:assembleDebug --no-daemon --stacktrace 2>&1 | tee dailyvault-build.log
+          gradle :dailyvault:testDebugUnitTest :dailyvault:lintDebug :dailyvault:assembleDebug :dailyvault:assembleRelease --no-daemon --stacktrace 2>&1 | tee dailyvault-build.log
       - name: Expose actionable compiler and lint errors
         if: failure()
         run: |
