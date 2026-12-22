@@ -18,8 +18,11 @@ uid_before="$(adb shell cmd package list packages -U "$pkg" | tr -d '\r' | sed -
 test -n "$uid_before"
 probe() {
   local phase="$1"
-  adb shell am instrument -w -r -e class com.universalrp.appdisabler.SignedUpdateTest \
-    -e disablerUpgradePhase "$phase" "$runner" | tr -d '\r' | tee "$work/upgrade-$phase.log"
+  # timeout: a wedged instrumentation session must fail at the verify
+  # step below with its partial log, not hang the whole TV step. The
+  # verify script is the sole arbiter, so tolerate the timeout kill.
+  timeout 240 adb shell am instrument -w -r -e class com.universalrp.appdisabler.SignedUpdateTest \
+    -e disablerUpgradePhase "$phase" "$runner" | tr -d '\r' | tee "$work/upgrade-$phase.log" || true
   python3 tvguard/tools/verify_instrumentation.py "$work/upgrade-$phase.log" \
     --class-name com.universalrp.appdisabler.SignedUpdateTest --test preserveSyntheticStateAcrossUpdate
 }
@@ -32,8 +35,8 @@ test "$uid_before" = "$uid_after"
 adb shell dumpsys package "$pkg" | tr -d '\r' > "$work/package-after-upgrade.txt"
 grep -Fq 'versionName=0.5.5' "$work/package-after-upgrade.txt"
 probe verify
-adb shell am instrument -w -r -e class com.universalrp.appdisabler.TvFocusTest "$runner" \
-  | tr -d '\r' | tee "$work/tv-focus.log"
+timeout 600 adb shell am instrument -w -r -e class com.universalrp.appdisabler.TvFocusTest "$runner" \
+  | tr -d '\r' | tee "$work/tv-focus.log" || true
 python3 tvguard/tools/verify_instrumentation.py "$work/tv-focus.log" \
   --class-name com.universalrp.appdisabler.TvFocusTest \
   --test navigationAndPlanAreReachableByRemote \

@@ -196,6 +196,14 @@ jobs:
                       show(orig, '')
               for cls, meth in named:
                   show(cls, meth)
+          for marker in ('upgrade-seed.log', 'upgrade-verify.log', 'tv-focus.log', 'package-after-upgrade.txt'):
+              emit(f"phase-file {marker} exists={(work / marker).exists()}")
+          for path in sorted(work.glob('*.log')):
+              lines = path.read_text(errors='replace').splitlines()
+              emit(f"LOG {path.name} lines={len(lines)}")
+              for line in lines[-25:]:
+                  if line.strip():
+                      emit(f"{path.name} tail: {line}")
           PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         if: ${{ failure() || cancelled() }}
