@@ -138,16 +138,13 @@ jobs:
           counts = {n: len(tail_lines(n, 1000000)) for n in ('upgrade-seed.log', 'upgrade-verify.log', 'tv-focus.log', 'smoke.log')}
           emit(f"phase line counts: {counts}")
           smoke_all = tail_lines('smoke.log', 1000000)
-          dumps = [l for l in smoke_all if l.startswith('threaddump:')]
-          if dumps:
-              for line in dumps[:4]:
-                  emit(line)
-          else:
-              for line in [l for l in smoke_all if l.startswith('logcat:')][-3:]:
-                  emit(line)
-          for line in [l for l in smoke_all if l.startswith(('launch:', 'launch-check'))][-2:]:
+          for line in [l for l in smoke_all if l.startswith('procinfo:')][:3]:
               emit(line)
-          for line in [l for l in smoke_all if l.startswith('sigquit ')][-2:]:
+          for line in [l for l in smoke_all if l.startswith('ps:')][-2:]:
+              emit(line)
+          for line in [l for l in smoke_all if l.startswith('logcat:')][-2:]:
+              emit(line)
+          for line in [l for l in smoke_all if l.startswith(('launch:', 'launch-check'))][-1:]:
               emit(line)
           for line in smoke_all[-1:]:
               emit(f"smoke tail: {line}")

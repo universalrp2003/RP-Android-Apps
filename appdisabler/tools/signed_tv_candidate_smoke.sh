@@ -26,9 +26,8 @@ probe() {
   # verify script is the sole arbiter, so tolerate the timeout kill.
   # Runs 51065122831/51067510877/51069914129: the post-upgrade session
   # produces zero output for the full cap while an app process exists.
-  # So if the phase log is still empty after ~45s, SIGQUIT-dump both
-  # processes' stacks while wedged - the main-thread frames name the
-  # exact blocking point - plus recent logcat signatures.
+  # So if the phase log is still empty after ~45s, snapshot process
+  # identity/state while wedged (see the watchdog block below).
   timeout 240 adb shell am instrument -w -r -e class com.universalrp.appdisabler.SignedUpdateTest \
     -e disablerUpgradePhase "$phase" "$runner" | tr -d '\r' | tee "$work/upgrade-$phase.log" &
   probe_bg=$!
@@ -38,17 +37,18 @@ probe() {
     sleep 5
   done
   if [ ! -s "$work/upgrade-$phase.log" ]; then
-    echo "probe $phase silent; thread dumps:"
-    # Signalling another uid's process needs CAP_KILL; the shell user
-    # may not have it (run 51075808724's dump came back empty). The
-    # disposable emulator permits adb root - try it, ignore failure.
-    adb root >/dev/null 2>&1 || true
+    # Runs 51075808724/51078279531: signalling is EPERM even after an
+    # adb root attempt, and at 45s no test process exists at all -
+    # only an app pid. Snapshot process identity/state instead:
+    # ps names, the ProcessRecord blocks (instrumentationClass
+    # settles whose pid it is), and the Start proc logcat lines.
+    echo "probe $phase silent; state snapshots:"
+    adb root 2>&1 | tr -d '\r' | awk '{print "adbroot: "$0}' || true
     adb wait-for-device || true
-    for p in $(adb shell pidof com.universalrp.appdisabler.test 2>/dev/null | tr -d '\r'); do adb shell kill -3 "$p" 2>&1 | tr -d '\r' | awk -v p="$p" '{print "sigquit pid=" p ": " $0}'; done
-    for p in $(adb shell pidof "$pkg" 2>/dev/null | tr -d '\r'); do adb shell kill -3 "$p" 2>&1 | tr -d '\r' | awk -v p="$p" '{print "sigquit pid=" p ": " $0}'; done
-    sleep 5
-    adb logcat -d -t 600 2>/dev/null | grep -A30 "DALVIK THREADS" | head -n 40 | awk '{print "threaddump: "$0}' || true
-    adb logcat -d -t 600 2>/dev/null | grep -i -E "appdisabler|fatal|AndroidRuntime|has died|Start proc" | grep -v katniss | tail -n 8 | awk '{print "logcat: "$0}' || true
+    echo "watchdog app-pid=$(adb shell pidof "$pkg" 2>/dev/null | tr -d '\r' || echo none) test-pid=$(adb shell pidof com.universalrp.appdisabler.test 2>/dev/null | tr -d '\r' || echo none)"
+    adb shell ps -A 2>/dev/null | tr -d '\r' | grep appdisabler | awk '{print "ps: "$0}' || true
+    adb shell dumpsys activity processes 2>/dev/null | tr -d '\r' | grep -A14 -E "ProcessRecord\{[^}]*appdisabler" | head -n 32 | awk '{print "procinfo: "$0}' || true
+    adb logcat -d -t 3000 2>/dev/null | tr -d '\r' | grep -E "Start proc.*appdisabler|FATAL EXCEPTION" | head -n 6 | awk '{print "logcat: "$0}' || true
   fi
   wait "$probe_bg" || true
   echo "probe $phase done app-pid=$(adb shell pidof "$pkg" 2>/dev/null || echo none) test-pid=$(adb shell pidof com.universalrp.appdisabler.test 2>/dev/null || echo none)"
@@ -84,13 +84,6 @@ sleep 3
 echo "launch-check app-pid=$(adb shell pidof "$pkg" 2>/dev/null || echo none)"
 adb shell am force-stop "$pkg" || true
 adb shell am force-stop com.universalrp.appdisabler.test || true
-# Refresh the test package registration against the replaced target
-# build: every post-upgrade session so far hung before starting
-# (zero output, app process present), which fits a stale
-# instrumentation registration in system_server surviving the
-# in-place target replace. Reinstalling the identical test APK is
-# stateless (it holds no upgrade state) and re-registers it cleanly.
-adb install -r -t "$test_apk"
 probe verify
 adb shell am force-stop "$pkg" || true
 adb shell am force-stop com.universalrp.appdisabler.test || true
