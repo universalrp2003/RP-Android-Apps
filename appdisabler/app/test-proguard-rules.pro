@@ -20,7 +20,8 @@
 # members shrink), not here; this
 # file keeps
 # its one proven
-# build-time rule above. Tracked in docs/next-update-backlog.md.
+# build-time rule above. Tracked in docs/next-update-backlog.md;
+# proven green on candidate run 51107280846.
 #
 # The app's own release never references the class (its candidate
 # built clean since #420), so the rule lives here, not in
