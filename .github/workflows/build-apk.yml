@@ -907,6 +907,10 @@ jobs:
             # The 2.41 features must be compiled into the shipped bytes, not only present in
             # the source tree: the battery-side policy, the owner-set heat warning and the AI
             # output budget + provider model check must all exist in both variants.
+            # The release variant is R8-minified (pinned in test_minify_pilot.py), so the
+            # readable names live in R8's mapping.txt rather than in the DEX; accept a
+            # symbol when either the DEX or the mapping shows it was kept (not shrunk away).
+            RELEASE_MAPPING=$(find cleaner/build/outputs/mapping/release -name mapping.txt 2>/dev/null | head -n 1)
             for marker in batterySideWatts screenNote shouldAnnounce effectiveOutputTokens checkModel; do
               if grep -aq "$marker" "$WORK/cleaner.dex"; then
                 echo "OK: $marker is in the CleanSweep DEBUG APK"
@@ -916,6 +920,8 @@ jobs:
               fi
               if grep -aq "$marker" "$WORK/cleaner-release.dex"; then
                 echo "OK: $marker is in the CleanSweep RELEASE APK"
+              elif [ -n "$RELEASE_MAPPING" ] && grep -q " $marker(" "$RELEASE_MAPPING"; then
+                echo "OK: $marker is in the CleanSweep RELEASE APK (R8-keeping mapping.txt)"
               else
                 echo "FAIL: $marker is missing from the CleanSweep RELEASE APK"
                 exit 1
