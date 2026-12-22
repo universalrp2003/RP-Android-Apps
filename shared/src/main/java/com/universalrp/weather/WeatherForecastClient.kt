@@ -109,7 +109,7 @@ object WeatherForecastClient {
         }
     }.getOrDefault(emptyList())
 
-    internal fun tomorrowTimelineBody(latitude: Double, longitude: Double): String {
+    fun tomorrowTimelineBody(latitude: Double, longitude: Double): String {
         require(latitude.isFinite() && longitude.isFinite() && latitude in -90.0..90.0 && longitude in -180.0..180.0)
         return JSONObject().put("location", String.format(Locale.US, "%.4f,%.4f", latitude, longitude))
             .put("fields", JSONArray(listOf("precipitationIntensity", "weatherCode", "windSpeed", "windGust", "temperature", "cloudCover")))
@@ -117,7 +117,7 @@ object WeatherForecastClient {
             .put("units", "metric").toString()
     }
 
-    internal fun tomorrowHourlyOutlookBody(latitude: Double, longitude: Double): String {
+    fun tomorrowHourlyOutlookBody(latitude: Double, longitude: Double): String {
         require(latitude.isFinite() && longitude.isFinite() && latitude in -90.0..90.0 && longitude in -180.0..180.0)
         return JSONObject().put("location", String.format(Locale.US, "%.4f,%.4f", latitude, longitude))
             .put("fields", JSONArray(listOf("precipitationIntensity", "windGust")))
@@ -145,7 +145,7 @@ object WeatherForecastClient {
             longitude,
         )
 
-    internal fun buildOpenMeteoUrl(latitude: Double, longitude: Double, extended: Boolean = false): String =
+    fun buildOpenMeteoUrl(latitude: Double, longitude: Double, extended: Boolean = false): String =
         String.format(
             Locale.US,
             "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f" +
@@ -509,7 +509,7 @@ object WeatherForecastClient {
 
     /** Forecast samples only. Hourly amounts are 1-hour totals, equivalent to an average mm/h
      * over that hour, not an instant or a minute-precision start time. Never used for alerts. */
-    internal fun parseTomorrowOutlook(raw: String, now: Long): List<MinuteRainSample> {
+    fun parseTomorrowOutlook(raw: String, now: Long): List<MinuteRainSample> {
         val root = JSONObject(raw)
         val items = if (root.has("data")) {
             val all = root.getJSONObject("data").getJSONArray("timelines")
@@ -527,7 +527,7 @@ object WeatherForecastClient {
         }.sortedBy { it.minutesAhead }.distinctBy { it.minutesAhead }
     }
 
-    internal fun parseMetOutlook(raw: String, now: Long): List<MinuteRainSample> {
+    fun parseMetOutlook(raw: String, now: Long): List<MinuteRainSample> {
         val properties = JSONObject(raw).getJSONObject("properties")
         val issued = parseTimestampMs(properties.optJSONObject("meta")?.opt("updated_at"))
         require(issued != null && now-issued in -300_000L..43_200_000L) { "Stale or undated MET outlook" }
@@ -544,7 +544,7 @@ object WeatherForecastClient {
         }.sortedBy { it.minutesAhead }.distinctBy { it.minutesAhead }
     }
 
-    internal fun parseOpenMeteoOutlook(raw: String, now: Long): List<MinuteRainSample> {
+    fun parseOpenMeteoOutlook(raw: String, now: Long): List<MinuteRainSample> {
         val root = JSONObject(raw)
         val currentAt = parseTimestampMs(root.optJSONObject("current")?.opt("time"))
         require(currentAt != null && now-currentAt in -15L*60_000..30L*60_000) { "Stale or undated Open-Meteo outlook" }
@@ -638,7 +638,7 @@ object WeatherForecastClient {
         return if (end > minutes.first()) end else -1
     }
 
-    internal fun httpGet(url: String, headers: Map<String, String> = emptyMap()): String = httpRequest(url, headers)
+    fun httpGet(url: String, headers: Map<String, String> = emptyMap()): String = httpRequest(url, headers)
 
     private fun httpRequest(url: String, headers: Map<String, String>, postBody: String? = null): String {
         val target = URL(url)
@@ -680,7 +680,7 @@ object WeatherForecastClient {
         return out.toByteArray()
     }
 
-    internal fun haversineKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+    fun haversineKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
         val rLat1 = Math.toRadians(lat1)
         val rLat2 = Math.toRadians(lat2)
         val dLat = rLat2 - rLat1
