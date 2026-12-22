@@ -307,6 +307,18 @@ android {
         jniLibs { useLegacyPackaging = true }
     }
 
+    // Signing comes from the convention plugin. Release minification is
+    // enabled deliberately for this module (pinned by
+    // tools/tests/test_minify_pilot.py); the JNA keeps in
+    // proguard-rules.pro follow JNA's own published guidance - see it.
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
+
     buildFeatures { compose = true }
 }
 

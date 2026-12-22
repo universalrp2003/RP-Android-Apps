@@ -1088,16 +1088,26 @@ jobs:
             if grep -Eq 'app_update_paths|\.updates\.files' "$MERGED_VOCAL"; then
               echo "FAIL: retired Vocal APK provider returned"; exit 1
             fi
-            for dex in "$WORK/vocal-remover-debug.dex" "$WORK/vocal-remover-release.dex"; do
-              for symbol in ProcessingQueue ProcessingPolicy ChunkedSeparationProcessor \
-                            WavPlaybackController ModelRepository DeviceMonitor SeparationService \
-                            AppUpdates AppLanguage PcmWavToMp3Encoder; do
-                if grep -aq "$symbol" "$dex"; then
-                  echo "OK: $symbol is present in $(basename "$dex")"
-                else
-                  echo "FAIL: $symbol is missing from $(basename "$dex")"; exit 1
-                fi
-              done
+            # The release variant is R8-minified (pinned in test_minify_pilot.py), so
+            # class simple names are renamed in the release DEX; accept a symbol from
+            # mapping.txt instead (class shipped, not shrunk away). Same pattern as the
+            # CleanSweep v2.41 gate above; FAIL line carries mapping diagnostics.
+            VOCAL_MAPPING=$(find vocalremover/build/outputs -name mapping.txt 2>/dev/null | head -n 1)
+            for symbol in ProcessingQueue ProcessingPolicy ChunkedSeparationProcessor \
+                          WavPlaybackController ModelRepository DeviceMonitor SeparationService \
+                          AppUpdates AppLanguage PcmWavToMp3Encoder; do
+              if grep -aq "$symbol" "$WORK/vocal-remover-debug.dex"; then
+                echo "OK: $symbol is present in vocal-remover-debug.dex"
+              else
+                echo "FAIL: $symbol is missing from vocal-remover-debug.dex"; exit 1
+              fi
+              if grep -aq "$symbol" "$WORK/vocal-remover-release.dex"; then
+                echo "OK: $symbol is present in vocal-remover-release.dex"
+              elif [ -n "$VOCAL_MAPPING" ] && grep -q "$symbol" "$VOCAL_MAPPING"; then
+                echo "OK: $symbol is present in vocal-remover-release.dex (R8 mapping.txt)"
+              else
+                echo "FAIL: $symbol is missing from vocal-remover-release.dex [mapping='$VOCAL_MAPPING' hits=$(grep -c "$symbol" "$VOCAL_MAPPING" 2>/dev/null || echo none) lines=$(wc -l < "$VOCAL_MAPPING" 2>/dev/null || echo NA)]"; exit 1
+              fi
             done
             echo "OK: Vocal Remover ships standalone signed bytes, local-processing runtime, and Store/browser handoff"
           fi
