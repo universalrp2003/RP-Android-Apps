@@ -21,7 +21,7 @@ val generateStoreHandoff by tasks.registering(Copy::class) {
 android {
     // Keep the implementation namespace stable for shared source/JNI; Android identity is separate.
     namespace = "com.rpideas.secretmessage.preview"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.rpideas.phonetophone"

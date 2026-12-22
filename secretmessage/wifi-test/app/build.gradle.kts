@@ -27,7 +27,7 @@ android {
     // The product sources generate BuildConfig in this namespace; the application ID keeps this
     // test build separate from the offline preview, so both can be installed side by side.
     namespace = "com.rpideas.secretmessage.preview"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.rpideas.secretmessage"

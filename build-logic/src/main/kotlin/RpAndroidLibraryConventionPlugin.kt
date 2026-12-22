@@ -7,7 +7,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension
 
 /**
- * The library twin of RpAndroidApplicationConventionPlugin: compileSdk 36,
+ * The library twin of RpAndroidApplicationConventionPlugin: compileSdk 37,
  * minSdk 26, Java 17 + Kotlin JVM 17, and text/XML lint reports for the
  * shared library modules (:shared today). No signing or buildTypes wiring —
  * libraries have neither. Modules keep namespace and feature flags.
@@ -30,7 +30,7 @@ class RpAndroidLibraryConventionPlugin : Plugin<Project> {
         }
 
         project.extensions.configure<LibraryExtension> {
-            compileSdk = 36
+            compileSdk = 37
             defaultConfig {
                 minSdk = 26
             }

@@ -6,7 +6,7 @@ val lanTestEnabled = providers.gradleProperty("lanTestEnabled").orNull == "true"
 
 android {
     namespace = "com.rpideas.secretmessage.smoke"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.rpideas.secretmessage.smoke"

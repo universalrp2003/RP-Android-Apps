@@ -8,7 +8,7 @@ plugins {
 
 android {
     namespace = "com.rpideas.secretmessage.preview"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.rpideas.secretmessage.preview"
