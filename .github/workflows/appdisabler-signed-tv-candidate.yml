@@ -126,6 +126,44 @@ jobs:
               selected = [l for l in lines if re.search(r'(^e: |error:|FAILURE:|What went wrong|Execution failed|Instrumentation verification failed)', l, re.I)]
               for line in selected[-30:]:
                   print('::error title=Disabler signed verification::' + line[:1800].replace('%', '%25'))
+          # Mapping-level diagnosis for unresolved-class failures: the
+          # instrumentation step dies with e.g. 'Failed resolution of:
+          # Lw4/j;'. Resolve the obfuscated name against both R8 mappings
+          # (app release and androidTest release) and surface the class
+          # rows as annotations, since failure artifacts are not fetchable
+          # from every environment. See docs/next-update-backlog.md.
+          missing = []
+          for path in sorted(work.glob('*.log')):
+              for m in re.finditer(r'Failed resolution of: L([\w/$]+);', path.read_text(errors='replace')):
+                  name = m.group(1).replace('/', '.')
+                  if name not in missing:
+                      missing.append(name)
+          maps = {}
+          for mp in sorted(Path('appdisabler/app/build/outputs/mapping').rglob('mapping.txt')):
+              orig2obf, obf2orig = {}, {}
+              for line in mp.read_text(errors='replace').splitlines():
+                  if line[:1].isspace() or ' -> ' not in line or not line.rstrip().endswith(':'):
+                      continue
+                  orig, obf = line.rstrip()[:-1].split(' -> ', 1)
+                  orig2obf[orig] = obf
+                  obf2orig[obf] = orig
+              maps[str(mp)] = (orig2obf, obf2orig)
+          def emit(text):
+              print('::error title=Disabler mapping lookup::' + text[:1800].replace('%', '%25'))
+          if missing:
+              emit(f"unresolved={missing} mappingFiles={sorted(maps)}")
+              for name in missing:
+                  originals = set()
+                  for f, (o2b, b2o) in maps.items():
+                      if name in b2o:
+                          originals.add(b2o[name])
+                          emit(f"{f}: {b2o[name]} -> {name}:")
+                  for orig in sorted(originals):
+                      for f, (o2b, b2o) in maps.items():
+                          if orig in o2b:
+                              emit(f"{f}: {orig} -> {o2b[orig]}:")
+                          else:
+                              emit(f"{f}: {orig} ABSENT (no class row)")
           PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         if: failure()
