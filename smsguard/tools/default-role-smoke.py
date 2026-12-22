@@ -20,7 +20,11 @@ def adb(*args):
 def launch():
     adb('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP')
     adb('shell', 'wm', 'dismiss-keyguard')
-    adb('shell', 'am', 'start', '-W', '-n', PKG + '/.MainActivity')
+    out = adb('shell', 'am', 'start', '-W', '-n', PKG + '/.MainActivity')
+    # am exits 0 even when the start is rejected; the text is the evidence
+    # (AGP 9.1 candidate runs timed out on the post-update wait with only
+    # the launcher on screen - runs 51131977629/51138723448).
+    print('am start:', ' | '.join(out.split())[:300], flush=True)
 
 def raw_nodes():
     adb('shell', 'uiautomator', 'dump', '/sdcard/smsguard-role.xml')
@@ -54,6 +58,17 @@ def wait(predicate, label, timeout=40):
         ns = nodes()
         if predicate(ns): return ns
         time.sleep(1)
+    # Bounded crash/activity evidence for the run page (the surface step
+    # tails the last 25 log lines); never mask the real assertion.
+    try:
+        log = adb('shell', 'logcat', '-d', '-t', '400')
+        needles = ('FATAL EXCEPTION', 'AndroidRuntime', 'Unable to start activity',
+                   'ClassNotFoundException', 'NoClassDefFoundError', 'does not exist')
+        hits = [l for l in log.splitlines() if any(n in l for n in needles)]
+        for l in hits[-12:]:
+            print('logcat:', l[:300], flush=True)
+    except Exception:
+        pass
     raise AssertionError('Timed out: ' + label + '; visible labels=' + repr([n.get('text', '') for n in ns]))
 
 def has(ns, text):
