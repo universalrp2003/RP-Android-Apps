@@ -1,6 +1,6 @@
 # App Disabler androidTest R8 rules (releaseAndroidTest minification).
 #
-# Two proven needs, both from the signed-TV candidate's
+# Three proven needs, both from the signed-TV candidate's
 # minifyReleaseAndroidTestWithR8 + instrumentation run:
 #
 # 1. androidx.test references error-prone's CanIgnoreReturnValue
@@ -18,10 +18,19 @@
 #    the app's mapping (-applymapping), and keeping them original in
 #    the test APK would diverge the two copies.
 #
+# 3. -dontshrink: with only (1)+(2) the build passed but
+#    instrumentation still died resolving an obfuscated name
+#    (NoClassDefFoundError: Lw4/j;) - a class the test R8 run had
+#    shrunk away while runtime machinery still loads it. The test
+#    APK is a CI-only harness (never shipped), so not shrinking it
+#    costs nothing user-facing; renaming still applies and AGP
+#    aligns shared classes via the app's -applymapping.
+#
 # The app's own release never references these classes (its
 # candidate built clean since #420 without any of this), so the
 # rules live here, not in proguard-rules.pro.
 
 -dontwarn com.google.errorprone.annotations.**
+-dontshrink
 -keep class androidx.test.** { *; }
 -keep class androidx.compose.ui.test.** { *; }
