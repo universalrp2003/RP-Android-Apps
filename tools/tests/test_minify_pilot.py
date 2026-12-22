@@ -30,7 +30,8 @@ workflow runs via its [vasanthi- token) and :cleaner (framework-only
 reflection; testBuildType=release verifies minified unit tests) and :vocalremover (JNA
 keeps per upstream guidance for the sherpa-onnx FFI; Build APK releases +
 its symbol gate adapted to mapping.txt) and :animalvoice (TFLite Java API
-kept for the JNI boundary; candidate assembles release). This guard pins the exact set so enabling
+kept for the JNI boundary; candidate assembles release) and :smartgallery (Media3
+consumer rules; candidate assembles release). This guard pins the exact set so enabling
 minify anywhere else is a deliberate, reviewed widening — and so the pilot
 cannot quietly switch itself off.
 """
@@ -70,7 +71,7 @@ MODULES = {
 
 # The exact set of modules allowed to enable release minification. Widen
 # deliberately, one app at a time, with a proven proguard-rules.pro.
-MINIFY_ENABLED_MODULES = {"kurippu", "voicenotes", "launcher", "announcer", "podcast", "tamilanstore", "expensetracker", "radio", "equalizer", "dailyvault", "filemanager", "weeklymoney", "appdisabler", "tvguard", "smsguard", "oorarivippu", "vasanthi", "cleaner", "vocalremover", "animalvoice"}
+MINIFY_ENABLED_MODULES = {"kurippu", "voicenotes", "launcher", "announcer", "podcast", "tamilanstore", "expensetracker", "radio", "equalizer", "dailyvault", "filemanager", "weeklymoney", "appdisabler", "tvguard", "smsguard", "oorarivippu", "vasanthi", "cleaner", "vocalremover", "animalvoice", "smartgallery"}
 
 
 class MinifyPilotTest(unittest.TestCase):
