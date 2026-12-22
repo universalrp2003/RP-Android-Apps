@@ -61,6 +61,7 @@ MIGRATED_MODULES = {
     "voiceengine": ROOT / "voiceengine/build.gradle.kts",
     "announcer": ROOT / "announcer/build.gradle.kts",
     "speechengine": ROOT / "speechengine/build.gradle.kts",
+    "shared": ROOT / "shared/build.gradle.kts",
 }
 
 # The exact literal coordinates allowed in migrated files, pinned so the set
@@ -130,11 +131,13 @@ class VersionCatalogTest(unittest.TestCase):
                        "androidx-compose-ui-test-junit4", "androidx-compose-ui-test-manifest",
                        "androidx-compose-material3",
                        "androidx-compose-material-icons-extended",
-                       "androidx-compose-ui-tooling", "androidx-compose-ui-tooling-preview"}
-        # rp-application is provided by the included build in build-logic/;
-        # it must stay versionless here (its AGP/Kotlin versions are pinned
-        # equal to this catalog by test_convention_plugin.py).
-        versionless_plugins = {"rp-application"}
+                       "androidx-compose-ui-tooling", "androidx-compose-ui-tooling-preview",
+                       "androidx-compose-animation"}
+        # rp-application / rp-library are provided by the included build in
+        # build-logic/; they must stay versionless here (their AGP/Kotlin
+        # versions are pinned equal to this catalog by
+        # test_convention_plugin.py).
+        versionless_plugins = {"rp-application", "rp-library"}
         for section in ("libraries", "plugins"):
             for alias, entry in data.get(section, {}).items():
                 with self.subTest(section=section, alias=alias):

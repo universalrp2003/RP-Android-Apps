@@ -82,7 +82,11 @@ settings run after the plugin and win. `tools/tests/test_convention_plugin.py` g
 migration and keeps the build-logic AGP/Kotlin versions equal to the root catalog (bump both
 files together). Release minification (R8) is opt-in per module on top of the plugin default
 (off): currently `:kurippu` (pilot) and `:voicenotes`, each with a narrow `proguard-rules.pro`;
-`tools/tests/test_minify_pilot.py` pins the exact set so the rollout stays deliberate.
+`tools/tests/test_minify_pilot.py` pins the exact set so the rollout stays deliberate. The
+shared sources under `shared/` are likewise a real library module (`:shared`, the 26th Gradle
+module but not a 26th app): consumers depend on `project(":shared")` instead of injecting the
+sources through `sourceSets`, guarded by `tools/tests/test_shared_module.py` (`:expensetracker`
+keeps deliberate source subsets).
 
 ```sh
 # One app, the way CI does it

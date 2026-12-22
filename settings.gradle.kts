@@ -67,3 +67,6 @@ project(":smartgallery").projectDir = file("smartgallery/app")
 include(":voiceengine")
 include(":announcer")
 include(":speechengine")
+
+// Shared sources (updates/weather/voice/SMS Guard engine) as a library module.
+include(":shared")
