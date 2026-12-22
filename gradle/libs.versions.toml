@@ -19,8 +19,8 @@
 #     catalog pins 1.10.1 (everywhere else); align deliberately.
 #   * secretmessage product "androidx.fragment:fragment-ktx:1.6.2" — catalog
 #     pins 1.8.6 (voicenotes/dailyvault); this is the preview module only.
-#   * tvguard/appdisabler "org.robolectric:robolectric:4.13" — catalog pins
-#     4.14.1 (cleaner); align deliberately.
+#   * tvguard/appdisabler "org.robolectric:robolectric:4.18.1" — version-aligned
+#     with the catalog; literal form pending accessor migration.
 #   * animalvoice "org.tensorflow:tensorflow-lite:2.14.0" — catalog pins
 #     2.16.1 (vasanthi, whose pin is constrained by Maven availability).
 #   * smartgallery media3-transformer/media3-effect stay on 1.5.1 via their
@@ -53,7 +53,7 @@ mlkit-translate = "17.0.2"
 okhttp = "4.12.0"
 org-json = "20240303"
 play-services-location = "21.1.0"
-robolectric = "4.14.1"
+robolectric = "4.18.1"
 shizuku = "13.1.5"
 tensorflow-lite = "2.16.1"
 tensorflow-lite-task-audio = "0.4.4"
