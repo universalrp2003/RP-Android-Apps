@@ -56,7 +56,7 @@ android {
 
 dependencies {
     implementation(libs.okhttp)
-    implementation("androidx.work:work-runtime-ktx:2.10.1")
+    implementation(libs.androidx.work.runtime.ktx)
     implementation(files(sherpaOnnxAar).builtBy(downloadSherpaOnnxAar))
     implementation(libs.commons.compress)
     implementation(libs.androidx.core.ktx)
