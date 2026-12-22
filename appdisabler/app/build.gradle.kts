@@ -29,6 +29,10 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // androidTest R8 does not inherit the app rules above; its one
+            // proven build-time need is the error-prone annotation reference
+            // - see test-proguard-rules.pro.
+            testProguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "test-proguard-rules.pro")
         }
     }
 
@@ -81,6 +85,6 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
     testImplementation(libs.junit)
-    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
 }

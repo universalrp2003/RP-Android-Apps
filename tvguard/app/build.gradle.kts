@@ -101,7 +101,7 @@ dependencies {
 
     testImplementation(libs.junit)
     // Renders the pill to a real bitmap so a broken layout cannot pass on assertions alone.
-    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.org.json)
 }

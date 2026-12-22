@@ -13,14 +13,8 @@
 # Pinned literal exceptions (exact set enforced by that test):
 #   * vocalremover JNA "net.java.dev.jna:jna:5.14.0@aar" — @aar forcing has no
 #     proven catalog equivalent yet.
-#   * smsguard/tamilanstore/voiceengine "androidx.work:work-runtime-ktx:2.10.1" — catalog
-#     pins 2.10.0 (cleaner); align deliberately.
-#   * expensetracker/vasanthi "androidx.activity:activity-compose:1.9.3" —
-#     catalog pins 1.10.1 (everywhere else); align deliberately.
 #   * secretmessage product "androidx.fragment:fragment-ktx:1.6.2" — catalog
 #     pins 1.8.6 (voicenotes/dailyvault); this is the preview module only.
-#   * tvguard/appdisabler "org.robolectric:robolectric:4.18.1" — version-aligned
-#     with the catalog; literal form pending accessor migration.
 #   * animalvoice "org.tensorflow:tensorflow-lite:2.14.0" — catalog pins
 #     2.16.1 (vasanthi, whose pin is constrained by Maven availability).
 #   * smartgallery media3-transformer/media3-effect stay on 1.5.1 via their
@@ -44,7 +38,7 @@ androidx-test-espresso = "3.6.1"
 androidx-test-ext-junit = "1.2.1"
 androidx-test-runner = "1.6.2"
 androidx-uiautomator = "2.3.0"
-androidx-work = "2.10.0"
+androidx-work = "2.10.1"
 desugar-jdk-libs = "2.1.3"
 hamcrest = "2.2"
 junit = "4.13.2"

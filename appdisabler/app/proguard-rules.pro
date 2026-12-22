@@ -22,3 +22,7 @@
 -keepclassmembers class rikka.shizuku.Shizuku {
     java.lang.Process newProcess(java.lang.String[], java.lang.String[], java.lang.String);
 }
+
+# The error-prone @CanIgnoreReturnValue reference comes only from
+# androidx.test on the androidTest classpath; its -dontwarn lives
+# in test-proguard-rules.pro (testProguardFiles), not here.

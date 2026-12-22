@@ -1,5 +1,12 @@
 # Queued Next-Update Items
 
+## Known breakage (found 22 December 2026): App Disabler signed-TV instrumentation
+
+- [ ] **`appdisabler-signed-tv-candidate.yml` is red since #420 enabled release minification for `:appdisabler`** (run `50972013112`, on #420's own head, proves it). Two layers:
+  - **Build layer — fixed in tree:** `minifyReleaseAndroidTestWithR8` failed on the missing error-prone annotation class referenced by androidx.test. Fixed with a narrow `-dontwarn com.google.errorprone.annotations.**` in `appdisabler/app/test-proguard-rules.pro` (via `testProguardFiles`). Bundling the real jar was tried and rejected (it drags in `javax.lang.model.element.Modifier` missing references).
+  - **Runtime layer — open:** instrumentation dies with `NoClassDefFoundError: Failed resolution of: Lw4/j;`. Byte-identical across three test-rules variations (keeping `androidx.test.**`/`androidx.compose.ui.test.**`, `-dontshrink`, bundled jar), which points at the app-side R8 output/mapping (a dangling or never-generated `w4.j`), not at test rules. Needs mapping-level diagnosis: identify `w4.j` in the app `mapping.txt` and why the reference dangles. Do not add speculative keeps.
+  - Until fixed, treat this workflow's red as pre-existing for unrelated PRs that touch `appdisabler/**` paths. Unit tests (`testReleaseUnitTest`) pass; the failure is only in the on-TV instrumentation step against the minified release.
+
 ## Completed in Live Guard `2.61` (`versionCode = 66` — Device & Play Protect Verified on 22 October 2026)
 
 - [x] **Live Guard Home-Screen Widget — 4th `காட்சி` (`View`) Mode (`மழை & புயல்` / `Rain & storm`), Dedicated `CleanSweepWeatherWidget` `2×2` Preset, Urgent Storm Brief Line Across All Views, and Smart `Open` (`திற`) Deep-Link Navigation** (`CompactWidgetPolicy.kt`, `CleanSweepWidget.kt`, `WeatherAlertStore.kt`, `MainActivity.kt`, `CompactWidgetPolicyTest.kt`).
@@ -94,7 +101,7 @@ The document therefore cannot drift into describing an older repository. Context
       `org.robolectric:android-all-instrumented:14-robolectric-10818077-i7` — reported as
       `AssertionError: Failed to fetch maven artifact` by 136 to 181 tests at a time across
       `data`/`notify`/`widget`, which is why a Maven blip looks like a mass test failure. Facts:
-      `cleaner` uses the catalog Robolectric 4.18.1 (appdisabler and tvguard pin the same version as literals), no
+      `cleaner` uses the catalog Robolectric 4.18.1 (appdisabler and tvguard use the same catalog entry), no
       `robolectric.properties` exists anywhere in the tree, 15 test files request SDK **34 and 35** via
       `@Config`, and `build-apk.yml` has no cache step for `~/.m2/repository/org/robolectric`. Options:
       cache that directory, pre-populate it with `robolectric.dependency.dir` + `robolectric.offline=true`,
