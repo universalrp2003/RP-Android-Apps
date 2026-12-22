@@ -82,3 +82,16 @@
 # the incremental retention is internal classes and members
 # only test code references.
 -keep class androidx.compose.** { *; }
+
+# Same family, proven 2026-12-22 (candidate run 51102104785):
+# TvFocusTest then died with NoSuchMethodError on
+# mutableIntObjectMapOf() in obfuscated j.s (androidx.collection
+# MutableIntObjectMapKt - applymapping rewrote the test
+# reference to the candidate name, but the member itself had
+# shrunk app-side). lifecycle and savedstate ride along:
+# createAndroidComposeRule drives the activity through exactly
+# those trees, and each proven-only addition costs a full
+# candidate run to rediscover.
+-keep class androidx.collection.** { *; }
+-keep class androidx.lifecycle.** { *; }
+-keep class androidx.savedstate.** { *; }
