@@ -31,14 +31,18 @@ def launch():
     time.sleep(2)
     try:
         pid = adb('shell', 'pidof ' + PKG + ' || echo none').strip()
-        log = adb('shell', 'logcat', '-d', '-t', '1200')
-        needles = ('FATAL EXCEPTION', 'Unable to start activity',
-                   'ClassNotFoundException', 'NoClassDefFoundError', 'does not exist',
-                   'Force finishing')
-        hits = [l.split(': ', 1)[-1][:200] for l in log.splitlines() if any(n in l for n in needles)]
-        if pid == 'none' or hits:
+        lines = adb('shell', 'logcat', '-d', '-t', '1200').splitlines()
+        fatal = [i for i, l in enumerate(lines) if 'FATAL EXCEPTION' in l]
+        unable = [l.split(': ', 1)[-1][:200] for l in lines if 'Unable to start activity' in l]
+        if pid == 'none' or fatal or unable:
             print('evidence: startup pid=' + pid, flush=True)
-            for l in hits[-3:]:
+            # FATAL header, Process line and the exception line name the
+            # failure (AGP 9.1 run 51155160160 attempt 2 captured only the
+            # header; the stack head carries the missing class).
+            for i in (fatal[:1] or []):
+                for l in lines[i:i+3]:
+                    print('evidence: startup ' + l.split(': ', 1)[-1][:220], flush=True)
+            for l in unable[-1:]:
                 print('evidence: startup ' + l, flush=True)
     except Exception:
         pass
