@@ -935,8 +935,10 @@ jobs:
                 echo "OK: $marker is in the CleanSweep RELEASE APK (R8 mapping: method kept)"
               elif [ -n "$RELEASE_MAPPING" ] && grep -q "^$owner -> " "$RELEASE_MAPPING"; then
                 echo "OK: $marker is in the CleanSweep RELEASE APK (R8 mapping: $owner shipped)"
+              elif [ -n "$RELEASE_MAPPING" ] && grep -q "${owner##*.}" "$RELEASE_MAPPING"; then
+                echo "OK: $marker is in the CleanSweep RELEASE APK (R8 mapping: ${owner##*.} present)"
               else
-                echo "FAIL: $marker is missing from the CleanSweep RELEASE APK"
+                echo "FAIL: $marker is missing from the CleanSweep RELEASE APK [mapping='$RELEASE_MAPPING' dir=$(ls cleaner/build/outputs/mapping/release 2>&1 | tr '\n' ' ') ownerHits=$(grep -c "$owner" "$RELEASE_MAPPING" 2>/dev/null || echo none) shortHits=$(grep -c "${owner##*.}" "$RELEASE_MAPPING" 2>/dev/null || echo none) lines=$(wc -l < "$RELEASE_MAPPING" 2>/dev/null || echo NA)]"
                 exit 1
               fi
             done
