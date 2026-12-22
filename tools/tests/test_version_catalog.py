@@ -17,7 +17,7 @@ These tests pin the discipline in both directions:
   version-alignment debts (smsguard/tamilanstore WorkManager 2.10.1 vs catalog
   2.10.0; expensetracker/vasanthi activity-compose 1.9.3 vs catalog 1.10.1;
   secretmessage fragment-ktx 1.6.2 vs catalog 1.8.6; tvguard/appdisabler
-  Robolectric 4.13 vs catalog 4.14.1; animalvoice TensorFlow Lite 2.14.0 vs
+  Robolectric literals (aligned at 4.18.1; accessor form pending); animalvoice TensorFlow Lite 2.14.0 vs
   catalog 2.16.1) to be aligned in dedicated upgrade PRs, never silently
   inside a migration batch;
 * catalog libraries reference [versions] instead of inline version strings,
@@ -72,7 +72,7 @@ ALLOWLISTED_LITERALS = {
     "androidx.work:work-runtime-ktx:2.10.1",
     "androidx.activity:activity-compose:1.9.3",
     "androidx.fragment:fragment-ktx:1.6.2",
-    "org.robolectric:robolectric:4.13",
+    "org.robolectric:robolectric:4.18.1",
     "org.tensorflow:tensorflow-lite:2.14.0",
 }
 

@@ -94,7 +94,7 @@ The document therefore cannot drift into describing an older repository. Context
       `org.robolectric:android-all-instrumented:14-robolectric-10818077-i7` — reported as
       `AssertionError: Failed to fetch maven artifact` by 136 to 181 tests at a time across
       `data`/`notify`/`widget`, which is why a Maven blip looks like a mass test failure. Facts:
-      `cleaner/build.gradle.kts:112` uses Robolectric 4.14.1 (appdisabler and tvguard pin 4.13), no
+      `cleaner` uses the catalog Robolectric 4.18.1 (appdisabler and tvguard pin the same version as literals), no
       `robolectric.properties` exists anywhere in the tree, 15 test files request SDK **34 and 35** via
       `@Config`, and `build-apk.yml` has no cache step for `~/.m2/repository/org/robolectric`. Options:
       cache that directory, pre-populate it with `robolectric.dependency.dir` + `robolectric.offline=true`,

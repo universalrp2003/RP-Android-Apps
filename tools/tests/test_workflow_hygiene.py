@@ -253,7 +253,9 @@ class WorkflowWasteTest(unittest.TestCase):
 
 
 class WorkflowActionVersionTest(unittest.TestCase):
-    # Immutable full commit SHAs resolved from the upstream release refs on 12 December 2026.
+    # Immutable full commit SHAs resolved from the upstream release refs on 12 December 2026;
+    # setup-node, setup-python, rust-toolchain and upload-pages-artifact re-resolved
+    # 22 December 2026 when the Dependabot bumps (#392-#395) landed on main.
     # Keep the matching human-readable upstream release in each workflow's inline comment.
     # setup-java v6 disables compiler problem annotations by default, so its input is explicitly
     # preserved in every invocation below.
@@ -262,17 +264,11 @@ class WorkflowActionVersionTest(unittest.TestCase):
         "actions/deploy-pages": {"368f82528645a54fb793d4d04e342629a3f51346"},
         "actions/download-artifact": {"9000827ccba6bdab643e8b6fd33ac0654aef8333"},
         "actions/setup-java": {"d1374f8ac74474200d16ef8ecee22c7ae7a51880"},
-        "actions/setup-node": {
-            "249970729cb0ef3589644e2896645e5dc5ba9c38",
-            "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce",
-        },
-        "actions/setup-python": {"ece7cb06caefa5fff74198d8649806c4678c61a1"},
+        "actions/setup-node": {"8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce"},
+        "actions/setup-python": {"6d4fd22b20465ccc0f7354476588e8df7c9ca0e0"},
         "actions/upload-artifact": {"cf430e030ddbb5b0abf93d22962f4752f3646cd9"},
-        "actions/upload-pages-artifact": {"fc324d3547104276b827a68afc52ff2a11cc49c9"},
-        "dtolnay/rust-toolchain": {
-            "62b06d8e4ae0728df1020d4e7e75e9a881fca394",
-            "8fb61af69707f5f85ec8c197f40cb6180e027d91",
-        },
+        "actions/upload-pages-artifact": {"184611a949513b20f61dfa428290541c8711cfdf"},
+        "dtolnay/rust-toolchain": {"8fb61af69707f5f85ec8c197f40cb6180e027d91"},
         "gradle/actions/setup-gradle": {"e8fca55a592a1b6a1217db26eec54c8faaf5aceb"},
         "reactivecircus/android-emulator-runner": {"a421e43855164a8197daf9d8d40fe71c6996bb0d"},
     }
