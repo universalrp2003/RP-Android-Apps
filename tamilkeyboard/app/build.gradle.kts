@@ -10,6 +10,16 @@ android {
     // CI uses the owner-managed signer (convention plugin) so experimental
     // updates can be installed over one another; local builds fall back to
     // the standard debug key.
+    // Release minification is enabled deliberately for this module
+    // (pinned by tools/tests/test_minify_pilot.py); rules stay narrow -
+    // see proguard-rules.pro.
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
 }
 dependencies {
     testImplementation(libs.junit)
