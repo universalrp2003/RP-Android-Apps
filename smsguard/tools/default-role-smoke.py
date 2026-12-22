@@ -61,11 +61,12 @@ def wait(predicate, label, timeout=40):
     # Bounded crash/activity evidence for the run page (the surface step
     # tails the last 25 log lines); never mask the real assertion.
     try:
-        log = adb('shell', 'logcat', '-d', '-t', '400')
-        needles = ('FATAL EXCEPTION', 'AndroidRuntime', 'Unable to start activity',
-                   'ClassNotFoundException', 'NoClassDefFoundError', 'does not exist')
+        log = adb('shell', 'logcat', '-d', '-t', '3000')
+        needles = ('FATAL EXCEPTION', 'Unable to start activity',
+                   'ClassNotFoundException', 'NoClassDefFoundError', 'does not exist',
+                   'Force finishing', 'Caused by:', PKG)
         hits = [l for l in log.splitlines() if any(n in l for n in needles)]
-        for l in hits[-12:]:
+        for l in hits[-14:]:
             print('logcat:', l[:300], flush=True)
     except Exception:
         pass
