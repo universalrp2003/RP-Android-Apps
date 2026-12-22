@@ -123,21 +123,25 @@ jobs:
           work = Path(os.environ['RUNNER_TEMP'], 'disabler-signed')
           def emit(text):
               print('::error title=Disabler mapping lookup::' + text[:1800].replace('%', '%25'))
-          # Phase markers + log tails FIRST: the runner stops turning
-          # stdout into annotations after a limited number of commands
-          # per step (run 51059135583 printed only its first ~10), so
-          # the hang-diagnosing lines must come before the bulk below.
-          for marker in ('upgrade-seed.log', 'upgrade-verify.log', 'tv-focus.log', 'package-after-upgrade.txt'):
-              emit(f"phase-file {marker} exists={(work / marker).exists()}")
-          for name in ('smoke.log', 'upgrade-seed.log', 'upgrade-verify.log', 'tv-focus.log'):
-              path = work / name
-              if not path.exists():
-                  continue
-              lines = path.read_text(errors='replace').splitlines()
-              emit(f"LOG {name} lines={len(lines)}")
-              for line in lines[-8:]:
-                  if line.strip():
-                      emit(f"{name} tail: {line}")
+          # Hang locus FIRST, capped at ten emits total: the runner stops
+          # turning stdout into annotations after roughly the first ten
+          # workflow commands per step (runs 51059135583/51061386153), so
+          # the verify-probe tail and a one-line phase summary must come
+          # before everything below. On run 51061386153 the seed probe
+          # passed and tv-focus.log never appeared, which puts the stop
+          # inside the post-upgrade verify probe.
+          def tail_lines(name, n):
+              p = work / name
+              if not p.exists(): return []
+              return [l.strip() for l in p.read_text(errors='replace').splitlines() if l.strip()][-n:]
+          for line in tail_lines('upgrade-verify.log', 4):
+              emit(f"upgrade-verify tail: {line}")
+          counts = {n: len(tail_lines(n, 1000000)) for n in ('upgrade-seed.log', 'upgrade-verify.log', 'tv-focus.log', 'smoke.log')}
+          emit(f"phase line counts: {counts}")
+          for line in tail_lines('tv-focus.log', 3):
+              emit(f"tv-focus tail: {line}")
+          for line in tail_lines('smoke.log', 2):
+              emit(f"smoke tail: {line}")
           for path in (work / 'build.log', work / 'smoke.log'):
               if not path.exists(): continue
               lines = path.read_text(errors='replace').splitlines()

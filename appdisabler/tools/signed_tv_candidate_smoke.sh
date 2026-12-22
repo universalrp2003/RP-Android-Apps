@@ -18,6 +18,14 @@ uid_before="$(adb shell cmd package list packages -U "$pkg" | tr -d '\r' | sed -
 test -n "$uid_before"
 probe() {
   local phase="$1"
+  # A finished am instrument session can leave its test process alive;
+  # the next session then waits on the stale binding instead of
+  # starting (run 51061386153: the seed probe passed, then the
+  # post-upgrade verify probe produced no output for its full 240s
+  # cap). Clear both processes before every probe; force-stop does
+  # not clear app data, so the synthetic upgrade state survives.
+  adb shell am force-stop "$pkg" || true
+  adb shell am force-stop com.universalrp.appdisabler.test || true
   # timeout: a wedged instrumentation session must fail at the verify
   # step below with its partial log, not hang the whole TV step. The
   # verify script is the sole arbiter, so tolerate the timeout kill.
@@ -35,6 +43,8 @@ test "$uid_before" = "$uid_after"
 adb shell dumpsys package "$pkg" | tr -d '\r' > "$work/package-after-upgrade.txt"
 grep -Fq 'versionName=0.5.5' "$work/package-after-upgrade.txt"
 probe verify
+adb shell am force-stop "$pkg" || true
+adb shell am force-stop com.universalrp.appdisabler.test || true
 timeout 600 adb shell am instrument -w -r -e class com.universalrp.appdisabler.TvFocusTest "$runner" \
   | tr -d '\r' | tee "$work/tv-focus.log" || true
 python3 tvguard/tools/verify_instrumentation.py "$work/tv-focus.log" \
