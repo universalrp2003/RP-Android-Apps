@@ -43,3 +43,16 @@
 # first and still renamed methods (run 51041303971 died with
 # NoSuchMethodError Intrinsics.e), hence the member spec.
 -keepnames class kotlin.** { *; }
+
+# Same divergence family, proven 2026-12-22 (candidate run
+# 51087976984): AndroidJUnitRunner.onCreate resolves
+# androidx.tracing.Trace, which the runner does not bundle - it
+# comes from the target app. The candidate renamed Trace
+# app-side, so the post-upgrade instrumentation process died
+# with NoClassDefFoundError (Failed resolution of
+# Landroidx/tracing/Trace;) before producing any output; the seed
+# phase passed only because the public 0.5.1 app ships real
+# names. Keep tracing class and member names so the applied
+# mapping stays the identity for it, exactly as for kotlin.**
+# above.
+-keepnames class androidx.tracing.** { *; }
