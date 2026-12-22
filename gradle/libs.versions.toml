@@ -18,13 +18,16 @@
 #     align deliberately.
 
 [versions]
-agp = "8.13.0"
+# AGP 9.1.1 pairs with Gradle 9.3.1 (wrapper + workflow pins) and the
+# android.newDsl/android.builtInKotlin opt-outs in gradle.properties;
+# the built-in Kotlin migration is the follow-up step.
+agp = "9.1.1"
 kotlin = "2.2.21"
 androidx-activity-compose = "1.10.1"
 androidx-appcompat = "1.7.0"
 androidx-biometric = "1.1.0"
 androidx-compose-bom = "2025.08.00"
-androidx-core-ktx = "1.15.0"
+androidx-core-ktx = "1.20.0"
 androidx-datastore = "1.1.7"
 androidx-fragment-ktx = "1.8.6"
 androidx-lifecycle = "2.8.7"

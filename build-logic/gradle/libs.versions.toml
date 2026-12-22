@@ -4,7 +4,7 @@
 # both files together.
 
 [versions]
-agp = "8.13.0"
+agp = "9.1.1"
 kotlin = "2.2.21"
 
 [libraries]

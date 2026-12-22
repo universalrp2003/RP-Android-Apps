@@ -62,7 +62,7 @@ there affects every app that includes it.
 ## Build and test
 
 Requirements: JDK 17, Android SDK (compileSdk 36), NDK 27 for the apps that package native code.
-Gradle is provided by the committed wrapper (Gradle 8.14.3).
+Gradle is provided by the committed wrapper (Gradle 9.3.1).
 
 Dependency and plugin versions live in `gradle/libs.versions.toml`. All 25 app modules
 (including the root plugins) are migrated to catalog accessors (`libs.…`), guarded by

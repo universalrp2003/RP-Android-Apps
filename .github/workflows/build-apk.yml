@@ -203,7 +203,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb  # v6 (SHA-pinned)
         with:
-          gradle-version: "8.14.3"
+          gradle-version: "9.3.1"
 
       # The hosted Ubuntu images already contain Android SDK command-line tools. Use
       # sdkmanager directly instead of the Node-based setup action; the latter failed
@@ -239,7 +239,7 @@ jobs:
           "$sdkmanager" --sdk_root="$sdk_root" --install "ndk;27.2.12479018"
 
       - name: Generate Gradle wrapper
-        run: gradle wrapper --gradle-version 8.14.3
+        run: gradle wrapper --gradle-version 9.3.1
 
       # F-Droid's build server (and anyone building locally) prefers a committed wrapper:
       # it is what pins the Gradle version. CI generates it anyway, so it commits it once.
@@ -254,7 +254,7 @@ jobs:
           git config user.name "ci-bot"
           git config user.email "ci-bot@users.noreply.github.com"
           git add gradlew gradlew.bat gradle/wrapper
-          git commit -q -m "CI: commit the Gradle wrapper (pins Gradle 8.14.3 for F-Droid and local builds)"
+          git commit -q -m "CI: commit the Gradle wrapper (pins Gradle 9.3.1 for F-Droid and local builds)"
           for attempt in 1 2 3 4 5; do
             git pull --rebase --autostash origin "${GITHUB_REF_NAME}" >/dev/null 2>&1 || true
             if git push origin "HEAD:${GITHUB_REF_NAME}"; then

@@ -28,7 +28,7 @@ jobs:
           keystore-base64: ${{ secrets.RP_RELEASE_KEYSTORE_BASE64 }}
           keystore-password: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb  # v6 (SHA-pinned)
-        with: {gradle-version: '8.14.3'}
+        with: {gradle-version: '9.3.1'}
       # The Wi-Fi percentage was requested on 6 December 2026; these source gates are the same
       # ones the publication build runs, so a candidate can never reach the owner with a missing
       # translation key, a retired permission or a stray 24-hour clock.
