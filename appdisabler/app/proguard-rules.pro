@@ -22,3 +22,11 @@
 -keepclassmembers class rikka.shizuku.Shizuku {
     java.lang.Process newProcess(java.lang.String[], java.lang.String[], java.lang.String);
 }
+
+# androidx.test (androidTest) references error-prone's
+# CanIgnoreReturnValue annotation, which is not bundled. Annotation
+# types are not resolved at class-load time, so this changes no
+# runtime behavior; without it, minifyReleaseAndroidTestWithR8
+# (exercised by appdisabler-signed-tv-candidate.yml) fails.
+# Same situation as the JP2 rule in filemanager/app/proguard-rules.pro.
+-dontwarn com.google.errorprone.annotations.**
