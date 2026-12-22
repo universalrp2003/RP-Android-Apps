@@ -121,14 +121,31 @@ jobs:
           import os, re
           from pathlib import Path
           work = Path(os.environ['RUNNER_TEMP'], 'disabler-signed')
+          def emit(text):
+              print('::error title=Disabler mapping lookup::' + text[:1800].replace('%', '%25'))
+          # Phase markers + log tails FIRST: the runner stops turning
+          # stdout into annotations after a limited number of commands
+          # per step (run 51059135583 printed only its first ~10), so
+          # the hang-diagnosing lines must come before the bulk below.
+          for marker in ('upgrade-seed.log', 'upgrade-verify.log', 'tv-focus.log', 'package-after-upgrade.txt'):
+              emit(f"phase-file {marker} exists={(work / marker).exists()}")
+          for name in ('smoke.log', 'upgrade-seed.log', 'upgrade-verify.log', 'tv-focus.log'):
+              path = work / name
+              if not path.exists():
+                  continue
+              lines = path.read_text(errors='replace').splitlines()
+              emit(f"LOG {name} lines={len(lines)}")
+              for line in lines[-8:]:
+                  if line.strip():
+                      emit(f"{name} tail: {line}")
           for path in (work / 'build.log', work / 'smoke.log'):
               if not path.exists(): continue
               lines = path.read_text(errors='replace').splitlines()
               selected = [l for l in lines if re.search(r'(^e: |error:|FAILURE:|What went wrong|Execution failed|Instrumentation verification failed)', l, re.I)]
-              for line in selected[-30:]:
+              for line in selected[-15:]:
                   print('::error title=Disabler signed verification::' + line[:1800].replace('%', '%25'))
               instr = [l for l in lines if 'INSTRUMENTATION' in l]
-              for line in instr[-15:]:
+              for line in instr[-10:]:
                   print('::error title=Disabler signed verification::' + line[:1800].replace('%', '%25'))
           # Mapping-level diagnosis for unresolved-class/member
           # failures: the instrumentation step dies with e.g. 'Failed
@@ -196,20 +213,14 @@ jobs:
                       show(orig, '')
               for cls, meth in named:
                   show(cls, meth)
-          for marker in ('upgrade-seed.log', 'upgrade-verify.log', 'tv-focus.log', 'package-after-upgrade.txt'):
-              emit(f"phase-file {marker} exists={(work / marker).exists()}")
-          for path in sorted(work.glob('*.log')):
-              lines = path.read_text(errors='replace').splitlines()
-              emit(f"LOG {path.name} lines={len(lines)}")
-              for line in lines[-25:]:
-                  if line.strip():
-                      emit(f"{path.name} tail: {line}")
           PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         if: ${{ failure() || cancelled() }}
         with:
           name: appdisabler-signed-failure
-          path: ${{ runner.temp }}/disabler-signed/*.log
+          path: |
+            ${{ runner.temp }}/disabler-signed/*.log
+            appdisabler/app/build/outputs/mapping/**/*.txt
           if-no-files-found: warn
           retention-days: 14
       - name: Remove signing material
