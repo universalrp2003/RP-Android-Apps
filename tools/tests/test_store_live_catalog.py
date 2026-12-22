@@ -70,7 +70,7 @@ class ReadOnlyFallbackTest(unittest.TestCase):
         # catalog-v2.json is held at 13 apps. An app that joined later must read a feed that
         # names it, or its update notice stays silent for ever (Smart File Manager 0.5 did).
         notice = (ROOT/'shared/src/main/java/com/universalrp/updates/DailyWebsiteUpdateNotice.kt').read_text()
-        self.assertIn('internal fun updateFeedFor(appId: String): String = if (appId in appsOfTheLaterFeed) "catalog-v9.json" else "catalog-v2.json"', notice)
+        self.assertIn('fun updateFeedFor(appId: String): String = if (appId in appsOfTheLaterFeed) "catalog-v9.json" else "catalog-v2.json"', notice)
         later = set(re.findall(r'"([a-z]+)"', re.search(r'private val appsOfTheLaterFeed = setOf\(([^)]*)\)', notice).group(1)))
         self.assertEqual({'animalvoice', 'filemanager'}, later)
         self.assertIn('SisterApps.OFFICIAL_WEBSITE_URL + updateFeedFor(appId)', notice)

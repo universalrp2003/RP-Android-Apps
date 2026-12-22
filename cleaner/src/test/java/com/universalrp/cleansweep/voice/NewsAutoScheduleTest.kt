@@ -10,6 +10,7 @@ import androidx.work.testing.WorkManagerTestInitHelper
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.first
 import org.junit.Assert.*
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -25,7 +26,23 @@ import org.robolectric.shadows.ShadowAlarmManager
 class NewsAutoScheduleTest {
     private lateinit var app: Context
     private lateinit var alarms: AlarmManager
+    private var previousZone: java.util.TimeZone? = null
+
+    // 2026-12-15 10:00 in Asia/Kolkata: mid-morning, outside quiet hours and past
+    // first-news time in every place the preamble can pick. The scheduling
+    // objects read their clock through the clockMs seam, so pinning both here
+    // (and the default zone, which production quiet-hour checks consult) makes
+    // every assertion below independent of the hour CI happens to run at. The
+    // previous suite read the wall clock directly and failed nightly between
+    // 22:00 and 06:00 IST (16:30-00:30 UTC), surfacing as sunrise-vs-screen_on
+    // and day-boundary deadline mismatches.
+    private val fixedNow: Long = java.time.Instant.parse("2026-12-15T04:30:00Z").toEpochMilli()
+
     @Before fun setup() {
+        previousZone = java.util.TimeZone.getDefault()
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Kolkata"))
+        NewsAutoSchedule.clockMs = { fixedNow }
+        NewsHeadlinesVoiceWatcher.clockMs = { fixedNow }
         app = RuntimeEnvironment.getApplication()
         for (name in listOf("liveguard_news_schedule", "cleansweep_news_voice", Announcer.PREFS))
             app.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
@@ -35,6 +52,11 @@ class NewsAutoScheduleTest {
         alarms = app.getSystemService(AlarmManager::class.java)
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
         shadowOf(app.getSystemService(PowerManager::class.java)).setIsInteractive(true)
+    }
+    @After fun tearDown() {
+        NewsAutoSchedule.clockMs = System::currentTimeMillis
+        NewsHeadlinesVoiceWatcher.clockMs = System::currentTimeMillis
+        previousZone?.let { java.util.TimeZone.setDefault(it) }
     }
     @Test fun grantedAccessCreatesWakeupAlarmAllowedWhileIdle() {
         NewsAutoSchedule.sync(app)
@@ -82,7 +104,7 @@ class NewsAutoScheduleTest {
         NewsAutoSchedule.run(app)
         assertEquals("screen_on", NewsAutoSchedule.status.value.result)
         assertEquals(0L, NewsHeadlinesVoiceWatcher.lastSuccessful(app))
-        assertTrue(NewsAutoSchedule.status.value.nextCheck > System.currentTimeMillis())
+        assertTrue(NewsAutoSchedule.status.value.nextCheck > fixedNow)
     }
     @Test fun manualPreparationBlocksAutomaticNewsBeforeAnySound() = runBlocking {
         NewsHeadlinesVoiceWatcher.withManualRead {
@@ -103,14 +125,14 @@ class NewsAutoScheduleTest {
         assertEquals(30, NewsHeadlinesVoiceWatcher.intervalMinutes(app))
     }
     @Test fun completedPlaybackDeadlineSurvivesFreshSchedulerSync() {
-        val completed = System.currentTimeMillis()
+        val completed = fixedNow
         app.getSharedPreferences("cleansweep_news_voice", Context.MODE_PRIVATE).edit()
             .putInt("news_voice_interval_minutes", 60).putLong("news_voice_last_auto_ms", completed).commit()
         NewsAutoSchedule.sync(app)
         assertEquals(completed + 60 * 60_000L, NewsAutoSchedule.status.value.nextCheck)
     }
     @Test fun completedStoryCheckpointIsDurableWithoutClaimingACompletedBulletin() {
-        val now = System.currentTimeMillis()
+        val now = fixedNow
         val first = com.universalrp.cleansweep.data.NewsHeadline("state", "A fully completed source story", "Source", now, "https://example.com/first")
         val second = first.copy(title = "An unread second source story", link = "https://example.com/second")
         NewsHeadlinesVoiceWatcher.markHeadlinesAnnounced(app, listOf(first), true, now, completeBulletin = false)
@@ -121,7 +143,7 @@ class NewsAutoScheduleTest {
         assertTrue(persisted.getStringSet("news_spoken_keys_ta", emptySet())!!.contains(first.key))
     }
     @Test fun audibleFailureReschedulesAtSelectedIntervalButConsumesNoStory() = runBlocking { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        val now = System.currentTimeMillis()
+        val now = fixedNow
         for (minutes in listOf(30, 60, 120, 180)) {
             NewsHeadlinesVoiceWatcher.recordAudibleActivity(app, now)
             NewsHeadlinesVoiceWatcher.setIntervalMinutes(app, minutes)
@@ -131,7 +153,7 @@ class NewsAutoScheduleTest {
         assertTrue(NewsHeadlinesVoiceWatcher.announcedKeysToday(app, true).isEmpty())
     } }
     @Test fun laterFullCompletionAdvancesClockWithoutLosingEarlierStoryCheckpoint() = runBlocking { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        val now = System.currentTimeMillis()
+        val now = fixedNow
         val item = com.universalrp.cleansweep.data.NewsHeadline("state", "A fully completed source story", "Source", now, "https://example.com/news")
         NewsHeadlinesVoiceWatcher.recordAudibleActivity(app, now - 1_000L)
         NewsHeadlinesVoiceWatcher.markHeadlinesAnnounced(app, listOf(item), true, now, completeBulletin = false)
@@ -141,7 +163,7 @@ class NewsAutoScheduleTest {
         assertEquals(setOf(item.key), NewsHeadlinesVoiceWatcher.announcedKeysToday(app, true, now))
     } }
     @Test fun settingsReopenKeepsFutureRetryWhenNoAudioWasPlayed() {
-        val saved = System.currentTimeMillis() + 600_000L
+        val saved = fixedNow + 600_000L
         app.getSharedPreferences("liveguard_news_schedule", Context.MODE_PRIVATE).edit().putLong("next_check", saved).commit()
         NewsAutoSchedule.sync(app)
         assertEquals(saved, NewsAutoSchedule.status.value.nextCheck)
@@ -160,7 +182,7 @@ class NewsAutoScheduleTest {
     }
     @Test fun delayedStartCheckpointCannotOverwriteNewerAudioActivity() = runBlocking {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            val now = System.currentTimeMillis()
+            val now = fixedNow
             NewsHeadlinesVoiceWatcher.recordAudibleActivity(app,now)
             NewsHeadlinesVoiceWatcher.recordAudibleActivity(app,now-1000)
             assertEquals(now, NewsHeadlinesVoiceWatcher.lastAudible(app))
@@ -168,7 +190,7 @@ class NewsAutoScheduleTest {
         }
     }
     @Test fun mainThreadAudioStartSchedulesCheckpointWithoutTakingHistoryLock() = runBlocking {
-        val now = System.currentTimeMillis()
+        val now = fixedNow
         assertEquals(android.os.Looper.getMainLooper(), android.os.Looper.myLooper())
         synchronized(NewsHeadlinesVoiceWatcher) {
             NewsHeadlinesVoiceWatcher.recordAudibleActivity(app,now)

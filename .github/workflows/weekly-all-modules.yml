@@ -130,6 +130,9 @@ jobs:
             { grep -E '^> Task :[^ ]+ FAILED$' weekly-build.log | head -n 20 | while IFS= read -r line; do
               echo "::error title=Weekly module failure::${line}"
             done; } || true
+            { grep -E '^e: ' weekly-build.log | cut -c1-400 | head -n 20 | while IFS= read -r line; do
+              echo "::error title=Weekly compile error::${line}"
+            done; } || true
             { grep -E 'A problem occurred (configuring|evaluating) project' weekly-build.log | head -n 5 | while IFS= read -r line; do
               echo "::error title=Weekly configuration failure::${line}"
             done; } || true

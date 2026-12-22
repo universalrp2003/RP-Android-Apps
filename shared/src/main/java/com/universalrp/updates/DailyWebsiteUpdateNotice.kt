@@ -125,12 +125,12 @@ fun DailyWebsiteUpdateNotice(appId: String, tamil: Boolean) {
  * `catalog-v9.json`. An app that reads a feed without its name never shows the notice: Animal
  * Sounds 0.21 and 0.22 and Smart File Manager 0.5 did that, and stay silent.
  */
-internal fun updateFeedFor(appId: String): String = if (appId in appsOfTheLaterFeed) "catalog-v9.json" else "catalog-v2.json"
+fun updateFeedFor(appId: String): String = if (appId in appsOfTheLaterFeed) "catalog-v9.json" else "catalog-v2.json"
 
 private val appsOfTheLaterFeed = setOf("animalvoice", "filemanager")
 
 /** Reads the feed and returns the published version; throws when any check fails. Not on the main thread. */
-internal fun websiteReleaseVersion(packageName: String, appId: String, tagPrefix: String): String {
+fun websiteReleaseVersion(packageName: String, appId: String, tagPrefix: String): String {
     val connection = URL(SisterApps.OFFICIAL_WEBSITE_URL + updateFeedFor(appId)).openConnection() as HttpURLConnection
     connection.instanceFollowRedirects = false
     connection.requestMethod = "GET"

@@ -31,6 +31,10 @@ object NewsAutoSchedule {
     private const val WORK = "liveguard_news_due_check"
     private const val ACTION = "com.universalrp.cleansweep.NEWS_DUE"
     private val lock = Mutex()
+    /** Wall-clock seam: production reads the real clock; tests pin a fixed instant
+     *  so scheduling assertions do not depend on the hour the suite runs at. */
+    @Volatile
+    internal var clockMs: () -> Long = System::currentTimeMillis
     data class Status(val lastCheck: Long = 0, val nextCheck: Long = 0, val result: String = "not_checked", val precise: Boolean = false,
         val lastCompleted: Long = 0, val lastAudible: Long = 0, val completedStories: Int = 0)
     private val mutableStatus = MutableStateFlow(Status())
@@ -49,13 +53,13 @@ object NewsAutoSchedule {
         val p = prefs(app)
         if (!lock.isLocked && p.getString(RESULT, "") in setOf("checking", "fetching", "selecting", "preparing", "playing"))
             p.edit().putString(RESULT, "retry").apply() // A dead process cannot still be preparing/playing.
-        val now = System.currentTimeMillis()
+        val now = clockMs()
         val saved = prefs(app).getLong(NEXT, 0)
         // Reopening the Activity must never postpone a persisted deadline. A shortened interval wins.
         val next = NewsTimingPolicy.syncDeadline(saved, NewsHeadlinesVoiceWatcher.activityAnchor(app, now), NewsHeadlinesVoiceWatcher.intervalMinutes(app), now, intervalChanged)
         arm(app, next)
     }
-    fun recovery(c: Context) = arm(c, System.currentTimeMillis() + NewsTimingPolicy.RETRY_MS)
+    fun recovery(c: Context) = arm(c, clockMs() + NewsTimingPolicy.RETRY_MS)
 
     private fun publish(c: Context) {
         val p = prefs(c)
@@ -82,7 +86,7 @@ object NewsAutoSchedule {
     }
     fun requestDueCheck(c: Context, delayMs: Long = 0) {
         if (!Announcer.enabled(c) || !NewsHeadlinesVoiceWatcher.isEnabled(c)) return
-        if (NewsHeadlinesVoiceWatcher.dueAt(c) > System.currentTimeMillis()) return
+        if (NewsHeadlinesVoiceWatcher.dueAt(c) > clockMs()) return
         val request = OneTimeWorkRequestBuilder<NewsDueWorker>()
             .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, TimeUnit.MINUTES).build()
@@ -96,8 +100,8 @@ object NewsAutoSchedule {
         try {
             if (!Announcer.enabled(c) || !NewsHeadlinesVoiceWatcher.isEnabled(c)) return@withContext
             // Crash/process-death recovery is armed BEFORE network/AI/audio work.
-            arm(c, System.currentTimeMillis() + NewsTimingPolicy.RETRY_MS)
-            p.edit().putLong(LAST, System.currentTimeMillis()).putString("last_origin", origin).putString(RESULT, "checking").apply(); publish(c)
+            arm(c, clockMs() + NewsTimingPolicy.RETRY_MS)
+            p.edit().putLong(LAST, clockMs()).putString("last_origin", origin).putString(RESULT, "checking").apply(); publish(c)
             wake = c.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "LiveGuard:news-check")
             wake.acquire(NewsTimingPolicy.MAX_RUN_MS + 5_000L)
             val completed = withTimeoutOrNull(NewsTimingPolicy.MAX_RUN_MS) {
@@ -113,7 +117,7 @@ object NewsAutoSchedule {
             if (wake?.isHeld == true) wake.release()
             if (p.getString(RESULT, "") == "checking") p.edit().putString(RESULT, "retry").apply()
             if (Announcer.enabled(c) && NewsHeadlinesVoiceWatcher.isEnabled(c)) {
-                val now = System.currentTimeMillis()
+                val now = clockMs()
                 var next = NewsTimingPolicy.nextCheck(NewsHeadlinesVoiceWatcher.activityAnchor(c, now), NewsHeadlinesVoiceWatcher.intervalMinutes(c), now)
                 val local = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault())
                 if (local.hour >= 22 || local.hour < 6) next = maxOf(next,
@@ -173,7 +177,7 @@ class NewsDueWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     override suspend fun doWork(): Result {
         val c = applicationContext
         try {
-            if (NewsHeadlinesVoiceWatcher.automaticBlockReason(c) == null && NewsHeadlinesVoiceWatcher.dueAt(c) <= System.currentTimeMillis())
+            if (NewsHeadlinesVoiceWatcher.automaticBlockReason(c) == null && NewsHeadlinesVoiceWatcher.dueAt(c) <= NewsAutoSchedule.clockMs())
                 setForeground(getForegroundInfo())
             NewsAutoSchedule.run(c)
             return Result.success()
