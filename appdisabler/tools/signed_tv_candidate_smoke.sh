@@ -39,8 +39,13 @@ probe() {
   done
   if [ ! -s "$work/upgrade-$phase.log" ]; then
     echo "probe $phase silent; thread dumps:"
-    for p in $(adb shell pidof com.universalrp.appdisabler.test 2>/dev/null | tr -d '\r'); do adb shell kill -3 "$p" || true; done
-    for p in $(adb shell pidof "$pkg" 2>/dev/null | tr -d '\r'); do adb shell kill -3 "$p" || true; done
+    # Signalling another uid's process needs CAP_KILL; the shell user
+    # may not have it (run 51075808724's dump came back empty). The
+    # disposable emulator permits adb root - try it, ignore failure.
+    adb root >/dev/null 2>&1 || true
+    adb wait-for-device || true
+    for p in $(adb shell pidof com.universalrp.appdisabler.test 2>/dev/null | tr -d '\r'); do adb shell kill -3 "$p" 2>&1 | tr -d '\r' | awk -v p="$p" '{print "sigquit pid=" p ": " $0}'; done
+    for p in $(adb shell pidof "$pkg" 2>/dev/null | tr -d '\r'); do adb shell kill -3 "$p" 2>&1 | tr -d '\r' | awk -v p="$p" '{print "sigquit pid=" p ": " $0}'; done
     sleep 5
     adb logcat -d -t 600 2>/dev/null | grep -A30 "DALVIK THREADS" | head -n 40 | awk '{print "threaddump: "$0}' || true
     adb logcat -d -t 600 2>/dev/null | grep -i -E "appdisabler|fatal|AndroidRuntime|has died|Start proc" | grep -v katniss | tail -n 8 | awk '{print "logcat: "$0}' || true
@@ -79,6 +84,13 @@ sleep 3
 echo "launch-check app-pid=$(adb shell pidof "$pkg" 2>/dev/null || echo none)"
 adb shell am force-stop "$pkg" || true
 adb shell am force-stop com.universalrp.appdisabler.test || true
+# Refresh the test package registration against the replaced target
+# build: every post-upgrade session so far hung before starting
+# (zero output, app process present), which fits a stale
+# instrumentation registration in system_server surviving the
+# in-place target replace. Reinstalling the identical test APK is
+# stateless (it holds no upgrade state) and re-registers it cleanly.
+adb install -r -t "$test_apk"
 probe verify
 adb shell am force-stop "$pkg" || true
 adb shell am force-stop com.universalrp.appdisabler.test || true
