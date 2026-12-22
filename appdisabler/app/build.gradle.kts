@@ -29,6 +29,10 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // androidTest R8 does not inherit the app rules above; its one
+            // proven need is the error-prone annotation reference - see
+            // test-proguard-rules.pro.
+            testProguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "test-proguard-rules.pro")
         }
     }
 
