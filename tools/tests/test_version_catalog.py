@@ -14,8 +14,8 @@ These tests pin the discipline in both directions:
 * every catalog entry is actually used by a migrated file (no dead entries);
 * migrated files contain no literal dependency coordinates — except the exact
   allowlist below: JNA's `@aar` notation (no proven catalog equivalent yet) and
-  version-alignment debts (secretmessage fragment-ktx 1.6.2 vs catalog 1.8.6; animalvoice TensorFlow Lite 2.14.0 vs
-  catalog 2.16.1) to be aligned in dedicated upgrade PRs, never silently
+  version-alignment debt (secretmessage fragment-ktx 1.6.2 vs catalog 1.8.6)
+  to be aligned in a dedicated upgrade PR, never silently
   inside a migration batch;
 * catalog libraries reference [versions] instead of inline version strings,
   except the pinned BOM-managed set whose version comes from the Compose BOM.
@@ -67,7 +67,6 @@ MIGRATED_MODULES = {
 ALLOWLISTED_LITERALS = {
     "net.java.dev.jna:jna:5.14.0@aar",
     "androidx.fragment:fragment-ktx:1.6.2",
-    "org.tensorflow:tensorflow-lite:2.14.0",
 }
 
 ACCESSOR = re.compile(r"libs\.((?:[a-z][a-z0-9]*\.)*[a-z][a-z0-9]*)")
