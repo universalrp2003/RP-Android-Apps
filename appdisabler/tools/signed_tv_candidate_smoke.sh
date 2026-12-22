@@ -48,6 +48,7 @@ probe() {
     echo "watchdog app-pid=$(adb shell pidof "$pkg" 2>/dev/null | tr -d '\r' || echo none) test-pid=$(adb shell pidof com.universalrp.appdisabler.test 2>/dev/null | tr -d '\r' || echo none)"
     adb shell ps -A 2>/dev/null | tr -d '\r' | grep appdisabler | awk '{print "ps: "$0}' || true
     adb shell dumpsys activity processes 2>/dev/null | tr -d '\r' | grep -A45 -E "ProcessRecord\{[^}]*appdisabler" | head -n 70 | awk '{print "procinfo: "$0}' || true
+    adb logcat -d 2>/dev/null | tr -d '\r' | grep -A25 "FATAL EXCEPTION" | head -n 30 | awk '{print "fatal: "$0}' || true
     adb logcat -d 2>/dev/null | tr -d '\r' | grep -E "Start proc.*appdisabler|FATAL EXCEPTION" | head -n 6 | awk '{print "logcat: "$0}' || true
   fi
   wait "$probe_bg" || true

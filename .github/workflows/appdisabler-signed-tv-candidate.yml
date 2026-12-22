@@ -138,21 +138,19 @@ jobs:
           counts = {n: len(tail_lines(n, 1000000)) for n in ('upgrade-seed.log', 'upgrade-verify.log', 'tv-focus.log', 'smoke.log')}
           emit(f"phase line counts: {counts}")
           smoke_all = tail_lines('smoke.log', 1000000)
+          for line in [l for l in smoke_all if l.startswith('fatal:')][:4]:
+              emit(line)
           pin = [l for l in smoke_all if l.startswith('procinfo:')]
           key = [l for l in pin if any(k in l for k in ('instrumentation', 'thread=', 'className='))]
           shown = set()
-          for line in (key[:3] + pin[:1]):
+          for line in (key[:2] + pin[:1]):
               if line not in shown:
                   shown.add(line)
                   emit(line)
           for line in [l for l in smoke_all if l.startswith('ps:')][-1:]:
               emit(line)
-          for line in [l for l in smoke_all if l.startswith('logcat:')][-2:]:
+          for line in [l for l in smoke_all if l.startswith('logcat:')][-1:]:
               emit(line)
-          for line in [l for l in smoke_all if l.startswith(('launch:', 'launch-check'))][-1:]:
-              emit(line)
-          for line in smoke_all[-1:]:
-              emit(f"smoke tail: {line}")
           for path in (work / 'build.log', work / 'smoke.log'):
               if not path.exists(): continue
               lines = path.read_text(errors='replace').splitlines()
