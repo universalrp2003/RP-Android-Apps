@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!--
+      NotificationPermission is ignored for DailyVault, deliberately.
+
+      The shared weather runtime compiled into this app via :shared calls
+      NotificationManager.notify, and lint attributes that usage to this
+      app. This app never posts a notification (no weather code is called
+      and POST_NOTIFICATIONS is never requested), so declaring the
+      permission would only widen the surface of a metadata-only vault
+      whose minimal manifest (INTERNET only) is pinned by
+      tools/tests/test_dailyvault_preview.py. Sibling apps that do post
+      weather alerts declare the permission instead.
+
+      Revisit if weather alerts are ever wired into this app: remove this
+      issue block and declare android.permission.POST_NOTIFICATIONS.
+    -->
+    <issue id="NotificationPermission" severity="ignore" />
+</lint>
