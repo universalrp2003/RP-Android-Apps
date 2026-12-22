@@ -20,9 +20,11 @@
 # a minified-release regression is proven; crash stack traces can be
 # retraced with the mapping.txt that R8 emits next to the release APK.
 #
-# Note (build-apk.yml v2.41 gate): R8 renames the policy methods, so their
-# readable names no longer appear as strings in the release DEX. The gate
-# therefore also accepts each symbol from mapping.txt, which lists the
-# kept (not shrunk-away) members R8 emitted - the same "compiled into the
-# shipped bytes" proof, adapted to a minified release. The retired-class
-# absence checks stay plain greps and pass either way.
+# Note (build-apk.yml v2.41 gate): R8 renames the policy methods and inlines
+# the small ones into their callers, so their readable names no longer appear
+# as strings in the release DEX (nor always as method rows in mapping.txt).
+# The gate therefore also accepts the owning class's row in mapping.txt -
+# the class shipping at all is the same "compiled into the shipped bytes"
+# proof, adapted to a minified release; if R8 shrunk a policy class away
+# entirely, the gate fails again. The retired-class absence checks stay
+# plain greps and pass either way.

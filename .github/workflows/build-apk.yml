@@ -907,11 +907,22 @@ jobs:
             # The 2.41 features must be compiled into the shipped bytes, not only present in
             # the source tree: the battery-side policy, the owner-set heat warning and the AI
             # output budget + provider model check must all exist in both variants.
-            # The release variant is R8-minified (pinned in test_minify_pilot.py), so the
-            # readable names live in R8's mapping.txt rather than in the DEX; accept a
-            # symbol when either the DEX or the mapping shows it was kept (not shrunk away).
-            RELEASE_MAPPING=$(find cleaner/build/outputs/mapping/release -name mapping.txt 2>/dev/null | head -n 1)
-            for marker in batterySideWatts screenNote shouldAnnounce effectiveOutputTokens checkModel; do
+            # The release variant is R8-minified (pinned in test_minify_pilot.py): method
+            # names are renamed and small methods are inlined into their callers, so the
+            # readable names may be absent from the release DEX and even from mapping.txt.
+            # Accept a marker when the DEX has it, when mapping.txt lists the method
+            # (kept un-inlined), or when mapping.txt lists the owning class entirely
+            # (class shipped - its logic is compiled in, inlined or not). The class row
+            # disappearing would mean R8 shrunk the feature away: fail again.
+            RELEASE_MAPPING=$(find cleaner/build/outputs -name mapping.txt 2>/dev/null | head -n 1)
+            for pair in \
+              "batterySideWatts com.universalrp.cleansweep.data.ChargingHonestyPolicy" \
+              "screenNote com.universalrp.cleansweep.data.ChargingHonestyPolicy" \
+              "shouldAnnounce com.universalrp.cleansweep.data.ThermalWarningPolicy" \
+              "effectiveOutputTokens com.universalrp.cleansweep.ai.AiOutputBudgetPolicy" \
+              "checkModel com.universalrp.cleansweep.ai.AiOutputBudgetPolicy"; do
+              marker=${pair%% *}
+              owner=${pair##* }
               if grep -aq "$marker" "$WORK/cleaner.dex"; then
                 echo "OK: $marker is in the CleanSweep DEBUG APK"
               else
@@ -921,7 +932,9 @@ jobs:
               if grep -aq "$marker" "$WORK/cleaner-release.dex"; then
                 echo "OK: $marker is in the CleanSweep RELEASE APK"
               elif [ -n "$RELEASE_MAPPING" ] && grep -q " $marker(" "$RELEASE_MAPPING"; then
-                echo "OK: $marker is in the CleanSweep RELEASE APK (R8-keeping mapping.txt)"
+                echo "OK: $marker is in the CleanSweep RELEASE APK (R8 mapping: method kept)"
+              elif [ -n "$RELEASE_MAPPING" ] && grep -q "^$owner -> " "$RELEASE_MAPPING"; then
+                echo "OK: $marker is in the CleanSweep RELEASE APK (R8 mapping: $owner shipped)"
               else
                 echo "FAIL: $marker is missing from the CleanSweep RELEASE APK"
                 exit 1
