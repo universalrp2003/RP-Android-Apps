@@ -74,7 +74,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb  # v6 (SHA-pinned)
         with:
-          gradle-version: "8.14.3"
+          gradle-version: "9.3.1"
 
       - name: Run SMS Guard unit tests, release lint & assemble signed APK
         shell: bash
@@ -205,7 +205,12 @@ jobs:
         shell: bash
         run: |
           if [ -f smsguard-role-results/smoke.log ]; then
-            tail -25 smsguard-role-results/smoke.log | while IFS= read -r line; do
+            # Evidence lines FIRST, then the log tail: GitHub converts only
+            # ~10 annotations per step, and diagnostics printed mid-log were
+            # crowded out on AGP 9.1 runs 51141707351/51149919695.
+            { grep '^evidence:' smsguard-role-results/smoke.log || true
+              tail -4 smsguard-role-results/smoke.log
+            } | while IFS= read -r line; do
               echo "::error title=SMS emulator::$line"
             done
           else

@@ -27,7 +27,7 @@ android {
     // The product sources generate BuildConfig in this namespace; the application ID keeps this
     // test build separate from the offline preview, so both can be installed side by side.
     namespace = "com.rpideas.secretmessage.preview"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.rpideas.secretmessage"
@@ -52,7 +52,7 @@ android {
 
     sourceSets {
         getByName("main") {
-            java.srcDirs("src/main/java", productDir.resolve("src/main/java"), layout.buildDirectory.dir("generated/store-handoff"))
+            java.srcDirs("src/main/java", productDir.resolve("src/main/java"), layout.buildDirectory.dir("generated/store-handoff").get().asFile)
             res.srcDirs("src/main/res", productDir.resolve("src/main/res"))
             assets.srcDirs("src/main/assets", productDir.resolve("src/main/assets"))
         }

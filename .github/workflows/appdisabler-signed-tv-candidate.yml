@@ -33,7 +33,7 @@ jobs:
           keystore-base64: ${{ secrets.RP_RELEASE_KEYSTORE_BASE64 }}
           keystore-password: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb  # v6 (SHA-pinned)
-        with: {gradle-version: '8.14.3'}
+        with: {gradle-version: '9.3.1'}
       - name: Download and verify the public 0.5.1 baseline
         run: |
           set -euo pipefail
@@ -157,6 +157,19 @@ jobs:
               selected = [l for l in lines if re.search(r'(^e: |error:|FAILURE:|What went wrong|Execution failed|Instrumentation verification failed)', l, re.I)]
               for line in selected[-15:]:
                   print('::error title=Disabler signed verification::' + line[:1800].replace('%', '%25'))
+              if path.name == 'build.log':
+                  # The cause lines after "What went wrong:" match none of
+                  # the patterns above; surface the window (AGP 9.1.1
+                  # upgrade run 51119199495 died there with detail cut).
+                  for i, l in enumerate(lines):
+                      if 'What went wrong' in l:
+                          issues = []
+                          for j in range(i, min(len(lines), i + 30)):
+                              if re.match(r'\s*\d+\.\s', lines[j]) or 'issues were found' in lines[j] or 'issues was found' in lines[j]:
+                                  issues.extend(lines[j:j+3])
+                          for extra in (issues[:9] or lines[i+1:i+6]):
+                              print('::error title=Disabler build failure detail::' + extra[:1800].replace('%', '%25'))
+                          break
               instr = [l for l in lines if 'INSTRUMENTATION' in l]
               for line in instr[-10:]:
                   print('::error title=Disabler signed verification::' + line[:1800].replace('%', '%25'))

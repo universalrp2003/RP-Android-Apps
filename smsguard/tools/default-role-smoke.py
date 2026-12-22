@@ -20,7 +20,32 @@ def adb(*args):
 def launch():
     adb('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP')
     adb('shell', 'wm', 'dismiss-keyguard')
-    adb('shell', 'am', 'start', '-W', '-n', PKG + '/.MainActivity')
+    out = adb('shell', 'am', 'start', '-W', '-n', PKG + '/.MainActivity')
+    # am exits 0 even when the start is rejected; the text is the evidence
+    # (AGP 9.1 candidate runs timed out on the post-update wait with only
+    # the launcher on screen - runs 51131977629/51138723448).
+    print('am start:', ' | '.join(out.split())[:300], flush=True)
+    # Startup-death evidence while logcat is fresh: by wait() timeout the
+    # crash lines have rotated out of the buffer (run 51152978925 showed
+    # pid=none with zero captured crash lines). Print only on death/crash.
+    time.sleep(2)
+    try:
+        pid = adb('shell', 'pidof ' + PKG + ' || echo none').strip()
+        lines = adb('shell', 'logcat', '-d', '-t', '1200').splitlines()
+        fatal = [i for i, l in enumerate(lines) if 'FATAL EXCEPTION' in l]
+        unable = [l.split(': ', 1)[-1][:200] for l in lines if 'Unable to start activity' in l]
+        if pid == 'none' or fatal or unable:
+            print('evidence: startup pid=' + pid, flush=True)
+            # FATAL header, Process line and the exception line name the
+            # failure (AGP 9.1 run 51155160160 attempt 2 captured only the
+            # header; the stack head carries the missing class).
+            for i in (fatal[:1] or []):
+                for l in lines[i:i+3]:
+                    print('evidence: startup ' + l.split(': ', 1)[-1][:220], flush=True)
+            for l in unable[-1:]:
+                print('evidence: startup ' + l, flush=True)
+    except Exception:
+        pass
 
 def raw_nodes():
     adb('shell', 'uiautomator', 'dump', '/sdcard/smsguard-role.xml')
@@ -54,6 +79,21 @@ def wait(predicate, label, timeout=40):
         ns = nodes()
         if predicate(ns): return ns
         time.sleep(1)
+    # Bounded evidence lines for the run page: the workflow surface step
+    # emits 'evidence:' lines first (GitHub caps ~10 annotations per
+    # step, which crowded out diagnostics on AGP 9.1 runs
+    # 51141707351/51146846445/51149919695). Never mask the real assertion.
+    try:
+        pid = adb('shell', 'pidof ' + PKG + ' || echo none').strip()
+        print('evidence: pid=' + pid, flush=True)
+    except Exception:
+        pass
+    try:
+        top = [l.strip()[:160] for l in adb('shell', 'dumpsys', 'activity', 'activities').splitlines() if 'topResumedActivity' in l]
+        for l in top[:1]:
+            print('evidence: activity ' + l, flush=True)
+    except Exception:
+        pass
     raise AssertionError('Timed out: ' + label + '; visible labels=' + repr([n.get('text', '') for n in ns]))
 
 def has(ns, text):

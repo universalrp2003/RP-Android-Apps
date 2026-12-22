@@ -42,7 +42,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb  # v6 (SHA-pinned)
         with:
-          gradle-version: "8.14.3"
+          gradle-version: "9.3.1"
 
       # Same NDK install as build-apk.yml: vocalremover packages the sherpa-onnx
       # native runtime and needs libc++_shared.so from NDK 27. The hosted Ubuntu
@@ -140,6 +140,32 @@ jobs:
               echo "::error title=Weekly test failures::${line}"
             done; } || true
           fi
+          # Build-failure detail FIRST (AGP 9.1.1 run 51126272975 failed
+          # with no FAILED-task or e: lines matched, so the run page never
+          # named the cause): the window after the first "What went wrong"
+          # header, else enumerated issue lines, else the log tail.
+          python3 - <<'PY' || true
+          import re
+          from pathlib import Path
+          log = Path('weekly-build.log')
+          if log.exists():
+              lines = log.read_text(errors='replace').splitlines()
+              shown = []
+              for i, l in enumerate(lines):
+                  if 'What went wrong' in l:
+                      shown = lines[i+1:i+7]
+                      break
+              if not shown:
+                  issues = []
+                  for j, l in enumerate(lines):
+                      if re.match(r'\s*\d+\.\s', l):
+                          issues.extend(lines[j:j+3])
+                  shown = issues[:9]
+              if not shown:
+                  shown = lines[-8:]
+              for extra in shown[:9]:
+                  print('::error title=Weekly failure detail::' + extra[:1800].replace('%', '%25'))
+          PY
           # The FAILED task line says which module; the JUnit XML says which
           # assertion. Emit both as annotations because raw logs cannot be
           # fetched from every environment. Titles stay fixed-format (no
