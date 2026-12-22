@@ -61,12 +61,19 @@ def wait(predicate, label, timeout=40):
     # Bounded crash/activity evidence for the run page (the surface step
     # tails the last 25 log lines); never mask the real assertion.
     try:
+        stack = [l.strip() for l in adb('shell', 'dumpsys', 'activity', 'activities').splitlines() if PKG in l]
+        for l in stack[:8]:
+            print('act:', l[:300], flush=True)
+        print('pidof:', ' | '.join(adb('shell', 'pidof', PKG).split())[:120], flush=True)
+    except Exception:
+        pass
+    try:
         log = adb('shell', 'logcat', '-d', '-t', '3000')
         needles = ('FATAL EXCEPTION', 'Unable to start activity',
                    'ClassNotFoundException', 'NoClassDefFoundError', 'does not exist',
-                   'Force finishing', 'Caused by:', PKG)
+                   'Force finishing', 'Displayed com.universalrp.smsguard')
         hits = [l for l in log.splitlines() if any(n in l for n in needles)]
-        for l in hits[-14:]:
+        for l in hits[-10:]:
             print('logcat:', l[:300], flush=True)
     except Exception:
         pass
