@@ -13,8 +13,6 @@
 # Pinned literal exceptions (exact set enforced by that test):
 #   * vocalremover JNA "net.java.dev.jna:jna:5.14.0@aar" — @aar forcing has no
 #     proven catalog equivalent yet.
-#   * secretmessage product "androidx.fragment:fragment-ktx:1.6.2" — catalog
-#     pins 1.8.6 (voicenotes/dailyvault); this is the preview module only.
 #   * smartgallery media3-transformer/media3-effect stay on 1.5.1 via their
 #     own catalog version key while the other media3 artifacts pin 1.11.0;
 #     align deliberately.
