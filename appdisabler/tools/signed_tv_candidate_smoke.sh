@@ -39,11 +39,11 @@ probe() {
   done
   if [ ! -s "$work/upgrade-$phase.log" ]; then
     echo "probe $phase silent; thread dumps:"
-    for p in $(adb shell pidof com.universalrp.appdisabler.test 2>/dev/null); do adb shell kill -3 "$p" || true; done
-    for p in $(adb shell pidof "$pkg" 2>/dev/null); do adb shell kill -3 "$p" || true; done
+    for p in $(adb shell pidof com.universalrp.appdisabler.test 2>/dev/null | tr -d '\r'); do adb shell kill -3 "$p" || true; done
+    for p in $(adb shell pidof "$pkg" 2>/dev/null | tr -d '\r'); do adb shell kill -3 "$p" || true; done
     sleep 5
-    adb logcat -d -t 400 2>/dev/null | grep -A30 "DALVIK THREADS" | head -n 40 | awk '{print "threaddump: "$0}' || true
-    adb logcat -d -t 400 2>/dev/null | grep -i -E "appdisabler|fatal|AndroidRuntime|has died|Start proc" | tail -n 8 | awk '{print "logcat: "$0}' || true
+    adb logcat -d -t 600 2>/dev/null | grep -A30 "DALVIK THREADS" | head -n 40 | awk '{print "threaddump: "$0}' || true
+    adb logcat -d -t 600 2>/dev/null | grep -i -E "appdisabler|fatal|AndroidRuntime|has died|Start proc" | grep -v katniss | tail -n 8 | awk '{print "logcat: "$0}' || true
   fi
   wait "$probe_bg" || true
   echo "probe $phase done app-pid=$(adb shell pidof "$pkg" 2>/dev/null || echo none) test-pid=$(adb shell pidof com.universalrp.appdisabler.test 2>/dev/null || echo none)"
