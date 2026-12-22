@@ -84,7 +84,8 @@ files together). Release minification (R8) is opt-in per module on top of the pl
 (off): currently `:kurippu` (pilot) and `:voicenotes`, each with a narrow `proguard-rules.pro`;
 `tools/tests/test_minify_pilot.py` pins the exact set so the rollout stays deliberate. The
 shared sources under `shared/` are likewise real library modules (`:shared`, plus
-`:shared-voice` for the voice package so only speaking apps carry OkHttp — neither is an extra
+`:shared-voice` for the voice package, which `:shared` builds on — weather announcements speak
+through the neural voice engine — and which carries the OkHttp dependency; neither is an extra
 app): consumers depend on `project(":shared")` instead of injecting the sources through
 `sourceSets`, guarded by `tools/tests/test_shared_module.py` (`:expensetracker` keeps deliberate
 source subsets).

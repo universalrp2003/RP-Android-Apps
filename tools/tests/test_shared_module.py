@@ -11,8 +11,9 @@ These tests pin the migration in both directions:
 
 * every module in LIBRARY_CONSUMERS uses project(":shared") and carries no
   shared/ sourceSets injection;
-* the voice package lives in :shared-voice (split out so only speaking
-  apps carry OkHttp): VOICE_CONSUMERS depend on it, nobody else does;
+* the voice package lives in :shared-voice, which :shared builds on
+  (weather announcements speak through the neural engine): VOICE_CONSUMERS
+  also depend on it directly, nobody else does;
 * :expensetracker stays on explicit sourceSets subsets by design (it keeps
   weather/voice out of its source set — see its build file comment);
 * the non-root Secret Message builds (secretmessage/wifi-test,
@@ -116,6 +117,28 @@ class SharedModuleTest(unittest.TestCase):
         for name in sorted(LIBRARY_CONSUMERS - VOICE_CONSUMERS):
             with self.subTest(module=name):
                 self.assertNotIn(VOICE_DEPENDENCY, MODULES[name].read_text(encoding="utf-8"))
+
+    def test_shared_builds_on_shared_voice_one_way(self):
+        # The weather announcement runtime speaks through the neural voice
+        # engine, so :shared depends on :shared-voice (implementation: no
+        # voice type appears in :shared public signatures). The edge must
+        # stay one-way: nothing in :shared-voice may reference :shared
+        # packages. CI's :shared:compileDebugKotlin is the real compile
+        # proof; this pins the declared shape.
+        self.assertIn(
+            'implementation(project(":shared-voice"))',
+            SHARED_BUILD.read_text(encoding="utf-8"),
+        )
+        voice_root = ROOT / "shared-voice/src/main/java"
+        for path in sorted(voice_root.rglob("*.kt")):
+            text = path.read_text(encoding="utf-8")
+            for forbidden in ("com.universalrp.weather", "com.universalrp.updates"):
+                self.assertNotIn(
+                    forbidden,
+                    text,
+                    f"{path.relative_to(ROOT)} references :shared package "
+                    f"{forbidden}; the shared -> shared-voice edge must stay one-way",
+                )
 
     def test_voice_package_lives_in_shared_voice_only(self):
         self.assertFalse(
