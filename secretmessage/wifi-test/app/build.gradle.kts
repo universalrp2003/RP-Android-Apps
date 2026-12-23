@@ -7,8 +7,7 @@
 // builds use their own package (".debug") so they never collide with it. The offline preview
 // (../../product) keeps its own build, permissions and checks.
 plugins {
-    id("com.android.application") version "8.13.0"
-    id("org.jetbrains.kotlin.android") version "2.2.21"
+    id("com.android.application") version "9.1.1"
     id("org.jetbrains.kotlin.plugin.compose") version "2.2.21"
 }
 
@@ -52,9 +51,9 @@ android {
 
     sourceSets {
         getByName("main") {
-            java.srcDirs("src/main/java", productDir.resolve("src/main/java"), layout.buildDirectory.dir("generated/store-handoff").get().asFile)
-            res.srcDirs("src/main/res", productDir.resolve("src/main/res"))
-            assets.srcDirs("src/main/assets", productDir.resolve("src/main/assets"))
+            java.directories.addAll(listOf("src/main/java", productDir.resolve("src/main/java").absolutePath, layout.buildDirectory.dir("generated/store-handoff").get().asFile.absolutePath))
+            res.directories.addAll(listOf("src/main/res", productDir.resolve("src/main/res").absolutePath))
+            assets.directories.addAll(listOf("src/main/assets", productDir.resolve("src/main/assets").absolutePath))
         }
     }
 

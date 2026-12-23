@@ -34,7 +34,7 @@ Root Gradle modules: `cleaner` (Live Guard), `radio`, `oorarivippu`, `smsguard`,
 
 Shared Android code: `shared/src/main/java`, including `updates/SisterApps.kt`, `updates/AppGuides.kt` and shared weather/audio logic. A shared change can affect multiple apps; keep unrelated behavior and releases unchanged.
 
-At this snapshot: Java17, Gradle wrapper8.14.3, Android Gradle plugin8.13.0, Kotlin/Compose plugin2.2.21. Inspect the selected module for exact SDK/NDK requirements; Oor compiles/targets SDK36 and supports API26+. Other modules and native components may require additional tools. A clean machine also needs Android SDK access and dependency downloads; public source alone is not an offline reproducible build environment.
+At this snapshot: Java17, Gradle wrapper9.3.1, Android Gradle plugin9.1.1, Kotlin/Compose plugin2.2.21. Inspect the selected module for exact SDK/NDK requirements; Oor compiles/targets SDK36 and supports API26+. Other modules and native components may require additional tools. A clean machine also needs Android SDK access and dependency downloads; public source alone is not an offline reproducible build environment.
 
 ### Safe source checks
 
