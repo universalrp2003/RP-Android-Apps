@@ -86,7 +86,7 @@ The document therefore cannot drift into describing an older repository. Context
       for one long-life path. `docs/crypto-posture-inventory.json` records no negotiated-group fact and
       `test_tls_key_exchange_probe.py` fails if it ever starts reading the probe or if a workflow begins
       running it, so neither measurement can quietly become a recorded posture claim.
-- [ ] **CI reliability: three measured problems, all owner-decision (8 December 2026 numbers).**
+- [x] **CI reliability: three measured problems, all owner-decision (8 December 2026 numbers) — addressed and verified in tree 23 December 2026.**
       (a) **`build-apk` cannot tell its branches apart.** Of 55 `Build APK` runs today: 30 green, 17
       cancelled, 6 failed. **Every one of the 17 cancellations was on an `arena/*` branch — 8 on
       `9be5e4ce`, 8 on `d64b1cd7`, 1 on `5b116b6e` — and none was on `main`.** Cause: `build-apk.yml`
@@ -130,7 +130,12 @@ The document therefore cannot drift into describing an older repository. Context
       `smsguard-security-candidate`) are now ref-scoped, and the two appdisabler
       persistence labs gained ref-scoped groups. Release workflows intentionally keep
       one global publication queue; same-push fan-out parallelism is unchanged by
-      design. Consolidation plan: `docs/ci-consolidation-plan.md`.
+      design. Consolidation plan: `docs/ci-consolidation-plan.md`. **Verification (23 December 2026):**
+      all three fixes are present and pinned — (a) the per-ref `build-apk` queue in `build-apk.yml`
+      (pinned by `tools/tests/test_ci_scope.py`), (b) the Robolectric `actions/cache` entries in
+      `build-apk.yml` and `weekly-all-modules.yml`, (c) ref-scoped groups on `oorarivippu-test-apk`,
+      `smsguard-security-candidate`, and both appdisabler persistence labs. The 8 December 2026 run
+      statistics above remain the historical baseline; they are not a current reading.
 - [x] **Oor family relay host is invisible to the inventory — resolved 23 December 2026.** The
       deployed host (`oor-family-relay.universalrp2003.workers.dev`) is now named in PRIVACY.md's
       Oor Arivippu family-sharing bullet (encrypted town/district labels only; coordinates never
