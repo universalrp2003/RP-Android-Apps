@@ -7,8 +7,8 @@ android {
     namespace = "com.universalrp.smartgallery"
     defaultConfig {
         applicationId = "com.universalrp.smartgallery"
-        versionCode = 10
-        versionName = "0.10"
+        versionCode = 11
+        versionName = "0.11"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // Signing comes from the convention plugin. Release minification is
