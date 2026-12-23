@@ -12,6 +12,14 @@ though both tests passed (23 December 2026).
 EXPECTED_TESTS in the script is the single source the checks read; this guard
 keeps it honest against the Java sources. When a test is added to one of
 these classes, update EXPECTED_TESTS in the same commit.
+
+The release variant's upgrade rehearsal had the same failure mode in its
+other half: KeyboardUpgradeTest.verifyUpgradePreservesSettings pinned the
+candidate versionName it expected on device ("1.1", from when the candidate
+was 1.1) while releases moved on to 1.19, so every release-variant run failed
+even though settings survived the upgrade (23 December 2026). The second
+guard class below pins that expectation to build.gradle.kts, so a version
+bump fails this suite locally instead of on the emulator.
 """
 
 import ast
@@ -22,6 +30,8 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "tamilkeyboard" / "tools" / "ime-smoke.py"
 TEST_ROOT = ROOT / "tamilkeyboard" / "app" / "src" / "androidTest"
+BUILD_FILE = ROOT / "tamilkeyboard" / "app" / "build.gradle.kts"
+UPGRADE_TEST = TEST_ROOT / "java/com/universalrp/tamilkeyboard/KeyboardUpgradeTest.java"
 
 
 def expected_tests():
@@ -61,6 +71,33 @@ class ImeSmokeCountsMatchTest(unittest.TestCase):
         text = SCRIPT.read_text(encoding="utf-8")
         for literal in ("'OK (1 test)'", '"OK (1 test)"', "'OK (2 tests)'", '"OK (2 tests)"'):
             self.assertNotIn(literal, text)
+
+
+def build_version_name():
+    match = re.search(r'versionName\s*=\s*"([^"]+)"', BUILD_FILE.read_text(encoding="utf-8"))
+    if not match:
+        raise AssertionError(f"versionName not found in {BUILD_FILE}")
+    return match.group(1)
+
+
+def version_expectation(method):
+    segment = UPGRADE_TEST.read_text(encoding="utf-8").split(method, 1)[1]
+    match = re.search(r'assertEquals\("([^"]+)",[^;]*?\.versionName\s*\)', segment)
+    if not match:
+        raise AssertionError(f"no versionName expectation in {method}")
+    return match.group(1)
+
+
+class UpgradeVersionExpectationTest(unittest.TestCase):
+
+    def test_verify_expects_the_current_candidate_version(self):
+        self.assertEqual(build_version_name(), version_expectation("verifyUpgradePreservesSettings"),
+                         "update the expected versionName in KeyboardUpgradeTest with the release bump")
+
+    def test_prepare_expects_the_frozen_public_10(self):
+        # The workflow's download step pins the immutable Tamilan-Keyboard-v1.0.apk
+        # by release tag and SHA-256, so the prepare half must keep expecting 1.0.
+        self.assertEqual("1.0", version_expectation("preparePublic10Settings"))
 
 
 if __name__ == "__main__":

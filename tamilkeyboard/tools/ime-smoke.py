@@ -37,7 +37,7 @@ try:
     apk, = glob.glob('tamilkeyboard/app/build/outputs/apk/' + ('release' if '--release' in sys.argv else 'debug') + '/*.apk')
     test_apk, = glob.glob('tamilkeyboard/app/build/outputs/apk/androidTest/debug/*.apk')
     if '--release' in sys.argv:
-        # Real signed 1.0 -> 1.1 in-place upgrade, using synthetic settings only.
+        # Real signed public 1.0 -> candidate in-place upgrade, synthetic settings only.
         run('adb', 'install', '-r', '/tmp/Tamilan-Keyboard-v1.0.apk')
         run('adb', 'install', '-r', test_apk)
         target = 'com.universalrp.tamilkeyboard.experimental.test/androidx.test.runner.AndroidJUnitRunner'
