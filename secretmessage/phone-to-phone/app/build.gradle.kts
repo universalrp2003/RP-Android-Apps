@@ -1,8 +1,7 @@
 // A separate, honestly branded application which shares the tested Secret Message networking,
 // MLS, attachment and call sources. It has its own Android application ID and private app data.
 plugins {
-    id("com.android.application") version "8.13.0"
-    id("org.jetbrains.kotlin.android") version "2.2.21"
+    id("com.android.application") version "9.1.1"
     id("org.jetbrains.kotlin.plugin.compose") version "2.2.21"
 }
 
@@ -41,17 +40,25 @@ android {
     sourceSets {
         getByName("main") {
             manifest.srcFile("src/main/AndroidManifest.xml")
-            java.srcDirs(sourceAppDir.resolve("java"), productDir.resolve("src/main/java"),
-                layout.buildDirectory.dir("generated/store-handoff"))
-            res.srcDirs(sourceAppDir.resolve("res"), productDir.resolve("src/main/res"), "src/main/res")
-            assets.srcDirs(sourceAppDir.resolve("assets"), productDir.resolve("src/main/assets"))
-            jniLibs.srcDirs(sourceAppDir.resolve("jniLibs"))
+            // Built-in Kotlin compiles only dirs registered in the kotlin set
+            // (the java set alone no longer feeds Kotlin compilation, as the
+            // kotlin-android plugin used to arrange), so these shared
+            // Java/Kotlin source dirs are registered in both sets.
+            java.directories.addAll(listOf(sourceAppDir.resolve("java").absolutePath, productDir.resolve("src/main/java").absolutePath,
+                layout.buildDirectory.dir("generated/store-handoff").get().asFile.absolutePath))
+            kotlin.directories.addAll(listOf(sourceAppDir.resolve("java").absolutePath, productDir.resolve("src/main/java").absolutePath,
+                layout.buildDirectory.dir("generated/store-handoff").get().asFile.absolutePath))
+            res.directories.addAll(listOf(sourceAppDir.resolve("res").absolutePath, productDir.resolve("src/main/res").absolutePath, "src/main/res"))
+            assets.directories.addAll(listOf(sourceAppDir.resolve("assets").absolutePath, productDir.resolve("src/main/assets").absolutePath))
+            jniLibs.directories.add(sourceAppDir.resolve("jniLibs").absolutePath)
         }
         getByName("test") {
-            java.srcDirs(rootDir.resolve("../wifi-test/app/src/test/java"), productDir.resolve("src/test/java"))
+            java.directories.addAll(listOf(rootDir.resolve("../wifi-test/app/src/test/java").absolutePath, productDir.resolve("src/test/java").absolutePath))
+            kotlin.directories.addAll(listOf(rootDir.resolve("../wifi-test/app/src/test/java").absolutePath, productDir.resolve("src/test/java").absolutePath))
         }
         getByName("androidTest") {
-            java.srcDirs(rootDir.resolve("../wifi-test/app/src/androidTest/java"), "src/androidTest/java")
+            java.directories.addAll(listOf(rootDir.resolve("../wifi-test/app/src/androidTest/java").absolutePath, "src/androidTest/java"))
+            kotlin.directories.addAll(listOf(rootDir.resolve("../wifi-test/app/src/androidTest/java").absolutePath, "src/androidTest/java"))
         }
     }
 
