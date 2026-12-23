@@ -9,8 +9,8 @@ if (requireStableSigner && android.signingConfigs.findByName("owner") == null) {
 }
 
 android {
-    // SisterApps.kt is now copied into this module; no shared srcDir to avoid voice/okhttp transitive errors
-    // sourceSets.getByName("main").java.srcDir(rootProject.file("shared/src/main/java"))
+    // SisterApps.kt is now copied into this module; no shared source dir to avoid voice/okhttp transitive errors
+    // sourceSets.getByName("main").kotlin.directories.add(rootProject.file("shared/src/main/java").absolutePath)
 
     namespace = "com.universalrp.appdisabler"
     testBuildType = providers.gradleProperty("appdisablerTestBuildType").orNull ?: "debug"

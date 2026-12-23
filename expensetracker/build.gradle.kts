@@ -10,11 +10,11 @@ android {
     // parser and update/UI packages it needs. INTERNET is used only by the once-daily foreground
     // public release-metadata check; SMS and ledger content are not uploaded. Keep unrelated voice,
     // weather and network engines out of this app's source set.
-    sourceSets.getByName("main").kotlin.srcDir(
-        rootProject.file("shared/src/main/java/com/universalrp/smsguard/engine"),
+    sourceSets.getByName("main").kotlin.directories.add(
+        rootProject.file("shared/src/main/java/com/universalrp/smsguard/engine").absolutePath,
     )
-    sourceSets.getByName("main").kotlin.srcDir(
-        rootProject.file("shared/src/main/java/com/universalrp/updates"),
+    sourceSets.getByName("main").kotlin.directories.add(
+        rootProject.file("shared/src/main/java/com/universalrp/updates").absolutePath,
     )
     namespace = "com.universalrp.expensetracker"
 

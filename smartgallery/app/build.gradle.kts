@@ -58,5 +58,5 @@ val ocrAssets = tasks.register<Exec>("prepareLocalOcr") {
     outputs.dir(offlineOcr)
     commandLine("python3", script.absolutePath, offlineOcr.get().asFile.absolutePath)
 }
-android.sourceSets.getByName("main").assets.srcDir(offlineOcr.get().asFile)
+android.sourceSets.getByName("main").assets.directories.add(offlineOcr.get().asFile.absolutePath)
 tasks.named("preBuild").configure { dependsOn(ocrAssets) }
