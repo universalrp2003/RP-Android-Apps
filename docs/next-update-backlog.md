@@ -65,7 +65,7 @@ The document therefore cannot drift into describing an older repository. Context
       any allowed host is not the vendor's own registrable domain **and** has no recorded proof, so
       widening the vendor set without evidence is what goes red. It caught its own first abuse — the bare
       apex `tom-orrow.io`, which nobody fetched, is therefore not allowed. No app source changed.
-- [ ] **12 sensitive-tier endpoints are described nowhere in `PRIVACY.md` (owner wording).** The count is a
+- [x] **12 sensitive-tier endpoints are now named in `PRIVACY.md` — resolved 23 December 2026.** The count is a
       snapshot — `docs/crypto-posture-inventory.json` → `open_issues` → `sensitive-hosts-not-named-in-privacy-md`
       is the list of record, and the gate fails if it changes undisclosed. Including
       `api.duckduckgo.com`/`html.duckduckgo.com` — Live Guard's web lookup sends the user's question text —
@@ -76,7 +76,7 @@ The document therefore cannot drift into describing an older repository. Context
       URLs have no `//` — see the 8 December correction in the screening document.
       The comparison accepts provider names as well as hostnames, so hosts disclosed as "MalwareBazaar",
       "Open-Meteo" or "the selected TTS provider" are already counted as described and excluded from the
-      list. Shrinking the list is always allowed; growing it is a decision.
+      list. All twelve hosts were named on 23 December 2026 and the gap list is empty; the gate fails if a sensitive host ever becomes unnamed again. Shrinking the list is always allowed; growing it is a decision.
 - [ ] **Take the two TLS measurements the inventory deliberately does not guess.** (1) Run
       `tools/probe_tls_key_exchange.py` from a normal network on a machine with OpenSSL 3.5+ and keep the
       resulting `tls-key-exchange-probe.json` only if `usable_as_posture` is true — server-side

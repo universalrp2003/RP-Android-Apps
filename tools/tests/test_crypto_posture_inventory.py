@@ -347,13 +347,15 @@ class IceEndpointsAreVisible(unittest.TestCase):
             in_tiers = [name for name, mapping in tiers if host in mapping]
             self.assertEqual([tier], in_tiers, f"{host} must live in exactly one tier, found {in_tiers}")
 
-    def test_the_relay_is_counted_as_a_privacy_gap_not_as_a_warning(self) -> None:
-        # The gate cannot write PRIVACY.md for the owner, so it has to at least keep the host in front of
-        # them. Shrinking the list is always allowed; growing it must be visible.
-        self.assertIn(
-            "standard.relay.metered.ca", self.fresh["endpoints_not_named_in_privacy_md"],
-            "a media-forwarding TURN relay absent from PRIVACY.md must appear in the gap list",
-        )
+    def test_the_turn_relay_is_named_in_the_privacy_policy(self) -> None:
+        # The gate cannot write PRIVACY.md for the owner, so while the relay was absent from it the
+        # gap list had to keep the host in front of them. It was named on 23 December 2026, with the
+        # other eleven sensitive hosts; if the naming is ever removed, the derived gap list puts the
+        # host back automatically.
+        privacy = (ROOT / "PRIVACY.md").read_text(encoding="utf-8").lower()
+        self.assertIn("standard.relay.metered.ca", privacy)
+        self.assertNotIn("standard.relay.metered.ca", self.fresh["sensitive_privacy_gap_hosts"])
+        self.assertNotIn("standard.relay.metered.ca", self.fresh["endpoints_not_named_in_privacy_md"])
 
     def test_an_unclassified_ice_host_fails_the_gate_closed(self) -> None:
         # The fail-closed rule is tier-based, so it has to apply to an ICE-shaped host too — otherwise

@@ -1,7 +1,7 @@
 {
   "_comment": "Machine-derived cryptographic posture inventory. Regenerate with python3 tools/crypto_posture_inventory.py --write; tools/tests/test_crypto_posture_inventory.py fails CI if this file and the source disagree. Facts come from the tree; only the classification tiers below are human judgements.",
   "schema": "rp-crypto-posture/1",
-  "derived_at_commit": "3be51bd0",
+  "derived_at_commit": "52789e41",
   "purpose": "Action item 1 of the 2 Dec 2026 ONCD/NSA/CISA guidance, applied to this repository.",
   "context": "docs/investigations/2026-12-08-ai-news-screening.md",
   "read_this_first": [
@@ -16,7 +16,7 @@
     "The minSdk floor is 26: Android 8.0/8.1 devices receive no Mainline module updates, so their platform TLS can never gain post-quantum key exchange by an OS update.",
     "The only MLS ciphersuite in the tree is X25519 + Ed25519 based, i.e. the 256-bit curve family that the December 2026 statements pointed at without naming.",
     "Long-lived data leaves the device on two paths: cloud HD voice text, and Secret Message / Phone to Phone sessions. Release downloads are already integrity-bound by digest and signer.",
-    "Every HTTPS or WebSocket destination in production Kotlin is one of 98 distinct hosts, all classified in the tiers below; 14 of them are named in PRIVACY.md by hostname.",
+    "Every HTTPS or WebSocket destination in production Kotlin is one of 98 distinct hosts, all classified in the tiers below; 28 of them are named in PRIVACY.md by hostname.",
     "One exception to the TLS finding: 16 WebView references exist. WebView follows the Chromium stack, which has offered X25519MLKEM768 since Chrome 131, so a page opened in a WebView may already negotiate a hybrid key exchange while the app's own OkHttp and HttpURLConnection traffic does not. That asymmetry is why the inventory is derived rather than summarised."
   ],
   "facts": {
@@ -344,19 +344,15 @@
     "official_page_host_proofs": {
       "www.tom-orrow.io": "Verified 2026-12-08 by fetching https://www.tom-orrow.io/ live: the page title is 'Tom Orrow - The man who knows the weather | Tomorrow.io', it renders a 'Born and raised at Tomorrow.io' link to https://www.tomorrow.io/, it links facebook.com/Tomorrow.io and linkedin.com/company/tomorrow-io, and the owner's screenshot shows the same Tom Orrow creative served inside the vendor's own Android app (package co.climacell.climacell). The hyphen is the brand reading 'tomorrow' as a person's name. The exact URL is also pinned by tools/tests/test_liveguard_rain_shortcut.py, so it was already a deliberate constant."
     },
-    "privacy_md_names_host": 14,
+    "privacy_md_names_host": 28,
     "endpoints_not_named_in_privacy_md": [
       "103.x.x.x",
       "192.168.1.5",
       "aistudio.google.com",
       "anchor.fm",
-      "api.bigdatacloud.net",
-      "api.duckduckgo.com",
       "api.github.com",
-      "api.groq.com",
       "api.ipify.org",
       "api.open-meteo.com",
-      "api.openai.com",
       "api.tomorrow.io",
       "app.tomorrow.io",
       "at1.api.radio-browser.info",
@@ -373,19 +369,14 @@
       "en.wikipedia.org",
       "feeds.bbci.co.uk",
       "feeds.feedburner.com",
-      "generativelanguage.googleapis.com",
       "geocoding-api.open-meteo.com",
-      "html.duckduckgo.com",
       "india.mongabay.com",
       "indianexpress.com",
-      "integrate.api.nvidia.com",
       "ipapi.co",
       "ipinfo.io",
       "mb-api.abuse.ch",
       "news.google.com",
       "nl1.api.radio-browser.info",
-      "nominatim.openstreetmap.org",
-      "openrouter.ai",
       "platform.openai.com",
       "rbi.org.in",
       "rsmcnewdelhi",
@@ -394,14 +385,10 @@
       "sbi-pan-kyc.top",
       "sbi.co.in",
       "sbs-ondemand.streamguys1.com",
-      "secretmessage-relay.universalrp2003.workers.dev",
       "shizuku.rikka.app",
       "speech.platform.bing.com",
       "speed.cloudflare.com",
-      "standard.relay.metered.ca",
       "stream.rcast.net",
-      "stun.cloudflare.com",
-      "stun.l.google.com",
       "tamil.gizbot.com",
       "tamil.news18.com",
       "tamil.oneindia.com",
@@ -416,7 +403,6 @@
       "www.dailythanthi.com",
       "www.dinamani.com",
       "www.gdacs.org",
-      "www.google.com",
       "www.indiapost.gov.in",
       "www.metered.ca",
       "www.metoc.navy.mil",
@@ -431,20 +417,7 @@
       "www.w3.org",
       "zenodo.org"
     ],
-    "sensitive_privacy_gap_hosts": [
-      "api.bigdatacloud.net",
-      "api.duckduckgo.com",
-      "api.groq.com",
-      "api.openai.com",
-      "generativelanguage.googleapis.com",
-      "html.duckduckgo.com",
-      "integrate.api.nvidia.com",
-      "nominatim.openstreetmap.org",
-      "openrouter.ai",
-      "secretmessage-relay.universalrp2003.workers.dev",
-      "standard.relay.metered.ca",
-      "www.google.com"
-    ],
+    "sensitive_privacy_gap_hosts": [],
     "sensitive_hosts_described_without_hostname": [
       "api.github.com",
       "api.open-meteo.com",
@@ -474,11 +447,11 @@
     "user_content_endpoints": {
       "api.duckduckgo.com": {
         "mentions": 1,
-        "why": "Live Guard web lookup: the user's query text is sent as a URL parameter."
+        "why": "Live Guard web lookup: the user's query text is sent as a URL parameter. Named in PRIVACY.md (Live Guard web lookup)."
       },
       "api.groq.com": {
         "mentions": 1,
-        "why": "Live Guard custom AI provider; prompt content leaves the device."
+        "why": "Live Guard custom AI provider; prompt content leaves the device. Named in PRIVACY.md (Live Guard built-in AI providers)."
       },
       "api.kilo.ai": {
         "mentions": 1,
@@ -486,7 +459,7 @@
       },
       "api.openai.com": {
         "mentions": 1,
-        "why": "Live Guard custom AI provider; prompt content leaves the device."
+        "why": "Live Guard custom AI provider; prompt content leaves the device. Named in PRIVACY.md (Live Guard built-in AI providers)."
       },
       "cloudflare-dns.com": {
         "mentions": 1,
@@ -498,15 +471,15 @@
       },
       "generativelanguage.googleapis.com": {
         "mentions": 1,
-        "why": "Live Guard custom AI provider; prompt content leaves the device."
+        "why": "Live Guard custom AI provider; prompt content leaves the device. Named in PRIVACY.md (Live Guard built-in AI providers)."
       },
       "html.duckduckgo.com": {
         "mentions": 1,
-        "why": "Live Guard web lookup: the user's query text is sent as a URL parameter."
+        "why": "Live Guard web lookup: the user's query text is sent as a URL parameter. Named in PRIVACY.md (Live Guard web lookup)."
       },
       "integrate.api.nvidia.com": {
         "mentions": 1,
-        "why": "Live Guard custom AI provider; prompt content leaves the device."
+        "why": "Live Guard custom AI provider; prompt content leaves the device. Named in PRIVACY.md (Live Guard built-in AI providers)."
       },
       "mb-api.abuse.ch": {
         "mentions": 1,
@@ -518,7 +491,7 @@
       },
       "openrouter.ai": {
         "mentions": 2,
-        "why": "Live Guard custom AI provider; prompt content leaves the device."
+        "why": "Live Guard custom AI provider; prompt content leaves the device. Named in PRIVACY.md (Live Guard built-in AI providers)."
       },
       "pollinations.ai": {
         "mentions": 1,
@@ -530,7 +503,7 @@
       },
       "secretmessage-relay.universalrp2003.workers.dev": {
         "mentions": 1,
-        "why": "Secret Message / Phone to Phone test relay (wss). It cannot read MLS application messages but sees IP addresses, connection times and volume; documented in README.md and docs/secret-message-security-design.md."
+        "why": "Secret Message / Phone to Phone test relay (wss). It cannot read MLS application messages but sees IP addresses, connection times and volume; documented in README.md and docs/secret-message-security-design.md. Named in PRIVACY.md (Secret Message)."
       },
       "security.cloudflare-dns.com": {
         "mentions": 1,
@@ -542,7 +515,7 @@
       },
       "standard.relay.metered.ca": {
         "mentions": 3,
-        "why": "Phone-to-Phone Wi-Fi test's shipped TURN defaults. A TURN relay is not metadata the way a STUN server is: when the peers cannot connect directly it forwards the call's own media, and it is used with a username and password. Any relay the user pastes instead of these examples cannot be inventoried from source, and no tier entry can describe them."
+        "why": "Phone-to-Phone Wi-Fi test's shipped TURN defaults. A TURN relay is not metadata the way a STUN server is: when the peers cannot connect directly it forwards the call's own media, and it is used with a username and password. Any relay the user pastes instead of these examples cannot be inventoried from source, and no tier entry can describe them. Named in PRIVACY.md (Secret Message: optional TURN relay)."
       },
       "text.pollinations.ai": {
         "mentions": 1,
@@ -556,7 +529,7 @@
     "credential_or_location_endpoints": {
       "api.bigdatacloud.net": {
         "mentions": 1,
-        "why": "BigDataCloud reverse geocoding: latitude and longitude in the query. PRIVACY.md does not name this host."
+        "why": "BigDataCloud reverse geocoding: latitude and longitude in the query. Named in PRIVACY.md (shared rain reverse geocoding)."
       },
       "api.github.com": {
         "mentions": 4,
@@ -584,7 +557,7 @@
       },
       "nominatim.openstreetmap.org": {
         "mentions": 1,
-        "why": "OpenStreetMap Nominatim reverse geocoding: latitude and longitude in the query. PRIVACY.md describes geocoding as a category but does not name this host."
+        "why": "OpenStreetMap Nominatim reverse geocoding: latitude and longitude in the query. Named in PRIVACY.md (shared rain reverse geocoding)."
       },
       "oor-family-relay.universalrp2003.workers.dev": {
         "mentions": 0,
@@ -712,7 +685,7 @@
     "user_query_handoff_to_browser": {
       "www.google.com": {
         "mentions": 6,
-        "why": "Two handoffs. Animal Sounds opens image search for a species name the user picked (q=<species>, tbm=isch); System App Disabler opens web search for the app the user is investigating (udm=50&q=<query>). The query text is visible to the browser and to Google."
+        "why": "Two handoffs. Animal Sounds opens image search for a species name the user picked (q=<species>, tbm=isch); System App Disabler opens web search for the app the user is investigating (udm=50&q=<query>). The query text is visible to the browser and to Google. Named in PRIVACY.md (Animal Sounds, System App Disabler)."
       }
     },
     "public_data_endpoints": {
@@ -900,29 +873,24 @@
         "tools/tests/test_liveguard_rain_shortcut.py pins the literal URL"
       ],
       "what_it_taught": "The gate did its job - an unverified host in a user-facing link stopped being invisible. What was wrong was the conclusion drawn before checking. So the allow-list now refuses to accept a non-vendor domain without recorded evidence, which turns this class of finding into a rule instead of an opinion."
-    }
-  ],
-  "open_issues": [
+    },
     {
       "id": "sensitive-hosts-not-named-in-privacy-md",
-      "hosts": [
-        "api.bigdatacloud.net",
-        "api.duckduckgo.com",
-        "api.groq.com",
-        "api.openai.com",
-        "generativelanguage.googleapis.com",
-        "html.duckduckgo.com",
-        "integrate.api.nvidia.com",
-        "nominatim.openstreetmap.org",
-        "openrouter.ai",
-        "secretmessage-relay.universalrp2003.workers.dev",
-        "standard.relay.metered.ca",
-        "www.google.com"
-      ],
-      "what": "12 sensitive-tier endpoints are not named by hostname in PRIVACY.md. The document may describe them as a category; this issue only says the hostname is absent.",
-      "owner_decision": "Decide per host whether naming it helps the reader. Shrinking this list is always allowed."
+      "raised": "2026-12-08 by this gate (docs/investigations/2026-12-08-ai-news-screening.md)",
+      "resolved": "2026-12-23: all twelve hosts named in PRIVACY.md; the gap list is empty",
+      "conclusion": "api.bigdatacloud.net, api.duckduckgo.com, api.groq.com, api.openai.com, generativelanguage.googleapis.com, html.duckduckgo.com, integrate.api.nvidia.com, nominatim.openstreetmap.org, openrouter.ai, secretmessage-relay.universalrp2003.workers.dev, standard.relay.metered.ca and www.google.com are now named in PRIVACY.md where their data flows are described: Live Guard (built-in AI providers, DuckDuckGo lookups, shared rain reverse geocoding), Secret Message (relay, STUN, optional TURN), Animal Sounds and System App Disabler (browser search handoffs). Descriptions already present as categories were kept; only the naming was added.",
+      "evidence": [
+        "PRIVACY.md: Live Guard Optional AI bullet names the five built-in provider hosts",
+        "cleaner/src/main/java/com/universalrp/cleansweep/ai/AiConfig.kt (GEMINI/NVIDIA/OPENROUTER/GROQ/OPENAI presets, user-supplied keys)",
+        "cleaner/src/main/java/com/universalrp/cleansweep/ai/WebLookup.kt (api.duckduckgo.com instant answers, html.duckduckgo.com search)",
+        "shared/src/main/java/com/universalrp/weather/WeatherPlaceResolver.kt (Nominatim layer 2, BigDataCloud layer 3 reverse geocoding)",
+        "secretmessage/relay/README.md (what the relay can and cannot see; stores nothing)",
+        "secretmessage/wifi-test RelayLink.kt RELAY_URL; DirectTurnConfig.kt (Metered Open Relay hosts only, credentials encrypted at rest); ConnectionDiagram.kt STUN_SERVERS",
+        "animalvoice MainActivity image-search confirmation dialog; appdisabler MainActivity web-search buttons (www.google.com)"
+      ]
     }
   ],
+  "open_issues": [],
   "decisions_open": [
     "Document classical-only TLS honestly, or bundle conscrypt-android behind a scoped provider for the two long-life paths, or wait for the platform flag. Owner decision.",
     "Secret Message: when the documented libcrux-kem 0.0.9 gate clears upstream, decide whether a hybrid post-quantum MLS suite is worth enabling. Do not patch crypto dependencies locally.",
