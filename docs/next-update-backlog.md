@@ -1,5 +1,39 @@
 # Queued Next-Update Items
 
+## Release-drift check — 23 December 2026: bumps for Secret Message and Smart Gallery only
+
+- [x] **Drift check done (owner decision: patch-bump only apps with genuine fixes/features since their
+      last release; no empty bumps).** Method: anchored at each app's release tag, reviewed every later
+      commit touching its module in **full history**. A shallow clone silently grafts ancestry and
+      invents drift — this check was first run shallow and corrected after deepening (two early
+      "manifest-hygiene" candidate sets turned out to be commits that are not ancestors of HEAD at
+      all). Toolchain-migration commits (AGP 9, convention plugin, R8 enablement, `:shared`
+      extraction, version-catalog migration) and bookkeeping files (`SisterApps.kt` listings,
+      proguard/lint rules) were classified as not user-facing drift.
+  - **Secret Message 1.2.0 \u2192 1.3.0 (bumped):** extensive real drift in the shipped module
+      (`secretmessage/wifi-test` + `secretmessage/native`; 202 non-build commits, 139 files) — TURN
+      persistence/diagnostics, connection evidence, call recovery, privacy-safe media diagnostics.
+      The tree already carried a prepared-but-unpublished 1.2.1/code 7 (5 December); per the module's
+      own rule (x for features), with `EXPECTED_VERSION`/`EXPECTED_CODE` in
+      `secret-message-wifi-test.yml` raised together, the bump is 1.3.0/code 8.
+      (`secretmessage/product` is a local preview at 0.2.1-preview, not the published app.)
+  - **Smart Gallery 0.10 \u2192 0.11 (bumped):** photo/studio/video editing enabled on Android 8\u20139 via a
+      chosen output folder; the candidate workflow's hardcoded `v0.10` artifact names raised with it.
+  - **No bump:** Live Guard (test-gate rules only), SMS Guard (smoke-tooling only), System App
+      Disabler (sister-catalog syncs inside `MainActivity.kt` + R8 keep rules; the suspension work
+      shipped in 0.5.5), Tamilan Keyboard (no module commits since release), Oor Arivippu (relay
+      `package.json` pinning only), Voice Notes (debug-variant strings only), RP Vocal Remover
+      (Tamil display-name strings only), and toolchain-only: Ramesh Radio, PulseEQ, Vasanthi AI,
+      Weekly Money, RP Speech Recognition Engine. No module commits since release: Elderly Launcher,
+      DailyVault, Android TV Guard, Animal Sounds, Kurippu, Phone to Phone, Smart File Manager,
+      RP Smart Announcer, RP Voice Engine, Tamilan Store. Daily Collection: staged module,
+      staging-infra only. Expense Tracker / Podcast are not in the current public release set.
+- [ ] **Secret Message 1.3.0 candidate:** build via `secret-message-wifi-test.yml`, owner device-tests
+      (chat/TURN/diagnostics paths), then publish exact candidate bytes (release +
+      `secret-message-v1.3.0` tag + digests/catalog updates) on owner approval.
+- [ ] **Smart Gallery 0.11 candidate:** build via `smartgallery-candidate.yml`, owner device-tests
+      (Android 8\u20139 editing via chosen folder), then publish exact candidate bytes on owner approval.
+
 ## Resolved 22 December 2026: App Disabler signed-TV instrumentation
 
 - [x] **`appdisabler-signed-tv-candidate.yml` was red since #420 enabled release minification for `:appdisabler`** (run `50972013112`, on #420's own head, proves it). Two layers:
