@@ -1,6 +1,5 @@
 plugins {
     alias(libs.plugins.rp.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 }
 val sampleBuild = providers.gradleProperty("weeklymoneySample").orNull == "true"
@@ -15,8 +14,8 @@ android {
         buildConfigField("boolean", "IS_SAMPLE", sampleBuild.toString())
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
-    sourceSets.getByName("main").java.srcDir("../core/src/main/kotlin")
-    sourceSets.getByName("test").java.srcDir("../core/src/test/kotlin")
+    sourceSets.getByName("main").kotlin.srcDir("../core/src/main/kotlin")
+    sourceSets.getByName("test").kotlin.srcDir("../core/src/test/kotlin")
     sourceSets.getByName("androidTest").assets.srcDir("../samples")
     testOptions.unitTests.all { it.systemProperty("weeklymoney.samples", rootProject.file("weeklymoney/samples").absolutePath) }
     buildFeatures { compose = true; buildConfig = true }

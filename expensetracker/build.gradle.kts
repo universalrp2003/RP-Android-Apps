@@ -1,6 +1,5 @@
 plugins {
     alias(libs.plugins.rp.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 }
 
@@ -11,10 +10,10 @@ android {
     // parser and update/UI packages it needs. INTERNET is used only by the once-daily foreground
     // public release-metadata check; SMS and ledger content are not uploaded. Keep unrelated voice,
     // weather and network engines out of this app's source set.
-    sourceSets.getByName("main").java.srcDir(
+    sourceSets.getByName("main").kotlin.srcDir(
         rootProject.file("shared/src/main/java/com/universalrp/smsguard/engine"),
     )
-    sourceSets.getByName("main").java.srcDir(
+    sourceSets.getByName("main").kotlin.srcDir(
         rootProject.file("shared/src/main/java/com/universalrp/updates"),
     )
     namespace = "com.universalrp.expensetracker"
@@ -44,7 +43,6 @@ android {
 
     buildFeatures { compose = true }
 
-    composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
 
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"

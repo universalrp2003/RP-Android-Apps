@@ -4,7 +4,7 @@ import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.configure
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension
+import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
 
 /**
  * The library twin of RpAndroidApplicationConventionPlugin: compileSdk 37,
@@ -21,8 +21,9 @@ class RpAndroidLibraryConventionPlugin : Plugin<Project> {
     override fun apply(project: Project) {
         project.pluginManager.apply("com.android.library")
 
-        project.pluginManager.withPlugin("org.jetbrains.kotlin.android") {
-            project.extensions.configure<KotlinAndroidProjectExtension> {
+        // Built-in Kotlin (AGP 9): see RpAndroidApplicationConventionPlugin.
+        project.extensions.withType(KotlinProjectExtension::class.java).configureEach { ext ->
+            with(ext) {
                 compilerOptions {
                     jvmTarget.set(JvmTarget.JVM_17)
                 }

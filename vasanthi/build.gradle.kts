@@ -1,6 +1,5 @@
 plugins {
     alias(libs.plugins.rp.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 }
 
@@ -42,7 +41,6 @@ android {
 
     buildFeatures { compose = true }
 
-    composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
 
     // The YAMNet model is memory-mapped straight out of the APK by the TFLite interpreter, so it
     // must be stored uncompressed. AGP adds .tflite to noCompress by default, but this is the one

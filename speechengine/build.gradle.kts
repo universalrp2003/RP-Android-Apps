@@ -1,7 +1,6 @@
 import java.security.MessageDigest
 plugins {
     alias(libs.plugins.rp.application)
-    alias(libs.plugins.kotlin.android)
 }
 
 val sherpaOnnxVersion = "2.0.4"

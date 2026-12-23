@@ -4,7 +4,7 @@ import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.configure
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension
+import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
 
 /**
  * The shared Android application conventions for every RP Ideas module:
@@ -33,8 +33,12 @@ class RpAndroidApplicationConventionPlugin : Plugin<Project> {
         val password = System.getenv("RP_RELEASE_KEYSTORE_PASSWORD")
         val signerAvailable = keystore.exists() && !password.isNullOrBlank()
 
-        project.pluginManager.withPlugin("org.jetbrains.kotlin.android") {
-            project.extensions.configure<KotlinAndroidProjectExtension> {
+        // Built-in Kotlin (AGP 9): AGP registers the kotlin extension
+        // itself, so there is no kotlin-android plugin left to key a
+        // withPlugin block on. configureEach tolerates the registration
+        // timing and fires only on modules that have the extension.
+        project.extensions.withType(KotlinProjectExtension::class.java).configureEach { ext ->
+            with(ext) {
                 compilerOptions {
                     jvmTarget.set(JvmTarget.JVM_17)
                 }
