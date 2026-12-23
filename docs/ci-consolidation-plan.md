@@ -109,10 +109,51 @@ The pilot's first finding overturns its premise: the eight tamil-keyboard workfl
   `arena/30198928-rp-android-apps`, so both were dispatch-only in practice; the fold
   keeps that shape honestly. No guard or doc referenced either old filename.
 
-Lesson for later apps (appdisabler ×11, radio ×9): inventory first — most per-app
+Lesson for later apps (appdisabler ×11, radio ×10): inventory first — most per-app
 candidate files are probably shipped-version records, not live variants, and the
 foldable residue may be small. Signing-secret handling must not widen in any shared
 workflow: jobs that do not sign must not receive signing secrets.
+
+## Phase 2 — appdisabler (done 23 December 2026)
+
+Eleven workflows inventoried. The three candidates are live and purposefully
+distinct — **no fold, no reclassification**:
+
+- `appdisabler-candidate` builds and tests the current 0.5.5 (debug + signed
+  release), uploads both APKs and commits the release digest for the publisher
+  to pin. Push-triggered on `appdisabler/**`.
+- `appdisabler-signed-tv-candidate` rehearses the same-key upgrade from public
+  0.5.1 and tests the exact signed release bytes on a TV emulator, emitting a
+  verification receipt. Deliberately `cancel-in-progress: false`. The publisher
+  tooling consumes its receipt — a different pipeline role from the digest lane,
+  and its job needs no `contents: write` (the candidate lane's digest commit
+  does). Folding the pair would widen permissions or split jobs for no saving.
+- `appdisabler-tv-focus` runs the debug connected tests (`TvFocusTest` ×4,
+  exact-count asserted in-workflow) on a TV emulator.
+
+The other eight (candidate-digest-probe, digest-probe, persistence-lab,
+phone-fixture, shizuku-persistence-lab, stock-disable-cycle, stock-emulator,
+suspension-research) are labs, inventoried for Phase 3.
+`stock-disable-cycle`'s only version literal is a throwaway fixture manifest it
+builds inline — not a shipped-version pin.
+
+## Phase 2 — radio (done 23 December 2026)
+
+Ten workflows inventoried. `radio-candidate` is the single live candidate: it
+builds the current 1.34 signed APK, verifies badging and signer, downloads the
+previous release (1.33, SHA-pinned) for the permission-delta check, and uploads
+a receipt blob. Push-triggered on `radio/**`/`shared/**` (arena branches).
+`promote-radio-134` was already frozen. No pair exists to fold; the eight labs
+(catalogue-audit, gallery-check, gallery-emulator, playback-emulator,
+portrait-check, reference-directory, reference-probe, reference-source) join
+the Phase 3 pool. Inventory tables unchanged: no workflow moved category
+(frozen stays 27, candidates 23, total 106).
+
+Both apps' candidate workflows pin current version literals (badging greps,
+artifact names, receipt fields) that decay at the next bump — the #451 /
+keyboard drift-#4 class. `tools/tests/test_candidate_version_pins.py` pins
+those literals to each app's build file, so a bump fails the Python suite
+locally instead of the lane on its next run.
 
 ## Proposed Phase 3 — dispatch-only research (optional, owner picks)
 
