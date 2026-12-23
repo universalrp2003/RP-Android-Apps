@@ -41,6 +41,8 @@ def diagnostic_tail():
         ('ime', 'list', '-s'),
         ('dumpsys', 'input_method'),
         ('logcat', '-d', '-s', 'AndroidRuntime:E'),
+        ('uiautomator', 'dump', '/sdcard/window_dump.xml'),
+        ('cat', '/sdcard/window_dump.xml'),
     )
     for command in commands:
         try:
@@ -49,6 +51,16 @@ def diagnostic_tail():
                 out = '\n'.join(line for line in out.splitlines()
                                 if 'mCurMethodId' in line or 'mInputShown' in line
                                 or 'mShowRequested' in line) or out[:1500]
+            if command[0] == 'cat':
+                # Ground truth at failure time: is our IME window in the tree,
+                # and is the expected control in it? (mInputShown above is
+                # sampled after teardown and can lie.)
+                snippets = []
+                for marker in ('Keyboard settings', 'Switch keyboard', 'Switch Tamil and English'):
+                    i = out.find(marker)
+                    if i >= 0:
+                        snippets.append(out[max(0, i - 160):i + 160])
+                out = '\n---\n'.join(snippets) or '(no IME markers in hierarchy)'
         except Exception as exc:  # diagnostics only; the check failure stands
             out = f'<unavailable: {exc}>'
         parts.append(' '.join(command) + ':\n' + out[-1500:])
