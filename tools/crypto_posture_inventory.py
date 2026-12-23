@@ -161,7 +161,9 @@ DISCLOSURE_ALIASES = {
     "de1.api.radio-browser.info": ("radio-browser",),
     "de2.api.radio-browser.info": ("radio-browser",),
     "nl1.api.radio-browser.info": ("radio-browser",),
-    "secretmessage-relay.universalrp2003.workers.dev": ("secret message", "relay", "workers.dev"),
+    # Only the app-name alias: bare "relay"/"workers.dev" matched any relay mention in PRIVACY.md
+    # (e.g. Oor Arivippu's family relay, 23 December 2026) and falsely described this host.
+    "secretmessage-relay.universalrp2003.workers.dev": ("secret message",),
     "api.met.no": ("met norway", "api.met.no"),
     "www.gdacs.org": ("gdacs",),
     "rsmcnewdelhi.imd.gov.in": ("imd", "rsmc"),
@@ -197,8 +199,7 @@ USER_CONTENT = {
     "standard.relay.metered.ca": "Phone-to-Phone Wi-Fi test's shipped TURN defaults. A TURN relay is "
         "not metadata the way a STUN server is: when the peers cannot connect directly it forwards the "
         "call's own media, and it is used with a username and password. Any relay the user pastes "
-        "instead of these examples is invisible to source, which is why build-time-relay-hosts-invisible "
-        "is an open issue rather than a closed one.",
+        "instead of these examples cannot be inventoried from source, and no tier entry can describe them.",
     "safebrowsing.googleapis.com": "SMS Guard link scanner: hostnames and URLs from the user's SMS are "
         "sent to Google Safe Browsing with an API key. Disclosed in PRIVACY.md.",
     "security.cloudflare-dns.com": "SMS Guard link scanner: SMS link hostnames are resolved through "
@@ -235,6 +236,12 @@ CREDENTIAL_OR_LOCATION = {
         "PRIVACY.md does not name this host.",
     "api.postalpincode.in": "Public India Post PIN directory: a 6-digit PIN entered by the user.",
     "api.github.com": "Release metadata lookups; CI tokens belong to tooling, not to the apps.",
+    "oor-family-relay.universalrp2003.workers.dev": "Oor Arivippu family-sharing relay (a Cloudflare "
+        "Workers service): paired phones exchange encrypted town/district labels plus hashed pairing "
+        "credentials and confirmation codes; GPS coordinates are never sent. The host is configured "
+        "at build time (gradle property oorFamilyServiceUrl; production value in "
+        "oorarivippu-release.yml), so the .kt scanner cannot see it — see BUILD_TIME_HOSTS. "
+        "Named in PRIVACY.md (Oor Arivippu, family sharing).",
 }
 
 # Integrity-protected download paths: confidentiality matters least, substitution matters most.
@@ -293,9 +300,9 @@ NOT_A_REQUEST = {
     "103.x.x.x": "Comment inside SMS Guard's link scanner describing a raw-IP phishing pattern.",
     "192.168.1.5": "LAN example address in Secret Message strings.",
     "sbi-pan-kyc.top": "A synthetic phishing example inside a demo message body, not a destination.",
-    "oor-family-relay": "Token inside a Regex that validates BuildConfig.FAMILY_SERVICE_URL; the real "
-        "family-relay host is supplied at build time and is therefore NOT visible in source. That is "
-        "an inventory gap, recorded in the open issues.",
+    "oor-family-relay": "Token inside the Regexes that validate BuildConfig.FAMILY_SERVICE_URL "
+        "(FamilyRepository.kt and oorarivippu/build.gradle.kts). The deployed host itself is "
+        "tiered as a build-time configured endpoint — see BUILD_TIME_HOSTS.",
     "rsmcnewdelhi": "Short form of the IMD RSMC host inside a constructed URL string.",
 }
 
@@ -389,6 +396,17 @@ TIERS = [
     ("public_data_endpoints", PUBLIC_DATA),
     ("not_a_request_strings", NOT_A_REQUEST),
 ]
+
+# Hosts that are real app endpoints but whose literal hostname never appears in a scanned .kt
+# file because it is supplied at build time. Each host is tiered normally; the stale-entry check
+# below exempts it only while every evidence needle still matches in the named in-tree files, so
+# the exemption itself fails closed if the configuration moves or disappears.
+BUILD_TIME_HOSTS = {
+    "oor-family-relay.universalrp2003.workers.dev": (
+        (".github/workflows/oorarivippu-release.yml", "oor-family-relay.universalrp2003.workers.dev"),
+        ("oorarivippu/build.gradle.kts", "oor-family-relay"),
+    ),
+}
 
 
 def is_vendor_domain(host: str, vendor: str) -> bool:
@@ -644,13 +662,20 @@ def derive() -> dict:
         )
     # A curated host that no longer appears anywhere in production source means this inventory has
     # started describing an older repository. Refuse to carry the dead entry silently.
-    stale = sorted(host for host in known if host not in endpoints)
+    stale = sorted(host for host in known if host not in endpoints and host not in BUILD_TIME_HOSTS)
     if stale:
         raise SystemExit(
             "FAIL CLOSED: curated endpoints that production source no longer contains: "
             + ", ".join(stale)
             + "\nDelete them deliberately; a tier entry with zero mentions is a description of the past."
         )
+    for host, evidence in BUILD_TIME_HOSTS.items():
+        for rel, needle in evidence:
+            if needle not in (ROOT / rel).read_text(encoding="utf-8"):
+                raise SystemExit(
+                    f"FAIL CLOSED: build-time host {host} evidence missing: {needle!r} not in {rel}. "
+                    "The tier entry above describes a host this tree no longer configures."
+                )
 
     official_pages = []
     for rel, constant, vendor in OFFICIAL_PAGE_CONSTANTS:
@@ -689,10 +714,11 @@ def derive() -> dict:
             return True
         return any(alias in privacy for alias in DISCLOSURE_ALIASES.get(host, ()))
 
-    privacy_gap = sorted(host for host in sensitive if host in endpoints and not disclosed(host))
+    privacy_gap = sorted(host for host in sensitive
+                         if (host in endpoints or host in BUILD_TIME_HOSTS) and not disclosed(host))
     described_by_alias = sorted(
         host for host in sensitive
-        if host in endpoints and host not in privacy and disclosed(host))
+        if (host in endpoints or host in BUILD_TIME_HOSTS) and host not in privacy and disclosed(host))
 
     public_key = {}
     for label, (rel, needle) in PUBLIC_KEY_MARKERS.items():
@@ -841,17 +867,6 @@ def render(fresh: dict) -> str:
             },
         ],
         "open_issues": [
-            {
-                "id": "build-time-relay-hosts-invisible",
-                "where": "oorarivippu/src/main/java/com/oorarivippu/voiceannouncer/family/FamilyRepository.kt",
-                "what": "The Oor family relay host comes from BuildConfig.FAMILY_SERVICE_URL, so it "
-                    "never appears in source and cannot be inventoried from the tree.",
-                "why_it_matters": "The inventory can only be as complete as what is written down; a "
-                    "location-sharing endpoint chosen at build time is exactly the kind that gets "
-                    "forgotten in a privacy statement.",
-                "owner_decision": "Record the deployed host in PRIVACY.md and in this inventory's "
-                    "curated tiers, or move it to a checked-in constant.",
-            },
             {
                 "id": "sensitive-hosts-not-named-in-privacy-md",
                 "hosts": fresh["sensitive_privacy_gap_hosts"],

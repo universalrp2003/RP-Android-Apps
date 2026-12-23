@@ -144,13 +144,16 @@ class RecordedFactsAreTrue(unittest.TestCase):
         self.assertEqual({}, duplicated, "a host cannot sit in two tiers")
         missing = sorted(set(self.fresh["endpoints"]) - set(owners))
         self.assertEqual([], missing, "production source contacts an unclassified host")
-        orphaned = sorted(set(owners) - set(self.fresh["endpoints"]))
+        # Build-time-configured hosts are tiered but evidenced outside the .kt scan
+        # (see BUILD_TIME_HOSTS in the tool, which fails closed if evidence vanishes).
+        orphaned = sorted(set(owners) - set(self.fresh["endpoints"]) - set(TOOL_MODULE.BUILD_TIME_HOSTS))
         self.assertEqual([], orphaned, "a curated tier entry no longer appears in source")
 
     def test_documented_tiers_cover_every_host_in_the_committed_document(self) -> None:
         committed = json.loads(INVENTORY.read_text(encoding="utf-8"))
         listed = set().union(*(set(tier) for tier in committed["tiers"].values()))
-        self.assertEqual(set(self.fresh["endpoints"]), listed)
+        # Committed tiers = scanner-found endpoints plus build-time-configured hosts.
+        self.assertEqual(set(self.fresh["endpoints"]) | set(TOOL_MODULE.BUILD_TIME_HOSTS), listed)
 
     def test_privacy_gap_hosts_are_only_sensitive_tiers(self) -> None:
         sensitive = (set(TOOL_MODULE.USER_CONTENT) | set(TOOL_MODULE.CREDENTIAL_OR_LOCATION)
