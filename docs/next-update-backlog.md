@@ -146,14 +146,17 @@ The document therefore cannot drift into describing an older repository. Context
       The `build-time-relay-hosts-invisible` open issue is removed; the privacy-gap gate now also
       covers build-time hosts. No build behavior changed (the gradle property still defaults to
       empty for local builds; release workflow already sets the production value).
-- [ ] **Secret Message post-quantum suites.** When the documented `libcrux-kem` 0.0.9 / `hpke-rs` 0.7 /
+- [x] **Secret Message post-quantum suites \u2014 decided: keep classical, revisit on RFC-named PQ features (23 December 2026).** When the documented `libcrux-kem` 0.0.9 / `hpke-rs` 0.7 /
       OpenMLS 0.9.0 blocker clears upstream, decide whether a hybrid suite is worth enabling;
       `mls-rs`' AWS-LC provider marks post-quantum suites experimental and they stay disabled. Keep the
       "never patch cryptographic dependencies locally" rule intact. **Upstream check, 23 December 2026:**
       the documented gate has cleared on versions \u2014 `libcrux-kem` 0.0.12 (9 December 2026), `hpke-rs` 0.8.3
       (17 December 2026, PQ behind `draft-ietf-hpke-pq` features), OpenMLS 0.10.0 (22 December 2026, PQ behind
       the still-draft-named `draft-ietf-mls-pq-ciphersuites` feature). The tree still pins OpenMLS `=0.9.0`
-      (`secretmessage/native/Cargo.toml`). What remains is the owner decision, not an upstream release.
+      (`secretmessage/native/Cargo.toml`). **Decided 23 December 2026:** keep the classical X25519 suite and
+      revisit enablement when the upstream PQ suites drop their draft feature names (RFC-named/stable);
+      enabling today would pin draft APIs (`draft-ietf-mls-pq-ciphersuites`, `draft-ietf-hpke-pq`).
+      Recorded in the crypto posture inventory under `resolved_issues` as `secret-message-pq-suite-posture`.
 - [x] **Live Guard 3.15 candidate for the entity-decode fix above — done 9 December 2026, verified 23 December 2026.** Live Guard 3.15 (code 120, commit `09a46688`) was published the day after the fix landed (Build APK runs `48344541849`/`48344548751`, asset `CleanSweep-v3.15.apk` created 2026-12-09T16:41:21Z); see the provenance note under the entity-decode item above. The fix is present in every public release since, including current 3.21 — no separate candidate or pin work remains.
       usual pins (`verify_live_three_releases.py` receipt + historical tag in the same PR).
 

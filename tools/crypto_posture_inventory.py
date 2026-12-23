@@ -920,13 +920,26 @@ def render(fresh: dict) -> str:
                     "the TLS measurement probe in the agent sandbox: environment_incapable by design (OpenSSL 3.0.20, intercepting egress), usable_as_posture false",
                 ],
             },
+            {
+                "id": "secret-message-pq-suite-posture",
+                "raised": "2026-12-08 screening follow-up; gate versions in docs/next-update-backlog.md",
+                "resolved": "2026-12-23: keep classical suite, revisit on RFC-named PQ features",
+                "conclusion": "Owner decision: keep the classical X25519 MLS suite and revisit enablement "
+                    "once the upstream post-quantum suites drop their draft feature names. The documented "
+                    "version gate cleared in December 2026 (libcrux-kem 0.0.12, hpke-rs 0.8.3, OpenMLS "
+                    "0.10.0), but OpenMLS exposes PQ ciphersuites only behind "
+                    "draft-ietf-mls-pq-ciphersuites and hpke-rs behind draft-ietf-hpke-pq, so enabling "
+                    "today would pin draft APIs. The tree still pins OpenMLS =0.9.0 (rust-crypto "
+                    "provider); the never-patch-crypto-dependencies-locally rule stands.",
+                "evidence": [
+                    "crates.io API, 23 December 2026: libcrux-kem 0.0.12 (2026-12-09), hpke-rs 0.8.3 (2026-12-17), openmls 0.10.0 (2026-12-22)",
+                    "secretmessage/native/Cargo.toml: openmls =0.9.0, openmls_rust_crypto =0.6.0 (classical suite in use)",
+                    "docs/next-update-backlog.md: Secret Message post-quantum suites item (owner decision recorded 23 December 2026)",
+                ],
+            },
         ],
         "open_issues": open_issues,
         "decisions_open": [
-            "Secret Message: the documented upstream gate has cleared \u2014 libcrux-kem 0.0.12 (9 Dec 2026), "
-            "hpke-rs 0.8.3 (17 Dec 2026) and OpenMLS 0.10.0 (22 Dec 2026) all carry post-quantum suites "
-            "behind still-draft-named features. Decide whether a hybrid post-quantum MLS suite is worth "
-            "enabling. Do not patch crypto dependencies locally.",
             "Release signing key agility: what happens to pinned digests between now and the NIST 2030 "
             "deprecation / 2035 disallowance dates.",
         ],
