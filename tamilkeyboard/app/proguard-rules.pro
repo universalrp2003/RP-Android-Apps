@@ -33,3 +33,12 @@
 # consistent). Pinned by tools/tests/test_keyboard_ime_smoke.py.
 -keep class com.universalrp.tamilkeyboard.R { *; }
 -keep class com.universalrp.tamilkeyboard.R$* { *; }
+# Same failure for the other app classes the lane's editor tests reference by
+# name at runtime: R8 renames them in the release dex and the debug test APK
+# then dies with NoClassDefFoundError (FittingKeyButton first, 23 December
+# 2026). Manifest components (SetupActivity, AboutActivity, KeyboardService,
+# DrawingProvider) keep their names via AGP's manifest rules and need no rule
+# here. tools/tests/test_keyboard_ime_smoke.py computes this set from the
+# androidTest sources and fails until every member is kept below.
+-keep class com.universalrp.tamilkeyboard.FittingKeyButton { *; }
+-keep class com.universalrp.tamilkeyboard.KeyLayoutPolicy { *; }

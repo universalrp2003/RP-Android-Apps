@@ -24,8 +24,12 @@ bump fails this suite locally instead of on the emulator.
 The release variant then runs the full editor flow against the MINIFIED
 release build using the DEBUG test APK. R8 stripped the R$id class the tests
 reference at runtime, so the flow died with NoClassDefFoundError on its
-second class (23 December 2026). proguard-rules.pro keeps the R classes for
-the test APK's sake; the third guard class pins that keep.
+second class (23 December 2026) — and renamed the other app classes the
+tests reference by name (FittingKeyButton, KeyLayoutPolicy). Manifest
+components keep their names via AGP's manifest rules. proguard-rules.pro
+keeps the rest; the third guard class pins the R keep and computes the
+referenced-class set from the test sources, so a new cross-reference fails
+this suite until its keep is added.
 """
 
 import ast
@@ -39,6 +43,8 @@ TEST_ROOT = ROOT / "tamilkeyboard" / "app" / "src" / "androidTest"
 BUILD_FILE = ROOT / "tamilkeyboard" / "app" / "build.gradle.kts"
 UPGRADE_TEST = TEST_ROOT / "java/com/universalrp/tamilkeyboard/KeyboardUpgradeTest.java"
 PROGUARD_RULES = ROOT / "tamilkeyboard" / "app" / "proguard-rules.pro"
+MAIN_JAVA = ROOT / "tamilkeyboard" / "app" / "src" / "main/java/com/universalrp/tamilkeyboard"
+MANIFEST = ROOT / "tamilkeyboard" / "app" / "src" / "main/AndroidManifest.xml"
 
 
 def expected_tests():
@@ -107,12 +113,52 @@ class UpgradeVersionExpectationTest(unittest.TestCase):
         self.assertEqual("1.0", version_expectation("preparePublic10Settings"))
 
 
+def lane_test_files():
+    """Instrumentation classes ime-smoke.py runs, including the upgrade pair."""
+    files = []
+    for name in set(expected_tests()) | {"KeyboardUpgradeTest"}:
+        files += list(TEST_ROOT.rglob(name + ".java")) + list(TEST_ROOT.rglob(name + ".kt"))
+    return files
+
+
+def manifest_components():
+    names = set()
+    for raw in re.findall(r'android:name="([^"]+)"', MANIFEST.read_text(encoding="utf-8")):
+        names.add(raw.rsplit(".", 1)[-1])
+    return names
+
+
+def referenced_main_classes():
+    """Main-source classes named by the lane's tests (constants included;
+    a keep for a merely-constant reference is harmless and conservative)."""
+    main_classes = {p.stem for p in MAIN_JAVA.glob("*.java")}
+    referenced = set()
+    for path in lane_test_files():
+        text = path.read_text(encoding="utf-8")
+        for cls in main_classes:
+            if re.search(r"\b" + re.escape(cls) + r"\b", text):
+                referenced.add(cls)
+    return referenced
+
+
 class ReleaseKeepsRForTestApkTest(unittest.TestCase):
 
     def test_r_classes_are_kept_for_the_debug_test_apk(self):
         rules = PROGUARD_RULES.read_text(encoding="utf-8")
         self.assertIn("-keep class com.universalrp.tamilkeyboard.R { *; }", rules)
         self.assertIn("-keep class com.universalrp.tamilkeyboard.R$* { *; }", rules)
+
+
+class ReleaseKeepsReferencedClassesTest(unittest.TestCase):
+
+    def test_every_lane_referenced_app_class_is_kept(self):
+        rules = PROGUARD_RULES.read_text(encoding="utf-8")
+        # Manifest components keep their names via AGP's manifest rules.
+        required = referenced_main_classes() - manifest_components()
+        self.assertTrue(required, "lane tests should reference some app classes")
+        for cls in sorted(required):
+            self.assertIn(f"-keep class com.universalrp.tamilkeyboard.{cls} {{ *; }}", rules,
+                          f"{cls}: add a keep to proguard-rules.pro for the debug test APK")
 
 
 if __name__ == "__main__":

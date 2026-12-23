@@ -47,14 +47,16 @@ def diagnostic_tail():
             out = run('adb', 'shell', *command)
         except Exception as exc:  # diagnostics only; the check failure stands
             out = f'<unavailable: {exc}>'
-        parts.append(' '.join(command) + ':\n' + out[-3000:])
+        parts.append(' '.join(command) + ':\n' + out[-1500:])
     return '\n' + '\n'.join(parts)
 
 
 def require_ok(result, expected, label):
     match = re.search(r'OK \((\d+) tests?\)', result)
     if match is None or int(match.group(1)) != expected:
-        raise RuntimeError(f'{label} failed: ' + result + diagnostic_tail())
+        # Diagnostics first: the ::error line is truncated at a few KB, and
+        # the device state is the part the raw instrumentation output lacks.
+        raise RuntimeError(f'{label} failed:' + diagnostic_tail() + '\n' + result)
 
 
 try:
@@ -110,7 +112,7 @@ try:
         crash = run('adb', 'logcat', '-d', '-s', 'AndroidRuntime:E')
         activity = run('adb', 'shell', 'dumpsys', 'activity', 'activities')
         lines = '\n'.join(line for line in activity.splitlines() if 'ResumedActivity' in line or 'topResumedActivity' in line)
-        raise RuntimeError(result + '\nRuntime errors:\n' + crash[-5000:] + '\n' + lines)
+        raise RuntimeError(result + '\nRuntime errors:\n' + crash[-5000:] + '\n' + lines + diagnostic_tail())
     if '--legacy' not in sys.argv:
         # Run the hold/suggestion test last among editor tests: it switches input
         # types and dismisses the IME, so it must not seed a following editor test.
