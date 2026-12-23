@@ -51,6 +51,33 @@ def stage():
     patch(Path('.github/workflows/weekly-all-modules.yml'),
           ':dailyvault:testDebugUnitTest :dailyvault:assembleDebug \\',
           ':dailyvault:testDebugUnitTest :dailyvault:assembleDebug :dailycollection:testDebugUnitTest :dailycollection:assembleDebug \\')
+    # The pinned module predates AGP 9's built-in Kotlin: it applies the legacy
+    # kotlin-android plugin, sets kotlinOptions inside android {}, and registers
+    # source dirs with srcDir(). Under AGP 9 the plugin application fails, and
+    # built-in Kotlin compiles only the kotlin source set, so the staged file is
+    # rewritten to the current idiom (the same deltas the in-tree migration made):
+    # drop the plugin line, set jvmTarget via the Kotlin extension, and register
+    # every added dir in both the java and kotlin sets (assets: directories.add).
+    module_build = Path('dailycollection/app/build.gradle.kts')
+    patch(module_build, '    id("org.jetbrains.kotlin.android")\n', '')
+    patch(module_build, '    kotlinOptions { jvmTarget = "17" }\n', '')
+    patch(module_build,
+          '    sourceSets.getByName("main").java.srcDir("../core/src/main/kotlin")\n',
+          '    sourceSets.getByName("main").java.directories.add("../core/src/main/kotlin")\n'
+          '    sourceSets.getByName("main").kotlin.directories.add("../core/src/main/kotlin")\n')
+    patch(module_build,
+          '    sourceSets.getByName("test").java.srcDir("../core/src/test/kotlin")\n',
+          '    sourceSets.getByName("test").java.directories.add("../core/src/test/kotlin")\n'
+          '    sourceSets.getByName("test").kotlin.directories.add("../core/src/test/kotlin")\n')
+    patch(module_build,
+          '    sourceSets.getByName("androidTest").assets.srcDir("../samples")\n',
+          '    sourceSets.getByName("androidTest").assets.directories.add("../samples")\n')
+    module_build.write_text(module_build.read_text() + '''
+// Staged-tree delta (see stage_daily_candidate.py): built-in Kotlin jvmTarget.
+extensions.configure<org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension> {
+    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
+}
+''')
 
 
 if __name__ == '__main__':
