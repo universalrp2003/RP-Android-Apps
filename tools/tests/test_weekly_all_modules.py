@@ -9,7 +9,10 @@ found within a week. These tests pin the limits that keep it boring:
   publication commands, so it can never change what a public APK contains;
 * its Gradle task list covers exactly the modules in settings.gradle.kts, so
   adding a module there without adding it here fails loudly instead of silently
-  shrinking the safety net.
+  shrinking the safety net;
+* its unit-test task is each module's tested build type -- release for the five
+  modules that pin testBuildType=release, debug for the rest -- because AGP 9
+  creates unit-test tasks only for the tested build type by default.
 """
 
 import pathlib
@@ -21,7 +24,7 @@ WORKFLOW = ROOT / ".github/workflows/weekly-all-modules.yml"
 SETTINGS = ROOT / "settings.gradle.kts"
 
 INCLUDE = re.compile(r'include\("(:[A-Za-z0-9_-]+)"\)')
-TASK = re.compile(r":([A-Za-z0-9_-]+):(testDebugUnitTest|assembleDebug)\b")
+TASK = re.compile(r":([A-Za-z0-9_-]+):(testDebugUnitTest|testReleaseUnitTest|assembleDebug)\b")
 
 
 def settings_modules():
@@ -43,11 +46,23 @@ class WeeklyAllModulesTest(unittest.TestCase):
         modules = settings_modules()
         self.assertGreaterEqual(len(modules), 20)
         tasks = TASK.findall(workflow_text())
-        for task in ("testDebugUnitTest", "assembleDebug"):
+        for task in ("assembleDebug",):
             covered = [name for name, kind in tasks if kind == task]
             self.assertEqual(sorted(modules), sorted(covered),
                              f"weekly task list for {task} drifted from settings.gradle.kts")
             self.assertEqual(len(covered), len(set(covered)), f"{task} lists a module twice")
+        # Each module runs the unit tests of its one tested build type (the AGP 9
+        # default): five modules pin testBuildType=release in their build files,
+        # every other module tests on debug. Pinned here so flipping a module's
+        # tested build type without updating weekly is a loud failure, not a
+        # silent "task not found" on the next scheduled run.
+        unit_tasks = ("testDebugUnitTest", "testReleaseUnitTest")
+        covered = [name for name, kind in tasks if kind in unit_tasks]
+        self.assertEqual(sorted(modules), sorted(covered),
+                         "weekly tested-variant unit-test task list drifted from settings.gradle.kts")
+        self.assertEqual(len(covered), len(set(covered)), "a module lists its unit-test task twice")
+        release_tested = {name for name, kind in tasks if kind == "testReleaseUnitTest"}
+        self.assertEqual({"cleaner", "launcher", "oorarivippu", "voicenotes", "tvguard"}, release_tested)
 
     def test_runs_only_on_schedule_or_manual_dispatch(self):
         triggers = trigger_block(workflow_text())

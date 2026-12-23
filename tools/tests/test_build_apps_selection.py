@@ -96,7 +96,9 @@ class WorkflowWiringTest(unittest.TestCase):
     def test_a_one_app_run_compiles_only_that_app(self):
         step = self.step("Build the APKs")
         self.assertIn('if [ "$BUILD_ALL" = "true" ]; then', step)
-        self.assertIn('tasks+=(":$app:testDebugUnitTest" ":$app:testReleaseUnitTest" ":$app:assembleDebug" ":$app:assembleRelease")', step)
+        self.assertIn('test_task=testDebugUnitTest', step)
+        self.assertIn('if [ "$app" = "cleaner" ]; then test_task=testReleaseUnitTest; fi', step)
+        self.assertIn('tasks+=(":$app:$test_task" ":$app:assembleDebug" ":$app:assembleRelease")', step)
         self.assertIn('if [ "$app" != "vocalremover" ]; then tasks+=(":$app:bundleRelease"); fi', step)
         self.assertIn('gradle "${tasks[@]}" --no-daemon 2>&1 | tee build.log', step)
 

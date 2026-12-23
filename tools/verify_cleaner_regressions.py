@@ -130,7 +130,11 @@ EXPECTED = {
 }
 
 
-def verify(results_root: Path, variants=("Debug", "Release")) -> list[str]:
+# CleanSweep pins testBuildType=release, and AGP 9 creates unit-test tasks
+# only for the tested build type by default, so Release is the only unit-test
+# variant that runs now. (Both variants ran under the retired
+# android.onlyEnableUnitTestForTheTestedBuildType=false opt-out.)
+def verify(results_root: Path, variants=("Release",)) -> list[str]:
     summaries = []
     for variant in variants:
         directory = results_root / f"test{variant}UnitTest"

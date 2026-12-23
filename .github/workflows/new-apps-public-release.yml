@@ -106,7 +106,7 @@ jobs:
         env:
           MODULE: ${{ steps.target.outputs.module }}
         run: |
-          gradle ":$MODULE:testReleaseUnitTest" ":$MODULE:lintRelease" ":$MODULE:assembleRelease" --no-daemon --stacktrace
+          gradle ":$MODULE:testDebugUnitTest" ":$MODULE:lintRelease" ":$MODULE:assembleRelease" --no-daemon --stacktrace
 
       - name: Verify selected package, version, signer and digest
         env:

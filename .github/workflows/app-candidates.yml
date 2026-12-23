@@ -19,6 +19,7 @@ on:
       - "tools/tests/test_browser_update_policy.py"
       - "tools/tests/test_launcher_contrast.py"
       - "tools/tests/test_podcast_feeds.py"
+      - "tools/_tmp_preflight.py"
       - ".github/workflows/app-candidates.yml"
 
 permissions:
@@ -109,7 +110,11 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          gradle :${{ matrix.module }}:testDebugUnitTest :${{ matrix.module }}:assembleRelease --no-daemon --stacktrace 2>&1 | tee candidate-build.log
+          # One tested build type per module (AGP 9 default): launcher pins
+          # testBuildType=release in its build file; the rest test on debug.
+          unit_test_task=testDebugUnitTest
+          if [ "${{ matrix.module }}" = "launcher" ]; then unit_test_task=testReleaseUnitTest; fi
+          gradle :${{ matrix.module }}:$unit_test_task :${{ matrix.module }}:assembleRelease --no-daemon --stacktrace 2>&1 | tee candidate-build.log
       - name: Inspect actual browser-only APK capabilities
         if: matrix.module == 'launcher' || matrix.module == 'podcast' || matrix.module == 'equalizer'
         shell: bash
@@ -141,7 +146,7 @@ jobs:
           path: |
             ${{ matrix.module }}/build/outputs/apk/release/*.apk
             ${{ matrix.module }}/build/outputs/apk/release/candidate-info.txt
-            ${{ matrix.module }}/build/test-results/testDebugUnitTest/*.xml
+            ${{ matrix.module }}/build/test-results/test*UnitTest/*.xml
             candidate-build.log
             candidate-feeds.log
           if-no-files-found: warn

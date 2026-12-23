@@ -261,16 +261,15 @@ The legacy batch workflow also produces Android App Bundles for `cleaner`, `radi
 Local commands (JDK 17, Android SDK and NDK required):
 
 ```sh
-./gradlew :cleaner:testDebugUnitTest :cleaner:testReleaseUnitTest \
-  :radio:testDebugUnitTest :radio:testReleaseUnitTest \
-  :equalizer:testDebugUnitTest :equalizer:testReleaseUnitTest \
-  :vocalremover:testDebugUnitTest :vocalremover:testReleaseUnitTest
+./gradlew :cleaner:testReleaseUnitTest \
+  :radio:testDebugUnitTest \
+  :equalizer:testDebugUnitTest \
+  :vocalremover:testDebugUnitTest
 
 ./gradlew :cleaner:assembleRelease :radio:assembleRelease \
   :equalizer:assembleRelease :vocalremover:assembleRelease
 
-./gradlew :oorarivippu:testDebugUnitTest :oorarivippu:testReleaseUnitTest \
-  :oorarivippu:lintDebug :oorarivippu:lintRelease :oorarivippu:assembleRelease
+./gradlew :oorarivippu:testReleaseUnitTest :oorarivippu:lintRelease :oorarivippu:assembleRelease
 ```
 
 ## Verified GitHub Releases

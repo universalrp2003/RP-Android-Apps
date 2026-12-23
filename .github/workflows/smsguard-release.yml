@@ -79,7 +79,7 @@ jobs:
       - name: Run unit tests (including local voice integrity checks), release lint & assemble signed release APK
         run: >-
           ./gradlew --no-daemon --stacktrace
-          :smsguard:testReleaseUnitTest
+          :smsguard:testDebugUnitTest
           :smsguard:lintRelease
           :smsguard:assembleRelease
 

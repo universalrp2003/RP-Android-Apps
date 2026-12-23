@@ -56,11 +56,11 @@ jobs:
         run: |
           python3 -m unittest discover -s tools/tests -v
           python3 tools/verify_apps_localization.py
-      - name: Both JVM variants, release lint and signed APK
+      - name: Debug JVM tests, release lint and signed APK
         shell: bash
         run: |
           set -o pipefail
-          gradle :radio:testDebugUnitTest :radio:testReleaseUnitTest :radio:lintRelease :radio:assembleRelease --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/radio-build.log"
+          gradle :radio:testDebugUnitTest :radio:lintRelease :radio:assembleRelease --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/radio-build.log"
       - name: Verify immutable phone-test artifact
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

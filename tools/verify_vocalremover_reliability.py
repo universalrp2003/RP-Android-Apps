@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Require Vocal Remover restart/source-access/export regressions in both Android test variants."""
+"""Require Vocal Remover restart/source-access/export regressions in the debug Android test variant."""
 from pathlib import Path
 import re
 import sys
@@ -26,7 +26,10 @@ def verify_sources() -> None:
 def verify_results() -> list[str]:
     result_root = ROOT / "vocalremover/build/test-results"
     summaries = []
-    for variant in ("Debug", "Release"):
+    # Vocal Remover tests on its tested build type (debug, the AGP 9 default):
+    # only that variant's unit-test task is created now. (Both variants ran
+    # under the retired android.onlyEnableUnitTestForTheTestedBuildType=false opt-out.)
+    for variant in ("Debug",):
         directory = result_root / f"test{variant}UnitTest"
         reports = [ET.parse(path).getroot() for path in sorted(directory.glob("TEST-*.xml"))]
         if not reports:
