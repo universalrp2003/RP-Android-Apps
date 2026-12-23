@@ -95,7 +95,9 @@ The document therefore cannot drift into describing an older repository. Context
       sessions pushing in parallel, a queued run is superseded by any push on any branch, so a commit
       can sit with no full green run and nothing looks red on its own branch. Fix is one line
       (`group: build-apk-${{ github.ref }}`); it raises concurrent runner usage, which is why it is
-      asked rather than done.
+      asked rather than done. **Addressed 23 December 2026:** real runs now queue per
+      `github.ref` (`build-apk-{ref}` in `build-apk.yml`/`tools/ci_scope.py`); skipped runs
+      keep their own per-run groups as before.
       (b) **`:cleaner:testDebugUnitTest` re-downloads one 151 MB Robolectric jar on every run and CI
       caches nothing.** The failures are always the same single artifact —
       `org.robolectric:android-all-instrumented:14-robolectric-10818077-i7` — reported as
@@ -106,7 +108,9 @@ The document therefore cannot drift into describing an older repository. Context
       `@Config`, and `build-apk.yml` has no cache step for `~/.m2/repository/org/robolectric`. Options:
       cache that directory, pre-populate it with `robolectric.dependency.dir` + `robolectric.offline=true`,
       or pin tests to one SDK so a single jar is needed. The 6 failed runs today are 1 mine plus 5 on
-      other branches, whose causes have not been read — do not attribute them to this artifact.
+      other branches, whose causes have not been read — do not attribute them to this artifact. **Addressed 23 December 2026:**
+      `~/.m2/repository/org/robolectric` is cached with `actions/cache` (keyed on
+      `gradle/libs.versions.toml`) in `build-apk.yml` and `weekly-all-modules.yml`.
       (c) **A merge that touches `.github/workflows/` fans out every workflow at once, and Maven Central
       answers with 429.** Merging `main` into this branch (commit `54395716`) brought in its workflow set,
       and the branch push triggered roughly twenty pipelines simultaneously — Shizuku persistence labs,

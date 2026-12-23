@@ -78,6 +78,19 @@ jobs:
           "$sdkmanager" --sdk_root="$sdk_root" --licenses < "$license_answers" >/dev/null
           "$sdkmanager" --sdk_root="$sdk_root" --install "ndk;27.2.12479018"
 
+      # Robolectric downloads its 151 MB android-all jar per SDK level into
+      # ~/.m2 on every run; a Maven blip there fails whole test classes at
+      # once (next-update backlog item (b), 8 December 2026). Cache that
+      # directory; the key follows the version catalog, so a Robolectric
+      # bump re-fetches instead of restoring a stale jar.
+      - name: Cache Robolectric android-all jars
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: |
+            robolectric-
+
       # Every module in settings.gradle.kts, in the same order. --continue keeps
       # later modules building after a failure, so one red module cannot hide
       # the state of the other 24; the job still exits non-zero if any failed.

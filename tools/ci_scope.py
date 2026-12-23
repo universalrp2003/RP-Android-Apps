@@ -212,7 +212,7 @@ def workflow_expression(workflow: str) -> str:
 # the group: it could cancel a publication that is waiting its turn. Value: the group, as a
 # GitHub expression, that a run joins when its job really runs.
 QUEUES: dict[str, str] = {
-    "build-apk.yml": "'build-apk'",
+    "build-apk.yml": "format('build-apk-{0}', github.ref)",
     "expensetracker-release.yml": "'expensetracker-stable-release'",
     "launcher-release.yml": "'launcher-stable-release'",
     "oorarivippu-release.yml": "'oorarivippu-stable-release'",

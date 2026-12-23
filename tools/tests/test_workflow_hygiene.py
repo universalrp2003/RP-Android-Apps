@@ -258,8 +258,10 @@ class WorkflowActionVersionTest(unittest.TestCase):
     # 22 December 2026 when the Dependabot bumps (#392-#395) landed on main.
     # Keep the matching human-readable upstream release in each workflow's inline comment.
     # setup-java v6 disables compiler problem annotations by default, so its input is explicitly
-    # preserved in every invocation below.
+    # preserved in every invocation below. actions/cache v6 pin resolved 23 December 2026 for the
+    # Robolectric android-all jar cache (next-update backlog item (b)).
     PINS = {
+        "actions/cache": {"55cc8345863c7cc4c66a329aec7e433d2d1c52a9"},
         "actions/checkout": {"3d3c42e5aac5ba805825da76410c181273ba90b1"},
         "actions/deploy-pages": {"368f82528645a54fb793d4d04e342629a3f51346"},
         "actions/download-artifact": {"9000827ccba6bdab643e8b6fd33ac0654aef8333"},

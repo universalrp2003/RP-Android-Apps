@@ -109,7 +109,9 @@ permissions:
 
 # A run whose job is skipped (another app's round, or no marker) gets a group of its own.
 # GitHub keeps only one waiting run per group, so a skipped run in the shared queue could
-# cancel a publication that is waiting its turn. Text pinned by tools/tests/test_ci_scope.py.
+# cancel a publication that is waiting its turn. Real runs queue per ref, so a push on
+# one branch can no longer supersede another branch's waiting build (backlog item (a),
+# 8 December 2026). Text pinned by tools/tests/test_ci_scope.py.
 concurrency:
   group: >-
     ${{ (!(contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '-only]')
@@ -128,7 +130,7 @@ concurrency:
     || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-radio')
     || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[vocalremover-')
     || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-vocalremover'))
-    && 'build-apk'
+    && format('build-apk-{0}', github.ref)
     || format('build-apk-skipped-{0}', github.run_id) }}
   cancel-in-progress: false
 
@@ -381,6 +383,19 @@ jobs:
           python3 -c 'import yaml' || python3 -m pip install --target "$RUNNER_TEMP/source-deps" 'PyYAML>=6,<7'
           export PYTHONPATH="$RUNNER_TEMP/source-deps${PYTHONPATH:+:$PYTHONPATH}"
           bash tools/check_repository.sh 2>&1 | tee source-check.log
+
+      # Robolectric downloads its 151 MB android-all jar per SDK level into
+      # ~/.m2 on every run; a Maven blip there fails whole test classes at
+      # once (next-update backlog item (b), 8 December 2026). Cache that
+      # directory; the key follows the version catalog, so a Robolectric
+      # bump re-fetches instead of restoring a stale jar.
+      - name: Cache Robolectric android-all jars
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: |
+            robolectric-
 
       - name: Build the APKs
         run: |
