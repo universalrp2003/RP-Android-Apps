@@ -6,7 +6,7 @@ suite (1,244 tests) green as the gate.
 
 ## Why this exists
 
-There are **107 workflow files** (measured 23 December 2026). The backlog's CI-reliability
+There are **106 workflow files** (measured 23 December 2026; 107 until the Phase 2 pilot below folded the tamil-keyboard debug pair into one). The backlog's CI-reliability
 item (c) records the cost: a merge that touches `.github/workflows/` fans out roughly
 twenty pipelines at once, and Maven Central answers the burst with HTTP 429s that look
 like dependency failures. Item (c) is now addressed by ref-scoping (Phase 0 below);
@@ -15,7 +15,7 @@ smaller and simpler to reason about.
 
 Measured facts that shape any consolidation:
 
-- **69 of 107 workflows are referenced by at least one Python guard** (177 references
+- **69 of 106 workflows are referenced by at least one Python guard** (177 references
   across `tools/tests/` and `tools/*.py`). The cost of merging workflows is mostly
   migrating those guards, not rewriting YAML.
 - `tools/ci_scope.py` load-bears for the marker conventions (`[<app>-only]`,
@@ -23,8 +23,8 @@ Measured facts that shape any consolidation:
   pin workflow names, job `if:` conditions and concurrency text
   (`tools/tests/test_ci_scope.py`). Any rename or merge must migrate those maps in the
   same PR.
-- **22 workflows are frozen historical records** (the 13 `liveguard-3xx` candidates plus
-  exact `promote-*`/`publish-*` one-shots). Their pins are intentionally stale; they are
+- **27 workflows are frozen historical records** (the 13 `liveguard-3xx` candidates, exact
+  `promote-*`/`publish-*` one-shots, and five shipped-version tamil-keyboard candidates — see Phase 2). Their pins are intentionally stale; they are
   evidence, not build entry points. **Do not edit them.**
 - The 9 stable-release workflows stay separate: per-app signing secrets, publication
   serialisation through one global marker queue (so two branches can never publish the
@@ -90,23 +90,29 @@ for the head it was queued for), the scheduled monitors, and the dispatch-only p
 `appdisabler-digest-probe` / `voice-incident`. Applied as one suite-gated PR; each
 added group is two lines plus its comment.
 
-## Proposed Phase 2 — fold per-app candidates (one app per PR)
+## Phase 2 pilot — tamil-keyboard (done 23 December 2026)
 
-29 workflows are per-app candidates, most re-implementing the same
-checkout → JDK → Gradle → sign → upload-artefact shape that `app-candidates.yml`
-already parametrises. Duplication hotspots by file count:
+The pilot's first finding overturns its premise: the eight tamil-keyboard workflows are
+**not** fungible variants of one candidate. They are distinct one-shot verifications:
 
-- **tamil-keyboard: 8 files** (`110-paste`, `111-large-pad`, `112-smart`, `12`,
-  `12-focused`, `15-touch`, `experimental`, `release-candidate`) — natural pilot.
-- **appdisabler: 11 files** across candidate, TV, lab, stock-device and probe families.
-- **radio: 9 files** (candidate, gallery/playback emulators, portrait/catalogue checks,
-  three reference probes).
+- `112-smart` verifies the **current** 1.19 candidate (versionCode 29 in-tree) — live,
+  kept as-is.
+- `110-paste` (1.10), `111-large-pad` (1.11), `12-candidate` (1.2), `12-focused`
+  (retrieves exact prior 1.2/1.3 artefacts) and `15-touch` (1.5) each pin a shipped
+  version's identity, permissions and baseline artefact. Like `liveguard-3xx`, these are
+  historical evidence now: **reclassified frozen, files untouched.**
+- `experimental` and `release-candidate` were a genuinely fungible pair (same shape;
+  debug vs signed-release APK, plus public-upgrade steps). They are folded into
+  **`tamil-keyboard-debug-candidate.yml`**: dispatch-only with a `variant` input
+  (`experimental` | `release`), release-only steps behind `if:`, artifact name/path
+  selected by expression. Their push trigger named deleted branch
+  `arena/30198928-rp-android-apps`, so both were dispatch-only in practice; the fold
+  keeps that shape honestly. No guard or doc referenced either old filename.
 
-Pilot proposal: fold the tamil-keyboard set into one parametrised workflow (app +
-variant inputs), migrate its guards and `ci_scope` entries atomically, and prove it by
-dispatching every variant. Only if the pilot is clean should other apps follow, one app
-per PR. Signing-secret handling must not widen: jobs that do not sign must not receive
-signing secrets in a shared matrix workflow.
+Lesson for later apps (appdisabler ×11, radio ×9): inventory first — most per-app
+candidate files are probably shipped-version records, not live variants, and the
+foldable residue may be small. Signing-secret handling must not widen in any shared
+workflow: jobs that do not sign must not receive signing secrets.
 
 ## Proposed Phase 3 — dispatch-only research (optional, owner picks)
 
@@ -157,7 +163,7 @@ publication queue in `tools/ci_scope.py`, `global` one fixed group for all refs,
 | `vasanthi-release.yml` | P+D | marker-queue | 1 | 3 |
 | `voicenotes-release.yml` | P+D | marker-queue | 1 | 3 |
 
-### Per-app candidates (29)
+### Per-app candidates (23)
 
 | Workflow | Triggers | Concurrency | Jobs | Guard refs |
 |---|---|---|---|---|
@@ -179,14 +185,8 @@ publication queue in `tools/ci_scope.py`, `global` one fixed group for all refs,
 | `speechengine-candidate.yml` | P+D | ref | 1 | 1 |
 | `store-017-candidate.yml` | D | ref | 1 | 1 |
 | `store-027-candidate.yml` | P+D | ref | 1 | 4 |
-| `tamil-keyboard-110-paste-candidate.yml` | P+D | ref | 1 | 0 |
-| `tamil-keyboard-111-large-pad-candidate.yml` | P+D | ref | 1 | 0 |
 | `tamil-keyboard-112-smart-candidate.yml` | P+D | ref | 1 | 1 |
-| `tamil-keyboard-12-candidate.yml` | D | ref | 1 | 0 |
-| `tamil-keyboard-12-focused.yml` | D | ref | 1 | 0 |
-| `tamil-keyboard-15-touch-candidate.yml` | P+D | ref | 1 | 0 |
-| `tamil-keyboard-experimental.yml` | D+P | ref | 1 | 0 |
-| `tamil-keyboard-release-candidate.yml` | D+P | ref | 1 | 0 |
+| `tamil-keyboard-debug-candidate.yml` | D | ref | 1 | 0 |
 | `tamilanstore-preview.yml` | P+D | ref | 1 | 9 |
 | `voiceengine-candidate.yml` | P+D | ref | 1 | 2 |
 | `voicenotes-preview.yml` | P+D | ref | 1 | 4 |
@@ -252,7 +252,7 @@ publication queue in `tools/ci_scope.py`, `global` one fixed group for all refs,
 | `website-usability.yml` | P | ref | 1 | 2 |
 | `weeklymoney-page-fix.yml` | P+D | ref | 1 | 1 |
 
-### Frozen historical — do not edit (22)
+### Frozen historical — do not edit (27)
 
 | Workflow | Triggers | Concurrency | Jobs | Guard refs |
 |---|---|---|---|---|
@@ -278,3 +278,8 @@ publication queue in `tools/ci_scope.py`, `global` one fixed group for all refs,
 | `promote-verified-store-013.yml` | P+D | global | 1 | 0 |
 | `promote-weekly-store-20261116.yml` | P+D | global | 1 | 0 |
 | `publish-tvguard-1-5-1.yml` | P+D | global | 1 | 0 |
+| `tamil-keyboard-110-paste-candidate.yml` | P+D | ref | 1 | 0 |
+| `tamil-keyboard-111-large-pad-candidate.yml` | P+D | ref | 1 | 0 |
+| `tamil-keyboard-12-candidate.yml` | D | ref | 1 | 0 |
+| `tamil-keyboard-12-focused.yml` | D | ref | 1 | 0 |
+| `tamil-keyboard-15-touch-candidate.yml` | P+D | ref | 1 | 0 |

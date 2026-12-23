@@ -1,14 +1,22 @@
-name: Tamil keyboard experimental (no publication)
+name: Tamil keyboard debug candidates (no publication)
 on:
   workflow_dispatch:
-  push:
-    branches: ["arena/30198928-rp-android-apps"]
-    paths: ["tamilkeyboard/**", ".github/workflows/tamil-keyboard-experimental.yml"]
+    inputs:
+      variant:
+        description: experimental = debug APK checks; release = signed release APK + public-upgrade test
+        required: true
+        default: experimental
+        type: choice
+        options: [experimental, release]
 permissions: {contents: read}
-# Ref-scoped queue (23 December 2026, consolidation plan Phase 1): a push supersedes
-# only this workflow's older runs on the same ref, never another branch's.
+# Ref-scoped queue (consolidation plan Phases 1-2): a dispatch supersedes only this
+# workflow's older runs on the same ref, never another branch's. This workflow replaces
+# tamil-keyboard-experimental.yml and tamil-keyboard-release-candidate.yml (folded
+# 23 December 2026, Phase 2 pilot). Their push trigger named a deleted arena branch
+# (arena/30198928-rp-android-apps), so both were dispatch-only in practice and this
+# workflow keeps that shape.
 concurrency:
-  group: tamil-keyboard-experimental-${{ github.ref }}
+  group: tamil-keyboard-debug-candidate-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -28,11 +36,17 @@ jobs:
           keystore-password: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb  # v6 (SHA-pinned)
         with: {gradle-version: '9.3.1'}
-      - name: Test and build debug candidate
+      - name: Test and build keyboard candidate
         shell: bash
         run: |
           set -o pipefail
-          gradle :tamilkeyboard:testDebugUnitTest :tamilkeyboard:assembleDebug :tamilkeyboard:assembleDebugAndroidTest --no-daemon --stacktrace 2>&1 | tee /tmp/keyboard-build.log || {
+          variant="${{ inputs.variant }}"
+          tasks=":tamilkeyboard:testDebugUnitTest :tamilkeyboard:assembleDebug :tamilkeyboard:assembleDebugAndroidTest"
+          if [ "$variant" = release ]; then
+            python3 tamilkeyboard/tools/check_wordlists.py
+            tasks="$tasks :tamilkeyboard:assembleRelease :tamilkeyboard:lintRelease"
+          fi
+          gradle $tasks --no-daemon --stacktrace 2>&1 | tee /tmp/keyboard-build.log || {
             python3 -c 'from pathlib import Path; s="\n".join(x for x in Path("/tmp/keyboard-build.log").read_text(errors="replace").splitlines() if any(k in x.lower() for k in ("error", "failed", "what went wrong", "exception", "could not")))[:11000]; print("::error title=Keyboard build::" + s.replace("%","%25").replace("\n","%0A"))'
             exit 1
           }
@@ -40,18 +54,30 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          variant="${{ inputs.variant }}"
+          if [ "$variant" = release ]; then
+            apk_dir=tamilkeyboard/app/build/outputs/apk/release
+          else
+            apk_dir=tamilkeyboard/app/build/outputs/apk/debug
+          fi
           tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
-          mapfile -t apks < <(find tamilkeyboard/app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -type f)
+          mapfile -t apks < <(find "$apk_dir" -maxdepth 1 -name '*.apk' -type f)
           test "${#apks[@]}" -eq 1
           apk="${apks[0]}"
           "$tools/aapt" dump badging "$apk" | tee /tmp/keyboard-badging.txt
           grep -F "name='com.universalrp.tamilkeyboard.experimental'" /tmp/keyboard-badging.txt
           grep -F "versionCode='11' versionName='1.1'" /tmp/keyboard-badging.txt
+          if [ "$variant" = release ]; then
+            ! grep -Fq "application-debuggable" /tmp/keyboard-badging.txt
+          fi
           grep -F "application-label:'தமிழன் விசைப்பலகை · Tamilan Keyboard'" /tmp/keyboard-badging.txt
           if grep -E 'uses-permission: name=.android.permission.(INTERNET|RECORD_AUDIO|READ_CONTACTS)' /tmp/keyboard-badging.txt; then exit 1; fi
           "$tools/apksigner" verify --print-certs "$apk" > /tmp/keyboard-signature.txt
           grep -iF '7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d' /tmp/keyboard-signature.txt
           sha256sum "$apk"
+          if [ "$variant" = release ]; then
+            echo "::notice title=Keyboard candidate receipt::size=$(stat -c %s "$apk") sha256=$(sha256sum "$apk" | cut -d' ' -f1)"
+          fi
       - name: Enable emulator acceleration
         run: sudo chmod a+rw /dev/kvm && gradle --stop
       - name: Check key rendering on Android 10
@@ -78,9 +104,29 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -memory 1536 -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: python3 tamilkeyboard/tools/ime-smoke.py
+      - name: Download and verify existing public keyboard for upgrade test
+        if: ${{ inputs.variant == 'release' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download tamilan-keyboard-v1.0 --pattern Tamilan-Keyboard-v1.0.apk --dir /tmp --repo "$GITHUB_REPOSITORY"
+          echo 'ae99d430bdd8b89121bf3111ed93404223ec217a4bf645bbf493df5e617e66f2  /tmp/Tamilan-Keyboard-v1.0.apk' | sha256sum -c
+      - name: Exercise signed release APK in an Android editor
+        if: ${{ inputs.variant == 'release' }}
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2 (SHA-pinned)
+        timeout-minutes: 15
+        with:
+          emulator-boot-timeout: 180
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -memory 1536 -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: python3 tamilkeyboard/tools/ime-smoke.py --release
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         with:
-          name: tamil-english-keyboard-debug-experimental
-          path: tamilkeyboard/app/build/outputs/apk/debug/*.apk
+          name: ${{ inputs.variant == 'release' && 'tamilan-keyboard-1.1-signed-release-candidate' || 'tamil-english-keyboard-debug-experimental' }}
+          path: ${{ inputs.variant == 'release' && 'tamilkeyboard/app/build/outputs/apk/release/*.apk' || 'tamilkeyboard/app/build/outputs/apk/debug/*.apk' }}
           if-no-files-found: error
           retention-days: 14
