@@ -3,7 +3,6 @@ import org.gradle.api.JavaVersion
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.configure
-import org.gradle.kotlin.dsl.withType
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension
 
@@ -35,11 +34,10 @@ class RpAndroidApplicationConventionPlugin : Plugin<Project> {
         val signerAvailable = keystore.exists() && !password.isNullOrBlank()
 
         // Built-in Kotlin (AGP 9): AGP registers the kotlin extension
-        // itself, so there is no kotlin-android plugin left to key a
-        // withPlugin block on. configureEach tolerates the registration
-        // timing and fires only on modules that have the extension.
-        project.extensions.withType<KotlinAndroidProjectExtension>().configureEach { ext ->
-            ext.compilerOptions {
+        // itself when the application plugin is applied above, so there
+        // is no kotlin-android plugin left to key a withPlugin on.
+        project.extensions.configure<KotlinAndroidProjectExtension> {
+            compilerOptions {
                 jvmTarget.set(JvmTarget.JVM_17)
             }
         }

@@ -3,7 +3,6 @@ import org.gradle.api.JavaVersion
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.configure
-import org.gradle.kotlin.dsl.withType
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension
 
@@ -23,8 +22,8 @@ class RpAndroidLibraryConventionPlugin : Plugin<Project> {
         project.pluginManager.apply("com.android.library")
 
         // Built-in Kotlin (AGP 9): see RpAndroidApplicationConventionPlugin.
-        project.extensions.withType<KotlinAndroidProjectExtension>().configureEach { ext ->
-            ext.compilerOptions {
+        project.extensions.configure<KotlinAndroidProjectExtension> {
+            compilerOptions {
                 jvmTarget.set(JvmTarget.JVM_17)
             }
         }
