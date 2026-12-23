@@ -24,12 +24,13 @@ bump fails this suite locally instead of on the emulator.
 The release variant then runs the full editor flow against the MINIFIED
 release build using the DEBUG test APK. R8 stripped the R$id class the tests
 reference at runtime, so the flow died with NoClassDefFoundError on its
-second class (23 December 2026) — and renamed the other app classes the
-tests reference by name (FittingKeyButton, KeyLayoutPolicy). Manifest
-components keep their names via AGP's manifest rules. proguard-rules.pro
+second class (23 December 2026) — and renamed the other app classes (and
+manifest-class members) the tests reference by name (FittingKeyButton,
+KeyLayoutPolicy, KeyboardService.restricted). Manifest components keep their
+class names via AGP's manifest rules, but not their members. proguard-rules
 keeps the rest; the third guard class pins the R keep and computes the
-referenced-class set from the test sources, so a new cross-reference fails
-this suite until its keep is added.
+referenced-class and referenced-member sets from the test sources, so a new
+cross-reference fails this suite until its keep is added.
 """
 
 import ast
@@ -141,6 +142,19 @@ def referenced_main_classes():
     return referenced
 
 
+def manifest_classes_with_member_refs():
+    """Manifest classes the lane tests touch beyond a class literal; AGP's
+    manifest rules keep their names but R8 still renames their members."""
+    result = set()
+    for path in lane_test_files():
+        text = path.read_text(encoding="utf-8")
+        for cls in manifest_components():
+            for member in re.findall(r"\b" + re.escape(cls) + r"\.(\w+)", text):
+                if member != "class":
+                    result.add(cls)
+    return result
+
+
 class ReleaseKeepsRForTestApkTest(unittest.TestCase):
 
     def test_r_classes_are_kept_for_the_debug_test_apk(self):
@@ -153,12 +167,18 @@ class ReleaseKeepsReferencedClassesTest(unittest.TestCase):
 
     def test_every_lane_referenced_app_class_is_kept(self):
         rules = PROGUARD_RULES.read_text(encoding="utf-8")
-        # Manifest components keep their names via AGP's manifest rules.
+        # Manifest components keep their class names via AGP's manifest rules.
         required = referenced_main_classes() - manifest_components()
         self.assertTrue(required, "lane tests should reference some app classes")
         for cls in sorted(required):
             self.assertIn(f"-keep class com.universalrp.tamilkeyboard.{cls} {{ *; }}", rules,
                           f"{cls}: add a keep to proguard-rules.pro for the debug test APK")
+
+    def test_manifest_class_members_referenced_by_the_lane_are_kept(self):
+        rules = PROGUARD_RULES.read_text(encoding="utf-8")
+        for cls in sorted(manifest_classes_with_member_refs()):
+            self.assertIn(f"-keepclassmembers class com.universalrp.tamilkeyboard.{cls} {{ *; }}", rules,
+                          f"{cls}: add a keepclassmembers rule to proguard-rules.pro for the debug test APK")
 
 
 if __name__ == "__main__":

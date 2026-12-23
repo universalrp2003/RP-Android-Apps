@@ -42,3 +42,8 @@
 # androidTest sources and fails until every member is kept below.
 -keep class com.universalrp.tamilkeyboard.FittingKeyButton { *; }
 -keep class com.universalrp.tamilkeyboard.KeyLayoutPolicy { *; }
+# Manifest rules keep component class names only; members are still renamed.
+# The lane tests call KeyboardService.restricted(...) by name, so keep the
+# members of any manifest class they reference beyond a class literal
+# (computed from the test sources by test_keyboard_ime_smoke.py).
+-keepclassmembers class com.universalrp.tamilkeyboard.KeyboardService { *; }

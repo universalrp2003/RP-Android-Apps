@@ -39,12 +39,16 @@ def diagnostic_tail():
     commands = (
         ('settings', 'get', 'secure', 'default_input_method'),
         ('ime', 'list', '-s'),
-        ("dumpsys input_method | grep -E 'mCurMethodId|mInputShown|mShowRequested'"),
+        ('dumpsys', 'input_method'),
         ('logcat', '-d', '-s', 'AndroidRuntime:E'),
     )
     for command in commands:
         try:
             out = run('adb', 'shell', *command)
+            if command[0] == 'dumpsys':
+                out = '\n'.join(line for line in out.splitlines()
+                                if 'mCurMethodId' in line or 'mInputShown' in line
+                                or 'mShowRequested' in line) or out[:1500]
         except Exception as exc:  # diagnostics only; the check failure stands
             out = f'<unavailable: {exc}>'
         parts.append(' '.join(command) + ':\n' + out[-1500:])
