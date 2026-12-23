@@ -51,12 +51,13 @@ what the owner chose over dispatch-only labs). A workflow-touching merge still s
 many pipelines; it just can no longer cancel another branch's runs, and stale same-ref
 runs supersede cleanly where groups exist.
 
-## Proposed Phase 1 — groups for the group-less (small, mechanical)
+## Phase 1 — groups for the group-less (done 23 December 2026)
 
-27 workflows have no concurrency group. Most are harmless (dispatch-only probes and
-scheduled gates should stay group-less or global). The push-triggered candidates and
-labs below would gain the standard ref-scoped group so rapid same-branch pushes stop
-piling up stale builds:
+27 workflows had no concurrency group. The 23 push-triggered candidates and labs
+below gained the standard ref-scoped group (`cancel-in-progress: true`), so rapid
+same-branch pushes supersede stale builds instead of piling up; the other four stay
+group-less by design (the `repository-checks` gate, the `monthly-release-health`
+schedule, and two dispatch-only probes):
 
 23 workflows qualify:
 
@@ -85,8 +86,9 @@ piling up stale builds:
 - `website-usability.yml`
 
 Explicitly excluded: `repository-checks.yml` (the PR gate must always run to completion
-for the head it was queued for) and the scheduled monitors. One PR, suite-gated; each
-added group is two lines.
+for the head it was queued for), the scheduled monitors, and the dispatch-only probes
+`appdisabler-digest-probe` / `voice-incident`. Applied as one suite-gated PR; each
+added group is two lines plus its comment.
 
 ## Proposed Phase 2 — fold per-app candidates (one app per PR)
 
@@ -155,7 +157,7 @@ publication queue in `tools/ci_scope.py`, `global` one fixed group for all refs,
 | `vasanthi-release.yml` | P+D | marker-queue | 1 | 3 |
 | `voicenotes-release.yml` | P+D | marker-queue | 1 | 3 |
 
-### Per-app candidates (27)
+### Per-app candidates (29)
 
 | Workflow | Triggers | Concurrency | Jobs | Guard refs |
 |---|---|---|---|---|
@@ -164,7 +166,7 @@ publication queue in `tools/ci_scope.py`, `global` one fixed group for all refs,
 | `app-candidates.yml` | P | ref | 2 | 3 |
 | `appdisabler-candidate.yml` | P+D | ref | 1 | 4 |
 | `battery-voice-candidates.yml` | P+D | ref | 1 | 1 |
-| `dailycollection-candidate.yml` | P+D | none | 2 | 1 |
+| `dailycollection-candidate.yml` | P+D | ref | 2 | 1 |
 | `dailyvault-preview.yml` | P+D | ref | 1 | 2 |
 | `filemanager-candidate.yml` | P+D | ref | 1 | 2 |
 | `kurippu-candidate.yml` | P+D | ref | 1 | 1 |
@@ -181,8 +183,10 @@ publication queue in `tools/ci_scope.py`, `global` one fixed group for all refs,
 | `tamil-keyboard-111-large-pad-candidate.yml` | P+D | ref | 1 | 0 |
 | `tamil-keyboard-112-smart-candidate.yml` | P+D | ref | 1 | 1 |
 | `tamil-keyboard-12-candidate.yml` | D | ref | 1 | 0 |
+| `tamil-keyboard-12-focused.yml` | D | ref | 1 | 0 |
 | `tamil-keyboard-15-touch-candidate.yml` | P+D | ref | 1 | 0 |
-| `tamil-keyboard-release-candidate.yml` | D+P | none | 1 | 0 |
+| `tamil-keyboard-experimental.yml` | D+P | ref | 1 | 0 |
+| `tamil-keyboard-release-candidate.yml` | D+P | ref | 1 | 0 |
 | `tamilanstore-preview.yml` | P+D | ref | 1 | 9 |
 | `voiceengine-candidate.yml` | P+D | ref | 1 | 2 |
 | `voicenotes-preview.yml` | P+D | ref | 1 | 4 |
@@ -209,39 +213,44 @@ publication queue in `tools/ci_scope.py`, `global` one fixed group for all refs,
 | `secret-message-relay.yml` | P+D | ref | 2 | 2 |
 | `secret-message-wifi-test.yml` | P+D | ref | 2 | 6 |
 
-### Labs / probes / research (21)
+### Labs / probes / research (24)
 
 | Workflow | Triggers | Concurrency | Jobs | Guard refs |
 |---|---|---|---|---|
-| `animal-geo-research.yml` | P+D | none | 1 | 0 |
-| `appdisabler-candidate-digest-probe.yml` | D+P | none | 1 | 1 |
+| `animal-geo-research.yml` | P+D | ref | 1 | 0 |
+| `appdisabler-candidate-digest-probe.yml` | D+P | ref | 1 | 1 |
 | `appdisabler-digest-probe.yml` | D | none | 1 | 0 |
 | `appdisabler-persistence-lab.yml` | D+P | ref | 1 | 1 |
-| `appdisabler-phone-fixture.yml` | D+P | none | 1 | 3 |
+| `appdisabler-phone-fixture.yml` | D+P | ref | 1 | 3 |
 | `appdisabler-shizuku-persistence-lab.yml` | D+P | ref | 1 | 1 |
-| `appdisabler-stock-emulator.yml` | P+D | none | 1 | 1 |
-| `appdisabler-suspension-research.yml` | D+P | none | 1 | 1 |
-| `kurippu-upgrade-check.yml` | P+D | none | 1 | 0 |
+| `appdisabler-stock-disable-cycle.yml` | P+D | ref | 1 | 1 |
+| `appdisabler-stock-emulator.yml` | P+D | ref | 1 | 1 |
+| `appdisabler-suspension-research.yml` | D+P | ref | 1 | 1 |
+| `kurippu-upgrade-check.yml` | P+D | ref | 1 | 0 |
 | `liveguard-candidate-upgrade-check.yml` | D+P | ref | 1 | 0 |
-| `liveguard-news-source-check.yml` | P+D | none | 1 | 1 |
-| `oor-live-probe.yml` | P+D | none | 1 | 1 |
-| `phone-download-storage-check.yml` | P+D | none | 1 | 1 |
-| `radio-catalogue-audit.yml` | P+D | none | 1 | 2 |
+| `liveguard-news-source-check.yml` | P+D | ref | 1 | 1 |
+| `oor-live-probe.yml` | P+D | ref | 1 | 1 |
+| `phone-download-storage-check.yml` | P+D | ref | 1 | 1 |
+| `radio-catalogue-audit.yml` | P+D | ref | 1 | 2 |
 | `radio-gallery-check.yml` | P+D | ref | 1 | 0 |
-| `radio-gallery-emulator.yml` | P+D | none | 1 | 0 |
-| `radio-playback-emulator.yml` | P+D | none | 1 | 0 |
-| `radio-portrait-check.yml` | P+D | none | 1 | 0 |
-| `radio-reference-probe.yml` | D+P | none | 1 | 0 |
+| `radio-gallery-emulator.yml` | P+D | ref | 1 | 0 |
+| `radio-playback-emulator.yml` | P+D | ref | 1 | 0 |
+| `radio-portrait-check.yml` | P+D | ref | 1 | 0 |
+| `radio-reference-directory.yml` | D+P | ref | 2 | 0 |
+| `radio-reference-probe.yml` | D+P | ref | 1 | 0 |
+| `radio-reference-source.yml` | P+D | ref | 4 | 0 |
 | `voice-incident.yml` | D | none | 1 | 0 |
 | `voiceengine-audition.yml` | P+D | ref | 1 | 1 |
 
-### Site (3)
+### Site (5)
 
 | Workflow | Triggers | Concurrency | Jobs | Guard refs |
 |---|---|---|---|---|
-| `kurippu-pages-upgrade.yml` | P+D | none | 1 | 0 |
+| `kurippu-pages-upgrade.yml` | P+D | ref | 1 | 0 |
+| `kurippu-settings-upgrade.yml` | P+D | ref | 1 | 0 |
 | `pages.yml` | P+D | global | 2 | 20 |
-| `website-usability.yml` | P | none | 1 | 2 |
+| `website-usability.yml` | P | ref | 1 | 2 |
+| `weeklymoney-page-fix.yml` | P+D | ref | 1 | 1 |
 
 ### Frozen historical — do not edit (22)
 

@@ -6,6 +6,12 @@ on:
     paths: ["tools/radio_reference/candidates-thirteenth.json", "tools/radio_reference/probe_candidates.py", ".github/workflows/radio-reference-probe.yml"]
 permissions:
   contents: read
+# Ref-scoped queue (23 December 2026, consolidation plan Phase 1): a push supersedes
+# only this workflow's older runs on the same ref, never another branch's.
+concurrency:
+  group: radio-reference-probe-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   probe:
     runs-on: ubuntu-24.04

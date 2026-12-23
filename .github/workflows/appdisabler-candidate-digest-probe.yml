@@ -7,6 +7,12 @@ on:
 permissions:
   actions: read
   contents: read
+# Ref-scoped queue (23 December 2026, consolidation plan Phase 1): a push supersedes
+# only this workflow's older runs on the same ref, never another branch's.
+concurrency:
+  group: appdisabler-candidate-digest-probe-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   digest:
     runs-on: ubuntu-latest
