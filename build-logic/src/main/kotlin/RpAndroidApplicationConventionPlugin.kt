@@ -3,8 +3,9 @@ import org.gradle.api.JavaVersion
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.configure
+import org.gradle.kotlin.dsl.withType
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
+import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension
 
 /**
  * The shared Android application conventions for every RP Ideas module:
@@ -37,11 +38,9 @@ class RpAndroidApplicationConventionPlugin : Plugin<Project> {
         // itself, so there is no kotlin-android plugin left to key a
         // withPlugin block on. configureEach tolerates the registration
         // timing and fires only on modules that have the extension.
-        project.extensions.withType(KotlinProjectExtension::class.java).configureEach { ext ->
-            with(ext) {
-                compilerOptions {
-                    jvmTarget.set(JvmTarget.JVM_17)
-                }
+        project.extensions.withType<KotlinAndroidProjectExtension>().configureEach { ext ->
+            ext.compilerOptions {
+                jvmTarget.set(JvmTarget.JVM_17)
             }
         }
 
