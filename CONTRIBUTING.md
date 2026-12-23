@@ -56,7 +56,7 @@ The published Secret Message app is built from `secretmessage/wifi-test/`, which
 Gradle module in this root — it has its own workflows.
 
 `shared/src/main/java` is not a Gradle module. Each app adds it with
-`sourceSets.getByName("main").java.srcDir(rootProject.file("shared/src/main/java"))`, so a change
+`sourceSets.getByName("main").kotlin.directories.add(rootProject.file("shared/src/main/java").absolutePath)`, so a change
 there affects every app that includes it.
 
 ## Build and test

@@ -300,7 +300,7 @@ android {
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
-    sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("generated/sherpa-jni").get().asFile)
+    sourceSets.getByName("main").jniLibs.directories.add(layout.buildDirectory.dir("generated/sherpa-jni").get().asFile.absolutePath)
 
     packaging {
         jniLibs { useLegacyPackaging = true }

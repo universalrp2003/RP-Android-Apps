@@ -14,9 +14,9 @@ android {
         buildConfigField("boolean", "IS_SAMPLE", sampleBuild.toString())
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
-    sourceSets.getByName("main").kotlin.srcDir("../core/src/main/kotlin")
-    sourceSets.getByName("test").kotlin.srcDir("../core/src/test/kotlin")
-    sourceSets.getByName("androidTest").assets.srcDir("../samples")
+    sourceSets.getByName("main").kotlin.directories.add("../core/src/main/kotlin")
+    sourceSets.getByName("test").kotlin.directories.add("../core/src/test/kotlin")
+    sourceSets.getByName("androidTest").assets.directories.add("../samples")
     testOptions.unitTests.all { it.systemProperty("weeklymoney.samples", rootProject.file("weeklymoney/samples").absolutePath) }
     buildFeatures { compose = true; buildConfig = true }
     buildTypes {
