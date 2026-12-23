@@ -27,10 +27,34 @@ EXPECTED_TESTS = {
 }
 
 
+def diagnostic_tail():
+    """Best-effort device state for a failed check; never mask the failure.
+
+    Separates the three ways an editor test can fail before its first
+    assertion: the wrong IME is current (enable/set failed silently — adb
+    shell ime exits 0 either way), our IME crashed on bind (logcat), or our
+    IME is current but its window is not shown (mInputShown).
+    """
+    parts = []
+    commands = (
+        ('settings', 'get', 'secure', 'default_input_method'),
+        ('ime', 'list', '-s'),
+        ("dumpsys input_method | grep -E 'mCurMethodId|mInputShown|mShowRequested'"),
+        ('logcat', '-d', '-s', 'AndroidRuntime:E'),
+    )
+    for command in commands:
+        try:
+            out = run('adb', 'shell', *command)
+        except Exception as exc:  # diagnostics only; the check failure stands
+            out = f'<unavailable: {exc}>'
+        parts.append(' '.join(command) + ':\n' + out[-3000:])
+    return '\n' + '\n'.join(parts)
+
+
 def require_ok(result, expected, label):
     match = re.search(r'OK \((\d+) tests?\)', result)
     if match is None or int(match.group(1)) != expected:
-        raise RuntimeError(f'{label} failed: ' + result)
+        raise RuntimeError(f'{label} failed: ' + result + diagnostic_tail())
 
 
 try:
