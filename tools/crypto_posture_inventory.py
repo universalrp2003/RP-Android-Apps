@@ -179,11 +179,11 @@ USER_CONTENT = {
     "speech.platform.bing.com": "Shared neural speech engine: announcement text for apps using cloud speech. SMS Guard now uses local speech.",
     "cloudflare-dns.com": "SMS Guard: link hostname sent for DNS-over-HTTPS existence checks.",
     "dns.google": "SMS Guard: link hostname sent for fallback DNS-over-HTTPS existence checks.",
-    "openrouter.ai": "Live Guard custom AI provider; prompt content leaves the device.",
-    "api.groq.com": "Live Guard custom AI provider; prompt content leaves the device.",
-    "api.openai.com": "Live Guard custom AI provider; prompt content leaves the device.",
-    "generativelanguage.googleapis.com": "Live Guard custom AI provider; prompt content leaves the device.",
-    "integrate.api.nvidia.com": "Live Guard custom AI provider; prompt content leaves the device.",
+    "openrouter.ai": "Live Guard custom AI provider; prompt content leaves the device. Named in PRIVACY.md (Live Guard built-in AI providers).",
+    "api.groq.com": "Live Guard custom AI provider; prompt content leaves the device. Named in PRIVACY.md (Live Guard built-in AI providers).",
+    "api.openai.com": "Live Guard custom AI provider; prompt content leaves the device. Named in PRIVACY.md (Live Guard built-in AI providers).",
+    "generativelanguage.googleapis.com": "Live Guard custom AI provider; prompt content leaves the device. Named in PRIVACY.md (Live Guard built-in AI providers).",
+    "integrate.api.nvidia.com": "Live Guard custom AI provider; prompt content leaves the device. Named in PRIVACY.md (Live Guard built-in AI providers).",
     "pollinations.ai": "Live Guard custom AI provider; prompt content leaves the device.",
     "text.pollinations.ai": "Live Guard custom AI provider chat-completions endpoint; prompt content "
         "leaves the device.",
@@ -191,15 +191,15 @@ USER_CONTENT = {
         "prompt content leaves the device.",
     "oai.endpoints.kepler.ai.cloud.ovh.net": "Live Guard custom AI provider OpenAI-compatible endpoint; "
         "prompt content leaves the device.",
-    "api.duckduckgo.com": "Live Guard web lookup: the user's query text is sent as a URL parameter.",
-    "html.duckduckgo.com": "Live Guard web lookup: the user's query text is sent as a URL parameter.",
+    "api.duckduckgo.com": "Live Guard web lookup: the user's query text is sent as a URL parameter. Named in PRIVACY.md (Live Guard web lookup).",
+    "html.duckduckgo.com": "Live Guard web lookup: the user's query text is sent as a URL parameter. Named in PRIVACY.md (Live Guard web lookup).",
     "secretmessage-relay.universalrp2003.workers.dev": "Secret Message / Phone to Phone test relay "
         "(wss). It cannot read MLS application messages but sees IP addresses, connection times and "
-        "volume; documented in README.md and docs/secret-message-security-design.md.",
+        "volume; documented in README.md and docs/secret-message-security-design.md. Named in PRIVACY.md (Secret Message).",
     "standard.relay.metered.ca": "Phone-to-Phone Wi-Fi test's shipped TURN defaults. A TURN relay is "
         "not metadata the way a STUN server is: when the peers cannot connect directly it forwards the "
         "call's own media, and it is used with a username and password. Any relay the user pastes "
-        "instead of these examples cannot be inventoried from source, and no tier entry can describe them.",
+        "instead of these examples cannot be inventoried from source, and no tier entry can describe them. Named in PRIVACY.md (Secret Message: optional TURN relay).",
     "safebrowsing.googleapis.com": "SMS Guard link scanner: hostnames and URLs from the user's SMS are "
         "sent to Google Safe Browsing with an API key. Disclosed in PRIVACY.md.",
     "security.cloudflare-dns.com": "SMS Guard link scanner: SMS link hostnames are resolved through "
@@ -231,9 +231,9 @@ CREDENTIAL_OR_LOCATION = {
     "api.open-meteo.com": "Open-Meteo forecast fallback: coordinates in the query.",
     "geocoding-api.open-meteo.com": "Open-Meteo geocoding: a user-entered place or PIN string.",
     "nominatim.openstreetmap.org": "OpenStreetMap Nominatim reverse geocoding: latitude and longitude "
-        "in the query. PRIVACY.md describes geocoding as a category but does not name this host.",
+        "in the query. Named in PRIVACY.md (shared rain reverse geocoding).",
     "api.bigdatacloud.net": "BigDataCloud reverse geocoding: latitude and longitude in the query. "
-        "PRIVACY.md does not name this host.",
+        "Named in PRIVACY.md (shared rain reverse geocoding).",
     "api.postalpincode.in": "Public India Post PIN directory: a 6-digit PIN entered by the user.",
     "api.github.com": "Release metadata lookups; CI tokens belong to tooling, not to the apps.",
     "oor-family-relay.universalrp2003.workers.dev": "Oor Arivippu family-sharing relay (a Cloudflare "
@@ -345,7 +345,7 @@ PUBLIC_DATA = {
 USER_QUERY_HANDOFF = {
     "www.google.com": "Two handoffs. Animal Sounds opens image search for a species name the user "
         "picked (q=<species>, tbm=isch); System App Disabler opens web search for the app the user is "
-        "investigating (udm=50&q=<query>). The query text is visible to the browser and to Google.",
+        "investigating (udm=50&q=<query>). The query text is visible to the browser and to Google. Named in PRIVACY.md (Animal Sounds, System App Disabler).",
 }
 
 # Hosts that a user-facing "official page / website" constant may legitimately point at, by vendor.
@@ -793,6 +793,17 @@ def render(fresh: dict) -> str:
 
     endpoints = fresh["endpoints"]
     unnamed = fresh["endpoints_not_named_in_privacy_md"]
+    open_issues = []
+    if fresh["sensitive_privacy_gap_hosts"]:
+        open_issues.append({
+            "id": "sensitive-hosts-not-named-in-privacy-md",
+            "hosts": fresh["sensitive_privacy_gap_hosts"],
+            "what": f"{len(fresh['sensitive_privacy_gap_hosts'])} sensitive-tier endpoints are not "
+                "named by hostname in PRIVACY.md. The document may describe them as a category; "
+                "this issue only says the hostname is absent.",
+            "owner_decision": "Decide per host whether naming it helps the reader. Shrinking this "
+                "list is always allowed.",
+        })
     document = {
         "_comment": "Machine-derived cryptographic posture inventory. Regenerate with "
                     "python3 tools/crypto_posture_inventory.py --write; "
@@ -865,18 +876,31 @@ def render(fresh: dict) -> str:
                     "So the allow-list now refuses to accept a non-vendor domain without recorded "
                     "evidence, which turns this class of finding into a rule instead of an opinion.",
             },
-        ],
-        "open_issues": [
             {
                 "id": "sensitive-hosts-not-named-in-privacy-md",
-                "hosts": fresh["sensitive_privacy_gap_hosts"],
-                "what": f"{len(fresh['sensitive_privacy_gap_hosts'])} sensitive-tier endpoints are not "
-                    "named by hostname in PRIVACY.md. The document may describe them as a category; "
-                    "this issue only says the hostname is absent.",
-                "owner_decision": "Decide per host whether naming it helps the reader. Shrinking this "
-                    "list is always allowed.",
+                "raised": "2026-12-08 by this gate (docs/investigations/2026-12-08-ai-news-screening.md)",
+                "resolved": "2026-12-23: all twelve hosts named in PRIVACY.md; the gap list is empty",
+                "conclusion": "api.bigdatacloud.net, api.duckduckgo.com, api.groq.com, api.openai.com, "
+                    "generativelanguage.googleapis.com, html.duckduckgo.com, integrate.api.nvidia.com, "
+                    "nominatim.openstreetmap.org, openrouter.ai, "
+                    "secretmessage-relay.universalrp2003.workers.dev, standard.relay.metered.ca and "
+                    "www.google.com are now named in PRIVACY.md where their data flows are described: "
+                    "Live Guard (built-in AI providers, DuckDuckGo lookups, shared rain reverse "
+                    "geocoding), Secret Message (relay, STUN, optional TURN), Animal Sounds and "
+                    "System App Disabler (browser search handoffs). Descriptions already present as "
+                    "categories were kept; only the naming was added.",
+                "evidence": [
+                    "PRIVACY.md: Live Guard Optional AI bullet names the five built-in provider hosts",
+                    "cleaner/src/main/java/com/universalrp/cleansweep/ai/AiConfig.kt (GEMINI/NVIDIA/OPENROUTER/GROQ/OPENAI presets, user-supplied keys)",
+                    "cleaner/src/main/java/com/universalrp/cleansweep/ai/WebLookup.kt (api.duckduckgo.com instant answers, html.duckduckgo.com search)",
+                    "shared/src/main/java/com/universalrp/weather/WeatherPlaceResolver.kt (Nominatim layer 2, BigDataCloud layer 3 reverse geocoding)",
+                    "secretmessage/relay/README.md (what the relay can and cannot see; stores nothing)",
+                    "secretmessage/wifi-test RelayLink.kt RELAY_URL; DirectTurnConfig.kt (Metered Open Relay hosts only, credentials encrypted at rest); ConnectionDiagram.kt STUN_SERVERS",
+                    "animalvoice MainActivity image-search confirmation dialog; appdisabler MainActivity web-search buttons (www.google.com)",
+                ],
             },
         ],
+        "open_issues": open_issues,
         "decisions_open": [
             "Document classical-only TLS honestly, or bundle conscrypt-android behind a scoped provider "
             "for the two long-life paths, or wait for the platform flag. Owner decision.",
