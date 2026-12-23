@@ -36,6 +36,21 @@ def stage():
     facts['endpoints']['github.com'] += 2
     facts['endpoints']['universalrp2003.github.io'] += 4
     inventory.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n')
+    # Two source guards derive their expected module sets from settings.gradle.kts, so
+    # the staged delta must cover them too (both began failing on the staged tree when
+    # they were added after this script): ci_scope.APP_FOLDERS vs build-apk's
+    # paths-ignore folders, and the weekly workflow's task list vs the module list.
+    def patch(path, anchor, replacement):
+        text = path.read_text()
+        if text.count(anchor) != 1:
+            raise ValueError(f'Unexpected anchor in {path}: {anchor!r}')
+        path.write_text(text.replace(anchor, replacement))
+
+    patch(Path('tools/ci_scope.py'), '"cleaner", "dailyvault"', '"cleaner", "dailycollection", "dailyvault"')
+    patch(Path('.github/workflows/build-apk.yml'), '      - "dailyvault/**"\n', '      - "dailyvault/**"\n      - "dailycollection/**"\n')
+    patch(Path('.github/workflows/weekly-all-modules.yml'),
+          ':dailyvault:testDebugUnitTest :dailyvault:assembleDebug \\',
+          ':dailyvault:testDebugUnitTest :dailyvault:assembleDebug :dailycollection:testDebugUnitTest :dailycollection:assembleDebug \\')
 
 
 if __name__ == '__main__':
