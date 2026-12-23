@@ -19,6 +19,7 @@ on:
       - "tools/tests/test_browser_update_policy.py"
       - "tools/tests/test_launcher_contrast.py"
       - "tools/tests/test_podcast_feeds.py"
+      - "tools/_tmp_preflight.py"
       - ".github/workflows/app-candidates.yml"
 
 permissions:

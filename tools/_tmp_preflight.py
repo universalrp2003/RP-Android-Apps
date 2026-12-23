@@ -130,7 +130,20 @@ settings = (ROOT / "settings.gradle.kts").read_text(encoding="utf-8")
 if 'include(":%s")' % MODULE not in settings:
     bad("settings.gradle.kts does not include :%s" % MODULE)
 build_apk = (ROOT / ".github" / "workflows" / "build-apk.yml").read_text(encoding="utf-8")
-for task in [":%s:testDebugUnitTest" % MODULE, ":%s:assembleRelease" % MODULE]:
+# The unit-test task build-apk must run is the module's tested build type
+# (AGP 9 creates unit-test tasks only for it): release for modules pinning
+# testBuildType=release, debug for the rest.
+tested_variant = "debug"
+module_gradle_path = ROOT / MODULE / "build.gradle.kts"
+if module_gradle_path.is_file():
+    module_gradle = module_gradle_path.read_text(encoding="utf-8")
+    variant_match = (
+        re.search(r'testBuildType\s*=\s*"(release|debug)"', module_gradle)
+        or re.search(r'testBuildType[^\n]*:\?\s*"(release|debug)"', module_gradle)
+    )
+    if variant_match:
+        tested_variant = variant_match.group(1)
+for task in [":%s:test%sUnitTest" % (MODULE, tested_variant.capitalize()), ":%s:assembleRelease" % MODULE]:
     if task not in build_apk:
         bad("build-apk.yml does not run %s" % task)
 
