@@ -1,23 +1,5 @@
 name: Ramesh Radio station gallery verification (no publication)
 on:
-  push:
-    branches: ["arena/30198928-rp-android-apps"]
-    paths:
-      - "radio/src/main/assets/stations_seed.json"
-      - "radio/src/main/java/com/universalrp/tamilnadufm/MainViewModel.kt"
-      - "radio/src/main/java/com/universalrp/tamilnadufm/data/ArtistSearchAliases.kt"
-      - "radio/src/main/java/com/universalrp/tamilnadufm/data/StationSearch.kt"
-      - "radio/src/main/java/com/universalrp/tamilnadufm/data/RadioStation.kt"
-      - "radio/src/test/java/com/universalrp/tamilnadufm/data/StationSearchTest.kt"
-      - "radio/src/test/java/com/universalrp/tamilnadufm/data/ArtistSearchAliasesTest.kt"
-      - "tools/tests/test_radio_reference_catalogue.py"
-      - "radio/src/main/java/com/universalrp/tamilnadufm/ui/Components.kt"
-      - "radio/src/main/java/com/universalrp/tamilnadufm/ui/StationsScreens.kt"
-      - "radio/src/main/java/com/universalrp/tamilnadufm/ui/StationGridLayout.kt"
-      - "radio/src/main/java/com/universalrp/tamilnadufm/ui/ArtistBrowse.kt"
-      - "radio/src/test/java/com/universalrp/tamilnadufm/ui/ArtistBrowseTest.kt"
-      - "radio/src/test/java/com/universalrp/tamilnadufm/ui/StationGridLayoutTest.kt"
-      - ".github/workflows/radio-gallery-check.yml"
   workflow_dispatch:
 permissions:
   contents: read

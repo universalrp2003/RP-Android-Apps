@@ -2,11 +2,6 @@ name: System App Disabler stock emulator smoke
 
 # This runs the already-built candidate, never a rebuilt APK or a release publisher.
 on:
-  push:
-    branches: ['arena/**']
-    paths:
-      - '.github/workflows/appdisabler-stock-emulator.yml'
-      - 'tools/appdisabler-emulator-candidate-smoke.sh'
   workflow_dispatch:
 
 permissions:

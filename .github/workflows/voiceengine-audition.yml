@@ -1,8 +1,5 @@
 name: RP Voice Engine voice research auditions
 on:
-  push:
-    branches: ["arena/**"]
-    paths: [".github/workflows/voiceengine-audition.yml", "tools/voiceengine_voice_audition.py"]
   workflow_dispatch:
 permissions:
   contents: read

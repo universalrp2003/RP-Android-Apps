@@ -1,11 +1,6 @@
 name: App Disabler suspension research
 on:
   workflow_dispatch:
-  push:
-    branches: ['arena/**']
-    paths:
-      - '.github/workflows/appdisabler-suspension-research.yml'
-      - 'tools/appdisabler-suspension-research.py'
 permissions:
   contents: read
 # Ref-scoped queue (23 December 2026, consolidation plan Phase 1): a push supersedes
