@@ -923,8 +923,10 @@ def render(fresh: dict) -> str:
         ],
         "open_issues": open_issues,
         "decisions_open": [
-            "Secret Message: when the documented libcrux-kem 0.0.9 gate clears upstream, decide whether a "
-            "hybrid post-quantum MLS suite is worth enabling. Do not patch crypto dependencies locally.",
+            "Secret Message: the documented upstream gate has cleared \u2014 libcrux-kem 0.0.12 (9 Dec 2026), "
+            "hpke-rs 0.8.3 (17 Dec 2026) and OpenMLS 0.10.0 (22 Dec 2026) all carry post-quantum suites "
+            "behind still-draft-named features. Decide whether a hybrid post-quantum MLS suite is worth "
+            "enabling. Do not patch crypto dependencies locally.",
             "Release signing key agility: what happens to pinned digests between now and the NIST 2030 "
             "deprecation / 2035 disallowance dates.",
         ],
