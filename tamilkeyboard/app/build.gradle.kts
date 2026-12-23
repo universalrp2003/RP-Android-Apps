@@ -1,6 +1,9 @@
 plugins { alias(libs.plugins.rp.application) } // Shared conventions: build-logic/
 android {
     namespace = "com.universalrp.tamilkeyboard"
+    // Pure-Java module: opt out of AGP built-in Kotlin (no Kotlin sources,
+    // no implicit kotlin-stdlib dependency) per the AGP 9 migration guide.
+    enableKotlin = false
     defaultConfig {
         applicationId = "com.universalrp.tamilkeyboard.experimental"
         versionCode = 29

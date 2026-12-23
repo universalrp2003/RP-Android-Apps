@@ -33,11 +33,12 @@ class RpAndroidApplicationConventionPlugin : Plugin<Project> {
         val password = System.getenv("RP_RELEASE_KEYSTORE_PASSWORD")
         val signerAvailable = keystore.exists() && !password.isNullOrBlank()
 
-        project.pluginManager.withPlugin("org.jetbrains.kotlin.android") {
-            project.extensions.configure<KotlinAndroidProjectExtension> {
-                compilerOptions {
-                    jvmTarget.set(JvmTarget.JVM_17)
-                }
+        // Built-in Kotlin (AGP 9): AGP registers the kotlin extension
+        // itself when the application plugin is applied above, so there
+        // is no kotlin-android plugin left to key a withPlugin on.
+        project.extensions.configure<KotlinAndroidProjectExtension> {
+            compilerOptions {
+                jvmTarget.set(JvmTarget.JVM_17)
             }
         }
 

@@ -1,7 +1,6 @@
 plugins {
     // Shared SDK/lint/signing conventions live in build-logic (rp.android.application).
     alias(libs.plugins.rp.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 }
 

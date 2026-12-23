@@ -1,6 +1,5 @@
 plugins {
     alias(libs.plugins.rp.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 }
 
@@ -61,7 +60,6 @@ android {
     }
 
     buildFeatures { compose = true }
-    composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
 
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
 

@@ -1,7 +1,6 @@
 // Ramesh Radio (Tamilnadu FM Radio) - online Tamil FM + world news + local audio + 10-band EQ.
 plugins {
     alias(libs.plugins.rp.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 }
 

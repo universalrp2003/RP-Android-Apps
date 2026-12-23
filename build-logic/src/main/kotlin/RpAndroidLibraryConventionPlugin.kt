@@ -21,11 +21,10 @@ class RpAndroidLibraryConventionPlugin : Plugin<Project> {
     override fun apply(project: Project) {
         project.pluginManager.apply("com.android.library")
 
-        project.pluginManager.withPlugin("org.jetbrains.kotlin.android") {
-            project.extensions.configure<KotlinAndroidProjectExtension> {
-                compilerOptions {
-                    jvmTarget.set(JvmTarget.JVM_17)
-                }
+        // Built-in Kotlin (AGP 9): see RpAndroidApplicationConventionPlugin.
+        project.extensions.configure<KotlinAndroidProjectExtension> {
+            compilerOptions {
+                jvmTarget.set(JvmTarget.JVM_17)
             }
         }
 

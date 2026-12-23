@@ -1,7 +1,6 @@
 import java.security.MessageDigest
 plugins {
     alias(libs.plugins.rp.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 }
 

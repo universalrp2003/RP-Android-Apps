@@ -1,7 +1,6 @@
 plugins {
     // Shared SDK/lint conventions live in build-logic (rp.android.library).
     alias(libs.plugins.rp.library)
-    alias(libs.plugins.kotlin.android)
 }
 
 // The neural-voice engine package (com.universalrp.voice), split out of
