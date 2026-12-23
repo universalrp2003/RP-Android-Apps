@@ -28,7 +28,7 @@
     `len(EXPECTED)` stays 94 because the fix added cases to an existing suite, not a new one.
     (`test_liveguard_294_serving_signal.py` and `test_liveguard_300_publication_boundary.py` read the
     same table for their own historical pins and were checked unchanged.)
-  - **Status: source change only.** `versionName`/`versionCode` stay `3.14`/`119` deliberately — shipping this needs a Live Guard 3.15 candidate, the owner's phone test, and the usual pins. It is not published and not on any phone. No CHANGELOG entry, because nothing was published.
+  - **Status: shipped in Live Guard 3.15 — provenance verified 23 December 2026.** The fix (commit `df2542ec`, 8 December 2026) reached the public release the next day: Live Guard 3.15 (code 120, commit `09a46688` "the candidate for everything since 3.14") was published 2026-12-09 16:41Z by Build APK runs `48344541849`/`48344548751` at that commit. The same tree checks hold at the 3.19 publish commit `aaafa9aa` (Build APK run `48953764115`, 2026-12-12) and at the current 3.21 candidate commit `83497c8e` (Build APK run `50252964490` → publish run `50258309302`, 2026-12-18): expected `versionName`, the `[xX]`-accepting `ENTITY_PATTERN`, the new `NewsPolicyTest` cases, and `df2542ec` an ancestor throughout. The tree's current version is the public 3.21 (code 126), so nothing is pending. Method note: the build commits' trees were inspected directly and matched to the publishing runs and asset timestamps; the published APK bytes were not downloaded (this sandbox cannot reach the release-asset host), so the proof is source-tree-at-build-commit, by the usual checkout-HEAD mechanics.
 
 ## Queued 8 December 2026 from the AI-news screening — inventory is now a CI gate
 
@@ -145,7 +145,7 @@ The document therefore cannot drift into describing an older repository. Context
       OpenMLS 0.9.0 blocker clears upstream, decide whether a hybrid suite is worth enabling;
       `mls-rs`' AWS-LC provider marks post-quantum suites experimental and they stay disabled. Keep the
       "never patch cryptographic dependencies locally" rule intact.
-- [ ] **Live Guard 3.15 candidate for the entity-decode fix above** — build, owner phone test, then the
+- [x] **Live Guard 3.15 candidate for the entity-decode fix above — done 9 December 2026, verified 23 December 2026.** Live Guard 3.15 (code 120, commit `09a46688`) was published the day after the fix landed (Build APK runs `48344541849`/`48344548751`, asset `CleanSweep-v3.15.apk` created 2026-12-09T16:41:21Z); see the provenance note under the entity-decode item above. The fix is present in every public release since, including current 3.21 — no separate candidate or pin work remains.
       usual pins (`verify_live_three_releases.py` receipt + historical tag in the same PR).
 
 ## Queued for the next Tamilan Store build — DONE and PUBLISHED as Store 0.17 (bundled with Vasanthi AI 1.1.6, 24 November 2026)
