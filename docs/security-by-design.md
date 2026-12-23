@@ -52,7 +52,7 @@ A dedicated detector/guard model may be useful for a demonstrated threat, but is
 
 ### 6. Apply ordinary Android/application security too
 
-- Use relevant MASVS categories: minimal/contextual permissions, non-exported components by default, validated incoming intents/deep links/content URIs, scoped file sharing, secure storage/backup design, vetted cryptography and Keystore usage, TLS and justified network endpoints.
+- Use relevant MASVS categories: minimal/contextual permissions, non-exported components by default, validated incoming intents/deep links/content URIs, scoped file sharing, secure storage/backup design, vetted cryptography and Keystore usage, TLS and justified network endpoints. The generated record of endpoints and TLS posture is `docs/crypto-posture-inventory.json` (see `SECURITY.md`, Transport encryption).
 - Keep Android sandbox and user-confirmed installer boundaries. Never bypass Play Protect, change identity to evade a verdict, or claim that prompt-injection defenses establish Google clearance.
 - Review dependencies/model provenance and exposed services; keep security-sensitive logs content-free. Do not trade a user's data or availability for speculative hardening.
 - Preserve existing signing identity, data migration and immutable release-asset rules. No custom crypto or silent reset/downgrade. Security fixes still require appropriate tests and a separately authorized release.

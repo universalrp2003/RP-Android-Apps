@@ -899,11 +899,30 @@ def render(fresh: dict) -> str:
                     "animalvoice MainActivity image-search confirmation dialog; appdisabler MainActivity web-search buttons (www.google.com)",
                 ],
             },
+            {
+                "id": "tls-key-exchange-posture",
+                "raised": "2026-12-08 (docs/investigations/2026-12-08-ai-news-screening.md, item 3)",
+                "resolved": "2026-12-23: classical-only posture, stated in SECURITY.md",
+                "conclusion": "Owner decision: state the classical posture honestly rather than bundle "
+                    "conscrypt-android or wait indefinitely. SECURITY.md (Transport encryption) records "
+                    "that all app traffic uses the Android platform TLS stack with no bundled Conscrypt "
+                    "and no TLS-control code, that key exchange is therefore classical today (the "
+                    "platform X25519MLKEM768 default is still behind the unreleased "
+                    "tlsPqcDefaultNamedGroups flag, and minSdk 26 means Android 8.0/8.1 devices never "
+                    "receive Mainline updates), that WebView traffic may differ per connection, and the "
+                    "revisit triggers. The separate measurement item (the TLS key-exchange measurement harness on a "
+                    "normal network; device-side negotiated-group capture) remains open and is not "
+                    "claimed by this decision.",
+                "evidence": [
+                    "SECURITY.md: Transport encryption section (23 December 2026)",
+                    "This inventory's facts and checks: single OkHttp 4.12.0 pin, no Conscrypt dependency, TLS-control vocabulary absent from production Kotlin",
+                    "docs/investigations/2026-12-08-ai-news-screening.md (platform state and traps; item 3 options a/b/c with costs)",
+                    "the TLS measurement probe in the agent sandbox: environment_incapable by design (OpenSSL 3.0.20, intercepting egress), usable_as_posture false",
+                ],
+            },
         ],
         "open_issues": open_issues,
         "decisions_open": [
-            "Document classical-only TLS honestly, or bundle conscrypt-android behind a scoped provider "
-            "for the two long-life paths, or wait for the platform flag. Owner decision.",
             "Secret Message: when the documented libcrux-kem 0.0.9 gate clears upstream, decide whether a "
             "hybrid post-quantum MLS suite is worth enabling. Do not patch crypto dependencies locally.",
             "Release signing key agility: what happens to pinned digests between now and the NIST 2030 "

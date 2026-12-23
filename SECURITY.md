@@ -23,6 +23,47 @@ show, for example:
 - a network request carrying more user data than the app's documentation claims;
 - a bundled data file that can be abused to make the app contact an attacker-controlled host.
 
+## Transport encryption
+
+Every app's HTTPS and WebSocket traffic uses the Android platform TLS stack. No module depends on
+Conscrypt, and no production code configures TLS directly — there is no custom `SSLContext`,
+connection spec, named-group selection, or trust manager anywhere in the tree. OkHttp is pinned at
+a single version (currently 4.12.0) in every module that uses it.
+
+**The consequence, stated plainly:** TLS key exchange in these apps is classical today. The
+platform stack does not yet offer a post-quantum hybrid group (`X25519MLKEM768`) to apps by
+default — bundled `conscrypt-android` 2.10.0 already defaults to it, but the platform (Mainline)
+Conscrypt still gates that default behind an unreleased flag (`tlsPqcDefaultNamedGroups`) — and
+our minimum SDK is 26, so Android 8.0/8.1 devices receive no Mainline updates at all and can
+never gain it from the OS. This is true per connection, not per app: a page opened in a WebView
+follows the Chromium stack, which may already negotiate a hybrid group, while the same app's
+OkHttp and `HttpURLConnection` traffic does not; OkHttp 4.12's `ConnectionSpec` has no
+named-groups API, so for app traffic the provider is the only route, which is why this section
+exists instead of a settings tweak.
+
+What is being accepted is "harvest now, decrypt later" for the paths whose data stays sensitive
+for years — the opt-in cloud HD voice text and Secret Message / Phone to Phone sessions — while
+TLS 1.3 with classical key exchange remains strong against classical attackers. Release downloads
+are additionally bound by pinned SHA-256 digests and signer certificates, so a later-decrypted
+channel cannot substitute an APK.
+
+The generated, CI-pinned record behind these statements — every endpoint, its tier, and the
+checks — is [`docs/crypto-posture-inventory.json`](docs/crypto-posture-inventory.json), derived by
+`tools/crypto_posture_inventory.py`. If this section and the inventory ever disagree, the
+inventory is the source of truth and this section is stale.
+
+**Revisit triggers.** This posture is revisited when the platform default ships past its flag, or
+if a deliberate candidate decision is made to bundle `conscrypt-android` behind a *scoped*
+provider for the long-life paths only. Two documented traps bound that future choice: a globally
+inserted provider (`Security.insertProviderAt`) breaks AndroidKeyStore-backed keys, and Play
+Services' `ProviderInstaller` can silently displace a bundled provider with `GmsCore_OpenSSL`,
+which does not offer the hybrid. Bundling would also change the bytes of currently published apps
+(roughly 3–4 MB of native libraries per APK), so it is a candidate build with owner device
+testing, never a quiet edit. The separate measurement harness
+(`tools/probe_tls_key_exchange.py`) still awaits a machine with OpenSSL 3.5+ on a normal network —
+and, ultimately, a device-side capture, since a server-side reading cannot say what a phone
+negotiated.
+
 ## Already known and documented
 
 Read these before reporting; they are open, accepted, or partially remediated:

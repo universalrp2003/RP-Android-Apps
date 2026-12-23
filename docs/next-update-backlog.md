@@ -37,14 +37,14 @@
 The document therefore cannot drift into describing an older repository. Context and reasoning:
 [docs/investigations/2026-12-08-ai-news-screening.md](investigations/2026-12-08-ai-news-screening.md).
 
-- [ ] **Decide the TLS key-exchange posture (owner).** Recorded facts: no module depends on Conscrypt; no
+- [x] **TLS key-exchange posture — decided: classical-only, stated in SECURITY.md (23 December 2026).** Recorded facts: no module depends on Conscrypt; no
       production Kotlin file that makes an outgoing connection mentions `SSLContext`, `ConnectionSpec`,
       `namedGroups`, `ProviderInstaller` or a trust manager (the one inbound exception, Smart File
       Manager's local Wi-Fi page answering https with its own certificate, is listed separately in the
       inventory under `inbound_tls_server`); OkHttp is a single `4.12.0` pin; the `minSdk` floor is 26, so Android 8.0/8.1 devices
       receive no Mainline TLS updates at all. Options: state classical-only honestly in `SECURITY.md`
       (which currently never mentions TLS), bundle `conscrypt-android` behind a *scoped* provider for the
-      long-life paths only, or wait for the platform flag. Never `Security.insertProviderAt` — it breaks
+      long-life paths only, or wait for the platform flag. **Decided 23 December 2026:** state classical-only honestly (option a) — `SECURITY.md` now has a Transport encryption section with the posture, the WebView asymmetry, and the revisit triggers, and both it and `docs/security-by-design.md` point at the generated inventory; the inventory's `decisions_open` no longer lists TLS (recorded under `resolved_issues` as `tls-key-exchange-posture`). The two measurements in the next item remain open and are not claimed by this decision. Never `Security.insertProviderAt` — it breaks
       AndroidKeyStore-backed keys, and Play Services' `ProviderInstaller` can displace a bundled provider.
       The harness now exists — `python3 tools/probe_tls_key_exchange.py` on a machine with OpenSSL 3.5+
       on a normal network — but it has never produced a usable reading, because every machine available
