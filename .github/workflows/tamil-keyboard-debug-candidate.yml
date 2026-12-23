@@ -66,7 +66,7 @@ jobs:
           apk="${apks[0]}"
           "$tools/aapt" dump badging "$apk" | tee /tmp/keyboard-badging.txt
           grep -F "name='com.universalrp.tamilkeyboard.experimental'" /tmp/keyboard-badging.txt
-          grep -F "versionCode='11' versionName='1.1'" /tmp/keyboard-badging.txt
+          grep -F "versionCode='29' versionName='1.19'" /tmp/keyboard-badging.txt
           if [ "$variant" = release ]; then
             ! grep -Fq "application-debuggable" /tmp/keyboard-badging.txt
           fi
