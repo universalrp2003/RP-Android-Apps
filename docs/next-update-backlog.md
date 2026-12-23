@@ -125,7 +125,12 @@ The document therefore cannot drift into describing an older repository. Context
       reproduction of (a) after the fix for (a) was written down but not made. Options: scope the
       candidate workflows' concurrency groups by ref as `build-apk` should be, add a Maven retry/backoff
       or a warm dependency cache, or make the heavy lab workflows `workflow_dispatch`-only so a merge
-      cannot start them. None attempted here.
+      cannot start them. **Addressed 23 December 2026 (owner choice: ref-scope):** the two
+      remaining global candidate groups (`oorarivippu-test-apk`,
+      `smsguard-security-candidate`) are now ref-scoped, and the two appdisabler
+      persistence labs gained ref-scoped groups. Release workflows intentionally keep
+      one global publication queue; same-push fan-out parallelism is unchanged by
+      design. Consolidation plan: `docs/ci-consolidation-plan.md`.
 - [ ] **Oor family relay host is invisible to the inventory.** It comes from
       `BuildConfig.FAMILY_SERVICE_URL`, so a location-sharing endpoint that users are told about in
       general terms has no recorded destination. Put the deployed host in `PRIVACY.md` and in the
