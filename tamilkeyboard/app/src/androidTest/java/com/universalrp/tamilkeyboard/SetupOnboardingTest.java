@@ -29,7 +29,9 @@ public class SetupOnboardingTest {
             setup.edit().putInt("selection_prompt_version", previous).commit();
             Intent intent = new Intent(context, SetupActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
             Activity activity = inst.startActivitySync(intent);
-            assertNotNull(device.wait(Until.findObject(By.textContains("Choose Tamilan Keyboard")), 5000));
+            // 15s, not 5s: cold-start prompt appearance on a loaded emulator
+            // flaked once at 5s (see TestKeyboard.show()); matches the action wait below.
+            assertNotNull(device.wait(Until.findObject(By.textContains("Choose Tamilan Keyboard")), 15000));
             String action = enabled ? "Choose keyboard / தேர்வு" : "Enable keyboard / இயக்கு";
             assertNotNull("Correct Android selection step", device.wait(Until.findObject(By.text(action)), 5000));
             device.wait(Until.findObject(By.text("Later / பின்னர்")), 5000).click();
