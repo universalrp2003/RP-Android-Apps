@@ -390,13 +390,17 @@ jobs:
           # deliberately excluded from every release/bundle task below. Vocal Remover is
           # standalone and distributed by direct APK download, so it has no Play bundle.
           if [ "$BUILD_ALL" = "true" ]; then
-            gradle :cleaner:testDebugUnitTest :cleaner:testReleaseUnitTest :radio:testDebugUnitTest :radio:testReleaseUnitTest :equalizer:testDebugUnitTest :equalizer:testReleaseUnitTest :vocalremover:testDebugUnitTest :vocalremover:testReleaseUnitTest :secretmessage:testDebugUnitTest :expensetracker:testDebugUnitTest :voicenotes:testDebugUnitTest :vasanthi:testDebugUnitTest :podcast:testDebugUnitTest :launcher:testDebugUnitTest assembleDebug :cleaner:assembleRelease :radio:assembleRelease :equalizer:assembleRelease :vocalremover:assembleRelease :expensetracker:assembleRelease :voicenotes:assembleRelease :vasanthi:assembleRelease :podcast:assembleRelease :launcher:assembleRelease :cleaner:bundleRelease :radio:bundleRelease :equalizer:bundleRelease --no-daemon 2>&1 | tee build.log
+            gradle :cleaner:testReleaseUnitTest :radio:testDebugUnitTest :equalizer:testDebugUnitTest :vocalremover:testDebugUnitTest :secretmessage:testDebugUnitTest :expensetracker:testDebugUnitTest :voicenotes:testReleaseUnitTest :vasanthi:testDebugUnitTest :podcast:testDebugUnitTest :launcher:testReleaseUnitTest assembleDebug :cleaner:assembleRelease :radio:assembleRelease :equalizer:assembleRelease :vocalremover:assembleRelease :expensetracker:assembleRelease :voicenotes:assembleRelease :vasanthi:assembleRelease :podcast:assembleRelease :launcher:assembleRelease :cleaner:bundleRelease :radio:bundleRelease :equalizer:bundleRelease --no-daemon 2>&1 | tee build.log
           else
-            # One app: its debug and release unit tests, both APKs and, for the three
+            # One app: its unit tests (each app's tested build type), both APKs and, for the three
             # store-packaged apps, the bundle. Nothing from any other app is compiled.
             tasks=()
             for app in $BUILD_APPS; do
-              tasks+=(":$app:testDebugUnitTest" ":$app:testReleaseUnitTest" ":$app:assembleDebug" ":$app:assembleRelease")
+              # One tested build type per app (AGP 9 default): cleaner pins
+              # testBuildType=release in its build file; the rest test on debug.
+              test_task=testDebugUnitTest
+              if [ "$app" = "cleaner" ]; then test_task=testReleaseUnitTest; fi
+              tasks+=(":$app:$test_task" ":$app:assembleDebug" ":$app:assembleRelease")
               if [ "$app" != "vocalremover" ]; then tasks+=(":$app:bundleRelease"); fi
             done
             echo "Gradle tasks for this run: ${tasks[*]}"
@@ -428,7 +432,7 @@ jobs:
             expensetracker/build/test-results/testDebugUnitTest/*.xml
             vasanthi/build/test-results/testDebugUnitTest/*.xml
             podcast/build/test-results/testDebugUnitTest/*.xml
-            launcher/build/test-results/testDebugUnitTest/*.xml
+            launcher/build/test-results/test*UnitTest/*.xml
           if-no-files-found: warn
 
       - name: Verify built APKs

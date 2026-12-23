@@ -81,7 +81,7 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew --no-daemon --stacktrace \
-            :smsguard:testReleaseUnitTest \
+            :smsguard:testDebugUnitTest \
             :smsguard:lintRelease \
             :smsguard:assembleRelease 2>&1 | tee smsguard-build.log
 

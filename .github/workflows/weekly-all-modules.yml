@@ -89,21 +89,21 @@ jobs:
         run: |
           set -o pipefail
           gradle \
-            :cleaner:testDebugUnitTest :cleaner:assembleDebug \
+            :cleaner:testReleaseUnitTest :cleaner:assembleDebug \
             :equalizer:testDebugUnitTest :equalizer:assembleDebug \
             :radio:testDebugUnitTest :radio:assembleDebug \
             :vocalremover:testDebugUnitTest :vocalremover:assembleDebug \
             :secretmessage:testDebugUnitTest :secretmessage:assembleDebug \
-            :oorarivippu:testDebugUnitTest :oorarivippu:assembleDebug \
+            :oorarivippu:testReleaseUnitTest :oorarivippu:assembleDebug \
             :smsguard:testDebugUnitTest :smsguard:assembleDebug \
-            :voicenotes:testDebugUnitTest :voicenotes:assembleDebug \
+            :voicenotes:testReleaseUnitTest :voicenotes:assembleDebug \
             :expensetracker:testDebugUnitTest :expensetracker:assembleDebug \
             :vasanthi:testDebugUnitTest :vasanthi:assembleDebug \
             :podcast:testDebugUnitTest :podcast:assembleDebug \
-            :launcher:testDebugUnitTest :launcher:assembleDebug \
+            :launcher:testReleaseUnitTest :launcher:assembleDebug \
             :tamilanstore:testDebugUnitTest :tamilanstore:assembleDebug \
             :dailyvault:testDebugUnitTest :dailyvault:assembleDebug \
-            :tvguard:testDebugUnitTest :tvguard:assembleDebug \
+            :tvguard:testReleaseUnitTest :tvguard:assembleDebug \
             :appdisabler:testDebugUnitTest :appdisabler:assembleDebug \
             :weeklymoney:testDebugUnitTest :weeklymoney:assembleDebug \
             :animalvoice:testDebugUnitTest :animalvoice:assembleDebug \
@@ -173,7 +173,7 @@ jobs:
           python3 - <<'PY' || true
           import glob, xml.etree.ElementTree as ET
           shown = 0
-          for path in sorted(glob.glob('**/build/test-results/testDebugUnitTest/*.xml', recursive=True)):
+          for path in sorted(glob.glob('**/build/test-results/test*UnitTest/*.xml', recursive=True)):
               try:
                   suite = ET.parse(path).getroot()
               except Exception:
@@ -192,7 +192,7 @@ jobs:
           PY
           {
             echo "## Weekly all-modules build check"
-            echo 'Every module in settings.gradle.kts ran its debug unit tests and assembleDebug in one Gradle invocation. No signing secret was used and no APK was uploaded.'
+            echo 'Every module in settings.gradle.kts ran its tested-variant unit tests and assembleDebug in one Gradle invocation. No signing secret was used and no APK was uploaded.'
             if [ "${{ steps.compile.outcome }}" != "success" ] && [ -f weekly-build.log ]; then
               echo '```'
               grep -E '(FAILED|FAILURE:|What went wrong|^> Task .*FAILED)' -A 3 weekly-build.log | head -n 200 || true

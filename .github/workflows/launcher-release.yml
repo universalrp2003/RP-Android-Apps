@@ -89,7 +89,7 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew --no-daemon --stacktrace \
-            :launcher:testDebugUnitTest \
+            :launcher:testReleaseUnitTest \
             :launcher:assembleRelease 2>&1 | tee vn-build.log
 
       # Lint is reported but never blocks here. Elderly Launcher is a brand-new module and lint has

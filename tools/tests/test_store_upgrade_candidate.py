@@ -12,7 +12,7 @@ class StoreUpgradeCandidateTest(unittest.TestCase):
         # are the ones that actually matter, and they are checked against the live workflow.
         workflow = (ROOT / '.github/workflows/store-017-candidate.yml').read_text()
         for token in ('contents: read', 'prepare-release-signing', 'RP_RELEASE_KEYSTORE_BASE64',
-                      ':tamilanstore:testReleaseUnitTest', ':tamilanstore:lintRelease', ':tamilanstore:assembleRelease',
+                      ':tamilanstore:testDebugUnitTest', ':tamilanstore:lintRelease', ':tamilanstore:assembleRelease',
                       'application-debuggable', "versionCode='19' versionName='0.17'",
                       '7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d',
                       'sha256sum --check', 'old == new'):

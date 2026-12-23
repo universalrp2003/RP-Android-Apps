@@ -66,7 +66,7 @@ jobs:
           keystore-password: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
 
       - name: Test, lint and build Store 0.32 release APK
-        run: ./gradlew :tamilanstore:testReleaseUnitTest :tamilanstore:lintRelease :tamilanstore:assembleRelease --no-daemon --stacktrace
+        run: ./gradlew :tamilanstore:testDebugUnitTest :tamilanstore:lintRelease :tamilanstore:assembleRelease --no-daemon --stacktrace
 
       - name: Verify APK package, version, signer and the catalog pins
         shell: bash

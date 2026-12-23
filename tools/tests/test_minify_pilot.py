@@ -10,10 +10,10 @@ Currently enabled: :kurippu (pilot; comments-only rules, narrow by design),
 surveyed: no reflection/JNI/serialization surface in app or :shared) and
 :announcer (standalone; same survey, candidate workflow assembles release) and
 :podcast (same survey; release workflow runs on this PR via its [podcast- token) and
-:tamilanstore (same survey; candidate runs testReleaseUnitTest+lintRelease+assembleRelease) and
+:tamilanstore (same survey; candidate runs testDebugUnitTest+lintRelease+assembleRelease) and
 :expensetracker (same survey; release workflow runs via its [expensetracker- token) and
-:radio (Media3/OkHttp consumer rules cover playback; candidate runs both JVM
-variants + lintRelease + assembleRelease) and :equalizer (framework audiofx
+:radio (Media3/OkHttp consumer rules cover playback; candidate runs testDebugUnitTest
++ lintRelease + assembleRelease) and :equalizer (framework audiofx
 APIs only, no JNI; Build APK assembles its release on the PR) and :dailyvault
 (framework crypto only; its preview workflow now assembles the release too) and
 :filemanager (direct-use Commons Compress/zip4j/XZ; PDFBox kept per upstream

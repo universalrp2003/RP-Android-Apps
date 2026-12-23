@@ -26,7 +26,7 @@ jobs:
       - name: Run actual Oor external synthesis assertion
         env:
           RP_RUN_LIVE_SPEECH_TEST: 'true'
-        run: gradle :oorarivippu:testDebugUnitTest --tests '*NeuralCloudVoiceEngineTest.livePlaceAnnouncementSynthesisWorksForTamilAndEnglishStudioVoices' --no-daemon --stacktrace
+        run: gradle :oorarivippu:testReleaseUnitTest --tests '*NeuralCloudVoiceEngineTest.livePlaceAnnouncementSynthesisWorksForTamilAndEnglishStudioVoices' --no-daemon --stacktrace
       - name: Publish bounded test diagnostics as check annotations
         if: always()
         shell: python

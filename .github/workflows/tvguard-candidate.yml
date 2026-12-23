@@ -51,14 +51,14 @@ jobs:
       - name: Test and assemble TV Guard
         shell: bash
         run: |
-          gradle :tvguard:testDebugUnitTest :tvguard:lintDebug :tvguard:assembleDebug --no-daemon --stacktrace 2>&1 | tee tvguard-build.log
+          gradle :tvguard:testReleaseUnitTest :tvguard:lintDebug :tvguard:assembleDebug --no-daemon --stacktrace 2>&1 | tee tvguard-build.log
 
       - name: Verify required unit tests actually ran
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import xml.etree.ElementTree as ET
-          roots = [ET.parse(p).getroot() for p in Path('tvguard/app/build/test-results/testDebugUnitTest').glob('TEST-*.xml')]
+          roots = [ET.parse(p).getroot() for p in Path('tvguard/app/build/test-results/testReleaseUnitTest').glob('TEST-*.xml')]
           cases = [c for root in roots for c in root.iter('testcase')]
           classes = {c.get('classname', '').rsplit('.', 1)[-1] for c in cases}
           # New coverage for 1.3: the pill is rendered to a real bitmap (OverlayRenderTest)

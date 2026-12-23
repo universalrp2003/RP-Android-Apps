@@ -37,7 +37,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          gradle :tamilanstore:testReleaseUnitTest :tamilanstore:lintRelease :tamilanstore:assembleRelease :tamilanstore:assembleDebug --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/store-signed-build.log"
+          gradle :tamilanstore:testDebugUnitTest :tamilanstore:lintRelease :tamilanstore:assembleRelease :tamilanstore:assembleDebug --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/store-signed-build.log"
       - name: Pin identity, signer and exact upgrade fixture
         shell: bash
         run: |
