@@ -1,10 +1,7 @@
 name: Oor live voice probe (monitoring only)
-# Dispatch may be unavailable to the integration. An explicit branch commit marker
-# permits a real external-service probe without publishing or weakening the assertion.
+# Dispatch-only (consolidation Phase 3, 23 December 2026): evidence on demand. The former
+# push trigger named a retired arena branch, so this was already dispatch-only in practice.
 on:
-  push:
-    branches: ["arena/6d87e1ec-rp-android-apps"]
-    paths: [".github/workflows/oor-live-probe.yml", "shared/src/main/java/com/universalrp/voice/SharedNeuralVoiceEngine.kt", "oorarivippu/src/test/java/com/oorarivippu/voiceannouncer/NeuralCloudVoiceEngineTest.kt"]
   workflow_dispatch:
 permissions:
   contents: read

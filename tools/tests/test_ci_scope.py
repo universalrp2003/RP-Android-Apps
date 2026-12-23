@@ -21,12 +21,11 @@ WORKFLOWS = ROOT / ".github" / "workflows"
 
 # Tools and research lanes that start when their own workflow file is edited and carry no guard.
 # Each watches only its own file and its own script, so no app round reaches it. The list is
-# frozen: a new workflow gets a guard instead of a line here.
+# frozen: a new workflow gets a guard instead of a line here. Dispatch-only lanes (Phase 3)
+# leave the set the same way: they no longer start when their own file is edited.
 UNGUARDED_SELF_TRIGGER = {
-    "appdisabler-candidate-digest-probe.yml", "appdisabler-persistence-lab.yml",
-    "appdisabler-phone-fixture.yml", "appdisabler-shizuku-persistence-lab.yml",
-    "appdisabler-stock-disable-cycle.yml", "appdisabler-stock-emulator.yml",
-    "appdisabler-suspension-research.yml", "dailyvault-preview.yml", "liveguard-news-source-check.yml",
+    "appdisabler-persistence-lab.yml", "appdisabler-phone-fixture.yml",
+    "appdisabler-shizuku-persistence-lab.yml", "dailyvault-preview.yml", "liveguard-news-source-check.yml",
     "phone-download-storage-check.yml", "phone-to-phone-publish.yml",
     "publish-verified-2026-12-06-candidates.yml", "radio-catalogue-audit.yml",
     "smsguard-security-candidate.yml", "tvguard-candidate.yml",

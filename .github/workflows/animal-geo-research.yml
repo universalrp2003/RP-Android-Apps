@@ -1,8 +1,5 @@
 name: Animal geographic labels research (no filtering)
 on:
-  push:
-    branches: ["arena/3c5adaf9-rp-android-apps"]
-    paths: ["animalvoice/research/check_geo_labels.py", "animalvoice/tests/test_geo_labels.py", ".github/workflows/animal-geo-research.yml"]
   workflow_dispatch:
 permissions: {contents: read}
 # Ref-scoped queue (23 December 2026, consolidation plan Phase 1): a push supersedes

@@ -155,13 +155,28 @@ keyboard drift-#4 class. `tools/tests/test_candidate_version_pins.py` pins
 those literals to each app's build file, so a bump fails the Python suite
 locally instead of the lane on its next run.
 
-## Proposed Phase 3 — dispatch-only research (optional, owner picks)
+## Phase 3 — dispatch-only research (done 23 December 2026, owner pick)
 
-Pure research/probe labs (`*-research`, `*-probe`, `stock-*`, `voice-incident`) produce
-evidence on demand; several have no push value. Converting owner-picked ones to
-`workflow_dispatch`-only removes them from merge fan-out entirely. This was the
-backlog's third option for item (c); it is deferred here because Phase 0 already removed
-the cancellations, and dispatch-only conversion is a per-workflow judgement call.
+Twelve push-triggered labs are now `workflow_dispatch`-only — evidence on
+demand, no longer started by merges: `animal-geo-research`,
+`appdisabler-candidate-digest-probe`, `appdisabler-stock-disable-cycle`,
+`appdisabler-stock-emulator`, `appdisabler-suspension-research`,
+`oor-live-probe`, `radio-gallery-check`, `radio-gallery-emulator`,
+`radio-playback-emulator`, `radio-portrait-check`, `radio-reference-probe`,
+`voiceengine-audition`. Several already named retired arena branches in their
+push filters, so conversion changed effective behavior little; the appdisabler
+stock lanes and voiceengine-audition lose merge-time runs deliberately —
+dispatch them when evidence is wanted. The four appdisabler labs left
+`UNGUARDED_SELF_TRIGGER` in `test_ci_scope.py` in the same change (they no
+longer start when their own file is edited).
+
+Kept push-triggered by the same pick: the upgrade checks
+(`kurippu-upgrade-check`, `liveguard-candidate-upgrade-check`),
+`liveguard-news-source-check`, `phone-download-storage-check`,
+`radio-catalogue-audit`, `appdisabler-phone-fixture`, the persistence labs,
+and the reference generators (`radio-reference-directory`,
+`radio-reference-source`) — checks and data other things consume stay
+merge-time.
 
 ## Non-goals
 
@@ -258,30 +273,30 @@ publication queue in `tools/ci_scope.py`, `global` one fixed group for all refs,
 
 | Workflow | Triggers | Concurrency | Jobs | Guard refs |
 |---|---|---|---|---|
-| `animal-geo-research.yml` | P+D | ref | 1 | 0 |
-| `appdisabler-candidate-digest-probe.yml` | D+P | ref | 1 | 1 |
+| `animal-geo-research.yml` | P+D → D | ref | 1 | 0 |
+| `appdisabler-candidate-digest-probe.yml` | D+P → D | ref | 1 | 1 |
 | `appdisabler-digest-probe.yml` | D | none | 1 | 0 |
 | `appdisabler-persistence-lab.yml` | D+P | ref | 1 | 1 |
 | `appdisabler-phone-fixture.yml` | D+P | ref | 1 | 3 |
 | `appdisabler-shizuku-persistence-lab.yml` | D+P | ref | 1 | 1 |
-| `appdisabler-stock-disable-cycle.yml` | P+D | ref | 1 | 1 |
-| `appdisabler-stock-emulator.yml` | P+D | ref | 1 | 1 |
-| `appdisabler-suspension-research.yml` | D+P | ref | 1 | 1 |
+| `appdisabler-stock-disable-cycle.yml` | P+D → D | ref | 1 | 1 |
+| `appdisabler-stock-emulator.yml` | P+D → D | ref | 1 | 1 |
+| `appdisabler-suspension-research.yml` | D+P → D | ref | 1 | 1 |
 | `kurippu-upgrade-check.yml` | P+D | ref | 1 | 0 |
 | `liveguard-candidate-upgrade-check.yml` | D+P | ref | 1 | 0 |
 | `liveguard-news-source-check.yml` | P+D | ref | 1 | 1 |
-| `oor-live-probe.yml` | P+D | ref | 1 | 1 |
+| `oor-live-probe.yml` | P+D → D | ref | 1 | 1 |
 | `phone-download-storage-check.yml` | P+D | ref | 1 | 1 |
 | `radio-catalogue-audit.yml` | P+D | ref | 1 | 2 |
-| `radio-gallery-check.yml` | P+D | ref | 1 | 0 |
-| `radio-gallery-emulator.yml` | P+D | ref | 1 | 0 |
-| `radio-playback-emulator.yml` | P+D | ref | 1 | 0 |
-| `radio-portrait-check.yml` | P+D | ref | 1 | 0 |
+| `radio-gallery-check.yml` | P+D → D | ref | 1 | 0 |
+| `radio-gallery-emulator.yml` | P+D → D | ref | 1 | 0 |
+| `radio-playback-emulator.yml` | P+D → D | ref | 1 | 0 |
+| `radio-portrait-check.yml` | P+D → D | ref | 1 | 0 |
 | `radio-reference-directory.yml` | D+P | ref | 2 | 0 |
-| `radio-reference-probe.yml` | D+P | ref | 1 | 0 |
+| `radio-reference-probe.yml` | D+P → D | ref | 1 | 0 |
 | `radio-reference-source.yml` | P+D | ref | 4 | 0 |
 | `voice-incident.yml` | D | none | 1 | 0 |
-| `voiceengine-audition.yml` | P+D | ref | 1 | 1 |
+| `voiceengine-audition.yml` | P+D → D | ref | 1 | 1 |
 
 ### Site (5)
 

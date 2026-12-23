@@ -1,9 +1,6 @@
 name: Radio reference candidate probe (no publication)
 on:
   workflow_dispatch:
-  push:
-    branches: ["arena/30198928-rp-android-apps"]
-    paths: ["tools/radio_reference/candidates-thirteenth.json", "tools/radio_reference/probe_candidates.py", ".github/workflows/radio-reference-probe.yml"]
 permissions:
   contents: read
 # Ref-scoped queue (23 December 2026, consolidation plan Phase 1): a push supersedes

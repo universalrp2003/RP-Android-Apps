@@ -1,11 +1,6 @@
 name: System App Disabler stock Shizuku cycle
 
 on:
-  push:
-    branches: ['arena/**']
-    paths:
-      - '.github/workflows/appdisabler-stock-disable-cycle.yml'
-      - 'tools/appdisabler-emulator-cycle.py'
   workflow_dispatch:
 
 permissions:

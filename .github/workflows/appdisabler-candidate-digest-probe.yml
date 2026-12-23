@@ -1,9 +1,6 @@
 name: Read System App Disabler candidate digest
 on:
   workflow_dispatch:
-  push:
-    branches: ['arena/**']
-    paths: ['.github/workflows/appdisabler-candidate-digest-probe.yml']
 permissions:
   actions: read
   contents: read
