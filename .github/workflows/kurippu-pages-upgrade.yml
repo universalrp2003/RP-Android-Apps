@@ -7,6 +7,12 @@ on:
 permissions:
   contents: read
   actions: read
+# Ref-scoped queue (23 December 2026, consolidation plan Phase 1): a push supersedes
+# only this workflow's older runs on the same ref, never another branch's.
+concurrency:
+  group: kurippu-pages-upgrade-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   upgrade:
     runs-on: ubuntu-24.04

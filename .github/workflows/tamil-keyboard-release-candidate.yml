@@ -5,6 +5,12 @@ on:
     branches: ["arena/30198928-rp-android-apps"]
     paths: ["tamilkeyboard/**", ".github/workflows/tamil-keyboard-release-candidate.yml"]
 permissions: {contents: read}
+# Ref-scoped queue (23 December 2026, consolidation plan Phase 1): a push supersedes
+# only this workflow's older runs on the same ref, never another branch's.
+concurrency:
+  group: tamil-keyboard-release-candidate-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-24.04

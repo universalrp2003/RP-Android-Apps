@@ -11,6 +11,12 @@ on:
 permissions:
   contents: read
 
+# Ref-scoped queue (23 December 2026, consolidation plan Phase 1): a push supersedes
+# only this workflow's older runs on the same ref, never another branch's.
+concurrency:
+  group: liveguard-news-source-check-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   probe:
     runs-on: ubuntu-latest

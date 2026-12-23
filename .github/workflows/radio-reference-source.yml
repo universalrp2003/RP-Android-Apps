@@ -6,6 +6,12 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# Ref-scoped queue (23 December 2026, consolidation plan Phase 1): a push supersedes
+# only this workflow's older runs on the same ref, never another branch's.
+concurrency:
+  group: radio-reference-source-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   research:
     if: github.event_name == 'workflow_dispatch'

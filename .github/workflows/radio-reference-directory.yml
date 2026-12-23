@@ -6,6 +6,12 @@ on:
     paths: ["tools/radio_reference/fetch_directory.py", "tools/radio_reference/screenshot-inventory.txt", ".github/workflows/radio-reference-directory.yml"]
 permissions:
   contents: read
+# Ref-scoped queue (23 December 2026, consolidation plan Phase 1): a push supersedes
+# only this workflow's older runs on the same ref, never another branch's.
+concurrency:
+  group: radio-reference-directory-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   directory:
     runs-on: ubuntu-24.04
