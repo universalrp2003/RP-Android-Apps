@@ -10,6 +10,29 @@ def run(*args):
     return subprocess.run(args, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=True).stdout
 
 
+# Exact @Test counts for the instrumentation classes checked below, kept in
+# step by tools/tests/test_keyboard_ime_smoke.py. JUnit prints 'OK (N tests)'
+# only when every test passed; pinning the count also catches a class quietly
+# shrinking. KeyboardLegacyVisualTest has 2 tests: waiting for a one-test OK
+# line made every green --legacy run fail at the last step (23 December 2026).
+EXPECTED_TESTS = {
+    'SetupOnboardingTest': 1,
+    'KeyboardAboutEntryTest': 1,
+    'KeyboardLandscapeTest': 1,
+    'KeyboardToolsTest': 1,
+    'KeyboardInteractionTest': 1,
+    'KeyboardLegacyVisualTest': 2,
+    'KeyboardHoldAndSuggestionTest': 1,
+    'SetupLayoutTest': 1,
+}
+
+
+def require_ok(result, expected, label):
+    match = re.search(r'OK \((\d+) tests?\)', result)
+    if match is None or int(match.group(1)) != expected:
+        raise RuntimeError(f'{label} failed: ' + result)
+
+
 try:
     apk, = glob.glob('tamilkeyboard/app/build/outputs/apk/' + ('release' if '--release' in sys.argv else 'debug') + '/*.apk')
     test_apk, = glob.glob('tamilkeyboard/app/build/outputs/apk/androidTest/debug/*.apk')
@@ -22,7 +45,7 @@ try:
             result = run('adb', 'shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
                          'com.universalrp.tamilkeyboard.KeyboardUpgradeTest#' + method, target)
             print(result)
-            if 'OK (1 test)' not in result: raise RuntimeError('Signed upgrade ' + method + ' failed: ' + result)
+            require_ok(result, 1, 'Signed upgrade ' + method)
         upgrade_test('preparePublic10Settings')
         package = 'com.universalrp.tamilkeyboard.experimental'
         before = run('adb', 'shell', 'cmd', 'package', 'list', 'packages', '-U', package)
@@ -43,8 +66,7 @@ try:
                      'com.universalrp.tamilkeyboard.SetupOnboardingTest',
                      'com.universalrp.tamilkeyboard.experimental.test/androidx.test.runner.AndroidJUnitRunner')
         print(result)
-        if 'OK (1 test)' not in result:
-            raise RuntimeError('Disabled-keyboard onboarding failed: ' + result)
+        require_ok(result, EXPECTED_TESTS['SetupOnboardingTest'], 'Disabled-keyboard onboarding')
     run('adb', 'shell', 'ime', 'enable', ime)
     run('adb', 'shell', 'ime', 'set', ime)
     run('adb', 'shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1')
@@ -54,12 +76,13 @@ try:
                          'com.universalrp.tamilkeyboard.' + extra,
                          'com.universalrp.tamilkeyboard.experimental.test/androidx.test.runner.AndroidJUnitRunner')
             print(result)
-            if 'OK (1 test)' not in result:
-                raise RuntimeError(extra + ' failed: ' + result)
+            require_ok(result, EXPECTED_TESTS[extra], extra)
     test_class = 'com.universalrp.tamilkeyboard.KeyboardLegacyVisualTest' if '--legacy' in sys.argv else 'com.universalrp.tamilkeyboard.KeyboardInteractionTest'
     result = run('adb', 'shell', 'am', 'instrument', '-w', '-r', '-e', 'class', test_class, 'com.universalrp.tamilkeyboard.experimental.test/androidx.test.runner.AndroidJUnitRunner')
     print(result)
-    if 'OK (1 test)' not in result:
+    expected = EXPECTED_TESTS[test_class.rsplit('.', 1)[-1]]
+    ok = re.search(r'OK \((\d+) tests?\)', result)
+    if ok is None or int(ok.group(1)) != expected:
         crash = run('adb', 'logcat', '-d', '-s', 'AndroidRuntime:E')
         activity = run('adb', 'shell', 'dumpsys', 'activity', 'activities')
         lines = '\n'.join(line for line in activity.splitlines() if 'ResumedActivity' in line or 'topResumedActivity' in line)
@@ -71,8 +94,7 @@ try:
                      'com.universalrp.tamilkeyboard.KeyboardHoldAndSuggestionTest',
                      'com.universalrp.tamilkeyboard.experimental.test/androidx.test.runner.AndroidJUnitRunner')
         print(result)
-        if 'OK (1 test)' not in result:
-            raise RuntimeError('KeyboardHoldAndSuggestionTest failed: ' + result)
+        require_ok(result, EXPECTED_TESTS['KeyboardHoldAndSuggestionTest'], 'KeyboardHoldAndSuggestionTest')
     if '--legacy' not in sys.argv:
         # Exercise the settings viewport with the large system font that exposed
         # edge-to-edge clipping on the owner's phone; always restore the emulator.
@@ -82,8 +104,7 @@ try:
                          'com.universalrp.tamilkeyboard.SetupLayoutTest',
                          'com.universalrp.tamilkeyboard.experimental.test/androidx.test.runner.AndroidJUnitRunner')
             print(result)
-            if 'OK (1 test)' not in result:
-                raise RuntimeError('Large-font setup layout failed: ' + result)
+            require_ok(result, EXPECTED_TESTS['SetupLayoutTest'], 'Large-font setup layout')
         finally:
             run('adb', 'shell', 'settings', 'put', 'system', 'font_scale', '1.0')
 except Exception as exc:
