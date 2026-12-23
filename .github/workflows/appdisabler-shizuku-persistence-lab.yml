@@ -9,6 +9,12 @@ on:
       - 'appdisabler/app/src/debug/**'
 permissions:
   contents: read
+# Ref-scoped queue (23 December 2026, next-update backlog item (c)): a push
+# supersedes only this lab's older runs on the same ref, never another branch's.
+concurrency:
+  group: appdisabler-shizuku-persistence-lab-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   experiment:
     name: Android ${{ matrix.api }} Shizuku ${{ matrix.mode }}
