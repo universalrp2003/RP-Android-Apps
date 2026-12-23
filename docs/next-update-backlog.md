@@ -131,10 +131,16 @@ The document therefore cannot drift into describing an older repository. Context
       persistence labs gained ref-scoped groups. Release workflows intentionally keep
       one global publication queue; same-push fan-out parallelism is unchanged by
       design. Consolidation plan: `docs/ci-consolidation-plan.md`.
-- [ ] **Oor family relay host is invisible to the inventory.** It comes from
-      `BuildConfig.FAMILY_SERVICE_URL`, so a location-sharing endpoint that users are told about in
-      general terms has no recorded destination. Put the deployed host in `PRIVACY.md` and in the
-      curated tiers, or move it to a checked-in constant.
+- [x] **Oor family relay host is invisible to the inventory — resolved 23 December 2026.** The
+      deployed host (`oor-family-relay.universalrp2003.workers.dev`) is now named in PRIVACY.md's
+      Oor Arivippu family-sharing bullet (encrypted town/district labels only; coordinates never
+      sent) and tiered in `tools/crypto_posture_inventory.py` as a build-time-configured endpoint:
+      the new `BUILD_TIME_HOSTS` mechanism exempts it from the stale-entry check only while the
+      production value still appears in `oorarivippu-release.yml` and the shape validation in
+      `oorarivippu/build.gradle.kts`, so the exemption fails closed if the configuration moves.
+      The `build-time-relay-hosts-invisible` open issue is removed; the privacy-gap gate now also
+      covers build-time hosts. No build behavior changed (the gradle property still defaults to
+      empty for local builds; release workflow already sets the production value).
 - [ ] **Secret Message post-quantum suites.** When the documented `libcrux-kem` 0.0.9 / `hpke-rs` 0.7 /
       OpenMLS 0.9.0 blocker clears upstream, decide whether a hybrid suite is worth enabling;
       `mls-rs`' AWS-LC provider marks post-quantum suites experimental and they stay disabled. Keep the

@@ -1,7 +1,7 @@
 {
   "_comment": "Machine-derived cryptographic posture inventory. Regenerate with python3 tools/crypto_posture_inventory.py --write; tools/tests/test_crypto_posture_inventory.py fails CI if this file and the source disagree. Facts come from the tree; only the classification tiers below are human judgements.",
   "schema": "rp-crypto-posture/1",
-  "derived_at_commit": "e78c17d",
+  "derived_at_commit": "3be51bd0",
   "purpose": "Action item 1 of the 2 Dec 2026 ONCD/NSA/CISA guidance, applied to this repository.",
   "context": "docs/investigations/2026-12-08-ai-news-screening.md",
   "read_this_first": [
@@ -16,7 +16,7 @@
     "The minSdk floor is 26: Android 8.0/8.1 devices receive no Mainline module updates, so their platform TLS can never gain post-quantum key exchange by an OS update.",
     "The only MLS ciphersuite in the tree is X25519 + Ed25519 based, i.e. the 256-bit curve family that the December 2026 statements pointed at without naming.",
     "Long-lived data leaves the device on two paths: cloud HD voice text, and Secret Message / Phone to Phone sessions. Release downloads are already integrity-bound by digest and signer.",
-    "Every HTTPS or WebSocket destination in production Kotlin is one of 98 distinct hosts, all classified in the tiers below; 13 of them are named in PRIVACY.md by hostname.",
+    "Every HTTPS or WebSocket destination in production Kotlin is one of 98 distinct hosts, all classified in the tiers below; 14 of them are named in PRIVACY.md by hostname.",
     "One exception to the TLS finding: 16 WebView references exist. WebView follows the Chromium stack, which has offered X25519MLKEM768 since Chrome 131, so a page opened in a WebView may already negotiate a hybrid key exchange while the app's own OkHttp and HttpURLConnection traffic does not. That asymmetry is why the inventory is derived rather than summarised."
   ],
   "facts": {
@@ -344,7 +344,7 @@
     "official_page_host_proofs": {
       "www.tom-orrow.io": "Verified 2026-12-08 by fetching https://www.tom-orrow.io/ live: the page title is 'Tom Orrow - The man who knows the weather | Tomorrow.io', it renders a 'Born and raised at Tomorrow.io' link to https://www.tomorrow.io/, it links facebook.com/Tomorrow.io and linkedin.com/company/tomorrow-io, and the owner's screenshot shows the same Tom Orrow creative served inside the vendor's own Android app (package co.climacell.climacell). The hyphen is the brand reading 'tomorrow' as a person's name. The exact URL is also pinned by tools/tests/test_liveguard_rain_shortcut.py, so it was already a deliberate constant."
     },
-    "privacy_md_names_host": 13,
+    "privacy_md_names_host": 14,
     "endpoints_not_named_in_privacy_md": [
       "103.x.x.x",
       "192.168.1.5",
@@ -385,7 +385,6 @@
       "news.google.com",
       "nl1.api.radio-browser.info",
       "nominatim.openstreetmap.org",
-      "oor-family-relay",
       "openrouter.ai",
       "platform.openai.com",
       "rbi.org.in",
@@ -543,7 +542,7 @@
       },
       "standard.relay.metered.ca": {
         "mentions": 3,
-        "why": "Phone-to-Phone Wi-Fi test's shipped TURN defaults. A TURN relay is not metadata the way a STUN server is: when the peers cannot connect directly it forwards the call's own media, and it is used with a username and password. Any relay the user pastes instead of these examples is invisible to source, which is why build-time-relay-hosts-invisible is an open issue rather than a closed one."
+        "why": "Phone-to-Phone Wi-Fi test's shipped TURN defaults. A TURN relay is not metadata the way a STUN server is: when the peers cannot connect directly it forwards the call's own media, and it is used with a username and password. Any relay the user pastes instead of these examples cannot be inventoried from source, and no tier entry can describe them."
       },
       "text.pollinations.ai": {
         "mentions": 1,
@@ -586,6 +585,10 @@
       "nominatim.openstreetmap.org": {
         "mentions": 1,
         "why": "OpenStreetMap Nominatim reverse geocoding: latitude and longitude in the query. PRIVACY.md describes geocoding as a category but does not name this host."
+      },
+      "oor-family-relay.universalrp2003.workers.dev": {
+        "mentions": 0,
+        "why": "Oor Arivippu family-sharing relay (a Cloudflare Workers service): paired phones exchange encrypted town/district labels plus hashed pairing credentials and confirmation codes; GPS coordinates are never sent. The host is configured at build time (gradle property oorFamilyServiceUrl; production value in oorarivippu-release.yml), so the .kt scanner cannot see it — see BUILD_TIME_HOSTS. Named in PRIVACY.md (Oor Arivippu, family sharing)."
       }
     },
     "client_ip_visible_endpoints": {
@@ -849,7 +852,7 @@
       },
       "oor-family-relay": {
         "mentions": 1,
-        "why": "Token inside a Regex that validates BuildConfig.FAMILY_SERVICE_URL; the real family-relay host is supplied at build time and is therefore NOT visible in source. That is an inventory gap, recorded in the open issues."
+        "why": "Token inside the Regexes that validate BuildConfig.FAMILY_SERVICE_URL (FamilyRepository.kt and oorarivippu/build.gradle.kts). The deployed host itself is tiered as a build-time configured endpoint — see BUILD_TIME_HOSTS."
       },
       "rsmcnewdelhi": {
         "mentions": 2,
@@ -900,13 +903,6 @@
     }
   ],
   "open_issues": [
-    {
-      "id": "build-time-relay-hosts-invisible",
-      "where": "oorarivippu/src/main/java/com/oorarivippu/voiceannouncer/family/FamilyRepository.kt",
-      "what": "The Oor family relay host comes from BuildConfig.FAMILY_SERVICE_URL, so it never appears in source and cannot be inventoried from the tree.",
-      "why_it_matters": "The inventory can only be as complete as what is written down; a location-sharing endpoint chosen at build time is exactly the kind that gets forgotten in a privacy statement.",
-      "owner_decision": "Record the deployed host in PRIVACY.md and in this inventory's curated tiers, or move it to a checked-in constant."
-    },
     {
       "id": "sensitive-hosts-not-named-in-privacy-md",
       "hosts": [
