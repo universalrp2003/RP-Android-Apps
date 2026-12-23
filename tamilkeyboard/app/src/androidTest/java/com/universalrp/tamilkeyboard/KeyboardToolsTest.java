@@ -51,7 +51,11 @@ public class KeyboardToolsTest {
         });
         assertNotNull("Full suggestion", device.wait(Until.findObject(By.text("Welcome")), 10000));
         assertFalse(device.hasObject(By.desc("Switch keyboard")));
-        assertFalse(device.hasObject(By.desc("Switch Tamil and English")));
+        // The language key is a bottom-row layout key (beside ?123 since 7 December 2026),
+        // not a toolbar control: smartBar hides only the toolbar row, so it stays visible
+        // and tappable while suggestions are shown. This assertion previously expected it
+        // hidden, which failed every run once the key moved out of the toolbar.
+        assertTrue(device.hasObject(By.desc("Switch Tamil and English")));
         assertFalse(device.hasObject(By.desc("Keyboard settings")));
         assertFalse(device.hasObject(By.desc("Calculator / கணிப்பான்")));
         UiObject2 suggestion = device.findObject(By.text("Welcome"));
