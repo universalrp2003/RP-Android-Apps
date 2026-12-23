@@ -20,6 +20,12 @@ was 1.1) while releases moved on to 1.19, so every release-variant run failed
 even though settings survived the upgrade (23 December 2026). The second
 guard class below pins that expectation to build.gradle.kts, so a version
 bump fails this suite locally instead of on the emulator.
+
+The release variant then runs the full editor flow against the MINIFIED
+release build using the DEBUG test APK. R8 stripped the R$id class the tests
+reference at runtime, so the flow died with NoClassDefFoundError on its
+second class (23 December 2026). proguard-rules.pro keeps the R classes for
+the test APK's sake; the third guard class pins that keep.
 """
 
 import ast
@@ -32,6 +38,7 @@ SCRIPT = ROOT / "tamilkeyboard" / "tools" / "ime-smoke.py"
 TEST_ROOT = ROOT / "tamilkeyboard" / "app" / "src" / "androidTest"
 BUILD_FILE = ROOT / "tamilkeyboard" / "app" / "build.gradle.kts"
 UPGRADE_TEST = TEST_ROOT / "java/com/universalrp/tamilkeyboard/KeyboardUpgradeTest.java"
+PROGUARD_RULES = ROOT / "tamilkeyboard" / "app" / "proguard-rules.pro"
 
 
 def expected_tests():
@@ -98,6 +105,14 @@ class UpgradeVersionExpectationTest(unittest.TestCase):
         # The workflow's download step pins the immutable Tamilan-Keyboard-v1.0.apk
         # by release tag and SHA-256, so the prepare half must keep expecting 1.0.
         self.assertEqual("1.0", version_expectation("preparePublic10Settings"))
+
+
+class ReleaseKeepsRForTestApkTest(unittest.TestCase):
+
+    def test_r_classes_are_kept_for_the_debug_test_apk(self):
+        rules = PROGUARD_RULES.read_text(encoding="utf-8")
+        self.assertIn("-keep class com.universalrp.tamilkeyboard.R { *; }", rules)
+        self.assertIn("-keep class com.universalrp.tamilkeyboard.R$* { *; }", rules)
 
 
 if __name__ == "__main__":
