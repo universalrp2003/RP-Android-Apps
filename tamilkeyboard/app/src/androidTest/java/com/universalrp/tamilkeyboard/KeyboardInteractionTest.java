@@ -234,7 +234,10 @@ public class KeyboardInteractionTest {
         tap("?123"); text("₹"); tap("=\\<"); text("€"); text("[");
         tap("2/4"); text("£"); text("→"); text("♥"); tap("3/4"); text("😀"); text("👍"); tap("4/4"); text("₹"); tap("ABC");
         tap("space");
-        tapDescription("Keyboard settings"); text("Keyboard settings");
+        // Standalone build: the settings panel header is "All settings ↗" (opens the
+        // full SetupActivity settings). "Keyboard settings" as visible text exists only
+        // in the embedded variant's header, which this build does not render.
+        tapDescription("Keyboard settings"); text("All settings ↗");
         tap("A+"); tap("Colour: Light"); text("Colour: Dark");
         tapDescription("Increase keyboard height"); tap("Done"); text("h");
         assertVisibleInk("h", true);

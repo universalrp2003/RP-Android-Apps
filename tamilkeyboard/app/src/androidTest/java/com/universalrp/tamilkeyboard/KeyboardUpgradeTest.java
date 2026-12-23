@@ -18,7 +18,7 @@ public class KeyboardUpgradeTest {
     }
     @Test public void verifyUpgradePreservesSettings() throws Exception {
         Context c = context();
-        assertEquals("1.1", c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName);
+        assertEquals("1.19", c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName);
         var p = c.getSharedPreferences("keyboard_appearance", 0);
         assertEquals(2, p.getInt("theme", -1)); assertEquals(56, p.getInt("height_dp", -1));
         assertTrue(p.getBoolean("auto_caps", false));

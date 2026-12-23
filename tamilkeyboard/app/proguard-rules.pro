@@ -23,3 +23,27 @@
 # minified-release regression is proven; crash stack traces can be
 # retraced with the mapping.txt that R8 emits next to the release APK.
 # The tamil-keyboard candidate workflows assemble the release.
+#
+# Exception proven 23 December 2026: the release candidate variant runs the
+# full editor flow against this MINIFIED build with the DEBUG androidTest APK,
+# whose code references R.id.* at runtime. R8 stripped the then-unreferenced
+# R$id class from the release dex and the tests died with
+# NoClassDefFoundError. Keep R so the test APK's references resolve against
+# the release app (field values are read live, so resource shrinking stays
+# consistent). Pinned by tools/tests/test_keyboard_ime_smoke.py.
+-keep class com.universalrp.tamilkeyboard.R { *; }
+-keep class com.universalrp.tamilkeyboard.R$* { *; }
+# Same failure for the other app classes the lane's editor tests reference by
+# name at runtime: R8 renames them in the release dex and the debug test APK
+# then dies with NoClassDefFoundError (FittingKeyButton first, 23 December
+# 2026). Manifest components (SetupActivity, AboutActivity, KeyboardService,
+# DrawingProvider) keep their names via AGP's manifest rules and need no rule
+# here. tools/tests/test_keyboard_ime_smoke.py computes this set from the
+# androidTest sources and fails until every member is kept below.
+-keep class com.universalrp.tamilkeyboard.FittingKeyButton { *; }
+-keep class com.universalrp.tamilkeyboard.KeyLayoutPolicy { *; }
+# Manifest rules keep component class names only; members are still renamed.
+# The lane tests call KeyboardService.restricted(...) by name, so keep the
+# members of any manifest class they reference beyond a class literal
+# (computed from the test sources by test_keyboard_ime_smoke.py).
+-keepclassmembers class com.universalrp.tamilkeyboard.KeyboardService { *; }
