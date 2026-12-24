@@ -1,0 +1,39 @@
+{
+  "authorization": "Owner device-tested the fixed 0.11 candidate on one phone and approved publication (24 December 2026)",
+  "run": 51511075341,
+  "source": "1229e21497a60e635d70b899097e5faf7129c141",
+  "workflow": ".github/workflows/smartgallery-candidate.yml",
+  "job": "verify",
+  "steps": [
+    "Check and sign gallery only",
+    "Exercise gallery on Android 15"
+  ],
+  "artifact_id": 17737004678,
+  "artifact_name": "Smart-Gallery-0.11-candidate",
+  "artifact_sha256": "88653b29d167b005ebe9d9ba4ae6af2c6cc8fc489a096cd7285fe5bbbd469d44",
+  "apk_sha256": "c31259c97d55db30aad79d110018839907dc74e0edb9411c31c3e7d8c6a496ce",
+  "apk_bytes": 8815115,
+  "bundle": [
+    "Smart-Gallery-v0.11.apk",
+    "Smart-Gallery-v0.11.apk.sha256",
+    "permissions.txt"
+  ],
+  "refused_permissions": [
+    "android.permission.INTERNET",
+    "android.permission.MANAGE_EXTERNAL_STORAGE"
+  ],
+  "physical_device_test": true,
+  "package": "com.universalrp.smartgallery",
+  "version": "0.11",
+  "version_code": 11,
+  "tag": "smart-gallery-v0.11",
+  "apk_name": "Smart-Gallery-v0.11.apk",
+  "title": "Smart Gallery 0.11",
+  "notes": "releases/smart-gallery-v0.11.md",
+  "device_summary": "Owner installed these exact bytes on one phone on 24 December 2026: Play Protect passed, Settings shows 0.11, and the gallery was exercised. Android 15 emulator suite passed in the candidate run.",
+  "candidate_run": 51511075341,
+  "owner_authorized": true,
+  "physical_device_test_note": "The owner first tested the earlier 0.11 candidate on 24 December 2026 and reported two bugs (Settings showed 0.10; scroll position reset after visiting a selection). Both were fixed, the candidate was rebuilt (run 51511075341), the owner installed the rebuilt exact bytes on one phone, confirmed Settings shows 0.11, and approved publication.",
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "emulator_candidate_test": true
+}
