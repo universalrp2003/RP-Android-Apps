@@ -1,7 +1,7 @@
 {
   "_comment": "Machine-derived cryptographic posture inventory. Regenerate with python3 tools/crypto_posture_inventory.py --write; tools/tests/test_crypto_posture_inventory.py fails CI if this file and the source disagree. Facts come from the tree; only the classification tiers below are human judgements.",
   "schema": "rp-crypto-posture/1",
-  "derived_at_commit": "7e089972",
+  "derived_at_commit": "9891685df",
   "purpose": "Action item 1 of the 2 Dec 2026 ONCD/NSA/CISA guidance, applied to this repository.",
   "context": "docs/investigations/2026-12-08-ai-news-screening.md",
   "read_this_first": [
@@ -911,10 +911,22 @@
         "secretmessage/native/Cargo.toml: openmls =0.9.0, openmls_rust_crypto =0.6.0 (classical suite in use)",
         "docs/next-update-backlog.md: Secret Message post-quantum suites item (owner decision recorded 23 December 2026)"
       ]
+    },
+    {
+      "id": "release-signing-key-agility",
+      "raised": "2026-12-23 by this gate (the inventory's only decisions_open item)",
+      "resolved": "2026-12-24: owner decision — record & defer with triggers; see docs/signing-key-agility-decision.md",
+      "conclusion": "Both release identities (main 7366d76d..., Secret Message 58e370...bc04f08) stay in place and every pinned fingerprint is unchanged. No classical-to-classical rotation: final NIST IR 8547 (27 October 2026) deprecates RSA/ECDSA/EdDSA after 2030 at every key size and disallows after 2035, so a stronger classical key buys nothing against those dates, and verifying existing signatures is legacy use. The migration vehicle is Android 17's v3.2 hybrid ML-DSA signing with lineage (needs build-tools 37+ and JDK 24; CI is on JDK 17 and build-tools 36 today), reopened by the 2029 checkpoint, NIST's revised timeline, toolchain readiness, or Android 17 device share; Secret Message migrates on its own schedule. The certificates' algorithms/sizes are not in the tree (no key material by design); the owner confirms them from a public APK and the result is appended to the decision record.",
+      "evidence": [
+        "docs/signing-key-agility-decision.md (decision record, 24 December 2026)",
+        "docs/signing-key-exposure-2026-10-28.md and docs/fresh-install-signing-migration.md (October 2026 rotation precedent, PR #57)",
+        "SECURITY.md: Deliberate trade-offs in release signing; Secret Message's signing key is committed to the repository",
+        "NIST IR 8547 final, 27 October 2026: classical signatures deprecated after 2030, disallowed after 2035, all key sizes; verification of existing signatures is legacy use",
+        "Android Open Source Project: APK signature scheme v3.2 — Android 17 hybrid classical + ML-DSA-65/87 with implicit lineage rotation",
+        "CI workflows at decision time: java-version 17, build-tools 36.0.0 (hybrid toolchain not yet adopted)"
+      ]
     }
   ],
   "open_issues": [],
-  "decisions_open": [
-    "Release signing key agility: what happens to pinned digests between now and the NIST 2030 deprecation / 2035 disallowance dates."
-  ]
+  "decisions_open": []
 }

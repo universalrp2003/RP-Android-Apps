@@ -132,6 +132,21 @@ The document therefore cannot drift into describing an older repository. Context
       for one long-life path. `docs/crypto-posture-inventory.json` records no negotiated-group fact and
       `test_tls_key_exchange_probe.py` fails if it ever starts reading the probe or if a workflow begins
       running it, so neither measurement can quietly become a recorded posture claim.
+- [x] **Release signing-key agility — decided: record & defer with triggers (24 December 2026).** The
+      inventory's last `decisions_open` item. Facts: two release identities (main `7366d76d…947d`,
+      generated October 2026 with secrets-only custody; Secret Message `58e370…bc04f08`, committed
+      encrypted `.p12` + pinned cert), the legacy exposed identity permanently gated, and the current
+      certificates' algorithms/sizes deliberately not in the tree. Final NIST IR 8547 (27 October 2026)
+      deprecates RSA/ECDSA/EdDSA after 2030 at *every* key size and disallows after 2035, with
+      verification of existing signatures as legacy use — so a classical→classical rotation buys
+      nothing against those dates. **Decided 24 December 2026:** keep both keys and every pin
+      unchanged; the owner confirms the two algorithms from a public APK (minutes, no device) and the
+      result is appended to the record; migrate via Android 17 v3.2 hybrid ML-DSA signing with lineage
+      (build-tools 37+/JDK 24+; CI is JDK 17/36 today) when a trigger fires — the 2029 checkpoint,
+      NIST's revised timeline, toolchain readiness, or Android 17 device share — per app, no rollback
+      grant, Secret Message on its own schedule. Full record:
+      `docs/signing-key-agility-decision.md`; the inventory records it under `resolved_issues` as
+      `release-signing-key-agility` and `decisions_open` is now empty.
 - [x] **Source-vs-published drift is now watched monthly — added 24 December 2026 (owner choice).**
       `tools/release_drift_watch.py` (workflow `release-drift-watch.yml`, cron `23 4 1 * *`), pinned in
       `test_workflow_hygiene.py`'s schedule allowlist and covered by `test_release_drift_watch.py`, compares

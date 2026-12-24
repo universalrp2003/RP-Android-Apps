@@ -100,6 +100,13 @@ signing or package-ID migration must update the affected upgrade checks and work
 these explicit package/signing boundaries; it does not certify every candidate APK as safe for
 end-user installation.
 
+Adopting post-quantum APK signing is deferred by recorded decision, not by oversight: final
+NIST IR 8547 (October 2026) deprecates classical signature algorithms after 2030 at every
+key size, so a stronger classical key would buy nothing against those dates, and Android 17's
+hybrid v3.2 scheme (classical + ML-DSA) is the recorded migration path once the CI toolchain
+(JDK 24+, build-tools 37+) is ready. Current keys and fingerprint pins stay unchanged until a
+recorded trigger fires; see [`docs/signing-key-agility-decision.md`](docs/signing-key-agility-decision.md).
+
 ## Secret Message's signing key is committed to the repository
 
 `secretmessage/signing/secretmessage-release.p12` is tracked in git on purpose. CI must sign every
