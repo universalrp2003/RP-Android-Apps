@@ -1,0 +1,13 @@
+# System App Disabler 0.5.6
+
+- The Compare and Plan panels are removed: the two buttons at the top of the Apps screen, their dialogs, the baseline snapshot store and the per-row "+ Plan" toggle are gone. The Apps screen now opens straight on the Shizuku status row, counts and filters, and no saved baseline record is kept any more.
+- Nothing else changes: disable and enable, suspension reporting, running-process indicators, search, filters, the colour legend and the read-only daily update check behave as in 0.5.5.
+- The exact signed candidate passed CI unit tests and lint, a same-signer in-place upgrade over public 0.5.1, and TV focus tests on a disposable emulator. The owner installed these exact bytes on one physical phone, confirmed that About shows 0.5.6 and that the Apps screen opens without the removed panels, and approved publication. The installed APK hash was not independently measured on the device, and no hash read-back was performed; the phone and emulator checks are not a safety certification for other devices.
+- System apps can be essential. Change one package at a time, keep independent backups, and do not assume that disabling or recovery will work on every device. Do not bypass Android security prompts.
+
+## தமிழ்
+
+- Compare மற்றும் Plan பேனல்கள் நீக்கப்பட்டுள்ளன: Apps திரையின் மேலுள்ள இரண்டு பொத்தான்கள், அவற்றின் உரையாடல்கள், அடிப்படை snapshot சேமிப்பு மற்றும் ஒவ்வொரு வரிசையிலும் உள்ள "+ Plan" மாற்றி ஆகியவை நீக்கப்பட்டுள்ளன. Apps திரை இனி நேரடியாக Shizuku நிலை வரிசை, எண்ணிக்கைகள் மற்றும் வடிப்பான்களுடன் திறக்கும்; சேமித்த அடிப்படைப் பதிவு இனி வைக்கப்படாது.
+- மற்றவை எதுவும் மாறவில்லை: முடக்குதல் மற்றும் இயக்குதல், suspension அறிவிப்பு, இயங்கும் செயல்முறை குறிகாட்டிகள், தேடல், வடிப்பான்கள், நிற விளக்கம் மற்றும் வாசிப்பு-மட்டும் தினசரி புதுப்பிப்புச் சரிபார்ப்பு 0.5.5 போலவே செயல்படும்.
+- துல்லியமான கையொப்பமிட்ட candidate CI unit test மற்றும் lint சோதனைகளில் தேர்ச்சி பெற்றது; பொது 0.5.1 மீது ஒரே கையொப்பத்துடன் இடத்திலேயே மேம்படுத்துதல் மற்றும் சோதனைக்குரிய emulator இல் TV focus சோதனைகளும் தேர்ச்சி பெற்றன. உரிமையாளர் இந்த துல்லியமான பதிப்பை ஒரு உண்மையான கைப்பேசியில் நிறுவி, About இல் 0.5.6 காட்டப்படுவதையும் Apps திரை நீக்கப்பட்ட பேனல்கள் இன்றி திறப்பதையும் உறுதி செய்து வெளியிட அனுமதி அளித்தார். நிறுவப்பட்ட APK இன் hash சாதனத்தில் சுயாதீனமாகச் சோதிக்கப்படவில்லை; hash திரும்பப் படிக்கப்படவில்லை. கைப்பேசி மற்றும் emulator சரிபார்ப்புகள் பிற சாதனங்களுக்கான பாதுகாப்புச் சான்று அல்ல.
+- system செயலிகள் சாதனத்துக்கு அத்தியாவசியமாக இருக்கலாம். ஒரு நேரத்தில் ஒரு செயலியை மட்டும் மாற்றி, தனியாகக் காப்புப் பிரதி வைத்திருங்கள். முடக்குவது அல்லது மீட்டெடுப்பது எல்லா சாதனங்களிலும் இயங்கும் என உறுதி இல்லை. Android பாதுகாப்பு எச்சரிக்கைகளை மீற வேண்டாம்.

@@ -12,7 +12,7 @@ spec.loader.exec_module(publisher)
 
 class ApprovedCandidatePublisherTests(unittest.TestCase):
     def test_only_the_owner_authorized_immutable_candidates_are_selectable(self):
-        self.assertEqual(set(publisher.CANDIDATES), {'appdisabler', 'tamilanstore032', 'tamilanstore031', 'tamilanstore030', 'tamilanstore029', 'tamilanstore028', 'keyboard114', 'keyboard119', 'keyboard118', 'keyboard117', 'speechengine09', 'speechengine07', 'liveguard321', 'announcer013', 'announcer011', 'announcer010', 'voiceengine09', 'voiceengine08', 'voiceengine07', 'smartgallery011', 'smartgallery010', 'smartgallery09', 'smartgallery08', 'filemanager010', 'tvguard', 'filemanager', 'animalvoice', 'smartgallery'})
+        self.assertEqual(set(publisher.CANDIDATES), {'appdisabler', 'tamilanstore032', 'tamilanstore031', 'tamilanstore030', 'tamilanstore029', 'tamilanstore028', 'keyboard114', 'keyboard119', 'keyboard118', 'keyboard117', 'speechengine09', 'speechengine07', 'liveguard321', 'announcer013', 'announcer011', 'announcer010', 'voiceengine09', 'voiceengine08', 'voiceengine07', 'smartgallery011', 'appdisabler056', 'smartgallery010', 'smartgallery09', 'smartgallery08', 'filemanager010', 'tvguard', 'filemanager', 'animalvoice', 'smartgallery'})
         workflow = (ROOT / '.github/workflows/publish-approved-tv-candidates.yml').read_text()
         for app in publisher.CANDIDATES:
             self.assertIn(f'          - {app}\n', workflow)
@@ -42,6 +42,29 @@ class ApprovedCandidatePublisherTests(unittest.TestCase):
         self.assertEqual(approval['apk_sha256'], publisher.CANDIDATES['tvguard']['apk_sha256'])
         script = (ROOT / 'tools/publish_approved_tv_candidates.py').read_text()
         self.assertIn("is not pin['physical_device_test']", script)
+
+
+    def test_appdisabler_056_is_published_from_the_candidate_the_owner_installed(self):
+        pin = publisher.CANDIDATES['appdisabler056']
+        approval = json.loads((ROOT / pin['authorization']).read_text())
+        self.assertIs(pin['physical_device_test'], True)
+        self.assertEqual((pin['version'], pin['version_code'], pin['run']), ('0.5.6', 12, 51541972961))
+        self.assertEqual(approval['apk_sha256'], pin['apk_sha256'])
+        self.assertIsNone(pin['apk_bytes'])
+        self.assertIsNone(approval['apk_bytes'])
+        # The removal the owner asked for, and what nobody measured.
+        note = approval['physical_device_test_note']
+        self.assertIn('v0.5.6 (this app)', note)
+        self.assertIn('was not independently measured on the device', note)
+        self.assertIn('Not reported either way', note)
+        self.assertTrue(approval['emulator_candidate_test'])
+        self.assertEqual(pin['tag'], 'system-app-disabler-v' + pin['version'])
+        self.assertEqual(pin['apk_name'], 'System-App-Disabler-v' + pin['version'] + '.apk')
+        self.assertEqual(pin['candidate_file'], 'System-App-Disabler-0.5.6-signed-candidate')
+        # The steps are those of the candidate workflow, word for word.
+        workflow = (ROOT / pin['workflow']).read_text()
+        for step in pin['steps']:
+            self.assertIn('- name: ' + step + '\n', workflow)
 
     def test_the_file_manager_is_published_without_the_install_permission(self):
         pin = publisher.CANDIDATES['filemanager']

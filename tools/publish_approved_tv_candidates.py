@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Publish one owner-authorized, immutable signed candidate after provenance rechecks.
 
-This is a manual-only publisher for exactly the App Disabler 0.5.5, TV Guard 1.5.12,
+This is a manual-only publisher for exactly the App Disabler 0.5.5 and 0.5.6, TV Guard 1.5.12,
 Smart File Manager 0.9 or Animal Sounds 0.23 candidate pinned below. It never builds or retags APKs; each dispatch
 publishes one app.
 """
@@ -256,6 +256,37 @@ CANDIDATES = {
         'apk_name': 'System-App-Disabler-v0.5.5.apk',
         'title': 'System App Disabler 0.5.5',
         'notes': 'releases/system-app-disabler-v0.5.5.md',
+    },
+    'appdisabler056': {
+        'authorization': 'docs/appdisabler-0.5.6-publication-authorization.json',
+        'run': 51541972961,
+        'source': '0cc5e31e1bcf24ee62f474b43cc71b2fa750e5aa',
+        'workflow': '.github/workflows/appdisabler-signed-tv-candidate.yml',
+        'job': 'candidate',
+        'steps': ('Prepare existing signing identity',
+                  'Download and verify the public 0.5.1 baseline',
+                  'Build signed candidate, instrumentation and release tests',
+                  'Verify version, signer, release build and required unit tests',
+                  'Upgrade public 0.5.1 and test exact signed bytes on disposable TV',
+                  'Create candidate receipt'),
+        'artifact_id': 17748644757,
+        'artifact_name': 'appdisabler-0.5.6-stable-signed-tested-candidate',
+        'artifact_sha256': '95b0aa4b43d4eff5b840f4436927788282ab64d2b51b23c4832548bea9527cb2',
+        # The digest the candidate run reported for the APK inside the archive. The length is
+        # taken from the receipt in the archive and checked against the bytes.
+        'apk_sha256': '7129bd2b7d65f5ac3e625836e69bbcc629a89e133fc4193a6f473cf9540f3910',
+        'apk_bytes': None,
+        'candidate_file': 'System-App-Disabler-0.5.6-signed-candidate',
+        # The owner installed this candidate on their phone and reported it working;
+        # the installed hash was not independently measured on the device.
+        'physical_device_test': True,
+        'package': 'com.universalrp.appdisabler',
+        'version': '0.5.6',
+        'version_code': 12,
+        'tag': 'system-app-disabler-v0.5.6',
+        'apk_name': 'System-App-Disabler-v0.5.6.apk',
+        'title': 'System App Disabler 0.5.6',
+        'notes': 'releases/system-app-disabler-v0.5.6.md',
     },
     'tvguard': {
         'authorization': 'docs/tvguard-v1.5.12-publication-authorization.json',
