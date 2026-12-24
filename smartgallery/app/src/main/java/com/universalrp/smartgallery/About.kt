@@ -14,6 +14,13 @@ import androidx.compose.ui.unit.dp
 private const val SITE = "https://universalrp2003.github.io/RP-Android-Apps/"
 private const val REPO = "https://github.com/universalrp2003/RP-Android-Apps"
 
+@Composable internal fun derivedVersionName(): String {
+    val context = LocalContext.current
+    return remember(context.packageName) {
+        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?"
+    }
+}
+
 @Composable internal fun PrivacyStatement() {
     Text(tr("Free and open source · GPLv3\nNo internet permission · No ads · No tracking",
         "இலவச திறந்த மூலச் செயலி · GPLv3\nஇணைய அனுமதி இல்லை · விளம்பரம் இல்லை · கண்காணிப்பு இல்லை"),
@@ -49,7 +56,7 @@ private const val REPO = "https://github.com/universalrp2003/RP-Android-Apps"
                     }
                 }
                 1 -> {
-                    Text("Rameshprathap R – RP Ideas\nSmart Gallery 0.10 · Android 8+")
+                    Text("Rameshprathap R – RP Ideas\nSmart Gallery ${derivedVersionName()} · Android 8+")
                     TextButton({page=0}) { Text(features) }
                     PrivacyStatement()
                     Text(tr("Only grant access to the media you want to browse. GPS, biometrics, picture-in-picture and wallpaper features depend on permission and device support. Scheduled bin cleanup runs locally.","விரும்பிய கோப்புகளுக்கு மட்டும் அனுமதி வழங்கவும். GPS, உயிர்முறை பூட்டு, சிறு சாளரம் மற்றும் பின்னணிக்கு சாதன ஆதரவு தேவை."))

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -253,10 +254,7 @@ internal val Tamil = compositionLocalOf { false }
         if (date != null) { query = date.toString(); search = true }
     }
     val home = tab == 0 && query.isEmpty()
-    val state = key(tab, category, folder, query) { rememberLazyGridState(if (home && prefs.getBoolean("resume",true)) prefs.getInt("scroll",0) else 0) }
-    DisposableEffect(state,home) {
-        onDispose { if (home && prefs.getBoolean("resume",true) && state.layoutInfo.totalItemsCount > 0) prefs.edit().putInt("scroll",state.firstVisibleItemIndex).apply() }
-    }
+    val holder = rememberSaveableStateHolder()
     Scaffold(snackbarHost = { SnackbarHost(snack, Modifier.padding(bottom = if (current >= 0) 80.dp else 0.dp)) }, bottomBar = {
         if (!settings && current < 0) NavigationBar {
             // Keep the grid origin and viewport stable for the entire long-press gesture.
@@ -303,8 +301,9 @@ internal val Tamil = compositionLocalOf { false }
                 }
             }
             if (settings) {
+                holder.SaveableStateProvider("settings") {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text("Smart Gallery   /   0.10", color = MaterialTheme.colorScheme.primary)
+                    Text("Smart Gallery   /   ${derivedVersionName()}", color = MaterialTheme.colorScheme.primary)
                     OutlinedButton(language) { Text(tr("தமிழ்", "English")) }
                     GuideLinks()
                     Preferences(mode, choose)
@@ -326,6 +325,7 @@ internal val Tamil = compositionLocalOf { false }
                     TextButton({ startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         android.net.Uri.parse("package:$packageName"))) }) { Text(tr("App permissions", "அனுமதிகள்")) }
                 }
+                }
                 return@Column
             }
             if (folder != null) {
@@ -337,7 +337,7 @@ internal val Tamil = compositionLocalOf { false }
                 }
             }
             }
-            if (category == 9) BinPanel(shots.orEmpty()) { revision++ }
+            if (category == 9) holder.SaveableStateProvider("bin") { BinPanel(shots.orEmpty()) { revision++ } }
             if (search) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
                 placeholder = { Text(tr("Name, album, format or YYYY-MM", "பெயர், ஆல்பம், வகை அல்லது YYYY-MM")) })
             if (restricted) TextButton({ access.launch(permissions) }) {
@@ -348,12 +348,12 @@ internal val Tamil = compositionLocalOf { false }
                 modifier = Modifier.fillMaxSize()
             ) {
             when {
-                category == 20 -> FolderTree(items) { tab=1; category=-1; folder=it; search=false; query="" }
-                category == 11 -> StorageReport(items)
-                category == 10 -> Vault { revision++ }
+                category == 20 -> holder.SaveableStateProvider("foldertree") { FolderTree(items) { tab=1; category=-1; folder=it; search=false; query="" } }
+                category == 11 -> holder.SaveableStateProvider("storage") { StorageReport(items) }
+                category == 10 -> holder.SaveableStateProvider("vault") { Vault { revision++ } }
                 shots == null -> Column { CircularProgressIndicator(); if (scanMode in 6..8) Text(tr("Scanning on device…", "தேடுகிறது…")) }
                 failed -> Button({ revision++ }) { Text(tr("Couldn’t load · Retry", "மீண்டும் முயலவும்")) }
-                library -> Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                library -> holder.SaveableStateProvider("library") { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(tr("Organise and rediscover", "ஒழுங்குபடுத்து, மீண்டும் காண்"), Modifier.padding(8.dp), color = MaterialTheme.colorScheme.primary)
                     groups.forEachIndexed { i, label ->
                         if (i != 9 || Build.VERSION.SDK_INT >= 30) FilledTonalButton({ category = i }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
@@ -365,11 +365,16 @@ internal val Tamil = compositionLocalOf { false }
                     }
                     TextButton({ revision++ }) { Text(tr("Refresh library", "புதுப்பி")) }
                 }
+                }
                 items.isEmpty() -> Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Alignment.Center) {
                     Text(if (tab == 2 && !search) tr("Tap the heart on a photo to save it here.", "விருப்பப் படத்தில் இதயத்தைத் தொடவும்.")
                         else tr("No matching media", "ஊடகம் இல்லை"))
                 }
-                else -> {
+                else -> holder.SaveableStateProvider("$tab|$category|$folder|$query") {
+                    val state = rememberLazyGridState(if (home && prefs.getBoolean("resume",true)) prefs.getInt("scroll",0) else 0)
+                    DisposableEffect(state,home) {
+                        onDispose { if (home && prefs.getBoolean("resume",true) && state.layoutInfo.totalItemsCount > 0) prefs.edit().putInt("scroll",state.firstVisibleItemIndex).apply() }
+                    }
                     Box(Modifier.fillMaxSize().then(if (!albums) Modifier.pinchColumns(columns, changeColumns) else Modifier)) {
                     Timeline(items, covers, sort, albums, category, columns, state, today, selected, {
                         if (selected.size < 2000) selected = selected + it
@@ -384,7 +389,7 @@ internal val Tamil = compositionLocalOf { false }
                     })
                     if (sort == 0 && !albums && items.size > 40 && category !in 3..8) DateRail(items, state)
                     }
-                    }
+                }
                 }
             }
         }
