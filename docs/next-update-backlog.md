@@ -28,16 +28,23 @@
       DailyVault, Android TV Guard, Animal Sounds, Kurippu, Phone to Phone, Smart File Manager,
       RP Smart Announcer, RP Voice Engine, Tamilan Store. Daily Collection: staged module,
       staging-infra only. Expense Tracker / Podcast are not in the current public release set.
-- [ ] **Secret Message 1.3.0 candidate:** build via `secret-message-wifi-test.yml`, owner device-tests
-      (chat/TURN/diagnostics paths), then publish exact candidate bytes (release +
-      `secret-message-v1.3.0` tag + digests/catalog updates) on owner approval.
-- [ ] **Smart Gallery 0.11 candidate:** build via `smartgallery-candidate.yml`, owner device-tests
-      (Android 8–9 editing via chosen folder), then publish exact candidate bytes on owner approval.
+- [x] **Secret Message 1.3.0 — published 24 December 2026.** Candidate run 51467635019 device-tested by
+      the owner (installed after Play Protect scan; messages and a drawing exchanged; About shows
+      1.3.0). Published by dispatch run 51514693222 on `main`: `Secret-Message-v1.3.0.apk`,
+      78,801,832 bytes, SHA-256 `5326ddee…bc31` (release 495672126, asset 932574831); the lane rebuilt
+      from the identical `secretmessage/` tree and verified the published asset digest in-run.
+      Digests and site/store catalogs updated in the same round.
+- [x] **Smart Gallery 0.11 — published 24 December 2026.** First candidate device-tested (two bugs:
+      hardcoded 0.10 label, scroll reset), fixed (version derived from the installed package; scroll
+      states in a `rememberSaveableStateHolder`), rebuilt (run 51511075341), retested by the owner
+      (Settings shows 0.11), and published as exact candidate bytes by run 51514584710:
+      `Smart-Gallery-v0.11.apk`, 8,815,115 bytes, SHA-256 `c31259c9…496ce` (release 495648520,
+      asset 932464263). Digests and site/store catalogs updated in the same round.
 - Owner device test of the 0.11 candidate (24 December 2026): installs cleanly (Play Protect passed)
   and runs, but Settings showed a hardcoded 0.10 and selection lists reset scroll to the top on
-  return. Fixed in the follow-up PR: version derived from the installed package, and grid/library
-  scroll states held in a `rememberSaveableStateHolder` so positions survive navigation. Retest on
-  the rebuilt candidate before publication.
+  return. Fixed in the follow-up PR (#465): version derived from the installed package, and grid/library
+  scroll states held in a `rememberSaveableStateHolder` so positions survive navigation. The rebuilt
+  candidate passed the owner's retest the same day and was published (see item above).
 
 ## Resolved 22 December 2026: App Disabler signed-TV instrumentation
 

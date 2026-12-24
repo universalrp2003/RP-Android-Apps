@@ -19,9 +19,9 @@ Browse and update all 24 regular apps in one place. Prefer a single APK? Choose 
 
 ## Latest updates · புதிய பதிப்புகள்
 
+- [Secret Message 1.3.0](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/secret-message-v1.3.0) · 2026-12-24
+- [Smart Gallery 0.11](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-gallery-v0.11) · 2026-12-24
 - [Android TV Guard 1.5.12](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tvguard-v1.5.12) · 2026-12-21
-- [Ramesh Radio 1.34](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/ramesh-radio-v1.34) · 2026-12-20
-- [RP Voice Engine 0.9](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-voice-engine-v0.9) · 2026-12-20
 
 ## Download an app · செயலியைத் தேர்ந்தெடுக்கவும்
 
@@ -114,8 +114,8 @@ Disable selected system apps with Shizuku. Disabling essential services can brea
 
 Exchange private messages. No independent security review: do not rely on it for personal safety.<br>சுயாதீனப் பாதுகாப்பு ஆய்வு செய்யப்படவில்லை. பாதுகாப்புக்கு இதை நம்ப வேண்டாம்.
 
-**[Download APK · 1.2.0](https://github.com/universalrp2003/RP-Android-Apps/releases/download/secret-message-v1.2.0/Secret-Message-v1.2.0.apk)** · 78.5 MB · Android 8.0+<br>
-[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-secret-message) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/secret-message-v1.2.0) · [Source](secretmessage/wifi-test/)
+**[Download APK · 1.3.0](https://github.com/universalrp2003/RP-Android-Apps/releases/download/secret-message-v1.3.0/Secret-Message-v1.3.0.apk)** · 78.8 MB · Android 8.0+<br>
+[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-secret-message) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/secret-message-v1.3.0) · [Source](secretmessage/wifi-test/)
 
 ### Phone to Phone (தொலைபேசி முதல் தொலைபேசி வரை)
 
@@ -206,8 +206,8 @@ Dictate a note in Tamil or English and hear it read back.<br>குறிப்�
 
 Browse local photos and videos. Save edits as a copy.<br>படங்களையும் காணொளிகளையும் பார்க்கலாம். திருத்திய படத்தை நகலாகச் சேமிக்கவும்.
 
-**[Download APK · 0.10](https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-gallery-v0.10/Smart-Gallery-v0.10.apk)** · 17.3 MB · Android 8.0+<br>
-[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-smart-gallery) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-gallery-v0.10) · [Source](smartgallery/)
+**[Download APK · 0.11](https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-gallery-v0.11/Smart-Gallery-v0.11.apk)** · 8.8 MB · Android 8.0+<br>
+[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-smart-gallery) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-gallery-v0.11) · [Source](smartgallery/)
 
 ### Smart File Manager (ஸ்மார்ட் கோப்பு மேலாளர்)
 

@@ -56,10 +56,10 @@ class SiteMirrorBudgetTest(unittest.TestCase):
             self.assertTrue(tag in current or asset in VERIFIED_ASSETS,
                             f'{tag} is neither the current release of an app nor a byte-checked historical pin')
         # Secret Message and Speech Recognition are deliberately direct-to-GitHub; every other current app keeps its APK mirror.
-        direct_github = {'secret-message-v1.2.0', 'rp-speech-recognition-engine-v0.9'}
+        direct_github = {'secret-message-v1.3.0', 'rp-speech-recognition-engine-v0.9'}
         self.assertEqual(current - direct_github, mirrored_tags)
-        self.assertIn('releases/download/secret-message-v1.2.0/Secret-Message-v1.2.0.apk', SITE)
-        self.assertIn("current_names.discard('Secret-Message-v1.2.0.apk')", VERIFIER)
+        self.assertIn('releases/download/secret-message-v1.3.0/Secret-Message-v1.3.0.apk', SITE)
+        self.assertIn("current_names.discard('Secret-Message-v1.3.0.apk')", VERIFIER)
         self.assertIn("if name not in current_names:", VERIFIER)
         self.assertIn("validate_apk(data, pin['bytes'], pin['apk_sha256'])", VERIFIER)
 

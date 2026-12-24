@@ -196,11 +196,11 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
                          [a for a in current['apps'] if a['id'] not in dynamic_ids])
         bundled_secret = next(a for a in bundled if a['id'] == 'secretmessage')
         live_secret = next(a for a in current['apps'] if a['id'] == 'secretmessage')
-        self.assertEqual((bundled_secret['version'], live_secret['version']), ('1.1.3', '1.2.0'))
+        self.assertEqual((bundled_secret['version'], live_secret['version']), ('1.1.3', '1.3.0'))
         for key in ('id', 'name', 'tamilName', 'packageName'):
             self.assertEqual(bundled_secret[key], live_secret[key])
         self.assertEqual((live_secret['size'], live_secret['sha256']),
-                         (78457786, '076e15bb9968a84b89829f20cb94cfaaa3d691a24c9ae6c4f72bbffbcc440ada'))
+                         (78801832, '5326ddee64c14c8555402b98174cbc3b9dad88b1cb7a481d395b1e45408bbc31'))
         bundled_radio = next(a for a in bundled if a['id'] == 'radio')
         live_radio = next(a for a in current['apps'] if a['id'] == 'radio')
         self.assertEqual((bundled_radio['version'], live_radio['version']), ('1.31', '1.34'))
@@ -317,7 +317,7 @@ class CatalogEndpointCompatibilityTest(unittest.TestCase):
             self.assertEqual(app['url'],f'https://github.com/universalrp2003/RP-Android-Apps/releases/download/{tag}/{asset}')
             self.assertIn(f'data-name="{asset}" data-sha="{app["sha256"]}"',site)
             receipt = f'("{tag}", "{asset}", {app["size"]}, "{app["sha256"]}")'
-            if tag == 'secret-message-v1.2.0':
+            if tag == 'secret-message-v1.3.0':
                 self.assertNotIn(receipt, pages)
                 self.assertIn(f'releases/download/{tag}/{asset}', site)
             else:
@@ -351,9 +351,20 @@ class GalleryCatalogTest(unittest.TestCase):
         receipt = json.loads((ROOT/"docs/tvguard-v1.5.12-publication-receipt.json").read_text())
         tv.update(version=receipt["version"], size=receipt["bytes"], sha256=receipt["apk_sha256"],
                   url=receipt["url"], releaseUrl=receipt["release_url"])
+        gallery = next(a for a in expected if a["id"] == "smartgallery")
+        authorization = json.loads((ROOT / "docs/smart-gallery-v0.11-publication-authorization.json").read_text())
+        self.assertEqual(gallery["version"], "0.10")  # shipped Store fallback remains immutable
+        gallery.update(version="0.11", size=authorization["apk_bytes"], sha256=authorization["apk_sha256"],
+                       url=gallery["url"].replace("0.10", "0.11"),
+                       releaseUrl=gallery["releaseUrl"].replace("v0.10", "v0.11"))
+        secret = next(a for a in expected if a["id"] == "secretmessage")
+        self.assertEqual(secret["version"], "1.2.0")  # shipped Store fallback remains immutable
+        secret.update(version="1.3.0", size=78801832, sha256="5326ddee64c14c8555402b98174cbc3b9dad88b1cb7a481d395b1e45408bbc31",
+                      url=secret["url"].replace("1.2.0", "1.3.0"),
+                      releaseUrl=secret["releaseUrl"].replace("v1.2.0", "v1.3.0"))
         self.assertEqual(expected, live["apps"])
-        self.assertEqual(live["apps"][-1]["version"], "0.10")
-        self.assertEqual(live["apps"][-1]["sha256"], "38b8de1fa0971165ba1f249b37194e2e6974f7bd32824fb7c9cb1b3982e6e934")
+        self.assertEqual(live["apps"][-1]["version"], "0.11")
+        self.assertEqual(live["apps"][-1]["sha256"], "c31259c97d55db30aad79d110018839907dc74e0edb9411c31c3e7d8c6a496ce")
         with tempfile.TemporaryDirectory() as directory:
             self.assertEqual([a["version"] for a in current["apps"][-3:-1]], ["0.10", "0.7"])
             latest = json.loads((ROOT/"site/catalog-v13.json").read_text())

@@ -41,9 +41,9 @@ class StoreCertificateRegression(unittest.TestCase):
         secret_live = live['secretmessage']
         for key in ('id', 'name', 'tamilName', 'packageName'):
             self.assertEqual(secret_old[key], secret_live[key])
-        self.assertEqual((secret_old['version'], secret_live['version']), ('1.1.3', '1.2.0'))
+        self.assertEqual((secret_old['version'], secret_live['version']), ('1.1.3', '1.3.0'))
         self.assertEqual((secret_live['size'], secret_live['sha256']),
-                         (78457786, '076e15bb9968a84b89829f20cb94cfaaa3d691a24c9ae6c4f72bbffbcc440ada'))
+                         (78801832, '5326ddee64c14c8555402b98174cbc3b9dad88b1cb7a481d395b1e45408bbc31'))
         keyboard_old = json.loads((ROOT/'docs/tamilan-keyboard-0.6-publication-receipt.json').read_text())
         keyboard_new = json.loads((ROOT/'docs/tamilan-keyboard-1.1-publication-receipt.json').read_text())
         for key in ('id', 'name', 'tamilName', 'packageName'):
