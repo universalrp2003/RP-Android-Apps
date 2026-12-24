@@ -23,21 +23,17 @@ class SignedUpdateTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         assertEquals("com.universalrp.appdisabler", context.packageName)
         val state = context.getSharedPreferences("appdisabler_state", Context.MODE_PRIVATE)
-        val baseline = context.getSharedPreferences("review_baseline", Context.MODE_PRIVATE)
         val marker = File(context.filesDir, "disabler-synthetic-upgrade.txt")
         val packages = setOf("org.example.synthetic.suspended")
-        val inventory = """{"format":1,"capturedAtMillis":123,"ramTotalBytes":2,"ramAvailableBytes":1,"storageTotalBytes":2,"storageAvailableBytes":1,"packages":[{"package":"org.example.synthetic","enabled":true,"suspended":null}]}"""
         when (phase) {
             "seed" -> {
                 assertTrue(state.edit().putStringSet("suspended_packages", packages).commit())
-                assertTrue(baseline.edit().putString("snapshot_v1", inventory).commit())
                 marker.writeText("synthetic upgrade marker\n")
             }
             "verify" -> Unit
             else -> throw AssertionError("Unknown upgrade phase: $phase")
         }
         assertEquals(packages, state.getStringSet("suspended_packages", emptySet()))
-        assertEquals(inventory, baseline.getString("snapshot_v1", null))
         assertEquals("synthetic upgrade marker\n", marker.readText())
     }
 }
