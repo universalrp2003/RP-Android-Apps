@@ -1,0 +1,237 @@
+{
+  "date": "2026-12-24",
+  "folder_name": "All Application",
+  "folder_id": "1zp7cM3fYBYfdS9vc-zkjA1TRaS3hoxbv",
+  "parent_folder_id": "1hmOwnRYOEC0z8LAL6tXNuG6loSz2fXAP",
+  "method": "Drive listing (name, size, MD5) compared against the published GitHub release assets (site/catalog-v13.json + Tamilan Store 0.32). All 25 current APKs present exactly once; every Drive byte size equals the published asset size. Drive exposes MD5 only, and GitHub release assets publish SHA-256 only, so no MD5 registry exists to compare against; the recorded Drive MD5s plus exact size match are the verification performed. A same-size content corruption would not be detected by size alone.",
+  "total_files": 25,
+  "total_bytes": 870823309,
+  "verdict": "25/25 present, sizes exact",
+  "files": [
+    {
+      "name": "Android-TV-Guard-v1.5.12.apk",
+      "drive_id": "1RYQ7h1gjAQAccghDpEnvrNwBKZY47JzA",
+      "drive_size_bytes": 12086119,
+      "drive_md5": "daa109ce452fa1c0be9a2fbcb6bbbdf0",
+      "published_size_bytes": 12086119,
+      "published_sha256": "929b475573c822133803a2a6258f619f0231e0c76dce05061fe86ca50b15658b",
+      "size_match": true
+    },
+    {
+      "name": "Animal-Sounds-v0.23.apk",
+      "drive_id": "1jps4a1vubDDPYRAFwWwzG1QsZrGaaYQP",
+      "drive_size_bytes": 52813729,
+      "drive_md5": "d5d5bbaa7d1cb786fa35d395e27fadc4",
+      "published_size_bytes": 52813729,
+      "published_sha256": "a253d85db35e4844ae1be5725f3c1237f279d372d9619dadfde4c3f3f16c86e6",
+      "size_match": true
+    },
+    {
+      "name": "CleanSweep-v3.21.apk",
+      "drive_id": "1UaCealkvr9UQjiSo73PRZaXJC3sXqXVE",
+      "drive_size_bytes": 14922211,
+      "drive_md5": "578c02e128f2715fed60e29cc0c41986",
+      "published_size_bytes": 14922211,
+      "published_sha256": "2306e3124927739f53877b5f29d8301285c160acbc3736c61e662f6484fab8cf",
+      "size_match": true
+    },
+    {
+      "name": "Daily-Collection-v1.0.apk",
+      "drive_id": "179AdpDOxwPQvYddmHphGroNo79cLkgWV",
+      "drive_size_bytes": 7499563,
+      "drive_md5": "f111d59aae34542d83332e502d091ce6",
+      "published_size_bytes": 7499563,
+      "published_sha256": "a3a8cdf1d8f7a4d3d7e1997198d0a21582813d7f1426de6fcb50db4853564bd3",
+      "size_match": true
+    },
+    {
+      "name": "DailyVault-v0.5.apk",
+      "drive_id": "118LJ8x4Vn52DU8omAbsXT6ZC_TXGTfEX",
+      "drive_size_bytes": 11712552,
+      "drive_md5": "5db981e8029a80f07477e990b8b4179a",
+      "published_size_bytes": 11712552,
+      "published_sha256": "8842606659442a1e2b8c7d28fd2affac56bb40c0bc679acf86785f3167903d55",
+      "size_match": true
+    },
+    {
+      "name": "Elderly-Launcher-v1.8.apk",
+      "drive_id": "1-_U7M4DeSfbLT0vbKYG7Lse_tXsWh3B4",
+      "drive_size_bytes": 11538139,
+      "drive_md5": "4d62a2d9d3d18769bf2bb883f60cc1c7",
+      "published_size_bytes": 11538139,
+      "published_sha256": "6f633cd543dee244a0a231efe9a8ac71ec6c891ae258867c6307f0e938f3f46c",
+      "size_match": true
+    },
+    {
+      "name": "Kurippu-v1.4.apk",
+      "drive_id": "14fR19g3MP-aUpSLMds1NqxZVlqF5a34L",
+      "drive_size_bytes": 7302471,
+      "drive_md5": "2073a03d087f57a1154f562802782859",
+      "published_size_bytes": 7302471,
+      "published_sha256": "f2a9665f80ca9fbdd8c42a25c80d4e8d9cc7c1f45276f8f0076b558b7b5d69ec",
+      "size_match": true
+    },
+    {
+      "name": "Oor-Arivippu-v1.1.26.apk",
+      "drive_id": "1cXH5BrXgPYBIgXaTO2XzILa379vRkMSV",
+      "drive_size_bytes": 12941104,
+      "drive_md5": "18331e0d0a3453f98250cd8ffd0318f0",
+      "published_size_bytes": 12941104,
+      "published_sha256": "96ff45915749f5f1a851ff246ee9ddcd0b83886b3d1017e6ab5f22661d17d22c",
+      "size_match": true
+    },
+    {
+      "name": "Phone-to-Phone-v1.3.6.apk",
+      "drive_id": "1vjLlpwOefl5E9YnH4LOw8kWlpoeyepTI",
+      "drive_size_bytes": 113115827,
+      "drive_md5": "94506f76760ee1a9a4daa0ff37a027c4",
+      "published_size_bytes": 113115827,
+      "published_sha256": "0d11015010cb84e9f71798dd1664ffe4caa70164e16f882744bf0b76162fff0b",
+      "size_match": true
+    },
+    {
+      "name": "PulseEQ-v1.14.apk",
+      "drive_id": "1lm8B3LDWI3VENg4djODrAcf-zckPXA5A",
+      "drive_size_bytes": 12231329,
+      "drive_md5": "1eecfc57e7c87b0205d52032c1407424",
+      "published_size_bytes": 12231329,
+      "published_sha256": "720ccf9254b704b7f92054d8b2160ef645d1aef0d405501aae9e7838211b808b",
+      "size_match": true
+    },
+    {
+      "name": "RP-Smart-Announcer-v0.13.apk",
+      "drive_id": "1bgI_7XPkvt4l6G3Wkfrvm7QbVEjc4_SW",
+      "drive_size_bytes": 7984873,
+      "drive_md5": "67cc41abdd8dcecbc4170361679fc541",
+      "published_size_bytes": 7984873,
+      "published_sha256": "1b1caa216706687641772d6b7d2dec30875d33273519ef5df0b39b2ea16b316d",
+      "size_match": true
+    },
+    {
+      "name": "RP-Speech-Recognition-Engine-v0.9.apk",
+      "drive_id": "1er6mFVO93p9agqMIC80Gx8JMhM_4cfX7",
+      "drive_size_bytes": 266283574,
+      "drive_md5": "6a33c01398af33c626d3aac3ab8c5a15",
+      "published_size_bytes": 266283574,
+      "published_sha256": "8d74c92d13cc092c1151e92fb4e21ffacb1954a055923657044d88ef7f38cc9f",
+      "size_match": true
+    },
+    {
+      "name": "RP-Vocal-Remover-Studio-v0.1.16.apk",
+      "drive_id": "1IuNS35njMmy4XOrL2Hdur99hNqUtWcXv",
+      "drive_size_bytes": 65163821,
+      "drive_md5": "ee4f028a7e22fd3e59ba1ab8728acd7d",
+      "published_size_bytes": 65163821,
+      "published_sha256": "6d0b04cd63f18bcb82bd2512d71c0985737268752007d96ccc4327558d38489e",
+      "size_match": true
+    },
+    {
+      "name": "RP-Voice-Engine-v0.9.apk",
+      "drive_id": "1Kn4UTdGScQdosufGrjxLG_nuK46MD5JH",
+      "drive_size_bytes": 34379314,
+      "drive_md5": "5422b2830344080cae0e09bc354d47a8",
+      "published_size_bytes": 34379314,
+      "published_sha256": "d43683659c7e7891e36cabacf33586a8827e64c92feab75f8d18f76a8850a14d",
+      "size_match": true
+    },
+    {
+      "name": "Ramesh-Radio-v1.34.apk",
+      "drive_id": "1JBqYTcJoMP0-kVg-wQE-HkpEgilz_qqJ",
+      "drive_size_bytes": 15248932,
+      "drive_md5": "59a42e64801156f142fe0e9d205a6144",
+      "published_size_bytes": 15248932,
+      "published_sha256": "1080eda0fe507e9147a24a01c119e1af21882175a853c836dc810b42bad8d774",
+      "size_match": true
+    },
+    {
+      "name": "SMS-Guard-v1.1.27.apk",
+      "drive_id": "1h197wJnJ2rqJRjT1tKKqAHHnXuLkTujj",
+      "drive_size_bytes": 12788209,
+      "drive_md5": "992f751847cbdc9fe21c2209e89324f4",
+      "published_size_bytes": 12788209,
+      "published_sha256": "07b61e346f2cd220c7aec69cf0e9f3fd260d306a0a54e4b9d177e8b937cd36ac",
+      "size_match": true
+    },
+    {
+      "name": "Secret-Message-v1.3.0.apk",
+      "drive_id": "1h5G10tAxfT13Hl0vIh7hjwj-lTOuhaAe",
+      "drive_size_bytes": 78801832,
+      "drive_md5": "b0b6f94f824a2e91c7f1aff419159d59",
+      "published_size_bytes": 78801832,
+      "published_sha256": "5326ddee64c14c8555402b98174cbc3b9dad88b1cb7a481d395b1e45408bbc31",
+      "size_match": true
+    },
+    {
+      "name": "Smart-File-Manager-v0.10.apk",
+      "drive_id": "1x0dwPrb8voPqhWG1aj8x59pJCBLJ31KQ",
+      "drive_size_bytes": 18415119,
+      "drive_md5": "b83c02691fc016e52c22d37fe74b68c3",
+      "published_size_bytes": 18415119,
+      "published_sha256": "ceee57b9f3f1df1e1c40bfe12bf7d2c5ab01ac61142b7bd5e0fe0138e484e2be",
+      "size_match": true
+    },
+    {
+      "name": "Smart-Gallery-v0.11.apk",
+      "drive_id": "1eMOykojiZteTL_uycj8nwgSerYLk9Ywi",
+      "drive_size_bytes": 8815115,
+      "drive_md5": "ca6a5fadfbe658b8145f965969b602d3",
+      "published_size_bytes": 8815115,
+      "published_sha256": "c31259c97d55db30aad79d110018839907dc74e0edb9411c31c3e7d8c6a496ce",
+      "size_match": true
+    },
+    {
+      "name": "System-App-Disabler-v0.5.5.apk",
+      "drive_id": "1Nlu44xIrJy3yEHzBemMOYItN4zMXjL3l",
+      "drive_size_bytes": 11701525,
+      "drive_md5": "7b54ec1d5f4b8ff68a32573bb44fed1c",
+      "published_size_bytes": 11701525,
+      "published_sha256": "bb5c75c2d3258346b0d7352537ebd73fc8e1b133fc22f7f59101ae3d90fad7a0",
+      "size_match": true
+    },
+    {
+      "name": "Tamilan-Keyboard-v1.19.apk",
+      "drive_id": "1WPQvqLCoCAhfTiV8nTK3SxLck6ilnz8N",
+      "drive_size_bytes": 940418,
+      "drive_md5": "d3f26448209c2d4b6e1f8563a4d354d1",
+      "published_size_bytes": 940418,
+      "published_sha256": "7b2cd6c5c008d332bd26433396abebcab428b946af46d5a24b242f967cf68d09",
+      "size_match": true
+    },
+    {
+      "name": "Tamilan-Store-v0.32.apk",
+      "drive_id": "1RQjYtHL_rt2Pn83TlbAKPUbz6-p80fbF",
+      "drive_size_bytes": 27708397,
+      "drive_md5": "2b44e4853e7dccb4e3d1aab9f3d92cc2",
+      "published_size_bytes": 27708397,
+      "published_sha256": "2a76098b8a3b6377bc2a7d9eb4e0047037c12bf3a6c329ed4158fad16fd4d850",
+      "size_match": true
+    },
+    {
+      "name": "Vasanthi-AI-v1.1.6.apk",
+      "drive_id": "155iopEi2_wadD7Q_fSIG5nYMgZOVqZIy",
+      "drive_size_bytes": 45794346,
+      "drive_md5": "a8f68e3187ce068407ff55c0ee1c2834",
+      "published_size_bytes": 45794346,
+      "published_sha256": "5b59ba8dbe7cf2624ac3e50000547350dd6b6af846f38a39010e2ba5feadc829",
+      "size_match": true
+    },
+    {
+      "name": "Voice-Notes-v1.3.4.apk",
+      "drive_id": "1Uuikc6hHtJOWp1BN4U1sBVSbNhlfBcDh",
+      "drive_size_bytes": 13135195,
+      "drive_md5": "5f70b0d5cd732349204301747b0c4283",
+      "published_size_bytes": 13135195,
+      "published_sha256": "1aa2ea8eb1037098881ce4a0a4329b6164f77a77e0ab31112610fa2d03f8094a",
+      "size_match": true
+    },
+    {
+      "name": "Weekly-Money-v1.7.apk",
+      "drive_id": "1sUkLzB_JARTCJyRKOzIKHeI2BW3OelMD",
+      "drive_size_bytes": 7499595,
+      "drive_md5": "dab12034127cc41824b70757f3821b27",
+      "published_size_bytes": 7499595,
+      "published_sha256": "0dac276f391fb4099fe13ac45d67adfade6fe245b644d634a87a6b6af1cbc81a",
+      "size_match": true
+    }
+  ]
+}
