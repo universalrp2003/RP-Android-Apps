@@ -266,6 +266,14 @@ unit- and instrumentation-tested, built by `store-017-candidate.yml`, phone-test
       screenshots show Shizuku ready, 67 apps running, and suspended rows also marked `running now`.
       This is live process-state evidence on the owner's HyperOS phone; no package actions, release,
       or publication were performed.
+- [x] **Compare and Plan panels removed from System App Disabler — 0.5.6 (code 12), 24 December 2026
+      (owner request).** The top-of-screen Compare (baseline snapshot) and Plan buttons, both dialogs,
+      the per-row "+ Plan" toggle, `ReviewSnapshot.kt` and its unit test are deleted; the saved-baseline
+      record that could go stale therefore no longer exists, and the Apps screen opens straight on the
+      status row. The TV focus test is rewritten around the filter row, and the candidate workflows are
+      renamed to 0.5.6. The published 0.5.5 record is untouched (site mirror, SisterApps published pin,
+      publication tests); the monthly drift watch reports appdisabler as source-ahead until 0.5.6 is
+      device-tested and published. The two open suspension-wording items below are unaffected.
 - [ ] **Suspension differs from disable and the local record may become stale.** The app attempts
       disable first, then suspension if disable fails. A reported successful suspend is not evidence
       that a process is stopped or cannot restart. The app stores its own successful-action record,

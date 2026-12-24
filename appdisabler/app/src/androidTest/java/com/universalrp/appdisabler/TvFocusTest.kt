@@ -39,19 +39,18 @@ class TvFocusTest {
         awaitFocus(tag)
     }
 
-    @Test fun navigationAndPlanAreReachableByRemote() {
+    @Test fun navigationAndFiltersAreReachableByRemote() {
         awaitFocus("disabler-nav-setup")
         compose.onNodeWithTag("disabler-nav-setup").performKeyInput { pressKey(Key.DirectionRight) }
         awaitFocus("disabler-nav-apps")
         compose.onNodeWithTag("disabler-nav-apps").performKeyInput { pressKey(Key.DirectionCenter) }
         compose.waitUntil(timeoutMillis = 30_000) {
-            compose.onAllNodes(hasTestTag("disabler-compare")).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasTestTag("disabler-filter-all")).fetchSemanticsNodes().isNotEmpty()
         }
-        requestFocus("disabler-compare")
-        compose.onNodeWithTag("disabler-compare").performKeyInput { pressKey(Key.DirectionRight) }
-        awaitFocus("disabler-plan")
-        compose.onNodeWithTag("disabler-plan").performKeyInput { pressKey(Key.DirectionCenter) }
-        compose.onNodeWithTag("disabler-plan-dialog").assertExists()
+        requestFocus("disabler-filter-all")
+        compose.onNodeWithTag("disabler-filter-all").performKeyInput { pressKey(Key.DirectionRight) }
+        awaitFocus("disabler-filter-system")
+        compose.onNodeWithTag("disabler-filter-system").performKeyInput { pressKey(Key.DirectionCenter) }
     }
 
     @Test fun guideBackButtonAndSystemBackReturnToSetup() {

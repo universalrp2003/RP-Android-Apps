@@ -314,14 +314,19 @@ class OwnerUiFeedbackTest(unittest.TestCase):
         self.assertRegex(self.ui, r'if \(searchOpen\) \{')
         self.assertIn('searchOpen = false; query = ""', self.ui)
 
-    def test_apps_window_keeps_clear_risk_legend_and_bilingual_review(self):
+    def test_apps_window_keeps_clear_risk_legend_without_compare_or_plan(self):
+        # Owner removal, 24 December 2026: the top Compare/Plan buttons, their
+        # dialogs, the baseline snapshot store and the per-row Plan toggle are
+        # gone; the risk legend and counts stay. Pin the absence so the
+        # features return only by a fresh decision, not by accident.
         window = self.ui[self.ui.index('fun AppsListWindow('):self.ui.index('fun AboutDialog(')]
         self.assertIn('ColourKey(SafeGreen, "UAD recommended")', window)
         self.assertIn('ColourKey(CautionAmber, "Asks first")', window)
         self.assertIn('ColourKey(DangerRed, "Never")', window)
         self.assertIn('label = "installed"', window)
-        self.assertIn('பாதுகாப்பு உறுதி அல்ல', window)
-        self.assertIn('No apps are changed here.', window)
+        self.assertNotIn('disabler-compare', window)
+        self.assertNotIn('disabler-plan', window)
+        self.assertNotIn('Save baseline', window)
 
     def test_status_and_detail_labels_are_english_literals(self):
         status = (ROOT / 'appdisabler/app/src/main/java/com/universalrp/appdisabler/data/AppRowStatus.kt').read_text()
