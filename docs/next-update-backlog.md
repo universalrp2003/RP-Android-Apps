@@ -132,6 +132,20 @@ The document therefore cannot drift into describing an older repository. Context
       for one long-life path. `docs/crypto-posture-inventory.json` records no negotiated-group fact and
       `test_tls_key_exchange_probe.py` fails if it ever starts reading the probe or if a workflow begins
       running it, so neither measurement can quietly become a recorded posture claim.
+- [x] **Source-vs-published drift is now watched monthly — added 24 December 2026 (owner choice).**
+      `tools/release_drift_watch.py` (workflow `release-drift-watch.yml`, cron `23 4 1 * *`), pinned in
+      `test_workflow_hygiene.py`'s schedule allowlist and covered by `test_release_drift_watch.py`, compares
+      each published app's source `versionName` with its published version (catalog + release-dates; the
+      Store via its `tamilan-store-v*` tag). Source-ahead (bumped, unpublished) is the normal pre-release
+      state — reported on one tracking issue (`Release drift watch: source ahead of published`), not a
+      failed run — while a broken watch (source behind published, a mapped gradle file missing or
+      unparseable, catalog/tag disagreement, a mapping gap in either direction) fails red. Daily
+      Collection reports `no_source_in_repo`: published, but this repo holds only its publication receipt.
+      Baseline on introduction (24 December 2026, after the Secret Message 1.3.0 / Smart Gallery 0.11
+      publications): 24 in sync, 1 no-source, 0 ahead. Honest limit, kept in the tool docstring: version
+      equality cannot see code changes that did not bump the version (the December 2026 manifest-hygiene
+      case), so this catches bumped-but-unpublished drift within a month and does not replace the
+      release-round drift review.
 - [x] **CI reliability: three measured problems, all owner-decision (8 December 2026 numbers) — addressed and verified in tree 23 December 2026.**
       (a) **`build-apk` cannot tell its branches apart.** Of 55 `Build APK` runs today: 30 green, 17
       cancelled, 6 failed. **Every one of the 17 cancellations was on an `arena/*` branch — 8 on
