@@ -10,14 +10,14 @@
       all). Toolchain-migration commits (AGP 9, convention plugin, R8 enablement, `:shared`
       extraction, version-catalog migration) and bookkeeping files (`SisterApps.kt` listings,
       proguard/lint rules) were classified as not user-facing drift.
-  - **Secret Message 1.2.0 \u2192 1.3.0 (bumped):** extensive real drift in the shipped module
+  - **Secret Message 1.2.0 → 1.3.0 (bumped):** extensive real drift in the shipped module
       (`secretmessage/wifi-test` + `secretmessage/native`; 202 non-build commits, 139 files) — TURN
       persistence/diagnostics, connection evidence, call recovery, privacy-safe media diagnostics.
       The tree already carried a prepared-but-unpublished 1.2.1/code 7 (5 December); per the module's
       own rule (x for features), with `EXPECTED_VERSION`/`EXPECTED_CODE` in
       `secret-message-wifi-test.yml` raised together, the bump is 1.3.0/code 8.
       (`secretmessage/product` is a local preview at 0.2.1-preview, not the published app.)
-  - **Smart Gallery 0.10 \u2192 0.11 (bumped):** photo/studio/video editing enabled on Android 8\u20139 via a
+  - **Smart Gallery 0.10 → 0.11 (bumped):** photo/studio/video editing enabled on Android 8–9 via a
       chosen output folder; the candidate workflow's hardcoded `v0.10` artifact names raised with it.
   - **No bump:** Live Guard (test-gate rules only), SMS Guard (smoke-tooling only), System App
       Disabler (sister-catalog syncs inside `MainActivity.kt` + R8 keep rules; the suspension work
@@ -32,7 +32,12 @@
       (chat/TURN/diagnostics paths), then publish exact candidate bytes (release +
       `secret-message-v1.3.0` tag + digests/catalog updates) on owner approval.
 - [ ] **Smart Gallery 0.11 candidate:** build via `smartgallery-candidate.yml`, owner device-tests
-      (Android 8\u20139 editing via chosen folder), then publish exact candidate bytes on owner approval.
+      (Android 8–9 editing via chosen folder), then publish exact candidate bytes on owner approval.
+- Owner device test of the 0.11 candidate (24 December 2026): installs cleanly (Play Protect passed)
+  and runs, but Settings showed a hardcoded 0.10 and selection lists reset scroll to the top on
+  return. Fixed in the follow-up PR: version derived from the installed package, and grid/library
+  scroll states held in a `rememberSaveableStateHolder` so positions survive navigation. Retest on
+  the rebuilt candidate before publication.
 
 ## Resolved 22 December 2026: App Disabler signed-TV instrumentation
 
@@ -180,11 +185,11 @@ The document therefore cannot drift into describing an older repository. Context
       The `build-time-relay-hosts-invisible` open issue is removed; the privacy-gap gate now also
       covers build-time hosts. No build behavior changed (the gradle property still defaults to
       empty for local builds; release workflow already sets the production value).
-- [x] **Secret Message post-quantum suites \u2014 decided: keep classical, revisit on RFC-named PQ features (23 December 2026).** When the documented `libcrux-kem` 0.0.9 / `hpke-rs` 0.7 /
+- [x] **Secret Message post-quantum suites — decided: keep classical, revisit on RFC-named PQ features (23 December 2026).** When the documented `libcrux-kem` 0.0.9 / `hpke-rs` 0.7 /
       OpenMLS 0.9.0 blocker clears upstream, decide whether a hybrid suite is worth enabling;
       `mls-rs`' AWS-LC provider marks post-quantum suites experimental and they stay disabled. Keep the
       "never patch cryptographic dependencies locally" rule intact. **Upstream check, 23 December 2026:**
-      the documented gate has cleared on versions \u2014 `libcrux-kem` 0.0.12 (9 December 2026), `hpke-rs` 0.8.3
+      the documented gate has cleared on versions — `libcrux-kem` 0.0.12 (9 December 2026), `hpke-rs` 0.8.3
       (17 December 2026, PQ behind `draft-ietf-hpke-pq` features), OpenMLS 0.10.0 (22 December 2026, PQ behind
       the still-draft-named `draft-ietf-mls-pq-ciphersuites` feature). The tree still pins OpenMLS `=0.9.0`
       (`secretmessage/native/Cargo.toml`). **Decided 23 December 2026:** keep the classical X25519 suite and
