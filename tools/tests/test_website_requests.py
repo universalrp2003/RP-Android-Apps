@@ -61,11 +61,11 @@ class WebsiteRequestsTest(unittest.TestCase):
 
     def test_secret_message_uses_its_immutable_github_apk_without_a_pages_mirror(self):
         source = self.source
-        release_apk = 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/secret-message-v1.2.0/Secret-Message-v1.2.0.apk'
+        release_apk = 'https://github.com/universalrp2003/RP-Android-Apps/releases/download/secret-message-v1.3.0/Secret-Message-v1.3.0.apk'
         self.assertIn(f'"downloadUrl": "{release_apk}"', source)
         self.assertIn(f'data-apk="{release_apk}"', source)
-        self.assertNotIn('apks/Secret-Message-v1.2.0.apk', source)
-        self.assertNotIn('apks/Secret-Message-v1.2.0.zip', source)
+        self.assertNotIn('apks/Secret-Message-v1.3.0.apk', source)
+        self.assertNotIn('apks/Secret-Message-v1.3.0.zip', source)
 
     def test_suite_counts_hashes_and_sizes_match_across_header_table_and_cards(self):
         import re

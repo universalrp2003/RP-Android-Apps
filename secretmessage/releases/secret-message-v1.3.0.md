@@ -47,3 +47,10 @@ Version 1.3.0 / code 8.
 `Secret-Message-v1.3.0.apk` Android 8.0 (API 26) அல்லது புதிய பதிப்பை ஆதரிக்கிறது. உரிமையாளர் இந்தப் பதிப்பை 24 டிசம்பர் 2026 அன்று ஒரு தொலைபேசியில் நிறுவி, செய்திகளையும் ஒரு வரைபடத்தையும் வெற்றிகரமாகப் பரிமாறினார்.
 
 பதிப்பு 1.3.0 / code 8.
+
+## Verified APK Checksum (`universalrp2003/RP-Android-Apps`)
+
+- **Official Website:** <https://universalrp2003.github.io/RP-Android-Apps/>
+- **Direct Download:** [`Secret-Message-v1.3.0.apk`](https://github.com/universalrp2003/RP-Android-Apps/releases/download/secret-message-v1.3.0/Secret-Message-v1.3.0.apk)
+- **Exact Size:** `78,801,832` bytes
+- **SHA-256:** `5326ddee64c14c8555402b98174cbc3b9dad88b1cb7a481d395b1e45408bbc31`

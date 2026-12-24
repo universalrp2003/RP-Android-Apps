@@ -1,3 +1,12 @@
+## Secret Message 1.3.0 — owner-tested candidate, CI-rebuilt publish
+
+- [Secret-Message-v1.3.0.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/secret-message-v1.3.0/Secret-Message-v1.3.0.apk): 78,801,832 bytes; SHA-256 `5326ddee64c14c8555402b98174cbc3b9dad88b1cb7a481d395b1e45408bbc31`; code 8.
+- Published 2026-12-24T05:35:09Z (release 495672126, asset 932574831) by run 51514693222 (dispatch on `main`, `publish=true`): built, signed, unit-tested and exercised in the Android 15 emulator in the same workflow, then published and digest-verified against the built APK. Candidate run 51467635019 (source `7d29e45f17185659e0212ea050324c0a4a7979eb`) was device-tested by the owner on 24 December 2026 (Play Protect scan passed; messages and a hand-drawn message exchanged and viewed; About shows 1.3.0); the `secretmessage/` tree is identical between the candidate source and the publish source. [Release notes](../secretmessage/releases/secret-message-v1.3.0.md); the notes' checksum block was appended from the verified published digest after the run.
+
+## Smart Gallery 0.11 — owner-tested exact candidate bytes
+
+- [Smart-Gallery-v0.11.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/smart-gallery-v0.11/Smart-Gallery-v0.11.apk): 8,815,115 bytes; SHA-256 `c31259c97d55db30aad79d110018839907dc74e0edb9411c31c3e7d8c6a496ce`; code 11. Published 2026-12-24T05:06:01Z (release 495648520, asset 932464263) by run 51514584710 (dispatch on `main` at `1644724b`), after verify-only run 51514513581. Exact candidate bytes from run 51511075341 (artifact 17737004678, source `1229e21497a60e635d70b899097e5faf7129c141`), published without rebuilding; the published asset digest matches the candidate. The owner device-tested these exact bytes on one phone on 24 December 2026 (Play Protect passed; Settings shows 0.11 after the hardcoded-version fix; scroll retention fixed after the first candidate's device test). Authorization record: `docs/smart-gallery-v0.11-publication-authorization.json`; notes: `releases/smart-gallery-v0.11.md`.
+
 ## Ramesh Radio 1.34
 
 - [Ramesh-Radio-v1.34.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/ramesh-radio-v1.34/Ramesh-Radio-v1.34.apk): 15,248,932 bytes; SHA-256 `1080eda0fe507e9147a24a01c119e1af21882175a853c836dc810b42bad8d774`; code 34. [Receipt](ramesh-radio-v1.34-publication-receipt.json)

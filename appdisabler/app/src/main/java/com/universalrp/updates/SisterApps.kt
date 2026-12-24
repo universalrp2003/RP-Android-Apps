@@ -107,7 +107,7 @@ object SisterApps {
             name = "Secret Message",
             tamilName = "இரகசிய செய்தி",
             tagPrefix = "secret-message",
-            version = "1.2.0",
+            version = "1.3.0",
             packageName = "com.rpideas.secretmessage",
             aboutLabel = "Secret Message — GitHub release",
         ),
