@@ -60,6 +60,12 @@ class SiteMirrorBudgetTest(unittest.TestCase):
         self.assertEqual(current - direct_github, mirrored_tags)
         self.assertIn('releases/download/secret-message-v1.3.0/Secret-Message-v1.3.0.apk', SITE)
         self.assertIn("current_names.discard('Secret-Message-v1.3.0.apk')", VERIFIER)
+        # Every asset the live verifier fetches from the Pages mirror must actually be mirrored;
+        # a stale current pin here is what 404ed the 24 December 2026 deploy (Smart-Gallery-v0.10).
+        verifier_current = set(re.findall(r"current_names\.add\('([^']+\.apk)'\)", VERIFIER))
+        mirrored_assets = {asset for _, asset, _, _ in MIRROR}
+        self.assertLessEqual(verifier_current, mirrored_assets)
+        self.assertGreaterEqual(len(verifier_current), 10, 'the live verifier pins fewer current mirrors than expected')
         self.assertIn("if name not in current_names:", VERIFIER)
         self.assertIn("validate_apk(data, pin['bytes'], pin['apk_sha256'])", VERIFIER)
 
