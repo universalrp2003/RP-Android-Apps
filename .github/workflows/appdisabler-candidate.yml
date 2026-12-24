@@ -98,7 +98,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         with:
-          name: appdisabler-0.5.5-debug-only
+          name: appdisabler-0.5.6-debug-only
           path: |
             appdisabler/app/build/outputs/apk/debug/*.apk
             appdisabler/app/build/test-results/
@@ -109,7 +109,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         with:
-          name: appdisabler-0.5.5-release-candidate
+          name: appdisabler-0.5.6-release-candidate
           path: appdisabler/app/build/outputs/apk/release/*.apk
           retention-days: 14
 
@@ -130,7 +130,7 @@ jobs:
             echo "| --- | --- |"
             echo "| run | ${GITHUB_RUN_ID} |"
             echo "| commit | ${GITHUB_SHA} |"
-            echo "| artifact | appdisabler-0.5.5-release-candidate |"
+            echo "| artifact | appdisabler-0.5.6-release-candidate |"
             echo "| apk | $(basename "$APK") |"
             echo "| bytes | $(stat -c %s "$APK") |"
             echo "| apk_sha256 | $(sha256sum "$APK" | cut -d' ' -f1) |"
