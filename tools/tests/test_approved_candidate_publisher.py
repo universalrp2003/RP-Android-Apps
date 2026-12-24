@@ -61,6 +61,11 @@ class ApprovedCandidatePublisherTests(unittest.TestCase):
         self.assertEqual(pin['tag'], 'system-app-disabler-v' + pin['version'])
         self.assertEqual(pin['apk_name'], 'System-App-Disabler-v' + pin['version'] + '.apk')
         self.assertEqual(pin['candidate_file'], 'System-App-Disabler-0.5.6-signed-candidate')
+        # This lane's receipt omits signerSha256; the publisher asserts it only
+        # when present and always verifies the signer on the APK itself.
+        script = (ROOT / 'tools/publish_approved_tv_candidates.py').read_text()
+        self.assertIn("if 'signerSha256' in receipt and receipt['signerSha256'] != SIGNER:", script)
+        self.assertIn('signer_matches != {SIGNER}', script)
         # The steps are those of the candidate workflow, word for word.
         workflow = (ROOT / pin['workflow']).read_text()
         for step in pin['steps']:

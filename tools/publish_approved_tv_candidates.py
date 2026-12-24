@@ -930,7 +930,7 @@ def verify_candidate(app: str, repo: str, work: Path) -> tuple[dict, Path, str]:
             receipt = json.loads(archive.read(by_name['verification.json']))
             receipt_pins = {
                 'package': pin['package'], 'versionName': pin['version'],
-                'versionCode': pin['version_code'], 'signerSha256': SIGNER,
+                'versionCode': pin['version_code'],
                 'sourceCommit': pin['source'], 'workflowRun': str(pin['run']),
                 'exactCandidateInstalledAndTested': True, 'published': False,
             }
@@ -938,6 +938,13 @@ def verify_candidate(app: str, repo: str, work: Path) -> tuple[dict, Path, str]:
                 f'{key}: got {receipt.get(key)!r}, expected {expected!r}'
                 for key, expected in receipt_pins.items() if receipt.get(key) != expected
             ]
+            # A receipt that names a signer must name the pinned one. A receipt
+            # that does not (the Disabler signed-TV lane never wrote the field)
+            # is still bound below by apksigner verification of the extracted
+            # APK against SIGNER, which is the authoritative check.
+            if 'signerSha256' in receipt and receipt['signerSha256'] != SIGNER:
+                receipt_mismatches.append(
+                    f"signerSha256: got {receipt['signerSha256']!r}, expected {SIGNER!r}")
             if receipt_mismatches:
                 raise ValueError('TV candidate receipt mismatch: ' + '; '.join(receipt_mismatches))
             if listed_sha != receipt.get('apkSha256') or len(apk_bytes) != receipt.get('apkBytes'):
