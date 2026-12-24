@@ -139,11 +139,11 @@
       "name": "System App Disabler",
       "tamilName": "சிஸ்டம் செயலி முடக்கி",
       "packageName": "com.universalrp.appdisabler",
-      "version": "0.5.5",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/system-app-disabler-v0.5.5/System-App-Disabler-v0.5.5.apk",
-      "size": 11701525,
-      "sha256": "bb5c75c2d3258346b0d7352537ebd73fc8e1b133fc22f7f59101ae3d90fad7a0",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/system-app-disabler-v0.5.5"
+      "version": "0.5.6",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/system-app-disabler-v0.5.6/System-App-Disabler-v0.5.6.apk",
+      "size": 9011472,
+      "sha256": "7129bd2b7d65f5ac3e625836e69bbcc629a89e133fc4193a6f473cf9540f3910",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/system-app-disabler-v0.5.6"
     },
     {
       "id": "weeklymoney",

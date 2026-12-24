@@ -362,6 +362,12 @@ class GalleryCatalogTest(unittest.TestCase):
         secret.update(version="1.3.0", size=78801832, sha256="5326ddee64c14c8555402b98174cbc3b9dad88b1cb7a481d395b1e45408bbc31",
                       url=secret["url"].replace("1.2.0", "1.3.0"),
                       releaseUrl=secret["releaseUrl"].replace("v1.2.0", "v1.3.0"))
+        disabler = next(a for a in expected if a["id"] == "appdisabler")
+        pin = json.loads((ROOT / "docs/appdisabler-0.5.6-publication-authorization.json").read_text())
+        self.assertEqual(disabler["version"], "0.5.5")  # shipped Store fallback remains immutable
+        disabler.update(version="0.5.6", size=9011472, sha256=pin["apk_sha256"],
+                        url=disabler["url"].replace("0.5.5", "0.5.6"),
+                        releaseUrl=disabler["releaseUrl"].replace("v0.5.5", "v0.5.6"))
         self.assertEqual(expected, live["apps"])
         self.assertEqual(live["apps"][-1]["version"], "0.11")
         self.assertEqual(live["apps"][-1]["sha256"], "c31259c97d55db30aad79d110018839907dc74e0edb9411c31c3e7d8c6a496ce")
