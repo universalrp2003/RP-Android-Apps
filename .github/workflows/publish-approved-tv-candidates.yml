@@ -9,6 +9,7 @@ on:
         required: true
         options:
           - appdisabler
+          - appdisabler056
           - tvguard
           - filemanager010
           - smartgallery08

@@ -1,0 +1,32 @@
+{
+  "owner_authorized": true,
+  "authorization": "Owner device-tested the 0.5.6 candidate on one phone and approved publication everywhere (24 December 2026)",
+  "tag": "system-app-disabler-v0.5.6",
+  "version": "0.5.6",
+  "version_code": 12,
+  "source": "0cc5e31e1bcf24ee62f474b43cc71b2fa750e5aa",
+  "candidate_run": 51541972961,
+  "run": 51541972961,
+  "workflow": ".github/workflows/appdisabler-signed-tv-candidate.yml",
+  "job": "candidate",
+  "steps": [
+    "Prepare existing signing identity",
+    "Download and verify the public 0.5.1 baseline",
+    "Build signed candidate, instrumentation and release tests",
+    "Verify version, signer, release build and required unit tests",
+    "Upgrade public 0.5.1 and test exact signed bytes on disposable TV",
+    "Create candidate receipt"
+  ],
+  "artifact_id": 17748644757,
+  "artifact_name": "appdisabler-0.5.6-stable-signed-tested-candidate",
+  "artifact_sha256": "95b0aa4b43d4eff5b840f4436927788282ab64d2b51b23c4832548bea9527cb2",
+  "apk_sha256": "7129bd2b7d65f5ac3e625836e69bbcc629a89e133fc4193a6f473cf9540f3910",
+  "apk_bytes": null,
+  "candidate_file": "System-App-Disabler-0.5.6-signed-candidate",
+  "physical_device_test": true,
+  "physical_device_test_note": "The owner installed the exact signed candidate bytes (run 51541972961) on one phone on 24 December 2026 and shared screenshots: About shows System App Disabler v0.5.6 (this app), the Apps screen opens on the Shizuku status row with no Compare or Plan buttons, Shizuku reports ready, and the list, counts and filters render normally. The owner replied \"All fine you can publish everywhere\". The installed APK hash was not independently measured on the device and no hash read-back was performed; the screenshots prove the version and behaviour, not the exact installed bytes. The same candidate also passed the signed same-key upgrade over public 0.5.1 and the TV focus tests on a disposable emulator in run 51541972961. Not reported either way: an on-device disable/enable cycle result and the installed hash.",
+  "emulator_candidate_test": true,
+  "device_summary": "Owner installed these exact bytes on one phone on 24 December 2026: About shows v0.5.6, Apps opens on the status row with no Compare/Plan panels, Shizuku ready. Emulator same-signer upgrade and TV focus tests passed in the candidate run. Installed hash not independently measured.",
+  "package": "com.universalrp.appdisabler",
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d"
+}
