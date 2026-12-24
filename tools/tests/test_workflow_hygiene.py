@@ -248,6 +248,7 @@ class WorkflowWasteTest(unittest.TestCase):
             "live-voice-check.yml": ["17 3 * * 0"],      # weekly probe of the voice service
             "refresh-stations.yml": ["17 3 1 * *"],      # monthly Radio station list
             "monthly-release-health.yml": ["47 4 1 * *"], # owner-approved read-only APK metadata and mirror checks; no builds
+            "release-drift-watch.yml": ["23 4 1 * *"],    # owner-approved 24 Dec 2026: monthly source-vs-published version drift report; read-only, no builds (test_release_drift_watch.py)
             "weekly-all-modules.yml": ["47 19 * * 0"],    # weekly compile+unit-test safety net for all 25 modules; no secrets, signing or uploads (test_weekly_all_modules.py)
         }, scheduled)
 

@@ -1,0 +1,38 @@
+name: Monthly release drift watch
+on:
+  schedule:
+    - cron: '23 4 1 * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: release-drift-watch-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          persist-credentials: false
+      - run: python3 tools/release_drift_watch.py --json-out drift.json --md-out drift-report.md
+      - name: Keep one drift tracking issue in step with the report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          title='Release drift watch: source ahead of published'
+          ahead=$(python3 -c "import json; print(len(json.load(open('drift.json'))['source_ahead']))")
+          existing=$(gh issue list --state open --limit 100 --json number,title --jq "[.[] | select(.title == \"$title\")][0].number // empty")
+          if [ "$ahead" -gt 0 ]; then
+            if [ -n "$existing" ]; then
+              gh issue comment "$existing" --body-file drift-report.md
+            else
+              gh issue create --title "$title" --body-file drift-report.md
+            fi
+          elif [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "Source and published versions are back in sync as of $(date -u +%F). Closing this tracking issue."
+            gh issue close "$existing"
+          fi
