@@ -951,9 +951,12 @@ def render(fresh: dict) -> str:
                     "ML-DSA signing with lineage (needs build-tools 37+ and JDK 24; CI is on JDK 17 "
                     "and build-tools 36 today), reopened by the 2029 checkpoint, NIST's revised "
                     "timeline, toolchain readiness, or Android 17 device share; Secret Message "
-                    "migrates on its own schedule. The certificates' algorithms/sizes are not in the "
-                    "tree (no key material by design); the owner confirms them from a public APK and "
-                    "the result is appended to the decision record.",
+                    "migrates on its own schedule. Key material remains out of the tree by design; "
+                    "the algorithms were confirmed on 24 December 2026 from the public certificates "
+                    "of the published APKs (owner-measured on-device): main RSA-3072 and Secret "
+                    "Message RSA-4096, both SHA256withRSAEncryption, fingerprints matching the pins "
+                    "exactly. Both exceed 112-bit classical strength, and under final IR 8547 "
+                    "neither changes the deferral.",
                 "evidence": [
                     "docs/signing-key-agility-decision.md (decision record, 24 December 2026)",
                     "docs/signing-key-exposure-2026-10-28.md and docs/fresh-install-signing-migration.md "
@@ -966,6 +969,11 @@ def render(fresh: dict) -> str:
                     "classical + ML-DSA-65/87 with implicit lineage rotation",
                     "CI workflows at decision time: java-version 17, build-tools 36.0.0 (hybrid "
                     "toolchain not yet adopted)",
+                    "Owner-measured 24 December 2026 from published APK certificates (on-device, "
+                    "Termux/OpenSSL): System-App-Disabler-v0.5.6.apk = RSA-3072 "
+                    "SHA256withRSAEncryption fingerprint 7366d76d...947d; Secret-Message-v1.3.0.apk "
+                    "= RSA-4096 SHA256withRSAEncryption fingerprint 58e370...bc04f08 — both matching "
+                    "the repository pins",
                 ],
             },
         ],

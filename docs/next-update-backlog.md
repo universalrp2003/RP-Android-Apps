@@ -140,8 +140,9 @@ The document therefore cannot drift into describing an older repository. Context
       deprecates RSA/ECDSA/EdDSA after 2030 at *every* key size and disallows after 2035, with
       verification of existing signatures as legacy use — so a classical→classical rotation buys
       nothing against those dates. **Decided 24 December 2026:** keep both keys and every pin
-      unchanged; the owner confirms the two algorithms from a public APK (minutes, no device) and the
-      result is appended to the record; migrate via Android 17 v3.2 hybrid ML-DSA signing with lineage
+      unchanged; both algorithms were confirmed on-device from the published APK certificates on
+      24 December 2026 (main RSA-3072, Secret Message RSA-4096; fingerprints match the pins) and
+      are recorded in the decision doc; migrate via Android 17 v3.2 hybrid ML-DSA signing with lineage
       (build-tools 37+/JDK 24+; CI is JDK 17/36 today) when a trigger fires — the 2029 checkpoint,
       NIST's revised timeline, toolchain readiness, or Android 17 device share — per app, no rollback
       grant, Secret Message on its own schedule. Full record:

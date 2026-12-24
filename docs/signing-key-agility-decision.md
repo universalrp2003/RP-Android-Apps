@@ -31,16 +31,17 @@ than discovered under deadline pressure.
   file, and `tools/tests/test_release_signing_boundaries.py`. Any future
   rotation must move all pins together in one reviewed change set — exactly
   what the October 2026 rotation did.
-- **Not recorded, by design:** the algorithm and key size of the two current
-  certificates. No key material belongs in this tree. The owner can confirm
-  both from any published APK in seconds, with no device involved:
-  `keytool -printcert -jarfile <published.apk>` and reading the certificate's
-  signature-algorithm / public-key size lines. Only that algorithm line is
-  wanted for the record — never a password or private key in chat or git.
-  When confirmed, append the two algorithms here and add them to the
-  inventory facts through the generator. (If either turned out to be
-  unexpectedly weak — e.g. RSA-1024 — this decision reopens immediately;
-  nothing in the tree suggests that.)
+- **Algorithms confirmed 24 December 2026:** both certificates are RSA with
+  SHA256withRSAEncryption — the main identity is **RSA-3072** and Secret
+  Message is **RSA-4096**. The owner extracted the public certificates from
+  the published APKs (`System-App-Disabler-v0.5.6.apk`,
+  `Secret-Message-v1.3.0.apk`) on-device, and both SHA-256 fingerprints
+  match the pins above exactly. No key material is in the tree, and none was
+  touched for this check — only public certificates from published APKs.
+  (Had either key turned out unexpectedly weak — e.g. RSA-1024 — this
+  decision would have reopened immediately; at 3072/4096 bits both exceed
+  112-bit classical strength, and under final IR 8547 neither changes the
+  deferral.)
 
 ## Why deferring is the right shape
 
@@ -75,9 +76,8 @@ than discovered under deadline pressure.
 
 1. **No classical rotation, no pin changes.** Both identities stay exactly as
    they are, under their existing custody and boundary tests.
-2. **Confirm the two algorithms** (public-certificate inspection, above) and
-   append the result here and to the inventory. Owner-side, minutes, no
-   device.
+2. **Confirm the two algorithms** — done 24 December 2026 (see above): main
+   RSA-3072, Secret Message RSA-4096; recorded here and in the inventory.
 3. **Revisit triggers — any one reopens this as a migration project:**
    - **2029 calendar checkpoint:** a written per-app migration plan
      (lineage files, pin moves, device update tests) must exist by then, so
@@ -153,5 +153,6 @@ IR 8547 (அக்டோபர் 2026) அனைத்து classical கை�
 செய்கிறது; எனவே classical-க்கு-classical மாற்றம் பயனில்லை. Android 17
 hybrid (classical + ML-DSA) கையொப்பத்திற்கு மாறுவது 2029 சரிபார்ப்பு மற்றும்
 பிற தூண்டுதல்கள் நிகழும்போது நடக்கும். இரு சான்றிதழ்களின் வழிமுறை/அளவு
-பொது APK-இலிருந்து உறுதி செய்யப்பட்டுப் பதிவில் சேர்க்கப்படும்; திறவோ
-கடவுச்சொல்லோ repo-விலோ அரட்டையிலோ இடம்பெறாது.
+24 டிசம்பர் 2026-இல் பொது APK-களிலிருந்து உறுதி செய்யப்பட்டது (main
+RSA-3072, Secret Message RSA-4096); திறவோ கடவுச்சொல்லோ repo-விலோ
+அரட்டையிலோ இடம்பெறாது.
