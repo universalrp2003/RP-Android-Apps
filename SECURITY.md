@@ -62,9 +62,11 @@ which does not offer the hybrid. Bundling would also change the bytes of current
 testing, never a quiet edit. The separate measurement harness
 (`tools/probe_tls_key_exchange.py`) got its first usable server-side reading on 25 December 2026
 (owner-run on-device, OpenSSL 4.1.1: 23 of 63 sensitive-tier hosts measured, all 23 negotiating
-the post-quantum hybrid group X25519MLKEM768; kept as `tls-key-exchange-probe.json`). What
-remains is the device-side capture, since a server-side reading cannot say what a phone
-negotiated.
+the post-quantum hybrid group X25519MLKEM768; kept as `tls-key-exchange-probe.json`). The device-side capture followed the same day (owner-run PCAPdroid capture filtered to
+Live Guard, HD-voice test to `speech.platform.bing.com`): the phone's platform stack offered
+only the classical groups X25519, secp256r1 and secp384r1 and the server selected secp384r1 —
+no post-quantum hybrid was offered (extracted handshake evidence, raw capture not kept in-tree:
+`docs/tls-device-capture-2026-12-25.json`).
 
 ## Already known and documented
 
