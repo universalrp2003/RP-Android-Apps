@@ -44,8 +44,8 @@ object SwissEphBridge {
     }
 
     /**
-     * Extracts assets/ephe/*.se1 into internal storage once (the C library
-     * needs real files) and points Swiss Ephemeris at them.
+     * Extracts the bundled ephemeris data files into internal storage once
+     * (the C library needs real files) and points Swiss Ephemeris at them.
      */
     @Synchronized
     fun ensureEphemerisFiles(context: Context): File {
