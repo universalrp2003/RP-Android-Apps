@@ -16,7 +16,6 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
-import android.widget.SeekBar;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.EditText;
@@ -46,7 +45,6 @@ public final class SetupActivity extends Activity {
         EditText practice = new EditText(this); practice.setHint("Try typing here · இங்கே தட்டச்சு செய்க");
         practice.setId(R.id.practice_field); practice.setSingleLine(false); layout.addView(practice);
         addHeightControl(layout);
-        addPositionControl(layout);
         addChoice(layout, "Letter size / எழுத்தின் அளவு", "letters", new String[]{"Small", "Normal", "Large", "Extra large"}, 1);
         addChoice(layout, "Keyboard colour / விசைப்பலகை நிறம்", "theme", KeyboardThemes.NAMES, 0);
         addToggle(layout, "Auto-capitalise English sentence starts", "auto_caps");
@@ -177,74 +175,12 @@ public final class SetupActivity extends Activity {
         value.setText(KeyboardPreferences.height(prefs) + " dp");
         Button minus = new Button(this); minus.setText("−"); minus.setContentDescription("Decrease keyboard height");
         Button plus = new Button(this); plus.setText("+"); plus.setContentDescription("Increase keyboard height");
-        // Free resize: drag the slider for any exact height; −/+ keep their 2dp steps.
-        SeekBar slider = new SeekBar(this);
-        slider.setMax(KeyboardPreferences.MAX_HEIGHT - KeyboardPreferences.MIN_HEIGHT);
-        slider.setProgress(KeyboardPreferences.height(prefs) - KeyboardPreferences.MIN_HEIGHT);
-        slider.setContentDescription("Resize keyboard");
-        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
-                if (!fromUser) return;
-                int current = KeyboardPreferences.MIN_HEIGHT + progress;
-                KeyboardPreferences.setHeight(prefs, current);
-                value.setText(current + " dp");
-            }
-            @Override public void onStartTrackingTouch(SeekBar bar) { }
-            @Override public void onStopTrackingTouch(SeekBar bar) { }
-        });
-        minus.setOnClickListener(v -> {
-            int current = KeyboardPreferences.changeHeight(prefs, -KeyboardPreferences.HEIGHT_STEP);
-            value.setText(current + " dp");
-            slider.setProgress(current - KeyboardPreferences.MIN_HEIGHT);
-        });
-        plus.setOnClickListener(v -> {
-            int current = KeyboardPreferences.changeHeight(prefs, KeyboardPreferences.HEIGHT_STEP);
-            value.setText(current + " dp");
-            slider.setProgress(current - KeyboardPreferences.MIN_HEIGHT);
-        });
+        minus.setOnClickListener(v -> value.setText(KeyboardPreferences.changeHeight(prefs, -KeyboardPreferences.HEIGHT_STEP) + " dp"));
+        plus.setOnClickListener(v -> value.setText(KeyboardPreferences.changeHeight(prefs, KeyboardPreferences.HEIGHT_STEP) + " dp"));
         controls.addView(minus, new LinearLayout.LayoutParams(0, -2, 1));
-        controls.addView(slider, new LinearLayout.LayoutParams(0, -2, 2));
-        controls.addView(value, new LinearLayout.LayoutParams(0, -2, 1));
+        controls.addView(value, new LinearLayout.LayoutParams(0, -2, 2));
         controls.addView(plus, new LinearLayout.LayoutParams(0, -2, 1));
         layout.addView(controls);
-    }
-    private void addPositionControl(LinearLayout layout) {
-        TextView title = new TextView(this); title.setText("Keyboard position / விசைப்பலகை இடம்"); title.setTextSize(16); layout.addView(title);
-        SharedPreferences prefs = KeyboardPreferences.get(this);
-        int screenDp = (int)(getResources().getDisplayMetrics().heightPixels / getResources().getDisplayMetrics().density);
-        int max = KeyboardSizing.bottomOffsetMax(screenDp, KeyboardPreferences.height(prefs), false);
-        TextView value = new TextView(this); value.setGravity(android.view.Gravity.CENTER);
-        value.setText(positionLabel(KeyboardSizing.clampBottomOffset(KeyboardPreferences.bottomOffset(prefs), max)));
-        SeekBar slider = new SeekBar(this);
-        slider.setMax(max);
-        slider.setProgress(KeyboardSizing.clampBottomOffset(KeyboardPreferences.bottomOffset(prefs), max));
-        slider.setContentDescription("Keyboard position, up from the bottom");
-        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
-                if (!fromUser) return;
-                KeyboardPreferences.setBottomOffset(prefs, progress);
-                value.setText(positionLabel(progress));
-            }
-            @Override public void onStartTrackingTouch(SeekBar bar) { }
-            @Override public void onStopTrackingTouch(SeekBar bar) { }
-        });
-        Button reset = new Button(this); reset.setText("Bottom"); reset.setContentDescription("Move the keyboard back to the bottom");
-        reset.setOnClickListener(v -> {
-            KeyboardPreferences.setBottomOffset(prefs, 0);
-            slider.setProgress(0);
-            value.setText(positionLabel(0));
-        });
-        LinearLayout controls = new LinearLayout(this); controls.setOrientation(LinearLayout.HORIZONTAL);
-        controls.addView(slider, new LinearLayout.LayoutParams(0, -2, 2));
-        controls.addView(value, new LinearLayout.LayoutParams(0, -2, 1));
-        controls.addView(reset, new LinearLayout.LayoutParams(0, -2, 1));
-        layout.addView(controls);
-        TextView note = new TextView(this);
-        note.setText("Slide to lift the whole keyboard away from the bottom, or drag the pill at the top centre of the keyboard in portrait. Bottom is the usual place.");
-        layout.addView(note);
-    }
-    private static String positionLabel(int offsetDp) {
-        return offsetDp == 0 ? "Bottom" : offsetDp + " dp";
     }
     private void addChoice(LinearLayout layout, String label, String key, String[] values, int fallback) {
         TextView title = new TextView(this); title.setText(label); title.setTextSize(16); layout.addView(title);
