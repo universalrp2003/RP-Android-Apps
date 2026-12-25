@@ -43,6 +43,7 @@ SHIPPING_MANIFESTS = (
     "voiceengine/src/main/AndroidManifest.xml",
     "speechengine/src/main/AndroidManifest.xml",
     "tamilkeyboard/app/src/main/AndroidManifest.xml",
+    "rpastrology/app/src/main/AndroidManifest.xml",
     "secretmessage/product/src/main/AndroidManifest.xml",
 )
 

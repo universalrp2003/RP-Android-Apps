@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ஆர்.பி. ஜோதிடம்</string>
+    <string name="birth_details">பிறப்பு விவரங்கள்</string>
+    <string name="your_name">பெயர் (விருப்பம்)</string>
+    <string name="date">தேதி</string>
+    <string name="time">நேரம்</string>
+    <string name="place">பிறந்த இடம்</string>
+    <string name="custom_place">தனிப்பட்ட ஆயத்தொலைவுகள்</string>
+    <string name="latitude">அட்சரேகை (°வ)</string>
+    <string name="longitude">தீர்க்கரேகை (°கி)</string>
+    <string name="calculate">கணக்கிடு</string>
+    <string name="ayanamsa">அயனாம்சம் (KP New)</string>
+    <string name="lagna">லக்னம்</string>
+    <string name="rashi_chart">ராசி கட்டம் (D-1)</string>
+    <string name="kp_bhava_chart">KP பாவ கட்டம்</string>
+    <string name="planets">கிரகங்கள்</string>
+    <string name="planet">கிரகம்</string>
+    <string name="degree">ராசியில் பட்டம்</string>
+    <string name="star_lord">நட்சத்திர நாதன்</string>
+    <string name="sub_lord">உப நட்சத்திர நாதன்</string>
+    <string name="sub_sub_lord">உப-உபன்</string>
+    <string name="dasha">விம்சோத்தரி தசை</string>
+    <string name="dasha_balance">பிறப்பில் தசா இருப்பு</string>
+    <string name="current_periods">நடக்கும் காலங்கள்</string>
+    <string name="language">மொழி</string>
+    <string name="english">English</string>
+    <string name="tamil">தமிழ்</string>
+    <string name="error_check_input">தேதி, நேரம் மற்றும் ஆயத்தொலைவுகளைச் சரிபார்க்கவும்.</string>
+    <string name="error_native">இந்த சாதனத்தில் கிரகக் கணிப்பு நூலகம் தொடங்க முடியவில்லை.</string>
+    <string name="calculating">கணக்கிடுகிறது…</string>
+    <string name="about_engine">வானியல் கணக்கீடுகள்: ஸ்விஸ் எபிமெரிஸ் (Astrodienst AG, GNU AGPL-3.0), வடிவியல் நிலைகள். பாவ முனைகள் மற்றும் அயனாம்சம் குறிப்பு KP கட்டங்களுடன் 1 வினாடிப் பாகை (arc-second) அளவில் சரிபார்க்கப்பட்டவை; சில மென்பொருட்களின் உள் எபிமெரிஸ் காரணமாக கிரக நிலைகள் ~30 வினாடிப் பாகை வரை வேறுபடலாம்.</string>
+</resources>

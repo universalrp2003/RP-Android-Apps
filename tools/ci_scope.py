@@ -54,6 +54,7 @@ GUARDS: dict[str, tuple[str, ...]] = {
     "build-apk.yml": ("pulseeq", "equalizer", "liveguard", "cleaner", "cleansweep", "radio", "vocalremover"),
     "app-candidates.yml": ("launcher", "podcast", "vasanthi", "radio", "pulseeq", "equalizer"),
     "radio-candidate.yml": ("radio",),
+    "rp-astrology-candidate.yml": ("rpastrology", "astrology"),
     "appdisabler-candidate.yml": ("appdisabler",),
     "appdisabler-signed-tv-candidate.yml": ("appdisabler",),
     "appdisabler-tv-focus.yml": ("appdisabler",),
@@ -99,7 +100,7 @@ RELEASES: dict[str, tuple[str, ...]] = {
 # and ignores a push that changes only the others.
 APP_FOLDERS = (
     "animalvoice", "appdisabler", "cleaner", "dailyvault", "equalizer", "expensetracker",
-    "filemanager", "smartgallery", "announcer", "speechengine", "voiceengine", "kurippu", "launcher", "oorarivippu", "podcast", "radio", "secretmessage", "smsguard",
+    "filemanager", "smartgallery", "announcer", "speechengine", "voiceengine", "kurippu", "launcher", "oorarivippu", "podcast", "radio", "rpastrology", "secretmessage", "smsguard",
     "tamilanstore", "tamilkeyboard", "tvguard", "vasanthi", "vocalremover", "voicenotes",
     "weeklymoney", "shared", "shared-voice",
 )

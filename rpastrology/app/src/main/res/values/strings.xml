@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">RP Astrology</string>
+    <string name="birth_details">Birth details</string>
+    <string name="your_name">Name (optional)</string>
+    <string name="date">Date</string>
+    <string name="time">Time</string>
+    <string name="place">Birthplace</string>
+    <string name="custom_place">Custom coordinates</string>
+    <string name="latitude">Latitude (°N)</string>
+    <string name="longitude">Longitude (°E)</string>
+    <string name="calculate">Calculate</string>
+    <string name="ayanamsa">Ayanamsa (KP New)</string>
+    <string name="lagna">Lagna</string>
+    <string name="rashi_chart">Rasi chart (D-1)</string>
+    <string name="kp_bhava_chart">KP bhava chart</string>
+    <string name="planets">Planets</string>
+    <string name="planet">Planet</string>
+    <string name="degree">Degree in sign</string>
+    <string name="star_lord">Star lord</string>
+    <string name="sub_lord">Sub lord</string>
+    <string name="sub_sub_lord">Sub-sub</string>
+    <string name="dasha">Vimshottari dasha</string>
+    <string name="dasha_balance">Balance at birth</string>
+    <string name="current_periods">Running periods</string>
+    <string name="language">Language</string>
+    <string name="english">English</string>
+    <string name="tamil">தமிழ்</string>
+    <string name="error_check_input">Please check the date, time and coordinates.</string>
+    <string name="error_native">The ephemeris library could not start on this device.</string>
+    <string name="calculating">Calculating…</string>
+    <string name="about_engine">Astronomical calculations: Swiss Ephemeris (Astrodienst AG, GNU AGPL-3.0), geometric positions. Cusps and ayanamsa verified against reference KP charts to within 1 arc-second; planet longitudes may differ from some packages by up to ~30 arc-seconds (their internal ephemeris).</string>
+</resources>

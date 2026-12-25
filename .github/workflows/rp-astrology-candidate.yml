@@ -1,0 +1,86 @@
+name: RP Astrology debug candidate (no publication)
+on:
+  push:
+    branches: ["arena/**"]
+    paths:
+      - "rpastrology/**"
+      - ".github/workflows/rp-astrology-candidate.yml"
+  workflow_dispatch:
+permissions: {contents: read}
+concurrency:
+  group: rp-astrology-candidate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # One app per round (owner rule, 14 December 2026): when the commit message or the
+    # pull-request title names another app with [<app>-…-only] or [publish-<app>], this job is
+    # skipped. The rule is in tools/ci_scope.py; tools/tests/test_ci_scope.py pins this text.
+    if: >-
+      ${{ !(contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '-only]') || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-')) || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[rpastrology-') || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-rpastrology') || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[astrology-') || contains(format('{0} {1}', github.event.head_commit.message, github.event.pull_request.title), '[publish-astrology') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      RP_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 (SHA-pinned)
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6 (SHA-pinned)
+        with: {problem-matcher: true, distribution: temurin, java-version: '17'}
+      - name: Prepare owner-backed signer
+        uses: ./.github/actions/prepare-release-signing
+        with:
+          keystore-base64: ${{ secrets.RP_RELEASE_KEYSTORE_BASE64 }}
+          keystore-password: ${{ secrets.RP_RELEASE_KEYSTORE_PASSWORD }}
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb  # v6 (SHA-pinned)
+        with: {gradle-version: '9.3.1'}
+      - name: Install Android NDK and CMake for Swiss Ephemeris
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
+      - name: Test and build astrology candidate
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle :rpastrology:testDebugUnitTest :rpastrology:assembleDebug :rpastrology:assembleDebugAndroidTest --no-daemon --stacktrace 2>&1 | tee /tmp/rpastrology-build.log || {
+            python3 -c 'from pathlib import Path; s="\n".join(x for x in Path("/tmp/rpastrology-build.log").read_text(errors="replace").splitlines() if any(k in x.lower() for k in ("error", "failed", "what went wrong", "exception", "could not")))[:11000]; print("::error title=RP Astrology build::" + s.replace("%","%25").replace("\n","%0A"))'
+            exit 1
+          }
+      - name: Verify package and permissions
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk_dir=rpastrology/app/build/outputs/apk/debug
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          mapfile -t apks < <(find "$apk_dir" -maxdepth 1 -name '*.apk' -type f)
+          test "${#apks[@]}" -eq 1
+          apk="${apks[0]}"
+          "$tools/aapt" dump badging "$apk" | tee /tmp/rpastrology-badging.txt
+          grep -F "name='com.universalrp.rpastrology.debug'" /tmp/rpastrology-badging.txt
+          grep -F "versionCode='1' versionName='0.1.0'" /tmp/rpastrology-badging.txt
+          grep -F "application-label:'RP Astrology'" /tmp/rpastrology-badging.txt
+          if grep -E 'uses-permission' /tmp/rpastrology-badging.txt; then exit 1; fi
+          "$tools/apksigner" verify --print-certs "$apk" > /tmp/rpastrology-signature.txt
+          grep -iF '7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d' /tmp/rpastrology-signature.txt
+          echo "::notice title=RP Astrology candidate receipt::size=$(stat -c %s "$apk") sha256=$(sha256sum "$apk" | cut -d' ' -f1)"
+      - name: Enable emulator acceleration
+        run: sudo chmod a+rw /dev/kvm && gradle --stop
+      - name: Verify Swiss Ephemeris engine on Android 15
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2 (SHA-pinned)
+        timeout-minutes: 20
+        with:
+          emulator-boot-timeout: 180
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -memory 1536 -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: gradle :rpastrology:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.universalrp.rpastrology.engine.SwissEphEngineTest --no-daemon
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
+        with:
+          name: rp-astrology-0.1.0-debug-candidate
+          path: rpastrology/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
