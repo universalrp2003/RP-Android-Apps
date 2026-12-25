@@ -15,9 +15,11 @@ on:
           - smartgallery08
           - keyboard114
           - keyboard119
+          - keyboard120
           - keyboard118
           - keyboard117
           - speechengine09
+          - speechengine010
           - speechengine07
           - liveguard321
           - announcer013
