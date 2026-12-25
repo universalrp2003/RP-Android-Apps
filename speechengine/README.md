@@ -1,4 +1,4 @@
-# RP Speech Recognition Engine 0.9
+# RP Speech Recognition Engine 0.10
 
 Setup remembers the quiet-stop option for both standalone and inline dictation. Enabled by default, it ends a phrase after 1.5 seconds of quiet following speech. With it disabled, tap Stop or wait for the 20-second cap. Audio is discarded if Android reports a non-normal audio mode during capture.
 

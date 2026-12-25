@@ -335,7 +335,7 @@ class GalleryCatalogTest(unittest.TestCase):
         guard.update(version=receipt["version"], size=receipt["bytes"], url=receipt["url"],
                      sha256=receipt["apk_sha256"], releaseUrl=guard["releaseUrl"].replace("v3.19", "v3.21"))
         keyboard = next(a for a in expected if a["id"] == "tamilkeyboard")
-        pin = json.loads((ROOT/"docs/tamilan-keyboard-1.19-publication-receipt.json").read_text())
+        pin = json.loads((ROOT/"docs/tamilan-keyboard-1.20-publication-receipt.json").read_text())
         keyboard.update(version=pin["version"], size=pin["bytes"], url=pin["url"], sha256=pin["apk_sha256"], releaseUrl=pin["release_url"])
         sms = next(a for a in expected if a["id"] == "smsguard")
         receipt = json.loads((ROOT/"docs/sms-guard-1.1.27-publication-receipt.json").read_text())

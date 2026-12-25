@@ -1,3 +1,13 @@
+## Tamilan Keyboard 1.20
+
+- [Tamilan-Keyboard-v1.20.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.20/Tamilan-Keyboard-v1.20.apk): 926,710 bytes; SHA-256 `b74205125a997f60d38eca52c0e9ba15a681da636ca83886e3411db444fcf1c3`; version 1.20, code 30; signer `7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d`. [Receipt](tamilan-keyboard-1.20-publication-receipt.json)
+- Published 2026-12-25T11:19:52Z (release 497247865, asset 940218520) by publisher run 51776823555 (dispatch on `main`, `publish=true`) after verify-only run 51776580321. Exact signed candidate from run 51774309543 (artifact 17845075847, source `23d80a84fd1a7f36ee7f915b1c96e48696236a5d`), published without rebuilding; the published asset digest matches the candidate. The owner tested the feature-identical Stage 1 + Stage 2 build on a Redmi phone on 25 December 2026 (keyboard directly above the navigation buttons with no double gap; live offline voice words in English and Tamil; final text retained after the fix); the exact 1.20 bytes differ only by the version bump and bundle staging and were not installed on the phone. Authorization record: `docs/tamilan-keyboard-1.20-authorization.json`; notes: `releases/tamilan-keyboard-v1.20.md`.
+
+## RP Speech Recognition Engine 0.10
+
+- [RP-Speech-Recognition-Engine-v0.10.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-speech-recognition-engine-v0.10/RP-Speech-Recognition-Engine-v0.10.apk): 265,627,800 bytes; SHA-256 `151eff96e97549e376ec8e4bbcba92069fc40f122018242a9175b4507aa167e1`; code 10. [Receipt](rp-speech-recognition-engine-v0.10-publication-receipt.json)
+- Published 2026-12-25T11:18:56Z (release 497246917, asset 940213160) by publisher run 51776670641 (dispatch on `main`, `publish=true`) after verify-only run 51776489028. Published without rebuilding from candidate run 51758845377 (artifact 17838096855, source `b274720917c9be0d87f3dc557a2fb76ba94d5c3d`); the published asset digest matches the candidate. The owner installed these exact bytes on a Redmi phone on 25 December 2026 and dictated English and Tamil sentences with live offline words appearing while speaking. Pins: `docs/rp-speech-recognition-engine-v0.10-publication-pins.json`; notes: `releases/rp-speech-recognition-engine-v0.10.md`.
+
 ## Secret Message 1.3.0 — owner-tested candidate, CI-rebuilt publish
 
 - [Secret-Message-v1.3.0.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/secret-message-v1.3.0/Secret-Message-v1.3.0.apk): 78,801,832 bytes; SHA-256 `5326ddee64c14c8555402b98174cbc3b9dad88b1cb7a481d395b1e45408bbc31`; code 8.
