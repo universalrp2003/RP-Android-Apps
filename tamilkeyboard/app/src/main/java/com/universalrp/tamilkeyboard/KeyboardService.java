@@ -1375,6 +1375,9 @@ public final class KeyboardService extends InputMethodService {
         final Runnable timeout = () -> fail("Voice typing timed out");
         android.os.Messenger remote;
         boolean bound, decoding;
+        boolean partialShown;
+        int partialLength;
+        String partialPrefix = "";
         String status = "Starting…";
 
         void start() {
@@ -1398,12 +1401,39 @@ public final class KeyboardService extends InputMethodService {
         void close() {
             if (voice != this) return;
             voice = null;
+            clearPartial();
             handler.removeCallbacks(timeout);
             if (remote != null) {
                 try { remote.send(android.os.Message.obtain(null, 3)); }
                 catch (android.os.RemoteException ignored) { /* Already disconnected. */ }
             }
             if (bound) unbindService(this);
+        }
+        void showPartial(String text) {
+            String clean = text.trim();
+            int expected = cursor + (partialShown ? partialLength : 0);
+            if (clean.isEmpty() || restricted || input == null || input != getCurrentInputConnection() || !isInputViewShown()
+                    || restricted(getCurrentInputEditorInfo()) || expected != selectionStart || expected != selectionEnd) {
+                clearPartial();
+                return;
+            }
+            if (!partialShown) {
+                CharSequence before = input.getTextBeforeCursor(1, 0);
+                partialPrefix = before != null && before.length() > 0
+                        && !Character.isWhitespace(before.charAt(0)) ? " " : "";
+            }
+            String shown = partialPrefix + clean;
+            input.setComposingText(shown, 1);
+            partialShown = true;
+            partialLength = shown.length();
+        }
+        void clearPartial() {
+            if (!partialShown) return;
+            partialShown = false; partialLength = 0; partialPrefix = "";
+            if (input != null && input == getCurrentInputConnection()) {
+                input.setComposingText("", 1);
+                input.finishComposingText();
+            }
         }
         void fail(String message) {
             if (voice != this) return;
@@ -1418,7 +1448,13 @@ public final class KeyboardService extends InputMethodService {
             request.replyTo = new android.os.Messenger(new android.os.Handler(getMainLooper(), msg -> {
                 if (voice != this) return true;
                 String text = msg.getData().getString("text", "");
-                if (msg.what == 4) { decoding = true; status = text; updateSuggestions(); }
+                if (msg.what == 4) {
+                    // Live partial words (offline engine): show them in the editor as
+                    // composing text so they appear while speaking; the final result
+                    // replaces them on commit. Plain code 4 remains the status line.
+                    if (msg.getData().getBoolean("partial", false)) showPartial(text);
+                    else { decoding = true; status = text; updateSuggestions(); }
+                }
                 else if (msg.what == 5) {
                     close();
                     if (!restricted && input != null && input == getCurrentInputConnection() && isInputViewShown()

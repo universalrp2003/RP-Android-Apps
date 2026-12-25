@@ -6,6 +6,17 @@ import kotlin.math.abs
 
 internal class CallInterrupted : IllegalStateException("Call detected • recording discarded")
 
+/** Decides when accumulated audio is worth a partial-decode snapshot (16 kHz samples). */
+internal class SnapshotGate(private val firstSamples: Int, private val intervalSamples: Int) {
+    private var last = -1
+    fun due(position: Int): Boolean {
+        if (position < firstSamples) return false
+        if (last >= 0 && position - last < intervalSamples) return false
+        last = position
+        return true
+    }
+}
+
 /** Sample positions are at 16 kHz. Initial silence is not a completed phrase. */
 internal class SilenceGate(private val enabled: Boolean) {
     private var lastVoice = -1
@@ -21,6 +32,8 @@ internal fun Context.captureClip(
     autoStop: Boolean,
     active: () -> Boolean,
     stopRequested: () -> Boolean,
+    snapshotGate: SnapshotGate? = null,
+    onSnapshot: (FloatArray) -> Unit = {},
     update: (Int, Int) -> Unit = { _, _ -> }
 ): FloatArray {
     val manager = checkNotNull(getSystemService(AudioManager::class.java))
@@ -49,6 +62,7 @@ internal fun Context.captureClip(
             var peak=0
             for(i in 0 until count){samples[n++]=buf[i]/32768f;peak=maxOf(peak,abs(buf[i].toInt()))}
             if (silence.finished(n, peak)) break
+            if (snapshotGate != null && snapshotGate.due(n)) onSnapshot(samples.copyOf(n))
             update(n/16000,(peak/100).coerceAtMost(100))
         }
         checkCall()
