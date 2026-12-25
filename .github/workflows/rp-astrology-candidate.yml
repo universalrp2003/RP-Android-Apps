@@ -70,7 +70,7 @@ jobs:
             grep -F "name='com.universalrp.rpastrology.debug'" /tmp/rpastrology-badging.txt >/dev/null || fail "package name/suffix mismatch"
             grep -F "versionCode='1' versionName='0.1.0'" /tmp/rpastrology-badging.txt >/dev/null || fail "version mismatch"
             grep -F "application-label:'RP Astrology'" /tmp/rpastrology-badging.txt >/dev/null || fail "label mismatch"
-            if grep -E 'uses-permission' /tmp/rpastrology-badging.txt >/dev/null; then fail "unexpected uses-permission declared"; fi
+            if grep -E 'uses-permission' /tmp/rpastrology-badging.txt >/dev/null; then fail "unexpected uses-permission declared: $(grep -E 'uses-permission:' /tmp/rpastrology-badging.txt | head -3 | tr '\n' ';')"; fi
             "$tools/apksigner" verify --print-certs "$apk" > /tmp/rpastrology-signature.txt || fail "apksigner failed"
             grep -iF '7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d' /tmp/rpastrology-signature.txt >/dev/null || fail "signer fingerprint mismatch"
             echo "::notice title=RP Astrology candidate receipt::size=$(stat -c %s "$apk") sha256=$(sha256sum "$apk" | cut -d' ' -f1)"
