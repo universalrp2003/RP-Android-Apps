@@ -1,3 +1,8 @@
+## Tamilan Keyboard 1.21
+
+- [Tamilan-Keyboard-v1.21.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.21/Tamilan-Keyboard-v1.21.apk): 927,038 bytes; SHA-256 `b398ab7d76bb9a800ec9b91436f29193c21a1987a91bd17eb10a4eaef5b60615`; version 1.21, code 31; signer `7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d`. [Receipt](tamilan-keyboard-1.21-publication-receipt.json)
+- Published 2026-12-25T15:17:24Z (release 497444216, asset 941262696) by publisher run 51805763444 (dispatch on `main`, `publish=true`) after verify-only run 51805643724. Exact signed candidate from run 51801538154 (artifact 17855273064, source `97dd8b6aa97fd512781563ca647ac623422123a2`), published without rebuilding; the published asset digest matches the candidate. The owner installed these exact bytes on a Redmi phone on 25 December 2026 and reported the draw-pad Save/Share row working perfectly (drawing sent from WhatsApp; keyboard back at the bottom with the original −/+ height buttons after the free-resize slider and free move were removed in PR #492). Installed bytes not independently hashed. Authorization record: `docs/tamilan-keyboard-1.21-authorization.json`; notes: `releases/tamilan-keyboard-v1.21.md`.
+
 ## Tamilan Keyboard 1.20
 
 - [Tamilan-Keyboard-v1.20.apk](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.20/Tamilan-Keyboard-v1.20.apk): 926,710 bytes; SHA-256 `b74205125a997f60d38eca52c0e9ba15a681da636ca83886e3411db444fcf1c3`; version 1.20, code 30; signer `7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d`. [Receipt](tamilan-keyboard-1.20-publication-receipt.json)
