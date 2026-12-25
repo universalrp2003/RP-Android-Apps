@@ -89,7 +89,29 @@ jobs:
           profile: pixel_2
           disable-animations: true
           emulator-options: -no-window -memory 1536 -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: gradle :rpastrology:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.universalrp.rpastrology.engine.SwissEphEngineTest --no-daemon
+          script: |
+            status=0
+            gradle :rpastrology:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.universalrp.rpastrology.engine.SwissEphEngineTest --no-daemon > /tmp/rpastrology-connected.log 2>&1 || status=$?
+            tail -30 /tmp/rpastrology-connected.log
+            if [ "$status" -ne 0 ]; then
+              python3 - <<'PY'
+            import glob, xml.etree.ElementTree as ET
+            found = False
+            for f in glob.glob("rpastrology/app/build/outputs/androidTest-results/connected/**/*.xml", recursive=True):
+                try:
+                    root = ET.parse(f).getroot()
+                except Exception:
+                    continue
+                for tc in root.iter("testcase"):
+                    for fail in list(tc.findall("failure")) + list(tc.findall("error")):
+                        found = True
+                        msg = ((fail.get("message") or "")[:350]).replace("%", "%25").replace("\n", "%0A")
+                        print(f"::error title=Instrumented {tc.get('classname')}.{tc.get('name')}::{msg}")
+            if not found:
+                print("::error title=Instrumented::no JUnit XML failures found; see log tail in step output")
+            PY
+            fi
+            exit $status
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         with:
           name: rp-astrology-0.1.0-debug-candidate

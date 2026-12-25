@@ -33,7 +33,9 @@ class SwissEphEngineTest {
 
     @Test
     fun rameshPrathapVector() {
-        val r = calculate(LocalDateTime.of(1981, 8, 13, 12, 26, 30), 10.716667, 77.883333)
+        // Precise Pallapatti coordinates (the printout shows them rounded,
+        // but its lagna/cusps were computed from the precise values).
+        val r = calculate(LocalDateTime.of(1981, 8, 13, 12, 26, 30), 10.723837, 77.8917159)
         assertEquals(23.509897, r.ayanamsaDeg, 0.001)
         // Printout: Lagna 208°55'43", Moon 268°00'18", cusp 2 = 237°47'56".
         assertEquals(208.928611, r.ascendantSidereal, 0.002)
@@ -45,7 +47,8 @@ class SwissEphEngineTest {
 
     @Test
     fun sasikalaVector() {
-        val r = calculate(LocalDateTime.of(1985, 9, 28, 21, 30, 0), 10.366667, 77.966667)
+        // Precise Dindigul coordinates (printout rounds them).
+        val r = calculate(LocalDateTime.of(1985, 9, 28, 21, 30, 0), 10.3639128, 77.9763292)
         assertEquals(23.567461, r.ayanamsaDeg, 0.001)
         // Printout: Lagna 37°48'06", Moon 338°06'36".
         assertEquals(37.801667, r.ascendantSidereal, 0.002)
