@@ -74,7 +74,6 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
     };
     private long lastShiftTap;
     private int symbolPage, deleteFrom = -1, keyHeight = 48, fontSize = 18, toolbarHeight = 42, screenDp, bottomPaddingDp;
-    private int bottomOffsetDp;
     private int measuredBottomPaddingDp = -1;
     private int keyboardColor = Color.rgb(225, 230, 238), keyColor = Color.WHITE, textColor = Color.BLACK;
     private int selectionStart = -1, selectionEnd = -1;
@@ -159,12 +158,6 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
         toolbarHeight = landscape ? 32 : 42;
         keyHeight = landscape ? KeyboardSizing.landscapeHeight(prefs.getInt("landscape_height_dp", 0), requested, screenDp, bottomPaddingDp)
             : KeyboardSizing.portraitHeight(requested, screenDp);
-        // Vertical move (25 December 2026): extra space below the keys lifts the whole keyboard.
-        // Zero (the default, and what every saved setting had until now) is exactly the tested
-        // bottom position, Redmi gap included; the dynamic clamp keeps the top row on screen.
-        bottomOffsetDp = KeyboardSizing.clampBottomOffset(
-                KeyboardPreferences.bottomOffset(prefs),
-                KeyboardSizing.bottomOffsetMax(screenDp, keyHeight, landscape));
         // No side padding: the owner reported "both left and right side have noticeable space",
         // which was these 3 dp margins. Keys now reach both edges of the screen.
         applyBottomPadding();
@@ -176,8 +169,7 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
         if (root != null) root.setBackgroundColor(keyboardColor);
     }
     private int effectiveBottomPaddingDp() {
-        int base = measuredBottomPaddingDp >= 0 ? measuredBottomPaddingDp : bottomPaddingDp;
-        return base + bottomOffsetDp;
+        return measuredBottomPaddingDp >= 0 ? measuredBottomPaddingDp : bottomPaddingDp;
     }
     private void applyBottomPadding() {
         if (root != null) root.setPadding(0, dp(3), 0, dp(effectiveBottomPaddingDp()));
@@ -476,133 +468,10 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
         loadAppearance(); render();
     }
 
-    /** Saves an exact key height from a slider, clamped to the same ranges the −/+ buttons use. */
-    private void applyHeightValue(int value) {
-        SharedPreferences prefs = KeyboardPreferences.get(this);
-        if (landscape) {
-            int clamped = Math.max(12, Math.min(
-                    KeyboardSizing.landscapeMax(screenDp, effectiveBottomPaddingDp()), value));
-            prefs.edit().putInt("landscape_height_dp", clamped).apply();
-        } else KeyboardPreferences.setHeight(prefs, value);
-    }
-
-    private int heightRangeMin() { return landscape ? 12 : KeyboardPreferences.MIN_HEIGHT; }
-
-    private int heightRangeMax() {
-        return landscape ? KeyboardSizing.landscapeMax(screenDp, effectiveBottomPaddingDp())
-                : KeyboardPreferences.MAX_HEIGHT;
-    }
-
-    private int currentHeightValue() {
-        int value = landscape ? keyHeight : KeyboardPreferences.height(KeyboardPreferences.get(this));
-        return Math.max(heightRangeMin(), Math.min(heightRangeMax(), value));
-    }
-
-    /**
-     * The free-resize slider (25 December 2026): continuous 1dp steps between the same ends the
-     * −/+ buttons reach. Dragging saves the value and updates the label live, but the keys are
-     * only rebuilt when the finger lifts — rebuilding mid-drag would destroy the slider under it.
-     */
-    private android.widget.SeekBar heightSlider(TextView valueLabel) {
-        int min = heightRangeMin(), max = Math.max(min, heightRangeMax());
-        android.widget.SeekBar slider = new android.widget.SeekBar(this);
-        slider.setMax(max - min);
-        slider.setProgress(currentHeightValue() - min);
-        // Not "Keyboard height": that phrase is a substring of the +/- buttons' descriptions
-        // ("Increase keyboard height"), which would let description searches land on this slider
-        // instead of those buttons (found by the API 35 emulator test, 25 December 2026).
-        slider.setContentDescription(landscape ? "Resize landscape keyboard" : "Resize keyboard");
-        slider.setMinimumWidth(0);
-        slider.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(android.widget.SeekBar bar, int progress, boolean fromUser) {
-                if (!fromUser) return;
-                int value = min + progress;
-                applyHeightValue(value);
-                if (valueLabel != null) valueLabel.setText(value + " dp");
-            }
-            @Override public void onStartTrackingTouch(android.widget.SeekBar bar) { }
-            @Override public void onStopTrackingTouch(android.widget.SeekBar bar) {
-                loadAppearance();
-                render();
-            }
-        });
-        return slider;
-    }
-
-    /** The move-up slider: previews instantly with padding alone, rebuilds only on release. */
-    private android.widget.SeekBar positionSlider(TextView valueLabel) {
-        int max = KeyboardSizing.bottomOffsetMax(screenDp, keyHeight, landscape);
-        final SharedPreferences prefs = KeyboardPreferences.get(this);
-        android.widget.SeekBar slider = new android.widget.SeekBar(this);
-        slider.setMax(max);
-        slider.setProgress(KeyboardSizing.clampBottomOffset(bottomOffsetDp, max));
-        slider.setContentDescription("Keyboard position, up from the bottom");
-        slider.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(android.widget.SeekBar bar, int progress, boolean fromUser) {
-                if (!fromUser) return;
-                KeyboardPreferences.setBottomOffset(prefs, progress);
-                bottomOffsetDp = KeyboardSizing.clampBottomOffset(progress, max);
-                applyBottomPadding();
-                if (valueLabel != null) valueLabel.setText(progress == 0 ? "Bottom" : progress + " dp");
-            }
-            @Override public void onStartTrackingTouch(android.widget.SeekBar bar) { }
-            @Override public void onStopTrackingTouch(android.widget.SeekBar bar) {
-                loadAppearance();
-                render();
-            }
-        });
-        return slider;
-    }
-
-    /**
-     * The little pill at the top centre of the keyboard (portrait): drag up or down to move the
-     * whole keyboard. Padding alone previews the move while the finger is down — nothing is
-     * rebuilt, so the touch is never lost — and the choice is saved on release. Landscape keeps
-     * the Position slider only, because its short screen has no spare height for a handle row.
-     */
-    private View moveHandle() {
-        LinearLayout holder = new LinearLayout(this);
-        holder.setGravity(Gravity.CENTER);
-        View pill = new View(this);
-        GradientDrawable shape = new GradientDrawable();
-        shape.setShape(GradientDrawable.OVAL);
-        shape.setColor((textColor & 0xffffff) | 0x66000000);
-        pill.setBackground(shape);
-        pill.setLayoutParams(new LinearLayout.LayoutParams(dp(56), dp(5)));
-        holder.addView(pill);
-        holder.setContentDescription("Drag to move the keyboard up or down");
-        final float[] startY = {0f};
-        final int[] startOffset = {0};
-        final boolean[] dragging = {false};
-        holder.setOnTouchListener((view, event) -> {
-            float density = getResources().getDisplayMetrics().density;
-            switch (event.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN:
-                    startY[0] = event.getRawY();
-                    startOffset[0] = bottomOffsetDp;
-                    dragging[0] = true;
-                    return true;
-                case MotionEvent.ACTION_MOVE:
-                    if (!dragging[0]) return true;
-                    int movedDp = Math.round((startY[0] - event.getRawY()) / density);
-                    int max = KeyboardSizing.bottomOffsetMax(screenDp, keyHeight, landscape);
-                    bottomOffsetDp = KeyboardSizing.clampBottomOffset(startOffset[0] + movedDp, max);
-                    applyBottomPadding();
-                    return true;
-                case MotionEvent.ACTION_UP:
-                case MotionEvent.ACTION_CANCEL:
-                    if (dragging[0]) {
-                        dragging[0] = false;
-                        KeyboardPreferences.setBottomOffset(KeyboardPreferences.get(this), bottomOffsetDp);
-                        loadAppearance();
-                    }
-                    return true;
-                default:
-                    return false;
-            }
-        });
-        return holder;
-    }
+    // Free resize/move removed on the owner's word (25 December 2026): the height slider
+    // duplicated the −/+ buttons, and lifting the keyboard only padded coloured empty space
+    // underneath it inside the IME window. Height stays with the original −/+ buttons in the
+    // bar, in ⚙ settings and in full settings; the keyboard stays anchored at the bottom.
     /**
      * The Phone to Phone host draws the pad itself, so this copy only asks it to open. Nothing is
      * rendered here, nothing is written to disk, and no picture is produced.
@@ -651,33 +520,9 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
         about.setContentDescription("About and guide / அறிமுகம் மற்றும் வழிகாட்டி");
         add(header, "Done", 1, () -> { settingsOpen = false; manualShiftOverride = false; refreshAutoShift(); render(); });
         LinearLayout height = row();
-        add(height, "−", 0.7f, () -> changeHeight(-KeyboardPreferences.HEIGHT_STEP)).setContentDescription(landscape ? "Decrease landscape height in settings" : "Decrease keyboard height");
-        // Free resize: drag the slider for any exact height; −/+ keep their 2dp steps.
-        TextView heightValue = new TextView(this);
-        heightValue.setText(currentHeightValue() + " dp");
-        heightValue.setTextColor(textColor);
-        heightValue.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams heightSliderParams = new LinearLayout.LayoutParams(0, dp(keyHeight), 2.2f);
-        heightSliderParams.setMargins(dp(1), 0, dp(1), 0);
-        height.addView(heightSlider(heightValue), heightSliderParams);
-        height.addView(heightValue, new LinearLayout.LayoutParams(0, dp(keyHeight), 1.1f));
-        add(height, "+", 0.7f, () -> changeHeight(KeyboardPreferences.HEIGHT_STEP)).setContentDescription("Increase keyboard height");
-        // Free vertical move: lift the whole keyboard away from the bottom; Reset puts it back.
-        LinearLayout position = row();
-        add(position, "Position", 1, () -> {});
-        TextView positionValue = new TextView(this);
-        positionValue.setText(bottomOffsetDp == 0 ? "Bottom" : bottomOffsetDp + " dp");
-        positionValue.setTextColor(textColor);
-        positionValue.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams positionSliderParams = new LinearLayout.LayoutParams(0, dp(keyHeight), 2f);
-        positionSliderParams.setMargins(dp(1), 0, dp(1), 0);
-        position.addView(positionSlider(positionValue), positionSliderParams);
-        position.addView(positionValue, new LinearLayout.LayoutParams(0, dp(keyHeight), 1f));
-        add(position, "Reset", 0.9f, () -> {
-            KeyboardPreferences.setBottomOffset(KeyboardPreferences.get(this), 0);
-            loadAppearance();
-            render();
-        }).setContentDescription("Move the keyboard back to the bottom");
+        add(height, "−", 1, () -> changeHeight(-KeyboardPreferences.HEIGHT_STEP)).setContentDescription(landscape ? "Decrease landscape height in settings" : "Decrease keyboard height");
+        add(height, "Height " + (landscape ? keyHeight : KeyboardPreferences.height(KeyboardPreferences.get(this))), 3, () -> {});
+        add(height, "+", 1, () -> changeHeight(KeyboardPreferences.HEIGHT_STEP)).setContentDescription("Increase keyboard height");
         LinearLayout letters = row();
         add(letters, "A−", 1, () -> changeLetters(-1));
         add(letters, "Letter size " + fontSize, 3, () -> {});
@@ -1045,8 +890,8 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
         Button more = button("+", () -> changeHeight(KeyboardPreferences.HEIGHT_STEP));
         more.setContentDescription("Increase keyboard height");
         suggestionRow.addView(less, new LinearLayout.LayoutParams(dp(34), dp(toolbarHeight - 2)));
-        // Free resize in the bar itself: drag for any exact height, −/+ for 2dp steps.
-        suggestionRow.addView(heightSlider(null), new LinearLayout.LayoutParams(0, dp(toolbarHeight - 2), 1));
+        TextView label = new TextView(this); label.setText(landscape ? "Height " + keyHeight : "Height"); label.setTextColor(textColor); label.setGravity(Gravity.CENTER);
+        suggestionRow.addView(label, new LinearLayout.LayoutParams(0, dp(toolbarHeight - 2), 1));
         suggestionRow.addView(more, new LinearLayout.LayoutParams(dp(34), dp(toolbarHeight - 2)));
     }
     private void hint(String text) {
