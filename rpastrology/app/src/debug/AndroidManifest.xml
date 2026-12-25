@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug variant only: the .debug applicationIdSuffix changes the name of
+     AndroidX Core's injected dynamic-receiver permission, so the removal
+     for that exact name lives here instead of the main manifest. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="com.universalrp.rpastrology.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" tools:node="remove" />
+</manifest>
