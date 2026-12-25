@@ -322,11 +322,18 @@ unit- and instrumentation-tested, built by `store-017-candidate.yml`, phone-test
       suspended rows labeled `suspended · running now`. This confirms read-only suspension detection
       and the independent live-process indicator on this device/build, not multiple-admin behavior
       or other user profiles; keep those compatibility limits explicit.
-- [ ] **Persistent flag and suspension need cautious wording.** HyperComm on the owner's phone
-      has `FLAG_PERSISTENT` and was observed running after suspension and force-close. The flag alone
-      does not prove it is always running, cannot be disabled or uninstalled, or that disabling is
-      safe. The app now distinguishes reported suspension from disable and avoids those claims;
-      the saved suspension record can become stale. Verify actual behaviour on the device.
+- [x] **Persistent flag and suspension wording verified on the device (25 December 2026).** On the
+      owner's HyperOS phone, Disabler 0.5.6 for HyperComm (`com.xiaomi.hypercomm`, unlisted):
+      with Shizuku off the row reported `suspended · may still run` from the public suspension API
+      alone (generic caution, no process claim); with Shizuku running the row changed to
+      `suspended · running now` and HyperComm appeared in the running list — its process was
+      actually alive while suspended. The detail sheet states the package is marked persistent,
+      suspension was reported successful but it may still run or restart, effects vary by device,
+      the saved status may be outdated, and the device may refuse a disable. That matches the
+      observed behaviour: no claim that suspension stops a persistent process, that the flag
+      proves it always runs or cannot be disabled/uninstalled, or that disabling is safe. The
+      possible staleness of the saved suspension record stays an explicit in-app caveat; if the
+      row/detail wording or HyperOS behaviour changes, re-verify on device before relying on it.
 - [x] **Joyose's categorical stop claim is removed from the current UAD asset.** The description
       now says “Effects vary by device.” This corrects the source wording; the owner's observation
       does not prove whether suspension or force-stop persists across devices or reboot.
