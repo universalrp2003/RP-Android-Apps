@@ -1,0 +1,39 @@
+{
+  "apk_bytes": 927038,
+  "apk_name": "Tamilan-Keyboard-v1.21.apk",
+  "apk_sha256": "b398ab7d76bb9a800ec9b91436f29193c21a1987a91bd17eb10a4eaef5b60615",
+  "artifact_id": 17855273064,
+  "artifact_name": "tamilan-keyboard-1.1-signed-release-candidate",
+  "artifact_sha256": "ef6f7c76854d01ba4d3b60b19b708ff1fc72ac38f825593e0dd037cb8c289bb3",
+  "authorization": "Owner approved publishing 1.21 everywhere after testing the exact signed candidate on a Redmi phone (25 December 2026).",
+  "bundle": [
+    "Tamilan-Keyboard-v1.21.apk",
+    "Tamilan-Keyboard-v1.21.apk.sha256",
+    "verification.json"
+  ],
+  "candidate_run": 51801538154,
+  "device_summary": "Owner installed the exact 1.21 signed candidate on a Redmi phone and confirmed the draw-pad Save/Share row works perfectly, sent a drawing from WhatsApp, and that the keyboard is back at the bottom with the original -/+ height buttons (no free-resize slider or move pill after their removal). Installed bytes not independently hashed.",
+  "job": "build",
+  "notes": "releases/tamilan-keyboard-v1.21.md",
+  "owner_authorized": true,
+  "package": "com.universalrp.tamilkeyboard.experimental",
+  "physical_device_test": true,
+  "physical_device_test_note": "Owner installed the exact 1.21 candidate bytes (signed candidate run 51801538154) on a Redmi phone on 25 December 2026, drew a picture and used the pad's Save/Share row (reported working perfectly, with the drawing sent from WhatsApp), and confirmed the keyboard sits at the bottom above the Android navigation buttons with the original -/+ Height buttons in the bar and no slider or drag pill. Voice typing is unchanged from the phone-tested 1.20 and was not re-reported for this build. Installed bytes were not independently hashed on the device. Not reported either way: microphone prompt details after reinstall, and voice typing inside password or restricted fields.",
+  "run": 51801538154,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "source": "97dd8b6aa97fd512781563ca647ac623422123a2",
+  "steps": [
+    "Test and build keyboard candidate",
+    "Verify package and permissions",
+    "Check key rendering on Android 10",
+    "Exercise Tamil input in an actual Android editor",
+    "Download and verify existing public keyboard for upgrade test",
+    "Exercise signed release APK in an Android editor",
+    "Stage release bundle for exact publication"
+  ],
+  "tag": "tamilan-keyboard-v1.21",
+  "title": "Tamilan Keyboard 1.21",
+  "version": "1.21",
+  "version_code": 31,
+  "workflow": ".github/workflows/tamil-keyboard-debug-candidate.yml"
+}
