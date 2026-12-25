@@ -31,11 +31,11 @@ class KpTablesTest {
         assertEquals(Graha.KETU, segs[0].lord)
         assertEquals(dms(0, 46, 40.0), segs[0].endDeg, 1e-6)
         assertEquals(Graha.VENUS, segs[1].lord)
-        assertEquals(dms(2, 13, 20.0), segs[1].endDeg, 1e-6)
+        assertEquals(dms(3, 0, 0.0), segs[1].endDeg, 1e-6)
         assertEquals(Graha.SUN, segs[2].lord)
-        assertEquals(dms(2, 53, 20.0), segs[2].endDeg, 1e-6)
+        assertEquals(dms(3, 40, 0.0), segs[2].endDeg, 1e-6)
         assertEquals(Graha.MOON, segs[3].lord)
-        assertEquals(4.0, segs[3].endDeg, 1e-9)
+        assertEquals(dms(4, 46, 40.0), segs[3].endDeg, 1e-9)
     }
 
     @Test

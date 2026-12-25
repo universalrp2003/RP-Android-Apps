@@ -52,7 +52,7 @@ object SubLordTable {
 
     fun subLordOf(siderealLon: Double): Segment {
         val lon = AstroMath.normalize360(siderealLon)
-        // Linear scan is fine (249 entries) and keeps the code obvious.
+        // Linear scan is fine (243 entries) and keeps the code obvious.
         for (seg in segments) {
             if (lon >= seg.startDeg && lon < seg.endDeg) return seg
         }

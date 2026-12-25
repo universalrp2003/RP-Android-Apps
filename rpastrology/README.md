@@ -46,7 +46,7 @@ rpastrology/app/
   src/main/cpp/          Swiss Ephemeris C (vendored, AGPL-3.0) + JNI bridge
   src/main/assets/ephe/  sepl_18.se1, semo_18.se1 (1800–2399)
   .../engine/            SwissEphBridge, ChartEngine, Ayanamsa, AstroMath
-  .../kp/                Nakshatra, SubLordTable (249), Vimshottari, names
+  .../kp/                Nakshatra, SubLordTable (243), Vimshottari, names
   .../ui/                Compose screens: birth input, Rasi chart,
                          KP bhava wheel, planet & dasha tables
 ```
