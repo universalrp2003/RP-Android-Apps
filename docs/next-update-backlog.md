@@ -123,21 +123,25 @@ The document therefore cannot drift into describing an older repository. Context
       The comparison accepts provider names as well as hostnames, so hosts disclosed as "MalwareBazaar",
       "Open-Meteo" or "the selected TTS provider" are already counted as described and excluded from the
       list. All twelve hosts were named on 23 December 2026 and the gap list is empty; the gate fails if a sensitive host ever becomes unnamed again. Shrinking the list is always allowed; growing it is a decision.
-- [ ] **TLS measurements: (1) server-side done 25 December 2026; (2) device-side still open.** (1) Done:
-      the owner ran `tools/probe_tls_key_exchange.py` from Termux on his phone (OpenSSL 4.1.1,
-      normal network, 25 Dec 2026): 63 sensitive-tier hosts, 23 measured — every measured host
-      negotiated the post-quantum hybrid group X25519MLKEM768 — `usable_as_posture: true`; kept
-      as `tls-key-exchange-probe.json` at the repo root. The first run also exposed an OpenSSL 4.x
+- [x] **TLS measurements — both done 25 December 2026.** (1) Server-side: the owner ran
+      `tools/probe_tls_key_exchange.py` from Termux on his phone (OpenSSL 4.1.1, normal network):
+      63 sensitive-tier hosts, 23 measured — every measured host negotiated the post-quantum
+      hybrid group X25519MLKEM768 — `usable_as_posture: true`; kept as
+      `tls-key-exchange-probe.json` at the repo root. The first run also exposed an OpenSSL 4.x
       `-brief` format change (`Negotiated TLS1.3 group:` / `Ciphersuite:`), fixed in the parser
       with a regression test. The 40 inconclusive are mostly conservative probe outcomes
       (wildcard/apex peer-cert names its weak equality check rejects even when the hybrid group
-      was negotiated, hosts not offering it, a few timeouts), not measurement failures. (2) Still
-      open: the question that actually matters is device-side, and no OpenSSL run answers it:
-      capture the negotiated group from a phone (e.g. a TLS-terminating lab server the owner's
-      device connects to, or `adb` + a proxy the owner controls) for one long-life path.
-      `docs/crypto-posture-inventory.json` records no negotiated-group fact and
-      `test_tls_key_exchange_probe.py` fails if it ever starts reading the probe or if a workflow
-      begins running it, so measurement (2) cannot quietly become a recorded posture claim.
+      was negotiated, hosts not offering it, a few timeouts), not measurement failures. (2)
+      Device-side: owner-run PCAPdroid capture (target-app filter = Live Guard only, TLS
+      decryption off) while triggering the HD-voice test to `speech.platform.bing.com`: in all
+      3 parsed connections the phone's platform stack offered only X25519/secp256r1/secp384r1,
+      sent an X25519 key share, and the server selected secp384r1 (TLS 1.3,
+      `TLS_AES_256_GCM_SHA384`) — no post-quantum hybrid was offered on this device/path.
+      Extracted handshake evidence (raw PCAP not committed): `docs/tls-device-capture-2026-12-25.json`.
+      `docs/crypto-posture-inventory.json` still records no negotiated-group fact and
+      `test_tls_key_exchange_probe.py` still fails if the inventory ever reads the probe or a
+      workflow begins running it, so neither measurement became a recorded posture claim beyond
+      the honest classical-only statement in `SECURITY.md`.
 - [x] **Release signing-key agility — decided: record & defer with triggers (24 December 2026).** The
       inventory's last `decisions_open` item. Facts: two release identities (main `7366d76d…947d`,
       generated October 2026 with secrets-only custody; Secret Message `58e370…bc04f08`, committed

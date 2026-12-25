@@ -1,0 +1,97 @@
+{
+  "schema": 1,
+  "kind": "device_tls_handshake_capture_extraction",
+  "purpose": "Device-side negotiated-group evidence for one long-life path (Live Guard HD voice), extracted from a PCAPdroid capture. Only unencrypted TLS handshake metadata is recorded here; the raw PCAP is not committed to this repository and no TLS payload was decrypted.",
+  "captured_at_utc": "2026-12-25T04:32:03+00:00/2026-12-25T04:57:57+00:00",
+  "capture_method": {
+    "tool": "PCAPdroid (local VpnService capture, Android device)",
+    "target_app_filter": "Live Guard (com.universalrp.cleansweep) only",
+    "tls_decryption": "disabled",
+    "trigger": "Live Guard Voice screen -> Hear the voice (HD neural voice test sample)",
+    "raw_pcap_not_committed": true,
+    "raw_pcap": {
+      "filename": "PCAPdroid_25_Dec_10_02_03.pcap",
+      "bytes": 274078,
+      "sha256": "d3df84c033bb2bfe85040ae27983a8b1d224e3e4681d2a8f7aee07b1215c1921",
+      "md5": "02a14ea6f27e9c8f60754ba09b14e6a8"
+    }
+  },
+  "path_measured": {
+    "app": "Live Guard",
+    "package": "com.universalrp.cleansweep",
+    "feature": "HD voice (cloud neural speech synthesis)",
+    "host": "speech.platform.bing.com",
+    "port": 443,
+    "connections_parsed": 3
+  },
+  "connections": [
+    {
+      "first_client_hello_utc": "2026-12-25T04:34:14+00:00",
+      "sni": "speech.platform.bing.com",
+      "alpn": [
+        "http/1.1"
+      ],
+      "client_supported_versions": [
+        "TLS1.3",
+        "TLS1.2"
+      ],
+      "client_supported_groups": [
+        "X25519",
+        "secp256r1",
+        "secp384r1"
+      ],
+      "client_key_share_groups": [
+        "X25519"
+      ],
+      "server_selected_version": "TLS1.3",
+      "server_selected_cipher": "TLS_AES_256_GCM_SHA384",
+      "server_selected_group": "secp384r1"
+    },
+    {
+      "first_client_hello_utc": "2026-12-25T04:34:23+00:00",
+      "sni": "speech.platform.bing.com",
+      "alpn": [
+        "http/1.1"
+      ],
+      "client_supported_versions": [
+        "TLS1.3",
+        "TLS1.2"
+      ],
+      "client_supported_groups": [
+        "X25519",
+        "secp256r1",
+        "secp384r1"
+      ],
+      "client_key_share_groups": [
+        "X25519"
+      ],
+      "server_selected_version": "TLS1.3",
+      "server_selected_cipher": "TLS_AES_256_GCM_SHA384",
+      "server_selected_group": "secp384r1"
+    },
+    {
+      "first_client_hello_utc": "2026-12-25T04:35:05+00:00",
+      "sni": "speech.platform.bing.com",
+      "alpn": [
+        "http/1.1"
+      ],
+      "client_supported_versions": [
+        "TLS1.3",
+        "TLS1.2"
+      ],
+      "client_supported_groups": [
+        "X25519",
+        "secp256r1",
+        "secp384r1"
+      ],
+      "client_key_share_groups": [
+        "X25519"
+      ],
+      "server_selected_version": "TLS1.3",
+      "server_selected_cipher": "TLS_AES_256_GCM_SHA384",
+      "server_selected_group": "secp384r1"
+    }
+  ],
+  "conclusion": "On the owner's phone on 25 December 2026, the Android platform TLS stack used by Live Guard did not offer X25519MLKEM768 (or any other post-quantum hybrid group) for this path: the ClientHello listed only X25519, secp256r1 and secp384r1, sent an X25519 key share, and the server selected secp384r1 in all three connections. Key exchange was therefore classical (P-384) despite TLS 1.3. This is one device, one app path, one server and one date; it confirms the classical-only posture stated in SECURITY.md for this path, and does not by itself prove the negotiated group on other devices or paths.",
+  "extraction_note": "Parsed from the unencrypted TLS record/handshake bytes in the capture: ClientHello supported_groups and key_share extensions, and ServerHello supported_versions, cipher suite and key_share selected_group. IP addresses and ephemeral ports are deliberately omitted."
+}
