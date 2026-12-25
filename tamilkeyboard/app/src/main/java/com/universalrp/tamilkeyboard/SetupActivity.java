@@ -181,7 +181,7 @@ public final class SetupActivity extends Activity {
         SeekBar slider = new SeekBar(this);
         slider.setMax(KeyboardPreferences.MAX_HEIGHT - KeyboardPreferences.MIN_HEIGHT);
         slider.setProgress(KeyboardPreferences.height(prefs) - KeyboardPreferences.MIN_HEIGHT);
-        slider.setContentDescription("Keyboard height");
+        slider.setContentDescription("Resize keyboard");
         slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
                 if (!fromUser) return;

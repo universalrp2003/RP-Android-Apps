@@ -508,7 +508,11 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
         android.widget.SeekBar slider = new android.widget.SeekBar(this);
         slider.setMax(max - min);
         slider.setProgress(currentHeightValue() - min);
-        slider.setContentDescription(landscape ? "Landscape keyboard height" : "Keyboard height");
+        // Not "Keyboard height": that phrase is a substring of the +/- buttons' descriptions
+        // ("Increase keyboard height"), which would let description searches land on this slider
+        // instead of those buttons (found by the API 35 emulator test, 25 December 2026).
+        slider.setContentDescription(landscape ? "Resize landscape keyboard" : "Resize keyboard");
+        slider.setMinimumWidth(0);
         slider.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(android.widget.SeekBar bar, int progress, boolean fromUser) {
                 if (!fromUser) return;
