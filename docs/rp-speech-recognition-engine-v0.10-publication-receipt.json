@@ -1,0 +1,42 @@
+{
+  "apk_bytes": 265627800,
+  "apk_name": "RP-Speech-Recognition-Engine-v0.10.apk",
+  "apk_sha256": "151eff96e97549e376ec8e4bbcba92069fc40f122018242a9175b4507aa167e1",
+  "artifact_id": 17838096855,
+  "artifact_name": "RP-Speech-Recognition-Engine-0.10",
+  "artifact_sha256": "72f81423cea066e40936a3f230201d702632cdd4047a11c9266dd78d750b4a01",
+  "authorization": "Owner approved publishing 0.10 everywhere after on-device test.",
+  "bundle": [
+    "RP-Speech-Recognition-Engine-v0.10.apk",
+    "RP-Speech-Recognition-Engine-v0.10.apk.sha256",
+    "permissions.txt"
+  ],
+  "candidate_run": 51758845377,
+  "device_summary": "Owner installed this exact 0.10 candidate on a Redmi phone and dictated English and Tamil sentences through the keyboard; live offline words appeared while speaking and the final text stayed after stopping. Installed bytes were not independently hashed on the phone.",
+  "job": "verify",
+  "notes": "releases/rp-speech-recognition-engine-v0.10.md",
+  "owner_authorized": true,
+  "package": "com.universalrp.speechengine",
+  "physical_device_test": true,
+  "physical_device_test_note": "Owner installed RP-Speech-Recognition-Engine-0.10 from candidate run 51758845377 on a Redmi phone on 25 December 2026, granted microphone permission in the engine app, and dictated English and Tamil sentences through Tamilan Keyboard; words appeared live while speaking (about one update per second) and the final text stayed after stopping. The phone installation was not independently hashed. Not reported either way: accuracy on long dictations beyond the tested sentences, and behaviour in restricted or password fields.",
+  "run": 51758845377,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "source": "b274720917c9be0d87f3dc557a2fb76ba94d5c3d",
+  "steps": [
+    "Check and sign speech recognition engine only"
+  ],
+  "tag": "rp-speech-recognition-engine-v0.10",
+  "title": "RP Speech Recognition Engine 0.10",
+  "version": "0.10",
+  "version_code": 10,
+  "workflow": ".github/workflows/speechengine-candidate.yml",
+  "bytes": 265627800,
+  "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-speech-recognition-engine-v0.10/RP-Speech-Recognition-Engine-v0.10.apk",
+  "release_url": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-speech-recognition-engine-v0.10",
+  "release_id": 497246917,
+  "asset_id": 940213160,
+  "published_at": "2026-12-25T11:18:56Z",
+  "publisher_run": 51776670641,
+  "physical_phone_tested": true,
+  "rebuilt": false
+}

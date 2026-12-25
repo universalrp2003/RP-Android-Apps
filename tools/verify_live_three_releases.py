@@ -136,9 +136,11 @@ def main():
     checks.append(('Tamilan-Store-v0.22.apk', json.loads((ROOT/'docs/tamilan-store-0.22-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Store-v0.20.apk', json.loads((ROOT/'docs/tamilan-store-0.20-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Store-v0.19.apk', json.loads((ROOT/'docs/tamilan-store-0.19-publication-receipt.json').read_text())))
-    current_names.discard('RP-Speech-Recognition-Engine-v0.9.apk')
+    current_names.discard('RP-Speech-Recognition-Engine-v0.10.apk')
+    checks.append(('RP-Speech-Recognition-Engine-v0.10.apk', json.loads((ROOT/'docs/rp-speech-recognition-engine-v0.10-publication-receipt.json').read_text())))
     checks.append(('RP-Speech-Recognition-Engine-v0.9.apk', json.loads((ROOT/'docs/rp-speech-recognition-engine-v0.9-publication-receipt.json').read_text())))
-    current_names.add('Tamilan-Keyboard-v1.19.apk')
+    current_names.add('Tamilan-Keyboard-v1.20.apk')
+    checks.append(('Tamilan-Keyboard-v1.20.apk', json.loads((ROOT/'docs/tamilan-keyboard-1.20-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Keyboard-v1.19.apk', json.loads((ROOT/'docs/tamilan-keyboard-1.19-publication-receipt.json').read_text())))
     checks.append(('Tamilan-Keyboard-v1.11.apk', json.loads((ROOT/'docs/tamilan-keyboard-1.11-publication-receipt.json').read_text())))
     # 1.10 remains immutable history; it is verified at GitHub, not duplicated on Pages.

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-24",
+  "updated": "2026-12-25",
   "apps": [
     {
       "id": "smsguard",
@@ -183,11 +183,11 @@
       "name": "Tamilan Keyboard",
       "tamilName": "தமிழன் விசைப்பலகை",
       "packageName": "com.universalrp.tamilkeyboard.experimental",
-      "version": "1.19",
-      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.19/Tamilan-Keyboard-v1.19.apk",
-      "size": 940418,
-      "sha256": "7b2cd6c5c008d332bd26433396abebcab428b946af46d5a24b242f967cf68d09",
-      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.19"
+      "version": "1.20",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.20/Tamilan-Keyboard-v1.20.apk",
+      "size": 926710,
+      "sha256": "b74205125a997f60d38eca52c0e9ba15a681da636ca83886e3411db444fcf1c3",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.20"
     }
   ]
 }

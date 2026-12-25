@@ -19,9 +19,9 @@ Browse and update all 24 regular apps in one place. Prefer a single APK? Choose 
 
 ## Latest updates · புதிய பதிப்புகள்
 
+- [Tamilan Keyboard 1.20](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.20) · 2026-12-25
+- [RP Speech Recognition Engine 0.10](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-speech-recognition-engine-v0.10) · 2026-12-25
 - [System App Disabler 0.5.6](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/system-app-disabler-v0.5.6) · 2026-12-24
-- [Secret Message 1.3.0](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/secret-message-v1.3.0) · 2026-12-24
-- [Smart Gallery 0.11](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/smart-gallery-v0.11) · 2026-12-24
 
 ## Download an app · செயலியைத் தேர்ந்தெடுக்கவும்
 
@@ -32,15 +32,15 @@ Browse and update all 24 regular apps in one place. Prefer a single APK? Choose 
 
 Type Tamil or English. For voice typing, install the speech engine below.<br>தமிழிலும் ஆங்கிலத்திலும் தட்டச்சு செய்யலாம். குரல் தட்டச்சுக்கு அடுத்த செயலியையும் நிறுவவும்.
 
-**[Download APK · 1.19](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.19/Tamilan-Keyboard-v1.19.apk)** · 0.9 MB · Android 8.0+<br>
-[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-tamilan-keyboard) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.19) · [Source](tamilkeyboard/) · [Guide](https://universalrp2003.github.io/RP-Android-Apps/tamilan-keyboard-guide.html)
+**[Download APK · 1.20](https://github.com/universalrp2003/RP-Android-Apps/releases/download/tamilan-keyboard-v1.20/Tamilan-Keyboard-v1.20.apk)** · 0.9 MB · Android 8.0+<br>
+[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-tamilan-keyboard) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/tamilan-keyboard-v1.20) · [Source](tamilkeyboard/) · [Guide](https://universalrp2003.github.io/RP-Android-Apps/tamilan-keyboard-guide.html)
 
 ### RP Speech Recognition Engine (குரல் தட்டச்சு)
 
 Turn speech into text offline. Choose Tamil or English and allow microphone access.<br>இணையமின்றிப் பேச்சை எழுத்தாக மாற்றலாம்.
 
-**[Download APK · 0.9](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-speech-recognition-engine-v0.9/RP-Speech-Recognition-Engine-v0.9.apk)** · 266.3 MB · Android 8.0+ · ARM64<br>
-[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-speechengine) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-speech-recognition-engine-v0.9) · [Source](speechengine/)
+**[Download APK · 0.10](https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-speech-recognition-engine-v0.10/RP-Speech-Recognition-Engine-v0.10.apk)** · 265.6 MB · Android 8.0+ · ARM64<br>
+[Preview](https://universalrp2003.github.io/RP-Android-Apps/#app-speechengine) · [Notes](https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-speech-recognition-engine-v0.10) · [Source](speechengine/)
 
 ### RP Voice Engine (குரல்)
 
