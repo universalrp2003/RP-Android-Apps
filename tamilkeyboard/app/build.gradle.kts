@@ -6,8 +6,8 @@ android {
     enableKotlin = false
     defaultConfig {
         applicationId = "com.universalrp.tamilkeyboard.experimental"
-        versionCode = 30
-        versionName = "1.20"
+        versionCode = 31
+        versionName = "1.21"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // CI uses the owner-managed signer (convention plugin) so experimental

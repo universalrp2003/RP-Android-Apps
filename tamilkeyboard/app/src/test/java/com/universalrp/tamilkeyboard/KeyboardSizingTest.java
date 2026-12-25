@@ -49,4 +49,23 @@ public class KeyboardSizingTest {
         assertEquals(1, KeyboardSizing.drawPadHeight(0, 20));
         assertEquals(1, KeyboardSizing.drawPadHeight(100, 200));
     }
+    @Test public void freeResizeRangeAndVerticalMoveStayOnScreen() {
+        // Free resize (25 December 2026): sliders move in 1dp steps across the wider range.
+        assertEquals(30, KeyboardPreferences.MIN_HEIGHT);
+        assertEquals(92, KeyboardPreferences.MAX_HEIGHT);
+        // The default move is the bottom: zero offset, clamped at both ends, never off-screen.
+        assertEquals(0, KeyboardSizing.clampBottomOffset(0, 120));
+        assertEquals(120, KeyboardSizing.clampBottomOffset(500, 120));
+        assertEquals(0, KeyboardSizing.clampBottomOffset(-5, 120));
+        assertEquals(0, KeyboardSizing.clampBottomOffset(50, 0));
+        int max = KeyboardSizing.bottomOffsetMax(800, 56, false);
+        assertTrue("A tall portrait screen allows lifting: " + max, max > 100);
+        int approxKeyboard = 42 + 3 + 5 * (56 + 2);
+        assertTrue("Keyboard plus maximum lift stays inside 80% of the screen",
+                approxKeyboard + max <= (int)(800 * .8f));
+        assertEquals(0, KeyboardSizing.bottomOffsetMax(200, 56, false));
+        assertTrue(KeyboardSizing.bottomOffsetMax(400, 30, true) >= 0);
+        // Bigger keys leave less room to lift.
+        assertTrue(KeyboardSizing.bottomOffsetMax(800, 92, false) < max);
+    }
 }

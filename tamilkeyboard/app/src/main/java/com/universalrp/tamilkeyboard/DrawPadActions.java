@@ -19,8 +19,12 @@ import java.util.ArrayList;
  * What the drawing pad does with a finished drawing: hand it to the app the person is typing in.
  *
  * <p>The owner's rule (6 December 2026): "the draw pad not need save copy done button, just need
- * send button, just draw and send to chat". So the pad has one button. Send tries every route a
- * chat app can accept a picture through, in the order that needs the least from the receiving app:
+ * send button, just draw and send to chat". So Send stays the one primary button and tries every
+ * route a chat app can accept a picture through, in the order that needs the least from the
+ * receiving app. On 25 December 2026 the owner added the fallback for phones where that fails —
+ * "Some phones the pencil picture paste not working maybe you give save and share ... option so
+ * whose mobile not working paste and send they will use" — so Save and Share now also have their
+ * own visible row under Send/Paste (see {@link #explicit}). Done and Copy buttons stay off the pad:
  *
  * <ol>
  *   <li><b>Rich input</b> — {@code InputConnection.commitContent} into the message box that asked
@@ -240,8 +244,9 @@ final class DrawPadActions {
     }
 
     /**
-     * The person's explicit choice from the context menu. Saving is still offered this way because
-     * a drawing may be wanted as a picture, but it is no longer a button on the pad.
+     * The person's explicit choice: the visible Save/Share row under Send/Paste, or Tools → More.
+     * Saving is offered because a drawing may be wanted as a picture — since 25 December 2026 it
+     * is also the way out on phones where Send and Paste cannot reach the chat.
      */
     static String explicit(Context context, Bitmap bitmap, String action, android.view.inputmethod.InputConnection connection,
                            android.view.inputmethod.EditorInfo editor) {
@@ -263,8 +268,8 @@ final class DrawPadActions {
      * Saves the PNG under Pictures/TamilanKeyboard through MediaStore, so no storage permission is
      * needed on any supported Android version and the file belongs to the person, not the keyboard.
      *
-     * <p>Only reachable from the pad's context menu; the owner asked for the on-screen Save button
-     * to go.
+     * <p>Reached from the pad's Save button (25 December 2026), the fallback for phones whose
+     * Send/Paste cannot reach the chat: the saved picture can then be attached like any photo.
      */
     static String toPictures(Context context, Bitmap bitmap) {
         if (bitmap == null) return "Nothing drawn yet";
