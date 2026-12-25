@@ -64,14 +64,14 @@ public class KeyboardBottomSpacingTest {
                 UiObject2 space = device.wait(Until.findObject(By.text("space")), 5000);
                 assertNotNull("Missing space in " + layout, space);
                 Rect key = space.getVisibleBounds();
-                Rect ime = device.findObject(By.res(context.getPackageName(), "keyboard_root")).getVisibleBounds();
-                int gap = ime.bottom - key.bottom;
                 int nav = navigationBottom(context);
-                // The targeted fix is for older portrait IME windows; on modern Android
-                // retain 1.1's navigation reservation until separately verified.
-                float limitDp = Build.VERSION.SDK_INT < 30 ? 10 : 60;
-                assertTrue("Unexpected bottom gap for " + layout + ": " + gap,
-                    gap >= 0 && gap <= limitDp * density + 2);
+                // The bottom row must end just above the Android navigation buttons on
+                // every device: windows already above the bar report a zero inset (gap
+                // only), edge-to-edge windows report the bar height (bar + gap) — either
+                // way the visible gap above the buttons stays small (Redmi fix, 25 Dec 2026).
+                int gapToNav = device.getDisplayHeight() - nav - key.bottom;
+                assertTrue("Unexpected gap above navigation for " + layout + ": " + gapToNav,
+                    gapToNav >= -2 * density && gapToNav <= 10 * density + 2);
                 assertTrue("Bottom key must not overlap Android navigation: " + key + " nav=" + nav,
                     key.bottom <= device.getDisplayHeight() - nav + 2 * density);
                 String before = text();

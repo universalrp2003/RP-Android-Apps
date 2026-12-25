@@ -16,6 +16,16 @@ public class KeyboardSizingTest {
         int h = 400, key = KeyboardSizing.portraitHeight(76, h);
         assertTrue(42 + 3 + KeyboardSizing.BOTTOM_GAP_DP + 5 * (key + 2) <= h * .72f);
     }
+    @Test public void measuredBottomPaddingIsGapPlusNavigationInset() {
+        // Zero inset: the IME window already sits above the navigation bar (some Redmi
+        // phones) — padding is just the small visual gap, no double reservation.
+        assertEquals(4, KeyboardSizing.bottomPaddingDp(0, 2f));
+        assertEquals(4, KeyboardSizing.bottomPaddingDp(-10, 2f));
+        assertEquals(4, KeyboardSizing.bottomPaddingDp(96, 0f));
+        // Edge-to-edge window overlapping the bar: bar height + the same small gap.
+        assertEquals(28, KeyboardSizing.bottomPaddingDp(48, 2f));
+        assertEquals(52, KeyboardSizing.bottomPaddingDp(96, 2f));
+    }
     @Test public void landscapeAdjustmentIsIndependentAndCanGrowBeyondDefault() {
         int portrait = 64, initial = KeyboardSizing.landscapeHeight(0, portrait, 400, 4);
         assertEquals(initial + 2, KeyboardSizing.landscapeHeight(initial + 2, portrait, 400, 4));

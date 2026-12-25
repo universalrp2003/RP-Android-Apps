@@ -27,6 +27,17 @@ final class KeyboardSizing {
         int initial = initialLandscapeHeight(portrait, screenDp, bottom);
         return saved <= 0 ? initial : Math.max(12, Math.min(landscapeMax(screenDp, bottom), saved));
     }
+    /**
+     * Bottom padding from the measured navigation-bar inset (px) plus the small visual gap.
+     * A zero inset (IME window already sits above the navigation bar, or side navigation)
+     * yields just the gap; an edge-to-edge window overlapping the bar yields bar + gap, so
+     * the bottom row ends the same small distance above the system buttons either way.
+     */
+    static int bottomPaddingDp(int navBottomPx, float density) {
+        int navDp = density > 0 ? Math.round(Math.max(0, navBottomPx) / density) : 0;
+        return BOTTOM_GAP_DP + navDp;
+    }
+
     static int portraitHeight(int requested, int screenDp) {
         return Math.min(requested, Math.max(26, (int)((screenDp * .72f - 94) / 5)));
     }
