@@ -285,7 +285,10 @@ public final class KeyboardService extends InputMethodService {
         if (root != null) root.setPadding(0, dp(3), 0, dp(effectiveBottomPaddingDp()));
     }
     private void updateMeasuredBottomPadding(WindowInsets insets) {
-        if (insets == null || Build.VERSION.SDK_INT < 30) return;
+        // Portrait only: landscape keeps its tested reservation (side navigation already
+        // yields the small gap; the landscape height math and KeyboardLandscapeTest are
+        // built around the fallback). The Redmi double-gap bug is portrait button-nav.
+        if (insets == null || Build.VERSION.SDK_INT < 30 || landscape) return;
         int measured = KeyboardSizing.bottomPaddingDp(
                 insets.getInsets(WindowInsets.Type.navigationBars()).bottom,
                 getResources().getDisplayMetrics().density);
