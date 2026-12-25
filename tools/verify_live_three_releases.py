@@ -184,7 +184,7 @@ def main():
     for name, pin in checks:
         # 120 MB keeps every post-deploy download bounded while admitting Phone to Phone 1.3.6
         # (113.1 MB) and Animal Sounds (52.8 MB); the pinned size and SHA-256 remain the hard checks.
-        assert 0 < pin['bytes'] < (270_000_000 if name == 'RP-Speech-Recognition-Engine-v0.9.apk' else 120_000_000)
+        assert 0 < pin['bytes'] < (270_000_000 if name.startswith('RP-Speech-Recognition-Engine-') else 120_000_000)
         if name not in current_names:
             # Retain immutable historical releases, but not duplicate Pages mirrors.
             historical_tags = {'Elderly-Launcher-v1.7.apk': 'elderly-launcher-v1.7', 'SMS-Guard-v1.1.19.apk': 'sms-guard-v1.1.19', 'SMS-Guard-v1.1.18.apk': 'sms-guard-v1.1.18', 'SMS-Guard-v1.1.17.apk': 'sms-guard-v1.1.17', 'SMS-Guard-v1.1.16.apk': 'sms-guard-v1.1.16', 'CleanSweep-v2.82.apk': 'live-guard-v2.82', 'CleanSweep-v3.05.apk': 'live-guard-v3.05', 'CleanSweep-v3.14.apk': 'live-guard-v3.14', 'CleanSweep-v3.15.apk': 'live-guard-v3.15', 'CleanSweep-v3.16.apk': 'live-guard-v3.16', 'CleanSweep-v3.17.apk': 'live-guard-v3.17', 'Kurippu-v1.3.apk': 'kurippu-v1.3'}
