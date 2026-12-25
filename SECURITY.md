@@ -60,8 +60,10 @@ Services' `ProviderInstaller` can silently displace a bundled provider with `Gms
 which does not offer the hybrid. Bundling would also change the bytes of currently published apps
 (roughly 3–4 MB of native libraries per APK), so it is a candidate build with owner device
 testing, never a quiet edit. The separate measurement harness
-(`tools/probe_tls_key_exchange.py`) still awaits a machine with OpenSSL 3.5+ on a normal network —
-and, ultimately, a device-side capture, since a server-side reading cannot say what a phone
+(`tools/probe_tls_key_exchange.py`) got its first usable server-side reading on 25 December 2026
+(owner-run on-device, OpenSSL 4.1.1: 23 of 63 sensitive-tier hosts measured, all 23 negotiating
+the post-quantum hybrid group X25519MLKEM768; kept as `tls-key-exchange-probe.json`). What
+remains is the device-side capture, since a server-side reading cannot say what a phone
 negotiated.
 
 ## Already known and documented
