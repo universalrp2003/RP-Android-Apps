@@ -72,8 +72,13 @@ INSPECTION_MARKERS = ("e2b", "mitm", "intercept", "proxy", "zscaler", "netskope"
 MINIMUM_OPENSSL = (3, 5)
 
 VERSION_PATTERN = re.compile(r"OpenSSL\s+(\d+)\.(\d+)(?:\.(\d+))?")
-GROUP_PATTERN = re.compile(r"^\s*group\s*:\s*(\S+)", re.MULTILINE | re.IGNORECASE)
-CIPHER_PATTERN = re.compile(r"^\s*cipher\s*:\s*(\S+)", re.MULTILINE | re.IGNORECASE)
+# OpenSSL 3.5 `-brief` prints `group: X25519MLKEM768` / `cipher: TLS_AES_...`;
+# OpenSSL 4.x prints `Negotiated TLS1.3 group: X25519MLKEM768` / `Ciphersuite: ...`.
+# Both shapes are accepted; a miss stays inconclusive rather than guessed (measured
+# on-device 25 December 2026: an OpenSSL 4.1.1 run negotiated X25519MLKEM768 with
+# real hosts while this parser still expected the 3.5 labels).
+GROUP_PATTERN = re.compile(r"^\s*(?:group|negotiated[^\n:]*?\bgroup)\s*:\s*(\S+)", re.MULTILINE | re.IGNORECASE)
+CIPHER_PATTERN = re.compile(r"^\s*(?:cipher(?:suite)?|cipher\s*suite)\s*:\s*(\S+)", re.MULTILINE | re.IGNORECASE)
 PROTOCOL_PATTERN = re.compile(r"^\s*(?:protocol|TLSv?)\s*(?:version)?\s*:\s*(\S+)", re.MULTILINE | re.IGNORECASE)
 PEER_CERT_PATTERN = re.compile(r"^\s*Peer certificate:\s*(.+)$", re.MULTILINE | re.IGNORECASE)
 SERVER_KEY_PATTERN = re.compile(r"^\s*Server Temp Key:\s*(.+)$", re.MULTILINE | re.IGNORECASE)
