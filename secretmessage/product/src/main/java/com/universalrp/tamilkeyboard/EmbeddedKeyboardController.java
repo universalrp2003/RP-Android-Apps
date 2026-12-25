@@ -74,6 +74,7 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
     };
     private long lastShiftTap;
     private int symbolPage, deleteFrom = -1, keyHeight = 48, fontSize = 18, toolbarHeight = 42, screenDp, bottomPaddingDp;
+    private int measuredBottomPaddingDp = -1;
     private int keyboardColor = Color.rgb(225, 230, 238), keyColor = Color.WHITE, textColor = Color.BLACK;
     private int selectionStart = -1, selectionEnd = -1;
     private String composingTamilBase;
@@ -122,12 +123,20 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
     public View onCreateInputView() {
         root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
         root.setId(View.NO_ID); root.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        measuredBottomPaddingDp = -1;
+        if (Build.VERSION.SDK_INT >= 30) {
+            root.setOnApplyWindowInsetsListener((view, insets) -> {
+                updateMeasuredBottomPadding(insets);
+                return insets;
+            });
+        }
         loadAppearance();
         render(); return root;
     }
     // The standard landscape extract UI hides the app; keep the editor visible.
     public void onStartInputView(EditorInfo info, boolean restarting) {
         loadAppearance();
+        if (Build.VERSION.SDK_INT >= 30 && root != null) updateMeasuredBottomPadding(root.getRootWindowInsets());
         refreshAutoShift();
         if (root != null) render();
     }
@@ -140,21 +149,40 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
         int requested = KeyboardPreferences.height(prefs);
         screenDp = (int)(getResources().getDisplayMetrics().heightPixels / getResources().getDisplayMetrics().density);
         landscape = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
-        // Older portrait IME windows already exclude system navigation. Preserve the
-        // tested modern/landscape reservation until their edge-to-edge behavior is verified.
+        // Fallback only, until the measured navigation inset arrives (updateMeasuredBottomPadding):
+        // older portrait IME windows already exclude system navigation (gap only); the modern
+        // reservation assumes an edge-to-edge window. Measured insets replace this per device —
+        // some Redmi IME windows sit above the buttons already, where a fixed reservation left
+        // a noticeable double gap (owner-reported, 25 Dec 2026).
         bottomPaddingDp = 0; // The containing chat already handles system insets.
         toolbarHeight = landscape ? 32 : 42;
         keyHeight = landscape ? KeyboardSizing.landscapeHeight(prefs.getInt("landscape_height_dp", 0), requested, screenDp, bottomPaddingDp)
             : KeyboardSizing.portraitHeight(requested, screenDp);
         // No side padding: the owner reported "both left and right side have noticeable space",
         // which was these 3 dp margins. Keys now reach both edges of the screen.
-        if (root != null) root.setPadding(0, dp(3), 0, dp(bottomPaddingDp));
+        applyBottomPadding();
         fontSize = KeyboardPreferences.LETTERS[KeyboardPreferences.index(prefs, "letters", KeyboardPreferences.LETTERS.length, 1)];
         int theme = KeyboardPreferences.index(prefs, "theme", KeyboardThemes.NAMES.length, 1);
         keyboardColor = KeyboardThemes.BACKGROUNDS[theme];
         keyColor = KeyboardThemes.KEYS[theme];
         textColor = KeyboardThemes.TEXT[theme];
         if (root != null) root.setBackgroundColor(keyboardColor);
+    }
+    private int effectiveBottomPaddingDp() {
+        return measuredBottomPaddingDp >= 0 ? measuredBottomPaddingDp : bottomPaddingDp;
+    }
+    private void applyBottomPadding() {
+        if (root != null) root.setPadding(0, dp(3), 0, dp(effectiveBottomPaddingDp()));
+    }
+    private void updateMeasuredBottomPadding(WindowInsets insets) {
+        if (insets == null || Build.VERSION.SDK_INT < 30) return;
+        int measured = KeyboardSizing.bottomPaddingDp(
+                insets.getInsets(WindowInsets.Type.navigationBars()).bottom,
+                getResources().getDisplayMetrics().density);
+        if (measured != measuredBottomPaddingDp) {
+            measuredBottomPaddingDp = measured;
+            applyBottomPadding();
+        }
     }
     @SuppressWarnings("deprecation")
     private boolean navigationOnSide() {
@@ -431,7 +459,7 @@ public final class EmbeddedKeyboardController extends ContextWrapper {
     private void changeHeight(int amount) {
         SharedPreferences prefs = KeyboardPreferences.get(this);
         if (landscape) {
-            int value = Math.max(12, Math.min(KeyboardSizing.landscapeMax(screenDp, bottomPaddingDp), keyHeight + amount));
+            int value = Math.max(12, Math.min(KeyboardSizing.landscapeMax(screenDp, effectiveBottomPaddingDp()), keyHeight + amount));
             prefs.edit().putInt("landscape_height_dp", value).apply();
         } else KeyboardPreferences.changeHeight(prefs, amount);
         loadAppearance(); render();

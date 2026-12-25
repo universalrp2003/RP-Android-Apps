@@ -43,7 +43,7 @@ class KeyboardLayoutTest(unittest.TestCase):
 
     def test_keyboard_has_no_side_margins(self):
         # "The key board both left and right side have noticable space expand keyboard."
-        self.assertIn('root.setPadding(0, dp(3), 0, dp(bottomPaddingDp))', self.source,
+        self.assertIn('root.setPadding(0, dp(3), 0, dp(effectiveBottomPaddingDp()))', self.source,
                       "side padding puts a visible empty strip down both edges of the keyboard")
         self.assertNotIn('root.setPadding(dp(3), dp(3), dp(3)', self.source,
                          "the 3 dp side margins are what the owner asked to be removed")
