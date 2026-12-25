@@ -32,8 +32,9 @@ Iniyaneya 2009, Sarvinyā 2015):
   internal ephemeris, so individual planets can differ by up to ~35″
   (Sun, Ramesh chart). We keep the astronomically correct values and
   document the difference rather than imitate another package's error.
-- **KP tables & dasha:** the 249 sub-lord divisions are generated
-  mathematically (Vimshottari proportions) and unit-tested against the
+- **KP tables & dasha:** the sub-lord divisions (9 per nakshatra,
+  243 over the zodiac) are generated mathematically (Vimshottari
+  proportions) and unit-tested against the
   printouts' star/sub/sub-sub columns and dasha end dates (e.g. Ramesh:
   Sun–Moon ends 24-Oct-1981; Sasikala: Saturn–Ketu ends 29-Sep-1985).
   An on-device instrumented test re-checks the native engine on every

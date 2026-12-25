@@ -7,11 +7,10 @@ import com.universalrp.rpastrology.engine.AstroMath
  *
  * Each nakshatra (13°20') is divided into 9 sub-lords in Vimshottari order
  * starting with the star's own lord; each sub-lord's share is proportional
- * to its dasha years (sum 120). The same proportional rule subdivides a
- * sub-lord into sub-sub-lords, and so on — this is exactly how the
- * traditional printed 249-row table is constructed, so all 249 boundaries
- * come out identical, e.g. Ashwini: Ketu 0°00'00"–0°46'40",
- * Venus –2°13'20", Sun –2°53'20", Moon –4°00'00".
+ * to its dasha years (sum 120) — 27 × 9 = 243 segments over the zodiac.
+ * The same proportional rule subdivides a sub-lord into sub-sub-lords, and
+ * so on. Ashwini, e.g.: Ketu 0°00'00"–0°46'40", Venus –3°00'00",
+ * Sun –3°40'00", Moon –4°46'40". Validated against KP Stellar printouts.
  */
 object SubLordTable {
 
@@ -21,11 +20,11 @@ object SubLordTable {
         val endDeg: Double
     )
 
-    /** The 249 first-level segments covering [0°, 360°). */
+    /** The 243 first-level segments covering [0°, 360°). */
     val segments: List<Segment> = buildSegments()
 
     private fun buildSegments(): List<Segment> {
-        val out = ArrayList<Segment>(249)
+        val out = ArrayList<Segment>(243)
         for (star in 0 until 27) {
             val start = Nakshatra.starStartDeg(star)
             out.addAll(splitSegment(start, Nakshatra.STAR_LEN_DEG, Nakshatra.lordOfStar(star)))

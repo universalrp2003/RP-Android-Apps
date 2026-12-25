@@ -15,9 +15,9 @@ class KpTablesTest {
     private fun dms(d: Int, m: Int, s: Double = 0.0): Double = d + m / 60.0 + s / 3600.0
 
     @Test
-    fun subLordTableHas249ContiguousSegments() {
+    fun subLordTableHas243ContiguousSegments() {
         val segs = SubLordTable.segments
-        assertEquals(249, segs.size)
+        assertEquals(243, segs.size)
         assertEquals(0.0, segs.first().startDeg, 1e-9)
         assertEquals(360.0, segs.last().endDeg, 1e-6)
         for (i in 1 until segs.size) {
@@ -61,8 +61,8 @@ class KpTablesTest {
     @Test
     fun nakshatraLookupMatchesPrintouts() {
         // Ramesh Moon: U.Ashadha-1, lord Sun
-        assertEquals(21, Nakshatra.starIndexOf(268.005))
-        assertEquals(Graha.SUN, Nakshatra.lordOfStar(21))
+        assertEquals(20, Nakshatra.starIndexOf(268.005))
+        assertEquals(Graha.SUN, Nakshatra.lordOfStar(20))
         assertEquals(1, Nakshatra.padaOf(268.005))
         // Sasikala Moon: U.Bhadrapada-2, lord Saturn
         assertEquals(25, Nakshatra.starIndexOf(dms(338, 6, 36.0)))
