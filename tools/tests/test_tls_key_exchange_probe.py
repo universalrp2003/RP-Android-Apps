@@ -102,6 +102,19 @@ class EnvironmentCapability(unittest.TestCase):
         self.assertIsNone(capable["reason"])
 
 
+BRIEF_OPENSSL4 = """CONNECTION ESTABLISHED
+Protocol version: TLSv1.3
+Ciphersuite: TLS_AES_256_GCM_SHA384
+Requested Signature Algorithms: ecdsa_secp256r1_sha256:rsa_pss_rsae_sha256:rsa_pkcs1_sha256
+Peer certificate: CN = api.example.com
+Hash used: SHA256
+Signature type: ecdsa_secp256r1_sha256
+Verification: OK
+Negotiated TLS1.3 group: X25519MLKEM768
+DONE
+"""
+
+
 class ParsingHandshakeOutput(unittest.TestCase):
     def test_negotiated_group_and_cipher_are_extracted(self) -> None:
         parsed = PROBE.parse_brief(BRIEF_HYBRID)
@@ -109,6 +122,14 @@ class ParsingHandshakeOutput(unittest.TestCase):
         self.assertEqual("TLSv1.3", parsed["protocol_version"])
         self.assertEqual("TLS_AES_256_GCM_SHA384", parsed["cipher"])
         self.assertEqual("CN = api.example.com", parsed["peer_certificate"])
+
+    def test_openssl4_brief_format_is_extracted(self) -> None:
+        parsed = PROBE.parse_brief(BRIEF_OPENSSL4)
+        self.assertEqual("X25519MLKEM768", parsed["negotiated_group"])
+        self.assertEqual("TLSv1.3", parsed["protocol_version"])
+        self.assertEqual("TLS_AES_256_GCM_SHA384", parsed["cipher"])
+        self.assertEqual("CN = api.example.com", parsed["peer_certificate"])
+        self.assertEqual("post_quantum_hybrid", PROBE.key_exchange_kind(parsed["negotiated_group"]))
 
     def test_key_exchange_kind_separates_hybrid_from_classical(self) -> None:
         self.assertEqual("post_quantum_hybrid", PROBE.key_exchange_kind("X25519MLKEM768"))
