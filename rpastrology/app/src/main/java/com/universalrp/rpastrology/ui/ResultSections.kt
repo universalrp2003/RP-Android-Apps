@@ -53,11 +53,11 @@ fun LagnaLine(result: ChartResult, tamil: Boolean) {
 fun PlanetRows(result: ChartResult, tamil: Boolean) {
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-            Text(stringResource(R.string.planet), Modifier.weight(1.15f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            Text(stringResource(R.string.degree), Modifier.weight(1.0f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            Text(stringResource(R.string.star_lord), Modifier.weight(1.15f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            Text(stringResource(R.string.sub_lord), Modifier.weight(1.15f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            Text(stringResource(R.string.sub_sub_lord), Modifier.weight(0.85f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Text(stringResource(R.string.planet), Modifier.weight(1.05f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Text(stringResource(R.string.degree), Modifier.weight(1.05f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Text(stringResource(R.string.star), Modifier.weight(1.35f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Text(stringResource(R.string.sub_lord), Modifier.weight(1.05f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Text(stringResource(R.string.sub_sub_lord), Modifier.weight(0.95f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
         }
         HorizontalDivider()
         result.planets.forEach { p ->
@@ -65,17 +65,17 @@ fun PlanetRows(result: ChartResult, tamil: Boolean) {
             Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
                 Text(
                     p.graha.name(tamil) + retro,
-                    Modifier.weight(1.15f),
+                    Modifier.weight(1.05f),
                     fontWeight = FontWeight.Medium
                 )
-                Text(AstroMath.formatInSign(p.siderealLon), Modifier.weight(1.0f))
+                Text(AstroMath.formatInSign(p.siderealLon), Modifier.weight(1.05f))
                 Text(
                     "${Names.star(p.starIndex, tamil)}-${p.pada} · ${p.starLord.short(tamil)}",
-                    Modifier.weight(1.15f),
+                    Modifier.weight(1.35f),
                     fontSize = 13.sp
                 )
-                Text(p.subLord.name(tamil), Modifier.weight(1.15f), fontSize = 13.sp)
-                Text(p.subSubLord.name(tamil), Modifier.weight(0.85f), fontSize = 13.sp)
+                Text(p.subLord.name(tamil), Modifier.weight(1.05f), fontSize = 13.sp)
+                Text(p.subSubLord.name(tamil), Modifier.weight(0.95f), fontSize = 13.sp)
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
         }

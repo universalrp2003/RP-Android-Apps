@@ -58,29 +58,12 @@ fun SouthIndianChart(result: ChartResult, tamil: Boolean, modifier: Modifier = M
                 for (col in 0 until 4) {
                     val sign = SOUTH_INDIAN_CELLS[row * 4 + col]
                     if (sign == null) {
-                        if (col == 1 && row == 1) {
-                            Box(
-                                Modifier
-                                    .weight(1f)
-                                    .aspectRatio(1f)
-                                    .border(0.5.dp, lineColor),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = if (tamil) "லக்னம்" else "Lagna",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        } else {
-                            Box(
-                                Modifier
-                                    .weight(1f)
-                                    .aspectRatio(1f)
-                                    .border(0.5.dp, lineColor)
-                            )
-                        }
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .aspectRatio(1f)
+                                .border(0.5.dp, lineColor)
+                        )
                         continue
                     }
                     val isAsc = sign == ascSign
@@ -93,7 +76,7 @@ fun SouthIndianChart(result: ChartResult, tamil: Boolean, modifier: Modifier = M
                     ) {
                         Text(
                             text = Names.sign(sign, tamil) + if (isAsc) " ★" else "",
-                            fontSize = 10.sp,
+                            fontSize = 9.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1
                         )
@@ -101,7 +84,7 @@ fun SouthIndianChart(result: ChartResult, tamil: Boolean, modifier: Modifier = M
                             Text(
                                 text = "${p.graha.short(tamil)} ${AstroMath.formatShortInSign(p.siderealLon)}" +
                                     if (p.retrograde) " (R)" else "",
-                                fontSize = 11.sp,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 1
                             )
@@ -189,13 +172,29 @@ fun KpBhavaWheel(result: ChartResult, tamil: Boolean, modifier: Modifier = Modif
                 color = android.graphics.Color.rgb(
                     (onSurface.red * 255).toInt(), (onSurface.green * 255).toInt(), (onSurface.blue * 255).toInt()
                 )
-                textSize = outer * 0.10f
+                textSize = outer * 0.09f
                 textAlign = Paint.Align.CENTER
                 isAntiAlias = true
                 isFakeBoldText = true
             }
-            result.planets.forEach { p ->
-                val ptc = pt(p.siderealLon, planetRing)
+            // Stagger labels radially so close planets (e.g. Sun/Mercury a
+            // few degrees apart) stay readable; cusp lines keep the true
+            // longitudes, only the text moves.
+            val sorted = result.planets.sortedBy { it.siderealLon }
+            val tierLon = HashMap<Int, Double>()
+            val tiers = IntArray(sorted.size)
+            sorted.forEachIndexed { idx, p ->
+                var tier = 0
+                while (tierLon[tier]?.let { last ->
+                    val gap = if (p.siderealLon >= last) p.siderealLon - last else p.siderealLon + 360.0 - last
+                    gap < 11.0
+                } == true) tier++
+                tiers[idx] = tier
+                tierLon[tier] = p.siderealLon
+            }
+            sorted.forEachIndexed { idx, p ->
+                val ringOffset = when (tiers[idx] % 3) { 1 -> outer * 0.12f; 2 -> -outer * 0.12f; else -> 0f }
+                val ptc = pt(p.siderealLon, planetRing + ringOffset)
                 val label = p.graha.short(tamil) + if (p.retrograde) "®" else ""
                 drawContext.canvas.nativeCanvas.drawText(label, ptc.x, ptc.y + planetPaint.textSize / 3f, planetPaint)
             }
