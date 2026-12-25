@@ -1456,13 +1456,30 @@ public final class KeyboardService extends InputMethodService {
                     else { decoding = true; status = text; updateSuggestions(); }
                 }
                 else if (msg.what == 5) {
-                    close();
-                    if (!restricted && input != null && input == getCurrentInputConnection() && isInputViewShown()
-                            && !restricted(getCurrentInputEditorInfo()) && cursor == selectionStart && cursor == selectionEnd) {
-                        CharSequence before = input.getTextBeforeCursor(1, 0);
-                        boolean space = before != null && before.length() > 0 && !Character.isWhitespace(before.charAt(0));
-                        input.commitText((space ? " " : "") + text, 1);
+                    // Commit BEFORE close(): commitText replaces any live composing
+                    // partial in one step. Clearing the partial first (inside close)
+                    // would delete the spoken words and move the selection back to
+                    // the partial start, breaking the cursor check and losing the
+                    // final text entirely.
+                    boolean canCommit = !restricted && input != null && input == getCurrentInputConnection()
+                            && isInputViewShown() && !restricted(getCurrentInputEditorInfo())
+                            && !text.trim().isEmpty()
+                            && (partialShown || (cursor == selectionStart && cursor == selectionEnd));
+                    if (canCommit) {
+                        String prefix;
+                        if (partialShown) {
+                            // The space before the live words was already computed
+                            // when the partial was first shown; reuse it verbatim.
+                            prefix = partialPrefix;
+                        } else {
+                            CharSequence before = input.getTextBeforeCursor(1, 0);
+                            prefix = before != null && before.length() > 0
+                                    && !Character.isWhitespace(before.charAt(0)) ? " " : "";
+                        }
+                        partialShown = false; partialLength = 0; partialPrefix = "";
+                        input.commitText(prefix + text, 1);
                     }
+                    close();
                     updateSuggestions();
                 } else fail(text);
                 return true;
