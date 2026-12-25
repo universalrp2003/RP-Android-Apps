@@ -66,7 +66,7 @@ jobs:
           apk="${apks[0]}"
           "$tools/aapt" dump badging "$apk" | tee /tmp/keyboard-badging.txt
           grep -F "name='com.universalrp.tamilkeyboard.experimental'" /tmp/keyboard-badging.txt
-          grep -F "versionCode='29' versionName='1.19'" /tmp/keyboard-badging.txt
+          grep -F "versionCode='30' versionName='1.20'" /tmp/keyboard-badging.txt
           if [ "$variant" = release ]; then
             ! grep -Fq "application-debuggable" /tmp/keyboard-badging.txt
           fi
@@ -124,9 +124,19 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -memory 1536 -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: python3 tamilkeyboard/tools/ime-smoke.py --release
+      - name: Stage release bundle for exact publication
+        if: ${{ inputs.variant == 'release' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/kb-bundle
+          cp tamilkeyboard/app/build/outputs/apk/release/*.apk /tmp/kb-bundle/Tamilan-Keyboard-v1.20.apk
+          cd /tmp/kb-bundle
+          sha256sum Tamilan-Keyboard-v1.20.apk > Tamilan-Keyboard-v1.20.apk.sha256
+          python3 -c "import hashlib,json,os; d=open('Tamilan-Keyboard-v1.20.apk','rb').read(); json.dump({'apkBytes':len(d),'apkSha256':hashlib.sha256(d).hexdigest(),'exactCandidateInstalledAndTested':False,'package':'com.universalrp.tamilkeyboard.experimental','published':False,'signerSha256':'7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d','sourceCommit':os.environ['GITHUB_SHA'],'versionCode':30,'versionName':'1.20','workflowRun':os.environ['GITHUB_RUN_ID']}, open('verification.json','w'), indent=2, sort_keys=True)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         with:
           name: ${{ inputs.variant == 'release' && 'tamilan-keyboard-1.1-signed-release-candidate' || 'tamil-english-keyboard-debug-experimental' }}
-          path: ${{ inputs.variant == 'release' && 'tamilkeyboard/app/build/outputs/apk/release/*.apk' || 'tamilkeyboard/app/build/outputs/apk/debug/*.apk' }}
+          path: ${{ inputs.variant == 'release' && '/tmp/kb-bundle/*' || 'tamilkeyboard/app/build/outputs/apk/debug/*.apk' }}
           if-no-files-found: error
           retention-days: 14
