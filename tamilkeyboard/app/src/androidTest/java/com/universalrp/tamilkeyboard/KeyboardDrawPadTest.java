@@ -135,7 +135,8 @@ public class KeyboardDrawPadTest {
                 globe.centerX() < topPencil.centerX());
         assertTrue("Both toolbar keys sit above the letter rows: globe=" + globe, globe.bottom <= space.top);
 
-        // The pad opens with Undo, Clear and one Send button — no Done, Copy or Save.
+        // The pad opens with Undo, Clear, Send and Paste, plus the Save/Share fallback row added
+        // 25 December 2026 for phones where Send/Paste cannot reach the chat — still no Done/Copy.
         String before = fieldText();
         device.click(topPencil.centerX(), topPencil.centerY());
         Thread.sleep(400);
@@ -143,10 +144,18 @@ public class KeyboardDrawPadTest {
         UiObject2 padView = device.wait(Until.findObject(By.desc("Drawing pad. Draw with your finger; "
                 + "the drawing is not recognised as text.")), 5000);
         assertNotNull("The drawing surface must be on screen", padView);
-        for (String gone : new String[]{"Done", "Copy", "Save"}) {
+        for (String gone : new String[]{"Done", "Copy"}) {
             assertFalse("The pad must not show a " + gone + " button any more",
                     device.hasObject(By.text(gone)));
         }
+        // "Some phones the pencil picture paste not working maybe you give save and share option":
+        // both fallbacks are visible on the pad itself now, not hidden in Tools → More.
+        assertNotNull("The pad needs a visible Save fallback",
+                device.wait(Until.findObject(By.desc("Save the drawing to Pictures")), 5000));
+        assertNotNull("The pad needs a visible Share fallback",
+                device.wait(Until.findObject(By.desc("Share the drawing to another app")), 5000));
+        assertTrue("Save is labelled on the pad", device.hasObject(By.text("Save")));
+        assertTrue("Share is labelled on the pad", device.hasObject(By.text("Share")));
         // An empty pad sends nothing at all, and says so instead of closing.
         UiObject2 send = find("Send");
         device.click(send.getVisibleBounds().centerX(), send.getVisibleBounds().centerY());
@@ -156,6 +165,15 @@ public class KeyboardDrawPadTest {
         assertNotNull("A blank pad stays open", device.findObject(By.desc("Drawing pad. Draw with "
                 + "your finger; the drawing is not recognised as text.")));
         assertEquals("A blank Send types nothing", before, fieldText());
+        // A blank Save explains itself too, stays on the pad, and types nothing.
+        UiObject2 saveBlank = findDescription("Save the drawing to Pictures");
+        device.click(saveBlank.getVisibleBounds().centerX(), saveBlank.getVisibleBounds().centerY());
+        Thread.sleep(400);
+        assertNotNull("Save on blank paper must explain itself",
+                device.wait(Until.findObject(By.text("Draw something first")), 5000));
+        assertNotNull("A blank Save stays open", device.findObject(By.desc("Drawing pad. Draw with "
+                + "your finger; the drawing is not recognised as text.")));
+        assertEquals("A blank Save types nothing", before, fieldText());
         // "The draw pad need keyboard switch key": the pad carries both ways out of itself, and both
         // sit at the very left so the status line stays readable ("move globe and keyboard switch to
         // full left its blocking paste to send text").
@@ -358,7 +376,8 @@ public class KeyboardDrawPadTest {
         assertTrue("The paper must stay inside the panel", paperBounds.top >= bounds.top
                 && paperBounds.bottom <= bounds.bottom);
         for (String description : new String[]{"Undo the last stroke", "Clear the drawing",
-                "Send the drawing to the chat", "Paste the drawing into the message box"}) {
+                "Send the drawing to the chat", "Paste the drawing into the message box",
+                "Save the drawing to Pictures", "Share the drawing to another app"}) {
             Rect control = findDescription(description).getVisibleBounds();
             assertTrue(description + " must remain inside the large panel: " + control,
                     control.top >= bounds.top && control.bottom <= bounds.bottom);

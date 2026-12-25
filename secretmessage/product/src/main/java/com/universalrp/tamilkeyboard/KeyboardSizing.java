@@ -41,5 +41,22 @@ final class KeyboardSizing {
     static int portraitHeight(int requested, int screenDp) {
         return Math.min(requested, Math.max(26, (int)((screenDp * .72f - 94) / 5)));
     }
+
+    /**
+     * How far the keyboard may be moved up from the bottom on this screen (dp). The whole
+     * keyboard (toolbar + five key rows + the usual bottom gap) must stay inside 80% of the
+     * screen in portrait (90% in the short landscape space), so moving up can never push the
+     * top row off-screen; the saved offset is then clamped to this by the service.
+     */
+    static int bottomOffsetMax(int screenDp, int keyHeightDp, boolean landscape) {
+        int toolbar = landscape ? 32 : 42;
+        int approxKeyboard = toolbar + 3 + 5 * (Math.max(12, keyHeightDp) + 2);
+        int cap = (int)(screenDp * (landscape ? .9f : .8f));
+        return Math.max(0, cap - approxKeyboard);
+    }
+
+    static int clampBottomOffset(int saved, int max) {
+        return Math.max(0, Math.min(Math.max(0, max), saved));
+    }
     private KeyboardSizing() { }
 }
