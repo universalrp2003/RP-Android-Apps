@@ -1,0 +1,39 @@
+{
+  "apk_bytes": 926710,
+  "apk_name": "Tamilan-Keyboard-v1.20.apk",
+  "apk_sha256": "b74205125a997f60d38eca52c0e9ba15a681da636ca83886e3411db444fcf1c3",
+  "artifact_id": 17845075847,
+  "artifact_name": "tamilan-keyboard-1.1-signed-release-candidate",
+  "artifact_sha256": "5f731343a1dc08a6d6a12bc0e5f31bc7888c4d374a7c7e3cebda5e8ebd52d067",
+  "authorization": "Owner approved publishing 1.20 everywhere after phone tests of Stages 1-2.",
+  "bundle": [
+    "Tamilan-Keyboard-v1.20.apk",
+    "Tamilan-Keyboard-v1.20.apk.sha256",
+    "verification.json"
+  ],
+  "candidate_run": 51774309543,
+  "device_summary": "Owner tested the feature-identical Stage 1+2 signed candidate on a Redmi phone (bottom-gap fix, live offline voice words in English and Tamil, final text retained after the fix); the 1.20 candidate differs only by the version bump and bundle staging. Installed bytes not independently hashed.",
+  "job": "build",
+  "notes": "releases/tamilan-keyboard-v1.20.md",
+  "owner_authorized": true,
+  "package": "com.universalrp.tamilkeyboard.experimental",
+  "physical_device_test": true,
+  "physical_device_test_note": "Owner installed the Stage 1+2 signed candidate (a version 1.19/code 29 build of the same source except the 1.20 version bump) on a Redmi phone on 25 December 2026, confirmed the keyboard sits directly above the Android navigation buttons with no double gap, and dictated English and Tamil sentences with live offline words appearing while speaking; after the commit-over-partial fix the final text stayed in the editor. The exact 1.20 bytes were exercised in Android 10 and 15 emulators by the candidate run, not installed on the phone. Installed bytes were not independently hashed. Not reported either way: microphone prompt details after reinstall, and voice typing inside password or restricted fields.",
+  "run": 51774309543,
+  "signer": "7366d76dc5a9032424f032f1530f661366d880af37657374df85ca7a6299747d",
+  "source": "23d80a84fd1a7f36ee7f915b1c96e48696236a5d",
+  "steps": [
+    "Test and build keyboard candidate",
+    "Verify package and permissions",
+    "Check key rendering on Android 10",
+    "Exercise Tamil input in an actual Android editor",
+    "Download and verify existing public keyboard for upgrade test",
+    "Exercise signed release APK in an Android editor",
+    "Stage release bundle for exact publication"
+  ],
+  "tag": "tamilan-keyboard-v1.20",
+  "title": "Tamilan Keyboard 1.20",
+  "version": "1.20",
+  "version_code": 30,
+  "workflow": ".github/workflows/tamil-keyboard-debug-candidate.yml"
+}
