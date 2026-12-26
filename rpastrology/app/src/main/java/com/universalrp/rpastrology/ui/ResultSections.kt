@@ -206,7 +206,7 @@ fun DashaSection(result: ChartResult, tamil: Boolean) {
             level = Vimshottari.subPeriodsOf(running)
             d++
         }
-        mutableStateOf(keys)
+        mutableStateOf<Set<String>>(keys)
     }
     Text(
         stringResource(R.string.dasha_expand_hint),
