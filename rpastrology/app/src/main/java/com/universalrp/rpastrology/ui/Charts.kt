@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -196,7 +197,25 @@ fun SouthIndianChart(
                                     if (col == 1) drawLine(lineColor, Offset(0f, 0f), Offset(0f, size.height), strokeW)
                                     if (col == 2) drawLine(lineColor, Offset(size.width, 0f), Offset(size.width, size.height), strokeW)
                                 }
-                        )
+                        ) {
+                            // Centre-of-chart varga name (owner request):
+                            // drawn from this (top-left) centre cell and
+                            // offset by half a cell so it lands exactly at
+                            // the middle of the empty 2x2 area.
+                            if (row == 1 && col == 1 && centerTitle.isNotBlank()) {
+                                Text(
+                                    text = centerTitle,
+                                    modifier = Modifier
+                                        .align(Alignment.Center)
+                                        .offset(x = chartWidth / 4, y = chartHeight / 4),
+                                    textAlign = TextAlign.Center,
+                                    fontSize = 15.sp,
+                                    lineHeight = 19.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
                         continue
                     }
                     val isAsc = sign == ascSign
@@ -239,18 +258,6 @@ fun SouthIndianChart(
                         }
                     }
                 }
-            }
-        }
-        if (centerTitle.isNotBlank()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(
-                    text = centerTitle,
-                    textAlign = TextAlign.Center,
-                    fontSize = 15.sp,
-                    lineHeight = 19.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
             }
         }
             }

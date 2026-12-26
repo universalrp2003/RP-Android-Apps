@@ -1146,7 +1146,8 @@ fun createAllPagesPdf(
         w.section(page.title(tamil))
         writePdfPage(w, context, input, result, tamil, page, partnerStar, partnerSign, ascSign, moon, weekday)
     }
-    appendDailyPanchangam(w, context, input, tamil)
+    // No daily-panchangam appendix in the all-pages PDF (owner markup):
+    // the daily panchangam is a home-page tool, not a PDF page.
     w.note(
         L(
             tamil,

@@ -699,11 +699,6 @@ private fun BirthInputScreen(
                 Text(stringResource(R.string.apply_button))
             }
         }
-        Text(
-            stringResource(R.string.maps_share_hint),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.labelSmall
-        )
         // Visual guide (owner request): a Google-Maps-style coordinate bar
         // teaching the user to copy the numbers at the top of Maps and
         // paste them above. Drawn natively — no bundled screenshot needed.
