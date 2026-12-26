@@ -114,7 +114,7 @@ object PoruthamEngine {
     )
 
     // ---- Rajju body bands by star index ----
-    private enum class Rajju(val en: String, val ta: String) {
+    enum class Rajju(val en: String, val ta: String) {
         FEET("Feet (Pada)", "பாதம்"), THIGH("Thigh (Uru)", "தொடை"),
         NAVEL("Navel (Nabhi)", "நாபி"), NECK("Neck (Kantha)", "கழுத்து"),
         FACE("Face (Mukha)", "முகம்")
