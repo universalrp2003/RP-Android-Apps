@@ -1,12 +1,17 @@
 package com.universalrp.rpastrology.ui
 
 import android.graphics.Paint
+import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +34,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -125,9 +131,20 @@ private val SOUTH_INDIAN_CELLS: List<Int?> = listOf(
 )
 
 @Composable
-fun SouthIndianChart(result: ChartResult, tamil: Boolean, modifier: Modifier = Modifier) {
+fun SouthIndianChart(
+    result: ChartResult,
+    tamil: Boolean,
+    centerTitle: String = "",
+    modifier: Modifier = Modifier
+) {
     val ascSign = com.universalrp.rpastrology.kp.Nakshatra.signIndexOf(result.ascendantSidereal)
-    val bySign = result.planets.groupBy { it.signIndex }
+    // Degrees travelled within the sign (owner request): planets inside a
+    // cell are listed in ascending degree order, and a visible gap marks
+    // a larger degree distance between neighbours.
+    fun degInSign(lon: Double): Double = ((lon % 30.0) + 30.0) % 30.0
+    val bySign = result.planets.filter { it.graha in Names.GRAHAS_9 }
+        .groupBy { it.signIndex }
+        .mapValues { (_, ps) -> ps.sortedBy { degInSign(it.siderealLon) } }
     val lineColor = MaterialTheme.colorScheme.outline
     // Taller cells when a sign holds many planets, so the last planet
     // line is never clipped by the cell border (owner screenshot 2026-12-26).
@@ -138,8 +155,17 @@ fun SouthIndianChart(result: ChartResult, tamil: Boolean, modifier: Modifier = M
         maxInSign == 3 -> 0.80f
         else -> 1f
     }
-    val planetFont = if (maxInSign >= 3) 9.sp else 10.sp
-    val planetLine = if (maxInSign >= 3) 11.sp else 13.sp
+    val planetFont = if (maxInSign >= 3) 11.sp else 12.sp
+    val planetLine = if (maxInSign >= 3) 14.sp else 16.sp
+    val planetColor = MaterialTheme.colorScheme.tertiary
+    val centreColor = MaterialTheme.colorScheme.primary
+    val centrePaint = remember(centerTitle, centreColor) {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+            color = centreColor.toArgb()
+        }
+    }
     val zoom = remember(result) { ZoomPanState() }
 
     // Fixed-size CLIPPED viewport: pinch zoom/pan happens inside this
@@ -180,8 +206,22 @@ fun SouthIndianChart(result: ChartResult, tamil: Boolean, modifier: Modifier = M
                                     if (row == 2) drawLine(lineColor, Offset(0f, size.height), Offset(size.width, size.height), strokeW)
                                     if (col == 1) drawLine(lineColor, Offset(0f, 0f), Offset(0f, size.height), strokeW)
                                     if (col == 2) drawLine(lineColor, Offset(size.width, 0f), Offset(size.width, size.height), strokeW)
+                                    if (row == 1 && col == 1 && centerTitle.isNotBlank()) {
+                                        centrePaint.textSize = 15.sp.toPx()
+                                        val lineH = 19.sp.toPx()
+                                        val lines = centerTitle.split("\n")
+                                        var ty = size.height -
+                                            (lines.size - 1) * lineH / 2f + lineH * 0.35f
+                                        lines.forEach { line ->
+                                            drawContext.canvas.nativeCanvas.drawText(
+                                                line, size.width, ty, centrePaint
+                                            )
+                                            ty += lineH
+                                        }
+                                    }
                                 }
-                        )
+                        ) {
+                        }
                         continue
                     }
                     val isAsc = sign == ascSign
@@ -199,13 +239,26 @@ fun SouthIndianChart(result: ChartResult, tamil: Boolean, modifier: Modifier = M
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1
                         )
-                        bySign[sign].orEmpty().forEach { p ->
+                        val occupants = bySign[sign].orEmpty()
+                        occupants.forEachIndexed { idx, p ->
+                            if (idx > 0) {
+                                val gapDeg = degInSign(p.siderealLon) -
+                                    degInSign(occupants[idx - 1].siderealLon)
+                                val gapDp = when {
+                                    gapDeg > 8.0 -> 6.dp
+                                    gapDeg > 4.0 -> 4.dp
+                                    gapDeg > 2.0 -> 2.dp
+                                    else -> 0.dp
+                                }
+                                if (gapDp > 0.dp) Spacer(Modifier.height(gapDp))
+                            }
                             Text(
                                 text = "${p.graha.short(tamil)} ${AstroMath.formatShortInSign(p.siderealLon)}" +
                                     if (p.retrograde) " (R)" else "",
                                 fontSize = planetFont,
                                 lineHeight = planetLine,
-                                fontWeight = FontWeight.Medium,
+                                fontWeight = FontWeight.Bold,
+                                color = planetColor,
                                 maxLines = 1
                             )
                         }
@@ -233,6 +286,7 @@ fun KpBhavaWheel(result: ChartResult, tamil: Boolean, modifier: Modifier = Modif
     val onSurface = MaterialTheme.colorScheme.onSurface
     val outline = MaterialTheme.colorScheme.outline
     val variant = MaterialTheme.colorScheme.onSurfaceVariant
+    val tertiary = MaterialTheme.colorScheme.tertiary
 
     val zoom = remember(result) { ZoomPanState() }
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -309,9 +363,9 @@ fun KpBhavaWheel(result: ChartResult, tamil: Boolean, modifier: Modifier = Modif
             // Planets at their longitudes
             val planetPaint = Paint().apply {
                 color = android.graphics.Color.rgb(
-                    (onSurface.red * 255).toInt(), (onSurface.green * 255).toInt(), (onSurface.blue * 255).toInt()
+                    (tertiary.red * 255).toInt(), (tertiary.green * 255).toInt(), (tertiary.blue * 255).toInt()
                 )
-                textSize = outer * 0.085f
+                textSize = outer * 0.10f
                 textAlign = Paint.Align.CENTER
                 isAntiAlias = true
                 isFakeBoldText = true
@@ -319,7 +373,7 @@ fun KpBhavaWheel(result: ChartResult, tamil: Boolean, modifier: Modifier = Modif
             // Stagger labels radially so close planets (e.g. Sun/Mercury a
             // few degrees apart) stay readable; cusp lines keep the true
             // longitudes, only the text moves.
-            val sorted = result.planets.sortedBy { it.siderealLon }
+            val sorted = result.planets.filter { it.graha in Names.GRAHAS_9 }.sortedBy { it.siderealLon }
             val tierLon = HashMap<Int, Double>()
             val tiers = IntArray(sorted.size)
             sorted.forEachIndexed { idx, p ->

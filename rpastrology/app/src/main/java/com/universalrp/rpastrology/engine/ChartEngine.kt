@@ -81,11 +81,15 @@ object ChartEngine {
         BodySpec(Graha.PLUTO, SwissEphBridge.SE_PLUTO)
     )
 
-    fun calculate(context: Context, input: BirthInput): ChartResult {
+    fun calculate(
+        context: Context,
+        input: BirthInput,
+        settings: AstrologySettings = AstrologySettings.DEFAULT
+    ): ChartResult {
         SwissEphBridge.ensureEphemerisFiles(context)
 
         val jdUt = AstroMath.juldayUt(input.localDateTime, input.zoneId)
-        val ayanamsa = Ayanamsa.kpNewDeg(jdUt)
+        val ayanamsa = Ayanamsa.degFor(settings.ayanamsa, jdUt)
         val flags = SwissEphBridge.FLAGS_TRUEPOS_SPEED
 
         fun siderealOf(tropicalLon: Double): Double =
@@ -98,7 +102,7 @@ object ChartEngine {
         }
 
         // Rahu from the nodes; Ketu is always exactly opposite.
-        val nodeId = if (input.trueNode) SwissEphBridge.SE_TRUE_NODE else SwissEphBridge.SE_MEAN_NODE
+        val nodeId = if (input.trueNode || settings.trueNode) SwissEphBridge.SE_TRUE_NODE else SwissEphBridge.SE_MEAN_NODE
         val nodeXX = SwissEphBridge.calcUt(jdUt, nodeId, flags)
         val rahuLon = siderealOf(nodeXX[0])
         planets.add(6, buildPosition(Graha.RAHU, rahuLon, nodeXX[3]))
@@ -107,17 +111,25 @@ object ChartEngine {
         val houses = SwissEphBridge.housesEx(
             jdUt, 0, input.latitudeDeg, input.longitudeDeg, 'P'
         )
-        val cusps = (1..12).map { siderealOf(houses[it]) }
+        val ascSid = siderealOf(houses[0])
+        val cusps: List<Double> = when (settings.houseSystem) {
+            HouseSystem.PLACIDUS -> (1..12).map { siderealOf(houses[it]) }
+            HouseSystem.WHOLE_SIGN -> {
+                val ascSignStart = kotlin.math.floor(ascSid / 30.0) * 30.0
+                (0..11).map { AstroMath.normalize360(ascSignStart + it * 30.0) }
+            }
+            HouseSystem.EQUAL -> (0..11).map { AstroMath.normalize360(ascSid + it * 30.0) }
+        }
 
         val moonLon = planets.first { it.graha == Graha.MOON }.siderealLon
-        val (balanceLord, balanceDays) = Vimshottari.balanceAtBirth(moonLon)
+        val (balanceLord, balanceDays) = Vimshottari.balanceAtBirth(moonLon, settings.yearDays)
 
         return ChartResult(
             input = input,
             jdUt = jdUt,
             ayanamsaDeg = ayanamsa,
             planets = planets,
-            ascendantSidereal = siderealOf(houses[0]),
+            ascendantSidereal = ascSid,
             cuspsSidereal = cusps,
             dashaBalanceLord = balanceLord,
             dashaBalanceDays = balanceDays

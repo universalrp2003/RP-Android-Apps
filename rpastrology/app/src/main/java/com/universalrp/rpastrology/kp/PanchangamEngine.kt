@@ -1,8 +1,11 @@
 package com.universalrp.rpastrology.kp
 
 import com.universalrp.rpastrology.engine.AstroMath
+import com.universalrp.rpastrology.engine.Ayanamsa
+import com.universalrp.rpastrology.engine.SwissEphBridge
 import java.time.DayOfWeek
 import java.time.Instant
+import java.time.LocalDate
 import kotlin.math.floor
 
 /**
@@ -76,7 +79,7 @@ object PanchangamEngine {
         "Vishti", "Bava", "Shakuni", "Chatushpada", "Naga"
     )
     val KARANA_TA = listOf(
-        "கிம்ஸ்துக்னம்", "பாலவம்", "கௌலவம்", "தைதிலம்", "கரசை", "வணிகம்",
+        "கிம்ஸ்துக்னம்", "பாலவம்", "கௌலவம்", "தைதிலம்", "கரஜை", "வணிகம்",
         "விஷ்டி", "பவம்", "சகுனி", "சதுஷ்பதம்", "நாகம்"
     )
 
@@ -421,4 +424,382 @@ object PanchangamEngine {
         nadi = nadiOfSign(moonSignIndex),
         gana = ganaOfStar(moonStarIndex)
     )
+
+    // ---------- Full hora list, tithi/yoga lords, devatas, Tamil year ----------
+
+    data class HoraSlot(val index: Int, val lord: Graha, val start: Instant, val end: Instant)
+
+    /**
+     * The 24 hora slots of one sunrise-to-sunrise cycle: 12 day horas
+     * (twelfths of daylight) then 12 night horas (twelfths of the night),
+     * lords cycling Sun, Moon, Mars, Mercury, Jupiter, Venus, Saturn
+     * starting from the weekday lord at sunrise.
+     */
+    fun horas(
+        sunrise: Instant, sunset: Instant, nextSunrise: Instant,
+        weekdayAtSunrise: DayOfWeek
+    ): List<HoraSlot> {
+        val startIdx = HORA_CYCLE.indexOf(weekdayLord(weekdayAtSunrise))
+        val dayMs = (sunset.toEpochMilli() - sunrise.toEpochMilli()).coerceAtLeast(1L)
+        val nightMs = (nextSunrise.toEpochMilli() - sunset.toEpochMilli()).coerceAtLeast(1L)
+        val out = ArrayList<HoraSlot>(24)
+        for (i in 0 until 24) {
+            val lord = HORA_CYCLE[(startIdx + i) % 7]
+            val (sMs, eMs) = if (i < 12) {
+                val segMs = dayMs / 12.0
+                val base = sunrise.toEpochMilli()
+                (Math.round(base + i * segMs)) to (Math.round(base + (i + 1) * segMs))
+            } else {
+                val segMs = nightMs / 12.0
+                val base = sunset.toEpochMilli()
+                val j = i - 12
+                (Math.round(base + j * segMs)) to (Math.round(base + (j + 1) * segMs))
+            }
+            out += HoraSlot(i, lord, Instant.ofEpochMilli(sMs), Instant.ofEpochMilli(eMs))
+        }
+        return out
+    }
+
+    private val TITHI_LORDS: List<Graha> = listOf(
+        Graha.KETU, Graha.VENUS, Graha.SUN, Graha.MOON,
+        Graha.SATURN, Graha.MERCURY, Graha.MARS
+    )
+
+    /** Tithi lord: Pratipada onwards Ketu, Venus, Sun, Moon, Saturn, Mercury, Mars, repeating. */
+    fun tithiLord(tithiIndex: Int): Graha =
+        TITHI_LORDS[((tithiIndex % 7) + 7) % 7]
+
+    /** Yoga lord follows the Vimshottari sequence from Ketu. */
+    fun yogaLord(yogaIndex: Int): Graha =
+        VIMSHOTTARI_ORDER[((yogaIndex % 9) + 9) % 9]
+
+    val NAKSHATRA_DEVATA_EN: List<String> = listOf(
+        "Ashwini Kumaras", "Yama", "Agni", "Brahma", "Soma", "Rudra",
+        "Aditi", "Brihaspati", "Sarpas", "Pitris", "Bhaga", "Aryaman",
+        "Savita", "Tvashtha", "Vayu", "Indra–Agni", "Mitra", "Indra",
+        "Nirriti", "Varuna", "Vishvadevas", "Vishnu", "Vasus", "Varuna",
+        "Ajaikapada", "Ahirbudhnya", "Pushan"
+    )
+    val NAKSHATRA_DEVATA_TA: List<String> = listOf(
+        "அசுவினி குமாரர்கள்", "யமன்", "அக்னி", "பிரம்மன்", "சோமன்", "உருத்திரன்",
+        "அதிதி", "பிரகஸ்பதி", "சர்ப்பங்கள்", "பித்ருக்கள்", "பகன்", "அரியமன்",
+        "சவிதா", "துவஷ்டா", "வாயு", "இந்திரன்-அக்னி", "மித்திரன்", "இந்திரன்",
+        "நிருதி", "வருணன்", "விசுவ தேவர்கள்", "விஷ்ணு", "வசுக்கள்", "வருணன்",
+        "ஆஜகபாதன்", "அகிபுத்னியன்", "பூஷன்"
+    )
+
+    fun nakshatraDevataName(starIndex: Int, tamil: Boolean): String =
+        (if (tamil) NAKSHATRA_DEVATA_TA else NAKSHATRA_DEVATA_EN)[starIndex.coerceIn(0, 26)]
+
+    // 60-year Jovian cycle; index 0 = Prabhava (Tamil year from Apr 1987).
+    val TAMIL_YEAR_EN: List<String> = listOf(
+        "Prabhava", "Vibhava", "Shukla", "Pramoduta", "Prajotpatti", "Angirasa",
+        "Srimukha", "Bhava", "Yuva", "Dhatu", "Ishvara", "Bahudhanya",
+        "Pramathi", "Vikrama", "Vishu", "Chitrabhanu", "Subhanu", "Tarana",
+        "Parthiva", "Vyaya", "Sarvajit", "Sarvadhari", "Virodhi", "Vikriti",
+        "Kara", "Nandana", "Vijaya", "Jaya", "Manmatha", "Durmukhi",
+        "Hevilambi", "Vilambi", "Vikari", "Sarvari", "Plava", "Subhakrit",
+        "Sobhakrit", "Krodhi", "Vishvavasu", "Parabhava", "Plavanga", "Kilaka",
+        "Saumya", "Sadharana", "Virodhikrit", "Paridhavi", "Pramadhicha",
+        "Ananda", "Rakshasa", "Nala", "Pingala", "Kalayukti", "Siddharthi",
+        "Raudri", "Durmati", "Dundubhi", "Rudhirodgari", "Raktakshi",
+        "Krodhana", "Akshaya"
+    )
+    val TAMIL_YEAR_TA: List<String> = listOf(
+        "பிரபவ", "விபவ", "சுக்ல", "பிரமோதூத", "பிரஜோத்பத்தி", "அங்கீரச",
+        "ஸ்ரீமுக", "பவ", "யுவ", "தாது", "ஈசுவர", "பகுதானிய",
+        "பிரமாதி", "விக்கிரம", "விஷு", "சித்திரபானு", "சுபானு", "தாரண",
+        "பார்த்திவ", "வியய", "சர்வஜித்", "சர்வதாரி", "விரோதி", "விக்ருதி",
+        "கர", "நந்தன", "விஜய", "ஜய", "மன்மத", "துர்முகி",
+        "ஹேவிளம்பி", "விளம்பி", "விகாரி", "சார்வரி", "பிலவ", "சுபகிருது",
+        "சோபகிருது", "குரோதி", "விசுவாவசு", "பராபவ", "பிலவங்க", "கீலக",
+        "சௌமிய", "சாதாரண", "விரோதிகிருது", "பரிதாவி", "பிரமாதீச",
+        "ஆனந்த", "ராட்சச", "நள", "பிங்கள", "காளயுக்தி", "சித்தார்த்தி",
+        "ரௌத்திரி", "துர்மதி", "துந்துபி", "ருத்திரோத்காரி", "ரத்தாட்சி",
+        "குரோதன", "அட்சய"
+    )
+
+    /**
+     * Tamil year name for [date]: the year runs from mid-April (Sun's
+     * sidereal Aries entry, approximated as Apr 14) to the next April.
+     */
+    fun tamilYearName(date: LocalDate, tamil: Boolean): String {
+        val startYear = if (date.monthValue > 4 || (date.monthValue == 4 && date.dayOfMonth >= 14)) {
+            date.year
+        } else {
+            date.year - 1
+        }
+        val idx = (((startYear - 1987) % 60) + 60) % 60
+        return (if (tamil) TAMIL_YEAR_TA else TAMIL_YEAR_EN)[idx]
+    }
+
+    /** Tamil solar months by the Sun's sidereal sign (0 = Chithirai). */
+    val TAMIL_MONTH_EN: List<String> = listOf(
+        "Chithirai", "Vaikasi", "Aani", "Aadi", "Aavani", "Purattasi",
+        "Ippasi", "Karthigai", "Margazhi", "Thai", "Maasi", "Panguni"
+    )
+    val TAMIL_MONTH_TA: List<String> = listOf(
+        "சித்திரை", "வைகாசி", "ஆனி", "ஆடி", "ஆவணி", "புரட்டாசி",
+        "ஐப்பசி", "கார்த்திகை", "மார்கழி", "தை", "மாசி", "பங்குனி"
+    )
+
+    fun tamilMonthName(sunSignIndex: Int, tamil: Boolean): String =
+        (if (tamil) TAMIL_MONTH_TA else TAMIL_MONTH_EN)[sunSignIndex.coerceIn(0, 11)]
+
+    /** Tamil season (peruthu) by Sun-sign month: month pairs. */
+    fun seasonName(sunSignIndex: Int, tamil: Boolean): String {
+        val seasonIdx = sunSignIndex.coerceIn(0, 11) / 2
+        return if (tamil) {
+            listOf("இளவேனில்", "முதுவேனில்", "கார்", "கூதிர்", "முன்பனி", "பின்பனி")[seasonIdx]
+        } else {
+            listOf("Ilavenil", "Muthuvenil", "Kar", "Koothir", "Munpani", "Pinpani")[seasonIdx]
+        }
+    }
+
+    /** Gunam (element) of the Tamil solar month the Sun is in. */
+    fun monthTatwa(sunSignIndex: Int): Tatwa = elementOfSign(sunSignIndex.coerceIn(0, 11))
+
+    // ---------- Devathas, karana lord, guna, weekday tattva, star letters ----------
+
+    // Tithi devatha by tithi number 1..14 (same both pakshas; 15 = Purnima/Amavasya).
+    private val TITHI_DEVATA_EN = listOf(
+        "Agni", "Brahma", "Gauri", "Ganapati", "Naga", "Kartikeya", "Surya",
+        "Shiva", "Durga", "Yama", "Vishnu", "Kamadeva", "Kamadeva", "Chandra"
+    )
+    private val TITHI_DEVATA_TA = listOf(
+        "அக்னி", "பிரம்மன்", "கௌரி", "கணபதி", "நாகம்", "கார்த்திகேயன்", "சூரியன்",
+        "சிவன்", "துர்க்கை", "யமன்", "விஷ்ணு", "காமதேவன்", "காமதேவன்", "சந்திரன்"
+    )
+
+    fun tithiDevataName(tithi: Tithi, tamil: Boolean): String {
+        if (tithi.number >= 15) {
+            return if (tamil) {
+                if (tithi.waxing) "சந்திரன்" else "பித்ருக்கள்"
+            } else {
+                if (tithi.waxing) "Chandra" else "Pitris"
+            }
+        }
+        return (if (tamil) TITHI_DEVATA_TA else TITHI_DEVATA_EN)[tithi.number - 1]
+    }
+
+    // Karana devatha / lord by karanaNameIndex (0 Kimstughna .. 10 Naga).
+    private val KARANA_DEVATA_EN = listOf(
+        "Kubera", "Brahma", "Mitra", "Aryaman", "Prithvi", "Nandi",
+        "Yama", "Indra", "Garuda", "Vrishabha", "Naga"
+    )
+    private val KARANA_DEVATA_TA = listOf(
+        "குபேரன்", "பிரம்மன்", "மித்திரன்", "அரியமன்", "பிருத்வி", "நந்தி",
+        "யமன்", "இந்திரன்", "கருடன்", "விருஷபம்", "நாகம்"
+    )
+    // Indexed by karanaNameIndex: Kimstughna, Balava, Kaulava, Taitila,
+    // Gara, Vanija, Vishti, Bava, Shakuni, Chatushpada, Naga. Vanija's
+    // lord is Suriyan (Sun) per the Tamil almanac reference (26-Dec-2026).
+    private val KARANA_LORDS: List<Graha> = listOf(
+        Graha.SATURN, Graha.MOON, Graha.MARS, Graha.MERCURY, Graha.JUPITER,
+        Graha.SUN, Graha.SATURN, Graha.SUN, Graha.MERCURY, Graha.JUPITER, Graha.VENUS
+    )
+
+    fun karanaDevataName(karanaIndex: Int, tamil: Boolean): String =
+        (if (tamil) KARANA_DEVATA_TA else KARANA_DEVATA_EN)[karanaNameIndex(karanaIndex)]
+
+    fun karanaLord(karanaIndex: Int): Graha = KARANA_LORDS[karanaNameIndex(karanaIndex)]
+
+    /** Guna of the paksha: waxing Sattvam, waning Tamasam. */
+    fun gunaName(waxing: Boolean, tamil: Boolean): String = when {
+        waxing && tamil -> "சாத்வீகம்"
+        waxing -> "Sattvam"
+        tamil -> "தாமசம்"
+        else -> "Tamasam"
+    }
+
+    /** Pancha-tattvam of the weekday (Tamil almanac scheme). */
+    fun weekdayTatwa(day: DayOfWeek): Tatwa = when (day) {
+        DayOfWeek.SUNDAY, DayOfWeek.TUESDAY -> Tatwa.FIRE
+        DayOfWeek.MONDAY, DayOfWeek.FRIDAY -> Tatwa.WATER
+        DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY -> Tatwa.EARTH
+        DayOfWeek.SATURDAY -> Tatwa.AIR
+    }
+
+    // Nakshatra name syllables (4 padas each), English and Tamil spellings.
+    val NAKSHATRA_SYLLABLES_EN: List<String> = listOf(
+        "Chu, Che, Cho, La", "Li, Lu, Le, Lo", "A, Ee, Uu, E", "O, Va, Vi, Vu",
+        "Ve, Vo, Ka, Ki", "Ku, Gha, Nga, Chha", "Ke, Ko, Ha, Hi", "Hu, He, Ho, Da",
+        "Dee, Du, De, Do", "Ma, Mi, Mu, Me", "Mo, Ta, Ti, Tu", "Te, Tu, Ta, To",
+        "Pu, Sha, Na, Tha", "Pe, Po, Ra, Ri", "Ru, Re, Ro, Ta", "Ti, Tu, Te, To",
+        "Na, Ni, Nu, Ne", "No, Ya, Yi, Yu", "Ye, Yo, Bha, Bhi", "Bhu, Dha, Pha, Dha",
+        "Bhe, Bho, Ja, Ji", "Ji, Khi, Khu, Khe", "Ga, Gi, Gu, Ge", "Go, Sa, Si, Su",
+        "Se, So, Da, Di", "Du, Tha, Jha, Na", "De, Do, Cha, Chi"
+    )
+    val NAKSHATRA_SYLLABLES_TA: List<String> = listOf(
+        "சூ, சே, சோ, லா", "லி, லு, லே, லோ", "அ, ஈ, உ, ஏ", "ஓ, வா, வீ, வு",
+        "வே, வோ, கா, கீ", "கு, ஘, ங, சா", "கே, கோ, ஹா, ஹீ", "ஹு, ஹே, ஹோ, ட",
+        "டீ, டு, டே, டோ", "மா, மி, மு, மே", "மோ, டா, டி, டு", "டே, டு, டா, டோ",
+        "பு, ஷ, ண, த", "பே, போ, ரா, ரீ", "ரு, ரே, ரோ, டா", "டி, டு, டே, டோ",
+        "நா, நீ, நு, நே", "நோ, யா, யீ, யு", "யே, யோ, பா, பீ", "பூ, தா, பா, தா",
+        "பே, போ, ஜா, ஜீ", "ஜி, கி, கு, கே", "கா, கீ, கு, கே", "கோ, ச, சி, சு",
+        "ஸே, ஸோ, டா, டி", "டு, தா, ஜா, ஞா", "டே, டோ, சா, சீ"
+    )
+
+    fun nakshatraSyllables(starIndex: Int, tamil: Boolean): String =
+        (if (tamil) NAKSHATRA_SYLLABLES_TA else NAKSHATRA_SYLLABLES_EN)[starIndex.coerceIn(0, 26)]
+
+    // ---------- Live limb values and end times (daily panchangam) ----------
+
+    /** Tropical Sun/Moon longitudes at [instant] converted to KP sidereal. */
+    fun sunMoonSidereal(instant: Instant): Pair<Double, Double> {
+        val jd = instant.toEpochMilli() / 86_400_000.0 + 2440587.5
+        val aya = Ayanamsa.kpNewDeg(jd)
+        val sun = AstroMath.normalize360(
+            SwissEphBridge.calcUt(jd, SwissEphBridge.SE_SUN, SwissEphBridge.FLAGS_TRUEPOS_SPEED)[0] - aya
+        )
+        val moon = AstroMath.normalize360(
+            SwissEphBridge.calcUt(jd, SwissEphBridge.SE_MOON, SwissEphBridge.FLAGS_TRUEPOS_SPEED)[0] - aya
+        )
+        return sun to moon
+    }
+
+    enum class Limb { TITHI, YOGA, KARANA, NAKSHATRA }
+
+    fun limbModulus(limb: Limb): Int = when (limb) {
+        Limb.TITHI -> 30
+        Limb.YOGA -> 27
+        Limb.KARANA -> 60
+        Limb.NAKSHATRA -> 27
+    }
+
+    /** Cyclic limb index at [instant]: tithi 0..29, yoga 0..26, karana 0..59, star 0..26. */
+    fun limbIndexAt(instant: Instant, limb: Limb): Int {
+        val (sun, moon) = sunMoonSidereal(instant)
+        return when (limb) {
+            Limb.TITHI -> tithi(sun, moon).index
+            Limb.YOGA -> yogaIndex(sun, moon)
+            Limb.KARANA -> karanaIndex(sun, moon)
+            Limb.NAKSHATRA -> Nakshatra.starIndexOf(moon)
+        }
+    }
+
+    /**
+     * First instant after [from] at which the limb index differs from the
+     * index at [from] (binary search; limbs advance monotonically).
+     */
+    fun limbEndTime(from: Instant, limb: Limb): Instant {
+        val startIdx = limbIndexAt(from, limb)
+        val mod = limbModulus(limb)
+        fun advanced(ms: Long): Boolean {
+            val idx = limbIndexAt(Instant.ofEpochMilli(ms), limb)
+            return (((idx - startIdx) % mod) + mod) % mod != 0
+        }
+        val stepMs = 10 * 60 * 1000L
+        val limit = from.toEpochMilli() + 48L * 3600_000
+        var lo = from.toEpochMilli()
+        var hi = lo + stepMs
+        while (hi <= limit && !advanced(hi)) {
+            lo = hi
+            hi += stepMs
+        }
+        var a = lo
+        var b = hi.coerceAtMost(limit)
+        while (b - a > 1000L) {
+            val m = (a + b) / 2
+            if (advanced(m)) b = m else a = m
+        }
+        return Instant.ofEpochMilli(b)
+    }
+
+    /** Instant at which the tithi index changes into [target], forward or backward from [from]. */
+    fun findTithiInstant(from: Instant, target: Int, forward: Boolean): Instant {
+        fun isTarget(ms: Long): Boolean = limbIndexAt(Instant.ofEpochMilli(ms), Limb.TITHI) == target
+        val stepMs = 30 * 60 * 1000L
+        val dir = if (forward) 1L else -1L
+        var prev = from.toEpochMilli()
+        var cur = prev + dir * stepMs
+        val limitMs = 21L * 24 * 3600_000
+        var travelled = 0L
+        while (travelled < limitMs) {
+            if (isTarget(cur)) {
+                var a = minOf(prev, cur)
+                var b = maxOf(prev, cur)
+                // refine to first target instant when moving forward,
+                // last target instant when moving backward
+                while (b - a > 60_000L) {
+                    val m = (a + b) / 2
+                    val mIsTarget = isTarget(m)
+                    if (forward) {
+                        if (mIsTarget) b = m else a = m
+                    } else {
+                        if (mIsTarget) a = m else b = m
+                    }
+                }
+                return Instant.ofEpochMilli(if (forward) b else a)
+            }
+            prev = cur
+            cur += dir * stepMs
+            travelled += stepMs
+        }
+        return from
+    }
+
+    // ---------- Lunar (Chandra) month by the Purnima-star rule ----------
+
+    val LUNAR_MONTH_EN = listOf(
+        "Chaitra", "Vaishakha", "Jyeshtha", "Ashadha", "Shravana", "Bhadrapada",
+        "Ashwina", "Kartika", "Margashirsha", "Pausha", "Magha", "Phalguna"
+    )
+    val LUNAR_MONTH_TA = listOf(
+        "சைத்ரம்", "வைசாகம்", "ஜ்யேஷ்டம்", "ஆஷாடம்", "ஸ்ராவணம்", "பாத்ரபதம்",
+        "அஸ்வினம்", "கார்த்திகை", "மார்கழி", "பௌஷம்", "மாகம்", "பால்குணம்"
+    )
+
+    // Anchor Purnima stars (Ashwini=0 … Revati=26) for months Chaitra..Phalguna.
+    private val LUNAR_PURNIMA_ANCHORS = intArrayOf(13, 15, 17, 19, 21, 24, 26, 1, 4, 7, 9, 10)
+
+    fun lunarMonthIndexForPurnimaStar(starIndex: Int): Int {
+        var best = 0
+        var bestDist = Int.MAX_VALUE
+        for (m in LUNAR_PURNIMA_ANCHORS.indices) {
+            val anchor = LUNAR_PURNIMA_ANCHORS[m]
+            val fwd = (((starIndex - anchor) % 27) + 27) % 27
+            val bwd = (((anchor - starIndex) % 27) + 27) % 27
+            val d = minOf(fwd, bwd)
+            if (d < bestDist) {
+                bestDist = d
+                best = m
+            }
+        }
+        return best
+    }
+
+    /**
+     * Amanta lunar month index (0 = Chaitra) at [instant]: named by the
+     * Moon's star at the Purnima of the current lunar month (the next
+     * Purnima in Shukla paksha, the last Purnima in Krishna paksha).
+     */
+    fun lunarMonthIndexAt(instant: Instant): Int {
+        val (sun, moon) = sunMoonSidereal(instant)
+        val waxing = tithi(sun, moon).waxing
+        val purnima = findTithiInstant(instant, 14, forward = waxing)
+        val purnimaMoon = sunMoonSidereal(purnima).second
+        return lunarMonthIndexForPurnimaStar(Nakshatra.starIndexOf(purnimaMoon))
+    }
+
+    fun lunarMonthNameAt(instant: Instant, tamil: Boolean): String {
+        val idx = lunarMonthIndexAt(instant)
+        return (if (tamil) LUNAR_MONTH_TA else LUNAR_MONTH_EN)[idx]
+    }
+
+    // ---------- Thithi sunya rasi ----------
+
+    /**
+     * The two "sunnyam" (void) signs for a tithi: counted from the Sun's
+     * sidereal sign at sunrise. Form validated against a printed Tamil
+     * almanac (26-Dec-2026: Sun in Dhanusu, Krishna Trithiya ->
+     * Simmam and Magaram).
+     */
+    fun thithiSunyaRasis(sunSignAtSunrise: Int, tithiNumber: Int): Pair<Int, Int> {
+        val s = ((sunSignAtSunrise % 12) + 12) % 12
+        val n = tithiNumber.coerceIn(1, 15)
+        val a = (((s - n - 1) % 12) + 12) % 12
+        val b = (((s + n - 2) % 12) + 12) % 12
+        return a to b
+    }
 }

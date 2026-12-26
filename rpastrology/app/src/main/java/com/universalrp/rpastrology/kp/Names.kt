@@ -36,6 +36,47 @@ val DASHA_YEARS: Map<Graha, Int> = mapOf(
 )
 
 object Names {
+
+    /** Varga (divisional chart) display name, e.g. D1 Rasi / இராசி,
+     *  D7 Saptamsa (children), D9 Navamsa (spouse). Shown in the centre
+     *  of the South Indian chart (owner request). */
+    fun vargaName(varga: Int, tamil: Boolean): String = when (varga) {
+        1 -> if (tamil) "இராசி (லக்னம்)" else "Rasi (Lagna)"
+        2 -> if (tamil) "ஹோரா (செல்வம்)" else "Hora (Wealth)"
+        3 -> if (tamil) "திரேக்காணம் (தைரியம்)" else "Drekkana (Courage)"
+        4 -> if (tamil) "சதுர்த்தாம்சம் (சுகம்)" else "Chaturthamsa (Comfort)"
+        5 -> if (tamil) "பஞ்சாம்சம் (புகழ்)" else "Panchamsa (Fame)"
+        6 -> if (tamil) "சஷ்டாம்சம் (நோய்)" else "Shashthamsa (Health)"
+        7 -> if (tamil) "சப்தாம்சம் (குழந்தைகள்)" else "Saptamsa (Children)"
+        8 -> if (tamil) "அஷ்டாம்சம் (ஆயுள்)" else "Ashtamsa (Longevity)"
+        9 -> if (tamil) "நவாம்சம் (மனைவி)" else "Navamsa (Spouse)"
+        10 -> if (tamil) "தசாம்சம் (தொழில்)" else "Dasamsa (Career)"
+        11 -> if (tamil) "ருத்ராம்சம் (லாபம்)" else "Rudramsa (Gains)"
+        12 -> if (tamil) "துவாதசாம்சம் (பெற்றோர்)" else "Dwadasamsa (Parents)"
+        16 -> if (tamil) "சோடசாம்சம் (வாகனம்)" else "Shodasamsa (Vehicles)"
+        20 -> if (tamil) "விம்சாம்சம் (தெய்வம்)" else "Vimsamsa (Divinity)"
+        24 -> if (tamil) "சதுர்விம்சாம்சம் (கல்வி)" else "Chatusvimshamsa (Education)"
+        27 -> if (tamil) "நட்சத்திராம்சம் (பலம்)" else "Nakshatramsa (Strength)"
+        30 -> if (tamil) "திரிம்சாம்சம் (கஷ்டம்)" else "Trimsamsa (Hardship)"
+        40 -> if (tamil) "கவேதாம்சம்" else "Khavedamsa"
+        45 -> if (tamil) "அட்சவேதாம்சம்" else "Akshavedamsa"
+        60 -> if (tamil) "சஷ்டியாம்சம் (கர்மம்)" else "Shastiamsa (Karma)"
+        81 -> if (tamil) "நவநவாம்சம்" else "Navanavamsa"
+        108 -> if (tamil) "அஷ்டோத்தராம்சம்" else "Ashtottaramsa"
+        144 -> if (tamil) "துவாதச-துவாதசாம்சம்" else "Dwadasa-Dwadasamsa"
+        else -> "D$varga"
+    }
+
+    /** Centre-of-chart label: "D9\nநவாம்சம்" / "D9\nNavamsa". */
+    fun vargaCenter(varga: Int, tamil: Boolean): String =
+        "D$varga\n" + vargaName(varga, tamil)
+
+    /** The nine traditional grahas shown in the UI/PDF (owner request:
+     *  Uranus, Neptune and Pluto are not displayed anywhere). */
+    val GRAHAS_9: List<Graha> = listOf(
+        Graha.SUN, Graha.MOON, Graha.MARS, Graha.MERCURY, Graha.JUPITER,
+        Graha.VENUS, Graha.SATURN, Graha.RAHU, Graha.KETU
+    )
     val SIGNS_EN = listOf(
         "Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo",
         "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"
@@ -68,5 +109,27 @@ object Names {
     val SIGN_LORDS: List<Graha> = listOf(
         Graha.MARS, Graha.VENUS, Graha.MERCURY, Graha.MOON, Graha.SUN, Graha.MERCURY,
         Graha.VENUS, Graha.MARS, Graha.JUPITER, Graha.SATURN, Graha.SATURN, Graha.JUPITER
+    )
+
+    /** Natural (naisaargika) friends among the seven grahas (Parashari). */
+    val FRIENDS: Map<Graha, Set<Graha>> = mapOf(
+        Graha.SUN to setOf(Graha.MOON, Graha.MARS, Graha.JUPITER),
+        Graha.MOON to setOf(Graha.SUN, Graha.MERCURY),
+        Graha.MARS to setOf(Graha.SUN, Graha.MOON, Graha.JUPITER),
+        Graha.MERCURY to setOf(Graha.SUN, Graha.VENUS),
+        Graha.JUPITER to setOf(Graha.SUN, Graha.MOON, Graha.MARS, Graha.VENUS),
+        Graha.VENUS to setOf(Graha.MERCURY, Graha.SATURN),
+        Graha.SATURN to setOf(Graha.MERCURY, Graha.VENUS)
+    )
+
+    /** Natural enemies among the seven grahas (Parashari). */
+    val ENEMIES: Map<Graha, Set<Graha>> = mapOf(
+        Graha.SUN to setOf(Graha.VENUS, Graha.SATURN),
+        Graha.MOON to emptySet(),
+        Graha.MARS to setOf(Graha.MERCURY),
+        Graha.MERCURY to setOf(Graha.MOON),
+        Graha.JUPITER to setOf(Graha.MERCURY, Graha.VENUS),
+        Graha.VENUS to setOf(Graha.SUN, Graha.MOON),
+        Graha.SATURN to setOf(Graha.SUN, Graha.MOON, Graha.MARS)
     )
 }

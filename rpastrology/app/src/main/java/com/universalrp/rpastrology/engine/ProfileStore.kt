@@ -3,6 +3,8 @@ package com.universalrp.rpastrology.engine
 import android.content.Context
 import java.io.File
 import java.time.LocalDate
+import com.universalrp.rpastrology.kp.Place
+import com.universalrp.rpastrology.kp.PlaceAtlas
 
 /**
  * One saved chart profile (Phase 3 quick record): everything needed to
@@ -78,6 +80,54 @@ object ProfileJson {
             )
         }
         return out
+    }
+
+    /**
+     * Backup document (owner 0.7.0): wraps the profiles array plus the
+     * astrology settings map so one file restores everything offline.
+     * Decoding also accepts the legacy bare profiles array.
+     */
+    fun encodeBackup(profiles: List<ChartProfile>, settings: AstrologySettings): String =
+        buildString {
+            append("{\"app\":\"RP Astrology\",\"version\":1,\"profiles\":")
+            append(encode(profiles))
+            append(",\"settings\":{")
+            var first = true
+            for ((k, v) in settings.toMap()) {
+                if (!first) append(',')
+                first = false
+                append(quote(k)).append(':').append(quote(v))
+            }
+            append("}}")
+        }
+
+    fun decodeBackup(text: String): Pair<List<ChartProfile>, AstrologySettings>? {
+        val root = try {
+            JsonParser(text).parseRoot()
+        } catch (e: Exception) {
+            return null
+        }
+        return when (root) {
+            is List<*> -> decode(text) to AstrologySettings.DEFAULT
+            is Map<*, *> -> {
+                val profiles = decode(toJsonText(root["profiles"]))
+                val rawSettings = root["settings"] as? Map<*, *> ?: emptyMap<Any, Any>()
+                val settingsMap = rawSettings.entries.associate { (k, v) -> k.toString() to v.toString() }
+                profiles to AstrologySettings.fromMap(settingsMap)
+            }
+            else -> null
+        }
+    }
+
+    private fun toJsonText(value: Any?): String = when (value) {
+        null -> "null"
+        is String -> quote(value)
+        is Number, is Boolean -> value.toString()
+        is List<*> -> value.joinToString(",", "[", "]") { toJsonText(it) }
+        is Map<*, *> -> value.entries.joinToString(",", "{", "}") { (k, v) ->
+            quote(k.toString()) + ":" + toJsonText(v)
+        }
+        else -> quote(value.toString())
     }
 
     private fun quote(value: String): String = buildString {
@@ -278,6 +328,93 @@ object AppPrefs {
             placeLabel = p.getString("last_place", "") ?: "",
             zoneId = p.getString("last_zone", "Asia/Kolkata") ?: "Asia/Kolkata"
         )
+    }
+
+    fun dark(context: Context): Boolean = prefs(context).getBoolean("dark", true)
+
+    fun setDark(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean("dark", value).apply()
+    }
+
+    // Frequently used places (owner request): most recently picked first,
+    // so the shortcut chips always reflect real usage. Stored as
+    // tab-separated nameEn/nameTa/lat/lon/zoneId lines, capped at 10.
+    fun frequentPlaces(context: Context): List<Place> = runCatching {
+        frequentPlacesOrThrow(context)
+    }.getOrElse { frequentDefaults() }
+
+    private fun frequentDefaults(): List<Place> =
+        listOf("Pallapatti", "Dindigul", "Tiruchirappalli", "Chennai", "Madurai", "Coimbatore")
+            .mapNotNull { PlaceAtlas.byNameEn(it) }
+
+    private fun frequentPlacesOrThrow(context: Context): List<Place> {
+        val raw = prefs(context).getString("frequent_places", null)
+        if (raw.isNullOrBlank()) {
+            return frequentDefaults()
+        }
+        return raw.lines().mapNotNull { line ->
+            val p = line.split("\t")
+            if (p.size != 5) null else {
+                val lat = p[2].toDoubleOrNull()
+                val lon = p[3].toDoubleOrNull()
+                if (lat == null || lon == null) null else Place(p[0], p[1], lat, lon, p[4])
+            }
+        }
+    }
+
+    fun recordFrequent(context: Context, place: Place) {
+        val rest = frequentPlaces(context).filter {
+            !(it.nameEn == place.nameEn && it.lat == place.lat && it.lon == place.lon)
+        }
+        val updated = (listOf(place) + rest).take(10)
+        prefs(context).edit().putString(
+            "frequent_places",
+            updated.joinToString("\n") {
+                listOf(it.nameEn, it.nameTa, it.lat.toString(), it.lon.toString(), it.zoneId)
+                    .joinToString("\t")
+            }
+        ).apply()
+    }
+
+    data class PoruthamPerson(
+        val name: String,
+        val dateIso: String,
+        val timeHms: String,
+        val latText: String,
+        val lonText: String,
+        val placeLabel: String
+    )
+
+    private fun poruthamPerson(context: Context, prefix: String): PoruthamPerson? {
+        val p = prefs(context)
+        if (!p.contains("${prefix}_date")) return null
+        return PoruthamPerson(
+            name = p.getString("${prefix}_name", "") ?: "",
+            dateIso = p.getString("${prefix}_date", "") ?: "",
+            timeHms = p.getString("${prefix}_time", "12:00:00") ?: "12:00:00",
+            latText = p.getString("${prefix}_lat", "") ?: "",
+            lonText = p.getString("${prefix}_lon", "") ?: "",
+            placeLabel = p.getString("${prefix}_place", "") ?: ""
+        )
+    }
+
+    fun poruthamMale(context: Context): PoruthamPerson? = poruthamPerson(context, "por_m")
+
+    fun poruthamFemale(context: Context): PoruthamPerson? = poruthamPerson(context, "por_f")
+
+    fun savePoruthamPair(context: Context, male: PoruthamPerson, female: PoruthamPerson) {
+        val e = prefs(context).edit()
+        fun put(prefix: String, p: PoruthamPerson) {
+            e.putString("${prefix}_name", p.name)
+            e.putString("${prefix}_date", p.dateIso)
+            e.putString("${prefix}_time", p.timeHms)
+            e.putString("${prefix}_lat", p.latText)
+            e.putString("${prefix}_lon", p.lonText)
+            e.putString("${prefix}_place", p.placeLabel)
+        }
+        put("por_m", male)
+        put("por_f", female)
+        e.apply()
     }
 
     fun saveLastInput(context: Context, input: LastInput) {
