@@ -174,16 +174,16 @@
     <string name="guna_label">Gunam</string>
     <string name="star_letters_label">Star Letters</string>
     <string name="panchangam_note">Computed with KP New ayanamsa for the selected place. Limb end times may differ by a few minutes from Lahiri-based almanacs.</string>
-    <string name="porutham_male">Male</string>
-    <string name="porutham_female">Female</string>
+    <string name="porutham_male">Groom (Male)</string>
+    <string name="porutham_female">Bride (Female)</string>
     <string name="porutham_match_btn">Match Porutham</string>
     <string name="stellar_title">Stellar (KP) Matching</string>
     <string name="lagna_matching_title">Lagna Matching</string>
     <string name="star_matching_title">Star Matching</string>
     <string name="male_to_female">Male → Female</string>
     <string name="female_to_male">Female → Male</string>
-    <string name="for_male">For Male</string>
-    <string name="for_female">For Female</string>
+    <string name="for_male">For Groom</string>
+    <string name="for_female">For Bride</string>
     <string name="match_yes">Yes</string>
     <string name="match_no">No</string>
     <string name="blessings_title">Blessings (Male / Female)</string>
@@ -206,4 +206,5 @@
     <string name="home_hora">Hora Chart</string>
     <string name="attach_screenshot">Attach screenshot — read coordinates</string>
     <string name="screenshot_no_coords">No coordinates found in that image. Try a clear crop showing the numbers, or paste the text instead.</string>
+    <string name="maps_coords_guide">In Google Maps, drop the pin on the exact place — the numbers at the top (like 10.265094,77.9066973) are that place's coordinates. Copy those numbers and paste them into the box above.</string>
 </resources>

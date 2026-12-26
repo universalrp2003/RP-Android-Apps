@@ -472,6 +472,15 @@ enum class PdfPage(val en: String, val ta: String) {
     fun title(tamil: Boolean): String = if (tamil) ta else en
 }
 
+/** Clock time only (hh:mm:ss AM/PM) for compact PDF hora rows. */
+private fun formatTimeOnlyPdf(
+    instant: java.time.Instant,
+    zone: java.time.ZoneId,
+    tamil: Boolean
+): String = java.time.format.DateTimeFormatter.ofPattern(
+    "hh:mm:ss a", java.util.Locale(if (tamil) "ta" else "en")
+).format(instant.atZone(zone))
+
 /** Tab index in ChartResultScreen -> exported page. */
 fun pageForTab(tab: Int): PdfPage = when (tab) {
     1 -> PdfPage.KUNDALI
@@ -615,7 +624,7 @@ private fun writePdfPage(
                 val wd = sr.atZone(zone).dayOfWeek
                 if (!birth.isBefore(sr)) {
                     w.row(L(tamil, "Sunrise / Sunset", "சூரிய உதயம்/மறைவு"),
-                        "${formatInstant(sr, zone, tamil)} / ${formatInstant(ss, zone, tamil)}")
+                        "${formatDateTime(sr, zone, tamil)} / ${formatDateTime(ss, zone, tamil)}")
                     w.row(L(tamil, "Hora lord", "ஹோரா அதிபதி"),
                         PanchangamEngine.horaLordAt(sr, ss, nsr, birth, wd).name(tamil))
                     val rk = PanchangamEngine.kalamWindow(
@@ -625,15 +634,15 @@ private fun writePdfPage(
                     val gl = PanchangamEngine.kalamWindow(
                         PanchangamEngine.KalamKind.GULIKAI, wd, sr, ss)
                     w.row(L(tamil, "Rahu Kalam", "ராகு காலம்"),
-                        "${formatInstant(rk.first, zone, tamil)}–${formatInstant(rk.second, zone, tamil)}")
+                        "${formatDateTime(rk.first, zone, tamil)}–${formatDateTime(rk.second, zone, tamil)}")
                     w.row(L(tamil, "Yamagandam", "எமகண்டம்"),
-                        "${formatInstant(yg.first, zone, tamil)}–${formatInstant(yg.second, zone, tamil)}")
+                        "${formatDateTime(yg.first, zone, tamil)}–${formatDateTime(yg.second, zone, tamil)}")
                     w.row(L(tamil, "Gulikai", "குளிகை"),
-                        "${formatInstant(gl.first, zone, tamil)}–${formatInstant(gl.second, zone, tamil)}")
+                        "${formatDateTime(gl.first, zone, tamil)}–${formatDateTime(gl.second, zone, tamil)}")
                     val bmStart = sr.minusSeconds(96 * 60)
                     val bmEnd = sr.minusSeconds(48 * 60)
                     w.row(L(tamil, "Brahma Muhurtham", "பிரம்ம முகூர்த்தம்"),
-                        "${formatInstant(bmStart, zone, tamil)}–${formatInstant(bmEnd, zone, tamil)}")
+                        "${formatDateTime(bmStart, zone, tamil)}–${formatDateTime(bmEnd, zone, tamil)}")
                     if (!birth.isAfter(ss)) {
                         val nazhigai = (birth.toEpochMilli() - sr.toEpochMilli()) / 1_440_000.0
                         w.row(L(tamil, "Udhayathi Nazhigai", "உதயாதி நாழிகை"),
@@ -812,7 +821,7 @@ private fun writePdfPage(
             ))
             val links = com.universalrp.rpastrology.kp.KpSignificatorEngine
                 .planetLinks(transit).associateBy { it.planet }
-            transit.planets.forEachIndexed { i, p ->
+            transit.planets.filter { it.graha in Names.GRAHAS_9 }.forEachIndexed { i, p ->
                 val natalHouse = com.universalrp.rpastrology.kp.KpSignificatorEngine
                     .cuspHouseOf(result, p.siderealLon)
                 w.tableRow(
@@ -955,7 +964,7 @@ private fun writePdfPage(
                 w.row(L(tamil, "Date", "தேதி"),
                     today.format(java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy")))
                 w.row(L(tamil, "Sunrise / Sunset", "சூரிய உதயம்/மறைவு"),
-                    "${formatInstant(sr, zone, tamil)} / ${formatInstant(ss, zone, tamil)}")
+                    "${formatDateTime(sr, zone, tamil)} / ${formatDateTime(ss, zone, tamil)}")
                 w.section(L(tamil, "24 Horas", "24 ஹோராக்கள்"))
                 w.tableHeader(listOf(
                     48f to "#",
@@ -968,8 +977,8 @@ private fun writePdfPage(
                         listOf(
                             48f to (slot.index + 1).toString(),
                             110f to slot.lord.name(tamil),
-                            250f to formatInstant(slot.start, zone, tamil),
-                            380f to formatInstant(slot.end, zone, tamil)
+                            250f to formatTimeOnlyPdf(slot.start, zone, tamil),
+                            380f to formatTimeOnlyPdf(slot.end, zone, tamil)
                         ),
                         zebra = slot.index % 2 == 1
                     )
@@ -1131,6 +1140,9 @@ fun createAllPagesPdf(
             CoordinateParser.format(input.longitudeDeg)
     )
     PdfPage.entries.forEach { page ->
+        // Porutham page only when the user actually matched a partner;
+        // a default-partner page in every PDF reads as an error (owner).
+        if (page == PdfPage.PORUTHAM && partnerStar < 0) return@forEach
         w.section(page.title(tamil))
         writePdfPage(w, context, input, result, tamil, page, partnerStar, partnerSign, ascSign, moon, weekday)
     }

@@ -671,5 +671,5 @@ fun VargaSection(result: ChartResult, tamil: Boolean) {
             }
         )
     }
-    SouthIndianChart(synthetic, tamil)
+    SouthIndianChart(synthetic, tamil, Names.vargaCenter(varga, tamil))
 }

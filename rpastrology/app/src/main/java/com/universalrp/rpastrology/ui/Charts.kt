@@ -7,6 +7,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -125,9 +127,20 @@ private val SOUTH_INDIAN_CELLS: List<Int?> = listOf(
 )
 
 @Composable
-fun SouthIndianChart(result: ChartResult, tamil: Boolean, modifier: Modifier = Modifier) {
+fun SouthIndianChart(
+    result: ChartResult,
+    tamil: Boolean,
+    centerTitle: String = "",
+    modifier: Modifier = Modifier
+) {
     val ascSign = com.universalrp.rpastrology.kp.Nakshatra.signIndexOf(result.ascendantSidereal)
-    val bySign = result.planets.filter { it.graha in Names.GRAHAS_9 }.groupBy { it.signIndex }
+    // Degrees travelled within the sign (owner request): planets inside a
+    // cell are listed in ascending degree order, and a visible gap marks
+    // a larger degree distance between neighbours.
+    fun degInSign(lon: Double): Double = ((lon % 30.0) + 30.0) % 30.0
+    val bySign = result.planets.filter { it.graha in Names.GRAHAS_9 }
+        .groupBy { it.signIndex }
+        .mapValues { (_, ps) -> ps.sortedBy { degInSign(it.siderealLon) } }
     val lineColor = MaterialTheme.colorScheme.outline
     // Taller cells when a sign holds many planets, so the last planet
     // line is never clipped by the cell border (owner screenshot 2026-12-26).
@@ -200,7 +213,19 @@ fun SouthIndianChart(result: ChartResult, tamil: Boolean, modifier: Modifier = M
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1
                         )
-                        bySign[sign].orEmpty().forEach { p ->
+                        val occupants = bySign[sign].orEmpty()
+                        occupants.forEachIndexed { idx, p ->
+                            if (idx > 0) {
+                                val gapDeg = degInSign(p.siderealLon) -
+                                    degInSign(occupants[idx - 1].siderealLon)
+                                val gapDp = when {
+                                    gapDeg > 8.0 -> 6.dp
+                                    gapDeg > 4.0 -> 4.dp
+                                    gapDeg > 2.0 -> 2.dp
+                                    else -> 0.dp
+                                }
+                                if (gapDp > 0.dp) Spacer(Modifier.height(gapDp))
+                            }
                             Text(
                                 text = "${p.graha.short(tamil)} ${AstroMath.formatShortInSign(p.siderealLon)}" +
                                     if (p.retrograde) " (R)" else "",
@@ -214,6 +239,17 @@ fun SouthIndianChart(result: ChartResult, tamil: Boolean, modifier: Modifier = M
                     }
                 }
             }
+        }
+        if (centerTitle.isNotBlank()) {
+            Text(
+                text = centerTitle,
+                modifier = Modifier.align(Alignment.Center),
+                textAlign = TextAlign.Center,
+                fontSize = 15.sp,
+                lineHeight = 19.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
         }
             }
         }

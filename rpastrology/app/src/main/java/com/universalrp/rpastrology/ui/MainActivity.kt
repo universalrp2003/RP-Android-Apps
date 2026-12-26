@@ -53,6 +53,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -703,6 +704,37 @@ private fun BirthInputScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.labelSmall
         )
+        // Visual guide (owner request): a Google-Maps-style coordinate bar
+        // teaching the user to copy the numbers at the top of Maps and
+        // paste them above. Drawn natively — no bundled screenshot needed.
+        Card(Modifier.fillMaxWidth()) {
+            Column(
+                Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0xFF3C4043))
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "10.265094,77.9066973",
+                        color = Color.White,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text("✕", color = Color.White)
+                }
+                Text(
+                    stringResource(R.string.maps_coords_guide),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
         OutlinedButton(
             onClick = {
                 val la = latText.toDoubleOrNull()
@@ -943,10 +975,11 @@ private fun ChartResultScreen(result: ChartResult, tamil: Boolean, onBack: () ->
     val scope = rememberCoroutineScope()
 
     // Display order (owner request 2026-12-26): Details first, then the
-    // chart sections, Prediction (பலன்) near the end and Porutham LAST.
-    // Hora is no longer a result tab — it lives on the home page
-    // (home tile + HoraScreen). Values are original tab indices.
-    val tabOrder = listOf(0, 1, 2, 3, 4, 5, 6, 7, 9, 11, 12, 8, 13)
+    // chart sections, Prediction (பலன்) last. Hora and Porutham are no
+    // longer result tabs — both live on the home page (tiles + their own
+    // windows, where male/female details are entered). Values are
+    // original tab indices.
+    val tabOrder = listOf(0, 1, 2, 3, 4, 5, 6, 7, 9, 11, 12, 8)
     val tabLabels = listOf(
         stringResource(R.string.tab_details),
         stringResource(R.string.tab_kundali),
@@ -1093,7 +1126,7 @@ private fun ChartResultScreen(result: ChartResult, tamil: Boolean, onBack: () ->
                 }
                 1 -> {
                     SectionHeader(stringResource(R.string.rashi_chart))
-                    SouthIndianChart(result, tamil)
+                    SouthIndianChart(result, tamil, Names.vargaCenter(1, tamil))
                     SectionHeader(stringResource(R.string.vargas_title))
                     VargaSection(result, tamil)
                     SectionHeader(stringResource(R.string.planets))
@@ -1140,13 +1173,6 @@ private fun ChartResultScreen(result: ChartResult, tamil: Boolean, onBack: () ->
                 12 -> {
                     SectionHeader(stringResource(R.string.tab_shadbala))
                     ShadbalaSection(result, tamil)
-                }
-                else -> {
-                    SectionHeader(stringResource(R.string.tab_porutham))
-                    PoruthamSection(result, tamil) { star, sign ->
-                        poruthamStar = star
-                        poruthamSign = sign
-                    }
                 }
             }
 

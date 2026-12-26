@@ -37,6 +37,40 @@ val DASHA_YEARS: Map<Graha, Int> = mapOf(
 
 object Names {
 
+    /** Varga (divisional chart) display name, e.g. D1 Rasi / இராசி,
+     *  D7 Saptamsa (children), D9 Navamsa (spouse). Shown in the centre
+     *  of the South Indian chart (owner request). */
+    fun vargaName(varga: Int, tamil: Boolean): String = when (varga) {
+        1 -> if (tamil) "இராசி" else "Rasi"
+        2 -> if (tamil) "ஹோரா" else "Hora"
+        3 -> if (tamil) "திரேக்காணம்" else "Drekkana"
+        4 -> if (tamil) "சதுர்த்தாம்சம்" else "Chaturthamsa"
+        5 -> if (tamil) "பஞ்சாம்சம்" else "Panchamsa"
+        6 -> if (tamil) "சஷ்டாம்சம்" else "Shashthamsa"
+        7 -> if (tamil) "சப்தாம்சம்" else "Saptamsa"
+        8 -> if (tamil) "அஷ்டாம்சம்" else "Ashtamsa"
+        9 -> if (tamil) "நவாம்சம்" else "Navamsa"
+        10 -> if (tamil) "தசாம்சம்" else "Dasamsa"
+        11 -> if (tamil) "ருத்ராம்சம்" else "Rudramsa"
+        12 -> if (tamil) "துவாதசாம்சம்" else "Dwadasamsa"
+        16 -> if (tamil) "சோடசாம்சம்" else "Shodasamsa"
+        20 -> if (tamil) "விம்சாம்சம்" else "Vimsamsa"
+        24 -> if (tamil) "சதுர்விம்சாம்சம்" else "Chatusvimshamsa"
+        27 -> if (tamil) "நட்சத்திராம்சம்" else "Nakshatramsa"
+        30 -> if (tamil) "திரிம்சாம்சம்" else "Trimsamsa"
+        40 -> if (tamil) "கவேதாம்சம்" else "Khavedamsa"
+        45 -> if (tamil) "அட்சவேதாம்சம்" else "Akshavedamsa"
+        60 -> if (tamil) "சஷ்டியாம்சம்" else "Shastiamsa"
+        81 -> if (tamil) "நவநவாம்சம்" else "Navanavamsa"
+        108 -> if (tamil) "அஷ்டோத்தராம்சம்" else "Ashtottaramsa"
+        144 -> if (tamil) "துவாதச-துவாதசாம்சம்" else "Dwadasa-Dwadasamsa"
+        else -> "D$varga"
+    }
+
+    /** Centre-of-chart label: "D9\nநவாம்சம்" / "D9\nNavamsa". */
+    fun vargaCenter(varga: Int, tamil: Boolean): String =
+        "D$varga\n" + vargaName(varga, tamil)
+
     /** The nine traditional grahas shown in the UI/PDF (owner request:
      *  Uranus, Neptune and Pluto are not displayed anywhere). */
     val GRAHAS_9: List<Graha> = listOf(

@@ -174,16 +174,16 @@
     <string name="guna_label">குணம்</string>
     <string name="star_letters_label">நட்சத்திர எழுத்துகள்</string>
     <string name="panchangam_note">தேர்ந்த இடத்திற்கு KP New அயனாம்சத்தில் கணக்கிடப்பட்டது. லாகிரி அயனாம்ச பஞ்சாங்கங்களிலிருந்து முடிவு நேரங்கள் சில நிமிடங்கள் வேறுபடலாம்.</string>
-    <string name="porutham_male">ஆண்</string>
-    <string name="porutham_female">பெண்</string>
+    <string name="porutham_male">மணமகன் (ஆண்)</string>
+    <string name="porutham_female">மணமகள் (பெண்)</string>
     <string name="porutham_match_btn">பொருத்தம் பார்க்கவும்</string>
     <string name="stellar_title">ஸ்டெல்லார் (KP) பொருத்தம்</string>
     <string name="lagna_matching_title">லக்னப் பொருத்தம்</string>
     <string name="star_matching_title">நட்சத்திரப் பொருத்தம்</string>
     <string name="male_to_female">ஆண் → பெண்</string>
     <string name="female_to_male">பெண் → ஆண்</string>
-    <string name="for_male">ஆணுக்கு</string>
-    <string name="for_female">பெண்ணுக்கு</string>
+    <string name="for_male">மணமகனுக்கு</string>
+    <string name="for_female">மணமகளுக்கு</string>
     <string name="match_yes">உண்டு</string>
     <string name="match_no">இல்லை</string>
     <string name="blessings_title">ஆசீர்வாதங்கள் (ஆண் / பெண்)</string>
@@ -206,4 +206,5 @@
     <string name="home_hora">ஹோரா ஜாதகம்</string>
     <string name="attach_screenshot">ஸ்கிரீன்ஷாட்டை இணைக்கவும் — எண்களைப் படிக்கவும்</string>
     <string name="screenshot_no_coords">அந்த படத்தில் எண்கள் கிடைக்கவில்லை. எண்கள் தெரியும் தெளிவான பகுதியை வெட்டி இணைக்கவும், அல்லது உரையை ஒட்டவும்.</string>
+    <string name="maps_coords_guide">Google Maps-ல் சரியான இடத்தில் பின்னை வைக்கவும் — மேலே தெரியும் எண்கள் (உதாரணம்: 10.265094,77.9066973) அந்த இடத்தின் அட்சரேகை-தீர்க்கரேகை எண்கள். அந்த எண்களை நகலெடுத்து மேலே உள்ள பெட்டியில் ஒட்டவும்.</string>
 </resources>
