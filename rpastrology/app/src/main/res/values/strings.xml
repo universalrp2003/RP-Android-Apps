@@ -260,7 +260,7 @@
     <string name="muhurtham_days60">Next 60 days</string>
     <string name="muhurtham_days90">Next 90 days</string>
     <string name="muhurtham_no_chart">No saved horoscope selected — generic windows will be shown.</string>
-    <string name="muhurtham_today_title">Today's Good Times</string>
+    <string name="muhurtham_today_title">Today\'s Good Times</string>
     <string name="muhurtham_scanning">Scanning the sky…</string>
     <string name="muhurtham_none">No strong window found in this period. Try a wider range or another event.</string>
     <string name="muhurtham_top10">Top 10 Best Windows</string>
