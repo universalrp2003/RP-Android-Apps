@@ -1,9 +1,12 @@
 package com.universalrp.rpastrology.ui
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -51,33 +54,57 @@ fun LagnaLine(result: ChartResult, tamil: Boolean) {
 
 @Composable
 fun PlanetRows(result: ChartResult, tamil: Boolean) {
-    Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-            Text(stringResource(R.string.planet), Modifier.weight(1.05f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            Text(stringResource(R.string.degree), Modifier.weight(1.05f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            Text(stringResource(R.string.star), Modifier.weight(1.35f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            Text(stringResource(R.string.sub_lord), Modifier.weight(1.05f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            Text(stringResource(R.string.sub_sub_lord), Modifier.weight(0.95f), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+    // Fixed-width columns in a sideways-scrolling container: cell text never
+    // wraps mid-word (long Tamil planet/star names stay on one line).
+    val tableWidth = 118.dp + 98.dp + 182.dp + 104.dp + 104.dp
+    Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+        Row(Modifier.width(tableWidth).padding(vertical = 4.dp)) {
+            Text(stringResource(R.string.planet), Modifier.width(118.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, softWrap = false)
+            Text(stringResource(R.string.degree), Modifier.width(98.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, softWrap = false)
+            Text(stringResource(R.string.star), Modifier.width(182.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, softWrap = false)
+            Text(stringResource(R.string.sub_lord), Modifier.width(104.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, softWrap = false)
+            Text(stringResource(R.string.sub_sub_lord), Modifier.width(104.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, softWrap = false)
         }
-        HorizontalDivider()
+        HorizontalDivider(Modifier.width(tableWidth))
         result.planets.forEach { p ->
             val retro = if (p.retrograde) " (R)" else ""
-            Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+            Row(Modifier.width(tableWidth).padding(vertical = 6.dp)) {
                 Text(
                     p.graha.name(tamil) + retro,
-                    Modifier.weight(1.05f),
-                    fontWeight = FontWeight.Medium
+                    Modifier.width(118.dp),
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false
                 )
-                Text(AstroMath.formatInSign(p.siderealLon), Modifier.weight(1.05f))
+                Text(
+                    AstroMath.formatInSign(p.siderealLon),
+                    Modifier.width(98.dp),
+                    maxLines = 1,
+                    softWrap = false
+                )
                 Text(
                     "${Names.star(p.starIndex, tamil)}-${p.pada} · ${p.starLord.short(tamil)}",
-                    Modifier.weight(1.35f),
-                    fontSize = 13.sp
+                    Modifier.width(182.dp),
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    softWrap = false
                 )
-                Text(p.subLord.name(tamil), Modifier.weight(1.05f), fontSize = 13.sp)
-                Text(p.subSubLord.name(tamil), Modifier.weight(0.95f), fontSize = 13.sp)
+                Text(
+                    p.subLord.name(tamil),
+                    Modifier.width(104.dp),
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                Text(
+                    p.subSubLord.name(tamil),
+                    Modifier.width(104.dp),
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    softWrap = false
+                )
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+            HorizontalDivider(Modifier.width(tableWidth), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
         }
     }
 }

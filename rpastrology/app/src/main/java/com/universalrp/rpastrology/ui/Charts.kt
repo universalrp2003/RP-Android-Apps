@@ -187,7 +187,7 @@ fun KpBhavaWheel(result: ChartResult, tamil: Boolean, modifier: Modifier = Modif
                 var tier = 0
                 while (tierLon[tier]?.let { last ->
                     val gap = if (p.siderealLon >= last) p.siderealLon - last else p.siderealLon + 360.0 - last
-                    gap < 11.0
+                    gap < 15.0
                 } == true) tier++
                 tiers[idx] = tier
                 tierLon[tier] = p.siderealLon
