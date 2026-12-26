@@ -1,9 +1,15 @@
 package com.universalrp.rpastrology.ui
 
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,89 +19,135 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.universalrp.rpastrology.R
+import com.universalrp.rpastrology.engine.AppPrefs
 import com.universalrp.rpastrology.engine.AstroMath
 import com.universalrp.rpastrology.engine.BirthInput
 import com.universalrp.rpastrology.engine.ChartEngine
+import com.universalrp.rpastrology.engine.ChartProfile
 import com.universalrp.rpastrology.engine.ChartResult
+import com.universalrp.rpastrology.engine.CoordinateParser
+import com.universalrp.rpastrology.engine.ProfileJson
+import com.universalrp.rpastrology.engine.ProfileStore
+import com.universalrp.rpastrology.kp.Graha
+import com.universalrp.rpastrology.kp.Nakshatra
+import com.universalrp.rpastrology.kp.Names
+import com.universalrp.rpastrology.kp.Place
+import com.universalrp.rpastrology.kp.PlaceAtlas
+import com.universalrp.rpastrology.kp.Vimshottari
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.Period
 import java.time.ZoneId
-import java.time.ZoneOffset
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
+    private val sharedText = mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { RpAstrologyApp() }
+        sharedText.value = intent?.sharedTextExtra()
+        setContent {
+            RpAstrologyApp(
+                sharedText = sharedText.value,
+                onSharedConsumed = { sharedText.value = null }
+            )
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        sharedText.value = intent.sharedTextExtra()
+    }
+
+    /** Text shared into the app (e.g. Google Maps → Share → RP Astrology). */
+    private fun Intent?.sharedTextExtra(): String? {
+        if (this == null || action != Intent.ACTION_SEND) return null
+        return getStringExtra(Intent.EXTRA_TEXT)
     }
 }
 
+/**
+ * Phase 3 colour scheme (owner request: different colours for text and
+ * background for easy understanding):
+ *  - gold (primary): section headings, key values, primary actions
+ *  - sky (secondary): field labels accents, planet/subject names
+ *  - pale blue (onSurfaceVariant): secondary labels
+ *  - near-white (onSurface): values
+ *  - mint (tertiary): success confirmations
+ * Cards (surface) sit on a darker background; header bands and input
+ * fields use surfaceVariant so every layer is visually separated.
+ */
 private val DarkScheme = darkColorScheme(
     primary = Color(0xFFF5C542),
     onPrimary = Color(0xFF1B2A4A),
-    background = Color(0xFF11182B),
-    onBackground = Color(0xFFE8ECF5),
-    surface = Color(0xFF1C2642),
-    onSurface = Color(0xFFE8ECF5),
-    onSurfaceVariant = Color(0xFFAAB4CC),
-    outline = Color(0xFF3A4666)
+    primaryContainer = Color(0xFF7A5E12),
+    onPrimaryContainer = Color(0xFFFFF3C4),
+    secondary = Color(0xFF8FD8FF),
+    onSecondary = Color(0xFF0B2536),
+    tertiary = Color(0xFF7BE0B8),
+    onTertiary = Color(0xFF06301F),
+    background = Color(0xFF0C1322),
+    onBackground = Color(0xFFF4F7FF),
+    surface = Color(0xFF1B2745),
+    onSurface = Color(0xFFF4F7FF),
+    surfaceVariant = Color(0xFF2B3B63),
+    onSurfaceVariant = Color(0xFFBCCBEF),
+    outline = Color(0xFF5A6E9E),
+    error = Color(0xFFFFB4AB)
 )
-
-private enum class PlacePreset(val lat: Double, val lon: Double, val en: String, val ta: String) {
-    PALLAPATTI(10.716667, 77.883333, "Pallapatti", "பள்ளப்பட்டி"),
-    DINDIGUL(10.366667, 77.966667, "Dindigul", "திண்டுக்கல்"),
-    CUSTOM(0.0, 0.0, "Custom", "தனியாக")
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RpAstrologyApp() {
-    // Tamil-first default (owner-approved); toggle is always one tap away.
-    var tamil by remember { mutableStateOf(true) }
+fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
+    val baseContext = LocalContext.current
+    // Tamil-first default (owner-approved); toggle is always one tap away
+    // and the choice now persists across launches (Phase 3).
+    var tamil by remember { mutableStateOf(AppPrefs.tamil(baseContext)) }
     var result by remember { mutableStateOf<ChartResult?>(null) }
 
-    val baseContext = LocalContext.current
     val localizedContext = remember(baseContext, tamil) {
         val locale = if (tamil) Locale("ta") else Locale.ENGLISH
         val config = Configuration(baseContext.resources.configuration)
@@ -119,7 +171,10 @@ fun RpAstrologyApp() {
                                     modifier = Modifier.padding(top = 6.dp)
                                 )
                                 Row {
-                                    TextButton(onClick = { tamil = false }) {
+                                    TextButton(onClick = {
+                                        tamil = false
+                                        AppPrefs.setTamil(baseContext, false)
+                                    }) {
                                         Text(
                                             stringResource(R.string.english),
                                             fontWeight = if (!tamil) FontWeight.Bold else FontWeight.Normal,
@@ -127,11 +182,14 @@ fun RpAstrologyApp() {
                                             else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
-                                    TextButton(onClick = { tamil = true }) {
+                                    TextButton(onClick = {
+                                        tamil = true
+                                        AppPrefs.setTamil(baseContext, true)
+                                    }) {
                                         Text(
                                             stringResource(R.string.tamil),
                                             fontWeight = if (tamil) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (tamil) MaterialTheme.colorScheme.primary
+                                            color = MaterialTheme.colorScheme.primary
                                             else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
@@ -149,6 +207,8 @@ fun RpAstrologyApp() {
                     if (current == null) {
                         BirthInputScreen(
                             tamil = tamil,
+                            sharedText = sharedText,
+                            onSharedConsumed = onSharedConsumed,
                             onCalculated = { result = it }
                         )
                     } else {
@@ -166,25 +226,153 @@ fun RpAstrologyApp() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BirthInputScreen(tamil: Boolean, onCalculated: (ChartResult) -> Unit) {
+private fun appFieldColors() = TextFieldDefaults.colors(
+    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+    focusedIndicatorColor = MaterialTheme.colorScheme.primary,
+    unfocusedIndicatorColor = MaterialTheme.colorScheme.outline,
+    focusedLabelColor = MaterialTheme.colorScheme.secondary,
+    unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    focusedTextColor = MaterialTheme.colorScheme.onSurface,
+    unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+    cursorColor = MaterialTheme.colorScheme.primary
+)
+
+private fun shareText(context: Context, subject: String, body: String) {
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_SUBJECT, subject)
+        putExtra(Intent.EXTRA_TEXT, body)
+    }
+    context.startActivity(Intent.createChooser(send, null))
+}
+
+private fun profileShareText(p: ChartProfile): String {
+    val head = p.name.ifBlank { "${p.dateIso} ${p.timeHms}" }
+    val ll = "${CoordinateParser.format(p.lat)}, ${CoordinateParser.format(p.lon)}"
+    return "$head\n${p.dateIso} ${p.timeHms}\n${p.placeLabel}: $ll (${p.zoneId})\n" +
+        "https://www.google.com/maps?q=$ll"
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BirthInputScreen(
+    tamil: Boolean,
+    sharedText: String?,
+    onSharedConsumed: () -> Unit,
+    onCalculated: (ChartResult) -> Unit
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val store = remember { ProfileStore(context) }
+    val last = remember { AppPrefs.lastInput(context) }
 
     // Prefilled with a verification chart (Ramesh Prathap, 13-Aug-1981
-    // 12:26:30, Pallapatti) so the first calculation can be checked
-    // degree-for-degree against the reference printout.
-    var name by remember { mutableStateOf("") }
-    var date by remember { mutableStateOf(LocalDate.of(1981, 8, 13)) }
-    var time by remember { mutableStateOf(LocalTime.of(12, 26, 30)) }
-    var preset by remember { mutableStateOf(PlacePreset.PALLAPATTI) }
-    var latText by remember { mutableStateOf("10.716667") }
-    var lonText by remember { mutableStateOf("77.883333") }
-    var showDatePicker by remember { mutableStateOf(false) }
-    var showTimePicker by remember { mutableStateOf(false) }
+    // 12:26:30, Pallapatti) on first run; afterwards the last-used inputs
+    // are restored (Phase 3 persistence).
+    var name by remember { mutableStateOf(last?.name ?: "") }
+    var date by remember {
+        mutableStateOf(
+            last?.let { runCatching { LocalDate.parse(it.dateIso) }.getOrNull() }
+                ?: LocalDate.of(1981, 8, 13)
+        )
+    }
+    var time by remember {
+        mutableStateOf(
+            last?.let { runCatching { LocalTime.parse(it.timeHms) }.getOrNull() }
+                ?: LocalTime.of(12, 26, 30)
+        )
+    }
+    var latText by remember { mutableStateOf(last?.latText ?: "10.716667") }
+    var lonText by remember { mutableStateOf(last?.lonText ?: "77.883333") }
+    var zoneIdText by remember { mutableStateOf(last?.zoneId ?: "Asia/Kolkata") }
+    var placeLabel by remember {
+        mutableStateOf(
+            last?.placeLabel?.takeIf { it.isNotBlank() }
+                ?: if (tamil) "பள்ளப்பட்டி" else "Pallapatti"
+        )
+    }
+    var selectedPlace by remember { mutableStateOf<Place?>(null) }
+    var placeQuery by remember { mutableStateOf("") }
+    var pasteText by remember { mutableStateOf("") }
+    var profiles by remember { mutableStateOf(store.load()) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
 
-    val zone: ZoneId = ZoneId.of("Asia/Kolkata")
+    val zone: ZoneId = remember(zoneIdText) {
+        runCatching { ZoneId.of(zoneIdText) }.getOrDefault(ZoneId.of("Asia/Kolkata"))
+    }
+    val latVal = latText.toDoubleOrNull()?.takeIf { it in -90.0..90.0 }
+    val lonVal = lonText.toDoubleOrNull()?.takeIf { it in -180.0..180.0 }
+    val quickPlaces = remember {
+        listOf("Pallapatti", "Dindigul", "Tiruchirappalli", "Chennai", "Madurai", "Coimbatore")
+            .mapNotNull { PlaceAtlas.byNameEn(it) }
+    }
+
+    fun applyPlace(place: Place) {
+        latText = CoordinateParser.format(place.lat)
+        lonText = CoordinateParser.format(place.lon)
+        zoneIdText = place.zoneId
+        placeLabel = place.name(tamil)
+        selectedPlace = place
+        placeQuery = ""
+        error = null
+        message = null
+    }
+
+    fun applyPasted(raw: String) {
+        val trimmed = raw.trim()
+        if (trimmed.startsWith("[")) {
+            // JSON profile backup pasted back in.
+            val imported = ProfileJson.decode(trimmed)
+            if (imported.isEmpty()) {
+                error = context.getString(R.string.coords_not_found)
+                message = null
+                return
+            }
+            val knownIds = profiles.map { it.id }.toSet()
+            val stamp = System.currentTimeMillis()
+            val fresh = imported.mapIndexed { idx, p ->
+                if (p.id == 0L || p.id in knownIds) p.copy(id = stamp + idx) else p
+            }
+            profiles = profiles + fresh
+            store.saveAll(profiles)
+            message = "${context.getString(R.string.import_done)} (${fresh.size})"
+            error = null
+            return
+        }
+        val coords = CoordinateParser.parse(trimmed)
+        if (coords == null) {
+            error = context.getString(R.string.coords_not_found)
+            message = null
+            return
+        }
+        latText = CoordinateParser.format(coords.lat)
+        lonText = CoordinateParser.format(coords.lon)
+        val near = PlaceAtlas.nearest(coords.lat, coords.lon)
+        if (near != null) {
+            placeLabel = near.name(tamil)
+            zoneIdText = near.zoneId
+            selectedPlace = near
+        } else {
+            placeLabel = context.getString(R.string.place_custom_maps)
+            zoneIdText = PlaceAtlas.inferZoneId(coords.lat, coords.lon).id
+            selectedPlace = null
+        }
+        message = "${context.getString(R.string.coords_filled)}: " +
+            "${CoordinateParser.formatPair(coords)} · $placeLabel · $zoneIdText"
+        error = null
+    }
+
+    // Text shared from Google Maps (or another app) fills the boxes.
+    LaunchedEffect(sharedText) {
+        if (!sharedText.isNullOrBlank()) {
+            pasteText = sharedText
+            applyPasted(sharedText)
+            onSharedConsumed()
+        }
+    }
 
     Column(
         Modifier
@@ -193,62 +381,181 @@ private fun BirthInputScreen(tamil: Boolean, onCalculated: (ChartResult) -> Unit
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(stringResource(R.string.birth_details), style = MaterialTheme.typography.titleMedium)
+        // Live Ruling Planets (Now) at the currently entered place.
+        LiveRulingCard(tamil = tamil, lat = latVal, lon = lonVal, zone = zone)
 
-        OutlinedTextField(
+        SectionHeader(stringResource(R.string.birth_details))
+
+        TextField(
             value = name,
             onValueChange = { name = it },
             label = { Text(stringResource(R.string.your_name)) },
             modifier = Modifier.fillMaxWidth(),
-            singleLine = true
+            singleLine = true,
+            colors = appFieldColors()
         )
 
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = { showDatePicker = true }, Modifier.weight(1f)) {
-                Text("${stringResource(R.string.date)}: ${dateFormatter(tamil).format(date)}")
-            }
-            Button(onClick = { showTimePicker = true }, Modifier.weight(1f)) {
-                Text("${stringResource(R.string.time)}: %02d:%02d:%02d".format(time.hour, time.minute, time.second))
-            }
-        }
+        DateTimeButtons(
+            date = date,
+            time = time,
+            tamil = tamil,
+            onDate = { date = it },
+            onTime = { time = it }
+        )
 
-        Text(stringResource(R.string.place), style = MaterialTheme.typography.titleSmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PlacePreset.entries.forEach { p ->
+        Text(
+            stringResource(R.string.place),
+            color = MaterialTheme.colorScheme.secondary,
+            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleSmall
+        )
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            quickPlaces.forEach { place ->
                 FilterChip(
-                    selected = preset == p,
-                    onClick = {
-                        preset = p
-                        if (p != PlacePreset.CUSTOM) {
-                            latText = p.lat.toString()
-                            lonText = p.lon.toString()
-                        }
-                    },
-                    label = { Text(if (tamil) p.ta else p.en) }
+                    selected = selectedPlace == place,
+                    onClick = { applyPlace(place) },
+                    label = { Text(place.name(tamil)) }
                 )
             }
         }
+        TextField(
+            value = placeQuery,
+            onValueChange = { placeQuery = it },
+            label = { Text(stringResource(R.string.search_place)) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            colors = appFieldColors()
+        )
+        if (placeQuery.isNotBlank()) {
+            PlaceAtlas.search(placeQuery, limit = 6).forEach { place ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                        .clickable { applyPlace(place) }
+                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        place.name(tamil),
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        "${CoordinateParser.format(place.lat)}, ${CoordinateParser.format(place.lon)}",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+        }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(
+            TextField(
                 value = latText,
-                onValueChange = { latText = it },
+                onValueChange = { v ->
+                    latText = v
+                    val la = v.toDoubleOrNull()
+                    val lo = lonText.toDoubleOrNull()
+                    if (la != null && lo != null && la in -90.0..90.0 && lo in -180.0..180.0) {
+                        selectedPlace = null
+                        placeLabel = context.getString(R.string.custom_place)
+                        zoneIdText = PlaceAtlas.inferZoneId(la, lo).id
+                    }
+                },
                 label = { Text(stringResource(R.string.latitude)) },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                colors = appFieldColors()
             )
-            OutlinedTextField(
+            TextField(
                 value = lonText,
-                onValueChange = { lonText = it },
+                onValueChange = { v ->
+                    lonText = v
+                    val la = latText.toDoubleOrNull()
+                    val lo = v.toDoubleOrNull()
+                    if (la != null && lo != null && la in -90.0..90.0 && lo in -180.0..180.0) {
+                        selectedPlace = null
+                        placeLabel = context.getString(R.string.custom_place)
+                        zoneIdText = PlaceAtlas.inferZoneId(la, lo).id
+                    }
+                },
                 label = { Text(stringResource(R.string.longitude)) },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                colors = appFieldColors()
             )
         }
-        Text("Asia/Kolkata · GMT+05:30", style = MaterialTheme.typography.labelMedium)
+        Text(
+            "${stringResource(R.string.place)}: $placeLabel",
+            color = MaterialTheme.colorScheme.secondary,
+            style = MaterialTheme.typography.labelMedium
+        )
+        val offset = zone.rules.getOffset(date.atStartOfDay(zone).toInstant())
+        val offAbs = kotlin.math.abs(offset.totalSeconds)
+        val offText = "%s%02d:%02d".format(
+            if (offset.totalSeconds < 0) "-" else "+",
+            offAbs / 3600,
+            (offAbs % 3600) / 60
+        )
+        Text(
+            "$zoneIdText · GMT$offText",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelMedium
+        )
 
+        // Google Maps paste/share: coordinates fill the boxes above.
+        Text(
+            stringResource(R.string.paste_coords_hint),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextField(
+                value = pasteText,
+                onValueChange = { pasteText = it },
+                label = { Text(stringResource(R.string.place_coords)) },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                colors = appFieldColors()
+            )
+            FilledTonalButton(onClick = {
+                val clipboard =
+                    context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                val clip = clipboard?.primaryClip
+                    ?.takeIf { it.itemCount > 0 }
+                    ?.getItemAt(0)
+                    ?.coerceToText(context)
+                    ?.toString()
+                if (!clip.isNullOrBlank()) {
+                    pasteText = clip
+                    applyPasted(clip)
+                } else {
+                    error = context.getString(R.string.coords_not_found)
+                    message = null
+                }
+            }) {
+                Text(stringResource(R.string.paste_button))
+            }
+            FilledTonalButton(onClick = { applyPasted(pasteText) }) {
+                Text(stringResource(R.string.apply_button))
+            }
+        }
+        Text(
+            stringResource(R.string.maps_share_hint),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelSmall
+        )
+
+        if (message != null) {
+            Text(message!!, color = MaterialTheme.colorScheme.tertiary)
+        }
         if (error != null) {
             Text(error!!, color = MaterialTheme.colorScheme.error)
         }
@@ -261,6 +568,20 @@ private fun BirthInputScreen(tamil: Boolean, onCalculated: (ChartResult) -> Unit
                     error = context.getString(R.string.error_check_input)
                     return@Button
                 }
+                val zoneId = runCatching { ZoneId.of(zoneIdText) }
+                    .getOrDefault(ZoneId.of("Asia/Kolkata"))
+                AppPrefs.saveLastInput(
+                    context,
+                    AppPrefs.LastInput(
+                        name = name.trim(),
+                        dateIso = date.toString(),
+                        timeHms = "%02d:%02d:%02d".format(time.hour, time.minute, time.second),
+                        latText = latText,
+                        lonText = lonText,
+                        placeLabel = placeLabel,
+                        zoneId = zoneIdText
+                    )
+                )
                 busy = true
                 error = null
                 scope.launch {
@@ -268,7 +589,7 @@ private fun BirthInputScreen(tamil: Boolean, onCalculated: (ChartResult) -> Unit
                         val input = BirthInput(
                             name = name.trim(),
                             localDateTime = LocalDateTime.of(date, time),
-                            zoneId = zone,
+                            zoneId = zoneId,
                             latitudeDeg = lat,
                             longitudeDeg = lon
                         )
@@ -298,6 +619,115 @@ private fun BirthInputScreen(tamil: Boolean, onCalculated: (ChartResult) -> Unit
             }
         }
 
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FilledTonalButton(
+                onClick = {
+                    val la = latText.toDoubleOrNull()
+                    val lo = lonText.toDoubleOrNull()
+                    if (la == null || lo == null || la !in -90.0..90.0 || lo !in -180.0..180.0) {
+                        error = context.getString(R.string.error_check_input)
+                        message = null
+                        return@FilledTonalButton
+                    }
+                    val profile = ChartProfile(
+                        id = System.currentTimeMillis(),
+                        name = name.trim(),
+                        dateIso = date.toString(),
+                        timeHms = "%02d:%02d:%02d".format(time.hour, time.minute, time.second),
+                        lat = la,
+                        lon = lo,
+                        placeLabel = placeLabel,
+                        zoneId = zoneIdText
+                    )
+                    profiles = profiles + profile
+                    store.saveAll(profiles)
+                    message = context.getString(R.string.profile_saved)
+                    error = null
+                },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(stringResource(R.string.save_profile))
+            }
+            FilledTonalButton(
+                onClick = {
+                    shareText(
+                        context,
+                        context.getString(R.string.app_name),
+                        ProfileJson.encode(profiles)
+                    )
+                },
+                modifier = Modifier.weight(1f),
+                enabled = profiles.isNotEmpty()
+            ) {
+                Text(stringResource(R.string.export_backup))
+            }
+        }
+
+        SectionHeader(stringResource(R.string.saved_profiles))
+        if (profiles.isEmpty()) {
+            Text(
+                stringResource(R.string.no_profiles),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall
+            )
+        } else {
+            profiles.forEach { p ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            p.name.ifBlank { "${p.dateIso} ${p.timeHms}" },
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            "${p.dateIso} ${p.timeHms}",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            "${p.placeLabel} · ${CoordinateParser.format(p.lat)}, ${CoordinateParser.format(p.lon)}",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilledTonalButton(onClick = {
+                                name = p.name
+                                runCatching { date = LocalDate.parse(p.dateIso) }
+                                runCatching { time = LocalTime.parse(p.timeHms) }
+                                latText = CoordinateParser.format(p.lat)
+                                lonText = CoordinateParser.format(p.lon)
+                                zoneIdText = p.zoneId
+                                placeLabel = p.placeLabel
+                                selectedPlace = PlaceAtlas.byNameEn(p.placeLabel)
+                                error = null
+                                message = null
+                            }) {
+                                Text(stringResource(R.string.load_profile))
+                            }
+                            FilledTonalButton(onClick = {
+                                shareText(
+                                    context,
+                                    context.getString(R.string.app_name),
+                                    profileShareText(p)
+                                )
+                            }) {
+                                Text(stringResource(R.string.share_profile))
+                            }
+                            TextButton(onClick = {
+                                profiles = profiles.filterNot { it.id == p.id }
+                                store.saveAll(profiles)
+                            }) {
+                                Text(
+                                    stringResource(R.string.delete_profile),
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         Spacer(Modifier.height(8.dp))
         Text(
             stringResource(R.string.about_engine),
@@ -305,116 +735,221 @@ private fun BirthInputScreen(tamil: Boolean, onCalculated: (ChartResult) -> Unit
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
+}
 
-    if (showDatePicker) {
-        val millis = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-        val state = rememberDatePickerState(initialSelectedDateMillis = millis)
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    state.selectedDateMillis?.let { ms ->
-                        date = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()
-                    }
-                    showDatePicker = false
-                }) { Text("OK") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
-            }
-        ) {
-            DatePicker(state = state)
-        }
-    }
-
-    if (showTimePicker) {
-        val state = rememberTimePickerState(
-            initialHour = time.hour,
-            initialMinute = time.minute,
-            is24Hour = true
+@Composable
+private fun MetaRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth()) {
+        Text(
+            label,
+            Modifier.weight(1f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 13.sp,
+            maxLines = 1,
+            softWrap = false
         )
-        AlertDialog(
-            onDismissRequest = { showTimePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    // TimePicker has no seconds; keep the previous seconds.
-                    time = time.withHour(state.hour).withMinute(state.minute)
-                    showTimePicker = false
-                }) { Text("OK") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showTimePicker = false }) { Text("Cancel") }
-            },
-            text = { TimePicker(state = state) }
+        Text(
+            value,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontSize = 13.sp,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }
 
 @Composable
 private fun ChartResultScreen(result: ChartResult, tamil: Boolean, onBack: () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Row(Modifier.fillMaxWidth()) {
+    val context = LocalContext.current
+    var tab by remember { mutableStateOf(0) }
+
+    val tabLabels = listOf(
+        stringResource(R.string.tab_details),
+        stringResource(R.string.tab_kundali),
+        stringResource(R.string.tab_bhava),
+        stringResource(R.string.tab_cuspal_links),
+        stringResource(R.string.dasha),
+        stringResource(R.string.tab_transit),
+        stringResource(R.string.significators),
+        stringResource(R.string.aspects),
+        stringResource(R.string.tab_prediction)
+    )
+
+    val input = result.input
+    val moon = result.moon
+    val (balY, balM, balD) = Vimshottari.splitDays(result.dashaBalanceDays)
+    val age = Period.between(input.localDateTime.toLocalDate(), LocalDate.now(input.zoneId))
+    val nearestPlace = PlaceAtlas.nearest(input.latitudeDeg, input.longitudeDeg)
+    val ascSign = Nakshatra.signIndexOf(result.ascendantSidereal)
+    val ascStar = Nakshatra.starIndexOf(result.ascendantSidereal)
+    val ascPada = Nakshatra.padaOf(result.ascendantSidereal)
+    val llText = "${CoordinateParser.format(input.latitudeDeg)}, ${CoordinateParser.format(input.longitudeDeg)}"
+    val bioText = buildString {
+        append(input.name.ifBlank { formatLocalInput(input.localDateTime, tamil) })
+        append("\n")
+        append(formatLocalInput(input.localDateTime, tamil))
+        append("\n")
+        append(stringResource(R.string.lagna))
+        append(": ${Names.sign(ascSign, tamil)} ${AstroMath.formatInSign(result.ascendantSidereal)} · ${Names.star(ascStar, tamil)}-$ascPada\n")
+        append("${Graha.MOON.name(tamil)}: ${Names.sign(moon.signIndex, tamil)} · ${Names.star(moon.starIndex, tamil)}-${moon.pada}\n")
+        append("${stringResource(R.string.dasha_balance)}: ${result.dashaBalanceLord.name(tamil)} — ${balY}y ${balM}m ${balD}d\n")
+        append("https://www.google.com/maps?q=$llText")
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 8.dp)) {
             TextButton(onClick = onBack) { Text("←") }
             Column(Modifier.padding(top = 4.dp)) {
                 Text(
-                    result.input.name.ifBlank { formatLocalInput(result.input.localDateTime, tamil) },
+                    input.name.ifBlank { formatLocalInput(input.localDateTime, tamil) },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    formatLocalInput(result.input.localDateTime, tamil),
+                    formatLocalInput(input.localDateTime, tamil),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-        }
-
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    "${stringResource(R.string.ayanamsa)}: ${AstroMath.formatDms(result.ayanamsaDeg)}",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                LagnaLine(result, tamil)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = {
+                shareText(context, context.getString(R.string.app_name), bioText)
+            }) {
+                Text(stringResource(R.string.share_chart))
             }
         }
 
-        Text(stringResource(R.string.rashi_chart), style = MaterialTheme.typography.titleMedium)
-        SouthIndianChart(result, tamil)
+        ScrollableTabRow(
+            selectedTabIndex = tab,
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
+            tabLabels.forEachIndexed { i, label ->
+                Tab(
+                    selected = tab == i,
+                    onClick = { tab = i }
+                ) {
+                    Text(
+                        label,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                        fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal,
+                        color = if (tab == i) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
 
-        Text(stringResource(R.string.kp_bhava_chart), style = MaterialTheme.typography.titleMedium)
-        KpBhavaWheel(result, tamil)
-        CuspGrid(result, tamil)
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            when (tab) {
+                0 -> {
+                    SectionHeader(stringResource(R.string.tab_details))
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            MetaRow(
+                                stringResource(R.string.your_name),
+                                input.name.ifBlank { "–" }
+                            )
+                            MetaRow(
+                                stringResource(R.string.place),
+                                nearestPlace?.name(tamil) ?: llText
+                            )
+                            MetaRow(stringResource(R.string.place_coords), llText)
+                            MetaRow(
+                                stringResource(R.string.timezone),
+                                "${input.zoneId.id} · ${MetaRowOffset(input)}"
+                            )
+                            MetaRow(
+                                stringResource(R.string.ayanamsa),
+                                AstroMath.formatDms(result.ayanamsaDeg)
+                            )
+                            MetaRow(
+                                stringResource(R.string.dasha_balance),
+                                "${result.dashaBalanceLord.name(tamil)} — ${balY}y ${balM}m ${balD}d"
+                            )
+                            MetaRow(
+                                stringResource(R.string.age),
+                                "${age.years}y ${age.months}m ${age.days}d"
+                            )
+                            LagnaLine(result, tamil)
+                        }
+                    }
+                    SectionHeader(stringResource(R.string.panchangam_title))
+                    PanchangamSection(result, tamil)
+                }
+                1 -> {
+                    SectionHeader(stringResource(R.string.rashi_chart))
+                    SouthIndianChart(result, tamil)
+                    SectionHeader(stringResource(R.string.vargas_title))
+                    VargaSection(result, tamil)
+                    SectionHeader(stringResource(R.string.planets))
+                    PlanetRows(result, tamil)
+                }
+                2 -> {
+                    SectionHeader(stringResource(R.string.kp_bhava_chart))
+                    BirthRulingSection(result, tamil)
+                    KpBhavaWheel(result, tamil)
+                    CuspGrid(result, tamil)
+                }
+                3 -> {
+                    SectionHeader(stringResource(R.string.tab_cuspal_links))
+                    CuspalLinksSection(result, tamil)
+                }
+                4 -> {
+                    SectionHeader(stringResource(R.string.dasha))
+                    DashaSection(result, tamil)
+                }
+                5 -> {
+                    SectionHeader(stringResource(R.string.tab_transit))
+                    TransitSection(result, tamil)
+                }
+                6 -> {
+                    SectionHeader(stringResource(R.string.significators))
+                    SignificatorsSection(result, tamil)
+                }
+                7 -> {
+                    SectionHeader(stringResource(R.string.aspects))
+                    AspectsSection(result, tamil)
+                }
+                else -> {
+                    SectionHeader(stringResource(R.string.tab_prediction))
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(stringResource(R.string.prediction_soon))
+                            Button(onClick = {
+                                shareText(context, context.getString(R.string.app_name), bioText)
+                            }) {
+                                Text(stringResource(R.string.share_chart))
+                            }
+                        }
+                    }
+                }
+            }
 
-        Text(stringResource(R.string.planets), style = MaterialTheme.typography.titleMedium)
-        PlanetRows(result, tamil)
-
-        Text(stringResource(R.string.dasha), style = MaterialTheme.typography.titleMedium)
-        DashaSection(result, tamil)
-
-        Text(stringResource(R.string.panchangam_title), style = MaterialTheme.typography.titleMedium)
-        PanchangamSection(result, tamil)
-
-        Text(stringResource(R.string.vargas_title), style = MaterialTheme.typography.titleMedium)
-        VargaSection(result, tamil)
-
-        Text(stringResource(R.string.significators), style = MaterialTheme.typography.titleMedium)
-        SignificatorsSection(result, tamil)
-
-        Text(stringResource(R.string.aspects), style = MaterialTheme.typography.titleMedium)
-        AspectsSection(result, tamil)
-
-        Text(
-            stringResource(R.string.about_engine),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp)
-        )
+            Text(
+                stringResource(R.string.about_engine),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
     }
+}
+
+/** "GMT+05:30" for the chart's zone at the chart date. */
+private fun MetaRowOffset(result: ChartResult): String {
+    val zone = result.input.zoneId
+    val off = zone.rules.getOffset(result.input.localDateTime.atZone(zone).toInstant())
+    val offAbs = kotlin.math.abs(off.totalSeconds)
+    return "GMT%s%02d:%02d".format(
+        if (off.totalSeconds < 0) "-" else "+",
+        offAbs / 3600,
+        (offAbs % 3600) / 60
+    )
 }

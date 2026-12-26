@@ -1,5 +1,6 @@
 package com.universalrp.rpastrology.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -58,12 +59,17 @@ fun PlanetRows(result: ChartResult, tamil: Boolean) {
     // wraps mid-word (long Tamil planet/star names stay on one line).
     val tableWidth = 118.dp + 98.dp + 182.dp + 124.dp + 124.dp
     Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-        Row(Modifier.width(tableWidth).padding(vertical = 4.dp)) {
-            Text(stringResource(R.string.planet), Modifier.width(118.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, softWrap = false)
-            Text(stringResource(R.string.degree), Modifier.width(98.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, softWrap = false)
-            Text(stringResource(R.string.star), Modifier.width(182.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, softWrap = false)
-            Text(stringResource(R.string.sub_lord), Modifier.width(124.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, softWrap = false)
-            Text(stringResource(R.string.sub_sub_lord), Modifier.width(124.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, softWrap = false)
+        Row(
+            Modifier
+                .width(tableWidth)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .padding(horizontal = 6.dp, vertical = 6.dp)
+        ) {
+            Text(stringResource(R.string.planet), Modifier.width(118.dp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, maxLines = 1, softWrap = false)
+            Text(stringResource(R.string.degree), Modifier.width(98.dp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, maxLines = 1, softWrap = false)
+            Text(stringResource(R.string.star), Modifier.width(182.dp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, maxLines = 1, softWrap = false)
+            Text(stringResource(R.string.sub_lord), Modifier.width(124.dp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, maxLines = 1, softWrap = false)
+            Text(stringResource(R.string.sub_sub_lord), Modifier.width(124.dp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, maxLines = 1, softWrap = false)
         }
         HorizontalDivider(Modifier.width(tableWidth))
         result.planets.forEach { p ->
@@ -72,7 +78,8 @@ fun PlanetRows(result: ChartResult, tamil: Boolean) {
                 Text(
                     p.graha.name(tamil) + retro,
                     Modifier.width(118.dp),
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.secondary,
                     maxLines = 1,
                     softWrap = false
                 )
@@ -118,7 +125,8 @@ private fun DashaChildren(parent: Vimshottari.Period, zone: ZoneId, tamil: Boole
                 child.lord.name(tamil),
                 Modifier.weight(1f),
                 fontSize = 13.sp,
-                fontWeight = if (running) FontWeight.Bold else FontWeight.Normal
+                fontWeight = if (running) FontWeight.Bold else FontWeight.Normal,
+                color = if (running) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
             )
             Text(formatInstant(child.end, zone, tamil), fontSize = 13.sp)
         }
@@ -160,7 +168,8 @@ fun DashaSection(result: ChartResult, tamil: Boolean) {
                             bh.lord.name(tamil),
                             Modifier.weight(1f),
                             fontSize = 13.sp,
-                            fontWeight = if (runningBh) FontWeight.Bold else FontWeight.Normal
+                            fontWeight = if (runningBh) FontWeight.Bold else FontWeight.Normal,
+                            color = if (runningBh) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                         )
                         Text(formatInstant(bh.end, input.zoneId, tamil), fontSize = 13.sp)
                     }
@@ -184,6 +193,7 @@ fun DashaSection(result: ChartResult, tamil: Boolean) {
                 formatInstant(last.end, input.zoneId, tamil),
             modifier = Modifier.padding(top = 12.dp),
             fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.primary,
             style = MaterialTheme.typography.bodyMedium
         )
     }
