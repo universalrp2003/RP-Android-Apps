@@ -1,7 +1,9 @@
 package com.universalrp.rpastrology.ui
 
+import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
@@ -239,12 +241,27 @@ private fun appFieldColors() = TextFieldDefaults.colors(
 )
 
 private fun shareText(context: Context, subject: String, body: String) {
+    // Start the chooser from the Activity itself, not the configuration
+    // wrapper used for in-app language switching: some OEM launchers crash
+    // on choosers started from a wrapper context (owner report: Share and
+    // Export buttons closed the 0.3.0 candidate). Never crash on share:
+    // fall back to copying the text to the clipboard.
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_SUBJECT, subject)
         putExtra(Intent.EXTRA_TEXT, body)
     }
-    context.startActivity(Intent.createChooser(send, null))
+    val chooser = Intent.createChooser(send, subject)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    val activity = generateSequence(context) { (it as? ContextWrapper)?.baseContext }
+        .firstOrNull { it is ComponentActivity } as? ComponentActivity
+    val started = runCatching { (activity ?: context).startActivity(chooser) }.isSuccess
+    if (!started) {
+        runCatching {
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            cm?.setPrimaryClip(ClipData.newPlainText(subject, body))
+        }
+    }
 }
 
 private fun profileShareText(p: ChartProfile): String {
