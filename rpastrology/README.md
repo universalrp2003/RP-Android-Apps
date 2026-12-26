@@ -8,7 +8,7 @@ reference charts before it is shown.
   birth details are typed, picked from the built-in place atlas, pasted,
   or shared in from Google Maps.
 - **Bilingual.** Tamil-first with an instant English toggle (persisted).
-- **Status:** preview candidate 0.4.0 (not yet published). Phases 1–5 are
+- **Status:** preview candidate 0.4.0 (not yet published). Phases 1–6 are
   in (engine, multi-school tables, offline atlas, saved profiles, Maps
   coordinate paste/share, nine-tab layout, live Ruling Planets, transit
   cuspal links, and the full bilingual prediction engine). The horary
@@ -113,6 +113,17 @@ the Ghataka chakra are not yet implemented.
   and IANA timezones; search in English or Tamil, quick chips, and
   nearest-place/timezone inference for arbitrary coordinates. Pallapatti
   and Dindigul keep their exact legacy coordinates.
+- **Extended place list** (0.4.0 update, owner request): the bundled
+  `assets/places_extended.tsv` (18,227 places from GeoNames, CC BY 4.0 —
+  Indian places with population ≥ 2000 plus admin seats, world cities
+  ≥ 50000) loads lazily in the background and merges into search and
+  nearest-place results behind the curated list.
+- **Plus Codes & Maps pickup**: full and short Open Location Codes are
+  decoded (short codes resolve against the locality named in the shared
+  text, e.g. `WQ6Q+84X Jaipur`); a place name in the shared text labels
+  the spot. A "Select Place in Google Maps" button opens Maps so the
+  user can long-press the exact birth spot and Share it back — the
+  coordinates fill automatically even when numbers cannot be copied.
 - **Google Maps coordinates** (`engine/CoordinateParser.kt`) — paste or
   share `10.7236858, 77.8915704`, a `geo:` URI, a Maps URL
   (`@lat,lon`, `?q=`, `?ll=`, `%2C`) or DMS text; the latitude/longitude
@@ -148,8 +159,8 @@ the Ghataka chakra are not yet implemented.
   are separate tabs now, per spec section 4.3.
 
 Still deferred: the full Settings screen (ayanamsa/node/house-system
-options), the BTR stepping rectification loop, marriage matching
-(Porutham), the Ghataka chakra, and prediction pages in the shared PDF.
+options), the BTR stepping rectification loop, and the Ghataka chakra.
+(Marriage matching and page-wise PDF sharing landed in Phase 6 below.)
 
 ## Phase 5 (0.4.0): bilingual prediction engine (பலன்)
 
@@ -174,6 +185,39 @@ options), the BTR stepping rectification loop, marriage matching
   (`PredictionEngineTest`); scores: Marriage 57, Career 77, Education
   57, Health 100, Children 54, Property 90, Foreign 68, Wealth 100,
   Legal 100.
+
+## Phase 6 (0.4.0 candidate update): reference methods & page-wise PDF
+
+Owner-requested additions (2026-12-26), built into the same 0.4.0
+candidate before approval:
+
+- **Page-wise PDF share**: Share now exports the CURRENT page with its
+  full details — Details/Panchangam, Kundali, Bhava cusps, Cuspal links,
+  Dasha, Transit, Significators, Aspects, Prediction, and the five new
+  pages below — instead of always the same default PDF. The header
+  Share button and the per-page button both follow the selected tab.
+- **Tarabalam** (`kp/Tarabalam.kt`) — live transit Moon star counted
+  from the birth star (Janma…Atimitra with quality and meaning),
+  mirroring the reference app's analysis tab.
+- **Hora Chart** — the 24 horas from today's sunrise at the birth place
+  (12 day + 12 night), current hora highlighted; engine in
+  `PanchangamEngine.horas`.
+- **Ashtakavarga** (`kp/AshtakavargaEngine.kt`) — Sarvashtakavarga grid
+  plus the seven Bhinnashtakavargas (BPHS benefic tables; totals
+  48/49/39/54/56/52/39, SAV 337 — pinned in `TraditionalEngineTest`).
+- **Shadbala + Bhava Bala** (`kp/ShadbalaEngine.kt`) — simplified BPHS
+  sixfold strength per graha (Uchcha, Saptavarga, Kendradi, Drekkana,
+  Oja-Yugma, Dig, Kala, Cheshta; max 315 virupas) with bars, plus
+  per-bhava strength bars. Nishta/Drik follow other schools and are
+  labelled as such in the UI.
+- **Porutham** (`kp/PoruthamEngine.kt`) — the Tamil ten-porutham match
+  (Dina, Gana, Mahendra, Stree Deergha, Yoni, Rasi, Rasi Athipathi,
+  Vashya, Rajju, Vedha) with Rajju/Vedha as separate gates. Partner is
+  picked by star & Moon sign or taken from a saved profile (computed
+  live). Counts run bride → groom; the native chart is the groom side.
+- **Extended Panchangam** at birth: tithi lord, yoga lord, star lord
+  and devata, Tamil year (60-year cycle), Tamil month/season, Brahma
+  Muhurtham window and Udhayathi Nazhigai.
 
 ## License
 

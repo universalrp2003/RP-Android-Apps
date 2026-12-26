@@ -65,7 +65,9 @@ import com.universalrp.rpastrology.engine.BirthInput
 import com.universalrp.rpastrology.engine.ChartEngine
 import com.universalrp.rpastrology.engine.ChartProfile
 import com.universalrp.rpastrology.engine.ChartResult
+import android.net.Uri
 import com.universalrp.rpastrology.engine.CoordinateParser
+import com.universalrp.rpastrology.engine.LatLon
 import com.universalrp.rpastrology.engine.ProfileJson
 import com.universalrp.rpastrology.engine.ProfileStore
 import com.universalrp.rpastrology.kp.Graha
@@ -240,6 +242,26 @@ private fun appFieldColors() = TextFieldDefaults.colors(
     cursorColor = MaterialTheme.colorScheme.primary
 )
 
+/**
+ * Opens Google Maps (geo: intent) so the user can long-press the exact
+ * birth spot and Share it back into RP Astrology (coords auto-fill).
+ */
+private fun openInMaps(context: Context, query: String): Boolean {
+    val uri = if (query.isBlank()) {
+        Uri.parse("geo:0,0")
+    } else {
+        Uri.parse("geo:0,0?q=" + Uri.encode(query))
+    }
+    val activity = generateSequence(context) { (it as? ContextWrapper)?.baseContext }
+        .firstOrNull { it is ComponentActivity } as? ComponentActivity
+    val pinned = Intent(Intent.ACTION_VIEW, uri).apply {
+        setPackage("com.google.android.apps.maps")
+    }
+    if (runCatching { (activity ?: context).startActivity(pinned) }.isSuccess) return true
+    val unpinned = Intent(Intent.ACTION_VIEW, uri)
+    return runCatching { (activity ?: context).startActivity(unpinned) }.isSuccess
+}
+
 private fun shareText(context: Context, subject: String, body: String) {
     // Start the chooser from the Activity itself, not the configuration
     // wrapper used for in-app language switching: some OEM launchers crash
@@ -312,6 +334,11 @@ private fun BirthInputScreen(
     }
     var selectedPlace by remember { mutableStateOf<Place?>(null) }
     var placeQuery by remember { mutableStateOf("") }
+    var extendedTick by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) { PlaceAtlas.loadExtended(context) }
+        extendedTick++
+    }
     var pasteText by remember { mutableStateOf("") }
     var profiles by remember { mutableStateOf(store.load()) }
     var busy by remember { mutableStateOf(false) }
@@ -360,7 +387,11 @@ private fun BirthInputScreen(
             error = null
             return
         }
-        val coords = CoordinateParser.parse(trimmed)
+        val refPlace = PlaceAtlas.findByLooseName(trimmed)
+        val coords = CoordinateParser.parse(
+            trimmed,
+            refPlace?.let { LatLon(it.lat, it.lon) }
+        )
         if (coords == null) {
             error = context.getString(R.string.coords_not_found)
             message = null
@@ -370,14 +401,15 @@ private fun BirthInputScreen(
         lonText = CoordinateParser.format(coords.lon)
         val near = PlaceAtlas.nearest(coords.lat, coords.lon)
         if (near != null) {
-            placeLabel = near.name(tamil)
             zoneIdText = near.zoneId
             selectedPlace = near
         } else {
-            placeLabel = context.getString(R.string.place_custom_maps)
             zoneIdText = PlaceAtlas.inferZoneId(coords.lat, coords.lon).id
             selectedPlace = null
         }
+        placeLabel = CoordinateParser.placeNameOf(trimmed)
+            ?: near?.name(tamil)
+            ?: context.getString(R.string.place_custom_maps)
         message = "${context.getString(R.string.coords_filled)}: " +
             "${CoordinateParser.formatPair(coords)} · $placeLabel · $zoneIdText"
         error = null
@@ -448,7 +480,8 @@ private fun BirthInputScreen(
             colors = appFieldColors()
         )
         if (placeQuery.isNotBlank()) {
-            PlaceAtlas.search(placeQuery, limit = 6).forEach { place ->
+            remember(placeQuery, extendedTick) { PlaceAtlas.search(placeQuery, limit = 10) }
+                .forEach { place ->
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -567,6 +600,27 @@ private fun BirthInputScreen(
         }
         Text(
             stringResource(R.string.maps_share_hint),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelSmall
+        )
+        OutlinedButton(
+            onClick = {
+                val query = placeLabel.ifBlank {
+                    val la = latText.toDoubleOrNull()
+                    val lo = lonText.toDoubleOrNull()
+                    if (la != null && lo != null) "$latText,$lonText" else ""
+                }
+                if (!openInMaps(context, query)) {
+                    error = context.getString(R.string.maps_not_found)
+                    message = null
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(stringResource(R.string.maps_open_button))
+        }
+        Text(
+            stringResource(R.string.maps_pick_hint),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.labelSmall
         )
@@ -782,6 +836,9 @@ private fun MetaRow(label: String, value: String) {
 private fun ChartResultScreen(result: ChartResult, tamil: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
     var tab by remember { mutableStateOf(0) }
+    var poruthamStar by remember { mutableStateOf(-1) }
+    var poruthamSign by remember { mutableStateOf(-1) }
+    val scope = rememberCoroutineScope()
 
     val tabLabels = listOf(
         stringResource(R.string.tab_details),
@@ -792,7 +849,12 @@ private fun ChartResultScreen(result: ChartResult, tamil: Boolean, onBack: () ->
         stringResource(R.string.tab_transit),
         stringResource(R.string.significators),
         stringResource(R.string.aspects),
-        stringResource(R.string.tab_prediction)
+        stringResource(R.string.tab_prediction),
+        stringResource(R.string.tab_tarabalam),
+        stringResource(R.string.tab_hora),
+        stringResource(R.string.tab_ashtakavarga),
+        stringResource(R.string.tab_shadbala),
+        stringResource(R.string.tab_porutham)
     )
 
     val input = result.input
@@ -819,6 +881,16 @@ private fun ChartResultScreen(result: ChartResult, tamil: Boolean, onBack: () ->
         )
     }
 
+    fun shareCurrentPage() {
+        val page = pageForTab(tab)
+        scope.launch {
+            val file = withContext(Dispatchers.IO) {
+                createPagePdf(context, input, result, tamil, page, poruthamStar, poruthamSign)
+            }
+            sharePdfFile(context, context.getString(R.string.app_name), file, bioText)
+        }
+    }
+
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 8.dp)) {
             TextButton(onClick = onBack) { Text("←") }
@@ -835,14 +907,7 @@ private fun ChartResultScreen(result: ChartResult, tamil: Boolean, onBack: () ->
                 )
             }
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = {
-                sharePdfFile(
-                    context,
-                    context.getString(R.string.app_name),
-                    createHoroscopePdf(context, input, result, tamil),
-                    bioText
-                )
-            }) {
+            TextButton(onClick = { shareCurrentPage() }) {
                 Text(stringResource(R.string.share_chart))
             }
         }
@@ -944,20 +1009,37 @@ private fun ChartResultScreen(result: ChartResult, tamil: Boolean, onBack: () ->
                     SectionHeader(stringResource(R.string.aspects))
                     AspectsSection(result, tamil)
                 }
-                else -> {
+                8 -> {
                     SectionHeader(stringResource(R.string.tab_prediction))
                     PredictionSection(result, tamil)
-                    Button(onClick = {
-                        sharePdfFile(
-                            context,
-                            context.getString(R.string.app_name),
-                            createHoroscopePdf(context, input, result, tamil),
-                            bioText
-                        )
-                    }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.share_chart))
+                }
+                9 -> {
+                    SectionHeader(stringResource(R.string.tab_tarabalam))
+                    TarabalamSection(result, tamil)
+                }
+                10 -> {
+                    SectionHeader(stringResource(R.string.tab_hora))
+                    HoraSection(result, tamil)
+                }
+                11 -> {
+                    SectionHeader(stringResource(R.string.tab_ashtakavarga))
+                    AshtakavargaSection(result, tamil)
+                }
+                12 -> {
+                    SectionHeader(stringResource(R.string.tab_shadbala))
+                    ShadbalaSection(result, tamil)
+                }
+                else -> {
+                    SectionHeader(stringResource(R.string.tab_porutham))
+                    PoruthamSection(result, tamil) { star, sign ->
+                        poruthamStar = star
+                        poruthamSign = sign
                     }
                 }
+            }
+
+            Button(onClick = { shareCurrentPage() }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.share_page))
             }
 
             Text(

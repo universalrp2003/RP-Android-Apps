@@ -459,20 +459,20 @@ fun AspectsSection(result: ChartResult, tamil: Boolean) {
 
 // ---------- Panchangam at birth ----------
 
-private data class DaySunTimes(
+internal data class DaySunTimes(
     val prevSunset: Instant?,
     val sunrise: Instant?,
     val sunset: Instant?,
     val nextSunrise: Instant?
 )
 
-private fun jdToInstant(jd: Double): Instant? =
+internal fun jdToInstant(jd: Double): Instant? =
     if (jd > 0.0) Instant.ofEpochMilli(Math.round((jd - 2440587.5) * 86_400_000.0)) else null
 
-private fun instantToJd(instant: Instant): Double = instant.toEpochMilli() / 86_400_000.0 + 2440587.5
+internal fun instantToJd(instant: Instant): Double = instant.toEpochMilli() / 86_400_000.0 + 2440587.5
 
 @Composable
-private fun rememberSunTimes(result: ChartResult): DaySunTimes? {
+internal fun rememberSunTimes(result: ChartResult): DaySunTimes? {
     val context = LocalContext.current
     var times by remember(result) { mutableStateOf<DaySunTimes?>(null) }
     LaunchedEffect(result) {
@@ -553,11 +553,30 @@ fun PanchangamSection(result: ChartResult, tamil: Boolean) {
         PanchRow(stringResource(R.string.weekday), weekdayName(localDate.dayOfWeek, tamil))
         val paksha = if (tithi.waxing) stringResource(R.string.paksha_waxing) else stringResource(R.string.paksha_waning)
         PanchRow(stringResource(R.string.tithi), "${PanchangamEngine.tithiName(tithi, tamil)} · $paksha")
-        PanchRow(stringResource(R.string.yoga_s), PanchangamEngine.yogaName(yoga, tamil))
+        PanchRow(stringResource(R.string.tithi_lord), PanchangamEngine.tithiLord(tithi.index).name(tamil))
+        PanchRow(
+            stringResource(R.string.yoga_s),
+            PanchangamEngine.yogaName(yoga, tamil) + " · " + PanchangamEngine.yogaLord(yoga).name(tamil)
+        )
         PanchRow(stringResource(R.string.karana), PanchangamEngine.karanaName(karana, tamil))
         PanchRow(
             stringResource(R.string.star),
             "${Names.star(moon.starIndex, tamil)}-${moon.pada}"
+        )
+        PanchRow(stringResource(R.string.star_lord), moon.starLord.name(tamil))
+        PanchRow(
+            stringResource(R.string.nakshatra_devata),
+            PanchangamEngine.nakshatraDevataName(moon.starIndex, tamil)
+        )
+        PanchRow(
+            stringResource(R.string.tamil_year),
+            PanchangamEngine.tamilYearName(localDate, tamil)
+        )
+        val sunSign = result.planet(Graha.SUN).signIndex
+        PanchRow(
+            stringResource(R.string.tamil_month),
+            PanchangamEngine.tamilMonthName(sunSign, tamil) + " · " +
+                stringResource(R.string.season) + ": " + PanchangamEngine.seasonName(sunSign, tamil)
         )
 
         val sr = times?.sunrise
@@ -566,6 +585,19 @@ fun PanchangamSection(result: ChartResult, tamil: Boolean) {
         if (times != null) {
             PanchRow(stringResource(R.string.sunrise), fmtTime(sr))
             PanchRow(stringResource(R.string.sunset), fmtTime(ss))
+            if (sr != null && ss != null && !birth.isBefore(sr)) {
+                PanchRow(
+                    stringResource(R.string.brahma_muhurtham),
+                    "${fmtTime(sr.minusSeconds(96 * 60))}–${fmtTime(sr.minusSeconds(48 * 60))}"
+                )
+                if (!birth.isAfter(ss)) {
+                    val nazhigai = (birth.toEpochMilli() - sr.toEpochMilli()) / 1_440_000.0
+                    PanchRow(
+                        stringResource(R.string.udhayathi_nazhigai),
+                        "%.2f".format(nazhigai)
+                    )
+                }
+            }
             if (sr != null && ss != null && nsr != null && !birth.isBefore(sr)) {
                 val hora = PanchangamEngine.horaLordAt(sr, ss, nsr, birth, localDate.dayOfWeek)
                 PanchRow(stringResource(R.string.hora_lord), hora.name(tamil))

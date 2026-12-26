@@ -1,5 +1,6 @@
 package com.universalrp.rpastrology.kp
 
+import android.content.Context
 import java.time.ZoneId
 import java.util.Locale
 import kotlin.math.abs
@@ -266,20 +267,80 @@ object PlaceAtlas {
     )
 
     /** Places whose English or Tamil name contains [query] (case-insensitive). */
+    @Volatile
+    private var extendedPlaces: List<Place> = emptyList()
+
+    @Volatile
+    var extendedLoaded: Boolean = false
+        private set
+
+    /**
+     * Loads the bundled extended place list (assets/places_extended.tsv,
+     * GeoNames data, CC BY 4.0: Indian populated places with population
+     * >= 2000 plus all admin seats, and world cities >= 50000; ~18k rows).
+     * Call once from a background thread; search/nearest merge results
+     * after the curated Tamil-named list. No-op when already loaded or
+     * when the asset is missing (offline curated list still works).
+     */
+    fun loadExtended(context: Context) {
+        if (extendedLoaded) return
+        synchronized(this) {
+            if (extendedLoaded) return
+            val loaded = mutableListOf<Place>()
+            runCatching {
+                context.assets.open("places_extended.tsv").bufferedReader().useLines { lines ->
+                    for (line in lines) {
+                        val parts = line.split('\t')
+                        if (parts.size < 4) continue
+                        val lat = parts[1].toDoubleOrNull() ?: continue
+                        val lon = parts[2].toDoubleOrNull() ?: continue
+                        val zone = if (parts[3] == "IN") "Asia/Kolkata" else inferZoneId(lat, lon).id
+                        loaded += Place(parts[0], parts[0], lat, lon, zone)
+                    }
+                }
+            }
+            extendedPlaces = loaded
+            extendedLoaded = true
+        }
+    }
+
     fun search(query: String, limit: Int = 8): List<Place> {
         val q = query.trim().lowercase(Locale.ROOT)
         if (q.isEmpty()) return emptyList()
-        val hits = PLACES.filter {
-            it.nameEn.lowercase(Locale.ROOT).contains(q) || it.nameTa.contains(q)
+        fun tier(places: List<Place>): List<Place> {
+            val hits = places.filter {
+                it.nameEn.lowercase(Locale.ROOT).contains(q) || it.nameTa.contains(q)
+            }
+            val starts = hits.filter {
+                it.nameEn.lowercase(Locale.ROOT).startsWith(q) || it.nameTa.startsWith(q)
+            }
+            return starts + hits.filter { it !in starts }
         }
-        val starts = hits.filter {
-            it.nameEn.lowercase(Locale.ROOT).startsWith(q) || it.nameTa.startsWith(q)
-        }
-        val rest = hits.filter { it !in starts }
-        return (starts + rest).take(limit)
+        val curatedNames = PLACES.map { it.nameEn.lowercase(Locale.ROOT) }.toSet()
+        val extended = extendedPlaces.filter { it.nameEn.lowercase(Locale.ROOT) !in curatedNames }
+        return (tier(PLACES) + tier(extended)).take(limit)
     }
 
-    fun byNameEn(nameEn: String): Place? = PLACES.firstOrNull { it.nameEn == nameEn }
+    fun byNameEn(nameEn: String): Place? =
+        PLACES.firstOrNull { it.nameEn == nameEn }
+            ?: extendedPlaces.firstOrNull { it.nameEn.equals(nameEn, ignoreCase = true) }
+
+    /**
+     * Finds an atlas place whose English or Tamil name appears inside
+     * [text] — used to resolve short Plus Codes against their locality
+     * (e.g. "WQ6Q+84X Jaipur, Rajasthan") and to label shared places.
+     * Curated list wins; longest matching name wins within a tier.
+     */
+    fun findByLooseName(text: String): Place? {
+        val lower = text.lowercase(Locale.ROOT)
+        fun longestMatch(places: List<Place>): Place? = places
+            .filter {
+                it.nameTa in text ||
+                    (it.nameEn.length >= 4 && lower.contains(it.nameEn.lowercase(Locale.ROOT)))
+            }
+            .maxByOrNull { it.nameEn.length }
+        return longestMatch(PLACES) ?: if (extendedLoaded) longestMatch(extendedPlaces) else null
+    }
 
     private fun degDistance(lat: Double, lon: Double, place: Place): Double {
         val dy = lat - place.lat
@@ -301,8 +362,30 @@ object PlaceAtlas {
     }
 
     /** Closest atlas place within [maxDeg] degrees (approx), or null. */
-    fun nearest(lat: Double, lon: Double, maxDeg: Double = 0.75): Place? =
-        nearestRaw(lat, lon)?.takeIf { it.second <= maxDeg }?.first
+    fun nearest(lat: Double, lon: Double, maxDeg: Double = 0.75): Place? {
+        val curated = nearestRaw(lat, lon)
+        val extended = if (extendedLoaded) nearestExtendedRaw(lat, lon) else null
+        val best = when {
+            curated == null -> extended
+            extended == null -> curated
+            extended.second < curated.second -> extended
+            else -> curated
+        }
+        return best?.takeIf { it.second <= maxDeg }?.first
+    }
+
+    private fun nearestExtendedRaw(lat: Double, lon: Double): Pair<Place, Double>? {
+        var best: Place? = null
+        var bestDist = Double.MAX_VALUE
+        for (place in extendedPlaces) {
+            val d = degDistance(lat, lon, place)
+            if (d < bestDist) {
+                bestDist = d
+                best = place
+            }
+        }
+        return best?.let { it to bestDist }
+    }
 
     /**
      * Timezone for arbitrary coordinates: the nearest atlas place's zone

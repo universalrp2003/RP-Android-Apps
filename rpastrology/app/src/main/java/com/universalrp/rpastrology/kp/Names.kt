@@ -69,4 +69,26 @@ object Names {
         Graha.MARS, Graha.VENUS, Graha.MERCURY, Graha.MOON, Graha.SUN, Graha.MERCURY,
         Graha.VENUS, Graha.MARS, Graha.JUPITER, Graha.SATURN, Graha.SATURN, Graha.JUPITER
     )
+
+    /** Natural (naisaargika) friends among the seven grahas (Parashari). */
+    val FRIENDS: Map<Graha, Set<Graha>> = mapOf(
+        Graha.SUN to setOf(Graha.MOON, Graha.MARS, Graha.JUPITER),
+        Graha.MOON to setOf(Graha.SUN, Graha.MERCURY),
+        Graha.MARS to setOf(Graha.SUN, Graha.MOON, Graha.JUPITER),
+        Graha.MERCURY to setOf(Graha.SUN, Graha.VENUS),
+        Graha.JUPITER to setOf(Graha.SUN, Graha.MOON, Graha.MARS, Graha.VENUS),
+        Graha.VENUS to setOf(Graha.MERCURY, Graha.SATURN),
+        Graha.SATURN to setOf(Graha.MERCURY, Graha.VENUS)
+    )
+
+    /** Natural enemies among the seven grahas (Parashari). */
+    val ENEMIES: Map<Graha, Set<Graha>> = mapOf(
+        Graha.SUN to setOf(Graha.VENUS, Graha.SATURN),
+        Graha.MOON to emptySet(),
+        Graha.MARS to setOf(Graha.MERCURY),
+        Graha.MERCURY to setOf(Graha.MOON),
+        Graha.JUPITER to setOf(Graha.MERCURY, Graha.VENUS),
+        Graha.VENUS to setOf(Graha.SUN, Graha.MOON),
+        Graha.SATURN to setOf(Graha.SUN, Graha.MOON, Graha.MARS)
+    )
 }

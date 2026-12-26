@@ -441,3 +441,616 @@ fun sharePdfFile(context: Context, subject: String, file: File, fallbackText: St
         }
     }
 }
+
+// ---------------------------------------------------------------------
+// Page-specific PDF: the Share button exports the CURRENT page with
+// its full details (requested 2026-12-26). Call from a background
+// thread: transit/hora pages use the native ephemeris.
+// ---------------------------------------------------------------------
+
+/** One app page (tab) that can be exported as its own PDF. */
+enum class PdfPage(val en: String, val ta: String) {
+    DETAILS("Details & Panchangam", "விவரங்கள் & பஞ்சாங்கம்"),
+    KUNDALI("Kundali & Graha Positions", "குண்டலி & கிரக நிலைகள்"),
+    BHAVA("Bhava Chart (Cusps)", "பாவ கட்டம் (முனைகள்)"),
+    CUSPAL("Cuspal Links", "முனை இணைப்புகள்"),
+    DASHA("Vimshottari Dasha", "விம்சோத்தரி தசா"),
+    TRANSIT("Transit Cuspal Links", "கோசார முனை இணைப்புகள்"),
+    SIGNIFICATORS("Significators", "காரகர்கள்"),
+    ASPECTS("Aspects", "அம்சங்கள்"),
+    PREDICTION("Prediction (KP)", "பலன் (KP)"),
+    TARABALAM("Tarabalam", "தாராபலம்"),
+    HORA("Hora Chart", "ஹோரா கட்டம்"),
+    ASHTAKAVARGA("Ashtakavarga", "அஷ்டகவர்கம்"),
+    SHADBALA("Shadbala & Bhava Bala", "ஷட்பலம் & பாவ பலம்"),
+    PORUTHAM("Porutham Match", "பொருத்தம்");
+
+    fun title(tamil: Boolean): String = if (tamil) ta else en
+}
+
+/** Tab index in ChartResultScreen -> exported page. */
+fun pageForTab(tab: Int): PdfPage = when (tab) {
+    1 -> PdfPage.KUNDALI
+    2 -> PdfPage.BHAVA
+    3 -> PdfPage.CUSPAL
+    4 -> PdfPage.DASHA
+    5 -> PdfPage.TRANSIT
+    6 -> PdfPage.SIGNIFICATORS
+    7 -> PdfPage.ASPECTS
+    8 -> PdfPage.PREDICTION
+    9 -> PdfPage.TARABALAM
+    10 -> PdfPage.HORA
+    11 -> PdfPage.ASHTAKAVARGA
+    12 -> PdfPage.SHADBALA
+    13 -> PdfPage.PORUTHAM
+    else -> PdfPage.DETAILS
+}
+
+/**
+ * Full-details PDF of a single page. [partnerStar]/[partnerSign] are the
+ * Porutham partner's Moon star/sign (0-based, -1 = not selected).
+ */
+fun createPagePdf(
+    context: Context,
+    input: BirthInput,
+    result: ChartResult,
+    tamil: Boolean,
+    page: PdfPage,
+    partnerStar: Int = -1,
+    partnerSign: Int = -1
+): File {
+    val file = pdfFile(context, "RP_${page.name}_${input.name.ifBlank { "Chart" }}")
+    val w = PdfWriter()
+    val zone = input.zoneId
+    val ascSign = com.universalrp.rpastrology.kp.Nakshatra.signIndexOf(result.ascendantSidereal)
+    val moon = result.moon
+    val weekday = input.localDateTime.dayOfWeek.getDisplayName(
+        TextStyle.FULL, Locale(if (tamil) "ta" else "en")
+    )
+    val placeName = PlaceAtlas.nearest(input.latitudeDeg, input.longitudeDeg)?.name(tamil) ?: "—"
+
+    w.title(L(tamil, "RP Astrology", "ஆர்.பி. ஜோதிடம்"))
+    w.subtitle(L(tamil, "Horoscope · KP System", "ஜாதகம் · KP முறை"))
+    w.nameLine(input.name.ifBlank { formatLocalInput(input.localDateTime, tamil) })
+    w.section(page.title(tamil))
+    w.birthSection(
+        tamil = tamil,
+        name = input.name,
+        dateTime = formatLocalInput(input.localDateTime, tamil),
+        weekday = weekday,
+        place = placeName,
+        latLon = "${CoordinateParser.format(input.latitudeDeg)}, " +
+            CoordinateParser.format(input.longitudeDeg),
+        zone = zone.id,
+        mapsLink = "google.com/maps?q=" +
+            CoordinateParser.format(input.latitudeDeg) + "," +
+            CoordinateParser.format(input.longitudeDeg)
+    )
+
+    val sunSid = result.planet(com.universalrp.rpastrology.kp.Graha.SUN).siderealLon
+    when (page) {
+        PdfPage.DETAILS -> {
+            val (balY, balM, balD) = Vimshottari.splitDays(result.dashaBalanceDays)
+            w.section(L(tamil, "Key Points", "முக்கிய குறிப்புகள்"))
+            w.row(
+                L(tamil, "Lagna", "லக்னம்"),
+                "${Names.sign(ascSign, tamil)} ${AstroMath.formatInSign(result.ascendantSidereal)}" +
+                    " · ${Names.star(com.universalrp.rpastrology.kp.Nakshatra.starIndexOf(result.ascendantSidereal), tamil)}-" +
+                    "${com.universalrp.rpastrology.kp.Nakshatra.padaOf(result.ascendantSidereal)}"
+            )
+            w.row(
+                L(tamil, "Moon", "சந்திரன்"),
+                "${Names.sign(moon.signIndex, tamil)} ${AstroMath.formatInSign(moon.siderealLon)}" +
+                    " · ${Names.star(moon.starIndex, tamil)}-${moon.pada}"
+            )
+            w.row(L(tamil, "Dasha Balance", "தசா இருப்பு"),
+                "${result.dashaBalanceLord.name(tamil)} — ${balY}y ${balM}m ${balD}d")
+            val tithi = PanchangamEngine.tithi(sunSid, moon.siderealLon)
+            val sunSign = com.universalrp.rpastrology.kp.Nakshatra.signIndexOf(sunSid)
+            val times = sunTimesForDay(context, input.localDateTime.toLocalDate(), zone,
+                input.latitudeDeg, input.longitudeDeg)
+            w.section(L(tamil, "Panchangam (at birth)", "பஞ்சாங்கம் (பிறப்பில்)"))
+            w.row(L(tamil, "Weekday", "வாரம்"), weekday)
+            w.row(L(tamil, "Tithi", "திதி"),
+                PanchangamEngine.tithiName(tithi, tamil) + " · " +
+                    if (tithi.waxing) L(tamil, "Shukla Paksha", "வளர்பிறை")
+                    else L(tamil, "Krishna Paksha", "தேய்பிறை"))
+            w.row(L(tamil, "Tithi lord", "திதி அதிபதி"),
+                PanchangamEngine.tithiLord(tithi.index).name(tamil))
+            w.row(L(tamil, "Yoga", "யோகம்"),
+                PanchangamEngine.yogaName(PanchangamEngine.yogaIndex(sunSid, moon.siderealLon), tamil) +
+                    " · " + PanchangamEngine.yogaLord(
+                        PanchangamEngine.yogaIndex(sunSid, moon.siderealLon)).name(tamil))
+            w.row(L(tamil, "Karana", "கரணம்"),
+                PanchangamEngine.karanaName(PanchangamEngine.karanaIndex(sunSid, moon.siderealLon), tamil))
+            w.row(L(tamil, "Star", "நட்சத்திரம்"), "${Names.star(moon.starIndex, tamil)}-${moon.pada}")
+            w.row(L(tamil, "Star lord", "நட்சத்திர அதிபதி"), moon.starLord.name(tamil))
+            w.row(L(tamil, "Star devata", "நட்சத்திர தேவதை"),
+                PanchangamEngine.nakshatraDevataName(moon.starIndex, tamil))
+            w.row(L(tamil, "Tamil year", "தமிழ் வருடம்"),
+                PanchangamEngine.tamilYearName(input.localDateTime.toLocalDate(), tamil))
+            w.row(L(tamil, "Tamil month", "தமிழ் மாதம்"),
+                PanchangamEngine.tamilMonthName(sunSign, tamil) + " · " +
+                    PanchangamEngine.seasonName(sunSign, tamil) + " · " +
+                    PanchangamEngine.monthTatwa(sunSign).name(tamil))
+            val sr = times.sunrise
+            val ss = times.sunset
+            val nsr = times.nextSunrise
+            if (sr != null && ss != null && nsr != null) {
+                val birth = input.localDateTime.atZone(zone).toInstant()
+                val wd = sr.atZone(zone).dayOfWeek
+                if (!birth.isBefore(sr)) {
+                    w.row(L(tamil, "Sunrise / Sunset", "சூரிய உதயம்/மறைவு"),
+                        "${formatInstant(sr, zone, tamil)} / ${formatInstant(ss, zone, tamil)}")
+                    w.row(L(tamil, "Hora lord", "ஹோரா அதிபதி"),
+                        PanchangamEngine.horaLordAt(sr, ss, nsr, birth, wd).name(tamil))
+                    val rk = PanchangamEngine.kalamWindow(
+                        PanchangamEngine.KalamKind.RAHU_KALAM, wd, sr, ss)
+                    val yg = PanchangamEngine.kalamWindow(
+                        PanchangamEngine.KalamKind.YAMAGANDAM, wd, sr, ss)
+                    val gl = PanchangamEngine.kalamWindow(
+                        PanchangamEngine.KalamKind.GULIKAI, wd, sr, ss)
+                    w.row(L(tamil, "Rahu Kalam", "ராகு காலம்"),
+                        "${formatInstant(rk.first, zone, tamil)}–${formatInstant(rk.second, zone, tamil)}")
+                    w.row(L(tamil, "Yamagandam", "எமகண்டம்"),
+                        "${formatInstant(yg.first, zone, tamil)}–${formatInstant(yg.second, zone, tamil)}")
+                    w.row(L(tamil, "Gulikai", "குளிகை"),
+                        "${formatInstant(gl.first, zone, tamil)}–${formatInstant(gl.second, zone, tamil)}")
+                    val bmStart = sr.minusSeconds(96 * 60)
+                    val bmEnd = sr.minusSeconds(48 * 60)
+                    w.row(L(tamil, "Brahma Muhurtham", "பிரம்ம முகூர்த்தம்"),
+                        "${formatInstant(bmStart, zone, tamil)}–${formatInstant(bmEnd, zone, tamil)}")
+                    if (!birth.isAfter(ss)) {
+                        val nazhigai = (birth.toEpochMilli() - sr.toEpochMilli()) / 1_440_000.0
+                        w.row(L(tamil, "Udhayathi Nazhigai", "உதயாதி நாழிகை"),
+                            "%.2f".format(nazhigai))
+                    }
+                }
+            }
+            val avk = PanchangamEngine.avkahada(moon.signIndex, moon.starIndex)
+            w.section(L(tamil, "Avkahada Basics", "அவகஹட அடிப்படைகள்"))
+            w.row(L(tamil, "Varna", "வர்ணம்"), avk.varna.name(tamil))
+            w.row(L(tamil, "Tatwa", "தத்துவம்"), avk.tatwa.name(tamil))
+            w.row(L(tamil, "Nadi", "நாடி"), avk.nadi.name(tamil))
+            w.row(L(tamil, "Gana", "கணம்"), avk.gana.name(tamil))
+        }
+
+        PdfPage.KUNDALI -> {
+            w.section(L(tamil, "Graha Positions", "கிரக நிலைகள்"))
+            grahaTable(w, result, tamil)
+            w.section(L(tamil, "Navamsa (D9) Signs", "நவாம்ச (D9) ராசிகள்"))
+            grahaTableHeader(w, tamil)
+            result.planets.forEachIndexed { i, p ->
+                val d9Sign = com.universalrp.rpastrology.kp.Vargas.signOf(p.siderealLon, 9)
+                w.tableRow(
+                    listOf(
+                        48f to p.graha.name(tamil) + if (p.retrograde) " (R)" else "",
+                        176f to Names.sign(d9Sign, tamil),
+                        288f to AstroMath.formatInSign(d9Sign * 30.0 +
+                            com.universalrp.rpastrology.kp.Vargas.degreeInVargaSign(p.siderealLon, 9)),
+                        395f to p.starLord.name(tamil),
+                        492f to ""
+                    ),
+                    zebra = i % 2 == 1
+                )
+            }
+        }
+
+        PdfPage.BHAVA -> {
+            w.section(L(tamil, "Bhava Cusps", "பாவ முனைகள்"))
+            w.tableHeader(listOf(
+                48f to L(tamil, "Bhava", "பாவம்"),
+                100f to L(tamil, "Sign", "ராசி"),
+                205f to L(tamil, "Degree", "பாகை"),
+                305f to L(tamil, "Star-Pada", "நட்சத்திரம்-பாதம்"),
+                430f to L(tamil, "Lord", "அதிபதி"),
+                492f to L(tamil, "Sub", "சப்")
+            ))
+            for (h in 1..12) {
+                val cusp = result.cuspsSidereal[h - 1]
+                val signIdx = com.universalrp.rpastrology.kp.Nakshatra.signIndexOf(cusp)
+                val starIdx = com.universalrp.rpastrology.kp.Nakshatra.starIndexOf(cusp)
+                val sub = com.universalrp.rpastrology.kp.SubLordTable.subLordOf(cusp).lord
+                w.tableRow(
+                    listOf(
+                        48f to h.toString(),
+                        100f to Names.sign(signIdx, tamil),
+                        205f to AstroMath.formatInSign(cusp),
+                        305f to "${Names.star(starIdx, tamil)}-${com.universalrp.rpastrology.kp.Nakshatra.padaOf(cusp)}",
+                        430f to Names.SIGN_LORDS[signIdx].name(tamil),
+                        492f to sub.name(tamil)
+                    ),
+                    zebra = h % 2 == 0
+                )
+            }
+        }
+
+        PdfPage.CUSPAL -> {
+            w.section(L(tamil, "Cuspal (Sub Lord) Links", "முனை (சப்) இணைப்புகள்"))
+            w.tableHeader(listOf(
+                48f to L(tamil, "Bhava", "பாவம்"),
+                100f to L(tamil, "Sub Lord (A)", "சப் (A)"),
+                195f to L(tamil, "A's Star Lord", "A நட்சத்திர அதிபதி"),
+                315f to L(tamil, "A's Sub Lord", "A சப்"),
+                410f to L(tamil, "Effective links", "பயன் இணைப்புகள்")
+            ))
+            com.universalrp.rpastrology.kp.KpSignificatorEngine.cuspLinks(result)
+                .forEachIndexed { i, link ->
+                    w.tableRow(
+                        listOf(
+                            48f to link.house.toString(),
+                            100f to link.subLordA.name(tamil),
+                            195f to link.aStarLord.name(tamil),
+                            315f to link.aSubLord.name(tamil),
+                            410f to link.effectiveLinks.joinToString(", ")
+                        ),
+                        zebra = i % 2 == 1
+                    )
+                }
+        }
+
+        PdfPage.DASHA -> {
+            val birthInstant = input.localDateTime.atZone(zone).toInstant()
+            val chain = Vimshottari.runningChain(birthInstant, moon.siderealLon, java.time.Instant.now())
+            if (chain.isNotEmpty()) {
+                w.section(L(tamil, "Running Periods (now)", "நடக்கும் காலங்கள் (தற்போது)"))
+                chain.forEach { per ->
+                    w.row(
+                        per.lord.name(tamil),
+                        "${formatInstant(per.start, zone, tamil)} – ${formatInstant(per.end, zone, tamil)}"
+                    )
+                }
+            }
+            val periods = Vimshottari.mahadashas(birthInstant, moon.siderealLon, count = 9)
+            w.section(L(tamil, "Vimshottari Mahadashas", "விம்சோத்தரி மகாதசைகள்"))
+            w.tableHeader(listOf(
+                48f to L(tamil, "Lord", "அதிபதி"),
+                176f to L(tamil, "From", "தொடக்கம்"),
+                356f to L(tamil, "To", "முடிவு")
+            ))
+            periods.forEachIndexed { i, per ->
+                w.tableRow(
+                    listOf(
+                        48f to per.lord.name(tamil),
+                        176f to formatInstant(per.start, zone, tamil),
+                        356f to formatInstant(per.end, zone, tamil)
+                    ),
+                    zebra = i % 2 == 1
+                )
+            }
+        }
+
+        PdfPage.TRANSIT -> {
+            val transit = com.universalrp.rpastrology.engine.ChartEngine.calculate(
+                context, input.copy(localDateTime = java.time.LocalDateTime.now(zone))
+            )
+            w.row(L(tamil, "Transit at", "கோசார நேரம்"),
+                formatLocalInput(java.time.LocalDateTime.now(zone), tamil))
+            w.section(L(tamil, "Transit Planets vs Natal Bhava", "கோசார கிரகங்கள் vs ஜன்ம பாவம்"))
+            w.tableHeader(listOf(
+                48f to L(tamil, "Graha", "கிரகம்"),
+                110f to L(tamil, "Sign", "ராசி"),
+                200f to L(tamil, "Degree", "பாகை"),
+                275f to L(tamil, "Star-Pada", "நட்சத்திரம்-பாதம்"),
+                375f to L(tamil, "Natal Bhava", "ஜன்ம பாவம்"),
+                460f to L(tamil, "Links", "இணைப்புகள்")
+            ))
+            val links = com.universalrp.rpastrology.kp.KpSignificatorEngine
+                .planetLinks(transit).associateBy { it.planet }
+            transit.planets.forEachIndexed { i, p ->
+                val natalHouse = com.universalrp.rpastrology.kp.KpSignificatorEngine
+                    .cuspHouseOf(result, p.siderealLon)
+                w.tableRow(
+                    listOf(
+                        48f to p.graha.name(tamil) + if (p.retrograde) " (R)" else "",
+                        110f to Names.sign(p.signIndex, tamil),
+                        200f to AstroMath.formatInSign(p.siderealLon),
+                        275f to "${Names.star(p.starIndex, tamil)}-${p.pada}",
+                        375f to natalHouse.toString(),
+                        460f to (links[p.graha]?.effectiveLinks?.joinToString(", ") ?: "")
+                    ),
+                    zebra = i % 2 == 1
+                )
+            }
+        }
+
+        PdfPage.SIGNIFICATORS -> {
+            w.section(L(tamil, "Significators A-D per Graha", "கிரகம் வாரியாக A-D காரகர்கள்"))
+            w.tableHeader(listOf(
+                48f to L(tamil, "Graha", "கிரகம்"),
+                150f to "A",
+                255f to "B",
+                360f to "C",
+                465f to "D"
+            ))
+            val houseSigs = com.universalrp.rpastrology.kp.KpSignificatorEngine.houseSignificators(result)
+            com.universalrp.rpastrology.kp.KpSignificatorEngine.GRAHA_ORDER.forEachIndexed { i, graha ->
+                fun houses(level: (com.universalrp.rpastrology.kp.KpSignificatorEngine.HouseSignificators) -> List<com.universalrp.rpastrology.kp.Graha>): String =
+                    houseSigs.filter { graha in level(it) }
+                        .joinToString(", ") { it.house.toString() }.ifBlank { "–" }
+                w.tableRow(
+                    listOf(
+                        48f to graha.name(tamil),
+                        150f to houses { it.levelA },
+                        255f to houses { it.levelB },
+                        360f to houses { it.levelC },
+                        465f to houses { it.levelD }
+                    ),
+                    zebra = i % 2 == 1
+                )
+            }
+        }
+
+        PdfPage.ASPECTS -> {
+            w.section(L(tamil, "Planet-Planet Aspects", "கிரக-கிரக அம்சங்கள்"))
+            w.tableHeader(listOf(
+                48f to L(tamil, "Pair", "ஜோடி"),
+                220f to L(tamil, "Aspect", "அம்சம்"),
+                330f to L(tamil, "Orb", "விலகல்"),
+                420f to L(tamil, "Weight", "எடை")
+            ))
+            com.universalrp.rpastrology.kp.KpAspectEngine.planetPairs(result)
+                .forEachIndexed { i, pa ->
+                    w.tableRow(
+                        listOf(
+                            48f to "${pa.a.name(tamil)} – ${pa.b.name(tamil)}",
+                            220f to pa.hit.def.short(tamil),
+                            330f to "%.2f°".format(pa.hit.orbDeg),
+                            420f to "%.2f".format(pa.hit.weight)
+                        ),
+                        zebra = i % 2 == 1
+                    )
+                }
+            w.section(L(tamil, "Planet-Cusp Aspects", "கிரக-முனை அம்சங்கள்"))
+            w.tableHeader(listOf(
+                48f to L(tamil, "Graha", "கிரகம்"),
+                150f to L(tamil, "Bhava", "பாவம்"),
+                230f to L(tamil, "Aspect", "அம்சம்"),
+                340f to L(tamil, "Orb", "விலகல்"),
+                430f to L(tamil, "Weight", "எடை")
+            ))
+            com.universalrp.rpastrology.kp.KpAspectEngine.planetCusps(result)
+                .forEachIndexed { i, ca ->
+                    w.tableRow(
+                        listOf(
+                            48f to ca.planet.name(tamil),
+                            150f to ca.house.toString(),
+                            230f to ca.hit.def.short(tamil),
+                            340f to "%.2f°".format(ca.hit.orbDeg),
+                            430f to "%.2f".format(ca.hit.weight)
+                        ),
+                        zebra = i % 2 == 1
+                    )
+                }
+        }
+
+        PdfPage.PREDICTION -> {
+            val report = com.universalrp.rpastrology.kp.KpPredictionEngine.predict(result)
+            report.timing?.let { timing ->
+                w.section(L(tamil, "Current Timing (DBAS)", "தற்போதைய காலம் (DBAS)"))
+                w.row(L(tamil, "MD – BD – AD", "மகாதசை – புக்தி – அந்தரம்"),
+                    "${timing.mdLord.name(tamil)} – ${timing.bdLord.name(tamil)} – ${timing.adLord.name(tamil)}")
+                w.row(L(tamil, "Antara ends", "அந்தரம் முடிவு"),
+                    formatInstant(timing.adEnd, zone, tamil))
+            }
+            report.domains.forEach { domain ->
+                val title = if (tamil) domain.titleTa else domain.titleEn
+                val verdict = if (tamil) domain.verdictTa else domain.verdictEn
+                w.section("$title — ${domain.scorePercent}%")
+                w.row(L(tamil, "Verdict", "தீர்ப்பு"), verdict)
+                domain.points.forEach { point ->
+                    w.note("• " + if (tamil) point.ta else point.en)
+                }
+                domain.warnings.forEach { warning ->
+                    w.note("! " + if (tamil) warning.ta else warning.en)
+                }
+            }
+        }
+
+        PdfPage.TARABALAM -> {
+            val transit = com.universalrp.rpastrology.engine.ChartEngine.calculate(
+                context, input.copy(localDateTime = java.time.LocalDateTime.now(zone))
+            )
+            val tMoon = transit.moon
+            val tara = com.universalrp.rpastrology.kp.Tarabala.of(moon.starIndex, tMoon.starIndex)
+            w.section(L(tamil, "Tarabalam (now)", "தாராபலம் (தற்போது)"))
+            w.row(L(tamil, "Transit at", "கோசார நேரம்"),
+                formatLocalInput(java.time.LocalDateTime.now(zone), tamil))
+            w.row(L(tamil, "Birth star", "பிறந்த நட்சத்திரம்"),
+                "${Names.star(moon.starIndex, tamil)}-${moon.pada}")
+            w.row(L(tamil, "Transit Moon star", "கோசார சந்திர நட்சத்திரம்"),
+                "${Names.star(tMoon.starIndex, tamil)}-${tMoon.pada}")
+            w.row(L(tamil, "Tarabalam", "தாராபலம்"),
+                "${Names.star(tMoon.starIndex, tamil)}: ${tara.name(tamil)} — ${tara.quality(tamil)}")
+            w.note(tara.meaning(tamil))
+        }
+
+        PdfPage.HORA -> {
+            val today = java.time.LocalDate.now(zone)
+            val times = sunTimesForDay(context, today, zone, input.latitudeDeg, input.longitudeDeg)
+            val sr = times.sunrise
+            val ss = times.sunset
+            val nsr = times.nextSunrise
+            if (sr != null && ss != null && nsr != null) {
+                val wd = sr.atZone(zone).dayOfWeek
+                w.row(L(tamil, "Date", "தேதி"),
+                    today.format(java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy")))
+                w.row(L(tamil, "Sunrise / Sunset", "சூரிய உதயம்/மறைவு"),
+                    "${formatInstant(sr, zone, tamil)} / ${formatInstant(ss, zone, tamil)}")
+                w.section(L(tamil, "24 Horas", "24 ஹோராக்கள்"))
+                w.tableHeader(listOf(
+                    48f to "#",
+                    110f to L(tamil, "Lord", "அதிபதி"),
+                    250f to L(tamil, "From", "தொடக்கம்"),
+                    380f to L(tamil, "To", "முடிவு")
+                ))
+                PanchangamEngine.horas(sr, ss, nsr, wd).forEachIndexed { i, slot ->
+                    w.tableRow(
+                        listOf(
+                            48f to (slot.index + 1).toString(),
+                            110f to slot.lord.name(tamil),
+                            250f to formatInstant(slot.start, zone, tamil),
+                            380f to formatInstant(slot.end, zone, tamil)
+                        ),
+                        zebra = slot.index % 2 == 1
+                    )
+                }
+            } else {
+                w.note(L(tamil, "Sunrise could not be computed for today.",
+                    "இன்றைய சூரிய உதயம் கணக்கிட முடியவில்லை."))
+            }
+        }
+
+        PdfPage.ASHTAKAVARGA -> {
+            val bavs = com.universalrp.rpastrology.kp.AshtakavargaEngine.allBav(result)
+            val sav = com.universalrp.rpastrology.kp.AshtakavargaEngine.sav(bavs)
+            w.section(L(tamil, "Sarvashtakavarga (total 337)", "சர்வாஷ்டகவர்கம் (மொத்தம் 337)"))
+            w.tableHeader(listOf(
+                48f to L(tamil, "Sign", "ராசி"),
+                200f to L(tamil, "Bindus", "புள்ளிகள்"),
+                320f to L(tamil, "Sign", "ராசி"),
+                470f to L(tamil, "Bindus", "புள்ளிகள்")
+            ))
+            for (s in 0 until 6) {
+                w.tableRow(
+                    listOf(
+                        48f to Names.sign(s, tamil),
+                        200f to sav[s].toString(),
+                        320f to Names.sign(s + 6, tamil),
+                        470f to sav[s + 6].toString()
+                    ),
+                    zebra = s % 2 == 1
+                )
+            }
+            w.section(L(tamil, "Bhinnashtakavarga totals", "பின்னாஷ்டகவர்க மொத்தங்கள்"))
+            com.universalrp.rpastrology.kp.AshtakavargaEngine.OWNERS.forEachIndexed { i, graha ->
+                w.row(graha.name(tamil),
+                    bavs.getValue(graha).sum().toString() + "  ·  " +
+                        bavs.getValue(graha).joinToString(", "))
+            }
+        }
+
+        PdfPage.SHADBALA -> {
+            val times = sunTimesForDay(context, input.localDateTime.toLocalDate(), zone,
+                input.latitudeDeg, input.longitudeDeg)
+            val birth = input.localDateTime.atZone(zone).toInstant()
+            val wd = times.sunrise?.atZone(zone)?.dayOfWeek ?: input.localDateTime.dayOfWeek
+            val balas = com.universalrp.rpastrology.kp.ShadbalaEngine.compute(
+                result, birth, times.prevSunset, times.sunrise, times.sunset, times.nextSunrise, wd)
+            w.section(L(tamil, "Shadbala (virupas, max 315)", "ஷட்பலம் (விருபங்கள், அதிகம் 315)"))
+            w.tableHeader(listOf(
+                48f to L(tamil, "Graha", "கிரகம்"),
+                130f to L(tamil, "Sthana", "ஸ்தானம்"),
+                210f to L(tamil, "Dig", "திக்"),
+                270f to L(tamil, "Kala", "காலம்"),
+                335f to L(tamil, "Cheshta", "சேஷ்டை"),
+                420f to L(tamil, "Total", "மொத்தம்")
+            ))
+            balas.forEachIndexed { i, bala ->
+                w.tableRow(
+                    listOf(
+                        48f to bala.graha.name(tamil),
+                        130f to "%.1f".format(bala.sthana),
+                        210f to "%.1f".format(bala.dig),
+                        270f to "%.1f".format(bala.kala),
+                        335f to "%.1f".format(bala.cheshta),
+                        420f to "%.1f".format(bala.total)
+                    ),
+                    zebra = i % 2 == 1
+                )
+            }
+            val bhavaBala = com.universalrp.rpastrology.kp.ShadbalaEngine.bhavaBala(result, balas)
+            w.section(L(tamil, "Bhava Bala", "பாவ பலம்"))
+            bhavaBala.forEachIndexed { idx, value ->
+                w.row(L(tamil, "Bhava", "பாவம்") + " ${idx + 1}", "%.1f".format(value))
+            }
+            w.note(L(tamil,
+                "Simplified BPHS shadbala; Nishta/Drik follow other schools.",
+                "எளிமைப்படுத்தப்பட்ட BPHS ஷட்பலம்; நிஷ்டா/திரிக் பலன் வேறு முறைகளில்."))
+        }
+
+        PdfPage.PORUTHAM -> {
+            if (partnerStar < 0 || partnerSign < 0) {
+                w.note(L(tamil,
+                    "Select the partner in the Porutham tab, then share again.",
+                    "பொருத்தம் பக்கத்தில் பங்குதாரரைத் தேர்ந்தெடுத்து மீண்டும் பகிரவும்."))
+            } else {
+                val report = com.universalrp.rpastrology.kp.PoruthamEngine.match(
+                    moon.starIndex, moon.signIndex, partnerStar, partnerSign)
+                w.section(L(tamil, "Partner", "பங்குதாரர்"))
+                w.row(L(tamil, "Birth star", "பிறந்த நட்சத்திரம்"),
+                    Names.star(partnerStar, tamil))
+                w.row(L(tamil, "Moon sign", "சந்திர ராசி"),
+                    Names.sign(partnerSign, tamil))
+                val scoreText = if (report.totalScore % 1.0 == 0.0) {
+                    report.totalScore.toInt().toString()
+                } else {
+                    "%.1f".format(report.totalScore)
+                }
+                w.row(L(tamil, "Poruthams matched", "பொருந்திய பொருத்தங்கள்"),
+                    "$scoreText / 10")
+                w.row("Rajju / Vedha",
+                    "${if (report.rajjuMet) "✓" else "✗"} / ${if (report.vedhaMet) "✓" else "✗"}")
+                w.section(L(tamil, "Ten Poruthams", "பத்து பொருத்தங்கள்"))
+                w.tableHeader(listOf(
+                    48f to L(tamil, "Porutham", "பொருத்தம்"),
+                    220f to L(tamil, "Result", "முடிவு"),
+                    330f to L(tamil, "Detail", "விவரம்")
+                ))
+                report.rows.forEachIndexed { i, porutham ->
+                    w.tableRow(
+                        listOf(
+                            48f to porutham.name(tamil),
+                            220f to porutham.status.label(tamil),
+                            330f to porutham.detail(tamil)
+                        ),
+                        zebra = i % 2 == 1
+                    )
+                }
+            }
+        }
+    }
+
+    w.note(
+        L(
+            tamil,
+            "Generated by RP Astrology · KP New ayanamsa · Placidus houses · " +
+                "Mean Node · Vimshottari year = 365.256364 days. Page: " + page.title(false) + ".",
+            "RP Astrology யால் உருவாக்கப்பட்டது · KP New அயனாம்சம் · " +
+                "Placidus பாவங்கள் · மீன் நோட் · விம்சோத்தரி ஆண்டு = 365.256364 நாட்கள். " +
+                "பக்கம்: " + page.title(true) + "."
+        )
+    )
+    w.writeTo(file)
+    return file
+}
+
+private fun grahaTableHeader(w: PdfWriter, tamil: Boolean) {
+    w.tableHeader(
+        listOf(
+            48f to L(tamil, "Graha", "கிரகம்"),
+            176f to L(tamil, "Sign", "ராசி"),
+            288f to L(tamil, "Degree", "பாகை"),
+            395f to L(tamil, "Star-Pada", "நட்சத்திரம்-பாதம்"),
+            492f to L(tamil, "Bhava", "பாவம்")
+        )
+    )
+}
+
+private fun grahaTable(w: PdfWriter, result: ChartResult, tamil: Boolean) {
+    val ascSign = com.universalrp.rpastrology.kp.Nakshatra.signIndexOf(result.ascendantSidereal)
+    grahaTableHeader(w, tamil)
+    result.planets.forEachIndexed { i, p ->
+        val house = ((p.signIndex - ascSign + 12) % 12) + 1
+        w.tableRow(
+            listOf(
+                48f to p.graha.name(tamil) + if (p.retrograde) " (R)" else "",
+                176f to Names.sign(p.signIndex, tamil),
+                288f to AstroMath.formatInSign(p.siderealLon),
+                395f to "${Names.star(p.starIndex, tamil)}-${p.pada}",
+                492f to house.toString()
+            ),
+            zebra = i % 2 == 1
+        )
+    }
+}

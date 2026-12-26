@@ -29,7 +29,7 @@
     <string name="error_check_input">தேதி, நேரம் மற்றும் ஆயத்தொலைவுகளைச் சரிபார்க்கவும்.</string>
     <string name="error_native">இந்த சாதனத்தில் கிரகக் கணிப்பு நூலகம் தொடங்க முடியவில்லை.</string>
     <string name="calculating">கணக்கிடுகிறது…</string>
-    <string name="about_engine">வானியல் கணக்கீடுகள்: ஸ்விஸ் எபிமெரிஸ் (Astrodienst AG, GNU AGPL-3.0), வடிவியல் நிலைகள். பாவ முனைகள் மற்றும் அயனாம்சம் குறிப்பு KP கட்டங்களுடன் 1 வினாடிப் பாகை (arc-second) அளவில் சரிபார்க்கப்பட்டவை; சில மென்பொருட்களின் உள் எபிமெரிஸ் காரணமாக கிரக நிலைகள் ~30 வினாடிப் பாகை வரை வேறுபடலாம்.</string>
+    <string name="about_engine">வானியல் கணக்கீடுகள்: ஸ்விஸ் எபிமெரிஸ் (Astrodienst AG, GNU AGPL-3.0), வடிவியல் நிலைகள். பாவ முனைகள் மற்றும் அயனாம்சம் குறிப்பு KP கட்டங்களுடன் 1 வினாடிப் பாகை (arc-second) அளவில் சரிபார்க்கப்பட்டவை; சில மென்பொருட்களின் உள் எபிமெரிஸ் காரணமாக கிரக நிலைகள் ~30 வினாடிப் பாகை வரை வேறுபடலாம். விரிவான இடங்கள் பட்டியல்: GeoNames (CC BY 4.0).</string>
 
     <string name="significators">KP குறிகாட்டிகள் &amp; பாவத் தொடர்புகள்</string>
     <string name="aspects">KP பார்வைகள்</string>
@@ -108,6 +108,9 @@
     <string name="coords_filled">ஆயத்தொலைவுகள் நிரப்பப்பட்டன</string>
     <string name="coords_not_found">அந்த உரையில் ஆயத்தொலைவுகள் இல்லை. கூகுள் மேப்ஸிலிருந்து எண்களை நகலெடுத்து மீண்டும் முயற்சிக்கவும்.</string>
     <string name="maps_share_hint">குறிப்பு: கூகுள் மேப்ஸில் பகிர் தட்டி RP Astrology தேர்ந்தால் அட்சரேகை/தீர்க்கரேகை நேரடியாக நிரம்பும்.</string>
+    <string name="maps_open_button">Google Maps-இல் இடத்தைத் தேர்ந்தெடு</string>
+    <string name="maps_pick_hint">குறிப்பு: Google Maps-இல் இடத்தைத் தேடி, சரியான இடத்தில் நீண்ட நேரம் அழுத்தி Share → RP Astrology தேர்ந்தால் இங்கே தானாக நிரம்பும் (Plus Code-களும்: எ.கா. WQ6Q+84X).</string>
+    <string name="maps_not_found">இந்த போனில் Google Maps கிடைக்கவில்லை</string>
     <string name="saved_profiles">சேமித்த ஜாதகங்கள்</string>
     <string name="save_profile">ஜாதகத்தைச் சேமி</string>
     <string name="profile_saved">சேமிக்கப்பட்டது</string>
@@ -122,4 +125,32 @@
     <string name="timezone">நேர மண்டலம்</string>
     <string name="place_coords">இட ஆயத்தொலைவுகள்</string>
     <string name="age">வயது</string>
+    <string name="tab_tarabalam">தாராபலம்</string>
+    <string name="tab_hora">ஹோரா கட்டம்</string>
+    <string name="tab_ashtakavarga">அஷ்டகவர்கம்</string>
+    <string name="tab_shadbala">ஷட்பலம்</string>
+    <string name="tab_porutham">பொருத்தம்</string>
+    <string name="share_page">இந்தப் பக்கத்தைப் பகிர் (PDF)</string>
+    <string name="tara_transit_for">கோசார நேரம்</string>
+    <string name="ashtaka_sav">சர்வாஷ்டகவர்கம் (புள்ளிகள்)</string>
+    <string name="ashtaka_bav">பின்னாஷ்டகவர்கம் — கிரகம் வாரியாக</string>
+    <string name="shadbala_note">எளிமைப்படுத்தப்பட்ட BPHS ஷட்பலம் (உச்சம், சப்தவர்கம், கேந்திராதி, திரேக்காணம், ஓஜ-யுக்மம், திக், காலம், சேஷ்டை உள்ளடக்கம்; நிஷ்டா மற்றும் திரிக் பலன் வேறு முறைகளில்). அதிகபட்சம் 315 விருபங்கள்.</string>
+    <string name="bhava_bala">பாவ பலம்</string>
+    <string name="porutham_manual">நட்சத்திரம் &amp; ராசி வழி</string>
+    <string name="porutham_saved">சேமித்த ஜாதகத்திலிருந்து</string>
+    <string name="porutham_partner_star">பங்குதாரர் பிறந்த நட்சத்திரம்</string>
+    <string name="porutham_partner_sign">பங்குதாரர் சந்திர ராசி</string>
+    <string name="porutham_score">பொருந்திய பொருத்தங்கள்: %1$s / 10</string>
+    <string name="porutham_gates">ரஜ்ஜு %1$s · வேதம் %2$s</string>
+    <string name="porutham_roles">ஜன்ம ஜாதகம் மணமகன் பக்கமாகவும், பங்குதாரர் மணமகள் பக்கமாகவும் கணக்கிடப்படுகிறது (எண்ணிக்கை மணமகள் → மணமகன்).</string>
+    <string name="porutham_partner_ready">பங்குதாரர்</string>
+    <string name="tithi_lord">திதி அதிபதி</string>
+    <string name="yoga_lord">யோக அதிபதி</string>
+    <string name="nakshatra_devata">நட்சத்திர தேவதை</string>
+    <string name="tamil_year">தமிழ் வருடம்</string>
+    <string name="tamil_month">தமிழ் மாதம்</string>
+    <string name="season">பருவம்</string>
+    <string name="brahma_muhurtham">பிரம்ம முகூர்த்தம்</string>
+    <string name="udhayathi_nazhigai">உதயாதி நாழிகை</string>
+    <string name="total_q">மொத்தம்</string>
 </resources>
