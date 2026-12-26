@@ -180,6 +180,9 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
     var darkScheme by remember { mutableStateOf(AppPrefs.dark(baseContext)) }
     var result by remember { mutableStateOf<ChartResult?>(null) }
     var homeScreen by remember { mutableStateOf<String?>(null) }
+    // 0.5.0: the live 3D sky is the first launch screen (unless the app
+    // was opened from a Maps share, which lands straight on the form).
+    var showSky by remember { mutableStateOf(sharedText.isNullOrBlank()) }
 
     // Android system Back: navigate within the app (tool window -> home,
     // half-baked input screen is cleared back to the start). Dialogs and
@@ -256,7 +259,15 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
             ) { padding ->
                 Column(Modifier.fillMaxSize().padding(padding)) {
                     val current = result
-                    if (current == null) {
+                    if (current == null && showSky) {
+                        LiveSkyScreen(
+                            tamil = tamil,
+                            onOpenHoroscope = { showSky = false; homeScreen = null },
+                            onOpenPanchangam = { showSky = false; homeScreen = "panchangam" },
+                            onOpenPorutham = { showSky = false; homeScreen = "porutham" },
+                            onOpenProfiles = { showSky = false; homeScreen = null }
+                        )
+                    } else if (current == null) {
                         when (homeScreen) {
                             "panchangam" -> PanchangamScreen(
                                 tamil = tamil,
@@ -277,7 +288,8 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                                 onCalculated = { result = it },
                                 onOpenPanchangam = { homeScreen = "panchangam" },
                                 onOpenPorutham = { homeScreen = "porutham" },
-                                onOpenHora = { homeScreen = "hora" }
+                                onOpenHora = { homeScreen = "hora" },
+                                onOpenSky = { showSky = true }
                             )
                         }
                     } else {
@@ -380,7 +392,8 @@ private fun BirthInputScreen(
     onCalculated: (ChartResult) -> Unit,
     onOpenPanchangam: () -> Unit = {},
     onOpenPorutham: () -> Unit = {},
-    onOpenHora: () -> Unit = {}
+    onOpenHora: () -> Unit = {},
+    onOpenSky: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -533,6 +546,9 @@ private fun BirthInputScreen(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(onClick = onOpenPanchangam, modifier = Modifier.weight(1f)) {
                 Text(stringResource(R.string.home_panchangam))
+            }
+            OutlinedButton(onClick = onOpenSky, modifier = Modifier.weight(1f)) {
+                Text("✦ " + if (tamil) "நேரலை வானம்" else "Live Sky")
             }
         }
 
