@@ -251,7 +251,7 @@ class Phase2EngineTest {
     fun punarphooAbsentSynthetic() {
         val bodies = KpSignificatorEngine.GRAHA_ORDER.filter { it != Graha.KETU }.map { g ->
             val lon = when (g) {
-                Graha.MOON -> 10.0
+                Graha.MOON -> 8.5
                 Graha.SATURN -> 100.0
                 else -> 0.0
             }
