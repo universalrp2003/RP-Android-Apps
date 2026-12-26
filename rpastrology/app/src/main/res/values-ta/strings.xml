@@ -195,4 +195,11 @@
     <string name="share_all_short">அனைத்தும் பகிர்</string>
     <string name="next_sunrise">அடுத்த உதயம்</string>
     <string name="seyalpaadu_label">செயல்பாடு</string>
+    <string name="panchangam_limbs_title">ஐந்து அங்கங்கள்</string>
+    <string name="panchangam_lords_title">ஆதிபதிகள் &amp; தேவதைகள்</string>
+    <string name="sun_times_title">உதயம், அஸ்தமனம் &amp; காலங்கள்</string>
+    <string name="hora_lord_now">ஓரை அதிபதி</string>
+    <string name="coords_short_link">அது குறுகிய இணைப்பு; ஆஃப்லைனில் திறக்க முடியாது. ஒருமுறை Maps அல்லது உலாவியில் திறந்து, முழு இணைப்பையோ அல்லது அட்சரேகை/தீர்க்கரேகை எண்களையோ நகலெடுக்கவும்.</string>
+    <string name="porutham_load_saved">சேமித்த ஜாதகங்களிலிருந்து ஏற்றவும்</string>
+    <string name="dasha_expand_hint">உட்பிரிவுகளைக் காண எந்தக் காலத்தையும் தட்டவும்</string>
 </resources>

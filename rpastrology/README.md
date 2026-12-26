@@ -8,7 +8,7 @@ reference charts before it is shown.
   birth details are typed, picked from the built-in place atlas, pasted,
   or shared in from Google Maps.
 - **Bilingual.** Tamil-first with an instant English toggle (persisted).
-- **Status:** preview candidate 0.4.1 (not yet published). Phases 1–6 are
+- **Status:** preview candidate 0.4.2 (not yet published). Phases 1–6 are
   in (engine, multi-school tables, offline atlas, saved profiles, Maps
   coordinate paste/share, nine-tab layout, live Ruling Planets, transit
   cuspal links, and the full bilingual prediction engine). The horary
@@ -248,6 +248,35 @@ Owner-requested additions (2026-12-26 device feedback), built into the
   a confirmation line with the filled coordinates, and the
   "Select Place in Google Maps" button falls back to the Google Maps
   web URL when no maps app handles the `geo:` intent.
+
+## Phase 8 (0.4.2 candidate update): device-feedback fixes
+
+From 0.4.1 device testing (2026-12-26 screenshots):
+
+- **Tab order**: Porutham and Hora moved to the front; Prediction
+  (பலன்) moved to the last tab. The all-pages PDF follows the same
+  order.
+- **Panchangam times fixed**: limb end times and sunrise/kaalam rows
+  now show HH:mm:ss (they previously showed the date only); the
+  Udhayathi Nazhigai fraction is computed in exact double arithmetic.
+  Section headers corrected for the daily page.
+- **Light theme**: a ☀/🌙 toggle in the header switches between the
+  dark scheme and a warm, colourful light scheme (persisted).
+- **Expandable Vimshottari**: EVERY dasha row (mahadasha, bhukti,
+  antara, pratyantara, sukshma) taps to expand/collapse its
+  sub-periods; the running path starts expanded.
+- **Porutham window**: no prefilled names — it asks for both
+  partners' details, remembers the last matched pair, and can load
+  either partner from the saved-profiles list. Score/gates lines now
+  format their placeholders correctly.
+- **Tamil text fitting**: label/value rows now weight BOTH columns
+  (previously long values squeezed Tamil labels into single letters)
+  and Tamil sizes are bumped slightly to match English visually; the
+  paste field stacks above its buttons on narrow screens.
+- **Maps open**: intents carry FLAG_ACTIVITY_NEW_TASK (starting from
+  the wrapped context previously threw and read as "not found"), the
+  query prefers exact lat/lon, and short links (maps.app.goo.gl) get
+  a specific offline guidance message.
 
 ## License
 

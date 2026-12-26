@@ -195,4 +195,11 @@
     <string name="share_all_short">Share All</string>
     <string name="next_sunrise">Next Sunrise</string>
     <string name="seyalpaadu_label">Seyalpaadu</string>
+    <string name="panchangam_limbs_title">Five Limbs</string>
+    <string name="panchangam_lords_title">Lords &amp; Devathas</string>
+    <string name="sun_times_title">Sunrise, Sunset &amp; Kaalams</string>
+    <string name="hora_lord_now">Hora Adhipathi</string>
+    <string name="coords_short_link">That is a short link and cannot be opened offline. Open it once in Maps or a browser, then copy the full link or the latitude/longitude numbers.</string>
+    <string name="porutham_load_saved">Load from saved profiles</string>
+    <string name="dasha_expand_hint">Tap any period to expand its sub-periods</string>
 </resources>

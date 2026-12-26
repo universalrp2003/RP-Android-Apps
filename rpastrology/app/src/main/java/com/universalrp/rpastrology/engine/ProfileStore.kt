@@ -280,6 +280,53 @@ object AppPrefs {
         )
     }
 
+    fun dark(context: Context): Boolean = prefs(context).getBoolean("dark", true)
+
+    fun setDark(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean("dark", value).apply()
+    }
+
+    data class PoruthamPerson(
+        val name: String,
+        val dateIso: String,
+        val timeHms: String,
+        val latText: String,
+        val lonText: String,
+        val placeLabel: String
+    )
+
+    private fun poruthamPerson(context: Context, prefix: String): PoruthamPerson? {
+        val p = prefs(context)
+        if (!p.contains("${prefix}_date")) return null
+        return PoruthamPerson(
+            name = p.getString("${prefix}_name", "") ?: "",
+            dateIso = p.getString("${prefix}_date", "") ?: "",
+            timeHms = p.getString("${prefix}_time", "12:00:00") ?: "12:00:00",
+            latText = p.getString("${prefix}_lat", "") ?: "",
+            lonText = p.getString("${prefix}_lon", "") ?: "",
+            placeLabel = p.getString("${prefix}_place", "") ?: ""
+        )
+    }
+
+    fun poruthamMale(context: Context): PoruthamPerson? = poruthamPerson(context, "por_m")
+
+    fun poruthamFemale(context: Context): PoruthamPerson? = poruthamPerson(context, "por_f")
+
+    fun savePoruthamPair(context: Context, male: PoruthamPerson, female: PoruthamPerson) {
+        val e = prefs(context).edit()
+        fun put(prefix: String, p: PoruthamPerson) {
+            e.putString("${prefix}_name", p.name)
+            e.putString("${prefix}_date", p.dateIso)
+            e.putString("${prefix}_time", p.timeHms)
+            e.putString("${prefix}_lat", p.latText)
+            e.putString("${prefix}_lon", p.lonText)
+            e.putString("${prefix}_place", p.placeLabel)
+        }
+        put("por_m", male)
+        put("por_f", female)
+        e.apply()
+    }
+
     fun saveLastInput(context: Context, input: LastInput) {
         prefs(context).edit()
             .putString("last_name", input.name)

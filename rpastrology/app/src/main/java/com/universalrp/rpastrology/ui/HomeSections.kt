@@ -4,6 +4,7 @@ import android.app.DatePickerDialog
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -43,8 +45,11 @@ import com.universalrp.rpastrology.engine.AstroMath
 import com.universalrp.rpastrology.engine.Ayanamsa
 import com.universalrp.rpastrology.engine.BirthInput
 import com.universalrp.rpastrology.engine.ChartEngine
+import com.universalrp.rpastrology.engine.AppPrefs
+import com.universalrp.rpastrology.engine.ChartProfile
 import com.universalrp.rpastrology.engine.ChartResult
 import com.universalrp.rpastrology.engine.CoordinateParser
+import com.universalrp.rpastrology.engine.ProfileStore
 import com.universalrp.rpastrology.engine.SwissEphBridge
 import com.universalrp.rpastrology.kp.Graha
 import com.universalrp.rpastrology.kp.Nakshatra
@@ -62,6 +67,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -86,20 +92,31 @@ private fun ToolTitle(title: String, onBack: () -> Unit) {
 
 @Composable
 private fun PanchLine(label: String, value: String, valueColor: Color? = null) {
+    val tamil = LocalContext.current.resources.configuration.locales.get(0)?.language == "ta"
+    val size = if (tamil) 14.5.sp else 13.sp
     Row(Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
         Text(
             label,
-            Modifier.weight(1f),
-            fontSize = 13.sp,
+            Modifier.weight(0.92f),
+            fontSize = size,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
             value,
-            fontSize = 13.sp,
+            Modifier.weight(1.08f),
+            fontSize = size,
             fontWeight = FontWeight.Medium,
             color = valueColor ?: MaterialTheme.colorScheme.onSurface
         )
     }
+}
+
+/** Date + time (with seconds) for panchangam rows; formatInstant is date-only. */
+internal fun formatDateTime(instant: Instant, zone: ZoneId, tamil: Boolean): String {
+    val df = DateTimeFormatter.ofPattern(
+        "dd-MMM-yyyy HH:mm:ss", Locale(if (tamil) "ta" else "en")
+    )
+    return df.format(instant.atZone(zone))
 }
 
 @Composable
@@ -291,8 +308,9 @@ internal fun computePanchDay(
     val udhayathi = if (prevSunset != null && sunrise != null) {
         val nightMs = (sunrise.toEpochMilli() - prevSunset.toEpochMilli()).coerceAtLeast(1L)
         val naz = nightMs / 15.0
-        val elapsed = sunrise.toEpochMilli() - prevSunset.toEpochMilli()
-        (elapsed % Math.round(naz).coerceAtLeast(1L)) / naz
+        val elapsed = (sunrise.toEpochMilli() - prevSunset.toEpochMilli()).toDouble()
+        val ratio = elapsed / naz
+        ratio - kotlin.math.floor(ratio)
     } else 0.0
 
     val pakshiRef = if (isToday) Instant.now() else ref
@@ -387,13 +405,20 @@ fun PanchangamScreen(tamil: Boolean, onBack: () -> Unit) {
 
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            OutlinedButton(onClick = { date = date.minusDays(1) }) {
+            OutlinedButton(onClick = { date = date.minusDays(1) }, modifier = Modifier.weight(1f)) {
                 Text(stringResource(R.string.prev_day))
             }
-            TextButton(
+            OutlinedButton(onClick = { date = date.plusDays(1) }, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.next_day))
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(
                 onClick = {
                     DatePickerDialog(
                         context,
@@ -401,19 +426,13 @@ fun PanchangamScreen(tamil: Boolean, onBack: () -> Unit) {
                         date.year, date.monthValue - 1, date.dayOfMonth
                     ).show()
                 },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1.4f)
             ) {
                 Text(dateLabel, fontWeight = FontWeight.Bold)
             }
-            OutlinedButton(onClick = { date = date.plusDays(1) }) {
-                Text(stringResource(R.string.next_day))
+            OutlinedButton(onClick = { date = LocalDate.now() }, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.today_label))
             }
-        }
-        OutlinedButton(
-            onClick = { date = LocalDate.now() },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(stringResource(R.string.today_label))
         }
 
         PlaceSearchField(
@@ -446,7 +465,7 @@ fun PanchangamScreen(tamil: Boolean, onBack: () -> Unit) {
             val weekdayAtSunrise = (d.sunrise ?: date.atStartOfDay(zone).toInstant())
                 .atZone(zone).dayOfWeek
             val endsSuffix = stringResource(R.string.limb_ends)
-            fun ends(at: Instant): String = "$endsSuffix ${formatInstant(at, zone, tamil)}"
+            fun ends(at: Instant): String = "$endsSuffix ${formatDateTime(at, zone, tamil)}"
             val nextTithiIdx = (d.tithi.index + 1) % 30
             val nextTithi = PanchangamEngine.Tithi(
                 index = nextTithiIdx,
@@ -458,7 +477,7 @@ fun PanchangamScreen(tamil: Boolean, onBack: () -> Unit) {
             val (sunyaA, sunyaB) = PanchangamEngine.thithiSunyaRasis(d.sunSignAtSunrise, d.tithi.number)
             val tatwa = PanchangamEngine.weekdayTatwa(weekdayAtSunrise)
 
-            SectionHeader(stringResource(R.string.panchangam_title))
+            SectionHeader(stringResource(R.string.panchangam_limbs_title))
             PanchLine(
                 stringResource(R.string.nakshatra_label),
                 "${Names.star(d.moonStar, tamil)}-${d.moonPada} · ${ends(d.starEnd)}"
@@ -520,7 +539,7 @@ fun PanchangamScreen(tamil: Boolean, onBack: () -> Unit) {
                 )
             )
 
-            SectionHeader(stringResource(R.string.tithi))
+            SectionHeader(stringResource(R.string.panchangam_lords_title))
             PanchLine(
                 stringResource(R.string.star_lord),
                 Nakshatra.lordOfStar(d.moonStar).name(tamil)
@@ -566,17 +585,17 @@ fun PanchangamScreen(tamil: Boolean, onBack: () -> Unit) {
                 stringResource(R.string.season),
                 PanchangamEngine.seasonName(d.sunSignAtSunrise, tamil)
             )
-            PanchLine(stringResource(R.string.hora_lord), d.horaLord.name(tamil))
+            PanchLine(stringResource(R.string.hora_lord_now), d.horaLord.name(tamil))
 
-            SectionHeader(stringResource(R.string.sunrise))
+            SectionHeader(stringResource(R.string.sun_times_title))
             if (d.sunrise != null) {
-                PanchLine(stringResource(R.string.sunrise), formatInstant(d.sunrise, zone, tamil))
+                PanchLine(stringResource(R.string.sunrise), formatDateTime(d.sunrise, zone, tamil))
             }
             if (d.sunset != null) {
-                PanchLine(stringResource(R.string.sunset), formatInstant(d.sunset, zone, tamil))
+                PanchLine(stringResource(R.string.sunset), formatDateTime(d.sunset, zone, tamil))
             }
             if (d.nextSunrise != null) {
-                PanchLine(stringResource(R.string.next_sunrise), formatInstant(d.nextSunrise, zone, tamil))
+                PanchLine(stringResource(R.string.next_sunrise), formatDateTime(d.nextSunrise, zone, tamil))
             }
             PanchLine(
                 stringResource(R.string.udhayathi_nazhigai),
@@ -586,25 +605,25 @@ fun PanchangamScreen(tamil: Boolean, onBack: () -> Unit) {
             if (d.brahma != null) {
                 PanchLine(
                     stringResource(R.string.brahma_muhurtham),
-                    "${formatInstant(d.brahma.first, zone, tamil)} – ${formatInstant(d.brahma.second, zone, tamil)}"
+                    "${formatDateTime(d.brahma.first, zone, tamil)} – ${formatDateTime(d.brahma.second, zone, tamil)}"
                 )
             }
             if (d.rahu != null) {
                 PanchLine(
                     stringResource(R.string.rahu_kalam),
-                    "${formatInstant(d.rahu.first, zone, tamil)} – ${formatInstant(d.rahu.second, zone, tamil)}"
+                    "${formatDateTime(d.rahu.first, zone, tamil)} – ${formatDateTime(d.rahu.second, zone, tamil)}"
                 )
             }
             if (d.yama != null) {
                 PanchLine(
                     stringResource(R.string.yamagandam),
-                    "${formatInstant(d.yama.first, zone, tamil)} – ${formatInstant(d.yama.second, zone, tamil)}"
+                    "${formatDateTime(d.yama.first, zone, tamil)} – ${formatDateTime(d.yama.second, zone, tamil)}"
                 )
             }
             if (d.guligai != null) {
                 PanchLine(
                     stringResource(R.string.gulikai),
-                    "${formatInstant(d.guligai.first, zone, tamil)} – ${formatInstant(d.guligai.second, zone, tamil)}"
+                    "${formatDateTime(d.guligai.first, zone, tamil)} – ${formatDateTime(d.guligai.second, zone, tamil)}"
                 )
             }
         }
@@ -635,6 +654,15 @@ private class PersonForm(
     var placeLabel by mutableStateOf(initPlace)
     var query by mutableStateOf("")
 
+    fun snapshot(): AppPrefs.PoruthamPerson = AppPrefs.PoruthamPerson(
+        name = name,
+        dateIso = date.toString(),
+        timeHms = "%02d:%02d:%02d".format(time.hour, time.minute, time.second),
+        latText = latText,
+        lonText = lonText,
+        placeLabel = placeLabel
+    )
+
     fun toInput(): BirthInput? {
         val lat = latText.toDoubleOrNull() ?: return null
         val lon = lonText.toDoubleOrNull() ?: return null
@@ -654,9 +682,37 @@ private fun PersonFields(
     title: String,
     form: PersonForm,
     tamil: Boolean,
-    extendedTick: Int
+    extendedTick: Int,
+    profiles: List<ChartProfile>
 ) {
     SectionHeader(title)
+    if (profiles.isNotEmpty()) {
+        Text(
+            stringResource(R.string.porutham_load_saved),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelMedium
+        )
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            profiles.forEach { p ->
+                FilterChip(
+                    selected = form.name == p.name && form.date.toString() == p.dateIso,
+                    onClick = {
+                        form.name = p.name
+                        runCatching { form.date = LocalDate.parse(p.dateIso) }
+                        runCatching { form.time = LocalTime.parse(p.timeHms) }
+                        form.latText = CoordinateParser.format(p.lat)
+                        form.lonText = CoordinateParser.format(p.lon)
+                        form.placeLabel = p.placeLabel
+                        form.query = ""
+                    },
+                    label = { Text(p.name.ifBlank { "${p.dateIso} ${p.timeHms}" }) }
+                )
+            }
+        }
+    }
     TextField(
         value = form.name,
         onValueChange = { form.name = it },
@@ -712,28 +768,26 @@ fun PoruthamScreen(tamil: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    // Prefilled with the reference pair so the match can be checked
-    // immediately; every field stays editable.
-    val male = remember {
-        PersonForm(
-            initName = "RAMESH PRATHAP",
-            initDate = LocalDate.of(1981, 8, 13),
-            initTime = LocalTime.of(12, 26, 30),
-            initLat = "10.716667",
-            initLon = "77.883333",
-            initPlace = if (tamil) "பள்ளப்பட்டி" else "Pallapatti"
+    // Blank until details are entered (owner feedback: prefilled
+    // reference names read as a bug). The last matched pair is restored
+    // from prefs, and either partner can be loaded from saved profiles.
+    val customPlace = stringResource(R.string.custom_place)
+    fun formFrom(p: AppPrefs.PoruthamPerson?): PersonForm {
+        if (p == null) {
+            return PersonForm("", LocalDate.now(), LocalTime.of(12, 0), "", "", customPlace)
+        }
+        return PersonForm(
+            initName = p.name,
+            initDate = runCatching { LocalDate.parse(p.dateIso) }.getOrDefault(LocalDate.now()),
+            initTime = runCatching { LocalTime.parse(p.timeHms) }.getOrDefault(LocalTime.of(12, 0)),
+            initLat = p.latText,
+            initLon = p.lonText,
+            initPlace = p.placeLabel.ifBlank { customPlace }
         )
     }
-    val female = remember {
-        PersonForm(
-            initName = "SASIKALA",
-            initDate = LocalDate.of(1985, 9, 28),
-            initTime = LocalTime.of(21, 30, 0),
-            initLat = "10.366667",
-            initLon = "77.966667",
-            initPlace = if (tamil) "திண்டுக்கல்" else "Dindigul"
-        )
-    }
+    val male = remember { formFrom(AppPrefs.poruthamMale(context.applicationContext)) }
+    val female = remember { formFrom(AppPrefs.poruthamFemale(context.applicationContext)) }
+    val savedProfiles = remember { ProfileStore(context.applicationContext).load() }
     var extendedTick by remember { mutableStateOf(0) }
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) { PlaceAtlas.loadExtended(context.applicationContext) }
@@ -770,6 +824,7 @@ fun PoruthamScreen(tamil: Boolean, onBack: () -> Unit) {
                     brideSign = fc.moon.signIndex
                 )
                 stellar = PoruthamEngine.stellar(mc, fc)
+                AppPrefs.savePoruthamPair(context, male.snapshot(), female.snapshot())
             } catch (e: UnsatisfiedLinkError) {
                 error = context.getString(R.string.error_native)
             } catch (e: Exception) {
@@ -793,8 +848,8 @@ fun PoruthamScreen(tamil: Boolean, onBack: () -> Unit) {
             style = MaterialTheme.typography.bodySmall
         )
 
-        PersonFields(stringResource(R.string.porutham_male), male, tamil, extendedTick)
-        PersonFields(stringResource(R.string.porutham_female), female, tamil, extendedTick)
+        PersonFields(stringResource(R.string.porutham_male), male, tamil, extendedTick, savedProfiles)
+        PersonFields(stringResource(R.string.porutham_female), female, tamil, extendedTick, savedProfiles)
 
         OutlinedButton(onClick = { runMatch() }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
             if (busy) {
@@ -1017,13 +1072,19 @@ fun PoruthamScreen(tamil: Boolean, onBack: () -> Unit) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
                     PanchLine(
-                        stringResource(R.string.porutham_score),
-                        "%.1f / 10".format(Locale.ENGLISH, rep.totalScore)
+                        stringResource(
+                            R.string.porutham_score,
+                            "%.1f".format(Locale.ENGLISH, rep.totalScore)
+                        ),
+                        ""
                     )
                     PanchLine(
-                        stringResource(R.string.porutham_gates),
-                        "Rajju: ${stringResource(if (rep.rajjuMet) R.string.match_yes else R.string.match_no)} · " +
-                            "Vedha: ${stringResource(if (rep.vedhaMet) R.string.match_yes else R.string.match_no)}"
+                        stringResource(
+                            R.string.porutham_gates,
+                            stringResource(if (rep.rajjuMet) R.string.match_yes else R.string.match_no),
+                            stringResource(if (rep.vedhaMet) R.string.match_yes else R.string.match_no)
+                        ),
+                        ""
                     )
                     rep.rows.forEach { row ->
                         PanchLine(row.name(tamil), "${row.status.label(tamil)} · ${row.detail(tamil)}")

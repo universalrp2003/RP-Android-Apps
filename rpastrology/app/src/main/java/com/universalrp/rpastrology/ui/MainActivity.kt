@@ -42,6 +42,7 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -144,6 +145,27 @@ private val DarkScheme = darkColorScheme(
     error = Color(0xFFFFB4AB)
 )
 
+/** Opposite (light) theme (owner request 2026-12-26): warm cream
+ *  background with stronger, more colourful accents. */
+private val LightScheme = lightColorScheme(
+    primary = Color(0xFF9A6200),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFFFD68A),
+    onPrimaryContainer = Color(0xFF3D2A00),
+    secondary = Color(0xFF00695C),
+    onSecondary = Color(0xFFFFFFFF),
+    tertiary = Color(0xFFAD1457),
+    onTertiary = Color(0xFFFFFFFF),
+    background = Color(0xFFFFFBF2),
+    onBackground = Color(0xFF1B2A4A),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF1B2A4A),
+    surfaceVariant = Color(0xFFFFE3B3),
+    onSurfaceVariant = Color(0xFF5A4A2A),
+    outline = Color(0xFFB08954),
+    error = Color(0xFFB3261E)
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
@@ -151,6 +173,7 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
     // Tamil-first default (owner-approved); toggle is always one tap away
     // and the choice now persists across launches (Phase 3).
     var tamil by remember { mutableStateOf(AppPrefs.tamil(baseContext)) }
+    var darkScheme by remember { mutableStateOf(AppPrefs.dark(baseContext)) }
     var result by remember { mutableStateOf<ChartResult?>(null) }
     var homeScreen by remember { mutableStateOf<String?>(null) }
 
@@ -161,7 +184,7 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
         baseContext.createConfigurationContext(config)
     }
 
-    MaterialTheme(colorScheme = DarkScheme) {
+    MaterialTheme(colorScheme = if (darkScheme) DarkScheme else LightScheme) {
         CompositionLocalProvider(LocalContext provides localizedContext) {
             Scaffold(
                 topBar = {
@@ -177,6 +200,12 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                                     modifier = Modifier.padding(top = 6.dp)
                                 )
                                 Row {
+                                    TextButton(onClick = {
+                                        darkScheme = !darkScheme
+                                        AppPrefs.setDark(baseContext, darkScheme)
+                                    }) {
+                                        Text(if (darkScheme) "☀" else "🌙")
+                                    }
                                     TextButton(onClick = {
                                         tamil = false
                                         AppPrefs.setTamil(baseContext, false)
@@ -261,24 +290,25 @@ private fun appFieldColors() = TextFieldDefaults.colors(
  * birth spot and Share it back into RP Astrology (coords auto-fill).
  */
 private fun openInMaps(context: Context, query: String): Boolean {
-    val uri = if (query.isBlank()) {
-        Uri.parse("geo:0,0")
-    } else {
-        Uri.parse("geo:0,0?q=" + Uri.encode(query))
-    }
+    if (query.isBlank()) return false
     val activity = generateSequence(context) { (it as? ContextWrapper)?.baseContext }
         .firstOrNull { it is ComponentActivity } as? ComponentActivity
     val host = activity ?: context
-    val pinned = Intent(Intent.ACTION_VIEW, uri).apply {
+    // FLAG_ACTIVITY_NEW_TASK: starting from a wrapped (non-Activity)
+    // context without it throws, which looked like "Maps not found".
+    val flags = Intent.FLAG_ACTIVITY_NEW_TASK
+    val geoUri = Uri.parse("geo:0,0?q=" + Uri.encode(query))
+    val pinned = Intent(Intent.ACTION_VIEW, geoUri).apply {
         setPackage("com.google.android.apps.maps")
+        addFlags(flags)
     }
     if (runCatching { host.startActivity(pinned) }.isSuccess) return true
-    val unpinned = Intent(Intent.ACTION_VIEW, uri)
+    val unpinned = Intent(Intent.ACTION_VIEW, geoUri).apply { addFlags(flags) }
     if (runCatching { host.startActivity(unpinned) }.isSuccess) return true
-    // No maps app handled the geo: intent (owner device): fall back to
-    // the Google Maps web URL in the browser.
+    // No maps app handled the geo: intent: fall back to the Google
+    // Maps web URL in the browser.
     val webUri = Uri.parse("https://www.google.com/maps/search/?api=1&query=" + Uri.encode(query))
-    val web = Intent(Intent.ACTION_VIEW, webUri)
+    val web = Intent(Intent.ACTION_VIEW, webUri).apply { addFlags(flags) }
     return runCatching { host.startActivity(web) }.isSuccess
 }
 
@@ -416,7 +446,10 @@ private fun BirthInputScreen(
             refPlace?.let { LatLon(it.lat, it.lon) }
         )
         if (coords == null) {
-            error = context.getString(R.string.coords_not_found)
+            val isShortLink = trimmed.contains("maps.app.goo.gl") || trimmed.contains("goo.gl/")
+            error = context.getString(
+                if (isShortLink) R.string.coords_short_link else R.string.coords_not_found
+            )
             message = null
             return
         }
@@ -600,16 +633,16 @@ private fun BirthInputScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall
         )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextField(
+        TextField(
                 value = pasteText,
                 onValueChange = { pasteText = it },
                 label = { Text(stringResource(R.string.place_coords)) },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 colors = appFieldColors()
             )
-            FilledTonalButton(onClick = {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton(modifier = Modifier.weight(1f), onClick = {
                 val clipboard =
                     context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                 val clip = clipboard?.primaryClip
@@ -627,7 +660,7 @@ private fun BirthInputScreen(
             }) {
                 Text(stringResource(R.string.paste_button))
             }
-            FilledTonalButton(onClick = { applyPasted(pasteText) }) {
+            FilledTonalButton(modifier = Modifier.weight(1f), onClick = { applyPasted(pasteText) }) {
                 Text(stringResource(R.string.apply_button))
             }
         }
@@ -638,10 +671,12 @@ private fun BirthInputScreen(
         )
         OutlinedButton(
             onClick = {
-                val query = placeLabel.ifBlank {
-                    val la = latText.toDoubleOrNull()
-                    val lo = lonText.toDoubleOrNull()
-                    if (la != null && lo != null) "$latText,$lonText" else ""
+                val la = latText.toDoubleOrNull()
+                val lo = lonText.toDoubleOrNull()
+                val query = if (la != null && lo != null && la in -90.0..90.0 && lo in -180.0..180.0) {
+                    "$latText,$lonText"
+                } else {
+                    placeLabel
                 }
                 if (!openInMaps(context, query)) {
                     error = context.getString(R.string.maps_not_found)
@@ -873,6 +908,9 @@ private fun ChartResultScreen(result: ChartResult, tamil: Boolean, onBack: () ->
     var poruthamSign by remember { mutableStateOf(-1) }
     val scope = rememberCoroutineScope()
 
+    // Display order (owner request): Porutham and Hora first,
+    // Prediction (பலன்) last. Values are original tab indices.
+    val tabOrder = listOf(13, 10, 0, 1, 2, 3, 4, 5, 6, 7, 9, 11, 12, 8)
     val tabLabels = listOf(
         stringResource(R.string.tab_details),
         stringResource(R.string.tab_kundali),
@@ -915,7 +953,7 @@ private fun ChartResultScreen(result: ChartResult, tamil: Boolean, onBack: () ->
     }
 
     fun shareCurrentPage() {
-        val page = pageForTab(tab)
+        val page = pageForTab(tabOrder[tab])
         scope.launch {
             val file = withContext(Dispatchers.IO) {
                 createPagePdf(context, input, result, tamil, page, poruthamStar, poruthamSign)
@@ -958,7 +996,7 @@ private fun ChartResultScreen(result: ChartResult, tamil: Boolean, onBack: () ->
             selectedTabIndex = tab,
             containerColor = MaterialTheme.colorScheme.surface
         ) {
-            tabLabels.forEachIndexed { i, label ->
+            tabOrder.map { tabLabels[it] }.forEachIndexed { i, label ->
                 Tab(
                     selected = tab == i,
                     onClick = { tab = i }
@@ -981,7 +1019,7 @@ private fun ChartResultScreen(result: ChartResult, tamil: Boolean, onBack: () ->
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            when (tab) {
+            when (tabOrder[tab]) {
                 0 -> {
                     SectionHeader(stringResource(R.string.tab_details))
                     Card(Modifier.fillMaxWidth()) {

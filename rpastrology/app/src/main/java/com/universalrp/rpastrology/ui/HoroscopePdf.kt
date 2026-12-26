@@ -451,6 +451,8 @@ fun sharePdfFile(context: Context, subject: String, file: File, fallbackText: St
 
 /** One app page (tab) that can be exported as its own PDF. */
 enum class PdfPage(val en: String, val ta: String) {
+    PORUTHAM("Porutham Match", "பொருத்தம்"),
+    HORA("Hora Chart", "ஹோரா கட்டம்"),
     DETAILS("Details & Panchangam", "விவரங்கள் & பஞ்சாங்கம்"),
     KUNDALI("Kundali & Graha Positions", "குண்டலி & கிரக நிலைகள்"),
     BHAVA("Bhava Chart (Cusps)", "பாவ கட்டம் (முனைகள்)"),
@@ -459,12 +461,10 @@ enum class PdfPage(val en: String, val ta: String) {
     TRANSIT("Transit Cuspal Links", "கோசார முனை இணைப்புகள்"),
     SIGNIFICATORS("Significators", "காரகர்கள்"),
     ASPECTS("Aspects", "அம்சங்கள்"),
-    PREDICTION("Prediction (KP)", "பலன் (KP)"),
     TARABALAM("Tarabalam", "தாராபலம்"),
-    HORA("Hora Chart", "ஹோரா கட்டம்"),
     ASHTAKAVARGA("Ashtakavarga", "அஷ்டகவர்கம்"),
     SHADBALA("Shadbala & Bhava Bala", "ஷட்பலம் & பாவ பலம்"),
-    PORUTHAM("Porutham Match", "பொருத்தம்");
+    PREDICTION("Prediction (KP)", "பலன் (KP)");
 
     fun title(tamil: Boolean): String = if (tamil) ta else en
 }
@@ -1105,7 +1105,7 @@ private fun appendDailyPanchangam(w: PdfWriter, context: Context, input: BirthIn
     val zone = PlaceAtlas.inferZoneId(input.latitudeDeg, input.longitudeDeg)
     val d = computePanchDay(context, LocalDate.now(zone), input.latitudeDeg, input.longitudeDeg)
     val ends = L(tamil, "ends", "முடிவு")
-    fun endsAt(at: java.time.Instant): String = "$ends ${formatInstant(at, zone, tamil)}"
+    fun endsAt(at: java.time.Instant): String = "$ends ${formatDateTime(at, zone, tamil)}"
     val (sunyaA, sunyaB) = PanchangamEngine.thithiSunyaRasis(d.sunSignAtSunrise, d.tithi.number)
 
     w.section(L(tamil, "Daily Panchangam (today)", "தினசரி பஞ்சாங்கம் (இன்று)"))
@@ -1166,33 +1166,33 @@ private fun appendDailyPanchangam(w: PdfWriter, context: Context, input: BirthIn
     w.row(L(tamil, "Season", "பருவம்"), PanchangamEngine.seasonName(d.sunSignAtSunrise, tamil))
     w.row(L(tamil, "Hora lord", "ஹோரா அதிபதி"), d.horaLord.name(tamil))
     if (d.sunrise != null) {
-        w.row(L(tamil, "Sunrise", "சூரிய உதயம்"), formatInstant(d.sunrise, zone, tamil))
+        w.row(L(tamil, "Sunrise", "சூரிய உதயம்"), formatDateTime(d.sunrise, zone, tamil))
     }
     if (d.sunset != null) {
-        w.row(L(tamil, "Sunset", "சூரிய அஸ்தமனம்"), formatInstant(d.sunset, zone, tamil))
+        w.row(L(tamil, "Sunset", "சூரிய அஸ்தமனம்"), formatDateTime(d.sunset, zone, tamil))
     }
     if (d.rahu != null) {
         w.row(
             L(tamil, "Rahu Kalam", "ராகு காலம்"),
-            "${formatInstant(d.rahu.first, zone, tamil)} – ${formatInstant(d.rahu.second, zone, tamil)}"
+            "${formatDateTime(d.rahu.first, zone, tamil)} – ${formatDateTime(d.rahu.second, zone, tamil)}"
         )
     }
     if (d.yama != null) {
         w.row(
             L(tamil, "Yamagandam", "எமகண்டம்"),
-            "${formatInstant(d.yama.first, zone, tamil)} – ${formatInstant(d.yama.second, zone, tamil)}"
+            "${formatDateTime(d.yama.first, zone, tamil)} – ${formatDateTime(d.yama.second, zone, tamil)}"
         )
     }
     if (d.guligai != null) {
         w.row(
             L(tamil, "Kuligai", "குளிகை"),
-            "${formatInstant(d.guligai.first, zone, tamil)} – ${formatInstant(d.guligai.second, zone, tamil)}"
+            "${formatDateTime(d.guligai.first, zone, tamil)} – ${formatDateTime(d.guligai.second, zone, tamil)}"
         )
     }
     if (d.brahma != null) {
         w.row(
             L(tamil, "Brahma Muhurtham", "பிரம்ம முகூர்த்தம்"),
-            "${formatInstant(d.brahma.first, zone, tamil)} – ${formatInstant(d.brahma.second, zone, tamil)}"
+            "${formatDateTime(d.brahma.first, zone, tamil)} – ${formatDateTime(d.brahma.second, zone, tamil)}"
         )
     }
     w.row(L(tamil, "Ayanamsam", "அயனாம்சம்"), formatDegMinSec(d.ayanamsaDeg))

@@ -513,22 +513,21 @@ private fun weekdayName(day: DayOfWeek, tamil: Boolean): String {
 
 @Composable
 private fun PanchRow(label: String, value: String) {
+    val tamil = LocalContext.current.resources.configuration.locales.get(0)?.language == "ta"
+    val size = if (tamil) 14.5.sp else 13.sp
     Row(Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
         Text(
             label,
-            Modifier.weight(1f),
-            fontSize = 13.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            softWrap = false
+            Modifier.weight(0.92f),
+            fontSize = size,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
             value,
-            fontSize = 13.sp,
+            Modifier.weight(1.08f),
+            fontSize = size,
             fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            softWrap = false
+            color = MaterialTheme.colorScheme.onSurface
         )
     }
 }
