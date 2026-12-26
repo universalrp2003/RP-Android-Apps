@@ -40,7 +40,7 @@ private fun safeFileComponent(raw: String): String =
  * Minimal paginating PDF writer (framework PdfDocument, no dependencies,
  * no permissions). All colours are print-friendly darks on white.
  */
-private class PdfWriter {
+private class PdfWriter(private val dark: Boolean = false) {
     private val doc = PdfDocument()
     private val pageW = 595 // A4 in points
     private val pageH = 842
@@ -53,36 +53,38 @@ private class PdfWriter {
     private val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = 23f
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        color = Color.rgb(0x1B, 0x27, 0x45)
+        color = if (dark) Color.rgb(0xF5, 0xC5, 0x42) else Color.rgb(0x1B, 0x27, 0x45)
     }
     private val namePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = 16f
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        color = Color.rgb(0x8A, 0x5F, 0x00)
+        color = if (dark) Color.rgb(0xF5, 0xC5, 0x42) else Color.rgb(0x8A, 0x5F, 0x00)
     }
     private val sectionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = 14.5f
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        color = Color.rgb(0x1B, 0x27, 0x45)
+        color = if (dark) Color.rgb(0xF5, 0xC5, 0x42) else Color.rgb(0x1B, 0x27, 0x45)
     }
     private val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = 11.5f
-        color = Color.rgb(0x22, 0x22, 0x22)
+        color = if (dark) Color.rgb(0xF4, 0xF7, 0xFF) else Color.rgb(0x22, 0x22, 0x22)
     }
     private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = 11.5f
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        color = Color.rgb(0x33, 0x33, 0x33)
+        color = if (dark) Color.rgb(0xBC, 0xCB, 0xEF) else Color.rgb(0x33, 0x33, 0x33)
     }
     private val smallPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = 10f
-        color = Color.rgb(0x66, 0x66, 0x66)
+        color = if (dark) Color.rgb(0x8E, 0x9B, 0xB8) else Color.rgb(0x66, 0x66, 0x66)
     }
     private val rulePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(0xBB, 0xC4, 0xD9)
+        color = if (dark) Color.rgb(0x5A, 0x6E, 0x9E) else Color.rgb(0xBB, 0xC4, 0xD9)
         strokeWidth = 1f
     }
-    private val zebraPaint = Paint().apply { color = Color.rgb(0xEE, 0xF2, 0xF9) }
+    private val zebraPaint = Paint().apply {
+        color = if (dark) Color.rgb(0x1B, 0x27, 0x45) else Color.rgb(0xEE, 0xF2, 0xF9)
+    }
 
     fun beginPage() {
         pageNo++
@@ -90,6 +92,11 @@ private class PdfWriter {
             PdfDocument.PageInfo.Builder(pageW, pageH, pageNo).create()
         )
         canvas = page?.canvas
+        // Page background mirrors the app theme (owner request):
+        // dark theme -> dark PDF page, light theme -> cream page.
+        canvas?.drawColor(
+            if (dark) Color.rgb(0x0C, 0x13, 0x22) else Color.rgb(0xFF, 0xFB, 0xF2)
+        )
         y = margin + 14f
     }
 
@@ -156,6 +163,102 @@ private class PdfWriter {
         }
         cells.forEach { (x, text) -> canvas?.drawText(text, x, y, bodyPaint) }
         y += 18f
+    }
+
+    // ---- South Indian chart drawing (mirrors the app chart) ----
+    private val chartSignPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 9.5f
+        color = if (dark) Color.rgb(0xBC, 0xCB, 0xEF) else Color.rgb(0x5A, 0x4A, 0x2A)
+    }
+    private val chartPlanetPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 11f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        color = if (dark) Color.rgb(0x7B, 0xE0, 0xB8) else Color.rgb(0xAD, 0x14, 0x57)
+    }
+    private val chartBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 0.8f
+        color = if (dark) Color.rgb(0x5A, 0x6E, 0x9E) else Color.rgb(0xB0, 0x89, 0x54)
+    }
+    private val chartLagnaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1.8f
+        color = if (dark) Color.rgb(0xF5, 0xC5, 0x42) else Color.rgb(0x9A, 0x62, 0x00)
+    }
+    private val chartCentrePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 16f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        textAlign = Paint.Align.CENTER
+        color = if (dark) Color.rgb(0xF5, 0xC5, 0x42) else Color.rgb(0x9A, 0x62, 0x00)
+    }
+
+    /** Draws the South Indian grid exactly like the app screen: sign
+     *  labels, planets in ascending degree order with distance gaps,
+     *  lagna cell highlighted, varga name in the centre. */
+    fun southIndianChart(result: ChartResult, tamil: Boolean, centerTitle: String) {
+        val cells = listOf(11, 0, 1, 2, 10, null, null, 3, 9, null, null, 4, 8, 7, 6, 5)
+        fun degInSign(lon: Double): Double = ((lon % 30.0) + 30.0) % 30.0
+        val bySign = result.planets
+            .filter { it.graha in Names.GRAHAS_9 }
+            .groupBy { it.signIndex }
+            .mapValues { (_, ps) -> ps.sortedBy { degInSign(it.siderealLon) } }
+        val ascSign = com.universalrp.rpastrology.kp.Nakshatra.signIndexOf(result.ascendantSidereal)
+        val chartW = pageW - 2 * margin
+        val cellW = chartW / 4f
+        val cellH = cellW * 1.25f
+        val totalH = cellH * 4f
+        ensure(totalH + 10f)
+        val c = canvas ?: return
+        val x0 = margin
+        val y0 = y
+        for (row in 0 until 4) {
+            for (col in 0 until 4) {
+                val sign = cells[row * 4 + col] ?: continue
+                val x = x0 + col * cellW
+                val top = y0 + row * cellH
+                val isAsc = sign == ascSign
+                c.drawRect(
+                    x, top, x + cellW, top + cellH,
+                    if (isAsc) chartLagnaPaint else chartBorderPaint
+                )
+                c.drawText(
+                    Names.sign(sign, tamil) + if (isAsc) " \u2605" else "",
+                    x + 5f, top + 13f, chartSignPaint
+                )
+                var ty = top + 30f
+                var prevDeg = -1.0
+                bySign[sign].orEmpty().forEach { p ->
+                    val d = degInSign(p.siderealLon)
+                    if (prevDeg >= 0) {
+                        val gap = d - prevDeg
+                        ty += when {
+                            gap > 8.0 -> 7f
+                            gap > 4.0 -> 4f
+                            gap > 2.0 -> 2f
+                            else -> 0f
+                        }
+                    }
+                    prevDeg = d
+                    c.drawText(
+                        "${p.graha.short(tamil)} ${AstroMath.formatShortInSign(p.siderealLon)}" +
+                            if (p.retrograde) " (R)" else "",
+                        x + 5f, ty, chartPlanetPaint
+                    )
+                    ty += 14f
+                }
+            }
+        }
+        if (centerTitle.isNotBlank()) {
+            val cx = x0 + chartW / 2f
+            val cy = y0 + totalH / 2f
+            val lines = centerTitle.split("\n")
+            var ty = cy - (lines.size - 1) * 10f + 5f
+            lines.forEach { line ->
+                c.drawText(line, cx, ty, chartCentrePaint)
+                ty += 20f
+            }
+        }
+        y = y0 + totalH + 12f
     }
 
     fun note(text: String) {
@@ -366,11 +469,12 @@ fun createHoroscopePdf(
 
 /** Profile-only PDF (birth details; open the profile in the app for the chart). */
 fun createProfilePdf(context: Context, p: ChartProfile, tamil: Boolean): File {
+    val wDark = com.universalrp.rpastrology.engine.AppPrefs.dark(context.applicationContext)
     val file = pdfFile(
         context,
         "RP_Profile_${p.name.ifBlank { p.dateIso }}"
     )
-    val w = PdfWriter()
+    val w = PdfWriter(wDark)
     w.title(L(tamil, "RP Astrology", "ஆர்.பி. ஜோதிடம்"))
     w.subtitle(L(tamil, "Horoscope · KP System", "ஜாதகம் · KP முறை"))
     w.nameLine(p.name.ifBlank { "${p.dateIso} ${p.timeHms}" })
@@ -510,10 +614,11 @@ fun createPagePdf(
     tamil: Boolean,
     page: PdfPage,
     partnerStar: Int = -1,
-    partnerSign: Int = -1
+    partnerSign: Int = -1,
+    dark: Boolean = false
 ): File {
     val file = pdfFile(context, "RP_${page.name}_${input.name.ifBlank { "Chart" }}")
-    val w = PdfWriter()
+    val w = PdfWriter(dark)
     val zone = input.zoneId
     val ascSign = com.universalrp.rpastrology.kp.Nakshatra.signIndexOf(result.ascendantSidereal)
     val moon = result.moon
@@ -659,6 +764,8 @@ private fun writePdfPage(
         }
 
         PdfPage.KUNDALI -> {
+            w.section(L(tamil, "Rasi Chart (D1)", "இராசி கட்டம் (D1)"))
+            w.southIndianChart(result, tamil, Names.vargaCenter(1, tamil))
             w.section(L(tamil, "Graha Positions", "கிரக நிலைகள்"))
             grahaTable(w, result, tamil)
             w.section(L(tamil, "Navamsa (D9) Signs", "நவாம்ச (D9) ராசிகள்"))
@@ -678,6 +785,26 @@ private fun writePdfPage(
                     zebra = i % 2 == 1
                 )
             }
+            // Every divisional chart (D1 drawn above; D2..D144 here),
+            // exactly as shown on the varga screen (owner request).
+            com.universalrp.rpastrology.kp.Vargas.SUPPORTED
+                .filter { it != 1 }
+                .forEach { v ->
+                    fun vLon(lon: Double): Double =
+                        com.universalrp.rpastrology.kp.Vargas.signOf(lon, v) * 30.0 +
+                            com.universalrp.rpastrology.kp.Vargas.degreeInVargaSign(lon, v)
+                    val synthetic = result.copy(
+                        ascendantSidereal = vLon(result.ascendantSidereal),
+                        planets = result.planets.map { p ->
+                            p.copy(
+                                signIndex = com.universalrp.rpastrology.kp.Vargas.signOf(p.siderealLon, v),
+                                siderealLon = vLon(p.siderealLon)
+                            )
+                        }
+                    )
+                    w.section(Names.vargaCenter(v, tamil).replace("\n", " \u00b7 "))
+                    w.southIndianChart(synthetic, tamil, Names.vargaCenter(v, tamil))
+                }
         }
 
         PdfPage.BHAVA -> {
@@ -1110,10 +1237,11 @@ fun createAllPagesPdf(
     result: ChartResult,
     tamil: Boolean,
     partnerStar: Int = -1,
-    partnerSign: Int = -1
+    partnerSign: Int = -1,
+    dark: Boolean = false
 ): File {
     val file = pdfFile(context, "RP_ALL_${input.name.ifBlank { "Chart" }}")
-    val w = PdfWriter()
+    val w = PdfWriter(dark)
     val zone = input.zoneId
     val ascSign = com.universalrp.rpastrology.kp.Nakshatra.signIndexOf(result.ascendantSidereal)
     val moon = result.moon

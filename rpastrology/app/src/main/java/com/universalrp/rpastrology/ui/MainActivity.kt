@@ -284,6 +284,7 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                         ChartResultScreen(
                             result = current,
                             tamil = tamil,
+                            dark = darkScheme,
                             onBack = { result = null }
                         )
                     }
@@ -962,7 +963,12 @@ private fun MetaRow(label: String, value: String) {
 }
 
 @Composable
-private fun ChartResultScreen(result: ChartResult, tamil: Boolean, onBack: () -> Unit) {
+private fun ChartResultScreen(
+    result: ChartResult,
+    tamil: Boolean,
+    dark: Boolean,
+    onBack: () -> Unit
+) {
     val context = LocalContext.current
     var tab by remember { mutableStateOf(0) }
     var poruthamStar by remember { mutableStateOf(-1) }
@@ -1020,7 +1026,7 @@ private fun ChartResultScreen(result: ChartResult, tamil: Boolean, onBack: () ->
         val page = pageForTab(tabOrder[tab])
         scope.launch {
             val file = withContext(Dispatchers.IO) {
-                createPagePdf(context, input, result, tamil, page, poruthamStar, poruthamSign)
+                createPagePdf(context, input, result, tamil, page, poruthamStar, poruthamSign, dark)
             }
             sharePdfFile(context, context.getString(R.string.app_name), file, bioText)
         }
@@ -1029,7 +1035,7 @@ private fun ChartResultScreen(result: ChartResult, tamil: Boolean, onBack: () ->
     fun shareAllPages() {
         scope.launch {
             val file = withContext(Dispatchers.IO) {
-                createAllPagesPdf(context, input, result, tamil, poruthamStar, poruthamSign)
+                createAllPagesPdf(context, input, result, tamil, poruthamStar, poruthamSign, dark)
             }
             sharePdfFile(context, context.getString(R.string.app_name), file, bioText)
         }

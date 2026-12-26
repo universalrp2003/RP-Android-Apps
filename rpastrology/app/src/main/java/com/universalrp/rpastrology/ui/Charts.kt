@@ -1,6 +1,7 @@
 package com.universalrp.rpastrology.ui
 
 import android.graphics.Paint
+import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.border
@@ -33,6 +34,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -156,6 +158,14 @@ fun SouthIndianChart(
     val planetFont = if (maxInSign >= 3) 11.sp else 12.sp
     val planetLine = if (maxInSign >= 3) 14.sp else 16.sp
     val planetColor = MaterialTheme.colorScheme.tertiary
+    val centreColor = MaterialTheme.colorScheme.primary
+    val centrePaint = remember(centerTitle, centreColor) {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+            color = centreColor.toArgb()
+        }
+    }
     val zoom = remember(result) { ZoomPanState() }
 
     // Fixed-size CLIPPED viewport: pinch zoom/pan happens inside this
@@ -196,25 +206,21 @@ fun SouthIndianChart(
                                     if (row == 2) drawLine(lineColor, Offset(0f, size.height), Offset(size.width, size.height), strokeW)
                                     if (col == 1) drawLine(lineColor, Offset(0f, 0f), Offset(0f, size.height), strokeW)
                                     if (col == 2) drawLine(lineColor, Offset(size.width, 0f), Offset(size.width, size.height), strokeW)
+                                    if (row == 1 && col == 1 && centerTitle.isNotBlank()) {
+                                        centrePaint.textSize = 15.sp.toPx()
+                                        val lineH = 19.sp.toPx()
+                                        val lines = centerTitle.split("\n")
+                                        var ty = size.height -
+                                            (lines.size - 1) * lineH / 2f + lineH * 0.35f
+                                        lines.forEach { line ->
+                                            drawContext.canvas.nativeCanvas.drawText(
+                                                line, size.width, ty, centrePaint
+                                            )
+                                            ty += lineH
+                                        }
+                                    }
                                 }
                         ) {
-                            // Centre-of-chart varga name (owner request):
-                            // drawn from this (top-left) centre cell and
-                            // offset by half a cell so it lands exactly at
-                            // the middle of the empty 2x2 area.
-                            if (row == 1 && col == 1 && centerTitle.isNotBlank()) {
-                                Text(
-                                    text = centerTitle,
-                                    modifier = Modifier
-                                        .align(Alignment.Center)
-                                        .offset(x = chartWidth / 4, y = chartHeight / 4),
-                                    textAlign = TextAlign.Center,
-                                    fontSize = 15.sp,
-                                    lineHeight = 19.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
                         }
                         continue
                     }
