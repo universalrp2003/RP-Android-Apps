@@ -185,7 +185,7 @@ fun TarabalamSection(result: ChartResult, tamil: Boolean) {
     }
 
     val birthStar = result.moon.starIndex
-    val timeFmt = remember { DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm:ss") }
+    val timeFmt = remember { DateTimeFormatter.ofPattern("dd-MM-yyyy hh:mm:ss a") }
     val tStar = transitMoonStar
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -278,7 +278,7 @@ fun HoraSection(result: ChartResult, tamil: Boolean) {
         }
     }
 
-    val timeFmt = remember { DateTimeFormatter.ofPattern("HH:mm") }
+    val timeFmt = remember { DateTimeFormatter.ofPattern("hh:mm a") }
     val dateFmt = remember { DateTimeFormatter.ofPattern("dd-MM-yyyy") }
     fun fmt(i: Instant?): String = i?.atZone(zone)?.format(timeFmt) ?: "–"
 
@@ -513,7 +513,7 @@ fun ShadbalaSection(result: ChartResult, tamil: Boolean) {
                     weekdayAtSunrise
                 )
             }
-            balas.forEach { bala ->
+            balas.filter { it.graha in Names.GRAHAS_9 }.forEach { bala ->
                 val pct = (bala.total / ShadbalaEngine.MAX_TOTAL * 100).toInt()
                 Card(Modifier.fillMaxWidth()) {
                     Column(

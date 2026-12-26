@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -81,7 +82,7 @@ fun PlanetRows(result: ChartResult, tamil: Boolean) {
             Text(stringResource(R.string.sub_sub_lord), Modifier.width(124.dp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, maxLines = 1, softWrap = false)
         }
         HorizontalDivider(Modifier.width(tableWidth))
-        result.planets.forEach { p ->
+        result.planets.filter { it.graha in Names.GRAHAS_9 }.forEach { p ->
             val retro = if (p.retrograde) " (R)" else ""
             Row(Modifier.width(tableWidth).padding(vertical = 6.dp)) {
                 Text(
@@ -162,7 +163,7 @@ private fun DashaPeriodRow(
                 Modifier.weight(1f).padding(start = 6.dp),
                 fontSize = if (depth == 0) 14.sp else 13.sp,
                 fontWeight = if (running || depth == 0) FontWeight.Bold else FontWeight.Normal,
-                color = if (running) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                color = if (running) Color(0xFFFF5722) else MaterialTheme.colorScheme.onSurface
             )
             if (depth > 0) {
                 Text(formatInstant(period.end, zone, tamil), fontSize = 13.sp)
@@ -238,6 +239,6 @@ fun DashaSection(result: ChartResult, tamil: Boolean) {
 
 internal fun formatLocalInput(local: LocalDateTime, tamil: Boolean): String {
     val df = dateFormatter(tamil)
-    val tf = DateTimeFormatter.ofPattern("HH:mm:ss")
+    val tf = DateTimeFormatter.ofPattern("hh:mm:ss a", if (tamil) Locale("ta") else Locale.ENGLISH)
     return "${df.format(local.toLocalDate())} ${tf.format(local.toLocalTime())}"
 }

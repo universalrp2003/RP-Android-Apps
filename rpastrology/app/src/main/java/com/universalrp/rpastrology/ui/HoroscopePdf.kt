@@ -651,7 +651,8 @@ private fun writePdfPage(
             grahaTable(w, result, tamil)
             w.section(L(tamil, "Navamsa (D9) Signs", "நவாம்ச (D9) ராசிகள்"))
             grahaTableHeader(w, tamil)
-            result.planets.forEachIndexed { i, p ->
+            result.planets.filter { it.graha in com.universalrp.rpastrology.kp.Names.GRAHAS_9 }
+                .forEachIndexed { i, p ->
                 val d9Sign = com.universalrp.rpastrology.kp.Vargas.signOf(p.siderealLon, 9)
                 w.tableRow(
                     listOf(
@@ -697,7 +698,7 @@ private fun writePdfPage(
         }
 
         PdfPage.CUSPAL -> {
-            w.section(L(tamil, "Cuspal (Sub Lord) Links", "முனை (சப்) இணைப்புகள்"))
+            w.section(L(tamil, "Cuspal (Sub Lord) Links — Devaraj Method", "முனை (சப்) இணைப்புகள் — தேவராஜ் முறை"))
             w.tableHeader(listOf(
                 48f to L(tamil, "Bhava", "பாவம்"),
                 100f to L(tamil, "Sub Lord (A)", "சப் (A)"),
@@ -706,6 +707,7 @@ private fun writePdfPage(
                 410f to L(tamil, "Effective links", "பயன் இணைப்புகள்")
             ))
             com.universalrp.rpastrology.kp.KpSignificatorEngine.cuspLinks(result)
+                .filter { it.subLordA in com.universalrp.rpastrology.kp.Names.GRAHAS_9 }
                 .forEachIndexed { i, link ->
                     w.tableRow(
                         listOf(
@@ -713,7 +715,46 @@ private fun writePdfPage(
                             100f to link.subLordA.name(tamil),
                             195f to link.aStarLord.name(tamil),
                             315f to link.aSubLord.name(tamil),
-                            410f to link.effectiveLinks.joinToString(", ")
+                            410f to link.effectiveLinks.filter { it in com.universalrp.rpastrology.kp.Names.GRAHAS_9 }.joinToString(", ")
+                        ),
+                        zebra = i % 2 == 1
+                    )
+                }
+            w.section(L(tamil, "Cuspal Links — Baskaran Method", "முனை இணைப்புகள் — பாஸ்கரன் முறை"))
+            val bcusps = com.universalrp.rpastrology.kp.KpSignificatorEngine.baskaranCusps(result)
+            w.tableHeader(listOf(
+                48f to L(tamil, "Bhava", "பாவம்"),
+                130f to L(tamil, "Sub Lord", "சப்"),
+                230f to L(tamil, "Bhava", "பாவம்"),
+                330f to L(tamil, "Star Lord (Bhava)", "நட்சத்திர அதிபதி (பாவம்)"),
+                430f to L(tamil, "Sub Lord (Bhava)", "சப் (பாவம்)")
+            ))
+            bcusps.forEachIndexed { i, c ->
+                w.tableRow(
+                    listOf(
+                        48f to c.house.toString(),
+                        130f to c.subLord.name(tamil),
+                        230f to c.subLordHouse.toString(),
+                        330f to c.subLordStarLordHouse.toString(),
+                        430f to c.subLordSubLordHouse.toString()
+                    ),
+                    zebra = i % 2 == 1
+                )
+            }
+            w.section(L(tamil, "Baskaran Planet Significators", "பாஸ்கரன் கிரக காரகர்கள்"))
+            w.tableHeader(listOf(
+                48f to L(tamil, "Graha", "கிரகம்"),
+                180f to L(tamil, "Significator Houses", "காரக பாவங்கள்"),
+                380f to L(tamil, "Cusps", "முனைகள்")
+            ))
+            com.universalrp.rpastrology.kp.KpSignificatorEngine.baskaranPlanets(result)
+                .filter { it.planet in com.universalrp.rpastrology.kp.Names.GRAHAS_9 }
+                .forEachIndexed { i, p ->
+                    w.tableRow(
+                        listOf(
+                            48f to p.planet.name(tamil),
+                            180f to p.significatorHouses.joinToString(", "),
+                            380f to p.cusps.joinToString(", ")
                         ),
                         zebra = i % 2 == 1
                     )
@@ -795,7 +836,9 @@ private fun writePdfPage(
                 465f to "D"
             ))
             val houseSigs = com.universalrp.rpastrology.kp.KpSignificatorEngine.houseSignificators(result)
-            com.universalrp.rpastrology.kp.KpSignificatorEngine.GRAHA_ORDER.forEachIndexed { i, graha ->
+            com.universalrp.rpastrology.kp.KpSignificatorEngine.GRAHA_ORDER
+                .filter { it in com.universalrp.rpastrology.kp.Names.GRAHAS_9 }
+                .forEachIndexed { i, graha ->
                 fun houses(level: (com.universalrp.rpastrology.kp.KpSignificatorEngine.HouseSignificators) -> List<com.universalrp.rpastrology.kp.Graha>): String =
                     houseSigs.filter { graha in level(it) }
                         .joinToString(", ") { it.house.toString() }.ifBlank { "–" }
@@ -821,6 +864,7 @@ private fun writePdfPage(
                 420f to L(tamil, "Weight", "எடை")
             ))
             com.universalrp.rpastrology.kp.KpAspectEngine.planetPairs(result)
+                .filter { it.a in com.universalrp.rpastrology.kp.Names.GRAHAS_9 && it.b in com.universalrp.rpastrology.kp.Names.GRAHAS_9 }
                 .forEachIndexed { i, pa ->
                     w.tableRow(
                         listOf(
@@ -841,6 +885,7 @@ private fun writePdfPage(
                 430f to L(tamil, "Weight", "எடை")
             ))
             com.universalrp.rpastrology.kp.KpAspectEngine.planetCusps(result)
+                .filter { it.planet in com.universalrp.rpastrology.kp.Names.GRAHAS_9 }
                 .forEachIndexed { i, ca ->
                     w.tableRow(
                         listOf(
@@ -1213,7 +1258,7 @@ private fun grahaTableHeader(w: PdfWriter, tamil: Boolean) {
 private fun grahaTable(w: PdfWriter, result: ChartResult, tamil: Boolean) {
     val ascSign = com.universalrp.rpastrology.kp.Nakshatra.signIndexOf(result.ascendantSidereal)
     grahaTableHeader(w, tamil)
-    result.planets.forEachIndexed { i, p ->
+    result.planets.filter { it.graha in com.universalrp.rpastrology.kp.Names.GRAHAS_9 }.forEachIndexed { i, p ->
         val house = ((p.signIndex - ascSign + 12) % 12) + 1
         w.tableRow(
             listOf(

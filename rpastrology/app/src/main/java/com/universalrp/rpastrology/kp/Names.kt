@@ -36,6 +36,13 @@ val DASHA_YEARS: Map<Graha, Int> = mapOf(
 )
 
 object Names {
+
+    /** The nine traditional grahas shown in the UI/PDF (owner request:
+     *  Uranus, Neptune and Pluto are not displayed anywhere). */
+    val GRAHAS_9: List<Graha> = listOf(
+        Graha.SUN, Graha.MOON, Graha.MARS, Graha.MERCURY, Graha.JUPITER,
+        Graha.VENUS, Graha.SATURN, Graha.RAHU, Graha.KETU
+    )
     val SIGNS_EN = listOf(
         "Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo",
         "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"

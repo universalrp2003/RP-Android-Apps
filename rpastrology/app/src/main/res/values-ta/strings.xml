@@ -202,4 +202,6 @@
     <string name="coords_short_link">அது குறுகிய இணைப்பு; ஆஃப்லைனில் திறக்க முடியாது. ஒருமுறை Maps அல்லது உலாவியில் திறந்து, முழு இணைப்பையோ அல்லது அட்சரேகை/தீர்க்கரேகை எண்களையோ நகலெடுக்கவும்.</string>
     <string name="porutham_load_saved">சேமித்த ஜாதகங்களிலிருந்து ஏற்றவும்</string>
     <string name="dasha_expand_hint">உட்பிரிவுகளைக் காண எந்தக் காலத்தையும் தட்டவும்</string>
+    <string name="seconds_label">வினாடிகள்</string>
+    <string name="home_hora">ஹோரா ஜாதகம்</string>
 </resources>

@@ -202,4 +202,6 @@
     <string name="coords_short_link">That is a short link and cannot be opened offline. Open it once in Maps or a browser, then copy the full link or the latitude/longitude numbers.</string>
     <string name="porutham_load_saved">Load from saved profiles</string>
     <string name="dasha_expand_hint">Tap any period to expand its sub-periods</string>
+    <string name="seconds_label">Seconds</string>
+    <string name="home_hora">Hora Chart</string>
 </resources>

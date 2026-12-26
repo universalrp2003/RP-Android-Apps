@@ -21,7 +21,9 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -58,6 +60,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
@@ -117,7 +121,10 @@ fun DateTimeButtons(
             Text("${stringResource(R.string.date)}: ${dateFormatter(tamil).format(date)}")
         }
         Button(onClick = { showTimePicker = true }, Modifier.weight(1f)) {
-            Text("${stringResource(R.string.time)}: %02d:%02d:%02d".format(time.hour, time.minute, time.second))
+            val tf = DateTimeFormatter.ofPattern(
+                "hh:mm:ss a", if (tamil) Locale("ta") else Locale.ENGLISH
+            )
+            Text("${stringResource(R.string.time)}: ${tf.format(time)}")
         }
     }
 
@@ -146,21 +153,44 @@ fun DateTimeButtons(
         val state = rememberTimePickerState(
             initialHour = time.hour,
             initialMinute = time.minute,
-            is24Hour = true
+            is24Hour = false
         )
+        var pickerSec by remember { mutableStateOf(time.second) }
         AlertDialog(
             onDismissRequest = { showTimePicker = false },
             confirmButton = {
                 TextButton(onClick = {
-                    // TimePicker has no seconds; keep the previous seconds.
-                    onTime(time.withHour(state.hour).withMinute(state.minute))
+                    onTime(LocalTime.of(state.hour, state.minute, pickerSec))
                     showTimePicker = false
                 }) { Text("OK") }
             },
             dismissButton = {
                 TextButton(onClick = { showTimePicker = false }) { Text("Cancel") }
             },
-            text = { TimePicker(state = state) }
+            text = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    TimePicker(state = state)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.seconds_label), fontSize = 13.sp)
+                        IconButton(onClick = { pickerSec = (pickerSec - 1 + 60) % 60 }) { Text("−") }
+                        Text(
+                            "%02d".format(pickerSec),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp
+                        )
+                        IconButton(onClick = { pickerSec = (pickerSec + 1) % 60 }) { Text("+") }
+                        Slider(
+                            value = pickerSec.toFloat(),
+                            onValueChange = { pickerSec = it.toInt().coerceIn(0, 59) },
+                            valueRange = 0f..59f,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
         )
     }
 }
@@ -491,7 +521,7 @@ fun TransitSection(birth: ChartResult, tamil: Boolean) {
                             }
                         }
                     }
-                    links.forEachIndexed { rowIdx, link ->
+                    links.filter { it.planet in Names.GRAHAS_9 }.forEachIndexed { rowIdx, link ->
                         val pos = current.planet(link.planet)
                         val natalHouse = KpSignificatorEngine.cuspHouseOf(birth, pos.siderealLon)
                         Row(

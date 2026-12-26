@@ -114,7 +114,7 @@ private fun PanchLine(label: String, value: String, valueColor: Color? = null) {
 /** Date + time (with seconds) for panchangam rows; formatInstant is date-only. */
 internal fun formatDateTime(instant: Instant, zone: ZoneId, tamil: Boolean): String {
     val df = DateTimeFormatter.ofPattern(
-        "dd-MMM-yyyy HH:mm:ss", Locale(if (tamil) "ta" else "en")
+        "dd-MMM-yyyy hh:mm:ss a", Locale(if (tamil) "ta" else "en")
     )
     return df.format(instant.atZone(zone))
 }
@@ -633,6 +633,149 @@ fun PanchangamScreen(tamil: Boolean, onBack: () -> Unit) {
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+}
+
+
+// ---------- Hora chart (home tool) ----------
+
+@Composable
+fun HoraScreen(tamil: Boolean, onBack: () -> Unit) {
+    val context = LocalContext.current
+    var date by remember { mutableStateOf(LocalDate.now()) }
+    var latText by remember { mutableStateOf("10.716667") }
+    var lonText by remember { mutableStateOf("77.883333") }
+    var placeName by remember {
+        mutableStateOf(if (tamil) "பள்ளப்பட்டி" else "Pallapatti")
+    }
+    var query by remember { mutableStateOf("") }
+    var extendedTick by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) { PlaceAtlas.loadExtended(context.applicationContext) }
+        extendedTick++
+    }
+
+    val lat = latText.toDoubleOrNull()
+    val lon = lonText.toDoubleOrNull()
+    var day by remember { mutableStateOf<PanchDay?>(null) }
+    LaunchedEffect(date, lat, lon) {
+        day = if (lat != null && lon != null && lat in -90.0..90.0 && lon in -180.0..180.0) {
+            withContext(Dispatchers.IO) {
+                runCatching { computePanchDay(context, date, lat, lon) }.getOrNull()
+            }
+        } else null
+    }
+
+    val loc = Locale(if (tamil) "ta" else "en")
+    val dateLabel = "${date.dayOfMonth} " +
+        date.month.getDisplayName(TextStyle.SHORT, loc) + " ${date.year}"
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        ToolTitle(stringResource(R.string.tab_hora), onBack)
+
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(onClick = { date = date.minusDays(1) }, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.prev_day))
+            }
+            OutlinedButton(onClick = { date = date.plusDays(1) }, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.next_day))
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(
+                onClick = {
+                    DatePickerDialog(
+                        context,
+                        { _, y, m, d -> date = LocalDate.of(y, m + 1, d) },
+                        date.year, date.monthValue - 1, date.dayOfMonth
+                    ).show()
+                },
+                modifier = Modifier.weight(1.4f)
+            ) {
+                Text(dateLabel, fontWeight = FontWeight.Bold)
+            }
+            OutlinedButton(onClick = { date = LocalDate.now() }, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.today_label))
+            }
+        }
+
+        PlaceSearchField(
+            query = query,
+            onQuery = { query = it },
+            tamil = tamil,
+            extendedTick = extendedTick,
+            onPick = { place ->
+                latText = CoordinateParser.format(place.lat)
+                lonText = CoordinateParser.format(place.lon)
+                placeName = place.name(tamil)
+                query = ""
+            }
+        )
+        LatLonFields(latText, { latText = it }, lonText, { lonText = it })
+        Text(
+            "${stringResource(R.string.place)}: $placeName",
+            color = MaterialTheme.colorScheme.secondary,
+            style = MaterialTheme.typography.labelMedium
+        )
+
+        val d = day
+        val sunrise = d?.sunrise
+        val sunset = d?.sunset
+        val nextSunrise = d?.nextSunrise
+        if (d == null || sunrise == null || sunset == null || nextSunrise == null) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CircularProgressIndicator()
+                Text(stringResource(R.string.calculating))
+            }
+        } else {
+            val weekdayAtSunrise = sunrise.atZone(d.zone).dayOfWeek
+            val slots = PanchangamEngine.horas(sunrise, sunset, nextSunrise, weekdayAtSunrise)
+            val now = Instant.now()
+            val isToday = date == LocalDate.now(d.zone)
+            SectionHeader(stringResource(R.string.tab_hora))
+            slots.forEach { slot ->
+                val isNow = isToday && !now.isBefore(slot.start) && now.isBefore(slot.end)
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "${slot.index + 1}.",
+                        fontSize = 13.sp,
+                        color = if (isNow) Color(0xFFFF5722)
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = if (isNow) FontWeight.Bold else FontWeight.Normal
+                    )
+                    Text(
+                        slot.lord.name(tamil),
+                        Modifier.weight(1f).padding(start = 8.dp),
+                        fontSize = 14.sp,
+                        fontWeight = if (isNow) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isNow) Color(0xFFFF5722)
+                        else MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        "${formatDateTime(slot.start, d.zone, tamil)} – ${formatDateTime(slot.end, d.zone, tamil)}",
+                        fontSize = 12.sp,
+                        color = if (isNow) Color(0xFFFF5722)
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = if (isNow) FontWeight.Bold else FontWeight.Normal
+                    )
+                }
+            }
+        }
     }
 }
 

@@ -177,6 +177,17 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
     var result by remember { mutableStateOf<ChartResult?>(null) }
     var homeScreen by remember { mutableStateOf<String?>(null) }
 
+    // Android system Back: navigate within the app (tool window -> home,
+    // half-baked input screen is cleared back to the start). Dialogs and
+    // pickers handle their own back first (they register later).
+    BackHandler(enabled = homeScreen != null || result != null) {
+        if (result != null) {
+            result = null
+        } else {
+            homeScreen = null
+        }
+    }
+
     val localizedContext = remember(baseContext, tamil) {
         val locale = if (tamil) Locale("ta") else Locale.ENGLISH
         val config = Configuration(baseContext.resources.configuration)
@@ -211,8 +222,9 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                                         AppPrefs.setTamil(baseContext, false)
                                     }) {
                                         Text(
-                                            stringResource(R.string.english),
-                                            fontWeight = if (!tamil) FontWeight.Bold else FontWeight.Normal,
+                                            "E",
+                                            fontSize = 17.sp,
+                                            fontWeight = FontWeight.Bold,
                                             color = if (!tamil) MaterialTheme.colorScheme.primary
                                             else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -222,7 +234,8 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                                         AppPrefs.setTamil(baseContext, true)
                                     }) {
                                         Text(
-                                            stringResource(R.string.tamil),
+                                            "த",
+                                            fontSize = 17.sp,
                                             fontWeight = if (tamil) FontWeight.Bold else FontWeight.Normal,
                                             color = if (tamil) MaterialTheme.colorScheme.primary
                                             else MaterialTheme.colorScheme.onSurfaceVariant
@@ -249,13 +262,18 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                                 tamil = tamil,
                                 onBack = { homeScreen = null }
                             )
+                            "hora" -> HoraScreen(
+                                tamil = tamil,
+                                onBack = { homeScreen = null }
+                            )
                             else -> BirthInputScreen(
                                 tamil = tamil,
                                 sharedText = sharedText,
                                 onSharedConsumed = onSharedConsumed,
                                 onCalculated = { result = it },
                                 onOpenPanchangam = { homeScreen = "panchangam" },
-                                onOpenPorutham = { homeScreen = "porutham" }
+                                onOpenPorutham = { homeScreen = "porutham" },
+                                onOpenHora = { homeScreen = "hora" }
                             )
                         }
                     } else {
@@ -352,7 +370,8 @@ private fun BirthInputScreen(
     onSharedConsumed: () -> Unit,
     onCalculated: (ChartResult) -> Unit,
     onOpenPanchangam: () -> Unit = {},
-    onOpenPorutham: () -> Unit = {}
+    onOpenPorutham: () -> Unit = {},
+    onOpenHora: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -492,11 +511,16 @@ private fun BirthInputScreen(
 
         SectionHeader(stringResource(R.string.home_more_title))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = onOpenPanchangam, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.home_panchangam))
-            }
             OutlinedButton(onClick = onOpenPorutham, modifier = Modifier.weight(1f)) {
                 Text(stringResource(R.string.home_porutham))
+            }
+            OutlinedButton(onClick = onOpenHora, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.home_hora))
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = onOpenPanchangam, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.home_panchangam))
             }
         }
 

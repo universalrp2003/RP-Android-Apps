@@ -180,11 +180,11 @@ private fun ClassicTables(result: ChartResult, tamil: Boolean) {
     val rows = sig.map { s ->
         listOf(
             s.house.toString(),
-            grahaListShort(s.levelA, tamil),
-            grahaListShort(s.levelB, tamil),
-            grahaListShort(s.levelC, tamil),
-            grahaListShort(s.levelD, tamil),
-            s.levelE.short(tamil)
+            grahaListShort(s.levelA.filter { it in Names.GRAHAS_9 }, tamil),
+            grahaListShort(s.levelB.filter { it in Names.GRAHAS_9 }, tamil),
+            grahaListShort(s.levelC.filter { it in Names.GRAHAS_9 }, tamil),
+            grahaListShort(s.levelD.filter { it in Names.GRAHAS_9 }, tamil),
+            if (s.levelE in Names.GRAHAS_9) s.levelE.short(tamil) else "–"
         )
     }
     ScrollTable(
@@ -193,7 +193,7 @@ private fun ClassicTables(result: ChartResult, tamil: Boolean) {
         rows = rows
     )
     // Planet-wise: Planet | A | B | C | D | Sub-Lord Of
-    val planetRows = result.planets.map { pos ->
+    val planetRows = result.planets.filter { it.graha in Names.GRAHAS_9 }.map { pos ->
         val p = pos.graha
         fun housesWhere(sel: (KpSignificatorEngine.HouseSignificators) -> List<Graha>): String =
             houseListShort(sig.filter { p in sel(it) }.map { it.house })
@@ -216,7 +216,7 @@ private fun ClassicTables(result: ChartResult, tamil: Boolean) {
 @Composable
 private fun DevarajTables(result: ChartResult, tamil: Boolean, active: Set<Graha>) {
     val links = remember(result, active) { KpSignificatorEngine.planetLinks(result, active) }
-    val planetRows = links.mapIndexed { idx, l ->
+    val planetRows = links.filter { it.planet in Names.GRAHAS_9 }.mapIndexed { idx, l ->
         val markers = buildString {
             if (l.untenanted) append("+")
             if (l.inOwnStarOrSub) append("^")
@@ -281,7 +281,7 @@ private fun BaskaranTables(result: ChartResult, tamil: Boolean) {
         rows = cuspRows
     )
     val planets = remember(result) { KpSignificatorEngine.baskaranPlanets(result) }
-    val planetRows = planets.map { p ->
+    val planetRows = planets.filter { it.planet in Names.GRAHAS_9 }.map { p ->
         listOf(
             p.planet.short(tamil),
             houseListShort(p.significatorHouses),
@@ -298,7 +298,7 @@ private fun BaskaranTables(result: ChartResult, tamil: Boolean) {
 @Composable
 private fun NadiTable(result: ChartResult, tamil: Boolean) {
     val rowsData = remember(result) { KpSignificatorEngine.nadi(result) }
-    val rows = rowsData.map { r ->
+    val rows = rowsData.filter { it.planet in Names.GRAHAS_9 }.map { r ->
         listOf(
             r.planet.short(tamil),
             houseListShort(r.ownHouses),
@@ -340,7 +340,7 @@ private fun NodesTable(result: ChartResult, tamil: Boolean) {
             }
             Row {
                 Text(stringResource(R.string.represented_planets) + ": ", fontSize = 13.sp)
-                Text(grahaListShort(rep.planets, tamil), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Text(grahaListShort(rep.planets.filter { it in Names.GRAHAS_9 }, tamil), fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
         }
     }
@@ -350,8 +350,12 @@ private fun NodesTable(result: ChartResult, tamil: Boolean) {
 
 @Composable
 fun AspectsSection(result: ChartResult, tamil: Boolean) {
-    val pairs = remember(result) { KpAspectEngine.planetPairs(result) }
-    val cusps = remember(result) { KpAspectEngine.planetCusps(result) }
+    val pairs = remember(result) {
+        KpAspectEngine.planetPairs(result).filter { it.a in Names.GRAHAS_9 && it.b in Names.GRAHAS_9 }
+    }
+    val cusps = remember(result) {
+        KpAspectEngine.planetCusps(result).filter { it.planet in Names.GRAHAS_9 }
+    }
     fun fmt2(v: Double): String = String.format(Locale.US, "%.2f", v)
 
     Text(
@@ -544,7 +548,7 @@ fun PanchangamSection(result: ChartResult, tamil: Boolean) {
     val karana = remember(result) { PanchangamEngine.karanaIndex(sunLon, moon.siderealLon) }
     val localDate = input.localDateTime.toLocalDate()
     val times = rememberSunTimes(result)
-    val timeFmt = remember { DateTimeFormatter.ofPattern("HH:mm") }
+    val timeFmt = remember { DateTimeFormatter.ofPattern("hh:mm a") }
 
     fun fmtTime(i: Instant?): String = i?.atZone(zone)?.format(timeFmt) ?: "–"
 

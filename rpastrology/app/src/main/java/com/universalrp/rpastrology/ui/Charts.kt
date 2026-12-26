@@ -127,7 +127,7 @@ private val SOUTH_INDIAN_CELLS: List<Int?> = listOf(
 @Composable
 fun SouthIndianChart(result: ChartResult, tamil: Boolean, modifier: Modifier = Modifier) {
     val ascSign = com.universalrp.rpastrology.kp.Nakshatra.signIndexOf(result.ascendantSidereal)
-    val bySign = result.planets.groupBy { it.signIndex }
+    val bySign = result.planets.filter { it.graha in Names.GRAHAS_9 }.groupBy { it.signIndex }
     val lineColor = MaterialTheme.colorScheme.outline
     // Taller cells when a sign holds many planets, so the last planet
     // line is never clipped by the cell border (owner screenshot 2026-12-26).
@@ -138,8 +138,9 @@ fun SouthIndianChart(result: ChartResult, tamil: Boolean, modifier: Modifier = M
         maxInSign == 3 -> 0.80f
         else -> 1f
     }
-    val planetFont = if (maxInSign >= 3) 9.sp else 10.sp
-    val planetLine = if (maxInSign >= 3) 11.sp else 13.sp
+    val planetFont = if (maxInSign >= 3) 11.sp else 12.sp
+    val planetLine = if (maxInSign >= 3) 14.sp else 16.sp
+    val planetColor = MaterialTheme.colorScheme.tertiary
     val zoom = remember(result) { ZoomPanState() }
 
     // Fixed-size CLIPPED viewport: pinch zoom/pan happens inside this
@@ -205,7 +206,8 @@ fun SouthIndianChart(result: ChartResult, tamil: Boolean, modifier: Modifier = M
                                     if (p.retrograde) " (R)" else "",
                                 fontSize = planetFont,
                                 lineHeight = planetLine,
-                                fontWeight = FontWeight.Medium,
+                                fontWeight = FontWeight.Bold,
+                                color = planetColor,
                                 maxLines = 1
                             )
                         }
@@ -233,6 +235,7 @@ fun KpBhavaWheel(result: ChartResult, tamil: Boolean, modifier: Modifier = Modif
     val onSurface = MaterialTheme.colorScheme.onSurface
     val outline = MaterialTheme.colorScheme.outline
     val variant = MaterialTheme.colorScheme.onSurfaceVariant
+    val tertiary = MaterialTheme.colorScheme.tertiary
 
     val zoom = remember(result) { ZoomPanState() }
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -309,9 +312,9 @@ fun KpBhavaWheel(result: ChartResult, tamil: Boolean, modifier: Modifier = Modif
             // Planets at their longitudes
             val planetPaint = Paint().apply {
                 color = android.graphics.Color.rgb(
-                    (onSurface.red * 255).toInt(), (onSurface.green * 255).toInt(), (onSurface.blue * 255).toInt()
+                    (tertiary.red * 255).toInt(), (tertiary.green * 255).toInt(), (tertiary.blue * 255).toInt()
                 )
-                textSize = outer * 0.085f
+                textSize = outer * 0.10f
                 textAlign = Paint.Align.CENTER
                 isAntiAlias = true
                 isFakeBoldText = true
@@ -319,7 +322,7 @@ fun KpBhavaWheel(result: ChartResult, tamil: Boolean, modifier: Modifier = Modif
             // Stagger labels radially so close planets (e.g. Sun/Mercury a
             // few degrees apart) stay readable; cusp lines keep the true
             // longitudes, only the text moves.
-            val sorted = result.planets.sortedBy { it.siderealLon }
+            val sorted = result.planets.filter { it.graha in Names.GRAHAS_9 }.sortedBy { it.siderealLon }
             val tierLon = HashMap<Int, Double>()
             val tiers = IntArray(sorted.size)
             sorted.forEachIndexed { idx, p ->
