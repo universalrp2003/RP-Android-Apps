@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.universalrp.rpastrology.R
 import com.universalrp.rpastrology.engine.AppPrefs
 import com.universalrp.rpastrology.engine.AstroMath
 import com.universalrp.rpastrology.engine.ChartProfile
