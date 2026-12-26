@@ -197,7 +197,7 @@ fun LiveSkyScreen(
     var yaw by remember { mutableFloatStateOf(0f) }
     var pitch by remember { mutableFloatStateOf(0.05f) }
     var zoom by remember { mutableFloatStateOf(1f) }
-    var autoOrbit by remember { mutableStateOf(false) }
+    var autoOrbit by remember { mutableStateOf(true) }
     val screenPos = remember { mutableMapOf<Graha, Offset>() }
 
     LaunchedEffect(place) {
@@ -252,9 +252,11 @@ fun LiveSkyScreen(
         null -> "…"
     }
     val lagnaStrip = if (snap != null) {
-        (if (tamil) "லக்னம்: " else "Lagna: ") +
-            Names.sign(Nakshatra.signIndexOf(snap.ascendantSiderealDeg), tamil) + " " +
-            AstroMath.formatShortInSign(snap.ascendantSiderealDeg)
+        val ascDeg = snap.ascendantSiderealDeg
+        "★ " + (if (tamil) "லக்னம்: " else "Lagna: ") +
+            Names.sign(Nakshatra.signIndexOf(ascDeg), tamil) + " " +
+            AstroMath.formatShortInSign(ascDeg) + " • " +
+            Names.star(Nakshatra.starIndexOf(ascDeg), tamil) + "-" + Nakshatra.padaOf(ascDeg)
     } else ""
 
     Box(Modifier.fillMaxSize().background(Color(0xFF040814))) {
@@ -321,12 +323,21 @@ fun LiveSkyScreen(
             }
             Text(
                 "📍 " + place.name(tamil) + " • " +
-                    dateFmt.format(displayInstant.atZone(zone)) + " " + zoneLabel +
-                    (if (lagnaStrip.isNotBlank()) " • $lagnaStrip" else ""),
+                    dateFmt.format(displayInstant.atZone(zone)) + " " + zoneLabel,
                 color = SSKY, fontSize = 11.5.sp, maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.clickable { showPlacePicker = true }
             )
+            if (lagnaStrip.isNotBlank()) {
+                // Own line so sign, exact degree and nakshatra-pada are
+                // always fully visible (never truncated).
+                Text(
+                    lagnaStrip,
+                    color = Color(0xFFF4F7FF), fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             if (!isLive) {
                 Text(
                     if (tamil) "⏩ நேர-தாமதம் காட்சி (Time-lapse)" else "⏩ Time-lapse view",
@@ -349,24 +360,28 @@ fun LiveSkyScreen(
                     phaseDeg = snap?.moonPhaseDeg ?: 0.0,
                     onClose = { selected = null })
             }
+            // Fixed 4-equal camera chips: all fit onscreen in both
+            // languages (long Tamil labels previously clipped off-left).
             Row(
-                Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 val horizonLabel = if (tamil) "அடிவானம்" else "Horizon"
                 val domeLabel = if (tamil) "குவிமாடம்" else "Dome"
                 val topLabel = if (tamil) "மேற்பார்வை" else "Top"
                 val orbitLabel = if (tamil) "சுழற்சி" else "Orbit"
-                SkyChip(horizonLabel, pitch in -0.05f..0.2f && !autoOrbit) {
+                SkyChip(horizonLabel, pitch in -0.05f..0.2f && !autoOrbit, Modifier.weight(1f), compact = true) {
                     yaw = 0f; pitch = 0.05f; zoom = 1f; autoOrbit = false
                 }
-                SkyChip(domeLabel, pitch < -0.6f && pitch > -1.1f) {
+                SkyChip(domeLabel, pitch < -0.6f && pitch > -1.1f, Modifier.weight(1f), compact = true) {
                     pitch = -0.85f; zoom = 1f; autoOrbit = false
                 }
-                SkyChip(topLabel, pitch <= -1.1f) {
+                SkyChip(topLabel, pitch <= -1.1f, Modifier.weight(1f), compact = true) {
                     pitch = -1.35f; zoom = 0.9f; autoOrbit = false
                 }
-                SkyChip("⟳ $orbitLabel", autoOrbit) { autoOrbit = !autoOrbit }
+                SkyChip("⟳ $orbitLabel", autoOrbit, Modifier.weight(1f), compact = true) {
+                    autoOrbit = !autoOrbit
+                }
             }
             Row(
                 Modifier.horizontalScroll(rememberScrollState()),
@@ -426,17 +441,29 @@ fun LiveSkyScreen(
 }
 
 @Composable
-private fun SkyChip(text: String, isSelected: Boolean, onClick: () -> Unit) {
+private fun SkyChip(
+    text: String,
+    isSelected: Boolean,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    onClick: () -> Unit
+) {
     Box(
-        Modifier.clip(RoundedCornerShape(50))
+        modifier.clip(RoundedCornerShape(50))
             .background(if (isSelected) GOLD else Color(0xFF1B2745).copy(alpha = 0.9f))
             .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 7.dp)
+            .padding(
+                horizontal = if (compact) 8.dp else 12.dp,
+                vertical = if (compact) 6.dp else 7.dp
+            )
     ) {
         Text(
             text,
             color = if (isSelected) Color(0xFF1B2A4A) else Color(0xFFF4F7FF),
-            fontSize = 12.sp, fontWeight = FontWeight.Bold
+            fontSize = if (compact) 11.sp else 12.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

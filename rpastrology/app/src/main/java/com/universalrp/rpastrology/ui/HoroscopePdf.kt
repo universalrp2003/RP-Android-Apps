@@ -9,7 +9,11 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.content.ContentValues
 import android.graphics.pdf.PdfDocument
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.text.StaticLayout
 import androidx.activity.ComponentActivity
 import androidx.core.content.FileProvider
@@ -149,13 +153,23 @@ private class PdfWriter(private val dark: Boolean = false) {
     }
 
     fun row(label: String, value: String) {
-        ensure(19f)
-        canvas?.drawText("$label:", margin, y, labelPaint)
-        // Value column follows the widest label on the page (long Tamil
-        // labels must never overrun their values).
-        val valueX = margin + maxOf(150f, labelPaint.measureText("$label:") + 14f)
-        canvas?.drawText(value, valueX, y, bodyPaint)
-        y += 18f
+        // Value column follows the widest label (long Tamil labels must
+        // never overrun their values); long values word-wrap inside the
+        // remaining page width so nothing clips at the right edge.
+        val labelText = "$label:"
+        val valueX = margin + maxOf(150f, labelPaint.measureText(labelText) + 14f)
+        val availW = (pageW - margin - valueX).toInt().coerceAtLeast(60)
+        val layout = StaticLayout.Builder.obtain(
+            value, 0, value.length, android.text.TextPaint(bodyPaint), availW
+        ).build()
+        ensure(layout.height.toFloat() + 19f)
+        val c = canvas ?: return
+        c.drawText(labelText, margin, y, labelPaint)
+        c.save()
+        c.translate(valueX, y - bodyPaint.textSize)
+        layout.draw(c)
+        c.restore()
+        y += maxOf(18f, layout.height.toFloat() + 2f)
     }
 
     fun tableHeader(cols: List<Pair<Float, String>>) {
@@ -208,6 +222,11 @@ private class PdfWriter(private val dark: Boolean = false) {
     }
     private val chartPlanetPaintSm = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = 8.5f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        color = if (dark) Color.rgb(0x7B, 0xE0, 0xB8) else Color.rgb(0xAD, 0x14, 0x57)
+    }
+    private val chartPlanetPaintXs = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 7.5f
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         color = if (dark) Color.rgb(0x7B, 0xE0, 0xB8) else Color.rgb(0xAD, 0x14, 0x57)
     }
@@ -270,13 +289,18 @@ private class PdfWriter(private val dark: Boolean = false) {
                     Names.sign(sign, tamil) + if (isAsc) " \u2605" else "",
                     x + 5f, top + if (compact) 11f else 13f, signPaint
                 )
-                var ty = top + planetStart
+                val cellPlanets = bySign[sign].orEmpty()
+                // Lay out natural positions first, then compress the whole
+                // stack if it would spill past the cell border (crowded
+                // signs like 7 planets in D2 கடகம்) — never overflow.
+                val rawYs = ArrayList<Float>(cellPlanets.size)
+                var rawY = planetStart
                 var prevDeg = -1.0
-                bySign[sign].orEmpty().forEach { pl ->
+                cellPlanets.forEach { pl ->
                     val d = degInSign(pl.siderealLon)
                     if (prevDeg >= 0) {
                         val gap = d - prevDeg
-                        ty += when {
+                        rawY += when {
                             gap > 8.0 -> if (compact) 5f else 7f
                             gap > 4.0 -> if (compact) 3f else 4f
                             gap > 2.0 -> 2f
@@ -284,12 +308,22 @@ private class PdfWriter(private val dark: Boolean = false) {
                         }
                     }
                     prevDeg = d
+                    rawYs += rawY
+                    rawY += lineStep
+                }
+                val lastRaw = rawYs.lastOrNull() ?: planetStart
+                val fitLimit = cellH - 5f
+                val shrink = if (lastRaw > fitLimit && lastRaw > planetStart) {
+                    ((fitLimit - planetStart) / (lastRaw - planetStart)).coerceIn(0.4f, 1f)
+                } else 1f
+                val cellPaint = if (compact && shrink < 0.85f) chartPlanetPaintXs else planetPaint
+                cellPlanets.forEachIndexed { idx, pl ->
+                    val ty = top + planetStart + (rawYs[idx] - planetStart) * shrink
                     c.drawText(
                         "${pl.graha.short(tamil)} ${AstroMath.formatShortInSign(pl.siderealLon)}" +
                             if (pl.retrograde) " (R)" else "",
-                        x + 5f, ty, planetPaint
+                        x + 5f, ty, cellPaint
                     )
-                    ty += lineStep
                 }
             }
         }
@@ -297,11 +331,22 @@ private class PdfWriter(private val dark: Boolean = false) {
             val cx = x0 + chartW / 2f
             val cy = y0 + totalH / 2f
             val lines = centerTitle.split("\n")
+            // Auto-scale long varga names so the title always stays
+            // strictly inside the centre square with padding.
+            val maxW = chartW / 2f - 12f
+            val savedSize = centrePaint.textSize
+            var fitted = savedSize
+            lines.forEach { line ->
+                val wdt = centrePaint.measureText(line)
+                if (wdt > maxW && wdt > 0f) fitted = minOf(fitted, savedSize * maxW / wdt)
+            }
+            centrePaint.textSize = maxOf(fitted, 5.5f)
             var ty = cy - (lines.size - 1) * (if (compact) 8f else 10f) + 5f
             lines.forEach { line ->
                 c.drawText(line, cx, ty, centrePaint)
                 ty += if (compact) 15f else 20f
             }
+            centrePaint.textSize = savedSize
         }
         return totalH
     }
@@ -927,6 +972,7 @@ private fun writePdfPage(
                     }
                 )
             }
+            w.ensureSpace(miniH + 110f)
             w.section(L(tamil, "Divisional Charts (D2-D144)", "பிரிவு கட்டங்கள் (D2-D144)"))
             vargas.chunked(2).forEach { pair ->
                 w.ensureSpace(miniH + 36f)
@@ -1091,9 +1137,9 @@ private fun writePdfPage(
                 48f to L(tamil, "Graha", "கிரகம்"),
                 116f to L(tamil, "Sign", "ராசி"),
                 176f to L(tamil, "Degree", "பாகை"),
-                246f to L(tamil, "Star-Pada", "நட்சத்திரம்-பாதம்"),
-                376f to L(tamil, "Natal Bhava", "ஜன்ம பாவம்"),
-                452f to L(tamil, "Links", "இணைப்புகள்")
+                240f to L(tamil, "Star-Pada", "நட்-பாதம்"),
+                372f to L(tamil, "Bhava", "பாவம்"),
+                458f to L(tamil, "Links", "இணைப்புகள்")
             ))
             val links = com.universalrp.rpastrology.kp.KpSignificatorEngine
                 .planetLinks(transit).associateBy { it.planet }
@@ -1105,9 +1151,9 @@ private fun writePdfPage(
                         48f to p.graha.name(tamil) + if (p.retrograde) " (R)" else "",
                         116f to Names.sign(p.signIndex, tamil),
                         176f to AstroMath.formatInSign(p.siderealLon),
-                        246f to "${Names.star(p.starIndex, tamil)}-${p.pada}",
-                        376f to natalHouse.toString(),
-                        452f to (links[p.graha]?.effectiveLinks?.joinToString(", ") ?: "")
+                        240f to "${Names.star(p.starIndex, tamil)}-${p.pada}",
+                        372f to natalHouse.toString(),
+                        458f to (links[p.graha]?.effectiveLinks?.joinToString(", ") ?: "")
                     ),
                     zebra = i % 2 == 1
                 )
@@ -1502,6 +1548,37 @@ private fun writePdfPage(
  * Complete report PDF: every page (all tabs) plus today's daily
  * panchangam, in ONE file (requested 2026-12-26). Background thread.
  */
+/** Copies a generated PDF into the public Downloads/RP Astrology folder
+ *  (MediaStore on API 29+, app-external Download folder below) and returns
+ *  the saved display path, or null when saving failed. Owner 0.6.1. */
+fun savePdfToDownloads(context: Context, file: File): String? {
+    val displayName = file.name
+    return runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, displayName)
+                put(MediaStore.Downloads.MIME_TYPE, "application/pdf")
+                put(
+                    MediaStore.Downloads.RELATIVE_PATH,
+                    Environment.DIRECTORY_DOWNLOADS + "/RP Astrology"
+                )
+            }
+            val uri = context.contentResolver
+                .insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return null
+            context.contentResolver.openOutputStream(uri)?.use { out ->
+                file.inputStream().use { input -> input.copyTo(out) }
+            } ?: return null
+            "Downloads/RP Astrology/$displayName"
+        } else {
+            val dir = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "RP Astrology")
+            dir.mkdirs()
+            val dest = File(dir, displayName)
+            file.inputStream().use { input -> dest.outputStream().use { out -> input.copyTo(out) } }
+            dest.absolutePath
+        }
+    }.getOrNull()
+}
+
 fun createAllPagesPdf(
     context: Context,
     input: BirthInput,
@@ -1542,6 +1619,9 @@ fun createAllPagesPdf(
         // Porutham page only when the user actually matched a partner;
         // a default-partner page in every PDF reads as an error (owner).
         if (page == PdfPage.PORUTHAM && partnerStar < 0) return@forEach
+        // Kundali leads with the full-size D1 chart: reserve room before
+        // the page title so the title never strands at a page foot.
+        if (page == PdfPage.KUNDALI) w.ensureSpace(685f + 90f)
         w.section(page.title(tamil))
         writePdfPage(w, context, input, result, tamil, page, partnerStar, partnerSign, ascSign, moon, weekday)
     }
@@ -1665,8 +1745,8 @@ private fun grahaTableHeader(w: PdfWriter, tamil: Boolean) {
             143f to L(tamil, "Sign", "ராசி"),
             213f to L(tamil, "Degree", "பாகை"),
             288f to L(tamil, "Star-Pada", "நட்சத்திரம்-பாதம்"),
-            408f to L(tamil, "Rasi House", "ராசி வீடு"),
-            463f to L(tamil, "KP Bhava", "KP பாவம்")
+            400f to L(tamil, "Rasi House", "ராசி வீடு"),
+            470f to L(tamil, "KP Bhava", "KP பாவம்")
         )
     )
 }
@@ -1686,8 +1766,8 @@ private fun grahaTable(w: PdfWriter, result: ChartResult, tamil: Boolean) {
                 143f to Names.sign(p.signIndex, tamil),
                 213f to AstroMath.formatInSign(p.siderealLon),
                 288f to "${Names.star(p.starIndex, tamil)}-${p.pada}",
-                408f to rasiHouse.toString(),
-                463f to kpBhava.toString()
+                400f to rasiHouse.toString(),
+                470f to kpBhava.toString()
             ),
             zebra = i % 2 == 1
         )

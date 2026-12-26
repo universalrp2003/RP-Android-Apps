@@ -119,15 +119,19 @@ object KpPredictionEngine {
     // Small shared helpers (public for tests / UI reuse)
     // ------------------------------------------------------------------
 
-    /** Natural benefics per spec §5.1.7 (Sun counts 75% benefic). */
+    /**
+     * Natural benefics (owner 0.6.1): Jupiter, Venus, Mercury and the
+     * waxing Moon. The Sun is a natural malefic/krura graha (authoritative,
+     * decisive) — never a benefic.
+     */
     fun isNaturalBenefic(graha: Graha, waxingMoon: Boolean): Boolean = when (graha) {
-        Graha.JUPITER, Graha.VENUS, Graha.MERCURY, Graha.SUN -> true
+        Graha.JUPITER, Graha.VENUS, Graha.MERCURY -> true
         Graha.MOON -> waxingMoon
         else -> false
     }
 
     fun isNaturalMalefic(graha: Graha, waxingMoon: Boolean): Boolean = when (graha) {
-        Graha.SATURN, Graha.MARS, Graha.RAHU, Graha.KETU -> true
+        Graha.SUN, Graha.SATURN, Graha.MARS, Graha.RAHU, Graha.KETU -> true
         Graha.MOON -> !waxingMoon
         else -> false
     }
@@ -292,7 +296,7 @@ object KpPredictionEngine {
         Graha.JUPITER -> PredictionPoint("lump-sum / effortless gains", "மொத்தமாக / எளிதாக வருவாய்")
         Graha.VENUS -> PredictionPoint("smooth comforts and gains", "மென்மையான வசதிகளும் ஆதாயமும்")
         Graha.MERCURY -> PredictionPoint("gains through skill and communication", "திறமை மற்றும் தொடர்பால் ஆதாயம்")
-        Graha.SUN -> PredictionPoint("authority and recognition", "அதிகாரமும் மதிப்பும்")
+        Graha.SUN -> PredictionPoint("authoritative, decisive leadership", "அதிகாரமிக்க, தீர்க்கமான தலைமை")
         Graha.MOON -> if (waxingMoon) {
             PredictionPoint("nurturing, steady growth", "வளர்க்கும், நிலையான வளர்ச்சி")
         } else {
@@ -576,7 +580,11 @@ object KpPredictionEngine {
             }
             if (specialSummary != null) append(specialSummary.en).append(" ")
             if (warnings.isNotEmpty()) {
-                append("Progress is possible, but not effortless — delays, interruptions or extra effort are part of the picture, so plan patiently.")
+                if (score >= 75) {
+                    append("Strong support is present; small delays may appear, but well-planned effort should bring a good result.")
+                } else {
+                    append("Progress is possible, but not effortless — delays, interruptions or extra effort are part of the picture, so plan patiently.")
+                }
             } else {
                 append("No strong negation is triggered, so steady effort can bring a clean result.")
             }
@@ -595,7 +603,11 @@ object KpPredictionEngine {
             }
             if (specialSummary != null) append(specialSummary.ta).append(" ")
             if (warnings.isNotEmpty()) {
-                append("முன்னேற்றம் சாத்தியம், ஆனால் எளிதல்ல — தாமதங்களும் கூடுதல் முயற்சியும் உண்டு; பொறுமையுடன் திட்டமிடவும்.")
+                if (score >= 75) {
+                    append("வலுவான ஆதரவு உள்ளது; சிறிய தாமதங்கள் வரலாம் என்றாலும் திட்டமிட்ட முயற்சியால் நல்ல பலன் கிடைக்கும்.")
+                } else {
+                    append("முன்னேற்றம் சாத்தியம், ஆனால் எளிதல்ல — தாமதங்களும் கூடுதல் முயற்சியும் உண்டு; பொறுமையுடன் திட்டமிடவும்.")
+                }
             } else {
                 append("வலுவான தடை எதுவும் இல்லை — நிலையான முயற்சியால் நல்ல பலன் வரலாம்.")
             }

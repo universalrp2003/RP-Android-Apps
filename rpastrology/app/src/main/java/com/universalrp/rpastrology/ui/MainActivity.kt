@@ -8,6 +8,7 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -206,7 +207,9 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
         CompositionLocalProvider(LocalContext provides localizedContext) {
             Scaffold(
                 topBar = {
-                    TopAppBar(
+                    // The Live Sky is a true full-screen experience: hide
+                    // the app bar there so only its floating HUD shows.
+                    if (!(result == null && showSky)) TopAppBar(
                         title = {
                             Row(
                                 Modifier.fillMaxWidth(),
@@ -1060,6 +1063,36 @@ private fun ChartResultScreen(
         }
     }
 
+    fun reportSaved(saved: String?) {
+        Toast.makeText(
+            context,
+            saved?.let { context.getString(R.string.pdf_saved, it) }
+                ?: context.getString(R.string.pdf_save_failed),
+            Toast.LENGTH_LONG
+        ).show()
+    }
+
+    fun saveCurrentPage() {
+        val page = pageForTab(tabOrder[tab])
+        scope.launch {
+            val file = withContext(Dispatchers.IO) {
+                createPagePdf(context, input, result, tamil, page, poruthamStar, poruthamSign, dark)
+            }
+            val saved = withContext(Dispatchers.IO) { savePdfToDownloads(context, file) }
+            reportSaved(saved)
+        }
+    }
+
+    fun saveAllPages() {
+        scope.launch {
+            val file = withContext(Dispatchers.IO) {
+                createAllPagesPdf(context, input, result, tamil, poruthamStar, poruthamSign, dark)
+            }
+            val saved = withContext(Dispatchers.IO) { savePdfToDownloads(context, file) }
+            reportSaved(saved)
+        }
+    }
+
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 8.dp)) {
             TextButton(onClick = onBack) { Text("←") }
@@ -1076,6 +1109,9 @@ private fun ChartResultScreen(
                 )
             }
             Spacer(Modifier.weight(1f))
+            TextButton(onClick = { saveAllPages() }) {
+                Text(stringResource(R.string.save))
+            }
             TextButton(onClick = { shareAllPages() }) {
                 Text(stringResource(R.string.share_all_short))
             }
@@ -1201,6 +1237,12 @@ private fun ChartResultScreen(
             }
             OutlinedButton(onClick = { shareCurrentPage() }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.share_page))
+            }
+            OutlinedButton(onClick = { saveAllPages() }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.save_all_pages))
+            }
+            OutlinedButton(onClick = { saveCurrentPage() }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.save_page))
             }
 
             Text(

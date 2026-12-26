@@ -193,6 +193,11 @@
     <string name="porutham_enter_hint">இருவரின் பிறப்பு விவரங்களையும் உள்ளிட்டு, பொருத்தம் பார்க்கவும் என்பதைத் தட்டவும்.</string>
     <string name="share_all_pages">அனைத்துப் பக்கங்களும் (ஒரு PDF)</string>
     <string name="share_all_short">அனைத்தும் பகிர்</string>
+    <string name="save">சேமி</string>
+    <string name="save_page">இப்பக்கத்தைச் சேமி (PDF)</string>
+    <string name="save_all_pages">அனைத்துப் பக்கங்களையும் சேமி (PDF)</string>
+    <string name="pdf_saved">சேமிக்கப்பட்டது: %1$s</string>
+    <string name="pdf_save_failed">PDF சேமிக்க முடியவில்லை</string>
     <string name="next_sunrise">அடுத்த உதயம்</string>
     <string name="seyalpaadu_label">செயல்பாடு</string>
     <string name="panchangam_limbs_title">ஐந்து அங்கங்கள்</string>

@@ -193,6 +193,11 @@
     <string name="porutham_enter_hint">Enter both birth details, then tap Match Porutham.</string>
     <string name="share_all_pages">Share all pages (one PDF)</string>
     <string name="share_all_short">Share All</string>
+    <string name="save">Save</string>
+    <string name="save_page">Save this page (PDF)</string>
+    <string name="save_all_pages">Save all pages (PDF)</string>
+    <string name="pdf_saved">Saved: %1$s</string>
+    <string name="pdf_save_failed">Could not save the PDF</string>
     <string name="next_sunrise">Next Sunrise</string>
     <string name="seyalpaadu_label">Seyalpaadu</string>
     <string name="panchangam_limbs_title">Five Limbs</string>
