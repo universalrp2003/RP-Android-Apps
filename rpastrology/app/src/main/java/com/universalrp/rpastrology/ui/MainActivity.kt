@@ -267,8 +267,9 @@ private fun shareText(context: Context, subject: String, body: String) {
 private fun profileShareText(p: ChartProfile): String {
     val head = p.name.ifBlank { "${p.dateIso} ${p.timeHms}" }
     val ll = "${CoordinateParser.format(p.lat)}, ${CoordinateParser.format(p.lon)}"
+    val llUrl = "${CoordinateParser.format(p.lat)},${CoordinateParser.format(p.lon)}"
     return "$head\n${p.dateIso} ${p.timeHms}\n${p.placeLabel}: $ll (${p.zoneId})\n" +
-        "https://www.google.com/maps?q=$ll"
+        "https://www.google.com/maps?q=$llUrl"
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -811,7 +812,10 @@ private fun ChartResultScreen(result: ChartResult, tamil: Boolean, onBack: () ->
         append(": ${Names.sign(ascSign, tamil)} ${AstroMath.formatInSign(result.ascendantSidereal)} · ${Names.star(ascStar, tamil)}-$ascPada\n")
         append("${Graha.MOON.name(tamil)}: ${Names.sign(moon.signIndex, tamil)} · ${Names.star(moon.starIndex, tamil)}-${moon.pada}\n")
         append("${stringResource(R.string.dasha_balance)}: ${result.dashaBalanceLord.name(tamil)} — ${balY}y ${balM}m ${balD}d\n")
-        append("https://www.google.com/maps?q=$llText")
+        append(
+            "https://www.google.com/maps?q=" +
+                "${CoordinateParser.format(input.latitudeDeg)},${CoordinateParser.format(input.longitudeDeg)}"
+        )
     }
 
     Column(Modifier.fillMaxSize()) {
