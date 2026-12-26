@@ -4,7 +4,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 
-import android.graphics.BitmapFactoryimport android.content.ContextWrapper
+import android.graphics.BitmapFactory
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
@@ -90,7 +91,8 @@ import java.time.LocalDate
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.latin.TextRecognizerOptionsimport java.time.LocalDateTime
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.Period
 import java.time.ZoneId
