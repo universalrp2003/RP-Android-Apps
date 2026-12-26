@@ -715,7 +715,7 @@ private fun writePdfPage(
                             100f to link.subLordA.name(tamil),
                             195f to link.aStarLord.name(tamil),
                             315f to link.aSubLord.name(tamil),
-                            410f to link.effectiveLinks.filter { it in com.universalrp.rpastrology.kp.Names.GRAHAS_9 }.joinToString(", ")
+                            410f to link.effectiveLinks.joinToString(", ")
                         ),
                         zebra = i % 2 == 1
                     )
