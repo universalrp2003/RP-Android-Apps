@@ -66,6 +66,8 @@ private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
             fontSize = 13.sp,
             maxLines = 1,
             softWrap = false,
+            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+            else MaterialTheme.colorScheme.onSurface,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
         )
     }
@@ -73,17 +75,28 @@ private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun ScrollTable(header: List<String>, widths: List<Dp>, rows: List<List<String>>) {
+    val scheme = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-        Row {
+        Row(Modifier.background(scheme.surfaceVariant).padding(vertical = 4.dp)) {
             header.forEachIndexed { i, h ->
                 Box(Modifier.width(widths[i]).padding(horizontal = 4.dp, vertical = 2.dp)) {
-                    Text(h, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                    Text(
+                        h,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.primary,
+                        maxLines = 2
+                    )
                 }
             }
         }
-        HorizontalDivider()
-        rows.forEach { row ->
-            Row {
+        rows.forEachIndexed { rowIdx, row ->
+            Row(
+                Modifier.background(
+                    if (rowIdx % 2 == 0) androidx.compose.ui.graphics.Color.Transparent
+                    else scheme.surfaceVariant.copy(alpha = 0.35f)
+                )
+            ) {
                 row.forEachIndexed { i, cell ->
                     Box(Modifier.width(widths.getOrElse(i) { 90.dp }).padding(horizontal = 4.dp, vertical = 2.dp)) {
                         Text(cell, fontSize = 12.sp, maxLines = 2)
@@ -107,19 +120,12 @@ private enum class School { CLASSIC, DEVARAJ, BASKARAN, NADI, NODES }
 @Composable
 fun SignificatorsSection(result: ChartResult, tamil: Boolean) {
     var school by remember { mutableStateOf(School.CLASSIC) }
-    val birthInstant = result.input.localDateTime.atZone(result.input.zoneId).toInstant()
-    val active = remember(result) {
-        Vimshottari.runningChain(birthInstant, result.moon.siderealLon, Instant.now(), levels = 2)
-            .map { it.lord }.toSet()
-    }
 
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)
     ) {
         Chip(stringResource(R.string.school_classic), school == School.CLASSIC) { school = School.CLASSIC }
-        Chip(stringResource(R.string.school_devaraj), school == School.DEVARAJ) { school = School.DEVARAJ }
-        Chip(stringResource(R.string.school_baskaran), school == School.BASKARAN) { school = School.BASKARAN }
         Chip(stringResource(R.string.school_nadi), school == School.NADI) { school = School.NADI }
         Chip(stringResource(R.string.school_nodes), school == School.NODES) { school = School.NODES }
     }
@@ -136,10 +142,33 @@ fun SignificatorsSection(result: ChartResult, tamil: Boolean) {
 
     when (school) {
         School.CLASSIC -> ClassicTables(result, tamil)
-        School.DEVARAJ -> DevarajTables(result, tamil, active)
-        School.BASKARAN -> BaskaranTables(result, tamil)
         School.NADI -> NadiTable(result, tamil)
         School.NODES -> NodesTable(result, tamil)
+        else -> ClassicTables(result, tamil)
+    }
+}
+
+/** Cuspal-links tab (spec section 4.3 tab 4): Devaraj and Baskaran school tables. */
+@Composable
+fun CuspalLinksSection(result: ChartResult, tamil: Boolean) {
+    var school by remember { mutableStateOf(School.DEVARAJ) }
+    val birthInstant = result.input.localDateTime.atZone(result.input.zoneId).toInstant()
+    val active = remember(result) {
+        Vimshottari.runningChain(birthInstant, result.moon.siderealLon, Instant.now(), levels = 2)
+            .map { it.lord }.toSet()
+    }
+
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)
+    ) {
+        Chip(stringResource(R.string.school_devaraj), school == School.DEVARAJ) { school = School.DEVARAJ }
+        Chip(stringResource(R.string.school_baskaran), school == School.BASKARAN) { school = School.BASKARAN }
+    }
+
+    when (school) {
+        School.BASKARAN -> BaskaranTables(result, tamil)
+        else -> DevarajTables(result, tamil, active)
     }
 }
 
@@ -329,14 +358,20 @@ fun AspectsSection(result: ChartResult, tamil: Boolean) {
         stringResource(R.string.planet) + " ↔ " + stringResource(R.string.planet) + " (${pairs.size})",
         style = MaterialTheme.typography.bodyMedium,
         fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(top = 4.dp)
     )
     // Column header (Aspect | Orb | Weight) shared by both lists
-    Row(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 2.dp)) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(horizontal = 6.dp, vertical = 5.dp)
+    ) {
         Text("", Modifier.weight(0.95f), fontSize = 12.sp)
-        Text(stringResource(R.string.aspect_col), Modifier.weight(1.15f), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Text(stringResource(R.string.orb_col), Modifier.width(60.dp), fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
-        Text(stringResource(R.string.weight_col), Modifier.width(60.dp), fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+        Text(stringResource(R.string.aspect_col), Modifier.weight(1.15f), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        Text(stringResource(R.string.orb_col), Modifier.width(60.dp), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.End)
+        Text(stringResource(R.string.weight_col), Modifier.width(60.dp), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.End)
     }
     pairs.forEach { pa ->
         Row(Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
@@ -344,6 +379,7 @@ fun AspectsSection(result: ChartResult, tamil: Boolean) {
                 "${pa.a.short(tamil)} – ${pa.b.short(tamil)}",
                 Modifier.weight(0.95f),
                 fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.secondary,
                 maxLines = 1,
                 softWrap = false
             )
@@ -365,6 +401,7 @@ fun AspectsSection(result: ChartResult, tamil: Boolean) {
             Text(
                 fmt2(pa.hit.weight),
                 Modifier.width(60.dp),
+                color = MaterialTheme.colorScheme.primary,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.End,
@@ -378,6 +415,7 @@ fun AspectsSection(result: ChartResult, tamil: Boolean) {
         stringResource(R.string.planet) + " → " + stringResource(R.string.bhava) + " (${cusps.size})",
         style = MaterialTheme.typography.bodyMedium,
         fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(top = 10.dp)
     )
     cusps.forEach { ca ->
@@ -386,6 +424,7 @@ fun AspectsSection(result: ChartResult, tamil: Boolean) {
                 "${ca.planet.short(tamil)} → ${ca.house}",
                 Modifier.weight(0.95f),
                 fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.secondary,
                 maxLines = 1,
                 softWrap = false
             )
@@ -407,6 +446,7 @@ fun AspectsSection(result: ChartResult, tamil: Boolean) {
             Text(
                 fmt2(ca.hit.weight),
                 Modifier.width(60.dp),
+                color = MaterialTheme.colorScheme.primary,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.End,
@@ -474,8 +514,22 @@ private fun weekdayName(day: DayOfWeek, tamil: Boolean): String {
 @Composable
 private fun PanchRow(label: String, value: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
-        Text(label, Modifier.weight(1f), fontSize = 13.sp, maxLines = 1, softWrap = false)
-        Text(value, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+        Text(
+            label,
+            Modifier.weight(1f),
+            fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false
+        )
+        Text(
+            value,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }
 

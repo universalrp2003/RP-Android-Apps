@@ -5,12 +5,15 @@ built for accuracy first: every number the app prints is verified against
 reference charts before it is shown.
 
 - **100% offline.** No permissions at all (no INTERNET, no location) —
-  birth details are typed or picked from built-in place presets.
-- **Bilingual.** Tamil-first with an instant English toggle.
-- **Status:** preview candidate 0.2.0 (not yet published). Phase 1's
-  engine, charts and dasha plus Phase 2's multi-school tables, aspects,
-  panchangam and vargas are in; the horary screen (the 1–249 engine is
-  already built), saved records and the prediction (பலன்) engine follow.
+  birth details are typed, picked from the built-in place atlas, pasted,
+  or shared in from Google Maps.
+- **Bilingual.** Tamil-first with an instant English toggle (persisted).
+- **Status:** preview candidate 0.3.0 (not yet published). Phases 1–3 are
+  in (engine, multi-school tables, offline atlas, saved profiles, Maps
+  coordinate paste/share), plus Phase 4's nine-tab layout, live Ruling
+  Planets and transit cuspal links. The horary screen was dropped by the
+  owner (its 1-249 engine stays in the codebase); the prediction engine
+  is Phase 5.
 
 ## How the accuracy is guaranteed
 
@@ -47,14 +50,17 @@ Iniyaneya 2009, Sarvinyā 2015):
 rpastrology/app/
   src/main/cpp/          Swiss Ephemeris C (vendored, AGPL-3.0) + JNI bridge
   src/main/assets/ephe/  sepl_18.se1, semo_18.se1 (1800–2399)
-  .../engine/            SwissEphBridge, ChartEngine, Ayanamsa, AstroMath
+  .../engine/            SwissEphBridge, ChartEngine, Ayanamsa, AstroMath,
+                         CoordinateParser (Maps paste/share), ProfileStore
   .../kp/                Nakshatra, SubLordTable (243), HoraryTable (249),
                          Vimshottari, KpSignificatorEngine, KpAspectEngine,
-                         PanchangamEngine, Vargas, names
-  .../ui/                Compose screens: birth input, Rasi chart,
-                         KP bhava wheel, planet & dasha tables, and the
-                         Phase-2 sections (panchangam, vargas, significators,
-                         aspects)
+                         PanchangamEngine, Vargas, names, PlaceAtlas,
+                         RulingPlanets
+  .../ui/                Compose screens: birth input with atlas/Maps paste,
+                         saved profiles, Live Ruling Planets (Now) card;
+                         the nine-tab result screen; KP bhava wheel;
+                         Phase-2/4 sections (panchangam, vargas, links,
+                         transit, ruling planets, significators, aspects)
 ```
 
 The native layer is deliberately thin and always tropical; the ayanamsa
@@ -81,7 +87,7 @@ built from the host-verified Ramesh/Sasikala positions:
   computed from rounded display positions).
 - **HoraryTable** — the classic 249 entries (243 sub-boundaries plus
   splits at 30/90/150/210/270/330°; 60/180/300° fall exactly on
-  sub-lord edges). Screen arrives in Phase 4.
+  sub-lord edges). Screen dropped per owner decision; engine kept.
 - **PanchangamEngine** — tithi/yoga/karana from Sun/Moon longitudes,
   weekday lord, hora, Rahu Kalam/Yamagandam/Gulikai windows, the
   Panchapakshi system (bird by birth star, yama + 30/36/48/18/12
@@ -100,6 +106,51 @@ Known tradition variants, flagged rather than hidden: the Panchapakshi
 weekday ruling-bird table follows the IJSR journal exposition (some
 lineages differ on the waning-Thursday cell); Avkahada yoni/vashya and
 the Ghataka chakra are not yet implemented.
+
+## Phase 3 (0.3.0): offline atlas, persistence, Maps coordinates, colours
+
+- **Place atlas** (`kp/PlaceAtlas.kt`) — ~190 curated places (Tamil Nadu
+  towns first, then India, Sri Lanka and world majors) with coordinates
+  and IANA timezones; search in English or Tamil, quick chips, and
+  nearest-place/timezone inference for arbitrary coordinates. Pallapatti
+  and Dindigul keep their exact legacy coordinates.
+- **Google Maps coordinates** (`engine/CoordinateParser.kt`) — paste or
+  share `10.7236858, 77.8915704`, a `geo:` URI, a Maps URL
+  (`@lat,lon`, `?q=`, `?ll=`, `%2C`) or DMS text; the latitude/longitude
+  boxes fill automatically and the nearest atlas place names the spot.
+  Sharing from Maps (Share, then RP Astrology) lands on the same path via
+  ACTION_SEND. Shortened goo.gl links cannot be resolved offline (no
+  network permission by design): share the coordinates text instead.
+- **Saved profiles** (`engine/ProfileStore.kt`) — named chart profiles
+  (name, date/time, coordinates, place, timezone) on-device in
+  `filesDir/profiles.json`: save, load, delete, share as text (with a
+  maps link), and JSON backup export/import through the paste box.
+  Language choice and last-used inputs persist in SharedPreferences.
+- **Colours** — headings gold on a lighter band with an accent bar,
+  labels pale blue / sky, values near-white, table headers gold on a
+  band with zebra rows, input fields filled on surface-variant: the kind
+  of text is readable at a glance.
+
+## Phase 4 (0.3.0, part): nine tabs, Ruling Planets, transit links
+
+- The result screen is now the spec's nine-tab layout (Details &
+  Panchangam, Kundali, KP Bhava, Cuspal Links, Dasha, Transit Links,
+  Significators, Aspects, Prediction). Prediction is a placeholder plus
+  a shareable bio-card until Phase 5.
+- **Live Ruling Planets (Now)** on the input screen and the birth
+  **Ruling Planets** table (Lagna/Moon x sign/star/sub/sub-sub/sub-sub-sub
+  lords + Day Lord, `kp/RulingPlanets.kt`), plus special points: Fortuna
+  (Asc + Moon - Sun) and secondary-progressed Lagna/Moon (1 day = 1 year)
+  at the current age.
+- **Transit Cuspal Links** — live/custom transit planets mapped against
+  the natal cusps (natal bhava occupied, star/sub lords, Devaraj
+  effective links computed in the transit chart).
+- Cuspal Links (Devaraj/Baskaran) and Significators (Classic/Nadi/Nodes)
+  are separate tabs now, per spec section 4.3.
+
+Still deferred: the full Settings screen (ayanamsa/node/house-system
+options), the BTR stepping rectification loop, marriage matching
+(Porutham), the Ghataka chakra, and Phase 5 prediction.
 
 ## License
 

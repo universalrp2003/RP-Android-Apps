@@ -1,0 +1,294 @@
+package com.universalrp.rpastrology.engine
+
+import android.content.Context
+import java.io.File
+import java.time.LocalDate
+
+/**
+ * One saved chart profile (Phase 3 quick record): everything needed to
+ * refill the birth input form and recalculate offline.
+ */
+data class ChartProfile(
+    val id: Long,
+    val name: String,
+    /** ISO date yyyy-MM-dd. */
+    val dateIso: String,
+    /** Local time HH:mm:ss. */
+    val timeHms: String,
+    val lat: Double,
+    val lon: Double,
+    val placeLabel: String,
+    val zoneId: String
+)
+
+/**
+ * JSON encode/decode for chart profiles. Hand-rolled (no JSON library
+ * dependency) and tolerant on decode: malformed entries are skipped, a
+ * non-array or unparseable document yields an empty list. The same JSON
+ * is the backup/restore format shared between devices.
+ */
+object ProfileJson {
+
+    fun encode(profiles: List<ChartProfile>): String =
+        profiles.joinToString(separator = ",", prefix = "[", postfix = "]") { p ->
+            buildString {
+                append('{')
+                append("\"id\":").append(p.id)
+                append(",\"name\":").append(quote(p.name))
+                append(",\"date\":").append(quote(p.dateIso))
+                append(",\"time\":").append(quote(p.timeHms))
+                append(",\"lat\":").append(CoordinateParser.format(p.lat))
+                append(",\"lon\":").append(CoordinateParser.format(p.lon))
+                append(",\"place\":").append(quote(p.placeLabel))
+                append(",\"zone\":").append(quote(p.zoneId))
+                append('}')
+            }
+        }
+
+    fun decode(text: String): List<ChartProfile> {
+        val root = try {
+            JsonParser(text).parseRoot()
+        } catch (e: Exception) {
+            return emptyList()
+        }
+        val array = root as? List<*> ?: return emptyList()
+        val out = ArrayList<ChartProfile>()
+        for (item in array) {
+            val obj = item as? Map<*, *> ?: continue
+            val lat = (obj["lat"] as? Number)?.toDouble() ?: continue
+            val lon = (obj["lon"] as? Number)?.toDouble() ?: continue
+            if (lat !in -90.0..90.0 || lon !in -180.0..180.0) continue
+            val dateIso = obj["date"] as? String ?: continue
+            try {
+                LocalDate.parse(dateIso)
+            } catch (e: Exception) {
+                continue
+            }
+            out.add(
+                ChartProfile(
+                    id = (obj["id"] as? Number)?.toLong() ?: 0L,
+                    name = obj["name"] as? String ?: "",
+                    dateIso = dateIso,
+                    timeHms = obj["time"] as? String ?: "00:00:00",
+                    lat = lat,
+                    lon = lon,
+                    placeLabel = obj["place"] as? String ?: "",
+                    zoneId = obj["zone"] as? String ?: "Asia/Kolkata"
+                )
+            )
+        }
+        return out
+    }
+
+    private fun quote(value: String): String = buildString {
+        append('"')
+        for (c in value) {
+            when (c) {
+                '"' -> append("\\\"")
+                '\\' -> append("\\\\")
+                '\n' -> append("\\n")
+                '\r' -> append("\\r")
+                '\t' -> append("\\t")
+                '\b' -> append("\\b")
+                '\u000C' -> append("\\f")
+                else -> if (c.code < 0x20) {
+                    append(String.format(java.util.Locale.US, "\\u%04x", c.code))
+                } else {
+                    append(c)
+                }
+            }
+        }
+        append('"')
+    }
+
+    /** Minimal JSON parser: objects, arrays, strings, numbers, literals. */
+    private class JsonParser(private val s: String) {
+        private var i = 0
+
+        fun parseRoot(): Any? {
+            val v = parseValue()
+            skipWs()
+            return v
+        }
+
+        private fun skipWs() {
+            while (i < s.length && (s[i] == ' ' || s[i] == '\n' || s[i] == '\r' || s[i] == '\t')) i++
+        }
+
+        private fun parseValue(): Any? {
+            skipWs()
+            if (i >= s.length) throw IllegalArgumentException("eof")
+            return when (s[i]) {
+                '{' -> parseObject()
+                '[' -> parseArray()
+                '"' -> parseString()
+                't' -> { expect("true"); true }
+                'f' -> { expect("false"); false }
+                'n' -> { expect("null"); null }
+                else -> parseNumber()
+            }
+        }
+
+        private fun expect(lit: String) {
+            if (!s.startsWith(lit, i)) throw IllegalArgumentException("bad literal")
+            i += lit.length
+        }
+
+        private fun parseObject(): Map<String, Any?> {
+            val out = LinkedHashMap<String, Any?>()
+            i++ // {
+            skipWs()
+            if (i < s.length && s[i] == '}') {
+                i++
+                return out
+            }
+            while (true) {
+                skipWs()
+                val key = parseString()
+                skipWs()
+                if (i >= s.length || s[i] != ':') throw IllegalArgumentException("expected :")
+                i++
+                out[key] = parseValue()
+                skipWs()
+                if (i >= s.length) throw IllegalArgumentException("eof in object")
+                if (s[i] == '}') {
+                    i++
+                    return out
+                }
+                if (s[i] != ',') throw IllegalArgumentException("expected ,")
+                i++
+            }
+        }
+
+        private fun parseArray(): List<Any?> {
+            val out = ArrayList<Any?>()
+            i++ // [
+            skipWs()
+            if (i < s.length && s[i] == ']') {
+                i++
+                return out
+            }
+            while (true) {
+                out.add(parseValue())
+                skipWs()
+                if (i >= s.length) throw IllegalArgumentException("eof in array")
+                if (s[i] == ']') {
+                    i++
+                    return out
+                }
+                if (s[i] != ',') throw IllegalArgumentException("expected ,")
+                i++
+            }
+        }
+
+        private fun parseString(): String {
+            if (i >= s.length || s[i] != '"') throw IllegalArgumentException("expected string")
+            i++
+            val sb = StringBuilder()
+            while (i < s.length) {
+                val c = s[i++]
+                when (c) {
+                    '"' -> return sb.toString()
+                    '\\' -> {
+                        if (i >= s.length) throw IllegalArgumentException("eof in escape")
+                        when (val e = s[i++]) {
+                            '"' -> sb.append('"')
+                            '\\' -> sb.append('\\')
+                            '/' -> sb.append('/')
+                            'b' -> sb.append('\b')
+                            'f' -> sb.append('\u000C')
+                            'n' -> sb.append('\n')
+                            'r' -> sb.append('\r')
+                            't' -> sb.append('\t')
+                            'u' -> {
+                                if (i + 4 > s.length) throw IllegalArgumentException("bad \\u")
+                                sb.append(s.substring(i, i + 4).toInt(16).toChar())
+                                i += 4
+                            }
+                            else -> throw IllegalArgumentException("bad escape $e")
+                        }
+                    }
+                    else -> sb.append(c)
+                }
+            }
+            throw IllegalArgumentException("unterminated string")
+        }
+
+        private fun parseNumber(): Double {
+            val start = i
+            if (i < s.length && s[i] == '-') i++
+            while (i < s.length && (s[i].isDigit() || s[i] == '.' || s[i] == 'e' || s[i] == 'E' || s[i] == '+' || s[i] == '-')) i++
+            if (start == i) throw IllegalArgumentException("bad value")
+            return s.substring(start, i).toDouble()
+        }
+    }
+}
+
+/** On-device profile storage: a single JSON file in internal storage. */
+class ProfileStore(context: Context) {
+    private val file = File(context.filesDir, "profiles.json")
+
+    fun load(): List<ChartProfile> = try {
+        if (!file.exists()) emptyList() else ProfileJson.decode(file.readText(Charsets.UTF_8))
+    } catch (e: Exception) {
+        emptyList()
+    }
+
+    fun saveAll(profiles: List<ChartProfile>) {
+        try {
+            file.writeText(ProfileJson.encode(profiles), Charsets.UTF_8)
+        } catch (e: Exception) {
+            // Internal storage write failure: profiles remain in memory for
+            // this session; nothing else sensible to do offline.
+        }
+    }
+}
+
+/** Small persisted UI preferences (language + last-used birth inputs). */
+object AppPrefs {
+
+    data class LastInput(
+        val name: String,
+        val dateIso: String,
+        val timeHms: String,
+        val latText: String,
+        val lonText: String,
+        val placeLabel: String,
+        val zoneId: String
+    )
+
+    private fun prefs(context: Context) =
+        context.getSharedPreferences("rp_prefs", Context.MODE_PRIVATE)
+
+    fun tamil(context: Context): Boolean = prefs(context).getBoolean("tamil", true)
+
+    fun setTamil(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean("tamil", value).apply()
+    }
+
+    fun lastInput(context: Context): LastInput? {
+        val p = prefs(context)
+        if (!p.contains("last_date")) return null
+        return LastInput(
+            name = p.getString("last_name", "") ?: "",
+            dateIso = p.getString("last_date", "1981-08-13") ?: "1981-08-13",
+            timeHms = p.getString("last_time", "12:26:30") ?: "12:26:30",
+            latText = p.getString("last_lat", "10.716667") ?: "10.716667",
+            lonText = p.getString("last_lon", "77.883333") ?: "77.883333",
+            placeLabel = p.getString("last_place", "") ?: "",
+            zoneId = p.getString("last_zone", "Asia/Kolkata") ?: "Asia/Kolkata"
+        )
+    }
+
+    fun saveLastInput(context: Context, input: LastInput) {
+        prefs(context).edit()
+            .putString("last_name", input.name)
+            .putString("last_date", input.dateIso)
+            .putString("last_time", input.timeHms)
+            .putString("last_lat", input.latText)
+            .putString("last_lon", input.lonText)
+            .putString("last_place", input.placeLabel)
+            .putString("last_zone", input.zoneId)
+            .apply()
+    }
+}
