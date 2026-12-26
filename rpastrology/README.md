@@ -8,7 +8,7 @@ reference charts before it is shown.
   birth details are typed, picked from the built-in place atlas, pasted,
   or shared in from Google Maps.
 - **Bilingual.** Tamil-first with an instant English toggle (persisted).
-- **Status:** preview candidate 0.4.0 (not yet published). Phases 1–6 are
+- **Status:** preview candidate 0.4.1 (not yet published). Phases 1–6 are
   in (engine, multi-school tables, offline atlas, saved profiles, Maps
   coordinate paste/share, nine-tab layout, live Ruling Planets, transit
   cuspal links, and the full bilingual prediction engine). The horary
@@ -218,6 +218,36 @@ candidate before approval:
 - **Extended Panchangam** at birth: tithi lord, yoga lord, star lord
   and devata, Tamil year (60-year cycle), Tamil month/season, Brahma
   Muhurtham window and Udhayathi Nazhigai.
+
+## Phase 7 (0.4.1 candidate update): daily Panchangam, Porutham window & all-pages PDF
+
+Owner-requested additions (2026-12-26 device feedback), built into the
+0.4.1 candidate before approval:
+
+- **Daily Panchangam** (home page tile): a standalone almanac page for
+  any date and place — Previous/Next Day, date picker, place search.
+  Nakshatra/Thithi/Yoga/Karana at sunrise with end times and the next
+  limb, lords and devathas, Thithi Sunya Rasi, Tamil year, Suriya and
+  Chandra Matham, season, Gunam, Pancha/Uba Tatvam, star letters,
+  Pakshi bird + Seyalpaadu, Hora Adhipathi, sunrise/sunset, Udhayathi
+  Nazhigai, Ayanamsam, and Rahu/Yamagandam/Kuligai/Brahma Muhurtham
+  windows. Computed with the app's KP New ayanamsa, so end times can
+  differ by a few minutes from Lahiri-based almanacs.
+- **Porutham window** (home page tile): a separate match screen with
+  both partners' full birth inputs (prefilled with the reference pair
+  for instant checking), the Tamil ten-porutham score, and the
+  **Stellar (KP) matching** — lagna-sign and Moon-sign counts both
+  ways with For Male/For Female flags, blessing houses from KP cusp
+  sub-lord effective links (7th bhava, Venus/Mars, Lagna, 5th/Jupiter,
+  9th, 11th, present dasha/bhukti), and the 5-7-11 / 6-8-12
+  relationship grahas (`PoruthamEngine.stellar`).
+- **All-pages PDF share**: the header Share button (and the main
+  bottom button) now export ONE complete PDF — every page's full
+  details plus today's daily Panchangam appendix. The per-page PDF
+  remains as a secondary button. A place pick/removal now also shows
+  a confirmation line with the filled coordinates, and the
+  "Select Place in Google Maps" button falls back to the Google Maps
+  web URL when no maps app handles the `geo:` intent.
 
 ## License
 

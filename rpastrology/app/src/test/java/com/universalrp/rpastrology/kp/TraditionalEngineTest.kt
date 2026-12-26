@@ -132,4 +132,68 @@ class TraditionalEngineTest {
         assertEquals("Ilavenil", PanchangamEngine.seasonName(0, false))
         assertEquals(PanchangamEngine.Tatwa.FIRE, PanchangamEngine.monthTatwa(0))
     }
+
+    @Test
+    fun thithiSunyaRasiReferenceCase() {
+        // Printed almanac, 26-Dec-2026: Sun in Dhanusu (8), Krishna
+        // Trithiya (3) -> Simmam (4) and Magaram (9).
+        val (a, b) = PanchangamEngine.thithiSunyaRasis(8, 3)
+        assertEquals(4, a)
+        assertEquals(9, b)
+        // Pratipada with Sun in Mesham (0): signs 10 and 11.
+        assertEquals(10 to 11, PanchangamEngine.thithiSunyaRasis(0, 1))
+    }
+
+    @Test
+    fun karanaDevathaAndLord() {
+        // Vanija (karana index 5): devatha Nandi, lord Sun (reference almanac).
+        assertEquals("Nandi", PanchangamEngine.karanaDevataName(5, false))
+        assertEquals(Graha.SUN, PanchangamEngine.karanaLord(5))
+        // Balava (index 1): Brahma / Moon. Vishti (index 6): Yama / Saturn.
+        assertEquals("Brahma", PanchangamEngine.karanaDevataName(1, false))
+        assertEquals(Graha.MOON, PanchangamEngine.karanaLord(1))
+        assertEquals("Yama", PanchangamEngine.karanaDevataName(6, false))
+        assertEquals(Graha.SATURN, PanchangamEngine.karanaLord(6))
+        // Kimstughna (index 0): Kubera.
+        assertEquals("Kubera", PanchangamEngine.karanaDevataName(0, false))
+    }
+
+    @Test
+    fun tithiDevathaAndGuna() {
+        val tritiya = PanchangamEngine.Tithi(index = 17, waxing = false, number = 3)
+        assertEquals("Gauri", PanchangamEngine.tithiDevataName(tritiya, false))
+        assertEquals("Tamasam", PanchangamEngine.gunaName(false, false))
+        assertEquals("Sattvam", PanchangamEngine.gunaName(true, false))
+    }
+
+    @Test
+    fun lunarMonthAnchors() {
+        assertEquals(0, PanchangamEngine.lunarMonthIndexForPurnimaStar(13)) // Chitra -> Chaitra
+        assertEquals(6, PanchangamEngine.lunarMonthIndexForPurnimaStar(26)) // Revati -> Ashwina
+        assertEquals(8, PanchangamEngine.lunarMonthIndexForPurnimaStar(4)) // Mrigashira -> Margashirsha
+        assertEquals(9, PanchangamEngine.lunarMonthIndexForPurnimaStar(7)) // Pushya -> Pausha
+        assertEquals("Margashirsha", PanchangamEngine.LUNAR_MONTH_EN[8])
+    }
+
+    @Test
+    fun stellarSignCounts() {
+        // Reference pair: male lagna Thulam (6) -> female Rishabam (1) = 8;
+        // female -> male = 6. Male Moon Dhanusu (8) -> female Meenam (11) = 4.
+        assertEquals(8, PoruthamEngine.signCount(6, 1))
+        assertEquals(6, PoruthamEngine.signCount(1, 6))
+        assertEquals(4, PoruthamEngine.signCount(8, 11))
+        assertEquals(10, PoruthamEngine.signCount(11, 8))
+        assertTrue(PoruthamEngine.countFavourable(4))
+        assertTrue(PoruthamEngine.countFavourable(10))
+        assertTrue(!PoruthamEngine.countFavourable(8))
+        assertTrue(!PoruthamEngine.countFavourable(6))
+    }
+
+    @Test
+    fun weekdayTatwaReference() {
+        // 26-Dec-2026 was a Saturday -> Air (Kaatru in the reference).
+        assertEquals(PanchangamEngine.Tatwa.AIR, PanchangamEngine.weekdayTatwa(DayOfWeek.SATURDAY))
+        assertEquals(PanchangamEngine.Tatwa.WATER, PanchangamEngine.weekdayTatwa(DayOfWeek.MONDAY))
+        assertEquals(PanchangamEngine.Tatwa.EARTH, PanchangamEngine.weekdayTatwa(DayOfWeek.THURSDAY))
+    }
 }

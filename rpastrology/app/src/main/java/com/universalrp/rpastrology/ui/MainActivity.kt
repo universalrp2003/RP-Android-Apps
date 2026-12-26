@@ -152,6 +152,7 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
     // and the choice now persists across launches (Phase 3).
     var tamil by remember { mutableStateOf(AppPrefs.tamil(baseContext)) }
     var result by remember { mutableStateOf<ChartResult?>(null) }
+    var homeScreen by remember { mutableStateOf<String?>(null) }
 
     val localizedContext = remember(baseContext, tamil) {
         val locale = if (tamil) Locale("ta") else Locale.ENGLISH
@@ -210,12 +211,24 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                 Column(Modifier.fillMaxSize().padding(padding)) {
                     val current = result
                     if (current == null) {
-                        BirthInputScreen(
-                            tamil = tamil,
-                            sharedText = sharedText,
-                            onSharedConsumed = onSharedConsumed,
-                            onCalculated = { result = it }
-                        )
+                        when (homeScreen) {
+                            "panchangam" -> PanchangamScreen(
+                                tamil = tamil,
+                                onBack = { homeScreen = null }
+                            )
+                            "porutham" -> PoruthamScreen(
+                                tamil = tamil,
+                                onBack = { homeScreen = null }
+                            )
+                            else -> BirthInputScreen(
+                                tamil = tamil,
+                                sharedText = sharedText,
+                                onSharedConsumed = onSharedConsumed,
+                                onCalculated = { result = it },
+                                onOpenPanchangam = { homeScreen = "panchangam" },
+                                onOpenPorutham = { homeScreen = "porutham" }
+                            )
+                        }
                     } else {
                         ChartResultScreen(
                             result = current,
@@ -255,12 +268,18 @@ private fun openInMaps(context: Context, query: String): Boolean {
     }
     val activity = generateSequence(context) { (it as? ContextWrapper)?.baseContext }
         .firstOrNull { it is ComponentActivity } as? ComponentActivity
+    val host = activity ?: context
     val pinned = Intent(Intent.ACTION_VIEW, uri).apply {
         setPackage("com.google.android.apps.maps")
     }
-    if (runCatching { (activity ?: context).startActivity(pinned) }.isSuccess) return true
+    if (runCatching { host.startActivity(pinned) }.isSuccess) return true
     val unpinned = Intent(Intent.ACTION_VIEW, uri)
-    return runCatching { (activity ?: context).startActivity(unpinned) }.isSuccess
+    if (runCatching { host.startActivity(unpinned) }.isSuccess) return true
+    // No maps app handled the geo: intent (owner device): fall back to
+    // the Google Maps web URL in the browser.
+    val webUri = Uri.parse("https://www.google.com/maps/search/?api=1&query=" + Uri.encode(query))
+    val web = Intent(Intent.ACTION_VIEW, webUri)
+    return runCatching { host.startActivity(web) }.isSuccess
 }
 
 private fun shareText(context: Context, subject: String, body: String) {
@@ -301,7 +320,9 @@ private fun BirthInputScreen(
     tamil: Boolean,
     sharedText: String?,
     onSharedConsumed: () -> Unit,
-    onCalculated: (ChartResult) -> Unit
+    onCalculated: (ChartResult) -> Unit,
+    onOpenPanchangam: () -> Unit = {},
+    onOpenPorutham: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -364,7 +385,8 @@ private fun BirthInputScreen(
         selectedPlace = place
         placeQuery = ""
         error = null
-        message = null
+        message = "${context.getString(R.string.coords_filled)}: " +
+            "${CoordinateParser.format(place.lat)}, ${CoordinateParser.format(place.lon)} · $placeLabel"
     }
 
     fun applyPasted(raw: String) {
@@ -434,6 +456,16 @@ private fun BirthInputScreen(
     ) {
         // Live Ruling Planets (Now) at the currently entered place.
         LiveRulingCard(tamil = tamil, lat = latVal, lon = lonVal, zone = zone)
+
+        SectionHeader(stringResource(R.string.home_more_title))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = onOpenPanchangam, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.home_panchangam))
+            }
+            OutlinedButton(onClick = onOpenPorutham, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.home_porutham))
+            }
+        }
 
         SectionHeader(stringResource(R.string.birth_details))
 
@@ -892,6 +924,15 @@ private fun ChartResultScreen(result: ChartResult, tamil: Boolean, onBack: () ->
         }
     }
 
+    fun shareAllPages() {
+        scope.launch {
+            val file = withContext(Dispatchers.IO) {
+                createAllPagesPdf(context, input, result, tamil, poruthamStar, poruthamSign)
+            }
+            sharePdfFile(context, context.getString(R.string.app_name), file, bioText)
+        }
+    }
+
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 8.dp)) {
             TextButton(onClick = onBack) { Text("←") }
@@ -908,8 +949,8 @@ private fun ChartResultScreen(result: ChartResult, tamil: Boolean, onBack: () ->
                 )
             }
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = { shareCurrentPage() }) {
-                Text(stringResource(R.string.share_chart))
+            TextButton(onClick = { shareAllPages() }) {
+                Text(stringResource(R.string.share_all_short))
             }
         }
 
@@ -1039,7 +1080,10 @@ private fun ChartResultScreen(result: ChartResult, tamil: Boolean, onBack: () ->
                 }
             }
 
-            Button(onClick = { shareCurrentPage() }, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { shareAllPages() }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.share_all_pages))
+            }
+            OutlinedButton(onClick = { shareCurrentPage() }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.share_page))
             }
 

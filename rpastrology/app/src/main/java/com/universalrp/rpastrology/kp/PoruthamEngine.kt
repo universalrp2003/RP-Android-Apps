@@ -336,4 +336,107 @@ object PoruthamEngine {
     }
 
     private fun status(s: Status): Boolean = s == Status.MATCH
+
+    // ---------- Stellar (KP) matching ----------
+
+    /** Sign-count from [fromSign] to [toSign] inclusive (1..12). */
+    fun signCount(fromSign: Int, toSign: Int): Int =
+        (((toSign - fromSign) % 12) + 12) % 12 + 1
+
+    /** Favourable sign counts (2, 6, 8, 12 adverse), as in the rasi rule. */
+    fun countFavourable(count: Int): Boolean =
+        count in setOf(1, 3, 4, 5, 7, 9, 10, 11)
+
+    data class BlessingRow(
+        val nameEn: String,
+        val nameTa: String,
+        val maleHouses: String,
+        val femaleHouses: String
+    )
+
+    data class StellarReport(
+        val maleLagnaSign: Int,
+        val femaleLagnaSign: Int,
+        val maleMoonSign: Int,
+        val femaleMoonSign: Int,
+        val lagnaCountMaleToFemale: Int,
+        val lagnaCountFemaleToMale: Int,
+        val starCountMaleToFemale: Int,
+        val starCountFemaleToMale: Int,
+        val blessings: List<BlessingRow>,
+        val rel579Male: List<Graha>,
+        val rel579Female: List<Graha>,
+        val rel6812Male: List<Graha>,
+        val rel6812Female: List<Graha>
+    )
+
+    /**
+     * KP stellar-system matching (Brahma Ved style): lagna-sign and
+     * Moon-sign count compatibility both ways, blessing houses from
+     * KP cusp sub-lord effective links, and relationship grahas
+     * (sub-lords of the 5/7/11 and 6/8/12 cusps).
+     */
+    fun stellar(male: com.universalrp.rpastrology.engine.ChartResult,
+                female: com.universalrp.rpastrology.engine.ChartResult): StellarReport {
+        val maleLagna = Nakshatra.signIndexOf(male.ascendantSidereal)
+        val femaleLagna = Nakshatra.signIndexOf(female.ascendantSidereal)
+        val maleMoon = male.moon.signIndex
+        val femaleMoon = female.moon.signIndex
+
+        fun effCusp(r: com.universalrp.rpastrology.engine.ChartResult, house: Int): String =
+            KpSignificatorEngine.cuspLinks(r).firstOrNull { it.house == house }
+                ?.effectiveLinks?.joinToString(", ")?.ifBlank { "–" } ?: "–" 
+
+        fun effPlanet(r: com.universalrp.rpastrology.engine.ChartResult, graha: Graha): String =
+            KpSignificatorEngine.planetLinks(r).firstOrNull { it.planet == graha }
+                ?.effectiveLinks?.joinToString(", ")?.ifBlank { "–" } ?: "–"
+
+        fun runningLords(r: com.universalrp.rpastrology.engine.ChartResult): Pair<Graha, Graha> {
+            val birth = r.input.localDateTime.atZone(r.input.zoneId).toInstant()
+            val chain = Vimshottari.runningChain(birth, r.moon.siderealLon, java.time.Instant.now(), levels = 2)
+            val md = chain.getOrNull(0)?.lord ?: r.dashaBalanceLord
+            val bd = chain.getOrNull(1)?.lord ?: md
+            return md to bd
+        }
+        val (maleMd, maleBd) = runningLords(male)
+        val (femaleMd, femaleBd) = runningLords(female)
+
+        fun subLordsOf(r: com.universalrp.rpastrology.engine.ChartResult, houses: Set<Int>): List<Graha> =
+            KpSignificatorEngine.cuspLinks(r)
+                .filter { it.house in houses }
+                .map { it.subLordA }
+                .distinct()
+                .sortedBy { KpSignificatorEngine.GRAHA_ORDER.indexOf(it) }
+
+        val blessings = listOf(
+            BlessingRow("7th Bhava", "7-ஆம் பாவம்", effCusp(male, 7), effCusp(female, 7)),
+            BlessingRow("Venus / Mars", "சுக்கிரன் / செவ்வாய்", effPlanet(male, Graha.VENUS), effPlanet(female, Graha.MARS)),
+            BlessingRow("Lagna", "லக்னம்", effCusp(male, 1), effCusp(female, 1)),
+            BlessingRow(
+                "5th Bhava / Jupiter", "5-ஆம் பாவம் / குரு",
+                effCusp(male, 5) + " / " + effPlanet(male, Graha.JUPITER),
+                effCusp(female, 5) + " / " + effPlanet(female, Graha.JUPITER)
+            ),
+            BlessingRow("9th Bhava", "9-ஆம் பாவம்", effCusp(male, 9), effCusp(female, 9)),
+            BlessingRow("11th Bhava", "11-ஆம் பாவம்", effCusp(male, 11), effCusp(female, 11)),
+            BlessingRow("Present Dasha", "தற்போதைய தசை", effPlanet(male, maleMd), effPlanet(female, femaleMd)),
+            BlessingRow("Present Bhukti", "தற்போதைய புக்தி", effPlanet(male, maleBd), effPlanet(female, femaleBd))
+        )
+
+        return StellarReport(
+            maleLagnaSign = maleLagna,
+            femaleLagnaSign = femaleLagna,
+            maleMoonSign = maleMoon,
+            femaleMoonSign = femaleMoon,
+            lagnaCountMaleToFemale = signCount(maleLagna, femaleLagna),
+            lagnaCountFemaleToMale = signCount(femaleLagna, maleLagna),
+            starCountMaleToFemale = signCount(maleMoon, femaleMoon),
+            starCountFemaleToMale = signCount(femaleMoon, maleMoon),
+            blessings = blessings,
+            rel579Male = subLordsOf(male, setOf(5, 7, 11)),
+            rel579Female = subLordsOf(female, setOf(5, 7, 11)),
+            rel6812Male = subLordsOf(male, setOf(6, 8, 12)),
+            rel6812Female = subLordsOf(female, setOf(6, 8, 12))
+        )
+    }
 }
