@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -76,7 +77,7 @@ private fun ScrollTable(header: List<String>, widths: List<Dp>, rows: List<List<
         Row {
             header.forEachIndexed { i, h ->
                 Box(Modifier.width(widths[i]).padding(horizontal = 4.dp, vertical = 2.dp)) {
-                    Text(h, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                    Text(h, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 2)
                 }
             }
         }
@@ -85,7 +86,7 @@ private fun ScrollTable(header: List<String>, widths: List<Dp>, rows: List<List<
             Row {
                 row.forEachIndexed { i, cell ->
                     Box(Modifier.width(widths.getOrElse(i) { 90.dp }).padding(horizontal = 4.dp, vertical = 2.dp)) {
-                        Text(cell, fontSize = 12.sp, maxLines = 1, softWrap = false)
+                        Text(cell, fontSize = 12.sp, maxLines = 2)
                     }
                 }
             }
@@ -159,7 +160,7 @@ private fun ClassicTables(result: ChartResult, tamil: Boolean) {
     }
     ScrollTable(
         header = listOf(stringResource(R.string.bhava), "A (100%)", "B (75%)", "C (50%)", "D (25%)", "E"),
-        widths = listOf(48.dp, 170.dp, 170.dp, 170.dp, 90.dp, 70.dp),
+        widths = listOf(44.dp, 150.dp, 150.dp, 150.dp, 110.dp, 60.dp),
         rows = rows
     )
     // Planet-wise: Planet | A | B | C | D | Sub-Lord Of
@@ -178,7 +179,7 @@ private fun ClassicTables(result: ChartResult, tamil: Boolean) {
     }
     ScrollTable(
         header = listOf(stringResource(R.string.planet), "A", "B", "C", "D", stringResource(R.string.cuspal_sub)),
-        widths = listOf(70.dp, 130.dp, 130.dp, 130.dp, 130.dp, 130.dp),
+        widths = listOf(64.dp, 110.dp, 110.dp, 110.dp, 110.dp, 120.dp),
         rows = planetRows
     )
 }
@@ -203,7 +204,7 @@ private fun DevarajTables(result: ChartResult, tamil: Boolean, active: Set<Graha
     }
     ScrollTable(
         header = listOf("SN", stringResource(R.string.planet), stringResource(R.string.star_lord), stringResource(R.string.sub_lord), stringResource(R.string.effective_links)),
-        widths = listOf(34.dp, 96.dp, 80.dp, 80.dp, 300.dp),
+        widths = listOf(30.dp, 88.dp, 76.dp, 76.dp, 140.dp),
         rows = planetRows
     )
     val cuspLinks = remember(result, active) { KpSignificatorEngine.cuspLinks(result, active) }
@@ -222,7 +223,7 @@ private fun DevarajTables(result: ChartResult, tamil: Boolean, active: Set<Graha
     }
     ScrollTable(
         header = listOf("CUS", stringResource(R.string.cuspal_sub), stringResource(R.string.star_lord), stringResource(R.string.sub_lord), stringResource(R.string.effective_links)),
-        widths = listOf(48.dp, 110.dp, 110.dp, 110.dp, 300.dp),
+        widths = listOf(44.dp, 100.dp, 100.dp, 100.dp, 140.dp),
         rows = cuspRows
     )
     Text(
@@ -247,7 +248,7 @@ private fun BaskaranTables(result: ChartResult, tamil: Boolean) {
     }
     ScrollTable(
         header = listOf("CUS", stringResource(R.string.cuspal_sub), stringResource(R.string.bhava), stringResource(R.string.star_lord), stringResource(R.string.sub_lord)),
-        widths = listOf(48.dp, 110.dp, 90.dp, 110.dp, 110.dp),
+        widths = listOf(44.dp, 100.dp, 70.dp, 100.dp, 100.dp),
         rows = cuspRows
     )
     val planets = remember(result) { KpSignificatorEngine.baskaranPlanets(result) }
@@ -260,7 +261,7 @@ private fun BaskaranTables(result: ChartResult, tamil: Boolean) {
     }
     ScrollTable(
         header = listOf(stringResource(R.string.planet), stringResource(R.string.significator_houses), stringResource(R.string.cusps_col)),
-        widths = listOf(80.dp, 320.dp, 200.dp),
+        widths = listOf(70.dp, 220.dp, 150.dp),
         rows = planetRows
     )
 }
@@ -279,11 +280,11 @@ private fun NadiTable(result: ChartResult, tamil: Boolean) {
     ScrollTable(
         header = listOf(
             stringResource(R.string.planet),
-            stringResource(R.string.planet),
+            stringResource(R.string.nadi_own_houses),
             stringResource(R.string.star_lord),
             stringResource(R.string.sub_lord)
         ),
-        widths = listOf(80.dp, 200.dp, 200.dp, 200.dp),
+        widths = listOf(70.dp, 150.dp, 150.dp, 150.dp),
         rows = rows
     )
 }
@@ -330,27 +331,43 @@ fun AspectsSection(result: ChartResult, tamil: Boolean) {
         fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(top = 4.dp)
     )
+    // Column header (Aspect | Orb | Weight) shared by both lists
+    Row(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 2.dp)) {
+        Text("", Modifier.weight(0.95f), fontSize = 12.sp)
+        Text(stringResource(R.string.aspect_col), Modifier.weight(1.15f), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.orb_col), Modifier.width(60.dp), fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+        Text(stringResource(R.string.weight_col), Modifier.width(52.dp), fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+    }
     pairs.forEach { pa ->
         Row(Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
             Text(
                 "${pa.a.short(tamil)} – ${pa.b.short(tamil)}",
-                Modifier.weight(1f),
+                Modifier.weight(0.95f),
                 fontSize = 13.sp,
                 maxLines = 1,
                 softWrap = false
             )
             Text(
-                "${pa.hit.def.short(tamil)} ${fmt2(pa.hit.orbDeg)}°",
-                Modifier.width(118.dp),
-                fontSize = 13.sp,
+                pa.hit.def.short(tamil),
+                Modifier.weight(1.15f),
+                fontSize = 12.sp,
                 maxLines = 1,
                 softWrap = false
+            )
+            Text(
+                "${fmt2(pa.hit.orbDeg)}°",
+                Modifier.width(60.dp),
+                fontSize = 13.sp,
+                maxLines = 1,
+                softWrap = false,
+                textAlign = TextAlign.End
             )
             Text(
                 fmt2(pa.hit.weight),
                 Modifier.width(52.dp),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.End,
                 maxLines = 1,
                 softWrap = false
             )
@@ -367,23 +384,32 @@ fun AspectsSection(result: ChartResult, tamil: Boolean) {
         Row(Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
             Text(
                 "${ca.planet.short(tamil)} → ${ca.house}",
-                Modifier.weight(1f),
+                Modifier.weight(0.95f),
                 fontSize = 13.sp,
                 maxLines = 1,
                 softWrap = false
             )
             Text(
-                "${ca.hit.def.short(tamil)} ${fmt2(ca.hit.orbDeg)}°",
-                Modifier.width(118.dp),
-                fontSize = 13.sp,
+                ca.hit.def.short(tamil),
+                Modifier.weight(1.15f),
+                fontSize = 12.sp,
                 maxLines = 1,
                 softWrap = false
+            )
+            Text(
+                "${fmt2(ca.hit.orbDeg)}°",
+                Modifier.width(60.dp),
+                fontSize = 13.sp,
+                maxLines = 1,
+                softWrap = false,
+                textAlign = TextAlign.End
             )
             Text(
                 fmt2(ca.hit.weight),
                 Modifier.width(52.dp),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.End,
                 maxLines = 1,
                 softWrap = false
             )
