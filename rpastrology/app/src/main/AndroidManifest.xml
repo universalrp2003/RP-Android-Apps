@@ -13,6 +13,11 @@
          src/debug/AndroidManifest.xml). -->
     <uses-permission android:name="android.permission.DUMP" tools:node="remove" />
     <uses-permission android:name="com.universalrp.rpastrology.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" tools:node="remove" />
+    <!-- ML Kit text-recognition's AAR also injects INTERNET /
+         ACCESS_NETWORK_STATE; the recognition model is bundled in the
+         APK and runs fully on-device, so strip those too. -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
     <!-- Resolves the "Select Place in Google Maps" geo: intent on
          Android 11+ package-visibility rules. No permission involved. -->
