@@ -23,7 +23,8 @@ class BtrEngineTest {
 
     private val rpMoon = levels(Graha.SUN, Graha.KETU, Graha.MOON, Graha.MERCURY, Graha.MOON)
     private val rpLagna = levels(Graha.SATURN, Graha.MARS, Graha.KETU, Graha.MARS, Graha.MERCURY)
-    private val other = levels(Graha.MARS, Graha.MARS, Graha.MARS, Graha.MARS, Graha.MARS)
+    // Venus at every level: disjoint from both RP level sets (0 matches).
+    private val other = levels(Graha.VENUS, Graha.VENUS, Graha.VENUS, Graha.VENUS, Graha.VENUS)
 
     @Test
     fun levelMatchWeights() {
