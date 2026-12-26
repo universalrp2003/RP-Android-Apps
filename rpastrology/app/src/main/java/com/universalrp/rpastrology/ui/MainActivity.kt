@@ -91,7 +91,7 @@ import java.time.LocalDate
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.google.mlkit.vision.text.latin.LatinTextRecognizerOptions
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.Period
@@ -322,7 +322,7 @@ private fun appFieldColors() = TextFieldDefaults.colors(
  * in a Google Maps screenshot). Returns "lat, lon" text or null.
  * The ML Kit text-recognition model is bundled, so this works offline. */
 private fun readCoordsFromImage(context: Context, uri: Uri): String? {
-    val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT)
+    val recognizer = TextRecognition.getClient(LatinTextRecognizerOptions.Builder().build())
     try {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         context.contentResolver.openInputStream(uri)?.use {
@@ -452,27 +452,6 @@ private fun BirthInputScreen(
         extendedTick++
     }
     var pasteText by remember { mutableStateOf("") }
-    // Attach a Google Maps screenshot: on-device OCR reads the coordinate
-    // numbers from the image and fills the lat/lon boxes (owner request).
-    val imagePicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent()
-    ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                val found = withContext(Dispatchers.IO) {
-                    runCatching { readCoordsFromImage(context, uri) }.getOrNull()
-                }
-                if (found != null) {
-                    applyPasted(found)
-                } else {
-                    error = context.getString(R.string.screenshot_no_coords)
-                    message = null
-                }
-            }
-        }
-    }
-    var profiles by remember { mutableStateOf(store.load()) }
-    var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
 
@@ -712,6 +691,28 @@ private fun BirthInputScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.labelMedium
         )
+
+    // Attach a Google Maps screenshot: on-device OCR reads the coordinate
+    // numbers from the image and fills the lat/lon boxes (owner request).
+    val imagePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val found = withContext(Dispatchers.IO) {
+                    runCatching { readCoordsFromImage(context, uri) }.getOrNull()
+                }
+                if (found != null) {
+                    applyPasted(found)
+                } else {
+                    error = context.getString(R.string.screenshot_no_coords)
+                    message = null
+                }
+            }
+        }
+    }
+    var profiles by remember { mutableStateOf(store.load()) }
+    var busy by remember { mutableStateOf(false) }
 
         // Google Maps paste/share: coordinates fill the boxes above.
         Text(
