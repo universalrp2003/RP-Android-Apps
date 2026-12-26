@@ -206,5 +206,5 @@
     <string name="home_hora">Hora Chart</string>
     <string name="attach_screenshot">Attach screenshot — read coordinates</string>
     <string name="screenshot_no_coords">No coordinates found in that image. Try a clear crop showing the numbers, or paste the text instead.</string>
-    <string name="maps_coords_guide">In Google Maps, drop the pin on the exact place — the numbers at the top (like 10.265094,77.9066973) are that place's coordinates. Copy those numbers and paste them into the box above.</string>
+    <string name="maps_coords_guide">In Google Maps, drop the pin on the exact place — the numbers at the top (like 10.265094,77.9066973) are the coordinates of that place. Copy those numbers and paste them into the box above.</string>
 </resources>
