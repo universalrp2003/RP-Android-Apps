@@ -223,7 +223,7 @@ private fun DevarajTables(result: ChartResult, tamil: Boolean, active: Set<Graha
     }
     ScrollTable(
         header = listOf("CUS", stringResource(R.string.cuspal_sub), stringResource(R.string.star_lord), stringResource(R.string.sub_lord), stringResource(R.string.effective_links)),
-        widths = listOf(44.dp, 100.dp, 100.dp, 100.dp, 140.dp),
+        widths = listOf(38.dp, 88.dp, 86.dp, 86.dp, 112.dp),
         rows = cuspRows
     )
     Text(
@@ -248,7 +248,7 @@ private fun BaskaranTables(result: ChartResult, tamil: Boolean) {
     }
     ScrollTable(
         header = listOf("CUS", stringResource(R.string.cuspal_sub), stringResource(R.string.bhava), stringResource(R.string.star_lord), stringResource(R.string.sub_lord)),
-        widths = listOf(44.dp, 100.dp, 70.dp, 100.dp, 100.dp),
+        widths = listOf(40.dp, 90.dp, 60.dp, 90.dp, 90.dp),
         rows = cuspRows
     )
     val planets = remember(result) { KpSignificatorEngine.baskaranPlanets(result) }
@@ -261,7 +261,7 @@ private fun BaskaranTables(result: ChartResult, tamil: Boolean) {
     }
     ScrollTable(
         header = listOf(stringResource(R.string.planet), stringResource(R.string.significator_houses), stringResource(R.string.cusps_col)),
-        widths = listOf(70.dp, 220.dp, 150.dp),
+        widths = listOf(64.dp, 190.dp, 120.dp),
         rows = planetRows
     )
 }
@@ -336,7 +336,7 @@ fun AspectsSection(result: ChartResult, tamil: Boolean) {
         Text("", Modifier.weight(0.95f), fontSize = 12.sp)
         Text(stringResource(R.string.aspect_col), Modifier.weight(1.15f), fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Text(stringResource(R.string.orb_col), Modifier.width(60.dp), fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
-        Text(stringResource(R.string.weight_col), Modifier.width(52.dp), fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+        Text(stringResource(R.string.weight_col), Modifier.width(60.dp), fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
     }
     pairs.forEach { pa ->
         Row(Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
@@ -364,7 +364,7 @@ fun AspectsSection(result: ChartResult, tamil: Boolean) {
             )
             Text(
                 fmt2(pa.hit.weight),
-                Modifier.width(52.dp),
+                Modifier.width(60.dp),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.End,
@@ -406,7 +406,7 @@ fun AspectsSection(result: ChartResult, tamil: Boolean) {
             )
             Text(
                 fmt2(ca.hit.weight),
-                Modifier.width(52.dp),
+                Modifier.width(60.dp),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.End,

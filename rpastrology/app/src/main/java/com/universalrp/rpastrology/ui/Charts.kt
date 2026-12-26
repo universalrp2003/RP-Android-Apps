@@ -2,6 +2,7 @@ package com.universalrp.rpastrology.ui
 
 import android.graphics.Paint
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,9 +14,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.text.font.FontWeight
@@ -37,6 +45,73 @@ private val SIGN_SHORT_EN = listOf(
 private val SIGN_SHORT_TA = listOf(
     "மேஷ", "ரிஷ", "மிது", "கடக", "சிம்", "கன்", "துலா", "விரு", "தனு", "மக", "கும்", "மீன"
 )
+
+/** Pinch-zoom / pan state for a chart (two fingers; double-tap resets). */
+private class ZoomPanState {
+    var scale by mutableFloatStateOf(1f)
+    var tx by mutableFloatStateOf(0f)
+    var ty by mutableFloatStateOf(0f)
+    fun reset() { scale = 1f; tx = 0f; ty = 0f }
+}
+
+/**
+ * Two-finger pinch zoom + pan. One-finger drags are NOT consumed, so the
+ * page still scrolls normally when the gesture starts on a chart.
+ * Double-tap resets to 100%.
+ */
+private fun Modifier.pinchZoomPan(state: ZoomPanState): Modifier =
+    this
+        .pointerInput(state) {
+            awaitPointerEventScope {
+                val pointers = mutableMapOf<Long, Offset>()
+                var active = false
+                var initCentroid = Offset.Zero
+                var initDist = 1f
+                var initScale = 1f
+                var initTx = 0f
+                var initTy = 0f
+                while (true) {
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    val event = awaitPointerEvent()
+                    event.changes.forEach { ch ->
+                        if (ch.pressed) pointers[ch.id.value] = ch.position else pointers.remove(ch.id.value)
+                    }
+                    if (pointers.size >= 2) {
+                        val pts = pointers.values.toList()
+                        val centroid = Offset((pts[0].x + pts[1].x) / 2f, (pts[0].y + pts[1].y) / 2f)
+                        val dist = (pts[0] - pts[1]).getDistance()
+                        if (!active) {
+                            active = true
+                            initCentroid = centroid
+                            initDist = dist.coerceAtLeast(1f)
+                            initScale = state.scale
+                            initTx = state.tx
+                            initTy = state.ty
+                        }
+                        val newScale = (initScale * dist / initDist).coerceIn(1f, 5f)
+                        if (newScale <= 1.001f) {
+                            state.scale = 1f; state.tx = 0f; state.ty = 0f
+                        } else {
+                            val mappedOldX = center.x + (initCentroid.x - center.x) * initScale + initTx
+                            val mappedOldY = center.y + (initCentroid.y - center.y) * initScale + initTy
+                            val maxShiftX = (newScale - 1f) * size.width / 2f + 24f
+                            val maxShiftY = (newScale - 1f) * size.height / 2f + 24f
+                            state.scale = newScale
+                            state.tx = (centroid.x + (mappedOldX - initCentroid.x) - center.x -
+                                (initCentroid.x - center.x) * newScale).coerceIn(-maxShiftX, maxShiftX)
+                            state.ty = (centroid.y + (mappedOldY - initCentroid.y) - center.y -
+                                (initCentroid.y - center.y) * newScale).coerceIn(-maxShiftY, maxShiftY)
+                        }
+                        event.changes.forEach { it.consume() }
+                    } else {
+                        active = false
+                    }
+                }
+            }
+        }
+        .pointerInput(state) {
+            detectTapGestures(onDoubleTap = { state.reset() })
+        }
 
 /** Fixed South Indian rasi grid: signs in cell order (row-major, centre empty). */
 private val SOUTH_INDIAN_CELLS: List<Int?> = listOf(
@@ -62,18 +137,35 @@ fun SouthIndianChart(result: ChartResult, tamil: Boolean, modifier: Modifier = M
     }
     val planetFont = if (maxInSign >= 3) 9.sp else 10.sp
     val planetLine = if (maxInSign >= 3) 11.sp else 13.sp
+    val zoom = remember(result) { ZoomPanState() }
 
-    Column(modifier.fillMaxWidth()) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = zoom.scale; scaleY = zoom.scale
+                translationX = zoom.tx; translationY = zoom.ty
+            }
+            .pinchZoomPan(zoom)
+    ) {
         for (row in 0 until 4) {
             Row(Modifier.fillMaxWidth()) {
                 for (col in 0 until 4) {
                     val sign = SOUTH_INDIAN_CELLS[row * 4 + col]
                     if (sign == null) {
+                        // Centre 2x2 is ONE blank area: stroke only its outer
+                        // edges, never the internal cross (owner markup).
+                        val strokeW = 1.5f
                         Box(
                             Modifier
                                 .weight(1f)
                                 .aspectRatio(cellAspect)
-                                .border(0.5.dp, lineColor)
+                                .drawBehind {
+                                    if (row == 1) drawLine(lineColor, Offset(0f, 0f), Offset(size.width, 0f), strokeW)
+                                    if (row == 2) drawLine(lineColor, Offset(0f, size.height), Offset(size.width, size.height), strokeW)
+                                    if (col == 1) drawLine(lineColor, Offset(0f, 0f), Offset(0f, size.height), strokeW)
+                                    if (col == 2) drawLine(lineColor, Offset(size.width, 0f), Offset(size.width, size.height), strokeW)
+                                }
                         )
                         continue
                     }
@@ -111,9 +203,12 @@ fun SouthIndianChart(result: ChartResult, tamil: Boolean, modifier: Modifier = M
 
 /**
  * KP bhava wheel: zodiac ring with the 12 Placidus cusps drawn at their
- * true longitudes, planets placed by longitude. The lagna (1st cusp)
- * starts at the left and longitudes/houses increase clockwise, matching
- * the I..XII cusp table below the chart.
+ * true longitudes, planets placed by longitude. The zodiac keeps the
+ * FIXED orientation of the South Indian rasi chart (Pisces top-left,
+ * Libra bottom-right-of-centre, longitudes increase clockwise); the
+ * ascendant is marked with the tick dot instead of rotating the wheel,
+ * so every sign sits at the same compass point as in the rasi grid.
+ * Two-finger pinch zooms/pans; double-tap resets.
  */
 @Composable
 fun KpBhavaWheel(result: ChartResult, tamil: Boolean, modifier: Modifier = Modifier) {
@@ -122,8 +217,17 @@ fun KpBhavaWheel(result: ChartResult, tamil: Boolean, modifier: Modifier = Modif
     val outline = MaterialTheme.colorScheme.outline
     val variant = MaterialTheme.colorScheme.onSurfaceVariant
 
+    val zoom = remember(result) { ZoomPanState() }
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(340.dp)) {
+        Canvas(
+            Modifier
+                .size(340.dp)
+                .graphicsLayer {
+                    scaleX = zoom.scale; scaleY = zoom.scale
+                    translationX = zoom.tx; translationY = zoom.ty
+                }
+                .pinchZoomPan(zoom)
+        ) {
             val cx = size.width / 2f
             val cy = size.height / 2f
             val outer = min(size.width, size.height) / 2f - 8f
@@ -131,8 +235,9 @@ fun KpBhavaWheel(result: ChartResult, tamil: Boolean, modifier: Modifier = Modif
             val planetRing = outer * 0.56f
             val inner = outer * 0.30f
 
-            // Lagna at the left (9 o'clock); longitudes increase clockwise.
-            val ascLon = result.ascendantSidereal
+            // Fixed orientation (owner request): a = 120 - lon, so Aries
+            // mid sits top-second, Pisces top-left, Libra bottom-right.
+            val ascLon = 300.0
             fun pt(lon: Double, r: Float): Offset {
                 val a = Math.toRadians(180.0 - (lon - ascLon))
                 return Offset((cx + r * cos(a)).toFloat(), (cy - r * sin(a)).toFloat())
