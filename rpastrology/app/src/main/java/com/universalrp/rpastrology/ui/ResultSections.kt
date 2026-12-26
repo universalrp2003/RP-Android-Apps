@@ -56,14 +56,14 @@ fun LagnaLine(result: ChartResult, tamil: Boolean) {
 fun PlanetRows(result: ChartResult, tamil: Boolean) {
     // Fixed-width columns in a sideways-scrolling container: cell text never
     // wraps mid-word (long Tamil planet/star names stay on one line).
-    val tableWidth = 118.dp + 98.dp + 182.dp + 104.dp + 104.dp
+    val tableWidth = 118.dp + 98.dp + 182.dp + 124.dp + 124.dp
     Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
         Row(Modifier.width(tableWidth).padding(vertical = 4.dp)) {
             Text(stringResource(R.string.planet), Modifier.width(118.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, softWrap = false)
             Text(stringResource(R.string.degree), Modifier.width(98.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, softWrap = false)
             Text(stringResource(R.string.star), Modifier.width(182.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, softWrap = false)
-            Text(stringResource(R.string.sub_lord), Modifier.width(104.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, softWrap = false)
-            Text(stringResource(R.string.sub_sub_lord), Modifier.width(104.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, softWrap = false)
+            Text(stringResource(R.string.sub_lord), Modifier.width(124.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, softWrap = false)
+            Text(stringResource(R.string.sub_sub_lord), Modifier.width(124.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, softWrap = false)
         }
         HorizontalDivider(Modifier.width(tableWidth))
         result.planets.forEach { p ->
@@ -91,14 +91,14 @@ fun PlanetRows(result: ChartResult, tamil: Boolean) {
                 )
                 Text(
                     p.subLord.name(tamil),
-                    Modifier.width(104.dp),
+                    Modifier.width(124.dp),
                     fontSize = 13.sp,
                     maxLines = 1,
                     softWrap = false
                 )
                 Text(
                     p.subSubLord.name(tamil),
-                    Modifier.width(104.dp),
+                    Modifier.width(124.dp),
                     fontSize = 13.sp,
                     maxLines = 1,
                     softWrap = false

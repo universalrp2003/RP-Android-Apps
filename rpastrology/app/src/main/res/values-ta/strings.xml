@@ -18,8 +18,8 @@
     <string name="planet">கிரகம்</string>
     <string name="degree">ராசியில் பட்டம்</string>
     <string name="star">நட்சத்திரம்</string>
-    <string name="sub_lord">உப நட்சத்திர நாதன்</string>
-    <string name="sub_sub_lord">உப-உபன்</string>
+    <string name="sub_lord">உபநாதன்</string>
+    <string name="sub_sub_lord">உப-உபநாதன்</string>
     <string name="dasha">விம்சோத்தரி தசை</string>
     <string name="dasha_balance">பிறப்பில் தசா இருப்பு</string>
     <string name="current_periods">நடக்கும் காலங்கள்</string>

@@ -98,8 +98,9 @@ fun SouthIndianChart(result: ChartResult, tamil: Boolean, modifier: Modifier = M
 
 /**
  * KP bhava wheel: zodiac ring with the 12 Placidus cusps drawn at their
- * true longitudes, planets placed by longitude. 0° Aries at the left,
- * longitudes increasing counter-clockwise.
+ * true longitudes, planets placed by longitude. The lagna (1st cusp)
+ * starts at the left and longitudes/houses increase clockwise, matching
+ * the I..XII cusp table below the chart.
  */
 @Composable
 fun KpBhavaWheel(result: ChartResult, tamil: Boolean, modifier: Modifier = Modifier) {
@@ -117,8 +118,10 @@ fun KpBhavaWheel(result: ChartResult, tamil: Boolean, modifier: Modifier = Modif
             val planetRing = outer * 0.63f
             val inner = outer * 0.30f
 
+            // Lagna at the left (9 o'clock); longitudes increase clockwise.
+            val ascLon = result.ascendantSidereal
             fun pt(lon: Double, r: Float): Offset {
-                val a = Math.toRadians(180.0 + lon)
+                val a = Math.toRadians(180.0 - (lon - ascLon))
                 return Offset((cx + r * cos(a)).toFloat(), (cy - r * sin(a)).toFloat())
             }
 
