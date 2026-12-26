@@ -412,12 +412,12 @@ class Phase2EngineTest {
     @Test
     fun avkahadaBasics() {
         val avk = PanchangamEngine.avkahada(3, 20) // Cancer, Uttara Ashadha
-        assertEquals(PanchangamEngine.Varana.BRAHMIN, avk.varna)
+        assertEquals(PanchangamEngine.Varna.BRAHMIN, avk.varna)
         assertEquals(PanchangamEngine.Tatwa.WATER, avk.tatwa)
         assertEquals(PanchangamEngine.NadiType.ADI, avk.nadi)
         assertEquals(PanchangamEngine.GanaType.MANUSHYA, avk.gana)
         val a2 = PanchangamEngine.avkahada(0, 0) // Aries, Ashwini
-        assertEquals(PanchangamEngine.Varana.KSHATRIYA, a2.varna)
+        assertEquals(PanchangamEngine.Varna.KSHATRIYA, a2.varna)
         assertEquals(PanchangamEngine.NadiType.ADI, a2.nadi)
         assertEquals(PanchangamEngine.GanaType.DEVA, a2.gana)
     }
