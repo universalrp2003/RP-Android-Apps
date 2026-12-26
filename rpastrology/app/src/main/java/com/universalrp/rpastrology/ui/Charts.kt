@@ -5,11 +5,13 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
@@ -139,15 +142,27 @@ fun SouthIndianChart(result: ChartResult, tamil: Boolean, modifier: Modifier = M
     val planetLine = if (maxInSign >= 3) 11.sp else 13.sp
     val zoom = remember(result) { ZoomPanState() }
 
-    Column(
-        modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = zoom.scale; scaleY = zoom.scale
-                translationX = zoom.tx; translationY = zoom.ty
-            }
-            .pinchZoomPan(zoom)
-    ) {
+    // Fixed-size CLIPPED viewport: pinch zoom/pan happens inside this
+    // box, so the zoomed chart never paints over neighbouring text
+    // (owner screenshot 2026-12-26). Height = width / cellAspect is the
+    // natural height of the 4-row grid at full width.
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val chartWidth = maxWidth
+        val chartHeight = chartWidth / cellAspect
+        Box(
+            Modifier
+                .size(chartWidth, chartHeight)
+                .clipToBounds()
+                .pinchZoomPan(zoom)
+        ) {
+            Column(
+                Modifier
+                    .width(chartWidth)
+                    .graphicsLayer {
+                        scaleX = zoom.scale; scaleY = zoom.scale
+                        translationX = zoom.tx; translationY = zoom.ty
+                    }
+            ) {
         for (row in 0 until 4) {
             Row(Modifier.fillMaxWidth()) {
                 for (col in 0 until 4) {
@@ -198,6 +213,8 @@ fun SouthIndianChart(result: ChartResult, tamil: Boolean, modifier: Modifier = M
                 }
             }
         }
+            }
+        }
     }
 }
 
@@ -222,6 +239,7 @@ fun KpBhavaWheel(result: ChartResult, tamil: Boolean, modifier: Modifier = Modif
         Canvas(
             Modifier
                 .size(340.dp)
+                .clipToBounds()
                 .graphicsLayer {
                     scaleX = zoom.scale; scaleY = zoom.scale
                     translationX = zoom.tx; translationY = zoom.ty
@@ -230,9 +248,9 @@ fun KpBhavaWheel(result: ChartResult, tamil: Boolean, modifier: Modifier = Modif
         ) {
             val cx = size.width / 2f
             val cy = size.height / 2f
-            val outer = min(size.width, size.height) / 2f - 8f
+            val outer = min(size.width, size.height) / 2f - 14f
             val signRing = outer * 0.80f
-            val planetRing = outer * 0.56f
+            val planetRing = outer * 0.54f
             val inner = outer * 0.30f
 
             // Fixed orientation (owner request): a = 120 - lon, so Aries
@@ -293,7 +311,7 @@ fun KpBhavaWheel(result: ChartResult, tamil: Boolean, modifier: Modifier = Modif
                 color = android.graphics.Color.rgb(
                     (onSurface.red * 255).toInt(), (onSurface.green * 255).toInt(), (onSurface.blue * 255).toInt()
                 )
-                textSize = outer * 0.09f
+                textSize = outer * 0.085f
                 textAlign = Paint.Align.CENTER
                 isAntiAlias = true
                 isFakeBoldText = true
@@ -314,7 +332,7 @@ fun KpBhavaWheel(result: ChartResult, tamil: Boolean, modifier: Modifier = Modif
                 tierLon[tier] = p.siderealLon
             }
             sorted.forEachIndexed { idx, p ->
-                val ringOffset = when (tiers[idx] % 3) { 1 -> outer * 0.11f; 2 -> outer * 0.22f; else -> 0f }
+                val ringOffset = when (tiers[idx] % 3) { 1 -> outer * 0.12f; 2 -> outer * 0.24f; else -> 0f }
                 val ptc = pt(p.siderealLon, planetRing + ringOffset)
                 val label = p.graha.short(tamil) + if (p.retrograde) "®" else ""
                 drawContext.canvas.nativeCanvas.drawText(label, ptc.x, ptc.y + planetPaint.textSize / 3f, planetPaint)
