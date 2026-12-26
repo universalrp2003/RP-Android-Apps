@@ -398,6 +398,18 @@ private fun ChartResultScreen(result: ChartResult, tamil: Boolean, onBack: () ->
         Text(stringResource(R.string.dasha), style = MaterialTheme.typography.titleMedium)
         DashaSection(result, tamil)
 
+        Text(stringResource(R.string.panchangam_title), style = MaterialTheme.typography.titleMedium)
+        PanchangamSection(result, tamil)
+
+        Text(stringResource(R.string.vargas_title), style = MaterialTheme.typography.titleMedium)
+        VargaSection(result, tamil)
+
+        Text(stringResource(R.string.significators), style = MaterialTheme.typography.titleMedium)
+        SignificatorsSection(result, tamil)
+
+        Text(stringResource(R.string.aspects), style = MaterialTheme.typography.titleMedium)
+        AspectsSection(result, tamil)
+
         Text(
             stringResource(R.string.about_engine),
             style = MaterialTheme.typography.labelSmall,

@@ -68,7 +68,7 @@ jobs:
           if [ -n "$apk" ]; then
             "$tools/aapt" dump badging "$apk" | tee /tmp/rpastrology-badging.txt || fail "aapt dump badging failed"
             grep -F "name='com.universalrp.rpastrology.debug'" /tmp/rpastrology-badging.txt >/dev/null || fail "package name/suffix mismatch"
-            grep -F "versionCode='1' versionName='0.1.0'" /tmp/rpastrology-badging.txt >/dev/null || fail "version mismatch"
+            grep -F "versionCode='2' versionName='0.2.0'" /tmp/rpastrology-badging.txt >/dev/null || fail "version mismatch"
             grep -F "application-label:'RP Astrology'" /tmp/rpastrology-badging.txt >/dev/null || fail "label mismatch"
             if grep -E 'uses-permission' /tmp/rpastrology-badging.txt >/dev/null; then fail "unexpected uses-permission declared: $(grep -E 'uses-permission:' /tmp/rpastrology-badging.txt | head -3 | tr '\n' ';')"; fi
             "$tools/apksigner" verify --print-certs "$apk" > /tmp/rpastrology-signature.txt || fail "apksigner failed"
@@ -113,7 +113,7 @@ jobs:
           PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7 (SHA-pinned)
         with:
-          name: rp-astrology-0.1.0-debug-candidate
+          name: rp-astrology-0.2.0-debug-candidate
           path: rpastrology/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14

@@ -110,6 +110,25 @@ fun PlanetRows(result: ChartResult, tamil: Boolean) {
 }
 
 @Composable
+private fun DashaChildren(parent: Vimshottari.Period, zone: ZoneId, tamil: Boolean, now: Instant, depth: Int) {
+    Vimshottari.subPeriodsOf(parent).forEach { child ->
+        val running = !now.isBefore(child.start) && now.isBefore(child.end)
+        Row(Modifier.fillMaxWidth().padding(start = (12 + depth * 14).dp, top = 2.dp)) {
+            Text(
+                child.lord.name(tamil),
+                Modifier.weight(1f),
+                fontSize = 13.sp,
+                fontWeight = if (running) FontWeight.Bold else FontWeight.Normal
+            )
+            Text(formatInstant(child.end, zone, tamil), fontSize = 13.sp)
+        }
+        if (running && depth < 4) {
+            DashaChildren(child, zone, tamil, now, depth + 1)
+        }
+    }
+}
+
+@Composable
 fun DashaSection(result: ChartResult, tamil: Boolean) {
     val input = result.input
     val birthInstant: Instant = input.localDateTime.atZone(input.zoneId).toInstant()
@@ -131,19 +150,32 @@ fun DashaSection(result: ChartResult, tamil: Boolean) {
                 fontWeight = FontWeight.Bold,
                 style = MaterialTheme.typography.bodyMedium
             )
+            val nowInstant = Instant.now()
             if (index == 0) {
                 // Full bhukti end-dates for the running-at-birth mahadasha.
                 Vimshottari.bhuktisOf(md).forEach { bh ->
+                    val runningBh = !nowInstant.isBefore(bh.start) && nowInstant.isBefore(bh.end)
                     Row(Modifier.fillMaxWidth().padding(start = 12.dp, top = 2.dp)) {
-                        Text(bh.lord.name(tamil), Modifier.weight(1f), fontSize = 13.sp)
+                        Text(
+                            bh.lord.name(tamil),
+                            Modifier.weight(1f),
+                            fontSize = 13.sp,
+                            fontWeight = if (runningBh) FontWeight.Bold else FontWeight.Normal
+                        )
                         Text(formatInstant(bh.end, input.zoneId, tamil), fontSize = 13.sp)
                     }
+                    if (runningBh) {
+                        DashaChildren(bh, input.zoneId, tamil, nowInstant, depth = 2)
+                    }
                 }
+            } else if (!nowInstant.isBefore(md.start) && nowInstant.isBefore(md.end)) {
+                // Drill-down of the currently running mahadasha (5 levels).
+                DashaChildren(md, input.zoneId, tamil, nowInstant, depth = 1)
             }
         }
     }
 
-    val chain = Vimshottari.runningChain(birthInstant, result.moon.siderealLon, Instant.now(), levels = 3)
+    val chain = Vimshottari.runningChain(birthInstant, result.moon.siderealLon, Instant.now(), levels = 5)
     if (chain.isNotEmpty()) {
         val chainText = chain.joinToString(" – ") { it.lord.name(tamil) }
         val last = chain.last()
