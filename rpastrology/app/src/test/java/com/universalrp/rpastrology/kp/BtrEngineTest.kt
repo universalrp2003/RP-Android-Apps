@@ -57,7 +57,8 @@ class BtrEngineTest {
             Place("Pollachi", "பொள்ளாச்சி", 10.6667, 77.0067, "Asia/Kolkata"),
             rp, 5
         ) { instant ->
-            if (instant == target) rpMoon to other else other to other
+            // Pair is (lagnaLevels, moonLevels) — RP Moon matches only at target.
+            if (instant == target) other to rpMoon else other to other
         }
         assertTrue(candidates.isNotEmpty())
         assertEquals(target, candidates.first().birthInstant)
