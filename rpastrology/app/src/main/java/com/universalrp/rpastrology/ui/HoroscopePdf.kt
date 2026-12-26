@@ -106,6 +106,10 @@ private class PdfWriter(private val dark: Boolean = false) {
         canvas = null
     }
 
+    /** Reserves vertical space, starting a new page when needed.
+     *  Used so a chart and its section title never split across pages. */
+    fun ensureSpace(height: Float) = ensure(height)
+
     private fun ensure(height: Float) {
         if (page == null) beginPage()
         if (y + height > pageH - margin) {
@@ -186,7 +190,7 @@ private class PdfWriter(private val dark: Boolean = false) {
         color = if (dark) Color.rgb(0xF5, 0xC5, 0x42) else Color.rgb(0x9A, 0x62, 0x00)
     }
     private val chartCentrePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = 16f
+        textSize = 14.5f
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         textAlign = Paint.Align.CENTER
         color = if (dark) Color.rgb(0xF5, 0xC5, 0x42) else Color.rgb(0x9A, 0x62, 0x00)
@@ -764,6 +768,7 @@ private fun writePdfPage(
         }
 
         PdfPage.KUNDALI -> {
+            w.ensureSpace(685f)
             w.section(L(tamil, "Rasi Chart (D1)", "இராசி கட்டம் (D1)"))
             w.southIndianChart(result, tamil, Names.vargaCenter(1, tamil))
             w.section(L(tamil, "Graha Positions", "கிரக நிலைகள்"))
@@ -802,6 +807,7 @@ private fun writePdfPage(
                             )
                         }
                     )
+                    w.ensureSpace(685f)
                     w.section(Names.vargaCenter(v, tamil).replace("\n", " \u00b7 "))
                     w.southIndianChart(synthetic, tamil, Names.vargaCenter(v, tamil))
                 }
