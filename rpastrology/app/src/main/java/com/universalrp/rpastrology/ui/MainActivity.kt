@@ -946,20 +946,16 @@ private fun ChartResultScreen(result: ChartResult, tamil: Boolean, onBack: () ->
                 }
                 else -> {
                     SectionHeader(stringResource(R.string.tab_prediction))
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(stringResource(R.string.prediction_soon))
-                            Button(onClick = {
-                                sharePdfFile(
-                                    context,
-                                    context.getString(R.string.app_name),
-                                    createHoroscopePdf(context, input, result, tamil),
-                                    bioText
-                                )
-                            }) {
-                                Text(stringResource(R.string.share_chart))
-                            }
-                        }
+                    PredictionSection(result, tamil)
+                    Button(onClick = {
+                        sharePdfFile(
+                            context,
+                            context.getString(R.string.app_name),
+                            createHoroscopePdf(context, input, result, tamil),
+                            bioText
+                        )
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.share_chart))
                     }
                 }
             }

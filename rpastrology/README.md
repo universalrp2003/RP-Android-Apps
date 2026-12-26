@@ -8,12 +8,11 @@ reference charts before it is shown.
   birth details are typed, picked from the built-in place atlas, pasted,
   or shared in from Google Maps.
 - **Bilingual.** Tamil-first with an instant English toggle (persisted).
-- **Status:** preview candidate 0.3.0 (not yet published). Phases 1–3 are
+- **Status:** preview candidate 0.4.0 (not yet published). Phases 1–5 are
   in (engine, multi-school tables, offline atlas, saved profiles, Maps
-  coordinate paste/share), plus Phase 4's nine-tab layout, live Ruling
-  Planets and transit cuspal links. The horary screen was dropped by the
-  owner (its 1-249 engine stays in the codebase); the prediction engine
-  is Phase 5.
+  coordinate paste/share, nine-tab layout, live Ruling Planets, transit
+  cuspal links, and the full bilingual prediction engine). The horary
+  screen was dropped by the owner (its 1-249 engine stays in the codebase).
 
 ## How the accuracy is guaranteed
 
@@ -135,8 +134,8 @@ the Ghataka chakra are not yet implemented.
 
 - The result screen is now the spec's nine-tab layout (Details &
   Panchangam, Kundali, KP Bhava, Cuspal Links, Dasha, Transit Links,
-  Significators, Aspects, Prediction). Prediction is a placeholder plus
-  a shareable bio-card until Phase 5.
+  Significators, Aspects, Prediction). Prediction became the full
+  Phase-5 engine in 0.4.0 (next section).
 - **Live Ruling Planets (Now)** on the input screen and the birth
   **Ruling Planets** table (Lagna/Moon x sign/star/sub/sub-sub/sub-sub-sub
   lords + Day Lord, `kp/RulingPlanets.kt`), plus special points: Fortuna
@@ -150,7 +149,31 @@ the Ghataka chakra are not yet implemented.
 
 Still deferred: the full Settings screen (ayanamsa/node/house-system
 options), the BTR stepping rectification loop, marriage matching
-(Porutham), the Ghataka chakra, and Phase 5 prediction.
+(Porutham), the Ghataka chakra, and prediction pages in the shared PDF.
+
+## Phase 5 (0.4.0): bilingual prediction engine (பலன்)
+
+- `kp/KpPredictionEngine.kt` implements the spec section 5 rules as
+  auditable points/warnings per domain: Marriage (incl. the 1–12
+  connection matrix and Punarphoo warning), Career & Business (10th
+  70% + 7th 30%), Education (9th/4th), Health & Treatment (5th
+  Sub-Lord treatment modality), Children (Jupiter karaka), Property &
+  Vehicle (source influence, sale/loss cautions), Foreign (Rahu
+  cross-check), Wealth, and Litigation.
+- Scoring is the spec's 60% Sub-Lord / 25% Sub-Sub-Lord / 15% Star-Lord
+  promise formula over classic A–D signified houses, with the natural
+  benefic (+0.20) modifier. Every card explains itself: Akam star/sub
+  outcome, negation intensity (Sub-Lord rel. to Star-Lord's house),
+  9 Bhava Thodarbu readings, 3/11 protection, Vipareeta neutralisation
+  for 6/8/12 cusps, retrograde Sub-Lord obstruction, destiny-override
+  planet count, same-team SSL amplification, and karaka delivery flavour.
+- **DBAS timing** header: the running Dasha–Bhukti–Antara chain, how
+  many of its three levels signify each domain, and the next Antara
+  window where all three align (transit alone never triggers).
+- Verified against an independent Python oracle on the Ramesh fixture
+  (`PredictionEngineTest`); scores: Marriage 57, Career 77, Education
+  57, Health 100, Children 54, Property 90, Foreign 68, Wealth 100,
+  Legal 100.
 
 ## License
 

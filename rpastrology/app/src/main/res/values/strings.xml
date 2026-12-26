@@ -94,7 +94,12 @@
     <string name="special_points">Special Points</string>
     <string name="progressed_note">Secondary progression (1 day = 1 year), at current age</string>
     <string name="natal_bhava">Natal Bhava</string>
-    <string name="prediction_soon">The detailed prediction reading arrives in the next version (Phase 5).</string>
+    <string name="pred_timing_now">Current Timing · Dasha–Bhukti–Antara (DBAS)</string>
+    <string name="pred_antara_ends">Antara ends %1$s</string>
+    <string name="pred_dasha_support">dasha levels support this domain</string>
+    <string name="pred_next_window">Next fully aligned window ends</string>
+    <string name="pred_details">Why · Details</string>
+    <string name="pred_warnings">Warnings</string>
     <string name="share_chart">Share</string>
     <string name="search_place">Search place…</string>
     <string name="paste_coords_hint">Paste Google Maps coordinates or link — e.g. 10.7236858, 77.8915704</string>

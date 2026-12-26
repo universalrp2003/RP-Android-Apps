@@ -94,7 +94,12 @@
     <string name="special_points">சிறப்பு புள்ளிகள்</string>
     <string name="progressed_note">இரண்டாம் நிலை முன்னேற்றம் (1 நாள் = 1 ஆண்டு), தற்போதைய வயதில்</string>
     <string name="natal_bhava">ஜனன பாவம்</string>
-    <string name="prediction_soon">விரிவான பலன் வாசிப்பு அடுத்த பதிப்பில் (Phase 5) வரும்.</string>
+    <string name="pred_timing_now">தற்போதைய காலம் · தசா–புத்தி–அந்தரம் (DBAS)</string>
+    <string name="pred_antara_ends">அந்தரம் முடிவு %1$s</string>
+    <string name="pred_dasha_support">தசா நிலைகள் இந்த துறையை ஆதரிக்கின்றன</string>
+    <string name="pred_next_window">அடுத்த சீரமைந்த காலம் முடிவு</string>
+    <string name="pred_details">விளக்கம்</string>
+    <string name="pred_warnings">எச்சரிக்கைகள்</string>
     <string name="share_chart">பகிர்</string>
     <string name="search_place">இடத்தைத் தேடுக…</string>
     <string name="paste_coords_hint">கூகுள் மேப்ஸ் ஆயத்தொலைவுகள் அல்லது இணைப்பை ஒட்டுக — எ.கா. 10.7236858, 77.8915704</string>
