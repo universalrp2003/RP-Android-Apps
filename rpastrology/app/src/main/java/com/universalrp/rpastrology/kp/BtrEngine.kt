@@ -103,13 +103,13 @@ object BtrEngine {
                     BirthInput("", LocalDateTime.ofInstant(instant, zone), zone, place.lat, place.lon),
                     settings
                 )
-            }.getOrNull() ?: return@let null
-            RulingPlanets.lagnaLevels(result) to RulingPlanets.moonLevels(result)
+            }.getOrNull()
+            if (result == null) null else RulingPlanets.lagnaLevels(result) to RulingPlanets.moonLevels(result)
         }
     ): RpSnapshot? {
         val instant = whenLocal.atZone(zone).toInstant()
         val (lagnaLv, moonLv) = fiveLevelsAt(instant) ?: return null
-        val dayLord = RulingPlanets.dayLordAt(whenLocal.dayOfWeek)
+        val dayLord = RulingPlanets.dayLordAt(instant, zone)
         return RpSnapshot(lagnaLv, moonLv, dayLord)
     }
 

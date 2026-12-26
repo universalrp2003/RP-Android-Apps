@@ -324,7 +324,7 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                         }
                     } else {
                         ChartResultScreen(
-                            result = current,
+                            initialResult = current,
                             tamil = tamil,
                             dark = darkScheme,
                             settings = settings,
@@ -461,7 +461,7 @@ private fun BirthInputScreen(
                 val merged = store.load() + importedProfiles.filter { it.id !in existingIds }
                 store.saveAll(merged)
                 AstrologySettings.save(context, importedSettings)
-                profiles = merged
+                pendingImportTick++
                 Toast.makeText(context, context.getString(R.string.json_imported_toast), Toast.LENGTH_LONG).show()
             }
         }
@@ -529,6 +529,9 @@ private fun BirthInputScreen(
     }
 
     var profiles by remember { mutableStateOf(store.load()) }
+    LaunchedEffect(pendingImportTick) {
+        if (pendingImportTick > 0) profiles = store.load()
+    }
     var busy by remember { mutableStateOf(false) }
 
     fun applyPasted(raw: String) {

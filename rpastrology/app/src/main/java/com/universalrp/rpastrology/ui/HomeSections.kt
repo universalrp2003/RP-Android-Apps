@@ -424,19 +424,6 @@ fun PanchangamScreen(tamil: Boolean, onBack: () -> Unit) {
             }
         } else null
 
-        SectionHeader(stringResource(R.string.monthly_good_days))
-        MonthlyGoodDaysSection(
-            tamil = tamil,
-            settings = com.universalrp.rpastrology.engine.AstrologySettings.load(context),
-            place = Place(
-                nameEn = placeName,
-                nameTa = placeName,
-                lat = latText.toDoubleOrNull() ?: 10.716667,
-                lon = lonText.toDoubleOrNull() ?: 77.883333,
-                zoneId = "Asia/Kolkata"
-            ),
-            native = null
-        )
     }
 
     val loc = Locale(if (tamil) "ta" else "en")
@@ -682,7 +669,21 @@ fun PanchangamScreen(tamil: Boolean, onBack: () -> Unit) {
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-    }
+    
+        SectionHeader(stringResource(R.string.monthly_good_days))
+        MonthlyGoodDaysSection(
+            tamil = tamil,
+            settings = com.universalrp.rpastrology.engine.AstrologySettings.load(context),
+            place = Place(
+                nameEn = placeName,
+                nameTa = placeName,
+                lat = latText.toDoubleOrNull() ?: 10.716667,
+                lon = lonText.toDoubleOrNull() ?: 77.883333,
+                zoneId = "Asia/Kolkata"
+            ),
+            native = null
+        )
+}
 }
 
 
