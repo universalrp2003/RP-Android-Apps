@@ -7,9 +7,10 @@ reference charts before it is shown.
 - **100% offline.** No permissions at all (no INTERNET, no location) —
   birth details are typed or picked from built-in place presets.
 - **Bilingual.** Tamil-first with an instant English toggle.
-- **Status:** preview candidate 0.1.0 (not yet published). Engine +
-  charts + KP tables + dasha are in; horary, multi-school tables and the
-  prediction (பலன்) engine follow in later phases.
+- **Status:** preview candidate 0.2.0 (not yet published). Phase 1's
+  engine, charts and dasha plus Phase 2's multi-school tables, aspects,
+  panchangam and vargas are in; the horary screen (the 1–249 engine is
+  already built), saved records and the prediction (பலன்) engine follow.
 
 ## How the accuracy is guaranteed
 
@@ -47,14 +48,58 @@ rpastrology/app/
   src/main/cpp/          Swiss Ephemeris C (vendored, AGPL-3.0) + JNI bridge
   src/main/assets/ephe/  sepl_18.se1, semo_18.se1 (1800–2399)
   .../engine/            SwissEphBridge, ChartEngine, Ayanamsa, AstroMath
-  .../kp/                Nakshatra, SubLordTable (243), Vimshottari, names
+  .../kp/                Nakshatra, SubLordTable (243), HoraryTable (249),
+                         Vimshottari, KpSignificatorEngine, KpAspectEngine,
+                         PanchangamEngine, Vargas, names
   .../ui/                Compose screens: birth input, Rasi chart,
-                         KP bhava wheel, planet & dasha tables
+                         KP bhava wheel, planet & dasha tables, and the
+                         Phase-2 sections (panchangam, vargas, significators,
+                         aspects)
 ```
 
 The native layer is deliberately thin and always tropical; the ayanamsa
 and everything KP-specific is pure Kotlin, so the astrology logic is
 regression-tested on the JVM without a device.
+
+## Phase 2 (0.2.0): multi-school tables, aspects, panchangam, vargas
+
+All table engines are pure Kotlin over the Phase-1 `ChartResult`, with
+JVM tests (`Phase2EngineTest`) pinned to an independent Python oracle
+built from the host-verified Ramesh/Sasikala positions:
+
+- **KpSignificatorEngine** — classic ABCD(E) significators per house and
+  per planet, A. Devaraj planet/cusp links with effective links and the
+  `+ ^ # $ *` markers, K. Baskaran cusp/planet tables, the Nodes-Represent
+  table (conjunction → aspect → star lord → sign lord; the opposite node
+  never counts), 3-level Nadi significations, Punarphoo and
+  retrograde-star-lord obstruction flags.
+- **KpAspectEngine** — the ten KP aspects with the linear weight
+  `maxWeight * (1 - orb/maxOrb)`; reproduces the spec's reference cells
+  (Conj 1.49°→9.01, Conj 3.22°→7.85, Oppn 4.27°→7.15, Oppn 0°→10.00,
+  Trin 2.19°→1.91, Sext 1.74°→2.13, Ssqu 0.49°→0.51) exactly; the printed
+  Squr/Qcun cells read 2.00/0.93 from exact longitudes (they were
+  computed from rounded display positions).
+- **HoraryTable** — the classic 249 entries (243 sub-boundaries plus
+  splits at 30/90/150/210/270/330°; 60/180/300° fall exactly on
+  sub-lord edges). Screen arrives in Phase 4.
+- **PanchangamEngine** — tithi/yoga/karana from Sun/Moon longitudes,
+  weekday lord, hora, Rahu Kalam/Yamagandam/Gulikai windows, the
+  Panchapakshi system (bird by birth star, yama + 30/36/48/18/12
+  sub-periods, padupakshi resting days) and the Avkahada basics
+  (varna/tatwa/nadi/gana by Moon sign/star).
+- **Vargas** — D1–D144 sign mapping (Parashari rules; D30 trimsamsa by
+  spans). Anchored on Jagannatha Hora's worked example (Saturn 21°55'
+  Sagittarius → Leo D3, Gemini D4, Taurus D7, Libra D9, Cancer D10,
+  Scorpio D16, Gemini D30, Cancer D60). The D40/D45/D81/D108/D144 seeds
+  follow the same family patterns as the classical divisions and are
+  flagged in code as pending verification against a reference chart.
+- **Dasha UI** — the running chain now drills five levels
+  (MD → bhukti → antara → sookshma → prana) with exact end dates.
+
+Known tradition variants, flagged rather than hidden: the Panchapakshi
+weekday ruling-bird table follows the IJSR journal exposition (some
+lineages differ on the waning-Thursday cell); Avkahada yoni/vashya and
+the Ghataka chakra are not yet implemented.
 
 ## License
 
