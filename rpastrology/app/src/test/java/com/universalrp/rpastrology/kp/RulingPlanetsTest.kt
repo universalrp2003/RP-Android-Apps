@@ -48,12 +48,12 @@ class RulingPlanetsTest {
 
     @Test
     fun lagnaLevelsOfReferenceChart() {
-        // Spec test vector 2: Ascendant Libra 28°57'38" -> Sign=Venus, Star=Jupiter's
-        // Swati (star lord Rahu), Sub=Sun.
+        // Spec test vector 2: Ascendant Libra 28°57'38" (Vishakha) ->
+        // Sign=Venus, Star=Jupiter, Sub=Sun.
         val asc = 180.0 + 28.0 + 57.0 / 60.0 + 38.0 / 3600.0
         val levels = RulingPlanets.levelsOf(asc)
         assertEquals(Graha.VENUS, levels.signLord)
-        assertEquals(Graha.RAHU, levels.starLord)
+        assertEquals(Graha.JUPITER, levels.starLord)
         assertEquals(Graha.SUN, levels.subLord)
     }
 

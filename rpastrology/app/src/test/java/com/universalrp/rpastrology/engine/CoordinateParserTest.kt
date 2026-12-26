@@ -85,7 +85,7 @@ class CoordinateParserTest {
         assertEquals("10.7236858", CoordinateParser.format(10.7236858))
         assertEquals("77.5", CoordinateParser.format(77.5))
         assertEquals("77.8915704", CoordinateParser.format(77.8915704))
-        assertEquals("0", CoordinateParser.format(-0.0000001))
+        assertEquals("0", CoordinateParser.format(-0.00000001))
         assertEquals("-33.8688", CoordinateParser.format(-33.8688))
     }
 }
