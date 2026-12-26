@@ -137,7 +137,10 @@ private class PdfWriter(private val dark: Boolean = false) {
     }
 
     fun section(text: String) {
-        ensure(38f)
+        // Keep the heading together with its content: reserve room for
+        // the heading itself plus a table header and first rows, so a
+        // heading never strands alone at a page foot (owner 0.6.0).
+        ensure(120f)
         y += 12f
         canvas?.drawText(text, margin, y, sectionPaint)
         y += 8f
@@ -148,7 +151,10 @@ private class PdfWriter(private val dark: Boolean = false) {
     fun row(label: String, value: String) {
         ensure(19f)
         canvas?.drawText("$label:", margin, y, labelPaint)
-        canvas?.drawText(value, margin + 150f, y, bodyPaint)
+        // Value column follows the widest label on the page (long Tamil
+        // labels must never overrun their values).
+        val valueX = margin + maxOf(150f, labelPaint.measureText("$label:") + 14f)
+        canvas?.drawText(value, valueX, y, bodyPaint)
         y += 18f
     }
 
@@ -195,11 +201,44 @@ private class PdfWriter(private val dark: Boolean = false) {
         textAlign = Paint.Align.CENTER
         color = if (dark) Color.rgb(0xF5, 0xC5, 0x42) else Color.rgb(0x9A, 0x62, 0x00)
     }
+    // Compact variants for the 2-per-row varga grid.
+    private val chartSignPaintSm = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 8f
+        color = if (dark) Color.rgb(0xBC, 0xCB, 0xEF) else Color.rgb(0x5A, 0x4A, 0x2A)
+    }
+    private val chartPlanetPaintSm = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 8.5f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        color = if (dark) Color.rgb(0x7B, 0xE0, 0xB8) else Color.rgb(0xAD, 0x14, 0x57)
+    }
+    private val chartCentrePaintSm = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 10f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        textAlign = Paint.Align.CENTER
+        color = if (dark) Color.rgb(0xF5, 0xC5, 0x42) else Color.rgb(0x9A, 0x62, 0x00)
+    }
 
     /** Draws the South Indian grid exactly like the app screen: sign
      *  labels, planets in ascending degree order with distance gaps,
      *  lagna cell highlighted, varga name in the centre. */
     fun southIndianChart(result: ChartResult, tamil: Boolean, centerTitle: String) {
+        val chartW = pageW - 2 * margin
+        val totalH = (chartW / 4f) * 1.25f * 4f
+        ensure(totalH + 10f)
+        val drawn = southIndianChartAt(result, tamil, centerTitle, margin, y, chartW)
+        y += drawn + 12f
+    }
+
+    /** Draws a South Indian chart at an explicit origin/width (compact
+     *  2-per-row varga grid) and returns its height. Does not paginate. */
+    fun southIndianChartAt(
+        result: ChartResult,
+        tamil: Boolean,
+        centerTitle: String,
+        x0: Float,
+        y0: Float,
+        chartW: Float
+    ): Float {
         val cells = listOf(11, 0, 1, 2, 10, null, null, 3, 9, null, null, 4, 8, 7, 6, 5)
         fun degInSign(lon: Double): Double = ((lon % 30.0) + 30.0) % 30.0
         val bySign = result.planets
@@ -207,12 +246,91 @@ private class PdfWriter(private val dark: Boolean = false) {
             .groupBy { it.signIndex }
             .mapValues { (_, ps) -> ps.sortedBy { degInSign(it.siderealLon) } }
         val ascSign = com.universalrp.rpastrology.kp.Nakshatra.signIndexOf(result.ascendantSidereal)
+        val compact = chartW < 300f
+        val signPaint = if (compact) chartSignPaintSm else chartSignPaint
+        val planetPaint = if (compact) chartPlanetPaintSm else chartPlanetPaint
+        val centrePaint = if (compact) chartCentrePaintSm else chartCentrePaint
+        val planetStart = if (compact) 24f else 30f
+        val lineStep = if (compact) 11f else 14f
+        val cellW = chartW / 4f
+        val cellH = cellW * 1.25f
+        val totalH = cellH * 4f
+        val c = canvas ?: return totalH
+        for (row in 0 until 4) {
+            for (col in 0 until 4) {
+                val sign = cells[row * 4 + col] ?: continue
+                val x = x0 + col * cellW
+                val top = y0 + row * cellH
+                val isAsc = sign == ascSign
+                c.drawRect(
+                    x, top, x + cellW, top + cellH,
+                    if (isAsc) chartLagnaPaint else chartBorderPaint
+                )
+                c.drawText(
+                    Names.sign(sign, tamil) + if (isAsc) " \u2605" else "",
+                    x + 5f, top + if (compact) 11f else 13f, signPaint
+                )
+                var ty = top + planetStart
+                var prevDeg = -1.0
+                bySign[sign].orEmpty().forEach { pl ->
+                    val d = degInSign(pl.siderealLon)
+                    if (prevDeg >= 0) {
+                        val gap = d - prevDeg
+                        ty += when {
+                            gap > 8.0 -> if (compact) 5f else 7f
+                            gap > 4.0 -> if (compact) 3f else 4f
+                            gap > 2.0 -> 2f
+                            else -> 0f
+                        }
+                    }
+                    prevDeg = d
+                    c.drawText(
+                        "${pl.graha.short(tamil)} ${AstroMath.formatShortInSign(pl.siderealLon)}" +
+                            if (pl.retrograde) " (R)" else "",
+                        x + 5f, ty, planetPaint
+                    )
+                    ty += lineStep
+                }
+            }
+        }
+        if (centerTitle.isNotBlank()) {
+            val cx = x0 + chartW / 2f
+            val cy = y0 + totalH / 2f
+            val lines = centerTitle.split("\n")
+            var ty = cy - (lines.size - 1) * (if (compact) 8f else 10f) + 5f
+            lines.forEach { line ->
+                c.drawText(line, cx, ty, centrePaint)
+                ty += if (compact) 15f else 20f
+            }
+        }
+        return totalH
+    }
+
+    /** Visual KP (Placidus) bhava chart: South Indian grid where each
+     *  cell shows the cusp(s) falling in that sign (Roman numeral +
+     *  degree) and the planets placed by their Placidus bhava. */
+    fun kpBhavaChart(result: ChartResult, tamil: Boolean) {
+        val cells = listOf(11, 0, 1, 2, 10, null, null, 3, 9, null, null, 4, 8, 7, 6, 5)
+        val roman = listOf(
+            "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"
+        )
         val chartW = pageW - 2 * margin
         val cellW = chartW / 4f
         val cellH = cellW * 1.25f
         val totalH = cellH * 4f
         ensure(totalH + 10f)
         val c = canvas ?: return
+        val cuspsBySign = (1..12).groupBy { h ->
+            Nakshatra.signIndexOf(result.cuspsSidereal[h - 1])
+        }
+        val planetsBySign = result.planets
+            .filter { it.graha in Names.GRAHAS_9 }
+            .groupBy { pl ->
+                val bhava = com.universalrp.rpastrology.kp.KpSignificatorEngine
+                    .cuspHouseOf(result, pl.siderealLon)
+                Nakshatra.signIndexOf(result.cuspsSidereal[bhava - 1])
+            }
+        val ascSign = Nakshatra.signIndexOf(result.ascendantSidereal)
         val x0 = margin
         val y0 = y
         for (row in 0 until 4) {
@@ -229,37 +347,24 @@ private class PdfWriter(private val dark: Boolean = false) {
                     Names.sign(sign, tamil) + if (isAsc) " \u2605" else "",
                     x + 5f, top + 13f, chartSignPaint
                 )
-                var ty = top + 30f
-                var prevDeg = -1.0
-                bySign[sign].orEmpty().forEach { p ->
-                    val d = degInSign(p.siderealLon)
-                    if (prevDeg >= 0) {
-                        val gap = d - prevDeg
-                        ty += when {
-                            gap > 8.0 -> 7f
-                            gap > 4.0 -> 4f
-                            gap > 2.0 -> 2f
-                            else -> 0f
-                        }
-                    }
-                    prevDeg = d
+                var ty = top + 28f
+                cuspsBySign[sign].orEmpty().forEach { h ->
+                    val cusp = result.cuspsSidereal[h - 1]
                     c.drawText(
-                        "${p.graha.short(tamil)} ${AstroMath.formatShortInSign(p.siderealLon)}" +
-                            if (p.retrograde) " (R)" else "",
+                        "${roman[h - 1]} ${AstroMath.formatShortInSign(cusp)}",
+                        x + 5f, ty, chartSignPaint
+                    )
+                    ty += 13f
+                }
+                ty += 4f
+                planetsBySign[sign].orEmpty().forEach { pl ->
+                    c.drawText(
+                        "${pl.graha.short(tamil)} ${AstroMath.formatShortInSign(pl.siderealLon)}" +
+                            if (pl.retrograde) " (R)" else "",
                         x + 5f, ty, chartPlanetPaint
                     )
                     ty += 14f
                 }
-            }
-        }
-        if (centerTitle.isNotBlank()) {
-            val cx = x0 + chartW / 2f
-            val cy = y0 + totalH / 2f
-            val lines = centerTitle.split("\n")
-            var ty = cy - (lines.size - 1) * 10f + 5f
-            lines.forEach { line ->
-                c.drawText(line, cx, ty, chartCentrePaint)
-                ty += 20f
             }
         }
         y = y0 + totalH + 12f
@@ -276,6 +381,36 @@ private class PdfWriter(private val dark: Boolean = false) {
         layout.draw(c)
         c.restore()
         y += layout.height + 8f
+    }
+
+    /** Wrapped paragraph in body text (narrative summaries). */
+    fun paragraph(text: String) {
+        val width = (pageW - 2 * margin).toInt()
+        val layout = StaticLayout.Builder.obtain(text, 0, text.length, android.text.TextPaint(bodyPaint), width)
+            .build()
+        ensure(layout.height.toFloat() + 10f)
+        val c = canvas ?: return
+        c.save()
+        c.translate(margin, y - bodyPaint.textSize)
+        layout.draw(c)
+        c.restore()
+        y += layout.height + 8f
+    }
+
+    fun cursorY(): Float = y
+
+    fun advanceY(delta: Float) {
+        y += delta
+    }
+
+    /** Side-by-side captions for a compact chart pair (2-per-row grid). */
+    fun pairCaptions(left: String, right: String) {
+        val c = canvas ?: return
+        c.drawText(left, margin, y, sectionPaint)
+        if (right.isNotBlank()) {
+            c.drawText(right, margin + (pageW - 2 * margin - 9f) / 2f + 9f, y, sectionPaint)
+        }
+        y += 20f
     }
 
     fun writeTo(file: File) {
@@ -378,33 +513,7 @@ fun createHoroscopePdf(
         )
 
         w.section(L(tamil, "Graha Positions", "கிரக நிலைகள்"))
-        val cGraha = 48f
-        val cSign = 176f
-        val cDeg = 288f
-        val cStar = 395f
-        val cHouse = 492f
-        w.tableHeader(
-            listOf(
-                cGraha to L(tamil, "Graha", "கிரகம்"),
-                cSign to L(tamil, "Sign", "ராசி"),
-                cDeg to L(tamil, "Degree", "பாகை"),
-                cStar to L(tamil, "Star-Pada", "நட்சத்திரம்-பாதம்"),
-                cHouse to L(tamil, "Bhava", "பாவம்")
-            )
-        )
-        result.planets.forEachIndexed { i, p ->
-            val house = ((p.signIndex - ascSign + 12) % 12) + 1
-            w.tableRow(
-                listOf(
-                    cGraha to p.graha.name(tamil) + if (p.retrograde) " (R)" else "",
-                    cSign to Names.sign(p.signIndex, tamil),
-                    cDeg to AstroMath.formatInSign(p.siderealLon),
-                    cStar to "${Names.star(p.starIndex, tamil)}-${p.pada}",
-                    cHouse to house.toString()
-                ),
-                zebra = i % 2 == 1
-            )
-        }
+        grahaTable(w, result, tamil)
 
         val birthInstant = input.localDateTime.atZone(zone).toInstant()
         val periods = Vimshottari.mahadashas(birthInstant, moon.siderealLon, count = 9)
@@ -774,43 +883,70 @@ private fun writePdfPage(
             w.section(L(tamil, "Graha Positions", "கிரக நிலைகள்"))
             grahaTable(w, result, tamil)
             w.section(L(tamil, "Navamsa (D9) Signs", "நவாம்ச (D9) ராசிகள்"))
-            grahaTableHeader(w, tamil)
+            w.tableHeader(
+                listOf(
+                    48f to L(tamil, "Graha", "கிரகம்"),
+                    143f to L(tamil, "D9 Sign", "D9 ராசி"),
+                    213f to L(tamil, "Degree", "பாகை"),
+                    288f to L(tamil, "D9 Star-Pada", "D9 நட்சத்திரம்-பாதம்")
+                )
+            )
             result.planets.filter { it.graha in com.universalrp.rpastrology.kp.Names.GRAHAS_9 }
                 .forEachIndexed { i, p ->
                 val d9Sign = com.universalrp.rpastrology.kp.Vargas.signOf(p.siderealLon, 9)
+                val d9Lon = d9Sign * 30.0 +
+                    com.universalrp.rpastrology.kp.Vargas.degreeInVargaSign(p.siderealLon, 9)
+                val d9Star = com.universalrp.rpastrology.kp.Nakshatra.starIndexOf(d9Lon)
                 w.tableRow(
                     listOf(
                         48f to p.graha.name(tamil) + if (p.retrograde) " (R)" else "",
-                        176f to Names.sign(d9Sign, tamil),
-                        288f to AstroMath.formatInSign(d9Sign * 30.0 +
-                            com.universalrp.rpastrology.kp.Vargas.degreeInVargaSign(p.siderealLon, 9)),
-                        395f to p.starLord.name(tamil),
-                        492f to ""
+                        143f to Names.sign(d9Sign, tamil),
+                        213f to AstroMath.formatInSign(d9Lon),
+                        288f to "${Names.star(d9Star, tamil)}-" +
+                            "${com.universalrp.rpastrology.kp.Nakshatra.padaOf(d9Lon)}"
                     ),
                     zebra = i % 2 == 1
                 )
             }
-            // Every divisional chart (D1 drawn above; D2..D144 here),
-            // exactly as shown on the varga screen (owner request).
-            com.universalrp.rpastrology.kp.Vargas.SUPPORTED
-                .filter { it != 1 }
-                .forEach { v ->
-                    fun vLon(lon: Double): Double =
-                        com.universalrp.rpastrology.kp.Vargas.signOf(lon, v) * 30.0 +
-                            com.universalrp.rpastrology.kp.Vargas.degreeInVargaSign(lon, v)
-                    val synthetic = result.copy(
-                        ascendantSidereal = vLon(result.ascendantSidereal),
-                        planets = result.planets.map { p ->
-                            p.copy(
-                                signIndex = com.universalrp.rpastrology.kp.Vargas.signOf(p.siderealLon, v),
-                                siderealLon = vLon(p.siderealLon)
-                            )
-                        }
+            // Divisional charts D2..D144 in a compact 2-per-row grid
+            // (D1 above stays full-sized; owner 0.6.0).
+            val vargas = com.universalrp.rpastrology.kp.Vargas.SUPPORTED.filter { it != 1 }
+            val miniW = (595f - 96f - 9f) / 2f
+            val miniH = (miniW / 4f) * 1.25f * 4f
+            fun syntheticFor(v: Int): ChartResult {
+                fun vLon(lon: Double): Double =
+                    com.universalrp.rpastrology.kp.Vargas.signOf(lon, v) * 30.0 +
+                        com.universalrp.rpastrology.kp.Vargas.degreeInVargaSign(lon, v)
+                return result.copy(
+                    ascendantSidereal = vLon(result.ascendantSidereal),
+                    planets = result.planets.map { p ->
+                        p.copy(
+                            signIndex = com.universalrp.rpastrology.kp.Vargas.signOf(p.siderealLon, v),
+                            siderealLon = vLon(p.siderealLon)
+                        )
+                    }
+                )
+            }
+            w.section(L(tamil, "Divisional Charts (D2-D144)", "பிரிவு கட்டங்கள் (D2-D144)"))
+            vargas.chunked(2).forEach { pair ->
+                w.ensureSpace(miniH + 36f)
+                val leftTitle = Names.vargaCenter(pair[0], tamil).replace("\n", " \u00b7 ")
+                val rightTitle = pair.getOrNull(1)
+                    ?.let { Names.vargaCenter(it, tamil).replace("\n", " \u00b7 ") } ?: ""
+                w.pairCaptions(leftTitle, rightTitle)
+                val yTop = w.cursorY()
+                w.southIndianChartAt(
+                    syntheticFor(pair[0]), tamil, Names.vargaCenter(pair[0], tamil),
+                    48f, yTop, miniW
+                )
+                pair.getOrNull(1)?.let { v2 ->
+                    w.southIndianChartAt(
+                        syntheticFor(v2), tamil, Names.vargaCenter(v2, tamil),
+                        48f + miniW + 9f, yTop, miniW
                     )
-                    w.ensureSpace(685f)
-                    w.section(Names.vargaCenter(v, tamil).replace("\n", " \u00b7 "))
-                    w.southIndianChart(synthetic, tamil, Names.vargaCenter(v, tamil))
                 }
+                w.advanceY(miniH + 14f)
+            }
         }
 
         PdfPage.BHAVA -> {
@@ -840,6 +976,8 @@ private fun writePdfPage(
                     zebra = h % 2 == 0
                 )
             }
+            w.section(L(tamil, "KP Bhava Chart (Placidus)", "KP பாவ கட்டம் (Placidus)"))
+            w.kpBhavaChart(result, tamil)
         }
 
         PdfPage.CUSPAL -> {
@@ -869,19 +1007,19 @@ private fun writePdfPage(
             val bcusps = com.universalrp.rpastrology.kp.KpSignificatorEngine.baskaranCusps(result)
             w.tableHeader(listOf(
                 48f to L(tamil, "Bhava", "பாவம்"),
-                130f to L(tamil, "Sub Lord", "சப்"),
-                230f to L(tamil, "Bhava", "பாவம்"),
-                330f to L(tamil, "Star Lord (Bhava)", "நட்சத்திர அதிபதி (பாவம்)"),
-                430f to L(tamil, "Sub Lord (Bhava)", "சப் (பாவம்)")
+                120f to L(tamil, "Sub Lord", "சப்"),
+                210f to L(tamil, "Bhava", "பாவம்"),
+                320f to L(tamil, "Star (Bhava)", "நட்.அதி (பாவம்)"),
+                440f to L(tamil, "Sub (Bhava)", "சப் (பாவம்)")
             ))
             bcusps.forEachIndexed { i, c ->
                 w.tableRow(
                     listOf(
                         48f to c.house.toString(),
-                        130f to c.subLord.name(tamil),
-                        230f to c.subLordHouse.toString(),
-                        330f to c.subLordStarLordHouse.toString(),
-                        430f to c.subLordSubLordHouse.toString()
+                        120f to c.subLord.name(tamil),
+                        210f to c.subLordHouse.toString(),
+                        320f to c.subLordStarLordHouse.toString(),
+                        440f to c.subLordSubLordHouse.toString()
                     ),
                     zebra = i % 2 == 1
                 )
@@ -911,9 +1049,14 @@ private fun writePdfPage(
             val chain = Vimshottari.runningChain(birthInstant, moon.siderealLon, java.time.Instant.now())
             if (chain.isNotEmpty()) {
                 w.section(L(tamil, "Running Periods (now)", "நடக்கும் காலங்கள் (தற்போது)"))
-                chain.forEach { per ->
+                chain.forEachIndexed { idx, per ->
+                    val levelLabel = when (idx) {
+                        0 -> L(tamil, "Mahadasha", "மகாதசை")
+                        1 -> L(tamil, "Bhukti", "புக்தி")
+                        else -> L(tamil, "Antara", "அந்தரம்")
+                    }
                     w.row(
-                        per.lord.name(tamil),
+                        "$levelLabel: ${per.lord.name(tamil)}",
                         "${formatInstant(per.start, zone, tamil)} – ${formatInstant(per.end, zone, tamil)}"
                     )
                 }
@@ -946,11 +1089,11 @@ private fun writePdfPage(
             w.section(L(tamil, "Transit Planets vs Natal Bhava", "கோசார கிரகங்கள் vs ஜன்ம பாவம்"))
             w.tableHeader(listOf(
                 48f to L(tamil, "Graha", "கிரகம்"),
-                110f to L(tamil, "Sign", "ராசி"),
-                200f to L(tamil, "Degree", "பாகை"),
-                275f to L(tamil, "Star-Pada", "நட்சத்திரம்-பாதம்"),
-                375f to L(tamil, "Natal Bhava", "ஜன்ம பாவம்"),
-                460f to L(tamil, "Links", "இணைப்புகள்")
+                116f to L(tamil, "Sign", "ராசி"),
+                176f to L(tamil, "Degree", "பாகை"),
+                246f to L(tamil, "Star-Pada", "நட்சத்திரம்-பாதம்"),
+                376f to L(tamil, "Natal Bhava", "ஜன்ம பாவம்"),
+                452f to L(tamil, "Links", "இணைப்புகள்")
             ))
             val links = com.universalrp.rpastrology.kp.KpSignificatorEngine
                 .planetLinks(transit).associateBy { it.planet }
@@ -960,11 +1103,11 @@ private fun writePdfPage(
                 w.tableRow(
                     listOf(
                         48f to p.graha.name(tamil) + if (p.retrograde) " (R)" else "",
-                        110f to Names.sign(p.signIndex, tamil),
-                        200f to AstroMath.formatInSign(p.siderealLon),
-                        275f to "${Names.star(p.starIndex, tamil)}-${p.pada}",
-                        375f to natalHouse.toString(),
-                        460f to (links[p.graha]?.effectiveLinks?.joinToString(", ") ?: "")
+                        116f to Names.sign(p.signIndex, tamil),
+                        176f to AstroMath.formatInSign(p.siderealLon),
+                        246f to "${Names.star(p.starIndex, tamil)}-${p.pada}",
+                        376f to natalHouse.toString(),
+                        452f to (links[p.graha]?.effectiveLinks?.joinToString(", ") ?: "")
                     ),
                     zebra = i % 2 == 1
                 )
@@ -994,6 +1137,63 @@ private fun writePdfPage(
                         255f to houses { it.levelB },
                         360f to houses { it.levelC },
                         465f to houses { it.levelD }
+                    ),
+                    zebra = i % 2 == 1
+                )
+            }
+            w.section(L(tamil, "Significators A-D per House (+ CSL)", "பாவம் வாரியாக A-D காரகர்கள் (+ CSL)"))
+            w.tableHeader(listOf(
+                48f to L(tamil, "Bhava", "பாவம்"),
+                120f to "A",
+                215f to "B",
+                310f to "C",
+                405f to "D",
+                480f to "CSL"
+            ))
+            houseSigs.forEachIndexed { i, hs ->
+                fun shorts(level: List<com.universalrp.rpastrology.kp.Graha>): String =
+                    level.filter { it in com.universalrp.rpastrology.kp.Names.GRAHAS_9 }
+                        .joinToString(", ") { it.short(tamil) }.ifBlank { "–" }
+                w.tableRow(
+                    listOf(
+                        48f to hs.house.toString(),
+                        120f to shorts(hs.levelA),
+                        215f to shorts(hs.levelB),
+                        310f to shorts(hs.levelC),
+                        405f to shorts(hs.levelD),
+                        480f to hs.levelE.short(tamil)
+                    ),
+                    zebra = i % 2 == 1
+                )
+            }
+            val (rahuRep, ketuRep) = com.universalrp.rpastrology.kp.KpSignificatorEngine
+                .nodesRepresent(result)
+            w.section(L(tamil, "Rahu / Ketu Represent", "ராகு/கேது பிரதிநிதித்துவம்"))
+            w.tableHeader(listOf(
+                48f to L(tamil, "Node", "நோடு"),
+                140f to L(tamil, "Method", "முறை"),
+                260f to L(tamil, "Houses", "பாவங்கள்"),
+                380f to L(tamil, "Planets", "கிரகங்கள்")
+            ))
+            listOf(rahuRep, ketuRep).forEachIndexed { i, rep2 ->
+                val methodLabel = when (rep2.method) {
+                    com.universalrp.rpastrology.kp.KpSignificatorEngine.NodeMethod.CONJUNCTION ->
+                        L(tamil, "Conjunction", "சேர்க்கை")
+                    com.universalrp.rpastrology.kp.KpSignificatorEngine.NodeMethod.ASPECT ->
+                        L(tamil, "Aspect", "அம்சம்")
+                    com.universalrp.rpastrology.kp.KpSignificatorEngine.NodeMethod.STAR_LORD ->
+                        L(tamil, "Star Lord", "நட்சத்திர அதிபதி")
+                    com.universalrp.rpastrology.kp.KpSignificatorEngine.NodeMethod.SIGN_LORD ->
+                        L(tamil, "Sign Lord", "ராசி அதிபதி")
+                }
+                w.tableRow(
+                    listOf(
+                        48f to rep2.node.name(tamil),
+                        140f to methodLabel,
+                        260f to rep2.houses.joinToString(", "),
+                        380f to rep2.planets
+                            .filter { it in com.universalrp.rpastrology.kp.Names.GRAHAS_9 }
+                            .joinToString(", ") { it.name(tamil) }
                     ),
                     zebra = i % 2 == 1
                 )
@@ -1047,23 +1247,88 @@ private fun writePdfPage(
 
         PdfPage.PREDICTION -> {
             val report = com.universalrp.rpastrology.kp.KpPredictionEngine.predict(result)
+            report.lagna?.let { lagna ->
+                w.section(L(tamil, "Lagna & Personality", "லக்னம் & ஆளுமை"))
+                w.row(
+                    L(tamil, "Lagna", "லக்னம்"),
+                    "${Names.sign(lagna.signIndex, tamil)} " +
+                        "${AstroMath.formatInSign(lagna.degreeInSign)} \u00b7 " +
+                        "${Names.star(lagna.starIndex, tamil)}-${lagna.pada}"
+                )
+                w.row(
+                    L(tamil, "Sub-Lord (1st)", "உபநாதன் (1)"),
+                    "${lagna.subLord.name(tamil)} \u00b7 " +
+                        "${L(tamil, "Star-Lord", "நட்சத்திர அதிபதி")} ${lagna.starLord.name(tamil)} \u00b7 " +
+                        "${L(tamil, "Sub-Sub", "உபஉபநாதன்")} ${lagna.subSubLord.name(tamil)}"
+                )
+                w.paragraph(if (tamil) lagna.summaryTa else lagna.summaryEn)
+                lagna.strengths.forEach { pt ->
+                    w.note("\u2713 " + if (tamil) pt.ta else pt.en)
+                }
+                lagna.cautions.forEach { pt ->
+                    w.note("! " + if (tamil) pt.ta else pt.en)
+                }
+            }
             report.timing?.let { timing ->
                 w.section(L(tamil, "Current Timing (DBAS)", "தற்போதைய காலம் (DBAS)"))
-                w.row(L(tamil, "MD – BD – AD", "மகாதசை – புக்தி – அந்தரம்"),
-                    "${timing.mdLord.name(tamil)} – ${timing.bdLord.name(tamil)} – ${timing.adLord.name(tamil)}")
+                w.row(L(tamil, "MD \u2013 BD \u2013 AD", "மகாதசை \u2013 புக்தி \u2013 அந்தரம்"),
+                    "${timing.mdLord.name(tamil)} \u2013 ${timing.bdLord.name(tamil)} \u2013 ${timing.adLord.name(tamil)}")
                 w.row(L(tamil, "Antara ends", "அந்தரம் முடிவு"),
                     formatInstant(timing.adEnd, zone, tamil))
+                report.current?.let { reading ->
+                    w.section(L(tamil, "Current Dasha\u2013Bhukti\u2013Antara Reading",
+                        "தற்போதைய தசை\u2013புக்தி\u2013அந்தரம் பலன்"))
+                    w.paragraph(if (tamil) reading.summaryTa else reading.summaryEn)
+                    reading.points.forEach { pt ->
+                        w.note("\u2022 " + if (tamil) pt.ta else pt.en)
+                    }
+                }
+            }
+            if (report.upcoming5y.isNotEmpty()) {
+                w.section(L(tamil, "Next 5 Years \u2014 Bhukti Forecast",
+                    "அடுத்த 5 ஆண்டு கால பலன்"))
+                w.tableHeader(listOf(
+                    48f to L(tamil, "MD \u2013 BD", "மத\u2013புக்தி"),
+                    170f to L(tamil, "From", "தொடக்கம்"),
+                    300f to L(tamil, "To", "முடிவு"),
+                    430f to L(tamil, "Window", "வகை")
+                ))
+                report.upcoming5y.forEachIndexed { i, per ->
+                    w.tableRow(
+                        listOf(
+                            48f to "${per.mdLord.short(tamil)}\u2013${per.bdLord.short(tamil)}",
+                            170f to formatInstant(per.start, zone, tamil),
+                            300f to formatInstant(per.end, zone, tamil),
+                            430f to if (per.favorable) L(tamil, "Favourable", "சாதகம்")
+                            else L(tamil, "Caution", "கவனம்")
+                        ),
+                        zebra = i % 2 == 1
+                    )
+                    w.note(if (tamil) per.guidanceTa else per.guidanceEn)
+                }
             }
             report.domains.forEach { domain ->
                 val title = if (tamil) domain.titleTa else domain.titleEn
                 val verdict = if (tamil) domain.verdictTa else domain.verdictEn
-                w.section("$title — ${domain.scorePercent}%")
+                w.section("$title \u2014 ${domain.scorePercent}%")
                 w.row(L(tamil, "Verdict", "தீர்ப்பு"), verdict)
-                domain.points.forEach { point ->
-                    w.note("• " + if (tamil) point.ta else point.en)
+                w.paragraph(if (tamil) domain.summaryTa else domain.summaryEn)
+                domain.strengths.forEach { pt ->
+                    w.note("\u2713 " + if (tamil) pt.ta else pt.en)
                 }
-                domain.warnings.forEach { warning ->
-                    w.note("! " + if (tamil) warning.ta else warning.en)
+                val cautions = domain.cautions.ifEmpty { domain.warnings }
+                cautions.forEach { pt ->
+                    w.note("! " + if (tamil) pt.ta else pt.en)
+                }
+                w.row(L(tamil, "Timing", "கால நிர்ணயம்"),
+                    if (tamil) domain.timingTa else domain.timingEn)
+                report.timing?.nextAlignedEnd?.get(domain.domainKey)?.let { end ->
+                    w.row(L(tamil, "Next aligned window ends", "அடுத்த சீரமைந்த காலம் முடிவு"),
+                        formatInstant(end, zone, tamil))
+                }
+                w.note(if (tamil) domain.proofTa else domain.proofEn)
+                domain.points.forEach { point ->
+                    w.note("\u2022 " + if (tamil) point.ta else point.en)
                 }
             }
         }
@@ -1397,10 +1662,11 @@ private fun grahaTableHeader(w: PdfWriter, tamil: Boolean) {
     w.tableHeader(
         listOf(
             48f to L(tamil, "Graha", "கிரகம்"),
-            176f to L(tamil, "Sign", "ராசி"),
-            288f to L(tamil, "Degree", "பாகை"),
-            395f to L(tamil, "Star-Pada", "நட்சத்திரம்-பாதம்"),
-            492f to L(tamil, "Bhava", "பாவம்")
+            143f to L(tamil, "Sign", "ராசி"),
+            213f to L(tamil, "Degree", "பாகை"),
+            288f to L(tamil, "Star-Pada", "நட்சத்திரம்-பாதம்"),
+            408f to L(tamil, "Rasi House", "ராசி வீடு"),
+            463f to L(tamil, "KP Bhava", "KP பாவம்")
         )
     )
 }
@@ -1409,14 +1675,19 @@ private fun grahaTable(w: PdfWriter, result: ChartResult, tamil: Boolean) {
     val ascSign = com.universalrp.rpastrology.kp.Nakshatra.signIndexOf(result.ascendantSidereal)
     grahaTableHeader(w, tamil)
     result.planets.filter { it.graha in com.universalrp.rpastrology.kp.Names.GRAHAS_9 }.forEachIndexed { i, p ->
-        val house = ((p.signIndex - ascSign + 12) % 12) + 1
+        // Whole-sign house (from lagna sign) AND KP Placidus bhava, shown
+        // side by side so the table can never contradict the KP tables.
+        val rasiHouse = ((p.signIndex - ascSign + 12) % 12) + 1
+        val kpBhava = com.universalrp.rpastrology.kp.KpSignificatorEngine
+            .cuspHouseOf(result, p.siderealLon)
         w.tableRow(
             listOf(
                 48f to p.graha.name(tamil) + if (p.retrograde) " (R)" else "",
-                176f to Names.sign(p.signIndex, tamil),
-                288f to AstroMath.formatInSign(p.siderealLon),
-                395f to "${Names.star(p.starIndex, tamil)}-${p.pada}",
-                492f to house.toString()
+                143f to Names.sign(p.signIndex, tamil),
+                213f to AstroMath.formatInSign(p.siderealLon),
+                288f to "${Names.star(p.starIndex, tamil)}-${p.pada}",
+                408f to rasiHouse.toString(),
+                463f to kpBhava.toString()
             ),
             zebra = i % 2 == 1
         )

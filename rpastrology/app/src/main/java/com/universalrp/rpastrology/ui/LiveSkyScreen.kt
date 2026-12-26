@@ -3,7 +3,9 @@ package com.universalrp.rpastrology.ui
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.Path as AndroidPath
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -18,8 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -48,7 +49,9 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.universalrp.rpastrology.engine.AppPrefs
@@ -163,6 +166,9 @@ private fun dirEq(raDeg: Double, decDeg: Double): Triple<Double, Double, Double>
 @Composable
 fun LiveSkyScreen(
     tamil: Boolean,
+    dark: Boolean,
+    onToggleDark: () -> Unit,
+    onSetTamil: (Boolean) -> Unit,
     onOpenHoroscope: () -> Unit,
     onOpenPanchangam: () -> Unit,
     onOpenPorutham: () -> Unit,
@@ -184,7 +190,8 @@ fun LiveSkyScreen(
     var virtualEpochSec by remember { mutableStateOf<Double?>(null) }
     var playing by remember { mutableStateOf(false) }
     var speedHoursPerSec by remember { mutableStateOf(1.0) }
-    var selected by remember { mutableStateOf<Graha?>(Graha.SUN) }
+    // Detail card stays hidden until a planet orb is tapped (full-sky view).
+    var selected by remember { mutableStateOf<Graha?>(null) }
     var showPlacePicker by remember { mutableStateOf(false) }
     var yaw by remember { mutableFloatStateOf(0f) }
     var pitch by remember { mutableFloatStateOf(0.05f) }
@@ -229,90 +236,29 @@ fun LiveSkyScreen(
         else zone.getDisplayName(TextStyle.SHORT, locale)
     }
 
-    Column(
-        Modifier.fillMaxSize().background(Color(0xFF040814)).padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        // ---- Top HUD ----
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                .background(CARD_BG.copy(alpha = 0.82f)).padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        (if (tamil) "நேரலை வானம்" else "Live Sky") +
-                            "  •  " + dateFmt.format(displayInstant.atZone(zone)) + " " + zoneLabel,
-                        color = Color(0xFFF4F7FF), fontSize = 15.sp, fontWeight = FontWeight.Bold
-                    )
-                    if (!isLive) {
-                        Text(
-                            if (tamil) "⏩ நேர-தாமதம் காட்சி (Time-lapse)" else "⏩ Time-lapse view",
-                            color = GOLD, fontSize = 11.sp, fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-                val stateLabel = when (snap?.state) {
-                    SkyProjectionEngine.SkyState.DAY -> if (tamil) "பகல்" else "Day"
-                    SkyProjectionEngine.SkyState.CIVIL_TWILIGHT,
-                    SkyProjectionEngine.SkyState.NAUTICAL_TWILIGHT ->
-                        if (tamil) "அந்தி" else "Twilight"
-                    SkyProjectionEngine.SkyState.NIGHT -> if (tamil) "இரவு" else "Night"
-                    null -> "…"
-                }
-                Box(
-                    Modifier.clip(RoundedCornerShape(50))
-                        .background(GOLD.copy(alpha = 0.9f))
-                        .clickable { /* badge only */ }
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Text(stateLabel, color = Color(0xFF1B2A4A), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(
-                    Modifier.clip(RoundedCornerShape(50))
-                        .background(Color(0xFF1B2745)).clickable { showPlacePicker = true }
-                        .padding(horizontal = 12.dp, vertical = 7.dp)
-                ) {
-                    Text(
-                        "📍 " + place.name(tamil) + " • " +
-                            String.format(Locale.US, "%.2f°%s, %.2f°%s",
-                                abs(place.lat), if (place.lat >= 0) "N" else "S",
-                                abs(place.lon), if (place.lon >= 0) "E" else "W"),
-                        color = SSKY, fontSize = 12.sp, fontWeight = FontWeight.Bold
-                    )
-                }
-                if (snap != null) {
-                    val ascSign = Nakshatra.signIndexOf(snap.ascendantSiderealDeg)
-                    val ascStar = Nakshatra.starIndexOf(snap.ascendantSiderealDeg)
-                    val ascPada = Nakshatra.padaOf(snap.ascendantSiderealDeg)
-                    Text(
-                        (if (tamil) "லக்னம்" else "Lagna") + " • " + Names.sign(ascSign, tamil) +
-                            " " + AstroMath.formatShortInSign(snap.ascendantSiderealDeg) +
-                            " • " + Names.star(ascStar, tamil) + "-" + ascPada,
-                        color = GOLD, fontSize = 12.sp, fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-        }
+    BackHandler(enabled = selected != null) { selected = null }
 
-        // ---- Camera presets + auto-orbit ----
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SkyChip(if (tamil) "அடிவானம்" else "Horizon", pitch in -0.05f..0.2f && !autoOrbit) {
-                yaw = 0f; pitch = 0.05f; zoom = 1f; autoOrbit = false
-            }
-            SkyChip(if (tamil) "வானக்குவிமாடம்" else "Sky Dome", pitch < -0.6f && pitch > -1.1f) {
-                pitch = -0.85f; zoom = 1f; autoOrbit = false
-            }
-            SkyChip(if (tamil) "மேலிருந்து" else "Top-Down", pitch <= -1.1f) {
-                pitch = -1.35f; zoom = 0.9f; autoOrbit = false
-            }
-            SkyChip("⟳ " + if (tamil) "சுழற்சி" else "Orbit", autoOrbit) { autoOrbit = !autoOrbit }
+    // Phase label (dawn/dusk from the Sun's azimuth side).
+    val phaseLabel = when (snap?.state) {
+        SkyProjectionEngine.SkyState.DAY -> if (tamil) "பகல்" else "Day"
+        SkyProjectionEngine.SkyState.NIGHT -> if (tamil) "இரவு" else "Night"
+        SkyProjectionEngine.SkyState.CIVIL_TWILIGHT,
+        SkyProjectionEngine.SkyState.NAUTICAL_TWILIGHT -> {
+            val dawn = (snap?.sunAzimuthDeg ?: 0.0) in 0.0..180.0
+            if (tamil) (if (dawn) "விடியல்" else "மாலை")
+            else (if (dawn) "Dawn" else "Dusk")
         }
+        null -> "…"
+    }
+    val lagnaStrip = if (snap != null) {
+        (if (tamil) "லக்னம்: " else "Lagna: ") +
+            Names.sign(Nakshatra.signIndexOf(snap.ascendantSiderealDeg), tamil) + " " +
+            AstroMath.formatShortInSign(snap.ascendantSiderealDeg)
+    } else ""
 
-        // ---- The 3D sky canvas ----
+    Box(Modifier.fillMaxSize().background(Color(0xFF040814))) {
+        // Base layer: the canvas owns the whole screen; its dome radius
+        // comes from the full display size, never from HUD-clipped space.
         SkyCanvas(
             tamil = tamil,
             snap = snap,
@@ -322,63 +268,145 @@ fun LiveSkyScreen(
             selected = selected,
             screenPos = screenPos,
             onTapPlanet = { selected = it },
+            onTapEmpty = { selected = null },
             onTransform = { panX, panY, zoomChange ->
                 yaw += panX * 0.005f
                 pitch = (pitch + panY * 0.005f).coerceIn(-1.45f, 1.45f)
                 zoom = (zoom * zoomChange).coerceIn(0.6f, 2.6f)
             },
-            modifier = Modifier.fillMaxWidth().weight(1f)
+            modifier = Modifier.fillMaxSize().clipToBounds()
         )
 
-        // ---- Time-lapse controls ----
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            SkyChip(if (isLive) "● " + (if (tamil) "நேரலை (Live)" else "Live (Now)")
-                    else if (tamil) "நேரலை" else "Live", isLive) {
-                virtualEpochSec = null; playing = false
-            }
-            SkyChip(if (playing) "❚❚ " + (if (tamil) "நிறுத்து" else "Pause")
-                    else "▶ " + (if (tamil) "இயக்கு" else "Play"), playing) {
-                if (virtualEpochSec == null) {
-                    virtualEpochSec = Instant.now().epochSecond.toDouble()
+        // ---- Compact translucent floating top HUD (2 single-line rows) ----
+        Column(
+            Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(10.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(CARD_BG.copy(alpha = 0.78f))
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.app_name),
+                    color = Color(0xFFF4F7FF), fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    if (dark) "☀" else "☾",
+                    color = GOLD, fontSize = 16.sp,
+                    modifier = Modifier.clickable { onToggleDark() }.padding(horizontal = 6.dp)
+                )
+                Text(
+                    "E", fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                    color = if (!tamil) GOLD else SSKY.copy(alpha = 0.6f),
+                    modifier = Modifier.clickable { onSetTamil(false) }.padding(horizontal = 6.dp)
+                )
+                Text(
+                    "த", fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                    color = if (tamil) GOLD else SSKY.copy(alpha = 0.6f),
+                    modifier = Modifier.clickable { onSetTamil(true) }.padding(horizontal = 6.dp)
+                )
+                Box(
+                    Modifier.clip(RoundedCornerShape(50))
+                        .background(GOLD.copy(alpha = 0.9f))
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        phaseLabel, color = Color(0xFF1B2A4A),
+                        fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1
+                    )
                 }
-                playing = !playing
             }
-            SkyChip("1hr/s", speedHoursPerSec == 1.0) { speedHoursPerSec = 1.0 }
-            SkyChip("1day/s", speedHoursPerSec == 24.0) { speedHoursPerSec = 24.0 }
             Text(
-                if (tamil) "விரலை நகர்த்தி சுழற்றுங்கள்" else "Drag to rotate • Pinch to zoom",
-                color = SSKY.copy(alpha = 0.75f), fontSize = 11.sp
+                "📍 " + place.name(tamil) + " • " +
+                    dateFmt.format(displayInstant.atZone(zone)) + " " + zoneLabel +
+                    (if (lagnaStrip.isNotBlank()) " • $lagnaStrip" else ""),
+                color = SSKY, fontSize = 11.5.sp, maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.clickable { showPlacePicker = true }
             )
-        }
-
-        // ---- Compact 9-planet strip ----
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(Names.GRAHAS_9) { graha ->
-                val p = snap?.planets?.firstOrNull { it.graha == graha }
-                val label = graha.short(tamil) +
-                    (if (p != null) " " + AstroMath.formatShortInSign(p.siderealLonDeg) else "")
-                SkyChip(label, selected == graha) { selected = graha }
-                Spacer(Modifier.width(2.dp))
+            if (!isLive) {
+                Text(
+                    if (tamil) "⏩ நேர-தாமதம் காட்சி (Time-lapse)" else "⏩ Time-lapse view",
+                    color = GOLD, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1
+                )
             }
         }
 
-        // ---- Planet inspector card ----
-        val selGraha = selected
-        val selPlanet = if (selGraha != null) {
-            snap?.planets?.firstOrNull { it.graha == selGraha }
-        } else null
-        if (selGraha != null && selPlanet != null) {
-            PlanetInspector(tamil = tamil, planet = selPlanet,
-                phaseDeg = snap?.moonPhaseDeg ?: 0.0,
-                onClose = { selected = null })
-        }
-
-        // ---- Bottom navigation dock ----
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            DockButton("☉", "ஜாதகம்", "Horoscope", tamil, Modifier.weight(1f)) { onOpenHoroscope() }
-            DockButton("☾", "பஞ்சாங்கம்", "Panchangam", tamil, Modifier.weight(1f)) { onOpenPanchangam() }
-            DockButton("♡", "பொருத்தம்", "Porutham", tamil, Modifier.weight(1f)) { onOpenPorutham() }
-            DockButton("★", "சேமிப்பு", "Saved", tamil, Modifier.weight(1f)) { onOpenProfiles() }
+        // ---- Floating bottom HUD: detail card (on tap) + pill rows + dock ----
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            val selGraha = selected
+            val selPlanet = if (selGraha != null) {
+                snap?.planets?.firstOrNull { it.graha == selGraha }
+            } else null
+            if (selGraha != null && selPlanet != null) {
+                PlanetInspector(tamil = tamil, planet = selPlanet,
+                    phaseDeg = snap?.moonPhaseDeg ?: 0.0,
+                    onClose = { selected = null })
+            }
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val horizonLabel = if (tamil) "அடிவானம்" else "Horizon"
+                val domeLabel = if (tamil) "குவிமாடம்" else "Dome"
+                val topLabel = if (tamil) "மேற்பார்வை" else "Top"
+                val orbitLabel = if (tamil) "சுழற்சி" else "Orbit"
+                SkyChip(horizonLabel, pitch in -0.05f..0.2f && !autoOrbit) {
+                    yaw = 0f; pitch = 0.05f; zoom = 1f; autoOrbit = false
+                }
+                SkyChip(domeLabel, pitch < -0.6f && pitch > -1.1f) {
+                    pitch = -0.85f; zoom = 1f; autoOrbit = false
+                }
+                SkyChip(topLabel, pitch <= -1.1f) {
+                    pitch = -1.35f; zoom = 0.9f; autoOrbit = false
+                }
+                SkyChip("⟳ $orbitLabel", autoOrbit) { autoOrbit = !autoOrbit }
+            }
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SkyChip(
+                    if (isLive) "● " + (if (tamil) "நேரலை" else "Live (Now)")
+                    else if (tamil) "நேரலை" else "Live", isLive
+                ) {
+                    virtualEpochSec = null; playing = false
+                }
+                SkyChip(
+                    if (playing) "❚❚ " + (if (tamil) "நிறுத்து" else "Pause")
+                    else "▶ " + (if (tamil) "இயக்கு" else "Play"), playing
+                ) {
+                    if (virtualEpochSec == null) {
+                        virtualEpochSec = Instant.now().epochSecond.toDouble()
+                    }
+                    playing = !playing
+                }
+                SkyChip(if (tamil) "1ம/வி" else "1h/s", speedHoursPerSec == 1.0) {
+                    speedHoursPerSec = 1.0
+                }
+                SkyChip(if (tamil) "1நா/வி" else "1d/s", speedHoursPerSec == 24.0) {
+                    speedHoursPerSec = 24.0
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DockButton("☉", if (tamil) "ஜாதகம்" else "Horoscope", Modifier.weight(1f)) {
+                    onOpenHoroscope()
+                }
+                DockButton("☾", if (tamil) "பஞ்சாங்கம்" else "Panchangam", Modifier.weight(1f)) {
+                    onOpenPanchangam()
+                }
+                DockButton("♡", if (tamil) "பொருத்தம்" else "Porutham", Modifier.weight(1f)) {
+                    onOpenPorutham()
+                }
+                DockButton("★", if (tamil) "சேமிப்பு" else "Saved", Modifier.weight(1f)) {
+                    onOpenProfiles()
+                }
+            }
         }
     }
 
@@ -415,22 +443,22 @@ private fun SkyChip(text: String, isSelected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun DockButton(
     glyph: String,
-    ta: String,
-    en: String,
-    tamil: Boolean,
+    label: String,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     Column(
         modifier.clip(RoundedCornerShape(14.dp))
-            .background(Color(0xFF1B2745).copy(alpha = 0.92f))
+            .background(Color(0xFF1B2745).copy(alpha = 0.85f))
             .clickable { onClick() }
-            .padding(vertical = 9.dp),
+            .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(glyph, color = GOLD, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-        Text(if (tamil) ta else en, color = Color(0xFFF4F7FF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-        Text(if (tamil) en else ta, color = SSKY.copy(alpha = 0.65f), fontSize = 9.sp)
+        Text(glyph, color = GOLD, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(
+            label, color = Color(0xFFF4F7FF), fontSize = 12.sp,
+            fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -461,7 +489,7 @@ private fun PlanetInspector(
             )
             when {
                 planet.retrograde -> Text(
-                    if (tamil) "பின்னோக்கு • R" else "Retrograde",
+                    if (tamil) "வக்கிரம்" else "Retrograde",
                     color = Color(0xFFFFB74D), fontSize = 11.sp, fontWeight = FontWeight.Bold
                 )
                 planet.combust -> Text(
@@ -469,7 +497,7 @@ private fun PlanetInspector(
                     color = Color(0xFFFF8A65), fontSize = 11.sp, fontWeight = FontWeight.Bold
                 )
                 else -> Text(
-                    if (tamil) "நேர்க்கதி" else "Direct",
+                    if (tamil) "நேர்" else "Direct",
                     color = Color(0xFF7BE0B8), fontSize = 11.sp, fontWeight = FontWeight.Bold
                 )
             }
@@ -489,7 +517,7 @@ private fun PlanetInspector(
                 (if (tamil) "பாதம் " else "Pada ") + pada
         )
         InfoRow(
-            "KP",
+            if (tamil) "கே.பி (நட்/உப/உப-உப)" else "KP (StL/SbL/SSL)",
             "StL " + starLord.short(tamil) + " • SbL " + subLord.short(tamil) +
                 " • SSL " + subSubLord.short(tamil)
         )
@@ -609,6 +637,19 @@ private fun PickerRowPlace(place: Place, tamil: Boolean, onPick: (Place) -> Unit
 // SkyCanvas: pure Compose drawing of the observer-centric 3D dome.
 // ---------------------------------------------------------------------
 
+private fun skyShortTag(graha: Graha, tamil: Boolean): String = when (graha) {
+    Graha.SUN -> if (tamil) "சூ" else "Su"
+    Graha.MOON -> if (tamil) "சந்" else "Mo"
+    Graha.MARS -> if (tamil) "செ" else "Ma"
+    Graha.MERCURY -> if (tamil) "பு" else "Me"
+    Graha.JUPITER -> if (tamil) "கு" else "Ju"
+    Graha.VENUS -> if (tamil) "சு" else "Ve"
+    Graha.SATURN -> if (tamil) "சனி" else "Sa"
+    Graha.RAHU -> if (tamil) "ரா" else "Ra"
+    Graha.KETU -> if (tamil) "கே" else "Ke"
+    Graha.URANUS, Graha.NEPTUNE, Graha.PLUTO -> if (tamil) "?" else "?"
+}
+
 private data class SkyDrawItem(
     val planet: SkyProjectionEngine.SkyPlanet,
     val pos: Offset,
@@ -626,6 +667,7 @@ private fun SkyCanvas(
     selected: Graha?,
     screenPos: MutableMap<Graha, Offset>,
     onTapPlanet: (Graha) -> Unit,
+    onTapEmpty: () -> Unit,
     onTransform: (Float, Float, Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -689,6 +731,7 @@ private fun SkyCanvas(
                         }
                     }
                     if (best != null && bestDist <= 34.dp.toPx()) onTapPlanet(best)
+                    else onTapEmpty()
                 }
             }
             .pointerInput(Unit) {
@@ -700,8 +743,8 @@ private fun SkyCanvas(
         val w = size.width
         val h = size.height
         val cx = w / 2f
-        val cy = h * 0.52f
-        val scale = minOf(w, h) * 0.36f * zoom
+        val cy = h * 0.48f
+        val scale = minOf(w, h) * 0.42f * zoom
         val proj = SkyProjector(cx, cy, scale, yaw, pitch)
 
         val state = snap?.state ?: SkyProjectionEngine.SkyState.NIGHT
@@ -809,12 +852,12 @@ private fun SkyCanvas(
             val (x0, y0, _) = proj.project(SkyProjectionEngine.domeUnit(alt0, az0))
             val (x1, y1, _) = proj.project(SkyProjectionEngine.domeUnit(alt1, az1))
             drawLine(
-                Color(0xFFFFFFFF).copy(alpha = 0.5f), Offset(x0, y0), Offset(x1, y1),
+                Color(0xFFFFFFFF).copy(alpha = 0.35f), Offset(x0, y0), Offset(x1, y1),
                 strokeWidth = 1.2.dp.toPx()
             )
         }
         labelPaint.textSize = 9.5.sp.toPx()
-        labelPaint.color = GOLD.copy(alpha = 0.85f).toArgb()
+        labelPaint.color = GOLD.copy(alpha = 0.35f).toArgb()
         val signShorts = if (tamil) SIGN_SHORT_TA else SIGN_SHORT_EN
         for (signIdx in 0 until 12) {
             val lamT = signIdx * 30.0 + 15.0 + ayan
@@ -856,14 +899,13 @@ private fun SkyCanvas(
         }
         labelPaint.textSize = 12.sp.toPx()
         labelPaint.color = Color(0xFFF4F7FF).copy(alpha = 0.9f).toArgb()
-        for ((az, en, ta) in listOf(
-            Triple(0.0, "N", "வ"), Triple(90.0, "E", "கி"),
-            Triple(180.0, "S", "தெ"), Triple(270.0, "W", "மே")
-        )) {
+        val compassLabels = if (tamil) listOf("வ", "கி", "தெ", "மே")
+        else listOf("N", "E", "S", "W")
+        for ((idx, az) in listOf(0.0, 90.0, 180.0, 270.0).withIndex()) {
             val d = SkyProjectionEngine.domeUnit(0.0, az)
             val (x, y, _) = proj.project(SkyProjectionEngine.Vec3(d.x * 1.12, d.y * 1.12, d.z * 1.12))
             if (x < 0f || x > w || y < 0f || y > h) continue
-            drawContext.canvas.nativeCanvas.drawText("$en · $ta", x, y, labelPaint)
+            drawContext.canvas.nativeCanvas.drawText(compassLabels[idx], x, y, labelPaint)
         }
 
         // Standing observer at the exact centre (0,0,0).
@@ -967,28 +1009,46 @@ private fun SkyCanvas(
             }
         }
 
-        // Planet labels with simple clutter avoidance.
+        // Minimal short planet tags only (full details live in the tap
+        // card): "Su 10°" / "சூ 10°", retrograde suffix R / வ. Screen-space
+        // repulsion nudges colliding tags vertically by 16 dp steps.
         labelPaint.textSize = 11.sp.toPx()
         val placed = mutableListOf<Offset>()
-        for (it in items.sortedByDescending { item -> item.planet.altitudeDeg }) {
+        val ordered = items.sortedWith(
+            compareByDescending<SkyDrawItem> { item ->
+                when (item.planet.graha) {
+                    selected -> 3
+                    Graha.SUN, Graha.MOON -> 2
+                    else -> 1
+                }
+            }.thenByDescending { item -> item.planet.altitudeDeg }
+        )
+        for (it in ordered) {
             val p = it.planet
             if (it.pos.x < -20f || it.pos.x > w + 20f || it.pos.y < -20f || it.pos.y > h + 20f) continue
-            val starIdx = Nakshatra.starIndexOf(p.siderealLonDeg)
-            val text = p.graha.short(tamil) + " " +
-                AstroMath.formatShortInSign(p.siderealLonDeg) + " • " +
-                Names.star(starIdx, tamil) + "-" + Nakshatra.padaOf(p.siderealLonDeg) +
-                if (p.retrograde) " R" else ""
+            val degInt = (AstroMath.normalize360(p.siderealLonDeg) % 30.0).toInt()
+            val text = skyShortTag(p.graha, tamil) + " " + degInt + "°" +
+                if (p.retrograde) (if (tamil) "வ" else "R") else ""
             val tw2 = labelPaint.measureText(text)
             val lx = it.pos.x.coerceIn(
                 tw2 / 2f + 2f, (w - tw2 / 2f).coerceAtLeast(tw2 / 2f + 2f)
             )
-            val ly = it.pos.y - it.radiusPx - 7.dp.toPx()
-            val crowded = placed.any { off ->
-                abs(off.x - lx) < 66.dp.toPx() && abs(off.y - ly) < 15.dp.toPx()
+            val baseY = it.pos.y - it.radiusPx - 7.dp.toPx()
+            var ly = baseY
+            var accepted = false
+            for (dyFrac in listOf(0f, -16f, 16f, -32f, 32f)) {
+                val candY = baseY + dyFrac.dp.toPx()
+                val clash = placed.any { off ->
+                    abs(off.x - lx) < 44.dp.toPx() && abs(off.y - candY) < 15.dp.toPx()
+                }
+                if (!clash) {
+                    ly = candY
+                    accepted = true
+                    break
+                }
             }
-            if (crowded && p.graha != selected && p.graha != Graha.SUN && p.graha != Graha.MOON) {
-                continue
-            }
+            val priority = p.graha == selected || p.graha == Graha.SUN || p.graha == Graha.MOON
+            if (!accepted && !priority) continue
             labelPaint.color = Color(0xFF040814).copy(alpha = 0.7f).toArgb()
             drawContext.canvas.nativeCanvas.drawText(text, lx, ly + 1.5f, labelPaint)
             val fgAlpha = if (p.aboveHorizon) 0.92f else 0.55f

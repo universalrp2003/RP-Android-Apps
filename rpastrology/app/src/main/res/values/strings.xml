@@ -207,4 +207,15 @@
     <string name="attach_screenshot">Attach screenshot — read coordinates</string>
     <string name="screenshot_no_coords">No coordinates found in that image. Try a clear crop showing the numbers, or paste the text instead.</string>
     <string name="maps_coords_guide">In Google Maps, drop the pin on the exact place — the numbers at the top (like 10.265094,77.9066973) are the coordinates of that place. Copy those numbers and paste them into the box above.</string>
+    <string name="pred_summary">Summary</string>
+    <string name="pred_strengths">Key Strengths</string>
+    <string name="pred_cautions">Cautions &amp; Delays</string>
+    <string name="pred_timing_label">Timing &amp; Activation</string>
+    <string name="pred_proof">KP Technical Proof</string>
+    <string name="pred_lagna_title">Lagna &amp; Personality</string>
+    <string name="pred_current_title">Current Dasha–Bhukti–Antara Reading</string>
+    <string name="pred_upcoming_title">Next 5 Years — Bhukti Forecast</string>
+    <string name="pred_favourable">Favourable window</string>
+    <string name="pred_caution_window">Caution window</string>
+    <string name="pred_active_now">Active now</string>
 </resources>

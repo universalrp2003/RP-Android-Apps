@@ -207,4 +207,15 @@
     <string name="attach_screenshot">ஸ்கிரீன்ஷாட்டை இணைக்கவும் — எண்களைப் படிக்கவும்</string>
     <string name="screenshot_no_coords">அந்த படத்தில் எண்கள் கிடைக்கவில்லை. எண்கள் தெரியும் தெளிவான பகுதியை வெட்டி இணைக்கவும், அல்லது உரையை ஒட்டவும்.</string>
     <string name="maps_coords_guide">Google Maps-ல் சரியான இடத்தில் பின்னை வைக்கவும் — மேலே தெரியும் எண்கள் (உதாரணம்: 10.265094,77.9066973) அந்த இடத்தின் அட்சரேகை-தீர்க்கரேகை எண்கள். அந்த எண்களை நகலெடுத்து மேலே உள்ள பெட்டியில் ஒட்டவும்.</string>
+    <string name="pred_summary">சுருக்கம்</string>
+    <string name="pred_strengths">முக்கிய சாதக அம்சங்கள்</string>
+    <string name="pred_cautions">கவனிக்க வேண்டியவை / சவால்கள்</string>
+    <string name="pred_timing_label">கால நிர்ணயம்</string>
+    <string name="pred_proof">KP தொழில்நுட்ப ஆதாரம்</string>
+    <string name="pred_lagna_title">லக்னம் &amp; ஆளுமை</string>
+    <string name="pred_current_title">தற்போதைய தசை–புக்தி–அந்தரம் பலன்</string>
+    <string name="pred_upcoming_title">அடுத்த 5 ஆண்டு கால பலன்</string>
+    <string name="pred_favourable">சாதக காலம்</string>
+    <string name="pred_caution_window">கவன காலம்</string>
+    <string name="pred_active_now">இப்போது செயலில்</string>
 </resources>

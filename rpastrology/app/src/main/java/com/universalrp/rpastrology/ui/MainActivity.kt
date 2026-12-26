@@ -262,6 +262,9 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                     if (current == null && showSky) {
                         LiveSkyScreen(
                             tamil = tamil,
+                            dark = darkScheme,
+                            onToggleDark = { darkScheme = !darkScheme },
+                            onSetTamil = { tamil = it },
                             onOpenHoroscope = { showSky = false; homeScreen = null },
                             onOpenPanchangam = { showSky = false; homeScreen = "panchangam" },
                             onOpenPorutham = { showSky = false; homeScreen = "porutham" },

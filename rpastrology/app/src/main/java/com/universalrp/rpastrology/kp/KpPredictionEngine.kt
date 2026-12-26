@@ -32,7 +32,66 @@ data class DomainPrediction(
     val verdictEn: String,
     val verdictTa: String,
     val points: List<PredictionPoint>,
-    val warnings: List<PredictionPoint>
+    val warnings: List<PredictionPoint>,
+    /** Plain-language narrative summary reconciling positives and cautions. */
+    val summaryEn: String = "",
+    val summaryTa: String = "",
+    val strengths: List<PredictionPoint> = emptyList(),
+    /** Warnings plus derived denial-house cautions (shown as cautions). */
+    val cautions: List<PredictionPoint> = emptyList(),
+    val timingEn: String = "",
+    val timingTa: String = "",
+    /** Compact KP proof line (CSL / SSL / StL + signified houses + score). */
+    val proofEn: String = "",
+    val proofTa: String = ""
+)
+
+/** Lagna, personality & life-path reading (1st cusp chain). */
+data class LagnaPersonality(
+    val signIndex: Int,
+    val starIndex: Int,
+    val pada: Int,
+    val degreeInSign: Double,
+    val signLord: Graha,
+    val starLord: Graha,
+    val subLord: Graha,
+    val subSubLord: Graha,
+    val subSignifiedHouses: Set<Int>,
+    val summaryEn: String,
+    val summaryTa: String,
+    val strengths: List<PredictionPoint>,
+    val cautions: List<PredictionPoint>
+)
+
+/** What the currently running Mahadasha–Bhukti–Antara signifies right now. */
+data class CurrentPeriodReading(
+    val mdLord: Graha,
+    val bdLord: Graha,
+    val adLord: Graha,
+    val mdEnd: Instant,
+    val bdEnd: Instant,
+    val adEnd: Instant,
+    val mdHouses: Set<Int>,
+    val bdHouses: Set<Int>,
+    val adHouses: Set<Int>,
+    val summaryEn: String,
+    val summaryTa: String,
+    /** Domain keys with >= 2 dasha levels supporting them right now. */
+    val activeDomains: List<String>,
+    val points: List<PredictionPoint>
+)
+
+/** One upcoming Bhukti in the next-5-years forecast. */
+data class UpcomingPeriod(
+    val mdLord: Graha,
+    val bdLord: Graha,
+    val start: Instant,
+    val end: Instant,
+    val houses: Set<Int>,
+    val favorableDomains: List<String>,
+    val favorable: Boolean,
+    val guidanceEn: String,
+    val guidanceTa: String
 )
 
 data class DbasTiming(
@@ -48,7 +107,10 @@ data class DbasTiming(
 
 data class PredictionReport(
     val domains: List<DomainPrediction>,
-    val timing: DbasTiming?
+    val timing: DbasTiming?,
+    val lagna: LagnaPersonality? = null,
+    val current: CurrentPeriodReading? = null,
+    val upcoming5y: List<UpcomingPeriod> = emptyList()
 )
 
 object KpPredictionEngine {
@@ -281,13 +343,27 @@ object KpPredictionEngine {
                 "(25%), நட்சத்திர அதிபதி ${star.name(true)} (15%) இந்த விஷயத்தைத் தீர்மானிக்கிறது."
         )
 
+        // Negation intensity first: Sub-Lord's house relative to Star-Lord's
+        // house. A 4th/8th/12th relation caps even a favourable pairing —
+        // the wording must never claim obstacle-free success then.
+        val starHouse = ctx.placementHouse[star] ?: house
+        val subHouse = ctx.placementHouse[sub] ?: house
+        val rel = relHouse(starHouse, subHouse)
+        val capped = rel == 4 || rel == 8 || rel == 12
+
         // 4 Akam outcomes: Star favourable? x Sub favourable?
         val starFav = planetFavours(star, ctx, favorable, denial)
         val subFav = planetFavours(sub, ctx, favorable, denial)
         out.points += when {
-            starFav && subFav -> PredictionPoint(
+            starFav && subFav && !capped -> PredictionPoint(
                 en = "Star and Sub both favourable — full, uninterrupted, lasting success.",
                 ta = "நட்சத்திரமும் உபநாதனும் சாதகம் — முழுமையான, தடையற்ற, நீடித்த வெற்றி."
+            )
+            starFav && subFav -> PredictionPoint(
+                en = "Star and Sub both favourable — a good foundation, but the Sub-Lord sits " +
+                    "${rel}th from the Star-Lord, so expect blocks or reduction; the cautions below apply.",
+                ta = "நட்சத்திரமும் உபநாதனும் சாதகம் — நல்ல அடித்தளம், ஆனால் உபநாதன் நட்சத்திர அதிபதியிலிருந்து " +
+                    "${rel}ஆம் இடத்தில் உள்ளதால் தடை/குறைவு எதிர்பார்க்கலாம்; கீழே உள்ள கவனங்கள் பொருந்தும்."
             )
             starFav && !subFav -> PredictionPoint(
                 en = "Star favourable, Sub unfavourable — good start, but cannot sustain; ends early.",
@@ -303,10 +379,7 @@ object KpPredictionEngine {
             )
         }
 
-        // Negation intensity: Sub-Lord's house relative to Star-Lord's house.
-        val starHouse = ctx.placementHouse[star] ?: house
-        val subHouse = ctx.placementHouse[sub] ?: house
-        val rel = relHouse(starHouse, subHouse)
+        // Negation intensity wording (rel computed above, before the Akam block).
         when (rel) {
             8, 12 -> out.warnings += PredictionPoint(
                 en = "Sub-Lord ${sub.name(false)} sits ${rel}th from Star-Lord ${star.name(false)} — " +
@@ -451,7 +524,9 @@ object KpPredictionEngine {
         titleTa: String,
         specs: List<CuspSpec>,
         extraPoints: List<PredictionPoint> = emptyList(),
-        extraWarnings: List<PredictionPoint> = emptyList()
+        extraWarnings: List<PredictionPoint> = emptyList(),
+        timing: DbasTiming? = null,
+        specialSummary: PredictionPoint? = null
     ): DomainPrediction {
         val primary = specs.first()
         val analysis = analyseCusp(ctx, primary.house, primary.favorable, primary.denial)
@@ -460,6 +535,129 @@ object KpPredictionEngine {
         }.toInt().coerceIn(0, 100)
         val verdict = verdictFor(score)
         val secondarySummaries = specs.drop(1).map { cuspSummaryPoint(ctx, it) }
+        val warnings = (analysis.warnings + extraWarnings).distinctBy { it.en }
+        var points = (analysis.points + secondarySummaries + extraPoints).distinctBy { it.en }
+        // Reconcile contradictions: while any caution stands (e.g. Punarphoo,
+        // treatment-failure links), never claim obstacle-free success.
+        if (warnings.isNotEmpty()) {
+            points = points.map { pt ->
+                if (pt.en.contains("uninterrupted, lasting success")) {
+                    PredictionPoint(
+                        en = pt.en.replace(
+                            "full, uninterrupted, lasting success",
+                            "a good foundation — but with the delays and cautions below"
+                        ),
+                        ta = pt.ta.replace(
+                            "முழுமையான, தடையற்ற, நீடித்த வெற்றி",
+                            "நல்ல அடித்தளம் — ஆனால் கீழே உள்ள தாமதங்களும் கவனங்களும் உண்டு"
+                        )
+                    )
+                } else pt
+            }
+        }
+
+        // ---- Narrative பலன் (summary / strengths / cautions / timing / proof) ----
+        val lords = cuspLords(ctx.result, primary.house)
+        val subHouses = ctx.sigByPlanet[lords.sub].orEmpty()
+        val subFav = subHouses.intersect(primary.favorable)
+        val subDen = subHouses.intersect(primary.denial)
+        val titleLowEn = titleEn.lowercase()
+        val summaryEn = buildString {
+            append("This chart gives a ${verdict.en.lowercase()} promise for ${titleLowEn} (${score}%). ")
+            append("The deciding Sub-Lord ${lords.sub.name(false)} of the ${primary.house}${ordinalSuffix(primary.house)} cusp links ")
+            if (subFav.isNotEmpty()) {
+                append("favourable houses ${housesText(subFav)}")
+                if (subDen.isNotEmpty()) append(", though it also touches denial houses ${housesText(subDen)}")
+                append(". ")
+            } else if (subDen.isNotEmpty()) {
+                append("mainly denial houses ${housesText(subDen)}, so this needs careful timing. ")
+            } else {
+                append("neutral houses, so results depend mostly on dasha timing. ")
+            }
+            if (specialSummary != null) append(specialSummary.en).append(" ")
+            if (warnings.isNotEmpty()) {
+                append("Progress is possible, but not effortless — delays, interruptions or extra effort are part of the picture, so plan patiently.")
+            } else {
+                append("No strong negation is triggered, so steady effort can bring a clean result.")
+            }
+        }
+        val summaryTa = buildString {
+            append("இந்த ஜாதகம் ${titleTa} விஷயத்தில் ${verdict.ta} வாக்குறுதியைத் தருகிறது (${score}%). ")
+            append("${primary.house}ஆம் பாவ உபநாதன் ${lords.sub.name(true)} ")
+            if (subFav.isNotEmpty()) {
+                append("சாதக பாவங்கள் ${housesText(subFav)}ஐ இணைக்கிறது")
+                if (subDen.isNotEmpty()) append(", ஆனாலும் தடை பாவங்கள் ${housesText(subDen)}ஐயும் தொடுகிறது")
+                append(". ")
+            } else if (subDen.isNotEmpty()) {
+                append("முக்கியமாக தடை பாவங்கள் ${housesText(subDen)}ஐ இணைக்கிறது — கால நிர்ணயம் கவனமாகத் தேவை. ")
+            } else {
+                append("நடுநிலை பாவங்களை இணைக்கிறது — பலன் தசா காலத்தைப் பொறுத்தது. ")
+            }
+            if (specialSummary != null) append(specialSummary.ta).append(" ")
+            if (warnings.isNotEmpty()) {
+                append("முன்னேற்றம் சாத்தியம், ஆனால் எளிதல்ல — தாமதங்களும் கூடுதல் முயற்சியும் உண்டு; பொறுமையுடன் திட்டமிடவும்.")
+            } else {
+                append("வலுவான தடை எதுவும் இல்லை — நிலையான முயற்சியால் நல்ல பலன் வரலாம்.")
+            }
+        }
+
+        val strengths = mutableListOf<PredictionPoint>()
+        if (subFav.isNotEmpty()) {
+            strengths += PredictionPoint(
+                en = "Sub-Lord ${lords.sub.name(false)} links favourable houses ${housesText(subFav)} — direct support for this matter.",
+                ta = "உபநாதன் ${lords.sub.name(true)} சாதக பாவங்கள் ${housesText(subFav)}ஐ இணைக்கிறது — இவ்விஷயத்திற்கு நேரடி ஆதரவு."
+            )
+        }
+        if (planetFavours(lords.star, ctx, primary.favorable, primary.denial)) {
+            strengths += PredictionPoint(
+                en = "Star-Lord ${lords.star.name(false)} is also favourable — the promise can sustain once triggered.",
+                ta = "நட்சத்திர அதிபதி ${lords.star.name(true)}யும் சாதகம் — தூண்டப்பட்டவுடன் பலன் நீடிக்கும்."
+            )
+        }
+        val thirdFrom = relHouseFrom(primary.house, 3)
+        val eleventhFrom = relHouseFrom(primary.house, 11)
+        if (thirdFrom in subHouses || eleventhFrom in subHouses) {
+            strengths += PredictionPoint(
+                en = "3rd/11th protection is linked — setbacks tend to be recovered.",
+                ta = "3/11 பாதுகாப்பு இணைந்துள்ளது — பின்னடைவுகள் மீண்டும் சரிசெய்யப்படும்."
+            )
+        }
+        if (score >= 80) {
+            strengths += PredictionPoint(
+                en = "Overall promise is strong (${score}%) — this is one of the chart's better-supported matters.",
+                ta = "மொத்த வாக்குறுதி வலுவானது (${score}%) — ஜாதகத்தின் சிறந்த ஆதரவுள்ள விஷயங்களில் இதுவும் ஒன்று."
+            )
+        }
+
+        val cautions = warnings.toMutableList()
+        if (subDen.isNotEmpty()) {
+            cautions += PredictionPoint(
+                en = "Sub-Lord also links denial houses ${housesText(subDen)} — watch those themes for friction or loss.",
+                ta = "உபநாதன் தடை பாவங்கள் ${housesText(subDen)}ஐயும் இணைக்கிறது — அப்பாவங்களின் துணையில் உரசல்/இழப்பைக் கவனிக்கவும்."
+            )
+        }
+
+        val activeLv = timing?.activeLevels?.get(key) ?: 0
+        val timingEn = when {
+            timing == null -> "Timing follows the running dasha chain."
+            activeLv >= 3 -> "All three dasha levels support this matter right now — the present window is highly active."
+            activeLv == 2 -> "Two of three dasha levels support this matter right now."
+            activeLv == 1 -> "Only one dasha level supports this matter right now — results typically wait for stronger alignment."
+            else -> "No dasha level supports this matter right now; a better window is needed."
+        }
+        val timingTa = when {
+            timing == null -> "காலம் நடக்கும் தசா சங்கிலியைப் பின்பற்றுகிறது."
+            activeLv >= 3 -> "மூன்று தசா நிலைகளும் இப்போது ஆதரிக்கின்றன — தற்போதைய காலம் முழு செயல்பாட்டில் உள்ளது."
+            activeLv == 2 -> "மூன்றில் இரண்டு தசா நிலைகள் இப்போது ஆதரிக்கின்றன."
+            activeLv == 1 -> "ஒரே ஒரு தசா நிலை மட்டுமே ஆதரிக்கிறது — வலுவான இணைப்பிற்குக் காத்திருப்பது நல்லது."
+            else -> "இப்போது எந்த தசா நிலையும் ஆதரிக்கவில்லை; சிறந்த காலம் தேவை."
+        }
+
+        val proofEn = "CSL ${lords.sub.name(false)} • SSL ${lords.subSub.name(false)} • " +
+            "StL ${lords.star.name(false)} • Sub signifies ${housesText(subHouses)} • ${score}%"
+        val proofTa = "உபநாதன் ${lords.sub.name(true)} • உபஉபநாதன் ${lords.subSub.name(true)} • " +
+            "நட்சத்திர அதிபதி ${lords.star.name(true)} • உபநாதன் பாவங்கள் ${housesText(subHouses)} • ${score}%"
+
         return DomainPrediction(
             domainKey = key,
             titleEn = titleEn,
@@ -467,8 +665,16 @@ object KpPredictionEngine {
             scorePercent = score,
             verdictEn = verdict.en,
             verdictTa = verdict.ta,
-            points = (analysis.points + secondarySummaries + extraPoints).distinctBy { it.en },
-            warnings = (analysis.warnings + extraWarnings).distinctBy { it.en }
+            points = points,
+            warnings = warnings,
+            summaryEn = summaryEn,
+            summaryTa = summaryTa,
+            strengths = strengths.distinctBy { it.en },
+            cautions = cautions.distinctBy { it.en },
+            timingEn = timingEn,
+            timingTa = timingTa,
+            proofEn = proofEn,
+            proofTa = proofTa
         )
     }
 
@@ -502,6 +708,7 @@ object KpPredictionEngine {
 
     fun predict(result: ChartResult, now: Instant = Instant.now()): PredictionReport {
         val ctx = Ctx(result)
+        val timing = buildTiming(ctx, now)
         val domains = mutableListOf<DomainPrediction>()
 
         // ---- Marriage (7th cusp) ----
@@ -525,13 +732,23 @@ object KpPredictionEngine {
             } else {
                 emptyList()
             }
+            val marriageSpecial = if (punarphooWarnings.isNotEmpty()) {
+                PredictionPoint(
+                    en = "Patience is advised: Punarphoo Dosha indicates marriage postponements " +
+                        "until Saturn enters the ruling planets.",
+                    ta = "பொறுமை தேவை: புனர்பூ தோஷம் சனி ருலிங் பிளானெட்களில் வரும் வரை " +
+                        "திருமண ஒத்திவைப்பைக் குறிக்கிறது."
+                )
+            } else null
             domains += buildDomain(
                 ctx, "MARRIAGE", "Marriage", "திருமணம்",
                 specs = listOf(
                     CuspSpec(7, setOf(2, 7, 11), setOf(1, 6, 10), 1.0)
                 ),
                 extraPoints = matrix,
-                extraWarnings = punarphooWarnings
+                extraWarnings = punarphooWarnings,
+                timing = timing,
+                specialSummary = marriageSpecial
             )
         }
 
@@ -560,6 +777,12 @@ object KpPredictionEngine {
                 en = "Career promise blends the 10th cusp (70% execution) with the 7th business link (30%).",
                 ta = "தொழில் வாக்குறுதி 10ஆம் பாவத்தையும் (70%) 7ஆம் பாவ வணிக இணைப்பையும் (30%) கலந்தது."
             )
+            val careerSpecial = if (trikona.isNotEmpty()) {
+                PredictionPoint(
+                    en = "Karma Trikona (2 < 6 < 10) is linked, so foundation, effort and result can work together.",
+                    ta = "கர்ம திரிகோணம் (2 < 6 < 10) இணைந்துள்ளது — அடித்தளம், முயற்சி, பலன் ஒன்றாகச் செயல்படலாம்."
+                )
+            } else null
             domains += buildDomain(
                 ctx, "CAREER", "Career & Business", "தொழில் & வேலை",
                 specs = listOf(
@@ -567,7 +790,9 @@ object KpPredictionEngine {
                     CuspSpec(7, setOf(2, 7, 10, 11), setOf(5, 9, 12), 0.3)
                 ),
                 extraPoints = extras,
-                extraWarnings = warnings
+                extraWarnings = warnings,
+                timing = timing,
+                specialSummary = careerSpecial
             )
         }
 
@@ -579,6 +804,7 @@ object KpPredictionEngine {
                     CuspSpec(9, setOf(4, 9, 11), setOf(3, 5, 8, 12), 0.5),
                     CuspSpec(4, setOf(4, 9, 11), setOf(3, 5, 8, 12), 0.5)
                 ),
+                timing = timing,
                 extraPoints = listOf(
                     PredictionPoint(
                         en = "4th house = formal / structured learning; 9th = research and intuition " +
@@ -610,6 +836,11 @@ object KpPredictionEngine {
                     CuspSpec(6, setOf(1, 3, 5, 7, 9, 11), setOf(6, 8, 12), 0.6),
                     CuspSpec(5, setOf(1, 3, 5, 7, 9, 11), setOf(6, 8, 12), 0.4)
                 ),
+                timing = timing,
+                specialSummary = PredictionPoint(
+                    en = "Recovery follows the 5th Sub-Lord's method most smoothly: ${treatment.en}.",
+                    ta = "சிகிச்சை 5ஆம் பாவ உபநாதனின் முறையில் செய்தால் குணம் சிறப்பாக இருக்கும்: ${treatment.ta}."
+                ),
                 extraPoints = listOf(
                     PredictionPoint(
                         en = "Treatment method (from 5th Sub-Lord ${fifthCsl.name(false)}): ${treatment.en}.",
@@ -629,6 +860,18 @@ object KpPredictionEngine {
                 specs = listOf(
                     CuspSpec(5, setOf(2, 5, 11), setOf(1, 4, 10), 1.0)
                 ),
+                timing = timing,
+                specialSummary = if (jupiterLinks.isNotEmpty()) {
+                    PredictionPoint(
+                        en = "Jupiter, the children karaka, supports houses ${housesText(jupiterLinks)} here.",
+                        ta = "குழந்தை காரகன் குரு இங்கு ${housesText(jupiterLinks)}ஐ ஆதரிக்கிறது."
+                    )
+                } else {
+                    PredictionPoint(
+                        en = "Jupiter does not signify 2, 5 or 11 — children matters lean more on dasha timing.",
+                        ta = "குரு 2, 5, 11ஐக் குறிக்கவில்லை — குழந்தை விஷயங்கள் தசா காலத்தை அதிகம் சார்ந்தவை."
+                    )
+                },
                 extraPoints = listOf(
                     if (jupiterLinks.isNotEmpty()) {
                         PredictionPoint(
@@ -681,13 +924,26 @@ object KpPredictionEngine {
                     ta = "இழப்பு தொடர்பு பாவங்கள் (${housesText(lossHits)}) இணைந்துள்ளன — சொத்து இழப்பு/சேத அபாயம்; காப்பீடு செய்து ஆவணங்களைக் கவனமாகச் சரிபார்க்கவும்."
                 )
             }
+            val propertySpecial = when {
+                2 in sig4 -> PredictionPoint(
+                    en = "Property through your own money or savings is the indicated source.",
+                    ta = "சொத்து சொந்தப் பணத்தால் / சேமிப்பால் வருவது குறிக்கப்படுகிறது."
+                )
+                6 in sig4 -> PredictionPoint(
+                    en = "Property through loan or debt is indicated — verify repayment capacity first.",
+                    ta = "சொத்து கடன் மூலம் வருவது குறிக்கப்படுகிறது — திருப்பிச் செலுத்தும் திறனை முதலில் சரிபார்க்கவும்."
+                )
+                else -> null
+            }
             domains += buildDomain(
                 ctx, "PROPERTY", "Property & Vehicle", "வீடு & வாகனம்",
                 specs = listOf(
                     CuspSpec(4, setOf(4, 11, 12), setOf(6, 8), 1.0)
                 ),
                 extraPoints = extras,
-                extraWarnings = warnings
+                extraWarnings = warnings,
+                timing = timing,
+                specialSummary = propertySpecial
             )
         }
 
@@ -701,6 +957,18 @@ object KpPredictionEngine {
                     CuspSpec(12, setOf(3, 9, 12), setOf(2, 4, 11), 0.5),
                     CuspSpec(9, setOf(3, 9, 12), setOf(2, 4, 11), 0.5)
                 ),
+                timing = timing,
+                specialSummary = if (rahuLinks.isNotEmpty()) {
+                    PredictionPoint(
+                        en = "Rahu links ${housesText(rahuLinks)} — a strong cross-border flavour is present.",
+                        ta = "ராகு ${housesText(rahuLinks)}ஐ இணைக்கிறது — வலுவான வெளிநாட்டுத் தன்மை உண்டு."
+                    )
+                } else {
+                    PredictionPoint(
+                        en = "Foreign results depend mainly on the 9th/12th Sub-Lords and timing here.",
+                        ta = "வெளிநாட்டுப் பலன் இங்கு முக்கியமாக 9/12 உபநாதன்களையும் தசா காலத்தையும் சார்ந்தது."
+                    )
+                },
                 extraPoints = listOf(
                     if (rahuLinks.isNotEmpty()) {
                         PredictionPoint(
@@ -725,7 +993,8 @@ object KpPredictionEngine {
             specs = listOf(
                 CuspSpec(11, setOf(2, 5, 9, 11), setOf(6, 8, 12), 0.6),
                 CuspSpec(2, setOf(2, 5, 9, 11), setOf(6, 8, 12), 0.4)
-            )
+            ),
+            timing = timing
         )
 
         // ---- Legal (6th: win vs loss houses) ----
@@ -734,6 +1003,7 @@ object KpPredictionEngine {
             specs = listOf(
                 CuspSpec(6, setOf(3, 6, 10, 11), setOf(5, 8, 12), 1.0)
             ),
+            timing = timing,
             extraPoints = listOf(
                 PredictionPoint(
                     en = "Win indicated by 3, 6, 10, 11; loss/delay by 5, 8, 12 — read with the 6th Sub-Lord above.",
@@ -742,7 +1012,248 @@ object KpPredictionEngine {
             )
         )
 
-        return PredictionReport(domains = domains, timing = buildTiming(ctx, now))
+        return PredictionReport(
+            domains = domains,
+            timing = timing,
+            lagna = lagnaPersonality(ctx),
+            current = currentReading(ctx, now, timing),
+            upcoming5y = upcoming5Years(ctx, now)
+        )
+    }
+
+    // ------------------------------------------------------------------
+    // Lagna, Personality & Life Path (1st cusp chain)
+    // ------------------------------------------------------------------
+
+    private fun lagnaPersonality(ctx: Ctx): LagnaPersonality {
+        val result = ctx.result
+        val asc = result.ascendantSidereal
+        val signIdx = Nakshatra.signIndexOf(asc)
+        val starIdx = Nakshatra.starIndexOf(asc)
+        val pada = Nakshatra.padaOf(asc)
+        val lords = cuspLords(result, 1)
+        val subHouses = ctx.sigByPlanet[lords.sub].orEmpty()
+        val flavour = karakaFlavour(lords.sub, ctx.waxingMoon)
+        val natureEn = when (signIdx % 3) {
+            0 -> "movable (chara)"
+            1 -> "fixed (sthira)"
+            else -> "dual (dvisvabhava)"
+        }
+        val natureTa = when (signIdx % 3) {
+            0 -> "சரம்"
+            1 -> "ஸ்திரம்"
+            else -> "உபயம்"
+        }
+        val summaryEn = "Born with Lagna in ${Names.sign(signIdx, false)} (${natureEn} sign), " +
+            "${Names.star(starIdx, false)}-${pada}. The Lagna Sub-Lord ${lords.sub.name(false)} " +
+            "signifies houses ${housesText(subHouses)} and colours personality and life direction " +
+            "with a ${flavour.en} delivery."
+        val summaryTa = "லக்னம் ${Names.sign(signIdx, true)} (${natureTa} ராசி), " +
+            "${Names.star(starIdx, true)}-${pada}. லக்ன உபநாதன் ${lords.sub.name(true)} " +
+            "பாவங்கள் ${housesText(subHouses)}ஐக் குறிக்கிறது — ஆளுமையும் வாழ்க்கைத் திசையும் " +
+            "${flavour.ta} தன்மையுடன் இயங்கும்."
+
+        val strengths = mutableListOf<PredictionPoint>()
+        val cautions = mutableListOf<PredictionPoint>()
+        fun housePoint(house: Int, positive: Boolean) {
+            if (house !in subHouses) return
+            val (en, ta) = when (house) {
+                1 -> ("Self, health and initiative get direct support from the Lagna Sub-Lord." to
+                    "சுயம், உடல்நலம், முயற்சி ஆகியவை லக்ன உபநாதனால் நேரடி ஆதரவு பெறுகின்றன.")
+                4 -> ("Comfort, home and inner peace are supported." to
+                    "வசதி, வீடு, உள்ள அமைதி ஆதரவு பெறுகின்றன.")
+                5 -> ("Creativity, learning and children themes flow naturally." to
+                    "படைப்பாற்றல், கல்வி, குழந்தை விஷயங்கள் இயற்கையாக ஓடும்.")
+                9 -> ("Luck and guidance from elders/teachers support the path." to
+                    "அதிர்ஷ்டமும் பெரியோர்/ஆசிரியர் வழிகாட்டுதலும் துணை நிற்கும்.")
+                10 -> ("Career and public recognition are strongly coloured by the Lagna." to
+                    "தொழிலும் பொது அங்கீகாரமும் லக்னத்தால் வலுவாக வண்ணம் பெறுகின்றன.")
+                11 -> ("Gains and fulfilment of ambitions are supported." to
+                    "ஆதாயங்களும் நோக்கங்களின் நிறைவும் ஆதரவு பெறுகின்றன.")
+                6 -> ("Rivalry and competition themes need constant readiness." to
+                    "போட்டி மற்றும் போராட்டத் துணைகளில் எப்போதும் தயாராக இருக்க வேண்டும்.")
+                8 -> ("Sudden changes and hidden stresses can disturb plans; keep reserves." to
+                    "திடீர் மாற்றங்களும் மறைந்த அழுத்தங்களும் திட்டங்களைக் குலைக்கலாம்; கையிருப்பு வைக்கவும்.")
+                12 -> ("Loss, expenses and detachment themes appear often; budget carefully." to
+                    "இழப்பு, செலவு, பற்றின்மைத் துணைகள் அடிக்கடி வரும்; பட்ஜெட்டில் கவனம் தேவை.")
+                else -> return
+            }
+            if (positive) strengths += PredictionPoint(en, ta) else cautions += PredictionPoint(en, ta)
+        }
+        listOf(1, 4, 5, 9, 10, 11).forEach { housePoint(it, true) }
+        listOf(6, 8, 12).forEach { housePoint(it, false) }
+        if (isNaturalBenefic(lords.sub, ctx.waxingMoon)) {
+            strengths += PredictionPoint(
+                en = "Lagna Sub-Lord ${lords.sub.name(false)} is a natural benefic — personality draws cooperation.",
+                ta = "லக்ன உபநாதன் ${lords.sub.name(true)} இயற்கை சுபகிரகம் — ஆளுமை ஒத்துழைப்பை ஈர்க்கும்."
+            )
+        }
+        if (isNaturalMalefic(lords.sub, ctx.waxingMoon)) {
+            cautions += PredictionPoint(
+                en = "Lagna Sub-Lord ${lords.sub.name(false)} is a natural malefic — patience and discipline shape the path.",
+                ta = "லக்ன உபநாதன் ${lords.sub.name(true)} இயற்கை பாபகிரகம் — பொறுமையும் ஒழுக்கமும் பாதையை அமைக்கும்."
+            )
+        }
+        val subPos = ctx.positionByGraha[lords.sub]
+        if (subPos != null && subPos.retrograde) {
+            cautions += PredictionPoint(
+                en = "Lagna Sub-Lord is retrograde — self-direction matures with delay; avoid hasty decisions.",
+                ta = "லக்ன உபநாதன் வக்கிரம் — சுயத் திசை தாமதமாக முதிரும்; அவசர முடிவுகளைத் தவிர்க்கவும்."
+            )
+        }
+        return LagnaPersonality(
+            signIndex = signIdx,
+            starIndex = starIdx,
+            pada = pada,
+            degreeInSign = AstroMath.normalize360(asc) % 30.0,
+            signLord = lords.owner,
+            starLord = lords.star,
+            subLord = lords.sub,
+            subSubLord = lords.subSub,
+            subSignifiedHouses = subHouses,
+            summaryEn = summaryEn,
+            summaryTa = summaryTa,
+            strengths = strengths.distinctBy { it.en },
+            cautions = cautions.distinctBy { it.en }
+        )
+    }
+
+    // ------------------------------------------------------------------
+    // Current running DBAS reading + next 5 years
+    // ------------------------------------------------------------------
+
+    private val domainTitles: Map<String, Pair<String, String>> = mapOf(
+        "MARRIAGE" to ("Marriage" to "திருமணம்"),
+        "CAREER" to ("Career" to "தொழில்"),
+        "EDUCATION" to ("Education" to "கல்வி"),
+        "HEALTH" to ("Health" to "ஆரோக்கியம்"),
+        "CHILDREN" to ("Children" to "குழந்தை"),
+        "PROPERTY" to ("Property" to "சொத்து"),
+        "FOREIGN" to ("Foreign" to "வெளிநாடு"),
+        "WEALTH" to ("Wealth" to "செல்வம்"),
+        "LEGAL" to ("Legal" to "வழக்கு")
+    )
+
+    private fun currentReading(ctx: Ctx, now: Instant, timing: DbasTiming?): CurrentPeriodReading? {
+        val t = timing ?: return null
+        val result = ctx.result
+        val birth = result.input.localDateTime.atZone(result.input.zoneId).toInstant()
+        val chain = Vimshottari.runningChain(birth, result.moon.siderealLon, now, levels = 3)
+        if (chain.size < 3) return null
+        val (md, bd, ad) = chain
+        val mdHouses = ctx.sigByPlanet[md.lord].orEmpty()
+        val bdHouses = ctx.sigByPlanet[bd.lord].orEmpty()
+        val adHouses = ctx.sigByPlanet[ad.lord].orEmpty()
+        val active = t.activeLevels.entries
+            .filter { it.value >= 2 }
+            .sortedByDescending { it.value }
+            .map { it.key }
+        fun titleOf(key: String, tamil: Boolean): String {
+            val pair = domainTitles[key] ?: return key
+            return if (tamil) pair.second else pair.first
+        }
+        val activeEn = active.joinToString(", ") { titleOf(it, false) }
+        val activeTa = active.joinToString(", ") { titleOf(it, true) }
+        val summaryEn = "${md.lord.name(false)} Mahadasha sets the long-term theme through houses " +
+            "${housesText(mdHouses)}. ${bd.lord.name(false)} Bhukti narrows it to houses " +
+            "${housesText(bdHouses)}, and ${ad.lord.name(false)} Antara sharpens houses " +
+            "${housesText(adHouses)} right now." +
+            if (active.isNotEmpty()) {
+                " Matters most active in this window: $activeEn."
+            } else {
+                " No single domain is strongly triggered now — use the window for groundwork."
+            }
+        val summaryTa = "${md.lord.name(true)} மகாதசை பாவங்கள் ${housesText(mdHouses)} வழியாக நீண்டகாலத் " +
+            "துணையை அமைக்கிறது. ${bd.lord.name(true)} புக்தி பாவங்கள் ${housesText(bdHouses)}ஐக் குறுக்கிறது, " +
+            "${ad.lord.name(true)} அந்தரம் இப்போது பாவங்கள் ${housesText(adHouses)}ஐக் கூர்மைப்படுத்துகிறது." +
+            if (active.isNotEmpty()) {
+                " இக்காலத்தில் மிகச் செயல்பாட்டில் உள்ளவை: $activeTa."
+            } else {
+                " எந்த ஒரு துறையும் வலுவாகத் தூண்டப்படவில்லை — அடித்தள வேலைகளுக்கு இக்காலம் பயன்படும்."
+            }
+        val points = listOf(
+            PredictionPoint(
+                en = "Mahadasha ${md.lord.name(false)} signifies houses ${housesText(mdHouses)} — the long-term agenda.",
+                ta = "மகாதசை ${md.lord.name(true)} பாவங்கள் ${housesText(mdHouses)}ஐக் குறிக்கிறது — நீண்டகால நிகழ்ச்சி நிரல்."
+            ),
+            PredictionPoint(
+                en = "Bhukti ${bd.lord.name(false)} signifies houses ${housesText(bdHouses)} — the current mid-term focus.",
+                ta = "புக்தி ${bd.lord.name(true)} பாவங்கள் ${housesText(bdHouses)}ஐக் குறிக்கிறது — தற்போதைய இடைகாலக் கவனம்."
+            ),
+            PredictionPoint(
+                en = "Antara ${ad.lord.name(false)} signifies houses ${housesText(adHouses)} — the immediate trigger until its end.",
+                ta = "அந்தரம் ${ad.lord.name(true)} பாவங்கள் ${housesText(adHouses)}ஐக் குறிக்கிறது — முடிவு வரை உடனடித் தூண்டுதல்."
+            )
+        )
+        return CurrentPeriodReading(
+            mdLord = md.lord,
+            bdLord = bd.lord,
+            adLord = ad.lord,
+            mdEnd = md.end,
+            bdEnd = bd.end,
+            adEnd = ad.end,
+            mdHouses = mdHouses,
+            bdHouses = bdHouses,
+            adHouses = adHouses,
+            summaryEn = summaryEn,
+            summaryTa = summaryTa,
+            activeDomains = active,
+            points = points
+        )
+    }
+
+    private fun upcoming5Years(ctx: Ctx, now: Instant): List<UpcomingPeriod> {
+        val result = ctx.result
+        val birth = result.input.localDateTime.atZone(result.input.zoneId).toInstant()
+        val horizon = now.plusSeconds((Vimshottari.DEFAULT_YEAR_DAYS * 5.0 * 86400.0).toLong())
+        val out = ArrayList<UpcomingPeriod>()
+        for (md in Vimshottari.mahadashas(birth, result.moon.siderealLon, count = 14)) {
+            if (!md.end.isAfter(now)) continue
+            if (!md.start.isBefore(horizon)) break
+            for (bd in Vimshottari.subPeriodsOf(md)) {
+                if (!bd.end.isAfter(now)) continue
+                if (!bd.start.isBefore(horizon)) break
+                val houses = ctx.sigByPlanet[bd.lord].orEmpty()
+                val favDomains = domainTargetHouses.entries
+                    .filter { houses.intersect(it.value).isNotEmpty() }
+                    .map { it.key }
+                val favHits = houses.intersect(setOf(2, 5, 9, 11)).size
+                val denHits = houses.intersect(setOf(6, 8, 12)).size
+                val favorable = favHits > 0 && favHits >= denHits
+                val domEn = favDomains.joinToString(", ") { domainTitles[it]?.first ?: it }
+                val domTa = favDomains.joinToString(", ") { domainTitles[it]?.second ?: it }
+                val guidanceEn = if (favorable) {
+                    "${bd.lord.name(false)} bhukti (in ${md.lord.name(false)} mahadasha) activates houses " +
+                        "${housesText(houses)} — a favourable window" +
+                        if (favDomains.isNotEmpty()) " for $domEn" else "" +
+                        ". Act on opportunities in this period."
+                } else {
+                    "${bd.lord.name(false)} bhukti (in ${md.lord.name(false)} mahadasha) activates houses " +
+                        "${housesText(houses)} — a caution window: verify, save and avoid hasty commitments."
+                }
+                val guidanceTa = if (favorable) {
+                    "${bd.lord.name(true)} புக்தி (${md.lord.name(true)} மகாதசையில்) பாவங்கள் " +
+                        "${housesText(houses)}ஐத் தூண்டுகிறது — சாதக காலம்" +
+                        if (favDomains.isNotEmpty()) " ($domTa விஷயங்களுக்கு)" else "" +
+                        ". இக்காலத்தில் வாய்ப்புகளைப் பயன்படுத்தவும்."
+                } else {
+                    "${bd.lord.name(true)} புக்தி (${md.lord.name(true)} மகாதசையில்) பாவங்கள் " +
+                        "${housesText(houses)}ஐத் தூண்டுகிறது — கவன காலம்: சரிபார்த்து, சேமித்து, அவசர முடிவுகளைத் தவிர்க்கவும்."
+                }
+                out += UpcomingPeriod(
+                    mdLord = md.lord,
+                    bdLord = bd.lord,
+                    start = bd.start,
+                    end = bd.end,
+                    houses = houses,
+                    favorableDomains = favDomains,
+                    favorable = favorable,
+                    guidanceEn = guidanceEn,
+                    guidanceTa = guidanceTa
+                )
+            }
+        }
+        return out
     }
 
     // ------------------------------------------------------------------
