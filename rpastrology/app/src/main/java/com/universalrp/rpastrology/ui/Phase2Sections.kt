@@ -322,7 +322,7 @@ private fun NodesTable(result: ChartResult, tamil: Boolean) {
 fun AspectsSection(result: ChartResult, tamil: Boolean) {
     val pairs = remember(result) { KpAspectEngine.planetPairs(result) }
     val cusps = remember(result) { KpAspectEngine.planetCusps(result) }
-    val orbFmt = remember { java.text.DecimalFormat("0.00", java.util.Locale.US) }
+    fun fmt2(v: Double): String = String.format(Locale.US, "%.2f", v)
 
     Text(
         stringResource(R.string.planet) + " ↔ " + stringResource(R.string.planet) + " (${pairs.size})",
@@ -340,14 +340,14 @@ fun AspectsSection(result: ChartResult, tamil: Boolean) {
                 softWrap = false
             )
             Text(
-                "${pa.hit.def.short(tamil)} ${orbFmt.format(pa.hit.orbDeg)}°",
+                "${pa.hit.def.short(tamil)} ${fmt2(pa.hit.orbDeg)}°",
                 Modifier.width(118.dp),
                 fontSize = 13.sp,
                 maxLines = 1,
                 softWrap = false
             )
             Text(
-                orbFmt.format(pa.hit.weight),
+                fmt2(pa.hit.weight),
                 Modifier.width(52.dp),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
@@ -373,14 +373,14 @@ fun AspectsSection(result: ChartResult, tamil: Boolean) {
                 softWrap = false
             )
             Text(
-                "${ca.hit.def.short(tamil)} ${orbFmt.format(ca.hit.orbDeg)}°",
+                "${ca.hit.def.short(tamil)} ${fmt2(ca.hit.orbDeg)}°",
                 Modifier.width(118.dp),
                 fontSize = 13.sp,
                 maxLines = 1,
                 softWrap = false
             )
             Text(
-                orbFmt.format(ca.hit.weight),
+                fmt2(ca.hit.weight),
                 Modifier.width(52.dp),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
