@@ -723,9 +723,10 @@ private fun BirthInputScreen(
                                 Text(stringResource(R.string.load_profile))
                             }
                             FilledTonalButton(onClick = {
-                                shareText(
+                                sharePdfFile(
                                     context,
                                     context.getString(R.string.app_name),
+                                    createProfilePdf(context, p, tamil),
                                     profileShareText(p)
                                 )
                             }) {
@@ -835,7 +836,12 @@ private fun ChartResultScreen(result: ChartResult, tamil: Boolean, onBack: () ->
             }
             Spacer(Modifier.weight(1f))
             TextButton(onClick = {
-                shareText(context, context.getString(R.string.app_name), bioText)
+                sharePdfFile(
+                    context,
+                    context.getString(R.string.app_name),
+                    createHoroscopePdf(context, input, result, tamil),
+                    bioText
+                )
             }) {
                 Text(stringResource(R.string.share_chart))
             }
@@ -944,7 +950,12 @@ private fun ChartResultScreen(result: ChartResult, tamil: Boolean, onBack: () ->
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(stringResource(R.string.prediction_soon))
                             Button(onClick = {
-                                shareText(context, context.getString(R.string.app_name), bioText)
+                                sharePdfFile(
+                                    context,
+                                    context.getString(R.string.app_name),
+                                    createHoroscopePdf(context, input, result, tamil),
+                                    bioText
+                                )
                             }) {
                                 Text(stringResource(R.string.share_chart))
                             }
