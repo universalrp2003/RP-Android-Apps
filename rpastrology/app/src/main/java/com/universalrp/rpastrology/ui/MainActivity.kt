@@ -91,7 +91,6 @@ import java.time.LocalDate
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.latin.LatinTextRecognizerOptions
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.Period
@@ -321,8 +320,36 @@ private fun appFieldColors() = TextFieldDefaults.colors(
  * extracts the first coordinate pair (e.g. the "10.720346,77.876457" bar
  * in a Google Maps screenshot). Returns "lat, lon" text or null.
  * The ML Kit text-recognition model is bundled, so this works offline. */
+/** Creates the default Latin text recognizer. ML Kit's options class
+ * differs between versions (DEFAULT constant vs Builder), so the client
+ * is built reflectively; the on-device model is bundled in the AAR. */
+private fun defaultTextRecognizer(): com.google.mlkit.vision.text.TextRecognizer {
+    fun optionsInstance(): Any {
+        val latin = Class.forName("com.google.mlkit.vision.text.latin.TextRecognizerOptions")
+        try {
+            return latin.getField("DEFAULT").get(null)
+        } catch (e: Exception) {
+            // fall through to constructor / builder
+        }
+        try {
+            return latin.getDeclaredConstructor().newInstance()
+        } catch (e: Exception) {
+            val builder = latin.getMethod("builder").invoke(null)
+            return builder.javaClass.getMethod("build").invoke(builder)
+        }
+    }
+    val options = optionsInstance()
+    val textRecognition = Class.forName("com.google.mlkit.vision.text.TextRecognition")
+    val method = textRecognition.methods.first {
+        it.name == "getClient" && it.parameterCount == 1 &&
+            it.parameterTypes[0].isAssignableFrom(options.javaClass)
+    }
+    @Suppress("UNCHECKED_CAST")
+    return method.invoke(null, options) as com.google.mlkit.vision.text.TextRecognizer
+}
+
 private fun readCoordsFromImage(context: Context, uri: Uri): String? {
-    val recognizer = TextRecognition.getClient(LatinTextRecognizerOptions.Builder().build())
+    val recognizer = defaultTextRecognizer()
     try {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         context.contentResolver.openInputStream(uri)?.use {
@@ -478,6 +505,9 @@ private fun BirthInputScreen(
         message = "${context.getString(R.string.coords_filled)}: " +
             "${CoordinateParser.format(place.lat)}, ${CoordinateParser.format(place.lon)} · $placeLabel"
     }
+
+    var profiles by remember { mutableStateOf(store.load()) }
+    var busy by remember { mutableStateOf(false) }
 
     fun applyPasted(raw: String) {
         val trimmed = raw.trim()
@@ -711,9 +741,6 @@ private fun BirthInputScreen(
             }
         }
     }
-    var profiles by remember { mutableStateOf(store.load()) }
-    var busy by remember { mutableStateOf(false) }
-
         // Google Maps paste/share: coordinates fill the boxes above.
         Text(
             stringResource(R.string.paste_coords_hint),
