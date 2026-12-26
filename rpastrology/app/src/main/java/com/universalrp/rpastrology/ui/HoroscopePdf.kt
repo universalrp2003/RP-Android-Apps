@@ -2,7 +2,6 @@ package com.universalrp.rpastrology.ui
 
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.content.ComponentActivity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
@@ -12,12 +11,13 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.text.StaticLayout
+import androidx.activity.ComponentActivity
 import androidx.core.content.FileProvider
 import com.universalrp.rpastrology.engine.AstroMath
 import com.universalrp.rpastrology.engine.BirthInput
 import com.universalrp.rpastrology.engine.ChartResult
 import com.universalrp.rpastrology.engine.CoordinateParser
-import com.universalrp.rpastrology.kp.ChartProfile
+import com.universalrp.rpastrology.engine.ChartProfile
 import com.universalrp.rpastrology.kp.Names
 import com.universalrp.rpastrology.kp.Nakshatra
 import com.universalrp.rpastrology.kp.PanchangamEngine
@@ -159,7 +159,7 @@ private class PdfWriter {
 
     fun note(text: String) {
         val width = (pageW - 2 * margin).toInt()
-        val layout = StaticLayout.Builder.obtain(text, 0, text.length, smallPaint, width)
+        val layout = StaticLayout.Builder.obtain(text, 0, text.length, android.text.TextPaint(smallPaint), width)
             .build()
         ensure(layout.height.toFloat() + 10f)
         val c = canvas ?: return
