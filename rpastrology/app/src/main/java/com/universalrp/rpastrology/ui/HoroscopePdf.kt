@@ -520,16 +520,16 @@ fun createHoroscopePdf(
         w.section(L(tamil, "Vimshottari Dasha", "விம்சோத்தரி தசா"))
         w.tableHeader(
             listOf(
-                cGraha to L(tamil, "Lord", "அதிபதி"),
-                cSign to L(tamil, "From", "தொடக்கம்"),
+                48f to L(tamil, "Lord", "அதிபதி"),
+                176f to L(tamil, "From", "தொடக்கம்"),
                 356f to L(tamil, "To", "முடிவு")
             )
         )
         periods.forEachIndexed { i, per ->
             w.tableRow(
                 listOf(
-                    cGraha to per.lord.name(tamil),
-                    cSign to formatInstant(per.start, zone, tamil),
+                    48f to per.lord.name(tamil),
+                    176f to formatInstant(per.start, zone, tamil),
                     356f to formatInstant(per.end, zone, tamil)
                 ),
                 zebra = i % 2 == 1

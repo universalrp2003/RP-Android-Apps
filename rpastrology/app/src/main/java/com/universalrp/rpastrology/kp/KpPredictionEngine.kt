@@ -1234,7 +1234,7 @@ object KpPredictionEngine {
                 val guidanceTa = if (favorable) {
                     "${bd.lord.name(true)} புக்தி (${md.lord.name(true)} மகாதசையில்) பாவங்கள் " +
                         "${housesText(houses)}ஐத் தூண்டுகிறது — சாதக காலம்" +
-                        if (favDomains.isNotEmpty()) " ($domTa விஷயங்களுக்கு)" else "" +
+                        (if (favDomains.isNotEmpty()) " ($domTa விஷயங்களுக்கு)" else "") +
                         ". இக்காலத்தில் வாய்ப்புகளைப் பயன்படுத்தவும்."
                 } else {
                     "${bd.lord.name(true)} புக்தி (${md.lord.name(true)} மகாதசையில்) பாவங்கள் " +
