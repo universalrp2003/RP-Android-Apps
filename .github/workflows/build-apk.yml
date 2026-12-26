@@ -41,6 +41,7 @@ on:
       - "secretmessage/**"
       - "smsguard/**"
       - "tamilanstore/**"
+      - "rpastrology/**"
       - "tamilkeyboard/**"
       - "tvguard/**"
       - "vasanthi/**"

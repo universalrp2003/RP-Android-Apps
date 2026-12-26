@@ -50,6 +50,7 @@ of confusion when running commands.
 | `:voiceengine` | `voiceengine/` | `com.universalrp.voiceengine` | RP Voice Engine |
 | `:speechengine` | `speechengine/` | `com.universalrp.speechengine` | RP Speech Recognition Engine |
 | `:tamilkeyboard` | `tamilkeyboard/app/` | `com.universalrp.tamilkeyboard.experimental` | Tamilan Keyboard |
+| `:rpastrology` | `rpastrology/app/` | `com.universalrp.rpastrology` | RP Astrology |
 | `:secretmessage` | `secretmessage/product/` | `com.rpideas.secretmessage.preview` | Secret Message (local preview only) |
 
 The published Secret Message app is built from `secretmessage/wifi-test/`, which is **not** a

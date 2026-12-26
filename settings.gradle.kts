@@ -62,6 +62,10 @@ project(":filemanager").projectDir = file("filemanager/app")
 include(":tamilkeyboard")
 project(":tamilkeyboard").projectDir = file("tamilkeyboard/app")
 
+// Offline KP/stellar astrology (Swiss Ephemeris via NDK); preview candidate, no publication integration yet.
+include(":rpastrology")
+project(":rpastrology").projectDir = file("rpastrology/app")
+
 include(":smartgallery")
 project(":smartgallery").projectDir = file("smartgallery/app")
 include(":voiceengine")

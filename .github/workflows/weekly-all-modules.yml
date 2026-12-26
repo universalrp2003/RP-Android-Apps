@@ -105,6 +105,7 @@ jobs:
             :cleaner:testReleaseUnitTest :cleaner:assembleDebug \
             :equalizer:testDebugUnitTest :equalizer:assembleDebug \
             :radio:testDebugUnitTest :radio:assembleDebug \
+            :rpastrology:testDebugUnitTest :rpastrology:assembleDebug \
             :vocalremover:testDebugUnitTest :vocalremover:assembleDebug \
             :secretmessage:testDebugUnitTest :secretmessage:assembleDebug \
             :oorarivippu:testReleaseUnitTest :oorarivippu:assembleDebug \

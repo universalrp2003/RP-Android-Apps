@@ -1,0 +1,72 @@
+package com.universalrp.rpastrology.kp
+
+/**
+ * Bilingual (English / Tamil) names for grahas, signs and nakshatras.
+ * These are data, not UI strings: the UI picks the language from app state.
+ */
+enum class Graha(val en: String, val ta: String, val shortEn: String, val shortTa: String) {
+    SUN("Sun", "சூரியன்", "Su", "சூ"),
+    MOON("Moon", "சந்திரன்", "Mo", "சந்"),
+    MARS("Mars", "செவ்வாய்", "Ma", "செவ்"),
+    MERCURY("Mercury", "புதன்", "Me", "புத"),
+    JUPITER("Jupiter", "குரு", "Ju", "குரு"),
+    VENUS("Venus", "சுக்கிரன்", "Ve", "சுக்"),
+    SATURN("Saturn", "சனி", "Sa", "சனி"),
+    RAHU("Rahu", "ராகு", "Ra", "ரா"),
+    KETU("Ketu", "கேது", "Ke", "கே"),
+    URANUS("Uranus", "யுரேனஸ்", "Ur", "யூ"),
+    NEPTUNE("Neptune", "நெப்டியூன்", "Ne", "நெப்"),
+    PLUTO("Pluto", "புளூட்டோ", "Pl", "புளு");
+
+    fun name(tamil: Boolean): String = if (tamil) ta else en
+    fun short(tamil: Boolean): String = if (tamil) shortTa else shortEn
+}
+
+/** Vimshottari sequence starting at Ketu. */
+val VIMSHOTTARI_ORDER: List<Graha> = listOf(
+    Graha.KETU, Graha.VENUS, Graha.SUN, Graha.MOON, Graha.MARS,
+    Graha.RAHU, Graha.JUPITER, Graha.SATURN, Graha.MERCURY
+)
+
+/** Dasha lengths in years; the Vimshottari cycle totals 120. */
+val DASHA_YEARS: Map<Graha, Int> = mapOf(
+    Graha.KETU to 7, Graha.VENUS to 20, Graha.SUN to 6, Graha.MOON to 10,
+    Graha.MARS to 7, Graha.RAHU to 18, Graha.JUPITER to 16,
+    Graha.SATURN to 19, Graha.MERCURY to 17
+)
+
+object Names {
+    val SIGNS_EN = listOf(
+        "Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo",
+        "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"
+    )
+    val SIGNS_TA = listOf(
+        "மேஷம்", "ரிஷபம்", "மிதுனம்", "கடகம்", "சிம்மம்", "கன்னி",
+        "துலாம்", "விருச்சிகம்", "தனுசு", "மகரம்", "கும்பம்", "மீனம்"
+    )
+
+    val STARS_EN = listOf(
+        "Ashwini", "Bharani", "Krittika", "Rohini", "Mrigashira", "Ardra",
+        "Punarvasu", "Pushya", "Ashlesha", "Magha", "Purva Phalguni",
+        "Uttara Phalguni", "Hasta", "Chitra", "Swati", "Vishakha", "Anuradha",
+        "Jyeshtha", "Mula", "Purva Ashadha", "Uttara Ashadha", "Shravana",
+        "Dhanishta", "Shatabhisha", "Purva Bhadrapada", "Uttara Bhadrapada", "Revati"
+    )
+    val STARS_TA = listOf(
+        "அஸ்வினி", "பரணி", "கார்த்திகை", "ரோகிணி", "மிருகசீரிடம்", "திருவாதிரை",
+        "புனர்பூசம்", "பூசம்", "ஆயில்யம்", "மகம்", "பூரம்", "உத்திரம்",
+        "அஸ்தம்", "சித்திரை", "சுவாதி", "விசாகம்", "அனுஷம்", "கேட்டை",
+        "மூலம்", "பூராடம்", "உத்திராடம்", "திருவோணம்", "அவிட்டம்", "சதயம்",
+        "பூரட்டாதி", "உத்திரட்டாதி", "ரேவதி"
+    )
+
+    fun sign(index: Int, tamil: Boolean): String = if (tamil) SIGNS_TA[index] else SIGNS_EN[index]
+    fun star(index: Int, tamil: Boolean): String = if (tamil) STARS_TA[index] else STARS_EN[index]
+
+    /** Sign lords: Mars, Venus, Mercury, Moon, Sun, Mercury, Venus, Mars,
+     *  Jupiter, Saturn, Saturn, Jupiter. */
+    val SIGN_LORDS: List<Graha> = listOf(
+        Graha.MARS, Graha.VENUS, Graha.MERCURY, Graha.MOON, Graha.SUN, Graha.MERCURY,
+        Graha.VENUS, Graha.MARS, Graha.JUPITER, Graha.SATURN, Graha.SATURN, Graha.JUPITER
+    )
+}
