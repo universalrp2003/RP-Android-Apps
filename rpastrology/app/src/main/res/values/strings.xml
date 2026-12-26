@@ -204,4 +204,6 @@
     <string name="dasha_expand_hint">Tap any period to expand its sub-periods</string>
     <string name="seconds_label">Seconds</string>
     <string name="home_hora">Hora Chart</string>
+    <string name="attach_screenshot">Attach screenshot — read coordinates</string>
+    <string name="screenshot_no_coords">No coordinates found in that image. Try a clear crop showing the numbers, or paste the text instead.</string>
 </resources>

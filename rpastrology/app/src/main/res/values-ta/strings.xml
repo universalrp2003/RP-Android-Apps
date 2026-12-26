@@ -204,4 +204,6 @@
     <string name="dasha_expand_hint">உட்பிரிவுகளைக் காண எந்தக் காலத்தையும் தட்டவும்</string>
     <string name="seconds_label">வினாடிகள்</string>
     <string name="home_hora">ஹோரா ஜாதகம்</string>
+    <string name="attach_screenshot">ஸ்கிரீன்ஷாட்டை இணைக்கவும் — எண்களைப் படிக்கவும்</string>
+    <string name="screenshot_no_coords">அந்த படத்தில் எண்கள் கிடைக்கவில்லை. எண்கள் தெரியும் தெளிவான பகுதியை வெட்டி இணைக்கவும், அல்லது உரையை ஒட்டவும்.</string>
 </resources>

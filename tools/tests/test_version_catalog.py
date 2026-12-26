@@ -56,6 +56,7 @@ MIGRATED_MODULES = {
     "announcer": ROOT / "announcer/build.gradle.kts",
     "speechengine": ROOT / "speechengine/build.gradle.kts",
     "shared": ROOT / "shared/build.gradle.kts",
+    "rpastrology": ROOT / "rpastrology/app/build.gradle.kts",
 }
 
 # The exact literal coordinates allowed in migrated files, pinned so the set

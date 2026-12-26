@@ -451,8 +451,9 @@ fun sharePdfFile(context: Context, subject: String, file: File, fallbackText: St
 
 /** One app page (tab) that can be exported as its own PDF. */
 enum class PdfPage(val en: String, val ta: String) {
-    PORUTHAM("Porutham Match", "பொருத்தம்"),
-    HORA("Hora Chart", "ஹோரா கட்டம்"),
+    // Order = all-pages PDF order, mirroring the result tabs:
+    // Details first, Prediction near the end, Porutham last.
+    // (Hora is a home-page tool now; its PDF page stays, second-to-last.)
     DETAILS("Details & Panchangam", "விவரங்கள் & பஞ்சாங்கம்"),
     KUNDALI("Kundali & Graha Positions", "குண்டலி & கிரக நிலைகள்"),
     BHAVA("Bhava Chart (Cusps)", "பாவ கட்டம் (முனைகள்)"),
@@ -464,7 +465,9 @@ enum class PdfPage(val en: String, val ta: String) {
     TARABALAM("Tarabalam", "தாராபலம்"),
     ASHTAKAVARGA("Ashtakavarga", "அஷ்டகவர்கம்"),
     SHADBALA("Shadbala & Bhava Bala", "ஷட்பலம் & பாவ பலம்"),
-    PREDICTION("Prediction (KP)", "பலன் (KP)");
+    PREDICTION("Prediction (KP)", "பலன் (KP)"),
+    HORA("Hora Chart", "ஹோரா கட்டம்"),
+    PORUTHAM("Porutham Match", "பொருத்தம்");
 
     fun title(tamil: Boolean): String = if (tamil) ta else en
 }

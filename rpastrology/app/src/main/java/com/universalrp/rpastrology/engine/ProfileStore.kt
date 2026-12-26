@@ -3,6 +3,8 @@ package com.universalrp.rpastrology.engine
 import android.content.Context
 import java.io.File
 import java.time.LocalDate
+import com.universalrp.rpastrology.kp.Place
+import com.universalrp.rpastrology.kp.PlaceAtlas
 
 /**
  * One saved chart profile (Phase 3 quick record): everything needed to
@@ -284,6 +286,39 @@ object AppPrefs {
 
     fun setDark(context: Context, value: Boolean) {
         prefs(context).edit().putBoolean("dark", value).apply()
+    }
+
+    // Frequently used places (owner request): most recently picked first,
+    // so the shortcut chips always reflect real usage. Stored as
+    // tab-separated nameEn/nameTa/lat/lon/zoneId lines, capped at 10.
+    fun frequentPlaces(context: Context): List<Place> {
+        val raw = prefs(context).getString("frequent_places", null)
+        if (raw.isNullOrBlank()) {
+            return listOf("Pallapatti", "Dindigul", "Tiruchirappalli", "Chennai", "Madurai", "Coimbatore")
+                .mapNotNull { PlaceAtlas.byNameEn(it) }
+        }
+        return raw.lines().mapNotNull { line ->
+            val p = line.split("\t")
+            if (p.size != 5) null else {
+                val lat = p[2].toDoubleOrNull()
+                val lon = p[3].toDoubleOrNull()
+                if (lat == null || lon == null) null else Place(p[0], p[1], lat, lon, p[4])
+            }
+        }
+    }
+
+    fun recordFrequent(context: Context, place: Place) {
+        val rest = frequentPlaces(context).filter {
+            !(it.nameEn == place.nameEn && it.lat == place.lat && it.lon == place.lon)
+        }
+        val updated = (listOf(place) + rest).take(10)
+        prefs(context).edit().putString(
+            "frequent_places",
+            updated.joinToString("\n") {
+                listOf(it.nameEn, it.nameTa, it.lat.toString(), it.lon.toString(), it.zoneId)
+                    .joinToString("\t")
+            }
+        ).apply()
     }
 
     data class PoruthamPerson(

@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -119,6 +120,14 @@ internal fun formatDateTime(instant: Instant, zone: ZoneId, tamil: Boolean): Str
     return df.format(instant.atZone(zone))
 }
 
+/** Clock time only (hh:mm:ss AM/PM) for compact hora rows. */
+internal fun formatTimeOnly(instant: Instant, zone: ZoneId, tamil: Boolean): String {
+    val df = DateTimeFormatter.ofPattern(
+        "hh:mm:ss a", Locale(if (tamil) "ta" else "en")
+    )
+    return df.format(instant.atZone(zone))
+}
+
 @Composable
 private fun PlaceSearchField(
     query: String,
@@ -127,6 +136,27 @@ private fun PlaceSearchField(
     extendedTick: Int,
     onPick: (Place) -> Unit
 ) {
+    val context = LocalContext.current
+    var freqTick by remember { mutableStateOf(0) }
+    val frequent = remember(freqTick) { AppPrefs.frequentPlaces(context) }
+    if (query.isBlank() && frequent.isNotEmpty()) {
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            frequent.forEach { place ->
+                FilterChip(
+                    selected = false,
+                    onClick = {
+                        AppPrefs.recordFrequent(context, place)
+                        freqTick++
+                        onPick(place)
+                    },
+                    label = { Text(place.name(tamil)) }
+                )
+            }
+        }
+    }
     TextField(
         value = query,
         onValueChange = onQuery,
@@ -141,7 +171,11 @@ private fun PlaceSearchField(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(6.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
-                    .clickable { onPick(place) }
+                    .clickable {
+                        AppPrefs.recordFrequent(context, place)
+                        freqTick++
+                        onPick(place)
+                    }
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -745,34 +779,83 @@ fun HoraScreen(tamil: Boolean, onBack: () -> Unit) {
             val now = Instant.now()
             val isToday = date == LocalDate.now(d.zone)
             SectionHeader(stringResource(R.string.tab_hora))
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                Text(
+                    stringResource(R.string.weekday) + ": " +
+                        "${weekdayAtSunrise.getDisplayName(TextStyle.FULL, loc)} · " +
+                        "${date.dayOfMonth}-${date.monthValue}-${date.year}",
+                    Modifier.weight(1f),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                Text(
+                    stringResource(R.string.sunrise) + ": ",
+                    Modifier.weight(1f),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    formatTimeOnly(sunrise, d.zone, tamil),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                Text(
+                    stringResource(R.string.sunset) + ": ",
+                    Modifier.weight(1f),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    formatTimeOnly(sunset, d.zone, tamil),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
             slots.forEach { slot ->
                 val isNow = isToday && !now.isBefore(slot.start) && now.isBefore(slot.end)
-                Row(
-                    Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Card(
+                    Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (isNow) Color(0xFFFFE0B2)
+                        else MaterialTheme.colorScheme.surface
+                    )
                 ) {
-                    Text(
-                        "${slot.index + 1}.",
-                        fontSize = 13.sp,
-                        color = if (isNow) Color(0xFFFF5722)
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = if (isNow) FontWeight.Bold else FontWeight.Normal
-                    )
-                    Text(
-                        slot.lord.name(tamil),
-                        Modifier.weight(1f).padding(start = 8.dp),
-                        fontSize = 14.sp,
-                        fontWeight = if (isNow) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isNow) Color(0xFFFF5722)
-                        else MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        "${formatDateTime(slot.start, d.zone, tamil)} – ${formatDateTime(slot.end, d.zone, tamil)}",
-                        fontSize = 12.sp,
-                        color = if (isNow) Color(0xFFFF5722)
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = if (isNow) FontWeight.Bold else FontWeight.Normal
-                    )
+                    Row(
+                        Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "${slot.index + 1}.",
+                            Modifier.width(30.dp),
+                            fontSize = 13.sp,
+                            color = if (isNow) Color(0xFFFF5722)
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = if (isNow) FontWeight.Bold else FontWeight.Normal
+                        )
+                        Text(
+                            slot.lord.name(tamil),
+                            Modifier.weight(1f),
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            fontWeight = if (isNow) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isNow) Color(0xFFFF5722)
+                            else MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            "${formatTimeOnly(slot.start, d.zone, tamil)} – ${formatTimeOnly(slot.end, d.zone, tamil)}",
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            color = if (isNow) Color(0xFFFF5722)
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = if (isNow) FontWeight.Bold else FontWeight.Normal
+                        )
+                    }
                 }
             }
         }
