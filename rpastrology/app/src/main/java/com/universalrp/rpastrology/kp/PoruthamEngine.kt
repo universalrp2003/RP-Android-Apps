@@ -439,4 +439,112 @@ object PoruthamEngine {
             rel6812Female = subLordsOf(female, setOf(6, 8, 12))
         )
     }
+
+    // ------------------------------------------------------------------
+    // KP Porutham upgrade (owner 0.7.0): deciding-cusp Sub-Lords of
+    // both charts, Punarpu (Guru-Mangala) dosha, 5-year dasha sync.
+    // ------------------------------------------------------------------
+
+    data class KpReport(
+        val maleCsl7: Graha,
+        val femaleCsl7: Graha,
+        val maleCsl5: Graha,
+        val femaleCsl5: Graha,
+        val maleCsl11: Graha,
+        val femaleCsl11: Graha,
+        val punarpuMale: Boolean,
+        val punarpuFemale: Boolean,
+        val syncWindowsEn: List<String>,
+        val syncWindowsTa: List<String>,
+        val verdictEn: String,
+        val verdictTa: String
+    )
+
+    private fun cslOf(
+        r: com.universalrp.rpastrology.engine.ChartResult, house: Int
+    ): Graha = SubLordTable.subLordOf(r.cuspsSidereal[house - 1]).lord
+
+    private fun punarpu(r: com.universalrp.rpastrology.engine.ChartResult): Boolean {
+        val mars = r.planet(Graha.MARS).siderealLon
+        val jup = r.planet(Graha.JUPITER).siderealLon
+        if (Nakshatra.signIndexOf(mars) == Nakshatra.signIndexOf(jup)) return true
+        val hit = KpAspectEngine.between(mars, jup) ?: return false
+        return hit.def.key in setOf("trin", "oppn") // Jupiter 5th/7th/9th aspect on Mars
+    }
+
+    private fun marriageAlignedYears(
+        r: com.universalrp.rpastrology.engine.ChartResult,
+        settings: com.universalrp.rpastrology.engine.AstrologySettings,
+        from: java.time.Instant
+    ): Set<Int> {
+        val sigByPlanet = HashMap<Graha, MutableSet<Int>>()
+        for (hs in KpSignificatorEngine.houseSignificators(r)) {
+            for (g in hs.levelA + hs.levelB + hs.levelC + hs.levelD) {
+                sigByPlanet.getOrPut(g) { mutableSetOf() }.add(hs.house)
+            }
+        }
+        val birth = r.input.localDateTime.atZone(r.input.zoneId).toInstant()
+        val years = mutableSetOf<Int>()
+        var cursor = from
+        val end = from.plusSeconds((365L * 5 * 86400L))
+        while (cursor.isBefore(end)) {
+            val chain = Vimshottari.runningChain(
+                birth, r.moon.siderealLon, cursor, levels = 3, yearDays = settings.yearDays
+            )
+            val sig = chain.flatMap { sigByPlanet[it.lord].orEmpty() }.toSet()
+            if (sig.intersect(setOf(2, 7, 11)).size >= 2) {
+                years += cursor.atZone(r.input.zoneId).year
+            }
+            cursor = cursor.plusSeconds(30L * 86400L)
+        }
+        return years
+    }
+
+    fun kpReport(
+        male: com.universalrp.rpastrology.engine.ChartResult,
+        female: com.universalrp.rpastrology.engine.ChartResult,
+        settings: com.universalrp.rpastrology.engine.AstrologySettings =
+            com.universalrp.rpastrology.engine.AstrologySettings.DEFAULT
+    ): KpReport {
+        val punMale = punarpu(male)
+        val punFemale = punarpu(female)
+        val now = java.time.Instant.now()
+        val maleYears = marriageAlignedYears(male, settings, now)
+        val femaleYears = marriageAlignedYears(female, settings, now)
+        val bothYears = maleYears.intersect(femaleYears).sorted()
+        val punTextEn = when {
+            punMale && punFemale -> "Punarpu (Guru-Mangala) dosha is present in BOTH charts."
+            punMale -> "Punarpu dosha is present in the male chart only."
+            punFemale -> "Punarpu dosha is present in the female chart only."
+            else -> "No Punarpu dosha in either chart."
+        }
+        val punTextTa = when {
+            punMale && punFemale -> "புனர்பூ தோஷம் இரு ஜாதகங்களிலும் உள்ளது."
+            punMale -> "புனர்பூ தோஷம் ஆண் ஜாதகத்தில் மட்டும் உள்ளது."
+            punFemale -> "புனர்பூ தோஷம் பெண் ஜாதகத்தில் மட்டும் உள்ளது."
+            else -> "இரு ஜாதகங்களிலும் புனர்பூ தோஷம் இல்லை."
+        }
+        val syncEn = if (bothYears.isEmpty())
+            "No strongly synchronised marriage-dasha year in the next 5 years."
+        else
+            "Both dashas favour marriage in: " + bothYears.joinToString(", ")
+        val syncTa = if (bothYears.isEmpty())
+            "அடுத்த 5 ஆண்டுகளில் இரு தசைகளும் வலுவாகப் பொருந்தும் ஆண்டு இல்லை."
+        else
+            "இரு தசைகளும் திருமணத்திற்குச் சாதகமான ஆண்டுகள்: " + bothYears.joinToString(", ")
+        return KpReport(
+            maleCsl7 = cslOf(male, 7),
+            femaleCsl7 = cslOf(female, 7),
+            maleCsl5 = cslOf(male, 5),
+            femaleCsl5 = cslOf(female, 5),
+            maleCsl11 = cslOf(male, 11),
+            femaleCsl11 = cslOf(female, 11),
+            punarpuMale = punMale,
+            punarpuFemale = punFemale,
+            syncWindowsEn = bothYears.map { it.toString() },
+            syncWindowsTa = bothYears.map { it.toString() },
+            verdictEn = "$punTextEn $syncEn",
+            verdictTa = "$punTextTa $syncTa"
+        )
+    }
 }

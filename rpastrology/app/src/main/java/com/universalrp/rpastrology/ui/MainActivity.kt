@@ -66,6 +66,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.universalrp.rpastrology.R
 import com.universalrp.rpastrology.engine.AppPrefs
+import com.universalrp.rpastrology.engine.AstrologySettings
+import com.universalrp.rpastrology.engine.SignificatorView
 import com.universalrp.rpastrology.engine.AstroMath
 import com.universalrp.rpastrology.engine.BirthInput
 import com.universalrp.rpastrology.engine.ChartEngine
@@ -82,6 +84,8 @@ import com.universalrp.rpastrology.kp.Names
 import com.universalrp.rpastrology.kp.Place
 import com.universalrp.rpastrology.kp.PlaceAtlas
 import com.universalrp.rpastrology.kp.Vimshottari
+import com.universalrp.rpastrology.kp.AiPromptExporter
+import com.universalrp.rpastrology.kp.BtrEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -180,6 +184,7 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
     var tamil by remember { mutableStateOf(AppPrefs.tamil(baseContext)) }
     var darkScheme by remember { mutableStateOf(AppPrefs.dark(baseContext)) }
     var result by remember { mutableStateOf<ChartResult?>(null) }
+    var settings by remember { mutableStateOf(AstrologySettings.load(baseContext)) }
     var homeScreen by remember { mutableStateOf<String?>(null) }
     // 0.5.0: the live 3D sky is the first launch screen (unless the app
     // was opened from a Maps share, which lands straight on the form).
@@ -226,6 +231,9 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                                         AppPrefs.setDark(baseContext, darkScheme)
                                     }) {
                                         Text(if (darkScheme) "☀" else "🌙")
+                                    }
+                                    TextButton(onClick = { homeScreen = "settings" }) {
+                                        Text("\u2699", fontSize = 17.sp)
                                     }
                                     TextButton(onClick = {
                                         tamil = false
@@ -287,6 +295,21 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                                 tamil = tamil,
                                 onBack = { homeScreen = null }
                             )
+                            "settings" -> SettingsScreen(
+                                tamil = tamil,
+                                initialSettings = settings,
+                                onSave = { updated ->
+                                    settings = updated
+                                    AstrologySettings.save(baseContext, updated)
+                                    Toast.makeText(baseContext, baseContext.getString(R.string.settings_saved_toast), Toast.LENGTH_SHORT).show()
+                                },
+                                onBack = { homeScreen = null }
+                            )
+                            "muhurtham" -> MuhurthamScreen(
+                                tamil = tamil,
+                                settings = settings,
+                                onBack = { homeScreen = null }
+                            )
                             else -> BirthInputScreen(
                                 tamil = tamil,
                                 sharedText = sharedText,
@@ -295,6 +318,7 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                                 onOpenPanchangam = { homeScreen = "panchangam" },
                                 onOpenPorutham = { homeScreen = "porutham" },
                                 onOpenHora = { homeScreen = "hora" },
+                                onOpenMuhurtham = { homeScreen = "muhurtham" },
                                 onOpenSky = { showSky = true }
                             )
                         }
@@ -303,6 +327,7 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                             result = current,
                             tamil = tamil,
                             dark = darkScheme,
+                            settings = settings,
                             onBack = { result = null }
                         )
                     }
@@ -399,11 +424,48 @@ private fun BirthInputScreen(
     onOpenPanchangam: () -> Unit = {},
     onOpenPorutham: () -> Unit = {},
     onOpenHora: () -> Unit = {},
+    onOpenMuhurtham: () -> Unit = {},
     onOpenSky: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val store = remember { ProfileStore(context) }
+    var pendingImportTick by remember { mutableStateOf(0) }
+    val exportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                val text = ProfileJson.encodeBackup(
+                    store.load(),
+                    AstrologySettings.load(context)
+                )
+                context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+                Toast.makeText(context, context.getString(R.string.json_exported_toast), Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    val importLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val text = runCatching {
+                context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+            }.getOrNull()
+            val decoded = text?.let { runCatching { ProfileJson.decodeBackup(it) }.getOrNull() }
+            if (decoded == null) {
+                Toast.makeText(context, context.getString(R.string.json_import_failed), Toast.LENGTH_LONG).show()
+            } else {
+                val (importedProfiles, importedSettings) = decoded
+                val existingIds = store.load().map { it.id }.toSet()
+                val merged = store.load() + importedProfiles.filter { it.id !in existingIds }
+                store.saveAll(merged)
+                AstrologySettings.save(context, importedSettings)
+                profiles = merged
+                Toast.makeText(context, context.getString(R.string.json_imported_toast), Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     val last = remember { AppPrefs.lastInput(context) }
 
     // Prefilled with a verification chart (Ramesh Prathap, 13-Aug-1981
@@ -547,6 +609,10 @@ private fun BirthInputScreen(
             }
             OutlinedButton(onClick = onOpenHora, modifier = Modifier.weight(1f)) {
                 Text(stringResource(R.string.home_hora))
+            }
+
+            OutlinedButton(onClick = onOpenMuhurtham, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.nav_muhurtham))
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -817,7 +883,10 @@ private fun BirthInputScreen(
                             latitudeDeg = lat,
                             longitudeDeg = lon
                         )
-                        val res = withContext(Dispatchers.IO) { ChartEngine.calculate(context, input) }
+                        val activeSettings = AstrologySettings.load(context)
+                        val res = withContext(Dispatchers.IO) {
+                            ChartEngine.calculate(context, input, activeSettings)
+                        }
                         busy = false
                         onCalculated(res)
                     } catch (e: UnsatisfiedLinkError) {
@@ -884,6 +953,21 @@ private fun BirthInputScreen(
                 enabled = profiles.isNotEmpty()
             ) {
                 Text(stringResource(R.string.export_backup))
+            }
+        }
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FilledTonalButton(
+                onClick = { exportLauncher.launch("rp-astrology-backup.json") },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(stringResource(R.string.json_export))
+            }
+            FilledTonalButton(
+                onClick = { importLauncher.launch(arrayOf("application/json", "text/plain")) },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(stringResource(R.string.json_import))
             }
         }
 
@@ -986,13 +1070,26 @@ private fun MetaRow(label: String, value: String) {
 
 @Composable
 private fun ChartResultScreen(
-    result: ChartResult,
+    initialResult: ChartResult,
     tamil: Boolean,
     dark: Boolean,
+    settings: AstrologySettings = AstrologySettings.DEFAULT,
     onBack: () -> Unit
 ) {
+    var result by remember(initialResult) { mutableStateOf(initialResult) }
     val context = LocalContext.current
-    var tab by remember { mutableStateOf(0) }
+    var tab by remember {
+        mutableStateOf(
+            when (settings.significatorView) {
+                SignificatorView.KP_AD -> 6
+                SignificatorView.BASKARAN -> 7
+                SignificatorView.DEVARAJ -> 3
+                SignificatorView.WEBJYOTISHI_AE -> 6
+            }.coerceIn(0, 12)
+        )
+    }
+    var showSnapshot by remember { mutableStateOf(false) }
+    var showAskAi by remember { mutableStateOf(false) }
     var poruthamStar by remember { mutableStateOf(-1) }
     var poruthamSign by remember { mutableStateOf(-1) }
     val scope = rememberCoroutineScope()
@@ -1002,7 +1099,7 @@ private fun ChartResultScreen(
     // longer result tabs — both live on the home page (tiles + their own
     // windows, where male/female details are entered). Values are
     // original tab indices.
-    val tabOrder = listOf(0, 1, 2, 3, 4, 5, 6, 7, 9, 11, 12, 8)
+    val tabOrder = listOf(0, 1, 2, 3, 4, 5, 6, 7, 9, 11, 12, 8, 14)
     val tabLabels = listOf(
         stringResource(R.string.tab_details),
         stringResource(R.string.tab_kundali),
@@ -1017,7 +1114,8 @@ private fun ChartResultScreen(
         stringResource(R.string.tab_hora),
         stringResource(R.string.tab_ashtakavarga),
         stringResource(R.string.tab_shadbala),
-        stringResource(R.string.tab_porutham)
+        stringResource(R.string.tab_porutham),
+        stringResource(R.string.btr_title)
     )
 
     val input = result.input
@@ -1115,6 +1213,9 @@ private fun ChartResultScreen(
             TextButton(onClick = { shareAllPages() }) {
                 Text(stringResource(R.string.share_all_short))
             }
+            TextButton(onClick = { showAskAi = true }) {
+                Text(stringResource(R.string.ask_ai))
+            }
         }
 
         ScrollableTabRow(
@@ -1179,6 +1280,19 @@ private fun ChartResultScreen(
                     }
                     SectionHeader(stringResource(R.string.panchangam_title))
                     PanchangamSection(result, tamil)
+                    SectionHeader(stringResource(R.string.monthly_good_days))
+                    MonthlyGoodDaysSection(
+                        tamil = tamil,
+                        settings = settings,
+                        place = Place(
+                            nameEn = input.name.ifBlank { "Birth place" },
+                            nameTa = input.name.ifBlank { "பிறப்பிடம்" },
+                            lat = input.latitudeDeg,
+                            lon = input.longitudeDeg,
+                            zoneId = input.zoneId.id
+                        ),
+                        native = result
+                    )
                 }
                 1 -> {
                     SectionHeader(stringResource(R.string.rashi_chart))
@@ -1200,7 +1314,13 @@ private fun ChartResultScreen(
                 }
                 4 -> {
                     SectionHeader(stringResource(R.string.dasha))
-                    DashaSection(result, tamil)
+                    DashaSection(result, tamil, settings)
+                    OutlinedButton(
+                        onClick = { showSnapshot = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.check_any_date))
+                    }
                 }
                 5 -> {
                     SectionHeader(stringResource(R.string.tab_transit))
@@ -1230,6 +1350,15 @@ private fun ChartResultScreen(
                     SectionHeader(stringResource(R.string.tab_shadbala))
                     ShadbalaSection(result, tamil)
                 }
+                14 -> {
+                    SectionHeader(stringResource(R.string.btr_title))
+                    BtrScreen(
+                        result = result,
+                        tamil = tamil,
+                        settings = settings,
+                        onRecalculate = { newResult -> result = newResult }
+                    )
+                }
             }
 
             Button(onClick = { shareAllPages() }, modifier = Modifier.fillMaxWidth()) {
@@ -1245,6 +1374,13 @@ private fun ChartResultScreen(
                 Text(stringResource(R.string.save_page))
             }
 
+            OutlinedButton(
+                onClick = { showAskAi = true },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(stringResource(R.string.ask_ai))
+            }
+
             Text(
                 stringResource(R.string.about_engine),
                 style = MaterialTheme.typography.labelSmall,
@@ -1252,6 +1388,23 @@ private fun ChartResultScreen(
                 modifier = Modifier.padding(top = 8.dp)
             )
         }
+    }
+
+    if (showSnapshot) {
+        DateSnapshotSheet(
+            result = result,
+            tamil = tamil,
+            settings = settings,
+            onDismiss = { showSnapshot = false }
+        )
+    }
+    if (showAskAi) {
+        AskAiSheet(
+            result = result,
+            tamil = tamil,
+            settings = settings,
+            onDismiss = { showAskAi = false }
+        )
     }
 }
 

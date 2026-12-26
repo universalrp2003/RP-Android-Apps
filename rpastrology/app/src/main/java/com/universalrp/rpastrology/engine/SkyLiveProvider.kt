@@ -12,9 +12,15 @@ import com.universalrp.rpastrology.kp.Graha
 object SkyLiveProvider {
 
     /** Tropical positions at [jdUt] for the observer at (lat, lonEast). */
-    fun snapshot(context: Context, jdUt: Double, latitudeDeg: Double, longitudeDeg: Double): SkyProjectionEngine.SkySnapshot {
+    fun snapshot(
+        context: Context,
+        jdUt: Double,
+        latitudeDeg: Double,
+        longitudeDeg: Double,
+        ayanamsaMode: AyanamsaMode = AyanamsaMode.KP_NEW
+    ): SkyProjectionEngine.SkySnapshot {
         SwissEphBridge.ensureEphemerisFiles(context)
-        val ayanamsa = Ayanamsa.kpNewDeg(jdUt)
+        val ayanamsa = Ayanamsa.degFor(ayanamsaMode, jdUt)
         val flags = SwissEphBridge.FLAGS_TRUEPOS_SPEED
 
         fun siderealOf(tropicalLon: Double): Double =

@@ -82,6 +82,54 @@ object ProfileJson {
         return out
     }
 
+    /**
+     * Backup document (owner 0.7.0): wraps the profiles array plus the
+     * astrology settings map so one file restores everything offline.
+     * Decoding also accepts the legacy bare profiles array.
+     */
+    fun encodeBackup(profiles: List<ChartProfile>, settings: AstrologySettings): String =
+        buildString {
+            append("{\"app\":\"RP Astrology\",\"version\":1,\"profiles\":")
+            append(encode(profiles))
+            append(",\"settings\":{")
+            var first = true
+            for ((k, v) in settings.toMap()) {
+                if (!first) append(',')
+                first = false
+                append(quote(k)).append(':').append(quote(v))
+            }
+            append("}}")
+        }
+
+    fun decodeBackup(text: String): Pair<List<ChartProfile>, AstrologySettings>? {
+        val root = try {
+            JsonParser(text).parseRoot()
+        } catch (e: Exception) {
+            return null
+        }
+        return when (root) {
+            is List<*> -> decode(text) to AstrologySettings.DEFAULT
+            is Map<*, *> -> {
+                val profiles = decode(toJsonText(root["profiles"]))
+                val rawSettings = root["settings"] as? Map<*, *> ?: emptyMap<Any, Any>()
+                val settingsMap = rawSettings.entries.associate { (k, v) -> k.toString() to v.toString() }
+                profiles to AstrologySettings.fromMap(settingsMap)
+            }
+            else -> null
+        }
+    }
+
+    private fun toJsonText(value: Any?): String = when (value) {
+        null -> "null"
+        is String -> quote(value)
+        is Number, is Boolean -> value.toString()
+        is List<*> -> value.joinToString(",", "[", "]") { toJsonText(it) }
+        is Map<*, *> -> value.entries.joinToString(",", "{", "}") { (k, v) ->
+            quote(k.toString()) + ":" + toJsonText(v)
+        }
+        else -> quote(value.toString())
+    }
+
     private fun quote(value: String): String = buildString {
         append('"')
         for (c in value) {

@@ -718,9 +718,13 @@ object KpPredictionEngine {
         "LEGAL" to setOf(3, 6, 10, 11)
     )
 
-    fun predict(result: ChartResult, now: Instant = Instant.now()): PredictionReport {
+    fun predict(
+        result: ChartResult,
+        now: Instant = Instant.now(),
+        yearDays: Double = Vimshottari.DEFAULT_YEAR_DAYS
+    ): PredictionReport {
         val ctx = Ctx(result)
-        val timing = buildTiming(ctx, now)
+        val timing = buildTiming(ctx, now, yearDays)
         val domains = mutableListOf<DomainPrediction>()
 
         // ---- Marriage (7th cusp) ----
@@ -1028,8 +1032,8 @@ object KpPredictionEngine {
             domains = domains,
             timing = timing,
             lagna = lagnaPersonality(ctx),
-            current = currentReading(ctx, now, timing),
-            upcoming5y = upcoming5Years(ctx, now)
+            current = currentReading(ctx, now, timing, yearDays),
+            upcoming5y = upcoming5Years(ctx, now, yearDays)
         )
     }
 
@@ -1146,11 +1150,14 @@ object KpPredictionEngine {
         "LEGAL" to ("Legal" to "வழக்கு")
     )
 
-    private fun currentReading(ctx: Ctx, now: Instant, timing: DbasTiming?): CurrentPeriodReading? {
+    private fun currentReading(
+        ctx: Ctx, now: Instant, timing: DbasTiming?,
+        yearDays: Double = Vimshottari.DEFAULT_YEAR_DAYS
+    ): CurrentPeriodReading? {
         val t = timing ?: return null
         val result = ctx.result
         val birth = result.input.localDateTime.atZone(result.input.zoneId).toInstant()
-        val chain = Vimshottari.runningChain(birth, result.moon.siderealLon, now, levels = 3)
+        val chain = Vimshottari.runningChain(birth, result.moon.siderealLon, now, levels = 3, yearDays = yearDays)
         if (chain.size < 3) return null
         val (md, bd, ad) = chain
         val mdHouses = ctx.sigByPlanet[md.lord].orEmpty()
@@ -1214,15 +1221,18 @@ object KpPredictionEngine {
         )
     }
 
-    private fun upcoming5Years(ctx: Ctx, now: Instant): List<UpcomingPeriod> {
+    private fun upcoming5Years(
+        ctx: Ctx, now: Instant,
+        yearDays: Double = Vimshottari.DEFAULT_YEAR_DAYS
+    ): List<UpcomingPeriod> {
         val result = ctx.result
         val birth = result.input.localDateTime.atZone(result.input.zoneId).toInstant()
-        val horizon = now.plusSeconds((Vimshottari.DEFAULT_YEAR_DAYS * 5.0 * 86400.0).toLong())
+        val horizon = now.plusSeconds((yearDays * 5.0 * 86400.0).toLong())
         val out = ArrayList<UpcomingPeriod>()
-        for (md in Vimshottari.mahadashas(birth, result.moon.siderealLon, count = 14)) {
+        for (md in Vimshottari.mahadashas(birth, result.moon.siderealLon, count = 14, yearDays = yearDays)) {
             if (!md.end.isAfter(now)) continue
             if (!md.start.isBefore(horizon)) break
-            for (bd in Vimshottari.subPeriodsOf(md)) {
+            for (bd in Vimshottari.subPeriodsOf(md, yearDays)) {
                 if (!bd.end.isAfter(now)) continue
                 if (!bd.start.isBefore(horizon)) break
                 val houses = ctx.sigByPlanet[bd.lord].orEmpty()
@@ -1272,10 +1282,13 @@ object KpPredictionEngine {
     // DBAS timing
     // ------------------------------------------------------------------
 
-    private fun buildTiming(ctx: Ctx, now: Instant): DbasTiming? {
+    private fun buildTiming(
+        ctx: Ctx, now: Instant,
+        yearDays: Double = Vimshottari.DEFAULT_YEAR_DAYS
+    ): DbasTiming? {
         val result = ctx.result
         val birth = result.input.localDateTime.atZone(result.input.zoneId).toInstant()
-        val chain = Vimshottari.runningChain(birth, result.moon.siderealLon, now, levels = 3)
+        val chain = Vimshottari.runningChain(birth, result.moon.siderealLon, now, levels = 3, yearDays = yearDays)
         if (chain.size < 3) return null
         val (md, bd, ad) = chain
         val lords = listOf(md.lord, bd.lord, ad.lord)
@@ -1292,9 +1305,9 @@ object KpPredictionEngine {
         for ((key, target) in domainTargetHouses) {
             var found: Instant? = null
             if (aligns(md.lord, target)) {
-                outer@ for (candBd in Vimshottari.subPeriodsOf(md)) {
+                outer@ for (candBd in Vimshottari.subPeriodsOf(md, yearDays)) {
                     if (candBd.end <= now || !aligns(candBd.lord, target)) continue
-                    for (candAd in Vimshottari.subPeriodsOf(candBd)) {
+                    for (candAd in Vimshottari.subPeriodsOf(candBd, yearDays)) {
                         if (candAd.end <= now) continue
                         if (aligns(candAd.lord, target)) {
                             found = candAd.end

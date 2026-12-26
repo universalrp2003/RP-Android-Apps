@@ -423,6 +423,20 @@ fun PanchangamScreen(tamil: Boolean, onBack: () -> Unit) {
                 runCatching { computePanchDay(context, date, lat, lon) }.getOrNull()
             }
         } else null
+
+        SectionHeader(stringResource(R.string.monthly_good_days))
+        MonthlyGoodDaysSection(
+            tamil = tamil,
+            settings = com.universalrp.rpastrology.engine.AstrologySettings.load(context),
+            place = Place(
+                nameEn = placeName,
+                nameTa = placeName,
+                lat = latText.toDoubleOrNull() ?: 10.716667,
+                lon = lonText.toDoubleOrNull() ?: 77.883333,
+                zoneId = "Asia/Kolkata"
+            ),
+            native = null
+        )
     }
 
     val loc = Locale(if (tamil) "ta" else "en")
@@ -988,6 +1002,7 @@ private fun StellarCountRow(
         valueColor = if (favourable) MaterialTheme.colorScheme.tertiary
         else MaterialTheme.colorScheme.error
     )
+
 }
 
 @Composable
@@ -1027,6 +1042,7 @@ fun PoruthamScreen(tamil: Boolean, onBack: () -> Unit) {
     var femaleChart by remember { mutableStateOf<ChartResult?>(null) }
     var tenReport by remember { mutableStateOf<PoruthamEngine.Report?>(null) }
     var stellar by remember { mutableStateOf<PoruthamEngine.StellarReport?>(null) }
+    var kpReport by remember { mutableStateOf<PoruthamEngine.KpReport?>(null) }
 
     fun runMatch() {
         val mIn = male.toInput()
@@ -1051,6 +1067,10 @@ fun PoruthamScreen(tamil: Boolean, onBack: () -> Unit) {
                     brideSign = fc.moon.signIndex
                 )
                 stellar = PoruthamEngine.stellar(mc, fc)
+                kpReport = PoruthamEngine.kpReport(
+                    mc, fc,
+                    com.universalrp.rpastrology.engine.AstrologySettings.load(context.applicationContext)
+                )
                 AppPrefs.savePoruthamPair(context, male.snapshot(), female.snapshot())
             } catch (e: UnsatisfiedLinkError) {
                 error = context.getString(R.string.error_native)
@@ -1288,6 +1308,52 @@ fun PoruthamScreen(tamil: Boolean, onBack: () -> Unit) {
                     PanchLine(
                         "${stringResource(R.string.rel_6812_label)} (${stringResource(R.string.porutham_female)})",
                         st.rel6812Female.joinToString(", ") { it.name(tamil) }.ifBlank { "–" }
+                    )
+                }
+            }
+        }
+
+        val kpr = kpReport
+        if (mc != null && fc != null && kpr != null) {
+            SectionHeader(stringResource(R.string.kp_porutham_title))
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    PanchLine(
+                        "${stringResource(R.string.porutham_male)} 7th CSL",
+                        kpr.maleCsl7.name(tamil)
+                    )
+                    PanchLine(
+                        "${stringResource(R.string.porutham_female)} 7th CSL",
+                        kpr.femaleCsl7.name(tamil)
+                    )
+                    PanchLine(
+                        "${stringResource(R.string.porutham_male)} 5th CSL",
+                        kpr.maleCsl5.name(tamil)
+                    )
+                    PanchLine(
+                        "${stringResource(R.string.porutham_female)} 5th CSL",
+                        kpr.femaleCsl5.name(tamil)
+                    )
+                    PanchLine(
+                        "${stringResource(R.string.porutham_male)} 11th CSL",
+                        kpr.maleCsl11.name(tamil)
+                    )
+                    PanchLine(
+                        "${stringResource(R.string.porutham_female)} 11th CSL",
+                        kpr.femaleCsl11.name(tamil)
+                    )
+                    PanchLine(
+                        if (tamil) "புனர்பூ தோஷம் (ஆண்)" else "Punarpu Dosha (Male)",
+                        if (kpr.punarpuMale) (if (tamil) "உண்டு" else "Present") else (if (tamil) "இல்லை" else "Absent")
+                    )
+                    PanchLine(
+                        if (tamil) "புனர்பூ தோஷம் (பெண்)" else "Punarpu Dosha (Female)",
+                        if (kpr.punarpuFemale) (if (tamil) "உண்டு" else "Present") else (if (tamil) "இல்லை" else "Absent")
+                    )
+                    Text(
+                        if (tamil) kpr.verdictTa else kpr.verdictEn,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
             }

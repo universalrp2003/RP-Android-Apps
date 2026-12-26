@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.universalrp.rpastrology.R
 import com.universalrp.rpastrology.engine.AstroMath
+import com.universalrp.rpastrology.engine.AstrologySettings
 import com.universalrp.rpastrology.engine.ChartResult
 import com.universalrp.rpastrology.kp.Nakshatra
 import com.universalrp.rpastrology.kp.Names
@@ -137,6 +138,7 @@ private fun DashaPeriodRow(
     now: Instant,
     depth: Int,
     openKeys: Set<String>,
+    yearDays: Double = Vimshottari.DEFAULT_YEAR_DAYS,
     onToggle: (String) -> Unit
 ) {
     val key = dashaPeriodKey(period)
@@ -170,15 +172,20 @@ private fun DashaPeriodRow(
             }
         }
         if (expanded && depth < 4) {
-            Vimshottari.subPeriodsOf(period).forEach { child ->
-                DashaPeriodRow(child, zone, tamil, now, depth + 1, openKeys, onToggle)
+            Vimshottari.subPeriodsOf(period, yearDays).forEach { child ->
+                DashaPeriodRow(child, zone, tamil, now, depth + 1, openKeys, yearDays, onToggle)
             }
         }
     }
 }
 
 @Composable
-fun DashaSection(result: ChartResult, tamil: Boolean) {
+fun DashaSection(
+    result: ChartResult,
+    tamil: Boolean,
+    settings: AstrologySettings = AstrologySettings.DEFAULT,
+    onPeriodTap: ((java.time.LocalDate) -> Unit)? = null
+) {
     val input = result.input
     val birthInstant: Instant = input.localDateTime.atZone(input.zoneId).toInstant()
     val (by, bm, bd) = Vimshottari.splitDays(result.dashaBalanceDays)
@@ -190,7 +197,7 @@ fun DashaSection(result: ChartResult, tamil: Boolean) {
         style = MaterialTheme.typography.bodyMedium
     )
 
-    val mds = Vimshottari.mahadashas(birthInstant, result.moon.siderealLon, count = 9)
+    val mds = Vimshottari.mahadashas(birthInstant, result.moon.siderealLon, count = 9, yearDays = settings.yearDays)
     val zone = input.zoneId
     val nowInstant = Instant.now()
     // Expanded by default along the currently running path; every row
@@ -204,7 +211,7 @@ fun DashaSection(result: ChartResult, tamil: Boolean) {
                 !nowInstant.isBefore(p.start) && nowInstant.isBefore(p.end)
             } ?: break
             keys += dashaPeriodKey(running)
-            level = Vimshottari.subPeriodsOf(running)
+            level = Vimshottari.subPeriodsOf(running, settings.yearDays)
             d++
         }
         mutableStateOf<Set<String>>(keys)
@@ -216,13 +223,13 @@ fun DashaSection(result: ChartResult, tamil: Boolean) {
     )
     Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
         mds.forEach { md ->
-            DashaPeriodRow(md, zone, tamil, nowInstant, depth = 0, openKeys) { key ->
+            DashaPeriodRow(md, zone, tamil, nowInstant, depth = 0, openKeys, settings.yearDays) { key ->
                 openKeys = if (key in openKeys) openKeys - key else openKeys + key
             }
         }
     }
 
-    val chain = Vimshottari.runningChain(birthInstant, result.moon.siderealLon, Instant.now(), levels = 5)
+    val chain = Vimshottari.runningChain(birthInstant, result.moon.siderealLon, Instant.now(), levels = 5, yearDays = settings.yearDays)
     if (chain.isNotEmpty()) {
         val chainText = chain.joinToString(" – ") { it.lord.name(tamil) }
         val last = chain.last()
