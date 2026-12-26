@@ -400,8 +400,8 @@ fun AspectsSection(result: ChartResult, tamil: Boolean) {
             )
             Text(
                 fmt2(pa.hit.weight),
-                color = MaterialTheme.colorScheme.primary,
                 Modifier.width(60.dp),
+                color = MaterialTheme.colorScheme.primary,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.End,
@@ -445,8 +445,8 @@ fun AspectsSection(result: ChartResult, tamil: Boolean) {
             )
             Text(
                 fmt2(ca.hit.weight),
-                color = MaterialTheme.colorScheme.primary,
                 Modifier.width(60.dp),
+                color = MaterialTheme.colorScheme.primary,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.End,

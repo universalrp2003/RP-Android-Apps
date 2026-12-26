@@ -189,7 +189,7 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                                         Text(
                                             stringResource(R.string.tamil),
                                             fontWeight = if (tamil) FontWeight.Bold else FontWeight.Normal,
-                                            color = MaterialTheme.colorScheme.primary
+                                            color = if (tamil) MaterialTheme.colorScheme.primary
                                             else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
@@ -863,7 +863,7 @@ private fun ChartResultScreen(result: ChartResult, tamil: Boolean, onBack: () ->
                             MetaRow(stringResource(R.string.place_coords), llText)
                             MetaRow(
                                 stringResource(R.string.timezone),
-                                "${input.zoneId.id} · ${MetaRowOffset(input)}"
+                                "${input.zoneId.id} · ${MetaRowOffset(result)}"
                             )
                             MetaRow(
                                 stringResource(R.string.ayanamsa),
