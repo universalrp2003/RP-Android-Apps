@@ -54,9 +54,10 @@ object SkyProjectionEngine {
         val altitudeDeg: Double,
         val azimuthDeg: Double,
         /** Unit dome direction (see [domeUnit]). */
-        val dome: Vec3,
+        val dome: Vec3
+    ) {
         val aboveHorizon: Boolean get() = altitudeDeg >= 0.0
-    )
+    }
 
     /** Everything the live sky screen draws for one instant/observer. */
     data class SkySnapshot(

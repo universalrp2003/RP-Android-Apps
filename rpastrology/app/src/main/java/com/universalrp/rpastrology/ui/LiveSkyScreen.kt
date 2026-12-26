@@ -333,11 +333,11 @@ fun LiveSkyScreen(
         // ---- Time-lapse controls ----
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             SkyChip(if (isLive) "● " + (if (tamil) "நேரலை (Live)" else "Live (Now)")
-                    else if (tamil) "நேரலை" else "Live") {
+                    else if (tamil) "நேரலை" else "Live", isLive) {
                 virtualEpochSec = null; playing = false
             }
             SkyChip(if (playing) "❚❚ " + (if (tamil) "நிறுத்து" else "Pause")
-                    else "▶ " + (if (tamil) "இயக்கு" else "Play")) {
+                    else "▶ " + (if (tamil) "இயக்கு" else "Play"), playing) {
                 if (virtualEpochSec == null) {
                     virtualEpochSec = Instant.now().epochSecond.toDouble()
                 }
