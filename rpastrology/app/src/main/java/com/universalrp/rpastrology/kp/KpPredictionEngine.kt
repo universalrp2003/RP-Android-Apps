@@ -1225,7 +1225,7 @@ object KpPredictionEngine {
                 val guidanceEn = if (favorable) {
                     "${bd.lord.name(false)} bhukti (in ${md.lord.name(false)} mahadasha) activates houses " +
                         "${housesText(houses)} — a favourable window" +
-                        if (favDomains.isNotEmpty()) " for $domEn" else "" +
+                        (if (favDomains.isNotEmpty()) " for $domEn" else "") +
                         ". Act on opportunities in this period."
                 } else {
                     "${bd.lord.name(false)} bhukti (in ${md.lord.name(false)} mahadasha) activates houses " +
