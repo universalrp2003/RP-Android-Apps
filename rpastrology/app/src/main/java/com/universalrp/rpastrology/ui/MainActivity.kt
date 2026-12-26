@@ -4,7 +4,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 
-import android.graphics.BitmapFactory
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.res.Configuration
@@ -12,8 +11,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -88,9 +85,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
-import com.google.android.gms.tasks.Tasks
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.text.TextRecognition
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.Period
@@ -320,61 +314,6 @@ private fun appFieldColors() = TextFieldDefaults.colors(
  * extracts the first coordinate pair (e.g. the "10.720346,77.876457" bar
  * in a Google Maps screenshot). Returns "lat, lon" text or null.
  * The ML Kit text-recognition model is bundled, so this works offline. */
-/** Creates the default Latin text recognizer. ML Kit's options class
- * differs between versions (DEFAULT constant vs Builder), so the client
- * is built reflectively; the on-device model is bundled in the AAR. */
-private fun defaultTextRecognizer(): com.google.mlkit.vision.text.TextRecognizer {
-    fun optionsInstance(): Any {
-        val latin = Class.forName("com.google.mlkit.vision.text.latin.TextRecognizerOptions")
-        try {
-            return latin.getField("DEFAULT").get(null)
-        } catch (e: Exception) {
-            // fall through to constructor / builder
-        }
-        try {
-            return latin.getDeclaredConstructor().newInstance()
-        } catch (e: Exception) {
-            val builder = latin.getMethod("builder").invoke(null)
-            return builder.javaClass.getMethod("build").invoke(builder)
-        }
-    }
-    val options = optionsInstance()
-    val textRecognition = Class.forName("com.google.mlkit.vision.text.TextRecognition")
-    val method = textRecognition.methods.first {
-        it.name == "getClient" && it.parameterCount == 1 &&
-            it.parameterTypes[0].isAssignableFrom(options.javaClass)
-    }
-    @Suppress("UNCHECKED_CAST")
-    return method.invoke(null, options) as com.google.mlkit.vision.text.TextRecognizer
-}
-
-private fun readCoordsFromImage(context: Context, uri: Uri): String? {
-    val recognizer = defaultTextRecognizer()
-    try {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        context.contentResolver.openInputStream(uri)?.use {
-            BitmapFactory.decodeStream(it, null, bounds)
-        }
-        val largest = maxOf(bounds.outWidth, bounds.outHeight)
-        val sample = if (largest > 1600) largest / 1600 else 1
-        val opts = BitmapFactory.Options().apply { inSampleSize = sample.coerceAtLeast(1) }
-        val bitmap = context.contentResolver.openInputStream(uri)?.use {
-            BitmapFactory.decodeStream(it, null, opts)
-        } ?: return null
-        val image = InputImage.fromBitmap(bitmap, 0)
-        val visionText = Tasks.await(recognizer.process(image))
-        bitmap.recycle()
-        val coords = CoordinateParser.parse(visionText.text)
-        return coords?.let {
-            "${CoordinateParser.format(it.lat)}, ${CoordinateParser.format(it.lon)}"
-        }
-    } catch (e: Exception) {
-        return null
-    } finally {
-        recognizer.close()
-    }
-}
-
 private fun openInMaps(context: Context, query: String): Boolean {
     if (query.isBlank()) return false
     val activity = generateSequence(context) { (it as? ContextWrapper)?.baseContext }
@@ -722,25 +661,6 @@ private fun BirthInputScreen(
             style = MaterialTheme.typography.labelMedium
         )
 
-    // Attach a Google Maps screenshot: on-device OCR reads the coordinate
-    // numbers from the image and fills the lat/lon boxes (owner request).
-    val imagePicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent()
-    ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                val found = withContext(Dispatchers.IO) {
-                    runCatching { readCoordsFromImage(context, uri) }.getOrNull()
-                }
-                if (found != null) {
-                    applyPasted(found)
-                } else {
-                    error = context.getString(R.string.screenshot_no_coords)
-                    message = null
-                }
-            }
-        }
-    }
         // Google Maps paste/share: coordinates fill the boxes above.
         Text(
             stringResource(R.string.paste_coords_hint),
@@ -777,12 +697,6 @@ private fun BirthInputScreen(
             FilledTonalButton(modifier = Modifier.weight(1f), onClick = { applyPasted(pasteText) }) {
                 Text(stringResource(R.string.apply_button))
             }
-        }
-        OutlinedButton(
-            onClick = { imagePicker.launch("image/*") },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(stringResource(R.string.attach_screenshot))
         }
         Text(
             stringResource(R.string.maps_share_hint),

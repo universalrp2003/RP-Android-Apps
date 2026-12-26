@@ -291,11 +291,18 @@ object AppPrefs {
     // Frequently used places (owner request): most recently picked first,
     // so the shortcut chips always reflect real usage. Stored as
     // tab-separated nameEn/nameTa/lat/lon/zoneId lines, capped at 10.
-    fun frequentPlaces(context: Context): List<Place> {
+    fun frequentPlaces(context: Context): List<Place> = runCatching {
+        frequentPlacesOrThrow(context)
+    }.getOrElse { frequentDefaults() }
+
+    private fun frequentDefaults(): List<Place> =
+        listOf("Pallapatti", "Dindigul", "Tiruchirappalli", "Chennai", "Madurai", "Coimbatore")
+            .mapNotNull { PlaceAtlas.byNameEn(it) }
+
+    private fun frequentPlacesOrThrow(context: Context): List<Place> {
         val raw = prefs(context).getString("frequent_places", null)
         if (raw.isNullOrBlank()) {
-            return listOf("Pallapatti", "Dindigul", "Tiruchirappalli", "Chennai", "Madurai", "Coimbatore")
-                .mapNotNull { PlaceAtlas.byNameEn(it) }
+            return frequentDefaults()
         }
         return raw.lines().mapNotNull { line ->
             val p = line.split("\t")
