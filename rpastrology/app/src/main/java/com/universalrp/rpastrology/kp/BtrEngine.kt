@@ -44,7 +44,11 @@ object BtrEngine {
         val moonMatchPoints: Int,
         val lagnaMatchPoints: Int,
         val detailEn: String,
-        val detailTa: String
+        val detailTa: String,
+        /** Identical-chain window this candidate was grouped from. */
+        val windowStart: Instant = birthInstant,
+        val windowEnd: Instant = birthInstant,
+        val midpoint: Instant = birthInstant
     )
 
     data class LifeEvent(
@@ -60,6 +64,9 @@ object BtrEngine {
         val matches: Boolean,
         val dbasLords: List<Graha>,
         val cslSignifies: Set<Int>,
+        val csl: Graha? = null,
+        val ssl: Graha? = null,
+        val score: Int = 0,
         val noteEn: String,
         val noteTa: String
     )
@@ -68,8 +75,40 @@ object BtrEngine {
         val birthInstant: Instant,
         val lagnaLevels: FiveLevels,
         val matches: Int,
-        val perEvent: List<EventMatch>
+        val perEvent: List<EventMatch>,
+        val totalScore: Int = 0,
+        /** Identical-evaluation window this candidate was grouped from. */
+        val windowStart: Instant = birthInstant,
+        val windowEnd: Instant = birthInstant,
+        val midpoint: Instant = birthInstant
     )
+
+    private fun absDurationSeconds(a: Instant, b: Instant): Long =
+        kotlin.math.abs(a.epochSecond - b.epochSecond)
+
+    /** RP moment default: the current moment (owner 0.7.5). */
+    fun defaultRpLocalDateTime(now: LocalDateTime): LocalDateTime =
+        now.withSecond(0).withNano(0)
+
+    /**
+     * Builds life events from (kindKey, dateText) rows: every row with
+     * a valid date is evaluated individually — including repeated
+     * kinds on different dates; blank/invalid rows are skipped.
+     */
+    fun lifeEventsFromRows(rows: List<Pair<String, String>>): List<LifeEvent> =
+        rows.mapNotNull { (kindKey, dateText) ->
+            val date = runCatching { LocalDate.parse(dateText.trim()) }.getOrNull()
+                ?: return@mapNotNull null
+            val pair = EVENT_KINDS.firstOrNull { it.first == kindKey }?.second
+                ?: return@mapNotNull null
+            LifeEvent(
+                kindKey = kindKey,
+                date = date,
+                titleEn = pair.first,
+                titleTa = pair.second,
+                houses = housesFor(kindKey)
+            )
+        }
 
     fun levelMatchPoints(birth: FiveLevels, rp: FiveLevels): Int {
         var score = 0
@@ -167,8 +206,43 @@ object BtrEngine {
             }
         }
         val combined = (coarse + refined).distinctBy { it.birthInstant }
-        return combined.sortedWith(
-            compareByDescending<Candidate> { it.score }.thenBy { it.birthInstant }
+            .sortedBy { it.birthInstant }
+        // Group consecutive instants with identical Lagna+Moon chains
+        // and score into distinct windows (owner 0.7.5) instead of
+        // emitting one card per second; midpoint = recommended time.
+        val windows = ArrayList<Candidate>()
+        var group = ArrayList<Candidate>()
+        fun flushGroup() {
+            if (group.isEmpty()) return
+            val first = group.first()
+            val last = group.last()
+            val mid = Instant.ofEpochSecond(
+                (first.birthInstant.epochSecond + last.birthInstant.epochSecond) / 2
+            )
+            windows += first.copy(
+                birthInstant = mid,
+                windowStart = first.birthInstant,
+                windowEnd = last.birthInstant,
+                midpoint = mid
+            )
+            group = ArrayList()
+        }
+        var prev: Candidate? = null
+        for (cand in combined) {
+            val p = prev
+            val sameChain = p != null &&
+                cand.lagnaLevels == p.lagnaLevels &&
+                cand.moonLevels == p.moonLevels &&
+                cand.score == p.score &&
+                !cand.birthInstant.isAfter(p.birthInstant.plusSeconds(6))
+            if (!sameChain) flushGroup()
+            group += cand
+            prev = cand
+        }
+        flushGroup()
+        return windows.sortedWith(
+            compareByDescending<Candidate> { it.score }
+                .thenBy { absDurationSeconds(it.midpoint, recorded) }
         ).take(8)
     }
 
@@ -245,11 +319,16 @@ object BtrEngine {
         }
         val birth = chart.input.localDateTime.atZone(chart.input.zoneId).toInstant()
         val matches = events.map { event ->
-            val csl = SubLordTable.subLordOf(
+            val cuspLevels = RulingPlanets.levelsOf(
                 chart.cuspsSidereal[decidingHouseFor(event.kindKey) - 1]
-            ).lord
+            )
+            val csl = cuspLevels.subLord
+            val ssl = cuspLevels.subSubLord
             val cslSig = sigByPlanet[csl].orEmpty()
-            val promise = cslSig.intersect(event.houses).isNotEmpty()
+            val sslSig = sigByPlanet[ssl].orEmpty()
+            val cslHit = cslSig.intersect(event.houses).isNotEmpty()
+            val sslHit = sslSig.intersect(event.houses).isNotEmpty()
+            val promise = cslHit || sslHit
             val eventInstant = event.date.atStartOfDay(chart.input.zoneId).toInstant()
             val chain = Vimshottari.runningChain(
                 birth, chart.moon.siderealLon, eventInstant,
@@ -259,18 +338,21 @@ object BtrEngine {
             val aligned = dbasSig.intersect(event.houses).isNotEmpty()
             EventMatch(
                 event = event,
-                matches = promise && aligned,
+                matches = cslHit && aligned,
                 dbasLords = chain.map { it.lord },
                 cslSignifies = cslSig,
+                csl = csl,
+                ssl = ssl,
+                score = (if (cslHit) 2 else 0) + (if (sslHit) 1 else 0) + (if (aligned) 2 else 0),
                 noteEn = buildString {
-                    append("Cusp ${decidingHouseFor(event.kindKey)} Sub Lord ${csl.name(false)} ")
+                    append("Cusp ${decidingHouseFor(event.kindKey)} Sub Lord ${csl.name(false)} / Sub-Sub ${ssl.name(false)} ")
                     append(if (promise) "signifies ${event.houses.sorted().joinToString(", ")}" else "does not signify these houses")
                     append("; DBAS ")
                     append(chain.joinToString("-") { it.lord.name(false) })
                     append(if (aligned) " aligns" else " does not align")
                 },
                 noteTa = buildString {
-                    append(decidingHouseFor(event.kindKey)).append("ஆம் பாவ உபநாதன் ${csl.name(true)} ")
+                    append(decidingHouseFor(event.kindKey)).append("ஆம் பாவ உபநாதன் ${csl.name(true)} / உப-உபநாதன் ${ssl.name(true)} ")
                     append(if (promise) "${event.houses.sorted().joinToString(", ")}ஐக் குறிக்கிறது" else "இந்தப் பாவங்களைக் குறிக்கவில்லை")
                     append("; DBAS ")
                     append(chain.joinToString("-") { it.lord.name(true) })
@@ -298,24 +380,61 @@ object BtrEngine {
         events: List<LifeEvent>,
         chartAt: (Instant) -> ChartResult?
     ): List<EventCandidate> {
-        val out = ArrayList<EventCandidate>()
+        val scanned = ArrayList<EventCandidate>()
         var t = recorded.minusSeconds(15 * 60L)
         val end = recorded.plusSeconds(15 * 60L)
         while (!t.isAfter(end)) {
             val chart = chartAt(t)
             if (chart != null) {
                 val eval = evaluateEventCandidate(chart, events, settings)
-                out += EventCandidate(
+                scanned += EventCandidate(
                     birthInstant = t,
                     lagnaLevels = RulingPlanets.lagnaLevels(chart),
                     matches = eval.count,
-                    perEvent = eval.matches
+                    perEvent = eval.matches,
+                    totalScore = eval.matches.sumOf { it.score }
                 )
             }
             t = t.plusSeconds(15)
         }
-        return out.sortedWith(
-            compareByDescending<EventCandidate> { it.matches }.thenBy { it.birthInstant }
-        ).filter { it.matches > 0 }.take(8)
+        // Group consecutive samples with identical CSL/SSL + DBAS
+        // evaluation into distinct windows (owner 0.7.5).
+        fun signature(c: EventCandidate): String = c.perEvent.joinToString("|") { m ->
+            "${m.csl}/${m.ssl}/${m.dbasLords.joinToString(",")}/${m.matches}/${m.score}"
+        }
+        val windows = ArrayList<EventCandidate>()
+        var group = ArrayList<EventCandidate>()
+        fun flushGroup() {
+            if (group.isEmpty()) return
+            val first = group.first()
+            val last = group.last()
+            val mid = Instant.ofEpochSecond(
+                (first.birthInstant.epochSecond + last.birthInstant.epochSecond) / 2
+            )
+            val representative = group[group.size / 2]
+            windows += representative.copy(
+                birthInstant = mid,
+                windowStart = first.birthInstant,
+                windowEnd = last.birthInstant,
+                midpoint = mid
+            )
+            group = ArrayList()
+        }
+        var prev: EventCandidate? = null
+        for (cand in scanned) {
+            val p = prev
+            val same = p != null &&
+                signature(cand) == signature(p) &&
+                !cand.birthInstant.isAfter(p.birthInstant.plusSeconds(30))
+            if (!same) flushGroup()
+            group += cand
+            prev = cand
+        }
+        flushGroup()
+        return windows.filter { it.matches > 0 }.sortedWith(
+            compareByDescending<EventCandidate> { it.totalScore }
+                .thenByDescending { it.matches }
+                .thenBy { absDurationSeconds(it.midpoint, recorded) }
+        ).take(8)
     }
 }

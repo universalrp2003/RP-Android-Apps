@@ -162,4 +162,23 @@ class SkyProjectionEngineTest {
         assertFalse(SkyProjectionEngine.isCombust(Graha.MOON, 100.0, 100.0))
         assertFalse(SkyProjectionEngine.isCombust(Graha.SUN, 100.0, 100.0))
     }
+
+    @Test
+    fun shadowAzimuthLengthAndAlphaFollowSpec() {
+        // Opposite the Sun; hidden at/below the horizon.
+        assertEquals(180.0, SkyProjectionEngine.shadowAzimuthDeg(0.0), 1e-9)
+        assertEquals(270.0, SkyProjectionEngine.shadowAzimuthDeg(90.0), 1e-9)
+        assertEquals(90.0, SkyProjectionEngine.shadowAzimuthDeg(270.0), 1e-9)
+        assertEquals(0f, SkyProjectionEngine.shadowAlpha(0.0), 1e-9)
+        assertEquals(0f, SkyProjectionEngine.shadowAlpha(-5.0), 1e-9)
+        assertEquals(0f, SkyProjectionEngine.shadowAlpha(0.5), 1e-9)
+        // Length factor 1/tan(alt) clamped to [0.35, 3.2].
+        assertEquals(1.0, SkyProjectionEngine.shadowLengthScale(45.0), 1e-9)
+        assertEquals(3.2, SkyProjectionEngine.shadowLengthScale(6.0), 1e-9)
+        assertEquals(0.35, SkyProjectionEngine.shadowLengthScale(82.0), 1e-9)
+        assertEquals(3.2, SkyProjectionEngine.shadowLengthScale(1.0), 1e-9)
+        // Alpha grows with altitude (faint dawn -> crisp midday).
+        assertTrue(SkyProjectionEngine.shadowAlpha(45.0) > SkyProjectionEngine.shadowAlpha(3.0))
+        assertTrue(SkyProjectionEngine.shadowAlpha(3.0) > 0f)
+    }
 }

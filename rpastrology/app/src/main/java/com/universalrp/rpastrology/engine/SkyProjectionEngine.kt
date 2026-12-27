@@ -195,6 +195,29 @@ object SkyProjectionEngine {
         AstroMath.normalize360(moonSiderealLonDeg - sunSiderealLonDeg)
 
     /** Fraction of the Moon's disc lit: 0 at new, 1 at full. */
+    /** Ground-shadow azimuth: directly opposite the Sun (owner 0.7.5). */
+    fun shadowAzimuthDeg(sunAzimuthDeg: Double): Double =
+        (sunAzimuthDeg + 180.0) % 360.0
+
+    /**
+     * Shadow length factor for a standing observer: `1 / tan(alt)`
+     * with the altitude clamped to the readable band (owner 0.7.5).
+     */
+    fun shadowLengthScale(sunAltitudeDeg: Double): Double {
+        val altRad = Math.toRadians(sunAltitudeDeg.coerceIn(6.0, 82.0))
+        return (1.0 / tan(altRad)).coerceIn(0.35, 3.2)
+    }
+
+    /**
+     * Shadow opacity: hidden at/below 0.5° altitude, faint near the
+     * horizon, crisp translucent charcoal at midday (owner 0.7.5).
+     */
+    fun shadowAlpha(sunAltitudeDeg: Double): Float {
+        if (sunAltitudeDeg <= 0.5) return 0f
+        val t = ((sunAltitudeDeg - 0.5) / 40.0).coerceIn(0.0, 1.0)
+        return (0.10 + 0.32 * t).toFloat()
+    }
+
     fun moonIllumination(phaseDeg: Double): Double =
         (1.0 - cos(Math.toRadians(phaseDeg))) / 2.0
 

@@ -51,7 +51,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
@@ -88,7 +87,6 @@ import kotlin.math.abs
 import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.cos
-import kotlin.math.tan
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
@@ -255,6 +253,7 @@ fun LiveSkyScreen(
             val accel = sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
             val mag = sm?.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
             var smoothYaw = yaw
+            var smoothPitch = pitch
             fun shortestDelta(target: Float, current: Float): Float {
                 var d = target - current
                 val twoPi = 6.2831855f
@@ -289,8 +288,14 @@ fun LiveSkyScreen(
                         r, SensorManager.AXIS_X, SensorManager.AXIS_Z, remapped
                     )
                     SensorManager.getOrientation(remapped, orient)
-                    smoothYaw += shortestDelta(-orient[0], smoothYaw) * 0.35f
+                    smoothYaw += shortestDelta(-orient[0], smoothYaw) * 0.15f
                     yaw = smoothYaw
+                    // Screen-normal elevation drives camera pitch:
+                    // upright phone = horizon, tilting back = zenith.
+                    val elevation = asin(remapped[7].coerceIn(-1f, 1f))
+                    val targetPitch = (-0.05f - elevation).coerceIn(-1.45f, 1.45f)
+                    smoothPitch += (targetPitch - smoothPitch) * 0.15f
+                    pitch = smoothPitch
                 }
                 override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
             }
@@ -388,7 +393,9 @@ fun LiveSkyScreen(
             onTapPlanet = { selected = it },
             onTapEmpty = { selected = null },
             onTransform = { panX, panY, zoomChange ->
-                if (!compassOn) yaw += panX * 0.005f
+                // Manual drag hands control back to touch (owner 0.7.5).
+                if (compassOn && (panX != 0f || panY != 0f)) compassOn = false
+                yaw += panX * 0.005f
                 pitch = (pitch + panY * 0.005f).coerceIn(-1.45f, 1.45f)
                 zoom = (zoom * zoomChange).coerceIn(0.6f, 2.6f)
             },
@@ -483,7 +490,7 @@ fun LiveSkyScreen(
             ) {
                 val horizonLabel = if (tamil) "அடிவானம்" else "Horizon"
                 val domeLabel = if (tamil) "குவிமாடம்" else "Dome"
-                val topLabel = if (tamil) "மேற்பார்வை" else "Top"
+                val topLabel = if (tamil) "மேல்" else "Top"
                 val orbitLabel = if (tamil) "சுழற்சி" else "Orbit"
                 SkyChip(horizonLabel, pitch in -0.2f..0.05f && !autoOrbit && !compassOn, Modifier.weight(1f), compact = true) {
                     yaw = 0f; pitch = -0.05f; zoom = 1f; autoOrbit = false; compassOn = false
@@ -1071,36 +1078,68 @@ private fun SkyCanvas(
 
         // Standing observer at the exact centre (0,0,0).
         val (ox, oy, _) = proj.project(SkyProjectionEngine.Vec3(0.0, 0.0, 0.0))
-        drawOval(
-            Color.Black.copy(alpha = 0.35f),
-            topLeft = Offset(ox - 17.dp.toPx(), oy - 2.dp.toPx()),
-            size = Size(34.dp.toPx(), 7.dp.toPx())
-        )
-        // Real sun-cast shadow: falls opposite the Sun's azimuth,
-        // length = observer height / tan(sun altitude), projected
-        // onto the ground disc through the same camera.
-        val sunForShadow = snapshot.planets.firstOrNull { it.graha == Graha.SUN }
-        if (sunForShadow != null && sunForShadow.altitudeDeg > 0.5) {
-            val altRad = Math.toRadians(sunForShadow.altitudeDeg.coerceAtMost(88.0))
-            val shadowLen = (0.055 / tan(altRad)).coerceIn(0.03, 0.38)
-            val back = SkyProjectionEngine.domeUnit(0.0, sunForShadow.azimuthDeg + 180.0)
-            val (tx, ty, _) = proj.project(
-                SkyProjectionEngine.Vec3(back.x * shadowLen, back.y * shadowLen, 0.0)
+        // Real directional human shadow (owner 0.7.5): the standing
+        // figure's silhouette projected onto the ground plane along
+        // the Sun's direction — opposite azimuth, stretched by
+        // 1/tan(altitude). Hidden at night; faint Moon shadow only.
+        fun drawHumanShadow(azimuthDeg: Double, altitudeDeg: Double, alpha: Float) {
+            if (alpha <= 0f || altitudeDeg <= 0.5) return
+            val altForShadow = altitudeDeg.coerceIn(6.0, 82.0)
+            val sunDir = SkyProjectionEngine.domeUnit(altForShadow, azimuthDeg)
+            if (sunDir.y <= 0.01) return
+            val sideVec = SkyProjectionEngine.domeUnit(
+                0.0, SkyProjectionEngine.shadowAzimuthDeg(azimuthDeg) + 90.0
             )
-            val tip = Offset(tx, ty)
-            drawLine(
-                Color.Black.copy(alpha = 0.18f), Offset(ox, oy), tip,
-                strokeWidth = 11.dp.toPx(), cap = StrokeCap.Round
+            val heightU = 0.055 // figure height in dome units
+            fun shadowPoint(side: Double, height: Double): Offset {
+                val px = sideVec.x * side * heightU
+                val py = height * heightU
+                val pz = sideVec.z * side * heightU
+                val k = py / sunDir.y
+                val (gx, gy, _) = proj.project(
+                    SkyProjectionEngine.Vec3(px - sunDir.x * k, 0.0, pz - sunDir.z * k)
+                )
+                return Offset(gx, gy)
+            }
+            val outline = listOf(
+                -0.13 to 0.00, -0.10 to 0.52, -0.32 to 0.66, -0.12 to 0.74,
+                -0.07 to 0.88, 0.07 to 0.88, 0.12 to 0.74, 0.32 to 0.66,
+                0.10 to 0.52, 0.13 to 0.00, 0.04 to 0.00, 0.03 to 0.40,
+                -0.03 to 0.40, -0.04 to 0.00
             )
-            drawLine(
-                Color.Black.copy(alpha = 0.38f), Offset(ox, oy), tip,
-                strokeWidth = 5.dp.toPx(), cap = StrokeCap.Round
+            val bodyPath = androidx.compose.ui.graphics.Path().apply {
+                outline.forEachIndexed { idx, (side, hh) ->
+                    val pt = shadowPoint(side, hh)
+                    if (idx == 0) moveTo(pt.x, pt.y) else lineTo(pt.x, pt.y)
+                }
+                close()
+            }
+            drawPath(bodyPath, Color.Black.copy(alpha = alpha))
+            val headPath = androidx.compose.ui.graphics.Path().apply {
+                for (k2 in 0 until 8) {
+                    val ang = k2 * (Math.PI / 4.0)
+                    val pt = shadowPoint(
+                        cos(ang) * 0.09,
+                        0.97 + sin(ang) * 0.09
+                    )
+                    if (k2 == 0) moveTo(pt.x, pt.y) else lineTo(pt.x, pt.y)
+                }
+                close()
+            }
+            drawPath(headPath, Color.Black.copy(alpha = alpha))
+        }
+        if (sunPlanet != null && sunPlanet.altitudeDeg > 0.5) {
+            drawHumanShadow(
+                sunPlanet.azimuthDeg, sunPlanet.altitudeDeg,
+                SkyProjectionEngine.shadowAlpha(sunPlanet.altitudeDeg)
             )
-            drawOval(
-                Color.Black.copy(alpha = 0.32f),
-                topLeft = Offset(tx - 6.dp.toPx(), ty - 2.5.dp.toPx()),
-                size = Size(12.dp.toPx(), 5.dp.toPx())
-            )
+        } else {
+            val moonBody = snapshot.planets.firstOrNull { it.graha == Graha.MOON }
+            if (moonBody != null && moonBody.altitudeDeg > 10.0 &&
+                SkyProjectionEngine.moonIllumination(snapshot.moonPhaseDeg) > 0.4
+            ) {
+                drawHumanShadow(moonBody.azimuthDeg, moonBody.altitudeDeg, 0.12f)
+            }
         }
         val silhouette = Color(0xFF05080F)
         val rim = SSKY.copy(alpha = 0.55f)

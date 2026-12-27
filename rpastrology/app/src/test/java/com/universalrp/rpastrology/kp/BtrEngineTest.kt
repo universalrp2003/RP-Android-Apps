@@ -1,10 +1,15 @@
 package com.universalrp.rpastrology.kp
 
 import com.universalrp.rpastrology.engine.AstrologySettings
+import com.universalrp.rpastrology.engine.BirthInput
+import com.universalrp.rpastrology.engine.ChartResult
+import com.universalrp.rpastrology.engine.PlanetPosition
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 
 /**
@@ -72,5 +77,175 @@ class BtrEngineTest {
         assertEquals(10, BtrEngine.decidingHouseFor("job"))
         assertEquals(5, BtrEngine.decidingHouseFor("child"))
         assertEquals(setOf(6, 8, 12), BtrEngine.housesFor("surgery"))
+    }
+
+    @Test
+    fun scanModeAGroupsIdenticalSecondsIntoWindows() {
+        val zone = ZoneId.of("Asia/Kolkata")
+        val recorded = Instant.parse("2002-03-18T13:28:00Z") // 18:58 IST
+        val windowStart = Instant.parse("2002-03-18T13:26:30Z") // 18:56:30 IST
+        val rp = BtrEngine.RpSnapshot(rpLagna, rpMoon, Graha.JUPITER)
+        val candidates = BtrEngine.scanModeA(
+            AstrologySettings.DEFAULT, recorded, zone,
+            Place("Pollachi", "பொள்ளாச்சி", 10.6667, 77.0067, "Asia/Kolkata"),
+            rp, 5
+        ) { instant ->
+            // (lagnaLevels, moonLevels): full RP match for a 25 s stretch.
+            val inWindow = !instant.isBefore(windowStart) &&
+                !instant.isAfter(windowStart.plusSeconds(24))
+            if (inWindow) rpLagna to rpMoon else other to other
+        }
+        assertTrue(candidates.isNotEmpty())
+        val top = candidates.first()
+        assertEquals(60, top.score)
+        // Grouped: one window spans the stretch instead of 1 s cards.
+        val span = top.windowEnd.epochSecond - top.windowStart.epochSecond
+        assertTrue("span=$span", span >= 15)
+        assertEquals(top.midpoint, top.birthInstant)
+        assertTrue(!top.midpoint.isBefore(windowStart))
+        assertTrue(!top.midpoint.isAfter(windowStart.plusSeconds(24)))
+    }
+
+    @Test
+    fun scanModeARanksClosestWindowFirstOnScoreTie() {
+        val zone = ZoneId.of("Asia/Kolkata")
+        val recorded = Instant.parse("2002-03-18T13:28:00Z")
+        val rp = BtrEngine.RpSnapshot(rpLagna, rpMoon, Graha.JUPITER)
+        val farStart = recorded.minusSeconds(240)
+        val nearStart = recorded.plusSeconds(60)
+        val candidates = BtrEngine.scanModeA(
+            AstrologySettings.DEFAULT, recorded, zone,
+            Place("Pollachi", "பொள்ளாச்சி", 10.6667, 77.0067, "Asia/Kolkata"),
+            rp, 5
+        ) { instant ->
+            val inFar = !instant.isBefore(farStart) && instant.isBefore(farStart.plusSeconds(60))
+            val inNear = !instant.isBefore(nearStart) && instant.isBefore(nearStart.plusSeconds(60))
+            if (inFar || inNear) other to rpMoon else other to other
+        }
+        assertTrue(candidates.size >= 2)
+        assertEquals(45, candidates[0].score)
+        assertEquals(45, candidates[1].score)
+        // Nearer midpoint (just after the recorded time) wins the tie.
+        assertTrue(candidates[0].midpoint.isAfter(recorded))
+        assertTrue(candidates[1].midpoint.isBefore(recorded))
+    }
+
+    @Test
+    fun lifeEventsFromRowsKeepsSameTypeDistinctDatesSkipsBlank() {
+        val events = BtrEngine.lifeEventsFromRows(
+            listOf(
+                "child" to "2009-07-03",
+                "child" to "2015-12-15",
+                "marriage" to "",
+                "job" to "not-a-date",
+                "marriage" to "2008-09-14"
+            )
+        )
+        assertEquals(3, events.size)
+        val childDates = events.filter { it.kindKey == "child" }.map { it.date.toString() }
+        assertEquals(listOf("2009-07-03", "2015-12-15"), childDates)
+        assertTrue(events.none { it.kindKey == "job" })
+    }
+
+    @Test
+    fun defaultRpMomentIsNowNotBirth() {
+        val now = LocalDateTime.of(2026, 12, 27, 11, 39, 42)
+        val birth = LocalDateTime.of(1981, 8, 13, 12, 26, 30)
+        val rp = BtrEngine.defaultRpLocalDateTime(now)
+        assertEquals(LocalDateTime.of(2026, 12, 27, 11, 39), rp)
+        assertTrue(rp.isAfter(birth))
+    }
+
+    // --- Mode B scan fixture (Ramesh chart, as in AiPromptExporterTest) ---
+
+    private fun fixturePosition(graha: Graha, lon: Double, speed: Double): PlanetPosition {
+        val star = Nakshatra.starIndexOf(lon)
+        return PlanetPosition(
+            graha = graha,
+            siderealLon = lon,
+            speedLonDegPerDay = speed,
+            retrograde = speed < 0,
+            signIndex = Nakshatra.signIndexOf(lon),
+            starIndex = star,
+            pada = Nakshatra.padaOf(lon),
+            starLord = Nakshatra.lordOfStar(star),
+            subLord = SubLordTable.subLordOf(lon).lord,
+            subSubLord = SubLordTable.subSubLordOf(lon).lord,
+            subSubSubLord = SubLordTable.subSubSubLordOf(lon).lord
+        )
+    }
+
+    private val fixtureCusps = listOf(
+        208.92875279, 237.79889397, 267.00086411, 297.74191070, 329.74255893, 0.72331317,
+        28.92875279, 57.79889397, 87.00086411, 117.74191070, 149.74255893, 180.72331317
+    )
+
+    private fun fixtureChart(local: LocalDateTime): ChartResult {
+        val bodies = listOf(
+            Triple(Graha.SUN, 116.93049141, 0.95992032),
+            Triple(Graha.MOON, 268.00334273, 12.63839015),
+            Triple(Graha.MARS, 83.73329084, 0.65353884),
+            Triple(Graha.MERCURY, 120.16030491, 1.99064244),
+            Triple(Graha.JUPITER, 164.66555992, 0.17594355),
+            Triple(Graha.VENUS, 150.18942157, 1.19617934),
+            Triple(Graha.SATURN, 163.17406784, 0.09726939),
+            Triple(Graha.RAHU, 97.12655220, -0.05293902)
+        )
+        val planets = bodies.map { (g, l, sp) -> fixturePosition(g, l, sp) }.toMutableList()
+        val rahu = planets.first { it.graha == Graha.RAHU }
+        val ketuLon = (rahu.siderealLon + 180.0) % 360.0
+        planets.add(fixturePosition(Graha.KETU, ketuLon, rahu.speedLonDegPerDay))
+        val (balanceLord, balanceDays) =
+            Vimshottari.balanceAtBirth(planets.first { it.graha == Graha.MOON }.siderealLon)
+        return ChartResult(
+            input = BirthInput(
+                name = "Ramesh",
+                localDateTime = local,
+                zoneId = ZoneId.of("Asia/Kolkata"),
+                latitudeDeg = 10.716667,
+                longitudeDeg = 77.883333
+            ),
+            jdUt = 0.0,
+            ayanamsaDeg = 23.76657693,
+            planets = planets,
+            ascendantSidereal = fixtureCusps[0],
+            cuspsSidereal = fixtureCusps,
+            dashaBalanceLord = balanceLord,
+            dashaBalanceDays = balanceDays
+        )
+    }
+
+    @Test
+    fun scanModeBGroupsIdenticalSamplesAndEvaluatesBothChildEvents() {
+        val zone = ZoneId.of("Asia/Kolkata")
+        val recorded = Instant.parse("1981-08-13T06:56:30Z") // 12:26:30 IST
+        // houses = 1..12 makes CSL/SSL/DBAS promise always true, so all
+        // 121 samples share one evaluation apart from DBAS boundaries.
+        val allHouses = (1..12).toSet()
+        val events = listOf(
+            BtrEngine.LifeEvent("child", LocalDate.of(2009, 7, 3), "Child Birth", "குழந்தை பிறப்பு", allHouses),
+            BtrEngine.LifeEvent("child", LocalDate.of(2015, 12, 15), "Child Birth", "குழந்தை பிறப்பு", allHouses)
+        )
+        val candidates = BtrEngine.scanModeB(
+            AstrologySettings.DEFAULT, recorded, zone,
+            Place("Oddanchatram", "ஒட்டன்சத்திரம்", 10.5535, 77.8213, "Asia/Kolkata"),
+            events
+        ) { instant -> fixtureChart(LocalDateTime.ofInstant(instant, zone)) }
+        assertTrue(candidates.isNotEmpty())
+        // 121 samples grouped into a handful of windows.
+        assertTrue("windows=${candidates.size}", candidates.size <= 3)
+        val first = candidates.first()
+        // Both same-type events on distinct dates evaluated individually.
+        assertEquals(2, first.perEvent.size)
+        assertEquals(
+            listOf("2009-07-03", "2015-12-15"),
+            first.perEvent.map { it.event.date.toString() }
+        )
+        assertTrue(first.totalScore > 0)
+        // Equal scores rank closest-to-recorded first.
+        val closest = candidates.minByOrNull {
+            kotlin.math.abs(it.midpoint.epochSecond - recorded.epochSecond)
+        }!!
+        assertEquals(closest.midpoint, first.midpoint)
     }
 }

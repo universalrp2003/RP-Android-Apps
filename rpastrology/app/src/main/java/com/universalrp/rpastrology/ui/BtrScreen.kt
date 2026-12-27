@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -29,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import android.widget.Toast
 import com.universalrp.rpastrology.R
 import com.universalrp.rpastrology.engine.AstrologySettings
@@ -76,10 +78,15 @@ fun BtrScreen(
     val recordedInstant: Instant = result.input.localDateTime.atZone(zone).toInstant()
 
     var mode by remember { mutableStateOf(0) } // 0=A, 1=B
-    var rpDateText by remember { mutableStateOf(result.input.localDateTime.toLocalDate().toString()) }
-    var rpTimeText by remember { mutableStateOf(result.input.localDateTime.format(DateTimeFormatter.ofPattern("HH:mm"))) }
-    // Exact birth place coordinates (not the nearest city's centre).
-    var rpPlace by remember { mutableStateOf(snapshotPlace(result)) }
+    // RP moment defaults to NOW (owner 0.7.5) — never the birth
+    // moment itself, which would trivially match its own chart.
+    var rpDateText by remember {
+        mutableStateOf(BtrEngine.defaultRpLocalDateTime(LocalDateTime.now(zone)).toLocalDate().toString())
+    }
+    var rpTimeText by remember {
+        mutableStateOf(BtrEngine.defaultRpLocalDateTime(LocalDateTime.now(zone)).format(DateTimeFormatter.ofPattern("HH:mm")))
+    }
+    var rpPlace by remember { mutableStateOf(settings.defaultPlace()) }
     var rpQuery by remember { mutableStateOf("") }
     var rpResults by remember { mutableStateOf<List<Place>>(emptyList()) }
     var windowMinutes by remember { mutableStateOf(5) }
@@ -211,11 +218,6 @@ fun BtrScreen(
                         }) { Text(stringResource(R.string.btr_use_now)) }
                     }
                     Text(
-                        stringResource(R.string.btr_prefilled_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
                         rpPlace.name(tamil) + " — " + "%.4f".format(rpPlace.lat) + "°, " + "%.4f".format(rpPlace.lon) + "°",
                         style = MaterialTheme.typography.bodyMedium
                     )
@@ -271,7 +273,7 @@ fun BtrScreen(
                                     return@launch
                                 }
                                 rpInfo = "RP Moon: ${snapshot.moonLevels.signLord.name(tamil)}/${snapshot.moonLevels.starLord.name(tamil)}/${snapshot.moonLevels.subLord.name(tamil)}/${snapshot.moonLevels.subSubLord.name(tamil)}/${snapshot.moonLevels.subSubSubLord.name(tamil)} · " +
-                                    "Lagna: ${snapshot.lagnaLevels.signLord.name(tamil)}/${snapshot.lagnaLevels.starLord.name(tamil)}/${snapshot.lagnaLevels.subLord.name(tamil)}/${snapshot.lagnaLevels.subSubLord.name(tamil)}/${snapshot.lagnaLevels.subSubSubLord.name(tamil)}"
+                                    "${if (tamil) "லக்னம்" else "Lagna"}: ${snapshot.lagnaLevels.signLord.name(tamil)}/${snapshot.lagnaLevels.starLord.name(tamil)}/${snapshot.lagnaLevels.subLord.name(tamil)}/${snapshot.lagnaLevels.subSubLord.name(tamil)}/${snapshot.lagnaLevels.subSubSubLord.name(tamil)}"
                                 val found = withContext(Dispatchers.Default) {
                                     BtrEngine.scanModeA(
                                         settings, recordedInstant, zone,
@@ -309,7 +311,7 @@ fun BtrScreen(
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    formatDateTime(cand.birthInstant, zone, tamil),
+                                    "${formatDateTime(cand.windowStart, zone, tamil)} – ${formatTimeOnly(cand.windowEnd, zone, tamil)}",
                                     style = MaterialTheme.typography.titleMedium,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -320,17 +322,35 @@ fun BtrScreen(
                                 )
                             }
                             Text(
+                                "${if (tamil) "நடுப்புள்ளி" else "Midpoint"}: ${formatDateTime(cand.midpoint, zone, tamil)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                "${if (tamil) "லக்னம்" else "Lagna"}: ${cand.lagnaLevels.chainText(tamil)}",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            Text(
                                 if (tamil) cand.detailTa else cand.detailEn,
                                 style = MaterialTheme.typography.bodySmall
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = {
-                                    inspectInstant = cand.birthInstant
-                                    refreshInspect(cand.birthInstant)
-                                }) { Text(stringResource(R.string.btr_fine_tune)) }
-                                Button(onClick = { confirmApply = cand.birthInstant }) {
-                                    Text(stringResource(R.string.btr_apply))
-                                }
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = {
+                                        inspectInstant = cand.midpoint
+                                        refreshInspect(cand.midpoint)
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+                                ) { Text(stringResource(R.string.btr_fine_tune), fontSize = 12.sp, maxLines = 2) }
+                                Button(
+                                    onClick = { confirmApply = cand.midpoint },
+                                    modifier = Modifier.weight(1f),
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+                                ) { Text(stringResource(R.string.btr_apply), fontSize = 12.sp, maxLines = 2) }
                             }
                         }
                     }
@@ -354,7 +374,7 @@ fun BtrScreen(
                     }
                     inspectLagnaLv?.let { lv ->
                         Text(
-                            "Lagna ${lv.signLord.name(tamil)}/${lv.starLord.name(tamil)}/${lv.subLord.name(tamil)}/${lv.subSubLord.name(tamil)}/${lv.subSubSubLord.name(tamil)}",
+                            "${if (tamil) "லக்னம்" else "Lagna"} ${lv.signLord.name(tamil)}/${lv.starLord.name(tamil)}/${lv.subLord.name(tamil)}/${lv.subSubLord.name(tamil)}/${lv.subSubSubLord.name(tamil)}",
                             style = MaterialTheme.typography.labelMedium
                         )
                     }
@@ -367,10 +387,13 @@ fun BtrScreen(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         listOf(-60L to "-1m", -10L to "-10s", -1L to "-1s", 1L to "+1s", 10L to "+10s", 60L to "+1m")
                             .forEach { (delta, label) ->
-                                OutlinedButton(onClick = {
-                                    inspectInstant = inspectInstant.plusSeconds(delta)
-                                    refreshInspect(inspectInstant)
-                                }) { Text(label) }
+                                OutlinedButton(
+                                    onClick = {
+                                        inspectInstant = inspectInstant.plusSeconds(delta)
+                                        refreshInspect(inspectInstant)
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
+                                ) { Text(label, fontSize = 11.sp, maxLines = 1) }
                             }
                     }
                     Button(
@@ -436,18 +459,9 @@ fun BtrScreen(
                     }
                     Button(
                         onClick = {
-                            val events = eventRows.mapNotNull { row ->
-                                val date = runCatching { LocalDate.parse(row.dateText) }.getOrNull() ?: return@mapNotNull null
-                                val pair = BtrEngine.EVENT_KINDS.firstOrNull { it.first == row.kindKey }?.second
-                                    ?: return@mapNotNull null
-                                BtrEngine.LifeEvent(
-                                    kindKey = row.kindKey,
-                                    date = date,
-                                    titleEn = pair.first,
-                                    titleTa = pair.second,
-                                    houses = BtrEngine.housesFor(row.kindKey)
-                                )
-                            }
+                            val events = BtrEngine.lifeEventsFromRows(
+                                eventRows.map { it.kindKey to it.dateText }
+                            )
                             if (events.isEmpty()) return@Button
                             busy = true
                             searchedB = false
@@ -493,7 +507,7 @@ fun BtrScreen(
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Row(Modifier.fillMaxWidth()) {
                                 Text(
-                                    formatDateTime(cand.birthInstant, zone, tamil),
+                                    "${formatDateTime(cand.windowStart, zone, tamil)} – ${formatTimeOnly(cand.windowEnd, zone, tamil)}",
                                     style = MaterialTheme.typography.titleMedium,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -503,6 +517,11 @@ fun BtrScreen(
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
+                            Text(
+                                "${if (tamil) "நடுப்புள்ளி" else "Midpoint"}: ${formatDateTime(cand.midpoint, zone, tamil)} · ${if (tamil) "மதிப்பெண்" else "Score"} ${cand.totalScore}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
                             cand.perEvent.forEach { m ->
                                 Text(
                                     "${if (tamil) m.event.titleTa else m.event.titleEn}: " +
@@ -510,7 +529,7 @@ fun BtrScreen(
                                     style = MaterialTheme.typography.bodySmall
                                 )
                             }
-                            Button(onClick = { confirmApply = cand.birthInstant }) {
+                            Button(onClick = { confirmApply = cand.midpoint }) {
                                 Text(stringResource(R.string.btr_apply))
                             }
                         }
@@ -541,6 +560,10 @@ fun BtrScreen(
         )
     }
 }
+
+private fun FiveLevels.chainText(tamil: Boolean): String =
+    listOf(signLord, starLord, subLord, subSubLord, subSubSubLord)
+        .joinToString("/") { it.name(tamil) }
 
 private fun snapshotPlace(result: ChartResult): Place =
     Place(
