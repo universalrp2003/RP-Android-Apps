@@ -87,7 +87,9 @@ object KpBrainNarrator {
 
     // ---------- free-text year detection ----------
 
-    private val YEAR_REGEX = Regex("\\b(19\\d{2}|20\\d{2})\\b")
+    // ASCII lookarounds instead of \b: on Android \b is Unicode-aware
+    // and a following Tamil letter would block the match ("2027ல்").
+    private val YEAR_REGEX = Regex("(?<![0-9A-Za-z])(19\\d{2}|20\\d{2})(?![0-9A-Za-z])")
 
     /** First plausible year (1950–2100) mentioned in free text. */
     fun extractYear(text: String): Int? =
@@ -853,7 +855,7 @@ object KpBrainNarrator {
             val chain = Vimshottari.runningChain(
                 birth, chart.moon.siderealLon, cursor, levels = 4, yearDays = settings.yearDays
             )
-            if (chain.size < 3) break
+            if (chain.size < 4) break
             val segEnd = minOf(chain[3].end, horizon)
             if (!segEnd.isAfter(cursor)) break
             raw += RawSeg(chain[0].lord, chain[1].lord, chain[2].lord, cursor, segEnd)
