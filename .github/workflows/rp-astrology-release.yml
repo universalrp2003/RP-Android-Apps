@@ -76,12 +76,34 @@ jobs:
           echo "asset=$asset" >> "$GITHUB_OUTPUT"
           echo "Release coordinates: tag=$tag asset=$asset code=$code"
 
-      - name: Run unit tests, release lint & assemble signed release APK
-        run: >-
-          ./gradlew --no-daemon --stacktrace
-          :rpastrology:testDebugUnitTest
-          :rpastrology:lintRelease
-          :rpastrology:assembleRelease
+      - name: Run unit tests
+        run: ./gradlew --no-daemon --stacktrace :rpastrology:testDebugUnitTest 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+
+      - name: Run release lint
+        id: lint
+        run: ./gradlew --no-daemon --stacktrace :rpastrology:lintRelease 2>&1 | tee -a "$RUNNER_TEMP/gradle.log"
+
+      - name: Assemble signed release APK
+        run: ./gradlew --no-daemon --stacktrace :rpastrology:assembleRelease 2>&1 | tee -a "$RUNNER_TEMP/gradle.log"
+
+      # Sandbox log access is limited to the annotations API, so echo
+      # the decisive failure lines as workflow errors (they surface
+      # as check annotations) whenever any build step above failed.
+      - name: Surface build failure details
+        if: failure()
+        shell: bash
+        run: |
+          set +e
+          log="$RUNNER_TEMP/gradle.log"
+          if [ -f "$log" ]; then
+            grep -A 25 "What went wrong" "$log" | head -40 | while IFS= read -r line; do echo "::error title=Gradle::$line"; done
+            grep -E "^e: |error:" "$log" | head -20 | while IFS= read -r line; do echo "::error title=Compile::$line"; done
+          fi
+          report="rpastrology/app/build/reports/lint-results-release.txt"
+          if [ -f "$report" ]; then
+            grep -B 2 -A 4 ": Error:" "$report" | head -80 | while IFS= read -r line; do echo "::error title=Lint::$line"; done
+          fi
+          exit 0
 
       - name: Verify signed APK and publish only when explicitly requested
         env:
