@@ -459,6 +459,9 @@ object KpBrainEngine {
         // ---- Special adjustments -----------------------------------
         val specialEn = StringBuilder()
         val specialTa = StringBuilder()
+        // Direct A-vs-B verdicts (owner 0.8.2): set by the love/arranged
+        // and job/business comparison handlers below.
+        var choiceKind: String? = null
         when (question.special) {
             "punarpu" -> {
                 val present = KpSignificatorEngine.hasPunarphoo(chart)
@@ -476,14 +479,17 @@ object KpBrainEngine {
                 val arranged = weighted(all, csl, setOf(2)) + weighted(all, ssl, setOf(2))
                 when {
                     love > arranged -> {
+                        choiceKind = "love"
                         specialEn.append("5th-house weight (love) ${love} exceeds 2nd-house weight (arranged) ${arranged} in the 7th CSL chain — love indication is stronger. ")
                         specialTa.append("7ஆம் பாவ உபநாதன் சங்கிலியில் 5ஆம் பாவ எடை ($love) 2ஆம் பாவ எடையை ($arranged) விட அதிகம் — காதல் திருமண அறிகுறி வலுவானது. ")
                     }
                     arranged > love -> {
+                        choiceKind = "arranged"
                         specialEn.append("2nd-house weight (arranged/family) ${arranged} exceeds 5th-house weight (love) ${love} in the 7th CSL chain — arranged indication is stronger. ")
                         specialTa.append("2ஆம் பாவ எடை ($arranged) 5ஆம் பாவ எடையை ($love) விட அதிகம் — ஏற்பாட்டுத் திருமண அறிகுறி வலுவானது. ")
                     }
                     else -> {
+                        choiceKind = "loveArrangedEqual"
                         specialEn.append("5th and 2nd house weights are equal (${love}) in the 7th CSL chain — both indications are balanced. ")
                         specialTa.append("5ஆம் மற்றும் 2ஆம் பாவ எடைகள் சமம் ($love) — இரு அறிகுறிகளும் சமநிலையில் உள்ளன. ")
                     }
@@ -508,14 +514,17 @@ object KpBrainEngine {
                 val biz = weighted(all, csl, setOf(7)) + weighted(all, ssl, setOf(7)) + weighted(all, starLord, setOf(7))
                 when {
                     job > biz -> {
+                        choiceKind = "job"
                         specialEn.append("6th-house weight (employment) ${job} exceeds 7th-house weight (business) ${biz} — salaried job is indicated over business. ")
                         specialTa.append("6ஆம் பாவ எடை (வேலை) $job, 7ஆம் பாவ எடையை (தொழில்) $biz விட அதிகம் — தொழிலை விடச் சம்பள வேலைக்கு அறிகுறி வலுவானது. ")
                     }
                     biz > job -> {
+                        choiceKind = "business"
                         specialEn.append("7th-house weight (business) ${biz} exceeds 6th-house weight (employment) ${job} — business is indicated over a salaried job. ")
                         specialTa.append("7ஆம் பாவ எடை (தொழில்) $biz, 6ஆம் பாவ எடையை (வேலை) $job விட அதிகம் — வேலையை விடத் தொழிலுக்கு அறிகுறி வலுவானது. ")
                     }
                     else -> {
+                        choiceKind = "balanced"
                         specialEn.append("6th and 7th house weights are equal (${job}) — job and business indications balance. ")
                         specialTa.append("6ஆம் மற்றும் 7ஆம் பாவ எடைகள் சமம் ($job) — வேலை மற்றும் தொழில் அறிகுறிகள் சமநிலையில் உள்ளன. ")
                     }
@@ -597,10 +606,10 @@ object KpBrainEngine {
         // ---- Clear-answer framing (owner 0.8.1) ---------------------
         val isSurgery = question.id == "surgery_windows"
         val clearLevel: Int
-        val clearVerdictEn: String
-        val clearVerdictTa: String
-        val plainEn: String
-        val plainTa: String
+        var clearVerdictEn: String
+        var clearVerdictTa: String
+        var plainEn: String
+        var plainTa: String
         if (question.isRiskQuestion) {
             clearLevel = when (promise) {
                 BrainPromise.STRONG -> if (isSurgery) 2 else 0
@@ -659,6 +668,42 @@ object KpBrainEngine {
                 BrainPromise.MODERATE -> "ஆம், ஆனால் அறிகுறி மிதமானது — சிறிது கூடுதல் நேரமோ முயற்சியோ தேவைப்படலாம். கீழே உள்ள காலங்கள் மிகவும் ஆதரவானவை."
                 BrainPromise.MIXED -> "இதில் நிலை கலவையானது — சில ஆதரவான அறிகுறிகளும் சில தாமதங்களும் உள்ளன. பலன்கள் படிப்படியாக வரலாம்; கீழே உள்ள காலங்கள் ஒப்பீட்டளவில் சிறந்தவை."
                 BrainPromise.WEAK -> "தற்போது இதற்கான வலுவான அறிகுறி உங்கள் ஜாதகத்தில் தெரியவில்லை. கீழே உள்ள காலங்கள் ஒப்பீட்டளவில் சிறந்த சாளரங்கள் மட்டுமே."
+            }
+        }
+        // Direct A-vs-B verdicts replace the generic promise pill and
+        // plain summary on choice questions (owner 0.8.2).
+        if (choiceKind != null) {
+            clearVerdictEn = when (choiceKind) {
+                "job" -> "Job Favored"
+                "business" -> "Business Favored"
+                "balanced" -> "Both Job & Business Balanced"
+                "love" -> "Love Marriage Favored"
+                "arranged" -> "Arranged Marriage Favored"
+                else -> "Love-cum-Arranged"
+            }
+            clearVerdictTa = when (choiceKind) {
+                "job" -> "வேலை சிறந்தது"
+                "business" -> "தொழில் சிறந்தது"
+                "balanced" -> "வேலை & தொழில் இரண்டும் சமம்"
+                "love" -> "காதல் திருமண யோகம்"
+                "arranged" -> "ஏற்பாட்டுத் திருமண யோகம்"
+                else -> "காதல்-ஏற்பாடு கலப்பு"
+            }
+            plainEn = when (choiceKind) {
+                "job" -> "Job indications are stronger than business indications in your chart. A salaried job looks more supportive now; business can still be considered carefully."
+                "business" -> "Business indications are stronger than job indications in your chart. Independent work or business looks more supportive now; a job can still be considered carefully."
+                "balanced" -> "Job and business indications are equally balanced in your chart. Either path can work with steady effort and right timing."
+                "love" -> "Love-marriage indications are stronger in your chart. A marriage that begins as love looks more supported."
+                "arranged" -> "Arranged-marriage indications are stronger in your chart. A family-arranged marriage looks more supported."
+                else -> "Both love and arranged indications are balanced — the marriage may involve both love and family arrangement."
+            }
+            plainTa = when (choiceKind) {
+                "job" -> "ஜாதகத்தில் வேலை அறிகுறிகள் தொழில் அறிகுறிகளை விட வலுவாக உள்ளன. தற்போது சம்பள வேலை மிகவும் ஆதரவாகத் தெரிகிறது; தொழிலையும் கவனமாகப் பரிசீலிக்கலாம்."
+                "business" -> "ஜாதகத்தில் தொழில் அறிகுறிகள் வேலை அறிகுறிகளை விட வலுவாக உள்ளன. தற்போது சுயதொழில் மிகவும் ஆதரவாகத் தெரிகிறது; வேலையையும் கவனமாகப் பரிசீலிக்கலாம்."
+                "balanced" -> "ஜாதகத்தில் வேலை மற்றும் தொழில் அறிகுறிகள் சமமாகச் சமநிலையில் உள்ளன. சரியான நேரம் மற்றும் நிலையான முயற்சியுடன் எந்தப் பாதையும் வெற்றி பெறலாம்."
+                "love" -> "ஜாதகத்தில் காதல் திருமண அறிகுறிகள் வலுவாக உள்ளன. காதலாகத் தொடங்கும் திருமணம் மிகவும் ஆதரவாகத் தெரிகிறது."
+                "arranged" -> "ஜாதகத்தில் ஏற்பாட்டுத் திருமண அறிகுறிகள் வலுவாக உள்ளன. குடும்பம் ஏற்பாடு செய்யும் திருமணம் மிகவும் ஆதரவாகத் தெரிகிறது."
+                else -> "காதல் மற்றும் ஏற்பாடு இரண்டு அறிகுறிகளும் சமநிலையில் உள்ளன — திருமணத்தில் காதலும் குடும்ப ஏற்பாடும் கலந்திருக்கலாம்."
             }
         }
         val plainExtraEn = when (question.id) {

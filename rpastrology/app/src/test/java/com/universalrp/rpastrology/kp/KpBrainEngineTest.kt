@@ -4,6 +4,7 @@ import com.universalrp.rpastrology.engine.AstrologySettings
 import com.universalrp.rpastrology.engine.BirthInput
 import com.universalrp.rpastrology.engine.ChartResult
 import com.universalrp.rpastrology.engine.PlanetPosition
+import com.universalrp.rpastrology.ui.keyDateRange
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -272,6 +273,57 @@ class KpBrainEngineTest {
         assertTrue(!ans.strengthTa.contains("Shadbala"))
         assertTrue(!ans.strengthTa.contains("untenanted"))
         assertTrue(!ans.strengthTa.contains("retrograde"))
+    }
+
+    @Test
+    fun choiceQuestionsShowDirectVerdicts() {
+        val chart = fixtureChart()
+        val jobAns = KpBrainEngine.answer(
+            chart, question("job_vs_business"), AstrologySettings.DEFAULT, today
+        )
+        assertTrue(
+            jobAns.clearVerdictEn in setOf(
+                "Job Favored", "Business Favored", "Both Job & Business Balanced"
+            )
+        )
+        assertTrue(
+            jobAns.clearVerdictTa in setOf(
+                "வேலை சிறந்தது", "தொழில் சிறந்தது", "வேலை & தொழில் இரண்டும் சமம்"
+            )
+        )
+        assertTrue(!jobAns.clearVerdictEn.contains("Strong"))
+        assertTrue(jobAns.plainEn.isNotBlank() && jobAns.plainTa.isNotBlank())
+        assertEquals(jobAns.clearVerdictEn == "Job Favored", jobAns.clearVerdictTa == "வேலை சிறந்தது")
+
+        val loveAns = KpBrainEngine.answer(
+            chart, question("love_arranged"), AstrologySettings.DEFAULT, today
+        )
+        assertTrue(
+            loveAns.clearVerdictEn in setOf(
+                "Love Marriage Favored", "Arranged Marriage Favored", "Love-cum-Arranged"
+            )
+        )
+        assertTrue(
+            loveAns.clearVerdictTa in setOf(
+                "காதல் திருமண யோகம்", "ஏற்பாட்டுத் திருமண யோகம்", "காதல்-ஏற்பாடு கலப்பு"
+            )
+        )
+        assertTrue(!loveAns.clearVerdictEn.contains("Strong"))
+    }
+
+    @Test
+    fun keyDateRangeSameMonthIsClean() {
+        assertEquals(
+            "13–28 Dec 2027",
+            keyDateRange(LocalDate.of(2027, 12, 13), LocalDate.of(2027, 12, 28), false)
+        )
+        assertEquals(
+            "Dec 2027 – Jan 2028",
+            keyDateRange(LocalDate.of(2027, 12, 13), LocalDate.of(2028, 1, 5), false)
+        )
+        val ta = keyDateRange(LocalDate.of(2027, 12, 13), LocalDate.of(2027, 12, 28), true)
+        assertTrue(ta.startsWith("13–28 "))
+        assertTrue(ta.endsWith("2027"))
     }
 
     @Test

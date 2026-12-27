@@ -90,12 +90,20 @@ private fun transitLonAt(context: Context, graha: Graha, instant: Instant, setti
 private fun monthYearFormatter(tamil: Boolean): DateTimeFormatter =
     DateTimeFormatter.ofPattern("MMM yyyy", if (tamil) Locale("ta") else Locale.ENGLISH)
 
+/** "13–28 Dec 2027" within one month, else "Dec 2027 – Jan 2028". */
+internal fun keyDateRange(start: LocalDate, end: LocalDate, tamil: Boolean): String {
+    if (start.year == end.year && start.month == end.month) {
+        return "${start.dayOfMonth}–${end.dayOfMonth} ${start.format(monthYearFormatter(tamil))}"
+    }
+    val fmt = monthYearFormatter(tamil)
+    return "${start.format(fmt)} – ${end.format(fmt)}"
+}
+
 private fun fullDateFormatter(tamil: Boolean): DateTimeFormatter =
     DateTimeFormatter.ofPattern("dd-MMM-yyyy", if (tamil) Locale("ta") else Locale.ENGLISH)
 
 /** Shares the CLEAR answer + key dates only (owner 0.8.1). */
 private fun shareBrainAnswer(context: Context, tamil: Boolean, ans: BrainAnswer) {
-    val fmt = monthYearFormatter(tamil)
     val text = buildString {
         append(if (tamil) ans.question.titleTa else ans.question.titleEn)
         append("\n")
@@ -114,7 +122,7 @@ private fun shareBrainAnswer(context: Context, tamil: Boolean, ans: BrainAnswer)
             )
             append("\n")
             ans.windows.forEach { w ->
-                append("• ${w.start.format(fmt)} – ${w.end.format(fmt)}\n")
+                append("• ${keyDateRange(w.start, w.end, tamil)}\n")
             }
         }
     }
@@ -296,7 +304,6 @@ fun KpBrainScreen(
                 1 -> Color(0xFFEF6C00)
                 else -> Color(0xFFC62828)
             }
-            val shortFmt = monthYearFormatter(tamil)
             Card(
                 Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = verdictColor.copy(alpha = 0.13f))
@@ -380,7 +387,7 @@ fun KpBrainScreen(
                             } else {
                                 ans.windows.forEach { w ->
                                     Text(
-                                        "• ${w.start.format(shortFmt)} – ${w.end.format(shortFmt)}",
+                                        "• ${keyDateRange(w.start, w.end, tamil)}",
                                         style = MaterialTheme.typography.bodyMedium
                                     )
                                 }
@@ -438,8 +445,12 @@ fun KpBrainScreen(
                         )
                         if (ans.windows.isEmpty()) {
                             Text(
-                                if (tamil) "சாதகமான காலம் கிடைக்கவில்லை."
-                                else "No favorable window found in the scanned period.",
+                                when {
+                                    ans.question.isRiskQuestion && tamil -> "வலுவான எச்சரிக்கைக் காலம் இல்லை."
+                                    ans.question.isRiskQuestion -> "No high-caution periods found."
+                                    tamil -> "சாதகமான காலம் கிடைக்கவில்லை."
+                                    else -> "No favorable window found in the scanned period."
+                                },
                                 style = MaterialTheme.typography.bodySmall
                             )
                         } else {
