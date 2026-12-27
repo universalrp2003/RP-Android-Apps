@@ -378,16 +378,18 @@ fun BtrScreen(
                             val found = withContext(Dispatchers.Default) {
                                 BtrEngine.scanEventsTwoStage(
                                     settings, recordedInstant, zone,
-                                    snapshotPlace(result), events, windowMinutes
-                                ) { instant ->
-                                    runCatching {
-                                        ChartEngine.calculate(
-                                            context,
-                                            BirthInput(result.input.name, LocalDateTime.ofInstant(instant, zone), zone, result.input.latitudeDeg, result.input.longitudeDeg),
-                                            settings
-                                        )
-                                    }.getOrNull()
-                                }
+                                    snapshotPlace(result), events,
+                                    { instant ->
+                                        runCatching {
+                                            ChartEngine.calculate(
+                                                context,
+                                                BirthInput(result.input.name, LocalDateTime.ofInstant(instant, zone), zone, result.input.latitudeDeg, result.input.longitudeDeg),
+                                                settings
+                                            )
+                                        }.getOrNull()
+                                    },
+                                    windowMinutes
+                                )
                             }
                             eventCandidates = found
                             busy = false

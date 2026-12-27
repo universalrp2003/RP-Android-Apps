@@ -440,7 +440,7 @@ object KpBrainEngine {
                 if (supportive) support++
                 val bav = bavMap[g]?.getOrNull(sign)
                 parts += if (tamil) {
-                    "${g.name(true)}: ${Names.sign(sign, true)} (${fromMoon}ஆம் இடம் சந்திரனில் இருந்து, $fromLagnaஆம் இடம் லக்னத்தில் இருந்து)" +
+                    "${g.name(true)}: ${Names.sign(sign, true)} (${fromMoon}ஆம் இடம் சந்திரனில் இருந்து, ${fromLagna}ஆம் இடம் லக்னத்தில் இருந்து)" +
                         if (supportive) " — ஆதரவு" else " — ஆதரவின்மை" +
                         if (bav != null) " · BAV $bav" + if (bav >= 4) " (≥4 ✓)" else "" else ""
                 } else {
