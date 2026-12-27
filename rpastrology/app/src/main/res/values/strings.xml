@@ -266,9 +266,9 @@
     <string name="muhurtham_top10">Top 10 Best Windows</string>
     <string name="muhurtham_score">Score</string>
     <string name="btr_title">Birth Time Rectification Research</string>
-    <string name="btr_subtitle">Align the recorded birth time with the Ruling Planets at consultation, or verify it against life events.</string>
+    <string name="btr_subtitle">Verify the recorded birth time against real life events: confirm predicted past events, add your own anchors, and run the two-stage scan.</string>
     <string name="btr_mode_a">Mode A — RP Auto-Rectifier</string>
-    <string name="btr_mode_b">Mode B — Life-Event Verification</string>
+    <string name="btr_mode_b">Life-Event Verification</string>
     <string name="btr_use_now">Now</string>
     <string name="btr_prefilled_hint">Prefilled with this horoscope\'s birth date, time and place — adjust as needed, or tap Now.</string>
     <string name="btr_scan">Scan</string>

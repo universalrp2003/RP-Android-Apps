@@ -22,10 +22,12 @@ import java.time.ZoneId
  * RP Moon 20-DEC-2024 10:23 Lalgudi = Sun/Ket/Moo/Mer/Moo): the
  * unique top match is 18:56:30.
  *
- * Mode B (life-event verification): candidate birth times are kept
- * when the relevant Cusp Sub-Lord promises the event at K.P. level A
- * AND the Dasha-Bhukti-Antara running on the real event date
- * signifies the same houses.
+ * Life-event verification (owner 0.8.0 redesign — the Mode A UI tab
+ * is removed; the Mode A engine core above stays for regression
+ * tests): 14 event kinds, positive anchors scored CSL +3 / SSL +2 /
+ * DBAS +5, negative ("did-not-happen") anchors +5 when the event
+ * does not trigger, a past-event auto-predictor over the DBAS
+ * history, and a two-stage (15s coarse / 2s fine) solver.
  */
 object BtrEngine {
 
@@ -56,7 +58,9 @@ object BtrEngine {
         val date: LocalDate,
         val titleEn: String,
         val titleTa: String,
-        val houses: Set<Int>
+        val houses: Set<Int>,
+        /** True for a "No" anchor: the event did NOT happen then. */
+        val negative: Boolean = false
     )
 
     data class EventMatch(
@@ -96,7 +100,15 @@ object BtrEngine {
      * kinds on different dates; blank/invalid rows are skipped.
      */
     fun lifeEventsFromRows(rows: List<Pair<String, String>>): List<LifeEvent> =
-        rows.mapNotNull { (kindKey, dateText) ->
+        lifeEventsFromRows(rows.map { Triple(it.first, it.second, false) })
+
+    /**
+     * Rows of (kindKey, dateText, negative): positive anchors for
+     * events that happened, negative anchors for "No" predictions
+     * (event absent in that window). Blank/invalid rows skipped.
+     */
+    fun lifeEventsFromRows(rows: List<Triple<String, String, Boolean>>): List<LifeEvent> =
+        rows.mapNotNull { (kindKey, dateText, negative) ->
             val date = runCatching { LocalDate.parse(dateText.trim()) }.getOrNull()
                 ?: return@mapNotNull null
             val pair = EVENT_KINDS.firstOrNull { it.first == kindKey }?.second
@@ -106,7 +118,8 @@ object BtrEngine {
                 date = date,
                 titleEn = pair.first,
                 titleTa = pair.second,
-                houses = housesFor(kindKey)
+                houses = housesFor(kindKey),
+                negative = negative
             )
         }
 
@@ -274,30 +287,48 @@ object BtrEngine {
 
     val EVENT_KINDS: List<Pair<String, Pair<String, String>>> = listOf(
         "marriage" to ("Marriage" to "திருமணம்"),
-        "job" to ("First Job / Promotion" to "முதல் வேலை / பதவி உயர்வு"),
         "child" to ("Child Birth" to "குழந்தை பிறப்பு"),
-        "house" to ("House / Vehicle Purchase" to "வீடு / வாகனம் வாங்க"),
-        "travel" to ("Foreign Travel" to "வெளிநாட்டுப் பயணம்"),
-        "surgery" to ("Surgery / Hospital" to "அறுவை சிகிச்சை / மருத்துவமனை")
+        "firstjob" to ("First Job" to "முதல் வேலை"),
+        "promotion" to ("Promotion / Job Change" to "பதவி உயர்வு / வேலை மாற்றம்"),
+        "business" to ("Business Start" to "தொழில் தொடக்கம்"),
+        "house" to ("House / Property Purchase" to "வீடு / சொத்து வாங்க"),
+        "vehicle" to ("Vehicle Purchase" to "வாகனம் வாங்க"),
+        "degree" to ("Degree / Higher Education" to "பட்டம் / உயர்கல்வி"),
+        "foreign" to ("Foreign Travel / Relocation" to "வெளிநாட்டுப் பயணம்"),
+        "surgery" to ("Surgery / Hospitalization" to "அறுவை சிகிச்சை / மருத்துவமனை"),
+        "accident" to ("Major Accident / Injury" to "விபத்து / காயம்"),
+        "gain" to ("Major Financial Gain" to "பெரிய நிதி ஆதாயம்"),
+        "legal" to ("Legal Case / Dispute" to "வழக்கு / சட்ட சிக்கல்"),
+        "loss" to ("Parental / Family Loss" to "பெற்றோர் / குடும்ப இழப்பு")
     )
 
     fun housesFor(kindKey: String): Set<Int> = when (kindKey) {
         "marriage" -> setOf(2, 7, 11)
-        "job" -> setOf(2, 6, 10, 11)
         "child" -> setOf(2, 5, 11)
-        "house" -> setOf(4, 11)
-        "travel" -> setOf(3, 9, 12)
-        "surgery" -> setOf(6, 8, 12)
+        "firstjob", "job" -> setOf(2, 6, 10, 11)
+        "promotion" -> setOf(2, 3, 6, 9, 10, 11)
+        "business" -> setOf(2, 7, 10, 11)
+        "house" -> setOf(4, 11, 12)
+        "vehicle" -> setOf(4, 11)
+        "degree" -> setOf(4, 9, 11)
+        "foreign", "travel" -> setOf(3, 9, 12)
+        "surgery", "accident", "legal" -> setOf(6, 8, 12)
+        "gain" -> setOf(2, 6, 11)
+        "loss" -> setOf(2, 7, 8, 12)
         else -> setOf(11)
     }
 
     fun decidingHouseFor(kindKey: String): Int = when (kindKey) {
         "marriage" -> 7
-        "job" -> 10
         "child" -> 5
-        "house" -> 4
+        "firstjob", "job", "promotion" -> 10
+        "business" -> 7
+        "house", "vehicle", "degree", "loss" -> 4
+        "foreign" -> 9
         "travel" -> 12
-        "surgery" -> 6
+        "surgery", "legal" -> 6
+        "accident" -> 8
+        "gain" -> 11
         else -> 11
     }
 
@@ -308,19 +339,27 @@ object BtrEngine {
     fun promiseSetsFor(kindKey: String): Triple<Set<Int>, Set<Int>, Set<Int>> = when (kindKey) {
         "marriage" -> Triple(setOf(7), setOf(2, 11), setOf(1, 6, 10))
         "child" -> Triple(setOf(5), setOf(2, 11), setOf(1, 4, 10))
-        "house" -> Triple(setOf(4), setOf(11), setOf(3, 8, 12))
-        "job" -> Triple(setOf(10), setOf(2, 6, 11), setOf(9))
+        "firstjob", "job" -> Triple(setOf(10), setOf(2, 6, 11), setOf(9, 12))
+        "promotion" -> Triple(setOf(10), setOf(2, 6, 11, 3, 9), setOf(12))
+        "business" -> Triple(setOf(7, 10), setOf(2, 11), setOf(6, 12))
+        "house" -> Triple(setOf(4), setOf(11, 12), setOf(8))
+        "vehicle" -> Triple(setOf(4), setOf(11), setOf(8, 12))
+        "degree" -> Triple(setOf(4, 9), setOf(11), setOf(8, 12))
+        "foreign" -> Triple(setOf(9, 12), setOf(3), setOf(8))
         "travel" -> Triple(setOf(9, 12), setOf(3), setOf(8, 11))
-        "surgery" -> Triple(setOf(6, 8, 12), emptySet(), setOf(5, 7, 11))
+        "surgery" -> Triple(setOf(6, 8), setOf(12), setOf(5, 7, 11))
+        "accident" -> Triple(setOf(8), setOf(6, 12), setOf(5, 7, 11))
+        "gain" -> Triple(setOf(2, 11), setOf(6), setOf(8, 12))
+        "legal" -> Triple(setOf(6), setOf(8, 12), setOf(5, 7, 11))
+        "loss" -> Triple(setOf(2, 7, 8, 12), emptySet(), setOf(1, 6, 10))
         else -> Triple(setOf(11), emptySet(), setOf(10))
     }
 
     /**
-     * Nuanced per-event score 0..10 (owner 0.7.6): CSL primary +3,
-     * CSL supporting +2, SSL confirmation +3 (+1 if the SSL is one
-     * of the running DBAS-Sookshma lords), DBAS alignment +2, and a
-     * -3 negation penalty when CSL/SSL strongly signify negating
-     * houses. Replaces the old binary pass/fail so windows separate.
+     * Per-event score 0..10 (owner 0.8.0 spec): CSL promise (CSL
+     * signifies the event's primary/supporting houses) +3, SSL
+     * confirmation +2, D-B-A-S alignment +5. [ssl]/[chainLords] are
+     * kept in the signature for call-site compatibility.
      */
     fun eventScore(
         kindKey: String,
@@ -330,17 +369,18 @@ object BtrEngine {
         ssl: Graha,
         chainLords: List<Graha>
     ): Int {
-        val (primary, supporting, negating) = promiseSetsFor(kindKey)
+        val (primary, supporting, _) = promiseSetsFor(kindKey)
         val focus = primary + supporting
         var score = 0
-        if (cslSig.any { it in primary }) score += 3
-        if (cslSig.any { it in supporting }) score += 2
-        if (sslSig.any { it in focus }) score += 3
-        if (ssl in chainLords) score += 1
-        if (dbasSig.any { it in focus }) score += 2
-        if (cslSig.any { it in negating } || sslSig.any { it in negating }) score -= 3
+        if (cslSig.any { it in focus }) score += 3
+        if (sslSig.any { it in focus }) score += 2
+        if (dbasSig.any { it in focus }) score += 5
         return score.coerceIn(0, 10)
     }
+
+    /** Maximum attainable total: positives 10 each, negatives 5 each. */
+    fun maxScoreFor(events: List<LifeEvent>): Int =
+        events.sumOf { if (it.negative) 5 else 10 }
 
     /**
      * Scores one candidate birth instant for Mode B. [chartAt] builds
@@ -381,10 +421,15 @@ object BtrEngine {
             val chainLords = chain.map { it.lord }
             val dbasSig = chainLords.flatMap { sigByPlanet[it].orEmpty() }.toSet()
             val aligned = dbasSig.intersect(focusHouses).isNotEmpty()
-            val scored = eventScore(event.kindKey, cslSig, sslSig, dbasSig, ssl, chainLords)
+            val triggered = promise && aligned
+            val scored = if (event.negative) {
+                if (triggered) 0 else 5
+            } else {
+                eventScore(event.kindKey, cslSig, sslSig, dbasSig, ssl, chainLords)
+            }
             EventMatch(
                 event = event,
-                matches = promise && aligned,
+                matches = if (event.negative) !triggered else triggered,
                 dbasLords = chainLords,
                 cslSignifies = cslSig,
                 csl = csl,
@@ -395,14 +440,28 @@ object BtrEngine {
                     append(if (promise) "signifies ${focusHouses.sorted().joinToString(", ")}" else "does not signify these houses")
                     append("; DBAS ")
                     append(chain.joinToString("-") { it.lord.name(false) })
-                    append(if (aligned) " aligns" else " does not align")
+                    append(
+                        when {
+                            event.negative && triggered -> " triggers this event (negative anchor fails)"
+                            event.negative -> " does not trigger this event (negative anchor holds)"
+                            aligned -> " aligns"
+                            else -> " does not align"
+                        }
+                    )
                 },
                 noteTa = buildString {
                     append(decidingHouseFor(event.kindKey)).append("ஆம் பாவ உபநாதன் ${csl.name(true)} / உப-உபநாதன் ${ssl.name(true)} ")
                     append(if (promise) "${focusHouses.sorted().joinToString(", ")}ஐக் குறிக்கிறது" else "இந்தப் பாவங்களைக் குறிக்கவில்லை")
                     append("; DBAS ")
                     append(chain.joinToString("-") { it.lord.name(true) })
-                    append(if (aligned) " பொருந்துகிறது" else " பொருந்தவில்லை")
+                    append(
+                        when {
+                            event.negative && triggered -> " இந்த நிகழ்வைத் தூண்டுகிறது (எதிர்மறை நிபந்தனை தோல்வி)"
+                            event.negative -> " இந்த நிகழ்வைத் தூண்டவில்லை (எதிர்மறை நிபந்தனை நிறைவு)"
+                            aligned -> " பொருந்துகிறது"
+                            else -> " பொருந்தவில்லை"
+                        }
+                    )
                 }
             )
         }
@@ -482,5 +541,252 @@ object BtrEngine {
                 .thenByDescending { it.matches }
                 .thenBy { absDurationSeconds(it.midpoint, recorded) }
         ).take(8)
+    }
+
+    // ------------------------------------------------------------------
+    // Past-event auto-predictor (owner 0.8.0)
+    // ------------------------------------------------------------------
+
+    data class PredictedEvent(
+        val kindKey: String,
+        val titleEn: String,
+        val titleTa: String,
+        val start: LocalDate,
+        val end: LocalDate,
+        val peakDate: LocalDate,
+        val chainLords: List<Graha>,
+        val score: Int
+    )
+
+    /**
+     * Scans the chart's past DBAS periods from age 15 to [untilDate]
+     * (15-day sampling) and lists the strongest predicted life
+     * events per kind (eventScore >= 5 runs, relaxed to >= 3 to fill
+     * five), de-overlapped around their peak dates. Dates are
+     * run midpoints/peaks extended by a week for display.
+     */
+    fun predictPastEvents(
+        chart: ChartResult,
+        settings: AstrologySettings,
+        untilDate: LocalDate
+    ): List<PredictedEvent> {
+        val zone = chart.input.zoneId
+        val birth = chart.input.localDateTime.atZone(zone).toInstant()
+        val fromDate = chart.input.localDateTime.plusYears(15).toLocalDate()
+        if (!untilDate.isAfter(fromDate)) return emptyList()
+        val sigByPlanet = HashMap<Graha, MutableSet<Int>>()
+        for (hs in KpSignificatorEngine.houseSignificators(chart)) {
+            for (g in hs.levelA + hs.levelB + hs.levelC + hs.levelD) {
+                sigByPlanet.getOrPut(g) { mutableSetOf() }.add(hs.house)
+            }
+        }
+        data class CuspInfo(val cslSig: Set<Int>, val sslSig: Set<Int>, val ssl: Graha)
+        val cuspByKind = EVENT_KINDS.map { (kindKey, _) ->
+            val levels = RulingPlanets.levelsOf(
+                chart.cuspsSidereal[decidingHouseFor(kindKey) - 1]
+            )
+            kindKey to CuspInfo(
+                sigByPlanet[levels.subLord].orEmpty(),
+                sigByPlanet[levels.subSubLord].orEmpty(),
+                levels.subSubLord
+            )
+        }.toMap()
+        data class Sample(
+            val date: LocalDate,
+            val scores: Map<String, Int>,
+            val chainLords: List<Graha>,
+            /** Kinds whose primary houses the running DBAS lords signify now. */
+            val dbasPrimaryKinds: Set<String>
+        )
+        val samples = ArrayList<Sample>()
+        var cursor = chart.input.localDateTime.plusYears(15).atZone(zone).toInstant()
+        val until = untilDate.atStartOfDay(zone).toInstant()
+        while (!cursor.isAfter(until)) {
+            val chain = Vimshottari.runningChain(
+                birth, chart.moon.siderealLon, cursor,
+                levels = 4, yearDays = settings.yearDays
+            )
+            if (chain.isNotEmpty()) {
+                val lords = chain.map { it.lord }
+                val dbasSig = lords.flatMap { sigByPlanet[it].orEmpty() }.toSet()
+                val scores = EVENT_KINDS.associate { (kindKey, _) ->
+                    val info = cuspByKind.getValue(kindKey)
+                    kindKey to eventScore(kindKey, info.cslSig, info.sslSig, dbasSig, info.ssl, lords)
+                }
+                val dbasPrimaryKinds = EVENT_KINDS
+                    .filter { (kindKey, _) ->
+                        promiseSetsFor(kindKey).first.any { it in dbasSig }
+                    }
+                    .map { it.first }
+                    .toSet()
+                samples += Sample(
+                    LocalDateTime.ofInstant(cursor, zone).toLocalDate(), scores, lords,
+                    dbasPrimaryKinds
+                )
+            }
+            cursor = cursor.plusSeconds(15L * 24L * 3600L)
+        }
+        fun runsFor(kindKey: String, threshold: Int): List<PredictedEvent> {
+            val titles = EVENT_KINDS.first { it.first == kindKey }.second
+            val out = ArrayList<PredictedEvent>()
+            var runStart: LocalDate? = null
+            var runEnd: LocalDate? = null
+            var peakScore = -1
+            var peakDate: LocalDate? = null
+            var peakLords: List<Graha> = emptyList()
+            fun flush() {
+                val st = runStart
+                val en = runEnd
+                val pd = peakDate
+                if (st != null && en != null && pd != null) {
+                    out += PredictedEvent(
+                        kindKey, titles.first, titles.second,
+                        st.minusDays(7), en.plusDays(7), pd, peakLords, peakScore
+                    )
+                }
+                runStart = null
+                runEnd = null
+                peakScore = -1
+                peakDate = null
+                peakLords = emptyList()
+            }
+            for (sm in samples) {
+                val sc = sm.scores[kindKey] ?: 0
+                // A run needs the running DBAS lords themselves to
+                // signify the kind's primary houses — the static CSL
+                // promise alone would otherwise span decades.
+                if (sc >= threshold && kindKey in sm.dbasPrimaryKinds) {
+                    if (runStart == null) runStart = sm.date
+                    runEnd = sm.date
+                    if (sc > peakScore) {
+                        peakScore = sc
+                        peakDate = sm.date
+                        peakLords = sm.chainLords
+                    }
+                } else {
+                    flush()
+                }
+            }
+            flush()
+            return out
+        }
+        fun pick(threshold: Int, picked: MutableList<PredictedEvent>, limit: Int) {
+            val all = EVENT_KINDS.flatMap { runsFor(it.first, threshold) }
+                .sortedWith(
+                    compareByDescending<PredictedEvent> { it.score }
+                        .thenByDescending { it.peakDate }
+                )
+            for (cand in all) {
+                if (picked.size >= limit) return
+                val clash = picked.any {
+                    kotlin.math.abs(it.peakDate.toEpochDay() - cand.peakDate.toEpochDay()) < 45
+                }
+                if (!clash) picked += cand
+            }
+        }
+        val picked = ArrayList<PredictedEvent>()
+        pick(5, picked, 8)
+        if (picked.size < 5) pick(3, picked, 8)
+        return picked.sortedByDescending { it.peakDate }
+    }
+
+    // ------------------------------------------------------------------
+    // Two-stage solver (owner 0.8.0): coarse 15s scan, fine 2s refine
+    // ------------------------------------------------------------------
+
+    /**
+     * Stage 1 scans the full ±[windowMinutes] window at 15-second
+     * steps; stage 2 refines the top candidate clusters at 2-second
+     * steps. Contiguous samples with identical CSL/SSL + DBAS
+     * evaluation group into clean windows (midpoint recommended).
+     * Returns Top 5. Synchronous native work — call on Default.
+     */
+    fun scanEventsTwoStage(
+        settings: AstrologySettings,
+        recorded: Instant,
+        zone: ZoneId,
+        place: Place,
+        events: List<LifeEvent>,
+        chartAt: (Instant) -> ChartResult?,
+        windowMinutes: Int
+    ): List<EventCandidate> {
+        fun evaluateAt(t: Instant): EventCandidate? {
+            val chart = chartAt(t) ?: return null
+            val eval = evaluateEventCandidate(chart, events, settings)
+            return EventCandidate(
+                birthInstant = t,
+                lagnaLevels = RulingPlanets.lagnaLevels(chart),
+                matches = eval.count,
+                perEvent = eval.matches,
+                totalScore = eval.matches.sumOf { it.score }
+            )
+        }
+        fun signature(c: EventCandidate): String = c.perEvent.joinToString("|") { m ->
+            "${m.csl}/${m.ssl}/${m.dbasLords.joinToString(",")}/${m.matches}/${m.score}"
+        }
+        fun group(scanned: List<EventCandidate>, gapSec: Long): List<EventCandidate> {
+            val windows = ArrayList<EventCandidate>()
+            var groupNow = ArrayList<EventCandidate>()
+            fun flushGroup() {
+                if (groupNow.isEmpty()) return
+                val first = groupNow.first()
+                val last = groupNow.last()
+                val mid = Instant.ofEpochSecond(
+                    (first.birthInstant.epochSecond + last.birthInstant.epochSecond) / 2
+                )
+                val representative = groupNow[groupNow.size / 2]
+                windows += representative.copy(
+                    birthInstant = mid,
+                    windowStart = first.birthInstant,
+                    windowEnd = last.birthInstant,
+                    midpoint = mid
+                )
+                groupNow = ArrayList()
+            }
+            var prev: EventCandidate? = null
+            for (cand in scanned) {
+                val p = prev
+                val same = p != null &&
+                    signature(cand) == signature(p) &&
+                    !cand.birthInstant.isAfter(p.birthInstant.plusSeconds(gapSec))
+                if (!same) flushGroup()
+                groupNow += cand
+                prev = cand
+            }
+            flushGroup()
+            return windows
+        }
+        val half = windowMinutes.coerceIn(1, 60) * 60L
+        val stage1 = ArrayList<EventCandidate>()
+        var t = recorded.minusSeconds(half)
+        val end = recorded.plusSeconds(half)
+        while (!t.isAfter(end)) {
+            evaluateAt(t)?.let { stage1 += it }
+            t = t.plusSeconds(15)
+        }
+        val windows1 = group(stage1, 20)
+        val topClusters = windows1.sortedWith(
+            compareByDescending<EventCandidate> { it.totalScore }
+                .thenByDescending { it.matches }
+        ).take(3)
+        val refined = ArrayList<EventCandidate>()
+        for (cluster in topClusters) {
+            val scanned2 = ArrayList<EventCandidate>()
+            var rt = cluster.windowStart.minusSeconds(15)
+            val rend = cluster.windowEnd.plusSeconds(15)
+            while (!rt.isAfter(rend)) {
+                evaluateAt(rt)?.let { scanned2 += it }
+                rt = rt.plusSeconds(2)
+            }
+            refined += group(scanned2, 5)
+        }
+        val merged = (refined + windows1)
+            .distinctBy { Triple(it.windowStart, it.windowEnd, it.totalScore) }
+            .filter { it.matches > 0 || it.totalScore > 0 }
+        return merged.sortedWith(
+            compareByDescending<EventCandidate> { it.totalScore }
+                .thenByDescending { it.matches }
+                .thenBy { absDurationSeconds(it.midpoint, recorded) }
+        ).take(5)
     }
 }
