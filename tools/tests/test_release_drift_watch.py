@@ -168,7 +168,7 @@ class RealRepoTest(unittest.TestCase):
         """A new app joins the catalog: this fails until its mapping row exists."""
         rows, anomalies = watch.build_report(ROOT)
         self.assertEqual(anomalies, [])
-        self.assertEqual(len(rows), 25)
+        self.assertEqual(len(rows), 26)
         self.assertEqual({row["app"]: row["status"] for row in rows}["dailycollection"],
                          "no_source_in_repo")
         for row in rows:

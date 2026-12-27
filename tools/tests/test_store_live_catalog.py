@@ -328,7 +328,7 @@ class GalleryCatalogTest(unittest.TestCase):
         import tempfile
         current = json.loads((ROOT/'tamilanstore/src/main/assets/catalog.json').read_text())
         live = json.loads((ROOT/"site/catalog-v10.json").read_text())
-        expected = current["apps"][:-3]
+        expected = current["apps"][:-4]
         guard = next(app for app in expected if app["id"] == "liveguard")
         self.assertEqual(guard["version"], "3.19")  # immutable Store 0.30 fallback
         receipt = json.loads((ROOT/"docs/live-guard-3.21-publication-receipt.json").read_text())
@@ -372,9 +372,9 @@ class GalleryCatalogTest(unittest.TestCase):
         self.assertEqual(live["apps"][-1]["version"], "0.11")
         self.assertEqual(live["apps"][-1]["sha256"], "c31259c97d55db30aad79d110018839907dc74e0edb9411c31c3e7d8c6a496ce")
         with tempfile.TemporaryDirectory() as directory:
-            self.assertEqual([a["version"] for a in current["apps"][-3:-1]], ["0.10", "0.7"])
+            self.assertEqual([a["version"] for a in current["apps"][-4:-2]], ["0.10", "0.7"])
             latest = json.loads((ROOT/"site/catalog-v13.json").read_text())
-            self.assertEqual([a["version"] for a in latest["apps"][-3:-1]], ["0.13", "0.9"])
+            self.assertEqual([a["version"] for a in latest["apps"][-4:-2]], ["0.13", "0.9"])
             module.write_catalogs(latest, directory)
             for v in (9, 10, 11, 12, 13):
                 name = f'catalog-v{v}.json'

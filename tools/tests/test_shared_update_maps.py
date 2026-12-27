@@ -32,9 +32,10 @@ ASSET_PAIR = re.compile(r'"([a-z]+)"\s+to\s+"([A-Za-z0-9-]+)"')
 IDS_PAIR = re.compile(r'"([A-Za-z0-9-]+)"\s+to\s+"([a-z]+)"')
 SISTER_ID = re.compile(r'\bid\s*=\s*"([a-z]+)"')
 
-# Apps absent from the shared notice: Disabler uses a module-local catalog adapter, while Store
-# owns its update flow and the two notebook apps use their own catalog checks.
-EXCLUDED_FROM_SELF_UPDATE = {"appdisabler", "tamilanstore", "weeklymoney", "dailycollection"}
+# Apps absent from the shared notice: Disabler uses a module-local catalog adapter, Store
+# owns its update flow, the two notebook apps use their own catalog checks, and RP Astrology
+# (joined the public catalogue at 0.8.6) has no self-update notice wired yet.
+EXCLUDED_FROM_SELF_UPDATE = {"appdisabler", "tamilanstore", "weeklymoney", "dailycollection", "rpastrology"}
 
 
 def asset_prefixes():

@@ -29,6 +29,7 @@
         <package android:name="com.universalrp.kurippu" />
         <package android:name="com.universalrp.tamilkeyboard.experimental" />
         <package android:name="com.rpideas.phonetophone" />
+        <package android:name="com.universalrp.rpastrology" />
     </queries>
     <application android:allowBackup="false" android:usesCleartextTraffic="false" android:label="@string/app_name" android:icon="@drawable/ic_store" android:theme="@style/Theme.Tamilan">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">

@@ -9,8 +9,8 @@ STORE = ROOT / 'tamilanstore'
 class TamilanStorePreviewTest(unittest.TestCase):
     def test_catalog_has_nineteen_unique_official_pinned_releases(self):
         apps = json.loads((STORE / 'src/main/assets/catalog.json').read_text())['apps']
-        self.assertEqual(len(apps), 24)
-        self.assertEqual(len({a['packageName'] for a in apps}), 24)
+        self.assertEqual(len(apps), 25)
+        self.assertEqual(len({a['packageName'] for a in apps}), 25)
         self.assertIn('phonetophone', {a['id'] for a in apps})
         for app in apps:
             self.assertRegex(app['sha256'], r'^[a-f0-9]{64}$')

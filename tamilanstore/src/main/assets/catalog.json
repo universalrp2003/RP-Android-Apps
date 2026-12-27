@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-18",
+  "updated": "2026-12-27",
   "apps": [
     {
       "id": "smsguard",
@@ -265,6 +265,17 @@
       "size": 266283574,
       "sha256": "30e00ca5ff1ea998523444e7b4dd45d1d88e6fd6a57b132001e7818adb8a7503",
       "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-speech-recognition-engine-v0.7"
+    },
+    {
+      "id": "rpastrology",
+      "name": "RP Astrology",
+      "tamilName": "ஆர்.பி. ஜோதிடம்",
+      "packageName": "com.universalrp.rpastrology",
+      "version": "0.8.6",
+      "url": "https://github.com/universalrp2003/RP-Android-Apps/releases/download/rp-astrology-v0.8.6/RP-Astrology-v0.8.6.apk",
+      "size": 12140170,
+      "sha256": "8614f8e76d19580486d2f61a66a93e3f88f9488f956bc4462646f593c38231eb",
+      "releaseUrl": "https://github.com/universalrp2003/RP-Android-Apps/releases/tag/rp-astrology-v0.8.6"
     }
   ]
 }

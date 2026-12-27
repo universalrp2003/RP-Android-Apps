@@ -39,11 +39,12 @@ GROUPS = {
         'voicenotes': 'Dictate a note in Tamil or English and hear it read back.<br>குறிப்பைப் பேசி எழுதி மீண்டும் கேட்கலாம்.',
         'smartgallery': 'Browse local photos and videos. Save edits as a copy.<br>படங்களையும் காணொளிகளையும் பார்க்கலாம். திருத்திய படத்தை நகலாகச் சேமிக்கவும்.',
         'filemanager': 'Browse files, inspect storage and find duplicates.<br>கோப்புகளை நிர்வகிக்கவும் நகல்களைக் கண்டறியவும்.',
+        'rpastrology': 'Offline Tamil/English astrology: birth charts, KP Brain answers, Panchangam, Porutham, Muhurtham, Hora and a Live 3D Sky with a full-360° compass.<br>இணையமின்றி தமிழ்/ஆங்கில ஜோதிடம்: பிறப்பு ஜாதகம், KP Brain பதில்கள், பஞ்சாங்கம், பொருத்தம், முகூர்த்தம், ஹோரை மற்றும் முழு 360° திசைகாட்டியுடன் நேரலை 3D வானம்.',
     },
 }
 SOURCES = dict(liveguard='cleaner', pulseeq='equalizer', dailycollection='tools/daily_candidate',
                phonetophone='secretmessage/phone-to-phone', secretmessage='secretmessage/wifi-test')
-ANCHORS = dict(tvguard='tv-guard', speechengine='speechengine', announcer='announcer', voiceengine='voiceengine')
+ANCHORS = dict(tvguard='tv-guard', speechengine='speechengine', announcer='announcer', voiceengine='voiceengine', rpastrology='rpastrology')
 
 
 def render_readme():
