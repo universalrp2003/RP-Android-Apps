@@ -153,8 +153,8 @@
     <string name="brahma_muhurtham">பிரம்ம முகூர்த்தம்</string>
     <string name="udhayathi_nazhigai">உதயாதி நாழிகை</string>
     <string name="total_q">மொத்தம்</string>
-    <string name="home_panchangam">தினசரி பஞ்சாங்கம்</string>
-    <string name="home_porutham">பொருத்தம் பார்க்கவும்</string>
+    <string name="home_panchangam">பஞ்சாங்கம்</string>
+    <string name="home_porutham">பொருத்தம் பார்</string>
     <string name="home_more_title">பஞ்சாங்கம் &amp; பொருத்தம்</string>
     <string name="prev_day">முந்தைய நாள்</string>
     <string name="next_day">அடுத்த நாள்</string>
@@ -301,8 +301,8 @@
     <string name="snapshot_no_convergence">இந்தத் தேதியில் வலுவான DBAS–பெயர்ச்சி ஒருங்கிணைப்பு இல்லை.</string>
     <string name="monthly_good_days">மாதாந்திர நல்ல நாட்கள்</string>
     <string name="monthly_good_days_hint">திதி, தாரம் மற்றும் சிறந்த ஹோரைக்கு எந்த நாளையும் தட்டவும். பச்சை = சாதகம், அம்பர் = ஜன்மம் (நடுநிலை), சிவப்பு = தவிர்க்கவும்.</string>
-    <string name="json_export">JSON காப்புப்பிரதியை ஏற்றுமதி செய்</string>
-    <string name="json_import">JSON காப்புப்பிரதியை இறக்குமதி செய்</string>
+    <string name="json_export">JSON ஏற்றுமதி</string>
+    <string name="json_import">JSON இறக்குமதி</string>
     <string name="json_exported_toast">காப்புப்பிரதி ஏற்றுமதி செய்யப்பட்டது</string>
     <string name="json_imported_toast">காப்புப்பிரதி இறக்குமதி செய்யப்பட்டது — ஜாதகங்கள் மீட்டமைக்கப்பட்டன</string>
     <string name="json_import_failed">அந்தக் காப்புப்பிரதிக் கோப்பைப் படிக்க முடியவில்லை</string>

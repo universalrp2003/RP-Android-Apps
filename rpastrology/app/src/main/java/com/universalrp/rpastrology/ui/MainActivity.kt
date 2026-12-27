@@ -324,19 +324,28 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                                     modifier = Modifier.padding(top = 6.dp)
                                 )
                                 Row {
-                                    TextButton(onClick = {
-                                        darkScheme = !darkScheme
-                                        AppPrefs.setDark(baseContext, darkScheme)
-                                    }) {
-                                        Text(if (darkScheme) "☀" else "🌙")
+                                    TextButton(
+                                        onClick = {
+                                            darkScheme = !darkScheme
+                                            AppPrefs.setDark(baseContext, darkScheme)
+                                        },
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 4.dp)
+                                    ) {
+                                        Text(if (darkScheme) "☀" else "🌙", fontSize = 16.sp)
                                     }
-                                    TextButton(onClick = { homeScreen = "settings" }) {
-                                        Text("\u2699", fontSize = 17.sp)
+                                    TextButton(
+                                        onClick = { homeScreen = "settings" },
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 4.dp)
+                                    ) {
+                                        Text("\u2699", fontSize = 16.sp)
                                     }
-                                    TextButton(onClick = {
-                                        tamil = false
-                                        AppPrefs.setTamil(baseContext, false)
-                                    }) {
+                                    TextButton(
+                                        onClick = {
+                                            tamil = false
+                                            AppPrefs.setTamil(baseContext, false)
+                                        },
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 4.dp)
+                                    ) {
                                         Text(
                                             "E",
                                             fontSize = 17.sp,
@@ -345,10 +354,13 @@ fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
                                             else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
-                                    TextButton(onClick = {
-                                        tamil = true
-                                        AppPrefs.setTamil(baseContext, true)
-                                    }) {
+                                    TextButton(
+                                        onClick = {
+                                            tamil = true
+                                            AppPrefs.setTamil(baseContext, true)
+                                        },
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 4.dp)
+                                    ) {
                                         Text(
                                             "த",
                                             fontSize = 17.sp,
@@ -678,18 +690,18 @@ private fun BirthInputScreen(
         SectionHeader(stringResource(R.string.home_more_title))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(onClick = onOpenPorutham, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.home_porutham), fontSize = 13.sp, maxLines = 2)
+                Text(stringResource(R.string.home_porutham), fontSize = 12.sp, maxLines = 2)
             }
             OutlinedButton(onClick = onOpenHora, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.home_hora), fontSize = 13.sp, maxLines = 2)
+                Text(stringResource(R.string.home_hora), fontSize = 12.sp, maxLines = 2)
             }
             OutlinedButton(onClick = onOpenMuhurtham, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.nav_muhurtham), fontSize = 13.sp, maxLines = 2)
+                Text(stringResource(R.string.nav_muhurtham), fontSize = 12.sp, maxLines = 2)
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(onClick = onOpenPanchangam, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.home_panchangam), fontSize = 13.sp, maxLines = 2)
+                Text(stringResource(R.string.home_panchangam), fontSize = 12.sp, maxLines = 2)
             }
             OutlinedButton(onClick = onOpenSky, modifier = Modifier.weight(1f)) {
                 Text("✦ " + if (tamil) "நேரலை வானம்" else "Live Sky")
@@ -1033,13 +1045,13 @@ private fun BirthInputScreen(
                 onClick = { context.startActivity(SafBridgeActivity.exportIntent(context)) },
                 modifier = Modifier.weight(1f)
             ) {
-                Text(stringResource(R.string.json_export))
+                Text(stringResource(R.string.json_export), fontSize = 12.sp, maxLines = 2)
             }
             FilledTonalButton(
                 onClick = { context.startActivity(SafBridgeActivity.importIntent(context)) },
                 modifier = Modifier.weight(1f)
             ) {
-                Text(stringResource(R.string.json_import))
+                Text(stringResource(R.string.json_import), fontSize = 12.sp, maxLines = 2)
             }
         }
 
@@ -1264,32 +1276,63 @@ private fun ChartResultScreen(
     }
 
     Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TextButton(onClick = onBack) { Text("←") }
-            Column(Modifier.weight(1f).padding(top = 2.dp)) {
-                Text(
-                    input.name.ifBlank { formatLocalInput(input.localDateTime, tamil) },
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    formatLocalInput(input.localDateTime, tamil),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+        Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onBack) { Text("←") }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        input.name.ifBlank { formatLocalInput(input.localDateTime, tamil) },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                    Text(
+                        formatLocalInput(input.localDateTime, tamil),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                }
             }
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = { saveAllPages() }) {
-                Text(stringResource(R.string.save), fontSize = 12.sp, maxLines = 1)
-            }
-            TextButton(onClick = { shareAllPages() }) {
-                Text(stringResource(R.string.share_all_short), fontSize = 12.sp, maxLines = 2)
-            }
-            TextButton(onClick = { showAskAi = true }) {
-                Text(stringResource(R.string.ask_ai), fontSize = 12.sp, maxLines = 2)
+            Row(
+                Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = { saveAllPages() },
+                    modifier = Modifier.weight(1f),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.save),
+                        fontSize = 12.sp, maxLines = 2,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
+                OutlinedButton(
+                    onClick = { shareAllPages() },
+                    modifier = Modifier.weight(1f),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.share_all_short),
+                        fontSize = 12.sp, maxLines = 2,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
+                OutlinedButton(
+                    onClick = { showAskAi = true },
+                    modifier = Modifier.weight(1f),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.ask_ai),
+                        fontSize = 12.sp, maxLines = 2,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
             }
         }
 
