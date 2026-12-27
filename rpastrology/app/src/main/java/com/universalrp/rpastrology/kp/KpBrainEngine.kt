@@ -482,7 +482,7 @@ object KpBrainEngine {
                         specialTa.append("7ஆம் பாவ உபநாதன் சங்கிலியில் 5ஆம் பாவ எடை ($love) 2ஆம் பாவ எடையை ($arranged) விட அதிகம் — காதல் திருமண அறிகுறி வலுவானது. ")
                     }
                     arranged > love -> {
-                        specialEn.append("2nd-house weight (arranged/family) ${arranged} exceeds 5th-house weight (love) ${love} — arranged indication is stronger. ")
+                        specialEn.append("2nd-house weight (arranged/family) ${arranged} exceeds 5th-house weight (love) ${love} in the 7th CSL chain — arranged indication is stronger. ")
                         specialTa.append("2ஆம் பாவ எடை ($arranged) 5ஆம் பாவ எடையை ($love) விட அதிகம் — ஏற்பாட்டுத் திருமண அறிகுறி வலுவானது. ")
                     }
                     else -> {

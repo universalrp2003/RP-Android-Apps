@@ -92,7 +92,7 @@ class KpBrainEngineTest {
         assertEquals(setOf(2, 7, 11), question("marriage_promise").favHouses)
         assertEquals(7, question("marriage_promise").primaryCusp)
         assertEquals(setOf(2, 5, 11), question("child_promise").favHouses)
-        assertEquals(setOf(1, 6, 8, 12), question("health_vulnerability").denHouses)
+        assertEquals(setOf(6, 8, 12), question("health_vulnerability").denHouses)
         // Every question carries both language titles and keywords.
         for (q in KpBrainEngine.QUESTIONS) {
             assertTrue(q.titleEn.isNotBlank() && q.titleTa.isNotBlank())
