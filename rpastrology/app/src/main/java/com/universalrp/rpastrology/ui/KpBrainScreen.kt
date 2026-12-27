@@ -420,6 +420,7 @@ fun KpBrainScreen(
                                 val nearWins = ans.windows.filter { it.kind == "near" }
                                 val peakWins = ans.windows.filter { it.kind == "peak" }
                                 val otherWins = ans.windows.filter { it.kind != "near" && it.kind != "peak" }
+                                @Composable
                                 fun windowRows(list: List<com.universalrp.rpastrology.kp.BrainWindow>) {
                                     list.forEach { w ->
                                         Text(

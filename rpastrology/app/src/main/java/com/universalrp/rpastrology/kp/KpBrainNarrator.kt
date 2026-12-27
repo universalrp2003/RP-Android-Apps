@@ -482,17 +482,24 @@ object KpBrainNarrator {
         cusp7Sign: Int,
         all: List<KpSignificatorEngine.HouseSignificators>
     ): SecondMarriageResult {
+        // "7th CSL strongly signifies X" = the CSL planet appears in
+        // house X's significators at level A/B (weight >= 3).
         val sepHouses = setOf(6, 10, 12)
-        val ab = (csl7.levelA + csl7.levelB).toSet()
-        val sepStrong = (ab intersect sepHouses).size >= 2
-        val chainAny = (csl7.levelA + csl7.levelB + csl7.levelC + csl7.levelD).toSet()
+        val cslPlanet = chain7.firstOrNull()
+        fun houseOf(h: Int) = all.firstOrNull { it.house == h }
+        val sepStrongHouses = sepHouses.filter { h ->
+            cslPlanet != null && (houseOf(h)?.let { levelWeight(it, cslPlanet) >= 3 } == true)
+        }
+        val sepStrong = sepStrongHouses.size >= 2
         val dualSign = cusp7Sign in setOf(2, 5, 11)
         val mercuryLink = Graha.MERCURY in chain7 ||
             all.firstOrNull { it.house == 7 }?.let { levelWeight(it, Graha.MERCURY) > 0 } == true
-        val remarriage = (chainAny intersect setOf(2, 9, 11)).isNotEmpty() || dualSign || mercuryLink
+        val remarriageHouses = setOf(2, 9, 11).any { h ->
+            (houseOf(h)?.let { hs -> chain7.any { levelWeight(hs, it) > 0 } } == true)
+        }
+        val remarriage = remarriageHouses || dualSign || mercuryLink
         val indicated = sepStrong && remarriage
-        val sepList = (12 downTo 1).filter { it in sepHouses && it in ab }
-            .sorted().toSet()
+        val sepList = sepStrongHouses.sorted().toSet()
         val detailEn = buildString {
             append("7th CSL strongly signifies separation houses (6, 10, 12): ")
             append(if (sepStrong) "${sepList.sorted().joinToString(", ")} at A/B level — strong separation indication"
