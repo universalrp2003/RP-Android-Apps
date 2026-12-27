@@ -302,9 +302,10 @@ class SkyProjectionEngineTest {
         var out = 100.0
         repeat(10) { out = f.update(105.0) }
         assertTrue("slow approach: $out", out > 100.05 && out < 104.0)
-        // Sustained large turn: fast alpha 0.25 converges quickly.
+        // Sustained large turn: fast alpha 0.25 converges into the
+        // 1.8 deg deadband (resting error < 1.8 by design).
         repeat(40) { out = f.update(200.0) }
-        assertTrue("fast convergence: $out", abs(SkyProjectionEngine.shortestDeltaDeg(200.0, out)) < 1.0)
+        assertTrue("fast convergence: $out", out > 190.0 && abs(SkyProjectionEngine.shortestDeltaDeg(200.0, out)) < 1.8)
     }
 
     @Test
@@ -313,9 +314,11 @@ class SkyProjectionEngineTest {
         repeat(5) { f.update(359.0) }
         var out = 359.0
         repeat(40) { out = f.update(1.0) }
+        // Approaches 1.0 across north (short way, never the long
+        // way round) and rests inside the 1.8 deg deadband.
         assertTrue(
             "wrapped to ~1: $out",
-            abs(SkyProjectionEngine.shortestDeltaDeg(1.0, out)) < 1.0
+            out > 358.0 && SkyProjectionEngine.shortestDeltaDeg(1.0, out) in 0.0..1.8
         )
     }
 
@@ -328,7 +331,7 @@ class SkyProjectionEngineTest {
         repeat(30) { peak = maxOf(peak, f.update(100.0)) }
         val settled = f.update(100.0)
         assertTrue("spike bounded: peak=$peak", SkyProjectionEngine.shortestDeltaDeg(peak, 100.0) < 12.0)
-        assertTrue("recovered: $settled", abs(SkyProjectionEngine.shortestDeltaDeg(100.0, settled)) < 1.0)
+        assertTrue("recovered: $settled", abs(SkyProjectionEngine.shortestDeltaDeg(100.0, settled)) < 1.8)
     }
 
     @Test
