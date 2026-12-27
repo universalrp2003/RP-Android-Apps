@@ -207,7 +207,7 @@ fun LiveSkyScreen(
 ) {
     val context = LocalContext.current
     var place by remember {
-        mutableStateOf(
+        mutableStateOf<Place>(
             loadLastSkyPlace(context)
                 ?: if (context.getSharedPreferences("rp_prefs", Context.MODE_PRIVATE)
                         .contains("frequent_places")) {

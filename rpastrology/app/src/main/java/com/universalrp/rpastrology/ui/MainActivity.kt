@@ -197,7 +197,6 @@ private val LightScheme = lightColorScheme(
     error = Color(0xFFB3261E)
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 /**
  * Tamil glyphs render visually larger than Latin at the same sp
  * (owner 0.7.1 feedback: text everywhere felt oversized and wrapped).
@@ -230,6 +229,7 @@ private fun scaledTypography(base: androidx.compose.material3.Typography, scale:
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RpAstrologyApp(sharedText: String?, onSharedConsumed: () -> Unit) {
     val baseContext = LocalContext.current
