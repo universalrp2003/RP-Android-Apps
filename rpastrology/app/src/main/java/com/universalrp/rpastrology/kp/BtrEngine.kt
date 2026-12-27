@@ -107,6 +107,7 @@ object BtrEngine {
      * events that happened, negative anchors for "No" predictions
      * (event absent in that window). Blank/invalid rows skipped.
      */
+    @JvmName("lifeEventsFromRowsWithNegative")
     fun lifeEventsFromRows(rows: List<Triple<String, String, Boolean>>): List<LifeEvent> =
         rows.mapNotNull { (kindKey, dateText, negative) ->
             val date = runCatching { LocalDate.parse(dateText.trim()) }.getOrNull()
