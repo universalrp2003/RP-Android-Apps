@@ -1079,11 +1079,11 @@ private fun SkyCanvas(
         // Real sun-cast shadow: falls opposite the Sun's azimuth,
         // length = observer height / tan(sun altitude), projected
         // onto the ground disc through the same camera.
-        val sunPlanet = snapshot.planets.firstOrNull { it.graha == Graha.SUN }
-        if (sunPlanet != null && sunPlanet.altitudeDeg > 0.5) {
-            val altRad = Math.toRadians(sunPlanet.altitudeDeg.coerceAtMost(88.0))
+        val sunForShadow = snapshot.planets.firstOrNull { it.graha == Graha.SUN }
+        if (sunForShadow != null && sunForShadow.altitudeDeg > 0.5) {
+            val altRad = Math.toRadians(sunForShadow.altitudeDeg.coerceAtMost(88.0))
             val shadowLen = (0.055 / tan(altRad)).coerceIn(0.03, 0.38)
-            val back = SkyProjectionEngine.domeUnit(0.0, sunPlanet.azimuthDeg + 180.0)
+            val back = SkyProjectionEngine.domeUnit(0.0, sunForShadow.azimuthDeg + 180.0)
             val (tx, ty, _) = proj.project(
                 SkyProjectionEngine.Vec3(back.x * shadowLen, back.y * shadowLen, 0.0)
             )
